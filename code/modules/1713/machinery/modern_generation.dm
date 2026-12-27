@@ -32,12 +32,12 @@ var/global/list/civ_generators = list()
 	return FALSE
 
 /obj/structure/civ_generator/proc/operating_era_allowed()
-	return map && (map.ordinal_age >= min_age || civ_generation_research_only(type))
+	return map && (persistence_era_gate_waived() || map.ordinal_age >= min_age || civ_generation_research_only(type))
 
 /// Returns TRUE when this generation type is available under the map's progression rules.
 /proc/civ_generation_era(result_type)
 	result_type = civ_generation_built_type(result_type)
-	return !(ispath(result_type, /obj/structure/civ_generator) || ispath(result_type, /obj/structure/reactor_fuel_processor)) || civ_generation_research_only(result_type) || (map && map.ordinal_age >= civ_generation_min_age(result_type))
+	return !(ispath(result_type, /obj/structure/civ_generator) || ispath(result_type, /obj/structure/reactor_fuel_processor)) || persistence_era_gate_waived() || civ_generation_research_only(result_type) || (map && map.ordinal_age >= civ_generation_min_age(result_type))
 
 /// Returns TRUE when H may build the generation structure result_type.
 /proc/civ_generation_can_build(mob/living/human/H, result_type)

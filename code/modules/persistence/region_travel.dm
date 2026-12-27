@@ -153,6 +153,8 @@ var/global/list/region_travel_carry_types = list(
 // Every item the character wears or holds, as list(slot name = item), or a
 // text reason when something cannot travel.
 /mob/living/human/proc/region_travel_items(list/leave_behind = null)
+	if(has_pending_death_legacy())
+		return "Wait until your past memories settle before travelling to another region."
 	var/list/items = list()
 	var/list/refused = list()
 	var/list/known = list()
@@ -750,7 +752,7 @@ var/global/list/region_travel_carry_types = list(
 	// knowledge survives travel, while crafting still checks that ceiling.
 	H.known_recipe_nodes = P["v"] >= 2 ? P["known_recipe_nodes"].Copy() : list()
 	H.recipe_knowledge_initialized = P["v"] >= 2 ? P["recipe_knowledge_initialized"] : FALSE
-	H.scholarship = P["v"] == 3 ? clean_scholarship(P["scholarship"]) : list()
+	H.scholarship = P["v"] >= 3 ? clean_scholarship(P["scholarship"]) : list()
 	H.skill_mastery = clean_skill_mastery(P["skill_mastery"])
 	H.science_investigations = clean_science_investigations(P["science_investigations"])
 	H.study_progress = clean_study_progress(P["reading"])

@@ -19,6 +19,10 @@ class MapSchemaMigration(unittest.TestCase):
         v7 = json.loads((HERE/'map-schema-v7.json').read_text())
         v8 = json.loads((HERE/'map-schema-v8.json').read_text())
         v9 = json.loads((HERE/'map-schema-v9.json').read_text())
+        v10 = json.loads((HERE/'map-schema-v10.json').read_text())
+        self.assertEqual(len(v10), 141)
+        self.assertEqual(set(v10)-set(v9), {'milestone_history'})
+        self.assertEqual({k:v for k,v in v10.items() if k != 'milestone_history'}, v9)
         self.assertEqual(len(v9), 140)
         self.assertEqual(set(v9)-set(v8), {'ocean_state', 'weather_state'})
         self.assertEqual({k:v for k,v in v9.items() if k not in ('ocean_state', 'weather_state')}, v8)
@@ -48,7 +52,7 @@ class MapSchemaMigration(unittest.TestCase):
         body = source.split('/proc/durable_metadata_map_schema()',1)[1].split('/proc/durable_metadata_area_schema()',1)[0]
         actual = {key:kind for kind,keys in re.findall(r'"([a-z_]+)" = list\(([^\n]+)\)',body)
                   for key in re.findall(r'"([a-zA-Z0-9_]+)"',keys)}
-        self.assertEqual(actual,v9)
+        self.assertEqual(actual,v10)
 
     def test_default_matches_source_and_is_only_added_after_validation(self):
         source = (ROOT/'code/game/mob/groups/faction_creation.dm').read_text(encoding='utf-8')
@@ -63,6 +67,7 @@ class MapSchemaMigration(unittest.TestCase):
         self.assertIn('/obj/map_metadata/var/list/language_lineage_state = list()',drift)
         eras = (ROOT/'code/modules/research_tree/era_loss.dm').read_text(encoding='utf-8')
         self.assertIn('/obj/map_metadata/var/list/era_records_state = list()',eras)
+        self.assertIn('/obj/map_metadata/var/list/milestone_history = list()',eras)
         houses = (ROOT/'code/game/mob/groups/player_houses.dm').read_text(encoding='utf-8')
         self.assertIn('/obj/map_metadata/var/list/player_houses_state = list()',houses)
         meta = (ROOT/'code/game/objects/map_metadata/_map_metadata.dm').read_text(encoding='utf-8')
@@ -71,7 +76,7 @@ class MapSchemaMigration(unittest.TestCase):
         contract=(ROOT/'code/modules/persistence/durable_contract.dm').read_text(encoding='utf-8')
         body=contract.split('/proc/durable_metadata_default_map_fields(',1)[1].split('\n/proc/',1)[0]
         self.assertLess(body.index('durable_metadata_validate_fields(fields, schema)'),body.index('fields.Copy()'))
-        self.assertEqual(re.findall(r'result\["(\w+)"\] = list\(\)',body),['faction_renames','faction_recruitment','river_flood_state','fishing_grounds_state','language_lineage_state','era_records_state','player_houses_state','ocean_state','weather_state'])
+        self.assertEqual(re.findall(r'result\["(\w+)"\] = list\(\)',body),['faction_renames','faction_recruitment','river_flood_state','fishing_grounds_state','language_lineage_state','era_records_state','player_houses_state','ocean_state','weather_state','milestone_history'])
         self.assertNotIn('state[',body)
 
     def test_house_authority_requires_exact_slot_then_canonical_account(self):
@@ -116,7 +121,7 @@ class MapSchemaMigration(unittest.TestCase):
 
     def test_writer_versions_fields_independently_and_restorer_normalizes(self):
         source=(ROOT/'code/modules/persistence/durable_world.dm').read_text(encoding='utf-8')
-        self.assertIn('"schema" = 2, "map_fields_version" = 9',source)
+        self.assertIn('"schema" = 2, "map_fields_version" = 10',source)
         self.assertIn('if("map_fields_version" in state) keys += "map_fields_version"',source)
         restore=source.split('/map_storage/proc/restore_durable_world()',1)[1]
         self.assertLess(restore.index('durable_metadata_default_map_fields(fields, durable_state)'),

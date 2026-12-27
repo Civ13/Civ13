@@ -12,6 +12,8 @@
 	// may be intentional and must not be restarted from the flag alone.
 	if (book_research_enabled())
 		gamemode = "Persistent (Book Research)"
+		if (hascall(src, "milestone_history_backfill"))
+			call(src, "milestone_history_backfill")()
 	else if (gamemode == "Persistent (Book Research)")
 		gamemode = "Persistent (Auto-Research)"
 		autoresearch = TRUE
@@ -1796,13 +1798,13 @@ var/global/world_save_notice_started = null
 
 // Shape only; death_legacy_clean() bounds each record's contents on load.
 /proc/valid_death_legacy_record(list/record)
-	if(!islist(record) || record.len != 2 || record["version"] != 1) return FALSE
+	if(!islist(record) || record.len != 2 || !(record["version"] in list(1, 2))) return FALSE
 	var/list/accounts = record["accounts"]
 	if(!islist(accounts) || !accounts.len || accounts.len > 500) return FALSE
 	for(var/account in accounts)
 		if(!istext(account) || !length(account) || length(account) > 64) return FALSE
 		var/list/one = accounts[account]
-		if(!islist(one) || one.len > 24 || !isnum(one["at"]) || one["at"] <= 0) return FALSE
+		if(!islist(one) || one.len > 32 || !isnum(one["at"]) || one["at"] <= 0) return FALSE
 	return TRUE
 
 // TRUE for a wild animal the save leaves out because no player has been near

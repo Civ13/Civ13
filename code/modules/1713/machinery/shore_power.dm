@@ -170,7 +170,7 @@
 	var/obj/structure/civ_generator/shore_port/outlet/O = dropping
 	if (!istype(O) || !istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !O.CanMouseDrop(src, H))
 		return
-	if (peer || O.peer || !map || map.ordinal_age < min_age || !can_plug_shore(O))
+	if (peer || O.peer || !map || (!persistence_era_gate_waived() && map.ordinal_age < min_age) || !can_plug_shore(O))
 		to_chat(H, "Use two free, cabled ports next to one another while the vehicle is parked.")
 		return
 	peer = O

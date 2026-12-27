@@ -11,14 +11,51 @@
 
 #define PRESS_PRINT_TIME 250
 #define PRESS_SHEET_MAX 100
+#define PRESS_INK_MAX 50
+#define PRESS_CHAPTERS_PER_INK 5
 
 /obj/structure/printingpress
 	var/printing_sheets = 0 // blank sheets loaded for printing chapters
+	var/printing_ink = 0 // ink charges loaded for printing chapters
 
 /obj/structure/printingpress/examine(mob/user, distance = -1)
 	. = ..()
 	if (printing_sheets > 0)
 		to_chat(user, SPAN_NOTICE("It is loaded with [printing_sheets] sheet\s of printing paper."))
+	if (printing_ink > 0)
+		to_chat(user, SPAN_NOTICE("Its ink reservoir holds [printing_ink] charge\s."))
+
+/// Returns the ink charges required to print chapter_count chapters.
+/proc/press_ink_needed(chapter_count)
+	if (chapter_count <= 0)
+		return 0
+	return max(1, -round(-chapter_count / PRESS_CHAPTERS_PER_INK))
+
+/// Loads ink/dye/carbon stock from W held by user into the press reservoir. Returns TRUE when handled.
+/obj/structure/printingpress/proc/load_printing_ink(obj/item/W, mob/living/user)
+	if (!istype(W) || !user || copying || printing_ink >= PRESS_INK_MAX)
+		return FALSE
+	var/added = 0
+	if (istype(W, /obj/item/stack/ore/coal))
+		var/obj/item/stack/ore/coal/C = W
+		var/take = min(C.amount, max(1, round((PRESS_INK_MAX - printing_ink) / 2)))
+		if (take > 0 && C.use(take))
+			added = min(PRESS_INK_MAX - printing_ink, take * 2)
+	else if (W.reagents && W.reagents.total_volume > 0)
+		for (var/rid in list("paint", "oil_paint", "emulsion_paint", "charcoal", "carbon"))
+			var/amt = W.reagents.get_reagent_amount(rid)
+			if (amt >= 5)
+				var/charges = min(PRESS_INK_MAX - printing_ink - added, round(amt / 5))
+				if (charges > 0)
+					W.reagents.remove_reagent(rid, charges * 5)
+					added += charges
+					if (printing_ink + added >= PRESS_INK_MAX)
+						break
+	if (added <= 0)
+		return FALSE
+	printing_ink = min(PRESS_INK_MAX, printing_ink + added)
+	to_chat(user, SPAN_NOTICE("You load ink into [src] ([printing_ink]/[PRESS_INK_MAX] charges)."))
+	return TRUE
 
 /// Spawns one blank paper sheet at place for each loaded printing sheet and empties the press stock.
 /obj/structure/printingpress/proc/refund_printing_sheets(turf/place)
@@ -106,9 +143,14 @@
 		return "The copy must be a blank book. Use Unload Printing Press to recover the books."
 	if (!original.dat && !length(original.page_list()) && !length(original.drawings) && !length(original.research_chapter_list()))
 		return "There is nothing written in [original] to print. Use Unload Printing Press to recover the books."
+	if (length(original.research_recollected_list()))
+		return "[original] contains unverified recollected notes that cannot be mass-printed. Prove them at a research bench first."
 	var/needed = length(original.research_chapter_list())
 	if (printing_sheets < needed)
 		return "Printing [original] needs [needed] sheet\s of printing paper, one per chapter; [src] has [printing_sheets]. Load blank paper or parchment first."
+	var/ink_need = press_ink_needed(needed)
+	if (map && map.book_research_enabled() && printing_ink < ink_need)
+		return "Printing [original] needs [ink_need] ink charge\s; [src] has [printing_ink]. Load coal, charcoal, carbon, or paint."
 	return null
 
 // Keep the press busy during the wait and require the same documents when it resumes.
@@ -175,6 +217,10 @@
 	printed.copy_cipher_from(original)
 	printed.copy_chapter_languages_from(original)
 	printing_sheets -= chapters.len
+	if (map && map.book_research_enabled())
+		printing_ink = max(0, printing_ink - press_ink_needed(chapters.len))
+	original.note_research_access()
+	printed.note_research_access()
 	base -= original
 	copy -= stock
 	original.loc = place
@@ -184,3 +230,5 @@
 
 #undef PRESS_PRINT_TIME
 #undef PRESS_SHEET_MAX
+#undef PRESS_INK_MAX
+#undef PRESS_CHAPTERS_PER_INK

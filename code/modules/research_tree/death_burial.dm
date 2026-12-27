@@ -142,10 +142,11 @@
 		return "nothing"
 	if (R["level"])
 		return "already buried"
-	if (R["faction"] == "none" || user.civilization != R["faction"])
-		return "not of the faction"
-	if (world.realtime - R["since"] < BURIAL_FACTION_DAYS * BURIAL_DAY)
-		return "new to the faction"
+	if (!real_life_parity_world())
+		if (R["faction"] == "none" || user.civilization != R["faction"])
+			return "not of the faction"
+		if (world.realtime - R["since"] < BURIAL_FACTION_DAYS * BURIAL_DAY)
+			return "new to the faction"
 	var/mine = user.client ? user.client.owner_key() : user.ckey
 	if (!mine || owner_key_account(mine) == owner_key_account(account))
 		return "same account"

@@ -21,11 +21,11 @@
 // Research chapters and unfinished research use the bench copying workflow.
 /// Returns TRUE when the book may be used as a source for copying.
 /obj/item/weapon/book/proc/monk_copy_source_allowed()
-	return !page_busy && !istype(src, /obj/item/weapon/book/node_book) && !istype(src, /obj/item/weapon/book/node_compendium) && !length(research_chapters) && !length(research_progress) && !length(research_bills)
+	return !page_busy && !istype(src, /obj/item/weapon/book/node_book) && !istype(src, /obj/item/weapon/book/node_compendium) && !length(research_chapters) && !length(research_progress) && !length(research_bills) && !length(research_recollected)
 
 /// Returns TRUE when the book is a blank one that can receive a copy.
 /obj/item/weapon/book/proc/monk_copy_blank()
-	return !unique && !page_busy && !author && !title && !dat && !length(written_pages) && !length(drawings) && !length(research_chapters) && !length(research_progress) && !length(research_bills) && !store && !length(contents)
+	return !unique && !page_busy && !author && !title && !dat && !length(written_pages) && !length(drawings) && !length(research_chapters) && !length(research_progress) && !length(research_bills) && !length(research_recollected) && !store && !length(contents)
 
 // Whether players may write their own pages in this book. Ordinary books
 // and recipe manuals take notes; sealed books (holy books, skill scrolls) do not.
