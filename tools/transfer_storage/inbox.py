@@ -203,6 +203,42 @@ class DurableInbox:
             })
         return messages
 
+    def drain_outbound(self, exclude_target, limit=50, now=None):
+        """Returns up to limit unacked, unexpired messages NOT targeting exclude_target (1 query)."""
+        excluded = _valid_region(exclude_target, 'exclude_target')
+        if not isinstance(limit, int) or limit < 1:
+            limit = 50
+        limit = min(MAX_DRAIN_LIMIT, limit)
+        ts = time.time() if now is None else float(now)
+        self.db.execute(
+            'DELETE FROM inbox WHERE target_region != ? AND expires_at <= ?',
+            (excluded, ts),
+        )
+        rows = self.db.execute(
+            '''SELECT id, target_region, sender_region, kind, payload_json, created_at, expires_at
+               FROM inbox
+               WHERE target_region != ? AND acked_at IS NULL AND expires_at > ?
+               ORDER BY id ASC LIMIT ?''',
+            (excluded, ts, limit),
+        ).fetchall()
+        messages = []
+        for row_id, tgt, snd, knd, payload_json, created_at, expires_at in rows:
+            try:
+                decoded = json.loads(payload_json)
+            except ValueError:
+                decoded = None
+            messages.append({
+                'id': row_id,
+                'target_region': tgt,
+                'sender_region': snd,
+                'kind': knd,
+                'payload_json': payload_json,
+                'payload': decoded,
+                'created_at': created_at,
+                'expires_at': expires_at,
+            })
+        return messages
+
     def ack(self, target_region, ids, now=None):
         """Idempotently acknowledges message ids belonging to target_region."""
         target = _valid_region(target_region, 'target_region')

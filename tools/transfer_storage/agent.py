@@ -136,10 +136,10 @@ def _routes(store, radio, lobby=None, travel_refusal=None, vehicle_lock_root=Non
             body['payload_json'] if 'payload_json' in body else body.get('payload', {}),
             body.get('ttl'),
         ),
-        '/inbox/drain': lambda body: {'messages': inbox.drain(
-            body.get('target_region') or store.region,
-            body.get('limit', 50),
-            body.get('kind'),
+        '/inbox/drain': lambda body: {'messages': (
+            inbox.drain_outbound(body['exclude_target'], body.get('limit', 50))
+            if body.get('exclude_target')
+            else inbox.drain(body.get('target_region') or store.region, body.get('limit', 50), body.get('kind'))
         )},
         '/inbox/ack': lambda body: inbox.ack(
             body.get('target_region') or store.region,

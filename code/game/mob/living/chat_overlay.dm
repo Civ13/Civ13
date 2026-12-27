@@ -17,7 +17,6 @@
 #define RUNECHAT_WRAP_CACHE_LIMIT 256
 
 /client
-	var/obj/chat_text/chat_text
 	var/list/stored_chat_text = list()
 	var/list/seen_chat_text = list()
 
@@ -56,8 +55,8 @@ var/global/datum/chat_overlay_wheel/chat_overlay_wheel = null
 /datum/chat_caption_entry
 	var/client/owner
 	var/client/target
-	var/mob/origin_mob
-	var/mob/target_mob
+	LAZY_VAR(/mob, origin_mob)
+	LAZY_VAR(/mob, target_mob)
 	var/image/message
 	var/pending_caption
 	var/is_speech_caption = FALSE
@@ -79,8 +78,8 @@ var/global/datum/chat_overlay_wheel/chat_overlay_wheel = null
 		if (message)
 			target.images -= message
 		target = null
-	origin_mob = null
-	target_mob = null
+	SET_LAZY(origin_mob, null)
+	SET_LAZY(target_mob, null)
 	message = null
 	pending_caption = null
 	return ..()
@@ -280,7 +279,7 @@ var/global/datum/chat_overlay_wheel/chat_overlay_wheel = null
 		if (previous.loc != speaker && !(speaker_client && old.owner == speaker_client))
 			if (speech_captions_overlap(origin_turf, get_turf(previous.loc)))
 				old.stack_y += new_height
-				animate(previous, pixel_y = old.stack_y, time = 1)
+				animate(previous, pixel_z = old.stack_y, time = 1)
 			continue
 		if (use_progressive && old.is_speech_caption)
 			replaced_caption = old
@@ -288,7 +287,7 @@ var/global/datum/chat_overlay_wheel/chat_overlay_wheel = null
 		old.pending_caption = null
 		old.reveal_at = 0
 		old.stack_y += new_height
-		animate(previous, pixel_y = old.stack_y, time = 1)
+		animate(previous, pixel_z = old.stack_y, time = 1)
 	if (replaced_caption)
 		wheel.remove(replaced_caption)
 		qdel(replaced_caption)
@@ -304,8 +303,8 @@ var/global/datum/chat_overlay_wheel/chat_overlay_wheel = null
 	var/datum/chat_caption_entry/E = new
 	E.owner = speaker_client
 	E.target = client
-	E.origin_mob = speaker
-	E.target_mob = src
+	SET_LAZY(E.origin_mob, speaker)
+	SET_LAZY(E.target_mob, src)
 	E.is_speech_caption = use_progressive
 
 	var/image/message = image(loc = speaker)
@@ -314,7 +313,7 @@ var/global/datum/chat_overlay_wheel/chat_overlay_wheel = null
 	message.plane = CHAT_PLANE
 	message.appearance_flags |= RESET_TRANSFORM
 	message.maptext_width = TILE_SIZE * 7
-	message.maptext_x = (message.maptext_width * -0.5) - TILE_SIZE * 2.5
+	message.maptext_x = (TILE_SIZE - message.maptext_width) * 0.5
 	message.maptext_y = TILE_SIZE * 1
 	if (ishuman(speaker))
 		var/mob/living/human/H = speaker
@@ -339,6 +338,8 @@ var/global/datum/chat_overlay_wheel/chat_overlay_wheel = null
 	E.set_caption_text(visible_text)
 
 	client.images += message
+	if (client.free_view)
+		client.free_view.stand_text(message)
 	client.seen_chat_text += E
 	if (speaker_client)
 		speaker_client.stored_chat_text += E

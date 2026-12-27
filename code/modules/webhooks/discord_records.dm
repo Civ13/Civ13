@@ -176,7 +176,10 @@
 	if (!region_ooc_linked() || !transfer_bridge || !transfer_bridge.enabled())
 		return 0
 	if (istext(target_region) && length(target_region) && target_region != shard_group.region)
-		return region_staff_durable_enqueue(target_region, kind, name, account, msg, posted, from_discord) ? 1 : 0
+		var/list/target_peer = shard_group.peers[target_region]
+		if (islist(target_peer) && target_peer["state"] != "UP")
+			return region_staff_durable_enqueue(target_region, kind, name, account, msg, posted, from_discord) ? 1 : 0
+		return 0
 	var/sent = 0
 	for (var/peer_id in shard_group.order)
 		if (peer_id == shard_group.region)

@@ -1749,40 +1749,40 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
         then delivers queued rows to reachable target regions without waking asleep ones."""
         regions = self.regions()
         moved = 0
-        # 1. Collect messages addressed to other regions from every reachable agent.
+        # 1. Collect outbound messages from each reachable agent in ONE call per source (O(N), not O(N^2)).
         for source, (url, token) in regions.items():
-            for target in regions:
-                if target == source:
+            try:
+                answer = call(url, token, '/inbox/drain', {'exclude_target': source, 'limit': limit}, timeout=2)
+            except (OSError, ValueError, http.client.HTTPException):
+                continue  # Asleep/unreachable source: move on immediately.
+            result = answer.get('result') if isinstance(answer, dict) and answer.get('ok') else None
+            messages = result.get('messages') if isinstance(result, dict) else None
+            if not isinstance(messages, list) or not messages:
+                continue
+            acked_by_target = {}
+            for msg in messages:
+                if not isinstance(msg, dict) or not isinstance(msg.get('id'), int):
+                    continue
+                target = msg.get('target_region')
+                if not target or target == source or target not in regions:
                     continue
                 try:
-                    answer = call(url, token, '/inbox/drain', {'target_region': target, 'limit': limit}, timeout=2)
+                    payload = msg['payload_json'] if isinstance(msg.get('payload_json'), str) else msg.get('payload', {})
+                    self.inbox.send(
+                        target,
+                        msg.get('sender_region') or source,
+                        msg.get('kind') or 'relay-notice',
+                        payload,
+                    )
+                    acked_by_target.setdefault(target, []).append(msg['id'])
+                    moved += 1
+                except ValueError:
+                    continue
+            for target, acked_ids in acked_by_target.items():
+                try:
+                    call(url, token, '/inbox/ack', {'target_region': target, 'ids': acked_ids}, timeout=2)
                 except (OSError, ValueError, http.client.HTTPException):
-                    continue
-                result = answer.get('result') if isinstance(answer, dict) and answer.get('ok') else None
-                messages = result.get('messages') if isinstance(result, dict) else None
-                if not isinstance(messages, list) or not messages:
-                    continue
-                acked_ids = []
-                for msg in messages:
-                    if not isinstance(msg, dict) or not isinstance(msg.get('id'), int):
-                        continue
-                    try:
-                        payload = msg['payload_json'] if isinstance(msg.get('payload_json'), str) else msg.get('payload', {})
-                        self.inbox.send(
-                            target,
-                            msg.get('sender_region') or source,
-                            msg.get('kind') or 'relay-notice',
-                            payload,
-                        )
-                        acked_ids.append(msg['id'])
-                        moved += 1
-                    except ValueError:
-                        continue
-                if acked_ids:
-                    try:
-                        call(url, token, '/inbox/ack', {'target_region': target, 'ids': acked_ids}, timeout=2)
-                    except (OSError, ValueError, http.client.HTTPException):
-                        pass
+                    break  # Source went down; stop hitting it on this pass.
         # 2. Deliver durable messages to reachable targets; asleep/unreachable targets keep rows in SQLite.
         delivered = 0
         for target in self.inbox.pending_targets():

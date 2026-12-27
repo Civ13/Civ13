@@ -136,6 +136,17 @@ class DurableInboxHttpAndCoordinatorTests(unittest.TestCase):
         # Idempotent re-ack
         self.assertEqual(_post(self.port_a, '/inbox/ack', {'target_region': 'gaia', 'ids': [msg_id]})['result']['acked'], 0)
 
+        # 3b. Single-query outbound drain (exclude_target) returns only rows targeting other regions.
+        out_other = _post(self.port_a, '/inbox/send', {
+            'target_region': 'other',
+            'kind': 'relay-notice',
+            'payload': {'ok': True},
+        })['result']['id']
+        self.assertEqual(
+            [m['target_region'] for m in _post(self.port_a, '/inbox/drain', {'exclude_target': 'gaia'})['result']['messages']],
+            ['other'],
+        )
+        self.assertEqual(_post(self.port_a, '/inbox/ack', {'target_region': 'other', 'ids': [out_other]})['result']['acked'], 1)
         # 4. Now 'cold' wakes up: coordinator delivers the durable message into cold's agent!
         store_b = RegionStore(os.path.join(self.tmp.name, 'b.sqlite'), 'cold', 'earth')
         srv_b = make_server(store_b, TOKEN, port=0)
