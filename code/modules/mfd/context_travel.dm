@@ -122,15 +122,17 @@
 	// The ground rows as last counted, and where.
 	var/turf/ground_at = null
 	var/list/ground_rows = null
+	var/tmp/prompting = FALSE
 
 /obj/context_travel_survey/New(loc, mob/living/human/H)
 	..()
-	owner = H
+	SET_WEAK(owner, H)
 
 /obj/context_travel_survey/Destroy()
-	owner = null
+	SET_WEAK(owner, null)
 	ground_at = null
 	ground_rows = null
+	prompting = FALSE
 	return ..()
 
 /obj/context_travel_survey/mfd_kind()
@@ -173,6 +175,22 @@
 		if (!istype(I, /obj/item/weapon/thermometer/empty))
 			return TRUE
 	return FALSE
+
+/// Scans the owner's carried items once and returns list("compass", "radio", "thermometer").
+/obj/context_travel_survey/proc/gear_flags()
+	var/compass = FALSE
+	var/radio = FALSE
+	var/thermometer = FALSE
+	for (var/obj/item/I in owner.get_contents())
+		if (!compass && istype(I, /obj/item/weapon/compass))
+			compass = TRUE
+		else if (!radio && istype(I, /obj/item/weapon/radio))
+			radio = TRUE
+		else if (!thermometer && istype(I, /obj/item/weapon/thermometer) && !istype(I, /obj/item/weapon/thermometer/empty))
+			thermometer = TRUE
+		if (compass && radio && thermometer)
+			break
+	return list("compass" = compass, "radio" = radio, "thermometer" = thermometer)
 
 /// Returns the distance in tiles when the owner has a compass, else -1.
 /obj/context_travel_survey/proc/measured(dist, compass)
@@ -239,7 +257,9 @@
 	return ground_rows
 
 /// Returns the sky over the owner as the almanac reads it.
-/obj/context_travel_survey/proc/sky()
+/obj/context_travel_survey/proc/sky(thermometer = null)
+	if (isnull(thermometer))
+		thermometer = has_thermometer()
 	var/turf/T = get_turf(owner)
 	var/area/A = get_area(T)
 	var/sheltered = !A || A.location == AREA_INSIDE || !weather_instrument_open(T)
@@ -253,15 +273,17 @@
 		"wind" = weather_wind_word(wind),
 		"wind_from" = wind > 0 && from ? dir2text(from) : "",
 		"outlook" = sheltered ? "" : weather_forecast_line(T),
-		"temp" = has_thermometer() ? celsius : null,
+		"temp" = thermometer ? celsius : null,
 		"feel" = context_travel_feel(celsius),
 		"time" = "[time_of_day]",
 		"season" = farmers_almanac_season_name(season))
 
 /// Returns the marks the owner may know of: their own, and with a radio the ones their groups share.
-/obj/context_travel_survey/proc/known_marks()
+/obj/context_travel_survey/proc/known_marks(radio = null)
 	var/list/all = field_marks_for(owner)
-	if (has_radio())
+	if (isnull(radio))
+		radio = has_radio()
+	if (radio)
 		return all
 	. = list()
 	for (var/datum/field_mark/M in all)
@@ -269,10 +291,11 @@
 			. += M
 
 /// Returns the marks the owner knows of, nearest first.
-/obj/context_travel_survey/proc/marks()
+/obj/context_travel_survey/proc/marks(compass = null, radio = null)
 	. = list()
-	var/list/all = known_marks()
-	var/compass = has_compass()
+	var/list/all = known_marks(radio)
+	if (isnull(compass))
+		compass = has_compass()
 	while (all.len && length(.) < CONTEXT_TRAVEL_MARKS)
 		var/datum/field_mark/best = null
 		for (var/datum/field_mark/M in all)
@@ -289,25 +312,28 @@
 			"left" = max(0, round((best.expires - world.time) / 10))))
 
 /// Returns the owner's walk in progress, or null.
-/obj/context_travel_survey/proc/route()
+/obj/context_travel_survey/proc/route(compass = null)
 	var/datum/click_route/R = owner.click_route
 	if (!R || !R.goal || !islist(R.path))
 		return null
+	if (isnull(compass))
+		compass = has_compass()
 	var/dist = get_dist(owner, R.goal)
 	return list("dir" = way(R.goal), "floor" = context_place_floor(storey_of(owner), R.goal_storey),
-		"dist" = measured(dist, has_compass()), "rough" = context_travel_rough(dist), "steps" = R.left())
+		"dist" = measured(dist, compass), "rough" = context_travel_rough(dist), "steps" = R.left())
 
 // The edges of this land that lead on, on the level crossings are walked:
 // which way, how far to the border and the land beyond.
 /// Returns the edges of this land that lead on to another, nearest first.
-/obj/context_travel_survey/proc/edges()
+/obj/context_travel_survey/proc/edges(compass = null)
 	. = list()
 	var/turf/T = get_turf(owner)
 	var/list/links = region_edge_links()
 	if (!links || !T || !map || T.z != map.edge_crossing_z)
 		return
 	var/list/rows = list()
-	var/compass = has_compass()
+	if (isnull(compass))
+		compass = has_compass()
 	for (var/side in list("north", "east", "south", "west"))
 		if (!links[side])
 			continue
@@ -328,13 +354,14 @@
 		. += list(list("side" = row["side"], "to" = row["to"], "dist" = row["shown"], "rough" = row["rough"]))
 
 /// Returns the owner's finds as the page shows them, newest first.
-/obj/context_travel_survey/proc/finds()
+/obj/context_travel_survey/proc/finds(compass = null)
 	. = list()
 	if (!owner.field_finds)
 		return
 	var/turf/T = get_turf(owner)
 	var/region = context_travel_region_id()
-	var/compass = has_compass()
+	if (isnull(compass))
+		compass = has_compass()
 	for (var/list/F in owner.field_finds)
 		var/here = F["r"] == region && T && F["z"] == T.z
 		var/turf/at = here ? locate(F["x"], F["y"], F["z"]) : null
@@ -358,13 +385,14 @@
 	return "[steps] storey\s [saved > current ? "up" : "down"]"
 
 /// Returns the places the owner remembers, newest first, with the way to each one in this land.
-/obj/context_travel_survey/proc/places()
+/obj/context_travel_survey/proc/places(compass = null)
 	. = list()
 	if (!owner.remembered_places)
 		return
 	var/turf/T = get_turf(owner)
 	var/region = context_travel_region_id()
-	var/compass = has_compass()
+	if (isnull(compass))
+		compass = has_compass()
 	var/current_storey = storey_of(owner)
 	var/i = 0
 	for (var/list/P in owner.remembered_places)
@@ -383,18 +411,22 @@
 	if (page != "TRAVEL" || user != owner || !isturf(owner.loc))
 		return list()
 	var/turf/T = owner.loc
+	var/list/gear = gear_flags()
+	var/compass = gear["compass"]
+	var/radio = gear["radio"]
+	var/thermometer = gear["thermometer"]
 	return list(
 		"heading" = dir2text(owner.dir),
 		"land" = context_travel_land_name(),
 		"here" = "[T.name]",
 		"ground" = ground(),
-		"sky" = sky(),
-		"marks" = marks(),
-		"route" = route(),
-		"edges" = edges(),
-		"finds" = finds(),
-		"places" = places(),
-		"gear" = list("compass" = has_compass(), "radio" = has_radio(), "thermometer" = has_thermometer()))
+		"sky" = sky(thermometer),
+		"marks" = marks(compass, radio),
+		"route" = route(compass),
+		"edges" = edges(compass),
+		"finds" = finds(compass),
+		"places" = places(compass),
+		"gear" = gear)
 
 /obj/context_travel_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (page != "TRAVEL" || user != owner)
@@ -417,11 +449,15 @@
 			owner.field_finds = null
 			return null
 		if ("remember")
+			if (prompting)
+				return "Finish naming the place first."
 			var/turf/at = get_turf(owner)
 			var/storey = storey_of(owner)
 			if (isnull(value)) // the window's REMEMBER key: ask for the name here
+				prompting = TRUE
 				value = player_input(owner, "What do you call this place?", "Remember this place", null, "text", null, TRUE)
-				if (isnull(value) || !mfd_usable(owner))
+				prompting = FALSE
+				if (isnull(value) || QDELETED(src) || QDELETED(owner) || owner.stat != CONSCIOUS || !mfd_usable(owner))
 					return null
 			return owner.remember_place(value, at, storey)
 		if ("goplace", "unremember")

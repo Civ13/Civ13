@@ -80,6 +80,7 @@ class Human:
         self.gc_destroyed = self.gcDestroyed = 0
         object.__setattr__(self, 'riding', True)
         object.__setattr__(self, 'riding_mob', None)
+        self.evidence_board = None
         self.organs = ['external-a', 'external-b']
         self.ingested, self.touching = 'ingested', 'touching'
         self.internal_organs, self.stomach_contents = ['internal'], ['food']
@@ -147,14 +148,16 @@ class Animal:
 
 def projected_layer(text, parent, world):
     body = extract(text, DECLARATION)
-    for field in ('riding_mob', 'riding', 'close_faction_symbol_editor', 'faction_seat_departs', 'limb_rig_drop', 'cancel_exercise', 'unregister_corpse_decay',
+    for field in ('riding_mob', 'riding', 'close_faction_symbol_editor', 'faction_seat_departs', 'limb_rig_drop', 'evidence_board', 'cancel_exercise', 'unregister_corpse_decay',
                   'organs', 'ingested', 'touching', 'internal_organs', 'stomach_contents'):
         body = re.sub(r'(?<![\w.])' + field + r'\b', 'src.' + field, body)
     for field in ('human_mob_list', 'human_clients_mob_list', 'faction_hud_users'):
         body = re.sub(r'(?<![\w.])' + field + r'\b', 'state.' + field, body)
     body = body.replace('..()', 'parent(src)')
     return project('/cleanup()\n' + body + '\n', '/cleanup', 'src', dict(
-        parent=parent, state=world, qdel=world.delete_effect, QDELETED=QDELETED))
+        parent=parent, state=world, qdel=world.delete_effect,
+        QDEL_NULL=lambda target: world.delete_effect(target) if target else None,
+        QDELETED=QDELETED))
 
 
 class World:

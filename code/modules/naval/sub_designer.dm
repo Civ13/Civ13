@@ -25,11 +25,21 @@
 #define SUB_DESIGNER_WINDOW "sub_designer"
 #define SUB_DESIGNER_PREVIEW_GAP 3 // deciseconds between summaries per drawer
 
-var/global/list/sub_designers = list() // mob -> /datum/sub_designer
+// mob -> /datum/sub_designer. A proc with a static list, not a global: the
+// world's global init proc has no room for more.
+/// Returns the static list of open submarine designer sessions.
+/proc/sub_designers()
+	var/static/list/open
+	if (!open)
+		open = list()
+	return open
 
 // Fitting key -> its picture, sent to the window as "subd_fit_<key>.png".
 // The keys differ by more than case: Windows serves the cache without it.
-var/global/list/sub_designer_sprites = list(
+var/global/list/sub_designer_sprites = sub_designer_sprites_table()
+/// Returns the table mapping submarine designer fitting keys to icon files.
+/proc/sub_designer_sprites_table()
+	return list(
 	"W" = 'icons/sub_designer/fit_W.png',
 	"S" = 'icons/sub_designer/fit_S.png',
 	"E" = 'icons/sub_designer/fit_E.png',
@@ -46,8 +56,9 @@ var/global/list/sub_designer_sprites = list(
 	var/last_preview = null
 
 /datum/sub_designer/Destroy()
-	if (drawer && sub_designers[drawer] == src)
-		sub_designers -= drawer
+	var/list/open = sub_designers()
+	if (drawer && open[drawer] == src)
+		open -= drawer
 	drawer = null
 	sheet = null
 	return ..()
@@ -57,13 +68,14 @@ var/global/list/sub_designer_sprites = list(
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))
 		return
-	var/datum/sub_designer/old = sub_designers[H]
+	var/list/open = sub_designers()
+	var/datum/sub_designer/old = open[H]
 	if (old)
 		qdel(old)
 	var/datum/sub_designer/S = new
 	S.drawer = H
 	S.sheet = src
-	sub_designers[H] = S
+	open[H] = S
 	var/datum/sub_draught/D = sub_draught()
 	if (!D)
 		D = new /datum/sub_draught(5)
@@ -161,7 +173,7 @@ function code(){var nm=document.getElementById('nm').value.replace(/[\/;,]/g,' '
 function send(mode){window.location='byond://?src='+REF+'&sub='+mode+'&code='+encodeURIComponent(code())+'&name='+encodeURIComponent(document.getElementById('nm').value);}
 function importCode(){if(timer){clearTimeout(timer);timer=null;}window.location='byond://?src='+REF+'&sub=import';}
 function changed(){if(timer)clearTimeout(timer);timer=setTimeout(function(){timer=null;send('preview');},400);}
-function status(t){document.getElementById('st').innerHTML=t;}
+function status(t){document.getElementById('st').textContent=t;}
 function subStatus(t){status(t);}
 function subStats(t){document.getElementById('stats').innerHTML=t;}
 // What she will do: rows of [label, value, hint], numbers lit.
@@ -182,7 +194,7 @@ var e=document.getElementById('ex');for(var j=0;j<EXAMPLES.length;j++){var o2=do
 var SUBCHK=[],subLit=-1,subPin=-1,subPeek=null;
 var SUBLEVEL={error:['Fix','#ff6f3c'],warning:['Warning','#ffd23f'],note:['Note','#fff6dc']};
 var SUBTOOLS={h:'Hull section',x:'Lock-out hatch',wb:'Bulkhead',wd:'Watertight door',wn:'Open bow side'};
-function subEsc(s){return (s+'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function subEsc(s){return (s+'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function subSeveral(n,one){return n+' '+one+(n==1?'':'s');}
 function subName(k){var n=SUBTOOLS[k]||fitName(k);return n.charAt(0).toUpperCase()+n.substring(1);}
 function subFinding(){var i=subLit>=0?subLit:subPin;return i>=0&&SUBCHK[i]?SUBCHK[i]:null;}
@@ -239,7 +251,7 @@ load(START);tool('h');draw();
 		if (H == drawer)
 			qdel(src)
 		return
-	if (!href_list["sub"] || H != drawer || sub_designers[H] != src)
+	if (!href_list["sub"] || H != drawer || sub_designers()[H] != src)
 		return
 	if (!ship_designer_can_draw(H, sheet))
 		sub_designer_status(H, "Hold the sheet and a pen or pencil to draw on it.")
@@ -266,6 +278,7 @@ load(START);tool('h');draw();
 	sub_designer_stats(H, D)
 	if (save)
 		sheet.take_sub(D)
+		sheet.on_saved(H)
 		sub_designer_status(H, "Saved on the sheet.")
 		if (export)
 			sheet.draught_export(H, D.name)

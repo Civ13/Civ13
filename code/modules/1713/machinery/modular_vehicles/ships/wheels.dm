@@ -77,6 +77,7 @@
 		SET_WEAK(user, m)
 		if (ishuman(user))
 			var/mob/living/human/H = user
+			mfd_context_station_used(H, src)
 			SET_WEAK_ON(H, limb_helm, src)
 			H.limb_seat()
 		do_html(user)
@@ -101,6 +102,9 @@
 	if (!anchored)
 		to_chat(user, "<span class = 'danger'>You need to fix it to the floor before using.</span>")
 		return FALSE
+
+	if (ishuman(user))
+		mfd_context_station_used(user, src)
 
 	if (href_list["helm_displays"])
 		var/why = vehicle_mfd_open(user, src)

@@ -157,11 +157,55 @@ class ContextMfdSources(unittest.TestCase):
         marks = body(TRAVEL, '/obj/context_travel_survey/proc/known_marks(')
         self.assertIn('has_radio()', marks)
         self.assertIn('M.owner == owner', marks)
-        self.assertIn('known_marks()', body(TRAVEL, '/obj/context_travel_survey/proc/marks('))
+        self.assertIn('known_marks(radio)', body(TRAVEL, '/obj/context_travel_survey/proc/marks('))
         self.assertNotIn('field_marks_for(owner)))', TRAVEL)
-        self.assertIn('"temp" = has_thermometer() ? celsius : null', TRAVEL)
+        sky = body(TRAVEL, '/obj/context_travel_survey/proc/sky(')
+        self.assertIn('has_thermometer()', sky)
+        self.assertIn('"temp" = thermometer ? celsius : null', sky)
         for proc in ('marks(', 'route(', 'edges(', 'finds(', 'places('):
             self.assertIn('measured(', body(TRAVEL, '/obj/context_travel_survey/proc/' + proc))
+
+    def test_travel_hoists_get_contents_to_one_scan_per_reading(self):
+        gear = body(TRAVEL, '/obj/context_travel_survey/proc/gear_flags(')
+        self.assertEqual(gear.count('owner.get_contents()'), 1)
+        reading = body(TRAVEL, '/obj/context_travel_survey/mfd_reading(')
+        self.assertIn('var/list/gear = gear_flags()', reading)
+        for helper in ('has_compass()', 'has_radio()', 'has_thermometer()'):
+            self.assertNotIn(helper, reading)
+
+    def test_context_open_requires_conscious(self):
+        self.assertIn('if (M.stat != CONSCIOUS)', body(CONTEXT, '/proc/mfd_context_open('))
+        self.assertIn('H.stat != CONSCIOUS', body(CONTEXT, '/proc/context_display_login_open('))
+
+    def test_storey_aware_reach_and_incapacitation_guards(self):
+        worked = body(WORK, '/mob/living/human/proc/context_worked_station(')
+        self.assertIn('!within_reach(src, A)', worked)
+        self.assertNotIn('get_dist(src, A) > 1', worked)
+        dock = (ROOT / 'code/modules/space/docking_view.dm').read_text(encoding='utf-8')
+        helm_usable = body(dock, '/obj/structure/chart_helm/orbit/mfd_usable(')
+        self.assertIn('within_reach(user, src)', helm_usable)
+        self.assertNotIn('get_dist(user, src) <= 1', helm_usable)
+        self.assertIn('H.incapacitated() || H.restrained()', body(dock, '/obj/structure/orbit_pod/mfd_order('))
+        self.assertIn('H.incapacitated() || H.restrained()', body(dock, '/obj/structure/chart_helm/orbit/mfd_order('))
+
+    def test_power_grid_panel_auth_context_hook_and_read_purity(self):
+        power = (ROOT / 'code/modules/1713/machinery/power_electronics.dm').read_text(encoding='utf-8')
+        remote = body(power, '/obj/structure/power_protection/proc/remote_switch(')
+        order = body(power, '/obj/structure/grid_panel/mfd_order(')
+        reading = body(power, '/obj/structure/grid_panel/mfd_reading(')
+        hand = body(power, '/obj/structure/grid_panel/attack_hand(')
+        for block in (remote, order):
+            self.assertIn('H.lying || H.incapacitated() || H.restrained() || !H.can_use_hands()', block)
+        self.assertNotIn('update_icon()', reading)
+        self.assertIn('mfd_context_station_used(H, src)', hand)
+
+    def test_context_surveys_hold_owner_weakly_and_room_detail_keys_fit_limit(self):
+        for text in (ROOM, TRAVEL, WORK):
+            self.assertIn('SET_WEAK(owner, H)', text)
+            self.assertIn('SET_WEAK(owner, null)', text)
+        self.assertIn('/proc/context_room_detail_key(name)', ROOM)
+        self.assertIn('"detail_keys" = detail_keys', ROOM)
+        self.assertIn('d.detail_keys', PAGE)
 
     def test_places_travel_and_are_bounded(self):
         cond = (ROOT / 'code/modules/persistence/region_travel_condition.dm').read_text(encoding='utf-8')

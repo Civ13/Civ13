@@ -219,6 +219,11 @@
 /obj/structure/vehicleparts/axis/aircraft/proc/mfd_flight()
 	var/up = airborne()
 	var/heading = ils_heading()
+	var/fuel = fuel_left()
+	var/tank = fuel_capacity_units()
+	var/endurance_raw = (up && engine && engine.on) ? flight_endurance() : null
+	var/endurance = (isnum(endurance_raw) && endurance_raw < 100000) ? endurance_raw : null
+	var/terrain = up ? highest_ground_ahead(heading) : null
 	var/list/R = list(
 		"heli" = istype(src, /obj/structure/vehicleparts/axis/aircraft/helicopter),
 		"state" = flight_state == AIRCRAFT_CRUISE ? "HIGH" : (flight_state == AIRCRAFT_LOW ? "LOW" : (takeoff_armed ? "TAKEOFF" : (moving && currentspeed > 0 ? "TAXI" : "PARKED"))),
@@ -237,13 +242,13 @@
 		"reverse" = !!reverse,
 		"tps" = (moving && currentspeed > 0 && vehicle_m_delay > 0) ? round(10 / vehicle_m_delay, 0.1) : 0,
 		"engine" = !!(engine && engine.on),
-		"fuel" = round(fuel_left(), 0.1),
-		"tank" = round(fuel_capacity_units(), 0.1),
-		"endurance" = mfd_endurance(),
+		"fuel" = round(fuel, 0.1),
+		"tank" = round(tank, 0.1),
+		"endurance" = endurance,
 		"auto" = ils_coupled ? "APPROACH" : (flight_plan ? "PLAN" : null))
 	if (up)
-		R["terrain"] = highest_ground_ahead(heading)
-	R["warn"] = mfd_flight_warnings()
+		R["terrain"] = terrain
+	R["warn"] = mfd_flight_warnings(terrain, endurance_raw, fuel, tank, TRUE)
 	R["aero"] = mfd_aero()
 	R["jump"] = (up && length(static_line)) ? list(jumpers_ready(), jump_light) : null
 	return R
@@ -258,14 +263,19 @@
 
 // Every warning the pilot should see, the gravest first: list(text, colour).
 /// Returns the cockpit warnings of this aircraft, the gravest first.
-/obj/structure/vehicleparts/axis/aircraft/proc/mfd_flight_warnings()
+/obj/structure/vehicleparts/axis/aircraft/proc/mfd_flight_warnings(terrain = null, endurance = null, fuel = null, capacity = null, precomputed = FALSE)
 	var/list/W = list()
 	var/up = airborne()
+	if (!precomputed)
+		terrain = up ? highest_ground_ahead(ils_heading()) : null
+		endurance = (up && engine && engine.on) ? flight_endurance() : null
+		fuel = fuel_left()
+		capacity = fuel_capacity_units()
 	if (up && stall_seconds > 0)
 		W += list(list("STALL - THROTTLE UP", "#ff6060"))
 	if (up && gliding)
 		W += list(list("NO POWER - GLIDING", "#ff6060"))
-	if (up && highest_ground_ahead(ils_heading()) >= altitude)
+	if (up && isnum(terrain) && terrain >= altitude)
 		W += list(list("TERRAIN AHEAD", "#ff6060"))
 	var/traffic = traffic_alert()
 	if (traffic)
@@ -276,8 +286,7 @@
 		W += list(list("ENGINE OFF", up ? "#ff6060" : "#b0b0b0"))
 	if (landing_gear_broken())
 		W += list(list("LANDING GEAR BROKEN", "#ff6060"))
-	var/capacity = fuel_capacity_units()
-	if (capacity > 0 && (fuel_left() / capacity < 0.2 || (up && engine && engine.on && flight_endurance() < 60)))
+	if (capacity > 0 && (fuel / capacity < 0.2 || (up && engine && engine.on && isnum(endurance) && endurance < 60)))
 		W += list(list("LOW FUEL", "#ffc040"))
 	if (up && edge_blocked)
 		W += list(list("EDGE - CANNOT CROSS", "#ffc040"))
@@ -357,6 +366,11 @@
 /////////////////////////////////////////////////////////////////////////////
 // AUTO
 
+/// Returns an order key of at most 60 bytes for a flight plan destination key.
+/proc/aircraft_mfd_dest_key(key)
+	key = "[key]"
+	return length(key) <= 60 ? key : "[copytext(key, 1, 47)]#[copytext(md5(key), 1, 13)]"
+
 // The runways a plan can end on, kept a while: reckoning the routes over the
 // edges to every land is too dear for every half-second reading.
 /// Returns the AUTO page's list of destinations for view, reckoning it again when stale.
@@ -364,7 +378,10 @@
 	var/at = view ? view.setting("AUTO_dests_at") : null
 	var/list/D = view ? view.setting("AUTO_dests") : null
 	if (!islist(D) || isnull(at) || world.time > at + AIRCRAFT_MFD_DEST_AGE)
-		D = flight_plan_destinations()
+		var/list/raw = flight_plan_destinations()
+		D = list()
+		for (var/key in raw)
+			D[aircraft_mfd_dest_key(key)] = raw[key]
 		if (view)
 			view.set_setting("AUTO_dests", D)
 			view.set_setting("AUTO_dests_at", world.time)
@@ -420,7 +437,7 @@
 		dests += list(list("key" = key, "place" = X[2] == "here" ? "This land" : X[2], "runway" = X[3], "crossings" = length(route)))
 	R["dests"] = dests
 	var/pick = view ? view.setting("AUTO_pick") : null
-	var/list/P = mfd_destination(view, pick)
+	var/list/P = istext(pick) ? D[pick] : null
 	if (P)
 		var/list/K = flight_plan_reckon(P)
 		R["pick"] = list("key" = pick, "tiles" = K[1], "crossings" = K[2], "need" = K[3], "held" = K[4], "short" = !!K[5], "summary" = K[6])
