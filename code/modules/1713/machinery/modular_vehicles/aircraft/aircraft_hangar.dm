@@ -124,10 +124,11 @@
 		empty.icon_state = "fueltank_incar"
 		SET_LAZY_ON(E, fueltank, empty)
 		qdel(old)
+	if (!vehicle_key_service.issue_constructed(A, get_turf(src)))
+		A.destroy_assembled_vehicle()
+		return null
 	var/list/required = costs(model)
 	for (var/key in required)
 		stock[key] -= required[key]
 	stock["woolcloth"] = min(stock["woolcloth"] || 0, stock["cloth"])
-	if (!vehicle_key_service.issue_constructed(A, get_turf(src)))
-		return null
 	return A

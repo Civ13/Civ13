@@ -153,6 +153,28 @@
 				P.order += list(list("store", text2num(at[1]), text2num(at[2]), part))
 				n++
 		P.add_stage(slipway_draught_plural(S["name"]), n, S["cost"], "stores", S["name"])
+	if (length(D.edges))
+		var/list/sides = list("front", "back", "left", "right")
+		var/list/edge_groups = list(
+			list("Body panels and doors", list("w", "d"), list("steel" = 1), "body", "body panel"),
+			list("Glazed doors", list("x"), list("steel" = 1, "glass" = 1), "body", "glazed door"),
+			list("Windows and windshields", list("g", "s"), list("glass" = 1), "windows", "window"),
+			list("Armour plates", list("a", "f"), list("steel" = 2), "body", "armour plate"),
+		)
+		for (var/list/G in edge_groups)
+			var/list/codes = G[2]
+			var/n = 0
+			for (var/key in keys)
+				var/spec = D.edges[key]
+				if (!spec)
+					continue
+				var/list/at = splittext(key, ",")
+				for (var/i in 1 to 4)
+					var/ch = copytext(spec, i, i + 1)
+					if (ch in codes)
+						P.order += list(list("edge", text2num(at[1]), text2num(at[2]), list(sides[i], ch)))
+						n++
+			P.add_stage(G[1], n, G[3], G[4], G[5])
 	return P
 
 /// Returns the piece plan for submarine sheet D, or null when D cannot be read. The plan keeps D.
@@ -371,12 +393,22 @@
 			var/list/F = vehicle_draught_frames[entry[4]]
 			var/path = F["path"]
 			made += new path(T)
+		if ("edge")
+			var/obj/structure/vehicleparts/frame/built_frame = locate() in T
+			var/datum/vehicle_draught/VD = P.draught
+			var/list/edge_info = entry[4]
+			if (built_frame && istype(VD) && islist(edge_info) && edge_info.len == 2)
+				vehicle_draught_apply_frame_edge(built_frame, edge_info[1], edge_info[2], VD.axis)
+				built_frame.update_icon()
 		if ("axis")
 			var/list/A = vehicle_draught_axes[entry[4]]
 			var/path = A["path"]
 			var/obj/structure/vehicleparts/axis/axis = new path(T)
 			axis.vehicle_sheet_code = P.code
 			axis.name = P.name
+			var/datum/vehicle_draught/VD = P.draught
+			if (istype(VD) && VD.body_skin)
+				axis.body_make = VD.body_skin
 			made += axis
 		if ("mover")
 			var/list/M = vehicle_draught_movers[entry[4]]

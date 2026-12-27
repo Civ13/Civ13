@@ -55,7 +55,14 @@
 	if (.["look"] == "-")
 		.["look"] = null
 
+/// Opens the unified DesignPlanner slot preview for this gun blueprint when TGUI is available.
+/obj/item/blueprint/gun/proc/open_design_planner(mob/living/human/H)
+	return design_planner_tgui_preview_gun(H, src)
+
 /obj/item/blueprint/gun/attack_self(mob/user)
+	if (ishuman(user) && design_planner_tgui_enabled(user))
+		open_design_planner(user)
+		return
 	export_code(user)
 
 /// Shows user the shareable design code of this blueprint, if it is a whole design.

@@ -437,6 +437,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 
 /// Sets the numeric ordinal age from the map's age text.
 /obj/map_metadata/proc/set_ordinal_age()
+	var/prev_ordinal = ordinal_age
 	if (age == "5000 B.C.")
 		ordinal_age = 0
 	else if (age == "313 B.C.")
@@ -457,6 +458,10 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		ordinal_age = 8
 	else if (age == "2026")
 		ordinal_age = 9
+#ifdef CORE_HAS_ASSETS
+	if (ordinal_age != prev_ordinal)
+		civ13_assets_on_era_change()
+#endif
 	return
 
 

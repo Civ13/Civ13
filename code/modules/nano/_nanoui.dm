@@ -353,10 +353,20 @@ nanoui is used to open and update nano browser uis
 	var/head_content = ""
 
 	for (var/filename in scripts)
+#ifdef CORE_HAS_ASSETS
+		var/script_src = civ13_nanoui_asset_url(user, filename)
+		head_content += "<script type='text/javascript' src='[script_src]'></script> "
+#else
 		head_content += "<script type='text/javascript' src='[filename]'></script> "
+#endif
 
 	for (var/filename in stylesheets)
+#ifdef CORE_HAS_ASSETS
+		var/style_href = civ13_nanoui_asset_url(user, filename)
+		head_content += "<link rel='stylesheet' type='text/css' href='[style_href]'> "
+#else
 		head_content += "<link rel='stylesheet' type='text/css' href='[filename]'> "
+#endif
 
 	var/template_data_json = "{}" // An empty JSON object
 	if (templates.len > 0)

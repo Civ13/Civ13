@@ -471,13 +471,15 @@ var/global/list/car_workshop_prototypes = list()
 	var/list/works = works_spec(model)
 	if (works)
 		works_fit(A, works + list("name" = model))
-		A.set_hull(vehicle_project_hull(costs(model)))
+	A.vehicle_finalize_assembled(null, vehicle_project_hull(costs(model)))
+	if (!vehicle_key_service.issue_constructed(A, get_turf(src)))
+		A.destroy_assembled_vehicle()
+		return null
 	var/list/required = costs(model)
 	for (var/key in required)
 		stock[key] -= required[key]
 	// Spend ordinary cloth first, retaining wool provenance for excess stock.
 	stock["woolcloth"] = min(stock["woolcloth"] || 0, stock["cloth"])
-	if (!vehicle_key_service.issue_constructed(A, get_turf(src))) return null
 	return A
 
 /// Builds the parts of a premade vehicle B in the bay and returns its axis.
@@ -548,9 +550,7 @@ var/global/list/car_workshop_prototypes = list()
 				SET_LAZY_ON(P, link, A)
 				P.dir = SOUTH
 				A.components += P
-	A.check_matrix()
-	for (var/obj/O in parts)
-		O.update_icon()
+	A.vehicle_finalize_assembled(parts)
 	return A
 
 // Stack recipe guard: the bay or cable may change during the wait, so it is checked again.

@@ -173,8 +173,12 @@
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))
 		return
-	var/datum/train_designer/A = H.begin_train_designer(src)
 	var/datum/train_draught/D = train_draught()
+	if (open_design_planner_tgui(H, "TRAIN", D))
+		if (D)
+			qdel(D)
+		return
+	var/datum/train_designer/A = H.begin_train_designer(src)
 	if (!D)
 		var/list/examples = train_draught_examples()
 		D = examples[1]

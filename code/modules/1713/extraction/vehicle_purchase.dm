@@ -128,23 +128,34 @@
 	W.loc = locate(anchor.x - 3, anchor.y - 1, anchor.z)
 	var/obj/effects/premadevehicles/asno/piccolino/template = new(null, TRUE)
 	var/obj/structure/vehicleparts/axis/A
+	var/obj/item/vehicle_key/issued_key
 	var/list/record
 	var/datum/extraction_vehicle_transfer/T = new
 	try
 		A = W.assemble_layout(template, 3)
-		if (A && T.capture(A))
-			S.garage_vehicle = A
-			S.garage_parts = T.parts.Copy()
-			var/list/snapshot = garage_snapshot(S)
-			if (snapshot && snapshot.len) record = snapshot[1]
+		if (A)
+			issued_key = vehicle_key_service.issue_constructed(A, get_turf(S.house))
+			if (issued_key)
+				issued_key.should_save = FALSE
+				if (T.capture(A))
+					S.garage_vehicle = A
+					S.garage_parts = T.parts.Copy()
+					var/list/snapshot = garage_snapshot(S)
+					if (snapshot && snapshot.len) record = snapshot[1]
 	catch (var/exception/E)
 		world.log << "Extraction car construction quarantined for [S.owner]: [E]"
 	qdel(template)
 	qdel(W)
 	if (!record || !S.finish_vehicle_purchase(record, plan["garage_purchase"]["id"]))
+		if (A && !QDELETED(A))
+			A.destroy_assembled_vehicle()
+		if (issued_key && !QDELETED(issued_key))
+			qdel(issued_key)
+		S.garage_vehicle = null
+		S.garage_parts.Cut()
 		S.locked = TRUE
 		to_chat(H, "Something went wrong building your car. Your account is frozen until staff sort it out.")
 		return FALSE
 	S.transitioning = FALSE
-	to_chat(H, "Car purchased and saved in your private bay. It has no fuel.")
+	to_chat(H, "Car purchased and saved in your private bay with its ignition key; fill its tank before driving.")
 	return TRUE
