@@ -626,6 +626,15 @@ fuel and accepted fuels, engine, sails, `stalled` reason) and `can_steer`;
 nearby boats carry the same details, and `surroundings` marks `deep_water`,
 which is `blocked` for a walker without a lifejacket and open for a driver.
 
+`here.deep_sides` lists the directions, corners included, that lead into deep
+water: the four sides in `surroundings` do not show the corners, and a corner
+step past a shoreline ends in the lake. While the character swims,
+`here.swimming` gives the way to the nearest ground (`dx`, `dy`). `here.forage`
+is set where a ground search can find food now, and a wild food plant shows
+`ripe` when it is in season and not picked bare. The autopilot swims out before
+any other need, gathers wild food before it hunts, attacks only living things
+and lets an animal go when a fight costs it 40 health.
+
 `character_route` (`x`, `y` or `target` on the character's level, at most 150
 tiles away, optional `reach`) plans a route over dry and shallow ground first.
 When only deep water connects the two, it plans across it, with as few

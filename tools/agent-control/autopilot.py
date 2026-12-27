@@ -80,6 +80,7 @@ SKILLS = {
     "cut_logs": ("axe", "help", 1),
     "set_trap": ("trap kit", "help", 1),
     "check_trap": ("empty", "help", 1),
+    "forage": ("empty", "help", 1),
 }
 ATTACK_WORDS = ("bites", "attacks", "hits", "claws", "slashes", "punches", "kicks", "stabs", "mauls", "gores", "scratches")
 # Items worth keeping when a skill needs a free hand; anything else is dropped first.
@@ -88,7 +89,7 @@ MAX_APPROACH = 14
 WATER_WORDS = ("water", "river", "lake", "pond", "puddle", "sea", "ocean", "stream", "well")
 ACTIONS = ("go", "flee", "explore", "move", "face", "say", "emote", "click", "use", "craft", "build", "roof", "equip", "take", "examine", "drop", "swap_hand", "intent", "wait",
            "blueprint", "build_next", "leather_next", "travel", "journey", "board", "disembark", "verb", "throw", "boil_water",
-           "topic", "close_window", "stance", "drive", "screen", "fetch")
+           "topic", "close_window", "stance", "drive", "screen", "fetch", "swim_out")
 DRIVE_CONTROLS = ("forward", "reverse", "turn_left", "turn_right", "gear_up", "gear_down", "climb", "descend")
 # Plan-only keys the autopilot uses itself; the game's action queue never sees them.
 PLAN_KEYS = ("soft", "blueprint", "at", "reach", "leather", "water")
@@ -106,7 +107,8 @@ MAX_WINDOW_TEXT = 400
 UNCONSCIOUS_POLL = 10  # seconds between checks while the character is out cold
 WAKE_RETRY = 120  # seconds between Wake Up attempts while she stays deeply asleep
 STALL_LIMIT = 600  # seconds a turn may take before the run dumps its stack and exits (the watcher restarts it)
-FOOD_WORDS = ("meat", "steak", "berr", "fruit", "apple", "fish", "bread", "mushroom", "egg", "potato", "carrot", "corn", "nut", "organ", "offal", "stew", "soup")
+FOOD_WORDS = ("meat", "steak", "berr", "fruit", "apple", "fish", "bread", "mushroom", "egg", "potato", "carrot", "corn", "nut", "organ", "offal", "stew", "soup",
+              "wild garlic", "nettle", "chanterelle", "morel", "acorn", "cattail root", "fiddlehead")
 FUEL_WORDS = ("plank", "log", "stick", "branch", "leaf", "leaves", "dung", "charcoal", "coal", "wood chips")
 FIRE_WORDS = ("campfire", "fireplace", "oven", "stove", "furnace")
 # Reflexes: predators are handled by the autopilot itself, without waiting 10-15 s for the model.
@@ -174,6 +176,7 @@ A skill walks next to its target first, ends the plan, and you see the result ne
 Only break_branch on a tree marked "(has branches)"; trees marked "(no branches)" give nothing.
 {"do": "go", "target": number} walks next to a thing, around obstacles. Prefer it to single moves.
 {"do": "flee", "target": number} runs away from a dangerous creature. {"do": "explore", "dir": north|south|east|west} walks several tiles to find new things.
+{"do": "swim_out"} takes you out of deep water to the nearest ground.
 Every skill needs a target from the lists. If what you need (a rock, a tree, water) is not listed, explore to find it.
 {"do": "take", "item": "name"} takes a carried or worn item (pocket, belt, bag) into your empty active hand; skills take the tool they need by themselves.
 Material you cannot stow (like leaf bundles) can stay on the ground where you work; pick it up again only to craft with it.
@@ -584,6 +587,8 @@ def attackers_of(observation):
 def danger(observation, previous=None):
     """A first-line warning when something is attacking the character, or ""."""
     me = observation.get("self", {})
+    if isinstance((observation.get("here") or {}).get("swimming"), dict):
+        return 'DANGER: you are swimming in deep water, you tire fast and then drown. {"do": "swim_out"} takes you to the nearest ground.'
     attackers = attackers_of(observation)
     hurt = previous is not None and isinstance(previous.get("health"), (int, float)) and isinstance(me.get("health"), (int, float)) and me["health"] <= previous["health"] - 5
     if not attackers and not hurt:
@@ -1770,10 +1775,15 @@ def _is_drinkable(row):
     return _is_water_name(name) and not row.get("salty") and "salt" not in name and "salt" not in kind and "sea" not in name
 
 
+def loose_rock(row):
+    """Whether row is a rock to search for flint or sharpen it on. A cliff or cave wall (a turf) holds none."""
+    return ("rock" in str(row.get("type", "")) or "rock" in str(row.get("name", "")).lower()) and not str(row.get("ref", "")).startswith("turf:")
+
+
 SKILL_TARGETS = {
     # skill: (check on the observation row, what to say when it does not fit)
-    "find_flint": (lambda row: "rock" in str(row.get("type", "")) or "rock" in str(row.get("name", "")).lower(), "a rock"),
-    "sharpen_flint": (lambda row: "rock" in str(row.get("type", "")) or "rock" in str(row.get("name", "")).lower(), "a rock"),
+    "find_flint": (loose_rock, "a rock"),
+    "sharpen_flint": (loose_rock, "a rock"),
     "break_branch": (lambda row: "branches" in row, "a tree"),
     "chop": (lambda row: "branches" in row, "a tree"),
     "pick_leaves": (lambda row: row.get("branch") == "leafy", "a leafy fallen branch"),
@@ -1794,6 +1804,9 @@ SKILL_TARGETS = {
     "unload_rack": (lambda row: "tanning rack" in str(row.get("name", "")).lower(), "a tanning rack"),
     "cut_logs": (lambda row: row.get("item") and "log" in str(row.get("name", "")).lower(), "wood logs on the ground"),
     "set_trap": (is_trap_ground, "outdoor grass, dirt, snow or sand"),
+    "forage": (lambda row: str(row.get("type", "")).startswith("/obj/structure/wild/forage") and row.get("ripe"),
+               "a wild food plant in season that is not picked bare"),
+    "attack": (lambda row: row.get("mob"), "a living thing (chop is for trees)"),
     "check_trap": (trap_ready, "one of your traps that has caught something or was sprung, or your weir with fish"),
     "fill_vessel": (lambda row: not row.get("item") and not row.get("mob") and _is_water_name(row.get("name")), "water"),
     "butcher": (lambda row: row.get("mob") and row.get("stat") == 2 and str(row.get("type", "")).startswith("/mob/living/simple_animal"), "a dead animal"),
@@ -1970,6 +1983,9 @@ def expand_skill(step, self_state, rows=None):
             steps.append({"do": "take", "item": stowed})  # out of a pocket, belt or bag
     if self_state.get("intent") != intent:
         steps.append({"do": "intent", "intent": intent})
+    if step["skill"] == "attack" and str((row or {}).get("type", "")).startswith("/mob/living/simple_animal"):
+        # Animals run: follow and strike until it falls (chase).
+        return [item for item in steps if item.get("do") != "go"] + [{"do": "strike", "target": step["target"]}], ""
     steps.extend({"do": "click", "target": step["target"]} for _ in range(clicks))
     return steps, ""
 
@@ -2220,7 +2236,7 @@ def step_to(client, character, ref, queue_since, limit=MAX_APPROACH, reach=1):
         if me.get("can_move") is False:
             return False, "you cannot move right now (hurt, stunned or held)", queue_since
         around = observation.get("surroundings", {})
-        stuck = {d for d, v in around.items() if v == "edge" or (isinstance(v, dict) and v.get("blocked"))}
+        stuck = {d for d, v in around.items() if v == "edge" or (isinstance(v, dict) and v.get("blocked"))} | deep_sides(observation)
         stuck |= blocked.get(here, set())
         try:
             seen = {(x - here[0], y - here[1]) for x, y in visited}
@@ -2242,9 +2258,83 @@ def step_to(client, character, ref, queue_since, limit=MAX_APPROACH, reach=1):
     return False, "still not there after walking", queue_since
 
 
+def deep_sides(observation):
+    """The directions that lead into deep water. surroundings has only the four straight ones, and a step to a corner
+    once carried her out into a lake."""
+    sides = (observation.get("here") or {}).get("deep_sides")
+    return set(sides) if isinstance(sides, list) else set()
+
+
+SWIM_STEPS = 30  # about as far as an untrained swimmer gets
+
+
+def swim_out(client, character, queue_since):
+    """Swim to the nearest ground. Returns (ok, detail, queue_since)."""
+    straight = "north"
+    for step in range(SWIM_STEPS):
+        reply = client.request("character_observe", {"character": character, "radius": 1, "queue_since": queue_since})
+        if not reply.get("ok"):
+            return False, "could not look around", queue_since
+        shore = (reply["result"].get("here") or {}).get("swimming")
+        if not isinstance(shore, dict):
+            return True, f"out of the deep water after {step} strokes", queue_since
+        if type(shore.get("dx")) is int and type(shore.get("dy")) is int:
+            straight = choose_step(shore["dx"], shore["dy"]) or straight
+        if not client.request("character_queue", {"character": character, "actions": [{"do": "move", "dir": straight}]}).get("ok"):
+            return False, "cannot swim", queue_since
+        results = wait_for_queue(client, character, queue_since, poll=0.2)
+        if results:
+            queue_since = max(r.get("id", 0) for r in results)
+    return False, "still in deep water", queue_since
+
+
+CHASE_ROUNDS = 14
+CHASE_HURT = 40  # health lost in one chase before she lets the animal go
+
+
+def chase(client, character, ref, queue_since):
+    """Follow an animal and strike it until it is dead or gone. Returns (ok, detail, queue_since)."""
+    struck, began = 0, None
+    for _ in range(CHASE_ROUNDS):
+        reply = client.request("character_observe", {"character": character, "radius": 7, "queue_since": queue_since})
+        if not reply.get("ok"):
+            return False, "could not look around", queue_since
+        observation = reply["result"]
+        me = observation.get("self", {})
+        health = _float(me.get("health"), 100)
+        began = health if began is None else began
+        row = target_rows(observation).get(ref)
+        name = (row or {}).get("name") or "animal"
+        if row is None:
+            return False, f"the animal got away after {struck} blows", queue_since
+        if row.get("stat") == 2:
+            return True, f"killed the {name}", queue_since
+        if began - health >= CHASE_HURT:
+            return False, f"hurt by the {name} (health {health:.0f}); let it go", queue_since
+        if not adjacent(row):
+            status, detail, queue_since = route(client, character, queue_since, {"do": "walk_to", "target": ref})
+            if status == "stopped":
+                return False, f"{detail}; the {name} is out of reach", queue_since
+            if status == "unsupported":
+                ok, detail, queue_since = step_to(client, character, ref, queue_since, limit=4)
+                if not ok and "still not there" not in detail:
+                    return False, detail, queue_since
+            continue
+        queued = client.request("character_queue", {"character": character, "actions": [{"do": "click", "target": ref}]})
+        if not queued.get("ok"):
+            return False, f"{queued.get('error')}", queue_since
+        results = wait_for_queue(client, character, queue_since, poll=0.2)
+        if results:
+            queue_since = max(r.get("id", 0) for r in results)
+        struck += 1
+    return True, f"struck {struck} times; it is still alive", queue_since
+
+
 def explore_route(client, character, queue_since, direction):
     """Explore: a routed walk about EXPLORE_TILES tiles in a direction, else tile steps. Returns (ok, detail, queue_since)."""
     look = client.request("character_observe", {"character": character, "radius": 1, "queue_since": queue_since})
+    if look.get("ok") and isinstance((look["result"].get("here") or {}).get("swimming"), dict):
+        return swim_out(client, character, queue_since)
     me = look.get("result", {}).get("self", {}) if look.get("ok") else {}
     x, y = me.get("x"), me.get("y")
     if isinstance(x, int) and isinstance(y, int) and direction in ROUTE_STEPS:
@@ -2279,7 +2369,7 @@ def walk(client, character, queue_since, direction=None, away_from=None, moves=6
             start = start or here
             visited.add(here)
         around = observation.get("surroundings", {})
-        stuck = {d for d, v in around.items() if v == "edge" or (isinstance(v, dict) and v.get("blocked"))} | blocked
+        stuck = {d for d, v in around.items() if v == "edge" or (isinstance(v, dict) and v.get("blocked"))} | deep_sides(observation) | blocked
         if away_from is not None:
             row = target_rows(observation).get(away_from)
             if not row:
@@ -2428,6 +2518,9 @@ def execute(client, character, steps, queue_since):
         if len(actions) == 1 and (action := actions[0]).get("do") == "screen" and action.get("act") == "study" and action.get("value") == "basic_tools":
             # The ordinary first chapter takes about a minute before reading modifiers.
             results = wait_for_queue(client, character, queue_since, limit=180.0, poll=1.5)
+        elif any(action.get("do") == "verb" and str(action.get("name", "")).lower() == "forage for" for action in actions):
+            # A ground search takes 20 to 45 seconds before a slow server stretches it.
+            results = wait_for_queue(client, character, queue_since, limit=120.0, poll=1.0)
         else:
             results = wait_for_queue(client, character, queue_since)
         if results:
@@ -2447,7 +2540,7 @@ def execute(client, character, steps, queue_since):
             if not ok:
                 return "; ".join(parts) + "; stopped there", queue_since
             continue
-        if step.get("do") not in ("go", "flee", "explore"):
+        if step.get("do") not in ("go", "flee", "explore", "strike", "swim_out"):
             if chunk and bool(step.get("soft")) != bool(chunk[-1].get("soft")):
                 queue_since = flush(queue_since)
                 if failed:
@@ -2459,6 +2552,10 @@ def execute(client, character, steps, queue_since):
             return "; ".join(parts) + "; stopped there", queue_since
         if step["do"] == "go":
             ok, detail, queue_since = approach(client, character, step["target"], queue_since, reach=step.get("reach", 1))
+        elif step["do"] == "strike":
+            ok, detail, queue_since = chase(client, character, step["target"], queue_since)
+        elif step["do"] == "swim_out":
+            ok, detail, queue_since = swim_out(client, character, queue_since)
         elif step["do"] == "flee":
             ok, detail, queue_since = walk(client, character, queue_since, away_from=step["target"])
         else:

@@ -490,6 +490,7 @@
 		var/mob/living/human/HB = M
 		HB.human_tile_slide_claim()
 	if (new_life)
+		C.awaiting_driver = TRUE // the watcher plays a new life at once
 		agent_begin_life(A, M)
 	var/turf/at = get_turf(M)
 	audit(A, "character_spawn", "[M] ([agent_ref(M)], [M.type][job_title ? ", [job_title]" : ""]) at [at.x],[at.y],[at.z]")
@@ -751,6 +752,9 @@
 				var/obj/structure/branch/B = AM
 				// A fallen branch is not an item: grab intent takes its leaves, harm intent strips a cleared one into a stick.
 				row["branch"] = B.leaves ? "leafy" : (B.branched ? "cleared" : "bare")
+			if (istype(AM, /obj/structure/wild/forage))
+				var/obj/structure/wild/forage/plant = AM
+				row["ripe"] = (plant.portions > 0 && !plant.forage_dormant()) ? TRUE : FALSE
 			if (istype(AM, /obj/structure/wild) && !istype(AM, /obj/structure/wild/rock))
 				var/obj/structure/wild/W = AM
 				// Trees and plants say whether harm intent can break a branch off them right now.
@@ -862,6 +866,16 @@
 				side["flood"] = flood_band_name(side_flood)
 				side["flood_band"] = side_flood
 			surroundings[dir2text(d)] = side
+	// Deep water beside the character, corners included, and the way out of it for one who swims.
+	var/list/deep_sides = list()
+	var/list/shore = null
+	if (here && !steering && !lifejacket)
+		for (var/d in alldirs)
+			if (agent_deep_water(get_step(here, d)))
+				deep_sides += dir2text(d)
+		if (agent_deep_water(here) && !M.buckled)
+			var/turf/land = agent_nearest_shore(here)
+			shore = list("dx" = land ? land.x - here.x : null, "dy" = land ? land.y - here.y : null)
 	// The nearest tile of each kind of terrain, so water and the like can be clicked.
 	var/list/terrain = list()
 	if (here)
@@ -910,6 +924,13 @@
 		if (HA && HA.location == AREA_INSIDE)
 			here_row["cave_supported"] = U.mine_supported() ? TRUE : FALSE
 	if (here_row)
+		// What the foraging panel tells a player: food can be found in this ground now.
+		if (map?.foraging_active() && foraging_site(here) && foraging_offers(here, FORAGE_FOOD) && foraging_available(here))
+			here_row["forage"] = TRUE
+		if (deep_sides.len)
+			here_row["deep_sides"] = deep_sides
+		if (shore)
+			here_row["swimming"] = shore // dx, dy to the nearest ground that holds a walker, null when none is near
 		var/here_flood = flood_band_at(here)
 		if (here_flood != FLOOD_BAND_NONE)
 			here_row["flood"] = flood_band_name(here_flood)

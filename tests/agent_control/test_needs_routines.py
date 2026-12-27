@@ -302,6 +302,16 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(next_step(scripts.hunt, holding("flint hatchet"), [dead]), [{"do": "butcher", "target": "[0xdeer]"}])  # binding it used the flint up
         self.assertEqual(next_step(scripts.hunt, holding("raw meat")), scripts.DONE)
 
+    def test_hunger_gathers_wild_food_first(self):
+        garlic = {"ref": "[0xga]", "name": "wild garlic", "type": "/obj/structure/wild/forage/wild_garlic", "dx": 2, "dy": 0, "ripe": True}
+        armed = holding("sharpened stick", "sharpened flint")
+        self.assertEqual(next_step(scripts.hunt, armed, [DEER, garlic]), [{"do": "forage", "target": "[0xga]"}])
+        self.assertEqual(next_step(scripts.hunt, armed, [DEER, dict(garlic, ripe=False)]), [{"do": "attack", "target": "[0xdeer]"}])
+        ground = observe(armed)
+        ground["here"] = {"type": "/turf/floor/grass", "forage": True}
+        self.assertEqual(scripts.hunt(situation(ground)[0]), [{"do": "verb", "name": "Forage For", "text": "food"}])
+        self.assertEqual(next_step(scripts.hunt, holding("wild garlic")), scripts.DONE)
+
     def test_water_fetches_what_boiling_lacks(self):
         unclean = [RIVER]
         thirsty = lambda *names, items=None: dict(holding(*names, items=items), water=140)

@@ -396,7 +396,7 @@
 // Seams for the native probe; production keeps the real client and do_after.
 /// Returns TRUE when this human has a connected client.
 /mob/living/human/proc/foraging_connected()
-	return window_viewer(src)
+	return window_viewer(src) || agent_character_for(src) ? TRUE : FALSE
 
 /// Waits delay while the human keeps still, returning whether the search was not interrupted.
 /mob/living/human/proc/foraging_wait(delay, turf/T)

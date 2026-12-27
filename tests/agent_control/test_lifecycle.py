@@ -215,6 +215,70 @@ class JourneyTests(unittest.TestCase):
         self.assertIsNone(routines.parse_order({"do": "journey"}))
 
 
+class WaterAndHuntTests(unittest.TestCase):
+    DEER = {"ref": "[0x5]", "name": "deer", "type": "/mob/living/simple_animal/deer", "mob": True, "stat": 0, "dx": 1, "dy": 0}
+
+    def game(self, looks):
+        """A client that shows one observation after another and records what was queued."""
+        looks, queued = iter(looks), []
+
+        class Client:
+            def request(self, action, args=None):
+                if action == "character_queue":
+                    queued.extend(args["actions"])
+                    return {"ok": True}
+                return {"ok": True, "result": next(looks)}
+
+        self.addCleanup(setattr, autopilot, "wait_for_queue", autopilot.wait_for_queue)
+        autopilot.wait_for_queue = lambda *a, **k: []
+        return Client(), queued
+
+    def test_a_corner_step_never_leads_into_deep_water(self):
+        # North is a lake: the straight step is blocked, and the corners beside it are water too.
+        look = {"self": {"x": 5, "y": 5, "can_move": True}, "here": {"deep_sides": ["north", "northeast", "northwest"]},
+                "surroundings": {"north": {"blocked": True, "deep_water": True}, "south": {}, "east": {}, "west": {}}}
+        client, queued = self.game([look] * 20)
+        autopilot.walk(client, "[0x1]", 0, direction="north")
+        self.assertTrue(queued)
+        self.assertFalse({"north", "northeast", "northwest"} & {item["dir"] for item in queued})
+
+    def test_swimming_is_a_danger_that_comes_before_every_need(self):
+        observation = {"self": {"ref": "[0x1]", "x": 5, "y": 5, "nutrition": 10}, "here": {"swimming": {"dx": -4, "dy": 1}}, "nearby": [], "terrain": []}
+        self.assertIn("deep water", autopilot.danger(observation))
+        sit = routines.Situation(observation, ["[0x1]"], types.SimpleNamespace(target_rows=autopilot.target_rows))
+        self.assertEqual(sit.levels["safety"], 0)
+        self.assertEqual(routines.plan_swim_out(sit), [{"do": "swim_out"}])
+
+    def test_she_swims_to_the_nearest_ground(self):
+        client, queued = self.game([{"here": {"swimming": {"dx": -2, "dy": 0}}}, {"here": {"swimming": {"dx": -1, "dy": 0}}}, {"here": {}}])
+        ok, detail, _since = autopilot.swim_out(client, "[0x1]", 0)
+        self.assertTrue(ok, detail)
+        self.assertEqual([item["dir"] for item in queued], ["west", "west"])
+
+    def test_only_living_things_are_attacked(self):
+        tree = {"ref": "[0x7]", "name": "tree", "branches": 3, "dx": 1, "dy": 0}
+        me = {"ref": "[0x1]", "active_hand": "right", "intent": "help"}
+        steps, problem = autopilot.expand_plan([{"skill": "attack", "target": "[0x7]"}], me, {"[0x7]": tree})
+        self.assertEqual(steps, [])
+        self.assertIn("a living thing", problem)
+        steps, problem = autopilot.expand_plan([{"skill": "attack", "target": "[0x5]"}], me, {"[0x5]": self.DEER})
+        self.assertEqual(steps[-1], {"do": "strike", "target": "[0x5]"})
+
+    def test_an_animal_is_struck_until_it_falls(self):
+        near = {"self": {"health": 100}, "nearby": [self.DEER]}
+        client, queued = self.game([near, near, {"self": {"health": 90}, "nearby": [dict(self.DEER, stat=2)]}])
+        ok, detail, _since = autopilot.chase(client, "[0x1]", "[0x5]", 0)
+        self.assertTrue(ok)
+        self.assertIn("killed the deer", detail)
+        self.assertEqual(queued, [{"do": "click", "target": "[0x5]"}] * 2)
+
+    def test_a_losing_fight_is_left(self):
+        client, _queued = self.game([{"self": {"health": 100}, "nearby": [self.DEER]}, {"self": {"health": 55}, "nearby": [self.DEER]}])
+        ok, detail, _since = autopilot.chase(client, "[0x1]", "[0x5]", 0)
+        self.assertFalse(ok)
+        self.assertIn("let it go", detail)
+
+
 class GameSourceTests(unittest.TestCase):
     def test_the_game_side_is_wired(self):
         read = lambda path: (ROOT / path).read_text(encoding="utf-8")  # noqa: E731

@@ -88,6 +88,8 @@ class Situation:
         self.levels = needs.read(self.me, social_age, threatened)
         # Floodwater where she stands (the observation's here.flood_band, 1 ankle to 4 over her head) is a danger too.
         band = flood_band(observation.get("here"))
+        if isinstance((observation.get("here") or {}).get("swimming"), dict):
+            band = 4  # out of her depth in a lake, a river or the sea
         if band >= FLOOD_LEAVE and "safety" in self.levels:
             self.levels["safety"] = min(self.levels["safety"], FLOOD_SAFETY.get(band, 0.0))
 
@@ -115,6 +117,10 @@ def flood_band(row):
         return int((row or {}).get("flood_band") or 0)
     except (TypeError, ValueError, AttributeError):
         return 0
+
+
+def plan_swim_out(sit):
+    return [{"do": "swim_out"}] if isinstance((sit.observation.get("here") or {}).get("swimming"), dict) else None
 
 
 def plan_leave_flood(sit):
@@ -351,6 +357,7 @@ def plan_home_firewood(sit):
 
 
 NEED_ROUTINES = (
+    ("swim out", "safety", 100, plan_swim_out),
     ("leave flood", "safety", 95, plan_leave_flood),
     ("cure", "health", 90, plan_cure),
     ("treat", "health", 60, plan_treat),
