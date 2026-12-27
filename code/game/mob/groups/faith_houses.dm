@@ -189,7 +189,7 @@
 	for (var/turf/T in range(FAITH_HOUSE_OPEN_CLEAN_RANGE, start))
 		if (province_ring_wall(T))
 			return FALSE
-		for (var/obj/O in T)
+		for (var/obj/O in T) // any storey
 			if (istype(O, /obj/machinery))
 				return FALSE
 	return TRUE
@@ -892,7 +892,7 @@
 	if (!faith_change(religion, /proc/faith_cornerstone_set, land, null))
 		return FALSE
 	if (ST)
-		for (var/obj/structure/sanctuary_cornerstone/S in ST)
+		for (var/obj/structure/sanctuary_cornerstone/S in ST) // any storey
 			if (S.religion == religion && S.founder_ckey == by)
 				S.escrow_points = 0
 	for (var/mob/living/human/H in human_mob_list)
