@@ -91,16 +91,16 @@ class ContextMfdSources(unittest.TestCase):
         self.assertLess(pick.index('mfd_context_source(viewer)'), pick.index('room.mfd_usable(viewer)'))
 
     def test_room_orders_stay_in_the_room(self):
-        fixture = body(ROOM, '/obj/context_room_survey/proc/fixture(')
+        fixture = body(ROOM, '/datum/context_room_survey/proc/fixture(')
         self.assertIn('tile_set[get_turf(O)]', fixture)
-        order = body(ROOM, '/obj/context_room_survey/mfd_order(')
+        order = body(ROOM, '/datum/context_room_survey/mfd_order(')
         for name in ('exit', 'walk', 'look', 'detail', 'around', 'plan'):
             self.assertIn('if ("%s")' % name, order)
         self.assertIn('room_description_walk_exit(owner, value)', order)
         self.assertIn('owner.examinate(O)', order)
 
     def test_room_reads_only_what_a_visitor_sees(self):
-        self.assertIn('room_description_can_look(owner)', body(ROOM, '/obj/context_room_survey/proc/room('))
+        self.assertIn('room_description_can_look(owner)', body(ROOM, '/datum/context_room_survey/proc/room('))
         fixture = body(ROOM, '/proc/context_room_fixture(')
         self.assertIn('O.invisibility', fixture)
         self.assertIn('room_storey_holds(O, s)', fixture)
@@ -159,21 +159,21 @@ class ContextMfdSources(unittest.TestCase):
         self.assertIn('room_fixture_context_work(owner)', ROOM_PROBE)
 
     def test_knowledge_needs_gear(self):
-        marks = body(TRAVEL, '/obj/context_travel_survey/proc/known_marks(')
+        marks = body(TRAVEL, '/datum/context_travel_survey/proc/known_marks(')
         self.assertIn('has_radio()', marks)
         self.assertIn('M.owner == owner', marks)
-        self.assertIn('known_marks(radio)', body(TRAVEL, '/obj/context_travel_survey/proc/marks('))
+        self.assertIn('known_marks(radio)', body(TRAVEL, '/datum/context_travel_survey/proc/marks('))
         self.assertNotIn('field_marks_for(owner)))', TRAVEL)
-        sky = body(TRAVEL, '/obj/context_travel_survey/proc/sky(')
+        sky = body(TRAVEL, '/datum/context_travel_survey/proc/sky(')
         self.assertIn('has_thermometer()', sky)
         self.assertIn('"temp" = thermometer ? celsius : null', sky)
         for proc in ('marks(', 'route(', 'edges(', 'finds(', 'places('):
-            self.assertIn('measured(', body(TRAVEL, '/obj/context_travel_survey/proc/' + proc))
+            self.assertIn('measured(', body(TRAVEL, '/datum/context_travel_survey/proc/' + proc))
 
     def test_travel_hoists_get_contents_to_one_scan_per_reading(self):
-        gear = body(TRAVEL, '/obj/context_travel_survey/proc/gear_flags(')
+        gear = body(TRAVEL, '/datum/context_travel_survey/proc/gear_flags(')
         self.assertEqual(gear.count('owner.get_contents()'), 1)
-        reading = body(TRAVEL, '/obj/context_travel_survey/mfd_reading(')
+        reading = body(TRAVEL, '/datum/context_travel_survey/mfd_reading(')
         self.assertIn('var/list/gear = gear_flags()', reading)
         for helper in ('has_compass()', 'has_radio()', 'has_thermometer()'):
             self.assertNotIn(helper, reading)

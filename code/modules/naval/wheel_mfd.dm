@@ -60,10 +60,10 @@
 		if (!S.steer_on())
 			return "That order is not to hand at the wheel."
 		var/list/names = channel_names(S.channels())
-		var/target = sea_mfd_channel_match(names, value)
-		var/pressed = target ? names.Find(target) : 0
-		if (!pressed || (S.passage && S.passage.channel == target))
-			return "That order is not to hand at the wheel."
+		var/target = sea_mfd_provider_channel_order(src, H, value, names, S.passage ? S.passage.channel : null, "That order is not to hand at the wheel.")
+		if (target == "That order is not to hand at the wheel.")
+			return target
+		var/pressed = names.Find(target)
 		wheel_order(H, list("take_channel" = "[pressed]"))
 		return null
 	if (order != "control" || (page != "HELM" && page != "CHART"))
