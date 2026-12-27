@@ -572,8 +572,11 @@
 	if (!syllables || !syllables.len)
 		return stars(input)
 
-	// If the input is cached already, move it to the end of the cache and return it
-	if ((input in scramble_cache) && !hearer)
+	var/mob/living/human/H = ishuman(hearer) ? hearer : null
+	var/has_partial = H && difficulty > 0 && H.partial_languages[name] > 0
+
+	// Reuse the cache for zero-proficiency listeners (and null hearers); partial listeners vary per hearer.
+	if (!has_partial && (input in scramble_cache))
 		var/n = scramble_cache[input]
 		scramble_cache -= input
 		scramble_cache[input] = n
@@ -582,9 +585,6 @@
 	var/scrambled_text = ""
 	var/list/original_words = splittext(input, " ")
 
-	var/mob/living/human/H = hearer
-	if (!ishuman(H))
-		return
 	var/capitalize = TRUE
 	var/capitalize_next = TRUE
 	if (original_words.len)
@@ -602,11 +602,11 @@
 			// Check if the word is in all caps
 			var/allcaps = (next == uppertext(next))
 			capitalize_next = FALSE
-			if (findtext(next, "...", length(next)-3))
+			if (length(next) >= 3 && findtext(next, "...", max(1, length(next) - 2)))
 				// It's an ellipsis ...
 				ending = "..."
 			// Partial language skill / language difficulty * 100
-			if (prob(H.partial_languages[name] / difficulty * 100))
+			if (has_partial && prob(H.partial_languages[name] / difficulty * 100))
 				// Make the word appear slightly weird: "hello" = "hsllo"
 				next = replacetext(next, pick(alphabet_lowercase), pick(alphabet_lowercase))
 			else
@@ -642,10 +642,11 @@
 	// Clean up whitespace
 	scrambled_text = trim(scrambled_text)
 
-	// Add it to cache, cutting old entries if the list is too long
-	scramble_cache[input] = scrambled_text
-	if (scramble_cache.len > SCRAMBLE_CACHE_LEN)
-		scramble_cache.Cut(1, scramble_cache.len-SCRAMBLE_CACHE_LEN+1)
+	// Add zero-proficiency scrambles to cache, cutting old entries if the list is too long
+	if (!has_partial)
+		scramble_cache[input] = scrambled_text
+		if (scramble_cache.len > SCRAMBLE_CACHE_LEN)
+			scramble_cache.Cut(1, scramble_cache.len-SCRAMBLE_CACHE_LEN+1)
 
 	return scrambled_text
 

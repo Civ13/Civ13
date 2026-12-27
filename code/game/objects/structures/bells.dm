@@ -7,10 +7,11 @@ obj/structure/bell_stand
 	density = TRUE
 	not_movable = FALSE
 	not_disassemblable = FALSE
-	var/cooldown_bell_stand = FALSE
+	var/tmp/cooldown_bell_stand = FALSE
 
 /obj/structure/bell_stand/after_load()
 	..()
+	cooldown_bell_stand = FALSE
 	// The timer and sound belong to the previous process, not this bell.
 	if (icon_state == "bell_stand_ringing")
 		icon_state = initial(icon_state)
@@ -38,11 +39,15 @@ obj/structure/bell_stand
 		cooldown_bell_stand = TRUE
 		icon_state = "bell_stand_ringing"
 		world << sound('sound/effects/church_bells.ogg', repeat = TRUE, wait = TRUE, channel = 777)
+		for (var/mob/M in agent_characters)
+			discord_play_session(M)?.hear_loop(777, "sound/effects/church_bells.ogg", 100)
 		H.limb_music_strike("rope")
 		visible_message("<span class='warning'>[H] rings the church bell!</span>")
-		to_chat(world, "<font size = 5>\icon[getFlatIcon(src)] <span class='warning'>The church bell is ringing.</span></font>")
+		to_chat(world, "<font size = 5>\icon[src] <span class='warning'>The church bell is ringing.</span></font>")
 		spawn(16 SECONDS)
 			world << sound(null, channel = 777)
+			for (var/mob/M in agent_characters)
+				discord_play_session(M)?.hear_loop(777, null, 0)
 			icon_state = "bell_stand"
 			cooldown_bell_stand = FALSE
 	else

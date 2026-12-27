@@ -253,6 +253,10 @@
 /obj/proc/hides_under_flooring()
 	return level == TRUE
 
+/// Set TRUE on objects that override hear_talk() so speech skips non-listening objects.
+/obj/var/hears_speech = FALSE
+/obj/structure/telecom/station/hears_speech = TRUE
+
 /// Called when M says text nearby. Does nothing by default.
 /obj/proc/hear_talk(mob/M as mob, text, verb, datum/language/speaking)
 	//if (talking_atom)

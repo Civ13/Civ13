@@ -126,7 +126,7 @@
 
 /datum/shard_group/proc/open_player_link(client/C, url, id = null)
 	if(!C || !url) return FALSE
-	C << link(launcher_presence_link(C, url, id))
+	C << link(civ13_voice_link(C, launcher_presence_link(C, url, id)))
 	return TRUE
 
 // Resolve the route before an event return changes the character waiting at home.
@@ -210,6 +210,45 @@
 		return FALSE
 	return "byond://[relay][slot_check]"
 
+// Sends a client to an active companion game (such as Fortress Mode) through the group's routing relay.
+/datum/shard_group/proc/send_player_companion(client/C, id)
+	if(!C || !islist(companions))
+		return FALSE
+	var/key = lowertext("[id]")
+	var/list/comp = companions[key]
+	if(!islist(comp) || !isnum(comp["port"]) || !istext(comp["address"]))
+		return FALSE
+	var/name = comp["name"] || key
+	var/port = comp["port"]
+	if(!relay_on())
+		return open_player_link(C, "byond://[comp["address"]]", key)
+	if(kind == "GATEWAY" && gate == region && (!C.address || region_relay_ip_loopback(C.address)) && !C.local_connection() && gate_address())
+		to_chat(C, SPAN_NOTICE("Reconnecting you through the front door..."))
+		return open_player_link(C, "byond://[gate_address()]?mode=[url_encode(key)]", gate)
+	if(C.local_connection())
+		return open_player_link(C, "byond://127.0.0.1:[port]", key)
+	var/public = C.public_address()
+	if(!public)
+		to_chat(C, SPAN_WARNING("The way to [html_encode(name)] cannot be found from here. Reconnect through [html_encode(gate_address())] and try again."))
+		return FALSE
+	public = region_relay_route_ip(public, world.internet_address)
+	var/route = "route=1&ip=[url_encode(public)]&ckey=[url_encode(C.ckey)]&port=[port]"
+	var/list/reply = ask_relay(route)
+	if(reply && !reply["ok"] && C)
+		var/list/taught = ask_relay("add_port=1&port=[port]")
+		if(taught && taught["ok"] && C)
+			log_game("Region relay: the relay did not know companion [key]'s port [port]; added it.")
+			reply = ask_relay(route)
+	if(!reply || !reply["ok"])
+		if(!C)
+			return FALSE
+		log_game("Region relay: could not route [C.ckey] to companion [key] (port [port]).")
+		to_chat(C, SPAN_WARNING("The way to [html_encode(name)] is closed right now. Try again in a minute or ask an admin."))
+		return FALSE
+	if(!C)
+		return FALSE
+	return open_player_link(C, "byond://[relay]", key)
+
 // send_player without waking, without holding up the caller (a departure or reset).
 /datum/shard_group/proc/send_player_soon(client/C, id)
 	set waitfor = FALSE
@@ -253,6 +292,9 @@
 			gateway_character_lobby = options["character_lobby"] == "1"
 			gateway_public_overview = options["world_overview"] == "1" && region_gateway_overview_allowed(src)
 			gateway_stop_in_room = options["gateway_room"] == "1"
+			var/req_mode = options["mode"]
+			if(istext(req_mode) && length(req_mode) && length(req_mode) <= 32)
+				gateway_companion_mode = lowertext(req_mode)
 		else if("character_expected_slot" in options)
 			var/expected = options["character_expected_slot"]
 			gateway_expected_slot = (expected in list("1", "2", "3", "4")) ? text2num(expected) : -1
@@ -285,6 +327,12 @@
 		var/mob/new_player/room_lobby = mob
 		if(usr == mob && istype(room_lobby))
 			region_gateway_room_act(room_lobby, href_list["gateway_room"])
+		return
+	if(href_list["gateway_companion"])
+		var/mob/new_player/comp_lobby = mob
+		if(usr == mob && istype(comp_lobby) && region_gateway_here() && next_region_go <= world.time)
+			next_region_go = world.time + 50
+			region_gateway_send_companion(comp_lobby, href_list["gateway_companion"])
 		return
 	if(href_list["gateway_character_slot"])
 		var/mob/new_player/lobby = mob
