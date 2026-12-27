@@ -4842,6 +4842,31 @@ SUITES = {
             'core/core_assembly.dme',
         ),
     },
+    'npc_society_phase2': {
+        'files': ('tests/npc_society_phase2/test_phase2.py',),
+        'paths': (
+            'tests/npc_society_phase2/',
+            'code/__defines/npc_society.dm',
+            'code/modules/npc_lod/npc_society.dm',
+            'code/modules/1713/polar_analogue.dm',
+            'code/modules/1713/quarry_blasting.dm',
+        ),
+        'shared_paths': (
+            'civ13.dme',
+            'code/game/mob/living/carbon/carbon.dm',
+            'code/game/objects/map_metadata/nomads/nomads.dm',
+            'code/modules/nomad_raids/nomad_reputation.dm',
+            'code/modules/nomad_raids/nomad_trade.dm',
+            'code/modules/persistence/transfer_trade_post.dm',
+            'code/modules/multiz/storey_rock.dm',
+            'code/modules/1713/silk.dm',
+            'code/modules/1713/wood_ash_compost.dm',
+            'code/modules/provinces/province_rich.dm',
+            'code/modules/provinces/continent_resources.dm',
+            'code/modules/1713/offshore_rig.dm',
+            'code/modules/research_tree/team_research.dm',
+        ),
+    },
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

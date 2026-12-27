@@ -31,7 +31,7 @@
 /proc/silk_lands()
 	var/static/list/lands
 	if(!lands)
-		lands = list(MAP_NOMADS_EARTH_ASIA)
+		lands = list(MAP_NOMADS_EARTH_ASIA, MAP_NOMADS_ASIA)
 	return lands
 
 // TRUE when broadleaf trees here are mulberries.

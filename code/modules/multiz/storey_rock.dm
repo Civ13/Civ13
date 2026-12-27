@@ -634,6 +634,18 @@ var/global/list/rock_faces_loaded = null
 	else
 		rock_storey_drop(T, storey, (bed && bed[3]) || /obj/item/stack/material/stone, rand(ROCK_BARREN_STONE_MIN, ROCK_BARREN_STONE_MAX))
 		to_chat(H, SPAN_NOTICE("You break the [bed ? bed[1] : "rock"] out into usable [bed && bed[3] ? bed[1] : "stone"]."))
+	// Port all 6 surface-mining side-rolls into deep rock faces (depth-scaled).
+	var/depth_here = rock_storey_depth(storey)
+	T.mining_flint_nodules(H, get_area(T))
+	if (depth_here >= 1 && (!map || !map.persistence || map.ordinal_age >= 2))
+		T.mining_cinnabar(H)
+	if (depth_here >= 2)
+		T.mining_lode(H)
+		if (depth_here >= 3 && prob(50))
+			T.mining_gem_pocket(H)
+		T.mining_gem_pocket(H)
+		T.mining_alloy_ores(H)
+		T.mining_feedstock_ores(H)
 	return TRUE
 
 //////// Steps down into the rock ////////

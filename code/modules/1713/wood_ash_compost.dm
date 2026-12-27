@@ -216,4 +216,7 @@
 	// Match the existing saltpeter ore extraction's legacy chemistry IDs.
 	add_reagent("potassium", paid / 10)
 	add_reagent("nitrogen", paid / 10)
+	var/turf/T = my_atom ? get_turf(my_atom) : null
+	if (T && paid >= 10)
+		new /obj/item/stack/ore/saltpeter(T, max(1, round(paid / 10)))
 	return TRUE

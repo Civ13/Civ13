@@ -110,6 +110,10 @@
 		var/worth = nomad_raid_worth(I)
 		if (!worth)
 			continue
+		if (npc_item_is_stolen(I))
+			payment_ignore[I] = I.loc
+			cue("Those goods carry a stolen caravan mark. Keep them away from my stall.")
+			continue
 		var/who = payer_of(I)
 		if (who && nomad_rep_score(who) <= NOMAD_REP_WANTED)
 			payment_ignore[I] = I.loc

@@ -61,6 +61,8 @@
 	not_disassemblable = TRUE
 	should_save = TRUE
 	var/petroleum_remaining = 0
+	var/max_reserve = 0
+	var/last_drawn_at = 0
 
 /obj/structure/offshore_field_reserve/craft_cargo()
 	return FALSE // A hull crossing this tile must leave the geology behind.
@@ -77,13 +79,20 @@
 	if (!A)
 		return null
 	var/obj/structure/offshore_field_reserve/F = locate() in A // any storey: a hidden record, not something standing on a storey
-	if (F || !create || persistence_admission_blocked())
+	if (F)
+		if (F.max_reserve > 0 && F.petroleum_remaining < F.max_reserve && F.last_drawn_at && (world.realtime - F.last_drawn_at >= NPC_OFFSHORE_RECOVERY_DS))
+			F.petroleum_remaining = min(F.max_reserve, F.petroleum_remaining + round(F.max_reserve * 0.25))
+			F.last_drawn_at = world.realtime
 		return F
+	if (!create || persistence_admission_blocked())
+		return null
 	var/richness = offshore_oil_richness(T)
 	if (!richness)
 		return null
 	F = new(A)
 	F.petroleum_remaining = richness * OFFSHORE_RESERVE_PER_RICHNESS
+	F.max_reserve = F.petroleum_remaining
+	F.last_drawn_at = world.realtime
 	return F
 
 /// Returns TRUE when T lies over the continental shelf, where offshore rigs can be built.

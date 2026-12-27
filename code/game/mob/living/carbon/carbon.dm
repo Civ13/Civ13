@@ -11,6 +11,7 @@
 	..()
 	voice_pitch = rand(70,140)
 	initialize_recipe_knowledge()
+	ensure_scholar_life_id()
 
 /mob/living/human/Life()
 	..()

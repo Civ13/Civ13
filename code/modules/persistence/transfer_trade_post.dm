@@ -25,7 +25,24 @@ var/global/list/transfer_trade_goods = transfer_trade_goods_table()
 	"iron" = /obj/item/stack/material/iron,
 	"steel" = /obj/item/stack/material/steel,
 	"silver" = /obj/item/stack/material/silver,
-	"gold" = /obj/item/stack/material/gold)
+	"gold" = /obj/item/stack/material/gold,
+	"silk" = /obj/item/stack/material/silk,
+	"rubber" = /obj/item/stack/material/rubber,
+	"aluminium" = /obj/item/stack/material/aluminium,
+	"electronics" = /obj/item/stack/material/electronics,
+	"bauxite" = /obj/item/stack/ore/bauxite,
+	"uranium" = /obj/item/stack/ore/uranium,
+	"gems" = /obj/item/stack/ore/gem,
+	"nickel" = /obj/item/stack/ore/nickel,
+	"cobalt" = /obj/item/stack/ore/cobalt,
+	"chromite" = /obj/item/stack/ore/chromite,
+	"borax" = /obj/item/stack/ore/feedstock/borax,
+	"rutile" = /obj/item/stack/ore/feedstock/rutile,
+	"wolframite" = /obj/item/stack/ore/feedstock/wolframite,
+	"spodumene" = /obj/item/stack/ore/feedstock/spodumene,
+	"fluorite" = /obj/item/stack/ore/feedstock/fluorite,
+	"monazite" = /obj/item/stack/ore/feedstock/monazite,
+	"beryl" = /obj/item/stack/ore/feedstock/beryl)
 
 var/global/list/transfer_trade_posts = list()
 
@@ -101,6 +118,19 @@ var/global/list/transfer_trade_posts = list()
 
 /obj/structure/transfer_trade_post/New()
 	..()
+	transfer_trade_posts |= src
+
+/obj/item/weapon/paper/trade_waybill
+	name = "trade post waybill"
+	desc = "A stamped shipping claim stub redeeming goods held at a trade post."
+	var/claim_owner = ""
+	var/claim_kind = ""
+	var/claim_amount = 0
+
+/obj/structure/transfer_trade_post/after_load()
+	. = ..()
+	if (!islist(holdings))
+		holdings = list()
 	transfer_trade_posts |= src
 
 /obj/structure/transfer_trade_post/Destroy()
