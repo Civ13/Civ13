@@ -15,7 +15,7 @@
 // - Water and lava that meet harden the lava and boil the water away.
 //
 // The liquids process (code/processes/liquids.dm) moves only what is stirred.
-// What has come to rest is looked at again every LIQUID_ROUND turns, so a wall
+// What has come to rest is looked at again every 10 seconds, so a wall
 // taken down or a door opened needs no hook of its own.
 //
 // Wading, choking, drowned crops and doused fires ask flood_depth_at() and
