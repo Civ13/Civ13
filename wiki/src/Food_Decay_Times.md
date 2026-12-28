@@ -1703,6 +1703,13 @@ product rules.
 <td>-</td>
 <td></td>
 </tr>
+<tr>
+<td><img src="images/ham_leg.png"></td>
+<td><b>Raw ham</b><br>*<i>salt it before it rots: salted ham, dried ham and cured ham slices keep forever</i></td>
+<td>15</td>
+<td>8</td>
+<td><img src="images/food/rotten_ham.png"></td>
+</tr>
 </table>
 
 ## Seafood

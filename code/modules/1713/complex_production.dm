@@ -50,7 +50,10 @@
                  ///PIGLEGS///
 /////////////////////////////////////////////////
 
+// A ham is food by its parent, so it ages, rots and keeps in the cold like other
+// raw meat (food.dm); its path stays as it was for saved worlds.
 /obj/item/weapon/pigleg
+	parent_type = /obj/item/weapon/reagent_containers/food
 	name = "raw ham"
 	desc = "A raw, bloody pork leg."
 	icon = 'icons/obj/complex_foods.dmi'
@@ -60,6 +63,11 @@
 	throw_range = 2
 	w_class = ITEM_SIZE_LARGE
 	flammable = TRUE
+	secondary_action = FALSE
+	raw = TRUE
+	decay = 15*600
+	rots = TRUE
+	rotten_icon_state = "rotten_ham"
 	var/bloody = TRUE
 	var/ready = FALSE
 	var/salted = FALSE
@@ -77,17 +85,30 @@
 	desc = "A salted, but not dried, pork leg."
 	icon_state = "salted_ham"
 	salted = TRUE
+	decay = 0 // salt keeps it
+	rots = FALSE
 
 /obj/item/weapon/pigleg/salted/dried
 	name = "dried ham"
 	desc = "A dried, ready-to-eat ham. Delicious!"
 	icon_state = "dried_ham"
+	raw = FALSE
 	ready = TRUE
 
 /obj/item/weapon/pigleg/salted/dried/packaged
 	name = "packaged ham"
 	desc = "A dried, ready-to-eat ham, wrapped in a protective case. Delicious!"
 	icon_state = "labeled_ham"
+
+/obj/item/weapon/pigleg/examine(mob/user, distance = -1)
+	. = ..(user, distance)
+	if (decay > 0 && food_frozen()) // food_temperature.dm
+		to_chat(user, SPAN_NOTICE("It is frozen hard."))
+	if (rotten && isturf(loc))
+		to_chat(user, SPAN_WARNING("Flies buzz around it."))
+
+/obj/item/weapon/pigleg/smell_description()
+	return rotten ? "rotting meat" : (ready ? "cured pork" : "pork")
 
 /obj/item/weapon/pigleg/attackby(var/obj/item/W as obj, var/mob/living/human/user as mob)
 	if (slices<=0)
@@ -99,9 +120,14 @@
 		if (slices<=0)
 			qdel(src)
 		return
-	else if (is_tool(W, TOOL_HAMMER) && bloody)
+	else if (is_tool(W, TOOL_HAMMER) && bloody && !rotten)
 		to_chat(user, SPAN_NOTICE("You start beating the ham with the hammer..."))
 		if (do_after(user, 100, src))
+			if (QDELETED(src))
+				return
+			if (rotten)
+				to_chat(user, SPAN_WARNING("The ham has spoiled."))
+				return
 			to_chat(user, SPAN_NOTICE("You finish beating the ham with the hammer, removing the blood."))
 			bloody = FALSE
 			name = "bloodless raw ham"
@@ -137,6 +163,7 @@
 	trash = null
 	filling_color = null
 	nutriment_desc = list("cured meat" = 4)
+	decay = 0 // cured meat keeps
 	satisfaction = 10
 	nutriment_amt = 2
 	non_vegetarian = TRUE
@@ -145,9 +172,33 @@
 		reagents.add_reagent("protein", 4)
 		bitesize = 2
 
+/// Returns TRUE when item W is meat that has gone rotten.
+/proc/is_rotten_meat(obj/item/W)
+	if (istype(W, /obj/item/weapon/chicken_carcass))
+		var/obj/item/weapon/chicken_carcass/C = W
+		return C.rotten
+	var/obj/item/weapon/reagent_containers/food/F = W
+	return istype(F) && F.rotten
+
+/// Throws out food that rotted before the salt went in, and frees the container when nothing is left.
+/obj/structure/salting_container/proc/discard_spoiled()
+	for (var/obj/item/I in contents)
+		if (is_rotten_meat(I))
+			I.forceMove(get_turf(src))
+			visible_message(SPAN_WARNING("\The [I] falls out of \the [src]."))
+	if (contents.len)
+		icon_state = "salting_container_[producttype_name]_[contents.len]"
+	else
+		producttype = null
+		icon_state = "salting_container"
+
 /obj/structure/salting_container/attackby(var/obj/item/W as obj, var/mob/living/human/user as mob)
 	if (salting)
 		to_chat(user, SPAN_WARNING("The salting container is full!"))
+		return
+	discard_spoiled()
+	if (is_rotten_meat(W))
+		to_chat(user, SPAN_WARNING("\The [W] is too spoiled to preserve."))
 		return
 	if (istype(W, /obj/item/weapon/reagent_containers/food/condiment/saltpile) && contents.len <= max_capacity)
 		if(!contents.len)
@@ -841,6 +892,7 @@
 	not_disassemblable = TRUE
 	var/input // name of the loaded item; the item itself is deleted on insertion
 	var/output_amount = 0
+	var/input_age = 0 // how far through its keeping time the loaded meat was, 0 to 1
 	var/tmp/cranking = FALSE // one crank per batch, whoever turns it
 
 // A crank interrupted by a save does not survive the load: show the idle look for the batch.
@@ -865,18 +917,30 @@
 			playsound(loc, 'sound/effects/rollermove.ogg', 35, TRUE)
 			to_chat(user, "The grinder plops out some mince!")
 			for(var/i=1, i<=output_amount, i++)
-				new /obj/item/weapon/reagent_containers/food/snacks/mince(get_turf(src))
+				var/obj/item/weapon/reagent_containers/food/snacks/mince/M = new /obj/item/weapon/reagent_containers/food/snacks/mince(get_turf(src))
+				// Grinding must not make aged meat fresh again.
+				M.decaytimer = input_age * M.decay
+				M.food_decay()
 			input = null
 			output_amount = 0
+			input_age = 0
 			icon_state = empty_state
 		else
 			icon_state = input != null ? full_state : empty_state
 
 /obj/structure/meat_grinder/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if(input==null)
+		if (is_rotten_meat(W))
+			to_chat(user, SPAN_WARNING("\The [W] is too spoiled to grind."))
+			return
+		var/age = 0
+		var/obj/item/weapon/reagent_containers/food/F = W
+		if (istype(F) && F.decay > 0)
+			age = min(1, F.food_age() / F.decay)
 		if (istype(W, /obj/item/weapon/pigleg) || istype(W, /obj/item/weapon/chicken_carcass))
 			input = "[W.name]"
 			output_amount = 4
+			input_age = age
 			icon_state = full_state
 			to_chat(user, "You insert the [W] into the [src].")
 			qdel(W)
@@ -884,6 +948,7 @@
 		else if (istype(W, /obj/item/weapon/reagent_containers/food/snacks/meat) || istype(W, /obj/item/weapon/reagent_containers/food/snacks/rawfish/) || istype(W, /obj/item/weapon/reagent_containers/food/snacks/chicken))
 			input = "[W.name]"
 			output_amount = 2
+			input_age = age
 			icon_state = full_state
 			to_chat(user, "You insert the [W] into the [src].")
 			qdel(W)
@@ -891,6 +956,7 @@
 		else if (istype(W, /obj/item/weapon/reagent_containers/food/snacks/rawcutlet) || istype(W, /obj/item/weapon/reagent_containers/food/snacks/fishfillet))
 			input = "[W.name]"
 			output_amount = 1
+			input_age = age
 			icon_state = full_state
 			to_chat(user, "You insert the [W] into the [src].")
 			qdel(W)

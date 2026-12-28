@@ -209,7 +209,7 @@ class MineService:
             trip = self.trip(mine_id)
             if trip and trip['region'] == slot:
                 self._set_trip(mine_id, slot, 'REFUSED',
-                               'the mine could not be opened: %s' % str(record.get('reason') or 'unknown')[:200], now)
+                               str(record.get('reason') or 'unknown')[:200], now)
             failed.unlink(missing_ok=True)
             changed = True
         for mine_id, slot, state, at in self.db.execute('SELECT mine, slot, state, at FROM mine_trip').fetchall():

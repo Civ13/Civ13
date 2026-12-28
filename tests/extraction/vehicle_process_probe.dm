@@ -24,7 +24,7 @@
 			qdel(template)
 			var/obj/structure/engine/internal/E = A.engine
 			E.fueltank.reagents.add_reagent(E.fuels[1], 17, safety = TRUE)
-			var/obj/structure/vehicleparts/frame/F = A.loc
+			var/obj/structure/vehicleparts/frame/F = locate() in A.components
 			F.w_front[5] = 73
 			var/datum/extraction_vehicle_transfer/T = new
 			equipment_assert(T.capture(A), "native cargo fixture begins with closed car")
@@ -56,8 +56,11 @@
 			equipment_assert(json_encode(session.profile["garage"][1]) == json_encode(record), "fresh process reloads exact vehicle account graph")
 			var/obj/structure/vehicleparts/axis/A = C.decode(record, locate(12,12,1))
 			equipment_assert(A && A.extraction_vehicle_part_id == record["id"] && A.engine.fueltank.reagents.total_volume == 17, "fresh process restores stable identity and paid fuel without constructor additions")
-			var/obj/structure/vehicleparts/frame/F = A.loc
-			equipment_assert(F.w_front[5] == 73 && A.wheels.len == 4 && A.wheel.control:axis == A, "fresh process preserves damage and native vehicle links")
+			var/damaged_frames = 0
+			for (var/obj/structure/vehicleparts/frame/F in A.components)
+				if (F.w_front[5] == 73)
+					damaged_frames++
+			equipment_assert(damaged_frames == 1 && A.wheels.len == 4 && A.wheel.control:axis == A, "fresh process preserves damage and native vehicle links")
 			var/datum/extraction_vehicle_transfer/T = new
 			equipment_assert(T.capture(A, TRUE) && T.cargo.len == record["cargo"].len && T.cargo.len > 0, "fresh process restores actual bounded boot cargo")
 			var/obj/item/I = T.cargo[1]

@@ -333,6 +333,48 @@ class MineSlotTests(Fixture):
         self.assertEqual('FREE', slots.read_slot(self.group, 'far1')['state'])
         self.assertFalse((self.folder / 'archive').exists(), 'a mine is never archived')
 
+    def test_a_free_slots_leftover_save_never_stops_a_mine_from_opening(self):
+        """Stopping a free slot's placeholder world saves it: that save is set aside, not in the way."""
+        self.saved('open sea')
+        with self.assertRaisesRegex(Refused, 'still holds a saved world'):
+            self.give()  # by hand it is still refused
+        slots.write_wish(self.group, slots.WANTED, 'far1', {'region': 'far1', 'mine': 'mine-1'})
+        self.machine.up.add(1721)
+        answer = slots.open_land(self.group, self.host, 'far1', mock.Mock(), mine_build=fake_mine_build)
+        self.assertIn('running', answer['failed'], 'a running slot is left alone')
+        self.assertEqual('open sea', (self.slot / 'map_saves' / 'level.sav').read_text())
+        self.machine.up.discard(1721)
+        slots.write_wish(self.group, slots.WANTED, 'far1', {'region': 'far1', 'mine': 'mine-1'})
+        answer = slots.open_land(self.group, self.host, 'far1', mock.Mock(return_value={'skipped': {}}),
+                                 mine_build=fake_mine_build)
+        self.assertEqual(('mine-1', 'building'), (answer.get('key'), answer.get('phase')), answer)
+        self.assertEqual([], slots.saved_world(self.slot), 'the mine starts with no save')
+        archived, = (self.folder / 'archive').iterdir()
+        self.assertEqual('open sea', (archived / 'map_saves' / 'level.sav').read_text())
+        later = archived.stat().st_mtime + slots.ARCHIVE_KEEP_SECONDS + 1
+        self.assertEqual([archived.name], slots.prune_archives(self.group, now=later))
+
+    def test_a_leftover_save_beside_a_lands_file_is_set_aside_for_good(self):
+        """The slot's record may have been lost with somebody's land in it."""
+        self.saved('a village')
+        world = self.slot / slots.WORLD_FILE
+        world.parent.mkdir(parents=True, exist_ok=True)
+        world.write_text('{}')
+        slots.write_wish(self.group, slots.WANTED, 'far1', {'region': 'far1', 'mine': 'mine-1'})
+        slots.open_land(self.group, self.host, 'far1', mock.Mock(return_value={'skipped': {}}), mine_build=fake_mine_build)
+        self.assertEqual('MINE', slots.read_slot(self.group, 'far1')['state'])
+        archived, = (self.folder / 'archive').iterdir()
+        self.assertEqual([], slots.prune_archives(self.group, now=archived.stat().st_mtime + 400 * 86400))
+        self.assertEqual('a village', (archived / 'map_saves' / 'level.sav').read_text())
+
+    def test_a_slot_holding_somebodys_world_is_never_cleared(self):
+        self.give()
+        self.saved('a tunnel')
+        slots.write_wish(self.group, slots.WANTED, 'far1', {'region': 'far1', 'mine': 'mine-1'})
+        self.assertIn('already holds', slots.open_land(self.group, self.host, 'far1', mock.Mock())['failed'])
+        self.assertEqual('a tunnel', (self.slot / 'map_saves' / 'level.sav').read_text())
+        self.assertFalse((self.folder / 'archive').exists())
+
     def test_a_mine_that_cannot_be_built_tells_the_coordinator(self):
         slots.write_wish(self.group, slots.WANTED, 'far1', {'region': 'far1', 'mine': 'mine-1'})
         with mock.patch.object(slots, 'default_mine_build', side_effect=Refused('the rock would not form')):
