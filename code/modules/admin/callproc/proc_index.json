@@ -4339,7 +4339,7 @@
 "/datum/limb_joints:joint_x": ["joint, s, facing", "Returns how far right of the middle a joint is for the way a body faces: \"hip\", \"shoulder\", \"elbow\" or \"middle\", of side s."],
 "/datum/limb_joints:over_hands": ["list/garments", "Returns those of these images that cover both hands of somebody standing as a wide skirt does. The sleeves of plate armour or a sealed suit do not count: they go with the arms."],
 "/datum/limb_outfit:between_icon": ["degrees", "Returns the icon for so many degrees past a quarter once it can be shown; null until then, when it is made if need be."],
-"/datum/limb_outfit:between_picture": ["part, one, two, degrees, icon/src_icon = null, w1 = null, w2 = null, reach = null", "Returns the picture of a piece seen from degrees past the quarter where it shows way one, on the way to the next, where it shows way two."],
+"/datum/limb_outfit:between_picture": ["part, one, two, degrees, icon/src_icon = null, w1 = null, w2 = null", "Returns the picture of a piece seen from degrees past the quarter where it shows way one, on the way to the next, where it shows way two."],
 "/datum/limb_outfit:cut": ["is_urgent = FALSE", "Draws this outfit into one picture and cuts it along every mask. Returns TRUE when that is done."],
 "/datum/limb_outfit:cut_between": ["degrees", "Makes the pictures for so many degrees past a quarter."],
 "/datum/limb_outfit:fill": ["icon/flat, icon/clothes = flat, icon/trunk = null", "Returns what shows of the trunk, side on, when the near arm leaves its place: the clothes just in front of it, and at the arm's own edge what hangs on the back there, a pack or a cloak, which would come away from the back otherwise. clothes is the body without what hangs at one spot, so that a lantern does not show twice."],
