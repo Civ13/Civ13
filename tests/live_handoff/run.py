@@ -37,7 +37,6 @@ TOKEN = '0123456789abcdef' * 2
 REVISION = '0123456789' * 4
 RUNTIME = re.compile(r'runtime error: (.*)\nproc name: (.*)\n\s*source file: ([^,\n]+),(\d+)')
 problems = []
-LOOKS = {'deadicon_state'}  # picked at random as a thing is made
 CLOCK = {'lastcheck', 'artillery_last'}  # times of day, which no two loads share
 
 
@@ -229,21 +228,24 @@ class Bench:
         print('new-dies: the next live handover', took, flush=True)
         old.kill()
         again.kill()
-        _, _, plain = self.plain('new-dies-plain', case, 'plain1')
-        only, values = compare(case, rows(case, 'again'), rows(plain.case, 'plain1'), rows(plain.case, 'plain1'), LOOKS)
+        with ThreadPoolExecutor(2) as pool:
+            plain = list(pool.map(lambda n: self.plain(f'new-dies-plain{n}', case, f'plain{n}')[0], (1, 2)))
+        only, values = compare(case, rows(case, 'again'), rows(plain[0], 'plain1'), rows(plain[1], 'plain2'))
         need(not only and not values, 'new-dies: the two loads differ; see new-dies/difference.json')
 
     def loaded_at(self, new):
-        """When the load ended: the probe says so just before its survey holds the world up."""
+        """When the load ended, by the monotonic clock. The probe writes a file just before its
+        survey holds the world up, and with it any request already on its way."""
+        done = new.case / f'{new.role}-loaded.json'
         until = time.monotonic() + self.args.deadline
-        while not (new.case / f'{new.role}-loaded.json').exists():
+        while not done.exists():
             if new.process.poll() is not None or time.monotonic() > until:
                 raise RuntimeError(f'{new.role}: the load never ended; see {new.log}')
             state = new.ask()
             if state and state['error']:
                 raise RuntimeError(f"{new.role}: the load failed: {state['error']}; see {new.log}")
             time.sleep(0.1)
-        return time.monotonic()
+        return time.monotonic() - (time.time() - done.stat().st_mtime)
 
     def plain(self, name, before, role):
         case = stage(self.output, name, self.savestream, before / 'finished-save')
@@ -257,7 +259,7 @@ class Bench:
         took = round(self.loaded_at(new) - started, 1)
         file_when_there(case / f'{role}-surveyed.json', self.args.deadline, new)
         new.kill()
-        return case, took, new
+        return case, took
 
     def close(self):
         for world in self.worlds:
@@ -294,11 +296,11 @@ def unlike(a, b):
     return sorted(only), values
 
 
-def compare(output, live, first, second, looks=()):
+def compare(output, live, first, second):
     chance, picked = unlike(first, second)
     only, values = unlike(live, first)
     only = [head for head in only if head not in chance]
-    values = {name: found for name, found in values.items() if name not in picked and name[1] not in CLOCK and name[1] not in looks}
+    values = {name: found for name, found in values.items() if name not in picked and name[1] not in CLOCK}
     (output / 'difference.json').write_text(json.dumps({
         'only_in_one': only, 'values': {' '.join(name): [len(found), found[:5]] for name, found in values.items()},
         'by_chance': {'only_in_one': chance, 'values': {' '.join(name): [len(found), found[:2]] for name, found in picked.items()}}}, indent=1))
