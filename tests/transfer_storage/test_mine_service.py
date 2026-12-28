@@ -156,6 +156,36 @@ class AskTests(Fixture):
         self.assertEqual('mine-4', self.mines.decide('alpha', dig(head={'x': 200, 'y': 200, 'depth': 0}), self.lands,
                                                      now=1000 + ms.DIG_COOLDOWN_SECONDS)[0])
 
+    def test_a_fallen_pit_frees_its_place_once_its_store_is_empty(self):
+        self.mines.decide('alpha', dig(), self.lands, now=1000)
+        again = dig(actor='ann')
+        def refused(now):
+            mine, why = self.mines.decide('alpha', again, self.lands, now=now)
+            self.assertIsNone(mine)
+            self.assertIn('too close', why)
+        refused(1001)  # wanted, not formed yet
+        self.host_forms('far1', 'mine-1')
+        records.next_generation(self.exp, 'mine-1')
+        self.mines.refresh(now=1002)
+        refused(1003)  # open
+        records.fill_store(self.exp, 'mine-1', {'schema': records.SPILL_SCHEMA, 'mine': 'mine-1', 'generation': 1,
+                                                'items': [{'kind': 'x', 'amount': 1}]})
+        self.host_collapses('far1')
+        self.mines.refresh(now=1004)
+        refused(1005)  # its head still holds the store
+        self.mines.decide('alpha', {'op': 'emptied', 'actor': 'ann', 'mine': 'mine-1', 'generation': 1}, self.lands, now=1006)
+        self.assertEqual(('mine-2', None), self.mines.decide('alpha', again, self.lands, now=1007))
+
+    def test_a_fallen_deep_shaft_keeps_its_place(self):
+        shaft = dig('deep', head={'x': 10, 'y': 10, 'depth': 2}, top_depth=3)
+        self.mines.decide('alpha', shaft, self.lands, now=1000)
+        self.host_forms('far1', 'mine-1')
+        records.next_generation(self.exp, 'mine-1')
+        self.mines.refresh(now=1001)
+        self.host_collapses('far1')
+        self.mines.refresh(now=1002)
+        self.assertIn('too close', self.mines.decide('alpha', dict(shaft, actor='ann'), self.lands, now=1003)[1])
+
     def test_only_the_land_of_a_head_reaches_its_mine(self):
         self.mines.decide('alpha', dig(), self.lands, now=1000)
         self.assertEqual('a mine is dug on a land.', self.mines.decide('far2', dig(actor='ann'), self.lands)[1])

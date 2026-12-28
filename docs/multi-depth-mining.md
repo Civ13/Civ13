@@ -64,8 +64,8 @@ usual carry limits.
 5. **Collect what was left.** When the mine collapses, everything left lying
    in it is gathered into the **entrance store** built into the mine head:
    anyone may take items out, nobody can put any in, and it only opens once
-   the mine has collapsed. The mine head cannot form a new mine until the
-   store is empty, so gear dropped or forgotten (a lost connection, a full
+   the mine has collapsed. A deep shaft or drift cannot form a new mine until the
+   store is empty, and a pit's head falls in with the last thing taken out, so gear dropped or forgotten (a lost connection, a full
    pack) is never lost.
 
 Anyone can use any mine head (the persistent rules: shared property is fair
@@ -129,7 +129,8 @@ needed; any later deep-only find is a separate decision.
 
 Ore never refills inside an open mine, but a mine is renewable: once it
 collapses (below), its next opening forms new rock and new veins from a new
-seed. A worked-out mine is left, allowed to collapse, and entered again.
+seed. A worked-out mine is left, allowed to collapse, and entered again. A pit
+mine is the exception: it is worked once, and a new pit is dug instead.
 
 ### How the mine world is built (phase 2)
 
@@ -323,6 +324,15 @@ Slots are never capped, but opening a mine is deliberate work:
 - one new mine per account every 3 hours, as for opening a new land
   (`OPEN_COOLDOWN_SECONDS`).
 
+**A pit mine is worked once** (Val, 2026-12-28). A pit that has fallen in never
+opens again. Its head stays while its entrance store (or that of a drift dug
+from it) holds anything, and is removed with the last thing taken out, or on the
+next touch when nothing was left. A pit whose world never came up has not fallen
+in and can be asked for again. The head tells the two apart by `destination`,
+which it sets once the mine's world was `READY`. The coordinator no longer keeps
+new heads away from a fallen pit whose store is empty. Deep shafts and drifts
+form afresh as before.
+
 A mine head that is finished but never entered issues its mine id only at the
 first descent, so an abandoned dig makes no record.
 
@@ -344,7 +354,8 @@ while the regions run; each world reads it when it next starts. Then (`code/modu
   head on the level (15 between pits). The head is a region gate that never
   burns or blows up, and keeps its flavor and mine through a save.
 - **The first descent** asks the coordinator to dig the mine (op `dig`), after
-  saying the mine is its own world that falls in and forms afresh, and the
+  saying the mine is its own world that falls in (a pit for good, the others
+  to form afresh), and the
   three-hour wait between new mines. The head keeps the mine id it is given.
   A later descent asks it to open the mine (op `open`) when the mine has no
   world or could not form. Each ask waits up to 40 seconds for its outcome and
