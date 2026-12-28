@@ -81,7 +81,7 @@ life = (repo / 'code/game/mob/living/carbon/human/human_life.dm').read_text()
 assert re.search(r'for \(var/obj/screen/H in HUDprocess\)\n(?:[^\n]*\n)?\s+H.process\(\)', life)
 assert 'client?.clear_hover_name()' in (repo / 'code/game/mob/logout.dm').read_text()
 assert 'clear_hover_name()' in proc('code/modules/client/client_procs.dm', '/client/Del(')
-for path, guard in [('saving.dm', 'A.persistence_runtime_var(v)'), ('loading.dm', 'object.persistence_runtime_var(v)')]:
+for path, guard in [('saving.dm', 'A.persistence_runtime_var(v)'), ('loading.dm', 'persistence_runtime_field(object, v)')]:
     assert guard in (repo / 'code/modules/persistence' / path).read_text()
 
 flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0

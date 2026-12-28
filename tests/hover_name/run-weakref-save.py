@@ -67,14 +67,16 @@ def replace_once(path, old, new, count=1):
     path.write_text(source.replace(old, new))
 
 if args.negative_control == 'export':
-    # Both the observability and the changed-field export guards must skip the cache.
+    # The observability and changed-field export guards and their cache must skip the cache.
     replace_once(root / 'functions.dm', 'if (persistence_runtime_var(key))',
                  'if (key != "weak_reference" && persistence_runtime_var(key))', count=2)
+    replace_once(root / 'functions.dm', 'D.persistence_runtime_var(key) ? TRUE : FALSE',
+                 '(key != "weak_reference" && D.persistence_runtime_var(key)) ? TRUE : FALSE', count=2)
     replace_once(root / 'saving.dm', 'if(A.persistence_runtime_var(v))',
                  'if(v != "weak_reference" && A.persistence_runtime_var(v))')
 elif args.negative_control == 'import':
-    replace_once(root / 'loading.dm', 'if(object.persistence_runtime_var(v))',
-                 'if(v != "weak_reference" && object.persistence_runtime_var(v))')
+    replace_once(root / 'loading.dm', 'if(persistence_runtime_field(object, v))',
+                 'if(v != "weak_reference" && persistence_runtime_field(object, v))')
 
 inputs = ['tests/hover_name/run-weakref-save.py', 'tests/hover_name/weakref_save_probe.dm',
           'tests/world_save/run-string-path.py', 'code/_onclick/hud/hover_name.dm',

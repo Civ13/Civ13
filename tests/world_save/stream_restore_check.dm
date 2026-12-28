@@ -1,0 +1,97 @@
+// Format 5 load: things restored by the save library (stream/native_fields.dm)
+// must come out as the ones restored in DM, from the save as written and from
+// copies with a value changed. Stream fixture only; roundtrip.dm reaches it
+// through text2path.
+/proc/check_stream_restore_matches_dm()
+	var/list/nodes = stream_facts_nodes(1)
+	var/list/things = list()
+	for(var/path in nodes)
+		var/list/part = splittext(path, "/")
+		if(part.len == 5 && part[2] == "entries" && part[5] == "type" && ispath(nodes[path], /obj/item/test)) things += text2num(part[4])
+	check(things.len >= 3, "restore check found no things")
+	var/thing = "/entries/[round((things[1] - 1) / 512)]/[things[1]]"
+	var/other = "/entries/[round((things[2] - 1) / 512)]/[things[2]]"
+	var/list/shared = list("kind" = "list", "ref" = 9001)
+	// name = changes to the save
+	var/list/cases = list(
+		"unchanged" = list(),
+		"plain values" = list("[thing]/number" = -0.1, "[thing]/name" = "", "[thing]/reference" = /obj/item/test, "[other]/complex" = null),
+		"numbers with no plain text" = list("[thing]/number" = 1.#INF, "[other]/number" = 1.17549e-38),
+		"value in an envelope" = list("[thing]/number" = list("kind" = "value", "value" = 5), "[other]/reference" = list("kind" = "value", "value" = 'icons/turf/floors.dmi')),
+		"text macros" = list("[thing]/name" = "\improper thing", "/lists/9001" = list("kind" = "scalars", "length" = 1, "keys" = list("\the end"), "values" = list("\proper it")), "[thing]/items" = shared),
+		"one list in two things" = list("[thing]/items" = shared, "[other]/items" = shared, "/lists/9001" = list("kind" = "scalars", "length" = 5, "keys" = list("a", 2, null, "a", /obj/item/test), "values" = list(1, null, null, null, "path"))),
+		"an empty list" = list("[thing]/items" = shared, "/lists/9001" = list("kind" = "scalars", "length" = 0, "keys" = list(), "values" = list())),
+		"a list of things" = list("[thing]/items" = shared, "/lists/9001/length" = 2, "/lists/9001/1/key" = list("kind" = "entry", "ref" = things[3]), "/lists/9001/1/value" = shared, "/lists/9001/2/key" = 7, "/lists/9001/2/value" = null),
+		"links ahead, back and to itself" = list("[thing]/reference" = list("kind" = "entry", "ref" = things[3]), "[other]/reference" = list("kind" = "entry", "ref" = things[1]), "[thing]/other_z" = list("kind" = "entry", "ref" = things[1])),
+		"places" = list("[thing]/reference" = list("kind" = "turf", "x" = 2, "y" = 2, "z" = 1), "[other]/reference" = list("kind" = "map")),
+		"a field that is never restored" = list("[thing]/x" = 4, "[thing]/loc" = 4, "[thing]/appearance" = 4),
+		"a field the code no longer has" = list("[thing]/gone_field" = 4, "[thing]/gone_list" = shared, "/lists/9001" = list("kind" = "scalars", "length" = 1, "keys" = list(1), "values" = list(null))),
+		"a type the code no longer has" = list("[other]/type" = null))
+	check(fcopy("map_saves/1.stream.sav", "restore_original.sav"), "restore check kept no copy")
+	for(var/name in cases)
+		var/list/changes = cases[name]
+		if(length(changes)) stream_facts_rewrite(nodes, changes)
+		var/in_library = stream_restore_outcome(TRUE)
+		var/in_dm = stream_restore_outcome(FALSE)
+		if(in_library != in_dm)
+			text2file(in_library, "restore_library.txt")
+			text2file(in_dm, "restore_dm.txt")
+		check(in_library == in_dm, "[name]: the library and DM restore different things")
+		fdel("map_saves/1.stream.sav")
+		check(fcopy("restore_original.sav", "map_saves/1.stream.sav"), "restore check could not put the stream back")
+	fdel("restore_original.sav")
+	map_storage.ClearMap()
+	check(map_storage.Load_World(), "reload after the restore check failed")
+	world.log << "The library restores [cases.len] saves as DM does."
+
+/proc/stream_restore_outcome(in_library)
+	persistence_native_allowed = in_library
+	map_storage.ClearMap()
+	var/ok = map_storage.Load_World()
+	persistence_native_allowed = TRUE
+	check(ok, "restore check could not load: [map_storage.last_error]")
+	check(!!map_storage.entries_restored_natively == in_library, "[map_storage.entries_restored_natively] things restored by the library, expected [in_library ? "some" : "none"]")
+	return stream_restore_description()
+
+// Everything that can be reached from the map, each thing and list by the
+// number it was first met with.
+/proc/stream_restore_description()
+	var/list/numbers = list()
+	var/list/found = list()
+	for(var/turf/T in block(locate(1, 1, 1), locate(world.maxx, world.maxy, world.maxz)))
+		found += T
+		numbers["\ref[T]"] = found.len
+	var/list/lines = list()
+	for(var/i = 1, i <= found.len, i++)
+		var/entry = found[i]
+		if(islist(entry))
+			var/list/L = entry
+			var/line = "[i] list"
+			for(var/n in 1 to L.len)
+				var/key = L[n]
+				line += " [stream_restore_value(key, numbers, found)]"
+				if(!isnum(key) && !isnull(key) && !isnull(L[key])) line += "=[stream_restore_value(L[key], numbers, found)]"
+			lines += line
+			continue
+		var/datum/D = entry
+		lines += "[i] [D.type]"
+		if(istype(D, /atom))
+			var/atom/A = D
+			for(var/atom/movable/held in A.contents) lines += "[i] holds [stream_restore_value(held, numbers, found)]"
+		for(var/key in D.vars)
+			if(key in list("vars", "verbs", "locs", "contents", "vis_locs", "pixloc", "group", "appearance", "loc", "client", "bounds")) continue
+			if(istype(D, /area) || D == map_storage || D == map) continue
+			lines += "[i] [key] [stream_restore_value(D.vars[key], numbers, found)]"
+	return jointext(lines, "\n")
+
+/proc/stream_restore_value(value, list/numbers, list/found)
+	if(isnull(value) || ispath(value)) return "[value]"
+	if(isnum(value)) return num2text(value, 9)
+	if(istext(value)) return json_encode(value)
+	if(isfile(value) || isicon(value)) return "file [md5(value)]"
+	if(!islist(value) && !istype(value, /datum)) return "other [value]"
+	var/ref = "\ref[value]"
+	if(!numbers[ref])
+		found += list(value)
+		numbers[ref] = found.len
+	return "#[numbers[ref]]"
