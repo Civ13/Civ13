@@ -59,6 +59,11 @@ Cards on the table also show it on themselves:
 | Arrow beside its power and toughness | It is stronger (up) or weaker (down) than the card says |
 | Red power and toughness | It was damaged this turn. The number after the minus is how much |
 | **Token** | It was made by another card, and is gone once it leaves the table |
+| **x4** on a pile | Four lands of the same name lie there, all tapped or all untapped |
+
+Lands of the same name lie in one pile, and those that are tapped in another one
+beside it. A land with counters or with a card attached to it lies on its own. When
+you have to choose several lands, each click on a pile takes one more from it.
 
 Cards fly to where they go when they are drawn, played or destroyed. A spell of
 your opponent is shown large in the middle first. You can go on playing while this
@@ -81,12 +86,17 @@ all be sold at once.
 
 **Decks** is where you build:
 
-1. Start from an empty deck, change one you have, or let the game build one from
-   your best cards.
+1. Start from an empty deck, change one you have, or let the game build one for you.
+   Say what kind of deck you want, such as "a fast deck with goblins".
 2. Click your cards to put them in. A deck needs at least 40 cards.
 3. Use **Fill up with lands** to add the lands it needs. Plains, islands, swamps,
    mountains and forests are free.
 4. Save it, then choose it as the deck you play with.
+
+While you change a deck you can also ask for help with it. Ask for a change, such as
+"make it faster" or "more flying creatures", and the game shows which cards to swap
+before anything changes. Or ask a question, such as "why do I run out of cards?" It only
+uses cards you own.
 
 About 17 lands in a deck of 40 cards is a good start.
 

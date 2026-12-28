@@ -87,7 +87,7 @@ export function MtgHome({ data, pocket, home, interactive, act }: {
           : pack ? <OpenedPack pack={pack} assetBaseUrl={data.assetBaseUrl} onClose={() => setPack(null)} again={again && !disabled ? () => ask(opened.current ?? {}) : undefined} />
             : tab === 'Packs' ? <Packs home={home} ask={ask} disabled={disabled} />
               : tab === 'Cards' ? <Collection home={home} page={page} ask={ask} assetBaseUrl={data.assetBaseUrl} disabled={disabled} />
-                : tab === 'Decks' ? <Decks home={home} page={page} deck={deck} ask={ask} assetBaseUrl={data.assetBaseUrl} disabled={disabled} onHover={quiet} />
+                : tab === 'Decks' ? <Decks home={home} page={page} deck={deck} ask={ask} assetBaseUrl={data.assetBaseUrl} disabled={disabled} onHover={quiet} help={pocket.help} refusal={data.statusMessage} />
                   : tab === 'Missions' ? <Missions home={home} />
                     : (
                       <>

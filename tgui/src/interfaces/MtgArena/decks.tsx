@@ -3,8 +3,9 @@ import { Button, NoticeBox } from 'tgui-core/components';
 import { cardImageUrl } from './art';
 import { CardTile } from './cards';
 import { CardPages } from './collection';
-import { type Ask, BASICS, CardDetails, ColorDots, ManaCost, several } from './parts';
-import type { CardPageView, CardView, DeckDetailView, HomeView, OwnedCardView } from './types';
+import { type DeckHelp, HelpAnswer, useDeckHelp, WishField } from './help';
+import { type Ask, BASICS, CardDetails, COLORS, ColorDots, ManaCost, several } from './parts';
+import type { CardPageView, CardView, DeckDetailView, HelpView, HomeView, OwnedCardView } from './types';
 
 /** The fewest cards a deck is played with, and the most copies of one card. */
 const DECK_SIZE = 40;
@@ -21,6 +22,12 @@ function draftOf(deck: DeckDetailView): Draft {
   }
   return draft;
 }
+
+/** The cards of a deck as the game server takes them. */
+const cardsOf = (draft: Draft): Record<string, number> => Object.fromEntries([
+  ...[...draft.cards].map(([key, one]) => [key, one.copies]),
+  ...Object.entries(draft.lands).filter(([, count]) => count > 0).map(([color, count]) => [`basic:${BASICS[color]}`, count]),
+]);
 
 const landsIn = (draft: Draft) => Object.values(draft.lands).reduce((sum, count) => sum + count, 0);
 const sizeOf = (draft: Draft) => [...draft.cards.values()].reduce((sum, one) => sum + one.copies, landsIn(draft));
@@ -41,17 +48,21 @@ export function fillWithLands(draft: Draft): Draft {
   return { ...draft, lands };
 }
 
-function DeckEditor({ start, home, page, ask, assetBaseUrl, disabled, onClose }: {
+function DeckEditor({ start, home, page, ask, help, assetBaseUrl, disabled, onClose }: {
   start: DeckDetailView;
   home: HomeView;
   page: CardPageView | null;
   ask: Ask;
+  /** Help in the player's own words; missing when the game server has none. */
+  help: DeckHelp & { offered: boolean };
   assetBaseUrl?: string | null;
   disabled: boolean;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(() => draftOf(start));
   const [hovered, setHovered] = useState<OwnedCardView | null>(null);
+  // The deck as it was before the proposed one was taken over.
+  const [before, setBefore] = useState<Draft | null>(null);
   const change = (card: OwnedCardView, by: number) => {
     const key = card.key;
     if (!key) return;
@@ -66,13 +77,12 @@ function DeckEditor({ start, home, page, ask, assetBaseUrl, disabled, onClose }:
   };
   const size = sizeOf(draft);
   const rows = [...draft.cards.values()].sort((a, b) => (a.card.manaValue ?? 0) - (b.card.manaValue ?? 0) || (a.card.name ?? '').localeCompare(b.card.name ?? ''));
-  const save = () => ask({
-    do: 'save_deck', deck: draft.id, name: draft.name.trim(),
-    cards: Object.fromEntries([
-      ...[...draft.cards].map(([key, one]) => [key, one.copies]),
-      ...Object.entries(draft.lands).filter(([, count]) => count > 0).map(([color, count]) => [`basic:${BASICS[color]}`, count]),
-    ]),
-  });
+  const save = () => ask({ do: 'save_deck', deck: draft.id, name: draft.name.trim(), cards: cardsOf(draft) });
+  const offered = help.said?.task === 'build' || help.said?.changes?.length ? help.said.deck : undefined;
+  const take = (deck: DeckDetailView) => {
+    setBefore(draft);
+    setDraft({ ...draftOf(deck), id: draft.id, name: draft.name });
+  };
   return (
     <div className="mtg-editor">
       <CardPages home={home} page={page} ask={ask} assetBaseUrl={assetBaseUrl} size={24} onHover={setHovered} onClick={card => change(card, 1)}
@@ -109,18 +119,35 @@ function DeckEditor({ start, home, page, ask, assetBaseUrl, disabled, onClose }:
           <Button onClick={onClose}>Close without saving</Button>
         </div>
       </section>
-      <CardDetails card={hovered} src={hovered && cardImageUrl(assetBaseUrl, hovered.scryfallId, 'normal')} />
+      <div className="mtg-side">
+        {(help.offered || help.said) && (
+          <section className="mtg-panel mtg-help" aria-label="Help with this deck">
+            {help.offered && (
+              <WishField label="Ask about this deck" placeholder="Make it faster" button="Ask for help" disabled={disabled || help.waiting}
+                onSend={words => { setBefore(null); help.send(words, cardsOf(draft)); }} />
+            )}
+            <HelpAnswer help={help} />
+            {before ? <Button onClick={() => { setDraft({ ...before, name: draft.name }); setBefore(null); }}>Go back to my deck</Button>
+              : offered && offered !== start ? <Button color="good" onClick={() => take(offered)}>{help.said?.task === 'build' ? 'Use this deck' : 'Make these changes'}</Button> : null}
+          </section>
+        )}
+        <CardDetails card={hovered} src={hovered && cardImageUrl(assetBaseUrl, hovered.scryfallId, 'normal')} />
+      </div>
     </div>
   );
 }
 
 /** The player's decks, and the place to build them. */
-export function Decks({ home, page, deck, ask, assetBaseUrl, disabled, onHover }: {
+export function Decks({ home, page, deck, ask, help, refusal, assetBaseUrl, disabled, onHover }: {
   home: HomeView;
   page: CardPageView | null;
   /** A deck the server just answered with. */
   deck: DeckDetailView | null;
   ask: Ask;
+  /** The last answer about decks. */
+  help?: HelpView | null;
+  /** Why the last request was refused. */
+  refusal?: string | null;
   assetBaseUrl?: string | null;
   disabled: boolean;
   onHover: (card: CardView) => void;
@@ -130,6 +157,10 @@ export function Decks({ home, page, deck, ask, assetBaseUrl, disabled, onHover }
   const [deleting, setDeleting] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [saved, setSaved] = useState<DeckDetailView | null>(null);
+  // A deck built from a wish opens at once; what is said about an open one waits for the player.
+  const helper = useDeckHelp(ask, help, refusal, answer => {
+    if (!editing && answer.deck) setEditing(answer.deck);
+  });
   useEffect(() => {
     if (!deck) return;
     if (waiting) {
@@ -137,12 +168,28 @@ export function Decks({ home, page, deck, ask, assetBaseUrl, disabled, onHover }
       setEditing(deck);
     } else if (editing) {
       setEditing(null);
+      helper.clear();
       setSaved(deck);
     }
   }, [deck]);
-  const edit = (request: Record<string, unknown>) => { setSaved(null); setWaiting(true); ask(request); };
-  if (editing) return <DeckEditor start={editing} home={home} page={page} ask={ask} assetBaseUrl={assetBaseUrl} disabled={disabled} onClose={() => setEditing(null)} />;
+  const edit = (request: Record<string, unknown>) => { setSaved(null); helper.clear(); setWaiting(true); ask(request); };
+  const build = (words: string) => {
+    if (!words) {
+      edit({ do: 'auto_deck', colors });
+      return;
+    }
+    setSaved(null);
+    helper.send(colors.length ? `${words}, in ${colors.map(color => COLORS[color].toLowerCase()).join(' and ')}` : words, {});
+  };
+  if (editing) return <DeckEditor start={editing} home={home} page={page} ask={ask} help={{ ...helper, offered: Boolean(home.deckHelp) }} assetBaseUrl={assetBaseUrl} disabled={disabled} onClose={() => { setEditing(null); helper.clear(); }} />;
   const decks = home.decks ?? [];
+  const pickers = Object.keys(BASICS).map(color => {
+    const picked = colors.includes(color);
+    return (
+      <button key={color} type="button" title={COLORS[color]} aria-label={COLORS[color]} aria-pressed={picked} className={`mtg-color mtg-mana-${color} ${picked ? 'mtg-color-picked' : ''}`}
+        onClick={() => setColors(picked ? colors.filter(one => one !== color) : [...colors, color].slice(-2))}>{color}</button>
+    );
+  });
   return (
     <section aria-label="Your decks">
       <h2>Your decks</h2>
@@ -170,18 +217,12 @@ export function Decks({ home, page, deck, ask, assetBaseUrl, disabled, onHover }
         ))}
       </div>
       <h3>New deck</h3>
-      <p>The game can build one from the best cards you own. Pick up to two colors for it, or none to leave that to the game too.</p>
-      <div className="mtg-controls">
-        {Object.keys(BASICS).map(color => {
-          const picked = colors.includes(color);
-          return (
-            <button key={color} type="button" aria-label={BASICS[color]} aria-pressed={picked} className={`mtg-color mtg-mana-${color} ${picked ? 'mtg-color-picked' : ''}`}
-              onClick={() => setColors(picked ? colors.filter(one => one !== color) : [...colors, color].slice(-2))}>{color}</button>
-          );
-        })}
-        <Button color="good" disabled={disabled} onClick={() => edit({ do: 'auto_deck', colors })}>Build one for me</Button>
-        <Button disabled={disabled} onClick={() => { setSaved(null); setEditing({ id: '', name: `Deck ${decks.length + 1}`, cards: [] }); }}>Start with an empty deck</Button>
-      </div>
+      <p>{home.deckHelp ? 'Say what kind of deck you want and the game builds it from your cards. Leave it empty for the best one it can find.' : 'The game can build one from the best cards you own.'} You can pick up to two colors for it.</p>
+      {home.deckHelp ? (
+        <WishField label="What kind of deck do you want?" placeholder="A fast deck with goblins" button="Build one for me" empty disabled={disabled || helper.waiting} onSend={build}>{pickers}</WishField>
+      ) : <div className="mtg-controls">{pickers}<Button color="good" disabled={disabled} onClick={() => build('')}>Build one for me</Button></div>}
+      <HelpAnswer help={helper} />
+      <div className="mtg-controls mtg-empty-deck"><Button disabled={disabled || helper.waiting} onClick={() => { setSaved(null); helper.clear(); setEditing({ id: '', name: `Deck ${decks.length + 1}`, cards: [] }); }}>Start with an empty deck</Button></div>
     </section>
   );
 }

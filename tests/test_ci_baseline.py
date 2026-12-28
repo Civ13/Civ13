@@ -775,7 +775,8 @@ class BaselinePolicyTests(unittest.TestCase):
         suite = ci.SUITES['help_wiki_guides']
         self.assertEqual(suite['files'], ('tests/player_help/test_wiki_guides.py', 'tests/player_help/test_wiki_answers.py',
                                           'tests/player_help/test_hillclimb_eval.py', 'tests/player_help/test_reviewed_notes.py',
-                                          'tests/player_help/test_game_wikis.py'))
+                                          'tests/player_help/test_game_wikis.py',
+                                          'tests/player_help/test_card_help.py'))
         self.assertEqual(suite['paths'], ('wiki/src/', 'tests/player_help/wiki_eval/'))
         for path in ('wiki/src/guides/Guide_to_Chat.md', 'tests/player_help/wiki_eval/questions.json'):
             self.assertEqual(ci.impact([path])['fallback_reasons'], [])
@@ -796,7 +797,7 @@ class BaselinePolicyTests(unittest.TestCase):
             output = Path(directory) / 'wiki.json'
             self.assertEqual(ci.run_unit('help_wiki_guides', output), 0)
             result = json.loads(output.read_text())
-        self.assertEqual(result, dict(status='passed', tests=42, failures=0, errors=0, skipped=0))
+        self.assertEqual(result, dict(status='passed', tests=46, failures=0, errors=0, skipped=0))
         plan, baseline, compiler, jobs = fixtures(('tests/player_help/test_wiki_guides.py',))
         baseline['suites']['help_wiki_guides']['counts'] = result
         self.assertEqual(ci.aggregate(plan, baseline, compiler, jobs, False), [])

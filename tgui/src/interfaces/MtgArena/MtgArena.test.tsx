@@ -371,6 +371,68 @@ describe('MtgArena between games', () => {
     expect(screen.getByText('Clear Skies is saved.')).toBeTruthy();
   });
 
+  it('builds a deck from the words of a player and opens it', () => {
+    vi.useFakeTimers();
+    const data = fixture('mtg-arena-home');
+    const { act, update } = show(data);
+    tab('Decks');
+    fireEvent.change(screen.getByLabelText('What kind of deck do you want?'), { target: { value: 'lots of flyers' } });
+    press('White');
+    text('Build one for me');
+    expect(asked(act).at(-1)).toEqual({ do: 'deck_help', words: 'lots of flyers, in white', cards: {} });
+    update(answer(data, { help: { id: 'a1', waiting: 2 } }));
+    expect(screen.getByText(/^Thinking about your cards/)).toBeTruthy();
+    settle(() => { vi.advanceTimersByTime(2000); });
+    expect(asked(act).at(-1)).toEqual({ do: 'deck_help', id: 'a1' });
+    update(answer(data, { help: { id: 'a1', waiting: 2 } }));
+    settle(() => { vi.advanceTimersByTime(2000); });
+    expect(asked(act).filter(one => one.id === 'a1')).toHaveLength(2);
+    update(answer(data, { help: { id: 'a1', task: 'build', lines: ['The strongest card in it is **Serra Angel**.'], changes: [], deck: { ...mtgPocket.deck, id: '', name: 'White flyers' } } }));
+    expect(screen.getByDisplayValue('White flyers')).toBeTruthy();
+    expect(within(screen.getByLabelText('Help with this deck')).getByText('Serra Angel').tagName).toBe('STRONG');
+    expect(screen.queryByText('Use this deck')).toBeNull();
+    text('Save the deck');
+    expect(asked(act).at(-1)).toMatchObject({ do: 'save_deck', deck: '', name: 'White flyers' });
+    vi.useRealTimers();
+  });
+
+  it('proposes changes to a deck, which the player can take back', () => {
+    const data = fixture('mtg-arena-home');
+    const { act, update } = show(data);
+    tab('Decks');
+    text('Change');
+    update(answer(data, { deck: mtgPocket.deck, cards: mtgPocket.cards }));
+    const field = screen.getByLabelText('Ask about this deck');
+    fireEvent.change(field, { target: { value: 'fewer birds' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    const sent = asked(act).at(-1);
+    expect(sent).toMatchObject({ do: 'deck_help', words: 'fewer birds' });
+    expect(Object.values(sent.cards as Record<string, number>).reduce((sum, count) => sum + count, 0)).toBe(40);
+    const without = { ...mtgPocket.deck, id: '', name: '', cards: mtgPocket.deck.cards?.filter(card => card.name !== "Healer's Hawk") };
+    update(answer(data, { help: { id: 'b2', task: 'improve', lines: ['I would change 2 cards.'], changes: [{ out: "Healer's Hawk", in: null, count: 2, why: 'it is weak' }], deck: without } }));
+    expect(screen.getByLabelText("One Healer's Hawk less")).toBeTruthy();
+    text('Make these changes');
+    expect(screen.queryByLabelText("One Healer's Hawk less")).toBeNull();
+    expect(screen.getByDisplayValue('Clear Skies')).toBeTruthy();
+    text('Go back to my deck');
+    expect(screen.getByLabelText("One Healer's Hawk less")).toBeTruthy();
+    // A refusal ends the wait.
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(screen.getByText(/^Thinking about your cards/)).toBeTruthy();
+    update({ ...data, statusMessage: 'That was a while ago. Ask again.' });
+    expect(screen.queryByText(/^Thinking about your cards/)).toBeNull();
+  });
+
+  it('has no field for words at a game server without deck help', () => {
+    const data = fixture('mtg-arena-home');
+    if (data.pocket?.home) data.pocket.home.deckHelp = undefined;
+    const { act } = show(data);
+    tab('Decks');
+    expect(screen.queryByLabelText('What kind of deck do you want?')).toBeNull();
+    text('Build one for me');
+    expect(asked(act).at(-1)).toEqual({ do: 'auto_deck', colors: [] });
+  });
+
   it('says what a won battle brought', () => {
     const { act } = show(fixture('mtg-arena-won'));
     expect(screen.getByText('You beat The Restless Graves for the first time and get 100 points and 1 pack.')).toBeTruthy();

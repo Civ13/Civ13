@@ -1121,7 +1121,9 @@ next to the group JSON. An older `regions` list is ignored: every region of the
 group gets help, and so do the Civ13 servers beside it (Sol Zero, Outbreak, Deep Crew, the station).
 Beside `regions.json` it writes `games.json`, the checkouts whose wikis answer questions about Pocket
 Stronghold and Kepler Station; `"games": {"ps13": "<absolute path>"}` in `player_help` names one outright
-([how they are used](../../docs/player-help.md#the-new-modes-and-the-other-games)). The service watches each region's private `SQL/player-help`
+([how they are used](../../docs/player-help.md#the-new-modes-and-the-other-games)).
+With a Magic card game beside the group it also writes `cards.json`, the folder where that server asks for help
+with decks ([decks for the card game](../../docs/player-help.md#decks-for-the-card-game)). The service watches each region's private `SQL/player-help`
 folder independently. Requests, replies, limits,
 heartbeats, and knowledge for different game builds stay separate; identical
 knowledge indexes can share memory. `workers` limits total concurrent model
