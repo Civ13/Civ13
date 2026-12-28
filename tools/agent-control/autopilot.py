@@ -1968,6 +1968,8 @@ def expand_skill(step, self_state, rows=None):
             row = None
         elif not _underfoot(row) and "sharpened stick" in str(row.get("name", "")).lower():
             return [], "bind_axe needs the sharpened stick in your other hand or under you: pick_up it first"
+        if other != "empty" and any(word in active.lower() for word in BINDING_WORDS):
+            steps, active = [{"do": "drop"}], "empty"  # it is found under her, but not in the bag it would be put away in
     if step["target"] == self_state.get("ref"):
         held_stick = [hand for hand in ("left_hand", "right_hand") if _is_plain_stick(_name(self_state.get(hand)))]
         if step["skill"] == "sharpen_stick" and held_stick and isinstance(self_state.get(held_stick[0]), dict) and self_state[held_stick[0]].get("ref"):
@@ -2424,6 +2426,7 @@ def explore_route(client, character, queue_since, direction):
 
 
 FLIGHT = 12  # tiles she runs from a predator: it gives up the chase at 10
+FLIGHTS = 5  # stretches of a flight: a bite ends one, and so does a way that leads nowhere
 
 
 def ways_from(observation, row):
@@ -2437,22 +2440,30 @@ def ways_from(observation, row):
 
 def flee(client, character, ref, queue_since):
     """Run from ref, far enough for it to give up the chase. Returns (ok, detail, queue_since)."""
-    look = client.request("character_observe", {"character": character, "radius": 7, "queue_since": queue_since})
-    seen = look.get("result", {}) if look.get("ok") else {}
-    row, me = target_rows(seen).get(ref), seen.get("self", {})
-    if row and isinstance(me.get("x"), int) and isinstance(me.get("y"), int):
-        pace = "run" if (me.get("stance") or {}).get("move") == "run" else "walk"
-        client.request("character_act", {"character": character, "do": "stance", "move": "run"})
-        try:
-            for direction in ways_from(seen, row)[:3]:
-                sx, sy = DIR_STEPS[direction]
-                goal = {"do": "walk_to", "x": me["x"] + sx * FLIGHT, "y": me["y"] + sy * FLIGHT}
-                status, detail, queue_since = route(client, character, queue_since, goal)
-                if status == "arrived":
-                    return True, f"ran {FLIGHT} tiles {direction}", queue_since
-                if status == "stopped" and "hurt" in detail:
-                    break  # bitten on the way: run on step by step
-        finally:
+    pace, shut = "", set()
+    try:
+        for _ in range(FLIGHTS):
+            look = client.request("character_observe", {"character": character, "radius": 7, "queue_since": queue_since})
+            seen = look.get("result", {}) if look.get("ok") else {}
+            row, me = target_rows(seen).get(ref), seen.get("self", {})
+            if not row or not isinstance(me.get("x"), int) or not isinstance(me.get("y"), int):
+                break
+            if not pace:
+                pace = "run" if (me.get("stance") or {}).get("move") == "run" else "walk"
+                client.request("character_act", {"character": character, "do": "stance", "move": "run"})
+                continue  # the queue wants a look that is newer than her last action
+            ways = [direction for direction in ways_from(seen, row) if direction not in shut]
+            if not ways:
+                break
+            sx, sy = DIR_STEPS[ways[0]]
+            goal = {"do": "walk_to", "x": me["x"] + sx * FLIGHT, "y": me["y"] + sy * FLIGHT}
+            status, detail, queue_since = route(client, character, queue_since, goal)
+            if status == "arrived":
+                return True, f"ran {FLIGHT} tiles {ways[0]}", queue_since
+            if "hurt" not in detail:  # bitten on the way she runs on, from where she is now
+                shut.add(ways[0])
+    finally:
+        if pace:
             client.request("character_act", {"character": character, "do": "stance", "move": pace})
     return walk(client, character, queue_since, away_from=ref, moves=FLIGHT)
 

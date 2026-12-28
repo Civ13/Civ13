@@ -246,7 +246,11 @@ def axe(sit, another=False):
     need = flint(sit)  # the spear's sharpening may have used the flint up
     if need != DONE:
         return need
-    if sit.carrying(lambda n: any(word in n for word in kit.binding_words)) or _at_feet(sit, kit.binding_words):
+    cord = next((word for word in kit.binding_words if sit.carrying(lambda n: word in n)), "")
+    under = _at_feet(sit, kit.binding_words)
+    if cord and not under and prerequisites.fields(sit.me, "worn_slots").get("back") and not _in_hand(sit, lambda n: cord in n):
+        return [{"do": "drop", "material": cord}]  # the binding does not look in the bag on her back, but it does under her feet
+    if cord or under:
         if handle or _in_hand(sit, lambda n: "sharpened stick" in n):
             return [{"do": "bind_axe", "target": handle["ref"] if handle else 0}]
         return [{"do": "drop", "material": "sharpened stick"}]  # off her back: it is bound in the hand or on the ground

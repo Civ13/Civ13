@@ -595,6 +595,8 @@ class RoutineTests(unittest.TestCase):
         self.assertEqual(scripts.axe(situation(look(held))), [{"do": "drop", "material": "sharpened stick"}])
         self.assertEqual(scripts.axe(situation(look(me(right=FLINT, items=[twine]), [lay(stick)]))), [{"do": "bind_axe", "target": stick["ref"]}])
         self.assertEqual(scripts.axe(situation(look(me(right=FLINT, left=stick), [lay(twine)]))), [{"do": "bind_axe", "target": 0}])
+        packed = me(right=FLINT, left=stick, items=[twine], worn_slots={"back": item("pack basket", "/obj/item/weapon/storage/backpack/pack_basket")})
+        self.assertEqual(scripts.axe(situation(look(packed))), [{"do": "drop", "material": "crude twine"}])  # out of the bag
 
     def test_someone_stranded_on_a_roof_climbs_down(self):
         choice = routines.Routines().choose(situation(look(me(right=AXE), [FIRE, BENCH], on_roof=1)))
