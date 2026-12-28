@@ -711,6 +711,8 @@ class Routines:
             if load and scripts.amount(sit.me, load[0]) < load[1] and (fetch := scripts.gather(sit, load[0])):
                 return name, fetch
             project.pop("load", None)
+            if tree := blueprints.to_fell(project, sit.observation):
+                return name, scripts.fell(sit, tree)
             try:
                 steps, piece, problem = blueprints.next_steps(json.loads(json.dumps(project)), sit.observation, ledger)
             except (KeyError, TypeError, ValueError):

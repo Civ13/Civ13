@@ -162,7 +162,7 @@ def _see_buildings(sit, state, here):
     judged = (sit.observation.get("here") or {}).get("home")
     if inside and isinstance(judged, dict):
         state["room"] = {"in": inside, "have": list(judged.get("have") or []), "at": state["played"]}
-    if (owned := house(sit)) and _lit(sit) and scripts.away(here, front(owned, sites[owned])) <= 4:
+    if owned := house(sit):
         rows = homestead.worn(sit, site_of(sit, owned))
         state["open"] = sum(bool(row.get("gaps") or row.get("unnotched")) for row in rows)  # log walls the wind blows through
         state["worn"] = len(rows) - state["open"]

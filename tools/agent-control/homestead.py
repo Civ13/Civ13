@@ -482,6 +482,11 @@ def _bad(row):
     return bool(row.get("ruin")) or row.get("seasons_left", 99) <= SEASONS_LEFT or (row.get("cracks") or 0) >= CRACKS
 
 
+def _job(row):
+    """What a wall or roof needs first."""
+    return "mend" if _bad(row) else "notch" if row.get("unnotched") else "fill"
+
+
 def worn(sit, site):
     """The walls and roofs of a building that need work, as [{at, name, ref when it is in view, signs of wear}], the worst first: those with
     not long to stand, the cracked, and log walls whose corners are not notched or whose gaps are open. Those out of view as she last saw them."""
@@ -504,18 +509,18 @@ def repair(sit, site):
     rows = worn(sit, site)
     if not rows:
         return DONE
-    here, works, row, name = scripts.position(sit.me), maker.works(sit), rows[0], rows[0]["name"]
+    here, works, row, name, job = scripts.position(sit.me), maker.works(sit), rows[0], rows[0]["name"], _job(rows[0])
     # What it takes first, for the wood, the clay and the workshop are not at the house.
-    if _bad(row) and "roof" in name:
+    if job == "mend" and "roof" in name:
         why, stack = f"mend the {name}", ROOFING
         if not sit.carrying(lambda held: ROOFING in held):
             step = goods.material(sit, goods.LEAF, 2)
             return goods.craft(sit, ROOFING, goods.LEAF) if step == DONE else step
-    elif _bad(row):
+    elif job == "mend":
         why, stack = f"mend the {name}", goods.STONE if "stone" in name else goods.LOG
         if (step := goods.material(sit, stack, 1)) != DONE:
             return step
-    elif row.get("unnotched"):
+    elif job == "notch":
         why, stack = "notch the corners of a wall", next((thing["name"] for thing in goods.belongings(sit.me) if leatherwork.is_axe(thing.get("name"))), None)
         if not stack:
             return scripts.axe(sit)
@@ -525,10 +530,11 @@ def repair(sit, site):
             return step
         if not works.on_her(ways.CLAY):
             return works.take_up(ways.CLAY)
-    # Beside it: a click past two walls that meet does nothing.
-    if abs(row["at"][0] - here[0]) + abs(row["at"][1] - here[1]) > 1 or here[2] != site["z"]:
+    # From one side of a building she reaches three of its walls: a click past two walls that meet does nothing.
+    near = [other["ref"] for other in rows if other.get("ref") and _job(other) == job and here[2] == site["z"] and works.reaches(here, (*other["at"], site["z"]))]
+    if not near:
         dense = {scripts.place(here, thing)[:2] for thing in sit.observation.get("nearby") or [] if isinstance(thing, dict) and thing.get("dense")}
         walls = {(item["x"], item["y"]) for item in sit.box.get("structures") or [] if "wall" in item["name"]}
         side = blueprints.beside(row["at"], sit.observation, dense | walls, rooms=blueprints.interior(site))
-        return [{"do": "travel", "x": side[0], "y": side[1]}] if side else None
-    return goods.hold(sit.me, stack) or works.work([{"do": "click", "target": row["ref"]}], why, patience=20) if row.get("ref") else None
+        return [{"do": "travel", "x": side[0], "y": side[1]}] if side and side[:2] != here[:2] else None
+    return goods.hold(sit.me, stack) or works.work([{"do": "click", "target": ref} for ref in near[:1 if job == "mend" else 3]], why, patience=40)

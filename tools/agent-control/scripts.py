@@ -334,9 +334,13 @@ def wood(sit, logs=4):
     if need != DONE:
         return need
     tree = sit.nearest(sit.kit.skill_targets["chop"][0])
-    if tree:
-        return [{"do": "chop", "target": tree["ref"]}]
-    return explore(sit)
+    return [{"do": "chop", "target": tree["ref"]}] if tree else explore(sit)
+
+
+def fell(sit, tree):
+    """Fell this one tree, which stands in the way."""
+    need = axe(sit)
+    return [{"do": "chop", "target": tree["ref"]}] if need == DONE else need
 
 
 def leaves(sit, bundles=2):

@@ -232,12 +232,17 @@ class Works:
             lying = [[row.get("type"), row.get("name"), much(row), row.get("condition"), oil(row)] for row in self.loose if self.reaches(self.shop, self.place(row))]
             if everything or lying:
                 self.memo["stock"] = lying
-        standing = self.memo.setdefault("stands", {})
+        standing, burnt = self.memo.setdefault("stands", {}), self.memo.setdefault("burnt", [])
+        for row in self.rows:  # a lamp whose bulb is broken gives no light any more: another takes over beside it
+            if fits(row.get("type"), ways.LAMP) and row.get("refusal") and list(self.place(row)) not in burnt:
+                burnt.append(list(self.place(row)))
         if self.shop:
             for row in self.rows:
                 kind = str(row.get("type", ""))
-                if not row.get("item") and any(fits(kind, used) for used in STATIONS) and scripts.away(self.place(row), self.shop) <= 2 * LANE:
+                if not row.get("item") and any(fits(kind, used) for used in STATIONS) and scripts.away(self.place(row), self.shop) <= 2 * LANE and self._sound(row):
                     standing.setdefault(kind, list(self.place(row)))
+        if standing.get(ways.LAMP) in burnt:
+            standing.pop(ways.LAMP)
         for kind, place in list(standing.items()):
             if everything and scripts.away(self.here, place) <= (1 if self.dark else SEEN) and not self.row_at(place, kind):
                 standing.pop(kind)
@@ -410,9 +415,13 @@ class Works:
             if fits(kind, key):
                 return kind, tuple(place)
         for row in self.rows:
-            if not row.get("item") and fits(row.get("type"), key):
+            if not row.get("item") and fits(row.get("type"), key) and self._sound(row):
                 return row["type"], self.place(row)
         return None
+
+    def _sound(self, row):
+        """False for a lamp that burnt out."""
+        return not fits(row.get("type"), ways.LAMP) or list(self.place(row)) not in self.memo.get("burnt", [])
 
     def is_kit(self, row):
         """True for what stays on her: food and the everyday things, the best one of each."""
@@ -702,10 +711,23 @@ class Works:
             hands.take(row)
             if size <= hands.room:
                 hands.do({"do": "equip", "soft": True})
+                for more in self._alike(row):  # they go onto the same pile in the bag
+                    hands.active = None
+                    hands.take(more)
+                    hands.do({"do": "equip", "soft": True})
             step = self.work(hands, f"pick up {row.get('name')}")
         if step is None:
             self.memo["left"] = (self.memo.get("left") or [])[-20:] + [row.get("ref")]
         return step
+
+    def _alike(self, row):
+        """Up to three more piles of the same stuff within reach that go into her bag with this one."""
+        total, more = much(row) + self.on_her(str(row.get("type"))), []
+        for other in self.loose if prerequisites.number(row.get("amount")) else ():
+            if other is not row and other.get("type") == row.get("type") and self.reaches(self.here, self.place(other)) and total + much(other) <= PILE and len(more) < 3:
+                total += much(other)
+                more.append(other)
+        return more
 
     def takes_up(self, row):
         """The room a loose thing takes in her bag: more of the same goes onto the same pile until that is full."""
@@ -775,6 +797,7 @@ class Works:
             return height is not None and abs(height - level) <= SLOPE and tile not in taken
 
         wired = {tuple(place[:2]) for station, place in self.memo.get("stands", {}).items() if any(fits(station, used) for used in WIRED)}
+        wired |= {tuple(place[:2]) for place in self.memo.get("burnt", [])}  # the cable goes on under these
 
         def row_of(tile, but=None):  # the free places in an engine's row that a straight cable reaches, nearest first
             found = []

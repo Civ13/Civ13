@@ -32,6 +32,8 @@ SAIL_CHUNK = 8
 MAX_ROUNDS = 12  # route requests per travel step
 MAX_TILES = 150  # the game plans at most this far ahead
 BLOCKED_REPLANS = 1  # one fresh route after a confirmed zero-progress blockage
+WAITS = 3  # times she waits for an animal to leave the only way
+WAIT_TICKS = 50
 MOORED = re.compile(r"left the (.+?) moored at \((\d+),(\d+),(\d+)\)")
 
 
@@ -166,6 +168,15 @@ def _can_replan(summary, replans):
     return replans < BLOCKED_REPLANS and _confirmed_blockage(summary)
 
 
+def _standing(client, character, queue_since, move):
+    """The living creature on the next tile in a direction ("n"), or None: the game plans its ways as if none stood there."""
+    if move not in MOVES:
+        return None
+    ahead = DIRS[MOVES[move]]
+    return next((row for row in _observe(client, character, queue_since).get("nearby") or [] if row.get("mob") and row.get("stat") != 2
+                 and row.get("ref") and (row.get("dx"), row.get("dy")) == ahead), None)
+
+
 def _refuel_steps(boat, self_state):
     """Steps that pour a carried fuel container into a boat next to her, or None."""
     item = fuel_item(self_state, boat.get("fuels") or ())
@@ -182,6 +193,7 @@ def travel(client, character, step, queue_since, hooks, budget=60):
     blocked_replans = 0
     notes = []
     beasts, health = [], None  # health: what she set out with
+    standing, waits = None, 0  # the animal she walked into, for the next plan only
     for _ in range(MAX_ROUNDS):
         if travelled >= budget:
             break
@@ -191,11 +203,18 @@ def travel(client, character, step, queue_since, hooks, budget=60):
             if trouble := hooks["trouble"](seen, health):
                 return False, trouble, queue_since
             beasts = hooks["beasts"](seen)
-        route, error = _route(client, character, x, y, [row["ref"] for row in beasts])
+        in_the_way, standing = standing, None
+        route, error = _route(client, character, x, y, [row["ref"] for row in [*beasts, *([in_the_way] if in_the_way else [])]])
         if route is None:
             return travelled > 0, f"could not plan the way: {error}", queue_since
-        if route.get("past_shunned"):
+        if route.get("past_shunned") and beasts:
             return False, f"the only way leads past the {beasts[0].get('name')}", queue_since
+        if route.get("past_shunned") and in_the_way:
+            if waits >= WAITS:
+                return travelled > 0, f"the {in_the_way.get('name')} stands in the only way", queue_since
+            waits += 1
+            queue_since = run([{"do": "wait", "ticks": WAIT_TICKS}], queue_since)[1]
+            continue
         if not route.get("reachable"):
             return travelled > 0, route.get("reason") or "there is no way there", queue_since
         legs = route.get("legs") or []
@@ -220,7 +239,9 @@ def travel(client, character, step, queue_since, hooks, budget=60):
                 continue  # look again, and plan from here
             if stopped and not _confirmed_blockage(summary):
                 return False, f"movement stopped ({summary[-120:] or 'no movement receipt'})", queue_since
-            if stopped and not went:
+            if stopped:
+                standing = _standing(client, character, queue_since, leg["moves"][went:went + 1])
+            if stopped and not went and not standing:
                 if _can_replan(summary, blocked_replans):
                     blocked_replans += 1
                     continue

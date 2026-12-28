@@ -6,6 +6,7 @@ progress.py where a thing that stands is put.
 
 Plain steps from an observation, as in scripts.py: DONE when the thing is there, None when she cannot get it now.
 """
+import math
 import re
 from typing import NamedTuple
 
@@ -27,6 +28,7 @@ OPEN_WATER = "/turf/floor/beach/water"
 DIRT_PILE = "/obj/item/weapon/barrier"  # what a spade brings up
 WET = 10  # units of water that turn a pile of dirt into clay
 DIGS = 4  # the first cut lifts the grass; three loads of dirt lie under it
+CLICKS = 3  # steps of one plan
 GIVE_UP = 2  # times one recipe is tried before she lets it be
 WORN = 0.5  # a thing in worse shape than this is replaced, and not sooner
 # Pieces and molds are not the finished thing ("spade head", "axehead mold").
@@ -262,26 +264,33 @@ def _turf(row, kinds):
     return kind.startswith(kinds) and not kind.startswith("/turf/floor/dirt/underground")
 
 
-def dig(sit):
-    """A load of dirt from beside her: the spade lifts the grass first, then brings the dirt up."""
+def _diggable(sit):
+    """The ground in view that a spade has not emptied yet, nearest first."""
+    dug, here = memo(sit).setdefault("dug", {}), scripts.position(sit.me)
+    rows = [row for row in sit.observation.get("terrain") or [] if isinstance(row, dict) and _turf(row, ("/turf/floor/dirt", "/turf/floor/grass"))
+            and row.get("ref") in sit.refs and row.get("ref") not in sit.ignored]
+    spot = lambda row: "{},{}".format(*scripts.place(here, row))  # noqa: E731
+    return sorted(((row, spot(row)) for row in rows if dug.get(spot(row), 0) < DIGS), key=lambda pair: scripts._distance(pair[0]))
+
+
+def dig(sit, loads=1):
+    """So many loads of dirt from beside her: the spade lifts the grass first, then brings the dirt up."""
     spade = carried(sit.me, SPADE.words)
     if not spade:
         return get(sit, SPADE)
-    dug = memo(sit).setdefault("dug", {})
-    x, y = sit.me.get("x"), sit.me.get("y")
-    place = lambda row: f"{x + row['dx']},{y + row['dy']}"  # noqa: E731
-    ground = [row for row in sit.observation.get("terrain") or [] if isinstance(row, dict) and _turf(row, ("/turf/floor/dirt", "/turf/floor/grass"))
-              and row.get("ref") in sit.refs and row.get("ref") not in sit.ignored and dug.get(place(row), 0) < DIGS]
-    if not ground:
+    row, spot = next(iter(_diggable(sit)), (None, None))
+    if not row:
         return scripts.explore(sit)
-    row = min(ground, key=scripts._distance)
+    dug = memo(sit)["dug"]
     if scripts._distance(row) > 1:
-        dug[place(row)] = dug.get(place(row), 0) + 1  # a tree or a rock may bar every way to it
+        dug[spot] = dug.get(spot, 0) + 1  # a tree or a rock may bar every way to it
         return [{"do": "go", "target": row["ref"]}]
     if steps := hold(sit.me, spade["name"]):
         return steps
-    dug[place(row)] = dug.get(place(row), 0) + 1
-    return calm(sit.me) + [{"do": "click", "target": row["ref"]}]
+    steps, cut = calm(sit.me), dug.get(spot, 0)
+    cuts = max(1, min(loads + (not cut and _turf(row, ("/turf/floor/grass",))), DIGS - cut, CLICKS - len(steps)))
+    dug[spot] = cut + cuts
+    return steps + [{"do": "click", "target": row["ref"]}] * cuts
 
 
 def stone(sit, wanted):
@@ -305,12 +314,20 @@ def clay(sit, wanted):
         if not source:
             return scripts.open_ice(sit) or scripts.to_water(sit) or scripts.explore(sit)
         return hold(sit.me, bucket["name"]) or [{"do": "fill_vessel", "target": source["ref"]}]
-    dirt = sit.nearest(lambda row: row.get("item") and scripts.item_type(row, DIRT_PILE) and "dirt" in scripts._lower(row.get("name")) and scripts._distance(row) <= 4)
-    if not dirt:
-        return dig(sit)
-    if scripts._distance(dirt) > 1:
-        return [{"do": "go", "target": dirt["ref"]}]
-    return hold(sit.me, bucket["name"]) or calm(sit.me) + [{"do": "click", "target": dirt["ref"]}]
+    piles = sorted((row for row in sit.rows() if row.get("item") and scripts.item_type(row, DIRT_PILE) and "dirt" in scripts._lower(row.get("name"))
+                    and scripts._distance(row) <= 4), key=scripts._distance)
+    # All the dirt she needs first, as far as it lies at her feet, then the water on all of it.
+    lacking, state = math.ceil((wanted - count(sit.me, CLAY)) / 2) - len(piles), memo(sit)
+    if not piles or lacking > 0 and not state.get("wetting") and any(scripts._distance(row) <= 2 for row, _ in _diggable(sit)):
+        state["wetting"] = False
+        return dig(sit, lacking)
+    state["wetting"] = True
+    if scripts._distance(piles[0]) > 1:
+        return [{"do": "go", "target": piles[0]["ref"]}]
+    if steps := hold(sit.me, bucket["name"]):
+        return steps
+    steps = calm(sit.me)
+    return steps + [{"do": "click", "target": row["ref"]} for row in piles if scripts._distance(row) <= 1][:min(CLICKS - len(steps), int(liquids["water"] // WET))]
 
 
 def rope(sit, wanted):

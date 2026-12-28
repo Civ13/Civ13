@@ -80,6 +80,7 @@ MAX_TRIES = 3
 LOAD = 40  # logs or leaves she fetches in one go for a building that still takes as many
 DIRS = {"north": (0, 1), "south": (0, -1), "east": (1, 0), "west": (-1, 0)}
 STEEP = 2.5  # a storey stands three units high (STOREY_HEIGHT_LEVELS), less half a unit's slack
+PLANT = "/obj/structure/wild"  # what grows wild
 BLOCKING_TERRAIN = ("water", "river", "lake", "sea", "ocean", "rock", "mountain", "wall", "cliff", "lava")
 
 
@@ -248,11 +249,29 @@ def steep(tiles, ground):
     return False
 
 
+def is_tree(row):
+    """A tree or a palm: it can be felled off a building site, and its logs go into the walls."""
+    return isinstance(row, dict) and "branches" in row and not row.get("item") and str(row.get("type", "")).startswith(PLANT)
+
+
+def before_door(site):
+    """The tile in front of a building's door, which stays free, or None when it has no door."""
+    grid = BLUEPRINTS[site["name"]]["grid"]
+    height, width = len(grid), len(grid[0])
+    for row, line in enumerate(grid):
+        for col, symbol in enumerate(line):
+            if symbol == "D":
+                dx, dy = next((side for side, edge in (((0, -1), row == height - 1), ((0, 1), row == 0), ((-1, 0), col == 0), ((1, 0), col == width - 1)) if edge), (0, -1))
+                return site["x"] + col + dx, site["y"] - row + dy
+    return None
+
+
 def choose_site(name, observation, radius=4):
     """The north-west corner of a clear spot for the blueprint near the character, or None.
 
-    Clear means nothing fixed in place is listed on any of its tiles, no water or rock terrain is listed
-    there, and no one else's wall, door or fence is within a tile of it.
+    Clear means nothing that stays is listed on any of its tiles or before its door, no water or rock terrain is listed
+    there, and no one else's wall, door or fence is within a tile of it. Bushes and grass are no bar, and trees are felled:
+    of two spots the one with fewer trees is taken.
     """
     here = _here(observation)
     if here is None or name not in BLUEPRINTS:
@@ -261,14 +280,15 @@ def choose_site(name, observation, radius=4):
     height, width = len(grid), len(grid[0])
     at = _rows_at(observation, here)
     ground = ground_heights(observation, here)
-    taken, buildings = {tile for tile, level in ground.items() if level is None}, set()
+    trees = {tile for tile, rows in at.items() if any(map(is_tree, rows))}
+    taken, buildings = {tile for tile, level in ground.items() if level is None} - trees, set()
     for tile, rows in at.items():
         for row in rows:
             text = (str(row.get("name", "")) + " " + str(row.get("type", ""))).lower()
             if row.get("ref", "").startswith("turf:"):
                 if any(word in text for word in BLOCKING_TERRAIN):
                     taken.add(tile)
-            elif not row.get("item") and not row.get("mob"):
+            elif not row.get("item") and not row.get("mob") and not is_tree(row) and (row.get("dense") or PLANT not in text):
                 taken.add(tile)
                 if any(word in text for word in ("wall", "door", "fence", "palisade")):
                     buildings.add(tile)
@@ -279,15 +299,26 @@ def choose_site(name, observation, radius=4):
             tiles = {(corner[0] + col, corner[1] - row) for row in range(height) for col in range(width)}
             if any(max(abs(t[0] - here[0]), abs(t[1] - here[1])) > radius for t in tiles):
                 continue  # keep the whole site in view
-            if tiles & taken or steep(tiles, ground):
+            front = before_door({"name": name, "x": corner[0], "y": corner[1]})
+            if tiles & taken or front in taken or steep(tiles, ground):
                 continue
             if any(abs(t[0] - b[0]) <= 1 and abs(t[1] - b[1]) <= 1 for t in tiles for b in buildings):
                 continue
             centre = (corner[0] + (width - 1) / 2, corner[1] - (height - 1) / 2)
-            distance = abs(centre[0] - here[0]) + abs(centre[1] - here[1])
-            if best is None or distance < best[0]:
-                best = (distance, corner)
+            cost = (len((tiles | {front}) & trees), abs(centre[0] - here[0]) + abs(centre[1] - here[1]))
+            if best is None or cost < best[0]:
+                best = (cost, corner)
     return best[1] if best else None
+
+
+def to_fell(project, observation):
+    """The nearest tree in view that stands where the building or its doorstep goes, or None."""
+    here = _here(observation)
+    if here is None:
+        return None
+    tiles = footprint(project) | {before_door(project)}
+    trees = [row for tile, rows in _rows_at(observation, here).items() if tile in tiles for row in rows if is_tree(row)]
+    return min(trees, key=lambda row: max(abs(row.get("dx") or 0), abs(row.get("dy") or 0)), default=None)
 
 
 def start(name, observation):

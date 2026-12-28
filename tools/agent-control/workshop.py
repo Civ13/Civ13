@@ -627,7 +627,7 @@ def mill(work, way, runs):
 
 BATCH_OIL = 10  # units of petroleum in a sheet of rubber, and what a spring gives at a time
 SHEET = 60  # seconds a sheet takes
-REFILL = 70  # seconds until a spring gives again
+SPENT = 300  # seconds a spring stays dry before she takes it for spent: it should give again within a minute
 PAIL = 120  # units a bucket holds
 RUBBER_SETTING = ("synthetic_rubber", "synthetic rubber")  # as the game keeps it, and as its menu shows it
 maker.ROUNDS["rubber"] = PAIL // BATCH_OIL  # one bucket a go
@@ -638,19 +638,20 @@ def draw(work, way, runs):
     """Petroleum into a bucket from the nearest spring, which fills again within a minute."""
     if (step := _trip(work, way)) != DONE:
         return step
-    dry = work.memo.setdefault("springs", {})
-    spring = work.sit.nearest(lambda row: fits(row.get("type"), lands.SPRING) and dry.get(_name(work.place(row)), [0])[0] < STUBBORN)
+    tried = work.memo.setdefault("springs", {})
+    spring = work.sit.nearest(lambda row: fits(row.get("type"), lands.SPRING) and tried.get(_name(work.place(row)), [0])[0] < STUBBORN)
     if not spring:
         return _to_nearest(work, lands.springs(_region(work)), "no_spring")
     if (step := work.walk(work.place(spring), 1)) != DONE:
         return step
     pail = max((row for row in work.mine if fits(row.get("type"), ways.BUCKET)), key=maker.oil)
     name = _name(work.place(spring))
-    tries, had, until = dry.get(name) or [0, 0, 0]
-    if time.time() < until:
-        return [{"do": "wait", "ticks": 100}]
-    tries = 0 if maker.oil(pail) > had else tries + 1
-    dry[name] = [tries, maker.oil(pail), time.time() + REFILL]
+    tries, had, since = tried.get(name) or [0, 0, 0]
+    if flag(spring, "dry"):
+        since = since or time.time()
+        tried[name] = [tries if time.time() - since < SPENT else STUBBORN, had, since]
+        return [{"do": "wait", "ticks": 50}]
+    tried[name] = [0 if maker.oil(pail) > had else tries + 1, maker.oil(pail), 0]
     hands = Hands(work)
     hands.take(pail)
     return work.work(hands.do(click(spring["ref"])), "draw petroleum", patience=20)

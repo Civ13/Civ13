@@ -81,6 +81,10 @@
 	return list("lit" = active ? 1 : 0, "fastened" = anchored ? 1 : 0, "wired" = powersource ? 1 : 0, "setting" = setting,
 		"petroleum" = round(volume), "ready" = synthetic_rubber)
 
+// A petroleum spring gives a bucket's worth now and then, and stands dry until it has filled again.
+/obj/structure/oil_spring/agent_work_row()
+	return counter > 0 ? null : list("dry" = 1)
+
 // A mold or smelting pot, in a hand, a bag or on the ground: whether it was fired and the metal in it.
 /obj/item/weapon/clay/mold/agent_work_row()
 	var/list/row = list("fired" = fired ? 1 : 0)
