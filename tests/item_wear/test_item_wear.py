@@ -57,7 +57,8 @@ def project(name, args):
         source = re.sub(r'(?<![.\w/])' + call + r'\(', 'src.' + call + '(', source)
     env = {'WEAR_BLOW': 'blow', 'WEAR_WORK': 'work', 'WEAR_HIT': 'hit', 'isnull': lambda v: v is None,
            'machine_item_work_wear': lambda item, amount, cause: amount,
-           'wear_split': lambda amount: False}
+           'wear_split': lambda amount: False,
+           'start_tool_wear': lambda: None}  # tool_wear.dm: covered by tests/tool_materials
     return adapter.project(source, '/obj/item/proc/' + name, args, env)
 
 

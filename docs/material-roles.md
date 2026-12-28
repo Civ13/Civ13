@@ -403,8 +403,9 @@ barbed wire and chain-link fence answer to wirecutters (a cable by its metal).
 A new target needs only a `work_material_name()` override.
 
 Wear is item health through `apply_wear()`. A plain tool has no health until
-`tool_job_wear()` first charges it, so tools that never meet the rule store
-nothing. A tool in its usual material wears only on harder work; a tool in a
+it first wears, when `start_tool_wear()` gives it its full life, so tools that
+never wear store nothing. Sawing logs and butchering wear plain tools too, at
+the rates in `tool_apply_work_wear()`. A tool in its usual material wears only on harder work; a tool in a
 material with a shorter lifetime rating in its role also wears a little each
 job. At 0 it breaks. Pickaxes, shovels and hatchets are left out: their speed
 table already carries what a bone or stone head costs.
