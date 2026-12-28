@@ -433,6 +433,16 @@
       ]
     },
     {
+      "path": "code/modules/1713/complex_production.dm",
+      "declarations": [
+        {
+          "owner": "/obj/item/weapon/pigleg",
+          "declaration": "parent_type = /obj/item/weapon/reagent_containers/food",
+          "sha256_body": "d303d35964003cc149a6ccde14affc710721be2687da860c24f56ecf3e2c606f"
+        }
+      ]
+    },
+    {
       "path": "code/modules/1713/dressmaking.dm",
       "declarations": [
         {
