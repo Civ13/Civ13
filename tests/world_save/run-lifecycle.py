@@ -45,6 +45,12 @@ var/persistence_played_since_load = FALSE
 	return
 /proc/discord_players()
 	return 0
+/datum/live_load_fixture/var/save_checked = FALSE
+/datum/live_load_fixture/proc/progress()
+	return null
+/map_storage/var/datum/live_load_fixture/live_load = null
+/map_storage/proc/live_handoff_possible()
+	return FALSE
 var/datum/orbit_map_turn_fixture/orbit_map_turn = null
 /datum/orbit_map_turn_fixture/proc/click(object, params)
 	return null

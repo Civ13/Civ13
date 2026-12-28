@@ -4618,8 +4618,12 @@ class HandoverTests(unittest.TestCase):
             (saves / 'restart_intent.json').write_text(json.dumps({'version': 1, 'generation': self.MARKER, 'metadata': 'x',
                                                                     'round': 'y'}), encoding='utf-8')
 
-    def staged(self, load_error=None, save_error=None):
-        """A built, running region with a staged build ready and two scripted worlds behind query()."""
+    def staged(self, load_error=None, save_error=None, live=None):
+        """A built, running region with a staged build ready and two scripted worlds behind query().
+
+        live: both worlds can hand over while the old one saves; 'refused' and 'fails' are a
+        standby that turns the live load down, and one whose live load ends in an error;
+        'ends' is one that is gone once its load used up the save's restart intent."""
         group, host = self.built()
         self.machine.up = {self.LIVE}
         self.machine.pids_by_port = {self.LIVE: 100, self.STANDBY: 200}
@@ -4629,6 +4633,7 @@ class HandoverTests(unittest.TestCase):
         machine, me = self.machine, self
         world = {'handover': None, 'polls': 0}
         standby = {'standby': None, 'loading': 0}
+        intent = Path(host.config['repository']) / 'map_saves/restart_intent.json'
         self.actions = []
 
         def query(port, token, action='status', operation=None, session=None, extra=None):
@@ -4650,11 +4655,24 @@ class HandoverTests(unittest.TestCase):
                         world['handover'] = 'saved'
                         me.write_save(Path(host.config['repository']) / 'map_saves', intent=True)
                 busy = world['handover'] in ('saving', 'saved')
-                return {'ok': True, 'ready': not busy, 'busy': busy, 'session': me.SESSION, 'clients': 3,
+                return {'ok': True, 'ready': not busy, 'busy': busy, 'session': me.SESSION, 'clients': 3, 'live_handover': bool(live),
                         'handover': world['handover'], 'handover_empty_guard': 1, 'error': save_error if world['handover'] == 'saving' else None}
             if port == me.STANDBY:
                 if action == 'standby_load':
-                    standby.update(standby='loading', operation=operation)
+                    if extra and live == 'refused':
+                        raise shard_group.gaia_host.LifecycleRefused('live_handover_unavailable')
+                    if not extra and not intent.exists():
+                        raise shard_group.gaia_host.LifecycleRefused('no_restart_intent')
+                    standby.update(standby='loading', operation=operation, following=bool(extra))
+                    return {'ok': True, 'operation': operation}
+                if action == 'standby_finish':
+                    if live == 'fails':
+                        raise shard_group.gaia_host.LifecycleRefused('standby_not_following')
+                    me.assertEqual(world['handover'], 'saved', 'the standby may only finish a finished save')
+                    if live == 'ends':
+                        intent.unlink()
+                        raise shard_group.gaia_host.LifecycleRefused('gone')
+                    standby['following'] = False
                     return {'ok': True, 'operation': operation}
                 if action == 'standby_open':
                     standby['standby'] = None
@@ -4662,7 +4680,7 @@ class HandoverTests(unittest.TestCase):
                     return {'ok': True}
                 if standby['standby'] is None and standby['loading'] == 0:
                     standby['standby'] = 'waiting'
-                if standby['standby'] == 'loading':
+                if standby['standby'] == 'loading' and not standby.get('following'):
                     standby['loading'] += 1
                     if load_error:
                         return {'ok': True, 'ready': False, 'session': me.STANDBY_SESSION, 'standby': 'loading', 'error': load_error}
@@ -4670,14 +4688,16 @@ class HandoverTests(unittest.TestCase):
                         standby['standby'] = 'loaded'
                 ready = standby['standby'] == 'loaded'
                 return {'ok': True, 'ready': ready, 'busy': False, 'session': me.STANDBY_SESSION, 'standby': standby['standby'],
-                        'operation': standby.get('operation'), 'restart_hold': not ready, 'error': None}
+                        'operation': standby.get('operation'), 'restart_hold': not ready, 'live_handover': bool(live),
+                        'error': 'the parts could not be read' if standby.get('following') and live == 'fails' else None}
             raise OSError('nothing listens on %d' % port)
 
         machine.query = query
         start_standby = machine.start_standby
 
         def boot(dmb, port):
-            standby.update(standby=None, loading=0, operation=None)  # a fresh process
+            standby.update(standby=None, loading=0, operation=None, following=False)  # a fresh process
+            self.boots = getattr(self, 'boots', 0) + 1
             machine.up.add(port)
             return start_standby(dmb, port)
         machine.start_standby = boot
@@ -4733,6 +4753,56 @@ class HandoverTests(unittest.TestCase):
             return query(port, token, action, *rest, **extra)
         self.machine.start_standby, self.machine.query = start_standby, watched
         return repo, names
+
+    def steps(self):
+        return [(action, extra) for _, action, extra in self.actions if action != 'status']
+
+    def test_the_standby_loads_while_the_old_world_saves_when_both_can(self):
+        _group, host = self.staged(live=True)
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertEqual(self.steps(), [('handover_save', {'live': '1'}), ('standby_load', {'live': '1'}), ('standby_finish', None),
+                                        ('handover_release', None), ('standby_open', {'port': str(self.LIVE)})])
+        self.assertEqual(self.boots, 1)
+        self.assertNotIn('live_load_warning', host.read_state())
+
+    def test_a_standby_that_turns_the_live_load_down_loads_the_finished_save(self):
+        _group, host = self.staged(live='refused')
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertEqual([extra for action, extra in self.steps() if action == 'standby_load'], [{'live': '1'}, None])
+        self.assertEqual(self.boots, 1)
+        self.assertIn('live_handover_unavailable', host.read_state()['live_load_warning'])
+
+    def test_a_live_load_that_fails_is_done_again_by_a_fresh_standby(self):
+        _group, host = self.staged(live='fails')
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertEqual([action for action, _ in self.steps()],
+                         ['handover_save', 'standby_load', 'standby_finish', 'standby_load', 'handover_release', 'standby_open'])
+        self.assertEqual(self.boots, 2)
+
+    def test_a_standby_that_ends_after_its_live_load_is_replaced(self):
+        _group, host = self.staged(live='ends')
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertEqual(self.boots, 2)
+
+    def test_a_save_that_fails_while_the_standby_follows_keeps_the_old_world(self):
+        _group, host = self.staged(live=True, save_error='disk full')
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'failed', host.read_state())
+        self.assertIn(self.LIVE, self.machine.up)
+        self.assertNotIn('handover_release', [action for action, _ in self.steps()])
+
+    def test_the_backup_leaves_out_what_the_standby_works_with(self):
+        saves = self.base / 'saves'
+        self.write_save(saves)
+        for name in ('1.stream.sav', '1.stream.sav.live', '1.stream.sav.value3.sav'):
+            (saves / name).write_bytes(b'x')
+        receipt = shard_group.gaia_host.copy_save(saves, self.base / 'copy')
+        self.assertIn('1.stream.sav', receipt)
+        self.assertFalse([name for name in receipt if 'live' in name or 'value' in name])
 
     def test_a_handover_renews_the_libraries_the_old_world_holds(self):
         # Gaia (2026-12-21) kept a November savestream.dll: every checkout found it loaded.
