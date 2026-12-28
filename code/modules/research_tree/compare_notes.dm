@@ -64,7 +64,7 @@
 	if (!research_lit())
 		return "It's too dark to read here."
 	if (!H.can_research_node_at(src, node_id))
-		return "You need to be able to research [N.name] yourself: [H.scholar_requirement_text(node_id)], its groundwork, and a writing tool in hand."
+		return "You need to know the groundwork for [N.name], and have a writing tool in hand."
 	if (!second_scholar(node_id, H))
 		return "Comparing notes takes two: a second scholar who could research [N.name] must be at the bench with a writing tool in hand."
 	return null

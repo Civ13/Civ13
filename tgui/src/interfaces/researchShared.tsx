@@ -57,7 +57,7 @@ export function Factors({ rows }: { rows: unknown }) {
 export function Checks({ rows }: { rows: unknown }) {
   const items = list(rows);
   if (!items.length) return null;
-  return <ul className="rs-checks">{items.map((row, i) => <li key={i} className={row.ok ? 'rs-ok' : 'rs-missing'}>
+  return <ul className="rs-checks">{items.map((row, i) => row.note ? <li key={i} className="rs-dim">{str(row.label)}</li> : <li key={i} className={row.ok ? 'rs-ok' : 'rs-missing'}>
     <span aria-hidden="true">{row.ok ? '✓' : '✗'}</span> {str(row.label)}<span className="rs-sr"> ({row.ok ? 'met' : 'not met'})</span>
   </li>)}</ul>;
 }
