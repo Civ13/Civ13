@@ -39,6 +39,7 @@ import fetch  # noqa: E402
 import gear  # noqa: E402
 import homestead  # noqa: E402
 import lifecycle  # noqa: E402
+import lorry  # noqa: E402
 import maker  # noqa: E402
 import senses  # noqa: E402
 import needs  # noqa: E402
@@ -2898,6 +2899,16 @@ def execute(client, character, steps, queue_since, box=None):
                      "beasts": strong_beasts, "trouble": trouble}
             ok, detail, queue_since = boats.travel(client, character, step, queue_since, hooks)
             parts.append(f"travel {'ok' if ok else 'failed'} ({detail})")
+            if not ok:
+                return "; ".join(parts) + "; stopped there", queue_since
+            continue
+        if step.get("do") == "convoy":
+            queue_since = flush(queue_since)
+            if failed:
+                return "; ".join(parts) + "; stopped there", queue_since
+            ok, detail = lorry.drive(client, character, step)
+            queue_since = max([queue_since, *(r.get("id", 0) for r in wait_for_queue(client, character, queue_since))])
+            parts.append(f"convoy {'ok' if ok else 'failed'} ({detail})")
             if not ok:
                 return "; ".join(parts) + "; stopped there", queue_since
             continue

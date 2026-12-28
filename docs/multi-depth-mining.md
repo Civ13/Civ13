@@ -4,8 +4,8 @@ Status: **phases 1 and 2 built (the shared slot pool, mine records and the
 mine world); phase 3 partly built (the coordinator's mine service, mine heads,
 trips, the entrance store, sleepers carried up and the timed and called collapse); mines stay off until the group switch
 (`mines`) is turned on.** Revised 2026-11-29 at Val's direction:
-small mines are their own regions (shards), and they **collapse and form
-afresh** once nobody is inside, so they are a renewable source of ore that
+small mines are their own regions (shards), and they **collapse
+for good** once nobody is inside, and a new one is dug instead, so they are a renewable source of ore that
 leaves no saves behind. Nothing left lying in a mine is lost to a collapse:
 it is gathered into the mine head's entrance store. They are separate regions instead of small rectangles packed onto shared levels of one world.
 Reviewed against master `78f1272e`. The packed design and its Phase 1 registry
@@ -64,8 +64,8 @@ usual carry limits.
 5. **Collect what was left.** When the mine collapses, everything left lying
    in it is gathered into the **entrance store** built into the mine head:
    anyone may take items out, nobody can put any in, and it only opens once
-   the mine has collapsed. The mine head cannot form a new mine until the
-   store is empty, so gear dropped or forgotten (a lost connection, a full
+   the mine has collapsed. The mine never opens again, and its head
+   falls in with the last thing taken out, so gear dropped or forgotten (a lost connection, a full
    pack) is never lost.
 
 Anyone can use any mine head (the persistent rules: shared property is fair
@@ -127,9 +127,8 @@ makes an ore richer where it is already found, never earlier. Hot rock and
 lava follow the land's volcanoes as on its deeper levels. No new ore kind is
 needed; any later deep-only find is a separate decision.
 
-Ore never refills inside an open mine, but a mine is renewable: once it
-collapses (below), its next opening forms new rock and new veins from a new
-seed. A worked-out mine is left, allowed to collapse, and entered again.
+Ore never refills inside an open mine, and a mine that has collapsed stays shut. Ore
+is renewed by digging a new mine, which forms from a new seed.
 
 ### How the mine world is built (phase 2)
 
@@ -323,6 +322,17 @@ Slots are never capped, but opening a mine is deliberate work:
 - one new mine per account every 3 hours, as for opening a new land
   (`OPEN_COOLDOWN_SECONDS`).
 
+**A mine is worked once** (Val, 2026-12-28). A mine that has fallen in never
+opens again. Its head stays while its entrance store (or that of a drift dug
+from it) holds anything, and is removed with the last thing taken out, or on the
+next touch when nothing was left. A mine whose world never came up has not fallen
+in and can be asked for again. The head tells the two apart by `destination`,
+which it sets once the mine's world was `READY`. The coordinator no longer keeps
+new heads away from a fallen mine whose store is empty. A drift's store is at the
+land's head, so its mouth goes on the next touch whatever the drift left. The
+coordinator and the host can still form a mine's next generation; only a mine
+that never came up uses that now.
+
 A mine head that is finished but never entered issues its mine id only at the
 first descent, so an abandoned dig makes no record.
 
@@ -344,7 +354,7 @@ while the regions run; each world reads it when it next starts. Then (`code/modu
   head on the level (15 between pits). The head is a region gate that never
   burns or blows up, and keeps its flavor and mine through a save.
 - **The first descent** asks the coordinator to dig the mine (op `dig`), after
-  saying the mine is its own world that falls in and forms afresh, and the
+  saying the mine is its own world that falls in for good, and the
   three-hour wait between new mines. The head keeps the mine id it is given.
   A later descent asks it to open the mine (op `open`) when the mine has no
   world or could not form. Each ask waits up to 40 seconds for its outcome and

@@ -610,6 +610,9 @@
 	out["health"] = M.health
 	out["max_health"] = M.maxHealth
 	out["busy"] = M.may_do_after ? FALSE : TRUE
+	var/list/driving = agent_driving_row(M) // the driver's seat HUD: gear, direction, engine, height
+	if (driving)
+		out["driving"] = driving
 	if (brief)
 		return out
 	out["dir"] = dir2text(M.dir)
@@ -632,9 +635,6 @@
 		out["route_last"] = M.click_route_last
 	if (C.sea_crossing_order?.sleep_ready && !C.sea_crossing_order.started)
 		out["sea_crossing"] = list("destination" = C.sea_crossing_order.route[1], "action" = "sail_crossing")
-	var/list/driving = agent_driving_row(M) // the driver's seat HUD: gear, direction, engine, height
-	if (driving)
-		out["driving"] = driving
 	var/list/remotes = agent_remote_rows(M)
 	if (remotes.len)
 		out["remote_controls"] = remotes
@@ -862,7 +862,9 @@
 				nearby += list(row)
 				continue
 			if (istype(AM, /obj/item) && !AM.anchored)
+				var/obj/item/loose = AM
 				row["item"] = TRUE
+				row["size"] = loose.get_storage_cost() + 0 // the room it takes in a bag
 			if (istype(AM, /obj/structure/branch))
 				var/obj/structure/branch/B = AM
 				// A fallen branch is not an item: grab intent takes its leaves, harm intent strips a cleared one into a stick.

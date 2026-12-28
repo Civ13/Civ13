@@ -181,7 +181,7 @@ var/global/mine_world_admissions
 // without the usual wait once they are up.
 /obj/structure/region_gate/mine_way_up/travel_confirmed(mob/living/human/H)
 	var/last = !mine_world_closing && mine_world() && mine_world_others_inside(H) == 0
-	var/question = "You are the last one in the mine. Let it fall in behind you once you are up? Anything left lying down here goes to the entrance store, and the mine forms afresh, with new rock, the next time it is opened."
+	var/question = "You are the last one in the mine. Let it fall in behind you once you are up? Anything left lying down here goes to the entrance store, and the mine does not open again."
 	var/call_it = last && player_alert(H, question, "Way up", list("Leave it standing", "Let it fall in")) == "Let it fall in"
 	var/who = key_name(H)
 	. = ..()

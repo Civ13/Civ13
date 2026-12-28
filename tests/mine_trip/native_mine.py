@@ -52,7 +52,7 @@ WORLDS = {
 }
 REQUIRED = {
     'gaia': ('bridge_reconciled', 'head_dug', 'mine_issued', 'mine_ready', 'went_down', 'came_up_at_head',
-             'store_filled', 'store_taken', 'mine_can_reopen'),
+             'store_filled', 'store_taken', 'head_gone'),
     'far1': ('bridge_reconciled', 'arrived_at_way_up', 'things_left_lying', 'climbed_up', 'sleeper_carried', 'spilled'),
 }
 

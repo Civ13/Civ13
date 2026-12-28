@@ -126,7 +126,7 @@
 			return FALSE
 		product_records -= free
 		qdel(free)
-	if (user && !take_goods(W, user))
+	if (user && !user.unEquip(W, FALSE, src))
 		return FALSE
 	if (!isnum(price) || price < 0)
 		price = 0
@@ -874,17 +874,8 @@
 		overlays += overlay_secondary
 		overlays += image(icon = icon, icon_state = "[icon_state]_base")
 
-/// Takes W out of user's hands into the stall. A stack never joins a pile on the floor on the way.
-/obj/structure/vending/sales/proc/take_goods(obj/item/W, mob/user)
-	var/obj/item/stack/S = W
-	if (!istype(S))
-		return user.unEquip(W, FALSE, src)
-	S.put_away = TRUE
-	. = user.unEquip(S, FALSE, src)
-	S.put_away = FALSE
-
 /obj/structure/vending/sales/stock(obj/item/W, var/datum/data/vending_product/R, var/mob/user)
-	if (!take_goods(W, user))
+	if (!user.unEquip(W, FALSE, src))
 		return
 
 	to_chat(user, "<span class='notice'>You insert \the [W] in \the [src].</span>")
