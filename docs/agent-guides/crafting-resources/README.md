@@ -425,3 +425,18 @@ A bloomery melts made things back into bars (`code/game/objects/structures/black
 Both take three quarters of `metal_cost()`, the cheapest way to make the thing, so a new recipe that makes
 something from less metal lowers what it melts into. A new big metal thing needs only its own `melts_into()`.
 `tests/bloomery_melting/probe.dm` checks that nothing melts for a profit.
+
+## Sand casting
+
+`code/game/objects/structures/blacksmithing/sand_casting.dm` casts big things: a pattern in a molding box, rammed sand,
+molten metal from fired pots and jugs, a wait, and a hammer. `sand_castings()` is the only table: a new row needs a
+`/obj/item/weapon/casting_pattern/<key>` with a wood recipe, a `laid_<key>` and `pattern_<key>` state from
+`tests/sprites/create_sand_casting.py`, and a tool row in `config/craft_needs.json`. The Atlas reads the table too.
+
+- `/datum/craft_guard/must_be_cast` refuses the bar recipe for a table row's result in persistent worlds; "recipe" is
+  the material that bar recipe supplies. Rounds keep it. `metal_cost()` still reads the bar recipe, so a cast thing
+  melts down for the same as before: keep "units" at or above that cost.
+- The wait is counted in `wait_left`, not as a `world.time` stamp, so a mold goes on where it was after a save.
+- A spoiled casting gives all its metal back as `/obj/item/stack/ore/casting_scrap`, which pots and jugs melt.
+
+`python3 tests/ecology_spawning/run_linux.py . tests/sand_casting/probe.dm 180` checks it.

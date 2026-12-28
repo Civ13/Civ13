@@ -70,6 +70,10 @@ class DocumentDrawers(unittest.TestCase):
                  wall_mount_holds=lambda user:bool(cabinet.wall_mount_dir and cabinet.anchored),
                  to_chat=lambda *a:None,playsound=lambda *a:None,sleep=lambda *a:None,flick=lambda state,obj:calls.append('flick'),
                  QDELETED=lambda obj:False,initial=lambda state:'chestdrawer',updateUsrDialog=lambda:calls.append('refresh'),fixture_chat=lambda success:calls.append('filed' if success else 'other chat'))
+        def toggle(user):
+            if not (cabinet.wall_mount_dir and cabinet.anchored):
+                cabinet.anchored=not cabinet.anchored
+        env['toggle_anchor']=toggle
         action,_=compile_body(body,'/obj/structure/filingcabinet/attackby(', 'self,P,user',env,('loc','icon_state','anchored'))
         for kind in ('paper','paper/subtype','paper_bundle','paper_bundle/subtype','folder','folder/subtype','hammer','cloth'):
             item=NS(type='/obj/item/weapon/'+kind,loc=actor)

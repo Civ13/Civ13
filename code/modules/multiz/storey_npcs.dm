@@ -241,6 +241,11 @@
 		return
 	if (!time || (!dx && !dy))
 		return
+	gait_moved(-dx, -dy, time) // its legs, before the slide: a change of picture can cut one short
+	if (!client && !(ride && rider))
+		// As on the ground: the next step goes on from where this one is drawn.
+		npc_smooth_slide(-dx, -dy, time + NPC_SMOOTH_BUFFER * world.tick_lag)
+		return
 	// In a craft's swing or a turned or tilted view it is drawn as a step on the ground is.
 	if (step_lag_drawn(dx, dy, time))
 		return

@@ -164,7 +164,7 @@ var/melt_probe_runtime_error = FALSE
 			P.loc = get_step(T, SOUTH)
 			var/path = row[1]
 			var/obj/structure/S = row[2] ? new path(get_step(T, EAST), row[2]) : new path(get_step(T, EAST))
-			if (!S.stands_by_weight)
+			if (!S.firm_hold_time)
 				S.anchored = FALSE
 			var/got = melt_probe_big(T, S, row[3], P)
 			melt_probe_check(got == row[4], "[path] [row[2]] gives [got] (expected [row[4]])")

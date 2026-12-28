@@ -267,7 +267,7 @@
 	human_tile_slide_owned = FALSE
 	human_tile_slide_start = null
 	human_tile_slide_turf = null
-	if (animate_movement == NO_STEPS)
+	if (animate_movement == NO_STEPS && !loft_slide_claimed) // a storey's steps give it back themselves (loft_slide_release)
 		animate_movement = human_tile_slide_previous_movement
 
 /// Turns off the engine's step drawing for this clientless body. Dream Seeker applies
@@ -278,7 +278,7 @@
 	if (client)
 		return
 	if (!human_tile_slide_owned)
-		human_tile_slide_previous_movement = animate_movement
+		human_tile_slide_previous_movement = loft_slide_claimed ? SLIDE_STEPS : animate_movement // not what a storey's steps have made of it (loft_slide_claim)
 		human_tile_slide_owned = TRUE
 	animate_movement = NO_STEPS
 
@@ -445,6 +445,8 @@ var/global/list/human_tile_slides_pending = null
 	human_tile_slides_flush()
 	if (free_view_straights)
 		free_view_straight_tick()
+	if (free_view_put)
+		free_view_put_flush() // free_view/passing.dm
 	..()
 
 // The lag comes in as arguments: animate() leaves its end values on the rider at once, so his pixel_w already reads 0 here.

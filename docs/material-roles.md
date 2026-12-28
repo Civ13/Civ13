@@ -381,7 +381,8 @@ barrel_fails_early(name) // toughness <= firmness: it cracks without bulging
 
 Bronze and iron cannons are the cannon recipe on another stack (field 13 names
 the material). The hooped cannon is `/obj/structure/cannon/hooped` because its
-iron hoops are a second input and those are keyed by result type. Artillery
+iron hoops are a second input and those are keyed by result type. In persistent
+worlds the bronze one is cast in sand instead (`sand_casting.dm`). Artillery
 and tank guns keep steel barrels.
 
 ## Soft tools

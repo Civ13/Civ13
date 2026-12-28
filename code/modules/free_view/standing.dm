@@ -21,6 +21,7 @@
 		/obj/structure/barter_mat,
 		/obj/structure/bed,
 		/obj/structure/berth,
+		/obj/structure/boards,
 		/obj/structure/boathouse,
 		/obj/structure/broken_ice,
 		/obj/structure/cable,
