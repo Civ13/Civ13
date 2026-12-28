@@ -149,7 +149,7 @@ to cut it true. Springs and belts are never turned.
 | Lathe | Research | Built from | Cuts | Needs |
 | --- | --- | --- | --- | --- |
 | `lathe/pole` | Workshops | 8 wood, 2 rope | wood, bone, brass | a chisel held, worn or at your feet |
-| `lathe/engine` | Machined Tools | 12 iron, a gear set, a shaft and 2 bearings of any material, a wrench | copper, bronze, brass, iron, steel | nothing; twice as fast |
+| `lathe/engine` | Machined Tools | 4 iron, a machine frame, a gear set, a shaft and 2 bearings of any material, a wrench | copper, bronze, brass, iron, steel | nothing; twice as fast |
 
 Both are built from rough parts, so the first lathe never needs a lathe.
 `precise` matters in machines that need precision (see Machine slots).
@@ -382,7 +382,7 @@ barrel_fails_early(name) // toughness <= firmness: it cracks without bulging
 Bronze and iron cannons are the cannon recipe on another stack (field 13 names
 the material). The hooped cannon is `/obj/structure/cannon/hooped` because its
 iron hoops are a second input and those are keyed by result type. In persistent
-worlds the bronze one is cast in sand instead (`sand_casting.dm`). Artillery
+worlds both are cast in sand instead (`sand_casting.dm`). Artillery
 and tank guns keep steel barrels.
 
 ## Soft tools

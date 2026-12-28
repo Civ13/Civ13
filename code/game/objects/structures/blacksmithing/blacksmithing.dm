@@ -161,6 +161,9 @@
 			if (istype(P, /obj/item/stack/material/steel) && type == /obj/structure/anvil)
 				forge_steel_face(P, H)
 				return
+			if (istype(P, /obj/item/stack/material/steel) && istype(src, /obj/structure/anvil/cast))
+				to_chat(user, SPAN_WARNING("A steel face won't weld to cast iron. It takes a forged iron anvil."))
+				return
 			if (!(MTR.default_type in accepted_materials))
 				to_chat(user, "<span class='warning'>You can't use this material on this anvil.</span>")
 				return

@@ -45,11 +45,12 @@ class RollingMill(unittest.TestCase):
     def test_recipe_parts_and_node(self):
         rows = [line.split(',') for line in RECIPES.splitlines() if ',%s,' % MILL in line]
         self.assertEqual(len(rows), 1)
-        self.assertEqual((rows[0][0], float(rows[0][3])), ('RECIPE: /material/iron/', 16))
+        self.assertEqual((rows[0][0], float(rows[0][3])), ('RECIPE: /material/iron/', 6))
         self.assertIn('"%s" = "rail_steam"' % MILL, NODES)
         self.assertEqual(NEEDS[MILL], {'tools': [], 'inputs': {
             '/obj/item/machine_part/gear': 2, '/obj/item/machine_part/shaft': 2,
-            '/obj/item/machine_part/bearing': 2}})
+            '/obj/item/machine_part/bearing': 2,
+            '/obj/item/machine_frame': 1}})
         self.assertIn('#include "code\\modules\\1713\\rolling_mill.dm"', DME)
 
     def test_products_beat_the_hand_recipes_on_metal(self):
