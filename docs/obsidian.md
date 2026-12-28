@@ -13,7 +13,7 @@ and knaps into tools that cut harder than flint but chip sooner and do worse on 
 | --- | --- |
 | Outcrops | About one dry lava tile in four (fixed by position) shows black glass. Grab intent on it for 5 s pries a nodule loose; 3 per tile, refilled 30 minutes after the last one. The overlay and count are runtime state, so they add nothing to a saved world. |
 | Mining | A mined wall within 15 tiles of lava or dry lava, on its own level or the level above, has a 15% chance of 4-8 rough obsidian (doubled in special caves). Independent of the ore table. This replaced the old jungle rule (20%, ages 1-3). |
-| Cooling lava | Lava that hardens into dry lava leaves a nodule 10% of the time, or 30% when it touches water. |
+| Cooling lava | Lava that hardens into dry lava leaves a nodule 10% of the time, or 30% when it touches water. Lava let loose from a crater hardens the same way (docs/loose-liquids.md). |
 
 Lava and dry lava register themselves in 16-tile cells (`obsidian_volcano_cells`), so the mining
 check is a few distance checks, not a range scan. A hammerstone (a stone or an unsharpened flint)

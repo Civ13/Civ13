@@ -124,7 +124,8 @@ always holds the same caverns and nothing exists until it is reached.
 - Some cavern tiles hold an underground pool (a puddle-type water source that
   fills containers, refills 25 units a minute, and should be boiled).
 - In the deepest rock (depth 4, storey -25 and down) some hold molten rock:
-  dense, unbreakable, and it lights the cavern.
+  dense, unbreakable, and it lights the cavern. A gallery dug beside it lets some of it run in
+  (docs/loose-liquids.md).
 - A map can turn caverns off with `rock_caverns = FALSE` on its metadata.
 
 ## Flooded passages

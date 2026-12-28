@@ -323,6 +323,8 @@ is not a wall) on the flood level, and gets the share of it under water, 0 to
 - People on a flooded storey wade from a share of 0.25 and run out of air at
   the roof (`storey_water_tick`). The water is not drawn yet: examine the
   floor to see how deep it stands.
+- Loose water, let out of a canal or a flooded cavern, is a thing of its own and is drawn
+  (docs/loose-liquids.md).
 
 ## Pumps
 

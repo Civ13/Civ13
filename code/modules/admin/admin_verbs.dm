@@ -265,6 +265,7 @@ var/list/admin_verbs_debug = admin_verbs_debug_table()
 	/client/proc/change_wind_spd,
 	/client/proc/randomly_change_weather,
 	/client/proc/randomly_modify_weather,
+	/client/proc/start_crater_eruption,
 	/client/proc/change_season,
 	/client/proc/toggle_season,
 	/client/proc/change_colour_filter,

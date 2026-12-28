@@ -401,7 +401,7 @@ var/global/flood_image_pool_count = 0
 		for (var/x in x0 to x1)
 			if (!F.may_be_wet(x, y, centre.z))
 				continue
-			var/band = flood_band_at(locate(x, y, centre.z))
+			var/band = flood_band(river_flood_depth_at(locate(x, y, centre.z)))
 			if (band)
 				bands[(y - y0) * w + (x - x0) + 1] = band
 				any = TRUE

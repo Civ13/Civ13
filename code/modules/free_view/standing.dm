@@ -69,6 +69,7 @@
 		/obj/structure/lift_platform,
 		/obj/structure/loft,
 		/obj/structure/loft_stairs,
+		/obj/structure/loose_liquid,
 		/obj/structure/medical_divider,
 		/obj/structure/mosaic_floor,
 		/obj/structure/multiz,
