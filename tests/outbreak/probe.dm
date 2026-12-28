@@ -1212,6 +1212,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		check(one.w_uniform && one.back, "[name] is dressed")
 		var/list/sheet = one.survivor.sheet(one)
 		check(sheet["occupation"] == name && length(sheet["skills"]) == 5 && length(sheet["clothes"]) >= 11, "[name] has a sheet")
+		check(length(sheet["traits"]) == length(work["traits"]), "[name] has the traits of the work and no others")
 		O.present -= "probework"
 		qdel(one)
 	for (var/obj/item/I in T)
