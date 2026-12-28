@@ -580,11 +580,11 @@ var/list/admin_verbs_magic = list(
 		if (mob.invisibility == INVISIBILITY_OBSERVER)
 			mob.invisibility = initial(mob.invisibility)
 			to_chat(mob, "<span class = 'red'><b>Invisimin off. Invisibility reset.</b></span>")
-			mob.alpha = max(mob.alpha + 100, 255)
+			mob.alpha = max(limbs_own_alpha(mob) + 100, 255)
 		else
 			mob.invisibility = INVISIBILITY_OBSERVER
 			to_chat(mob, "\green <b>Invisimin on. You are now as invisible as a ghost.</b>")
-			mob.alpha = max(mob.alpha - 100, 0)
+			mob.alpha = max(limbs_own_alpha(mob) - 100, 0)
 
 /client/var/visible_in_who = TRUE
 /client/proc/who_invisimin()

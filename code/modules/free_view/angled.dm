@@ -40,5 +40,5 @@
 
 /mob/living/human/set_dir()
 	. = ..()
-	if (limb_stills)
+	if (limb_stills || limb_rig?.breathing)
 		limbs_turned()

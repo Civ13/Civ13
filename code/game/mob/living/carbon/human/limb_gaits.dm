@@ -53,6 +53,13 @@
 			return copytext(part, 1, 2)
 	return null
 
+/// Ends what Dream Seeker keeps of a finished fall or lunge on the body, once its limbs are gone.
+// It keeps that for a while with the look the body had then: see-through, behind its limbs. A slide that starts now would
+// go on from that look, and whoever is dragged was out of sight until it ended.
+/mob/living/human/proc/limb_body_shows()
+	if (world.time >= body_motion_until && (!isnum(human_tile_slide_start) || slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod) >= human_tile_slide_time))
+		animate(src, flags = ANIMATION_END_NOW)
+
 /// Swings the limbs for a move of dx, dy pixels drawn over time. Called for every step and part of a step.
 /mob/living/human/proc/limb_moved(dx, dy, time)
 	if ((!dx && !dy) || time <= 0)
@@ -66,10 +73,7 @@
 	if (buckled || riding || pulledby || !body_motion_watched() || !limbs_can())
 		if (dance_rig && dance_rig.mode != LIMBS_ONCE && dance_rig.mode != LIMBS_SEAT)
 			qdel(dance_rig)
-			// Dream Seeker keeps a finished fall or lunge on the body for a while, with the look it had then: see-through, behind its
-			// limbs. The slide that starts now would go on from that look, and whoever is dragged was out of sight until it ended.
-			if (world.time >= body_motion_until)
-				animate(src, flags = ANIMATION_END_NOW)
+			limb_body_shows()
 		return
 	// The legs walk on under a blow, a wave or a rifle at the shoulder (limb_acts.dm), not through a fall.
 	if (dance_rig && dance_rig.mode == LIMBS_ONCE && !dance_rig.acting && !dance_rig.holding)

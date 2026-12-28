@@ -387,7 +387,7 @@ var/global/loft_wall_epoch = 0
 
 /// Returns how solid this figure is drawn, out of 255.
 /obj/effect/loft_tread/proc/figure_alpha()
-	return walker ? round(walker.alpha * LOFT_TREAD_ALPHA / 255) : LOFT_TREAD_ALPHA
+	return walker ? round(limbs_own_alpha(walker) * LOFT_TREAD_ALPHA / 255) : LOFT_TREAD_ALPHA
 
 // An appearance copy brings the walker's name, layer, invisibility and the
 // rest with it: everything that is not the picture is put back.

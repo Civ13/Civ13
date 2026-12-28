@@ -41,20 +41,19 @@ var/global/dance_viewed_at = -1
 	..()
 	page_look()
 
-// In-hand pictures have a layer over the body they were drawn for, which leaves out what a standing body hides. A whole
-// picture on the far side of the body gives that up, and lies where its piece is in limb_order().
-/// Puts the picture of what a hand holds over the body or behind it.
+// In-hand pictures have a layer over the body they were drawn for. In the limbs the pieces say what lies in front
+// (held_rests() in limb_acts.dm), and a client that draws them directly has people at other layers.
+/// Leaves the picture of what a hand holds where its piece is.
 /obj/effect/dance_rig/proc/held_layer(s)
 	var/obj/effect/limb_piece/held = pieces["[s]_held"]
 	var/image/I = held_images?[s]
 	if (!istype(I) || !length(held.overlays))
 		return
-	var/want = held_behind(s) ? FLOAT_LAYER : I.layer
 	var/image/shown = held.overlays[1]
-	if (shown.layer == want)
+	if (shown.layer == FLOAT_LAYER)
 		return
 	var/mutable_appearance/look = new(I)
-	look.layer = want
+	look.layer = FLOAT_LAYER
 	held.overlays = list(look)
 
 /obj/effect/dance_rig/follow(obj/effect/dance_rig/main)

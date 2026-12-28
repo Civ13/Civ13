@@ -55,9 +55,8 @@
 		return turn(facing, 180)
 	return facing
 
-/// Returns TRUE when a hand holds its thing on the far side of the body, which then hides part of it.
-/obj/effect/dance_rig/proc/held_behind(s)
-	return held_moving(s) && (facing == NORTH || facing == (s == "r" ? WEST : EAST))
+/obj/effect/dance_rig/held_rests(s)
+	return !held_moving(s)
 
 /// Returns TRUE when the picture in a hand is turned over left to right.
 /obj/effect/dance_rig/held_over(s)

@@ -306,7 +306,7 @@
 		return TRUE
 	if (!los_read_allowed(parentmob, target, "hover"))
 		return FALSE
-	if (!target || !parentmob || !parentmob.client || !target.mouse_opacity || !target.alpha || istype(target, /obj/screen))
+	if (!target || !parentmob || !parentmob.client || !target.mouse_opacity || !limbs_own_alpha(target) || istype(target, /obj/screen))
 		return FALSE
 	var/client/C = parentmob.client
 	if(C.mob != parentmob || parentmob.HUDneed["hover name"] != src || !(src in C.screen))
