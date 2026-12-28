@@ -7,6 +7,10 @@
 #define COPTER_STAYS (4 MINUTES)
 #define COPTER_STEP 2
 #define COPTER_STEP_TIME 2
+#define COPTER_TURN 16 // degrees it turns in a step at most
+#define COPTER_DRIFT 16 // how long it takes to drift a tile while it hovers, in deciseconds
+#define COPTER_HIGH 144 // pixels it flies over the ground in a tilted view, over the roof of a house of two storeys
+#define COPTER_LOW 100 // and where it hovers to pick people up
 /// Tiles a far noise is away, and carries.
 #define FAR_NEAREST 70
 #define FAR_FURTHEST 130
@@ -92,6 +96,12 @@
 	/// Where it is flying to.
 	var/tmp/goal_x = 0
 	var/tmp/goal_y = 0
+	/// Which way its nose points, in degrees clockwise from north. Its flat picture faces south and is turned that way.
+	var/tmp/heading = 180
+	/// Where on its circle round whom it follows it goes next, in degrees anticlockwise from east.
+	var/tmp/circling = 0
+	/// When it drifts next while it hovers.
+	var/tmp/next_drift = 0
 	var/tmp/fly_timer
 
 /obj/effect/outbreak_copter/New()
@@ -117,7 +127,10 @@
 /// Makes it circle over H.
 /obj/effect/outbreak_copter/proc/follow(mob/living/human/H)
 	SET_WEAK(followed, H)
+	circling = arctan(x - H.x, y - H.y)
 	pick_goal()
+	heading = arctan(goal_y - y, goal_x - x)
+	show_heading(0)
 
 /// Picks the next place to fly to: near whom it follows, or away once its time is up.
 /obj/effect/outbreak_copter/proc/pick_goal()
@@ -136,26 +149,65 @@
 		if (other)
 			SET_WEAK(followed, other)
 	var/turf/T = followed ? get_turf(followed) : loc
-	goal_x = clamp(T.x + rand(-14, 14), 10, streamed_ground.width - 10)
-	goal_y = clamp(T.y + rand(-14, 14), 10, streamed_ground.height - 10)
+	circling = (circling + rand(35, 65)) % 360
+	var/wide = rand(5, 12)
+	goal_x = clamp(round(T.x + wide * cos(circling), 1), 10, streamed_ground.width - 10)
+	goal_y = clamp(round(T.y + wide * sin(circling), 1), 10, streamed_ground.height - 10)
 
 /// Flies one step, with the noise that goes with it.
 /obj/effect/outbreak_copter/proc/fly()
-	var/dx = clamp(goal_x - x, -COPTER_STEP, COPTER_STEP)
-	var/dy = clamp(goal_y - y, -COPTER_STEP, COPTER_STEP)
-	if (!dx && !dy)
+	sound_off()
+	var/far = max(abs(goal_x - x), abs(goal_y - y))
+	if (!far)
 		pick_goal()
 		return
+	var/drifts = hovers && far <= 3
+	if (drifts && world.time < next_drift)
+		return
+	var/step = min(far, drifts || (hovers && far <= 10) ? 1 : COPTER_STEP)
+	var/dx = round((goal_x - x) * step / far, 1)
+	var/dy = round((goal_y - y) * step / far, 1)
 	var/turf/next = locate(x + dx, y + dy, z)
 	if (!next || world.time > until + 45 SECONDS)
 		qdel(src)
 		return
-	dir = abs(goal_x - x) >= abs(goal_y - y) ? (dx > 0 ? EAST : WEST) : (dy > 0 ? NORTH : SOUTH)
+	var/time = drifts ? COPTER_DRIFT : COPTER_STEP_TIME
+	next_drift = world.time + time
 	forceMove(next)
-	glide_slide(src, dx, dy, COPTER_STEP_TIME)
-	shadow.dir = dir
+	glide_slide(src, dx, dy, time, drifts ? SINE_EASING : LINEAR_EASING)
 	shadow.forceMove(next)
-	glide_slide(shadow, dx, dy, COPTER_STEP_TIME)
+	glide_slide(shadow, dx, dy, time, drifts ? SINE_EASING : LINEAR_EASING)
+	if (!drifts)
+		var/off = map_turn_fold(arctan(goal_y - (y - dy), goal_x - (x - dx)) - heading)
+		if (off)
+			off = clamp(off, -COPTER_TURN, COPTER_TURN)
+			heading = map_turn_angle_norm(heading + off)
+			show_heading(time, off)
+	free_views_show(src)
+
+/// Turns it and its shadow by degrees to the way its nose points now, in time.
+/obj/effect/outbreak_copter/proc/show_heading(time, degrees = 0)
+	var/matrix/M = matrix()
+	M.Turn(heading - 180)
+	animate(src, transform = M, time = time, flags = ANIMATION_PARALLEL)
+	animate(shadow, transform = M, time = time, flags = ANIMATION_PARALLEL)
+	for (var/client/C in clients)
+		C.free_view?.turn_model(src, degrees, time)
+
+/obj/effect/outbreak_copter/view_flies()
+	return hovers ? COPTER_LOW : COPTER_HIGH
+
+/obj/effect/outbreak_copter/view_overhead()
+	return TRUE
+
+/obj/effect/outbreak_copter/tilt_own_model()
+	return list('icons/effects/tilt_helicopter.dmi', "huey", null, 96)
+
+/obj/effect/outbreak_copter/tilt_over()
+	return "huey_rotor"
+
+/// Makes the noise it makes at every step, which the dead come after, and tells people of it the first time.
+/obj/effect/outbreak_copter/proc/sound_off()
 	if (world.time > next_beat)
 		next_beat = world.time + 26 SECONDS
 		playsound(loc, 'sound/effects/aircraft/uh1.ogg', 80, FALSE, 60)
@@ -236,6 +288,10 @@
 #undef COPTER_STAYS
 #undef COPTER_STEP
 #undef COPTER_STEP_TIME
+#undef COPTER_TURN
+#undef COPTER_DRIFT
+#undef COPTER_HIGH
+#undef COPTER_LOW
 #undef FAR_NEAREST
 #undef FAR_FURTHEST
 #undef FAR_REACH

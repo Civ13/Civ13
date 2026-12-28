@@ -13,6 +13,10 @@
 /atom/proc/view_flies()
 	return 0
 
+/// Returns TRUE for what flies over roofs and trees: it goes over everything on a tilted screen, and no wall or floor there hides it.
+/atom/proc/view_overhead()
+	return FALSE
+
 /obj/item/projectile/view_flies()
 	return PASS_HEIGHT
 
