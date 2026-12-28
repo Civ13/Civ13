@@ -516,10 +516,10 @@ class Works:
 
     def follow(self, way, count, depth=0):
         """The next step of one way: its station, its tools, its parts, then the work itself."""
-        if self._failed(way):
-            return None
-        step = UNDERWAY[way.how](self, way) if way.how in UNDERWAY else None
+        step = UNDERWAY[way.how](self, way) if way.how in UNDERWAY else None  # what is done already is hers, whatever came of the rest
         if step is None:
+            if self._failed(way):
+                return None
             runs = min(math.ceil(count / way.count), ROUNDS.get(way.recipe, math.inf))
             step = self.prepare(way, runs, depth)
             if step == DONE:

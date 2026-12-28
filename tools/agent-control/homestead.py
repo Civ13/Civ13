@@ -1,0 +1,512 @@
+"""A home that keeps her safe: a door shut, locked and barred, clean water of her own, and walls mended before they give way.
+
+  passing()  the steps through the door of her house and to shut it behind her; autopilot.py asks for them before each walk that leads through it
+  secure()   brackets and a bar on the inside of that door, a lock with a key on its outside
+  shelter()  the bar across the shut door while a beast is about or she is weak
+  store()    what she has to spare, into the chest
+  well()     a waterhole dug near the house and lined with timber
+  repair()   a wall or a roof that has not long to stand
+
+A beast cannot open a door, so a shut one keeps it out; the lock and the bar are for people. A door stays open until somebody clicks it.
+Plain steps from an observation, as in goods.py: no sockets, no model. What her door has is kept with her buildings (prosperity.py).
+"""
+import time
+
+import blueprints
+import goods
+import maker
+import prerequisites
+import scripts
+import ways
+
+DONE = scripts.DONE
+BRACKETS, BAR, LOCK, KEY = "/obj/item/door_brackets", "/obj/item/door_bar", "/obj/item/fitted_lock", "/obj/item/weapon/key"
+PIN_LOCK = LOCK + "/pin"
+HAMMER = ways.TOOLS["hammer"]
+WEAPON = "/obj/item/weapon"  # a click with one of these strikes a door, with anything else it opens or shuts it
+SWING = 13  # ticks a door takes to open or shut, and a little
+NEAR_DOOR = 2  # tiles from which she sees in any light what a door has
+AXE_BLOWS = 5  # at her own locked door, when the key is lost
+# A place to hide.
+REFUGE = 12  # tiles: a door this near is worth running to
+SHELTER_RANGE = 60  # the same when she is weak and nothing is after her
+HIDE = 60  # seconds she stays in after a beast was after her
+WEAK, WELL = 50, 80  # health below which she goes in, and from which she comes out again
+HEAL, HEAL_AGAIN = 480, 1200  # seconds she gives her wounds at most, and how long after that she goes on whatever her health
+# Stores.
+CHEST = "/obj/structure/storage_container/log_chest"
+CHEST_ROOM = 10  # things a log chest takes
+STORE_RANGE = 60
+MEALS = 3  # cooked meals she carries
+TREASURE = tuple(f"/obj/item/stack/{kind}/{metal}" for kind in ("ore", "material") for metal in ("gold", "silver", "diamond", "gem"))
+# The well.
+LINING = "timber well lining"
+LINING_LOGS = 4
+WELL_SITES = 3  # places she digs at before she lets it be
+WELL_CLEAR = 5  # tiles a well keeps from dung, which fouls it
+WELL_APART = 3  # tiles between a place that stayed dry and the next one
+ENOUGH = ("good", "deep")  # water that lasts through a dry spell
+DUNG = "/obj/item/weapon/reagent_containers/food/snacks/poo"
+SINK = "/obj/structure/sink"
+PRIVY = 9  # tiles her dung has to be away from her well and her house
+# Repairs.
+SEASONS_LEFT = 8  # a wall or roof with no longer than this to stand is mended
+CRACKS = 2
+ROOFING = "thatch roofing"
+
+
+# The door -------------------------------------------------------------------------------------------------------
+
+
+def doorway(site):
+    """(the door's tile, the tile inside it, the tile before it) of a building, as (x, y)."""
+    for row, line in enumerate(blueprints.BLUEPRINTS[site["name"]]["grid"]):
+        if "D" in line:
+            x, y = site["x"] + line.index("D"), site["y"] - row
+            return (x, y), (x, y + 1), (x, y - 1)
+    return None
+
+
+def houses(box):
+    """Her buildings with a door in them, each with its name."""
+    sites = ((box or {}).get("prosperity") or {}).get("buildings") or {}
+    return [dict(site, name=name) for name, site in sites.items() if site.get("door") and name in blueprints.BLUEPRINTS]
+
+
+def _door_at(rows, here, tile):
+    return next((row for row in rows or [] if isinstance(row, dict) and isinstance(row.get("door"), dict) and scripts.place(here, row)[:2] == tile), None)
+
+
+def note_door(sit, site):
+    """Keep in mind what the door of a building has: {"brackets", "bar", "lock"}, or that there is none."""
+    here, (door, within, _) = scripts.position(sit.me), doorway(site)
+    if here[2] != site["z"] or here[:2] == door or scripts.away(here, (*door, here[2])) > NEAR_DOOR:
+        return site.get("door")
+    rows = sit.observation.get("nearby") or []
+    row = _door_at(rows, here, door)
+    if not row:
+        return None
+    side = "your side" if here[:2] in blueprints.interior(site) else "far side"
+    bars, had = prerequisites.fields(row["door"], "bars"), site.get("door") or {}
+    lies = any(str(item.get("type", "")).startswith(BAR) and scripts.away(scripts.place(here, item), (*within, here[2])) <= 1 for item in rows if isinstance(item, dict))
+    return {"brackets": side in bars, "bar": bars.get(side) == "barred" or lies or side == "far side" and bool(had.get("bar")),
+            "lock": isinstance(row["door"].get("lock"), dict)}
+
+
+def safe(site):
+    """How well a building's door keeps people out, 0 to 1."""
+    door = site.get("door")
+    return (1 + sum(bool(door.get(part)) for part in ("brackets", "bar", "lock"))) / 4.0 if door else 0.0
+
+
+def door_rests(box):
+    """True for a while after a door of hers would not open or shut."""
+    return ((box.get("work") or {}).get("door") or 0) > time.time()
+
+
+def leave_door(box, seconds):
+    box.setdefault("work", {})["door"] = time.time() + seconds
+
+
+def goal_of(step, observation):
+    """The (x, y) a walk of hers leads to, None for anywhere outside, () when nobody can tell."""
+    target = step.get("target")
+    if step.get("do") == "travel":
+        return step.get("x"), step.get("y")
+    if step.get("do") not in ("go", "strike"):
+        return None
+    if str(target).startswith("turf:"):
+        return tuple(int(part) for part in target[5:].split(",")[:2])
+    here = scripts.position(observation.get("self") or {})
+    rows = (observation.get("nearby") or []) + (observation.get("terrain") or [])
+    row = next((row for row in rows if isinstance(row, dict) and row.get("ref") == target), None)
+    return scripts.place(here, row)[:2] if row else ()
+
+
+def crossing(box, here, goal):
+    """(the building, "out" or "in") when the way from here to a goal leads through its door, else None."""
+    for site in houses(box):
+        if goal == () or here[2] != site["z"]:
+            continue
+        rooms, door = blueprints.interior(site), doorway(site)[0]
+        wanted = goal is not None and tuple(goal) in rooms
+        if wanted and here[:2] not in rooms:
+            return site, "in"
+        if not wanted and (here[:2] in rooms or here[:2] == door) and (goal is None or tuple(goal) not in blueprints.footprint(site)):
+            return site, "out"
+    return None
+
+
+def passing(observation, site, side):
+    """The next raw steps through the door of a building and to shut it behind her: DONE once that is done, None when it will not open for her."""
+    me = observation.get("self") or {}
+    here, (door, within, front) = scripts.position(me), doorway(site)
+    near, beyond = (within, front) if side == "out" else (front, within)
+    row = _door_at(observation.get("nearby"), here, door)
+    crossed = here[:2] != door and (here[:2] in blueprints.interior(site)) == (side == "in")
+    walk = [{"do": "travel", "x": near[0], "y": near[1]}] if not crossed else [{"do": "travel", "x": beyond[0], "y": beyond[1]}]
+    if not row:
+        return walk if not crossed and scripts.away(here, (*door, here[2])) > 1 else DONE
+    state = row["door"]
+    is_open = maker.flag(state, "open")
+    if not crossed:
+        if here[:2] not in (door, near):
+            return walk
+        if is_open or here[:2] == door:
+            return [{"do": "move", "dir": "south" if side == "out" else "north"}] * abs(here[1] - beyond[1])
+        return _opened(me, row, bool(prerequisites.fields(site, "door").get("lock")))
+    if is_open:
+        return click(me, row["ref"]) if scripts.away(here, (*door, here[2])) <= 1 else walk
+    lock, key = prerequisites.fields(state, "lock"), _key(me)
+    if side == "out" and lock and not maker.flag(lock, "locked") and key and scripts.away(here, (*door, here[2])) <= 1:
+        return click(me, row["ref"], key)
+    return DONE
+
+
+def _key(me):
+    return next((row for row in goods.belongings(me) if str(row.get("type", "")).startswith(KEY)), None)
+
+
+def _opened(me, row, hers):
+    """The steps that open a shut door, or None when it will not open for her."""
+    state, ref = row["door"], row["ref"]
+    if prerequisites.fields(state, "bars").get("your side") == "barred":
+        return click(me, ref, lift=True)
+    lock = prerequisites.fields(state, "lock")
+    if maker.flag(lock, "locked") and lock.get("keyhole") == "your side":
+        if key := _key(me):
+            return click(me, ref, key)
+        axe = next((item for item in goods.belongings(me) if scripts.leatherwork.is_axe(scripts._lower(item.get("name")))), None)
+        return goods.calm(me) + goods.hold(me, axe["name"]) + [{"do": "click", "target": ref}] * AXE_BLOWS if hers and axe else None
+    return click(me, ref) if maker.flag(state, "passable") else None
+
+
+def click(me, ref, tool=None, lift=False):
+    """The steps of one click on a door, with a bare hand or with a thing of hers. Hands and intent are as before when it is done, for the walk
+    goes on with what she meant to do there. lift: the click brings the bar into her hand, and she lays it down where she stands."""
+    active, other = goods.hands(me)
+    full = lambda held: isinstance(held, dict)  # noqa: E731
+    bare = (lambda held: not full(held)) if lift or tool else (lambda held: not full(held) or not str(held.get("type", "")).startswith(WEAPON))
+    held = lambda hand: tool and full(hand) and hand.get("type") == tool.get("type")  # noqa: E731
+    steps, after = goods.calm(me), []
+    intent = [{"do": "intent", "intent": me["intent"]}] if steps else []
+    if held(active) or not tool and bare(active):
+        pass
+    elif held(other) or bare(other):
+        steps, after = steps + [{"do": "swap_hand"}], [{"do": "swap_hand"}]
+    else:
+        steps, after = steps + [{"do": "drop"}], [{"do": "click", "target": active.get("ref")}]
+    if tool and not held(active) and not held(other):
+        steps, after = steps + [{"do": "take", "item": tool.get("type")}], [{"do": "equip"}] + after
+    steps = steps + [{"do": "click", "target": ref}] + ([{"do": "drop"}] if lift else []) + after + intent + [{"do": "wait", "ticks": SWING}]
+    return [dict(step, soft=True) for step in steps]
+
+
+def secure(sit, site):
+    """The next step towards a door that keeps people out: brackets and a bar inside, a lock outside. DONE once it has them."""
+    works, fitted = maker.works(sit), site.get("door") or {}
+    door, within, front = doorway(site)
+    for key, part, spot in ((BRACKETS, "brackets", within), (BAR, "bar", within), (PIN_LOCK, "lock", front)):
+        if fitted.get(part):
+            continue
+        tools = () if part == "bar" else (HAMMER,)
+        for need in (key,) + tools:
+            if not works.on_her(need) and (step := works.get(need)) != DONE:
+                return step
+        for need in (key,) + tools:
+            if (step := works.take_up(need)) != DONE:
+                return step
+        if part == "lock" and (step := _own_key(sit, works)) != DONE:
+            return step
+        if works.here[:2] != spot:
+            return works.travel(*spot)
+        row = _door_at(works.rows, works.here, door)
+        if not row:
+            return None
+        if part == "bar":
+            hands = maker.Hands(works)
+            hands.take(next(row for row in works.mine if ways.fits(row.get("type"), key)))
+            return works.work(hands.use_up({"do": "drop"}), "lay the bar down by the door")
+        if maker.flag(row["door"], "open"):
+            return works.work(click(sit.me, row["ref"]), "shut the door")
+        names = [next(item for item in works.mine if ways.fits(item.get("type"), need))["name"] for need in (key, HAMMER)]
+        return goods.hold_both(sit.me, *names) or works.work([{"do": "click", "target": row["ref"]}], f"fit the {part} to the door", patience=40)
+    return DONE
+
+
+def _own_key(sit, works):
+    """The next step until the key of the new lock is in her pocket or her bag: a locked door without it is no use to her."""
+    hands = maker.Hands(works)
+    if held := next((hand for hand in works.hands if hand and str(hand.get("type", "")).startswith(KEY)), None):
+        hands.take(held)
+        return works.work(hands.do({"do": "equip"}), "put the key away")
+    if _key(sit.me):
+        return DONE
+    if loose := next((row for row in works.lying(KEY, reach=3)), None):
+        return works.pick_up(loose)
+    hands.take(next(row for row in works.mine if ways.fits(row.get("type"), LOCK)))
+    if isinstance(hands.other, dict):  # the key comes into the other hand
+        hands.swap().put_away().swap()
+    return works.work(hands.do({"do": "use"}), "take the key out of the lock")
+
+
+def close_up(sit, site):
+    """The door shut, and the bar across it, while she stays in: the step for it, or DONE when there is nothing more to do."""
+    here, (door, within, _) = scripts.position(sit.me), doorway(site)
+    rows = sit.observation.get("nearby") or []
+    row = _door_at(rows, here, door)
+    if not row:
+        return DONE
+    is_open = maker.flag(row["door"], "open")
+    lying = next((item for item in rows if isinstance(item, dict) and item.get("item") and str(item.get("type", "")).startswith(BAR)), None)
+    ready = lying and prerequisites.fields(row["door"], "bars").get("your side") == "brackets"
+    if not is_open and not ready:
+        return DONE
+    if here[:2] != within:
+        return [{"do": "travel", "x": within[0], "y": within[1]}]
+    if is_open:
+        return maker.works(sit).work(click(sit.me, row["ref"]), "shut the door")
+    active, other = goods.hands(sit.me)
+    steps, after = [], []
+    if isinstance(active, dict):
+        steps, after = ([{"do": "swap_hand"}], [{"do": "swap_hand"}]) if not isinstance(other, dict) else ([{"do": "drop"}], [{"do": "click", "target": active.get("ref")}])
+    steps += [{"do": "click", "target": lying["ref"]}, {"do": "click", "target": row["ref"]}] + after
+    return maker.works(sit).work([dict(step, soft=True) for step in steps], "bar the door") or DONE
+
+
+# A place to hide ------------------------------------------------------------------------------------------------
+
+
+def refuge(observation, box, beast):
+    """Her house when its door is near, and nearer to her than to a beast that is after her, else None."""
+    here = scripts.position(observation.get("self") or {})
+    found = []
+    for site in houses(box):
+        front = (*doorway(site)[2], site["z"])
+        way = scripts.away(here, front)
+        if here[2] == site["z"] and here[:2] not in blueprints.interior(site) and way <= REFUGE and way < scripts.away(scripts.place(here, beast), front):
+            found.append((way, site))
+    return min(found, key=lambda item: item[0])[1] if found else None
+
+
+def hide(box):
+    """She has just run in from a beast: it is still about."""
+    box.setdefault("work", {})["shelter"] = {"until": time.time() + HIDE}
+
+
+def _shelter_site(sit):
+    here = scripts.position(sit.me)
+    near = [site for site in houses(sit.box) if site["z"] == here[2] and scripts.away(here, (*doorway(site)[1], here[2])) <= SHELTER_RANGE]
+    return min(near, key=lambda site: scripts.away(here, (*doorway(site)[1], here[2])), default=None)
+
+
+def staying(sit):
+    """Whether she stays indoors now: a beast is about, or she is too weak to meet the next one."""
+    memo, now, health = goods.memo(sit), time.time(), sit.me.get("health")
+    stay = memo.get("shelter") or {}
+    if stay.get("until", 0) > now and not (stay.get("weak") and prerequisites.number(health) and health >= WELL):
+        return _shelter_site(sit) is not None
+    if prerequisites.number(health) and health < WEAK and now >= stay.get("again", 0) and _shelter_site(sit):
+        memo["shelter"] = {"until": now + HEAL, "again": now + HEAL + HEAL_AGAIN, "weak": True}
+        return True
+    return False
+
+
+def shelter(sit):
+    """What she does while she stays indoors: she goes in, shuts and bars the door, and waits."""
+    site = _shelter_site(sit) if staying(sit) else None
+    if not site:
+        return None
+    if scripts.position(sit.me)[:2] not in blueprints.interior(site):
+        within = doorway(site)[1]
+        return [{"do": "travel", "x": within[0], "y": within[1]}]
+    step = close_up(sit, site)
+    return [{"do": "wait", "ticks": 50}] if step == DONE else step
+
+
+# Stores ---------------------------------------------------------------------------------------------------------
+
+
+def note_chest(sit, site):
+    """Keep in mind what the chest in a building holds, whenever she has looked into it: {"at", "stand", "names"}."""
+    here, state = scripts.position(sit.me), sit.box.get("prosperity") or {}
+    at = next(((site["x"] + line.index("c"), site["y"] - row) for row, line in enumerate(blueprints.BLUEPRINTS[site["name"]]["grid"]) if "c" in line), None)
+    if not at or here[2] != site["z"] or here[:2] not in blueprints.interior(site):
+        return
+    chest = next((row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and str(row.get("type", "")).startswith(CHEST)
+                  and scripts.place(here, row)[:2] == at), None)
+    if not chest:
+        if (state.get("stores") or {}).get("at") == [*at, here[2]]:
+            state.pop("stores")
+        return
+    stand = next((tile for tile in ((at[0], at[1] - 1), (at[0], at[1] + 1), (at[0] - 1, at[1] - 1)) if _open_floor(site, tile)), None)
+    if stand:
+        state["stores"] = {"at": [*at, here[2]], "stand": [*stand, here[2]], "names": [item.get("name") for item in chest.get("contents") or [] if isinstance(item, dict)]}
+
+
+def _open_floor(site, tile):
+    grid = blueprints.BLUEPRINTS[site["name"]]["grid"]
+    col, row = tile[0] - site["x"], site["y"] - tile[1]
+    return 0 <= row < len(grid) and 0 <= col < len(grid[row]) and grid[row][col] in ".b"
+
+
+def spare(sit):
+    """What she carries that is better kept in the chest: a tool she has a better one of, treasure, and cooked food beyond a few meals."""
+    stores = (sit.box.get("prosperity") or {}).get("stores")
+    if not stores or len(stores["names"]) >= CHEST_ROOM or scripts.away(scripts.position(sit.me), stores["stand"]) > STORE_RANGE:
+        return []
+    mine, out = goods.belongings(sit.me), []
+    is_a = lambda row, thing: ways.fits(row.get("type"), thing.makes, row.get("name") or "") if thing.makes else goods.named(row.get("name"), thing.words)  # noqa: E731
+    for use in dict.fromkeys(thing.use for thing in goods.THINGS if thing.side == "equipment" and thing.place == "bag"):
+        kinds = [thing for thing in goods.THINGS if thing.use == use and thing.side == "equipment" and thing.place == "bag"]
+        levels = [(max((thing.level for thing in kinds if is_a(row, thing)), default=0), row) for row in mine]
+        best = max((level for level, _ in levels), default=0)
+        out += [row for level, row in levels if 0 < level < best]
+    out += [row for row in mine if str(row.get("type", "")).startswith(TREASURE)]
+    return out + [row for row in mine if sit.kit.is_food(str(row.get("name", "")).lower()) and scripts.is_ready(str(row.get("name", "")).lower())][MEALS:]
+
+
+def store(sit):
+    """The next step to put what she has to spare into the chest: DONE when she carries nothing of the kind."""
+    rows, stores = spare(sit), (sit.box.get("prosperity") or {}).get("stores")
+    if not rows:
+        return DONE
+    here = scripts.position(sit.me)
+    if scripts.away(here, stores["stand"]):
+        return [{"do": "travel", "x": stores["stand"][0], "y": stores["stand"][1]}]
+    chest = next((row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and list(scripts.place(here, row)) == stores["at"] and str(row.get("type", "")).startswith(CHEST)), None)
+    if not chest:
+        return None
+    works = maker.works(sit)
+    hands = maker.Hands(works)
+    hands.take(next(row for row in works.mine if row.get("type") == rows[0].get("type") and row.get("name") == rows[0].get("name")))
+    return works.work(hands.use_up({"do": "click", "target": chest["ref"]}), f"put the {rows[0].get('name')} into the chest")
+
+
+# Clean water ----------------------------------------------------------------------------------------------------
+
+
+def well(sit):
+    """The next step towards a lined well near her home: DONE once water enough stands in it, None when none is found."""
+    memo = goods.memo(sit).setdefault("well", {})
+    here, at = scripts.position(sit.me), memo.get("at")
+    spade = goods.carried(sit.me, goods.SPADE.words)
+    if not spade:
+        return goods.get(sit, goods.SPADE)
+    if not at:
+        # The wood for the lining first: a bare hole is only a puddle, and stands no deeper than two spits.
+        if (step := goods.material(sit, goods.LOG, LINING_LOGS)) != DONE:
+            return step
+        spot, step = _well_site(sit, memo.get("dry") or [])
+        if not spot:
+            return step
+        at = memo["at"] = [*spot, here[2]]
+    if scripts.away(here, at):
+        return [{"do": "travel", "x": at[0], "y": at[1]}] if _tried(memo, "walks", 6) else _next_site(memo)
+    hole = next((row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and scripts._distance(row) == 0 and str(row.get("type", "")).startswith(SINK)), None)
+    if not hole:
+        return _dig(sit, spade, {"do": "use", "choose": "Well"}) if _tried(memo, "digs", 3) else _next_site(memo)
+    depth, limit = hole.get("dug"), hole.get("dug_limit")
+    if not (prerequisites.number(depth) and prerequisites.number(limit)):  # a spring: it is clean once it is lined
+        depth = limit = 0
+    if memo.get("depth") != depth:
+        memo.update(depth=depth, digs=0)
+    lined = str(hole.get("type", "")).startswith(SINK + "/well")
+    if lined and (hole.get("water_depth") in ENOUGH or depth >= limit and hole.get("water_depth") != "none"):
+        goods.memo(sit).pop("well")
+        return DONE
+    if depth < limit:
+        return _dig(sit, spade, {"do": "click", "target": hole["ref"], "choose": "Dig deeper"}) if _tried(memo, "digs", 4) else _next_site(memo)
+    if lined or hole.get("earth") == "dry" or maker.flag(hole, "salt"):
+        return _next_site(memo)
+    if (step := goods.material(sit, goods.LOG, LINING_LOGS)) != DONE:
+        return step
+    return goods.craft(sit, LINING, goods.LOG) or _next_site(memo)
+
+
+def _dig(sit, spade, step):
+    """One spit of a well: 15 seconds of digging, and more the deeper she stands."""
+    return [{"do": "work", "steps": goods.calm(sit.me) + goods.hold(sit.me, spade["name"]) + [step], "patience": 90, "why": "dig a well"}]
+
+
+def _tried(memo, what, limit):
+    """Count one more try, False once there have been too many."""
+    memo[what] = memo.get(what, 0) + 1
+    return memo[what] <= limit
+
+
+def _next_site(memo):
+    """This place gives no water: the next try is elsewhere. None once she has dug in vain often enough."""
+    memo["dry"] = (memo.get("dry") or []) + [memo.pop("at")]
+    for key in ("walks", "digs", "depth"):
+        memo.pop(key, None)
+    return [{"do": "wait", "ticks": 1}] if len(memo["dry"]) < WELL_SITES else None
+
+
+def _well_site(sit, dry):
+    """(the tile for a well, None), or (None, the step that shows her more ground). Water is nearest under the lowest ground."""
+    here, home = scripts.position(sit.me), scripts.base(sit)
+    if home and scripts.away(here, home) > goods.YARD:
+        return None, scripts.go_home(sit)
+    works = maker.works(sit)
+    lanes = {tile for aisle in maker.AISLES for tile in works.lanes(aisle)}
+    keep = {(x + dx, y + dy) for x, y in lanes for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+    foul = [scripts.place(here, row) for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and str(row.get("type", "")).startswith(DUNG)]
+    free = {tile: height for tile, height in goods.open_ground(sit, 2, keep).items()
+            if all(scripts.away((*tile, here[2]), place) > WELL_CLEAR for place in foul) and all(scripts.away((*tile, here[2]), place) >= WELL_APART for place in dry)}
+    if not free:
+        return None, scripts.explore(sit)
+    return min(free, key=lambda tile: (free[tile], scripts.away((*tile, here[2]), here), tile)), None
+
+
+def aside(sit, apart=PRIVY):
+    """The walk to where her dung fouls neither a well nor her home, None when she is there or no way out of it has helped."""
+    memo, here = goods.memo(sit), scripts.position(sit.me)
+    if None in here:
+        return None
+    kept = [(spot.get("x"), spot.get("y"), spot.get("z")) for spot in (sit.box.get("places") or {}).get("clean water") or []] + [scripts.base(sit)]
+    kept = [place for place in kept if place and scripts.away(here, place) <= 2 * apart]
+    if all(scripts.away(here, place) >= apart for place in kept) or memo.get("aside", 0) >= 2:
+        memo.pop("aside", None)
+        return None
+    memo["aside"] = memo.get("aside", 0) + 1
+    ring = [(here[0] + dx * far, here[1] + dy * far, here[2]) for far in range(1, 2 * apart + 1) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
+    spot = next((tile for tile in ring if all(scripts.away(tile, place) >= apart for place in kept)), None)
+    return [{"do": "travel", "x": spot[0], "y": spot[1]}] if spot else None
+
+
+# Repairs --------------------------------------------------------------------------------------------------------
+
+
+def worn(sit, site):
+    """The walls and roofs of a building in view that have not long to stand, the worst first."""
+    here, tiles = scripts.position(sit.me), blueprints.footprint(site)
+    rows = [row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and str(row.get("type", "")).startswith(("/obj/covers", "/obj/roof"))
+            and scripts.place(here, row)[:2] in tiles]
+    left = lambda row: 0 if row.get("ruin") else row.get("seasons_left", 99)  # noqa: E731
+    return sorted((row for row in rows if left(row) <= SEASONS_LEFT or (row.get("cracks") or 0) >= CRACKS), key=lambda row: (left(row), scripts._distance(row)))
+
+
+def repair(sit, site):
+    """The next step to mend a wall or roof of a building with what it is made of: DONE when nothing in view needs it."""
+    here, door = scripts.position(sit.me), doorway(site)
+    if scripts.away(here, (*door[0], site["z"])) > 4:
+        return [{"do": "travel", "x": door[2][0], "y": door[2][1]}]
+    rows = worn(sit, site)
+    if not rows:
+        return DONE
+    row = rows[0]
+    name = scripts._lower(row.get("name"))
+    if str(row.get("type", "")).startswith("/obj/roof"):
+        if not sit.carrying(lambda held: ROOFING in held):
+            if (step := goods.material(sit, goods.LEAF, 2)) != DONE:
+                return step
+            return goods.craft(sit, ROOFING, goods.LEAF)
+        stack = ROOFING
+    else:
+        stack = goods.STONE if "stone" in name else goods.LOG
+        if (step := goods.material(sit, stack, 1)) != DONE:
+            return step
+    if scripts._distance(row) > 1:
+        return [{"do": "go", "target": row["ref"]}]
+    return goods.hold(sit.me, stack) or maker.works(sit).work([{"do": "click", "target": row["ref"]}], f"mend the {name}", patience=20)

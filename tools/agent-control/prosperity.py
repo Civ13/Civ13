@@ -20,6 +20,7 @@ from typing import NamedTuple
 
 import blueprints
 import goods
+import homestead
 import maker
 import prerequisites
 import scripts
@@ -33,7 +34,7 @@ FLOOR = 0.05  # what a thing she lacks counts as: nothing at all would hide ever
 BEHIND = 0.7  # a thing one step behind the best she knows of
 SEASON = 5400  # seconds of play; Living is judged over one of the game's seasons
 YEAR = 4 * SEASON
-UPKEEP = ("larder", "bench", "visit", "shelve", "book")  # jobs that come back, so one that failed is tried again
+UPKEEP = ("larder", "bench", "visit", "shelve", "book", "repair", "store")  # jobs that come back, so one that failed is tried again
 REST = 1800  # after this long
 BUCKET = 600  # seconds of play each stored piece of that season covers
 MAX_GAP = 300  # the most one turn may add to her time played: the rest of a longer gap she was not there
@@ -43,14 +44,15 @@ FIRE_RANGE = 15
 SITE = 20  # tiles round home in which she looks for a place to build
 WHOLE = 0.85  # share of a building's pieces from which it can be lived in
 DIM = 0.2  # light below which a thing that is not listed may only be out of sight
-NIGHT_SIGHT = 2  # tiles she sees in any light
+NIGHT_SIGHT = scripts.NIGHT_SIGHT
 HUNGRY = 50  # level of hunger below which finding and cooking a meal goes before all other work
 WORK_LIMIT = 150  # turns spent on one job before she lets it be
 LONG_LIMIT = 1200  # the same for a chapter, and for what maker.py makes from the ground up
 AS_EASY = 1.5  # how much more work a better thing may be to be made at once
 # Buildings by the chapters they need, best last.
-BUILDINGS = (("hut", ("primitive_construction", "basic_furniture")), ("house", ("primitive_construction", "basic_furniture", "stone_masonry")))
+BUILDINGS = (("hut", ("primitive_construction", "basic_furniture")), ("cabin", ("primitive_construction", "basic_furniture")), ("house", ("primitive_construction", "basic_furniture", "stone_masonry")))
 HOUSE_EFFORT = 30  # in logs, like goods.effort()
+DOOR_EFFORT = 13  # the same for brackets, bar, lock and the mallet that fits them
 FAR = 100.0  # the same for a thing nobody can tell the work of yet
 LEVELS = {name: level for level, (name, _) in enumerate(BUILDINGS, 1)}
 # Chapters in the order that helps a lone settler most, for when the score does not tell two apart.
@@ -61,7 +63,7 @@ ORDER += tuple(chapter for chapter in study.ROAD if chapter not in ORDER)
 RESERVE = {"well stocked": 1.0, "healthy": 1.0, "lean": 0.6, "nearly spent": 0.25, "starving": 0.0}
 DIET = {"plenty": 1.0, "adequate": 1.0, "low": 0.5, "depleted": 0.1}
 WORKS = (("joinery", ("stool",)), ("weaving", ("woven basket", "pack basket", "sandals")), ("clay work", ("clay jug",)))
-MUG = goods.BY_KEY["mug"]
+MUG, WELL = goods.BY_KEY["mug"], goods.BY_KEY["well"]
 TOOLS = {"chisel": ("chisel",), "mallet": ("mallet",), "wheel": ("wheel",)}  # what she sets down between jobs
 TRACKED = dict({thing.key: thing.words for thing in goods.THINGS if not thing.makes}, **TOOLS)  # maker.py knows where the rest is
 
@@ -153,9 +155,14 @@ def _see_buildings(sit, state, here):
     for kind, site in sites.items():
         if kind != name and site["share"] >= WHOLE:
             site["whole"] = True
+    for kind, site in sites.items():
+        site["door"] = homestead.note_door(sit, dict(site, name=kind))
+        homestead.note_chest(sit, dict(site, name=kind))
     judged = (sit.observation.get("here") or {}).get("home")
     if inside and isinstance(judged, dict):
         state["room"] = {"in": inside, "have": list(judged.get("have") or []), "at": state["played"]}
+    if (owned := house(sit)) and _lit(sit) and scripts.away(here, front(owned, sites[owned])) <= 4:
+        state["worn"] = len(homestead.worn(sit, site_of(sit, owned)))
     if best := house(sit) or name:
         state["home"] = front(best, sites[best]) if best in sites else state.get("home")
 
@@ -284,6 +291,8 @@ def has(sit, thing):
     state = notes(sit)
     if thing.side == "craft":
         return float(thing.key in (state.get("did") or []))  # work she has done once
+    if thing is WELL:
+        return float(water_at_home(sit) and not goods.memo(sit).get("well"))  # not before it is deep enough
     place = (state.get("things") or {}).get(thing.key)
     if thing.place != "room":
         home = scripts.base(sit)
@@ -324,7 +333,7 @@ def parts(sit):
     add("living", "varied diet", 1, sum(diet) / len(diet) if diet else 1.0)
     add("living", "stored food", 1, 1.0 if meal(sit) else 0.7 if sit.carrying(sit.kit.is_food) else 0.0)
     add("living", "drink", 2, level("thirst") / 0.55)
-    add("living", "clean water", 1, clean_water(sit))
+    add("living", "clean water", 1, clean_water(sit) * (BEHIND if _open(sit, WELL, True) and not given_up(sit, WELL.key) and not water_at_home(sit) else 1))
     add("living", "health", 2, level("health"))
     rest = me.get("mood_rest")
     add("living", "mood", 1, (rest - 30) / 35.0 if prerequisites.number(rest) else 1.0)
@@ -336,6 +345,8 @@ def parts(sit):
     have = set((state.get("room") or {}).get("have") or []) if (state.get("room") or {}).get("in") == owned and owned else set()
     comforts = {"clean", "sound"} | {thing.use for thing in _things(sit, "home") if thing.place == "room" and _counts(sit, thing)}
     add("home", "comfort", 3, len(comforts & have) / len(comforts))
+    if owned and not given_up(sit, "door"):
+        add("home", "safe door", 1, homestead.safe(state["buildings"][owned]))
     add("home", "fire", 1, has(sit, goods.BY_KEY["campfire"]))
     # Craft
     add("craft", "research bench", 1, study.bench_near_home(sit))
@@ -388,11 +399,13 @@ def meal(sit):
 
 def clean_water(sit):
     """True when she knows clean water near home, or has a mug to boil other water in."""
-    if goods.usable(sit, MUG):
-        return True
+    return bool(goods.usable(sit, MUG)) or water_at_home(sit, scripts.KNOWN_WATER)
+
+
+def water_at_home(sit, near=NEAR_HOME):
+    """True when she knows clean water so near her home."""
     home = scripts.base(sit) or scripts.position(sit.me)
-    return any(scripts.away(home, (spot.get("x"), spot.get("y"), spot.get("z"))) <= scripts.KNOWN_WATER
-               for spot in (sit.box.get("places") or {}).get("clean water") or [])
+    return any(scripts.away(home, (spot.get("x"), spot.get("y"), spot.get("z"))) <= near for spot in (sit.box.get("places") or {}).get("clean water") or [])
 
 
 # The next job ---------------------------------------------------------------------------------------------------
@@ -444,6 +457,8 @@ def jobs(sit):
             continue
         rivals = [other for other in goods.THINGS if other.use == thing.use and other.side == thing.side and other.level > thing.level]
         easy = max(5, AS_EASY * _effort(sit, thing))
+        if thing is WELL and not scripts.base(sit):
+            continue  # it is dug where she lives
         if any(has(sit, other) or _open(sit, other) and not given_up(sit, other.key) and _effort(sit, other) <= easy for other in rivals):
             continue  # she has a better one, or can make it as easily
         if thing is MUG and clean_water(sit) or thing.key in did and not _counts(sit, thing):
@@ -451,6 +466,12 @@ def jobs(sit):
         add(thing.key, thing.side if _counts(sit, thing) else "craft", _effort(sit, thing), thing.key in did)
     if building := next_building(sit):
         add("house", "home", HOUSE_EFFORT, building == owned)
+    if owned and 0 < homestead.safe(state["buildings"][owned]) < 1:
+        add("door", "home", DOOR_EFFORT)
+    if owned and state.get("worn"):
+        add("repair", "home", 2, True)
+    if owned and homestead.spare(sit):
+        add("store", "home", 1, True)
     seen = state.get("room") or {}
     if owned and (seen.get("in") != owned or state["played"] - seen["at"] > SEASON):
         add("visit", "home", 0, True)
@@ -536,7 +557,7 @@ def hold_back(sit, plan):
 
 # In words -------------------------------------------------------------------------------------------------------
 
-WORDS = {"sandals": "make sandals", "house": "build and mend the house", "visit": "see how the house is", "larder": "put cooked food by", "bench": "build a research bench",
+WORDS = {"sandals": "make sandals", "well": "dig a well by the house", "door": "fit a bar and a lock to the door", "repair": "mend the house", "store": "put what she has to spare into the chest", "house": "build and mend the house", "visit": "see how the house is", "larder": "put cooked food by", "bench": "build a research bench",
          "shelve": "put the finished book back on the bench", "book": "open the old book again, so it is not forgotten"}
 
 

@@ -14,6 +14,7 @@ import time
 
 import blueprints
 import goods
+import homestead
 import maker
 import prerequisites
 import prosperity
@@ -151,7 +152,9 @@ def larder(sit):
         note_fire(sit.box, step)
         return step
     goods.memo(sit).pop("cooking", None)
-    return DONE if prosperity.meal(sit) else scripts.hunt(sit)
+    if prosperity.meal(sit):
+        return DONE
+    return scripts.from_chest(sit, lambda name: sit.kit.is_food(name) and scripts.is_ready(name)) or scripts.hunt(sit)
 
 
 def cooking(sit):
@@ -161,12 +164,12 @@ def cooking(sit):
     if step := scripts.cook(sit, laid=looks > 0):
         return step
     if sit.carrying(sit.kit.is_food):
-        return _to_fire(sit) or scripts.campfire(sit)
+        return scripts.to_fire(sit, prosperity.HOME_RANGE) or scripts.campfire(sit)
     if not 0 < looks <= COOKING_LOOKS:
         return None
     if sit.nearest(lambda row: scripts.is_fire(sit, row)):
         return [{"do": "wait", "ticks": 50}]
-    if not (step := _to_fire(sit)):
+    if not (step := scripts.to_fire(sit, prosperity.HOME_RANGE)):
         goods.memo(sit).pop("cooking")  # a campfire burns up in the end, and the food is gone with it
     return step
 
@@ -178,12 +181,6 @@ def note_fire(box, plan):
         memo["cooking"] = 1 if did == "cook" else memo.get("cooking", 0) + 1
     elif did == "pick_up":  # what is off the fire needs no waiting for
         memo.pop("cooking", None)
-
-
-def _to_fire(sit):
-    """The way back to the campfire she remembers, so near that she would see it in the dark too, or None."""
-    place, here = (prosperity.notes(sit).get("things") or {}).get("campfire"), scripts.position(sit.me)
-    return scripts.towards(here, place, 1) if place and prosperity.NIGHT_SIGHT < scripts.away(here, place) <= prosperity.HOME_RANGE else None
 
 
 # A broken limb --------------------------------------------------------------------------------------------------
@@ -224,6 +221,13 @@ def do(sit, job):
     if job == "bench":
         row, step = study.bench(sit)
         return DONE if row else step
+    if job in ("door", "repair"):
+        owned = prosperity.house(sit)
+        return {"door": homestead.secure, "repair": homestead.repair}[job](sit, prosperity.site_of(sit, owned)) if owned else DONE
+    if job == "store":
+        return homestead.store(sit)
+    if job == "well":
+        return homestead.well(sit)
     if job in ("shelve", "book"):
         return {"shelve": study.shelve, "book": study.open_book}[job](sit)
     thing = goods.BY_KEY[job]

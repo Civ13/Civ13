@@ -893,6 +893,13 @@
 				// Puddles and dirty wells carry cholera; a clean well does not.
 				var/obj/structure/sink/SK = AM
 				row["sickness"] = (istype(SK, /obj/structure/sink/puddle) || SK.dirty) ? 1 : 0
+				var/list/well = SK.agent_well_row(M) // brings its water up to date too
+				for (var/key in well)
+					row[key] = well[key]
+				if (SK.heat_dried() || SK.volume <= 0)
+					row["dry"] = TRUE
+			if (AM.reagents && istype(AM, /obj/item) && AM.is_open_container() && within_reach(M, AM, 2))
+				agent_tell_liquids(AM, row) // a mug or a bucket that stands beside it
 			if (!ismob(AM) && within_reach(M, AM))
 				var/list/near_verbs = agent_verb_names(AM, 8)
 				if (near_verbs.len)
@@ -2008,9 +2015,13 @@
 	for (var/key in at_work)
 		row[key] = at_work[key]
 	if (I.reagents && I.is_open_container())
-		var/list/liquids = list()
-		for (var/datum/reagent/R in I.reagents.reagent_list)
-			liquids[R.id] = round(R.volume, 0.1)
-		row["liquids"] = liquids
-		row["volume"] = I.reagents.maximum_volume
+		agent_tell_liquids(I, row)
 	return list(row)
+
+/// Notes in row what open vessel A holds, and how much it takes.
+/proc/agent_tell_liquids(atom/A, list/row)
+	var/list/liquids = list()
+	for (var/datum/reagent/R in A.reagents.reagent_list)
+		liquids[R.id] = round(R.volume, 0.1)
+	row["liquids"] = liquids
+	row["volume"] = A.reagents.maximum_volume

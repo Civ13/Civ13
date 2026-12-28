@@ -103,6 +103,47 @@
 		room -= I.get_storage_cost()
 	return list("room" = max(0, room))
 
+#define AGENT_WEAR_SEASONS 16 // a wall with longer to stand than this needs no mention
+
+/// Returns the signs of wear on wall or roof O that its sprite and examining it show (marks: how cracked or mouldy it is), or null.
+/proc/agent_wear_row(obj/O, marks = 0)
+	var/list/row = list()
+	if (marks)
+		row["cracks"] = marks
+	if (O.seasonal_construction_condition())
+		var/left = O.seasonal_construction_seasons_left()
+		if (O.seasonal_construction_ruined())
+			row["ruin"] = 1
+		else if (left <= AGENT_WEAR_SEASONS)
+			row["seasons_left"] = left
+	return row.len ? row : null
+
+#undef AGENT_WEAR_SEASONS
+
+/obj/covers/agent_work_row()
+	return wall ? agent_wear_row(src, max(cracked, moldy)) : null
+
+/obj/roof/agent_work_row()
+	return agent_wear_row(src)
+
+/// Returns what examining a dug well or waterhole tells viewer M beside it: its depth, how deep its sides stand, the water in it or how wet its earth is.
+/obj/structure/sink/proc/agent_well_row(mob/M)
+	if (!dug_depth || !within_reach(src, M, 2))
+		return null
+	dug_settle()
+	var/list/row = list("dug" = dug_depth, "dug_limit" = dug_max_depth())
+	var/column = dug_column()
+	if (column > 0)
+		row["water_depth"] = column >= 2 ? "deep" : (column >= 1 ? "good" : "little")
+		row["water_down"] = round(dug_table(), 0.5)
+	else
+		var/gap = -(dug_depth - dug_table())
+		row["water_depth"] = "none"
+		row["earth"] = gap <= 1 ? "wet" : (gap <= 2.5 ? "damp" : "dry")
+	if (salt_ground_at(get_turf(src)))
+		row["salt"] = 1
+	return row
+
 /// Returns TRUE when mined-out ground T gives a pickaxe stone but no ore. Its name is that of plain dirt.
 /proc/agent_bedrock_at(turf/T)
 	return mountain_seam_ground(T) && !mountain_seam_is_seam(T.x, T.y)

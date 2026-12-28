@@ -18,8 +18,8 @@ x, y is the north-west corner of the grid.
 import re
 import time
 
-# North-up grids: "#" wall, "D" door, "s" roof support, "b" bed, "t" table, "." open floor.
-# Every tile inside the walls ("s", "b", "t", ".") is roofed.
+# North-up grids: "#" wall, "D" door, "s" roof support, "b" bed, "t" table, "c" chest, "." open floor.
+# Every tile inside the walls ("s", "b", "t", "c", ".") is roofed.
 BLUEPRINTS = {
     "hut": {
         "about": "a 2x2 room: walls, a door, a roof support, a thatch roof and a bed",
@@ -28,10 +28,17 @@ BLUEPRINTS = {
                  "#s.#",
                  "##D#"],
     },
-    "house": {
-        "about": "a 3x3 room: walls, a door, a roof support, a thatch roof, a bed and a table",
+    "cabin": {
+        "about": "a 3x2 room: walls, a door, a roof support, a thatch roof, a bed and a chest for her stores",
         "grid": ["#####",
-                 "#b.t#",
+                 "#bsc#",
+                 "#...#",
+                 "##D##"],
+    },
+    "house": {
+        "about": "a 3x3 room: walls, a door, a roof support, a thatch roof, a bed, a chest and a table",
+        "grid": ["#####",
+                 "#bct#",
                  "#.s.#",
                  "#...#",
                  "##D##"],
@@ -55,15 +62,16 @@ PIECES = {
     "s": ("roof support", ("roof support",), (("roof support", "wood"),)),
     "b": ("bed", ("bed",), (("bed", "planks"),)),
     "t": ("table", ("table",), (("table", "wood"),)),
+    "c": ("chest", ("chest",), (("hewn log chest", "wood"),)),
 }
 ROOF = ("roof", ("roof",), (("thatch roofing", "leaves"),))
 ROOFING = "roofing"  # the roofbuilder item: "thatch roofing"
-INTERIOR = "sbt."
-DENSE_ROLES = ("wall", "door", "table", "roof support")  # what a character cannot step onto once built
+INTERIOR = "sbtc."
+DENSE_ROLES = ("wall", "door", "table", "chest", "roof support")  # what a character cannot step onto once built
 # Build order: walls, the support, the roof, furniture, and the door last so the room stays open.
-ORDER = {"wall": 0, "roof support": 1, "roof": 2, "bed": 3, "table": 4, "door": 5}
+ORDER = {"wall": 0, "roof support": 1, "roof": 2, "bed": 3, "table": 4, "chest": 4, "door": 5}
 COST = {"stone wall": 8, "log wall": 1, "straw wall": 1, "rustic door": 4, "primitive wood fence door": 3,
-        "roman door": 5, "roof support": 2, "bed": 4, "table": 4, "thatch roofing": 2}
+        "roman door": 5, "roof support": 2, "bed": 4, "table": 4, "hewn log chest": 6, "thatch roofing": 2}
 MAX_TRIES = 3
 DIRS = {"north": (0, 1), "south": (0, -1), "east": (1, 0), "west": (-1, 0)}
 STEEP = 2.5  # a storey stands three units high (STOREY_HEIGHT_LEVELS), less half a unit's slack

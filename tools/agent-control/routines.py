@@ -17,6 +17,7 @@ import time
 
 import blueprints
 import goods
+import homestead
 import leatherwork
 import needs
 import prerequisites
@@ -115,6 +116,8 @@ class Situation:
             self.levels["safety"] = min(self.levels["safety"], FLOOD_SAFETY.get(band, 0.0))
         if on_roof(observation) and "safety" in self.levels:
             self.levels["safety"] = min(self.levels["safety"], ROOF_SAFETY)
+        if self.box and homestead.staying(self):
+            self.levels["safety"] = min(self.levels.get("safety", 100.0), HIDING_SAFETY)
         if getattr(kit, "loose_limb", None) and kit.loose_limb(self.me):
             self.levels["health"] = min(self.levels.get("health", 100.0), BROKEN_HEALTH)
 
@@ -138,6 +141,7 @@ class Situation:
 
 ROOF_SAFETY = 30.0  # stranded on a rooftop: nothing else can be reached from there
 BROKEN_HEALTH = 20.0  # a bone that nothing holds still: that arm drops things, that leg limps, and it never heals so
+HIDING_SAFETY = 45.0  # indoors with a beast about, or too weak to meet one: only what cannot wait comes first
 FLOOD_LEAVE = 3  # waist-deep: slow, and one step from swimming
 FLOOD_SAFETY = {3: 25.0, 4: 0.0}  # safety level while standing in that much floodwater
 
@@ -184,23 +188,26 @@ def plan_leave_flood(sit):
 def plan_relieve(sit):
     bladder, bowels = sit.me.get("bladder") or 0, sit.me.get("bowels") or 0
     if isinstance(bowels, (int, float)) and bowels >= 250:
-        return [{"do": "verb", "name": "poop"}]
+        return homestead.aside(sit) or [{"do": "verb", "name": "poop"}]
     if isinstance(bladder, (int, float)) and bladder >= 100:
         return [{"do": "verb", "name": "pee"}]
     return None
 
 
+CLEAN_NEAR = 60  # tiles: water that needs no boiling is worth that walk
+
+
 def plan_drink(sit):
     step = sit.kit.thirst_plan(sit.observation, sit.explore_dir, sit.ignored, threshold=float("inf"))
+    clean = scripts.known_water(sit, ("clean water",))
+    if clean and step and step.get("skill") != "drink" and not water_steps.filled(water_steps.mug(sit.observation)) \
+            and scripts.away(scripts.position(sit.me), clean) <= CLEAN_NEAR:
+        return scripts.to_water(sit, ("clean water",))  # nothing to boil there
     if step and step.get("do") == "explore":
-        known = scripts.known_water(sit)
-        if known and water_steps.better_dry(sit.observation):
-            known = scripts.known_water(sit, ("clean water",))
-            if not known:
-                return None  # she knows where to go once she has to
-        if known:
-            sit.water_place, direction = known
-            return [{"do": "explore", "dir": direction}]  # back to water she has seen, not on into the unknown
+        if water_steps.better_dry(sit.observation) and scripts.known_water(sit):
+            return scripts.to_water(sit, ("clean water",))  # when she knows none she knows at least where to go once she has to
+        if there := scripts.to_water(sit):
+            return there  # back to water she has seen, not on into the unknown
     if step and step.get("skill") == "break_ice":
         return scripts.open_ice(sit)  # with an axe, which she makes first if she has none
     if step and step.get("do") == "boil_water":
@@ -378,6 +385,7 @@ NEED_ROUTINES = (
     ("hunt", "hunger", 30, plan_hunt),
     ("relieve", "relief", 85, plan_relieve),
     ("rest", "energy", 40, plan_rest),
+    ("stay in", "safety", 10, homestead.shelter),
 )
 
 # Needs no routine can meet safely by itself: the director gets a hint instead.

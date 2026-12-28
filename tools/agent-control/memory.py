@@ -40,8 +40,8 @@ TRUST_MIN, TRUST_MAX = -5, 5
 
 # What a nearby or terrain row is, for the places worth finding again.
 PLACE_KINDS = (
-    ("clean water", lambda row: water.is_water(row) and not row.get("sickness")),
-    ("unclean water", lambda row: water.is_water(row) and row.get("sickness")),
+    ("clean water", lambda row: water.is_water(row) and not row.get("sickness") and not row.get("dry")),
+    ("unclean water", lambda row: water.is_water(row) and row.get("sickness") and not row.get("dry")),
     ("ore", lambda row: re.search(r"\bore\b|deposit", _lower(row)) is not None),
     ("rock", lambda row: "rock" in _lower(row) and not row.get("mob")),
     ("clay", lambda row: "clay" in _lower(row) and not row.get("mob")),

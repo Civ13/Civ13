@@ -35,6 +35,7 @@ import leatherwork  # noqa: E402
 import boats  # noqa: E402
 import water  # noqa: E402
 import fetch  # noqa: E402
+import homestead  # noqa: E402
 import lifecycle  # noqa: E402
 import senses  # noqa: E402
 import needs  # noqa: E402
@@ -1773,16 +1774,16 @@ def thirst_plan(observation, explore_dir="north", ignored=(), threshold=200):
         return None
     # Clean water first. Unclean water (cholera) is boiled in a mug first, and drunk raw only when dying of thirst.
     rows = [row for row in water.sources(observation) if row.get("ref") not in ignored and _is_drinkable(row)]
-    clean = [row for row in rows if not water.is_unclean(row)]
+    clean = [row for row in rows if not water.is_unclean(row) and (not water.too_deep(row) or water.can_boil(observation))]
     if clean:
-        return {"skill": "drink", "target": clean[0].get("ref")}
+        return {"do": "boil_water"} if water.too_deep(clean[0]) else {"skill": "drink", "target": clean[0].get("ref")}
     frozen = water.ice(observation)
     if water.dying(me) and (rows or frozen):
         return {"skill": "drink", "target": min(rows, key=lambda row: (row.get("sickness", 1), _distance(row))).get("ref")} if rows \
             else {"skill": "break_ice", "target": frozen.get("ref")}
     if (rows or frozen) and water.better_dry(observation):
         return None
-    if rows or frozen or water.boiled(water._mug(me)):
+    if rows or frozen or water.filled(water.mug(observation)):
         return {"do": "boil_water"}
     return {"do": "explore", "dir": explore_dir}
 
@@ -2115,7 +2116,11 @@ def expand_skill(step, self_state, rows=None):
     if step["skill"] == "attack" and str((row or {}).get("type", "")).startswith("/mob/living/simple_animal"):
         # Animals run: follow and strike until it falls (chase).
         return [item for item in steps if item.get("do") != "go"] + [{"do": "strike", "target": step["target"]}], ""
-    steps.extend({"do": "click", "target": step["target"]} for _ in range(clicks))
+    long = {}
+    if step["skill"] == "drink" and row is not None and not water.is_unclean(row):
+        clicks = water.drinks(self_state)  # safe water: she drinks her fill while she is there
+        long = {"patience": 10 + 6 * clicks} if clicks > 1 else {}
+    steps.extend(dict({"do": "click", "target": step["target"]}, **long) for _ in range(clicks))
     return steps, ""
 
 
@@ -2579,8 +2584,8 @@ def ways_from(observation, row):
     return sorted((d for d in DIR_STEPS if d not in stuck and lead[d] >= 0), key=lambda d: (d in wet, -lead[d]))
 
 
-def flee(client, character, ref, queue_since):
-    """Run from ref, far enough for it to give up the chase. Returns (ok, detail, queue_since)."""
+def flee(client, character, ref, queue_since, box=None):
+    """Run from ref: into her own house when that is near, else far enough for it to give up the chase. Returns (ok, detail, queue_since)."""
     pace, shut = "", set()
     try:
         for _ in range(FLIGHTS):
@@ -2593,6 +2598,17 @@ def flee(client, character, ref, queue_since):
                 pace = "run" if (me.get("stance") or {}).get("move") == "run" else "walk"
                 client.request("character_act", {"character": character, "do": "stance", "move": "run"})
                 continue  # the queue wants a look that is newer than her last action
+            house = homestead.refuge(seen, box, row) if box and "home" not in shut else None
+            if house:
+                _, within, _ = homestead.doorway(house)
+                status, detail, queue_since = route(client, character, queue_since, {"do": "walk_to", "x": within[0], "y": within[1]})
+                if status == "arrived":
+                    homestead.hide(box)
+                    ok, _, queue_since = pass_door(client, character, house, "in", queue_since)
+                    return True, "ran into her house" + (" and shut the door" if ok else ""), queue_since
+                if "hurt" not in detail:
+                    shut.add("home")
+                continue
             ways = [direction for direction in ways_from(seen, row) if direction not in shut]
             if not ways:
                 break
@@ -2755,8 +2771,45 @@ def collect(client, character, queue_since, word="", *, new_part=None, before=()
     return f"picked up the {found[0].get('name')}", queue_since
 
 
-def execute(client, character, steps, queue_since):
-    """Run expanded steps: "go" walks in the autopilot, runs of other steps go to the queue. Returns (summary, queue_since)."""
+DOOR_ROUNDS = 14  # looks one way through her door may take
+DOOR_REST = 300  # seconds she lets her door be after it would not open or shut
+
+
+def pass_door(client, character, site, side, queue_since):
+    """Through the door of her own house, "in" or "out", and shut behind her. Returns (ok, detail, queue_since)."""
+    summary = ""
+    for _ in range(DOOR_ROUNDS):
+        look = client.request("character_observe", {"character": character, "radius": 5, "queue_since": queue_since})
+        steps = homestead.passing(look["result"], site, side) if look.get("ok") else None
+        if steps == homestead.DONE:
+            return True, "the door is shut", queue_since
+        if not steps:
+            return False, "the door did not open", queue_since
+        summary, queue_since = execute(client, character, steps, queue_since)
+        if "travel failed" in summary:
+            break
+    return False, summary or "the door did not shut", queue_since
+
+
+def keep_door(client, character, box, step, queue_since):
+    """Before a walk that leads into or out of her house: through its door, which she shuts behind her. Returns (what she did, queue_since)."""
+    if not homestead.houses(box) or homestead.door_rests(box):
+        return "", queue_since
+    look = client.request("character_observe", {"character": character, "radius": 7, "queue_since": queue_since})
+    seen = look.get("result", {}) if look.get("ok") else {}
+    way = homestead.crossing(box, scripted_tasks.position(seen.get("self") or {}), homestead.goal_of(step, seen))
+    if not way:
+        return "", queue_since
+    ok, detail, queue_since = pass_door(client, character, *way, queue_since)
+    if not ok:
+        homestead.leave_door(box, DOOR_REST)
+    return f"door {way[1]} {'ok' if ok else 'not shut'} ({detail})", queue_since
+
+
+def execute(client, character, steps, queue_since, box=None):
+    """Run expanded steps: "go" walks in the autopilot, runs of other steps go to the queue. Returns (summary, queue_since).
+
+    box is what she remembers: with it she minds the door of her house on her walks."""
     parts = []
     chunk = []
     failed = False
@@ -2800,6 +2853,12 @@ def execute(client, character, steps, queue_since):
         return queue_since
 
     for step in steps:
+        if box and step.get("do") in ("travel", "go", "explore", "strike"):
+            queue_since = flush(queue_since)
+            if failed:
+                return "; ".join(parts) + "; stopped there", queue_since
+            minded, queue_since = keep_door(client, character, box, step, queue_since)
+            parts.extend([minded] if minded else [])
         if step.get("do") == "travel":
             queue_since = flush(queue_since)
             if failed:
@@ -2828,7 +2887,7 @@ def execute(client, character, steps, queue_since):
         elif step["do"] == "swim_out":
             ok, detail, queue_since = swim_out(client, character, queue_since)
         elif step["do"] == "flee":
-            ok, detail, queue_since = flee(client, character, step["target"], queue_since)
+            ok, detail, queue_since = flee(client, character, step["target"], queue_since, box)
         else:
             ok, detail, queue_since = explore_route(client, character, queue_since, step["dir"])
         parts.append(f"{step['do']} {'ok' if ok else 'failed'} ({detail})")
@@ -3893,7 +3952,7 @@ def _play(client, args, character, token, model_pool, voice=None):
             # A routine runs without the model; a threat still comes first, exactly as while the model thinks.
             fresh_reflex, fresh_reason = reflex(observation, previous_self)
             if fresh_reflex:
-                summary, queue_since = execute(client, character, fresh_reflex, queue_since)
+                summary, queue_since = execute(client, character, fresh_reflex, queue_since, box)
                 print(f"step {step}: reflex {fresh_reason} -> {summary}")
                 feedback = f"\nBy reflex, {fresh_reason}: {summary}."
                 previous_self = self_state
@@ -3926,7 +3985,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                 """One reflex poll while the model thinks: act on a threat, or say why the run should stop."""
                 nonlocal queue_since
                 if pending["steps"]:
-                    summary, queue_since = execute(client, character, pending["steps"], queue_since)
+                    summary, queue_since = execute(client, character, pending["steps"], queue_since, box)
                     print(f"  reflex: {pending['what']} -> {summary}")
                     reacted.append(pending["what"])
                     pending["steps"] = None
@@ -3997,7 +4056,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                 continue
             fresh_reflex, fresh_reason = reflex(current, self_state) if current.get("self", {}).get("stat") in (None, 0) else (None, "")
             if fresh_reflex:
-                summary, queue_since = execute(client, character, fresh_reflex, queue_since)
+                summary, queue_since = execute(client, character, fresh_reflex, queue_since, box)
                 feedback = f"\nWhile you were deciding, {fresh_reason} required a reflex: {summary}. Plan again."
                 previous_self = self_state
                 continue
@@ -4162,7 +4221,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                     ears.said(item.get("text", ""))
             wander = next((item.get("dir") for item in steps if item.get("do") == "explore"), None)
             paced = bool(wander) and pacing(trail, wander, self_state)
-            summary, queue_since = execute(client, character, steps, queue_since)
+            summary, queue_since = execute(client, character, steps, queue_since, box)
             if "go failed" in summary and not STOPPED_SHORT.search(summary):
                 # A target she cannot walk to (behind water, walls or cliffs) is hidden for a while instead of retried.
                 for item in steps:
