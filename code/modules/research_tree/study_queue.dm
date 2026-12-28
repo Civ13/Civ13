@@ -90,7 +90,7 @@
 	var/total = todo.len
 	var/learned = 0
 	H.study_queue = todo
-	H.study_queue_book = src
+	SET_WEAK_ON(H, study_queue_book, src)
 	if (total > 1)
 		to_chat(H, SPAN_NOTICE("You set out to study [total] chapters of [src]. Moving away stops you."))
 	while (length(H.study_queue))
@@ -107,7 +107,7 @@
 		H.study_queue.Cut(1, 2)
 	var/left = length(H.study_queue)
 	H.study_queue = null
-	H.study_queue_book = null
+	SET_WEAK_ON(H, study_queue_book, null)
 	study_queue_refresh(anchor)
 	if (total > 1)
 		to_chat(H, SPAN_NOTICE("You studied [learned] chapter\s of [src][left ? ", with [left] still to study" : ""]."))
