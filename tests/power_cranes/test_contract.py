@@ -43,7 +43,8 @@ class PowerCranes(unittest.TestCase):
         for line in RECIPES.splitlines():
             if line.startswith('RECIPE: '):
                 f = line[len('RECIPE: '):].split(',')
-                rows.setdefault(f[2], []).append(f)
+                if f[0] != '/material/metal_beam/':  # rolled beams: tests/rolling_mill
+                    rows.setdefault(f[2], []).append(f)
         for path, (material, amount, node, inputs) in CRANES.items():
             self.assertEqual(len(rows[path]), 1, path)
             self.assertEqual((rows[path][0][0], float(rows[path][0][3])), (material, amount), path)

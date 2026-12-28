@@ -3,6 +3,8 @@
 - The mill has a recipe, part inputs and a research node.
 - It rolls only the listed stock into products that already exist, and only
   for someone who may craft that product.
+- Beams, sheets and pipes are rolled for recipes that can also be made by
+  hand from more metal.
 - It works only while a prime mover turns it, takes metal only after each
   wait succeeds, and beats the hand recipe on metal for every product.
 """
@@ -16,6 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / 'code/modules/1713/rolling_mill.dm').read_text(encoding='utf-8')
+ROLLED = (ROOT / 'code/modules/1713/rolled_metal.dm').read_text(encoding='utf-8')
 RECIPES = (ROOT / 'config/crafting/material_recipes_global.txt').read_text(encoding='utf-8')
 NODES = (ROOT / 'code/modules/research_tree/research_node.dm').read_text(encoding='utf-8')
 NEEDS = json.loads((ROOT / 'config/craft_needs.json').read_text(encoding='utf-8'))
@@ -35,10 +38,10 @@ def products():
             for m in re.finditer(r'"([^"]+)" = list\(([/\w]+), (\d+), ([/\w]+), (\d+), (\d+)\)', table)}
 
 
-def hand_row(material, product):
+def hand_row(material, product, optional=False):
     rows = [line.split(',') for line in RECIPES.splitlines()
             if line.startswith('RECIPE: /material/%s/,' % material) and ',%s,' % product in line]
-    return rows[0]
+    return rows[0] if rows or not optional else None
 
 
 class RollingMill(unittest.TestCase):
@@ -55,7 +58,8 @@ class RollingMill(unittest.TestCase):
 
     def test_products_beat_the_hand_recipes_on_metal(self):
         table = products()
-        self.assertEqual(set(table), {'rails from iron', 'rails from steel', 'hull armour plate'})
+        self.assertEqual(set(table), {'rails from iron', 'rails from steel', 'hull armour plate', 'beam from iron',
+                                      'beam from steel', 'sheets from iron', 'sheets from steel', 'pipes from steel'})
         for label, material in (('rails from iron', 'iron'), ('rails from steel', 'steel')):
             stock, units, product, out, _ = table[label]
             self.assertEqual((stock, product), ('/obj/item/stack/material/' + material, '/obj/item/stack/rail_lengths'))
@@ -65,8 +69,31 @@ class RollingMill(unittest.TestCase):
         stock, units, product, out, _ = table['hull armour plate']
         self.assertEqual((stock, product, out), ('/obj/item/stack/material/steel', '/obj/item/hull_plate', 1))
         self.assertLess(units, float(hand_row('steel', product)[3]))
+        # Beams and sheets hold as many bars as their material says (rolled_metal.dm).
+        for shape, product in (('beam', 'metal_beam'), ('sheets', 'sheet_metal')):
+            held = float(re.search(r'/material/%s\n(?:\t.*\n)*?\trolled_units = ([\d.]+)' % product, ROLLED).group(1))
+            for metal in ('iron', 'steel'):
+                stock, units, made, out, _ = table['%s from %s' % (shape, metal)]
+                self.assertEqual((stock, made), ('/obj/item/stack/material/' + metal, '/obj/item/stack/material/' + product))
+                self.assertEqual(units / out, held)
+        stock, units, product, out, _ = table['pipes from steel']
+        self.assertEqual((stock, product), ('/obj/item/stack/material/steel', '/obj/item/stack/pipe_lengths/steel'))
+        self.assertGreater(out / units, 1 / float(hand_row('steel', '/obj/structure/fluid_pipe')[3]))
         for _, _, product, _, _ in table.values():
             self.assertIn('"%s" = ' % product, NODES)
+
+    def test_rolled_shapes_save_metal_on_hand_recipes(self):
+        rows = [line.split(',') for line in RECIPES.splitlines()
+                if line.startswith(('RECIPE: /material/metal_beam/,', 'RECIPE: /material/sheet_metal/,'))]
+        self.assertGreaterEqual(len(rows), 18)
+        for row in rows:
+            held = 4 if 'metal_beam' in row[0] else 0.5
+            by_hand = [r for r in (hand_row(metal, row[2], True) for metal in ('iron', 'steel')) if r]
+            self.assertTrue(by_hand, row[1] + ' needs a mill')
+            for hand in by_hand:
+                share = held * float(row[3]) / float(hand[3])
+                self.assertTrue(0.6 <= share <= 0.75, (row[1], share))
+                self.assertEqual(row[1:3] + row[4:], hand[1:3] + hand[4:])
 
     def test_it_needs_a_turning_prime_mover(self):
         self.assertIn('return anchored && isturf(loc) && mechanical_drive_factor(src) < 1',
@@ -97,9 +124,10 @@ class RollingMill(unittest.TestCase):
             import PIL  # noqa: F401
         except ImportError:
             self.skipTest('Pillow not installed')
-        done = subprocess.run([sys.executable, str(ROOT / 'tests/sprites/create_rolling_mill.py'), '--check'],
-                              capture_output=True, text=True)
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        for script in ('create_rolling_mill.py', 'create_rolled_metal.py'):
+            done = subprocess.run([sys.executable, str(ROOT / 'tests/sprites' / script), '--check'],
+                                  capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
     def test_preset_stacks_count_as_plain_stock(self):
         # #6784; behaviour in tests/rolling_mill/stock_probe.dm (run_linux.py).

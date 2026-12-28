@@ -476,6 +476,13 @@ for key,(pattern,result,metal,units,sand,cool,recipe,line,count) in sand_casting
         sprite_variants[molten]=dict(type='/obj/item/weapon/clay/mold/claypot/fired',name=f'molten {metal} (kiln pot or jug)')
         source='molten metal units from fired blacksmith pots or jugs, with no more than a minute between pours'
     add('Cast '+(key if metal=='pig iron' else f'{metal} {key}'),'Sand casting',[(molten,units)],[(result,count)],casting_path,line,f"Molding box; {pattern} pattern and {sand} sand, both used again; {source}; cools for {cool/10:g} s; a hammer breaks it out. A mold can spoil the casting, which then gives its metal back as broken pieces.",'sand_castings')
+mill_path='code/modules/1713/rolling_mill.dm'
+mill_text=files.get(mill_path,'')
+mill_rows=list(re.finditer(r'"([^"]+)" = list\((/obj/item/stack/material/\w+), (\d+), (/obj/item/[\w/]+), (\d+), (\d+)\)',mill_text))
+for m in mill_rows:
+    add('Roll '+m[1],'Rolling mill',[(m[2],int(m[3]))],[(m[4],int(m[5]))],mill_path,mill_text[:m.start()].count('\n')+1,f"Rolling mill, fastened next to a turning engine, wheel, gin or windmill; {m[6]} ticks at hand speed, less when driven faster; repeats while the stock lasts; output on the mill's tile. The product's own research is needed.",'rolling_mill_products')
+if mill_text and not mill_rows:
+    issues.append(dict(file=mill_path,line=1,reason='Rolling mill table changed; inspect atlas extraction',raw='rolling_mill_products'))
 armor_path='code/game/objects/structures/blacksmithing/armor_workbench.dm'
 armor=uncomment(files.get(armor_path,''))
 for match in re.finditer(r'^\s*"([^"]+)" = list\("node" = "([^"]+)", "era" = (\d+), "result" = (/\w[\w/]+), "inputs" = list\((.*)$',armor,re.M):

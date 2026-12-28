@@ -3392,6 +3392,7 @@
 #include "code\modules\1713\earthworking_tools.dm"
 #include "code\modules\1713\earthworks.dm"
 #include "code\modules\1713\wire_bench.dm"
+#include "code\modules\1713\rolled_metal.dm"
 #include "code\modules\1713\rolling_mill.dm"
 #include "code\modules\1713\necklaces.dm"
 #include "code\modules\1713\belt_pouches.dm"
