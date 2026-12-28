@@ -3,7 +3,8 @@
 prosperity.py scores her life and lists what would make it better; this module does the job at the top of that list, one step
 a turn, and keeps at it until it is done or has failed for good:
 
-  goods.py   things to carry, wear and set up in the yard
+  goods.py   things to carry and set up in the yard
+  gear.py    clothes, armor and bags: making, changing and mending them
   study.py   chapters written at the research bench
   here       the house, what goes into it, food put by, and small things made to learn crafting
 
@@ -14,6 +15,7 @@ import time
 import traceback
 
 import blueprints
+import gear
 import goods
 import homestead
 import maker
@@ -218,6 +220,10 @@ def do(sit, job):
         if kind == "advance":
             prosperity.notes(sit)["advancing"] = subject
         return study.study(sit, subject)
+    if kind == "wear":
+        return gear.fetch(sit, subject)
+    if job in ("dress", "mend"):
+        return {"dress": gear.dress, "mend": gear.mend}[job](sit)
     if job in ("house", "visit", "larder"):
         return {"house": house, "visit": visit, "larder": larder}[job](sit)
     if job == "bench":
@@ -266,8 +272,8 @@ def step(sit, stuck=False):
         names.insert(0, "advance:" + subject)
     if now not in names:
         steps.pop(now, None)  # it is done
-    # One job at a time, then the one that waited for a fire, but a meal before she is starving.
-    for name in (waiting, now, "larder" if prosperity.hungry(sit) else now):
+    # One job at a time, then the one that waited for a fire, but a meal before she is starving. To change clothes takes a moment.
+    for name in (waiting, now, "larder" if prosperity.hungry(sit) else now, "dress"):
         if name in names:
             names.remove(name)
             names.insert(0, name)

@@ -17,6 +17,7 @@ import time
 import traceback
 
 import blueprints
+import gear
 import goods
 import homestead
 import leatherwork
@@ -247,6 +248,8 @@ def plan_warm(sit):
     body = sit.me.get("bodytemperature")
     if not isinstance(body, (int, float)) or body >= needs.COMFORT_LOW:
         return None  # too hot is the director's problem: shade and clothes need judgement
+    if (step := gear.dress(sit)) != scripts.DONE:  # warmer clothes she has go on first
+        return step
     step = sit.kit.cold_plan(sit.observation, sit.ignored, threshold=float("inf"))
     if step:
         return [step]
@@ -393,13 +396,14 @@ NEED_ROUTINES = (
     ("hunt", "hunger", 30, plan_hunt),
     ("relieve", "relief", 85, plan_relieve),
     ("rest", "energy", 40, plan_rest),
+    ("wash", "hygiene", 160, gear.wash),  # half a minute's work beside water, so it goes before a job once she or her clothes are filthy
     ("stay in", "safety", 10, homestead.shelter),
 )
 
 # Needs no routine can meet safely by itself: the director gets a hint instead.
 HINTS = {
-    "hygiene": "hygiene is low: undress, stand in water or a shower and use soap on yourself (or splash yourself with "
-               "30+ water from a container), then dress; filth stops sleep and breeds fleas",
+    "hygiene": "hygiene is low: undress beside a clean well or a river, click the water with each garment in your hand and then "
+               "with an empty hand, then dress; filth stops sleep and breeds fleas",
     "social": "you have been alone a long time: talk with someone nearby",
     "warmth": "you are too hot: get into shade or under a roof, drink, and take off heavy clothes",
 }

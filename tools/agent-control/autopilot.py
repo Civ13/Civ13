@@ -36,6 +36,7 @@ import leatherwork  # noqa: E402
 import boats  # noqa: E402
 import water  # noqa: E402
 import fetch  # noqa: E402
+import gear  # noqa: E402
 import homestead  # noqa: E402
 import lifecycle  # noqa: E402
 import senses  # noqa: E402
@@ -60,7 +61,7 @@ SKILLS = {
     "cut_grass": ("sharpened flint", "help", 1),
     "twist_twine": ("grass cuttings", "help", 0),
     "bind_axe": ("sharpened flint", "help", 1),
-    "butcher": ("blade", "harm", 1),
+    "butcher": ("blade", "grab", 1),  # skinned rather than hacked apart: the hide comes off whole
     "eat": ("food", "help", 0),
     "fuel_fire": ("fuel", "help", 1),
     "cook": ("raw food", "help", 1),
@@ -1817,7 +1818,9 @@ def temperature_need(self_state):
 
 
 def _warm_clothes(self_state):
-    """A carried, unworn piece of warm clothing, or None."""
+    """A carried, unworn piece of warm clothing, or None. Where the game tells how warm each is, gear.py has put on the best she has."""
+    if isinstance(self_state.get("dress"), dict):
+        return None
     worn = [str(item).lower() for item in self_state.get("worn") or []]
     held = [_name(self_state.get("left_hand")), _name(self_state.get("right_hand"))]
     carried = [str(item).split(" (", 1)[0] for item in self_state.get("carried") or []]
@@ -3798,6 +3801,7 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
         )
     kit = routine_kit()
     kit.tree = tree  # the recipe book, for what a chapter can be learned from
+    kit.sheet = gear.Sheet()  # what clothes, armor and bags do, asked for as she wonders about them
     last_social = time.monotonic()  # when she last spoke with or heard someone
 
     def require_memory_scope(observation):
@@ -3977,6 +3981,7 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
         text = director_view(text, goal_text + (watch_out(observation) if not alarm else ""), how, building, aid, recalled)
         if talk:
             last_social = time.monotonic()
+        ask_gear(client, kit.sheet)
         situation = routines.Situation(observation, refs, kit, ignored, explore_dir, box, time.monotonic() - last_social, bool(alarm))
         adopted = ""
         if scheduler.balanced:
@@ -4340,6 +4345,14 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
     return 0
 
 
+def ask_gear(client, sheet):
+    """Ask the game about the garments and bags she wondered about last turn, a few at a time."""
+    if kinds := sheet.ask():
+        reply = client.request("gear_sheet", {"types": kinds})
+        if reply.get("ok"):
+            sheet.learn(kinds, prerequisites.fields(reply["result"], "sheet"))
+
+
 DIRECTOR_EVERY = 8  # routine turns in a row before the model reviews what she is doing
 
 
@@ -4351,7 +4364,7 @@ def routine_kit():
         is_fuel=lambda name: any(word in str(name).lower() for word in FUEL_WORDS),
         thirst_plan=thirst_plan, cold_plan=cold_plan, worst_wound=worst_wound, treat_plan=treat_plan, loose_limb=loose_limb,
         illness_plan=illness_plan, skills=SKILLS, skill_targets=SKILL_TARGETS,
-        tree=None, is_plain_stick=_is_plain_stick, binding_words=BINDING_WORDS, is_predator=is_predator, is_strong_predator=is_strong_predator,
+        tree=None, sheet=None, is_plain_stick=_is_plain_stick, binding_words=BINDING_WORDS, is_predator=is_predator, is_strong_predator=is_strong_predator,
         is_trap_kit=is_trap_kit, is_trap_ground=is_trap_ground, trap_ready=trap_ready)
 
 

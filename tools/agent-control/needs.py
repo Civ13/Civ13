@@ -108,6 +108,18 @@ def health_level(me):
     return level
 
 
+def hygiene_level(me):
+    """How clean she is, or the dirtiest garment she wears. Fleas empty it: they come to filthy clothes, and some carry typhus."""
+    level = _ratio(me.get("hygiene"), CLEAN, CLEAN)
+    worn = me.get("worn_slots") if isinstance(me.get("worn_slots"), dict) else {}
+    worn = [row for row in worn.values() if isinstance(row, dict)]
+    dress = me.get("dress") if isinstance(me.get("dress"), dict) else {}
+    if dress.get("fleas") or any(row.get("fleas") for row in worn):
+        return 0.0
+    dirt = max((_number(row.get("dirt")) or 0 for row in worn), default=0)
+    return None if level is None else min(level, _clamp(100.0 - dirt))
+
+
 def read(me, social_age=None, threatened=False):
     """Need levels (0-100) from a character_state row; needs the game did not report are left out."""
     me = me if isinstance(me, dict) else {}
@@ -121,7 +133,7 @@ def read(me, social_age=None, threatened=False):
                                _clamp(100.0 - 100.0 * (bowels or 0) / BOWELS_FULL))
     capacity = _number(me.get("stamina_capacity"))
     levels["energy"] = _ratio(me.get("stamina"), capacity if capacity and capacity > 0 else me.get("max_stamina"), 100.0)
-    levels["hygiene"] = _ratio(me.get("hygiene"), CLEAN, CLEAN)
+    levels["hygiene"] = hygiene_level(me)
     if _number(social_age) is not None:
         levels["social"] = _clamp(100.0 - 100.0 * social_age / (SOCIAL_HOURS * 3600.0))
     return {name: round(level, 1) for name, level in levels.items() if level is not None}

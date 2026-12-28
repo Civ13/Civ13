@@ -427,7 +427,7 @@ class CatalogSyncTests(unittest.TestCase):
         scopes = re.search(r"/proc/agent_control_scopes\(\)\n\treturn list\(([^)]*)\)", source).group(1)
         self.assertEqual(tuple(re.findall(r'"([^"]+)"', scopes)), SCOPES)
         for name in ACTIONS:
-            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm") + dm_source("agent_discord_bridge.dm") + dm_source("agent_discord_view.dm") + dm_source("agent_discord_plan.dm") + dm_source("agent_discord_watch.dm") + dm_source("agent_discord_play.dm") + dm_source("agent_discord_requests.dm") + dm_source("agent_panel_view.dm") + dm_source("agent_lifecycle.dm") + dm_source("../hotel/hotel_control.dm"), rf"/datum/agent_control/proc/act_{name}\(")
+            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm") + dm_source("agent_discord_bridge.dm") + dm_source("agent_discord_view.dm") + dm_source("agent_discord_plan.dm") + dm_source("agent_discord_watch.dm") + dm_source("agent_discord_play.dm") + dm_source("agent_discord_requests.dm") + dm_source("agent_panel_view.dm") + dm_source("agent_gear.dm") + dm_source("agent_lifecycle.dm") + dm_source("../hotel/hotel_control.dm"), rf"/datum/agent_control/proc/act_{name}\(")
 
 
 class SecurityContractTests(unittest.TestCase):
@@ -1342,9 +1342,9 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(autopilot.expand_plan([{"skill": "bind_axe", "target": "[0x9]"}], sinew)[1], "")
         animals = {"[0x8]": {"ref": "[0x8]", "name": "goat", "type": "/mob/living/simple_animal/goat", "dx": 1, "dy": 0, "mob": True, "stat": 2},
                    "[0xa]": {"ref": "[0xa]", "name": "goat", "type": "/mob/living/simple_animal/goat", "dx": 1, "dy": 0, "mob": True, "stat": 0}}
-        self.assertEqual(autopilot.expand_plan([{"skill": "butcher", "target": "[0x8]"}], me, animals), ([{"do": "intent", "intent": "harm"}, {"do": "click", "target": "[0x8]"}], ""))
+        self.assertEqual(autopilot.expand_plan([{"skill": "butcher", "target": "[0x8]"}], me, animals), ([{"do": "intent", "intent": "grab"}, {"do": "click", "target": "[0x8]"}], ""))  # skinning keeps the whole hide
         self.assertIn("a dead animal", autopilot.expand_plan([{"skill": "butcher", "target": "[0xa]"}], me, animals)[1])
-        axe = {"active_hand": "right", "intent": "harm", "left_hand": None, "right_hand": {"name": "flint hatchet", "ref": "[0x5]"}}
+        axe = {"active_hand": "right", "intent": "grab", "left_hand": None, "right_hand": {"name": "flint hatchet", "ref": "[0x5]"}}
         self.assertEqual(autopilot.expand_plan([{"skill": "butcher", "target": "[0x8]"}], axe, animals), ([{"do": "click", "target": "[0x8]"}], ""))
         self.assertIn("needs blade", autopilot.expand_plan([{"skill": "butcher", "target": "[0x8]"}], dict(axe, right_hand={"name": "stone pickaxe", "ref": "[0x5]"}), animals)[1])
         self.assertEqual((autopilot.COLLECT_AFTER["butcher"], autopilot.COLLECT_ALSO["butcher"]), ("sinew", "meat"))

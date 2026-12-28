@@ -15,6 +15,7 @@
 #define AGENT_WATCH_WINDOW 600 // ticks since an agent last listed its characters for it to count as watching
 #define AGENT_CHARACTER_PROMPTS 16
 #define AGENT_CHARACTER_SOUNDS 32
+#define AGENT_ITEM_ROWS 40 // held and carried things told with their amounts
 #define AGENT_CHARACTER_REPEAT_MAX 30
 #define AGENT_SCREEN_VALUE 2000 // characters one screen press may carry: a paragraph on paper
 #define AGENT_QUEUE_GUARD_TTL 300 // one observed queue ticket is valid for at most 30 seconds
@@ -396,7 +397,7 @@
 			continue
 		. |= J.title
 
-// A stowed item by name or type path: pockets, then bags and belts, then other worn things (not clothing in hands).
+// A stowed item by name or type path: pockets, then bags, pouches and harnesses, then other worn things (not clothing in hands). A worn thing also by its ref.
 /// Returns the carried item of H whose name or type matches wanted, or null.
 /proc/agent_find_carried(mob/living/human/H, wanted)
 	wanted = lowertext(trim("[wanted]"))
@@ -405,7 +406,7 @@
 	var/list/candidates = list()
 	for (var/obj/item/I in list(H.l_store, H.r_store))
 		candidates += I
-	for (var/obj/item/weapon/storage/S in H.get_equipped_items())
+	for (var/obj/item/weapon/storage/S in agent_worn_holds(H))
 		for (var/obj/item/I in S.contents)
 			candidates += I
 	for (var/obj/item/I in H.get_equipped_items())
@@ -415,6 +416,11 @@
 		var/obj/item/I = H.get_equipped_item(region_travel_slots[slot_name])
 		if (I)
 			candidates |= I
+	if (findtext(wanted, "\[0x") == 1) // the ref of what is worn, as character_observe lists it
+		for (var/obj/item/I in candidates)
+			if (lowertext(agent_ref(I)) == wanted)
+				return I
+		return null
 	if (findtext(wanted, "/obj/item/") == 1) // its type, as character_observe lists it
 		var/kind = text2path(wanted)
 		for (var/obj/item/I in candidates)
@@ -646,9 +652,9 @@
 		for (var/slot_name in agent_equip_slot_names())
 			var/obj/item/I = H.get_equipped_item(region_travel_slots[slot_name])
 			if (I)
-				var/list/detail = agent_item_detail(I)
-				slots[slot_name] = detail[1]
+				slots[slot_name] = agent_worn_row(I)
 		out["worn_slots"] = slots
+		out["dress"] = agent_dress_row(H)
 		// The rest of a player's needs bars, for need-driven routines (tools/agent-control/needs.py).
 		out["max_nutrition"] = H.max_nutrition
 		out["max_water"] = H.max_water
@@ -665,10 +671,11 @@
 		out["asleep"] = H.inducedSSD ? TRUE : FALSE // deep sleep: only Wake Up (do "wake") ends it
 		out["nude"] = H.is_nude() ? TRUE : FALSE
 		var/list/carried = list()
-		for (var/obj/item/weapon/storage/S in H.get_equipped_items())
+		var/list/holds = agent_worn_holds(H)
+		for (var/obj/item/weapon/storage/S in holds)
 			for (var/obj/item/I in S.contents)
 				if (carried.len < 24)
-					carried += "[I.name] (in [S.name])"
+					carried += "[I.name] (in [holds[S]])"
 		for (var/obj/item/I in list(H.l_store, H.r_store))
 			if (carried.len < 24)
 				carried += "[I.name] (pocket)"
@@ -677,10 +684,12 @@
 		var/list/details = list()
 		for (var/obj/item/I in list(H.l_hand, H.r_hand, H.l_store, H.r_store))
 			details += agent_item_detail(I)
-		for (var/obj/item/weapon/storage/S in H.get_equipped_items())
+		for (var/obj/item/weapon/storage/S in holds)
 			for (var/obj/item/I in S.contents)
-				if (details.len < 24)
-					details += agent_item_detail(I)
+				if (details.len < AGENT_ITEM_ROWS)
+					var/list/detail = agent_item_detail(I)
+					detail[1]["in"] = holds[S]
+					details += detail
 		out["items"] = details
 		if (H.original_job_title)
 			out["job"] = H.original_job_title
@@ -1052,6 +1061,7 @@
 		if (HA && HA.location == AREA_INSIDE)
 			here_row["cave_supported"] = U.mine_supported() ? TRUE : FALSE
 	if (here_row)
+		here_row["season"] = season // as in the status panel
 		// What the foraging panel tells a player: food can be found in this ground now.
 		if (map?.foraging_active() && foraging_site(here) && foraging_offers(here, FORAGE_FOOD) && foraging_available(here))
 			here_row["forage"] = TRUE
@@ -2009,6 +2019,7 @@
 		to_chat(src, SPAN_NOTICE("[M] is in play. The autopilot watching agent [agent_name] will take over within a few seconds."))
 
 #undef AGENT_CHARACTER_MESSAGES
+#undef AGENT_ITEM_ROWS
 #undef AGENT_SCREEN_VALUE
 #undef AGENT_WATCH_WINDOW
 
