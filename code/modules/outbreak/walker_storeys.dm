@@ -78,7 +78,7 @@
 			qdel(chest)
 		return TRUE
 	// Or somebody stands there and holds them.
-	for (var/mob/living/human/H in beyond)
+	for (var/mob/living/human/H in beyond) // any storey: the storey is checked below
 		if (storey_of(H) == storey && H.stat != DEAD && !H.lying)
 			pull_down(H)
 			return TRUE
