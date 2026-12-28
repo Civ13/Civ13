@@ -139,6 +139,9 @@ in a metal that cannot do its job (no lead or tin gears) or a shape that
 cannot be cast (springs, chains). Brass joined `anvil_mold_costs`, so brass
 pours into every mould at the bronze cost.
 
+Sand casting makes gear sets and wheels in "cast iron" (`cupola.dm`), a material
+with no stack: it rates as metal and wears out before iron and steel.
+
 ## Lathes
 
 `code/modules/materials/lathes.dm` adds two `/obj/structure/workshop_machine/lathe`

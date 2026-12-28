@@ -106,6 +106,8 @@ Some builds need a second material as well as the one you are holding. A raft ne
 
 Gear sets, shafts, bearings, springs, drive belts and wheels are items you make from a material of your choice. Examine a part to see how much work it does and how long it lasts compared with the standard one; steel is the standard for gears, shafts, bearings and springs, and leather for belts.
 
+Gear sets and wheels can also be made four at a time in [cast iron](Guide_to_Metallurgy.md#cupola-and-cast-iron). They count as metal parts, but wear out sooner than iron or steel ones.
+
 | Part | By hand | At an anvil, under **Parts** | Cast in a parts mold |
 | --- | --- | --- | --- |
 | Gear set | Wood or bone (4), with a chisel | Bronze, iron or steel (4) | Copper, bronze, brass, iron or steel |

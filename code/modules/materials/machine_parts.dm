@@ -74,7 +74,7 @@
 // aluminium. Power tools refuse wooden, bone, leather and printed parts.
 /// Returns TRUE when the part is made of metal.
 /obj/item/machine_part/proc/part_is_metal()
-	return part_material == "aluminium" || (part_material in anvil_mold_costs)
+	return part_material == "aluminium" || part_material == "cast iron" || (part_material in anvil_mold_costs)
 
 /obj/item/machine_part/examine(mob/user, distance = -1)
 	..(user, distance)

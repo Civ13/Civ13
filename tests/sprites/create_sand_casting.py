@@ -1,6 +1,6 @@
 """Hand-placed sprites for sand casting in icons/obj/casting.dmi: the wooden
-molding box in each stage of a casting, the patterns that shape the sand, and
-the broken pieces of a casting that went wrong. Every pixel is placed by this
+molding box in each stage of a casting, the patterns that shape the sand, the
+broken pieces of a casting that went wrong, the cupola and its ladle. Every pixel is placed by this
 script from a fixed palette (Pillow only); no external or generated artwork.
 The sand is the palette of ore_glass in icons/obj/mining.dmi and the molten
 metal that of clay_pot_full in icons/obj/metallurgy.dmi.
@@ -224,6 +224,159 @@ def machine_frame():
     return [c]
 
 
+# A stove front with its door and flue; a lamp post on its base; boards that carry small shapes.
+STOVE = [(12, 4, 14, 9, 1), (7, 9, 24, 11, 0), (8, 12, 23, 24, 1), (11, 14, 20, 20, 0), (12, 15, 19, 19, 2), (15, 16, 16, 18, 3),
+         (8, 25, 10, 27, 2), (21, 25, 23, 27, 2)]
+POST = [(13, 3, 18, 4, 0), (12, 5, 19, 9, 1), (13, 6, 18, 8, 3), (15, 10, 16, 22, 1), (13, 14, 18, 14, 0), (14, 20, 17, 23, 1), (12, 24, 19, 25, 0),
+        (11, 26, 20, 28, 1)]
+BOARD = [(5, 8, 26, 25, 2)]
+
+
+def pattern_stove():
+    return [carved(STOVE, PALE, WOOD_EDGE)]
+
+
+def pattern_post():
+    return [carved(POST, PALE, WOOD_EDGE)]
+
+
+def board(shape, radius):
+    """Four round shapes in raised wood on one board."""
+    c = carved(BOARD, PALE, WOOD_EDGE)
+    for cx, cy in ((10, 12), (21, 12), (10, 21), (21, 21)):
+        for y in range(-radius, radius + 1):
+            for x in range(-radius, radius + 1):
+                tone = shape(x, y)
+                if tone is not None:
+                    c.put(cx + x, cy + y, PALE[tone])
+    return [c]
+
+
+def ball_shape(x, y):
+    d = x * x + y * y
+    if d > 11:
+        return None
+    return 3 if x + y > 2 else 0 if x + y < -1 else 1
+
+
+def gear_shape(x, y):
+    d = x * x + y * y
+    if d == 0:
+        return 3
+    if d <= 8:
+        return 0 if x + y < 1 else 1
+    return 1 if d <= 13 and (x in (-3, 3, 0) or y in (-3, 3, 0)) and (x + y) % 3 == 0 else None
+
+
+def wheel_shape(x, y):
+    d = x * x + y * y
+    if 7 < d <= 14:
+        return 0 if x + y < 1 else 1
+    return 0 if d <= 7 and (x == 0 or y == 0) else 3 if d <= 7 else None
+
+
+def tubes(c, tones, top, count):
+    """Pipes lying side by side, lit from above."""
+    for i in range(count):
+        y = top + i * 3
+        for x in range(4, 28):
+            flange = x in (4, 5, 26, 27)
+            c.put(x, y, tones[0] if not flange else tones[1])
+            c.put(x, y + 1, tones[1] if not flange else tones[2])
+            c.put(x, y + 2, tones[3])
+
+
+def pattern_pipe():
+    c = carved(BOARD, PALE, WOOD_EDGE)
+    tubes(c, PALE, 9, 5)
+    return [c]
+
+
+def pipe_lengths():
+    c = Canvas()
+    tubes(c, CAST, 13, 4)
+    c.outline((28, 28, 34))
+    return [c]
+
+
+# The cupola: a round stone shaft with iron hoops, a charging mouth on top and a tap hole at its foot.
+STONE = [(158, 154, 146), (132, 128, 120), (104, 100, 94), (76, 72, 68)]
+FLAME = [(255, 240, 140), (255, 180, 50), (238, 104, 24), (176, 46, 14)]
+
+
+def cupola(mouth=None, tap=(DARK[0], DARK[1]), flame=None):
+    c = Canvas()
+    for y in range(7, 28):
+        wide = 7 if y < 23 else 9
+        left, right = 16 - wide, 15 + wide
+        for x in range(left, right + 1):
+            at = (x - left) / (right - left)
+            tone = 1 if at < 0.12 else 0 if at < 0.4 else 1 if at < 0.68 else 2 if at < 0.9 else 3
+            course = (y - 7) // 3
+            if (y - 7) % 3 == 2 or (x + course * 3) % 6 == 0:
+                tone = min(3, tone + 1)
+            if y in (10, 11, 17, 18, 22, 23):
+                c.put(x, y, CAST[min(3, tone + (y in (11, 18, 23)))])
+            else:
+                c.put(x, y, STONE[tone])
+    for y in range(4, 8):  # the mouth, seen a little from above
+        half = {4: 5, 5: 7, 6: 7, 7: 6}[y]
+        for x in range(16 - half, 16 + half):
+            rim = y == 4 or x in (16 - half, 15 + half)
+            c.put(x, y, STONE[0] if rim else mouth[0 if 12 <= x <= 19 and y > 4 else 1] if mouth else DARK[1])
+    for y in range(24, 28):
+        for x in range(14, 18):
+            c.put(x, y, CAST[2] if y == 24 or x in (14, 17) else tap[0] if y < 27 else tap[1])
+    for x in (12, 13, 14, 15, 16, 17, 18, 19):
+        c.put(x, 28, CAST[1])
+        c.put(x, 29, CAST[3])
+    for x in (15, 16):
+        c.put(x, 28, tap[0] if tap[0] != DARK[0] else CAST[2])
+    c.outline()
+    if flame is not None:
+        for x in range(11, 21):
+            tall = 1 + (x * 5 + (flame + 1) * (2 + x % 3)) % 4
+            for k in range(min(tall, 4)):
+                c.put(x, 5 - k, FLAME[min(3, k + (0 if 13 <= x <= 18 else 1))])
+    return c
+
+
+def cupola_cold():
+    return [cupola()]
+
+
+def cupola_lit():
+    return [cupola(FLAME[1:3], (FLAME[2], FLAME[3]), i) for i in range(4)]
+
+
+def cupola_molten():
+    return [cupola(FLAME[2:4], (MOLTEN[0], MOLTEN[1]))]
+
+
+def ladle(full):
+    """A clay-lined bucket hung in a ring on a long bar."""
+    c = Canvas()
+    for x in range(2, 30):
+        c.put(x, 13, CAST[0])
+        c.put(x, 14, CAST[2])
+    for y in range(11, 25):
+        half = 6 if y < 20 else 5 if y < 23 else 4
+        for x in range(16 - half, 16 + half):
+            at = (x - 16 + half) / (2 * half)
+            c.put(x, y, CAST[1 if at < 0.15 else 0 if at < 0.4 else 1 if at < 0.7 else 2])
+        if y in (15, 16):
+            for x in range(16 - half, 16 + half):
+                c.put(x, y, CAST[2 + (y == 16)])
+    for y in range(9, 13):
+        half = 5 if y in (9, 12) else 6
+        for x in range(16 - half, 16 + half):
+            rim = y in (9, 12) or x in (16 - half, 15 + half)
+            fill = MOLTEN[0 if grain(x, y) < 4 else 1] if full else DARK[y % 2]
+            c.put(x, y, PALE[2] if rim else fill)
+    c.outline((28, 28, 34))
+    return [c]
+
+
 def laid(make):
     """A pattern lying in the sand of the box, small enough to fit in it."""
     im = make()[0].im
@@ -272,6 +425,24 @@ STATES = [
     ('pattern_machine_frame', pattern_frame, None),
     ('scrap_iron', lambda: scrap(CAST), None),
     ('machine_frame', machine_frame, None),
+    ('laid_stove', lambda: laid(pattern_stove), None),
+    ('laid_lamp_post', lambda: laid(pattern_post), None),
+    ('laid_pipe', lambda: laid(pattern_pipe), None),
+    ('laid_cannon_ball', lambda: laid(lambda: board(ball_shape, 4)), None),
+    ('laid_gear', lambda: laid(lambda: board(gear_shape, 4)), None),
+    ('laid_wheel', lambda: laid(lambda: board(wheel_shape, 4)), None),
+    ('pattern_stove', pattern_stove, None),
+    ('pattern_lamp_post', pattern_post, None),
+    ('pattern_pipe', pattern_pipe, None),
+    ('pattern_cannon_ball', lambda: board(ball_shape, 4), None),
+    ('pattern_gear', lambda: board(gear_shape, 4), None),
+    ('pattern_wheel', lambda: board(wheel_shape, 4), None),
+    ('pipe_lengths', pipe_lengths, None),
+    ('cupola', cupola_cold, None),
+    ('cupola_on', cupola_lit, 4),
+    ('cupola_molten', cupola_molten, None),
+    ('ladle', lambda: ladle(False), None),
+    ('ladle_full', lambda: ladle(True), None),
 ]
 
 
