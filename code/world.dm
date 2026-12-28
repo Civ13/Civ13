@@ -134,6 +134,11 @@ var/world_is_open = TRUE
 		world.log << "Floor icons: [floor_icons] floors refreshed once in [round((world.timeofday - floor_icons_started) / 10, 0.1)] s."
 	else
 		lighting_skip_streamed_boot = TRUE
+	// The compiled map's walls join once too (walls.dm).
+	var/wall_joins_started = world.timeofday
+	var/mapped_walls = release_wall_joins()
+	if (mapped_walls)
+		world.log << "Map walls: [mapped_walls] walls joined once in [round((world.timeofday - wall_joins_started) / 10, 0.1)] s."
 	// Cables placed in the compiled map join their neighbours and machines once.
 	var/mapped_cables = release_cable_autolink()
 	if (mapped_cables)
