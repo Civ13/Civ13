@@ -69,7 +69,7 @@
 		I.color = list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, day[1],day[2],day[3],1)
 	A.overlays += I
 
-/// Redraws every area's light when the daylight has changed.
+/// Redraws every area's light, and every tile's own, when the daylight has changed.
 /datum/streamed_ground/proc/follow_daylight()
 	var/list/tint = sun_daylight_tint()
 	var/key = "[daylight_level()],[daylight_on_client()],[tint ? tint.Join(",") : ""]"
@@ -78,6 +78,12 @@
 	daylight_key = key
 	for (var/area/A as anything in daylit)
 		draw_daylight(A)
+	// So do the tiles near a lamp, which have a light of their own over their area's.
+	if (!daylight_on_client())
+		for (var/atom/movable/lighting_overlay/O as anything in lighting_overlay_list)
+			var/turf/T = O.loc
+			if (isturf(T) && T.z == z)
+				O.queue_update()
 	// Trees are drawn for each viewer in the light of their tile.
 	for (var/datum/root_tree_presenter/P in root_tree_presenters)
 		if (!P.retired && P.owner)

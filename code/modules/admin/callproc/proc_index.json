@@ -6117,7 +6117,7 @@
 "/datum/streamed_ground:expected_square_types": ["datum/ground_square/S", "Returns the 1024 expected seed turf typepaths for square S in block() order."],
 "/datum/streamed_ground:finish_square_roofs": ["datum/ground_square/S", "Finishes roof border states and initial transparency for square S and its 1-tile rim in one pass."],
 "/datum/streamed_ground:finish_square_tables": ["datum/ground_square/S", "Computes smoothed table icons for square S and its 1-tile rim in one synchronous pass (avoids per-table spawn(2) timers)."],
-"/datum/streamed_ground:follow_daylight": ["", "Redraws every area's light when the daylight has changed."],
+"/datum/streamed_ground:follow_daylight": ["", "Redraws every area's light, and every tile's own, when the daylight has changed."],
 "/datum/streamed_ground:give_up_one": ["", "Unloads the coldest square nobody needs any more, or else writes down the one that has waited longest. Returns TRUE when it did work."],
 "/datum/streamed_ground:heat_at": ["x, y", "Returns the heat of the square tile x, y lies in."],
 "/datum/streamed_ground:heat_of": ["key", "Returns the heat of the square with this key now."],

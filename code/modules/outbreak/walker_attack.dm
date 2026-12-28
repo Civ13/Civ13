@@ -237,6 +237,7 @@
 		if (I_HARM)
 			if (pose != WALKER_STANDING)
 				M.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
+				M.limb_blow_next = "stomp"
 				M.do_attack_animation(src)
 				stomped(M)
 				return

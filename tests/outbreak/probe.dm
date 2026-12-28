@@ -4050,8 +4050,16 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	var/moved = FALSE
 	var/looked = FALSE
 	var/turf/held = null
+	var/turf/stood = first.loc
+	var/told = 0
+	var/walked = 0
+	var/hurried = 0
 	for (var/limit = world.time + 900, world.time < limit && !R.gone, sleep(world.tick_lag))
 		var/on = 0
+		if (!told && first.human_tile_slide_owned)
+			told = world.time
+		if (!walked && first.loc != stood)
+			walked = world.time
 		for (var/mob/living/human/H as anything in people)
 			if (!istype(H.storey_climb_now(), /datum/storey_climb/rope))
 				continue
@@ -4059,6 +4067,8 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 			if (!(H in order))
 				order += H
 				held = O.copter.loc
+				if (H == first)
+					hurried = H.human_tile_slide_time - slide_elapsed(H.human_tile_slide_start, H.human_tile_slide_start_tod)
 				check(H.loc == O.copter.loc && H.loc == R.spot, "[H] takes hold right under the helicopter")
 			moved = moved || O.copter.loc != held
 			highest = max(highest, H.storey_climb.at()[3])
@@ -4066,6 +4076,8 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		together = max(together, on)
 	check(R.gone, "it ends ([(world.time - began) / 10] s)")
 	check(order.len == 3 && order[1] == first && order[2] == second && order[3] == asleep, "they go up in their order, one who sleeps too ([english_list(order)])")
+	check(told && walked > told, "whoever has no player is ready to have their steps drawn before the first, or they jump back at it ([told], [walked])")
+	check(hurried <= 0, "they are drawn at the rope before they take hold ([hurried] ds too soon)")
 	check(together == 1, "one at a time ([together])")
 	check(highest > 99, "up to the helicopter ([highest])")
 	check(!moved, "which keeps still meanwhile")
@@ -4160,7 +4172,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	turn_view(H, bearing)
 	new /obj/effect/outbreak_pickup(open)
 	var/list/people = list()
-	for (var/list/at in list(list(2, 1)))
+	for (var/list/at in list(list(4, 2)))
 		var/turf/T = locate(open.x + at[1], open.y + at[2], open.z)
 		var/mob/living/human/other = survivor("rope[people.len]", T)
 		other.forceMove(T)
