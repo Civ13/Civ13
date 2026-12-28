@@ -238,7 +238,7 @@ var/global/list/stained_glass_windows // lazy; laid stained windows, for the tim
 	if (C)
 		qdel(C)
 	var/path = ispath(frame_type, /obj/structure/window_frame) ? frame_type : /obj/structure/window_frame
-	new path(loc)
+	leave_behind(new path(loc))
 	qdel(src)
 
 /obj/structure/window/classic/stained/Destroy()

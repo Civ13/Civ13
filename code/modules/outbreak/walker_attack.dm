@@ -129,7 +129,7 @@
 	if (nailed)
 		return nailed
 	for (var/obj/structure/S in storey_contents_at(T, storey))
-		if (S.density && !istype(S, /obj/structure/closet) && !istype(S, /obj/structure/props))
+		if ((S.density || S.fills_tile()) && !istype(S, /obj/structure/closet) && !istype(S, /obj/structure/props))
 			return S
 	return null
 

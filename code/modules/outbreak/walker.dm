@@ -391,8 +391,8 @@
 		stuck = 0
 		trample_plants()
 		return
-	// No open way: straight on, through whatever is there.
-	if ((!next || loft_floor) && force_way(step_dir))
+	// No open way: straight on, through whatever is there. A way found can lead through whole glass, which is not dense.
+	if ((!next || loft_floor || in_the_way(next)) && force_way(step_dir))
 		return
 	for (var/turning in shuffle(list(45, -45)))
 		if (step(src, turn(way, turning)) && loc != was)

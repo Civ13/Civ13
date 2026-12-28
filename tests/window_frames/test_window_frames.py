@@ -43,7 +43,7 @@ class WindowFrames(unittest.TestCase):
         self.source = read(PATH)
         self.created = []
         self.env = {'istype': istype, 'create': lambda kind, loc: self.created.append((kind, loc)) or FakeObject(kind),
-                    'outbreak_breach': lambda obj: None, 'streamed_ground': None,
+                    'outbreak_breach': lambda obj: None, 'leave_behind': lambda obj: None, 'streamed_ground': None,
                     'get_turf': lambda obj: obj.loc, 'playsound': lambda *a: None,
                     'visible_message': lambda *a: None, 'qdel': lambda obj: None,
                     'deferred': lambda delay: True}

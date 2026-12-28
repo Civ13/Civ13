@@ -51,6 +51,7 @@ The [tutorial](../New_Player_Guide.md#in-game-tutorial) has three short lessons 
 Stand inside a building and claim it on the **Safehouse** display (**IC > Safehouse**). You can ask others to share it there. A claimed house stays as you left it, its cupboards are not filled again, and nobody comes back from the dead around it. It is given up when none of its people have been online for seven days.
 
 - **Boards:** a hammer, nails and planks over windows and doors.
+- **Curtains:** the dead see you through glass. Draw the curtains to stay out of sight.
 - **Power and water** fail some days or weeks in. Collect rain, and keep a petrol generator for when the mains go. Run it **outside**: its fumes kill indoors, and it can be heard.
 - **Food:** cans keep. Fridges stop with the power. Plant a garden or planter boxes, keep hens, [fish](../guides/Guide_to_Fishing.md), and look for wild food with [**Search As You Walk**](../guides/Guide_to_Farming.md).
 - **Weeds and slugs** come into gardens. Pull weeds and pick slugs off with an empty hand.
