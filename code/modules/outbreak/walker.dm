@@ -180,6 +180,8 @@
 	// Near enough to the layer of who stands that turned and tilted views go on drawing it as a creature
 	// (visibility/creature_depth.dm). Further down it would lie in the ground until their next look.
 	creature_depth_set_layer((loft_floor ? LOFT_WALKER_LAYER : MOB_LAYER) - (flat ? 0.02 : 0))
+	if (pose == WALKER_CRAWLING && (dir & (EAST | WEST)))
+		lies_left = !!(dir & WEST) // its head goes first, also where it already faced
 	if (!from || !limb_topple(from))
 		transform = pose_transform()
 
