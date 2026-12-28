@@ -76,6 +76,27 @@
 	shown[A] = pic
 	straight_at[A] = free_view_place(A)
 
+// ---- Things put down ----
+
+#define FREE_VIEW_PUT_MOST 12 // things drawn at once in a tick; a crate tipped out waits for the next look
+
+var/global/list/free_view_put = null // lazy: what was put down in this tick, to be drawn at its end
+
+/// Has A, which was just put down or made, drawn at the end of this tick in the turned views near it. Until the next look round the client would show it lying flat on the floor, under the table it was put on.
+/proc/free_view_put_down(atom/movable/A)
+	if (free_view_straights && LAZYLEN(free_view_put) < FREE_VIEW_PUT_MOST)
+		LAZYDISTINCTADD(free_view_put, A)
+
+/// Draws what was put down in this tick, where it lies now.
+/proc/free_view_put_flush()
+	var/list/things = free_view_put
+	free_view_put = null
+	for (var/atom/movable/A as anything in things)
+		if (!QDELETED(A) && isturf(A.loc))
+			free_views_show(A)
+
+#undef FREE_VIEW_PUT_MOST
+
 /// Returns the record of a picture of A that fades as A does and, on a tilted screen, is raised to where A flies.
 /datum/free_view/proc/passing_picture(atom/A, stands, list/angles, each, list/sets)
 	var/tilted = owner.view_squash != 1

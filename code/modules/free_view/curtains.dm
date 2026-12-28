@@ -7,7 +7,7 @@
 // The pictures are 32 x 64, with the floor in their lowest row (tests/sprites/create_curtains.py).
 
 #define CURTAIN_ON_WALL 16.5 // pixels from the tile's middle to a curtain on a wall
-#define CURTAIN_ON_DOOR 1 // and to one on a door that stands alone, its wall cut low
+#define CURTAIN_ON_DOOR 1 // and to one on a door that stands with no wall beside it
 
 /// Returns how curtain C hangs: list(the way its room lies, the kind of panes it covers, how far out it hangs), FALSE when it isn't drawn, or null when it hangs in the open.
 /datum/free_view/civ13/proc/curtain_hangs(obj/structure/curtain/C)
@@ -25,7 +25,8 @@
 		if (!door_in_wall(over))
 			if (s > round(tilt_cut(T)))
 				return FALSE
-			out = CURTAIN_ON_DOOR
+			if (!door_framed(over, door_way(over)))
+				out = CURTAIN_ON_DOOR
 	else if (!walled(T, s))
 		return null
 	else if (tilt_cut(T) <= s)
@@ -90,17 +91,14 @@
 	if (!length(.)) // seen exactly from its edge
 		. += list(blank_piece(C))
 
-/datum/free_view/civ13/solid_pieces(atom/A, shape, seen)
-	return istype(A, /obj/structure/curtain) ? curtain_pieces(A, seen) : ..()
-
-/// Draws the curtains among things anew where the wall or the door they hang on changed.
+/// Draws the curtains and boards among things anew where the wall or the door they are on changed.
 /datum/free_view/civ13/proc/look_curtains(list/things, list/angles, each)
 	var/list/fresh = list()
 	var/list/gone = list()
 	var/list/sets = null
 	var/seen = 0
-	for (var/obj/structure/curtain/C in things)
-		if (!solids[C] || QDELETED(C) || !C.loc)
+	for (var/obj/structure/C in things)
+		if (!solids[C] || QDELETED(C) || !C.loc || !(istype(C, /obj/structure/curtain) || istype(C, /obj/structure/boards)))
 			continue
 		if (!sets)
 			sets = raised_sets_for(angles)
