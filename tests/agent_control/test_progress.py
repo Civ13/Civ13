@@ -207,6 +207,35 @@ class StudyTests(unittest.TestCase):
             with self.subTest(bench=far["study"]["bench"]):
                 self.assertEqual(study.study(situation(look(me(left=boards(8))), far)), [{"do": "craft", "recipe": "research bench", "material": "plank"}])
 
+    def test_a_dark_bench_gets_a_fire_beside_it(self):
+        tree = {"ref": "[0xtree]", "name": "tree", "type": "/obj/structure/wild/tree", "branches": 0, "dx": 3, "dy": 0}
+        press = [{"do": "screen", "screen": 1, "act": "run_experiment", "value": "1"}]
+        dark, box = study_row(lit=0), {}
+        turn = lambda actor, *near, row=dark: study.study(situation(look(actor, [BENCH, *near], row), box))  # noqa: E731
+        self.assertEqual(turn(me(right=AXE), tree), [{"do": "chop", "target": tree["ref"]}])
+        self.assertEqual(study.study(situation(look(me(right=AXE, left=logs(2), x=60), [tree]), box)), [{"do": "chop", "target": tree["ref"]}])  # away from the bench
+        self.assertEqual(study.study(situation(look(me(right=AXE, left=logs(4), x=60)), box)), [{"do": "travel", "x": 51, "y": 50}])
+        self.assertEqual(turn(me(left=logs(4)), dict(FIRE, dx=-2)), [{"do": "craft", "recipe": "campfire", "material": "wood log"}])  # that fire is too far off
+        cold = dict(FIRE, dx=0, dy=1, lit=0, fuel=4)
+        self.assertEqual(turn(me(), cold), [{"do": "light_fire", "target": FIRE["ref"]}])
+        self.assertEqual(turn(me(left=logs(2)), dict(cold, fuel=0)), [{"do": "fuel_fire", "target": FIRE["ref"]}])
+        burning = dict(cold, lit=1)
+        self.assertEqual(turn(me(), burning, row=study_row(lit=1)), press)
+        self.assertEqual(turn(me(), burning), study.LATER)
+        self.assertEqual(turn(me(), row=study_row(lit=1)), study.LATER)  # not yet: she only just turned to something else
+        box["study"]["pause"] = 0
+        self.assertEqual(turn(me(), row=study_row(lit=1)), press)
+
+    def test_a_bench_that_teaches_nothing_is_left_for_a_while(self):
+        box = {}
+        turn = lambda points: study.study(situation(look(me(), [BENCH], study_row(points=points)), box))  # noqa: E731
+        for _ in range(study.IDLE_PRESSES):
+            self.assertEqual(turn(10)[0]["act"], "run_experiment")
+        self.assertEqual(turn(25)[0]["act"], "run_experiment")
+        for _ in range(study.IDLE_PRESSES - 1):
+            turn(25)
+        self.assertEqual(turn(25), study.LATER)
+
     def test_nobody_studies_where_knowledge_is_not_in_books(self):
         for research in ({"book_mode": 0}, {"book_mode": 1, "exempt": 1, "open": ["basic_tools"]}, {}):
             with self.subTest(research=research):
@@ -496,6 +525,14 @@ class StepTests(unittest.TestCase):
         prosperity.look(turn(("weaving", "basic_tools")), now=10)
         self.assertFalse(prosperity.given_up(turn(), job))
 
+    def test_a_job_that_has_to_wait_stays_on_the_list(self):
+        box = {"study": {"row": study_row(points=20), "bench": [51, 50, 1], "pause": 4e9}}
+        turn = situation(look(me(right=AXE, known=("weaving",), opened=["basic_tools"]), [BENCH, FIRE]), box)
+        self.assertEqual(study.study(turn), study.LATER)
+        self.assertTrue(progress.step(turn))
+        self.assertNotIn("chapter", box["work"]["now"])
+        self.assertFalse(prosperity.given_up(turn, "chapter:basic_tools"))
+
     def test_her_place_is_kept_over_a_restart(self):
         with tempfile.TemporaryDirectory() as folder:
             kept = memory.CharacterMemory.load("Ada", folder)
@@ -520,6 +557,30 @@ class RoutineTests(unittest.TestCase):
         self.assertFalse(box.get("work"))
         self.assertEqual(routines.Routines().choose(situation(look(actor, [FIRE]), box)).plan, [{"do": "craft", "recipe": "pack basket", "material": "wood log"}])
         self.assertEqual(box["work"]["now"], "pack basket")
+
+    def test_a_job_whose_steps_come_to_nothing_is_let_go(self):
+        box = {"prosperity": {"things": {"campfire": [52, 50, 1]}}}
+        tree = {"ref": "[0xtree]", "name": "tree", "type": "/obj/structure/wild/tree", "branches": 0, "dx": 3, "dy": 0}
+        turn = situation(look(me(right=AXE, known=["weaving"], opened=[]), [FIRE, tree]), box)
+        keeper = routines.Routines()
+        for _ in range(routines.STUCK_LIMIT):
+            choice = keeper.choose(turn)
+            self.assertEqual(box["work"]["now"], "pack basket")
+            keeper.record(choice, "not possible: chop needs an axe")
+            keeper.directed("{}")  # the director has looked at it and lets the work go on
+        keeper.choose(turn)
+        self.assertNotEqual(box["work"]["now"], "pack basket")
+        self.assertTrue(prosperity.given_up(turn, "pack basket"))
+        self.assertEqual(keeper.fruitless, 0)
+        keeper.record(choice, "equip failed (no_slot); click ok (done)")  # something was done
+        self.assertEqual(keeper.fruitless, 0)
+
+    def test_the_stick_for_a_hatchet_comes_off_her_back(self):
+        stick, twine = item("sharpened stick", "/obj/item/weapon/branch/sharpened"), item("crude twine", "/obj/item/stack/crude_twine")
+        held = me(left=twine, right=FLINT, items=[stick], worn=["sharpened stick"], worn_slots={"back": stick})
+        self.assertEqual(scripts.axe(situation(look(held))), [{"do": "drop", "material": "sharpened stick"}])
+        self.assertEqual(scripts.axe(situation(look(me(right=FLINT, items=[twine]), [lay(stick)]))), [{"do": "bind_axe", "target": stick["ref"]}])
+        self.assertEqual(scripts.axe(situation(look(me(right=FLINT, left=stick), [lay(twine)]))), [{"do": "bind_axe", "target": 0}])
 
     def test_someone_stranded_on_a_roof_climbs_down(self):
         choice = routines.Routines().choose(situation(look(me(right=AXE), [FIRE, BENCH], on_roof=1)))

@@ -32,6 +32,8 @@ FLOOR = 0.05  # what a thing she lacks counts as: nothing at all would hide ever
 BEHIND = 0.7  # a thing one step behind the best she knows of
 SEASON = 5400  # seconds of play; Living is judged over one of the game's seasons
 YEAR = 4 * SEASON
+UPKEEP = ("larder", "bench", "visit", "book")  # jobs that come back, so one that failed is tried again
+REST = 1800  # after this long
 BUCKET = 600  # seconds of play each stored piece of that season covers
 MAX_GAP = 300  # the most one turn may add to her time played: the rest of a longer gap she was not there
 HOME_RANGE = 200  # tiles: a home farther away than this belongs to another life
@@ -40,6 +42,7 @@ FIRE_RANGE = 15
 SITE = 20  # tiles round home in which she looks for a place to build
 WHOLE = 0.85  # share of a building's pieces from which it can be lived in
 DIM = 0.2  # light below which a thing that is not listed may only be out of sight
+HUNGRY = 50  # level of hunger below which finding and cooking a meal goes before all other work
 WORK_LIMIT = 150  # turns spent on one job before she lets it be
 CHAPTER_LIMIT = 400  # the same for a chapter
 # Buildings by the chapters they need, best last.
@@ -236,7 +239,7 @@ def given_up(sit, job):
 
 
 def give_up(sit, job):
-    goods.memo(sit).setdefault("out", {})[job] = notes(sit).get("played", 0) + YEAR
+    goods.memo(sit).setdefault("out", {})[job] = notes(sit).get("played", 0) + (REST if job in UPKEEP else YEAR)
 
 
 def _within_reach(sit):
@@ -346,6 +349,11 @@ def score(sit):
     if (seconds := sum(row[1] for row in lived)) > 0:
         sides["living"] = sum(row[2] for row in lived) / seconds
     return sides, math.prod(max(value, 100 * FLOOR) for value in sides.values()) ** (1.0 / len(sides))
+
+
+def hungry(sit):
+    """True once it is time to see to a meal, while there is still time to cook it."""
+    return sit.levels.get("hunger", 100) < HUNGRY and not meal(sit)
 
 
 def meal(sit):

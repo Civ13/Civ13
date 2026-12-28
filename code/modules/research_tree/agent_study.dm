@@ -40,6 +40,7 @@
 	if (!book || !N || book.has_research_chapter(node_id))
 		return out
 	var/list/task = research_task_for_node(node_id)
+	out["lit"] = B.research_lit() ? 1 : 0
 	out["points"] = book.research_ticks(node_id)
 	out["target"] = milestone_dp_target(node_id, H)
 	var/list/tried = islist(H.exp_pillar_b_dp) ? H.exp_pillar_b_dp : list()

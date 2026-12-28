@@ -182,7 +182,7 @@ def _leave_fire(sit):
 
 
 def do(sit, job):
-    """The next step of a job: DONE when there is nothing left of it, None when she cannot do it here and now."""
+    """The next step of a job: DONE when there is nothing left of it, study.LATER when it has to wait, None when she cannot do it."""
     kind, _, subject = job.partition(":")
     if kind in ("chapter", "advance"):
         if kind == "advance":
@@ -206,31 +206,34 @@ def do(sit, job):
 
 
 def give_up(sit, job):
-    """A job that will not work out leaves the list, and the sum, until a new chapter opens another way."""
+    """A job that will not work out leaves the list, and the sum, until a new chapter opens another way or some time has passed."""
     prosperity.give_up(sit, job)
     kind, _, subject = job.partition(":")
     if kind in ("chapter", "advance"):
         study.notes(sit)["set_aside"].append(subject)
 
 
-def step(sit):
-    """What to do next to get on, or None when there is nothing left to do."""
+def step(sit, stuck=False):
+    """What to do next to get on, or None when there is nothing left to do. stuck: the job in hand keeps coming to nothing."""
     if study.scholar(sit) is None or getattr(sit.kit, "tree", None) is None:
         return None
     memo = goods.memo(sit)
     steps, now = memo.setdefault("steps", {}), memo.get("now")
+    if stuck and now:
+        give_up(sit, now)
     left = prosperity.jobs(sit)
     names = [job.name for job in left]
     if subject := prosperity.next_era(sit, left):
         names.insert(0, "advance:" + subject)
-    if now in names:  # one job at a time
-        names.remove(now)
-        names.insert(0, now)
-    else:
+    if now not in names:
         steps.pop(now, None)  # it is done
+    for name in (now, "larder" if prosperity.hungry(sit) else now):  # one job at a time, but a meal before she is starving
+        if name in names:
+            names.remove(name)
+            names.insert(0, name)
     for name in names:
         plan = do(sit, name)
-        if plan == DONE:
+        if plan in (DONE, study.LATER):
             continue
         if plan and steps.get(name, 0) < (prosperity.CHAPTER_LIMIT if ":" in name else prosperity.WORK_LIMIT):
             memo["now"], steps[name] = name, steps.get(name, 0) + 1

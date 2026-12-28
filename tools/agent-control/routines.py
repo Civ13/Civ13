@@ -29,12 +29,14 @@ STICKY = 0.05  # bonus that keeps the last routine going rather than flip-floppi
 MAX_TIMES = 40  # most repeats a director may order at once
 SCRIPT_BUDGET = 30  # steps a script order may take before the director reviews it
 FAIL_LIMIT = 2  # failed runs in a row before a routine is dropped and the director asked
+STUCK_LIMIT = 6  # turns in a row that came to nothing at all before the job in hand is given up (progress.py)
 LOG_KEEP = 8
 WORK_DOS = ("build_next", "leather_next", "explore", "boil_water", "journey")
 SELF_SKILLS = ("twist_twine", "eat", "treat", "dig_down")
 DIRS = ("north", "south", "east", "west")
 MILESTONES = ("flint", "campfire", "basic_toolmaking", "pickaxe")
 SURVIVAL_NEEDS = ("safety", "health", "thirst", "hunger", "warmth", "energy")
+STARVING = 12  # level below which she no longer waits for her food to cook: raw meat makes her ill
 HUNGRY = 50  # level below which a need is seen to without asking: she looks for food and makes the fire to cook it
 STALL_LIMIT = 3  # attempts without a new milestone checkpoint or effective emergency response
 RETRY_COOLDOWN = 6  # observed turns before trying a stalled routine again
@@ -182,8 +184,9 @@ def plan_eat(sit):
     kit = sit.kit
     if sit.carrying(lambda n: kit.is_food(n) and scripts.is_ready(n)):
         return [{"skill": "eat", "target": 0}]
-    if sit.levels.get("hunger", 100) < needs.CRITICAL["hunger"] and sit.carrying(kit.is_food):
-        return [{"skill": "eat", "target": 0}]  # starving: raw food beats none
+    starving = sit.levels.get("hunger", 100) < STARVING or sit.me.get("calorie_reserve") == "starving"
+    if starving and sit.carrying(kit.is_food):
+        return [{"skill": "eat", "target": 0}]  # raw food beats none
     return None
 
 
@@ -441,6 +444,7 @@ class Routines:
         self.dropped = ()  # the routine that just failed out, which the director's next accepted reply may not order again
         self.working = None  # the order the last work step came from, also when she chose it herself
         self.problem = ""  # why the director must decide next turn ("" when routines may run)
+        self.fruitless = 0  # turns of work in a row in which not one step could be done
         self.routine_steps = 0
         self.director_calls = 0
         self.implicit = True  # with no order, follow the active project or the early survival ladder
@@ -569,7 +573,8 @@ class Routines:
                 order = {"script": rung}
             else:
                 # Tools and a fire: from here on her prosperity picks the work (prosperity.py).
-                plan = progress.step(sit)
+                stuck, self.fruitless = self.fruitless >= STUCK_LIMIT, 0 if self.fruitless >= STUCK_LIMIT else self.fruitless
+                plan = progress.step(sit, stuck)
                 if not plan:
                     return "", None
                 self.working = {"script": "progress"}
@@ -829,6 +834,8 @@ class Routines:
         failed = "failed" in summary or "not possible" in summary or "refused" in summary
         if failed and choice.name == "drink" and self.water_place:
             self.unreached.add(self.water_place)
+        if choice.need == "work":
+            self.fruitless = self.fruitless + 1 if failed and " ok" not in summary else 0
         key = "work" if choice.need == "work" else choice.name
         self.failures[key] = self.failures.get(key, 0) + 1 if failed else 0
         if self.failures[key] >= FAIL_LIMIT:

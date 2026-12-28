@@ -424,12 +424,12 @@ def _wear(sit, name, slot, sits):
 YARD = 12  # tiles from home within which she sets things up
 
 
-def yard(sit, margin=1):
+def yard(sit, margin=1, beside=None):
     """Open ground near home to make something large on: the step that gets her onto it, DONE once she stands there.
 
-    margin is how many tiles stay free round her buildings, so nothing blocks a door."""
+    margin is how many tiles stay free round her buildings, so nothing blocks a door. beside is a place it has to be next to."""
     here, home = scripts.position(sit.me), scripts.base(sit)
-    if home and scripts.away(here, home) > YARD:
+    if home and not beside and scripts.away(here, home) > YARD:
         return scripts.go_home(sit)
     ground = blueprints.ground_heights(sit.observation, here) or {(here[0] + dx, here[1] + dy): 0 for dx in range(-3, 4) for dy in range(-3, 4)}
     taken = {scripts.place(here, row)[:2] for row in sit.observation.get("nearby") or []
@@ -437,9 +437,10 @@ def yard(sit, margin=1):
     for name, site in (sit.box.get("prosperity") or {}).get("buildings", {}).items():
         taken |= {(x + dx, y + dy) for x, y in blueprints.footprint(dict(site, name=name))
                   for dx in range(-margin, margin + 1) for dy in range(-margin, margin + 1)}
-    free = [tile for tile, level in ground.items() if level is not None and tile not in taken]
+    free = [tile for tile, level in ground.items() if level is not None and tile not in taken
+            and (not beside or scripts.away((*tile, beside[2]), beside) == 1)]
     if not free:
-        return scripts.explore(sit)
+        return None if beside else scripts.explore(sit)
     spot = min(free, key=lambda tile: (max(abs(tile[0] - here[0]), abs(tile[1] - here[1])), tile))
     return DONE if spot == here[:2] else [{"do": "travel", "x": spot[0], "y": spot[1]}]
 

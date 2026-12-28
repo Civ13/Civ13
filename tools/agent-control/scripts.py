@@ -195,6 +195,11 @@ def _in_hand(sit, test):
     return False
 
 
+def _at_feet(sit, words):
+    """Something of that name lying on her own tile, or None."""
+    return sit.nearest(lambda row: row.get("item") and _distance(row) == 0 and any(word in _lower(row.get("name")) for word in words))
+
+
 def stick(sit):
     """A plain stick in hand (sharpening takes one from a hand, not a pocket): break a branch off a tree, take its
     leaves, strip it, pick the stick up."""
@@ -234,14 +239,17 @@ def axe(sit, another=False):
     kit = sit.kit
     if has_axe(sit) and not another:
         return DONE
-    need = spear(sit, another=True)
+    handle = _at_feet(sit, ("sharpened stick",))
+    need = DONE if handle else spear(sit, another=True)
     if need != DONE:
         return need
     need = flint(sit)  # the spear's sharpening may have used the flint up
     if need != DONE:
         return need
-    if sit.carrying(lambda n: any(word in n for word in kit.binding_words)):
-        return [{"do": "bind_axe", "target": 0}]
+    if sit.carrying(lambda n: any(word in n for word in kit.binding_words)) or _at_feet(sit, kit.binding_words):
+        if handle or _in_hand(sit, lambda n: "sharpened stick" in n):
+            return [{"do": "bind_axe", "target": handle["ref"] if handle else 0}]
+        return [{"do": "drop", "material": "sharpened stick"}]  # off her back: it is bound in the hand or on the ground
     if amount(sit.me, "grass cutting") >= 2:
         return [{"do": "twist_twine", "target": 0}]
     grass = sit.nearest(kit.skill_targets["cut_grass"][0])

@@ -22,6 +22,7 @@ import prerequisites
 import scripts
 
 DONE = scripts.DONE
+LATER = "later"  # the answer when there is nothing to do for a chapter just now
 BENCH = "/obj/structure/research_bench"
 BOOK = "/obj/item/weapon/book"
 BENCH_RANGE = 150  # tiles she walks back to her bench; farther away she builds another
@@ -29,6 +30,8 @@ BENCH_HOME = 20  # tiles from home within which the bench, and the book on it, c
 PROOF_LIMIT = 7  # things made for one subject before it is set aside (five prototypes count)
 MAX_LOST = 3  # walks to a bench that is not there any more
 MAX_COST = 20.0  # a prototype that takes more work than this is not worth making to learn from
+IDLE_PRESSES = 15  # goes at the bench that teach nothing before she turns to other work
+PAUSE = 300  # seconds she then leaves the bench alone
 BOOK_DAYS = 7  # a land forgets a chapter nobody opens for two weeks (era_loss.dm): she takes the book up twice as often
 # Prototypes she leaves alone: they lay a floor or wall under her feet, or say something about a town she is not running.
 UNWANTED = ("floor", "wall", "door", "road", "bridge", "stairs", "grave", "gallows", "skull", "charter", "recruitment", "faction", "nation", "propaganda",
@@ -180,11 +183,51 @@ def _at(sit, row, steps):
     return steps if scripts._distance(row) <= 1 else [{"do": "go", "target": row["ref"]}]
 
 
+def _pause(state):
+    state["pause"] = int(time.time()) + PAUSE
+    return LATER
+
+
+def _light(sit, state, table):
+    """A bench too dark to work at wants a fire beside it. table is the bench while its page is open.
+
+    None: go and look how dark it is there now."""
+    if state.get("logs"):
+        step = scripts.wood(sit, state["logs"])
+        if step != DONE:
+            return step
+        state.pop("logs")
+    if not table:
+        return None
+    here = scripts.position(sit.me)
+    place = scripts.place(here, table)
+    fire = sit.nearest(lambda row: scripts.is_fire(sit, row) and scripts.away(scripts.place(here, row), place) <= 1)
+    if fire and prerequisites.flag(fire.get("lit")):
+        return _pause(state)  # the fire is not enough: wait for the day
+    if fire and not (prerequisites.number(fire.get("fuel")) and fire["fuel"] < 1):
+        return [{"do": "light_fire", "target": fire["ref"]}]
+    logs = 1 if fire else 4
+    if goods.count(sit.me, goods.LOG) < logs:
+        state["logs"] = logs
+        return scripts.wood(sit, logs)
+    if fire:
+        return [{"do": "fuel_fire", "target": fire["ref"]}]
+    step = goods.yard(sit, beside=place)
+    return (goods.craft(sit, "campfire", goods.LOG) if step == DONE else step) or _pause(state)
+
+
 def _book(sit):
     return next((item for item in goods.belongings(sit.me) if _is(item, BOOK)), None)
 
 
 # The chapter ----------------------------------------------------------------------------------------------------
+
+
+def _bench_work(row):
+    """What the bench alone can still teach of a chapter: its button, or ""."""
+    if row.get("trials_left") and row.get("points", 0) < row.get("target", 0):
+        return "run_experiment"
+    return "inspect_structure" if row.get("inspect") else ""
 
 
 def _proof(sit, state, row):
@@ -202,14 +245,16 @@ def _proof(sit, state, row):
 
 
 def study(sit, subject=""):
-    """The next step towards a chapter: the one begun on her bench, else this one. None when she can do nothing for it."""
+    """The next step towards a chapter: the one begun on her bench, else this one.
+
+    LATER when the bench is no use just now, None when she can do nothing for the chapter."""
     if scholar(sit) is None or getattr(sit.kit, "tree", None) is None:
         return None
     state = notes(sit)
     book = _book(sit)
     near = sit.nearest(lambda row: _is(row, BENCH))
     if near and (screen := _screen(sit, near)):
-        state["row"] = dict(screen["study"])
+        state["row"], state["bench"] = dict(screen["study"]), list(scripts.place(scripts.position(sit.me), near))
     row = state.get("row") or {}  # what the bench last said, also while she is away gathering
     begun = writing(sit)
     proof = None
@@ -220,7 +265,7 @@ def study(sit, subject=""):
                 return step
             state["set_aside"].append(begun)
             begun = ""
-        elif not row.get("trials_left") and not row.get("inspect"):
+        elif not _bench_work(row):
             # Everything the bench alone can teach is written: gather for the next prototype before taking the book.
             while (proof := _proof(sit, state, row)) is not None:
                 need = goods.material(sit, proof[1], proof[2])
@@ -240,6 +285,11 @@ def study(sit, subject=""):
     if row and not row.get("book"):
         loose = sit.nearest(lambda item: item.get("item") and _is(item, BOOK))
         return [{"do": "pick_up", "target": loose["ref"]}] if loose else _make(sit, "book", goods.PLANK, 4)
+    work = _bench_work(row) if begun else ""
+    if work and time.time() < state.get("pause", 0):
+        return LATER
+    if work and prerequisites.flag(row.get("lit")) is False and (step := _light(sit, state, near if near and _screen(sit, near) else None)):
+        return step
     table, step = bench(sit)
     if not table:
         return step
@@ -249,10 +299,14 @@ def study(sit, subject=""):
     if not begun:
         return _press(screen, "assign", subject)
     state["opened"] = int(time.time())
-    if row.get("trials_left") and row.get("points", 0) < row.get("target", 0):
-        return _press(screen, "run_experiment")
-    if row.get("inspect"):
-        return _press(screen, "inspect_structure")
+    if work:
+        learned = [row.get("points"), len(row.get("inspected") or [])]
+        idle = state.get("idle") or [None, 0]
+        state["idle"] = [learned, idle[1] + 1 if idle[0] == learned else 1]
+        if state["idle"][1] > IDLE_PRESSES:
+            state.pop("idle")
+            return _pause(state)
+        return _press(screen, work)
     state["proof"] = dict(zip(("name", "stack", "count", "kind"), proof), subject=begun)
     return goods.free_hand(sit.me, keep=proof[1]) + _press(screen, "take_book")
 
