@@ -41,6 +41,9 @@ life in each of them. Winning one opens the next.
 | The Five Rivals | The starter decks, 20 life | 150 points and a pack |
 | Masters of the Arena | Strong decks, 22 to 30 life | 200 points and two packs |
 
+Winning every battle of a chapter also unlocks a card back and a set of lands, see
+[Card backs and lands](#card-backs-and-lands).
+
 A battle you have won before pays 15 points. A tip under each question helps you
 in these games.
 
@@ -99,6 +102,43 @@ before anything changes. Or ask a question, such as "why do I run out of cards?"
 uses cards you own.
 
 About 17 lands in a deck of 40 cards is a good start.
+
+## Card backs and lands
+
+Under **Backs and lands** you choose how your cards look: the back of all of them, and
+the pictures of your plains, islands, swamps, mountains and forests. Everyone at the
+table sees what you chose. It changes nothing about how the cards play.
+
+You start with the back Five Gems and the lands of the Foundations set. The others are
+unlocked as you play, and what you did before counts too:
+
+| Card back | How to unlock it |
+| --- | --- |
+| Goblin Grin | Win every battle of First Steps |
+| Crossed Swords | Win every battle of The Five Rivals |
+| Sleeping Dragon | Win every battle of Masters of the Arena |
+| Sunrise, High Tide, Nightfall, Embers, Old Grove | Collect 30 different white, blue, black, red or green cards |
+| Open Book | Collect 150 different cards |
+| Laurel Crown | Play 10 games with other players |
+| Compass | 400 points |
+| Angel Wings | 800 points |
+
+| Lands | How to unlock them |
+| --- | --- |
+| Quiet Country | Win every battle of First Steps |
+| Golden Evening | Win every battle of The Five Rivals |
+| Written in the Stars | Win every battle of Masters of the Arena |
+| Spring, Summer, Autumn and Winter in the Valley | Open 5, 15, 30 and 50 packs |
+| Where the Owls Fly | Win 10 solo battles |
+| Mages at Work | Play 5 games with other players |
+| Starships | Win 40 games |
+| Strange Worlds | 600 points |
+| Floating Stones | 900 points |
+| Castles in the Clouds | 1,200 points |
+
+Click a set of lands and then a color to see each picture. **Use for all lands** takes
+the whole set, and the button beside it only the land you are looking at, so you can
+mix them.
 
 ## Playing with others
 

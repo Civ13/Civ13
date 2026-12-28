@@ -757,13 +757,142 @@
 .mtg-rarity-rare { border-color: #d6a244; }
 .mtg-rarity-mythic { border-color: #e0703a; }
 
+// The picture has a dark edge of its own, see backs.ts.
+.mtg-card-back,
+.mtg-card-facedown {
+  background: #17120e center / 100% 100% no-repeat;
+}
+
 .mtg-card-back {
-  color: #d7b97e;
-  font-size: 20px;
-  font-weight: 700;
+  border-color: #4a3d2e;
+}
+
+.mtg-card-facedown .mtg-card-fallback {
+  background: none;
+}
+
+.mtg-card-facedown .mtg-card-name {
+  background: rgba(16, 14, 11, 0.78);
+}
+
+// A few cards face down beside the number of them.
+.mtg-badge-backs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+// Taller than the line it stands in, so that the table keeps its height.
+.mtg-backs {
+  display: inline-flex;
+  margin-block: -8px;
+}
+
+.mtg-backs > span {
+  width: 22px;
+  height: 31px;
+  background: center / 100% 100% no-repeat;
+  border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.mtg-backs > span + span {
+  margin-left: -20px;
+  translate: 0 -2px;
+}
+
+.mtg-backs-fanned > span {
+  transform-origin: 50% 120%;
+}
+
+.mtg-backs-fanned > span + span {
+  margin-left: -13px;
+  translate: none;
+}
+
+.mtg-backs-fanned > span:first-child:not(:last-child) { transform: rotate(-9deg); }
+.mtg-backs-fanned > span:nth-child(3) { transform: rotate(9deg); }
+
+.mtg-looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 10px;
+}
+
+.mtg-looks-lands {
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+}
+
+.mtg-look {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  font: inherit;
+  font-size: 12px;
+  color: #efe7d6;
+  background: rgba(20, 17, 14, 0.9);
+  border: 1px solid #423628;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.mtg-look:hover {
+  border-color: #8d7450;
+}
+
+.mtg-look-used {
+  border-color: #4aa568;
+}
+
+.mtg-look[aria-pressed='true'] {
+  border-color: #f4ce63;
+}
+
+.mtg-look-back,
+.mtg-look-large {
+  width: 92px;
+  aspect-ratio: 126 / 176;
+  background: center / 100% 100% no-repeat;
+  border-radius: 5px;
+}
+
+.mtg-look-large {
+  width: 100%;
+  border-radius: 10px;
+}
+
+.mtg-look-lands {
+  display: flex;
+  gap: 3px;
+}
+
+.mtg-look-land {
+  position: relative;
+  width: 41px;
+  height: 57px;
+  overflow: hidden;
+  font-size: 10px;
+  line-height: 57px;
   text-align: center;
-  background: radial-gradient(circle, #5c3f24 0%, #2c1d11 75%);
-  border-color: #8a6432;
+  background: #231e18;
+  border-radius: 3px;
+}
+
+.mtg-look-locked > .mtg-look-back,
+.mtg-look-locked > .mtg-look-lands {
+  opacity: 0.45;
+}
+
+.mtg-look-new {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  color: #241f18;
+  background: #e8c56c;
+  border-color: #e8c56c;
 }
 
 .mtg-pack,

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from 'tgui-core/components';
 import { CardTile } from './cards';
+import { looksNamed } from './looks';
 import { ColorDots, prize, timeLeft } from './parts';
 import type { CardView, HomeView, MissionView } from './types';
 
@@ -29,7 +30,7 @@ export function SoloBattles({ home, assetBaseUrl, disabled, onFight, onHover }: 
           <Button disabled={at === chapters.length - 1} onClick={() => setPicked(at + 1)}>Next chapter</Button>
         </div>
       </div>
-      <p>{chapter.text}</p>
+      <p>{chapter.text}{chapter.unlocks?.length && chapter.stages?.some(stage => !stage.cleared) ? ` Win every battle here to unlock ${looksNamed(chapter.unlocks)}.` : ''}</p>
       <div className="mtg-stages">
         {(chapter.stages ?? []).map(stage => (
           <div key={stage.id} className={`mtg-stage ${stage === next ? 'mtg-stage-next' : ''} ${stage.open ? '' : 'mtg-stage-locked'}`}>

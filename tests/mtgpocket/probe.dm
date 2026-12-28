@@ -188,6 +188,10 @@ var/mtg_probe_checks = 0
 	mtg_probe_check(length(ada.pocket()["pack"]?["cards"]) && ada.pocket()["nr"] > answered, "a pack is opened: [ada.shown["statusMessage"]]")
 	ada.press_button(table, "act/pocket", list("payload" = json_encode(list("do" = "starter", "starter" = "skies"))))
 	mtg_probe_check(length(ada.shown["statusMessage"]) && ada.pocket()["home"], "a second starter deck is refused in words: [ada.shown["statusMessage"]]")
+	ada.press_button(table, "act/pocket", list("payload" = json_encode(list("do" = "use_lands", "lands" = "foundations", "land" = "Island"))))
+	mtg_probe_check(length(ada.pocket()["looks"]?["looks"]) > 2 && ada.pocket()["looks"]?["lands"]?["Island"] == "foundations", "the card backs and lands are shown, and one is chosen: [ada.shown["statusMessage"]]")
+	ada.press_button(table, "act/pocket", list("payload" = json_encode(list("do" = "use_back", "back" = "dragon"))))
+	mtg_probe_check(length(ada.shown["statusMessage"]) && ada.pocket()["home"]?["back"] == "gems", "a card back that is not unlocked is refused in words: [ada.shown["statusMessage"]]")
 	mtg_probe_check(!length(bram.pocket()["home"]?["starter"]), "another player's cards stay their own")
 	var/list/home = ada.pocket()["home"]
 	var/games_before = home["wins"] + home["losses"] + home["draws"]

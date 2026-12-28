@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Button } from 'tgui-core/components';
 import { cardImageUrl, useCardArt } from './art';
+import { backImage } from './backs';
 import { CardMarks, cardNotes, useChanges } from './marks';
 import type { BattlefieldCardView, CardView, PlayerView } from './types';
 
@@ -25,6 +26,7 @@ export function CardTile({
   onTable,
   tracked,
   pile,
+  back,
   className = '',
   style,
   onClick,
@@ -42,6 +44,8 @@ export function CardTile({
   tracked?: boolean;
   /** How many cards lie in the pile it is on top of. */
   pile?: number;
+  /** The back of its owner's cards, for one that lies face down. */
+  back?: string | null;
   className?: string;
   style?: CSSProperties;
   onClick?: () => void;
@@ -53,6 +57,7 @@ export function CardTile({
   const art = useCardArt<HTMLButtonElement>(cardImageUrl(assetBaseUrl, card.scryfallId, size, card.transformed ? 'back' : 'front'));
   // A land is turned only a little, since it is wide and low already.
   const turned = Boolean(card.tapped && onTable && !land);
+  const hidden = Boolean(card.faceDown && !art.shown);
   const over = useChanges(`${card.name} ${card.transformed} ${card.faceDown}`);
   const classes = [
     'mtg-card',
@@ -64,6 +69,7 @@ export function CardTile({
     over ? `mtg-card-over-${over % 2}` : '',
     land ? 'mtg-card-land' : '',
     art.shown ? 'mtg-card-pictured' : '',
+    hidden ? 'mtg-card-facedown' : '',
     usable ? 'mtg-card-playable' : '',
     attacking ? 'mtg-card-attacking' : '',
     blocking ? 'mtg-card-blocking' : '',
@@ -76,7 +82,7 @@ export function CardTile({
       ref={art.ref}
       type="button"
       className={classes}
-      style={style}
+      style={hidden ? { ...style, backgroundImage: backImage(back) } : style}
       onClick={onClick}
       onMouseEnter={() => onHover(card)}
       onFocus={() => onHover(card)}
@@ -96,6 +102,15 @@ export function CardTile({
       )}
       <CardMarks card={card} badge={badge} pile={pile} />
     </button>
+  );
+}
+
+/** The cards a player holds or draws from, face down: a few of them stand for all. */
+function Backs({ count, back, fanned }: { count: number; back?: string | null; fanned?: boolean }) {
+  return (
+    <span className={fanned ? 'mtg-backs mtg-backs-fanned' : 'mtg-backs'} aria-hidden="true">
+      {Array.from({ length: Math.min(count, fanned ? 3 : 2) }, (_, at) => <span key={at} style={{ backgroundImage: backImage(back) }} />)}
+    </span>
   );
 }
 
@@ -141,8 +156,8 @@ export function PlayerHud({
           : null)}
       </div>
       <div className="mtg-zone-counts">
-        <span className="mtg-badge" data-spot={spot('library')}>Library: {counts.library ?? 0}</span>
-        <span className="mtg-badge" data-spot={spot('hand')}>Hand: {counts.hand ?? 0}</span>
+        <span className="mtg-badge mtg-badge-backs" data-spot={spot('library')}><Backs count={counts.library ?? 0} back={player.back} />Library: {counts.library ?? 0}</span>
+        <span className="mtg-badge mtg-badge-backs" data-spot={spot('hand')}>{!own && <Backs count={counts.hand ?? 0} back={player.back} fanned />}Hand: {counts.hand ?? 0}</span>
         <span data-spot={spot('graveyard')}><Button disabled={!(player.graveyard?.length)} onClick={onGraveyard}>Graveyard: {counts.graveyard ?? 0}</Button></span>
         <span className="mtg-badge" data-spot={spot('exile')}>Exile: {counts.exile ?? 0}</span>
       </div>

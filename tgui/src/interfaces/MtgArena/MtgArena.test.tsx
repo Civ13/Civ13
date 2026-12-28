@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screens } from '../../fixtures.mjs';
 import { render } from '../../testing';
 import { ART_KEEP, cardImageUrl } from './art';
+import { BACK_IDS, FIRST_BACK, backImage } from './backs';
 import { mtgPocket } from './fixture.mts';
 import { MtgArena } from './index';
 import type { GameView, MtgArenaData, PocketView } from './types';
@@ -28,6 +29,8 @@ function show(data: MtgArenaData, interactive = true) {
     sent: () => act.mock.calls.filter(([action]) => action === 'command').map(([, params]) => JSON.parse(params.payload)),
   };
 }
+/** A back as an element's style says it. */
+const backOf = (id: string) => Object.assign(document.createElement('i').style, { backgroundImage: backImage(id) }).backgroundImage;
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const text = (label: string | RegExp) => fireEvent.click(screen.getByText(label));
 
@@ -303,6 +306,7 @@ describe('MtgArena between games', () => {
   it('starts the next solo battle and keeps the ones after it closed', () => {
     const { act } = show(fixture('mtg-arena-home'));
     expect(screen.getAllByText('Fight again')).toHaveLength(2);
+    expect(screen.getByText(/ Win every battle here to unlock the card back Goblin Grin and the lands Quiet Country\.$/)).toBeTruthy();
     text('Fight');
     expect(act.mock.calls.at(-1)).toEqual(['create_match', { value: 'battle:graves' }]);
     const calls = act.mock.calls.length;
@@ -327,6 +331,78 @@ describe('MtgArena between games', () => {
     // The same answer again, with other news, is not another pack.
     update({ ...opened, tables: [], pocket: { ...opened.pocket } });
     expect(screen.getByText('Open a pack')).toBeTruthy();
+  });
+
+  it('shows the backs a player chose on packs, and those of both players at the table', () => {
+    const data = fixture('mtg-arena-home');
+    const { update } = show(data);
+    update(answer(data, { pack: mtgPocket.pack }));
+    expect(screen.getByRole('button', { name: 'Turn over card 1' }).style.backgroundImage).toBe(backOf('goblin'));
+    cleanup();
+    show(fixture('mtg-arena'));
+    const shown = (spot: string) => [...document.querySelectorAll<HTMLElement>(`[data-spot="${spot}"] .mtg-backs > span`)].map(node => node.style.backgroundImage);
+    expect(shown('library:0')).toEqual([backOf('goblin'), backOf('goblin')]);
+    expect(shown('library:1')).toEqual([backOf('tide'), backOf('tide')]);
+    expect(new Set(shown('hand:1'))).toEqual(new Set([backOf('tide')]));
+    expect(shown('hand:0')).toEqual([]); // the player sees those cards themselves
+  });
+
+  it('has a back for whatever a game server names', () => {
+    for (const id of BACK_IDS) expect(decodeURIComponent(backImage(id))).toContain('<svg');
+    expect(new Set(BACK_IDS.map(backImage)).size).toBe(BACK_IDS.length);
+    for (const id of [null, undefined, '', 'one of tomorrow', 'constructor']) expect(backImage(id)).toBe(backImage(FIRST_BACK));
+  });
+
+  it('unlocks, buys and chooses backs and lands', () => {
+    const data = fixture('mtg-arena-home');
+    const { act, update } = show(data);
+    text('6. Backs and lands (2)');
+    expect(asked(act).at(-1)).toEqual({ do: 'looks' });
+    const looks = structuredClone(mtgPocket.looks);
+    update(answer(data, { looks }));
+    expect(screen.getByRole('button', { name: 'Goblin Grin, In use' }).textContent).toContain('New');
+    fireEvent.click(screen.getByRole('button', { name: 'Sunrise, 12 of 30' }));
+    expect(screen.getByText('Collect 30 different white cards.')).toBeTruthy();
+    expect(screen.queryByText('Use this back')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Compass, 400 points' }));
+    const before = act.mock.calls.length;
+    text('Buy for 400 points'); // 340 are not enough
+    expect(act.mock.calls).toHaveLength(before);
+    update(answer(data, { looks, home: { ...data.pocket?.home, points: 400 } }));
+    text('Buy for 400 points');
+    expect(asked(act).at(-1)).toEqual({ do: 'buy_look', look: 'back:compass' });
+    fireEvent.click(screen.getByRole('button', { name: 'Five Gems, Unlocked' }));
+    text('Use this back');
+    expect(asked(act).at(-1)).toEqual({ do: 'use_back', back: 'gems' });
+
+    text('Lands (1 new)');
+    expect(screen.getByRole('button', { name: 'Foundations, In use for 4 lands' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Quiet Country, In use for 1 land' }));
+    press('Swamp');
+    text('Only for Swamp');
+    expect(asked(act).at(-1)).toEqual({ do: 'use_lands', lands: 'country', land: 'Swamp' });
+    text('Use for all lands');
+    expect(asked(act).at(-1)).toEqual({ do: 'use_lands', lands: 'country' });
+    // What was new stays marked, also when the next answer no longer calls it that.
+    for (const look of looks.looks ?? []) look.isNew = false;
+    looks.lands = Object.fromEntries(Object.keys(looks.lands ?? {}).map(name => [name, 'country']));
+    update(answer(data, { looks }));
+    expect(screen.getByRole('button', { name: 'Quiet Country, In use' }).textContent).toContain('New');
+  });
+
+  it('says what was unlocked, and shows no backs when the game server has none', () => {
+    const data = fixture('mtg-arena-home');
+    const { update } = show(data);
+    update(answer(data, { unlocked: [{ kind: 'back', id: 'goblin', name: 'Goblin Grin' }, { kind: 'lands', id: 'country', name: 'Quiet Country' }] }));
+    expect(screen.getByText('You unlocked the card back Goblin Grin and the lands Quiet Country. Choose what you play with under Backs and lands.')).toBeTruthy();
+    cleanup();
+    show(fixture('mtg-arena-won'));
+    expect(screen.getByText(/^You unlocked the lands Where the Owls Fly\./)).toBeTruthy();
+    cleanup();
+    const older = fixture('mtg-arena-home');
+    delete older.pocket?.home?.newLooks;
+    show(older);
+    expect(screen.queryByText(/Backs and lands/)).toBeNull();
   });
 
   it('looks through the cards, and sells one with the page as it is afterwards', () => {

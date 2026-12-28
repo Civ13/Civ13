@@ -2,6 +2,7 @@ import { act as settle, cleanup, fireEvent, screen, within } from '@testing-libr
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screens } from '../../fixtures.mjs';
 import { render } from '../../testing';
+import { backImage } from './backs';
 import { MtgArena } from './index';
 import { cardMarks } from './marks';
 import { LONGEST, ends, plan } from './motion';
@@ -26,6 +27,9 @@ const without = (view: GameView, id: number) => {
   view.battlefield = view.battlefield!.filter(card => card.id !== id);
 };
 const token: BattlefieldCardView = { id: 95, name: 'Goblin', types: ['Creature'], controller: 0, power: 1, toughness: 1, token: 1 };
+
+/** A back as an element's style says it. */
+const backOf = (id: string) => Object.assign(document.createElement('i').style, { backgroundImage: backImage(id) }).backgroundImage;
 
 describe('what the table plays', () => {
   const data = fixture('mtg-arena');
@@ -182,7 +186,9 @@ describe('moving cards', () => {
     ], view => view.battlefield!.push(token)));
     expect(moved('mtg-ring-made')).toHaveLength(1);
     settle(() => { vi.advanceTimersByTime(1000); });
-    expect(layer().querySelector('.mtg-card-back')!.textContent).toBe('');
+    const back = layer().querySelector<HTMLElement>('.mtg-card-back')!;
+    expect(back.textContent).toBe('');
+    expect(back.style.backgroundImage).toBe(backOf('tide')); // Bram drew it
     finish();
     expect(layer().children).toHaveLength(0);
   });
