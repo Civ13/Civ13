@@ -143,6 +143,9 @@
 		return FALSE
 	if(owner.root_tree_presenter && !owner.root_tree_presenter.retired && owner.root_tree_presenter.scene_active && owner.root_tree_presenter.owns_tree(A))
 		return FALSE
+	// Drawn above the roofs in a tilted view, whatever its tile is behind.
+	if(owner.view_squash != 1 && A.view_overhead())
+		return FALSE
 	// Only world roots; carried items and HUD appearances retain their normal
 	// owner-specific visibility and must not be blanked through their loc chain.
 	return isturf(A) || isturf(A.loc)

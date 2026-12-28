@@ -1760,6 +1760,30 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 			flying.fly()
 		check(get_dist(flying, T) < 25 && start > 60, "it finds whoever is out of doors ([start] to [get_dist(flying, T)] tiles)")
 		check(H in flying.told, "they are told of it")
+		var/list/model = tilt_model(flying)
+		check(model && model[5] && tilt_model_sides(model[1], model[2]) == 64, "a tilted view has a picture of it from 64 sides")
+		check(findtext(jointext(icon_states(model[1]), " "), flying.tilt_over()), "and its rotor")
+		check(flying.view_flies() > 2 * TILT_STOREY, "it flies over a roof of two storeys")
+		var/turned = 0
+		for (var/n in 1 to 40)
+			var/was = flying.heading
+			flying.fly()
+			turned = max(turned, abs(map_turn_fold(flying.heading - was)))
+		check(turned > 0 && turned <= 20, "it turns a little at a time ([turned] degrees at most)")
+		flying.hover(T.x, T.y)
+		for (var/n in 1 to 80)
+			flying.next_drift = 0
+			flying.fly()
+		var/way = flying.heading
+		for (var/n in 1 to 20)
+			flying.next_drift = 0
+			flying.fly()
+		check(get_dist(flying, T) <= 3 && flying.heading == way, "at a pick-up it stays over the place and does not spin")
+		var/at = flying.loc
+		flying.next_drift = world.time + 100
+		flying.fly()
+		check(flying.loc == at, "and drifts slowly")
+		flying.hovers = null
 		flying.until = world.time - 1
 		for (var/n in 1 to 20)
 			flying.pick_goal()
@@ -3758,6 +3782,71 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 			H.outbreak_show_condition()
 			shots(H, "pickup")
 		QDEL_NULL(O.scenario)
+
+/// The helicopter over a town, over open ground and hovering at a pick-up, for a real client.
+/datum/outbreak_probe/proc/look_copter()
+	var/client/player = viewer()
+	if (!player)
+		return
+	var/datum/outbreak/O = outbreak()
+	O.dead.still = TRUE
+	var/turf/T = O.starting_place()
+	var/mob/living/human/H = survivor("probelook", T)
+	H.key = player.key
+	sleep(30)
+	settle()
+	for (var/turf/near in range(20, T))
+		if (near.loc:location == AREA_OUTSIDE && !O.turf_blocked(near))
+			H.forceMove(near)
+			break
+	settle()
+	H.client.tilt_view(TRUE)
+	turn_view(H, 45)
+	for (var/place in list(list("over_town", 0, 0, 90), list("behind_houses", 6, 6, 200), list("nearer", -7, -4, 330)))
+		copter_at(O, H, place[2], place[3], place[4])
+		picture(place[1])
+	var/turf/indoors = null
+	for (var/turf/near in range(25, H))
+		if (near.loc:location == AREA_INSIDE && !O.turf_blocked(near))
+			indoors = near
+			break
+	var/turf/street = H.loc
+	H.forceMove(indoors)
+	copter_at(O, H, 1, 0, 90)
+	picture("indoors", 20)
+	H.forceMove(street)
+	QDEL_NULL(O.copter)
+	O.send_copter(H)
+	O.copter.forceMove(locate(H.x + 12, H.y + 3, 1))
+	for (var/n in 1 to 6)
+		picture("flying[n]", 4)
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	H.forceMove(open)
+	settle()
+	new /obj/effect/outbreak_pickup(open)
+	O.copter.forceMove(locate(open.x + 10, open.y + 10, 1))
+	O.copter.hover(open.x, open.y)
+	H.forceMove(locate(open.x + 1, open.y - 3, 1))
+	picture("hover", 60)
+	turn_view(H, 0)
+	picture("hover_north")
+	H.client.tilt_view(FALSE)
+	picture("hover_flat")
+
+/// Holds the helicopter still, dx and dy tiles from H, with its nose heading.
+/datum/outbreak_probe/proc/copter_at(datum/outbreak/O, mob/living/human/H, dx, dy, heading)
+	if (!O.copter)
+		O.send_copter(H)
+	var/obj/effect/outbreak_copter/flying = O.copter
+	if (flying.fly_timer)
+		deltimer(flying.fly_timer)
+		flying.fly_timer = null
+	var/turf/T = locate(H.x + dx, H.y + dy, 1)
+	flying.forceMove(T)
+	flying.shadow.forceMove(T)
+	flying.heading = heading
+	flying.show_heading(0)
 
 // ---------------------------------------------------------------- the seasons
 

@@ -11,6 +11,7 @@
 
 #define MODEL_FOOT 16
 #define MODEL_STEPS_MOST 8 // most pictures changed in one step of a turn
+#define OVERHEAD_ROWS 125 // rows nearer than its tile what flies over everything is drawn, more than there are on a screen
 
 /obj/structure/var/icon/tilt_icon = null // The icon with its pictures from every side for a tilted screen (models.dm),
 /obj/structure/var/tilt_state = null // its name there,
@@ -93,6 +94,7 @@ var/global/list/tilt_model_cache = null // lazy: type = list(icon, name, icon_st
 	if (isnull(.))
 		. = 0
 		var/nearest = null
+		var/list/own = null
 		var/list/kinds = tilt_models()
 		for (var/kind in kinds)
 			if (istype(A, kind) && (!nearest || ispath(kind, nearest)))
@@ -102,9 +104,13 @@ var/global/list/tilt_model_cache = null // lazy: type = list(icon, name, icon_st
 			var/obj/structure/S = A
 			if (S.tilt_icon && S.tilt_state)
 				. = list(S.tilt_icon, S.tilt_state, null, S.tilt_foot)
+		else
+			own = A.tilt_own_model()
+			if (own)
+				. = own
 		if (.)
 			var/obj/structure/S = A
-			. += .[2] == "*" || (istype(S) && S.tilt_turns) || !!tilt_art(A.icon, A.icon_state, EAST)
+			. += !!own || .[2] == "*" || (istype(S) && S.tilt_turns) || !!tilt_art(A.icon, A.icon_state, EAST)
 		tilt_model_cache[A.type] = .
 	if (!.)
 		return null
@@ -115,6 +121,14 @@ var/global/list/tilt_model_cache = null // lazy: type = list(icon, name, icon_st
 	var/state = .[3]
 	if (state && state != A.icon_state && !(text2ascii(state, -1) == 42 && findtext(A.icon_state, copytext(state, 1, -1), 1, length(state))))
 		return null // it is open, broken or alight, and drawn as its own picture is
+
+/// Returns the pictures from every side of a thing that isn't a structure (those have tilt_icon), as list(icon, name, null, how far up its foot is), or null. Its dir and its transform turn them. The same for all of its type.
+/atom/proc/tilt_own_model()
+	return null
+
+/// Returns the icon_state in the icon of its pictures from every side that is drawn over all of them, for a part that moves by itself, or null.
+/atom/proc/tilt_over()
+	return null
 
 /// Returns the name of the pictures from every side that suit it as it looks now, or null when none do.
 /obj/structure/proc/tilt_look()
@@ -160,7 +174,7 @@ var/global/list/tilt_chair_looks = null // lazy: state in bed_chair.dmi = TRUE, 
 
 /// Returns the layer of the picture of standing thing A.
 /datum/free_view/proc/standing_layer(atom/A)
-	return tilt_layer(A, free_view_storey(A), TILT_THINGS) + order_in_tile(A, depth_bearing) * TILT_ROW
+	return tilt_layer(A, free_view_storey(A), TILT_THINGS) + (A.view_overhead() ? OVERHEAD_ROWS : order_in_tile(A, depth_bearing)) * TILT_ROW
 
 /// Returns how many rows nearer than the middle of its tile A goes at bearing: a seat seen from behind goes over whoever sits in it, and what reaches out of its tile (tilt_reaches) goes by the way it does, a doorway (tilt_doorway) over whoever walks through it, and a roof (tilt_roof) over whoever is under it.
 /datum/free_view/proc/order_in_tile(atom/A, bearing)
@@ -223,6 +237,9 @@ var/global/list/tilt_side_counts = null // lazy: "\ref[icon]" = list(name = how 
 		I.pixel_y = -A.pixel_y
 	I.plane = TILT_PLANE
 	I.layer = standing_layer(A)
+	var/over = A.tilt_over()
+	if (over)
+		I.overlays += image(model[1], over)
 	if (tilt_own_light(A))
 		var/obj/structure/S = A
 		var/obj/shine = S.tilt_shine()
@@ -254,6 +271,29 @@ var/global/list/tilt_side_counts = null // lazy: "\ref[icon]" = list(name = how 
 			states += "[model[1]]-[tilt_model_side(quarter + angles[k - 1] + (angles[k] - angles[k - 1]) * done, model[2], sides)]"
 	run_upright(I, angles, each, pic[FREE_PIC_RISE], null, sets, lift_of(A) - TILT_FOOT, tips ? tip_shapes() : null, states)
 
+/// Turns the picture of A, which has just turned by degrees clockwise, to how it points now, in time and through every picture between.
+/datum/free_view/proc/turn_model(atom/A, degrees, time)
+	var/list/pic = shown[A]
+	var/list/model = pic ? pic[FREE_PIC_MODEL] : null
+	if (!model)
+		return // the next look draws it
+	var/now = tilt_model_turned(A)
+	model[2] = now
+	pic[FREE_PIC_LOOK] = A.appearance
+	var/list/angles = leg_angles()
+	if (angles.len > 1)
+		run_picture(A, pic, angles, leg_each(angles), list()) // the view itself is turning
+		return
+	var/image/I = pic[FREE_PIC_IMAGE]
+	var/bearing = quarter + angles[1]
+	var/parts = clamp(-round(-abs(degrees) * model[3] / 360), 1, MODEL_STEPS_MOST)
+	for (var/part = 1 to parts)
+		var/state = "[model[1]]-[tilt_model_side(bearing, now + degrees * (1 - part / parts), model[3])]"
+		if (part == 1)
+			animate(I, icon_state = state, time = time / parts)
+		else
+			animate(icon_state = state, time = time / parts)
+
 /// Returns which of its pictures, sides of them all round, a model that faces turned degrees anticlockwise from south shows at bearing.
 /proc/tilt_model_side(bearing, turned, sides = 16)
 	. = round((bearing + turned) / (360 / sides), 1) % sides
@@ -262,3 +302,4 @@ var/global/list/tilt_side_counts = null // lazy: "\ref[icon]" = list(name = how 
 
 #undef MODEL_FOOT
 #undef MODEL_STEPS_MOST
+#undef OVERHEAD_ROWS
