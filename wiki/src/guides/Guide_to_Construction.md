@@ -2471,6 +2471,18 @@ barrier with the rolls themselves. Could be cut with the wirecutters.
 
 ## Fortifications
 
+## Moving furniture
+Chairs, beds, tables, bookcases, looms, spinning wheels, compost bins, braziers, anvils and other furniture and hand benches stand by their own weight. You can move them without a tool.
+
+1. Choose **grab intent** and empty your hand.
+2. **Pull** the piece (Ctrl+click it) and stand still while you get a firm hold. Chairs and mats take a second and a half, most furniture three seconds, and anvils, great bells and pianos five.
+3. Drag it where you want it.
+4. Right-click it and choose **Set in Place**. Until then it slides when somebody walks into it, and some benches can't be used.
+
+You can't take hold of a piece while somebody sits on it or works at it, or while it is [fixed to a wall](Guide_to_Crafting.md#fixing-furniture-to-a-wall).
+
+A **wrench** bolts a piece down, so that nobody drags it off by hand. After that it takes a wrench to free it. Pipes, engines, wall lamps, hammocks and machines that run on a drive are always fastened and need a wrench.
+
 ## Lighting
 It is not a proper Civilization until you can see city lights from space!
 
