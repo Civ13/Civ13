@@ -44,7 +44,7 @@
 		if ("kitchen")
 			return list(list(/obj/structure/closet/fridge, TRUE), list(/obj/structure/props/stove, TRUE), list(/obj/structure/sink, FALSE), list(/obj/structure/table/wood, TRUE), list(/obj/structure/closet/cabinet, TRUE))
 		if ("bedroom")
-			return list(list(/obj/structure/bed/wood, FALSE), list(/obj/structure/closet/wardrobe, TRUE), list(/obj/structure/table/wood, TRUE), list(/obj/structure/bookcase, TRUE))
+			return list(list(/obj/structure/bed/padded, FALSE), list(/obj/structure/closet/wardrobe, TRUE), list(/obj/structure/table/wood, TRUE), list(/obj/structure/bookcase, TRUE))
 		if ("bathroom")
 			return list(list(/obj/structure/toilet, FALSE), list(/obj/structure/sink, FALSE), list(/obj/structure/closet/cabinet, TRUE))
 		if ("office")
