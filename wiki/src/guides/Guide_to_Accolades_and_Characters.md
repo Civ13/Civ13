@@ -62,7 +62,7 @@ Open the **OOC** tab and click **Characters**. Every account has one character. 
 
 Slots are unlocked in order, and spent points stay spent. Claimed accolades are never taken away by unlocking.
 
-**Only Discord-verified accounts can unlock or play extra characters.** Link yours with `/approveme` in the Civ13 Discord, or with **Verify Discord** in the OOC tab. If an account stops being verified, it plays its first character, and its other characters stay asleep until it is verified again.
+**Only Discord-verified accounts can unlock or play extra characters.** Link yours with `/civ verify` in the Civ13 Discord. If an account stops being verified, it plays its first character, and its other characters stay asleep until it is verified again.
 
 ### Switching characters
 
