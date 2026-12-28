@@ -671,6 +671,17 @@ add('mtg-arena-won', 'mtg_arena.tmpl', { ...mtgSample, view: { ...mtgSample.view
   result: { points: 100, packs: 1, first: 1, done: [{ label: 'Win a game', points: 40 }] } } }, 'MTGPocket Arena - Battle won');
 const mtgAsked = (prompt: NonNullable<NonNullable<MtgArenaData['view']>['prompt']>, change: MtgArenaData['view'] = {}): MtgArenaData => ({ ...mtgSample, view: { ...mtgSample.view, ...change, prompt } });
 add('mtg-arena', 'mtg_arena.tmpl', mtgSample, 'MTGPocket Arena');
+// One card for each thing a card on the table can show about itself.
+add('mtg-arena-marks', 'mtg_arena.tmpl', { ...mtgSample, view: { ...mtgSample.view, stack: [], battlefield: [
+  { ...mtgCard(17, 'Grizzly Bears', '{1}{G}', 'Creature - Bear', '', 3, 3), controller: 0, counters: { '+1/+1': 1 }, printedPower: 2, printedToughness: 2 },
+  { ...mtgCard(18, 'Forest', null, 'Basic Land - Forest'), controller: 0, tapped: 1 },
+  { ...mtgCard(19, 'Prodigal Pyromancer', '{2}{R}', 'Creature - Human Wizard', '{T}: Prodigal Pyromancer deals 1 damage to any target.', 1, 1), controller: 0, tapped: 1, printedPower: 1, printedToughness: 1 },
+  { ...mtgCard(41, 'Goblin', null, 'Token Creature - Goblin', '', 1, 1), controller: 0, token: 1, sick: 1, printedPower: 1, printedToughness: 1 },
+  { ...mtgCard(31, 'Air Elemental', '{3}{U}{U}', 'Creature - Elemental', 'Flying', 4, 4), controller: 1, tapped: 1, keywords: ['Flying'], counters: { stun: 2 }, damage: 1, printedPower: 4, printedToughness: 4 },
+  { ...mtgCard(33, 'Hill Giant', '{3}{R}', 'Creature - Giant', '', 2, 2), controller: 1, tapped: 1, frozen: 1, counters: { '-1/-1': 1 }, printedPower: 3, printedToughness: 3 },
+  { ...mtgCard(34, 'Wall of Runes', '{U}', 'Creature - Wall', '', 0, 4), controller: 1, counters: { shield: 1, charge: 2 }, shields: 1, suspected: 1, goadedBy: 0, printedPower: 0, printedToughness: 4 },
+  { ...mtgCard(32, 'Island', null, 'Basic Land - Island'), controller: 1 },
+] } }, 'MTGPocket Arena - Marks');
 add('mtg-arena-choice', 'mtg_arena.tmpl', mtgAsked({
   id: 'mulligan.0.0.0', kind: 'mulligan', decision: 'mulligan', text: 'Keep this hand, or shuffle it away and draw a new seven?',
   buttons: [{ value: '#keep', label: 'Keep this hand' }, { value: '#mulligan', label: 'Draw a new hand' }],

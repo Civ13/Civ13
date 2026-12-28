@@ -44,6 +44,26 @@ life in each of them. Winning one opens the next.
 A battle you have won before pays 15 points. A tip under each question helps you
 in these games.
 
+## Reading the table
+
+Point at a card to read it on the right, with everything that is true of it now.
+Cards on the table also show it on themselves:
+
+| On the card | What it means |
+| --- | --- |
+| It lies on its side, or a land leans and is darker | Tapped: it was used, and untaps at the start of its player's turn |
+| **New** | It cannot attack or tap for its own abilities until its player's next turn |
+| **Stunned** and three stars | When it would untap, it loses a stun counter and stays tapped. A number says how many are left |
+| **Frozen** | It stays tapped the next time its player's cards untap |
+| Green or red number in a circle | +1/+1 or -1/-1 counters |
+| Arrow beside its power and toughness | It is stronger (up) or weaker (down) than the card says |
+| Red power and toughness | It was damaged this turn. The number after the minus is how much |
+| **Token** | It was made by another card, and is gone once it leaves the table |
+
+Cards fly to where they go when they are drawn, played or destroyed. A spell of
+your opponent is shown large in the middle first. You can go on playing while this
+happens. **Moving cards** below the table turns it off.
+
 ## Packs
 
 - One pack is free every day.

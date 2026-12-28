@@ -171,38 +171,20 @@
   z-index: 4;
 }
 
-.mtg-card-tapped {
-  transform: rotate(12deg) translateX(4px);
-  opacity: 0.88;
-}
-
-.mtg-card-tapped:hover {
-  transform: rotate(12deg) translateY(-4px);
-}
-
-.mtg-board-row .mtg-card-land.mtg-card-tapped {
-  transform: none;
-  opacity: 0.7;
-}
-
 .mtg-card-playable {
   border-color: #53c77a;
-  box-shadow: 0 0 8px rgba(83, 199, 122, 0.55);
 }
 
 .mtg-card-attacking {
   border-color: #e35d42;
-  box-shadow: 0 0 10px rgba(227, 93, 66, 0.65);
 }
 
 .mtg-card-blocking {
   border-color: #5ea3e8;
-  box-shadow: 0 0 10px rgba(94, 163, 232, 0.65);
 }
 
 .mtg-card-selected {
   border-color: #f4ce63;
-  box-shadow: 0 0 10px rgba(244, 206, 99, 0.8);
 }
 
 .mtg-card-art {
@@ -234,10 +216,6 @@
 .mtg-card-pictured .mtg-card-chips {
   top: 16px;
   bottom: auto;
-}
-
-.mtg-card-pictured .mtg-card-pt {
-  bottom: 9px;
 }
 
 .mtg-board-row .mtg-card-pictured.mtg-card-land {
@@ -292,9 +270,6 @@
 }
 
 .mtg-card-pt {
-  position: absolute;
-  right: 3px;
-  bottom: 3px;
   background: rgba(18, 15, 12, 0.92);
   border: 1px solid #967b4d;
   border-radius: 3px;
@@ -329,21 +304,11 @@
   color: #f3e4c3;
 }
 
-.mtg-chip-sick {
-  border-color: #82a3ba;
-  color: #bfe0f5;
-}
-
 .mtg-chip-badge {
   border-color: #f4ce63;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.mtg-chip-counter {
-  border-color: #d6a244;
-  color: #ffe299;
 }
 
 .mtg-combat-strip {
@@ -605,6 +570,12 @@
 @media (max-width: 860px) {
   .mtg-arena {
     grid-template-columns: 1fr;
+  }
+
+  // The window is scrolled as a whole there, so that no card is cut off.
+  .mtg-battlefield {
+    flex: 1 0 auto;
+    overflow: visible;
   }
 }
 
