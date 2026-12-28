@@ -1074,7 +1074,7 @@ default behaviour is:
 		if (pull_actor.human_subtile_pull_enabled && (pull_actor.step_x || pull_actor.step_y))
 			trench_climb_align(pull_actor)
 
-	if (AM.anchored || istype(AM, /obj/item/football))
+	if ((AM.anchored && !AM.pulls_free()) || istype(AM, /obj/item/football))
 		to_chat(src, SPAN_WARNING("It won't budge!"))
 		return
 
@@ -1114,6 +1114,9 @@ default behaviour is:
 		// Are we pulling the same thing twice? Just stop pulling.
 		if (pulling_old == AM)
 			return
+
+	if (AM.anchored && !AM.pulled_free(src)) // anvil_moving.dm
+		return
 
 	SET_LAZY(pulling, AM)
 	SET_LAZY_ON(AM, pulledby, src)
