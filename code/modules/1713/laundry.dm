@@ -51,6 +51,8 @@
 	if (!user)
 		return null
 	var/obj/item/cleaner = user.get_inactive_hand()
+	if (cleaner && lye_hand_wash(src, cleaner, user)) // lye_work.dm
+		return cleaner
 	if (!cleaner || cleaner == src || !cleaner.laundry_resist())
 		return null
 	apply_laundry_treatment(cleaner.laundry_resist(), cleaner.laundry_ticks())
@@ -61,7 +63,7 @@
 /// Tells user when the clothing still resists dirt from washing.
 /obj/item/clothing/proc/examine_laundry(mob/user)
 	if (dirt_resist_left > 0)
-		to_chat(user, SPAN_NOTICE("It was washed with soap or detergent and resists dirt for now."))
+		to_chat(user, SPAN_NOTICE("It was washed with soap, lye or detergent and resists dirt for now."))
 
 // Laundry cleaner interface. Items that are not cleaners answer 0.
 /// Returns the dirt resistance percent this item gives when used in laundry. Zero by default.

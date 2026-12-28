@@ -273,7 +273,7 @@ There are two main ways to obtain
 <td width="5%"><img src="../images/sheet_wood.png"></td>
 <td><b>Wood log</b></td>
 <td>A visual representation of a wood log placed herein to avoid any ambiguities. This is a guide, after all.<br>
-Wood is also used to produce <b>lye</b>. Put a stack of wood on the ground (make sure there is no grass on it, or it will start a fire). Click the wood with a lit torch or a flashlight on Harm intent. The ash gathers in one heap, 1 ash per 1 wood, and furnaces and campfires burning wood leave the same. Click the heap with a vessel like a barrel, a bucket, or a cooking pot to scoop up 1 ash at a time. Put the ash into a cooking pot and cook it on an oven or a campfire (like boiling water). Every 5u of ash will produce 1u of lye.</td>
+Wood is also used to produce <b>lye</b>. Put a stack of wood on the ground (make sure there is no grass on it, or it will start a fire). Click the wood with a lit torch or a flashlight on Harm intent. The ash gathers in one heap, 1 ash per 1 wood, and furnaces and campfires burning wood leave the same. Click the heap with a vessel like a barrel, a bucket, or a cooking pot to scoop up 1 ash at a time. Put the ash into a cooking pot and cook it on an oven or a campfire (like boiling water). Every 5u of ash will produce 1u of lye. See <a href="#lye">Lye</a> for what it does.</td>
 </tr>
 
 <tr>
@@ -295,6 +295,27 @@ Planks are used for the majority of more complex wooden items and can be made fr
 </tr>
 </tbody>
 </table>
+
+### Lye
+
+Lye is boiled from [wood ash](#wood). **Lye water** is an open container, such as a bucket, a barrel or a pot, with both lye and water in it. Hold the thing you want to treat and use it on the container.
+
+| Hold | Uses | You get |
+|---|---|---|
+| Raw hides or pelts, up to 5 at once | 0.5 lye and 2 water each | Hairless hides, without a knife, ready to [wash and tan](../Miscellaneous_Crafting.md#leather-tanning) |
+| Corn, olives, dried fish or a dough slice | 0.5 lye and 2 water each | Hominy, cured olives, lutefisk or a raw pretzel; see [Cooking](Guide_to_Cooking.md#food-made-with-lye) |
+| Rags, hay, flax tow or wood chips | Nothing until it is boiled | Fibre for [paper](#paper-from-pulp) |
+| Clothes made by a tailor | 2 lye and 10 water each | [Bleached or blue clothes](../Miscellaneous_Crafting.md#bleaching-and-dyeing-with-lye) |
+
+Lye also makes [soap](Guide_to_Hygiene.md#soap), [washes clothes](Guide_to_Hygiene.md#washing-clothes) and speeds up the [retting trough](#retting-trough). To press corn or olives into oil, use a container without water in it.
+
+#### Paper from pulp
+
+This needs the same knowledge as making paper from wood, and gives more sheets from each log.
+
+1. Put some lye and water in a small pot, then use rags, hay, flax tow or wood chips on it. Each rag, hay or tow gives 4 fibre, and each batch of wood chips gives 20.
+2. Boil the pot on a lit campfire, oven or stove. Every 8 fibre needs 1 lye and 4 water, and turns into 8 paper pulp. Ash in the same pot becomes lye first. Fibre without enough lye or water stays in the pot.
+3. Hold cloth and use it on the pot. Every 2 pulp gives a sheet of paper, up to 5 sheets at a time. The cloth is not used up.
 
 ### Animals
 
@@ -788,7 +809,7 @@ to keep it to yourself.
 <tr>
 <td width="5%"><img src="../images/retting_trough.png"></td>
 <td width="10%"><b>Retting trough</b></td>
-<td>Made with 8 wood logs. Used to soak fibrous plants into retted fabric. Two units of hemp or two units of flax produce one bundle of retted fabric, which can be woven into <b><a href="../Full_Crafting_List.md#cloth">Cloth</a></b> at the <b><a href="Guide_to_Crafting.md#loom">loom</a></b>. Each batch soaks in 30 units of water; the trough holds 90. Pour water in with a bucket, pipe it in, or build the trough beside running water (a river with a current, an aqueduct channel, a fountain, a tap or a sink).</td>
+<td>Made with 8 wood logs. Used to soak fibrous plants into retted fabric. Two units of hemp or two units of flax produce one bundle of retted fabric, which can be woven into <b><a href="../Full_Crafting_List.md#cloth">Cloth</a></b> at the <b><a href="Guide_to_Crafting.md#loom">loom</a></b>. Each batch soaks in 30 units of water; the trough holds 90. Pour water in with a bucket, pipe it in, or build the trough beside running water (a river with a current, an aqueduct channel, a fountain, a tap or a sink). A batch normally soaks for 25 seconds. Pour in <a href="#lye">lye</a> as well, up to 10 units, and each batch uses half a unit and soaks in 10 seconds.</td>
 </tr>
 </tbody>
 </table>
