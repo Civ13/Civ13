@@ -30,6 +30,14 @@ var/global/persistence_native_allowed = TRUE
 #define NATIVE_FIELD_NO_NULL 8
 #define NATIVE_FIELD_UNKNOWN 16
 
+// Calls a load_ext() handle. The documentation parser knows only the form with
+// a library and a name.
+#ifdef SPACEMAN_DMM
+#define NATIVE_CALL(handle) call_ext(handle, "")
+#else
+#define NATIVE_CALL(handle) call_ext(handle)
+#endif
+
 // Looks the library's functions up once per world. The tables of a world that
 // ran in this process before name strings that are gone, so they are dropped.
 /map_storage/start_native_fields(datum/save_stream/library)
@@ -94,7 +102,7 @@ var/global/persistence_native_allowed = TRUE
 /proc/persistence_native_changes(datum/D)
 	var/table = persistence_native_table(D)
 	if(!table) return null
-	. = call_ext(persistence_native_changed)(D, table)
+	. = NATIVE_CALL(persistence_native_changed)(D, table)
 	if(!islist(.) || !isnull(.[1])) return
 	var/list/asked = .
 	asked.Cut(1, 2)
@@ -103,7 +111,7 @@ var/global/persistence_native_allowed = TRUE
 	for(var/key in asked)
 		flags += persistence_native_flag(D, key, allowlist)
 	call_ext(map_storage.native_library, "byond:savestream_flags")(table, asked, flags)
-	. = call_ext(persistence_native_changed)(D, table)
+	. = NATIVE_CALL(persistence_native_changed)(D, table)
 	if(islist(.) && isnull(.[1])) return null
 
 /map_storage
@@ -114,10 +122,10 @@ var/global/persistence_native_allowed = TRUE
 	return !(persistence_active_operation && persistence_active_operation.debug_recovery)
 
 /map_storage/put_native_node(path, value)
-	return saving_native && call_ext(persistence_native_put_value)(saving_native, path, value)
+	return saving_native && NATIVE_CALL(persistence_native_put_value)(saving_native, path, value)
 
 /map_storage/put_native_scalars(path, list/values)
-	return saving_native && call_ext(persistence_native_put_scalars)(saving_native, path, values)
+	return saving_native && NATIVE_CALL(persistence_native_put_scalars)(saving_native, path, values)
 
 // Writes A's type and every plain field in fields. Returns the fields left to
 // DM, or null when the library wrote nothing and DM has them all.
@@ -125,7 +133,7 @@ var/global/persistence_native_allowed = TRUE
 	if(!saving_native) return null
 	var/table = persistence_native_table(A)
 	if(!table) return null
-	var/left = call_ext(persistence_native_put_fields)(saving_native, A, table, entry_dir, fields)
+	var/left = NATIVE_CALL(persistence_native_put_fields)(saving_native, A, table, entry_dir, fields)
 	if(isnull(left)) return list()
 	return islist(left) ? left : null
 
@@ -134,3 +142,4 @@ var/global/persistence_native_allowed = TRUE
 #undef NATIVE_FIELD_DEFAULT
 #undef NATIVE_FIELD_NO_NULL
 #undef NATIVE_FIELD_UNKNOWN
+#undef NATIVE_CALL
