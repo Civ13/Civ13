@@ -116,7 +116,7 @@
 		R.loop_all(R.gait_track(gait), phase, gait_round / LIMB_KEYS, "upper")
 
 /obj/effect/dance_rig/gait_pose(which, angle)
-	. = limb_way_pose(which, angle, facing, level_hand())
+	. = step_pose(which, angle) || limb_way_pose(which, angle, facing, level_hand())
 	if (playing_music())
 		. = gait_with_music(., angle)
 
