@@ -6,23 +6,33 @@
 /datum/wood_fuel_residue/New(seed = 0)
 	wood_remaining = max(0, seed)
 
-/// Burns amount of wood from the available supply at site, accumulating ash and dropping ash items.
-/datum/wood_fuel_residue/proc/burn(amount, available, turf/site, batch_ash = FALSE)
+/// Burns amount of wood from the available supply at site, accumulating ash and heaping whole units of it there.
+/datum/wood_fuel_residue/proc/burn(amount, available, turf/site)
 	wood_remaining = clamp(wood_remaining, 0, max(0, available))
 	var/paid = min(max(0, amount), wood_remaining)
 	wood_remaining -= paid
 	ash_fraction += paid
-	if (batch_ash)
-		var/whole_ash = round(ash_fraction)
-		ash_fraction -= whole_ash
-		if (site && whole_ash > 0)
-			var/obj/item/wood_ash/pile = new(site)
-			pile.ash_units = whole_ash
-		return
-	while (ash_fraction >= 1)
-		ash_fraction--
-		if (site)
-			new /obj/item/wood_ash(site)
+	var/whole_ash = round(ash_fraction)
+	ash_fraction -= whole_ash
+	heap_wood_ash(site, whole_ash)
+
+// One firing can burn dozens of logs, so ash is one heap per tile and storey,
+// never one item per log. A fresh heap takes in the older ones, which also
+// restarts the time until it blows away.
+/// Leaves units of wood ash on site as a single heap, taking in ash already lying on that storey. Returns the heap, or null when there is nothing to leave.
+/proc/heap_wood_ash(turf/site, units)
+	if (!site || units <= 0)
+		return null
+	var/obj/item/wood_ash/heap = new(site) // settles on its maker's storey (storey_made_by)
+	heap.ash_units = units
+	for (var/obj/item/wood_ash/older in storey_contents(site, heap))
+		if (older == heap || QDELETED(older))
+			continue
+		heap.ash_units += older.ash_units
+		heap.pixel_x = older.pixel_x
+		heap.pixel_y = older.pixel_y
+		qdel(older)
+	return heap
 
 /obj/structure/oven
 	var/datum/wood_fuel_residue/wood_residue
@@ -65,8 +75,7 @@
 		return paid
 	var/datum/wood_fuel_residue/account = wood_residue_account()
 	vars["fuel"] = available - paid
-	// Blast-furnace firings can spend dozens of wood units at once. Drop one pile.
-	account.burn(paid, available, get_turf(src), istype(src, /obj/structure/furnace/blast_furnace))
+	account.burn(paid, available, get_turf(src))
 	return paid
 
 /obj/structure/oven/after_load()
