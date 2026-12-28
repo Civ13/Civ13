@@ -483,8 +483,9 @@ Controlled characters are not treated as SSD.
 the character's level, up to 32 tiles away: the route a player gets with
 Ctrl+click (`code/modules/1713/click_route.dm`). The planner weighs each step by
 what Check Movement says it costs (pace, snow, mud, flood, wading and hills),
-goes round walls, locked doors, deep water, lava, open air and fire, never cuts
-a corner, and ends next to a goal that cannot be stood on. The queue takes one
+goes round walls, locked doors, deep water, lava, open air and fire (a burning
+campfire included), never cuts a corner, and ends next to a goal that cannot be
+stood on. The queue takes one
 step per movement delay through the same rules as `move`, and plans again (at
 most three times) when a step is blocked. The step's receipt is `arrived`, or
 `stopped: <reason>` such as `stopped: you are hurt`, `stopped: the wolf is
@@ -777,29 +778,18 @@ python tools/agent-control/autopilot.py --watch --autonomous <root>/earth.json -
 #### Climbing the tech tree
 
 A lasting character learns from books as a player does. Once it has an axe and a
-fire and no other order, the "get on" routine (`tools/agent-control/progress.py`)
-runs, and the director can order it with `"routine": {"script": "progress"}`:
+fire and no other order it works on its own life: tools, a home, a food store,
+furniture, chapters at the research bench. A prosperity score picks the next job
+and settles when a new era is due: only when life is sound and nothing worthwhile
+is left in this one. See [How Ada gets on](agent-prosperity.md). The director can
+order it with `"routine": {"script": "progress"}`.
 
-1. It makes for use what its chapters allow: a spade, basket, bucket, bed,
-   travois, chest, raft (with rope) and wooden cart, and a hut, later a house,
-   from the blueprints.
-2. It writes the next chapter. It builds a research bench and a blank book, sets
-   the next open subject, runs experiments until they teach nothing more, makes
-   two or more of the subject's own things with the draft in hand, lays them by
-   the bench and inspects them. The finished chapter is learned at once.
-
-`self.research` in the observation lists every learned chapter (`known`) and the
+`self.research` in the observation lists every learned chapter (`known`), the
 subjects open to it (`open`, earliest era first), as the Technology Tree shows
-them. An open bench screen has `study`: the book, subject, points, target, what
-is left to try and what can be inspected.
-
-It makes only things one person can gather for: wood, planks, leaves, stone it
-sifts, and clay it already has. A subject without any such thing, or one that
-stays unfinished after seven, is set aside. For a building it first looks for open
-ground. Its place at the bench is kept in its memory file. Bronze Working needs a clay mold,
-so without clay the character stays at the first two eras' other subjects.
-Finishing an era's capstone advances the land for everyone, as it does when a
-player finishes it.
+them, those among them that would move the land on (`advances`) and the land's
+`era`. An open bench screen has `study`: the book, subject, points, target, what
+is left to try, what can be inspected, whether a prototype is needed
+(`needs_prototype`) and whether there is light enough to work (`lit`).
 
 ## Nomad visits
 
@@ -1329,7 +1319,8 @@ spells it (`thatch floor`, `floors/thatch floor (1)`).
 Blueprints (`blueprints.py`): a blueprint is a small north-up grid of pieces (`#` wall, `D` door,
 `s` roof support, `b` bed, `t` table, `.` floor; every tile inside the walls is roofed). There are
 two: `hut` (2x2 room) and `house` (3x3 room). `{"do": "blueprint", "name": "hut"}` plans one on the
-nearest clear spot in view (no fixed objects, water or rock, and not next to someone else's
+nearest clear spot in view (no fixed objects, water or rock, no ground so high beside it that one
+walks onto the roof from there, and not next to someone else's
 building). `{"do": "build_next"}` builds the next missing piece; it starts a hut when nothing is
 planned. The game builds a crafted structure on the tile the crafter stands on, so the autopilot walks
 onto the piece's own tile and crafts it there from what she carries (wood logs, stone blocks); a roof
@@ -1337,7 +1328,7 @@ goes on the faced tile, so she stands on a neighbouring tile and uses thatch roo
 up first, then the support, the roof, the furniture and the door last, so the room stays open. Roofing
 is crafted from leaf bundles; it drops at her feet, is picked up, and roofs on the next turn. Recipes
 fall back in order (log wall, straw wall, stone wall) when the game does not offer one, and a piece
-with no recipe left (a bed needs sawn planks) is skipped. Every placing attempt counts, since the game
+with no recipe left (a bed needs finished planks) is skipped. Every placing attempt counts, since the game
 answers "craft ok" even when it refuses to build; a piece tried three times is skipped. Progress is
 read from what the game shows at each tile, with the structure ledger covering tiles out of view. The
 plan is saved as `project` in the memory file. The `PROJECT` line in the prompt gives the next piece
@@ -1346,10 +1337,13 @@ and the materials still needed.
 Hands: when a step needs a free hand and both are full, the less useful item is stowed, or
 dropped at her feet when no pocket, belt or bag has room, so the step still runs: material before
 a tool, and of two tools the weaker weapon (a sharpened stick fits a belt; the hatchet stays in
-hand). The same applies when a craft needs a stowed stack and when a skill's product (leaves, a
+hand). The same applies when a craft needs a stowed stack (a recipe takes from one stack, so the one in
+hand is first joined with the one in the bag) and when a skill's product (leaves, a
 stick, grass, sinew, stone, logs after `chop`) is picked up afterwards. When a predator
 is close, the reflex first takes the best weapon within reach (other hand, a pocket or belt, or the
-ground next to her), then fights. A plain click that would swing an axe at rock is refused.
+ground next to her), then fights. From a strong one she runs until it gives up, 10 tiles off. In deep
+water the reflex swims to the nearest ground. Neither waits for the model, whose answer can take longer
+than she has. A plain click that would swing an axe at rock is refused.
 A step the autopilot cannot accept, including `go` or a skill aimed at 0 (herself), is explained to
 the model and printed to the run log. A second greeting to someone greeted in the last 10 minutes
 is trimmed from what she says. The mining goal names the next concrete step, such as `dig_down`

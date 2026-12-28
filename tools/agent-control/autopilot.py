@@ -940,11 +940,14 @@ def beast_at_hand(observation):
 
 
 def reflex(observation, previous=None):
-    """An immediate plan when a predator threatens the character: (steps, what) or (None, "").
+    """An immediate plan when she would drown or a predator threatens her: (steps, what) or (None, "").
 
+    She swims for the shore without asking anyone: a model can take longer to answer than she can stay afloat.
     Animals pursue, so once one is on her she fights with her best weapon; she runs only from a strong
     predator, once it has hurt her. A predator a few tiles off that is not attacking yet is avoided early.
     """
+    if isinstance((observation.get("here") or {}).get("swimming"), dict):
+        return [{"do": "swim_out"}], "swam for the nearest ground"
     me = observation.get("self", {})
     alarm = danger(observation, previous)
     attacker = alarm.split(" is attacking", 1)[0].removeprefix("DANGER: ") if alarm.startswith("DANGER: ") else ""
@@ -1772,9 +1775,11 @@ def cold_plan(observation, ignored=(), threshold=COLD_DANGER):
              and any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS)]
     if fires:
         fire = min(fires, key=lambda row: max(abs(_offset(row.get("dx"))), abs(_offset(row.get("dy")))))
-        if adjacent(fire):
-            return {"skill": "light_fire", "target": fire.get("ref")}
-        return {"do": "go", "target": fire.get("ref")}
+        if not adjacent(fire):
+            return {"do": "go", "target": fire.get("ref")}
+        if prerequisites.flag(fire.get("lit")):
+            return {"do": "wait", "ticks": 50}  # it burns: another click would put it out
+        return {"skill": "light_fire", "target": fire.get("ref")}
     if _has(me, lambda n: "log" in n):
         return {"do": "craft", "recipe": "campfire", "material": "wood log"}
     trees = [row for row in observation.get("nearby", []) if row.get("ref") not in ignored and "branches" in row]
@@ -2083,27 +2088,33 @@ def _expand_eat(active, other, self_state):
     return steps, ""
 
 
+def _is_stack(self_state, name):
+    """True when the thing of that name she has on her is a stack of material."""
+    return any(isinstance(row, dict) and row.get("name") == name and prerequisites.number(row.get("amount")) for row in self_state.get("items") or [])
+
+
 def _expand_craft(step, self_state):
-    """Hold the named material stack, face open ground (structures build there), then craft."""
+    """Hold the named material in one stack, face open ground (structures build there), then craft."""
     wanted = str(step.get("material", "")).lower()
     clean = {k: v for k, v in step.items() if k != "material"}
     if not wanted:
         return [clean]
     left, right = _name(self_state.get("left_hand")), _name(self_state.get("right_hand"))
     active, other = (left, right) if self_state.get("active_hand") == "left" else (right, left)
+    stowed = [item for item in _stowed(self_state) if wanted in item.lower()]
+    if wanted in str(active).lower() or wanted in str(other).lower():
+        steps = [] if wanted in str(active).lower() else [{"do": "swap_hand"}]
+        spare = next((item for item in stowed if _is_stack(self_state, item)), None)
+        if spare:  # a recipe takes from one stack only: the one in hand joins the one in the bag, and both come out
+            steps += [{"do": "equip", "soft": True}, {"do": "take", "item": spare, "soft": True}]
+        return steps + [clean]
+    if not stowed:
+        return [clean]  # the game explains what is missing
     steps = []
-    if wanted not in str(active).lower():
-        if wanted in str(other).lower():
-            steps.append({"do": "swap_hand"})
-        else:
-            stowed = next((item for item in _stowed(self_state) if wanted in item.lower()), None)
-            if not stowed:
-                return steps + [clean]  # the game explains what is missing
-            if active != "empty":
-                # Both hands full: put the spare away (or down) rather than crafting from the wrong stack.
-                steps += _free_active(active, other) if other != "empty" else [{"do": "swap_hand"}]
-            steps.append({"do": "take", "item": stowed})
-    return steps + [clean]
+    if active != "empty":
+        # Both hands full: put the spare away (or down) rather than crafting from the wrong stack.
+        steps += _free_active(active, other) if other != "empty" else [{"do": "swap_hand"}]
+    return steps + [{"do": "take", "item": stowed[0]}, clean]
 
 
 def open_direction(observation):
@@ -2272,6 +2283,10 @@ def route(client, character, queue_since, step):
     if not detail or "too far" in detail or "unknown" in detail or "not_found" in detail:
         return "unsupported", detail or "no result", queue_since
     return "stopped", detail.removeprefix("stopped: "), queue_since
+
+
+# The game ends a walk when she is hurt or a beast comes near (click_route.dm danger_reason): the way itself is open.
+STOPPED_SHORT = re.compile(r"go failed \((you are hurt|[^)]* is close)\b")
 
 
 def approach(client, character, ref, queue_since, limit=MAX_APPROACH, reach=1):
@@ -3515,6 +3530,7 @@ def _play(client, args, character, token, model_pool, voice=None):
     signatures = []
     no_effect = {}  # target ref -> consecutive turns where clicking it changed nothing
     ignored = {}  # target ref -> step until which it is left out
+    crafted = ""  # the material a routine's craft was to use up in the last step
     last_targets = []
     target_turns = []
     search = Search()
@@ -3681,6 +3697,9 @@ def _play(client, args, character, token, model_pool, voice=None):
                         if row.get("name") == name:
                             ignored[row.get("ref")] = step + 6
                     feedback += f"\nWorking on {name} kept getting nowhere; it is hidden for a while. Try another skill or another kind of target."
+            if crafted and scripted_tasks.amount(self_state, crafted) >= scripted_tasks.amount(previous_self, crafted):
+                scheduler.refused()
+            crafted = ""
             for ref in last_targets:
                 no_effect[ref] = no_effect.get(ref, 0) + 1 if useless else 0
                 if no_effect[ref] >= 3:
@@ -3952,6 +3971,7 @@ def _play(client, args, character, token, model_pool, voice=None):
             if recent.count(ref) >= 5:
                 ignored[ref] = step + 6
         previous_self = self_state
+        crafted = next((str(item["material"]).lower() for item in plan if item.get("do") == "craft" and item.get("material")), "") if choice is not None else ""
         feedback = ("\n" + built_note) if built_note else ""  # a blueprint note after a say that still ran
         if not plan:
             problem = plan_problem(answer, refs) or "your reply had no valid step"
@@ -3989,7 +4009,7 @@ def _play(client, args, character, token, model_pool, voice=None):
             wander = next((item.get("dir") for item in steps if item.get("do") == "explore"), None)
             paced = bool(wander) and pacing(trail, wander, self_state)
             summary, queue_since = execute(client, character, steps, queue_since)
-            if "go failed" in summary:
+            if "go failed" in summary and not STOPPED_SHORT.search(summary):
                 # A target she cannot walk to (behind water, walls or cliffs) is hidden for a while instead of retried.
                 for item in steps:
                     if item.get("do") == "go" and item.get("target") != refs[0]:

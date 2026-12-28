@@ -32,7 +32,7 @@ FLOOR = 0.05  # what a thing she lacks counts as: nothing at all would hide ever
 BEHIND = 0.7  # a thing one step behind the best she knows of
 SEASON = 5400  # seconds of play; Living is judged over one of the game's seasons
 YEAR = 4 * SEASON
-UPKEEP = ("larder", "bench", "visit", "book")  # jobs that come back, so one that failed is tried again
+UPKEEP = ("larder", "bench", "visit", "shelve", "book")  # jobs that come back, so one that failed is tried again
 REST = 1800  # after this long
 BUCKET = 600  # seconds of play each stored piece of that season covers
 MAX_GAP = 300  # the most one turn may add to her time played: the rest of a longer gap she was not there
@@ -504,7 +504,7 @@ def hold_back(sit, plan):
 
 # In words -------------------------------------------------------------------------------------------------------
 
-WORDS = {"house": "build and mend the house", "visit": "see how the house is", "larder": "put cooked food by", "bench": "build a research bench",
+WORDS = {"sandals": "make sandals", "house": "build and mend the house", "visit": "see how the house is", "larder": "put cooked food by", "bench": "build a research bench",
          "shelve": "put the finished book back on the bench", "book": "open the old book again, so it is not forgotten"}
 
 

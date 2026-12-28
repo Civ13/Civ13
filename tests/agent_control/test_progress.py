@@ -509,6 +509,13 @@ class LarderTests(unittest.TestCase):
         self.assertEqual(self.turn(me(), [dict(cold, lit=1), lay(self.COOKED, 1)], box), [{"do": "pick_up", "target": self.COOKED["ref"]}])
         self.assertEqual(self.turn(me(right=self.COOKED), box=box), "done")
 
+    def test_food_on_a_fire_out_of_sight_is_gone_back_for(self):
+        box = {"work": {"cooking": 1}, "prosperity": {"things": {"campfire": [70, 50, 1]}}}
+        self.assertEqual(self.turn(me(right=AXE), box=box), [{"do": "travel", "x": 68, "y": 50}])
+        lost = {"work": {"cooking": 1}}
+        self.assertEqual(self.turn(me(right=AXE), box=lost)[0]["do"], "explore")  # no fire she knows of: hunt again
+        self.assertNotIn("cooking", lost["work"])
+
     def test_food_that_never_cooks_is_let_be(self):
         box = {"work": {"cooking": 1}}
         burning = dict(FIRE, dx=1, lit=1, fuel=5)

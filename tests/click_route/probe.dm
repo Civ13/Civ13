@@ -108,6 +108,8 @@ var/click_route_runtime_error = FALSE
 	fire.on = TRUE
 	path = click_route_plan(H, get_turf(H), locate(28, 10, 1))
 	click_route_check(islist(path) && path.len && !(fire.loc in path), "walks round a burning campfire")
+	path = click_route_plan(H, get_turf(H), fire.loc)
+	click_route_check(islist(path) && path.len && !(fire.loc in path) && get_dist(path[path.len], fire) == 1, "stops beside a burning campfire")
 	fire.on = FALSE
 	path = click_route_plan(H, get_turf(H), locate(28, 10, 1))
 	click_route_check(islist(path) && (fire.loc in path), "walks over one that is out")

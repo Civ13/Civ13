@@ -437,6 +437,11 @@ def describe_order(order):
     return f"{what}{extra}" + (f" ({left} more)" if left else "")
 
 
+def _key(choice):
+    """The name a routine's failures are counted under: all work counts as one."""
+    return "work" if choice.need == "work" else choice.name
+
+
 class Routines:
     """The scheduler: needs, the director's priorities and standing order, and a log of what ran without the model."""
 
@@ -455,6 +460,7 @@ class Routines:
         self.working = None  # the order the last work step came from, also when she chose it herself
         self.problem = ""  # why the director must decide next turn ("" when routines may run)
         self.fruitless = 0  # turns of work in a row in which not one step could be done
+        self.before = None  # (choice, its failures, fruitless) as they stood before the last routine ran
         self.routine_steps = 0
         self.director_calls = 0
         self.implicit = True  # with no order, follow the active project or the early survival ladder
@@ -844,21 +850,33 @@ class Routines:
         failed = "failed" in summary or "not possible" in summary or "refused" in summary
         if failed and choice.name == "drink" and self.water_place:
             self.unreached.add(self.water_place)
-        if choice.need == "work":
-            self.fruitless = self.fruitless + 1 if failed and " ok" not in summary else 0
-        key = "work" if choice.need == "work" else choice.name
-        self.failures[key] = self.failures.get(key, 0) + 1 if failed else 0
-        if self.failures[key] >= FAIL_LIMIT:
-            self.problem = f"the {choice.name} routine failed {FAIL_LIMIT} times in a row ({summary[:120]})"
-            if key == "work":
-                order = self.order or self.working or {}
-                self.dropped = tuple(order[key] for key in ("script", "do", "skill") if order.get(key))
-                self.order = None
+        self.before = choice, self.failures.get(_key(choice), 0), self.fruitless
+        self._count(choice, failed, failed and " ok" not in summary, summary)
         if choice.need == "work" and self.order and not failed:
             self.order["times"] = self.order.get("times", 1) - 1
             if self.order["times"] <= 0:
                 self.problem = f"your routine ({describe_order({k: v for k, v in self.order.items() if k != 'times'})}) is done"
                 self.order = None
+
+    def _count(self, choice, failed, nothing, why):
+        """Failures in a row by routine, and turns of work that came to nothing at all."""
+        key = _key(choice)
+        if key == "work":
+            self.fruitless = self.fruitless + 1 if nothing else 0
+        self.failures[key] = self.failures.get(key, 0) + 1 if failed else 0
+        if self.failures[key] >= FAIL_LIMIT:
+            self.problem = f"the {choice.name} routine failed {FAIL_LIMIT} times in a row ({why[:120]})"
+            if key == "work":
+                order = self.order or self.working or {}
+                self.dropped = tuple(order[key] for key in ("script", "do", "skill") if order.get(key))
+                self.order = None
+
+    def refused(self):
+        """The last routine's craft used nothing up: the game refused it, though the queue's receipt says ok. It counts as a failure."""
+        if self.before:
+            choice, failures, self.fruitless = self.before
+            self.failures[_key(choice)], self.before = failures, None
+            self._count(choice, True, True, "the game refused the craft")
 
     def report(self, sit):
         """Lines for the director's prompt: needs, standing order, and what routines did since it last decided."""

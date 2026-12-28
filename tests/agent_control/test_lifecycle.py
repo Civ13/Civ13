@@ -248,6 +248,9 @@ class WaterAndHuntTests(unittest.TestCase):
         sit = routines.Situation(observation, ["[0x1]"], types.SimpleNamespace(target_rows=autopilot.target_rows))
         self.assertEqual(sit.levels["safety"], 0)
         self.assertEqual(routines.plan_swim_out(sit), [{"do": "swim_out"}])
+        # A slow model must not be waited for: a sea current once carried her out of the shallows and she drowned waiting.
+        self.assertEqual(autopilot.reflex(observation)[0], [{"do": "swim_out"}])
+        self.assertEqual(autopilot.reflex(dict(observation, here={})), (None, ""))
 
     def test_she_swims_to_the_nearest_ground(self):
         client, queued = self.game([{"here": {"swimming": {"dx": -2, "dy": 0}}}, {"here": {"swimming": {"dx": -1, "dy": 0}}}, {"here": {}}])

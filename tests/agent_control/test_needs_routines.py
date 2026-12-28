@@ -213,6 +213,23 @@ class RoutineTests(unittest.TestCase):
         scheduler.directed("{}")
         self.assertEqual(scheduler.choose(sit).name, "drink")
 
+    def test_a_craft_the_game_refused_counts_as_a_failure(self):
+        scheduler, warm = quiet(), routines.Choice("warm up", [], 1.0, "warmth")
+        for _ in range(2):
+            scheduler.record(warm, "craft ok (done)")  # what the queue says, whether anything was made or not
+            self.assertEqual(scheduler.problem, "")
+            scheduler.refused()
+        self.assertIn("the game refused the craft", scheduler.problem)
+        scheduler, work = quiet(), routines.Choice("work: make a stool", [], 0.3, "work")
+        for turn in range(1, routines.STUCK_LIMIT + 1):
+            scheduler.record(work, "craft ok (done)")
+            scheduler.refused()
+            self.assertEqual(scheduler.fruitless, turn)
+        scheduler.refused()  # told twice, counted once
+        self.assertEqual(scheduler.fruitless, routines.STUCK_LIMIT)
+        scheduler.record(work, "craft ok (done)")
+        self.assertEqual((scheduler.fruitless, scheduler.failures["work"]), (0, 0))
+
     def test_project_in_memory_is_an_implicit_order(self):
         sit = situation(observe(me()), box={"project": {"name": "hut"}})[0]
         self.assertEqual(routines.Routines().choose(sit).plan, [{"do": "build_next"}])

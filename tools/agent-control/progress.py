@@ -154,23 +154,27 @@ def larder(sit):
     if prosperity.meal(sit):
         memo.pop("cooking", None)
         return DONE
+    fire = sit.nearest(lambda row: scripts.is_fire(sit, row))
     if not sit.carrying(sit.kit.is_food):
         if not memo.get("cooking"):
             return scripts.hunt(sit)
-        step = scripts.cook(sit, laid=True)
-        if step or memo["cooking"] > COOKING_LOOKS:
+        step = scripts.cook(sit, laid=True) or (None if fire else _to_fire(sit))
+        if step or not fire or memo["cooking"] > COOKING_LOOKS:
             return step or _leave_fire(sit)
         memo["cooking"] += 1
         return [{"do": "wait", "ticks": 50}]
-    if not sit.nearest(lambda row: scripts.is_fire(sit, row)):
-        place, here = (prosperity.notes(sit).get("things") or {}).get("campfire"), scripts.position(sit.me)
-        if place and 3 < scripts.away(here, place) <= prosperity.HOME_RANGE:
-            return scripts.towards(here, place)
-        return scripts.campfire(sit)
+    if not fire:
+        return _to_fire(sit) or scripts.campfire(sit)
     step = scripts.cook(sit)
     if step and step[0]["do"] == "cook":
         memo["cooking"] = 1
     return step
+
+
+def _to_fire(sit):
+    """The way back to the campfire she remembers, or None."""
+    place, here = (prosperity.notes(sit).get("things") or {}).get("campfire"), scripts.position(sit.me)
+    return scripts.towards(here, place) if place and 3 < scripts.away(here, place) <= prosperity.HOME_RANGE else None
 
 
 def _leave_fire(sit):

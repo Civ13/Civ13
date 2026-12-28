@@ -1804,7 +1804,7 @@ class TechTreeTest(unittest.TestCase):
     def test_basics_are_gathered_even_when_asked_for_directly(self):
         self.assertEqual(self.tree.describe("water"), "get water: fill a container at a river, lake or well")  # not oxygen and hydrogen
         self.assertEqual(self.tree.find("clay"), "/material/clay")  # a raw material nothing crafts is still an answer
-        self.assertEqual(self.tree.describe("clay"), "get clay: dig clay with a shovel at a riverbank or clay ground")
+        self.assertEqual(self.tree.describe("clay"), "get clay: dig up dirt with a spade or shovel, then click the pile with a container that holds 10 units of water")
         self.assertEqual(self.tree.find("furnace"), "/obj/structure/furnace")
         self.assertEqual(self.tree.gather_hint("/obj/item/stack/ore/charcoal"), "")  # made at a fire, not mined
         self.assertTrue(self.tree.gather_hint("/obj/item/stack/ore/copper"))
@@ -2138,6 +2138,26 @@ class ReviewFixesTest(unittest.TestCase):
         self.assertEqual(autopilot.expand_plan(plan, me)[0], [{"do": "swap_hand"}, {"do": "equip", "soft": True}, {"do": "drop", "soft": True}, {"do": "take", "item": "wood logs"}, {"do": "craft", "recipe": "campfire"}])
         self.assertEqual(autopilot.COLLECT_AFTER["chop"], "log")
 
+    def test_material_in_two_stacks_is_joined_before_a_craft(self):
+        logs = {"name": "wood logs", "type": "/obj/item/stack/material/wood", "amount": 3}
+        me = {"ref": "[0x9]", "active_hand": "left", "left_hand": {"name": "wood logs"}, "right_hand": {"name": "flint hatchet"}, "intent": "help",
+              "carried": ["wood log (in pack basket)"], "items": [logs, {"name": "flint hatchet"}, dict(logs, name="wood log", amount=1)]}
+        craft = {"do": "craft", "recipe": "campfire", "material": "wood log"}
+        joined = [{"do": "equip", "soft": True}, {"do": "take", "item": "wood log", "soft": True}, {"do": "craft", "recipe": "campfire"}]
+        self.assertEqual(autopilot.expand_plan([craft], me)[0], joined)
+        self.assertEqual(autopilot.expand_plan([craft], dict(me, active_hand="right"))[0], [{"do": "swap_hand"}] + joined)
+        self.assertEqual(autopilot.expand_plan([craft], dict(me, carried=[], items=[logs]))[0], joined[2:])
+        # What she wears is no stack: a loincloth stays on when leather is worked.
+        hide = {"name": "leather", "type": "/obj/item/stack/material/leather", "amount": 5}
+        dressed = dict(me, left_hand={"name": "leather"}, carried=[], worn=["leather loincloth"], items=[hide, {"name": "leather loincloth"}])
+        self.assertEqual(autopilot.expand_plan([dict(craft, recipe="belt", material="leather")], dressed)[0], [{"do": "craft", "recipe": "belt"}])
+
+    def test_a_walk_the_game_broke_off_does_not_hide_its_target(self):
+        for why in ("you are hurt", "the black bear is close"):
+            self.assertTrue(autopilot.STOPPED_SHORT.search(f"go failed ({why}); stopped there"), why)
+        for why in ("the way is blocked", "there is no way to get there", "boxed in"):
+            self.assertFalse(autopilot.STOPPED_SHORT.search(f"go failed ({why}); stopped there"), why)
+
     def test_refusals_name_target_zero(self):
         refs = ["[0x9]", "[0x1]"]
         self.assertIn("that is you", autopilot.plan_problem('{"do": "go", "target": 0}', refs))
@@ -2447,7 +2467,10 @@ class LiveRunFixesTest(unittest.TestCase):
         bare = dict(me, carried=[], worn=["fur coat"])
         far = {"ref": "[0xf]", "name": "campfire", "dx": 4, "dy": 0}
         self.assertEqual(autopilot.cold_plan({"self": bare, "nearby": [far]}), {"do": "go", "target": "[0xf]"})
-        self.assertEqual(autopilot.cold_plan({"self": bare, "nearby": [dict(far, dx=1)]})["skill"], "light_fire")
+        for lit in (0, False, None):
+            self.assertEqual(autopilot.cold_plan({"self": bare, "nearby": [dict(far, dx=1, lit=lit)]})["skill"], "light_fire")
+        # A click on a burning fire puts it out: she warms herself beside it.
+        self.assertEqual(autopilot.cold_plan({"self": bare, "nearby": [dict(far, dx=1, lit=1)]}), {"do": "wait", "ticks": 50})
         logs = dict(bare, carried=["wood logs (pocket)"])
         self.assertEqual(autopilot.cold_plan({"self": logs, "nearby": []})["recipe"], "campfire")
         self.assertIsNone(autopilot.cold_plan({"self": dict(logs, bodytemperature=285), "nearby": []}))  # cold, not dangerous yet
