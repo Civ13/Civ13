@@ -210,6 +210,13 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(turn(row), [{"do": "screen", "screen": 1, "act": "assign", "value": "primitive_construction"}])
         self.assertEqual(box["study"]["set_aside"], ["basic_tools"])
 
+    def test_the_last_few_points_come_from_the_easiest_thing_made_again(self):
+        sit = situation(look(me(right=AXE), [BENCH]), {})
+        for points, chosen in ((96, HANDLE), (84, DRILL)):  # one more handle for the last four, but not four of them when a new kind takes less
+            with self.subTest(points=points):
+                row = study_row(points=points, trials_left=0, prototype_points=4, inspected=["/obj/item/handle"])
+                self.assertEqual(study._proof(sit, study.notes(sit), row).id, chosen)
+
     def test_she_walks_back_to_her_bench_and_forgets_one_far_from_home(self):
         row = study_row(points=20)
         box = {"study": {"bench": [80, 50, 1], "row": row}}

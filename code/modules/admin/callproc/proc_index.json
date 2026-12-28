@@ -29096,6 +29096,7 @@
 ":subject_in_carried_book": ["mob/living/human/H, node_id", "Returns TRUE when H carries a book with trial or research work on node_id."],
 ":subject_prototype_allowed": ["mob/living/human/H, result_path_string", "Returns TRUE when H may make result_path_string as a prototype."],
 ":subject_prototype_node": ["mob/living/human/H, result_path_string", "Returns the research node H could make a prototype of for result_path_string, or null when none applies."],
+":subject_prototype_points": ["datum/research_node/N", "Returns the discovery points one prototype brings the chapter N."],
 ":subject_prototype_refusal": ["mob/living/human/H, result_path_string", "Returns the warning text explaining why H cannot make result_path_string yet, or null."],
 ":submarine_air_capacity": ["banks", "Returns the compressed air a boat with the given number of air banks holds."],
 ":submarine_air_endurance": ["sections, bank, breathers, limit = 21600", "Returns the seconds a sound submerged hull stays breathable, or limit when it outlasts that."],

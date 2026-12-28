@@ -26,6 +26,7 @@ TEACHES = "herbalism"  # the chapter for bandages and splints
 ENDLESS = 30  # damage above which a wound bleeds until it is bandaged
 KEPT = 2  # dressings she carries
 CHEAP = 5  # logs a dressing may cost while nothing is at stake but a wound that does not close
+FIRST, MORE = 40, 12  # logs the first dressing she carries, and any after it, may cost before she needs it
 CLOSE = 7  # tiles she goes for yarrow, or for grass to twist into a cord
 CORDS = (ways.ROPE, ways.TWINE)
 PATCH = "/obj/structure/wild/flowers/wild_herb/yarrow"  # its leaves staunch a wound as a bandage does, and nobody has to learn that
@@ -172,6 +173,11 @@ def due(sit):
     """True when she should see to her dressings: some are missing, or all of them lie at her shop."""
     works = maker.works(sit)
     return TEACHES in works.known and bool(short(sit) or not works.on_her("dressing"))
+
+
+def worth(sit):
+    """What the next dressing may cost her, in logs, while she only wants to carry it."""
+    return MORE if maker.works(sit).have("dressing") else FIRST
 
 
 def cost(sit):

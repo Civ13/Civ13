@@ -421,12 +421,18 @@
 			if (lowertext(agent_ref(I)) == wanted)
 				return I
 		return null
-	if (findtext(wanted, "/obj/item/") == 1) // its type, as character_observe lists it
+	if (findtext(wanted, "/obj/item/") == 1) // its type, as character_observe lists it: the biggest of several piles
 		var/kind = text2path(wanted)
+		var/obj/item/stack/pile
 		for (var/obj/item/I in candidates)
-			if (kind && I.type == kind)
+			if (!kind || I.type != kind)
+				continue
+			if (!istype(I, /obj/item/stack))
 				return I
-		return null
+			var/obj/item/stack/S = I
+			if (!pile || S.amount > pile.amount)
+				pile = S
+		return pile
 	for (var/obj/item/I in candidates)
 		if (lowertext(I.name) == wanted)
 			return I

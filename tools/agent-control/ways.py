@@ -130,6 +130,11 @@ class Way(NamedTuple):
     def id(self):
         return f"{self.how} {self.recipe or self.takes[0][0] if self.takes else self.recipe} > {self.makes}"
 
+    @property
+    def search(self):
+        """What she walks the land for on this way: animals serve for hides and sinew, each crop has a seed of its own."""
+        return "game" if self.how in ("hunt", "tan") else f"farm {self.recipe}" if self.how == "farm" else self.how
+
 
 def path(key):
     """The type path of a key."""
@@ -363,11 +368,11 @@ class Ways:
             self._options[used] = tuple(keys)
         return self._options[used]
 
-    def prices(self, known, era, owned=frozenset(), bad=frozenset()):
+    def prices(self, known, era, owned=frozenset(), bad=frozenset(), weary=frozenset()):
         """What everything costs somebody who has learned these chapters and has these tools and stations: {key: [Price, ...]}.
 
-        Starts from what is gathered and lowers the rest until nothing changes."""
-        asked = (frozenset(known), era, frozenset(owned), frozenset(bad))
+        Starts from what is gathered and lowers the rest until nothing changes. weary holds (Way.search, logs): what looking in vain adds to the work."""
+        asked = (frozenset(known), era, frozenset(owned), frozenset(bad), frozenset(weary))
         if asked not in self._prices:
             if len(self._prices) > 12:
                 self._prices.clear()
@@ -406,8 +411,9 @@ class Ways:
         taught = not way.chapter or way.chapter in known or learning and learning in (way.chapter, KITS.get(way.makes))
         return bool(taught) and way.era <= era <= way.last and way.id not in bad
 
-    def _weigh_all(self, known, era, owned, bad):
-        ways = [way for way in self.ways if self.open(way, known, era, bad)]
+    def _weigh_all(self, known, era, owned, bad, weary):
+        more = dict(weary)
+        ways = [way._replace(work=way.work + more[way.search]) if way.search in more else way for way in self.ways if self.open(way, known, era, bad)]
         best = {}
         changed = True
         while changed:

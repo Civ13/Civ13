@@ -963,6 +963,7 @@ class AutopilotTests(unittest.TestCase):
         self.assertIsNone(autopilot.thirst_plan({"self": {"water": 300}}))
         source = (ROOT / "code/modules/agent_control/agent_characters.dm").read_text(encoding="utf-8")
         self.assertIn('var/obj/item/I = agent_find_carried(H, req["item"])', source)
+        self.assertIn("if (!pile || S.amount > pile.amount)", source)  # of several piles of a kind the biggest
         self.assertIn("S.remove_from_storage(I, get_turf(H))", source)
 
     def test_agent_characters_do_not_look_asleep(self):

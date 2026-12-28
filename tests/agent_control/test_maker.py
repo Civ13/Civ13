@@ -4,6 +4,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -161,6 +162,41 @@ class SearchTests(unittest.TestCase):
         self.assertNotEqual(first, second)
         self.assertEqual(works(box=box).roam("cotton"), second)
         self.assertEqual(len(works(box=box).memo["cut off"]), 1)
+
+    def test_a_place_she_never_gets_to_is_passed_over_after_a_few_tries(self):
+        box, goals = {}, []
+        for x in range(56, 62):  # a beast in the way turns her back each time, to another place
+            goals.append(works(box=box, at=(x, 56)).roam("game")[0])
+        self.assertEqual([goals.count(goal) for goal in goals], [maker.VISITS] * 6)
+        self.assertEqual(works(box=box).memo["sought"]["game"][0], 2)  # two places, however often she set out
+
+    def test_she_looks_for_nothing_near_a_strong_beast_she_saw(self):
+        first = works(box={}).roam("game")[0]
+        beast = {"ref": "[0xcroc]", "name": "alligator", "type": "/mob/living/simple_animal/hostile/alligator", "mob": True, "dx": first["x"] - 50, "dy": first["y"] - 50}
+        box = {}
+        works([beast], box=box)
+        later = works(box=box)  # out of sight, not out of mind
+        goal = later.roam("game")[0]
+        self.assertGreater(max(abs(goal["x"] - first["x"]), abs(goal["y"] - first["y"])), 4)
+        self.assertTrue(later.in_lair((first["x"], first["y"])))
+        with patch.object(maker.time, "time", return_value=time.time() + maker.PAUSE + 60):
+            works([dict(beast, dx=-60, dy=-60)], box=box)
+            self.assertFalse(works(box=box).in_lair((first["x"], first["y"])))
+
+    def test_what_she_looks_for_in_vain_becomes_dearer_until_she_finds_some(self):
+        now = time.time()
+        sought = lambda **legs: {"work": {"maker": {"sought": {search: [count, now] for search, count in legs.items()}}}}  # noqa: E731
+        plain = works(box=sought(game=3)).price("/material/leather")
+        self.assertEqual(works(box=sought(game=9)).price("/material/leather"), plain + 8 * maker.LEG)
+        self.assertEqual(works(box=sought(wood=9)).price(ways.LOG), works().price(ways.LOG))  # wood is everywhere
+        old = sought(game=9)
+        old["work"]["maker"]["sought"]["game"][1] = now - maker.RESTED - 1
+        self.assertEqual(works(box=old).price("/material/leather"), plain)
+        goat = {"ref": "[0xgoat]", "name": "goat", "type": "/mob/living/simple_animal/goat", "mob": True, "stat": 0, "dx": 2, "dy": 0}
+        tan, box = next(way for way in WAYS.by_key["/material/leather"] if way.how == "tan"), sought(game=9)
+        with patch.dict(maker.JOBS, {"tan": lambda work, way, runs: [{"do": "attack", "target": goat["ref"]}]}):
+            works([goat], box=box).follow(tan, 1)
+        self.assertNotIn("game", box["work"]["maker"]["sought"])
 
     def test_a_flint_is_made_before_grass_is_cut_for_cord(self):
         grass = {"ref": "[0xgrass]", "name": "tall grass", "type": "/obj/structure/wild/tallgrass", "dx": 1, "dy": 0}

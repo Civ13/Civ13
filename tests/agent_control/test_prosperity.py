@@ -241,6 +241,7 @@ class JobTests(unittest.TestCase):
         with cheap(20):
             names = self.names(sit())
             self.assertEqual(names.index("bandages"), names.index("chapter:basic_tools") + 1)
+            self.assertNotIn("bandages", self.names(sit(item("cloth bandages", "/obj/item/stack/medical/bruise_pack", 1))))  # a spare one is worth less trouble
         with cheap(None):
             self.assertNotIn("bandages", self.names(sit()))
         self.assertIn("bandages", prosperity.UPKEEP)

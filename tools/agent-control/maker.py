@@ -51,6 +51,10 @@ HEAP = 9  # tiles from the shop to the heap they are thrown on
 SLOPE = 2  # how much higher or lower than the shop a station may stand
 ROAM = 12  # tiles between the places she looks from when she searches the land round the shop
 ROAMS = 49  # such places, a square round the shop: when all are seen in vain she turns to other work
+VISITS = 3  # times she sets out for one of them before she passes it over
+LEG = 2  # logs the walk to one such place is worth: animals and seeds become dearer with each she looks from in vain
+RESTED = 1800  # seconds until a search in vain is forgotten: animals move about
+LAIR = 10  # tiles round a strong beast she saw lately in which she looks for nothing
 PILE = 50  # a stack holds no more of most things
 SMALL = 2  # the largest thing a pocket takes
 # How many she brings home from one trip. Fewer would mean walking for each.
@@ -230,6 +234,7 @@ class Works:
         light = (sit.observation.get("here") or {}).get("light")
         self.dark = prerequisites.number(light) and light < DARK
         self._look()
+        self._beasts()
 
     # What she sees and remembers ------------------------------------------------------------------------------
 
@@ -382,7 +387,12 @@ class Works:
         """What one of a thing would cost her now, in logs, or None when she cannot make it."""
         prices, bad = self.prices(), self.bad()
         return min((cost for used in self.ways.options(key) for way in self.ways.by_key[used] if self.ways.open(way, self.known, self.era, bad)
-                    if (cost := self.ways.cost(way, 1, prices, self.have)) is not None), default=None)
+                    if (cost := self.cost(way, 1, prices)) is not None), default=None)
+
+    def cost(self, way, count, prices):
+        """What so many of a thing would cost her by this way, in logs, or None when she cannot make them so."""
+        cost = self.ways.cost(way, count, prices, self.have)
+        return None if cost is None else cost + dict(self.weary()).get(way.search, 0)
 
     def take_up(self, key):
         """A thing of hers from the shop onto her: DONE once she has it."""
@@ -494,7 +504,13 @@ class Works:
         return frozenset(used for used in self.ways.standing if self.have(used) >= 1)
 
     def prices(self):
-        return self.ways.prices(self.known, self.era, self.owned(), self.bad())
+        return self.ways.prices(self.known, self.era, self.owned(), self.bad(), self.weary())
+
+    def weary(self):
+        """(Way.search, logs) for what she has looked for in vain for a while: how much dearer that has become."""
+        now = time.time()
+        return frozenset((search, legs // 4 * 4 * LEG) for search, (legs, when) in (self.memo.get("sought") or {}).items()  # by fours, since every change prices all things anew
+                         if legs >= 4 and now - when < RESTED and search.startswith(("game", "farm")))
 
     def choose(self, key, count):
         """The way she makes so many, kept while she is at it unless another has become far cheaper."""
@@ -502,7 +518,7 @@ class Works:
         chosen = self.memo.setdefault("chosen", {})
         open_ways = [way for used in self.ways.options(key) for way in self.ways.by_key[used] if self.ways.open(way, self.known, self.era, bad, self.learning)]
         costs = [(cost / (FAITH if way.id == chosen.get(key) else 1), way.id, way) for way in open_ways
-                 if (cost := self.ways.cost(way, count, prices, self.have)) is not None]
+                 if (cost := self.cost(way, count, prices)) is not None]
         if not costs:
             return None
         way = min(costs)[2]
@@ -575,8 +591,10 @@ class Works:
             step = self.prepare(way, runs, depth)
             if step == DONE:
                 step = self.practise(depth) if way.skill > self.skill else JOBS[way.how](self, way, runs)
+                if isinstance(step, list) and step[0].get("do") not in ("explore", "travel"):
+                    self.memo.get("sought", {}).pop(way.search, None)  # she has found some
         if isinstance(step, list) and step[0].get("do") == "explore":
-            step = self.roam(way.how)
+            step = self.roam(way.search)
         if isinstance(step, list) and not self.doing:
             self.doing = f"{way.how} for {short(way.makes)}"
         return step
@@ -593,7 +611,7 @@ class Works:
             lessons = {way.id: way for way in self.ways.lessons if way.id not in made and way.skill <= self.skill and self.ways.open(way, self.known, self.era, bad)}
             way = lessons.get(self.memo.get("lesson"))
             if not way:
-                costs = [(cost, name) for name, way in lessons.items() if (cost := self.ways.cost(way, 1, prices, self.have)) is not None]
+                costs = [(cost, name) for name, way in lessons.items() if (cost := self.cost(way, 1, prices)) is not None]
                 if not costs:
                     return None
                 way = lessons[min(costs)[1]]
@@ -710,19 +728,33 @@ class Works:
 
         Each kind of search goes on where it found something last. None once she has looked everywhere."""
         x, y = (self.shop or self.here)[:2]
-        leg, stood = self.memo.setdefault("roam", {}).get(search) or [1, None]
+        leg, stood, visits = ((self.memo.setdefault("roam", {}).get(search) or [1, None]) + [0])[:3]
         now, cut_off = time.time(), self.memo.setdefault("cut off", {})  # the places no way led to, until when
         while leg < ROAMS:
             goal = tuple(at + ROAM * off for at, off in zip((x, y), spiral(leg)))
-            if stood == list(self.here):
+            if stood == list(self.here) or visits >= VISITS:
                 cut_off[f"{goal[0]},{goal[1]}"] = now + PAUSE
-            elif self._steps_to(goal) > 2 and cut_off.get(f"{goal[0]},{goal[1]}", 0) < now:
-                self.memo["roam"][search] = [leg, list(self.here)]
+            elif self._steps_to(goal) > 2 and cut_off.get(f"{goal[0]},{goal[1]}", 0) < now and not self.in_lair(goal):
+                self.memo["roam"][search] = [leg, list(self.here), visits + 1]
+                if not visits:
+                    sought = self.memo.setdefault("sought", {})
+                    sought[search] = [(sought.get(search) or [0])[0] + 1, now]
                 return [{"do": "travel", "x": goal[0], "y": goal[1]}]
-            leg, stood = leg + 1, None
+            leg, stood, visits = leg + 1, None, 0
         self.memo["roam"].pop(search, None)
         self.memo["cut off"] = {place: until for place, until in cut_off.items() if until > now}
         return None
+
+    def _beasts(self):
+        """Remember where the strong beasts in sight are, by squares of eight tiles."""
+        strong, now = getattr(self.sit.kit, "is_strong_predator", None), time.time()
+        seen = {f"{x // 8 * 8 + 4},{y // 8 * 8 + 4}": now + PAUSE for row in self.rows if strong and strong(row) for x, y, _ in [self.place(row)]}
+        if seen or self.memo.get("beasts"):
+            self.memo["beasts"] = dict({place: until for place, until in (self.memo.get("beasts") or {}).items() if until > now}, **seen)
+
+    def in_lair(self, tile):
+        """True near a place where she has seen a strong beast lately."""
+        return any(max(abs(tile[0] - int(x)), abs(tile[1] - int(y))) <= LAIR for x, y in (place.split(",") for place in self.memo.get("beasts") or {}))
 
     def _steps_to(self, tile):
         return max(abs(tile[0] - self.here[0]), abs(tile[1] - self.here[1]))

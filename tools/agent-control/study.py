@@ -105,7 +105,7 @@ def proofs(sit, subject):
                 continue
             if way.both:  # one hand holds the draft
                 continue
-            cost = works.ways.cost(way, 1, prices, works.have) if works.ways.open(way, works.known, works.era, bad, subject) else None
+            cost = works.cost(way, 1, prices) if works.ways.open(way, works.known, works.era, bad, subject) else None
             if cost is not None:
                 cost += STANDING_COST if works.is_station(way.makes) else 0
                 if cost <= (ROAD_COST if subject in ROAD else MAX_COST) and (way.makes not in best or cost < best[way.makes][0]):
@@ -274,7 +274,13 @@ def _proof(sit, state, row):
     able = [way for way in proofs(sit, subject) if way.id not in beyond]
     drawn = subject in ERAS and row.get("points", 0) >= SKETCHED  # looking at more kinds of thing brings nothing now
     fresh = next((way for way in able if _kind(way) not in seen and way.id not in tried), None) if not drawn else None
-    return fresh or (able[0] if able and row.get("prototypes_left") else None)
+    again = able[0] if able and row.get("prototypes_left") else None
+    if fresh and again and row.get("prototype_points"):  # the last few points may come cheaper from the easiest thing made once more
+        works = maker.works(sit)
+        goes = math.ceil(max(0, (row.get("target") or 0) - (row.get("points") or 0)) / row["prototype_points"])
+        if goes <= row["prototypes_left"] and goes * (works.cost(again, 1, works.prices()) or 0) < (works.cost(fresh, 1, works.prices()) or 0):
+            return again
+    return fresh or again
 
 
 def _kind(way):

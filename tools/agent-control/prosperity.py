@@ -515,7 +515,7 @@ def jobs(sit):
         add("visit", "home", 0, True)
     if not meal(sit):
         add("larder", "living", 5, True)
-    if care.due(sit) and (price := care.cost(sit)) is not None:
+    if care.due(sit) and (price := care.cost(sit)) is not None and price <= care.worth(sit):
         add("bandages", "living", price, True)
     if not study.bench_near_home(sit):
         add("bench", "craft", 6.4, True)
