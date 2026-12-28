@@ -645,7 +645,7 @@ class Routines:
             except (KeyError, TypeError, ValueError):
                 steps, piece, problem = [], None, ""  # a project the planner cannot read: build_next reports it
             if not steps and piece is not None and problem.startswith("gather"):
-                fetch = scripts.gather(sit, problem)
+                fetch = progress.planks(sit, blueprints.COST["bed"]) if "finished plank" in problem else scripts.gather(sit, problem)
                 if fetch and fetch != scripts.DONE:
                     return name, fetch
             return name, [{"do": "build_next"}]

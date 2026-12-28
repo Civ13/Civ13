@@ -226,6 +226,13 @@ class GoodsTests(unittest.TestCase):
         planned = {"project": blueprints.start("hut", look(me()))}
         self.assertEqual(routines.Routines().choose(situation(look(unskilled, [FIRE, BENCH]), planned)).name, "work: get on")
 
+    def test_a_roof_waits_for_a_stack_large_enough(self):
+        project = blueprints.start("hut", look(me()))
+        roof = next(piece for piece in blueprints.pieces(project) if piece["role"] == "roof")
+        leaves = lambda count: {"left_hand": {"name": "leaf bundle"}, "items": [{"name": "leaf bundle", "amount": count}]}  # noqa: E731
+        self.assertIsNone(blueprints.recipe_for(roof, project, leaves(1))[0])
+        self.assertEqual(blueprints.recipe_for(roof, project, leaves(2))[0], "thatch roofing")
+
     def test_open_ground_is_looked_for_before_a_building_is_planned(self):
         box, known = {"project": None}, ["primitive_construction", "basic_furniture"]
         forest = [{"ref": f"[0xt{dx}{dy}]", "name": "tree", "type": "/obj/structure/wild/tree", "dx": dx, "dy": dy} for dx in range(-4, 5) for dy in range(-4, 5)]

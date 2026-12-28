@@ -2292,11 +2292,12 @@ class BlueprintTest(unittest.TestCase):
         self.assertNotIn("100,101:roof", project["tries"])
 
     def test_a_piece_with_no_recipe_left_is_skipped_so_the_door_still_comes(self):
-        # Wood logs offer no plain "bed" (only /material/wood/soft does); the bed must not block the door.
+        # A bed is made of finished planks; where the game offers none, it must not block the door.
         project = self.project()
         rows = self.built(project, ("wall", "roof support", "roof"))
-        steps, piece, _ = blueprints.next_steps(project, self.observe(rows))
-        self.assertEqual(piece["role"], "bed")
+        steps, piece, problem = blueprints.next_steps(project, self.observe(rows))
+        self.assertEqual((steps, piece["role"], problem), ([], "bed", "gather finished planks for a bed"))
+        steps = [{"do": "build", "recipe": "bed", "blueprint": piece["key"]}]
         blueprints.record_result(project, steps, "go ok (there); craft failed (not_found no recipe bed for wood logs)")
         steps, piece, problem = blueprints.next_steps(project, self.observe(rows))
         self.assertEqual(problem, "")

@@ -43,6 +43,7 @@ BLUEPRINTS = {
 LISTING_CAP = 64  # character_observe lists at most this many nearby things
 MATERIALS = {
     "wood": ("wood logs", ("wood log", "wooden plank")),
+    "planks": ("finished planks", ("woodplank plank", "finished plank")),
     "stone": ("stone blocks", ("stone block",)),
     "leaves": ("leaf bundles", ("leaf bundle", "leaves")),
 }
@@ -52,7 +53,7 @@ PIECES = {
     "#": ("wall", ("wall",), (("log wall", "wood"), ("straw wall", "wood"), ("stone wall", "stone"))),
     "D": ("door", ("door",), (("rustic door", "wood"), ("primitive wood fence door", "wood"), ("roman door", "stone"))),
     "s": ("roof support", ("roof support",), (("roof support", "wood"),)),
-    "b": ("bed", ("bed",), (("bed", "wood"),)),
+    "b": ("bed", ("bed",), (("bed", "planks"),)),
     "t": ("table", ("table",), (("table", "wood"),)),
 }
 ROOF = ("roof", ("roof",), (("thatch roofing", "leaves"),))
@@ -61,7 +62,7 @@ INTERIOR = "sbt."
 DENSE_ROLES = ("wall", "door", "table", "roof support")  # what a character cannot step onto once built
 # Build order: walls, the support, the roof, furniture, and the door last so the room stays open.
 ORDER = {"wall": 0, "roof support": 1, "roof": 2, "bed": 3, "table": 4, "door": 5}
-COST = {"stone wall": 8, "log wall": 6, "straw wall": 4, "rustic door": 4, "primitive wood fence door": 3,
+COST = {"stone wall": 8, "log wall": 1, "straw wall": 1, "rustic door": 4, "primitive wood fence door": 3,
         "roman door": 5, "roof support": 2, "bed": 4, "table": 4, "thatch roofing": 2}
 MAX_TRIES = 3
 DIRS = {"north": (0, 1), "south": (0, -1), "east": (1, 0), "west": (-1, 0)}
@@ -286,13 +287,20 @@ def _holding(self_state, words):
     return ""
 
 
+def _enough(self_state, words, count):
+    """False when the stacks she has of a material are all known to be smaller than a recipe takes (it is made from one stack)."""
+    amounts = [item.get("amount") for item in self_state.get("items") or []
+               if isinstance(item, dict) and any(_stack_name(item.get("name")).endswith(_stack_name(word)) for word in words)]
+    return not amounts or any(not isinstance(amount, int) or amount >= count for amount in amounts)
+
+
 def recipe_for(piece, project, self_state):
     """(recipe, material name she carries) for a piece, (None, what to gather) when she lacks it,
     or (None, None) when the game offers none of its recipes."""
     choices = [c for c in piece["choices"] if c[0] not in project.get("unavailable", [])]
     for recipe, material in choices:
         held = _holding(self_state, MATERIALS[material][1])
-        if held:
+        if held and _enough(self_state, MATERIALS[material][1], COST.get(recipe, 1)):
             return recipe, held
     if not choices:
         return None, None
