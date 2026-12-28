@@ -34,7 +34,8 @@ BENCH_RANGE = 150  # tiles she walks back to her bench; farther away she builds 
 BENCH_HOME = 20  # tiles from home within which the bench, and the book on it, count as looked after
 PROOF_LIMIT = 7  # things made for one subject before it is set aside (five prototypes count)
 SHOWN_LIMIT = 12  # times she shows a machine at work for one chapter: a crude one breaks in two of five
-MAX_LOST = 3  # walks to a bench that is not there any more
+MAX_LOST = 3  # turns beside a bench that is not there any more
+GUARDED = 600  # seconds a beast may stand by her bench before she builds another
 MAX_COST = 20.0  # a thing that takes more work than this, in logs, is not worth making to learn from
 ROAD_COST = 400.0  # but for a chapter on the road to the later eras
 STANDING_COST = 6.0  # and what stands takes up ground for good
@@ -103,7 +104,9 @@ def proofs(sit, subject):
         for way in works.ways.by_chapter.get(subject, ()):
             if way.how != "craft" or not way.makes.startswith("/obj/") or way.skill > works.skill or any(word in way.recipe.lower() for word in UNWANTED):
                 continue
-            cost = works.ways.cost(way, 1, prices, works.have) if works.ways.open(way, works.known, works.era, bad, subject) else None
+            if way.both:  # one hand holds the draft
+                continue
+            cost = works.cost(way, 1, prices) if works.ways.open(way, works.known, works.era, bad, subject) else None
             if cost is not None:
                 cost += STANDING_COST if works.is_station(way.makes) else 0
                 if cost <= (ROAD_COST if subject in ROAD else MAX_COST) and (way.makes not in best or cost < best[way.makes][0]):
@@ -166,15 +169,20 @@ def bench(sit):
     row = sit.nearest(lambda row: _is(row, BENCH) and (home is None or scripts.away(home, scripts.place(here, row)) <= BENCH_HOME))
     if row:
         state["bench"], state["lost"] = list(scripts.place(here, row)), 0
+        state.pop("guarded", None)
         goods.made(sit, "research bench")
         return row, None
     place = state.get("bench")
     if place and bench_near_home(sit) and scripts.away(here, place) <= BENCH_RANGE and state.get("lost", 0) < MAX_LOST:
         if scripts.away(here, place) > 3:
             return None, [{"do": "travel", "x": place[0], "y": place[1]}]
-        state["lost"] = state.get("lost", 0) + 1
-        return None, LATER  # it may only be hidden, by a beast beside it or by the dark
-    for key in ("bench", "row"):
+        # It may only be hidden, by the dark or by a beast beside it: then she turns to other work until that has gone.
+        guarded = any(_is(row, BENCH) and list(scripts.place(here, row)) == place for row in sit.observation.get("nearby") or [] if isinstance(row, dict))
+        since = state.setdefault("guarded", int(time.time())) if guarded else 0
+        if (not guarded or time.time() - since > GUARDED) and not sit.__dict__.get("missed"):  # once a turn, however many chapters ask for it
+            sit.missed, state["lost"] = True, state.get("lost", 0) + 1
+        return None, LATER
+    for key in ("bench", "row", "guarded"):
         state.pop(key, None)
     state["lost"] = 0
     step = goods.material(sit, goods.PLANK, 8)
@@ -243,9 +251,27 @@ def _written(row):
     return (row.get("points") or 0) >= (row.get("target") or 0) > 0
 
 
+def drafting(sit):
+    """True while she makes something with the draft on her."""
+    return bool(notes(sit).get("proof")) and _book(sit) is not None
+
+
+def shown(sit):
+    """The kinds of thing she has made for the bench to look at and that it has not seen yet: they stay beside it."""
+    state, works = notes(sit), maker.works(sit)
+    row, kinds = state.get("row") or {}, set()
+    for subject, made in state["tried"].items():
+        if subject in works.begun and subject not in state["set_aside"]:
+            seen = row.get("inspected") or [] if row.get("subject") == subject else []
+            kinds |= {_kind(works.ways.by_id[way]) for way in made if way in works.ways.by_id} - set(seen)
+    if way := works.ways.by_id.get((state.get("proof") or {}).get("way")):
+        kinds.add(_kind(way))
+    return kinds
+
+
 def _proof(sit, state, row):
     """The next thing to make for the chapter: a kind the bench has not seen, else another prototype of the easiest."""
-    if maker.works(sit).lame:
+    if any(isinstance(hand, dict) and hand.get("name") == scripts.LAME for hand in goods.hands(sit.me)):
         return None  # the draft takes one hand and the work the other
     subject, seen = row["subject"], row.get("inspected") or []
     tried, beyond = state["tried"].get(subject, []), state["beyond"].get(subject, [])
@@ -254,7 +280,13 @@ def _proof(sit, state, row):
     able = [way for way in proofs(sit, subject) if way.id not in beyond]
     drawn = subject in ERAS and row.get("points", 0) >= SKETCHED  # looking at more kinds of thing brings nothing now
     fresh = next((way for way in able if _kind(way) not in seen and way.id not in tried), None) if not drawn else None
-    return fresh or (able[0] if able and row.get("prototypes_left") else None)
+    again = able[0] if able and row.get("prototypes_left") else None
+    if fresh and again and row.get("prototype_points"):  # the last few points may come cheaper from the easiest thing made once more
+        works = maker.works(sit)
+        goes = math.ceil(max(0, (row.get("target") or 0) - (row.get("points") or 0)) / row["prototype_points"])
+        if goes <= row["prototypes_left"] and goes * (works.cost(again, 1, works.prices()) or 0) < (works.cost(fresh, 1, works.prices()) or 0):
+            return again
+    return fresh or again
 
 
 def _kind(way):
@@ -309,8 +341,8 @@ def _hand_in(sit, state, key, count=1):
     return works.work(hands, f"lay {maker.short(key)} on the bench")
 
 
-def study(sit, subject=""):
-    """The next step towards a chapter: the one begun on her bench, else this one.
+def study(sit, subject="", first=False):
+    """The next step towards a chapter: the one begun on her bench, else this one. With first this one goes before the one begun.
 
     LATER when the bench is no use just now, None when she can do nothing for the chapter."""
     if scholar(sit) is None or getattr(sit.kit, "tree", None) is None:
@@ -322,6 +354,8 @@ def study(sit, subject=""):
         state["row"], state["bench"] = dict(screen["study"]), list(scripts.place(scripts.position(sit.me), near))
     row = state.get("row") or {}  # what the bench last said, also while she is away gathering
     begun = writing(sit)
+    if first and begun != subject:
+        begun = ""  # what is written of the other one stays in the book
     proof = None
     if begun and not book:
         if row.get("needs_prototype") or _written(row):
@@ -353,7 +387,7 @@ def study(sit, subject=""):
         return LATER
     if work and prerequisites.flag(row.get("lit")) is False and (step := _light(sit, state, near if near and _screen(sit, near) else None)):
         return step
-    if not begun and (step := works.clear_out()) != DONE:
+    if not begun and not first and (step := works.clear_out()) != DONE:
         return step
     table, step = bench(sit)
     if not table:

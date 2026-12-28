@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "agent-control"))
@@ -210,6 +211,13 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(turn(row), [{"do": "screen", "screen": 1, "act": "assign", "value": "primitive_construction"}])
         self.assertEqual(box["study"]["set_aside"], ["basic_tools"])
 
+    def test_the_last_few_points_come_from_the_easiest_thing_made_again(self):
+        sit = situation(look(me(right=AXE), [BENCH]), {})
+        for points, chosen in ((96, HANDLE), (84, DRILL)):  # one more handle for the last four, but not four of them when a new kind takes less
+            with self.subTest(points=points):
+                row = study_row(points=points, trials_left=0, prototype_points=4, inspected=["/obj/item/handle"])
+                self.assertEqual(study._proof(sit, study.notes(sit), row).id, chosen)
+
     def test_she_walks_back_to_her_bench_and_forgets_one_far_from_home(self):
         row = study_row(points=20)
         box = {"study": {"bench": [80, 50, 1], "row": row}}
@@ -217,6 +225,25 @@ class StudyTests(unittest.TestCase):
         for far in ({"study": {"bench": [450, 50, 1], "row": row}}, {"study": {"bench": [80, 50, 1], "row": row}, "home": {"x": 50, "y": 50, "z": 1}}):
             with self.subTest(bench=far["study"]["bench"]):
                 self.assertEqual(study.study(situation(look(me(left=boards(8))), far)), [{"do": "craft", "recipe": "research bench", "material": "plank"}])
+
+    def test_a_bench_a_beast_stands_by_is_waited_for_and_not_built_again(self):
+        bear = {"ref": "[0xbear]", "name": "brown bear", "type": "/mob/living/simple_animal/hostile/bear", "mob": 1, "stat": 0, "dx": 3, "dy": 0}
+        box = {"study": {"bench": [51, 50, 1], "row": study_row(points=20)}}
+        turn = lambda *near: study.study(situation(look(me(left=boards(8)), near), box))  # noqa: E731
+        for _ in range(study.MAX_LOST + 1):
+            self.assertEqual(turn(BENCH, bear), study.LATER)
+        self.assertEqual((box["study"]["bench"], box["study"].get("lost", 0)), ([51, 50, 1], 0))
+        box["study"]["guarded"] -= study.GUARDED + 1  # it has settled there
+        for _ in range(study.MAX_LOST):
+            self.assertEqual(turn(BENCH, bear), study.LATER)
+        self.assertEqual(turn(BENCH, bear)[0].get("recipe"), "research bench")
+
+    def test_a_bench_out_of_sight_counts_once_a_turn_and_the_first_chapter_stays_first(self):
+        box = {"study": {"bench": [51, 50, 1]}}
+        sit = situation(look(me(right=AXE, opened=["basic_tools", "primitive_construction"]), [FIRE]), box)
+        with mock.patch.object(prosperity, "jobs", lambda sit: [prosperity.Job(name, "living", 1) for name in ("chapter:basic_tools", "chapter:primitive_construction", "axe")]):
+            progress.step(sit)
+        self.assertEqual((box["study"]["lost"], box["work"]["waiting"]), (1, "chapter:basic_tools"))
 
     def test_a_dark_bench_gets_a_fire_beside_it(self):
         tree = {"ref": "[0xtree]", "name": "tree", "type": "/obj/structure/wild/tree", "branches": 0, "dx": 3, "dy": 0}
@@ -433,7 +460,7 @@ class HouseTests(unittest.TestCase):
         box["work"]["maker"].update(tries={}, bad={}, made=[DRILL])
         self.assertEqual(turn()[0]["steps"][-1]["recipe"], "wooden spade")  # each kind teaches her once
         planned = {"project": blueprints.start("hut", look(me()))}
-        self.assertEqual(routines.Routines().choose(situation(look(unskilled(right=AXE), [FIRE, BENCH]), planned)).name, "work: make a campfire")
+        self.assertEqual(routines.Routines().choose(situation(look(unskilled(right=AXE, opened=[]), [FIRE, BENCH]), planned)).name, "work: make a campfire")
 
     def test_open_ground_is_looked_for_round_home(self):
         box = {}
@@ -629,7 +656,7 @@ class RoutineTests(unittest.TestCase):
 
     def test_a_camp_with_its_tools_gets_on_by_itself(self):
         choice = routines.Routines().choose(situation(look(me(right=AXE), [FIRE, BENCH])))
-        self.assertEqual(choice.name, "work: make a campfire")  # the log says what she is at
+        self.assertEqual(choice.name, "work: learn basic tools")  # the log says what she is at
         self.assertTrue(choice.plan)
 
     def test_half_a_log_does_not_count_as_a_whole_one(self):
@@ -638,7 +665,7 @@ class RoutineTests(unittest.TestCase):
         self.assertEqual(scripts.campfire(situation(look(actor(0.5))))[0]["do"], "explore")
 
     def test_one_campfire_is_enough_for_a_camp(self):
-        actor = me(right=AXE, left=logs(4))
+        actor = me(right=AXE, left=logs(4), opened=[])
         near = {"home": {"x": 70, "y": 50, "z": 1}, "prosperity": {"things": {"campfire": [70, 50, 1]}}}
         self.assertEqual(routines.Routines().choose(situation(look(actor), near)).name, "work: build a research bench")
         far = {"home": {"x": 300, "y": 50, "z": 1}}
@@ -661,6 +688,18 @@ class RoutineTests(unittest.TestCase):
         self.assertEqual(autopilot.expand_skill({"skill": "knap", "target": ME}, actor), ([{"do": "click", "target": "[0xf1]", "choose": "Sharp flake"}], ""))
         one = me(left=item("flint", "/obj/item/weapon/flint", ref="[0xf1]"))
         self.assertIn("two raw flints", autopilot.expand_skill({"skill": "knap", "target": ME}, one)[1])
+
+    def test_an_axe_is_knapped_from_flint_once_toolmaking_is_known(self):
+        flints = dict(left=item("flint", "/obj/item/weapon/flint", ref="[0xf1]"), right=item("flint", "/obj/item/weapon/flint", ref="[0xf2]"))
+        knows, unread = dict(known=["basic_tools"], opened=[]), dict(known=[], opened=["basic_tools"])
+        self.assertEqual(scripts.axe(situation(look(me(**flints, **knows)))), [{"do": "knap_axe", "target": 0}])
+        self.assertEqual(autopilot.expand_skill({"skill": "knap_axe", "target": ME}, me(**flints)), ([{"do": "click", "target": "[0xf1]", "choose": "Hand axe"}], ""))
+        rock = {"ref": "[0xrock]", "name": "rock", "type": "/obj/structure/wild/rock", "dx": 2, "dy": 0}
+        self.assertEqual(scripts.axe(situation(look(me(**knows), [rock]))), [{"do": "find_flint", "target": rock["ref"]}])
+        self.assertNotIn("knap_axe", str(scripts.axe(situation(look(me(**flints, **unread), [rock])))))
+        self.assertNotIn("knap_axe", str(scripts.axe(situation(look(me(**flints, **knows), [rock])), another=True, knapped=False)))
+        self.assertEqual(scripts.ladder(situation(look(me(right=FLINT, **knows), [rock]))), "axe")  # no stick is wanted for its handle
+        self.assertEqual(scripts.ladder(situation(look(me(right=FLINT, **unread), [rock]))), "spear")
 
 
 if __name__ == "__main__":

@@ -82,7 +82,7 @@ def _station(key, use, makes, level=1):
 
 THINGS = (
     # What she carries and wears: one good item for each job.
-    Thing("pack basket", "carry", "equipment", "weaving", "pack basket", LOG, 4, ("pack basket", "pack frame", "backpack"), "back"),
+    Thing("pack basket", "carry", "equipment", "weaving", "pack basket", LOG, 4, ("pack basket", "pack frame", "backpack", "rucksack", "sling bag", "duffel bag"), "back"),
     Thing("axe", "cut", "equipment", "", "", "", 0, ("axe", "hatchet")),
     Thing("spade", "dig", "equipment", "basic_tools", "wooden spade", LOG, 3, ("spade", "shovel")),
     Thing("sharpened stick", "hunt", "equipment", "", "", "", 0, ("sharpened stick",)),
@@ -169,6 +169,11 @@ def standing(sit, words):
 def memo(sit):
     """What she keeps in mind about her work: tries of each recipe, dug tiles, thrown away things."""
     return sit.box.setdefault("work", {})
+
+
+def given_up(sit, job):
+    """True while a job has failed for good: until she learns a chapter, or its rest is over."""
+    return (memo(sit).get("out") or {}).get(job, 0) > (sit.box.get("prosperity") or {}).get("played", 0)
 
 
 def effort(thing):

@@ -321,6 +321,18 @@ class CraftNeeds(unittest.TestCase):
         self.assertIn('newtotem.name = "Stone Goose Totem"', goose)
         self.assertNotIn('customname = "Stone Goose Totem"', goose)
 
+    def test_wood_armor_takes_its_wood_from_the_recipe_pile_alone(self):
+        # Most people make it of planks and some of logs: asking for logs in the hand refused it to everyone else.
+        text = (ROOT / 'config/crafting/material_recipes_global.txt').read_text(encoding='utf-8')
+        self.assertRegex(text, r'(?m)^RECIPE: /material/wood/soft/,primitive wood armor,')
+        block = STACK.split('else if (findtext(recipe.title, "primitive wood armor"))', 1)[1].split('else if (findtext(recipe.title, "primitive bone hair-pipe armor"))', 1)[0]
+        self.assertNotIn('/obj/item/stack/material/wood', block)
+        self.assertIn('var/needed = 3 * quantity', block)
+        self.assertEqual(block.count('amount >= needed'), 2)
+        self.assertEqual(block.count(', needed, H)'), 2)
+        self.assertEqual(block.count('secondary_refund(H)'), 3)
+        self.assertIn('\t\telse\n\t\t\tto_chat(user, SPAN_WARNING("Hold at least [needed] rope', block)
+
     def test_legacy_secondary_material_branches_scale_and_refuse_missing_other_hand(self):
         self.assertNotIn('one your hands', STACK)
         cases = (
@@ -328,7 +340,6 @@ class CraftNeeds(unittest.TestCase):
             ('else if (findtext(recipe.title, "bell stand"))', 'var/needed = 3 * quantity', 'else if (findtext(recipe.title, "chimalli"))'),
             ('else if (findtext(recipe.title, "chimalli"))', 'var/needed = 2 * quantity', 'else if (findtext(recipe.title, "aztec harness"))'),
             ('else if (findtext(recipe.title, "aztec harness"))', 'var/needed = (2 * quantity) / 10', 'else if (findtext(recipe.title, "primitive wood armor"))'),
-            ('else if (findtext(recipe.title, "primitive wood armor"))', 'var/needed = 3 * quantity', 'else if (findtext(recipe.title, "primitive bone hair-pipe armor"))'),
             ('else if (findtext(recipe.title, "primitive bone hair-pipe armor"))', 'var/needed = 3 * quantity', 'else if (findtext(recipe.title, "doge hat"))'),
             ('else if (findtext(recipe.title, "leaf crown") || findtext(recipe.title, "ceremonial leaf crown"))', 'var/needed = 2 * quantity', 'else if (findtext(recipe.title, "fiendish headdress"))'),
             ('else if (findtext(recipe.title, "black african mask") || findtext(recipe.title, "ceremonial black african mask"))', 'var/needed = 2 * quantity', '/*\n\telse if (findtext(recipe.title, "armorbench"))'),

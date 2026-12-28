@@ -15,6 +15,7 @@
 #define AGENT_WATCH_WINDOW 600 // ticks since an agent last listed its characters for it to count as watching
 #define AGENT_CHARACTER_PROMPTS 16
 #define AGENT_CHARACTER_SOUNDS 32
+#define AGENT_ITEM_ROWS 40 // held and carried things told with their amounts
 #define AGENT_CHARACTER_REPEAT_MAX 30
 #define AGENT_SCREEN_VALUE 2000 // characters one screen press may carry: a paragraph on paper
 #define AGENT_QUEUE_GUARD_TTL 300 // one observed queue ticket is valid for at most 30 seconds
@@ -396,7 +397,7 @@
 			continue
 		. |= J.title
 
-// A stowed item by name or type path: pockets, then bags and belts, then other worn things (not clothing in hands).
+// A stowed item by name or type path: pockets, then bags, pouches and harnesses, then other worn things (not clothing in hands). A worn thing also by its ref.
 /// Returns the carried item of H whose name or type matches wanted, or null.
 /proc/agent_find_carried(mob/living/human/H, wanted)
 	wanted = lowertext(trim("[wanted]"))
@@ -405,7 +406,7 @@
 	var/list/candidates = list()
 	for (var/obj/item/I in list(H.l_store, H.r_store))
 		candidates += I
-	for (var/obj/item/weapon/storage/S in H.get_equipped_items())
+	for (var/obj/item/weapon/storage/S in agent_worn_holds(H))
 		for (var/obj/item/I in S.contents)
 			candidates += I
 	for (var/obj/item/I in H.get_equipped_items())
@@ -415,12 +416,23 @@
 		var/obj/item/I = H.get_equipped_item(region_travel_slots[slot_name])
 		if (I)
 			candidates |= I
-	if (findtext(wanted, "/obj/item/") == 1) // its type, as character_observe lists it
-		var/kind = text2path(wanted)
+	if (findtext(wanted, "\[0x") == 1) // the ref of what is worn, as character_observe lists it
 		for (var/obj/item/I in candidates)
-			if (kind && I.type == kind)
+			if (lowertext(agent_ref(I)) == wanted)
 				return I
 		return null
+	if (findtext(wanted, "/obj/item/") == 1) // its type, as character_observe lists it: the biggest of several piles
+		var/kind = text2path(wanted)
+		var/obj/item/stack/pile
+		for (var/obj/item/I in candidates)
+			if (!kind || I.type != kind)
+				continue
+			if (!istype(I, /obj/item/stack))
+				return I
+			var/obj/item/stack/S = I
+			if (!pile || S.amount > pile.amount)
+				pile = S
+		return pile
 	for (var/obj/item/I in candidates)
 		if (lowertext(I.name) == wanted)
 			return I
@@ -646,9 +658,9 @@
 		for (var/slot_name in agent_equip_slot_names())
 			var/obj/item/I = H.get_equipped_item(region_travel_slots[slot_name])
 			if (I)
-				var/list/detail = agent_item_detail(I)
-				slots[slot_name] = detail[1]
+				slots[slot_name] = agent_worn_row(I)
 		out["worn_slots"] = slots
+		out["dress"] = agent_dress_row(H)
 		// The rest of a player's needs bars, for need-driven routines (tools/agent-control/needs.py).
 		out["max_nutrition"] = H.max_nutrition
 		out["max_water"] = H.max_water
@@ -665,10 +677,11 @@
 		out["asleep"] = H.inducedSSD ? TRUE : FALSE // deep sleep: only Wake Up (do "wake") ends it
 		out["nude"] = H.is_nude() ? TRUE : FALSE
 		var/list/carried = list()
-		for (var/obj/item/weapon/storage/S in H.get_equipped_items())
+		var/list/holds = agent_worn_holds(H)
+		for (var/obj/item/weapon/storage/S in holds)
 			for (var/obj/item/I in S.contents)
 				if (carried.len < 24)
-					carried += "[I.name] (in [S.name])"
+					carried += "[I.name] (in [holds[S]])"
 		for (var/obj/item/I in list(H.l_store, H.r_store))
 			if (carried.len < 24)
 				carried += "[I.name] (pocket)"
@@ -677,10 +690,12 @@
 		var/list/details = list()
 		for (var/obj/item/I in list(H.l_hand, H.r_hand, H.l_store, H.r_store))
 			details += agent_item_detail(I)
-		for (var/obj/item/weapon/storage/S in H.get_equipped_items())
+		for (var/obj/item/weapon/storage/S in holds)
 			for (var/obj/item/I in S.contents)
-				if (details.len < 24)
-					details += agent_item_detail(I)
+				if (details.len < AGENT_ITEM_ROWS)
+					var/list/detail = agent_item_detail(I)
+					detail[1]["in"] = holds[S]
+					details += detail
 		out["items"] = details
 		if (H.original_job_title)
 			out["job"] = H.original_job_title
@@ -778,6 +793,12 @@
 			row["dislocated"] = TRUE
 		if (E.has_infected_wound() || E.germ_level >= INFECTION_LEVEL_ONE)
 			row["infected"] = TRUE
+		if (E.wounds.len && E.is_salved())
+			row["salved"] = TRUE
+		// The hand of their own that is held on it: it bleeds slower while that hand stays empty.
+		for (var/hand in list("l_hand", "r_hand"))
+			if (H.self_pressure_hand_limb(hand) == E)
+				row["pressed"] = hand == "l_hand" ? "left" : "right"
 		wounds += list(row)
 	return wounds
 
@@ -1052,9 +1073,17 @@
 		if (HA && HA.location == AREA_INSIDE)
 			here_row["cave_supported"] = U.mine_supported() ? TRUE : FALSE
 	if (here_row)
-		// What the foraging panel tells a player: food can be found in this ground now.
-		if (map?.foraging_active() && foraging_site(here) && foraging_offers(here, FORAGE_FOOD) && foraging_available(here))
-			here_row["forage"] = TRUE
+		here_row["season"] = season // as in the Context Display
+		// What the foraging panel tells a player: whether food can be found in this ground now, and which seeds.
+		if (map?.foraging_active() && foraging_site(here) && foraging_available(here))
+			if (foraging_offers(here, FORAGE_FOOD))
+				here_row["forage"] = TRUE
+			if (radius >= 4)
+				var/list/seeds = list()
+				for (var/obj/item/stack/farming/seeds/kind as anything in foraging_finds(here, FORAGE_SEEDS))
+					seeds += lowertext(initial(kind.name))
+				if (seeds.len)
+					here_row["seeds"] = seeds
 		if (deep_sides.len)
 			here_row["deep_sides"] = deep_sides
 		if (radius >= 4 && C.lasting())
@@ -1313,7 +1342,9 @@
 			if (!found)
 				agent_fail("not_found", "no recipe [wanted] for [S]; see craftable in character_observe")
 			var/datum/stack_recipe/R = found["recipe"]
-			var/amount = clamp(round(text2num("[req["amount"]]") || 1), 1, max(1, round(S.amount / max(1, R.req_amount))))
+			// Most recipes make one at a time, and Topic() refuses a bigger number without a word.
+			var/most = R.max_res_amount > 1 ? max(1, round(R.max_res_amount / max(1, R.res_amount))) : 1
+			var/amount = clamp(round(text2num("[req["amount"]]") || 1), 1, min(most, max(1, round(S.amount / max(1, R.req_amount)))))
 			var/list/href = list("make" = "[found["index"]]", "multiplier" = "[amount]")
 			if (found["sublist"])
 				href["sublist"] = "[found["sublist"]]"
@@ -1675,7 +1706,7 @@
 			else
 				agent_fail("bad_args", "until takes message, holding or amount")
 		out["until"] = kept_until
-	for (var/key in list("x", "y", "dir", "text", "target", "onto", "modifier", "intent", "recipe", "amount", "item", "choose", "zone", "name", "expect_name", "window", "link", "label", "move", "defense", "tactic", "secondary", "face_lock", "aim", "slot", "control"))
+	for (var/key in list("x", "y", "dir", "text", "target", "onto", "modifier", "intent", "recipe", "amount", "item", "choose", "zone", "name", "expect_name", "window", "link", "label", "move", "defense", "tactic", "secondary", "face_lock", "aim", "slot", "control", "alternate"))
 		if (!isnull(step[key]))
 			out[key] = step[key]
 	return out
@@ -2009,6 +2040,7 @@
 		to_chat(src, SPAN_NOTICE("[M] is in play. The autopilot watching agent [agent_name] will take over within a few seconds."))
 
 #undef AGENT_CHARACTER_MESSAGES
+#undef AGENT_ITEM_ROWS
 #undef AGENT_SCREEN_VALUE
 #undef AGENT_WATCH_WINDOW
 

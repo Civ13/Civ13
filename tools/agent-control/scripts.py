@@ -15,7 +15,8 @@ import water as water_steps
 import prerequisites
 
 DONE = "done"
-LAME = "broken arm"  # what a hand that cannot hold anything is shown to hold (autopilot.favour)
+LAME, PRESSING = "broken arm", "hand held on a wound"  # what a hand that must not take anything is shown to hold (autopilot.favour)
+TAKEN = (LAME, PRESSING)
 
 PREY_RANGE = 8  # tiles: animals farther away are left to exploring or the director
 PICKAXE = "/obj/item/weapon/material/pickaxe"
@@ -209,11 +210,11 @@ def _spare_hand(sit):
     return ([{"do": "swap_hand"}] if is_raw_flint(active.get("name")) else []) + [{"do": "drop"}]
 
 
-def knap(sit):
-    """A sharp flake without the Stone Arms chapter: strike one raw flint with another."""
+def knap(sit, skill="knap"):
+    """One raw flint struck with another: a sharp flake without the Stone Arms chapter, or ("knap_axe") a hand axe."""
     raw = raw_flints(sit.me)
     if raw >= 2:
-        return [{"do": "knap", "target": 0}]
+        return [{"do": skill, "target": 0}]
     held = [sit.me.get(hand) for hand in ("left_hand", "right_hand")]
     if raw and all(isinstance(item, dict) for item in held) and any(is_raw_flint(item.get("name")) for item in held):
         return _spare_hand(sit)  # the search needs a hand, and would drop the flint for it
@@ -287,8 +288,14 @@ def spear(sit, another=False):
     return [{"do": "sharpen_stick", "target": 0}]
 
 
-def axe(sit, another=False):
-    """A flint axe: a spear, sharpened flint, then twine (two grass cuttings twisted) or sinew to bind them."""
+def knaps_axes(sit):
+    """Whether she may knap a hand axe. It takes two flints and lasts five times as long as a flint tied to a stick with grass."""
+    return prerequisites.knows(sit.me, "basic_tools")
+
+
+def axe(sit, another=False, knapped=None):
+    """An axe: a hand axe where she knows how and there is flint, else (or with `knapped` False) a flint axe: a sharpened
+    stick, sharpened flint, then twine (two grass cuttings twisted) or sinew to bind them."""
     kit = sit.kit
     if has_axe(sit) and not another:
         return DONE
@@ -296,6 +303,8 @@ def axe(sit, another=False):
         lost = sit.nearest(lambda row: row.get("item") and leatherwork.is_axe(_lower(row.get("name"))) and _distance(row) <= 4)
         if lost or (there := back_to(sit, "axe") or from_chest(sit, leatherwork.is_axe)):
             return [{"do": "pick_up", "target": lost["ref"]}] if lost else there
+    if knapped or knapped is None and knaps_axes(sit) and (raw_flints(sit.me) or _rock(sit)):
+        return knap(sit, "knap_axe")
     handle = _at_feet(sit, ("sharpened stick",))
     need = DONE if handle else spear(sit, another=True)
     if need != DONE:
@@ -324,15 +333,17 @@ def has_axe(sit):
 
 
 def wood(sit, logs=4):
-    """At least `logs` wood logs: an axe, then chop the nearest tree (logs are picked up after chopping)."""
-    if amount(sit.me, "log") >= logs:
+    """At least `logs` wood logs: those that lie near, then an axe and the nearest tree (logs are picked up after chopping).
+
+    When there are too few she makes the axe first: it takes both hands, and she would only lay the logs down again."""
+    have = amount(sit.me, "log")
+    if have >= logs:
         return DONE
-    loose = sit.nearest(lambda row: row.get("item") and "log" in _lower(row.get("name")) and _distance(row) <= 4)
-    if loose:
-        return [{"do": "pick_up", "target": loose["ref"]}]
-    need = axe(sit)
-    if need != DONE:
+    loose = [row for row in sit.rows() if row.get("item") and "log" in _lower(row.get("name")) and _distance(row) <= 4]
+    if have + sum(row.get("amount") or 1 for row in loose) < logs and (need := axe(sit)) != DONE:
         return need
+    if loose:
+        return [{"do": "pick_up", "target": min(loose, key=_distance)["ref"]}]
     tree = sit.nearest(sit.kit.skill_targets["chop"][0])
     return [{"do": "chop", "target": tree["ref"]}] if tree else explore(sit)
 
@@ -659,9 +670,8 @@ def fetch_meat(sit):
 
 
 def _fire_known(sit):
-    """A fire in view, or the campfire of hers that she remembers near by."""
-    known = ((sit.box.get("prosperity") or {}).get("things") or {}).get("campfire")
-    return bool(_fire(sit)) or bool(known) and away(position(sit.me), known) <= MEAT_RANGE
+    """A fire in view, or one of hers near by that must still burn."""
+    return bool(_fire(sit)) or to_fire(sit, MEAT_RANGE) is not None
 
 
 # Animals large enough to give sinew.
@@ -743,8 +753,8 @@ def ladder(sit):
     """The early survival ladder as a script name, or "" once a camp has its tools and fire (then the director leads)."""
     if not _has_blade(sit) and not has_axe(sit):
         return "flint"
-    if not has_axe(sit) and not has_spear(sit):
-        return "spear"
+    if not has_axe(sit) and not has_spear(sit) and not knaps_axes(sit):
+        return "spear"  # the flint axe's handle
     if not has_axe(sit):
         return "axe"
     if not _fire(sit):

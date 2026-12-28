@@ -15,8 +15,11 @@ import copy
 import json
 import time
 import traceback
+import zlib
 
 import blueprints
+import care
+import gear
 import goods
 import homestead
 import leatherwork
@@ -41,6 +44,7 @@ FAIL_LIMIT = 2  # failed runs in a row before a routine is dropped and the direc
 NEED_REST = 60  # seconds a need's routine is left alone when it fails like that again right after the director's turn
 BLOCKED = "move ok (blocked)"  # what a turn says whose one step was a step against something: it came to nothing
 STUCK_LIMIT = 6  # turns in a row that came to nothing at all before the job in hand is given up (progress.py)
+CIRCLES, CIRCLED = 4, 40  # times she comes back to the very same state within so many turns before what led her round is left alone
 LOG_KEEP = 8
 WORK_DOS = ("build_next", "leather_next", "explore", "boil_water", "journey")
 SELF_SKILLS = ("twist_twine", "eat", "treat", "dig_down")
@@ -247,23 +251,14 @@ def plan_warm(sit):
     body = sit.me.get("bodytemperature")
     if not isinstance(body, (int, float)) or body >= needs.COMFORT_LOW:
         return None  # too hot is the director's problem: shade and clothes need judgement
+    if (step := gear.dress(sit)) != scripts.DONE:  # warmer clothes she has go on first
+        return step
     step = sit.kit.cold_plan(sit.observation, sit.ignored, threshold=float("inf"))
     if step:
         return [step]
     # No clothes, fire or logs to hand: make what a campfire needs (flint, spear, axe, logs) rather than freeze.
     plan = scripts.campfire(sit)
     return None if plan == scripts.DONE else plan
-
-
-def plan_treat(sit):
-    if not sit.kit.worst_wound(sit.me):
-        return None
-    steps, error = sit.kit.treat_plan(sit.me)
-    return [{"skill": "treat", "target": 0}] if steps and not error else None
-
-
-def plan_splint(sit):
-    return progress.mend(sit)
 
 
 def plan_cure(sit):
@@ -384,8 +379,8 @@ NEED_ROUTINES = (
     ("leave flood", "safety", 95, plan_leave_flood),
     ("climb down", "safety", 90, plan_climb_down),
     ("cure", "health", 90, plan_cure),
-    ("treat", "health", 60, plan_treat),
-    ("splint", "health", 55, plan_splint),
+    ("treat", "health", 100, care.tend),
+    ("splint", "health", 55, care.splint),
     ("drink", "thirst", 70, plan_drink),
     ("warm up", "warmth", 70, plan_warm),
     ("eat", "hunger", 130, plan_eat),  # a moment's work, so an empty stomach is enough for it
@@ -393,13 +388,14 @@ NEED_ROUTINES = (
     ("hunt", "hunger", 30, plan_hunt),
     ("relieve", "relief", 85, plan_relieve),
     ("rest", "energy", 40, plan_rest),
-    ("stay in", "safety", 10, homestead.shelter),
+    ("wash", "hygiene", 160, gear.wash),  # half a minute's work beside water, so it goes before a job once she or her clothes are filthy
+    ("stay in", "safety", 10, care.rest),
 )
 
 # Needs no routine can meet safely by itself: the director gets a hint instead.
 HINTS = {
-    "hygiene": "hygiene is low: undress, stand in water or a shower and use soap on yourself (or splash yourself with "
-               "30+ water from a container), then dress; filth stops sleep and breeds fleas",
+    "hygiene": "hygiene is low: undress beside a clean well or a river, click the water with each garment in your hand and then "
+               "with an empty hand, then dress; filth stops sleep and breeds fleas",
     "social": "you have been alone a long time: talk with someone nearby",
     "warmth": "you are too hot: get into shade or under a roof, drink, and take off heavy clothes",
 }
@@ -519,6 +515,8 @@ class Routines:
         self.working = None  # the order the last work step came from, also when she chose it herself
         self.problem = ""  # why the director must decide next turn ("" when routines may run)
         self.fruitless = 0  # turns of work in a row in which not one step could be done
+        self.trail, self.state_now = [], 0  # (state she stood in, routine that ran then) of her last turns
+        self.circling = False  # her work led her round and round
         self.before = None  # (choice, its failures, its rounds, fruitless) as they stood before the last routine ran
         self.routine_steps = 0
         self.director_calls = 0
@@ -681,8 +679,12 @@ class Routines:
             if self.held > time.monotonic():
                 return "wait: somebody asked", [{"do": "wait", "ticks": 50}]
             rung = scripts.ladder(sit) if self.resting.get("rung", 0) <= time.monotonic() else ""
-            if rung and self.fruitless >= STUCK_LIMIT:  # it cannot be had here and now: get on with the rest of her life
+            circling, self.circling = self.circling, False
+            if rung and (circling or self.fruitless >= STUCK_LIMIT):  # it cannot be had here and now: get on with the rest of her life
                 self.resting["rung"], self.fruitless, rung = time.monotonic() + NEED_REST, 0, ""
+            if circling and sit.box.get("project"):
+                sit.box["project"], circling = None, False
+                prosperity.give_up(sit, "house", soon=True)
             if sit.box.get("leather"):
                 order = {"do": "leather_next", "make": sit.box["leather"]}
             elif sit.box.get("project") and not progress.walls_beyond(sit):
@@ -692,7 +694,7 @@ class Routines:
             else:
                 # Tools and a fire: from here on her prosperity picks the work (prosperity.py).
                 stuck, self.fruitless = self.fruitless >= STUCK_LIMIT, 0 if self.fruitless >= STUCK_LIMIT else self.fruitless
-                plan = progress.step(sit, stuck)
+                plan = progress.step(sit, stuck or circling)
                 if not plan:
                     if not self.wish:
                         return "", None
@@ -752,12 +754,32 @@ class Routines:
         row = sit.nearest(lambda row: check(row) and (not word or word in str(row.get("name", "")).lower()))
         return name, [{"skill": skill, "target": row["ref"]}] if row else None
 
+    def _look_round(self, sit):
+        """Leave alone what leads her round in a circle: two steps that undo each other bring her back to the same place with the same things."""
+        near = [[row.get("type"), row.get("dx"), row.get("dy"), row.get("amount")] for row in sit.observation.get("nearby") or []
+                if isinstance(row, dict) and row.get("item")]
+        things = [[row.get("type"), row.get("amount"), row.get("in")] for row in sit.me.get("items") or [] if isinstance(row, dict)]
+        hands = [(sit.me.get(side) or {}).get("name") if isinstance(sit.me.get(side), dict) else None for side in ("left_hand", "right_hand")]
+        points = prerequisites.fields(sit.box.get("study") or {}, "row").get("points")
+        self.state_now = zlib.crc32(json.dumps([[sit.me.get(axis) for axis in "xyz"], hands, points, sorted(map(str, things)), sorted(map(str, near))]).encode())
+        states = [state for state, _ in self.trail] + [self.state_now]
+        left = [index for index, state in enumerate(states[:-1]) if state == self.state_now != states[index + 1]]  # she was in it, and went out of it
+        if len(left) < CIRCLES:
+            return
+        for name in {name for _, name in self.trail[left[0]:]}:
+            if name == "work":
+                self.circling = True
+            else:
+                self.resting[name] = time.monotonic() + NEED_REST
+        self.trail.clear()
+
     def choose(self, sit):
         """The best routine for this turn as a Choice, or None (with self.problem set when the director must step in)."""
         if not self.enabled:
             return None
         sit.last, sit.unreached, self.box = self.last, self.unreached, sit.box
         self.water_place = None
+        self._look_round(sit)
         pulls = needs.urgencies(sit.levels, self.priorities)
         best, best_rank = None, None
         for name, need, share, plan_for in NEED_ROUTINES:
@@ -961,6 +983,7 @@ class Routines:
         """Bookkeeping after a routine ran: repeats left, failures and the log the director reads next."""
         self.routine_steps += 1
         self.last = choice.name
+        self.trail = self.trail[1 - CIRCLED:] + [(self.state_now, _key(choice))]
         self.log.append(f"{choice.name}: {summary[:160]}")
         del self.log[:-LOG_KEEP]
         if choice.name == "cook":

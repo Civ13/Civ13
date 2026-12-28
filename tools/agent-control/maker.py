@@ -28,6 +28,7 @@ BOOK = "/obj/item/weapon/book"
 JOBS = {}  # Way.how -> the job that does it: job(works, way, runs) (workshop.py)
 UNDERWAY = {}  # Way.how -> what is left to do of a job already begun, asked before anything is gathered for a new one
 ROUNDS = {}  # Way.recipe -> how many goes one firing takes at most
+GOES = 8  # times a hand recipe is made before she looks around again
 TRIES = 2  # times a way fails before it is left alone
 SAME = 4  # times the same steps bring no change before a way is left alone
 STUCK = 3  # times she sets out for a place and gets nowhere
@@ -40,6 +41,7 @@ DEPTH = 12  # a thing made of things made of things
 FAITH = 1.5  # how much cheaper another way must be before she leaves the one she is at
 SEEN = 4  # tiles round her in which nothing is missed
 DARK = 0.2  # light in which only what lies next to her is seen
+AFLOAT = ("/obj/covers", "/obj/structure/vehicleparts", "/obj/structure/vehicle")  # a bridge, a raft or a boat keeps her dry over water
 LANE = 7  # length of the lane, in tiles
 AISLES = (0, 4, -4)  # lanes beside the first one, when that is full
 YARD = 8  # tiles round the shop whose ground she remembers
@@ -49,14 +51,19 @@ HEAP = 9  # tiles from the shop to the heap they are thrown on
 SLOPE = 2  # how much higher or lower than the shop a station may stand
 ROAM = 12  # tiles between the places she looks from when she searches the land round the shop
 ROAMS = 49  # such places, a square round the shop: when all are seen in vain she turns to other work
+VISITS = 3  # times she sets out for one of them before she passes it over
+LEG = 2  # logs the walk to one such place is worth: animals and seeds become dearer with each she looks from in vain
+RESTED = 1800  # seconds until a search in vain is forgotten: animals move about
+LAIR = 10  # tiles round a strong beast she saw lately in which she looks for nothing
 PILE = 50  # a stack holds no more of most things
+SMALL = 2  # the largest thing a pocket takes
 # How many she brings home from one trip. Fewer would mean walking for each.
 BATCH = {ways.LOG: 12, ways.STONE: 30, ways.CLAY: 6, ways.ORE + "iron": 40, ways.ORE + "copper": 24, ways.ORE + "tin": 12, ways.ORE + "coal": 30}
 # What stays on her when she lays the rest down at the shop.
-KIT = (goods.BY_KEY["axe"].words, goods.BY_KEY["mug"].words, goods.BY_KEY["bucket"].words, ("book",), ("bandage",), ("sharpened flint",))
+KIT = (goods.BY_KEY["axe"].words, goods.BY_KEY["mug"].words, goods.BY_KEY["bucket"].words, ("book",), ("bandage", "yarrow"), ("sharpened flint",))
 METALS = ("copper", "bronze", "iron", "steel")  # what a tool is made of, best last
 SMOKY = (ways.CAMPFIRE, ways.CLAMP)  # seldom used, so they leave the places round the shop to others
-STATIONS = (ways.CAMPFIRE, "kiln", "anvil", ways.BLOOMERY, ways.CLAMP, ways.CARBURIZING_POT, ways.CEMENTATION, ways.TOOLSMITH, ways.MILL,
+STATIONS = (ways.CAMPFIRE, "kiln", "anvil", ways.BLOOMERY, ways.CLAMP, ways.CARBURIZING_POT, ways.CEMENTATION, ways.TOOLSMITH, ways.MILL, ways.LOOM,
             ways.FURNACE, ways.STEAM_ENGINE, ways.LAMP, ways.BAKELIZER)
 # What works only with another station at its side.
 PARTNERS = {ways.TOOLSMITH: ("iron anvil", "anvil"), "iron anvil": (ways.TOOLSMITH,), ways.STEAM_ENGINE: (ways.FURNACE,)}
@@ -115,7 +122,7 @@ class Hands:
     def __init__(self, works):
         self.works, self.steps = works, []
         self.active, self.other = works.hands
-        self.room = works.room()
+        self.room, self.pockets, self.racks = works.room(), works.pockets, [dict(rack) for rack in works.racks]
 
     def do(self, step):
         self.steps.append(step)
@@ -130,13 +137,29 @@ class Hands:
         self.active, self.other = self.other, self.active
         return self.do({"do": "swap_hand"})
 
+    def fits(self, row):
+        """True when a thing still finds room on her."""
+        size = row.get("size") or 4
+        return size <= self.room or size <= SMALL and self.pockets > 0 or bool(self.works.rack(row, self.racks))
+
+    def stow(self, row):
+        """True when a thing still finds room on her, which is then taken: a small one in a pocket, a tool in a harness, the rest in her bag."""
+        size, rack = row.get("size") or 4, self.works.rack(row, self.racks)
+        if not self.fits(row):
+            return False
+        if size <= SMALL and self.pockets > 0:  # the game fills them first
+            self.pockets -= 1
+        elif rack:
+            rack.update(places=rack["places"] - 1, room=rack["room"] - size)
+        else:
+            self.room -= size
+        return True
+
     def put_away(self):
-        """Lay down what the working hand holds: at the shop on the ground, on the way into the bag when it fits."""
+        """Lay down what the working hand holds: at the shop on the ground, on the way into the bag when it fits. A tool goes back into its harness."""
         if isinstance(self.active, dict):
-            size = self.active.get("size") or 4
-            stow = size <= self.room and (self.works.is_kit(self.active) or not self.works.at_shop)
-            self.room -= size if stow else 0
-            self.use_up({"do": "equip"} if stow else {"do": "drop"})
+            keeps = not self.works.at_shop or self.works.is_kit(self.active) or self.works.rack(self.active, self.racks)
+            self.use_up({"do": "equip"} if keeps and self.stow(self.active) else {"do": "drop"})
         return self
 
     def empty(self):
@@ -155,7 +178,7 @@ class Hands:
     def _stays(self, row):
         if self.works.learning:
             return str(row.get("type", "")).startswith(BOOK)
-        return not self.works.at_shop and (row.get("size") or 4) > self.room
+        return not self.works.at_shop and not self.fits(row)
 
     def take(self, row, exactly=0):
         """Get a thing into the working hand, out of the other hand, the bag or from the ground beside her.
@@ -194,17 +217,24 @@ class Works:
         self.era = research.get("era") or 0
         skill = prerequisites.fields(sit.me, "skills").get("crafting")
         self.skill = skill if prerequisites.number(skill) else 99
-        self.lame = any(isinstance(hand, dict) and hand.get("name") == scripts.LAME for hand in goods.hands(sit.me))  # the hand she does not work with holds nothing
+        self.lame = any(isinstance(hand, dict) and hand.get("name") in scripts.TAKEN for hand in goods.hands(sit.me))  # the hand she does not work with holds nothing
         self.learning = ""  # a chapter whose recipes the draft she carries opens
         self.doing = ""  # what this turn's step is for, in her log
         self.hands, self.bag = self._carried()
-        self.worn = [row for slot, row in prerequisites.fields(sit.me, "worn_slots").items() if isinstance(row, dict) and not slot.endswith("_store")]
+        # What she wears is taken off by its kind (Hands.take), so its ref stays out of these rows.
+        self.worn = [{name: value for name, value in row.items() if name != "ref"}
+                     for slot, row in prerequisites.fields(sit.me, "worn_slots").items() if isinstance(row, dict) and not slot.endswith("_store")]
+        self.racks, dressed = self._racks(), prerequisites.fields(sit.me, "worn_slots")
+        self.pockets = sum(pocket not in dressed for pocket in ("l_store", "r_store")) if dressed.get("uniform") else 0  # the free ones
+        season = prerequisites.fields(sit.observation, "here").get("season")
+        self.resting = frozenset(way.id for crop, seasons in ways.GROWS.items() if season and season not in seasons for way in self.ways.by_key.get(crop, ()))
         self.mine = [row for row in self.hands if row] + self.bag + self.worn
         self.rows = sorted((row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and scripts._distance(row) < 99), key=scripts._distance)
         self.loose = [row for row in self.rows if row.get("item") and row.get("ref") not in sit.ignored and row.get("ref") not in self.memo.get("left", ())]
         light = (sit.observation.get("here") or {}).get("light")
         self.dark = prerequisites.number(light) and light < DARK
         self._look()
+        self._beasts()
 
     # What she sees and remembers ------------------------------------------------------------------------------
 
@@ -212,7 +242,7 @@ class Works:
         """((what the working hand holds, what the other holds), what is stowed away). Only a thing in a hand has a ref."""
         stowed, held = [row for row in self.me.get("items") or [] if isinstance(row, dict)], []
         for hand in goods.hands(self.me):
-            if isinstance(hand, dict) and hand.get("name") != scripts.LAME:
+            if isinstance(hand, dict) and hand.get("name") not in scripts.TAKEN:
                 row = next((row for row in stowed if (row.get("type"), row.get("name")) == (hand.get("type"), hand.get("name"))), None)
                 if row:
                     stowed.remove(row)
@@ -221,6 +251,23 @@ class Works:
                 held.append(None)
         return tuple(held), stowed
 
+    def _racks(self):
+        """What still finds a place in the harnesses, sheaths and loops she wears: [{"name", "places", "room", "largest", "only"}]."""
+        sheet, racks = getattr(getattr(self.sit.kit, "sheet", None), "rows", None) or {}, []
+        for worn in prerequisites.fields(self.me, "worn_slots").values():
+            for hung in (worn.get("accessories") or []) if isinstance(worn, dict) else []:
+                holds = (sheet.get(hung.get("type")) or {}).get("holds") or {}
+                if holds.get("only") or holds.get("places") == 1:
+                    racks.append({"name": hung.get("name"), "places": hung.get("places") or 0, "room": hung.get("room") or 0,
+                                  "largest": 2 ** (holds.get("size", 1) - 1), "only": holds.get("only") or []})
+        return racks
+
+    def rack(self, row, racks=None):
+        """The harness, sheath or loop of hers that still takes a tool, or None. What hangs there is in nobody's way."""
+        size, kind = row.get("size") or 4, str(row.get("type")) + "/"
+        return next((rack for rack in (self.racks if racks is None else racks) if rack["places"] > 0 and size <= min(rack["room"], rack["largest"])
+                     and (not rack["only"] or any(kind.startswith(taken + "/") for taken in rack["only"]))), None)
+
     def _look(self):
         at = self.memo.get("shop")
         self.shop = tuple(at["at"]) if at else None
@@ -228,7 +275,7 @@ class Works:
         if not self.set_out_here():  # what she laid out for a job is hers to pick up again once she has left it
             self.memo.pop("out", None)
         everything = len(self.sit.observation.get("nearby") or []) < 64  # nothing was left out of the list
-        if self.shop and (self.at_shop or scripts.away(self.here, self.shop) < SEEN and not self.dark):
+        if self.shop and scripts.away(self.here, self.shop) < (2 if self.dark else SEEN):  # by night she sees things two tiles off
             lying = [[row.get("type"), row.get("name"), much(row), row.get("condition"), oil(row)] for row in self.loose if self.reaches(self.shop, self.place(row))]
             if everything or lying:
                 self.memo["stock"] = lying
@@ -340,7 +387,12 @@ class Works:
         """What one of a thing would cost her now, in logs, or None when she cannot make it."""
         prices, bad = self.prices(), self.bad()
         return min((cost for used in self.ways.options(key) for way in self.ways.by_key[used] if self.ways.open(way, self.known, self.era, bad)
-                    if (cost := self.ways.cost(way, 1, prices, self.have)) is not None), default=None)
+                    if (cost := self.cost(way, 1, prices)) is not None), default=None)
+
+    def cost(self, way, count, prices):
+        """What so many of a thing would cost her by this way, in logs, or None when she cannot make them so."""
+        cost = self.ways.cost(way, count, prices, self.have)
+        return None if cost is None else cost + dict(self.weary()).get(way.search, 0)
 
     def take_up(self, key):
         """A thing of hers from the shop onto her: DONE once she has it."""
@@ -442,17 +494,23 @@ class Works:
     # Choosing a way --------------------------------------------------------------------------------------------
 
     def bad(self):
-        """Ways that failed lately."""
+        """Ways that failed lately, and crops out of their season."""
         now, bad = time.time(), self.memo.setdefault("bad", {})
         for name in [name for name, until in bad.items() if until < now]:
             bad.pop(name)
-        return frozenset(bad)
+        return self.resting.union(bad)
 
     def owned(self):
         return frozenset(used for used in self.ways.standing if self.have(used) >= 1)
 
     def prices(self):
-        return self.ways.prices(self.known, self.era, self.owned(), self.bad())
+        return self.ways.prices(self.known, self.era, self.owned(), self.bad(), self.weary())
+
+    def weary(self):
+        """(Way.search, logs) for what she has looked for in vain for a while: how much dearer that has become."""
+        now = time.time()
+        return frozenset((search, legs // 4 * 4 * LEG) for search, (legs, when) in (self.memo.get("sought") or {}).items()  # by fours, since every change prices all things anew
+                         if legs >= 4 and now - when < RESTED and search.startswith(("game", "farm")))
 
     def choose(self, key, count):
         """The way she makes so many, kept while she is at it unless another has become far cheaper."""
@@ -460,7 +518,7 @@ class Works:
         chosen = self.memo.setdefault("chosen", {})
         open_ways = [way for used in self.ways.options(key) for way in self.ways.by_key[used] if self.ways.open(way, self.known, self.era, bad, self.learning)]
         costs = [(cost / (FAITH if way.id == chosen.get(key) else 1), way.id, way) for way in open_ways
-                 if (cost := self.ways.cost(way, count, prices, self.have)) is not None]
+                 if (cost := self.cost(way, count, prices)) is not None]
         if not costs:
             return None
         way = min(costs)[2]
@@ -533,8 +591,10 @@ class Works:
             step = self.prepare(way, runs, depth)
             if step == DONE:
                 step = self.practise(depth) if way.skill > self.skill else JOBS[way.how](self, way, runs)
+                if isinstance(step, list) and step[0].get("do") not in ("explore", "travel"):
+                    self.memo.get("sought", {}).pop(way.search, None)  # she has found some
         if isinstance(step, list) and step[0].get("do") == "explore":
-            step = self.roam(way.how)
+            step = self.roam(way.search)
         if isinstance(step, list) and not self.doing:
             self.doing = f"{way.how} for {short(way.makes)}"
         return step
@@ -551,7 +611,7 @@ class Works:
             lessons = {way.id: way for way in self.ways.lessons if way.id not in made and way.skill <= self.skill and self.ways.open(way, self.known, self.era, bad)}
             way = lessons.get(self.memo.get("lesson"))
             if not way:
-                costs = [(cost, name) for name, way in lessons.items() if (cost := self.ways.cost(way, 1, prices, self.have)) is not None]
+                costs = [(cost, name) for name, way in lessons.items() if (cost := self.cost(way, 1, prices)) is not None]
                 if not costs:
                     return None
                 way = lessons[min(costs)[1]]
@@ -590,6 +650,8 @@ class Works:
 
     def work(self, steps, why, patience=0):
         """Raw game steps as a plan step. None when the same steps have changed nothing over and over."""
+        if step := self.out_of_the_water():
+            return step
         steps = goods.calm(self.me) + (steps.steps if isinstance(steps, Hands) else steps)
         sign = json.dumps([steps, list(self.here), sorted((row.get("type") or "", much(row), oil(row)) for row in self.mine)], sort_keys=True)
         last = self.memo.get("last") or ["", 0]
@@ -600,6 +662,15 @@ class Works:
         return [{"do": "work", "steps": steps, "patience": patience, "why": why}]
 
     # Moving about -----------------------------------------------------------------------------------------------
+
+    def out_of_the_water(self):
+        """The step onto the nearest dry tile when she stands in water, where a current breaks off all work, else None."""
+        if not str(prerequisites.fields(self.sit.observation, "here").get("type", "")).startswith(goods.OPEN_WATER):
+            return None
+        if any(scripts._distance(row) == 0 and str(row.get("type", "")).startswith(AFLOAT) for row in self.rows):
+            return None
+        bank = min((tile for tile, height in self.ground().items() if height is not None), key=self._steps_to, default=None)
+        return self.travel(*bank) if bank else None
 
     def travel(self, x, y):
         """The walk to a tile. She steps aside when somebody stands in her way, and it is None once that has not helped."""
@@ -657,15 +728,33 @@ class Works:
 
         Each kind of search goes on where it found something last. None once she has looked everywhere."""
         x, y = (self.shop or self.here)[:2]
-        leg, stood = self.memo.setdefault("roam", {}).get(search) or [1, None]
+        leg, stood, visits = ((self.memo.setdefault("roam", {}).get(search) or [1, None]) + [0])[:3]
+        now, cut_off = time.time(), self.memo.setdefault("cut off", {})  # the places no way led to, until when
         while leg < ROAMS:
             goal = tuple(at + ROAM * off for at, off in zip((x, y), spiral(leg)))
-            if self._steps_to(goal) > 2 and stood != list(self.here):
-                self.memo["roam"][search] = [leg, list(self.here)]
+            if stood == list(self.here) or visits >= VISITS:
+                cut_off[f"{goal[0]},{goal[1]}"] = now + PAUSE
+            elif self._steps_to(goal) > 2 and cut_off.get(f"{goal[0]},{goal[1]}", 0) < now and not self.in_lair(goal):
+                self.memo["roam"][search] = [leg, list(self.here), visits + 1]
+                if not visits:
+                    sought = self.memo.setdefault("sought", {})
+                    sought[search] = [(sought.get(search) or [0])[0] + 1, now]
                 return [{"do": "travel", "x": goal[0], "y": goal[1]}]
-            leg, stood = leg + 1, None  # seen, or no way leads there
+            leg, stood, visits = leg + 1, None, 0
         self.memo["roam"].pop(search, None)
+        self.memo["cut off"] = {place: until for place, until in cut_off.items() if until > now}
         return None
+
+    def _beasts(self):
+        """Remember where the strong beasts in sight are, by squares of eight tiles."""
+        strong, now = getattr(self.sit.kit, "is_strong_predator", None), time.time()
+        seen = {f"{x // 8 * 8 + 4},{y // 8 * 8 + 4}": now + PAUSE for row in self.rows if strong and strong(row) for x, y, _ in [self.place(row)]}
+        if seen or self.memo.get("beasts"):
+            self.memo["beasts"] = dict({place: until for place, until in (self.memo.get("beasts") or {}).items() if until > now}, **seen)
+
+    def in_lair(self, tile):
+        """True near a place where she has seen a strong beast lately."""
+        return any(max(abs(tile[0] - int(x)), abs(tile[1] - int(y))) <= LAIR for x, y in (place.split(",") for place in self.memo.get("beasts") or {}))
 
     def _steps_to(self, tile):
         return max(abs(tile[0] - self.here[0]), abs(tile[1] - self.here[1]))
@@ -705,14 +794,14 @@ class Works:
         """Fetch a loose thing in view into her bag, or into a hand when it does not fit."""
         hands = Hands(self)
         size = self.takes_up(row)
-        full = hands.active and hands.other and min(size, *(held.get("size") or 4 for held in (hands.active, hands.other))) > hands.room
+        full = hands.active and hands.other and size and not any(map(hands.fits, (row, hands.active, hands.other)))
         if not self.reaches(self.here, self.place(row)):
             step = self.walk(self.place(row), min(1, self.off(row, self.here) - 1))
         elif full and self.shop and not self.at_shop:
             return self.go_home()
         else:
             hands.take(row)
-            if size <= hands.room:
+            if not size or hands.fits(row):
                 hands.do({"do": "equip", "soft": True})
                 for more in self._alike(row):  # they go onto the same pile in the bag
                     hands.active = None
@@ -733,9 +822,9 @@ class Works:
         return more
 
     def takes_up(self, row):
-        """The room a loose thing takes in her bag: more of the same goes onto the same pile until that is full."""
+        """The room a loose thing takes in her bag: none for a tool that goes into a harness, or for more of what is there, until that pile is full."""
         joins = any(held.get("type") == row.get("type") and much(held) + much(row) <= PILE and prerequisites.number(row.get("amount")) for held in self.bag)
-        return 0 if joins else row.get("size") or 4
+        return 0 if joins or self.rack(row) else row.get("size") or 4
 
     # The shop ----------------------------------------------------------------------------------------------------
 
@@ -881,8 +970,9 @@ class Works:
         return (self.work(self._unpack(hands, needless[:8]), "lay down what she needs not carry") or DONE) if hands.steps or needless else DONE
 
     def needless(self, keep=()):
-        """What she carries and needs not for a job with these tools."""
-        return [row for row in list(self.hands) + self.bag if row and not self._wanted(row, keep)]
+        """What she carries and needs not for a job with these tools. What hangs in a harness weighs nothing and stays."""
+        racked = {rack["name"] for rack in self.racks}
+        return [row for row in list(self.hands) + self.bag if row and row.get("in") not in racked and not self._wanted(row, keep)]
 
     def _wanted(self, row, keep):
         return self.is_kit(row) or any(fits(row.get("type"), key, row.get("name") or "") for key in keep)
@@ -946,8 +1036,7 @@ class Works:
             if not row:
                 return None
             hands.take(row, count if much(row) >= 2 * count else 0)
-            if (row.get("size") or 4) <= hands.room:
-                hands.room -= row.get("size") or 4
+            if hands.stow(row):
                 hands.use_up({"do": "equip"})
         return self.work(hands, "take " + ", ".join(short(key) for key, _ in needs[:4]))
 
@@ -984,9 +1073,11 @@ def works(sit):
 def craft(work, way, runs):
     """A hand recipe. A thing that stands is made on the tile where it is to stand, everything else at the shop."""
     stands = way.makes.startswith("/obj/structure")
+    if way.both and work.lame:
+        return None
     main, each = way.takes[0]
     each = math.ceil(each)
-    runs = 1 if stands else min(runs, max(1, PILE // each))
+    runs = 1 if stands else min(runs, GOES, max(1, PILE // each))
     needs = [(main, each * runs)] + [(key, math.ceil(count * runs)) for key, count in way.takes[1:]] + [(tool, 1) for tool in way.tools]
     if stands:
         tile, step = work.plot(way.makes)
@@ -1002,11 +1093,18 @@ def craft(work, way, runs):
     elif not all(work.at_hand(key, count) for key, count in needs):
         return work.walk(work.shop) if work.shop and not work.at_shop else None
     hands = work.open_draft(Hands(work))
+    if way.both:  # the second material first, then the hand for the other one is made free
+        held, many = needs[1]
+        if not work.grip(hands, held, many):
+            return work.work(hands, f"gather {short(held)} in one pile")
+        if (row := hands.other) and not (fits(row.get("type"), main, row.get("name") or "") and much(row) >= each * runs):
+            hands.swap().put_away()
     if not work.grip(hands, main, each * runs):
         return work.work(hands, f"gather {short(main)} in one pile")
-    hands.do(dict({"do": "craft", "recipe": way.recipe}, **({"amount": runs} if runs > 1 else {})))
+    for _ in range(runs):  # the game makes one at a time
+        hands.do({"do": "craft", "recipe": way.recipe})
     work.attempt(way)
-    return work.work(hands, f"make {way.recipe}", patience=120)
+    return work.work(hands, f"make {way.recipe}", patience=60 + 60 * runs)
 
 
 JOBS["craft"] = craft

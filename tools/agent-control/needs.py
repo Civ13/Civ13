@@ -26,6 +26,7 @@ SOCIAL_HOURS = 0.5  # hours alone before social is empty
 # work fits into a full one, while the stomach is empty again 20 minutes after a meal.
 STORE = ((0, 0), (2000, 15), (4000, 30), (8000, 50), (15000, 100))
 EMPTY_STOMACH = 50  # the level an empty stomach counts as with enough in store: it only spoils the mood
+CLOSES = 15  # damage up to which a wound closes by itself (autoheal_cutoff in code/modules/organs/wound.dm)
 
 
 def _number(value):
@@ -90,6 +91,11 @@ def warmth_level(body):
     return 100.0
 
 
+def unclosed(row):
+    """True for a wound (a row of the state's "wounds") that wants a bandage: it bleeds, or is too big to close by itself."""
+    return not row.get("bandaged") and (bool(row.get("bleeding")) or (_number(row.get("damage")) or 0) > CLOSES)
+
+
 def health_level(me):
     health, most = _number(me.get("health")), _number(me.get("max_health")) or 100.0
     level = 100.0 if health is None else _clamp(100.0 * health / most)
@@ -100,12 +106,24 @@ def health_level(me):
     if any(row.get("bleeding") for row in wounds):
         level = min(level, 30.0)
     elif wounds:
-        level = min(level, 80.0)
+        level = min(level, 45.0 if any(map(unclosed, wounds)) else 80.0)
     sick = me.get("illness")
     if isinstance(sick, dict) and sick.get("severe"):
         remedy = _number(sick.get("remedy")) or 0
         level = min(level, 50.0 if remedy >= 3 else 20.0)
     return level
+
+
+def hygiene_level(me):
+    """How clean she is, or the dirtiest garment she wears. Fleas empty it: they come to filthy clothes, and some carry typhus."""
+    level = _ratio(me.get("hygiene"), CLEAN, CLEAN)
+    worn = me.get("worn_slots") if isinstance(me.get("worn_slots"), dict) else {}
+    worn = [row for row in worn.values() if isinstance(row, dict)]
+    dress = me.get("dress") if isinstance(me.get("dress"), dict) else {}
+    if dress.get("fleas") or any(row.get("fleas") for row in worn):
+        return 0.0
+    dirt = max((_number(row.get("dirt")) or 0 for row in worn), default=0)
+    return None if level is None else min(level, _clamp(100.0 - dirt))
 
 
 def read(me, social_age=None, threatened=False):
@@ -121,7 +139,7 @@ def read(me, social_age=None, threatened=False):
                                _clamp(100.0 - 100.0 * (bowels or 0) / BOWELS_FULL))
     capacity = _number(me.get("stamina_capacity"))
     levels["energy"] = _ratio(me.get("stamina"), capacity if capacity and capacity > 0 else me.get("max_stamina"), 100.0)
-    levels["hygiene"] = _ratio(me.get("hygiene"), CLEAN, CLEAN)
+    levels["hygiene"] = hygiene_level(me)
     if _number(social_age) is not None:
         levels["social"] = _clamp(100.0 - 100.0 * social_age / (SOCIAL_HOURS * 3600.0))
     return {name: round(level, 1) for name, level in levels.items() if level is not None}

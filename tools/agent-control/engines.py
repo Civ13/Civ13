@@ -24,7 +24,6 @@ VERB = "Record a Demonstration"
 WATCH = 100  # seconds one demonstration may take, with the walk to it
 LOW, HOT = 120, 300  # seconds of fuel below which she feeds the furnace, and what she fills it up to
 LOG_BURNS = 60  # seconds one log keeps the furnace hot
-STEEL_FOR = 15  # steel in a steam engine
 CLEAR = 2  # tiles she keeps from an engine that may burst
 WIRES = 4  # lengths of cable: under the engine, under the lamp, between them, and one to spare
 LAID = "/obj/structure/cable"
@@ -43,7 +42,7 @@ def _logs(work, burn=HOT):
 
 
 def _steam_needs(work):
-    engine = [] if work.standing(ways.STEAM_ENGINE) else [(ways.STEEL, STEEL_FOR)]
+    engine = [] if work.standing(ways.STEAM_ENGINE) else list(work.ways.by_key[ways.STEAM_ENGINE][0].takes)
     return [(ways.FURNACE, 1), (ways.PENCIL, 1)] + engine + [(ways.LOG, _logs(work))]
 
 
@@ -173,7 +172,7 @@ SHOWS = {
 }
 # What a demonstration takes that other chapters make, to know whether she could give it at all.
 TAKES = {
-    "steam_power": (ways.STEEL, ways.FURNACE, ways.PENCIL),
+    "steam_power": (ways.STEEL, ways.FRAME, ways.FURNACE, ways.PENCIL),
     "electricity": (ways.STEAM_ENGINE, ways.FURNACE, ways.PENCIL, ways.TOOLS["wrench"], ways.CABLE, ways.GLASS),
 }
 

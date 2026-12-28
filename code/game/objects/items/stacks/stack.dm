@@ -1053,36 +1053,32 @@
 				return
 
 	else if (findtext(recipe.title, "primitive wood armor"))
+		// The wood is the pile it is made from: planks, or logs in some peoples' lists.
 		var/needed = 3 * quantity
-		if (!istype(H.l_hand, /obj/item/stack/material/wood) && !istype(H.r_hand, /obj/item/stack/material/wood))
-			to_chat(user, SPAN_WARNING("Hold at least 15 wood in one hand."))
-			secondary_refund(H)
-			return
-		else
-			if (istype(H.l_hand, /obj/item/stack/material/rope))
-				var/obj/item/stack/material/rope/NB = H.l_hand
-				if (NB.amount >= needed)
-					secondary_take(NB, needed, H)
-					if (NB.amount <= 0)
-						qdelHandReturn(H.l_hand, H)
-				else
-					to_chat(user, SPAN_WARNING("Hold at least [needed] rope in one hand."))
-					secondary_refund(H)
-					return
-			else if (istype(H.r_hand, /obj/item/stack/material/rope))
-				var/obj/item/stack/material/rope/NB = H.r_hand
-				if (NB.amount >= needed)
-					secondary_take(NB, needed, H)
-					if (NB.amount <= 0)
-						qdelHandReturn(H.r_hand, H)
-				else
-					to_chat(user, SPAN_WARNING("Hold at least [needed] rope in one hand."))
-					secondary_refund(H)
-					return
+		if (istype(H.l_hand, /obj/item/stack/material/rope))
+			var/obj/item/stack/material/rope/NB = H.l_hand
+			if (NB.amount >= needed)
+				secondary_take(NB, needed, H)
+				if (NB.amount <= 0)
+					qdelHandReturn(H.l_hand, H)
 			else
 				to_chat(user, SPAN_WARNING("Hold at least [needed] rope in one hand."))
 				secondary_refund(H)
 				return
+		else if (istype(H.r_hand, /obj/item/stack/material/rope))
+			var/obj/item/stack/material/rope/NB = H.r_hand
+			if (NB.amount >= needed)
+				secondary_take(NB, needed, H)
+				if (NB.amount <= 0)
+					qdelHandReturn(H.r_hand, H)
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] rope in one hand."))
+				secondary_refund(H)
+				return
+		else
+			to_chat(user, SPAN_WARNING("Hold at least [needed] rope in one hand."))
+			secondary_refund(H)
+			return
 
 	else if (findtext(recipe.title, "primitive bone hair-pipe armor"))
 		var/needed = 3 * quantity

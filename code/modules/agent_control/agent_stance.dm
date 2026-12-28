@@ -96,8 +96,17 @@
 	if (!H.equip_to_slot_if_possible(I, slot, FALSE, TRUE))
 		agent_fail("no_slot", "[I] does not fit the [slot_name] slot right now")
 
-/// Puts held item I into the bag H wears, as a click on that bag does. Returns TRUE when it went in.
+/// Puts held item I into a pouch, loop, sheath or harness H wears, or else into H's bag, as a click on that does. Returns TRUE when it went in.
 /proc/agent_stow_in_bag(mob/living/human/H, obj/item/I)
+	for (var/obj/item/holder in H.worn_tool_holders())
+		if (istype(holder, /obj/item/weapon/storage))
+			continue
+		var/obj/item/weapon/storage/hold = agent_gear_hold(holder)
+		if (!hold || I == holder || !hold.can_be_inserted(I, TRUE))
+			continue
+		holder.attackby(I, H)
+		if (QDELETED(I) || I.loc != H)
+			return TRUE
 	for (var/obj/item/weapon/storage/bag in list(H.back, H.belt))
 		if (I == bag || !bag.can_be_inserted(I, TRUE))
 			continue

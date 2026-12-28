@@ -222,9 +222,10 @@ hand can't hold its own arm, so use the other hand for that). Each hand
 holds one bleed, so you can hold two at once: swap hands and click yourself
 again. Clicking yourself again with the same hand moves it to another
 wound. You can do this while knocked down. The hand lets go when you pick
-something up with it, pass out, or the bleeding stops. To hold someone
-else's wound, grab them, tighten it to an aggressive grab, then click them
-on help intent with the grab in hand.
+something up with it, pass out, or the bleeding stops. You can still work
+with your other hand: if that one is full, whatever you make or cut drops
+at your feet. To hold someone else's wound, grab them, tighten it to an
+aggressive grab, then click them on help intent with the grab in hand.
 
 **Healing Herbs:** Mostly used by primitive peoples, it will not help
 stop the bleeding but will also clean the wound, so it is always

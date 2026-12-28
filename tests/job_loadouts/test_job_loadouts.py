@@ -158,7 +158,8 @@ class JobLoadoutsTest(unittest.TestCase):
         # delegates to ordinary turf placement if both hands are occupied.
         human = (ROOT / 'code/game/mob/living/carbon/human/human.dm').read_text()
         entry = human.split('/mob/living/human/put_in_hands(var/obj/item/W)\n', 1)[1].split('\n/', 1)[0]
-        self.assertRegex(entry, r'(?s)if \(put_in_active_hand\(W\)\).*?else if \(put_in_inactive_hand\(W\)\).*?else\n\t\treturn \.\.\(\)')
+        # Only a hand held on a wound or a broken bone is passed over.
+        self.assertRegex(entry, r'(?s)if \(put_in_active_hand\(W\)\).*?else if \(!hand_holds_injury\(hand \? "r_hand" : "l_hand"\) && put_in_inactive_hand\(W\)\).*?else\n\t\treturn \.\.\(\)')
         for hand in ('l_hand', 'r_hand'):
             proc = human.split(f'/mob/living/human/put_in_{hand}(var/obj/item/W)\n', 1)[1].split('\n/', 1)[0]
             self.assertIn(f'if (!..() || {hand})\n\t\treturn FALSE', proc)

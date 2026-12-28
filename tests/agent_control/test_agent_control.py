@@ -427,7 +427,7 @@ class CatalogSyncTests(unittest.TestCase):
         scopes = re.search(r"/proc/agent_control_scopes\(\)\n\treturn list\(([^)]*)\)", source).group(1)
         self.assertEqual(tuple(re.findall(r'"([^"]+)"', scopes)), SCOPES)
         for name in ACTIONS:
-            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm") + dm_source("agent_discord_bridge.dm") + dm_source("agent_discord_view.dm") + dm_source("agent_discord_plan.dm") + dm_source("agent_discord_watch.dm") + dm_source("agent_discord_play.dm") + dm_source("agent_discord_requests.dm") + dm_source("agent_panel_view.dm") + dm_source("agent_extract.dm") + dm_source("agent_lifecycle.dm") + dm_source("../hotel/hotel_control.dm"), rf"/datum/agent_control/proc/act_{name}\(")
+            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm") + dm_source("agent_discord_bridge.dm") + dm_source("agent_discord_view.dm") + dm_source("agent_discord_plan.dm") + dm_source("agent_discord_watch.dm") + dm_source("agent_discord_play.dm") + dm_source("agent_discord_requests.dm") + dm_source("agent_panel_view.dm") + dm_source("agent_gear.dm") + dm_source("agent_extract.dm") + dm_source("agent_lifecycle.dm") + dm_source("../hotel/hotel_control.dm"), rf"/datum/agent_control/proc/act_{name}\(")
 
 
 class SecurityContractTests(unittest.TestCase):
@@ -825,7 +825,7 @@ class AutopilotTests(unittest.TestCase):
         stick = dict(leaves, left_hand={"name": "stick"})
         self.assertEqual(autopilot.expand_plan([{"skill": "drink", "target": "[0x1]"}], stick)[0][:2], [{"do": "equip", "soft": True}, {"do": "drop", "soft": True}])  # a made item is stowed if there is room
         steps, _ = autopilot.expand_plan([{"skill": "chop", "target": "[0x1]"}], {"active_hand": "left", "left_hand": None, "right_hand": {"name": "flint hatchet"}, "intent": "harm"})
-        self.assertEqual(steps, [{"do": "swap_hand"}, {"do": "click", "target": "[0x1]"}])
+        self.assertEqual(steps, [{"do": "swap_hand"}, {"do": "click", "target": "[0x1]", "patience": autopilot.LONG_WORK["chop"]}])
 
     def test_skills_walk_there_and_skip_bare_trees(self):
         empty = {"active_hand": "right", "left_hand": None, "right_hand": None, "intent": "harm"}
@@ -963,6 +963,7 @@ class AutopilotTests(unittest.TestCase):
         self.assertIsNone(autopilot.thirst_plan({"self": {"water": 300}}))
         source = (ROOT / "code/modules/agent_control/agent_characters.dm").read_text(encoding="utf-8")
         self.assertIn('var/obj/item/I = agent_find_carried(H, req["item"])', source)
+        self.assertIn("if (!pile || S.amount > pile.amount)", source)  # of several piles of a kind the biggest
         self.assertIn("S.remove_from_storage(I, get_turf(H))", source)
 
     def test_agent_characters_do_not_look_asleep(self):
@@ -1040,7 +1041,7 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(autopilot.expand_plan(roof, me)[0], [{"do": "swap_hand"}, {"do": "face", "dir": "east"}, {"do": "use"}])
         rows = {"turf:1,2,1": {"ref": "turf:1,2,1", "name": "underground rock", "type": "/turf/floor/dirt/underground", "dx": 1, "dy": 0}}
         empty = dict(me, right_hand=None, left_hand=None)
-        self.assertEqual(autopilot.expand_plan([{"skill": "mine", "target": "turf:1,2,1"}], empty, rows), ([{"do": "take", "item": "bone pickaxe"}, {"do": "click", "target": "turf:1,2,1"}], ""))
+        self.assertEqual(autopilot.expand_plan([{"skill": "mine", "target": "turf:1,2,1"}], empty, rows), ([{"do": "take", "item": "bone pickaxe"}, {"do": "click", "target": "turf:1,2,1", "patience": autopilot.LONG_WORK["mine"]}], ""))
         self.assertEqual(autopilot.COLLECT_AFTER["mine"], "stone")
 
     def test_agent_characters_answer_prompts_with_the_default(self):
@@ -1358,9 +1359,9 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(autopilot.expand_plan([{"skill": "bind_axe", "target": "[0x9]"}], sinew)[1], "")
         animals = {"[0x8]": {"ref": "[0x8]", "name": "goat", "type": "/mob/living/simple_animal/goat", "dx": 1, "dy": 0, "mob": True, "stat": 2},
                    "[0xa]": {"ref": "[0xa]", "name": "goat", "type": "/mob/living/simple_animal/goat", "dx": 1, "dy": 0, "mob": True, "stat": 0}}
-        self.assertEqual(autopilot.expand_plan([{"skill": "butcher", "target": "[0x8]"}], me, animals), ([{"do": "intent", "intent": "harm"}, {"do": "click", "target": "[0x8]"}], ""))
+        self.assertEqual(autopilot.expand_plan([{"skill": "butcher", "target": "[0x8]"}], me, animals), ([{"do": "intent", "intent": "grab"}, {"do": "click", "target": "[0x8]"}], ""))  # skinning keeps the whole hide
         self.assertIn("a dead animal", autopilot.expand_plan([{"skill": "butcher", "target": "[0xa]"}], me, animals)[1])
-        axe = {"active_hand": "right", "intent": "harm", "left_hand": None, "right_hand": {"name": "flint hatchet", "ref": "[0x5]"}}
+        axe = {"active_hand": "right", "intent": "grab", "left_hand": None, "right_hand": {"name": "flint hatchet", "ref": "[0x5]"}}
         self.assertEqual(autopilot.expand_plan([{"skill": "butcher", "target": "[0x8]"}], axe, animals), ([{"do": "click", "target": "[0x8]"}], ""))
         self.assertIn("needs blade", autopilot.expand_plan([{"skill": "butcher", "target": "[0x8]"}], dict(axe, right_hand={"name": "stone pickaxe", "ref": "[0x5]"}), animals)[1])
         self.assertEqual((autopilot.COLLECT_AFTER["butcher"], autopilot.COLLECT_ALSO["butcher"]), ("sinew", "meat"))

@@ -301,6 +301,10 @@
 		E = null
 	return E
 
+/// Returns TRUE while which_hand holds a wound shut or a broken bone still, so that nobody puts a thing into it unasked.
+/mob/living/human/proc/hand_holds_injury(which_hand)
+	return !!(self_pressure_hand_limb(which_hand) || self_brace_hand_limb(which_hand))
+
 /// Records the limb E that which_hand is bracing.
 /mob/living/human/proc/set_self_brace_hand(which_hand, obj/item/organ/external/E)
 	if (which_hand == "l_hand")

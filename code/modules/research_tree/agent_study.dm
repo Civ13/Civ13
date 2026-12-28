@@ -48,6 +48,7 @@
 	out["trial_odds"] = research_trial_odds(H, B, node_id)
 	var/list/made = book.prototype_progress(node_id)
 	out["prototypes_left"] = max(0, made[2] - made[1])
+	out["prototype_points"] = subject_prototype_points(N)
 	// What an era's own subject wants besides study: a working machine watched, or a finished prototype, and its bill.
 	if (N.mode == RESEARCH_MODE_PROTOTYPE && !book.research_prototype_installed(node_id))
 		if (node_needs_demonstration(node_id))
