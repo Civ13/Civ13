@@ -77,6 +77,14 @@ var/global/datum/football_team_probe/football_team_probe = new
 		problems += "[MF.teams.len] teams"
 	report("new team", problems, written(MF))
 
+	problems = list()
+	for (var/name in list("Unga Utd.", "unga utd.", "Probe Rovers"))
+		if (!MF.team_name_taken(name))
+			problems += "[name] can be taken again"
+	if (MF.team_name_taken("Third Probe"))
+		problems += "a free name is refused"
+	report("taken names", problems, null)
+
 	// What the old code left behind: every team but the newest without its name and kits.
 	problems = list()
 	fdel("SQL/sports_teams.txt")

@@ -113,6 +113,13 @@
 			else if (H.civilization == team2 || istype(H.original_job, /datum/job/civilian/football_blue))
 				H.civilization = team2
 				H.team = team2
+/// TRUE when a team is already called name, in capitals or not.
+/obj/map_metadata/football/proc/team_name_taken(name)
+	for (var/other in teams)
+		if (lowertext(other) == lowertext(name))
+			return TRUE
+	return FALSE
+
 /// Writes the sports teams to their save file.
 /obj/map_metadata/football/proc/save_teams()
 	var/F = file("SQL/sports_teams.txt")

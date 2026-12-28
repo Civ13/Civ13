@@ -129,6 +129,8 @@
 		return FALSE
 	if (!(dir in cardinal))
 		return FALSE
+	if (loft_floor)
+		return storey_drop(get_step(src, dir)) // window_drop.dm
 	var/turf/here = loc
 	var/turf/edge = get_step(here, dir)
 	if (!edge_open_air(edge) || edge_open_air(here) || (!istype(edge, /turf/sky/building) && !istype(edge, /turf/floor/broken_floor)))

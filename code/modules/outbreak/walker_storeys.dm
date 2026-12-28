@@ -3,11 +3,15 @@
 // One whose prey, or the noise it goes for, is on another floor heads for the
 // nearest stairs there, through whatever is in its way, and takes them. Up on
 // a floor it finds its way round the walls and furniture that stand there.
+// Down to somebody in the street it also goes headlong out of a broken window,
+// when that is the shorter way (multiz/window_drop.dm has what they drop to).
 
 /// Tiles within which one finds the stairs to where it wants to be.
 #define STAIRS_REACH 14
 /// Tiles one looks over for a way across an upper floor.
 #define FLOOR_REACH 220
+/// Tiles within which one upstairs finds a broken window to go out of.
+#define SILL_REACH 8
 
 /mob/living/simple_animal/hostile/human/zombie/walker
 	/// The storey of the place it goes for.
@@ -18,6 +22,10 @@
 	var/tmp/turf/stairs_at = null
 	var/tmp/stairs_to = 0
 	var/tmp/stairs_until = 0
+	/// The broken window it last looked for, the tile outside it, and until when it remembers.
+	var/tmp/turf/sill_at = null
+	var/tmp/turf/sill_out = null
+	var/tmp/sill_until = 0
 
 /// Returns stairs near it that lead from its own storey to that one or towards it, or null.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/stairs_towards(storey)
@@ -47,6 +55,8 @@
 
 /// Takes one step on the way to storey: towards the stairs, or up or down them. Returns FALSE when it knows of none.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/change_floor(storey)
+	if (prey && storey < storey_of(src) && leave_by_window(storey))
+		return TRUE
 	var/obj/structure/loft_stairs/S = stairs_towards(storey)
 	if (!S)
 		return FALSE
@@ -83,6 +93,74 @@
 			pull_down(H)
 			return TRUE
 	return TRUE
+
+/// Finds the broken window with a drop to storey that is nearest for it and its prey, if that is nearer than the stairs. Returns TRUE when there is one.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/find_sill(storey)
+	if (sill_until > world.time)
+		return !!sill_at
+	sill_until = world.time + 6 SECONDS
+	sill_at = null
+	var/mine = storey_of(src)
+	var/obj/structure/loft_stairs/S = stairs_towards(storey)
+	var/best = S ? get_dist(src, S) + get_dist(S, prey) : 100
+	for (var/turf/T in range(SILL_REACH, src))
+		var/far = get_dist(src, T) + get_dist(T, prey)
+		if (far >= best || !window_frame_on(T, mine) || !loft_walkable(T, src, mine) || (T != loc && !floor_way(T)))
+			continue
+		for (var/way in cardinal)
+			var/turf/edge = get_step(T, way)
+			var/atom/landing = storey_drop_landing(src, edge)
+			if (landing && storey_drop_to(landing) == storey)
+				best = far
+				sill_at = T
+				sill_out = edge
+	return !!sill_at
+
+/// Takes one step towards a broken window on the way down to its prey on storey, or falls out of it. Returns FALSE when there is none for it.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/leave_by_window(storey)
+	if (!find_sill(storey))
+		return FALSE
+	if (loc != sill_at)
+		go(sill_at, pace)
+		return TRUE
+	sill_until = 0
+	return fall_out(sill_out)
+
+/// Falls out of a window upstairs to tile edge. Returns TRUE when it went.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/fall_out(turf/edge)
+	var/atom/landing = storey_drop_landing(src, edge)
+	if (!landing)
+		return FALSE
+	var/to_storey = storey_drop_to(landing)
+	var/far = storey_of(src) - to_storey
+	visible_message(SPAN_WARNING("[src] falls out of the window!"))
+	var/datum/storey_climb/fall = storey_fall_drawn(src, edge, to_storey)
+	var/time = fall ? fall.time : 1
+	if (to_storey)
+		npc_loft_board(landing, null, fall)
+	else
+		npc_loft_leave(edge, FALSE, null, fall)
+	next_act = world.time + time + 2
+	addtimer(CALLBACK(src, PROC_REF(fell_out), far), time)
+	return TRUE
+
+/// Hits the ground, far storeys down.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/fell_out(far)
+	if (QDELETED(src) || stat == DEAD || !isturf(loc))
+		return
+	playsound(src, 'sound/effects/thud.ogg', 60, TRUE)
+	drop_on_somebody(far)
+	adjustBruteLoss(rand(6, 16) * far * far)
+	if (!QDELETED(src) && stat != DEAD)
+		sprawl(30)
+
+/mob/living/simple_animal/hostile/human/zombie/walker/dropped_on(mob/living/by, far)
+	..()
+	if (stat == DEAD)
+		return
+	set_pose(WALKER_DOWN, 25)
+	if (ishuman(by))
+		notice(by)
 
 /// Grabs at H, who stands at the other end of the stairs it is on, until they lose their footing.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/pull_down(mob/living/human/H)
@@ -162,3 +240,4 @@
 
 #undef STAIRS_REACH
 #undef FLOOR_REACH
+#undef SILL_REACH

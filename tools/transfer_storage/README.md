@@ -432,6 +432,11 @@ the target id. A record sent twice, or copied on two regions with the same id,
 is stored once. Other features may keep their own folders inside
 `shared-records/` (the karma ledger uses `karma/`).
 
+A coordinator whose table is empty (after a fresh world, or a lost store) first
+takes the account's records back from `players/`, with their ids and times.
+Records about characters of the old world are left out (`outlives_world`): a new
+kind that should end with the world needs its prefix in `WORLD_KIND_PREFIXES`.
+
 Playtime comes from the host's player activity database
 (`player-activity.sqlite` beside the coordinator database, written by
 `tools/player_activity/aggregate.py`): heartbeats where the player was

@@ -37,8 +37,8 @@ The [tutorial](../New_Player_Guide.md#in-game-tutorial) has three short lessons 
 
 - They **see** you best by day and in front of them. Crouching, darkness and staying behind them help. From the street they also see you upstairs when you stand close to a window.
 - They **hear** steps, doors, voices, engines, alarms and above all guns. A loud noise draws them from far away, and they go to where they heard it.
-- They **break in.** Doors, windows, fences and boards hold them for a while.
-- They **climb stairs.** They come up after you, and pull you down if you hold the top. Block the stairs with something heavy, or keep another way out.
+- They **break in.** Doors, windows, fences and boards hold them for a while. A broken window still slows them: they fall in headlong and have to get up.
+- They **climb stairs.** They come up after you, and pull you down if you hold the top. Block the stairs with something heavy, or keep [another way out](#a-safehouse). To get down to you they also fall out of broken windows.
 - They **walk in hordes.** Those who stand about set off together now and then, often to where people have been. Let a horde pass, or get out of its way before it hears you.
 - **Watch how they move.** One that shambles with its arms down has not noticed you. One with its arms out is coming for you. One bent over a body is feeding, and has to get up first.
 - One at a time you can manage: shove it over on **Disarm** (2), then stamp on it on **Harm** (4). A blow from behind before it notices you does far more. Three or more can drag you down.
@@ -53,6 +53,7 @@ Stand inside a building and claim it on the **Safehouse** display (**IC > Safeho
 
 - **Boards:** a hammer, nails and planks over windows and doors.
 - **Curtains:** the dead see you through windows and through the panes of a front door, upstairs too. Draw the curtains to stay out of sight. You can make more from [cloth](#cloth-bandages-and-curtains).
+- **A way out upstairs:** break a window and step into the frame. Move outwards, then again when you are told how far down it is, and you drop to the ground and hurt your legs. **IC > Climb Down** takes a few seconds longer and doesn't hurt, but needs a free hand. Glass left in the frame can cut you: click it with a tool in hand to knock it out first.
 - **Power and water** fail some days or weeks in. Collect rain, and keep a petrol generator for when the mains go. Run it **outside**: its fumes kill indoors, and it can be heard.
 - **Food:** cans keep. Fridges stop with the power. Plant a garden or planter boxes, keep hens, [fish](../guides/Guide_to_Fishing.md), and look for wild food with [**Search As You Walk**](../guides/Guide_to_Farming.md).
 - **Weeds and slugs** come into gardens. Pull weeds and pick slugs off with an empty hand.

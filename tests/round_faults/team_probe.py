@@ -16,7 +16,7 @@ runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 runner.MAP = "maps\\special\\football.dmm"
 runner.PROBE = "tests\\round_faults\\team_probe.dm"
-runner.REQUIRED_CHECKS = ("new team", "damaged file", "campaign")
+runner.REQUIRED_CHECKS = ("new team", "taken names", "damaged file", "campaign")
 runner.MODE_FILES = ("football.dm",)
 
 if __name__ == "__main__":

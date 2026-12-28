@@ -251,7 +251,9 @@ var/global/list/scholar_entry_tiers = null
 /mob/living/human/proc/scholar_requirement_text(node_id)
 	if (map?.book_research_enabled())
 		var/discipline = node_discipline(node_id)
-		return "Expects [scholar_disciplines[discipline]] [expected_competence_for(node_id, src)] (you have [round(scholar_level(discipline))])"
+		var/level = round(scholar_level(discipline))
+		var/effective = round(effective_competence_for(node_id))
+		return "Expects [scholar_disciplines[discipline]] [expected_competence_for(node_id, src)] (you have [level][effective > level ? ", and your body skills count as [effective]" : ""])"
 	var/req = node_scholar_requirement(node_id)
 	if (!req)
 		return "No scholarship needed"
