@@ -87,7 +87,7 @@ def planks(work, way, runs):
 
 @job("axe")
 def axe(work, way, runs):
-    return scripts.axe(work.sit, another=True)
+    return scripts.axe(work.sit, another=True, knapped=way.makes == ways.HAND_AXE)
 
 
 @job("twine")

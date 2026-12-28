@@ -662,6 +662,18 @@ class RoutineTests(unittest.TestCase):
         one = me(left=item("flint", "/obj/item/weapon/flint", ref="[0xf1]"))
         self.assertIn("two raw flints", autopilot.expand_skill({"skill": "knap", "target": ME}, one)[1])
 
+    def test_an_axe_is_knapped_from_flint_once_toolmaking_is_known(self):
+        flints = dict(left=item("flint", "/obj/item/weapon/flint", ref="[0xf1]"), right=item("flint", "/obj/item/weapon/flint", ref="[0xf2]"))
+        knows, unread = dict(known=["basic_tools"], opened=[]), dict(known=[], opened=["basic_tools"])
+        self.assertEqual(scripts.axe(situation(look(me(**flints, **knows)))), [{"do": "knap_axe", "target": 0}])
+        self.assertEqual(autopilot.expand_skill({"skill": "knap_axe", "target": ME}, me(**flints)), ([{"do": "click", "target": "[0xf1]", "choose": "Hand axe"}], ""))
+        rock = {"ref": "[0xrock]", "name": "rock", "type": "/obj/structure/wild/rock", "dx": 2, "dy": 0}
+        self.assertEqual(scripts.axe(situation(look(me(**knows), [rock]))), [{"do": "find_flint", "target": rock["ref"]}])
+        self.assertNotIn("knap_axe", str(scripts.axe(situation(look(me(**flints, **unread), [rock])))))
+        self.assertNotIn("knap_axe", str(scripts.axe(situation(look(me(**flints, **knows), [rock])), another=True, knapped=False)))
+        self.assertEqual(scripts.ladder(situation(look(me(right=FLINT, **knows), [rock]))), "axe")  # no stick is wanted for its handle
+        self.assertEqual(scripts.ladder(situation(look(me(right=FLINT, **unread), [rock]))), "spear")
+
 
 if __name__ == "__main__":
     unittest.main()

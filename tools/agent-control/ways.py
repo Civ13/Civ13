@@ -40,7 +40,8 @@ KNIFE = "/obj/item/weapon/material/kitchen/utensil/knife"
 TOOLS = {"hatchet": HATCHET, "knife": KNIFE, "hammer": "/obj/item/weapon/hammer", "wrench": "/obj/item/weapon/wrench",
          "chisel": "/obj/item/weapon/chisel", "screwdriver": "/obj/item/weapon/screwdriver", "wirecutters": "/obj/item/weapon/wirecutters",
          "crowbar": "/obj/item/weapon/crowbar", "welder": "/obj/item/weapon/weldingtool"}
-FLINT_AXE, WOOD_SPADE, SIEVE = HATCHET + "/tribal/flint", "/obj/item/weapon/material/shovel/spade/wood", "/obj/item/weapon/resource_sieve"
+FLINT_AXE, HAND_AXE = HATCHET + "/tribal/flint", HATCHET + "/tribal/hand_axe"
+WOOD_SPADE, SIEVE = "/obj/item/weapon/material/shovel/spade/wood", "/obj/item/weapon/resource_sieve"
 HANDLE, SPEAR = "/obj/item/weapon/material/handle", "/obj/item/weapon/material/spear"
 BUCKET, PENCIL, CABLE = "/obj/item/weapon/reagent_containers/glass/bucket", "/obj/item/weapon/pen/pencil", "/obj/item/stack/cable_coil"
 PLOUGH = "/obj/item/weapon/plough"
@@ -199,6 +200,7 @@ def _gathered():
         Way(STONE, how="sift", recipe="Stone", work=6.0),
         Way(SAND, how="sift", recipe="Sand", work=6.0),
         Way(FLINT_AXE, how="axe", work=6.0),
+        Way(HAND_AXE, how="axe", chapter="basic_tools", work=3.0),
         Way(TWINE, how="twine", work=1.0),
         Way(SINEW, how="hunt", work=16.0),  # nobody knows how far off the next large animal is
         Way(BONE, how="hunt", work=10.0),

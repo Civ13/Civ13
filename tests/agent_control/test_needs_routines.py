@@ -367,11 +367,11 @@ DEER = {"ref": "[0xdeer]", "name": "deer", "mob": True, "type": "/mob/living/sim
 WOLF = {"ref": "[0xwolf]", "name": "wolf", "mob": True, "type": "/mob/living/simple_animal/hostile/wolf", "stat": 0, "dx": 2, "dy": 0}
 
 
-def holding(*names, items=None):
+def holding(*names, items=None, **kw):
     hands = {"left_hand": "empty", "right_hand": "empty"}
     for slot, name in zip(("right_hand", "left_hand"), names):
         hands[slot] = {"ref": f"[0x{slot}]", "name": name}
-    return me(items=items or [], **hands)
+    return me(items=items or [], **hands, **kw)
 
 
 def next_step(script, self_row, nearby=()):
@@ -595,10 +595,10 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(next_step(scripts.axe, holding(*kit), [snowy, bare]), [{"do": "cut_grass", "target": "turf:2,2,1"}])
 
     def test_ladder_order(self):
-        rows = [ROCK, TREE]
+        rows, unread = [ROCK, TREE], {"research": {"book_mode": 1, "exempt": 0, "known": []}}
         self.assertEqual(scripts.ladder(situation(observe(holding(), nearby=rows))[0]), "flint")
-        self.assertEqual(scripts.ladder(situation(observe(holding("sharpened flint"), nearby=rows))[0]), "spear")
-        self.assertEqual(scripts.ladder(situation(observe(holding("sharpened stick", "sharpened flint"), nearby=rows))[0]), "axe")
+        self.assertEqual(scripts.ladder(situation(observe(holding("sharpened flint", **unread), nearby=rows))[0]), "spear")
+        self.assertEqual(scripts.ladder(situation(observe(holding("sharpened stick", "sharpened flint", **unread), nearby=rows))[0]), "axe")
         self.assertEqual(scripts.ladder(situation(observe(holding("flint axe"), nearby=rows))[0]), "campfire")
         self.assertEqual(scripts.ladder(situation(observe(holding("flint axe"), nearby=[FIRE]))[0]), "")
 

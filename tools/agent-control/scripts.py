@@ -210,11 +210,11 @@ def _spare_hand(sit):
     return ([{"do": "swap_hand"}] if is_raw_flint(active.get("name")) else []) + [{"do": "drop"}]
 
 
-def knap(sit):
-    """A sharp flake without the Stone Arms chapter: strike one raw flint with another."""
+def knap(sit, skill="knap"):
+    """One raw flint struck with another: a sharp flake without the Stone Arms chapter, or ("knap_axe") a hand axe."""
     raw = raw_flints(sit.me)
     if raw >= 2:
-        return [{"do": "knap", "target": 0}]
+        return [{"do": skill, "target": 0}]
     held = [sit.me.get(hand) for hand in ("left_hand", "right_hand")]
     if raw and all(isinstance(item, dict) for item in held) and any(is_raw_flint(item.get("name")) for item in held):
         return _spare_hand(sit)  # the search needs a hand, and would drop the flint for it
@@ -288,8 +288,14 @@ def spear(sit, another=False):
     return [{"do": "sharpen_stick", "target": 0}]
 
 
-def axe(sit, another=False):
-    """A flint axe: a spear, sharpened flint, then twine (two grass cuttings twisted) or sinew to bind them."""
+def knaps_axes(sit):
+    """Whether she may knap a hand axe. It takes two flints and lasts five times as long as a flint tied to a stick with grass."""
+    return prerequisites.knows(sit.me, "basic_tools")
+
+
+def axe(sit, another=False, knapped=None):
+    """An axe: a hand axe where she knows how and there is flint, else (or with `knapped` False) a flint axe: a sharpened
+    stick, sharpened flint, then twine (two grass cuttings twisted) or sinew to bind them."""
     kit = sit.kit
     if has_axe(sit) and not another:
         return DONE
@@ -297,6 +303,8 @@ def axe(sit, another=False):
         lost = sit.nearest(lambda row: row.get("item") and leatherwork.is_axe(_lower(row.get("name"))) and _distance(row) <= 4)
         if lost or (there := back_to(sit, "axe") or from_chest(sit, leatherwork.is_axe)):
             return [{"do": "pick_up", "target": lost["ref"]}] if lost else there
+    if knapped or knapped is None and knaps_axes(sit) and (raw_flints(sit.me) or _rock(sit)):
+        return knap(sit, "knap_axe")
     handle = _at_feet(sit, ("sharpened stick",))
     need = DONE if handle else spear(sit, another=True)
     if need != DONE:
@@ -745,8 +753,8 @@ def ladder(sit):
     """The early survival ladder as a script name, or "" once a camp has its tools and fire (then the director leads)."""
     if not _has_blade(sit) and not has_axe(sit):
         return "flint"
-    if not has_axe(sit) and not has_spear(sit):
-        return "spear"
+    if not has_axe(sit) and not has_spear(sit) and not knaps_axes(sit):
+        return "spear"  # the flint axe's handle
     if not has_axe(sit):
         return "axe"
     if not _fire(sit):

@@ -69,6 +69,7 @@ SKILLS = {
     "light_fire": ("empty", "help", 1),
     "mine": ("pickaxe", "help", 1),
     "knap": ("flint", "help", 1),
+    "knap_axe": ("flint", "help", 1),
     "fit_pickaxe": ("handle", "help", 1),
     "dig_down": ("shovel", "help", 0),
     "treat": ("medicine", "help", 0),
@@ -171,6 +172,7 @@ Prefer a skill: {"do": skill, "target": number}. A skill sets the right intent a
  twist_twine (target 0: twist two grass cuttings you carry into crude twine),
  bind_axe (a sharpened stick you hold or stand on: bind your sharpened flint to it with twine or sinew, making a flint axe),
  knap (target 0: strike a sharp flake off one raw flint with another, when you carry two; needs no research),
+ knap_axe (target 0: work one of two raw flints you carry into a hand axe; needs Basic Toolmaking, lasts far longer than a bound flint axe),
  fit_pickaxe (target 0: fit a held handle to a pickaxe head you carry, with binding),
  butcher (a dead animal: butcher it with sharpened flint, a knife or an axe for meat and, from goat-sized or bigger animals, sinew),
  chop (a tree: chop it with an axe or hatchet), break_ice (frozen water: break it open with an axe or hatchet),
@@ -1972,15 +1974,15 @@ def shut_off(row, rows):
     return adjacent(row) and bool(row["dx"] and row["dy"]) and {(row["dx"], 0), (0, row["dy"])} <= solid
 
 
-def _knap(me, active, other):
+def _knap(me, active, other, product):
     """One raw flint in each hand, then the held one struck on the other."""
     raw = scripted_tasks.is_raw_flint
     if scripted_tasks.raw_flints(me) < 2:
-        return [], "knap needs two raw flints: find_flint on a rock (empty hand) until you carry two"
+        return [], "knapping needs two raw flints: find_flint on a rock (empty hand) until you carry two"
     steps = [{"do": "intent", "intent": "help"}] if me.get("intent") != "help" else []
     if raw(active) and raw(other):
         spare = me["right_hand" if me.get("active_hand") == "left" else "left_hand"]
-        return steps + [{"do": "click", "target": spare["ref"], "choose": "Sharp flake"}], ""
+        return steps + [{"do": "click", "target": spare["ref"], "choose": product}], ""
     if raw(active):
         return steps + [{"do": "swap_hand"}], ""
     if active != "empty":  # this hand is wanted for a flint; what it holds is stowed or laid down
@@ -2033,8 +2035,8 @@ def expand_skill(step, self_state, rows=None):
     steps = []
     if step["skill"] == "twist_twine":
         return _expand_twist(active, other, self_state)
-    if step["skill"] == "knap":
-        return _knap(self_state, active, other)
+    if step["skill"] in ("knap", "knap_axe"):
+        return _knap(self_state, active, other, "Sharp flake" if step["skill"] == "knap" else "Hand axe")
     if step["skill"] == "fit_pickaxe":
         if step.get("target") != self_state.get("ref"):
             return [], "fit_pickaxe targets yourself (0) and uses your own carried parts"
