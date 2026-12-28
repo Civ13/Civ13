@@ -435,3 +435,40 @@
   border-radius: 50%;
   background: radial-gradient(circle, rgba(250, 226, 170, 0.9) 0%, rgba(226, 160, 84, 0.55) 45%, transparent 72%);
 }
+
+// Who attacks, blocks or aims at whom; see arrows.tsx.
+.mtg-arrows {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 15;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mtg-arrow { --mtg-arrow: #e2be6e; }
+.mtg-arrow-attack { --mtg-arrow: #ec8a70; }
+.mtg-arrow-block { --mtg-arrow: #85b9ee; }
+
+.mtg-arrow path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mtg-arrow .mtg-arrow-edge {
+  stroke: rgba(12, 10, 8, 0.7);
+  stroke-width: 7;
+}
+
+.mtg-arrow .mtg-arrow-line {
+  stroke: var(--mtg-arrow);
+  stroke-width: 3.5;
+}
+
+.mtg-arrow .mtg-arrow-head {
+  fill: var(--mtg-arrow);
+  stroke: rgba(12, 10, 8, 0.7);
+  stroke-width: 1.5;
+}

@@ -77,6 +77,8 @@ export type PlayerView = {
   autoPass?: Flag;
   /** The Scryfall id of the back of their cards, see backImage. */
   back?: string | null;
+  /** Whether they pass until something happens. Only a player's own is told. */
+  passing?: Flag;
   manaPool?: ManaPoolView;
   counts?: ZoneCountsView;
   hand?: CardView[];
@@ -154,7 +156,7 @@ export type GameView = {
   command?: CardView[];
   stack?: StackItemView[];
   combat?: CombatView;
-  legalActions?: { canPass?: Flag; plays?: LegalPlayAction[]; abilities?: LegalAbilityAction[] };
+  legalActions?: { canPass?: Flag; canPassUntil?: Flag; plays?: LegalPlayAction[]; abilities?: LegalAbilityAction[] };
   prompt?: PromptView | null;
   recentLog?: string[];
   recentEvents?: RecentEvent[];
@@ -279,6 +281,8 @@ export type GameMove =
   | { type: 'declare_attackers'; attackerIds: number[]; targets: Record<string, string> }
   | { type: 'declare_blockers'; blocks: Record<string, number[]> }
   | { type: 'pass' }
+  | { type: 'pass_until' }
+  | { type: 'stop_passing' }
   | { type: 'cancel' }
   | { type: 'set_auto_pass'; autoPass: boolean }
   | { type: 'concede' };
