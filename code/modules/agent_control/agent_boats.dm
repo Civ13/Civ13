@@ -19,6 +19,7 @@
 #define AGENT_ROUTE_MARGIN 24 // tiles the search may stray outside the start-goal box
 #define AGENT_ROUTE_NODES 40000 // tiles a search may settle
 #define AGENT_ROUTE_EMBARK 40 // extra cost of putting out onto deep water, so one crossing beats several
+#define AGENT_ROUTE_FIRE 12 // extra cost of a burning campfire's tile, so a walk goes round it where it can
 #define AGENT_BOAT_SEARCH 12 // tiles around the launch point searched for a boat
 #define AGENT_RAFT_LOGS 10
 #define AGENT_SHUN_RANGE 4 // tiles a route keeps from each creature it goes round: a beast of prey goes for whoever comes within 3
@@ -121,8 +122,16 @@
 		var/obj/structure/simple_door/D = AM
 		if (istype(D) && (!walker || D.door_route_passable(walker)))
 			continue
+		var/obj/structure/vehicleparts/frame/deck = AM
+		if (istype(deck) && kind != AGENT_ROUTE_DEEP && deck.open_deck()) // a cart's bed or a lorry's floor: one steps up onto it
+			continue
 		return AGENT_ROUTE_BLOCKED
 	return kind
+
+/// Returns TRUE when a campfire burns on T and singes whoever walks over it (/obj/structure/oven/fireplace/Crossed()).
+/proc/agent_route_burns(turf/T)
+	var/obj/structure/oven/fireplace/fire = locate() in T
+	return fire && fire.on ? TRUE : FALSE
 
 // Open deep water a human cannot walk into (it is fine on a raft or boat).
 /// Returns TRUE when T is deep water that is not covered.
@@ -155,6 +164,7 @@
 	var/y1 = max(1, min(start.y, goal.y) - AGENT_ROUTE_MARGIN)
 	var/y2 = min(world.maxy, max(start.y, goal.y) + AGENT_ROUTE_MARGIN)
 	var/list/kinds = list()
+	var/list/burning = list()
 	var/list/best = list()
 	var/list/parent = list()
 	kinds[start] = agent_route_kind(start)
@@ -183,11 +193,15 @@
 				if (isnull(kind))
 					kind = avoid && (N in avoid) ? AGENT_ROUTE_BLOCKED : agent_route_kind(N, walker)
 					kinds[N] = kind
+					if (kind == AGENT_ROUTE_DRY && agent_route_burns(N))
+						burning[N] = TRUE
 				if (kind == AGENT_ROUTE_BLOCKED || (kind == AGENT_ROUTE_DEEP && !water))
 					continue
 				var/cost = cost_now + (kind == AGENT_ROUTE_SHALLOW ? 2 : 1)
 				if (kind == AGENT_ROUTE_DEEP && kind_here != AGENT_ROUTE_DEEP)
 					cost += AGENT_ROUTE_EMBARK
+				if (burning[N])
+					cost += AGENT_ROUTE_FIRE
 				var/known = best[N]
 				if (!isnull(known) && known <= cost)
 					continue

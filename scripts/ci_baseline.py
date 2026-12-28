@@ -2729,6 +2729,7 @@ SUITES = {
             'tests/agent_control/test_progress.py',
             'tests/agent_control/test_prosperity.py',
             'tests/agent_control/test_homestead.py',
+            'tests/agent_control/test_lorry.py',
             'tests/agent_control/test_maker.py',
             'tests/agent_control/test_gear.py',
             'tests/agent_control/test_care.py',
@@ -2740,7 +2741,8 @@ SUITES = {
             'tools/agent-control/benchmarks/test_gateway_benchmark.py'),
         'paths': ('tests/agent_control/', 'tools/agent-control/', 'code/modules/agent_control/',
             'tools/discord_activity/', 'tests/discord_activity/'), 'shared_paths': (
-            'code/_helpers/admin.dm', 'code/world.dm', '.gitignore')},
+            'code/_helpers/admin.dm', 'code/world.dm', '.gitignore',
+            'UI/crafting-atlas.json', 'config/craft_needs.json')},
     # Map and sprite review git/summary logic on a temporary repository; the
     # byond-devtools parts skip here and run in the map-review workflow.
     'map_review': {'files': ('tests/map_review/test_map_review.py',),
