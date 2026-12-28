@@ -73,7 +73,7 @@ def leaves(work, way, runs):
 
 @job("clay")
 def clay(work, way, runs):
-    step = _trip(work, way, also=(ways.SHOVEL,))
+    step = _trip(work, way)
     return goods.clay(work.sit, goods.count(work.me, goods.CLAY) + runs) if step == DONE else step
 
 

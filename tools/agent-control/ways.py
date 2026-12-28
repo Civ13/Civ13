@@ -40,6 +40,7 @@ TOOLS = {"hatchet": HATCHET, "knife": KNIFE, "hammer": "/obj/item/weapon/hammer"
          "crowbar": "/obj/item/weapon/crowbar", "welder": "/obj/item/weapon/weldingtool"}
 FLINT_AXE, WOOD_SPADE, SIEVE = HATCHET + "/tribal/flint", "/obj/item/weapon/material/shovel/spade/wood", "/obj/item/weapon/resource_sieve"
 HANDLE, SPEAR = "/obj/item/weapon/material/handle", "/obj/item/weapon/material/spear"
+BUCKET, PENCIL, CABLE = "/obj/item/weapon/reagent_containers/glass/bucket", "/obj/item/weapon/pen/pencil", "/obj/item/stack/cable_coil"
 PLOUGH = "/obj/item/weapon/plough"
 HEAD = "/obj/item/weapon/material/part/"
 # Clay ware: an unfired piece and the same piece fired.
@@ -52,6 +53,7 @@ FACED_ANVIL, STEEL_ANVIL = "/obj/structure/anvil/steel_faced", "/obj/structure/a
 KILN, BLOOMERY = "/obj/structure/furnace/kiln", "/obj/structure/furnace"
 CLAMP, CARBURIZING_POT, CEMENTATION = "/obj/structure/charcoal_clamp", "/obj/structure/carburizing_pot", "/obj/structure/steel_works/cementation"
 TOOLSMITH, MILL = "/obj/structure/component_workbench/toolsmith", "/obj/structure/mill"
+FURNACE, STEAM_ENGINE, LAMP = "/obj/structure/heatsource", "/obj/structure/engine/external/steam", "/obj/structure/lamp/lamp_small"
 
 # Any of these will do.
 GROUPS = {
@@ -67,7 +69,7 @@ GROUPS = {
 }
 LASHED = {"stone", "sandstone", "bone"}  # heads of these are tied to their handle
 # Another kind of thing lies under the same path: split wood under logs, every furnace under the bloomery.
-EXACT = {LOG, BLOOMERY, IRON_ANVIL}
+EXACT = {LOG, BLOOMERY, IRON_ANVIL, FURNACE}
 # Stacks that do not go by the name of their material.
 STACKS = {PLANK: STACK + "woodplank", "/material/barbedwire": STACK + "barbwire"}
 # Which anvil works which metal: stone does for the soft ones, lead and steel want a steel face.
@@ -168,7 +170,7 @@ def _gathered():
         Way(LOG, how="wood", tools=(HATCHET,), work=1.0),
         Way(PLANK, ((LOG, 1),), 2, tools=(HATCHET,), how="planks", work=0.4),
         Way(LEAF, how="leaves", work=1.5),
-        Way(CLAY, how="clay", work=3.0),
+        Way(CLAY, how="clay", tools=(SHOVEL, BUCKET), work=3.0),
         Way(STONE, how="quarry", tools=(PICKAXE,), work=0.3),
         Way(STONE, how="sift", recipe="Stone", work=6.0),
         Way(SAND, how="sift", recipe="Sand", work=6.0),

@@ -1,0 +1,191 @@
+"""The working machines that the chapters of steam power and electricity are finished with, shown as a player shows them.
+
+Such a chapter wants more than study: somebody has to watch the machine work for a minute and write down what they see,
+with the chapter's book in one hand and a pencil in the other (code/modules/research_tree/demonstrations.dm). Whoever
+carries the half written book may build a crude steam engine or electric lamp for it. A crude one breaks now and then,
+and then another is built.
+
+  ready()  gets what the machine takes while the book still lies on the bench
+  show()   builds it, sets it going and writes the demonstration down, with the book in her hands
+
+The machines stand in her workshop: an iron furnace, the steam engine beside it, and the lamp next to that, on the east
+or west side of the engine so that one cable under each joins them. Plain steps for maker.py's Works.
+"""
+import math
+
+import maker
+import scripts
+import ways
+from maker import DONE, LATER, Hands, click, flag
+from ways import fits
+
+VERB = "Record a Demonstration"
+WATCH = 100  # seconds one demonstration may take, with the walk to it
+LOW, HOT = 120, 300  # seconds of fuel below which she feeds the furnace, and what she fills it up to
+LOG_BURNS = 60  # seconds one log keeps the furnace hot
+STEEL_FOR = 15  # steel in a steam engine
+CLEAR = 2  # tiles she keeps from an engine that may burst
+WIRES = 3  # lengths of cable: one under the engine, one under the lamp, and one to spare
+
+
+def _logs(work):
+    """Logs the furnace still wants, as far as she can see it."""
+    found = work.standing(ways.FURNACE)
+    fuel = ((work.row_at(found[1], ways.FURNACE) if found else None) or {}).get("fuel") or 0
+    return 0 if fuel >= LOW else math.ceil((HOT - fuel) / LOG_BURNS)
+
+
+def _steam_needs(work):
+    engine = [] if work.standing(ways.STEAM_ENGINE) else [(ways.STEEL, STEEL_FOR)]
+    return [(ways.FURNACE, 1), (ways.PENCIL, 1)] + engine + [(ways.LOG, _logs(work))]
+
+
+def _lamp_needs(work):
+    lamp = [] if work.standing(ways.LAMP) else [(ways.GLASS, 2)]
+    return [(ways.FURNACE, 1), (ways.STEAM_ENGINE, 1), (ways.PENCIL, 1), (ways.TOOLS["wrench"], 1), (ways.CABLE, WIRES)] + lamp + [(ways.LOG, _logs(work))]
+
+
+def _built(work, key):
+    """(the machine's row, None) once she stands where she can work it, or (None, the step that builds it or leads there)."""
+    if not work.standing(key):
+        return None, work.get(key, 1, 1)
+    return work.at_station(key)
+
+
+def _heat(work):
+    """The furnace burns, with fuel for the whole demonstration: DONE then."""
+    if not (found := work.standing(ways.FURNACE)):
+        return work.get(ways.FURNACE, 1, 1)
+    logs = _logs(work)
+    row = work.row_at(found[1], ways.FURNACE)
+    if row and flag(row, "lit") and not logs:
+        return DONE
+    if logs and (step := work.get(ways.LOG, logs, 1)) != DONE:
+        return step
+    row, step = work.at_station(ways.FURNACE, [(ways.LOG, logs)] if logs else [])
+    if not row:
+        return step
+    hands = work.open_draft(Hands(work))
+    if logs:
+        if not work.grip(hands, ways.LOG, logs, exactly=True):
+            return work.work(hands, "take logs")
+        hands.use_up(click(row["ref"]))
+    if not flag(row, "lit"):
+        hands.empty().do(click(row["ref"]))
+    return work.work(hands, "fire the furnace")
+
+
+def _start(work):
+    """The steam engine runs: DONE then."""
+    row, step = _built(work, ways.STEAM_ENGINE)
+    if not row:
+        return step
+    if flag(row, "lit"):
+        return DONE
+    return work.work(work.open_draft(Hands(work)).empty().do(click(row["ref"])), "start the steam engine")
+
+
+def _side(work, place):
+    """The way to a tile from which a cable laid under a machine runs east and west: DONE when she stands on one."""
+    x, y = place[:2]
+    sides = [(x + dx, y + dy) for dx in (1, -1) for dy in (0, 1, -1)]
+    if work.here[:2] in sides and work.reaches(work.here, place):
+        return DONE
+    lane = set(work.lanes())
+    free = [tile for tile in sides if work.is_open(*tile) and work.reaches(tile, place)]
+    return work.travel(*min(free, key=lambda tile: (tile not in lane, work._steps_to(tile)))) if free else None
+
+
+def _wire(work, key):
+    """A machine is bolted down and has its cable: DONE then."""
+    row, step = _built(work, key)
+    if not row:
+        return step
+    if flag(row, "wired"):
+        return DONE
+    if (step := _side(work, work.place(row))) != DONE:
+        return step
+    hands = work.open_draft(Hands(work))
+    tool = ways.CABLE if flag(row, "fastened") else ways.TOOLS["wrench"]
+    if not work.at_hand(tool) and (step := work.load([(tool, 1)])) != DONE:
+        return step
+    if not work.grip(hands, tool):
+        return None
+    return work.work(hands.do(click(row["ref"])), f"lay a cable to the {row.get('name')}" if tool == ways.CABLE else f"bolt down the {row.get('name')}", patience=40)
+
+
+def _steam(work):
+    """A steam engine that runs beside its lit furnace."""
+    if not work.standing(ways.STEAM_ENGINE) and (step := work.get(ways.STEAM_ENGINE, 1, 1)) != DONE:
+        return step
+    if (step := _heat(work)) != DONE:
+        return step
+    return _start(work)
+
+
+def _lamp(work):
+    """A lamp that burns on the current of the steam engine."""
+    for key in (ways.STEAM_ENGINE, ways.LAMP):
+        if (step := _wire(work, key)) != DONE:
+            return step
+    if (step := _steam(work)) != DONE:
+        return step
+    found = work.standing(ways.LAMP)
+    row = work.row_at(found[1], ways.LAMP) if found else None
+    if not row:
+        return work.walk(found[1], CLEAR) if found else None
+    return DONE if flag(row, "lit") else LATER
+
+
+# Chapter -> (what it takes, the steps that set the machine going, the machine she watches).
+SHOWS = {
+    "steam_power": (_steam_needs, _steam, ways.STEAM_ENGINE),
+    "electricity": (_lamp_needs, _lamp, ways.LAMP),
+}
+# What a demonstration takes that other chapters make, to know whether she could give it at all.
+TAKES = {
+    "steam_power": (ways.STEEL, ways.FURNACE, ways.PENCIL),
+    "electricity": (ways.STEAM_ENGINE, ways.FURNACE, ways.PENCIL, ways.TOOLS["wrench"], ways.CABLE, ways.GLASS),
+}
+
+
+def ready(work, subject):
+    """The next step towards all a demonstration takes: DONE when it is there and the book can be taken up."""
+    return work.get_all(SHOWS[subject][0](work)) if subject in SHOWS else None
+
+
+def show(work, subject, memo):
+    """The next step of a demonstration with the book in her hands: DONE once it was tried, None when it cannot be."""
+    if memo.get("written"):  # last turn; whether it worked is what the bench says
+        return DONE
+    work.learning = subject
+    _, going, machine = SHOWS[subject]
+    if (step := going(work)) != DONE:
+        return step
+    place = work.standing(machine)[1]
+    if (step := _stand_off(work, place)) not in (DONE, None):
+        return step
+    hands = work.open_draft(Hands(work))
+    if not _pencil(work, hands):
+        return work.load([(ways.PENCIL, 1)]) if work.stock(ways.PENCIL) and not work.at_shop else None
+    memo["written"] = True
+    return work.work(hands.do({"do": "verb", "name": VERB}), f"write down how the {maker.short(machine)} works", patience=WATCH)
+
+
+def _stand_off(work, place):
+    """A tile from which she sees the machine well and is not scalded when it bursts."""
+    off = scripts.away(work.here, place)
+    if CLEAR <= off <= CLEAR + 1:
+        return DONE
+    tiles = [(place[0] + dx, place[1] + dy) for dx in range(-CLEAR, CLEAR + 1) for dy in range(-CLEAR, CLEAR + 1) if max(abs(dx), abs(dy)) == CLEAR]
+    lane = set(work.lanes())
+    free = [tile for tile in tiles if work.is_open(*tile)]
+    return work.travel(*min(free, key=lambda tile: (tile not in lane, work._steps_to(tile)))) if free else DONE
+
+
+def _pencil(work, hands):
+    """The pencil in the working hand and the book in the other. False when there is no pencil here."""
+    is_book = lambda row: isinstance(row, dict) and str(row.get("type", "")).startswith(maker.BOOK)  # noqa: E731
+    if isinstance(hands.active, dict) and fits(hands.active.get("type"), ways.PENCIL) and is_book(hands.other):
+        return True
+    return work.grip(hands, ways.PENCIL)

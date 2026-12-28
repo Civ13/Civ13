@@ -53,7 +53,10 @@ BATCH = {ways.LOG: 12, ways.STONE: 30, ways.CLAY: 6, ways.ORE + "iron": 40, ways
 KIT = (goods.BY_KEY["axe"].words, goods.BY_KEY["mug"].words, goods.BY_KEY["bucket"].words, ("book",), ("bandage",), ("sharpened flint",))
 METALS = ("copper", "bronze", "iron", "steel")  # what a tool is made of, best last
 SMOKY = (ways.CAMPFIRE, ways.CLAMP)  # seldom used, so they leave the places round the shop to others
-STATIONS = (ways.CAMPFIRE, "kiln", "anvil", ways.BLOOMERY, ways.CLAMP, ways.CARBURIZING_POT, ways.CEMENTATION, ways.TOOLSMITH, ways.MILL)
+STATIONS = (ways.CAMPFIRE, "kiln", "anvil", ways.BLOOMERY, ways.CLAMP, ways.CARBURIZING_POT, ways.CEMENTATION, ways.TOOLSMITH, ways.MILL,
+            ways.FURNACE, ways.STEAM_ENGINE, ways.LAMP)
+# What works only with another station at its side. A lamp goes to the east or west of its engine, where one cable under each joins them.
+PARTNERS = {ways.TOOLSMITH: ("iron anvil", "anvil"), "iron anvil": (ways.TOOLSMITH,), ways.STEAM_ENGINE: (ways.FURNACE,), ways.LAMP: (ways.STEAM_ENGINE,)}
 
 
 def much(row):
@@ -725,12 +728,25 @@ class Works:
         taken = set()
         for name, site in (self.sit.box.get("prosperity") or {}).get("buildings", {}).items():
             taken |= {(x + sx, y + sy) for x, y in blueprints.footprint(dict(site, name=name)) for sx in (-1, 0, 1) for sy in (-1, 0, 1)}
-        # A toolsmith's bench works with an anvil at its side.
-        partner = (self.standing("iron anvil") or self.standing("anvil")) if kind == ways.TOOLSMITH else self.standing(ways.TOOLSMITH) if fits(kind, "iron anvil") else None
+        partner = self._partner(kind)
+        lane = set(self.lanes())
+
+        def free(tile):
+            height = yard.get(tile)
+            return height is not None and abs(height - level) <= SLOPE and tile not in taken
+
+        def ends(tile):  # the free places east and west of it
+            return [(tile[0] + side, tile[1]) for side in (1, -1) if (tile[0] + side, tile[1]) not in lane and free((tile[0] + side, tile[1]))]
+
+        def round_it(tile):
+            return [(tile[0] + sx, tile[1] + sy) for sx in (-1, 0, 1) for sy in (-1, 0, 1) if (sx or sy) and (tile[0] + sx, tile[1] + sy) not in lane]
 
         def fine(tile):
-            height = yard.get(tile)
-            return height is not None and abs(height - level) <= SLOPE and tile not in taken and (not partner or scripts.away((*tile, z), partner[1]) == 1)
+            if not free(tile) or partner and scripts.away((*tile, z), partner) != 1:
+                return False
+            if kind == ways.FURNACE:  # it wants room for an engine, and for a lamp next to that
+                return any(free(engine) and [end for end in ends(engine) if end != tile] for engine in round_it(tile))
+            return not (kind == ways.LAMP and tile[1] != partner[1] or kind == ways.STEAM_ENGINE and not ends(tile))
 
         sketch = self.learning and not any(fits(kind, used) for used in STATIONS)  # made only to learn from: the bench looks at what stands near it
         for aisle in () if sketch else AISLES:
@@ -744,12 +760,16 @@ class Works:
                     if fine(tile) and not (step < 2 and kind in SMOKY):
                         return tile, None
         # No room by the lanes: any place near the shop where it blocks no way.
-        lane = set(self.lanes())
         bench = (self.sit.box.get("study") or {}).get("bench") or self.shop
         spots = [tile for tile in yard if fine(tile) and tile not in lane and 1 < scripts.away((*tile, z), self.shop) and self._clears(yard, tile)
                  and (not sketch or scripts.away((*tile, z), tuple(bench)) <= SKETCHED)]
         far = -1 if sketch else 1  # the places nearest the shop are kept for what is used
         return min(spots, default=None, key=lambda tile: (far * scripts.away((*tile, z), self.shop), tile)), None
+
+    def _partner(self, kind):
+        """The place of the station that a new one has to stand beside, or None."""
+        found = next((found for key, others in PARTNERS.items() if fits(kind, key) for other in others if (found := self.standing(other))), None)
+        return found[1] if found else None
 
     def _clears(self, yard, tile):
         """True when the free ground round a tile stays in one piece once something stands on it."""
@@ -854,7 +874,10 @@ class Works:
         if not found:
             return None, None
         kind, place = found
-        if not self.shop or not self.reaches(self.shop, place):
+        if self.shop and self.reaches(self.shop, place):  # worked from the shop, where everything lies
+            if not self.at_shop and not all(self.at_hand(need, count) for need, count in needs):
+                return None, self.walk(self.shop)
+        else:
             there = self.reaches(self.here, place)
             lacking = [(need, count) for need, count in needs if self.on_her(need) + sum(much(row) for row in self.lying(need, place)) < count
                        and not (there and self.at_hand(need, count))]

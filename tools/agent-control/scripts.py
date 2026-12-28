@@ -156,6 +156,20 @@ def raw_flints(me):
     return sum(1 for item in rows if isinstance(item, dict) and is_raw_flint(item.get("name")))
 
 
+def _spare_hand(sit):
+    """Raw flint and something else fill both hands: the flint goes into a pocket or the bag, else the other thing is laid down by the rock."""
+    worn = prerequisites.fields(sit.me, "worn_slots")
+    bag = worn.get("back")
+    pocket = isinstance(worn.get("uniform"), dict) and not all(isinstance(worn.get(slot), dict) for slot in ("l_store", "r_store"))
+    if pocket or isinstance(bag, dict) and (bag.get("room") or 0) >= 1:
+        return [{"do": "equip", "material": "flint"}]
+    rock = _rock(sit)
+    if rock and _distance(rock) > 1:
+        return [{"do": "go", "target": rock["ref"]}]
+    active = sit.me.get(f"{sit.me.get('active_hand')}_hand")
+    return ([{"do": "swap_hand"}] if is_raw_flint(active.get("name")) else []) + [{"do": "drop"}]
+
+
 def knap(sit):
     """A sharp flake without the Stone Arms chapter: strike one raw flint with another."""
     raw = raw_flints(sit.me)
@@ -163,7 +177,7 @@ def knap(sit):
         return [{"do": "knap", "target": 0}]
     held = [sit.me.get(hand) for hand in ("left_hand", "right_hand")]
     if raw and all(isinstance(item, dict) for item in held) and any(is_raw_flint(item.get("name")) for item in held):
-        return [{"do": "equip", "material": "flint"}]  # the search needs a hand, and would drop the flint for it
+        return _spare_hand(sit)  # the search needs a hand, and would drop the flint for it
     loose = sit.nearest(lambda row: row.get("item") and is_raw_flint(row.get("name")) and _distance(row) <= 4)
     return [{"do": "pick_up", "target": loose["ref"]}] if loose else raw_flint(sit)
 

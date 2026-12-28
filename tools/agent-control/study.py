@@ -9,7 +9,7 @@ the tree the way any player does, at a research bench with a blank book on it:
   inspections   each kind of thing of the subject within 4 tiles of the bench is sketched into the book
 
 The finished chapter is learned at once, and opens the next subjects. A chapter that opens a new era (a capstone) also
-wants a finished piece laid on the bench, or a pile of materials. The game says what is open and how far the chapter is
+wants a finished piece laid on the bench, or a pile of materials and a machine seen at work (engines.py). The game says what is open and how far the chapter is
 ("research" and the bench screen's "study" in the observation, code/modules/research_tree/agent_study.dm); this module
 only picks the next ordinary player step. Which chapter to write is prosperity.py's choice, and maker.py makes the things.
 
@@ -19,6 +19,7 @@ is the character's memory file.
 import math
 import time
 
+import engines
 import goods
 import maker
 import prerequisites
@@ -32,6 +33,7 @@ BOOK = "/obj/item/weapon/book"
 BENCH_RANGE = 150  # tiles she walks back to her bench; farther away she builds another
 BENCH_HOME = 20  # tiles from home within which the bench, and the book on it, count as looked after
 PROOF_LIMIT = 7  # things made for one subject before it is set aside (five prototypes count)
+SHOWN_LIMIT = 12  # times she shows a machine at work for one chapter: a crude one breaks in two of five
 MAX_LOST = 3  # walks to a bench that is not there any more
 MAX_COST = 20.0  # a thing that takes more work than this, in logs, is not worth making to learn from
 ROAD_COST = 400.0  # but for a chapter on the road to the later eras
@@ -47,11 +49,13 @@ UNWANTED = ("floor", "wall", "door", "road", "bridge", "stairs", "grave", "gallo
 ROAD = ("basic_tools", "stone_arms", "pottery_storage", "primitive_construction", "bronze_working", "resource_processing", "iron_smithing", "iron_tools",
         "watermills", "papermaking", "early_cells", "carts", "gunpowder", "cannon", "blast_furnaces", "wagons_ships", "steelmaking", "field_artillery",
         "machined_tools", "steam_power", "combustion", "galvanic_cells", "electricity", "automobiles", "mechanized_war")
-# What a chapter that opens an era asks for besides its points, made by other chapters: a finished piece first, then materials.
+# What a chapter that opens an era asks for besides its points, made by other chapters: a finished piece, or materials and
+# what the machine is built of that she must show at work.
 CAPSTONES = {
     "bronze_working": (ways.WARE + "/axehead",),
     "watermills": (ways.FLOUR,),
     "gunpowder": (ways.POUCH,),
+    "steam_power": (ways.ORE + "coal", ways.IRON, ways.COPPER) + engines.TAKES["steam_power"],
 }
 ERAS = tuple(CAPSTONES) + ("gunpowder", "printing_currency", "steam_power", "electricity", "powered_flight", "mechanized_war", "aviation_rocketry")
 
@@ -224,9 +228,11 @@ def _book(sit):
 
 def _bench_work(row):
     """What the bench alone can still teach of a chapter: its button, or ""."""
+    if _written(row):
+        return ""
     if row.get("findings"):
         return "log_findings"
-    if row.get("trials_left") and not _written(row):
+    if row.get("trials_left"):
         return "run_experiment"
     return "inspect_structure" if row.get("inspect") else ""
 
@@ -262,7 +268,9 @@ def _made(sit, way):
 
 
 def _asked(sit, state, row):
-    """The next step towards what a chapter asks for besides its points, or None when she cannot do it."""
+    """The next step towards what a chapter asks for besides its points, or None when she cannot do it.
+
+    DONE when only a machine at work is wanted and everything for it is there: then she needs the book."""
     if kind := row.get("needs_prototype"):
         if maker.works(sit).have(ways.key_of(kind)) < 1 and state.get("told") != row["subject"] and (say := _announce(sit, row["subject"])):
             state["told"] = row["subject"]
@@ -274,7 +282,11 @@ def _asked(sit, state, row):
         if step not in (None, LATER):
             return step
         waiting = waiting or step
-    return waiting
+    if waiting or not row.get("demonstration"):
+        return waiting
+    if state.setdefault("shown", {}).get(row["subject"], 0) >= SHOWN_LIMIT:
+        return None
+    return engines.ready(maker.works(sit), row["subject"])
 
 
 def _hand_in(sit, state, key, count=1):
@@ -357,7 +369,11 @@ def study(sit, subject=""):
             state.pop("idle")
             return _pause(state)
         return _press(screen, work)
-    state["proof"] = {"way": proof.id, "subject": begun, "had": _made(sit, proof)}
+    if _written(row):
+        state["proof"] = {"show": {}, "subject": begun}
+        state["shown"][begun] = state["shown"].get(begun, 0) + 1
+    else:
+        state["proof"] = {"way": proof.id, "subject": begun, "had": _made(sit, proof)}
     return goods.free_hand(sit.me) + _press(screen, "take_book")
 
 
@@ -371,7 +387,11 @@ def _announce(sit, subject):
 def _with_book(sit, state, book):
     """The draft is in her hands: make the thing at the shop beside the bench, lay it down there, and put the book back."""
     proof, works = state.get("proof"), maker.works(sit)
-    way = works.ways.by_id.get(proof["way"]) if proof and not finished(sit) else None
+    if proof and "show" in proof and not proof.get("over") and not finished(sit):
+        if (step := engines.show(works, proof["subject"], proof["show"])) not in (DONE, None):
+            return [{"do": "wait", "ticks": 10}] if step == LATER else step
+        proof["over"] = True
+    way = works.ways.by_id.get(proof["way"]) if proof and proof.get("way") and not finished(sit) else None
     if way and not proof.get("over"):
         works.learning = proof["subject"]
         if _made(sit, way) <= proof["had"]:

@@ -593,9 +593,11 @@ class Routines:
         """The standing order's next step (or the active project's), as (name, plan) or (name, None)."""
         order = self.order
         if not order:
-            rung = scripts.ladder(sit) if self.implicit else ""
+            rung = scripts.ladder(sit) if self.implicit and self.resting.get("rung", 0) <= time.monotonic() else ""
             if not self.implicit:
                 return "", None
+            if rung and self.fruitless >= STUCK_LIMIT:  # it cannot be had here and now: get on with the rest of her life
+                self.resting["rung"], self.fruitless, rung = time.monotonic() + NEED_REST, 0, ""
             if sit.box.get("leather"):
                 order = {"do": "leather_next", "make": sit.box["leather"]}
             elif sit.box.get("project") and not progress.walls_beyond(sit):

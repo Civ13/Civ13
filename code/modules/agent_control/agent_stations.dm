@@ -66,6 +66,10 @@
 		row["fuel"] = round(fueltank.reagents ? fueltank.reagents.total_volume : 0)
 	return row
 
+// The iron furnace that heats a steam engine or a boiler. Its fuel is counted in seconds.
+/obj/structure/heatsource/agent_work_row()
+	return list("lit" = on ? 1 : 0, "fuel" = round(max(0, fuel)), "fastened" = anchored ? 1 : 0)
+
 /obj/structure/lamp/agent_work_row()
 	var/list/row = list("lit" = on ? 1 : 0, "fastened" = anchored ? 1 : 0, "wired" = powersource ? 1 : 0)
 	if (lamp_broken || !lamp_inside)
