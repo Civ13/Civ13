@@ -240,6 +240,7 @@ var/global/list/station_dishes = null
 	desc = "A twist of bread with a dark, glossy crust from its dip in lye water."
 	icon = 'icons/obj/food/lye_food.dmi'
 	icon_state = "pretzel"
+	rotten_icon_state = "pretzel" // Goes stale without rotting.
 	filling_color = "#7A3E14"
 	nutriment_desc = list("pretzel" = 3)
 	decay = 35*600
