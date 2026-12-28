@@ -1770,6 +1770,7 @@ Up to 40 work in a region at once, each within 60 tiles of their bed (`AWAY_MAX_
 They take stairs and ladders, so stockpiles, meals and beds may be in a loft or cellar; farming,
 vehicles and new building sites are on the ground, and sites within 28 tiles of the bed (`AWAY_SITE_REACH`).
 Their jobs are hauling, farming marked fields and felling marked woodlots (`faction_away_jobs.dm`),
+feeding hungry tame cats from the stockpiles (`faction_away_pets.dm`),
 building from pegs shared with the faction (`faction_away_building.dm`), in the order of
 its plans (`faction-plans.md`), giving orders with no site a place
 (`faction_away_sites.dm`), and building vehicles at an automobile workshop

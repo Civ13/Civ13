@@ -2470,7 +2470,7 @@ SUITES = {
     # Faction work details (the native probe is tests/faction_work_details/probe.dm).
     'faction_work_details': {'files': ('tests/faction_work_details/test_source.py',),
         'paths': ('tests/faction_work_details/', 'code/game/mob/groups/faction_work_details.dm',
-            'code/modules/agent_control/faction_away_jobs.dm'), 'shared_paths': (
+            'code/modules/agent_control/faction_away_jobs.dm', 'code/modules/agent_control/faction_away_pets.dm'), 'shared_paths': (
             'code/modules/agent_control/faction_away_work.dm', 'code/game/mob/groups/faction_stockpiles.dm',
             'code/game/mob/groups/faction_recruitment.dm', 'code/game/mob/groups/factions.dm')},
     # Away workers who build from pegs (the native probes are in the same folder).
