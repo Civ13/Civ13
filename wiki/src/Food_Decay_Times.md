@@ -849,6 +849,20 @@ You can obtain this if you roast on campfire, wood stove, stove, metal grill or 
 </td>
 <td>18</td>
 </tr>
+<tr>
+<td><img src="images/food/hominy.png"></td>
+<td><b>Hominy</b> <small>(contains 2 nutriment) - <i>food (satisfaction +4)</i></small><br>
+• soak corn in <a href="guides/Guide_to_Cooking.md#food-made-with-lye">lye and water</a>
+</td>
+<td>12</td>
+</tr>
+<tr>
+<td><img src="images/food/cured_olives.png"></td>
+<td><b>Cured olives</b> <small>(contains 1 nutriment) - <i>food (satisfaction +5)</i></small><br>
+• soak olives in <a href="guides/Guide_to_Cooking.md#food-made-with-lye">lye and water</a>
+</td>
+<td>180</td>
+</tr>
 </table>
 </details>
 <br>
@@ -1095,6 +1109,20 @@ You can obtain this if you roast on campfire, wood stove, stove, metal grill or 
 *<i>you cannot bake a cracker, but it's present on some maps</i>
 </td>
 <td>80</td>
+</tr>
+<tr>
+<td><img src="images/food/rawpretzel.png"></td>
+<td><b>Raw pretzel</b> <small>(contains 1 nutriment) - <i>food (satisfaction -2)</i></small><br>
+• soak a dough slice in <a href="guides/Guide_to_Cooking.md#food-made-with-lye">lye and water</a>, then bake it in an oven or stove
+</td>
+<td>25</td>
+</tr>
+<tr>
+<td><img src="images/food/pretzel.png"></td>
+<td><b>Pretzel</b> <small>(contains 5 nutriment) - <i>food (satisfaction +10)</i></small><br>
+• bake a raw pretzel in an oven or stove
+</td>
+<td>35</td>
 </tr>
 <tr>
 <td><img src="images/food/poppypretzel.png"></td>
@@ -1747,6 +1775,13 @@ product rules.
 <td><img src="images/food/driedfish.png"></td>
 <td><b>Dried fish</b></td>
 <td>180</td>
+<td>-</td>
+<td></td>
+</tr>
+<tr>
+<td><img src="images/food/lutefisk.png"></td>
+<td><b>Lutefisk</b><br>• soak dried fish in <a href="guides/Guide_to_Cooking.md#food-made-with-lye">lye and water</a></td>
+<td>15</td>
 <td>-</td>
 <td></td>
 </tr>

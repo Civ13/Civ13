@@ -52,6 +52,7 @@ var/global/list/station_dishes = null
 			new /datum/station_dish("fryer", /obj/item/weapon/reagent_containers/food/snacks/chicken/drumstick, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/fried_drumstick, TRUE),
 			new /datum/station_dish("fryer", /obj/item/weapon/reagent_containers/food/snacks/chicken/breast, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/chicken_katsu, TRUE),
 			new /datum/station_dish("oven", /obj/item/weapon/reagent_containers/food/snacks/grown/potato, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/baked_potato),
+			new /datum/station_dish("oven", /obj/item/weapon/reagent_containers/food/snacks/rawpretzel, /obj/item/weapon/reagent_containers/food/snacks/cooked_dish/pretzel),
 		)
 	return station_dishes
 

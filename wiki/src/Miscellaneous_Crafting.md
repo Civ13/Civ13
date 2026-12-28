@@ -37,6 +37,7 @@ count. Washing is the one step that also works in open water: see below.
 | Step | Action and cost | Result |
 | --- | --- | --- |
 | Scrape | Use a held sharp tool on a nearby raw hide or pelt. Each piece takes **50 ticks**, normally five seconds, and is consumed only on successful completion. Scraping carries on through the stack, one piece at a time, until it is done or you stop. | **1 prepared hairless hide** |
+| Scrape with lye | Instead of a knife, hold the hides or pelts and use them on an open container of [lye](guides/Guide_to_Crafting.md#lye) and water. Up to **5 pieces** soak at once in five seconds, using **0.5 lye** and **2 water** each. | **1 prepared hairless hide** per piece |
 | Wash | Hold a stack of prepared hides and click a river, lake, sea shallows, flooded trench, open ice hole or puddle beside you. Each piece takes **30 ticks**, normally three seconds, and washing carries on through the stack until it is done or you stop. A puddle loses **5 water** per hide; open water is never used up. Or use an accessible reagent vessel containing at least **5 units of water** with a prepared hide, using either interaction above, for **1 prepared hide** and **5 water** at a time. | **1 wet hide** per piece |
 | Dry | Put a held wet-hide stack on the tanning rack. The whole stack, up to **50 pieces**, takes **300 ticks**, normally 30 seconds. Retrieve it with an empty hand when ready. | The same number of **dry hides** |
 | Tan | Use an accessible reagent vessel containing at least **5 units of tannin** with a dry hide, using either interaction above. This consumes **1 dry hide** and **5 tannin**. | **1 ordinary leather sheet** |
@@ -233,6 +234,13 @@ Each colour is a dye, and the dyes you can use depend on your knowledge.
 | Weaving | undyed, oatmeal, walnut brown, ochre yellow, red ochre, charcoal grey, pale woad blue, moss green |
 | Classical Dress | madder red, weld yellow, woad blue, forest green, lichen purple, oak-gall black, rose madder, saffron orange |
 | Fine Garments | kermes crimson, indigo navy, royal purple, cochineal scarlet, verdigris teal, gold yellow, sky blue, rose pink |
+
+### Bleaching and dyeing with lye
+
+Once you know **Weaving**, clothes made by a tailor can be bleached or dyed whole. Hold the garment and use it on an open container of [lye](guides/Guide_to_Crafting.md#lye) and water, then choose what to do. Each time uses 2 lye and 10 water.
+
+- **Bleach** turns every part white. It works on linen; lye that strong would eat wool and silk.
+- **Pale woad blue, woad blue or indigo navy** dyes every part of linen, wool or silk. Colours already in the cloth show through, so bleach linen first for a clean blue.
 
 ### Choosing pieces
 
