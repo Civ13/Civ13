@@ -155,6 +155,9 @@ class DiscordWatchSource(unittest.TestCase):
     def test_limbs_are_noted_only_while_a_page_is_read(self):
         note = LIMBS.split("/proc/page_note()", 1)[1].split("\n/", 1)[0]
         self.assertLess(note.index("world.time >= agent_control.discord_watched_until"), note.index("LAZYINITLIST(page_moves)"))
+        # Whoever walks or breathes since before the page came is on a round that was sent only once.
+        begin = LIMBS.split("/proc/page_begin()", 1)[1].split("\n/", 1)[0]
+        self.assertRegex(begin, r"gait_loop\(.*\)\n\telse\n\t\tbreath_resend\(\)")
         act = WATCH.split("act_discord_watch(datum/agent_identity/A, list/req)\n", 1)[1]
         self.assertIn("discord_watched()", act)
         # A rig that goes must not be held by a watch, and a page's own viewer counts as someone who sees.

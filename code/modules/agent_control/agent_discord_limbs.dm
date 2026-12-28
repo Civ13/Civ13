@@ -68,6 +68,8 @@
 			page_moves[part] = list(page_serial, world.time, struck[part])
 	if (mode == LIMBS_GAIT && gait && loop_running)
 		gait_loop(gait_phase(), gait_round, arms_busy())
+	else
+		breath_resend()
 
 /datum/discord_watch/civ13
 	var/list/limb_tracks // ref of a movement and its joint -> its number

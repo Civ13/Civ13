@@ -148,7 +148,7 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 		return
 	if (prob(8) && ishuman(loc))
 		var/mob/living/human/smoker = loc
-		if (smoker.wear_mask == src && !smoker.dance_rig)
+		if (smoker.wear_mask == src && (!smoker.dance_rig || smoker.dance_rig.breathing))
 			smoker.limb_act("puff", smoker.limb_free_hand())
 	if (reagents && reagents.total_volume) // check if it has any reagents at all
 		if (ishuman(loc))
