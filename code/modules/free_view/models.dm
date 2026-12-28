@@ -347,7 +347,23 @@ var/global/list/tilt_side_counts = null // lazy: "\ref[icon]" = list(name = how 
 			I.color = A.color
 	else
 		I.color = tilt_lit(tilt_colour(A), light_over(A, get_turf(A)))
-	return list(I, A.appearance, A.dir, TRUE, size[2] / 2 - model[4], list(model[2], model[5] ? tilt_model_turned(A) : tilt_one_front(A) ? 180 - dir2angle(stand_way(A)) - tilt_lean(A) : 0, tilt_model_sides(model[1], model[2])))
+	return list(I, A.appearance, A.dir, TRUE, size[2] / 2 - model[4], list(model[2], model[5] ? tilt_model_turned(A) : tilt_one_front(A) ? model_front(A) : 0, tilt_model_sides(model[1], model[2])))
+
+/// Returns how many degrees anticlockwise from south A faces, which turns its back to the wall beside it.
+/datum/free_view/proc/model_front(atom/A)
+	return 180 - dir2angle(stand_way(A)) - tilt_lean(A)
+
+/// Turns the picture in record pic of A, which has come to another tile, to the way it faces there, if a wall decides that.
+/datum/free_view/proc/model_faces(atom/A, list/pic, list/angles)
+	var/list/model = pic[FREE_PIC_MODEL]
+	if (!model || !tilt_one_front(A))
+		return
+	var/now = model_front(A)
+	if (now == model[2])
+		return
+	model[2] = now
+	var/image/I = pic[FREE_PIC_IMAGE]
+	I.icon_state = "[model[1]]-[tilt_model_side(quarter + angles[1], now, model[3])]"
 
 /// Turns the picture in record pic of A, which has one for every side, through angles, each lasting each.
 /datum/free_view/proc/run_model(atom/A, list/pic, list/angles, each, list/sets)
