@@ -45,12 +45,13 @@ def check_contract(source):
         "\t\tfor (var/atom/movable/AM in view(radius, M))",
         "\t\t\tif (AM == M || !isturf(AM.loc) || AM.invisibility > M.see_invisible || !AM.name)\n\t\t\t\tcontinue",
         'signatures[row["ref"]] = "[json_encode(signature)]@[T.x],[T.y],[T.z]"',
-        "\t\t\tnearby += list(row)",
+        "\n\t\t\tnearby += list(row)\n",
         'if (isnum(since_rev) && since_rev > 0 && since_rev == C.seen_rev && islist(C.seen))',
         '\t\tfor (var/ref in C.seen)\n\t\t\tif (!(ref in signatures))\n\t\t\t\tgone += ref',
         '\t\tout["nearby_removed"] = gone',
         '\tC.seen = signatures',
         '\tout["rev"] = ++C.seen_rev',
+        "\n\t\t\t\tnearby += list(row)\n",  # a brief look, which remembers no signatures
     ]
     for text in required:
         if active.count(text) != 1:
@@ -60,7 +61,8 @@ def check_contract(source):
     signature = active.index(required[4])
     append = active.index(required[5])
     reset = active.index(required[9])
-    if not guard < row < signature < append < reset:
+    brief = active.index(required[11])
+    if not guard < row < brief < signature < append < reset:
         raise ValueError("Visibility filtering must precede encoding and remembered signatures")
     return observe
 

@@ -13,6 +13,7 @@ import blueprints  # noqa: E402
 import goods  # noqa: E402
 import progress  # noqa: E402
 import prosperity  # noqa: E402
+import scripts  # noqa: E402
 import study  # noqa: E402
 
 LEARNED = sorted({thing.chapter for thing in goods.THINGS if thing.chapter} | {"basic_furniture"})
@@ -28,12 +29,12 @@ def settled(items=KIT, study_row=None, near=(), box=None, played=2 * prosperity.
     """Someone who has learned and made all there is in the Stone Age, standing by her fire."""
     state = dict({"known": LEARNED, "opened": ["bronze_working"], "advances": ["bronze_working"], "worn_slots": {"back": BASKET, "shoes": SANDALS}}, **kw)
     if box is None:
-        box = standing_house()
+        box = standing_house("cabin", door={"brackets": True, "bar": True, "lock": "wooden pin lock"})
         door = box["prosperity"]["home"]
         box["prosperity"].update(played=played, chapters=len(LEARNED), did=[thing.key for thing in goods.THINGS],
                                  things={"campfire": door, "travois": door, "cart": door, "raft": [door[0] + 60, door[1], 1]},
-                                 room={"in": "hut", "have": ROOM, "at": played})
-        box.update(study={"bench": door}, made={"roasted meat": 1})
+                                 room={"in": "cabin", "have": ROOM, "at": played})
+        box.update(study={"bench": door}, made={"roasted meat": 1}, places={"clean water": [{"name": "timber-lined well", "x": door[0] + 4, "y": door[1], "z": 1}]})
     return situation(look(me(items=list(items), **state), near, study_row), box)
 
 
@@ -153,7 +154,7 @@ class LookTests(unittest.TestCase):
         sit = self.turn(box, me(), [lay(chisel)])
         self.assertEqual(box["prosperity"]["things"]["chisel"], [50, 50, 1])
         sit = self.turn(box, me(x=70))
-        self.assertEqual(goods.fetch(sit, "chisel"), [{"do": "travel", "x": 50, "y": 50}])
+        self.assertEqual(scripts.back_to(sit, "chisel"), [{"do": "travel", "x": 50, "y": 50}])
         old = dict(SPADE, condition=30)
         self.turn(box, me(right=old))
         box["work"]["dropping"] = "spade"
@@ -247,7 +248,7 @@ class NewEraTests(unittest.TestCase):
         hungry.box["prosperity"]["living"] = [[0, 600.0, 600.0 * 40]]
         cases["Living is only 40"] = hungry
         homeless = settled()
-        homeless.box["prosperity"]["buildings"]["hut"]["share"] = 0.1
+        homeless.box["prosperity"]["buildings"]["cabin"]["share"] = 0.1
         cases["Home is only"] = homeless
         moved = settled()
         moved.box["study"]["bench"] = [400, 50, 1]

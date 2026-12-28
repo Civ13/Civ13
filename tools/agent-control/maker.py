@@ -545,20 +545,23 @@ class Works:
 
     def practise(self, depth=0):
         """The next step towards a thing she has never made: only new work makes a hand much better."""
-        made, prices, bad = self.memo.setdefault("made", []), self.prices(), self.bad()
-        lessons = {way.id: way for way in self.ways.lessons if way.id not in made and way.skill <= self.skill and self.ways.open(way, self.known, self.era, bad)}
-        way = lessons.get(self.memo.get("lesson"))
-        if not way:
-            costs = [(cost, name) for name, way in lessons.items() if (cost := self.ways.cost(way, 1, prices, self.have)) is not None]
-            if not costs:
-                return None
-            way = lessons[min(costs)[1]]
-            self.memo["lesson"] = way.id
-        self.doing = self.doing or f"practise crafting on {short(way.makes)}"
-        step = self.follow(way, 1, depth + 1)
-        if step is None:
+        made, prices = self.memo.setdefault("made", []), self.prices()
+        for _ in range(6):
+            bad = self.bad()
+            lessons = {way.id: way for way in self.ways.lessons if way.id not in made and way.skill <= self.skill and self.ways.open(way, self.known, self.era, bad)}
+            way = lessons.get(self.memo.get("lesson"))
+            if not way:
+                costs = [(cost, name) for name, way in lessons.items() if (cost := self.ways.cost(way, 1, prices, self.have)) is not None]
+                if not costs:
+                    return None
+                way = lessons[min(costs)[1]]
+                self.memo["lesson"] = way.id
+            self.doing = self.doing or f"practise crafting on {short(way.makes)}"
+            step = self.follow(way, 1, depth + 1)
+            if step is not None:
+                return step
             self.spoil(way, "no step")
-        return step
+        return None
 
     def _judge(self):
         """Whether what she set her hand to last turn came of it."""

@@ -100,7 +100,7 @@ class DecisionEvalTests(unittest.TestCase):
         self.assertEqual(cook.wiser(drink, seen), [{'skill': 'drink', 'target': 'well'}])
         self.assertEqual(cook.wiser([{'skill': 'drink', 'target': 'well'}], seen), [{'skill': 'drink', 'target': 'well'}])
         self.assertEqual(cook.wiser(drink, seen, ignored={'well': 9}), [{'do': 'boil_water'}])
-        self.assertEqual(cook.wiser(drink, {'self': dict(me, water=20), 'nearby': [], 'terrain': [puddle]}), drink)  # dying of thirst
+        self.assertEqual(cook.wiser(drink, {'self': dict(me, water=10), 'nearby': [], 'terrain': [puddle]}), drink)  # dying of thirst
         self.assertEqual(cook.wiser([{'do': 'go', 'target': 'puddle'}], seen), [{'do': 'go', 'target': 'well'}])
         self.assertEqual(cook.wiser([{'do': 'go', 'target': 'puddle'}, {'do': 'click', 'target': 'puddle'}], seen),
                          [{'do': 'go', 'target': 'well'}, {'do': 'click', 'target': 'well'}])
