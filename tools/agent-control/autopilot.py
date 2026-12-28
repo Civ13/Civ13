@@ -479,6 +479,12 @@ def summarize(observation, note="", ignored=(), muted=()):
     return "\n".join(lines), refs
 
 
+def all_refs(observation, refs, ignored=()):
+    """refs with what the list for the model leaves out for its length: routines may turn to anything in view."""
+    rest = [row.get("ref") for row in (observation.get("nearby") or []) + (observation.get("terrain") or []) if isinstance(row, dict)]
+    return refs + [ref for ref in dict.fromkeys(rest) if ref and ref not in refs and ref not in ignored]
+
+
 def window_lines(observation):
     """Menu windows the game showed the character (research, trade, suppliers, books), newest last."""
     windows = [w for w in observation.get("windows") or [] if isinstance(w, dict)][-MAX_WINDOWS:]
@@ -3815,6 +3821,7 @@ def _play(client, args, character, token, model_pool, voice=None):
         ledger = memory.data.get("structures", []) if memory is not None else []
         avoid = shunned(observation, memory)
         aid = help_line(observation, refs, avoid)
+        listed, refs = len(refs), all_refs(observation, refs, ignored)
         building = project_line(box, observation, ledger)
         if box.get("leather"):
             building = (building + "\n" if building else "") + leatherwork.describe(observation, box["leather"])
@@ -3859,6 +3866,7 @@ def _play(client, args, character, token, model_pool, voice=None):
             if scheduler.balanced:
                 scheduler.last_review = scheduler.turn
                 scheduler.director_calls += 1
+            refs = refs[:listed]  # the model points only at what it was shown
             prompt = director_prompt(text, alarm, talk, feedback, routine_report, director_why)
             history.append({"role": "user", "content": prompt})
             forget_old(history, signatures, target_turns, seen_lines, getattr(args, "num_ctx", None))
@@ -3888,7 +3896,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                     return "the character is dead"
                 pending["steps"], pending["what"] = reflex(seen, self_state) if seen and stat in (None, 0) else (None, "")
                 if scheduler.balanced and seen and stat in (None, 0) and not pending["steps"]:
-                    _, seen_refs = summarize(seen, note, ignored, muted)
+                    seen_refs = all_refs(seen, summarize(seen, note, ignored, muted)[1], ignored)
                     seen_situation = routines.Situation(seen, seen_refs, kit, ignored, explore_dir, box)
                     if scheduler.balanced_needs(seen_situation)[1]:
                         return SURVIVAL_INTERRUPT
@@ -3943,7 +3951,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                 continue
             scheduler.dropped = ()  # this reply stands; a discarded one keeps the failed routine barred
             if scheduler.balanced:
-                _, current_refs = summarize(current, note, ignored, muted)
+                current_refs = all_refs(current, summarize(current, note, ignored, muted)[1], ignored)
                 fresh_situation = routines.Situation(current, current_refs, kit, ignored, explore_dir, box,
                                                      threatened=bool(danger(current, self_state)))
                 critical, emergency, _ = scheduler.balanced_needs(fresh_situation)

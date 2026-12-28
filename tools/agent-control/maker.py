@@ -44,6 +44,8 @@ SKETCHED = 4  # tiles from her bench within which it looks at a thing she made t
 CLUTTER = 8  # things made only to learn from that may lie at the shop
 HEAP = 9  # tiles from the shop to the heap they are thrown on
 SLOPE = 2  # how much higher or lower than the shop a station may stand
+ROAM = 12  # tiles between the places she looks from when she searches the land round the shop
+ROAMS = 49  # such places, a square round the shop: when all are seen in vain she turns to other work
 PILE = 50  # a stack holds no more of most things
 # How many she brings home from one trip. Fewer would mean walking for each.
 BATCH = {ways.LOG: 12, ways.STONE: 30, ways.CLAY: 6, ways.ORE + "iron": 40, ways.ORE + "copper": 24, ways.ORE + "tin": 12, ways.ORE + "coal": 30}
@@ -72,6 +74,19 @@ def fineness(row):
 
 def click(ref, **extra):
     return dict({"do": "click", "target": ref}, **extra)
+
+
+def spiral(index):
+    """The cells of a square spiral, each beside the last: 0 is the middle."""
+    x = y = 0
+    dx, dy, leg, left, turns = 1, 0, 1, 1, 0
+    for _ in range(index):
+        x, y, left = x + dx, y + dy, left - 1
+        if not left:
+            dx, dy, turns = -dy, dx, turns + 1
+            leg += turns % 2 == 0
+            left = leg
+    return x, y
 
 
 def short(key):
@@ -328,8 +343,9 @@ class Works:
         if not carried and not self.at_shop:
             return self.walk(self.shop)
         room = self.room()
-        if self.at_shop and (row := next((row for row in self.loose if junk(row) and self.off(row, self.here) <= 1 and (row.get("size") or 4) <= room), None)):
-            return self.pick_up(row)
+        for row in self.loose if self.at_shop else ():
+            if junk(row) and self.off(row, self.here) <= 1 and (row.get("size") or 4) <= room and (step := self.pick_up(row)):
+                return step
         if not carried:
             return DONE
         (dx, dy), heap = self.memo["shop"]["dir"], self.memo.get("heap")
@@ -481,6 +497,8 @@ class Works:
             step = self.prepare(way, runs, depth)
             if step == DONE:
                 step = self.practise(depth) if way.skill > self.skill else JOBS[way.how](self, way, runs)
+        if isinstance(step, list) and step[0].get("do") == "explore":
+            step = self.roam(way.how)
         if isinstance(step, list) and not self.doing:
             self.doing = f"{way.how} for {short(way.makes)}"
         return step
@@ -546,6 +564,8 @@ class Works:
 
     def travel(self, x, y):
         """The walk to a tile. She steps aside when somebody stands in her way, and it is None once that has not helped."""
+        if tree := self.shut_in():
+            return [{"do": "chop", "target": tree["ref"]}]
         goal, here = [x, y], list(self.here)
         last = self.memo.get("walk") or [None, None, 0, 0]
         same = last[0] == goal
@@ -561,6 +581,13 @@ class Works:
                 return [{"do": "move", "dir": aside[tries % len(aside)]}]
         return [{"do": "travel", "x": x, "y": y}]
 
+    def shut_in(self):
+        """The tree that has grown across the only way out of where she stands, or None."""
+        if any(self.is_open(self.here[0] + dx, self.here[1] + dy) for dx, dy in ((0, 1), (1, 0), (0, -1), (-1, 0))):
+            return None
+        is_tree = self.sit.kit.skill_targets["chop"][0]
+        return next((row for row in self.rows if scripts._distance(row) == 1 and 0 in (row.get("dx"), row.get("dy")) and is_tree(row)), None)
+
     def walk(self, place, reach=0):
         """The walk to a place, DONE once she is there."""
         if scripts.away(self.here, place) <= reach:
@@ -570,6 +597,21 @@ class Works:
             x, y = min(((x + dx, y + dy) for dx in range(-reach, reach + 1) for dy in range(-reach, reach + 1) if (dx or dy) and self.is_open(x + dx, y + dy)),
                        key=lambda tile: (self._steps_to(tile), abs(tile[0] - x) + abs(tile[1] - y)), default=(x, y))
         return self.travel(x, y)
+
+    def roam(self, search):
+        """The walk to the next place to look from: round the shop in widening circles, so that a search never leads far away.
+
+        Each kind of search goes on where it found something last. None once she has looked everywhere."""
+        x, y = (self.shop or self.here)[:2]
+        leg, stood = self.memo.setdefault("roam", {}).get(search) or [1, None]
+        while leg < ROAMS:
+            goal = tuple(at + ROAM * off for at, off in zip((x, y), spiral(leg)))
+            if self._steps_to(goal) > 2 and stood != list(self.here):
+                self.memo["roam"][search] = [leg, list(self.here)]
+                return [{"do": "travel", "x": goal[0], "y": goal[1]}]
+            leg, stood = leg + 1, None  # seen, or no way leads there
+        self.memo["roam"].pop(search, None)
+        return None
 
     def _steps_to(self, tile):
         return max(abs(tile[0] - self.here[0]), abs(tile[1] - self.here[1]))
@@ -678,7 +720,8 @@ class Works:
             step = goods.yard(self.sit)
             return (self.here[:2], None) if step == DONE else (None, step)
         yard, (dx, dy), z = self.yard(), self.memo["shop"]["dir"], self.shop[2]
-        level = yard.get(self.shop[:2]) or 0
+        near = [yard[tile] for tile in self.lanes() if yard.get(tile) is not None]
+        level = near[0] if near else 0  # of the shop, or beside it when a fire burns there
         taken = set()
         for name, site in (self.sit.box.get("prosperity") or {}).get("buildings", {}).items():
             taken |= {(x + sx, y + sy) for x, y in blueprints.footprint(dict(site, name=name)) for sx in (-1, 0, 1) for sy in (-1, 0, 1)}

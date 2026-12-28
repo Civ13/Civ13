@@ -446,10 +446,11 @@ def _wear(sit, name, slot, sits):
 YARD = 12  # tiles from home within which she sets things up
 
 
-def yard(sit, margin=1, beside=None):
+def yard(sit, margin=1, beside=None, keep=()):
     """Open ground near home to make something large on: the step that gets her onto it, DONE once she stands there.
 
-    margin is how many tiles stay free round her buildings, so nothing blocks a door. beside is a place it has to be next to."""
+    margin is how many tiles stay free round her buildings, so nothing blocks a door. beside is a place it has to be next to,
+    keep names tiles that have to stay free."""
     here, home = scripts.position(sit.me), scripts.base(sit)
     if home and not beside and scripts.away(here, home) > YARD:
         return scripts.go_home(sit)
@@ -459,7 +460,7 @@ def yard(sit, margin=1, beside=None):
     for name, site in (sit.box.get("prosperity") or {}).get("buildings", {}).items():
         taken |= {(x + dx, y + dy) for x, y in blueprints.footprint(dict(site, name=name))
                   for dx in range(-margin, margin + 1) for dy in range(-margin, margin + 1)}
-    free = [tile for tile, level in ground.items() if level is not None and tile not in taken
+    free = [tile for tile, level in ground.items() if level is not None and tile not in taken and tile not in keep
             and (not beside or scripts.away((*tile, beside[2]), beside) == 1)]
     if not free:
         return None if beside else scripts.explore(sit)

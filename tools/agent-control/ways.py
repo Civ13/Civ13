@@ -31,6 +31,7 @@ FAT = "/obj/item/weapon/reagent_containers/food/snacks/animalfat"
 GROWN = "/obj/item/weapon/reagent_containers/food/snacks/grown/"
 WHEAT = GROWN + "wheat"
 FLOUR = "/obj/item/weapon/reagent_containers/food/condiment/flour"
+POUCH = "/obj/item/weapon/reagent_containers/food/drinks/gunpowder"  # for gunpowder
 # Tools. Any kind of one does.
 HATCHET, PICKAXE, SHOVEL = ("/obj/item/weapon/material/" + tool for tool in ("hatchet", "pickaxe", "shovel"))
 KNIFE = "/obj/item/weapon/material/kitchen/utensil/knife"

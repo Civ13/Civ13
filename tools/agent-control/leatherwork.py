@@ -236,11 +236,11 @@ def next_steps(observation, product="leather"):
         return [{"skill": "pick_up", "target": wet.get("ref")}], ""
     if _count(me, "wet hide"):
         if rack is None:
+            if _count(me, "log") < RACK_LOGS:  # the game lists only what the held stack is enough for
+                return [], f"a tanning rack needs {RACK_LOGS} wood logs: chop a tree"
             if _locked(me, "log", "tanning rack"):
                 return [], "the tanning rack recipe is not available yet (it needs more research); keep the wet hides"
-            if _count(me, "log") >= RACK_LOGS:
-                return [{"do": "craft", "recipe": "tanning rack", "material": "wood log"}], ""
-            return [], f"a tanning rack needs {RACK_LOGS} wood logs: chop a tree"
+            return [{"do": "craft", "recipe": "tanning rack", "material": "wood log"}], ""
         if str(rack.get("holds", "nothing")) in ("nothing", ""):
             return [{"skill": "rack_hide", "target": rack.get("ref")}], ""
         return [{"do": "wait", "ticks": 50}], "the rack is still drying hides"

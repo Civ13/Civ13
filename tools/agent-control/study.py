@@ -51,6 +51,7 @@ ROAD = ("basic_tools", "stone_arms", "pottery_storage", "primitive_construction"
 CAPSTONES = {
     "bronze_working": (ways.WARE + "/axehead",),
     "watermills": (ways.FLOUR,),
+    "gunpowder": (ways.POUCH,),
 }
 ERAS = tuple(CAPSTONES) + ("gunpowder", "printing_currency", "steam_power", "electricity", "powered_flight", "mechanized_war", "aviation_rocketry")
 
@@ -167,6 +168,7 @@ def bench(sit):
         if scripts.away(here, place) > 3:
             return None, [{"do": "travel", "x": place[0], "y": place[1]}]
         state["lost"] = state.get("lost", 0) + 1
+        return None, LATER  # it may only be hidden, by a beast beside it or by the dark
     for key in ("bench", "row"):
         state.pop(key, None)
     state["lost"] = 0
@@ -209,7 +211,7 @@ def _light(sit, state, table):
         return scripts.wood(sit, logs)
     if fire:
         return [{"do": "fuel_fire", "target": fire["ref"]}]
-    step = goods.yard(sit, beside=place)
+    step = goods.yard(sit, beside=place, keep=maker.works(sit).lanes())
     return (goods.craft(sit, "campfire", goods.LOG) if step == DONE else step) or _pause(state)
 
 
@@ -368,9 +370,6 @@ def _announce(sit, subject):
 
 def _with_book(sit, state, book):
     """The draft is in her hands: make the thing at the shop beside the bench, lay it down there, and put the book back."""
-    table, step = bench(sit)
-    if not table:
-        return step
     proof, works = state.get("proof"), maker.works(sit)
     way = works.ways.by_id.get(proof["way"]) if proof and not finished(sit) else None
     if way and not proof.get("over"):
@@ -386,6 +385,9 @@ def _with_book(sit, state, book):
             state["tried"].setdefault(works.learning, []).append(way.id)
             works.waste(way.makes)
         proof["over"] = True
+    table, step = bench(sit)
+    if not table:
+        return step
     if scripts._distance(table) > 1:
         return [{"do": "go", "target": table["ref"]}]
     for key in ("proof", "row"):  # read the bench again once the book lies on it

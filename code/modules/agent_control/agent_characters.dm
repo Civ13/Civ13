@@ -411,6 +411,10 @@
 	for (var/obj/item/I in H.get_equipped_items())
 		if (I != H.l_hand && I != H.r_hand)
 			candidates += I
+	for (var/slot_name in agent_equip_slot_names()) // what hangs over the shoulder is not among those
+		var/obj/item/I = H.get_equipped_item(region_travel_slots[slot_name])
+		if (I)
+			candidates |= I
 	if (findtext(wanted, "/obj/item/") == 1) // its type, as character_observe lists it
 		var/kind = text2path(wanted)
 		for (var/obj/item/I in candidates)
