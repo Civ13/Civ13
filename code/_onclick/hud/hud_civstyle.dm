@@ -11,8 +11,8 @@
 
 	HUDoverlays = list(
 		"damageoverlay" = list("type" = /obj/screen/damageoverlay, "loc" = ui_damageoverlay, "icon" = ui_hud_overlay),
-		"flash" =  list("type" = /obj/screen/full_1_tile_overlay, "loc" = ui_flash, "icon" = ui_hud_effects, "icon_state" = ui_blank),
-		"pain" = list("type" = /obj/screen/full_1_tile_overlay, "loc" = ui_pain, "icon" = ui_hud_effects, "icon_state" = ui_blank),
+		"flash" =  list("type" = /obj/screen/full_1_tile_overlay, "loc" = ui_flash, "icon" = ui_hud_effects),
+		"pain" = list("type" = /obj/screen/full_1_tile_overlay, "loc" = ui_pain, "icon" = ui_hud_effects),
 		"drugeffect" = list("type" = /obj/screen/drugoverlay, "loc" = ui_drugeffect, "icon_state" = ui_blank),
 		"nvg" = list("type" = /obj/screen/nvgoverlay, "loc" = ui_nvg, "icon_state" = ui_blank),
 		"thermal" = list("type" = /obj/screen/thermaloverlay, "loc" = ui_thermal, "icon_state" = ui_blank),

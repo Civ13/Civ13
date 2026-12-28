@@ -1233,6 +1233,14 @@
 	layer = 17.1 //The black screen overlay sets layer to 18 to display it, this one has to be just on top.
 
 
+// A blank picture over the whole screen still costs the client a drawing of every pixel, so a layer with nothing
+// to show is hidden.
+/// Hides this screen layer while it has no underlays or overlays, and shows it otherwise.
+/obj/screen/proc/hide_when_empty()
+	var/want = length(underlays) || length(overlays) ? 0 : 101
+	if (invisibility != want)
+		invisibility = want
+
 /obj/screen/nvgoverlay/process()
 	update_icon()
 
@@ -1240,6 +1248,7 @@
 	underlays.Cut()
 	if (parentmob.nvg || parentmob.commander_optics_mode == "nvg")
 		underlays += global_hud.nvg
+	hide_when_empty()
 
 /obj/screen/thermaloverlay/process()
 	update_icon()
@@ -1248,6 +1257,7 @@
 	underlays.Cut()
 	if (parentmob.thermal || parentmob.commander_optics_mode == "thermal" || parentmob.ditch_weed_thermal)
 		underlays += global_hud.thermal
+	hide_when_empty()
 
 /obj/screen/gasmask/process()
 	update_icon()
@@ -1258,6 +1268,7 @@
 		var/mob/living/human/H = parentmob
 		if (H.wear_mask && istype(H.wear_mask, /obj/item/clothing/mask/gas))
 			underlays += global_hud.gasmask
+	hide_when_empty()
 
 
 /obj/screen/drugoverlay
@@ -1287,12 +1298,13 @@
 		underlays += global_hud.blurry
 	if (parentmob.druggy)
 		underlays += global_hud.druggy
-	return
+	hide_when_empty()
 
+// Flashes and pain play on this with flick(). In between it has no picture: a blank one would be drawn too.
 /obj/screen/full_1_tile_overlay
 	icon = 'icons/mob/screen/effects.dmi'
 	name = "full_1_tile_overlay"
-	icon_state = "blank"
+	icon_state = ""
 	layer = 21
 	mouse_opacity = FALSE
 
@@ -1320,6 +1332,7 @@
 
 	underlays.Cut()
 	UpdateVisionState()
+	hide_when_empty()
 	return
 
 /// Updates the damage and critical overlay for the viewer's current health and consciousness.

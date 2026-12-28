@@ -100,6 +100,10 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 		P = owner.orbit_sky.space_mask
 	return P
 
+/datum/map_turn/free_view/civ13/unturned_matrix(atom/movable/P)
+	var/obj/screen/plane_master/own_master = P
+	return istype(own_master) ? own_master.own_matrix() : ..()
+
 /datum/map_turn/free_view/civ13/configure_own_plane(atom/movable/map_turn_plane/P, plane_num)
 	if (plane_num == CONCERT_LIGHT_PLANE)
 		P.blend_mode = BLEND_ADD
@@ -157,6 +161,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	return turner
 
 /datum/free_view/civ13/fv_on_destroy(client/C)
+	C.refresh_ambient_occlusion()
 	if (istype(C.orbit_map_turn, /datum/map_turn/free_view))
 		var/datum/map_turn/T = C.orbit_map_turn
 		C.orbit_map_turn = null

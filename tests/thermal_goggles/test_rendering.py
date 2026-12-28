@@ -137,9 +137,12 @@ def screen_overlay(user, mode):
     update = adapter.project(
         f"{declaration}()\n{body}", declaration, "parentmob, underlays", {
             "global_hud": SimpleNamespace(nvg="nvg", thermal="thermal"),
+            "hide_when_empty": lambda: drawn.append(list(underlays)),
         })
-    underlays = ["previous"]
+    underlays, drawn = ["previous"], []
     update(user, underlays)
+    # The layer hides itself, or shows again, by what it ends up drawing.
+    assert drawn == [underlays], drawn
     return underlays
 
 
