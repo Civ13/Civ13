@@ -3942,6 +3942,8 @@ class RegionHost(Host):
                 if self.held_saves(saves):
                     raise RuntimeError('the save still has BYOND lock files after waiting')
             generation = gaia_host.check_save(saves)
+            intent = saves / 'restart_intent.json'
+            checked_intent = intent.read_bytes() if live and intent.exists() else None
             # The old world saved with its own helper programs; the standby loads with the new ones.
             self.renew_natives(operation, revision, '*.exe')
             backups = self.state_dir / 'backups'
@@ -3956,6 +3958,13 @@ class RegionHost(Host):
                 if self.standby_used(spare_port, token):
                     self.stop_standby(spare_port, standby_pid)
                     self.wait_port_free(spare_port)
+                    if checked_intent and not intent.exists():
+                        # The standby ended after its load used up the intent, which allows one.
+                        temporary = intent.with_name('%s.%d.tmp' % (intent.name, os.getpid()))
+                        temporary.write_bytes(checked_intent)
+                        gaia_host.replace_file(temporary, intent)
+                        if gaia_host.check_save(saves) != generation:
+                            raise RuntimeError('the save changed while the standby loaded it')
                     self.record(phase='booting another standby')
                     standby_pid, standby_session, _ = self.boot_standby(spare, spare_port, token)
                     self.record(phase='loading the standby')

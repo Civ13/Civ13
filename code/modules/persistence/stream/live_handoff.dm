@@ -17,7 +17,6 @@
 #define LIVE_HANDOFF_SHARDS_PER_FILE 4
 
 /map_storage
-	var/tmp/datum/live_handoff_sender/live_sender
 	var/tmp/datum/live_handoff_load/live_load
 	var/tmp/live_handoff_state = null // TRUE/FALSE once probed this boot.
 
@@ -45,7 +44,7 @@
 	fdel(path)
 
 /map_storage/proc/start_live_sender(operation)
-	live_sender = new(src, operation)
+	live_sender = new /datum/level_part_sender/live(src, operation)
 
 /map_storage/proc/stop_live_sender()
 	live_sender = null
@@ -74,22 +73,21 @@
 
 // ---------- the old world ----------
 
-/datum/live_handoff_sender
-	should_save = FALSE
+/datum/level_part_sender/live
 	var/operation
 	var/map_storage/storage
 	var/last_entry = 0
 
-/datum/live_handoff_sender/New(map_storage/S, operation_id)
+/datum/level_part_sender/live/New(map_storage/S, operation_id)
 	storage = S
 	operation = operation_id
 
-/datum/live_handoff_sender/persistence_runtime_var(key)
+/datum/level_part_sender/live/persistence_runtime_var(key)
 	return key == "storage" || ..()
 
 // The level is held still while it is captured, so its turf types and zones now are those
 // the capture meets. The new world needs all of them before it makes the first object.
-/datum/live_handoff_sender/proc/begin(datum/save_stream/stream, generation)
+/datum/level_part_sender/live/begin(datum/save_stream/stream, generation)
 	last_entry = 0
 	var/list/turfs = list()
 	var/list/zones = list()
@@ -111,7 +109,7 @@
 
 // A part is finished: names the turfs and roofs among its entries, which the new world must
 // know before anything in the part refers to them.
-/datum/live_handoff_sender/proc/part_finished(datum/save_stream/stream)
+/datum/level_part_sender/live/part_finished(datum/save_stream/stream)
 	var/list/pins = storage.saving_reference_pins
 	var/list/turfs = list()
 	var/list/roofs = list()

@@ -4622,7 +4622,8 @@ class HandoverTests(unittest.TestCase):
         """A built, running region with a staged build ready and two scripted worlds behind query().
 
         live: both worlds can hand over while the old one saves; 'refused' and 'fails' are a
-        standby that turns the live load down, and one whose live load ends in an error."""
+        standby that turns the live load down, and one whose live load ends in an error;
+        'ends' is one that is gone once its load used up the save's restart intent."""
         group, host = self.built()
         self.machine.up = {self.LIVE}
         self.machine.pids_by_port = {self.LIVE: 100, self.STANDBY: 200}
@@ -4632,6 +4633,7 @@ class HandoverTests(unittest.TestCase):
         machine, me = self.machine, self
         world = {'handover': None, 'polls': 0}
         standby = {'standby': None, 'loading': 0}
+        intent = Path(host.config['repository']) / 'map_saves/restart_intent.json'
         self.actions = []
 
         def query(port, token, action='status', operation=None, session=None, extra=None):
@@ -4659,12 +4661,17 @@ class HandoverTests(unittest.TestCase):
                 if action == 'standby_load':
                     if extra and live == 'refused':
                         raise shard_group.gaia_host.LifecycleRefused('live_handover_unavailable')
+                    if not extra and not intent.exists():
+                        raise shard_group.gaia_host.LifecycleRefused('no_restart_intent')
                     standby.update(standby='loading', operation=operation, following=bool(extra))
                     return {'ok': True, 'operation': operation}
                 if action == 'standby_finish':
                     if live == 'fails':
                         raise shard_group.gaia_host.LifecycleRefused('standby_not_following')
                     me.assertEqual(world['handover'], 'saved', 'the standby may only finish a finished save')
+                    if live == 'ends':
+                        intent.unlink()
+                        raise shard_group.gaia_host.LifecycleRefused('gone')
                     standby['following'] = False
                     return {'ok': True, 'operation': operation}
                 if action == 'standby_open':
@@ -4773,6 +4780,12 @@ class HandoverTests(unittest.TestCase):
         self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
         self.assertEqual([action for action, _ in self.steps()],
                          ['handover_save', 'standby_load', 'standby_finish', 'standby_load', 'handover_release', 'standby_open'])
+        self.assertEqual(self.boots, 2)
+
+    def test_a_standby_that_ends_after_its_live_load_is_replaced(self):
+        _group, host = self.staged(live='ends')
+        host.work('handover', host.request('handover')['operation'])
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
         self.assertEqual(self.boots, 2)
 
     def test_a_save_that_fails_while_the_standby_follows_keeps_the_old_world(self):

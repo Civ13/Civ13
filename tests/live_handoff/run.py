@@ -347,23 +347,24 @@ def main():
                     world.kill()
                 case, old, new = bench.pair('ordinary')
                 print('ordinary handover:', bench.handover(old, new, False), flush=True)
-                return
-            for row, count in errors(new).items():
-                print('  runtime', count, row)
             for world in (old, new):
                 world.kill()
-            need(not (case / 'map_saves/1.stream.sav.live').exists(), 'live: the .live file stayed')
-            with ThreadPoolExecutor(2) as pool:
-                plain = list(pool.map(lambda n: bench.plain(f'plain{n}', case, f'plain{n}'), (1, 2)))
-            print('ordinary load of the same save:', [row[1] for row in plain], 's', flush=True)
-            gone, came = compare(output, rows(case, 'new'), *(rows(row[0], f'plain{n}') for n, row in enumerate(plain, 1)))
-            need(not gone and not came, 'live: the two loads differ; see difference.json')
+            if args.only != 'time':
+                need(not (case / 'map_saves/1.stream.sav.live').exists(), 'live: the .live file stayed')
+                with ThreadPoolExecutor(2) as pool:
+                    plain = list(pool.map(lambda n: bench.plain(f'plain{n}', case, f'plain{n}'), (1, 2)))
+                print('ordinary load of the same save:', [row[1] for row in plain], 's', flush=True)
+                gone, came = compare(output, rows(case, 'new'), *(rows(row[0], f'plain{n}') for n, row in enumerate(plain, 1)))
+                need(not gone and not came, 'live: the two loads differ; see difference.json')
         if args.only in (None, 'faults'):
             with ThreadPoolExecutor(2) as pool:
                 for task in [pool.submit(bench.old_world_dies), pool.submit(bench.new_world_dies)]:
                     task.result()
     finally:
         bench.close()
+    for world in bench.worlds:
+        for row, count in errors(world).items():
+            need(False, f'{world.case.name}/{world.role}: {count} runtime errors: {row}')
     if problems:
         sys.exit('\n'.join(['FAIL'] + problems))
     print('PASS')
