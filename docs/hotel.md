@@ -44,9 +44,9 @@ page (tools/discord_activity/hotel/) -> hotel.mjs in the page's service -> the w
   `work_out_pose()` does, `room.js` knows who is where and in what order things are drawn, `paint.js` draws it all with
   WebGL 2 in one go, `app.js` is the interface.
 - **People face the way the room goes.** Somebody who faces along a wall is seen from halfway between two of the
-  game's four views. `quarter.js` makes that view from those two: it wraps the pictures of each limb round each other
-  as if the limb were round, and puts the joints where both views together place them. So every outfit and movement
-  has it without a sprite of its own.
+  game's four views. `quarter.js` makes that view from those two, as the game does at such an angle: a limb gets the
+  outline of something round and the colours of the front or back alone, and the joints go where both views together
+  place them. So every outfit and movement has it without a sprite of its own.
 - **Answers to the page should not sleep**, as each holds one of the service's connections until it is there. So outfits
   are cut in the background and asked for again until they are ready.
 - **Furniture** is drawn for its four directions by `tests/sprites/create_hotel_models.py`. `hotel_kinds()` says how
