@@ -52,7 +52,7 @@ WORLDS = {
 }
 REQUIRED = {
     'gaia': ('bridge_reconciled', 'head_dug', 'mine_issued', 'mine_ready', 'went_down', 'came_up_at_head',
-             'store_filled', 'store_taken'),
+             'store_filled', 'store_taken', 'head_gone'),
     'far1': ('bridge_reconciled', 'arrived_at_way_up', 'things_left_lying', 'climbed_up', 'sleeper_carried', 'spilled'),
 }
 
@@ -242,10 +242,7 @@ def main():
                 failures.append('%s failed in %s: %s' % (role, results[role]['failed_phase'], results[role]['failure']))
             elif not results[role].get('done'):
                 failures.append('%s did not finish (last: %s)' % (role, passed[-1] if passed else None))
-            required = REQUIRED[role]
-            if role == 'gaia':
-                required += ('pit_head_gone' if args.flavor == 'pit' else 'mine_can_reopen',)
-            missing = [c for c in required if c not in passed]
+            missing = [c for c in REQUIRED[role] if c not in passed]
             if missing and results[role]['passed'] and results[role].get('done'):
                 failures.append('%s skipped %s' % (role, missing))
         errors = {role: runtime_errors(output / role) for role in WORLDS if (output / role).exists()}

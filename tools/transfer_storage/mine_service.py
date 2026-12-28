@@ -20,7 +20,7 @@ A trip is the coordinator's word on one mine's world, for the worlds to read:
     REFUSED   it could not form (reason); asking again tries afresh
 
 A mine with no trip has no world: opening it forms its next generation. The
-game never asks to open a pit mine that has fallen in: its head goes instead.
+game never asks to open a mine that has fallen in: its head goes instead.
 """
 import json
 from pathlib import Path
@@ -175,10 +175,11 @@ class MineService:
         return record['id'], self._open(records, record, now)
 
     def _spent(self, record):
-        """True for a pit mine that has formed and fallen in with nothing left
-        in its store: its head goes from the land (mine_heads.dm), so its place
-        is free. One whose head still stands is kept apart by the game itself."""
-        return (record['flavor'] == 'pit' and record['generation'] > 0 and record['store'] is None
+        """True for a mine that has formed and fallen in with nothing left in its
+        store: its head goes (mine_heads.dm), so its place is free. A drift's
+        mouth goes whatever it left, as its store is at the land's head. One
+        whose head still stands is kept apart by the game itself."""
+        return (record['generation'] > 0 and (record['store'] is None or record['flavor'] == 'drift')
                 and self.trip(record['id']) is None and self.held(record['id'])[0] is None)
 
     def _open(self, records, record, now):
