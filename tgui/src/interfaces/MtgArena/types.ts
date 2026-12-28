@@ -34,6 +34,35 @@ export type BattlefieldCardView = CardView & {
   damage?: number;
   attachedTo?: number | null;
   counters?: Record<string, number>;
+  token?: Flag;
+  /** It stays tapped in its controller's next untap step. */
+  frozen?: Flag;
+  /** What the card itself says, to tell whether it is stronger or weaker now. */
+  printedPower?: number | null;
+  printedToughness?: number | null;
+  defense?: number | null;
+  /** How many times it regenerates this turn. */
+  shields?: number;
+  suspected?: Flag;
+  goadedBy?: number | null;
+  prepared?: Flag;
+};
+
+/** One thing that just happened; see "What just happened" in the game server's arena-server.md. */
+export type RecentEvent = {
+  seq: number;
+  type: 'cast' | 'ability' | 'move' | 'damage' | 'life';
+  id?: number;
+  seat?: number;
+  card?: CardView | null;
+  /** `p:<seat>`, `o:<id>` or `s:<id>`. */
+  targets?: string[];
+  target?: string;
+  from?: string;
+  to?: string;
+  token?: Flag;
+  amount?: number;
+  combat?: Flag;
 };
 
 export type PlayerView = {
@@ -126,6 +155,7 @@ export type GameView = {
   legalActions?: { canPass?: Flag; plays?: LegalPlayAction[]; abilities?: LegalAbilityAction[] };
   prompt?: PromptView | null;
   recentLog?: string[];
+  recentEvents?: RecentEvent[];
   /** The solo battle this is. */
   battle?: { id?: string; name?: string } | null;
   /** What the game brought this player, once it is over. */

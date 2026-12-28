@@ -5,10 +5,14 @@ import { cardImageUrl } from './art';
 import { CardTile, PlayerHud, cardName, isLand } from './cards';
 import { MtgLobby } from './lobby';
 import { type Draft, PromptBar, draftKey, newDraft, pick, toggleBlock } from './prompt';
+import { cardNotes } from './marks';
+import { useMotion } from './motion';
 import { DoneList, prize } from './parts';
+import { Stage } from './stage';
 import { useMtgTransport } from './transport';
 import type { BattlefieldCardView, CardView, GameMove, GameView, MtgArenaData, PromptOption } from './types';
 import './MtgArena.scss';
+import './motion.scss';
 
 /** The steps of a turn, as the server names them. */
 const STEPS: { label: string; steps: string[] }[] = [
@@ -53,6 +57,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
   const [graveyardSeat, setGraveyardSeat] = useState<number | null>(null);
   // The snapshot whose message is out of date because the game went on over the WebSocket.
   const [outdated, setOutdated] = useState<MtgArenaData | null>(null);
+  const [moving, setMoving] = useMotion();
 
   // A game reaches this window two ways. An older state never replaces a newer
   // one, and a snapshot that says the same as the last one changes nothing.
@@ -176,6 +181,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
       badge={card.attachedTo ? `On ${nameOf(card.attachedTo)}` : undefined}
       onClick={() => clickCard(card)}
       onHover={setHovered}
+      tracked
       {...extra}
     />
   );
@@ -204,11 +210,11 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
   const menu = current.menu !== null
     ? actions.get(current.menu) ?? []
     : [...actions.values()].flat().filter(action => !inSight.has(action.id));
-  const preview = hovered ?? hand[0] ?? null;
+  const preview: BattlefieldCardView | null = battlefield.find(card => card.id !== undefined && card.id === hovered?.id) ?? hovered ?? hand[0] ?? null;
   const previewSrc = preview && cardImageUrl(data.assetBaseUrl, preview.scryfallId, 'normal', preview.transformed ? 'back' : 'front');
 
   return (
-    <div className="mtg-arena">
+    <Stage view={view} moving={moving} assetBaseUrl={data.assetBaseUrl}>
       <div className="mtg-arena-main">
         {message ? <NoticeBox>{message}</NoticeBox> : null}
         {transport.wsStatus === 'reconnecting' && <NoticeBox>The connection was lost. Trying to get back to the game.</NoticeBox>}
@@ -237,7 +243,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
         {hud(opponent)}
 
         <div className="mtg-battlefield" aria-label="Battlefield">
-          <div className="mtg-board-half" aria-label={`${opponent?.name ?? 'Opponent'}'s side`}>{board(opponent?.seat, true)}</div>
+          <div className="mtg-board-half mtg-board-far" data-spot={`board:${opponent?.seat}`} aria-label={`${opponent?.name ?? 'Opponent'}'s side`}>{board(opponent?.seat, true)}</div>
           {attackers.size > 0 && (
             <div className="mtg-combat-strip" aria-label="Combat">
               {[...attackers.values()].map(({ id, target }) => {
@@ -252,7 +258,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
             </div>
           )}
           <hr className="mtg-board-divider" />
-          <div className="mtg-board-half" aria-label={watching ? `${self?.name ?? 'Player'}'s side` : 'Your side'}>{board(self?.seat, false)}</div>
+          <div className="mtg-board-half" data-spot={`board:${self?.seat}`} aria-label={watching ? `${self?.name ?? 'Player'}'s side` : 'Your side'}>{board(self?.seat, false)}</div>
         </div>
 
         <div className="mtg-phase-bar">
@@ -264,6 +270,9 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
           </div>
           <div className="mtg-controls">
             {watching && <span className="mtg-badge">You are watching</span>}
+            <Button selected={moving} tooltip="Whether cards move over the table when they are drawn, played or destroyed." onClick={() => setMoving(!moving)}>
+              Moving cards: {moving ? 'on' : 'off'}
+            </Button>
             {!watching && !over && (
               <>
                 <Button disabled={!interactive} selected={Boolean(self?.autoPass)} tooltip="Passes for you whenever you have nothing to play or use."
@@ -309,6 +318,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
                 <div>{preview.typeLine || (preview.types ?? []).join(' ')}</div>
                 {preview.text && <div className="mtg-preview-text">{preview.text}</div>}
                 {preview.keywords?.length ? <div>Has {preview.keywords.join(', ')}</div> : null}
+                {cardNotes(preview).map(({ label, note }) => <div key={label} className="mtg-preview-note"><strong>{label}.</strong> {note}</div>)}
               </div>
             </>
           ) : <div className="mtg-preview-meta">Point at a card to read it.</div>}
@@ -330,7 +340,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
             {[...(view.stack ?? [])].reverse().map(item => {
               const option = options.find(one => one.stackId !== undefined && one.stackId === item.stackId);
               return (
-                <div key={item.stackId ?? item.objectId} className="mtg-stack-item">
+                <div key={item.stackId ?? item.objectId} className="mtg-stack-item" data-stack={item.objectId}>
                   <strong>{item.label || 'Ability'}</strong>{item.kicked ? ' (kicked)' : ''}{item.copy ? ' (copy)' : ''}
                   {item.text && <div>{item.text}</div>}
                   {option && <Button disabled={!interactive} onClick={() => choose(option)}>Choose this</Button>}
@@ -348,6 +358,6 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
           </div>
         </div>
       </aside>
-    </div>
+    </Stage>
   );
 }

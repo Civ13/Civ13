@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Button } from 'tgui-core/components';
 import { cardImageUrl, useCardArt } from './art';
+import { CardMarks, cardNotes, useChanges } from './marks';
 import type { BattlefieldCardView, CardView, PlayerView } from './types';
 
 const MANA_KEYS = ['W', 'U', 'B', 'R', 'G', 'C', 'S'] as const;
@@ -22,6 +23,7 @@ export function CardTile({
   selected,
   badge,
   onTable,
+  tracked,
   className = '',
   style,
   onClick,
@@ -35,6 +37,8 @@ export function CardTile({
   selected?: boolean;
   badge?: string;
   onTable?: boolean;
+  /** Whether it is one of the cards of the game, whose way over the table is shown. */
+  tracked?: boolean;
   className?: string;
   style?: CSSProperties;
   onClick?: () => void;
@@ -44,10 +48,17 @@ export function CardTile({
   // A land on the table is too low for a whole card, so it shows its painting; the panel at the side shows the card.
   const size = land && onTable ? 'art_crop' : 'small';
   const art = useCardArt<HTMLButtonElement>(cardImageUrl(assetBaseUrl, card.scryfallId, size, card.transformed ? 'back' : 'front'));
-  const counters = Object.entries(card.counters ?? {}).filter(([kind, count]) => count && kind !== 'loyalty');
+  // A land is turned only a little, since it is wide and low already.
+  const turned = Boolean(card.tapped && onTable && !land);
+  const over = useChanges(`${card.name} ${card.transformed} ${card.faceDown}`);
   const classes = [
     'mtg-card',
     card.tapped ? 'mtg-card-tapped' : '',
+    turned ? 'mtg-card-turned' : '',
+    card.counters?.stun ? 'mtg-card-stunned' : '',
+    card.frozen ? 'mtg-card-frozen' : '',
+    card.keywords?.some(keyword => keyword.toLowerCase() === 'flying') && onTable ? 'mtg-card-flying' : '',
+    over ? `mtg-card-over-${over % 2}` : '',
     land ? 'mtg-card-land' : '',
     art.shown ? 'mtg-card-pictured' : '',
     usable ? 'mtg-card-playable' : '',
@@ -67,6 +78,8 @@ export function CardTile({
       onMouseEnter={() => onHover(card)}
       onFocus={() => onHover(card)}
       aria-label={cardName(card)}
+      aria-description={cardNotes(card).map(({ label }) => label).join(', ') || undefined}
+      data-card={tracked ? card.id : undefined}
       aria-pressed={selected || undefined}
     >
       {art.src && <img key={art.src} className="mtg-card-art" src={art.src} alt="" decoding="async" draggable={false} onLoad={art.onLoad} onError={art.onError} />}
@@ -78,19 +91,7 @@ export function CardTile({
           <div className="mtg-card-text">{card.text || ''}</div>
         </div>
       )}
-      <div className="mtg-card-chips">
-        {badge && <span className="mtg-chip mtg-chip-badge">{badge}</span>}
-        {card.tapped ? <span className="mtg-chip">Tapped</span> : null}
-        {card.sick && typeof card.power === 'number' ? <span className="mtg-chip mtg-chip-sick" title="It came under its player's control this turn, so it cannot attack yet.">New</span> : null}
-        {counters.slice(0, 2).map(([kind, count]) => (
-          <span key={kind} className="mtg-chip mtg-chip-counter">{count}x {kind}</span>
-        ))}
-      </div>
-      {typeof card.power === 'number' && typeof card.toughness === 'number' ? (
-        <span className={`mtg-card-pt ${(card.damage ?? 0) > 0 ? 'mtg-card-pt-damaged' : ''}`}>
-          {card.power}/{card.toughness}{(card.damage ?? 0) > 0 ? ` (-${card.damage})` : ''}
-        </span>
-      ) : typeof card.loyalty === 'number' ? <span className="mtg-card-pt" title="Loyalty">{card.loyalty}</span> : null}
+      <CardMarks card={card} badge={badge} />
     </button>
   );
 }
@@ -116,10 +117,12 @@ export function PlayerHud({
 }) {
   const life = player.life ?? 0;
   const counts = player.counts ?? {};
+  const changes = useChanges(life);
+  const spot = (name: string) => `${name}:${player.seat}`;
   return (
     <div className={`mtg-hud ${isActive ? 'mtg-hud-active' : ''}`}>
       <div className="mtg-hud-identity">
-        <span className={`mtg-life ${life <= 5 ? 'mtg-life-low' : ''}`} title="Life">{life}</span>
+        <span key={changes} data-spot={spot('life')} className={`mtg-life ${life <= 5 ? 'mtg-life-low' : ''} ${changes ? 'mtg-changed' : ''}`} title="Life">{life}</span>
         <strong>{player.name || 'Player'}</strong>
         {isActive && <span className="mtg-badge">{own ? 'Your turn' : 'Their turn'}</span>}
         {hasPriority && <span className="mtg-badge">Deciding</span>}
@@ -135,10 +138,10 @@ export function PlayerHud({
           : null)}
       </div>
       <div className="mtg-zone-counts">
-        <span className="mtg-badge">Library: {counts.library ?? 0}</span>
-        <span className="mtg-badge">Hand: {counts.hand ?? 0}</span>
-        <Button disabled={!(player.graveyard?.length)} onClick={onGraveyard}>Graveyard: {counts.graveyard ?? 0}</Button>
-        <span className="mtg-badge">Exile: {counts.exile ?? 0}</span>
+        <span className="mtg-badge" data-spot={spot('library')}>Library: {counts.library ?? 0}</span>
+        <span className="mtg-badge" data-spot={spot('hand')}>Hand: {counts.hand ?? 0}</span>
+        <span data-spot={spot('graveyard')}><Button disabled={!(player.graveyard?.length)} onClick={onGraveyard}>Graveyard: {counts.graveyard ?? 0}</Button></span>
+        <span className="mtg-badge" data-spot={spot('exile')}>Exile: {counts.exile ?? 0}</span>
       </div>
     </div>
   );
