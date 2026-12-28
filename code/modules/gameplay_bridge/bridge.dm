@@ -155,7 +155,7 @@ var/datum/gameplay_bridge/gameplay_bridge = new
 /datum/gameplay_bridge/proc/visible(atom/A)
 	if (!actor || !actor_client || is_blind(actor) || actor.stat || (actor.sight & (SEE_TURFS|SEE_MOBS|SEE_OBJS)) || actor.see_invisible != SEE_INVISIBLE_LIVING || actor_client.eye != actor)
 		return FALSE
-	if (!A || A == actor || A.invisibility || A.alpha < 255 || A.gcDestroyed || A.gc_destroyed)
+	if (!A || A == actor || A.invisibility || limbs_own_alpha(A) < 255 || A.gcDestroyed || A.gc_destroyed)
 		return FALSE
 	if (!isturf(A) && !ishuman(A) && !safe_item(A) && A.type != /obj/structure/tent && !istype(A, /obj/structure/wild))
 		return FALSE

@@ -528,7 +528,7 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 	var/icon/flat = icon(flat_template)
 	if (!A || (!istype(A, /image) && !istype(A, /atom)))
 		return flat
-	var/appearance_alpha = A:alpha
+	var/appearance_alpha = limbs_own_alpha(A)
 	if (appearance_alpha <= 0)
 		return flat
 	var/noIcon = FALSE

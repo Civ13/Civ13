@@ -139,6 +139,14 @@ var/global/list/limb_water_masks = null
 /obj/effect/dance_rig/can_show()
 	return dancer && dancer.limbs_can()
 
+/obj/effect/dance_rig/breathes()
+	return dancer && dancer.limb_stands_about()
+
+/obj/effect/dance_rig/breath_ends()
+	var/mob/living/human/H = dancer
+	..()
+	H?.limb_body_shows()
+
 /obj/effect/dance_rig/hides_held()
 	if (mode != LIMBS_DANCE)
 		return FALSE
