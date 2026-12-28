@@ -205,6 +205,12 @@ var/list/_client_preferences_by_type
 	if (preference_mob && preference_mob.client)
 		preference_mob.client.refresh_ambient_occlusion()
 
+/datum/client_preference/water_reflections
+	description = "Water reflections in the 2.5D view (turn off for higher FPS)"
+	key = "WATER_REFLECTIONS"
+	enabled_description = "On"
+	disabled_description = "Off"
+
 // Root-lit trees composite the game, lighting, roof and weather planes through
 // extra full-screen passes. Off falls back to per-tree presentation.
 /datum/client_preference/root_lit_trees

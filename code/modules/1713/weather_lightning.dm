@@ -159,6 +159,8 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 				animate(alpha = 0, time = 4)
 				bolts["[T.z]"] = bolt
 			C.images += bolt
+			if (C.free_view)
+				C.free_view.text_plane_use()
 			weather_bolt_clear(C, bolt)
 		if (outside && distance <= 6 && isliving(M) && !M.stat)
 			to_chat(M, "<span class='danger'>Lightning strikes close by!</span>")

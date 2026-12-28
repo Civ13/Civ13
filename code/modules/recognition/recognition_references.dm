@@ -130,6 +130,8 @@
 	I.plane = CHAT_PLANE
 	I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
 	C.images += I
+	if (C.free_view)
+		C.free_view.stand_text(I)
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(reference_marker_clear), C, I), 20)
 
 /proc/reference_marker_clear(client/C, image/I)

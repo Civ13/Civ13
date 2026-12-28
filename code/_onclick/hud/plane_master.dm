@@ -99,6 +99,10 @@
 	#if !LIGHTING_COMPOSITION_V2
 	return TRUE
 	#endif
+	// The 2.5D view draws the weather on the ground (GROUND_WEATHER_LAYER). It needs the plane only while it still
+	// holds pieces of a storm that were made for the flat view.
+	if(C && C.weather_on_ground() && !(C.root_tree_presenter && !C.root_tree_presenter.retired && C.root_tree_presenter.scene_active))
+		return C.weather_chunks_over
 	if(weather_anywhere() || weather_zones_wet() || weather_chunk_images.len || weather_chunks_fading || global_radiation >= 300)
 		return TRUE
 	if(C)
@@ -120,7 +124,7 @@
 	var/obj/screen/plane_master/weather_roof_mask/WPM = mob.hud_used.plane_masters["[WEATHER_ROOF_PLANE]"]
 	if(!LPM || !WPM || LPM.render_target)
 		return
-	var/want = force_active || weather_plane_needed(src)
+	var/want = (force_active && !weather_on_ground()) || weather_plane_needed(src)
 	if(want)
 		if(WPM.render_target != "*weather_roof" || WPM.alpha != 255)
 			WPM.render_target = "*weather_roof"

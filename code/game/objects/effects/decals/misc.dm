@@ -12,6 +12,10 @@
 	mouse_opacity = FALSE
 	should_save = 0
 
+/obj/effect/decal/point/New()
+	..()
+	free_view_mark_shown(src, 100)
+
 // Used for spray that you spray at walls, tables, hydrovats etc
 /obj/effect/decal/spraystill
 	density = FALSE

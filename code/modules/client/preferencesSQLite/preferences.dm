@@ -80,7 +80,7 @@ var/list/preferences_datums = list()
 	var/list/preferences_enabled = list("CHAT_OVERLAY","CHAT_TIPS","SOUND_MIDI", "SOUND_LOBBY", "SOUND_AMBIENCE",
 		"CHAT_GHOSTEARS", "CHAT_GHOSTSIGHT", "CHAT_GHOSTANIMALS", "CHAT_GHOSTRADIO", "CHAT_SHOWICONS",
 		"SHOW_TYPING", "SHOW_DYN_CROSS", "CHAT_OOC", "CHAT_LOOC", "CHAT_DEAD", "SHOW_PROGRESS",
-		"FIT_VIEWPORT", "AMBIENT_OCCLUSION", "ROOT_LIT_TREES", "CHAT_DEBUGLOGS", "CHAT_PRAYER", "SOUND_ADMINHELP", "ORBIT_SKY")
+		"FIT_VIEWPORT", "AMBIENT_OCCLUSION", "WATER_REFLECTIONS", "ROOT_LIT_TREES", "CHAT_DEBUGLOGS", "CHAT_PRAYER", "SOUND_ADMINHELP", "ORBIT_SKY")
 
 	var/list/preferences_disabled = list()
 	// The toggles that are on though they are off by default, as saved. The

@@ -10,15 +10,19 @@
 //
 // Roofed areas cut the weather away. They draw a mask on their own plane, and
 // the weather plane removes whatever the mask covers.
+//
+// In the 2.5D view each of those planes would be a large hidden picture for
+// the client to fill. There the pieces lie on the ground's own plane instead
+// (weather_ground.dm).
 // ============================================================
 
-#define WEATHER_CHUNK 4
 #define WEATHER_EDGE_LEVELS 3 // steps of fade at a piece's corner
 
 var/global/list/weather_chunk_images = list() // image key = image
 
 /client/var/tmp/list/weather_chunk_shown // image key = image this client holds
 /client/var/tmp/list/weather_chunk_fading // images fading out, dropped next step
+/client/var/tmp/weather_chunks_over = FALSE // TRUE while this client holds images on the weather plane
 
 /obj/screen/plane_master/weather_roof_mask
 	name = "weather roof mask plane master"
@@ -27,9 +31,13 @@ var/global/list/weather_chunk_images = list() // image key = image
 	blend_mode = BLEND_OVERLAY
 	mouse_opacity = 0
 	appearance_flags = NO_CLIENT_COLOR | PLANE_MASTER
+
+/obj/screen/plane_master/weather_roof_mask/New()
+	..()
 	// Roofed areas draw their mask almost clear, so a client without this
-	// plane master sees nothing of it. Here it is made solid.
-	color = list(1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,255, 0,0,0,0)
+	// plane master sees nothing of it. Here it is made solid. A filter does it:
+	// the weather plane reads this plane as it is before its own colour is laid on.
+	filters += filter(type = "color", color = list(1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,255, 0,0,0,0))
 
 // A roofed area keeps the weather off its tiles. Safe to call again after a
 // load has restored the area's saved icon state or location.
@@ -205,10 +213,48 @@ var/global/list/weather_edge_icons = list()
 var/global/weather_chunks_fading = FALSE // some client still holds a faded image
 var/global/weather_chunks_plane_active = FALSE // TRUE while storm chunk planes are forced active
 
+/// Returns the pieces this client should hold now, key = image, or key = thing where they lie on the ground. The lists are
+/// shared by the clients of one pass: known (chunk = its state), live (key = piece) and corner_cache (corner = strength).
+/client/proc/weather_chunks_wanted(list/known, list/live, list/corner_cache, shadow_look)
+	. = list()
+	var/turf/T = get_turf(eye) || get_turf(mob)
+	if (!T)
+		return
+	var/datum/free_view/civ13/V = weather_on_ground() ? free_view : null
+	if (V && !V.weather_anchor_place())
+		return
+	var/list/size = getviewsize(view)
+	var/reach_x = round(size[1] / 2) + WEATHER_CHUNK
+	var/reach_y = round(size[2] / 2) + WEATHER_CHUNK
+	var/cx_low = max(0, round((T.x - reach_x - 1) / WEATHER_CHUNK))
+	var/cx_high = min(round((world.maxx - 1) / WEATHER_CHUNK), round((T.x + reach_x - 1) / WEATHER_CHUNK))
+	var/cy_low = max(0, round((T.y - reach_y - 1) / WEATHER_CHUNK))
+	var/cy_high = min(round((world.maxy - 1) / WEATHER_CHUNK), round((T.y + reach_y - 1) / WEATHER_CHUNK))
+	for (var/cx = cx_low, cx <= cx_high, cx++)
+		for (var/cy = cy_low, cy <= cy_high, cy++)
+			var/key = "[cx],[cy],[T.z]"
+			var/list/state = known[key]
+			if (isnull(state))
+				state = weather_chunk_state(cx, cy, T.z, corner_cache)
+				known[key] = state || FALSE
+			if (!state)
+				continue
+			if (V)
+				V.weather_ground_wanted(., cx, cy, T.z, state, known, live, shadow_look)
+				continue
+			if (state[1])
+				var/rain_key = "[key]:[state[5]]"
+				if (!live[rain_key])
+					live[rain_key] = weather_chunk_image(rain_key, cx, cy, T.z, 'icons/effects/weather_chunks.dmi', state[1], state[5] ? 255 : state[2], 10, state[5])
+				.[rain_key] = live[rain_key]
+			var/shadow_key = "s[key]:[state[4]]"
+			if (!live[shadow_key])
+				live[shadow_key] = weather_chunk_image(shadow_key, cx, cy, T.z, 'icons/effects/weather_storm.dmi', weather_shadow_piece(shadow_look, cx, cy), 190, 9, state[4])
+			.[shadow_key] = live[shadow_key]
+
 /// Updates the weather chunk images each client should see this step.
 /proc/weather_chunks_step()
-	var/any_storm = weather_storm_count || weather_chunk_images.len || weather_chunks_fading
-	if (!any_storm)
+	if (!weather_storm_count && !weather_chunk_images.len && !weather_chunks_fading && !weather_ground_pieces)
 		if (weather_chunks_plane_active)
 			weather_chunks_plane_active = FALSE
 			sync_all_weather_planes()
@@ -217,43 +263,19 @@ var/global/weather_chunks_plane_active = FALSE // TRUE while storm chunk planes 
 		weather_chunks_plane_active = TRUE
 		sync_all_weather_planes(TRUE)
 	weather_chunks_fading = FALSE
-	var/list/live = list() // image key = image, drawn for somebody this step
+	var/list/live = list() // key = image or thing on the ground, drawn for somebody this step
 	var/list/known = list() // chunk key = its state, or FALSE for clear sky
 	var/list/corner_cache = list() // "gx,gy" = cached storm strength shared across adjacent chunks
-	var/list/wants = list() // client = the images it should hold
+	var/list/wants = list() // client = the images or things it should hold
 	var/shadow_look = weather_shadow_look()
 	for (var/client/C in clients)
-		var/list/want = list()
-		wants[C] = want
-		var/turf/T = get_turf(C.eye) || get_turf(C.mob)
-		if (T && weather_storm_count)
-			var/list/size = getviewsize(C.view)
-			var/reach_x = round(size[1] / 2) + WEATHER_CHUNK
-			var/reach_y = round(size[2] / 2) + WEATHER_CHUNK
-			var/cx_low = max(0, round((T.x - reach_x - 1) / WEATHER_CHUNK))
-			var/cx_high = min(round((world.maxx - 1) / WEATHER_CHUNK), round((T.x + reach_x - 1) / WEATHER_CHUNK))
-			var/cy_low = max(0, round((T.y - reach_y - 1) / WEATHER_CHUNK))
-			var/cy_high = min(round((world.maxy - 1) / WEATHER_CHUNK), round((T.y + reach_y - 1) / WEATHER_CHUNK))
-			for (var/cx = cx_low, cx <= cx_high, cx++)
-				for (var/cy = cy_low, cy <= cy_high, cy++)
-					var/key = "[cx],[cy],[T.z]"
-					var/list/state = known[key]
-					if (isnull(state))
-						state = weather_chunk_state(cx, cy, T.z, corner_cache)
-						known[key] = state || FALSE
-						if (state)
-							if (state[1])
-								var/rain_key = "[key]:[state[5]]"
-								live[rain_key] = weather_chunk_image(rain_key, cx, cy, T.z, 'icons/effects/weather_chunks.dmi', state[1], state[5] ? 255 : state[2], 10, state[5])
-							var/shadow_key = "s[key]:[state[4]]"
-							live[shadow_key] = weather_chunk_image(shadow_key, cx, cy, T.z, 'icons/effects/weather_storm.dmi', weather_shadow_piece(shadow_look, cx, cy), 190, 9, state[4])
-					if (!state)
-						continue
-					if (state[1])
-						want["[key]:[state[5]]"] = live["[key]:[state[5]]"]
-					want["s[key]:[state[4]]"] = live["s[key]:[state[4]]"]
+		wants[C] = weather_storm_count ? C.weather_chunks_wanted(known, live, corner_cache, shadow_look) : list()
 	for (var/client/C in wants)
 		var/list/want = wants[C]
+		var/datum/free_view/civ13/V = C.weather_on_ground() ? C.free_view : null
+		if (V)
+			V.weather_ground_show(want, live)
+			want = list() // it holds no images of the flat view, and lets those go that it had
 		// Images that were fading out last step have gone clear.
 		if (C.weather_chunk_fading)
 			C.images -= C.weather_chunk_fading
@@ -276,16 +298,17 @@ var/global/weather_chunks_plane_active = FALSE // TRUE while storm chunk planes 
 			if (!shown || shown[key] != want[key])
 				C.images += want[key]
 		C.weather_chunk_shown = want.len ? want : null
+		C.weather_chunks_over = want.len || C.weather_chunk_fading
 	for (var/key in weather_chunk_images)
 		if (!live[key])
 			var/image/gone = weather_chunk_images[key]
 			animate(gone, alpha = 0, time = 20)
 			weather_chunk_images -= key
+	weather_ground_step(live)
 	weather_lightning_step()
-	if (!weather_storm_count && !weather_chunk_images.len && !weather_chunks_fading)
+	if (!weather_storm_count && !weather_chunk_images.len && !weather_chunks_fading && !weather_ground_pieces)
 		if (weather_chunks_plane_active)
 			weather_chunks_plane_active = FALSE
 			sync_all_weather_planes()
 
 #undef WEATHER_EDGE_LEVELS
-#undef WEATHER_CHUNK

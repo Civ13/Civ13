@@ -317,6 +317,8 @@ var/global/list/smart_hubs = list()
 		I.maptext_height = SMART_HUB_CAPTION_TILE * 3
 		I.maptext = caption
 		C.images += I
+		if (C.free_view)
+			C.free_view.stand_text(I)
 		shown += I
 	if (!shown.len)
 		return

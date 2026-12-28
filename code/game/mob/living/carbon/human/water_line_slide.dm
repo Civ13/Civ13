@@ -156,7 +156,11 @@
 		return
 	water_slide_state = null
 	water_slide_gen++
-	if (!water_slide_grouped)
+	if (water_slide_grouped)
+		return
+	if (creature_depth_hidden)
+		creature_depth_loose = TRUE // drawn as one group until depth images show it no more
+	else
 		appearance_flags &= ~KEEP_TOGETHER
 
 /// Puts the usual mask back when slide number gen has run its time.
