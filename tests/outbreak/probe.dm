@@ -1013,6 +1013,9 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	for (var/n in 1 to 30)
 		frame.cut_climber(H)
 	check(H.getBruteLoss() > 0, "which cuts whoever climbs through")
+	H.rejuvenate() // so many cuts can make them drop the crowbar
+	if (H.get_active_hand() != bar)
+		H.put_in_active_hand(bar)
 	H.a_intent = I_HELP
 	frame.attackby(bar, H)
 	check(!frame.jagged, "until it is knocked out")
@@ -4478,7 +4481,43 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		qdel(door)
 		check(QDELETED(curtain), "it goes when the door does")
 	qdel(Z)
+
+	// Through the empty frame, on their feet and crawling.
+	H.forceMove(locate(T.x - 1, T.y - 1, 1))
+	var/turf/room = locate(T.x + 1, T.y, 1)
+	for (var/obj/thing in room) // any storey: glass on the floor
+		qdel(thing)
+	Z = walker(locate(T.x + 3, T.y, 1), WEST)
+	Z.next_act = world.time
+	check(Z.tread(WEST) && Z.loc == opening && Z.pose == WALKER_STANDING && Z.next_act > world.time, "one climbs up into a broken window")
+	check(Z.tread(WEST) && Z.loc == room && Z.pose == WALKER_DOWN, "and falls into the room headlong")
+	started = world.time
+	check(run_dead(60, CALLBACK(src, PROC_REF(stands), Z)) && world.time - started >= 15, "it lies there a while and gets up ([world.time - started] ds)")
+	Z.forceMove(opening)
+	Z.pose = WALKER_CRAWLING
+	Z.draw_pose()
+	Z.next_act = world.time
+	check(Z.tread(WEST) && Z.loc == room && Z.pose == WALKER_CRAWLING && Z.next_act >= world.time + 18, "one that crawls drags itself through")
+	qdel(Z)
 	qdel(H)
+
+/// Returns TRUE when Z is on its feet.
+/datum/outbreak_probe/proc/stands(mob/living/simple_animal/hostile/human/zombie/walker/Z)
+	return Z.pose == WALKER_STANDING
+
+/// Returns a window of the house found on storey as list(the window, the tile in the room behind it), or null. way: only one that looks out in that direction.
+/datum/outbreak_probe/proc/window_of(list/found, storey, way = 0)
+	var/datum/zombie_city_building/D = found["D"]
+	for (var/turf/at in block(locate(found["x0"] + D.x1 - 1, found["y0"] + D.y1 - 1, 1), locate(found["x0"] + D.x2 - 1, found["y0"] + D.y2 - 1, 1)))
+		for (var/obj/structure/window/classic/metal/W in at) // any storey: the storey is checked below
+			if (W.storey_fitting != storey)
+				continue
+			for (var/back in cardinal)
+				var/turf/room = get_step(at, back)
+				if (way && back != turn(way, 180))
+					continue
+				if (storey ? !!loft_walkable(room, null, storey) : (!room.density && room.loc:location == AREA_INSIDE))
+					. = list(W, room)
 
 /// Windows upstairs in a house: whole glass stops people, and one of the dead in the street sees who stands near it.
 /datum/outbreak_probe/proc/high_windows()
@@ -4488,17 +4527,9 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	daylight(1)
 	var/list/found = find_high(county.middle_towns(1)[1], "house")
 	var/obj/structure/loft_stairs/built/S = go_to_stairs(found)
-	var/datum/zombie_city_building/D = found["D"]
-	var/obj/structure/window/classic/metal/pane = null
-	var/turf/inside = null
-	for (var/turf/at in block(locate(found["x0"] + D.x1 - 1, found["y0"] + D.y1 - 1, 1), locate(found["x0"] + D.x2 - 1, found["y0"] + D.y2 - 1, 1)))
-		for (var/obj/structure/window/classic/metal/W in at) // any storey: the storey is checked below
-			if (W.storey_fitting != 1)
-				continue
-			for (var/way in cardinal)
-				if (loft_walkable(get_step(at, way), null, 1))
-					pane = W
-					inside = get_step(at, way)
+	var/list/window = window_of(found, 1)
+	var/obj/structure/window/classic/metal/pane = window ? window[1] : null
+	var/turf/inside = window ? window[2] : null
 	check(S && pane, "there is a window upstairs")
 	if (!pane)
 		return
@@ -4525,6 +4556,91 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	for (var/obj/item/weapon/material/shard/shard in opening) // any storey
 		check(storey_of(shard) == 1, "and its glass lies up there")
 	check(loft_walkable(opening, null, 1), "the empty frame can be stepped into")
+	out_of_window(H, opening, inside, get_dir(inside, opening))
+
+/// Puts H back upstairs on T, whole and on their feet.
+/datum/outbreak_probe/proc/back_up(mob/living/human/H, turf/T)
+	H.forceMove(T)
+	H.loft_land_on(loft_at(T, 1))
+	H.rejuvenate()
+	H.SetWeakened(0)
+	H.SetStunned(0)
+	H.lying = FALSE
+	H.canmove = TRUE
+
+/// Somebody gets out of the broken window upstairs both ways, and one of the dead goes out after them.
+/datum/outbreak_probe/proc/out_of_window(mob/living/human/H, turf/opening, turf/inside, way)
+	var/turf/under = get_step(opening, way)
+	var/obj/structure/window_frame/frame = window_frame_on(opening, 1)
+	frame.jagged = FALSE
+	for (var/atom/movable/thing in under) // any storey: the open street
+		if (thing.density)
+			qdel(thing)
+	back_up(H, inside)
+	check(H.loft_step(way, 3) && H.loc == opening, "somebody steps up into the frame")
+	check(!H.loft_step(way, 3) && H.loc == opening && storey_of(H) == 1, "the key that took them there does not take them out")
+	check(H.drop_asked == under, "it says what is out there")
+	check(H.loft_step(way, 3) && H.loc == under && !storey_of(H), "moving there again does")
+	check(!H.getBruteLoss(), "they are not hurt until they land")
+	var/fell_down = FALSE
+	for (var/n in 1 to 10) // a strong one can be back up within the second
+		sleep(1)
+		fell_down ||= H.weakened > 0
+	var/hurt = H.getBruteLoss()
+	check(hurt >= 6 && hurt <= 16 && fell_down, "and hits the ground ([hurt] hurt, [fell_down ? "knocked down" : "still standing"])")
+	back_up(H, opening)
+	H.loft_step(way, 3)
+	sleep(55)
+	check(!H.loft_step(way, 3) && H.loc == opening, "a while later it is asked again")
+	check(H.storey_edge_climb_down(way) && H.loc == under && !storey_of(H), "they can climb down there by hand")
+	sleep(10)
+	check(!H.getBruteLoss() && !H.weakened, "which does not hurt")
+	frame.jagged = TRUE
+	back_up(H, opening)
+	var/cut = FALSE
+	for (var/n in 1 to 12)
+		if (cut)
+			break
+		back_up(H, opening)
+		H.dir = way
+		if (!H.try_jump_down_edge())
+			break
+		cut = H.getBruteLoss() > 0 // before they land
+		sleep(10)
+	check(cut, "glass left in the frame cuts whoever goes out over it")
+	frame.jagged = FALSE
+
+	// The dead.
+	sleep(10)
+	back_up(H, opening)
+	var/datum/outbreak/O = outbreak()
+	O.dead.work()
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(under, way)
+	H.loft_step(way, 3)
+	H.loft_step(way, 3)
+	sleep(10)
+	check(H.loc == under && Z.pose == WALKER_DOWN && Z.health < Z.maxHealth, "who drops on one of the dead knocks it over")
+	qdel(Z)
+	var/turf/street = get_step(get_step(under, way), way)
+	H.forceMove(street)
+	H.rejuvenate()
+	Z = walker(inside, way)
+	Z.npc_loft_wake_on(1)
+	Z.maxHealth = 200
+	Z.health = 200
+	Z.pace = 6
+	Z.notice(H)
+	check(storey_of(Z) == 1 && Z.find_sill(0) && Z.sill_at == opening && Z.sill_out == under, "one upstairs knows the way out to somebody in the street")
+	var/started = world.time
+	check(run_dead(100, CALLBACK(src, PROC_REF(on_ground), Z)) && Z.loc == under, "and falls out of the window after them ([world.time - started] ds)")
+	sleep(10)
+	check(Z.pose == WALKER_DOWN && Z.health < 200, "it lies there, hurt ([200 - Z.health])")
+	check(run_dead(300, CALLBACK(src, PROC_REF(bitten), H)), "then gets up and goes for them")
+	qdel(Z)
+
+/// Returns TRUE when Z is on the ground.
+/datum/outbreak_probe/proc/on_ground(mob/living/simple_animal/hostile/human/zombie/walker/Z)
+	return !storey_of(Z)
 
 /// Draws which of the tiles before a house see H upstairs, and returns how many do. Its rows run away from the house.
 /datum/outbreak_probe/proc/seen_from(mob/living/human/H, turf/opening, way)
@@ -4722,6 +4838,91 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	settle(1500)
 	turn_view(H, 225)
 	picture("curtains_back225")
+
+/// For a real client to look at, as films: one of the dead that comes in through a window, somebody who drops out of one upstairs, and one of the dead that falls out after them.
+/datum/outbreak_probe/proc/look_windows()
+	var/client/player = viewer()
+	if (!player)
+		return
+	var/list/found = find_high(streamed_ground.source:middle_towns(1)[1], "house")
+	go_to_stairs(found)
+	var/list/up = window_of(found, 1, SOUTH) || window_of(found, 1)
+	var/obj/structure/window/pane = up[1]
+	var/turf/opening = get_turf(pane)
+	var/turf/inside = up[2]
+	var/way = get_dir(inside, opening)
+	var/turf/under = get_step(opening, way)
+	for (var/obj/structure/curtain/C in opening) // any storey
+		qdel(C)
+	for (var/turf/T in block(locate(under.x - 2, under.y - 2, 1), locate(under.x + 2, under.y + 2, 1)))
+		if (get_dir(opening, T) & way)
+			for (var/atom/movable/thing in T) // any storey
+				if (thing.density && !ismob(thing))
+					qdel(thing)
+	pane.shatter()
+	var/mob/living/human/H = survivor("probelook", under)
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	settle(1500)
+	for (var/bearing in list(-1, 0, 45))
+		back_up(H, inside)
+		H.client.tilt_view(bearing >= 0)
+		if (bearing >= 0)
+			turn_view(H, bearing)
+		sleep(20)
+		picture("film_out[bearing]")
+		sleep(8)
+		H.loft_step(way, 3)
+		sleep(6)
+		H.loft_step(way, 3)
+		sleep(4)
+		H.loft_step(way, 3)
+		sleep(60)
+	var/turf/street = under
+	for (var/n in 1 to 3)
+		street = get_step(street, way)
+	for (var/bearing in list(0, 45))
+		H.forceMove(street)
+		H.rejuvenate()
+		H.SetWeakened(0)
+		turn_view(H, bearing)
+		var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(inside, way)
+		Z.npc_loft_wake_on(1)
+		Z.maxHealth = 200
+		Z.health = 200
+		picture("film_fall[bearing]")
+		sleep(8)
+		Z.notice(H)
+		run_dead(60)
+		qdel(Z)
+	var/list/low = window_of(found, 0, SOUTH) || window_of(found, 0)
+	check(low, "there is a window downstairs")
+	if (!low)
+		return
+	pane = low[1]
+	opening = get_turf(pane)
+	inside = low[2]
+	way = get_dir(inside, opening)
+	pane.shatter()
+	for (var/obj/structure/curtain/C in opening) // any storey
+		qdel(C)
+	var/turf/room = get_step(inside, turn(way, 180))
+	var/turf/lawn = get_step(get_step(opening, way), way)
+	for (var/turf/T in list(inside, room, lawn, get_step(opening, way)))
+		for (var/atom/movable/thing in T) // any storey
+			if (thing.density && !ismob(thing))
+				qdel(thing)
+	for (var/bearing in list(0, 45))
+		H.forceMove(room)
+		H.rejuvenate()
+		H.SetWeakened(0)
+		turn_view(H, bearing)
+		var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(lawn, turn(way, 180))
+		picture("film_in[bearing]")
+		sleep(8)
+		Z.notice(H)
+		run_dead(60)
+		qdel(Z)
 
 /datum/outbreak_probe/proc/up_there(mob/living/M)
 	return storey_of(M) == 1

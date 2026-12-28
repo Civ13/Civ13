@@ -1481,7 +1481,7 @@ var/global/list/loft_treads = null
 	L.storey_stepped(src)
 
 /mob/living/human/persistence_runtime_var(key)
-	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "loft_wall_faces" || key == "loft_under_blanks" || key == "loft_under_seen" || key == "aim_into_floor" || ..()
+	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "loft_wall_faces" || key == "loft_under_blanks" || key == "loft_under_seen" || key == "aim_into_floor" || key == "drop_asked" || key == "drop_asked_until" || ..()
 
 // A tile can hold a loft over the room and a crawlspace under it: give the
 // storey to ask about one of them (null: whichever piece comes first).
@@ -2274,6 +2274,10 @@ var/global/list/loft_treads = null
 	// Off the storey's edge onto a hillside at its height (storey_building.dm).
 	if (storey_step_off_to_hill(here, dest, delay))
 		return TRUE
+	// Out of a broken window, and down (window_drop.dm).
+	var/turf/outside = window_way_out(direct)
+	if (outside)
+		return window_drop_step(outside)
 	if (world.time >= loft_warned_at + 20)
 		loft_warned_at = world.time
 		var/obj/structure/loft/on = loft_floor

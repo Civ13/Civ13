@@ -86,12 +86,15 @@ where nobody can see and are a number again once nobody is within 44 tiles.
   who lies down or has drawn the curtain. They hear on which storey a noise was. Then they
   take the nearest stairs (`change_floor()`), find a way across the upper floor (`floor_way()`), and pull down whoever
   holds the top of the stairs. In a building with an upper floor some stand up there from the start.
+  Down to somebody in the street they also go out of a broken window (`leave_by_window()`), when that is shorter than the
+  stairs, and hit the ground hard.
 - **Senses.** They see about 10 tiles by day and a third of that in the dark. Crouching, crawling and staying behind
   them help. They hear steps, doors, voices and guns: `outbreak_noise(source, reach)` is what new noises call, and
   `playsound()` calls it for everything loud. A noise that carries past 28 tiles also draws the ones that are only a number
   a square nearer.
 - **What is in their way.** They take an open way when there is one. Otherwise they climb over low things and beat on
-  doors, windows, fences and barricades until those give (`walker_attack.dm`).
+  doors, windows, fences and barricades until those give (`walker_attack.dm`). A broken window slows each of them: it takes
+  a moment to get up into the frame, and they fall in headlong and have to get up (`tread()`). Crawlers drag themselves through.
 - **Attacks.** A scratch, a cut or a bite. More of them, and those behind a person, do worse, and three or more can drag
   someone down. Shoving (disarm) knocks one over, stamping (harm) on one that lies finishes it, and a blow from behind
   before it noticed does far more.
@@ -130,6 +133,9 @@ few houses, boarded them up and died there with what they had gathered.
 - **Boards** (`code/game/objects/structures/boards.dm`) work on every map. The dead have to break them first.
 - **Glass** stays in a broken window's frame and cuts whoever climbs through, until a tool knocks it out.
   The dead see through a whole pane, and the panes of a shut door, and break them (`in_the_way()`).
+- **Out of an upstairs window** (`code/modules/multiz/window_drop.dm`), on every map: who stands in a frame without glass and
+  moves outwards is told how far down it is, and drops when they move there again. It hurts the legs, more with each storey.
+  Climb Down takes longer and doesn't hurt. Jump Down goes off any open edge at once.
 - **Curtains** (`code/game/objects/structures/curtains.dm`) hang over windows, empty frames and doors with panes, on every map:
   `pane_kind()` says what has panes, and a curtain made in front of one goes on it (`curtain_spot()`). A drawn one hides who is
   behind it (`hides()`), but not while its door stands open.

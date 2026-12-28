@@ -3,6 +3,8 @@
 
 /// A person counts as mobbed by everyone who struck them within this long.
 #define MAUL_MEMORY 35
+/// Deciseconds longer than a step that one takes to get up into a broken window.
+#define SILL_TIME 8
 
 /mob/living/human
 	/// Walkers that struck this person lately -> world.time.
@@ -139,18 +141,36 @@
 		return FALSE
 	return S.climbable || istype(S, /obj/structure/grille/fence/picket) || istype(S, /obj/structure/window_frame)
 
-/// Tumbles over thing onto T and lies there a moment. Someone right behind it is knocked off balance.
+/// Takes a step in way, slowly up into a broken window and headlong out of it. Returns TRUE when it moved.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/tread(way)
+	var/turf/was = loc
+	var/storey = storey_of(src)
+	if (!way || !step(src, way) || loc == was)
+		return FALSE
+	if (window_frame_on(was, storey))
+		visible_message(SPAN_WARNING(pose == WALKER_CRAWLING ? "[src] drags itself through the window." : "[src] tumbles through the window."))
+		playsound(src, 'sound/effects/thud.ogg', 45, TRUE)
+		sprawl(18)
+	else if (window_frame_on(loc, storey_of(src)))
+		next_act += SILL_TIME
+	return TRUE
+
+/// Lies where it fell for time deciseconds. Someone right beside it can be knocked off balance.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/sprawl(time)
+	set_pose(WALKER_DOWN, time)
+	next_act = max(next_act, world.time + time)
+	if (prey && within_reach(prey, src) && prob(35))
+		prey.Weaken(1)
+		to_chat(prey, SPAN_DANGER("[src] falls against you and you lose your balance!"))
+
+/// Tumbles over thing onto T and lies there a moment.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/climb_over(obj/structure/thing, turf/T)
 	visible_message(SPAN_WARNING("[src] tumbles over [thing]."))
 	var/obj/structure/loft/floor = loft_floor ? loft_at(T, loft_floor.storey) : null
 	forceMove(T)
 	if (floor)
 		npc_loft_land_on(floor)
-	set_pose(WALKER_DOWN, 18)
-	next_act = up_at
-	if (prey && within_reach(prey, src) && prob(35))
-		prey.Weaken(1)
-		to_chat(prey, SPAN_DANGER("[src] falls against you and you lose your balance!"))
+	sprawl(18)
 
 /// Beats on thing until it gives.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/beat(obj/structure/thing)
@@ -298,3 +318,4 @@
 	qdel(src)
 
 #undef MAUL_MEMORY
+#undef SILL_TIME

@@ -391,6 +391,7 @@
 		hand_climb_back(climb)
 		return FALSE
 	visible_message(SPAN_NOTICE("[src] climbs down from above."), SPAN_NOTICE("You climb down safely."))
+	window_frame_on(start, was_on.storey)?.cut_climber(src) // out of a window with glass left in it
 	var/obj/structure/loft/lower = landing
 	if (istype(lower))
 		return loft_board(lower, null, climb?.next_part(lower.storey))
