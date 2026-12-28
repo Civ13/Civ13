@@ -221,6 +221,25 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		bench.fixture_lit = TRUE
 		interface_check(bench.run_experimental_trial(H) && journal.research_ticks(child) > 0, "in the light an untrained scholar earns points")
 		interface_check(!findings || bench.log_findings_to_bench(H), "and logs findings")
+		H.scholarship = list()
+		var/untrained = research_trial_odds(H, bench, child)
+		var/child_discipline = node_discipline(child)
+		var/child_skill = null
+		for(var/statname in skill_mastery_disciplines)
+			if(skill_mastery_disciplines[statname] == child_discipline)
+				child_skill = statname
+				break
+		var/old_skill = H.stats[child_skill][1]
+		H.stats[child_skill][1] = 150
+		interface_check(H.effective_competence_for(child) == 10 && research_trial_odds(H, bench, child) == untrained + 10, "a body skill of 150 counts as 10 levels toward an experiment")
+		H.stats[child_skill][1] = 250
+		interface_check(H.effective_competence_for(child) == 30, "and a mastered one as 30")
+		H.stats[child_skill][1] = old_skill
+		var/trial_key = trial_record_key(H, child)
+		note_experimental_craft(H, journal, child, trial_key, FALSE)
+		interface_check(trial_record_key(H, child) == trial_key && H.scholar_lessons["fail:[trial_key]"] >= 1 && research_trial_odds(H, bench, child, trial_key) - research_trial_odds(H, bench, child) == 10 * H.scholar_lessons["fail:[trial_key]"], "a failed experiment raises the odds of the next try by 10")
+		var/list/kept_lessons = clean_scholar_lessons(json_decode(json_encode(H.scholar_lessons)))
+		interface_check(kept_lessons["fail:[trial_key]"] == H.scholar_lessons["fail:[trial_key]"], "and the lesson survives a save")
 		H.field_findings = null
 		var/list/child_progress = journal.research_progress_map()
 		child_progress -= child

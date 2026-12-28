@@ -28,11 +28,28 @@
 			return max(0, base - 20)
 	return base
 
+/// Returns this human's highest trained body skill that teaches discipline, or 100 when none is above average.
+/mob/living/human/proc/best_body_skill(discipline)
+	. = 100
+	if (!islist(stats))
+		return
+	for (var/statname in skill_mastery_disciplines)
+		if (skill_mastery_disciplines[statname] != discipline || !islist(stats[statname]))
+			continue
+		var/value = stats[statname][1]
+		if (isnum(value))
+			. = max(., value)
+
 /// Returns H's effective competence for node_id (max of scholarship and body-skill floor capped at 30).
-/mob/living/human/proc/effective_competence_for(node_id, body_skill = 100)
+/mob/living/human/proc/effective_competence_for(node_id)
 	var/disc = node_discipline(node_id)
-	var/floor_val = clamp(round((body_skill - 100) / 5), 0, BODY_SKILL_FLOOR_CAP)
+	var/floor_val = clamp(round((best_body_skill(disc) - 100) / 5), 0, BODY_SKILL_FLOOR_CAP)
 	return max(scholar_level(disc), floor_val)
+
+/// Returns the key H's next bench experiment on node_id is recorded under. Failures keep the key, so their lessons count.
+/proc/trial_record_key(mob/living/human/H, node_id)
+	var/trial_num = islist(H.exp_recipes_credited) ? length(H.exp_recipes_credited[node_id]) + 1 : 1
+	return "trial:[node_id]:[trial_num]"
 
 /// Returns how many points this human's scholarship adds to (or takes from) the odds of an experiment on node_id.
 /mob/living/human/proc/scholar_odds_shift(node_id)
@@ -208,9 +225,8 @@
 	if (draft_work_refused(H))
 		return FALSE
 	var/started_node = assigned_node
-	var/odds = research_trial_odds(H, src, started_node)
-	var/trial_num = islist(H.exp_recipes_credited) ? length(H.exp_recipes_credited[started_node]) + 1 : 1
-	var/rkey = "trial:[started_node]:[trial_num]"
+	var/rkey = trial_record_key(H, started_node)
+	var/odds = research_trial_odds(H, src, started_node, rkey)
 	to_chat(H, SPAN_NOTICE("You begin an experimental trial for <b>[get_research_node(started_node).name]</b> ([odds]% odds)..."))
 	if (!do_after(H, 60, src) || QDELETED(src) || !H.Adjacent(src) || H.incapacitated())
 		return FALSE
