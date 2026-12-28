@@ -231,6 +231,12 @@ var/global/list/field_activity_caps = null
 /obj/item/weapon/book/proc/has_field_work(experiment_id)
 	return experiment_id in field_work_list()
 
+/// Returns the points the field experiment experiment_id writes into a book.
+/proc/field_work_points(experiment_id)
+	var/list/E = field_experiments[experiment_id]
+	var/datum/research_node/N = E ? get_research_node(E[FIELD_EXP_NODE]) : null
+	return N ? max(1, round(N.cost_ticks * E[FIELD_EXP_SHARE])) : 0
+
 // Writes one experiment into the book. Returns the points added, or 0.
 /// Records the field experiment experiment_id in this book and adds its share of research work. Returns the points gained, or 0.
 /obj/item/weapon/book/proc/record_field_work(experiment_id, mob/living/human/contributor = null)
@@ -243,7 +249,7 @@ var/global/list/field_activity_caps = null
 	var/list/done = field_work_list()
 	done += experiment_id
 	research_fieldwork = jointext(done, ";")
-	var/points = max(1, round(N.cost_ticks * E[FIELD_EXP_SHARE]))
+	var/points = field_work_points(experiment_id)
 	add_research_work(N.id, points, FALSE, null, contributor)
 	return points
 
@@ -316,6 +322,7 @@ var/global/list/field_activity_caps = null
 			"label" = E[FIELD_EXP_TEXT],
 			"examples" = examples,
 			"percent" = round(E[FIELD_EXP_SHARE] * 100),
+			"points" = field_work_points(id),
 			"done" = (B && B.has_field_work(id)) ? 1 : 0,
 			"have" = H ? min(E[FIELD_EXP_NEEDED], H.field_work_amount(E[FIELD_EXP_ACTIVITY])) : 0,
 			"needed" = E[FIELD_EXP_NEEDED]))

@@ -4016,6 +4016,381 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 			line += letter
 		say(line)
 
+// ---------------------------------------------------------------- upper floors
+
+/// Upper floors on paper: how many buildings have one, and that every room up there can be walked to.
+/datum/outbreak_probe/proc/upstairs()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	var/list/high = list()
+	var/list/looked = list()
+	var/list/rooms = list()
+	var/shut = 0
+	var/beside = 0
+	var/facing_wall = 0
+	var/loot = 0
+	var/shown = 0
+	var/took = 0
+	var/blocks = 0
+	for (var/datum/outbreak_cell/C in county.middle_towns(3))
+		for (var/column in 1 to C.columns.len - 1)
+			for (var/row in 1 to C.rows.len - 1)
+				if (county.district_at(C, column, row) == "country")
+					continue
+				var/started = world.tick_usage
+				var/datum/zombie_city_generator/block/G = county.block_plan(C, column, row)
+				took += (world.tick_usage - started) * world.tick_lag
+				blocks++
+				for (var/datum/zombie_city_building/D in G.layout.buildings)
+					looked[D.kind]++
+					if (D.floors < 2)
+						continue
+					high[D.kind]++
+					var/way = G.facing[D.flight]
+					if (G.props[D.flight] != /obj/structure/loft_stairs/built || G.blocked[D.flight] || !way)
+						beside++
+					var/list/reached = list()
+					var/top = D.flight + (way == EAST) - (way == WEST) + G.w * ((way == NORTH) - (way == SOUTH))
+					reached["[top]"] = TRUE
+					for (var/n = 1, n <= reached.len, n++)
+						var/at = text2num(reached[n])
+						for (var/i in list(at - 1, at + 1, at - G.w, at + G.w))
+							var/list/up = G.upstairs["[i]"]
+							var/obj/path = up?[2]
+							if (!up || reached["[i]"] || !G.passable(up[1]) || (path && initial(path.density) && !ispath(path, /obj/structure/bed)))
+								continue
+							reached["[i]"] = TRUE
+					var/list/lines = list()
+					var/bad = FALSE
+					for (var/y = D.y2, y >= D.y1, y--)
+						var/line = ""
+						for (var/x in D.x1 to D.x2)
+							var/list/up = G.upstairs["[G.index(x, y)]"]
+							var/obj/path = up[2]
+							loot += !!up[5]
+							if (up[1] == ZC_SKY)
+								line += "/"
+							else if (!G.passable(up[1]))
+								line += up[1] == ZC_WINDOW ? "W" : "#"
+							else if (G.is_door(up[1]))
+								line += "+"
+							else if (path)
+								line += ispath(path, /obj/structure/bed/chair) ? "h" : (initial(path.density) ? "o" : ",")
+							else if (!reached["[G.index(x, y)]"])
+								line += "?"
+								bad = TRUE
+							else
+								line += "."
+							if (ispath(path, /obj/structure/bed/chair) && up[3])
+								var/list/front = G.upstairs["[G.index(x + (up[3] == EAST) - (up[3] == WEST), y + (up[3] == NORTH) - (up[3] == SOUTH))]"]
+								if (!front || !G.passable(front[1]))
+									facing_wall++
+						lines += line
+					shut += bad
+					for (var/datum/zombie_city_room/R in D.rooms)
+						if (R.level == 2)
+							rooms[R.kind]++
+					if (bad || shown < 6)
+						shown++
+						say("upstairs in a [D.kind], stairs up [dir2text(way)]:")
+						for (var/line in lines)
+							say(line)
+				sleep(world.tick_lag)
+	say("buildings [json_encode(looked)], with an upper floor [json_encode(high)], rooms up there [json_encode(rooms)], [loot] spots with loot; [round(took / max(1, blocks), 0.1)] ms a block")
+	check(high["house"] > 20 && high["apartment"] && high["office"], "many houses, flats and offices have an upper floor")
+	check(high["house"] < looked["house"] / 2, "most houses don't")
+	check(!beside, "every upper floor has its stairs")
+	check(!shut, "every room upstairs can be walked to from the stairs ([shut] can't)")
+	check(!facing_wall, "nobody sits facing a wall up there")
+	check(loot > 200, "there is something to find up there")
+
+/// Returns the x and y of the first building of kind with an upper floor in town C, with the building, its plan and its corner in the world.
+/datum/outbreak_probe/proc/find_high(datum/outbreak_cell/C, kind, skip = 0)
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	for (var/column in 1 to C.columns.len - 1)
+		for (var/row in 1 to C.rows.len - 1)
+			if (county.district_at(C, column, row) == "country")
+				continue
+			var/datum/zombie_city_generator/block/G = county.block_plan(C, column, row)
+			for (var/datum/zombie_city_building/D in G.layout.buildings)
+				if (D.kind == kind && D.floors > 1 && !skip--)
+					var/x0 = C.columns[column][1] + C.columns[column][2]
+					var/y0 = C.rows[row][1] + C.rows[row][2]
+					return list("D" = D, "G" = G, "x0" = x0, "y0" = y0, "stairs" = list(x0 + (D.flight - 1) % G.w, y0 + round((D.flight - 1) / G.w)))
+	return null
+
+/// Loads the ground round building found and returns its stairs.
+/datum/outbreak_probe/proc/go_to_stairs(list/found)
+	streamed_ground.extra_visitors = list(locate(found["stairs"][1], found["stairs"][2], 1))
+	settle()
+	return locate(/obj/structure/loft_stairs/built) in locate(found["stairs"][1], found["stairs"][2], 1) // any storey: on the ground
+
+/// An upper floor in the world: it stands, it stays as it was left, and the dead find the way up and down.
+/datum/outbreak_probe/proc/floors()
+	var/datum/outbreak/O = outbreak()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	O.dead.still = TRUE
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+	var/list/found = find_high(C, "house")
+	var/obj/structure/loft_stairs/built/S = go_to_stairs(found)
+	check(S && S.from_storey == 0 && S.storey == 1, "the stairs stand where they were planned")
+	if (!S)
+		return
+	var/datum/zombie_city_building/D = found["D"]
+	var/list/inside = block(locate(found["x0"] + D.x1 - 1, found["y0"] + D.y1 - 1, 1), locate(found["x0"] + D.x2 - 1, found["y0"] + D.y2 - 1, 1))
+
+	// Every upper floor loaded holds, and nothing on it has been left on the ground.
+	var/pieces = 0
+	var/falling = 0
+	for (var/obj/structure/loft/L in loft_pieces)
+		if (QDELETED(L) || !isturf(L.loc))
+			continue
+		pieces++
+		if (L.storey_supported())
+			continue
+		// At the edge of what is loaded, its walls may not be there yet.
+		var/edge = FALSE
+		for (var/turf/T in range(3, L))
+			edge ||= streamed_ground.is_filler(T)
+		falling += !edge
+	say("[pieces] pieces of upper floors loaded, [length(loft_wall_pieces)] of them walls")
+	check(pieces > 50 && !falling, "every floor and wall up there is held up ([falling] of [pieces] are not)")
+	var/doubled = 0
+	for (var/turf/T in inside)
+		var/doors = 0
+		for (var/obj/structure/simple_door/door in T) // any storey
+			doors += !door.storey_fitting
+		doubled += doors > 1
+		for (var/obj/thing in T) // any storey
+			if (thing.storey_fitting == 1 && !loft_at(T, 1))
+				check(FALSE, "[thing.type] stands on no floor")
+	check(!doubled, "no door from upstairs is on the ground")
+	check(!print_changed(), "the ground with upper floors is as it was made")
+	why_changed()
+
+	// Somebody goes up, takes something and leaves something.
+	var/mob/living/human/H = survivor("probeup", get_turf(S))
+	streamed_ground.extra_visitors = list(H)
+	var/obj/structure/loft/landing = loft_walkable(S.top_turf(), H, 1)
+	check(landing, "there is floor at the top of the stairs")
+	H.loft_board(landing, S)
+	sleep(20)
+	check(storey_of(H) == 1 && H.loc == S.top_turf(), "one can go up")
+	var/obj/structure/closet/chest = null
+	for (var/turf/T in inside)
+		for (var/obj/structure/closet/K in T) // any storey: the storey is checked below
+			if (K.storey_fitting == 1)
+				chest = K
+	check(chest, "there is something to look through up there")
+	var/obj/item/weapon/crowbar/bar = new(H)
+	H.put_in_active_hand(bar)
+	H.drop_from_inventory(bar)
+	check(storey_of(bar) == 1, "what is dropped up there stays up there")
+	var/bar_x = bar.x
+	var/bar_y = bar.y
+	var/chest_x = chest?.x
+	var/chest_y = chest?.y
+	qdel(chest)
+	qdel(H)
+	O.present -= "probeup"
+	check(empty(), "the house unloads")
+	check(!length(loft_pieces) && !length(loft_wall_pieces) && !length(storey_roof_shadows), "and nothing of its upper floor is left ([length(loft_pieces)], [length(loft_wall_pieces)], [length(storey_roof_shadows)])")
+	S = go_to_stairs(found)
+	check(S, "the stairs are there again")
+	bar = null
+	for (var/obj/item/weapon/crowbar/K in locate(bar_x, bar_y, 1)) // any storey: the storey is checked below
+		if (storey_of(K) == 1)
+			bar = K
+	check(bar, "what was dropped up there is still up there")
+	var/again = null
+	for (var/obj/structure/closet/K in locate(chest_x, chest_y, 1)) // any storey: the storey is checked below
+		if (K.storey_fitting == 1)
+			again = K
+	check(!again, "what was taken away up there is still gone")
+	check(loft_at(locate(chest_x, chest_y, 1), 1), "and its floor is still there")
+
+	// The dead: from the ground after somebody upstairs, and back down.
+	for (var/turf/T in inside)
+		for (var/obj/thing in T) // any storey: the way from the front door is kept free for the test
+			if (thing.density && !thing.storey_fitting && !istype(thing, /obj/structure/loft) && !istype(thing, /obj/structure/window) && !istype(thing, /obj/structure/simple_door))
+				qdel(thing)
+	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z in O.dead.walkers)
+		qdel(Z)
+	O.dead.still = TRUE
+	H = survivor("probechase", get_turf(S))
+	streamed_ground.extra_visitors = list(H)
+	H.loft_land_on(loft_at(S.top_turf(), 1))
+	if (get_turf(H) != S.top_turf())
+		H.forceMove(S.top_turf())
+	H.loft_board(loft_at(S.top_turf(), 1))
+	sleep(10)
+	check(storey_of(H) == 1, "somebody waits upstairs")
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(get_step(S, turn(S.dir, 180)), S.dir)
+	Z.look()
+	check(!Z.prey, "one on the ground floor can't see them")
+	Z.hear(get_turf(H), 60, 1)
+	check(Z.goal_storey == 1, "it hears which floor they are on")
+	run_dead(300, CALLBACK(src, PROC_REF(up_there), Z))
+	check(storey_of(Z) == 1, "it comes up the stairs (at [Z.x],[Z.y], stairs at [S.x],[S.y], pose [Z.pose])")
+	run_dead(300, CALLBACK(src, PROC_REF(bitten), H))
+	check(bitten(H), "and gets them there")
+	// A chest over the stairs holds them, but not for good.
+	qdel(Z)
+	var/obj/structure/closet/crate/chest_on_top = new(S.top_turf())
+	storey_put_new(chest_on_top, 1)
+	H.loft_leave(get_step(S.top_turf(), S.dir))
+	H.forceMove(get_step(S, turn(S.dir, 180)))
+	check(!loft_walkable(S.top_turf(), null, 1), "a chest at the top blocks the stairs")
+	Z = walker(get_turf(S), S.dir)
+	Z.hear(S.top_turf(), 60, 1)
+	for (var/n in 1 to 300)
+		Z.change_floor(1)
+		if (storey_of(Z) == 1)
+			break
+		if (n == 3)
+			check(!QDELETED(chest_on_top), "it holds for a while")
+	check(storey_of(Z) == 1, "they break through in the end")
+	// Down again.
+	H.rejuvenate()
+	sleep(20)
+	check(!storey_of(H), "they get down")
+	Z.notice(H)
+	run_dead(300, CALLBACK(src, PROC_REF(down_there), Z))
+	check(!storey_of(Z), "it follows them down")
+	qdel(Z)
+	// Across the upper floor, to its far end and through its doors.
+	var/turf/far = null
+	for (var/turf/T in inside)
+		if (loft_walkable(T, H, 1) && (!far || get_dist(S, T) > get_dist(S, far)))
+			far = T
+	for (var/turf/T in inside)
+		for (var/obj/structure/simple_door/door in T) // any storey: the storey is checked below
+			if (door.storey_fitting == 1)
+				door.health = 15 // each would hold it for the better part of a minute
+	Z = walker(far)
+	check(Z.start_upstairs() && storey_of(Z) == 1, "one can start upstairs")
+	Z.hear(get_turf(H), 60, 0)
+	for (var/n in 1 to 12)
+		Z.goal_until = world.time + 30 SECONDS // a shut door holds it for a while
+		if (run_dead(100, CALLBACK(src, PROC_REF(down_there), Z)))
+			break
+	check(!storey_of(Z), "it finds its way across the floor and down ([get_dist(Z, S)] tiles from the stairs)")
+	qdel(Z)
+	// Ground that goes takes nothing down with it: half a street unloads while the rest stays.
+	var/list/kept = list()
+	for (var/obj/structure/loft/L in loft_pieces)
+		if (isturf(L.loc) && L.x < S.x)
+			kept += L
+	streamed_ground.extra_visitors = list(locate(S.x - 48, S.y, 1))
+	H.forceMove(locate(S.x - 48, S.y, 1))
+	for (var/n in 1 to 100)
+		for (var/key in streamed_ground.squares)
+			var/datum/ground_square/square = streamed_ground.squares[key]
+			if (square.left() > S.x + 16)
+				square.wanted_at = -10000
+				square.checked_at = min(square.checked_at, world.time - 301)
+		sleep(5)
+	var/coming_down = 0
+	for (var/obj/structure/loft/L in building_collapse_final)
+		coming_down++
+	for (var/obj/structure/loft/L in kept)
+		coming_down += QDELETED(L) && !streamed_ground.is_filler(locate(L.x, L.y, 1))
+	check(!coming_down, "no floor comes down where the ground beside it unloads ([coming_down] of [kept.len])")
+	// Some of the dead are upstairs from the start.
+	var/up = 0
+	for (var/turf/T in inside)
+		if (loft_walkable(T, H, 1) && !T.density)
+			var/mob/living/simple_animal/hostile/human/zombie/walker/other = O.dead.make(T, TRUE)
+			up += storey_of(other) == 1 && other.loc == T
+			qdel(other)
+	check(up > 5, "they can be made upstairs ([up])")
+	check(!length(H.loft_walls_hidden_turfs(12, 12)) && !QDELETED(H), "sight on the ground is not cut by walls upstairs")
+
+/// The client that looks is not asked what a new player is.
+/client/first_choices_due(mob/living/human/H)
+	return FALSE
+
+/// For a real client to look at: a house with an upper floor, from the street, from its ground floor and from upstairs.
+/datum/outbreak_probe/proc/look_floors()
+	var/client/player = viewer()
+	if (!player)
+		return
+	var/datum/outbreak_cell/C = streamed_ground.source:middle_towns(1)[1]
+	var/mob/living/human/H = null
+	for (var/kind in list("house", "apartment"))
+		var/list/found = find_high(C, kind)
+		var/obj/structure/loft_stairs/built/S = go_to_stairs(found)
+		check(S, "the [kind] has its stairs")
+		var/datum/zombie_city_building/D = found["D"]
+		if (!H)
+			H = survivor("probelook", get_step(S, turn(S.dir, 180)))
+			H.key = player.key
+			sleep(50)
+		H.loft_leave(get_step(S, turn(S.dir, 180)))
+		H.forceMove(get_step(S, turn(S.dir, 180)))
+		streamed_ground.extra_visitors = list()
+		settle(1500)
+		shots(H, "[kind]_ground")
+		H.loft_board(loft_at(S.top_turf(), 1), S)
+		sleep(30)
+		for (var/way in list(NORTH, EAST))
+			walker(S.loc, way).start_upstairs()
+		shots(H, "[kind]_up")
+		turn_view(H, 45)
+		picture("[kind]_up45")
+		H.loft_leave(get_step(S, turn(S.dir, 180)))
+		var/turf/street = locate(S.x, found["y0"] + (D.facing == NORTH ? D.y2 + 3 : D.y1 - 5), 1)
+		H.forceMove(street)
+		settle(1500)
+		shots(H, "[kind]_out")
+		turn_view(H, 45)
+		picture("[kind]_out45")
+
+/datum/outbreak_probe/proc/up_there(mob/living/M)
+	return storey_of(M) == 1
+
+/datum/outbreak_probe/proc/down_there(mob/living/M)
+	return !storey_of(M)
+
+/// A county begun before its buildings had upper floors: changed buildings stay as they are.
+/datum/outbreak_probe/proc/old_county()
+	outbreak().dead.still = TRUE
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+	streamed_ground.begun_low = TRUE
+	var/list/changed = find_high(C, "house")
+	var/list/untouched = find_high(C, "house", 6)
+	// Write a change into the first house while it has no floor, as the older game would have.
+	var/datum/zombie_city_building/D = changed["D"]
+	streamed_ground.raised["[changed["x0"] + D.x1 - 1],[changed["y0"] + D.y1 - 1]"] = FALSE
+	county.drawn = list()
+	county.current = null
+	var/x = changed["stairs"][1]
+	var/y = changed["stairs"][2]
+	streamed_ground.extra_visitors = list(locate(x, y, 1))
+	settle()
+	new /obj/item/weapon/crowbar(locate(x, y, 1))
+	check(empty(), "the changed house is written down")
+	streamed_ground.raised = list()
+	county.drawn = list()
+	county.current = null
+	check(!go_to_stairs(changed), "a house somebody changed keeps its one floor")
+	var/list/up_here = null
+	for (var/turf/T in block(locate(changed["x0"] + D.x1 - 1, changed["y0"] + D.y1 - 1, 1), locate(changed["x0"] + D.x2 - 1, changed["y0"] + D.y2 - 1, 1)))
+		if (loft_at(T, 1))
+			LAZYADD(up_here, T)
+	check(!length(up_here), "and has nothing over it")
+	check(locate(/obj/item/weapon/crowbar) in locate(x, y, 1), "with what was left in it") // any storey
+	var/obj/structure/loft_stairs/S = go_to_stairs(untouched)
+	check(S, "a house nobody touched gets its upper floor")
+	// And it is not taken for an old one once somebody changes it.
+	new /obj/item/weapon/crowbar(S.top_turf())
+	check(empty() && fexists("[streamed_ground.folder]floors.json"), "which buildings have one is written down")
+	streamed_ground.raised = list()
+	streamed_ground.read_raised()
+	county.drawn = list()
+	county.current = null
+	check(go_to_stairs(untouched), "a house with an upper floor keeps it when somebody changes it")
+
 // ---------------------------------------------------------------- making things
 
 /// The game's own crafts are open to a survivor without any trade.

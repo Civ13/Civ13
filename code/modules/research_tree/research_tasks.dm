@@ -28,6 +28,7 @@
 #define PILLAR_C_CAP_SHARE 0.70
 #define COMPARE_NOTES_UNION_BONUS 15
 
+#define CHAPTER_POINTS_KEPT 50 // how long chapter_points_needed() keeps an answer, in deciseconds
 #define RESEARCH_DP_STD_FRONTIER 100
 #define RESEARCH_DP_CAP_FRONTIER 150
 #define RESEARCH_DP_STD_DIFFUSION 65
@@ -267,6 +268,37 @@
 			return is_cap ? RESEARCH_DP_CAP_DIFFUSION : RESEARCH_DP_STD_DIFFUSION
 	return is_cap ? RESEARCH_DP_CAP_FRONTIER : RESEARCH_DP_STD_FRONTIER
 
+// What the chapter windows and messages measure a draft against. On
+// book-research worlds that is the discovery point target add_research_work()
+// finishes on, never the node's old tick cost. Whole screens ask about every
+// subject at once, so an answer is kept for a few seconds.
+/// Returns the points a chapter on node_id takes to write, for display and for thresholds that are a share of the chapter.
+/proc/chapter_points_needed(node_id)
+	var/datum/research_node/N = get_research_node(node_id)
+	if (!N)
+		return 0
+	if (!map?.book_research_enabled())
+		return N.cost_ticks
+	var/static/list/kept
+	if (!kept)
+		kept = list()
+	var/list/entry = kept[node_id]
+	if (entry && entry[2] == map.ordinal_age && world.time - entry[3] < CHAPTER_POINTS_KEPT)
+		return entry[1]
+	var/needed = milestone_dp_target(node_id)
+	kept[node_id] = list(needed, map.ordinal_age, world.time)
+	return needed
+
+/// Returns how much of a chapter points out of needed make, as a whole percent from 0 to 100.
+/proc/chapter_percent(points, needed)
+	if (needed <= 0)
+		return points > 0 ? 100 : 0
+	return clamp(round(points / needed * 100), 0, 100)
+
+/// Returns the written points of a chapter as "97 of 100", never more than it needs.
+/proc/chapter_points_text(points, needed)
+	return "[round(min(points, needed), 0.1)] of [needed]"
+
 /// Returns the effective bill scale multiplier for node_id under the 4-State Milestone Proof Model.
 /proc/milestone_bill_scale(node_id, mob/living/human/H = null)
 	switch (milestone_state_for(node_id, H))
@@ -425,6 +457,7 @@
 		B.note_research_access()
 	return gain
 
+#undef CHAPTER_POINTS_KEPT
 #undef PILLAR_A_STD_CAP
 #undef PILLAR_A_CAP_CAP
 #undef PILLAR_B_STD_CAP

@@ -512,8 +512,9 @@ var/global/list/research_benches = list()
 				if (book_mode)
 					var/obj/item/weapon/book/PB = placed_book()
 					ticks = PB ? PB.research_ticks(node_id) : 0
-				progress_percent = round((ticks / N.cost_ticks) * 100)
-				detail = "[progress_percent]% ([ticks]/[N.cost_ticks])"
+				var/needed = chapter_points_needed(node_id)
+				progress_percent = chapter_percent(ticks, needed)
+				detail = "[progress_percent]% ([round(min(ticks, needed), 0.1)]/[needed])"
 			if (RNODE_AVAILABLE)
 				status_text = "Available"
 				status_class = "linkOff"
@@ -1002,7 +1003,7 @@ var/global/list/research_benches = list()
 			blocked = "It needs the right instrument."
 	return list(
 		"job" = "Writing up [N.name]",
-		"progress" = B && N.cost_ticks > 0 ? clamp(B.research_ticks(assigned_node) / N.cost_ticks, 0, 1) : -1,
+		"progress" = B ? chapter_percent(B.research_ticks(assigned_node), chapter_points_needed(assigned_node)) / 100 : -1,
 		"left" = -1,
 		"blocked" = blocked,
 		"menu" = TRUE)

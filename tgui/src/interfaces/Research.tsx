@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, Section, NoticeBox } from 'tgui-core/components';
 import type { Data, ScreenProps } from '../types';
 import { Action, list, str } from './common';
-import { Bar, Checks, Factors, FieldWork, FilterChips, RecipeTags, StateBadge, matches, minutes, nodeState, stateRank } from './researchShared';
+import { Bar, Checks, Factors, FieldWork, FilterChips, RecipeTags, StateBadge, matches, minutes, nodeState, pointsLine, stateRank } from './researchShared';
 // The tech tree outlines every unknown step, not just the locked ones.
 export function lockedAncestors(nodes: Data[], id: string, missing = (node: Data) => node.status_text === 'Locked'): Set<string> {
   const byId = new Map(nodes.map(node => [String(node.id), node]));
@@ -31,7 +31,7 @@ const factionFilters: [FilterKey, string][] = [['all', 'All'], ['ready', 'Availa
 const knowledgeFilters: [FilterKey, string][] = [['all', 'All'], ['ready', 'Can learn now'], ['known', 'Known'], ['locked', 'Not yet']];
 function costLine(node: Data, book: boolean): string {
   if (node.mode_text === 'Book only') return 'Book only';
-  if (book && node.state_label) return str(node.state_label);
+  if (book && node.state_label) return `${str(node.state_label)}${nodeState(node) === 'ready' && Number(node.points_needed) > 0 ? ` - needs ${node.points_needed} points` : ''}`;
   return `${node.cost_ticks} ticks${node.mode_text === 'Prototype' ? ' + prototype' : ''}`;
 }
 
@@ -62,7 +62,7 @@ function BookShelf({ ui, open }: { ui: ScreenProps; open: (id: string) => void }
           {str(chapter.name)}{chapter.state === 'study' && <em> - study</em>}
         </button>)}</div> : <p className="rs-dim">No finished chapters yet.</p>}
       {list(book.unfinished).map(item => <div key={item.id} className="rs-unfinished">
-        <button type="button" className="rs-link" onClick={() => open(String(item.id))}>{str(item.name)}</button> <span className="rs-dim">{item.percent}% written</span><Bar value={item.percent} label={`${str(item.name)} progress`} /></div>)}
+        <button type="button" className="rs-link" onClick={() => open(String(item.id))}>{str(item.name)}</button> <span className="rs-dim">{pointsLine(item.ticks, item.cost)}</span><Bar value={item.percent} label={`${str(item.name)} progress`} /></div>)}
       {Number(book.copy_missing) > 0 && <Action ui={ui} action="copy_all" value={Number(book.idx)}>Copy {book.copy_missing === 1 ? 'the 1 chapter' : `all ${book.copy_missing} chapters`} {str(book.other_name)} lacks</Action>}
     </div>)}</div>
     {!!data.book_room && !!books.length && <p className="rs-dim">There's room for one more book. With two, chapters can be copied between them.</p>}
@@ -86,7 +86,7 @@ function Assigned({ ui, open }: { ui: ScreenProps; open: (id: string) => void })
       {!!assigned.can_study && <Action ui={ui} action="study" value={assigned.id}>Study this chapter</Action>}
     </> : <>
       <div className="rs-progress-row"><Bar value={assigned.percent} label="Research progress" /><strong>{assigned.percent}%</strong></div>
-      <p>{assigned.ticks} of {assigned.dp_target ?? assigned.cost} discovery points in the book.{' '}
+      <p><strong>{pointsLine(assigned.ticks, assigned.dp_target ?? assigned.cost)}</strong>{' '}
         {!!assigned.milestone_label && <span className="tag">{str(assigned.milestone_label)}</span>}{' '}
         {Number(assigned.trial_odds) > 0 && <span className="tag">Trial odds: {Number(assigned.trial_odds)}%</span>}{' '}
         {Number(assigned.prop_bonus) > 0 && <span className="tag">Desk prop +{Number(assigned.prop_bonus)}%</span>}</p>
@@ -273,14 +273,14 @@ export function Research(ui: ScreenProps) {
           {!!detail.can_copy && <Action ui={ui} action="copy" value={detail.id}>Copy into the other book</Action>}
           {!!detail.can_write && <Action ui={ui} action="write" value={detail.id}>Write it from memory (about {minutes(detail.write_minutes)})</Action>}
         </div>
-        {nodeState(detail) === 'progress' && <><Bar value={detail.progress_percent} label="Research progress" /><p className="rs-dim">{detail.progress_percent}% written into the research book.</p></>}
+        {nodeState(detail) === 'progress' && <><Bar value={detail.progress_percent} label="Research progress" /><p><strong>{pointsLine(detail.points, detail.points_needed)}</strong></p></>}
         <h3>Groundwork</h3>
         {list(detail.groundwork).length ? <ul className="rs-checks">{list(detail.groundwork).map(item => <li key={item.id} className={item.known ? 'rs-ok' : 'rs-missing'}>
           <span aria-hidden="true">{item.known ? '✓' : '✗'}</span> <button type="button" className="rs-link" onClick={() => open(String(item.id))}>{str(item.name)}</button> <span className="rs-dim">{item.known ? 'known' : 'not known yet'}</span></li>)}</ul> : <p className="rs-dim">None. Anyone can study or research this.</p>}
         {nodeState(detail) !== 'known' && detail.mode_text !== 'Book only' && <><h3>To research it at this bench</h3>
           <Checks rows={detail.research_needs} />
           <FieldWork rows={detail.field_work} />
-          <p className="rs-dim">{detail.cost_ticks} points of work, about {minutes(detail.research_minutes)} at your pace with supplies. Studying a finished chapter takes about {minutes(detail.study_minutes)}.</p></>}
+          <p className="rs-dim">This chapter needs {detail.points_needed} discovery points. Studying a finished chapter takes about {minutes(detail.study_minutes)}.</p></>}
       </> : <>
         <h3>Status</h3><p>{str(detail.status_text)} - {str(detail.detail)}</p>
         {detail.mode_text !== 'Book only' && <><Bar value={detail.progress_percent} label="Research progress" />{detail.mode_text === 'Prototype' && <p>Also requires a working {str(detail.prototype_name) || 'prototype'} fed to the bench - the full study alone will not finish it.</p>}</>}
