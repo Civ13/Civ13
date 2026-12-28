@@ -257,6 +257,7 @@
 #include "code\modules\visibility\creature_depth.dm"
 #include "code\modules\free_view\angled.dm"
 #include "code\modules\free_view\beams.dm"
+#include "code\modules\free_view\bedsheets.dm"
 #include "code\modules\free_view\carried.dm"
 #include "code\modules\free_view\climb.dm"
 #include "code\modules\free_view\controls.dm"
