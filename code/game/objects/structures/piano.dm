@@ -228,25 +228,12 @@
 
 /obj/structure/piano/attackby(obj/item/O as obj, mob/user as mob)
 	if (is_tool(O, TOOL_WRENCH))
-		if (anchored)
-			playsound(loc, 'sound/items/Ratchet.ogg', 50, TRUE)
-			to_chat(user, "<span class='notice'>You begin to loosen \the [src]'s casters...</span>")
-			if (do_after(user, 40, src))
-				user.visible_message( \
-					"[user] loosens \the [src]'s casters.", \
-					"<span class='notice'>You have loosened \the [src]. Now it can be pulled somewhere else.</span>", \
-					"You hear ratchet.")
-				anchored = FALSE
-				// A long pause may outlast both loosening and retightening.
-				playing = FALSE
-		else
-			playsound(loc, 'sound/items/Ratchet.ogg', 50, TRUE)
-			to_chat(user, "<span class='notice'>You begin to tighten \the [src] to the floor...</span>")
-			if (do_after(user, 20, src))
-				user.visible_message( \
-					"[user] tightens \the [src]'s casters.", \
-					"<span class='notice'>You have tightened \the [src]'s casters. Now it can be played again</span>.", \
-					"You hear ratchet.")
-				anchored = TRUE
+		timed_toggle_anchor(user, anchored ? 40 : 20)
 	else
 		..()
+
+// It can only be played standing firmly, and a long pause may outlast both loosening and setting down again.
+/obj/structure/piano/anchor_changed()
+	..()
+	if (!anchored)
+		playing = FALSE

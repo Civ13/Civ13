@@ -10,14 +10,15 @@ import source_adapter
 
 
 def wrench_action(wait):
-    source = (ROOT / 'code/game/objects/structures/gong.dm').read_text()
-    start = source.index('\t\tif (istype(I, /obj/item/weapon/wrench))\n')
-    end = source.index('\t\tif (istype(I, /obj/item/weapon/hammer))', start)
-    lines = source[start:end].splitlines()[1:]
-    # Replace presentation-only effects, retaining all fastening control flow.
-    body = []
-    for line in lines:
-        line = line[2:]
+    """The shared timed wrench action (code/_helpers/tools.dm), which the gong calls."""
+    source = (ROOT / 'code/_helpers/tools.dm').read_text()
+    start = source.index('/obj/proc/timed_toggle_anchor(')
+    end = source.index('\n\n', start)
+    # Keep the control flow from the wait on; what is above it checks wards and wall mounts and prints.
+    lines = source[start:end].splitlines()
+    first = next(i for i, line in enumerate(lines) if 'do_after(' in line)
+    body = ['\tvar/was_anchored = anchored']
+    for line in lines[first:]:
         if line.strip().startswith(('visible_message(', 'playsound(')):
             line = line[:len(line) - len(line.lstrip('\t'))] + 'notice()'
         body.append(line)
@@ -25,8 +26,9 @@ def wrench_action(wait):
     old_fields = source_adapter.FIELDS
     try:
         source_adapter.FIELDS += ('anchored',)
-        return source_adapter.project(fixture, '/gong/wrench', 'src, H',
-                                      {'do_after': wait, 'notice': lambda: None}, method=True)
+        return source_adapter.project(fixture, '/gong/wrench', 'src, user, delay',
+                                      {'do_after': wait, 'notice': lambda: None, 'QDELETED': lambda thing: False,
+                                       'bolts_down': lambda user: False, 'anchor_toggled': lambda: None}, method=True)
     finally:
         source_adapter.FIELDS = old_fields
 
@@ -38,15 +40,19 @@ class GongFasteningTests(unittest.TestCase):
                 gong = SimpleNamespace(anchored=initial)
                 def wait(actor, delay, target):
                     if actor == 'first':
-                        action(target, 'second')
+                        action(target, 'second', 50)
                     return True
                 action = wrench_action(wait)
-                action(gong, 'first')
+                action(gong, 'first', 50)
                 self.assertEqual(gong.anchored, not initial)
+
+    def test_gong_uses_the_shared_action(self):
+        source = (ROOT / 'code/game/objects/structures/gong.dm').read_text()
+        self.assertIn('if (istype(I, /obj/item/weapon/wrench))\n\t\t\ttimed_toggle_anchor(H)\n\t\t\treturn\n', source)
 
     def test_cancelled_action_does_not_change_fastening(self):
         gong = SimpleNamespace(anchored=True)
-        wrench_action(lambda *args: False)(gong, 'actor')
+        wrench_action(lambda *args: False)(gong, 'actor', 50)
         self.assertTrue(gong.anchored)
 
 

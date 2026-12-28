@@ -16,7 +16,8 @@ class RestoreIntegrationSources(unittest.TestCase):
 
     def test_admission_encloses_custody_and_failed_mutation_keeps_hold(self):
         self.assertLess(self.wrapper.index('begin_persistence_operation'), self.wrapper.index('policy.begin_attempt'))
-        self.assertLess(self.wrapper.index('attempt.fail('), self.wrapper.index('operation.finish(FALSE)'))
+        attempt = self.wrapper.split('policy.begin_attempt', 1)[1]
+        self.assertLess(attempt.index('attempt.fail('), attempt.index('operation.finish(FALSE)'))
         self.assertIn('operation.mutation_started && outcome.recovery_retained != TRUE', self.wrapper)
         self.assertIn('if(!success && kind == "load" && mutation_started)\n\t\t\tpersistence_load_recovery_required = TRUE', self.functions)
         self.assertNotIn('persistence_save_in_progress = FALSE', self.wrapper)

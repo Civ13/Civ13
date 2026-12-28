@@ -104,6 +104,7 @@ var/custody_failure_mutated = FALSE
 			durable_world_check(building_allocate_level(3, TRUE), "upper level writer allocation failed")
 			var/turf/upper = locate(8,8,3)
 			upper.name = "durable upper corner"
+			new /obj/covers(upper) // Untouched open air of an added level is not saved.
 			new /obj/covers(locate(2,2,3)) // A real saved floor keeps the leader above open sky.
 			var/mob/living/human/durable_probe_leader/leader = new(locate(2,2,3))
 			leader.persistence_owner_ckey = "metadatafixture"

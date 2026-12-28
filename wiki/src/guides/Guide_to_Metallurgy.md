@@ -111,7 +111,7 @@ Bloomeries and blast furnaces burn **charcoal**, **coke** or **wood**. Raw miner
 <tr>
 <td><img src="../images/bloomery.png"></td>
 <td><b>Bloomery</b></td>
-<td>Made with 10 clay. Used to <strong>only smelt iron</strong> ore into <strong>sponge iron</strong>. Can also be used to recycle metal items back into metal.</td>
+<td>Made with 10 clay. Used to <strong>only smelt iron</strong> ore into <strong>sponge iron</strong>. Can also be used to <a href="#melting-things-down">melt metal things down</a>.</td>
 </tr>
 <tr>
 <td><img src="../images/blast_furnace.png"></td>
@@ -121,6 +121,16 @@ Bloomeries and blast furnaces burn **charcoal**, **coke** or **wood**. Raw miner
 </tbody>
 </table>
 
+
+### Melting things down
+A **bloomery** melts metal things back into bars and gives back three quarters of the metal they cost, rounded down, and always at least one bar.
+
+- **Tools, weapons and armor:** use the item on a bloomery that has fuel in it. An iron longsword costs 18 iron and gives back 13.
+- **Anvils, great bells and all-metal cannons:** drag the thing onto the bloomery, add fuel and light it. The bars come out when the firing ends. An iron anvil gives 15 iron, a steel anvil 18 steel, and a steel-faced anvil 15 iron and 3 steel.
+- Free the thing first if it is bolted down, and unload a cannon. One big thing fits at a time, and **Empty** takes it out again.
+- Examine the bloomery to see what its load will melt into. When you load it, it tells you how much fuel the firing needs.
+
+Stone anvils don't melt. [Break them up with a hammer](#moving-or-removing-an-anvil).
 
 ## Ores and Metals
 
@@ -268,10 +278,10 @@ Using iron, steel, bronze or kevlar sheets on an anvil opens the **Crafting wind
 
 ### Moving or removing an anvil
 
-- **Move it** by pulling it. An anvil stands by its own weight, so you need no tool.
-- **Set it down** by right-clicking it and choosing **Set Anvil in Place**. Until then it slides when somebody walks into it.
+- **Move it** with a firm hold: choose grab intent, empty your hand and pull it. An anvil takes five seconds to get hold of, and you need no tool. [Moving furniture](Guide_to_Construction.md#moving-furniture) has the details.
 - **Bolt it down** with a wrench if you don't want others to drag it off. It then takes a wrench to free it.
 - **Break up a stone anvil** by using any hammer on it with harm intent. It takes eight seconds and gives back 12 stone.
+- **Melt down a metal anvil** in a [bloomery](#melting-things-down).
 
 ### Quench tub
 

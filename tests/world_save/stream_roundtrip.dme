@@ -24,4 +24,6 @@
 #include "../../code/modules/persistence/stream/save_stream.dm"
 #include "../../code/modules/persistence/stream/level_stream.dm"
 #include "../../code/modules/persistence/stream/native_fields.dm"
+#include "../../code/modules/persistence/stream/level_facts.dm"
 #include "stream_text_check.dm"
+#include "stream_facts_check.dm"

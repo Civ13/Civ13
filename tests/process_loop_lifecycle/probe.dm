@@ -68,6 +68,8 @@ var/datum/process_group/processes = new
 	return TRUE
 /process/proc/fire()
 	return
+/process/proc/note_cost(spent, result)
+	return
 /process/proc/reset_current_list()
 	current_list = null
 /process/budget_probe/reset_current_list()

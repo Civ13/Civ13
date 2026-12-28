@@ -386,6 +386,7 @@
 	icon_state = "bell"
 	density = TRUE
 	anchored = TRUE
+	not_movable = FALSE
 	not_disassemblable = FALSE
 	var/tmp/next_ring = 0
 

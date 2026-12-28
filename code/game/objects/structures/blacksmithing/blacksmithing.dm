@@ -139,7 +139,7 @@
 
 /obj/structure/anvil/attackby(obj/item/P as obj, mob/user as mob)
 	var/mob/living/human/H = user
-	if (handle_anvil_tool(P, user)) // anvil_moving.dm
+	if (handle_anvil_tool(P, user)) // anvil_breaking.dm
 		return
 	var/crafting_coefficient = H.getStatCoeff("crafting")
 	if (crafting_coefficient < 1.2)
@@ -461,8 +461,6 @@
 		optlist += "flintlock parts"
 	return optlist
 
-// Steel sheets an iron anvil needs to have a steel face forge-welded on.
-#define ANVIL_STEEL_FACE_COST 5
 // Knowing any one of these research nodes lets a smith forge-weld a steel face.
 var/global/list/anvil_steel_face_nodes = list("steelmaking", "tatara_smelting", "crucible_steel")
 
@@ -490,12 +488,11 @@ var/global/list/anvil_steel_face_nodes = list("steelmaking", "tatara_smelting", 
 	var/obj/structure/anvil/steel_faced/F = new(loc)
 	F.dir = dir
 	F.anchored = anchored
-	F.bolted = bolted
+	F.wrenched_down = wrenched_down
 	to_chat(H, SPAN_NOTICE("The steel face takes. The anvil can now work steel."))
 	qdel(src)
 	return TRUE
 
-#undef ANVIL_STEEL_FACE_COST
 
 // A solid steel anvil is gated by Steelmaking on Persistence. Other
 // game modes keep the Industrial Age cutoff and the steel-faced alternative.
