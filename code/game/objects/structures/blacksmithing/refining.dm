@@ -17,6 +17,16 @@
 	var/blown_firing = FALSE // the firing under way started under a bellows blast
 	not_movable = TRUE
 	not_disassemblable = FALSE
+	tilt_icon = 'icons/effects/tilt_furnaces.dmi'
+	tilt_state = "*"
+	tilt_one_sided = TRUE
+
+// In the 2.5D view it is a solid (tests/sprites/create_furnace_models.py), with its fire in it and smoke over it when lit.
+/obj/structure/furnace/tilt_look()
+	return (base_state in list("stone_kiln", "sandstone_kiln", "clay_kiln", "bloomery", "blast_furnace", "lime_kiln")) ? icon_state : null
+
+/obj/structure/furnace/tilt_over()
+	return on && (base_state in list("bloomery", "lime_kiln")) ? "[base_state]_smoke" : null
 
 /obj/structure/furnace/update_icon()
 	if (on)

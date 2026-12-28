@@ -992,6 +992,21 @@ var/global/zombie_city_generating = FALSE
 				T.lighting_overlay.update_overlay()
 		TICK_CHECK
 
+/// Returns the dir that makes the centre line at x, y run on into its neighbours, round a bend too.
+/datum/zombie_city_generator/proc/line_dir(x, y)
+	var/north = cell(x, y + 1) == ZC_ROAD_CENTER
+	var/south = cell(x, y - 1) == ZC_ROAD_CENTER
+	var/east = cell(x + 1, y) == ZC_ROAD_CENTER
+	var/west = cell(x - 1, y) == ZC_ROAD_CENTER
+	if (north != south && east != west)
+		// The bends of the picture: SOUTHEAST joins north and west, and so on.
+		if (north)
+			return west ? SOUTHEAST : SOUTHWEST
+		return west ? NORTHEAST : NORTHWEST
+	if ((north && south) || ((north || south) && !(east && west)))
+		return EAST
+	return SOUTH
+
 /// Replaces the world turfs with the planned ones.
 /datum/zombie_city_generator/proc/commit_turfs()
 	var/replaced = 0
@@ -1003,8 +1018,10 @@ var/global/zombie_city_generating = FALSE
 			if (!T)
 				continue
 			if (T.type != path)
-				new path(T)
+				T = new path(T)
 				replaced++
+			if (cells[i] == ZC_ROAD_CENTER)
+				T.set_dir(line_dir(x, y))
 		TICK_CHECK
 	layout.counts["turfs_replaced"] = (layout.counts["turfs_replaced"] || 0) + replaced
 

@@ -652,6 +652,10 @@
 /turf/floor/plating/road/yellowline_center
 	icon_state = "road_center_yellowline"
 
+/// The same line on a road that runs south to north.
+/turf/floor/plating/road/yellowline_center/upright
+	dir = EAST
+
 /turf/floor/plating/concrete/New()
 	..()
 	if (ground_placing)

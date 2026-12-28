@@ -216,6 +216,9 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 /proc/tilt_one_front(atom/A)
 	var/list/model = tilt_model(A)
 	if (model)
+		var/obj/structure/S = A
+		if (istype(S) && S.tilt_one_sided)
+			return TRUE
 		return !model[5] && (istype(A, /obj/structure/reagent_dispensers/fountain) || istype(A, /obj/structure/table/rack/shelf/store) || istype(A, /obj/structure/modular_computer/desktop) || istype(A, /obj/structure/props/slot_machine))
 	return tilt_solid(A) == TILT_SHAPE_BOX
 

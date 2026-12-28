@@ -13,7 +13,9 @@
 #define ZC_SHORE 28
 #define ZC_FIELD 29
 #define ZC_GRAVEL 30
-#define ZC_CODES 30
+/// The centre line of a road that runs south to north. ZC_ROAD_CENTER is one that runs west to east.
+#define ZC_ROAD_CENTER_UP 31
+#define ZC_CODES 31
 
 // What stands over a tile.
 #define OUTBREAK_OPEN 0

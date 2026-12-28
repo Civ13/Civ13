@@ -15,7 +15,7 @@
 	var/stairs_tile = 0
 
 /datum/zombie_city_generator/block
-	/// Tile number as text -> what is over it, as list(cell code, prop, way it faces, light, loot table, tier). Null when no building has an upper floor.
+	/// Tile number as text -> what is over it, as list(cell code, prop, way it faces, light, loot table, tier), and where a railing keeps people out of the stairwell also list(its type, the side it is along). Null when no building has an upper floor.
 	var/list/upstairs = null
 
 /// Returns the percent chance that a building of the given kind has an upper floor.
@@ -208,6 +208,12 @@
 			var/i = index(round((R.x1 + R.x2) / 2), round((R.y1 + R.y2) / 2))
 			if (passable(cells[i]) && !is_door(cells[i]))
 				.["[i]"][4] = /obj/structure/light_fixture/electric/pendant
+		// Railings round the stairwell, but not where one steps off the stairs.
+		var/rail = D.kind == "house" || D.kind == "apartment" ? /obj/structure/railing/built : /obj/structure/railing/built/steel_pipe
+		for (var/side in list(NORTH, SOUTH, EAST, WEST) - way)
+			var/i = flight + (side == EAST) - (side == WEST) + w * ((side == NORTH) - (side == SOUTH))
+			if (passable(cells[i]) && !is_door(cells[i]))
+				.["[i]"] += list(list(rail, turn(side, 180)))
 	else
 		D.rooms = below
 	use_level(FALSE)
@@ -284,6 +290,13 @@
 			put_up(new /obj/structure/window/classic/metal(T))
 			if (here.roofs[(T.y - bottom - 1) * GROUND_SQUARE + T.x - left] == OUTBREAK_WOOD_ROOF)
 				put_up(hang_curtain(T, 97))
+	if (over.len > 6)
+		var/list/rail = over[7]
+		var/rail_type = rail[1]
+		var/obj/structure/railing/built/R = new rail_type(T)
+		R.set_dir(rail[2])
+		put_up(R)
+		R.update_icon()
 	if (over[4])
 		put_up(hang_light(T, over[4], 137))
 	var/path = over[2]

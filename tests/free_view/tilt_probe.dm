@@ -1210,6 +1210,23 @@ var/tilt_runtime_error = FALSE
 	var/obj/structure/props/slot_machine/machine = new(locate(24, 18, 1))
 	tilt_check(tilt_model(machine) && tilt_one_front(machine), "a slot machine has a shape from every side, and turns its back to its wall")
 	qdel(machine)
+	for (var/kind in list(/obj/structure/furnace, /obj/structure/furnace/blast_furnace, /obj/structure/furnace/lime_kiln, /obj/structure/furnace/kiln, /obj/structure/furnace/kiln/sandstone, /obj/structure/furnace/kiln/stone/campfire))
+		var/obj/structure/furnace/oven = new kind(locate(24, 18, 1))
+		var/cold_look = tilt_model(oven)?[2]
+		oven.on = TRUE
+		oven.update_icon()
+		var/hot_look = tilt_model(oven)?[2]
+		tilt_check(cold_look && hot_look && cold_look != hot_look && tilt_one_front(oven), "[kind] has a shape from every side, cold and lit, and turns its back to its wall ([cold_look], [hot_look])")
+		qdel(oven)
+	var/obj/structure/hydroponics_tray/planter/box = new(locate(24, 18, 1))
+	var/empty_box = tilt_model(box)?[2]
+	box.earth = 2
+	box.crop = "corn"
+	box.stage = 7
+	box.update_icon()
+	var/list/crop = box.tilt_grown()
+	tilt_check(empty_box == "box" && tilt_model(box)?[2] == "box_full" && crop.len == 1, "a box of earth has a shape from every side, with its crop in it ([empty_box], [crop.len])")
+	qdel(box)
 	var/obj/structure/table/modern/billiard/west_end = new(locate(23, 20, 1))
 	var/obj/structure/table/modern/billiard/east_end = new(locate(24, 20, 1))
 	tilt_check(west_end.icon_state == "billiard[EAST]" && east_end.icon_state == "billiard[WEST]", "a billiard table of two pieces has a left and a right end ([west_end.icon_state], [east_end.icon_state])")
