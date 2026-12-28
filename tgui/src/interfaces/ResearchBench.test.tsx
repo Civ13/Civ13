@@ -124,7 +124,7 @@ describe('research bench in book mode', () => {
       checks: [{ label: 'You are working on it', ok: 1 }, { label: 'Light to work by', ok: 0 }] }, queue: [{ id: 'bronze', name: 'Bronze Working' }] });
     render(<Research {...ui} />);
     expect(screen.getByRole('progressbar', { name: 'Research progress' }).getAttribute('aria-valuenow')).toBe('40');
-    expect(screen.getByText(/40 of 100 discovery points - 60 to go/)).toBeTruthy();
+    expect(screen.getByText(/40 of 100 discovery points/)).toBeTruthy();
     expect(screen.getByText('Frontier (World-First)')).toBeTruthy();
     expect(screen.getByText('Trial odds: 55%')).toBeTruthy();
     expect(screen.getByText('Desk prop +15%')).toBeTruthy();
@@ -161,9 +161,9 @@ describe('research bench in book mode', () => {
     const main = { idx: 1, name: 'Journal', is_target: 1, chapters: [], unfinished: [{ id: 'bronze', name: 'Bronze Working', percent: 97, ticks: 97, cost: 100 }] };
     const view = render(<Research {...bench({ books: [main] })} />);
     expect(document.querySelector('[data-node="masonry"]')?.textContent).toContain('needs 100 points');
-    expect(screen.getByText('97 of 100 discovery points - 3 to go')).toBeTruthy();
+    expect(screen.getByText('97 of 100 discovery points')).toBeTruthy();
     view.rerender(<Research {...bench({ books: [{ ...main, unfinished: [{ ...main.unfinished[0], percent: 100, ticks: 100 }] }] })} />);
-    expect(screen.getByText('100 of 100 discovery points - all in')).toBeTruthy();
+    expect(screen.getByText('100 of 100 discovery points')).toBeTruthy();
   });
   it('warns when the scholar holds no writing tool or sheets', () => {
     render(<Research {...bench()} />);

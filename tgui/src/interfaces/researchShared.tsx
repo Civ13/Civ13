@@ -29,11 +29,9 @@ export function Bar({ value, label }: { value: unknown; label?: string }) {
   const percent = Math.max(0, Math.min(100, Number(value) || 0));
   return <div className="rs-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={label}><div style={{ width: `${percent}%` }} /></div>;
 }
-// How far a chapter is and how much it still takes, in the points the game counts.
+// How far a chapter is, in the points the game counts.
 export function pointsLine(have: unknown, needed: unknown): string {
-  const got = Number(have) || 0, all = Number(needed) || 0;
-  const left = Math.round((all - got) * 10) / 10;
-  return `${got} of ${all} discovery points - ${left > 0 ? `${left} to go` : 'all in'}`;
+  return `${Number(have) || 0} of ${Number(needed) || 0} discovery points`;
 }
 // A requirement list: each line says plainly whether it is met.
 export function FieldWork({ rows }: { rows: unknown }) {
