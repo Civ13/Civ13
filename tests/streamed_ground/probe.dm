@@ -569,8 +569,7 @@ var/global/datum/ground_probe/ground_probe = new
 		var/atom/movable/lighting_overlay/O = R.lighting_overlay
 		if (O?.needs_update)
 			waiting++
-			var/image/day = G.daylit[R.loc]
-			if (json_encode(O.color) != json_encode(day?.color) || !O.luminosity)
+			if (json_encode(O.color) != json_encode(list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0) + area_daylight(R.loc)) || !O.luminosity)
 				patches++
 	check(waiting > 20 && !patches, "tiles the lamp has just reached wait to change together ([waiting] wait, [patches] drawn half way)")
 	shine()

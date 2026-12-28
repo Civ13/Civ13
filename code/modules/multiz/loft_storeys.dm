@@ -814,8 +814,12 @@ var/global/list/loft_treads = null
 		blank.color = "#000000"
 		blank.mouse_opacity = 0
 		blank.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
-		// Keeps the rain and snow off the blanked tile too (los_presenter.dm).
+		// Keeps the rain and snow off the blanked tile too (los_presenter.dm). The 2.5D view draws them on the ground.
 		blank.overlays += los_weather_cut()
+		if (client.weather_on_ground())
+			blank.plane = GAME_PLANE
+			blank.layer = GROUND_UNSEEN_LAYER
+			blank.transform = matrix(33 / 32, 0, 0, 0, 33 / 32, 0)
 		loft_wall_blanks[T] = blank
 		client.images += blank
 

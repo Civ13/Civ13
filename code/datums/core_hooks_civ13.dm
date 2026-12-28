@@ -173,6 +173,7 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	return A.icon_state
 
 /datum/core_hooks/civ13/free_view_on_tilt_changed(client/C, on)
+	C.weather_ground_changed()
 	C.refresh_ambient_occlusion()
 
 /datum/core_hooks/civ13/free_view_new_view(client/C)

@@ -179,13 +179,30 @@
 	if(black)
 		I.icon = 'icons/turf/areas.dmi'
 		I.icon_state = "black"
-		I.plane = A.plane
-		I.layer = A.layer
+		lay_black(I, A)
 		I.alpha = 255
 		I.color = "#000000"
 	// A blank override keeps the real atom's interaction identity, but removes
 	// its icon and all nested appearances for this viewer only.
 	return I
+
+/// Puts the black I of hidden ground A over the weather in the 2.5D view, which draws that on the ground, and else where A itself is drawn.
+/datum/los_presenter/proc/lay_black(image/I, atom/A)
+	if(owner && owner.weather_on_ground())
+		I.plane = GAME_PLANE
+		I.layer = GROUND_UNSEEN_LAYER
+		I.transform = matrix(33 / 32, 0, 0, 0, 33 / 32, 0) // in a turned view the rain would show between two tiles else
+	else
+		I.plane = A.plane
+		I.layer = A.layer
+		I.transform = null
+
+/// Lays the black of all hidden ground again, after the 2.5D view was turned on or off.
+/datum/los_presenter/proc/lay_blacks()
+	for(var/atom/A in images)
+		var/image/I = images[A]
+		if(I && I.icon)
+			lay_black(I, A)
 
 /// Returns the shared piece of the weather roof mask laid over a hidden tile.
 /proc/los_weather_cut()

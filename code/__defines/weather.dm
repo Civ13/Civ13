@@ -27,5 +27,7 @@
 #define WEATHER_BAND_LIGHT 0.12
 #define WEATHER_BAND_STEADY 0.4
 #define WEATHER_BAND_HEAVY 0.7
+/// Tiles on a side of one piece of a drawn storm (weather_chunks.dm, weather_ground.dm).
+#define WEATHER_CHUNK 4
 /// How far ahead of its edge a storm is seen coming, in tiles.
 #define WEATHER_WARNING_RANGE 45

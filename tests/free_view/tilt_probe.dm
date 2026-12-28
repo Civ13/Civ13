@@ -1975,12 +1975,65 @@ var/tilt_runtime_error = FALSE
 	tilt_check(lamp.view_beam(), "one that is on again by then keeps its new beam")
 	qdel(lamp)
 
+/// Who is drawn once, and the weather on the ground of the tilted view.
+/proc/tilt_ground_checks()
+	var/turf/here = locate(15, 15, 1)
+	// ---- People are drawn once ----
+	var/datum/free_view/civ13/once = new(null)
+	once.creatures = list()
+	once.fades = list()
+	var/obj/item/stood_for = new(here)
+	var/image/its_picture = image(null, stood_for)
+	once.person_replaced(stood_for, its_picture)
+	tilt_check(its_picture.override, "a person's picture is drawn instead of the person")
+	once.person_replaced(stood_for, its_picture, TRUE)
+	tilt_check(!its_picture.override, "but not where it shows the person's own")
+	once.fades[its_picture] = TRUE
+	once.person_replaced(stood_for, its_picture)
+	tilt_check(!its_picture.override, "nor while one of the two fades")
+	once.fades = list()
+	once.others = list()
+	once.others[stood_for] = TRUE
+	once.person_replaced(stood_for, its_picture)
+	tilt_check(!its_picture.override, "nor over another picture that replaces them")
+	qdel(once)
+	qdel(stood_for)
+
+	// ---- A storm beside a roof ----
+	var/datum/free_view/civ13/stormy = new(null)
+	stormy.weather_anchor = new(here)
+	stormy.weather_place = "probe"
+	var/area/roofed = new /area/caribbean
+	roofed.location = AREA_INSIDE
+	roofed.weather_roof_mask()
+	var/area/open_sky = here.loc
+	var/list/under = block(locate(13, 13, 1), locate(14, 16, 1)) // the west half of the piece at 3, 3
+	for (var/turf/T in under)
+		roofed.contents += T
+	var/covered = weather_chunk_roofs(3, 3, 1)
+	tilt_check(covered == 0x3333, "the tiles of a storm's piece that lie under a roof ([covered])")
+	var/atom/movable/weather_piece/whole = stormy.weather_ground_piece("whole", 3, 3, "shadow_e_11", TRUE, null, 0)
+	var/atom/movable/weather_piece/beside = stormy.weather_ground_piece("beside", 3, 3, "shadow_e_11", TRUE, "m0123", covered)
+	tilt_check(!length(whole.overlays) && whole.icon_state == "shadow_e_11", "a piece in the open is one picture")
+	tilt_check(length(beside.overlays) == 8 && beside.icon_state == "clear" && (beside.appearance_flags & KEEP_TOGETHER), "one beside a roof is made of its open tiles ([length(beside.overlays)])")
+	tilt_check(stormy.weather_ground_piece("whole", 3, 3, "shadow_e_11", TRUE, null, 0) == whole, "and all who see it share it")
+	tilt_check(weather_edge_turned("m0123", 180) == "m3210" && weather_edge_turned("m0123", 90) == "m2031", "its fade lies as the map does ([weather_edge_turned("m0123", 180)] [weather_edge_turned("m0123", 90)])")
+	weather_ground_step(list())
+	weather_ground_step(list())
+	tilt_check(isnull(weather_ground_pieces) && isnull(weather_ground_gone), "and it goes when nobody sees it")
+	for (var/turf/T in under)
+		open_sky.contents += T
+	qdel(stormy.weather_anchor)
+	stormy.weather_anchor = null
+	qdel(stormy)
+
 /world/New()
 	OpenPort("none")
 	try
 		config = new
 		map = new /obj/map_metadata/tilt_probe
 		tilt_checks()
+		tilt_ground_checks()
 	catch (var/exception/e)
 		tilt_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = tilt_failures, "runtime_error" = tilt_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

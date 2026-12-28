@@ -293,6 +293,7 @@
 	var/sickness = 1 //amount of toxins, from 0 to 3
 	initial_flooring = /decl/flooring/water
 	watertile = TRUE
+	layer = WATER_LAYER
 
 /turf/floor/beach/water/var/water_registry_index = 0
 
@@ -318,6 +319,7 @@
 	name = "coast water"
 	desc = "lovely water hitting the coast line"
 	icon_state = "beach"
+	layer = TURF_LAYER // half of the picture is sand
 
 /turf/floor/beach/water/coastwater/corner
 	name = "coast water corner"
@@ -432,6 +434,7 @@
 /turf/floor/beach/water/deep/saltwater/underwater
 	name = "deep saltwater"
 	icon_state = "underwater"
+	layer = TURF_LAYER // seen from below, it mirrors nothing
 	salty = TRUE
 	initial_flooring = /decl/flooring/water_deep_underwater
 
@@ -520,6 +523,7 @@
 /turf/floor/beach/water/ice
 	name = "ice"
 	icon_state = "seashallow_frozen"
+	layer = TURF_LAYER // too rough to mirror
 	move_delay = 0
 	initial_flooring = /decl/flooring/water/ice
 	/// Chunks of surface water ice left to harvest on a barren world (surface_mining.dm).

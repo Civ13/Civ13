@@ -233,7 +233,27 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
   when another quarter comes to the top. Use both even or both odd.
 - A view larger than the map one way shows the whole map that way and doesn't follow the player.
 
+## Water
+
+Water mirrors what stands beside it (`core/core/modules/free_view/mirrors.dm`; Civ13's part is
+`code/modules/free_view/mirrors.dm`). Each wall, window, car, plant or person near water gets a second image: its own
+picture stood on its head from the ground down. A car shows its far side there. The mirrors lie on the plane of the ground
+between `WATER_LAYER` and all other ground, so banks, decks and bridges cover them without a mask. New water needs that
+layer. Ripples are moving pictures, made once for each look; people and plain walls have none. Players can turn the
+reflections off in Settings.
+
 ## Cost
+
+What the client draws, measured on a PC without a graphics card (516.1694, a busy Outbreak street in a full HD window):
+
+- Every plane that is turned is a hidden picture larger than the screen, 8 to 10 ms each, also when it is empty. The planes of
+  the weather and of overhead text rest until they have something to show (`rest()`, `text_plane.dm`).
+- The client computes every hidden `render_target` in view, also one that nothing shows. An `override` image on the mob
+  stops that for the mob's own picture, so people are drawn once (`person_replaced()`).
+- Each filter on a thing costs up to three small hidden pictures. Somebody in water has one for all they wear, not one each.
+- A colour matrix on an area's image has every run of tiles drawn on its own. A plain colour and alpha don't.
+
+What the server does:
 
 Measured in the whole game with one player: 4 ms a look outdoors on a small map with a few houses, three looks a second. In the rave venue
 candidate with 437 people it is about 40 ms. `tiles_round()` and `free_view_never()` keep it down: `range()` alone took 34 ms there.

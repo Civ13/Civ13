@@ -75,7 +75,9 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 
 /datum/map_turn/free_view/civ13/turned_planes()
 	// Dynamically include only world planes that have live content for this client/round (base orbit_map_turn_planes() stays untouched).
-	. = list(FLOOR_PLANE, GAME_PLANE, LIGHTING_MASK_PLANE, CHAT_PLANE)
+	. = list(FLOOR_PLANE, GAME_PLANE, LIGHTING_MASK_PLANE)
+	if (!owner || !owner.free_view || owner.free_view.text_plane_on)
+		. += CHAT_PLANE
 	if (owner && owner.view_squash != 1)
 		. += TILT_PLANE
 	if (orbit_world() || (owner && owner.orbit_sky))
@@ -128,6 +130,8 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 
 /datum/free_view/civ13
 	uses_roof_overlays = TRUE
+	weather_plane = GAME_PLANE
+	weather_layer = GROUND_WEATHER_LAYER
 
 /// Returns TRUE while only whole quarters can be drawn: the screen is being arranged.
 /datum/free_view/proc/flat()
@@ -161,6 +165,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	return turner
 
 /datum/free_view/civ13/fv_on_destroy(client/C)
+	C.weather_ground_changed()
 	C.refresh_ambient_occlusion()
 	if (istype(C.orbit_map_turn, /datum/map_turn/free_view))
 		var/datum/map_turn/T = C.orbit_map_turn
@@ -183,6 +188,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 
 /datum/free_view/civ13/fv_on_look_start()
 	owner?.sync_weather_planes()
+	weather_ground_look()
 
 /datum/free_view/civ13/fv_on_first_look()
 	process_faction_hud(owner?.mob)
@@ -282,6 +288,9 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 
 /datum/free_view/civ13/fv_weather_area_stands(area/A)
 	return is_wet_weather_icon(A.icon_state)
+
+/datum/free_view/civ13/fv_weather_shows(area/A)
+	return A.plane == LIGHTING_PLANE && A.icon_state && !owner?.weather_out_of_sight()
 
 /datum/free_view/civ13/fv_drawn_elsewhere(atom/A)
 	return free_view_drawn_elsewhere(A)

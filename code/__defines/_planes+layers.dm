@@ -85,6 +85,14 @@ What is the naming convention for planes or layers?
 #define GAME_PLANE 1
 
 #define FLOOR_PLANE 0
+/// Open water lies under all other ground, so that what it mirrors in the 2.5D view fits between them (FREE_VIEW_MIRROR_LAYER).
+#define WATER_LAYER 1.95
+
+/// In the 2.5D view the weather is drawn on GAME_PLANE, over all that lies on the ground, so that the client needs no
+/// hidden picture for it and none for its roof mask. The black of unseen ground lies over it, and the roofs (11.1) over both.
+#define GROUND_SHADOW_LAYER 10.4
+#define GROUND_WEATHER_LAYER 10.5
+#define GROUND_UNSEEN_LAYER 10.6
 
 #define UNDERFLOOR_PLANE -1
 

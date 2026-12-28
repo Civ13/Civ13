@@ -19,7 +19,8 @@ var/global/lighting_fullbright_count = 0
 
 /atom/movable/lighting_fullbright/New()
 	..()
-	lighting_fullbright_count++
+	if(counted)
+		lighting_fullbright_count++
 
 /atom/movable/lighting_fullbright/Del()
 	if(counted)
@@ -44,6 +45,8 @@ var/global/lighting_fullbright_count = 0
 		return
 	var/atom/movable/lighting_fullbright/retained
 	for(var/atom/movable/lighting_fullbright/F in src)
+		if(istype(F, /atom/movable/weather_anchor))
+			continue
 		if(needed && !retained)
 			retained = F
 		else

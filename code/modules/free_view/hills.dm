@@ -30,7 +30,7 @@
 
 /// Returns what is under the pointer, the client having reported object with params: the same, except on a hill in the tilted view.
 /client/proc/pointed_on_hill(atom/object, params)
-	if (!free_view?.hills.len || !params)
+	if (!free_view?.hills?.len || !params)
 		return object
 	var/list/point = hud_mouse_pixels(params)
 	var/list/found = point ? free_view.hill_pointed(object, point[1], point[2]) : null

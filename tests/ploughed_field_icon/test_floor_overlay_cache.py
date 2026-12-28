@@ -4,6 +4,13 @@ from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[2] / 'code/game/turfs/floor_icon.dm'
 PROC = '/turf/floor/proc/get_flooring_overlay'
+# The edge of water lying in other water has an entry of its own: it is drawn lower, under what the water mirrors.
+WET_KEY = (
+    '\tvar/mirrors = wet && layer < TURF_LAYER\n'
+    '\tif (mirrors)\n'
+    '\t\tcache_key = "[cache_key]-water"\n'
+)
+LAYER = 'I.layer = mirrors ? layer : max(layer, TURF_LAYER)'
 OLD_ENTRY = '\tif (!flooring_cache[cache_key])'
 NEW_ENTRY = (
     '\tvar/cached_overlay = flooring_cache[cache_key]\n'
@@ -13,7 +20,7 @@ NEW_ENTRY = (
 MISS = (
     'var/icon/use_icon = edge_icon ? edge_icon : flooring.icon\n'
     'var/image/I = image(icon = use_icon, icon_state = icon_base, dir = icon_dir)\n'
-    'I.layer = layer\n'
+    f'{LAYER}\n'
     'flooring_cache[cache_key] = I\n'
     'return flooring_cache[cache_key]'
 )
@@ -23,6 +30,9 @@ def project_cache_contract(source):
     """Extract and validate the supported cache paths from the actual DM source."""
     body = source.split(PROC, 1)[1].split('\n/', 1)[0]
     body = body.split('\n', 1)[1].strip('\n')
+    if not body.startswith(WET_KEY):
+        raise ValueError('the cache no longer keeps edges in water apart')
+    body = body[len(WET_KEY):]
     if body.startswith(NEW_ENTRY + '\n'):
         miss = body[len(NEW_ENTRY) + 1:]
         expected = '\n'.join('\t' + line for line in MISS.splitlines())
@@ -58,7 +68,7 @@ class FloorOverlayCache(unittest.TestCase):
             '\n\tvar/icon/use_icon', '\n\t\tvar/icon/use_icon', 1
         ).replace(
             '\n\tvar/image/I = image', '\n\t\tvar/image/I = image', 1
-        ).replace('\n\tI.layer = layer', '\n\t\tI.layer = layer', 1).replace(
+        ).replace(f'\n\t{LAYER}', f'\n\t\t{LAYER}', 1).replace(
             '\n\tflooring_cache[cache_key] = I',
             '\n\t\tflooring_cache[cache_key] = I', 1
         )
@@ -91,8 +101,9 @@ class FloorOverlayCache(unittest.TestCase):
         variants = (
             source.replace('if (cached_overlay)', 'if (!cached_overlay)', 1),
             source.replace('return cached_overlay', 'return image()', 1),
-            source.replace('I.layer = layer', 'I.layer = 0', 1),
-            source.replace('\n\tI.layer = layer', '\n\t\tI.layer = layer', 1),
+            source.replace(LAYER, 'I.layer = 0', 1),
+            source.replace(f'\n\t{LAYER}', f'\n\t\t{LAYER}', 1),
+            source.replace('wet && layer < TURF_LAYER', 'FALSE', 1),
         )
         for variant in variants:
             with self.subTest(variant=variants.index(variant)), self.assertRaises(ValueError):
