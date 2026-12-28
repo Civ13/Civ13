@@ -2087,6 +2087,7 @@
 #include "code\modules\agent_control\agent_movement.dm"
 #include "code\modules\agent_control\agent_prompts.dm"
 #include "code\modules\agent_control\agent_stance.dm"
+#include "code\modules\agent_control\agent_stations.dm"
 #include "code\modules\agent_control\agent_storage_fetch.dm"
 #include "code\modules\agent_control\agent_vehicles.dm"
 #include "code\modules\agent_control\agent_travel.dm"

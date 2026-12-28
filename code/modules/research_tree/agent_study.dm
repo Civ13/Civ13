@@ -48,8 +48,24 @@
 	out["trial_odds"] = research_trial_odds(H, B, node_id)
 	var/list/made = book.prototype_progress(node_id)
 	out["prototypes_left"] = max(0, made[2] - made[1])
-	if (N.mode == RESEARCH_MODE_PROTOTYPE && N.prototype_type && !book.research_prototype_installed(node_id))
-		out["needs_prototype"] = "[N.prototype_type]"
+	// What an era's own subject wants besides study: a working machine watched, or a finished prototype, and its bill.
+	if (N.mode == RESEARCH_MODE_PROTOTYPE && !book.research_prototype_installed(node_id))
+		if (node_needs_demonstration(node_id))
+			out["demonstration"] = demonstration_text(node_id)
+		else if (N.prototype_type && !capstone_bill_replaces_prototype(node_id))
+			out["needs_prototype"] = "[N.prototype_type]"
+	var/list/owed = book.bill_left(node_id, H)
+	if (owed.len)
+		var/list/bill = list()
+		for (var/key in owed)
+			bill["[bill_materials()[key][2]]"] = owed[key]
+		out["bill"] = bill
+	// Work done elsewhere that the Log Findings button would write in now.
+	if (task && out["points"] < min(task["pillar_a_cap"], out["target"]))
+		for (var/event in H.field_findings)
+			if (event in task["events"])
+				out["findings"] = 1
+				break
 	var/list/seen = list()
 	var/list/inspected = islist(H.contact_nodes) ? H.contact_nodes[node_id] : null
 	for (var/kind in inspected)

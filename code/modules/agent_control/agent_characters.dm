@@ -396,8 +396,8 @@
 			continue
 		. |= J.title
 
-// A stowed item by name: pockets, then bags and belts, then other worn things (not clothing in hands).
-/// Returns the carried item of H whose name matches wanted, or null.
+// A stowed item by name or type path: pockets, then bags and belts, then other worn things (not clothing in hands).
+/// Returns the carried item of H whose name or type matches wanted, or null.
 /proc/agent_find_carried(mob/living/human/H, wanted)
 	wanted = lowertext(trim("[wanted]"))
 	if (!length(wanted))
@@ -411,6 +411,12 @@
 	for (var/obj/item/I in H.get_equipped_items())
 		if (I != H.l_hand && I != H.r_hand)
 			candidates += I
+	if (findtext(wanted, "/obj/item/") == 1) // its type, as character_observe lists it
+		var/kind = text2path(wanted)
+		for (var/obj/item/I in candidates)
+			if (kind && I.type == kind)
+				return I
+		return null
 	for (var/obj/item/I in candidates)
 		if (lowertext(I.name) == wanted)
 			return I
@@ -878,6 +884,9 @@
 					var/list/known = agent_known_contents(M, kept_in)
 					if (known.len)
 						row["contents"] = known
+			var/list/at_work = AM.agent_work_row() // furnaces, anvils, mills, engines, molds (agent_stations.dm)
+			for (var/key in at_work)
+				row[key] = at_work[key]
 			if (istype(AM, /obj/structure/simple_door))
 				// Open or shut, which side is inside, locks, bars, bolt and who holds it.
 				row["door"] = agent_door_row(AM, M)
@@ -951,6 +960,19 @@
 			// Snow-covered ground looks like the bare kind but cannot be cut or gathered; list the nearest of each.
 			else if (T.has_snow_cover())
 				kind = "[T.name] (snow)"
+			var/seam = agent_seam_at(T)
+			if (seam)
+				kind = "[T.name] ([seam] seam)"
+			else if (agent_bedrock_at(T))
+				kind = "[T.name] (bedrock)"
+			else if (istype(T, /turf/floor/dirt/underground) && !istype(T, /turf/floor/dirt/underground/empty))
+				// Rock whose opened tile would cave in is a kind of its own, so the nearest that stays up is listed too.
+				var/turf/floor/dirt/underground/U = T
+				var/list/firm = nearest[kind]
+				if (firm && d >= firm["d"])
+					continue
+				if (!U.mine_supported())
+					kind = "[T.name] (unstable)"
 			var/list/best = nearest[kind]
 			if (!best || d < best["d"])
 				nearest[kind] = list("d" = d, "turf" = T)
@@ -961,6 +983,11 @@
 			var/list/row = list("ref" = "turf:[T.x],[T.y],[T.z]", "name" = T.name, "type" = "[T.type]", "dx" = T.x - here.x, "dy" = T.y - here.y)
 			if (T.has_snow_cover())
 				row["snow"] = TRUE
+			var/seam = agent_seam_at(T)
+			if (seam)
+				row["seam"] = seam // the ore a pickaxe brings up here
+			else if (agent_bedrock_at(T))
+				row["bedrock"] = TRUE // and here only stone
 			if (istype(T, /turf/floor/beach/water))
 				var/turf/floor/beach/water/W = T
 				row["sickness"] = W.water_germ_level()
@@ -1113,8 +1140,9 @@
 		var/actual = isatom(expected) ? expected.name : "[expected]"
 		if (!findtext(actual, req["expect_name"]))
 			agent_fail("target_changed", "the target is now [actual], not [req["expect_name"]]")
-	// A step may carry the answer to a prompt it raises (a shovel asks what to dig).
-	C.pending_choice = req["choose"] ? copytext(agent_text_arg(req, "choose", 64), 1, 65) : null
+	// A step may carry the answers to the prompts it raises (a shovel asks what to dig).
+	C.pending_answers = agent_choose_arg(req)
+	C.next_answer()
 	C.pending_choice_until = world.time + AGENT_CHOICE_WINDOW
 	switch (action)
 		if ("move")
@@ -1373,9 +1401,14 @@
 /// Finds the recipe of stack S matching the wanted name. Returns the recipe position, or null.
 /proc/agent_find_recipe(obj/item/stack/S, wanted)
 	wanted = lowertext(trim(wanted))
-	var/paren = findtext(wanted, " (")
-	if (paren)
-		wanted = copytext(wanted, 1, paren)
+	var/list/found = agent_find_titled_recipe(S, wanted) // some titles end in brackets of their own, as "musket ball (x2)" does
+	if (found)
+		return found
+	var/paren = findlasttext(wanted, " (")
+	return paren ? agent_find_titled_recipe(S, copytext(wanted, 1, paren)) : null
+
+/// Finds the recipe of stack S with this lowercase title, "group/title" for one in a group. Returns its position, or null.
+/proc/agent_find_titled_recipe(obj/item/stack/S, wanted)
 	var/group = null
 	var/slash = findtext(wanted, "/")
 	if (slash)
@@ -1540,7 +1573,7 @@
 	if (action == "craft")
 		agent_text_arg(step, "recipe", 128)
 	if (action == "take")
-		agent_text_arg(step, "item", 64)
+		agent_text_arg(step, "item", 128)
 	if (action in list("topic", "close_window"))
 		agent_text_arg(step, "window", 64)
 	if (action == "stance" && isnull(step["move"]) && isnull(step["defense"]) && isnull(step["tactic"]) && isnull(step["secondary"]) && isnull(step["face_lock"]) && isnull(step["aim"]))
@@ -1573,8 +1606,7 @@
 		agent_fail("bad_args", "topic needs link (a number) or label")
 	if (action == "intent" && !(step["intent"] in list(I_HELP, I_DISARM, I_GRAB, I_HARM)))
 		agent_fail("bad_args", "intent must be help, disarm, grab or harm")
-	if (!isnull(step["choose"]))
-		agent_text_arg(step, "choose", 64)
+	agent_choose_arg(step)
 	if (!isnull(step["expect_name"]))
 		agent_text_arg(step, "expect_name", 64)
 	if (!isnull(step["repeat"]))
@@ -1634,7 +1666,7 @@
 /datum/agent_character/proc/cancel_queue(detail, request_id)
 	if (!request_id || (queue_active && queue_active["request_id"] == request_id))
 		queue_generation++
-		pending_choice = null
+		drop_answers()
 		pending_choice_until = 0
 	queue_guard = null
 	var/list/kept = list()
@@ -1939,7 +1971,7 @@
 /proc/agent_item_detail(obj/item/I)
 	if (!istype(I))
 		return list()
-	var/list/row = list("name" = I.name, "type" = "[I.type]")
+	var/list/row = list("name" = I.name, "type" = "[I.type]", "size" = I.get_storage_cost() + 0) // the room it takes in a bag
 	if (istype(I, /obj/item/stack))
 		var/obj/item/stack/ST = I
 		row["amount"] = ST.amount
@@ -1947,6 +1979,9 @@
 		var/condition = I.mfd_condition()
 		if (!isnull(condition))
 			row["condition"] = round(100 * condition) // percent, as the GEAR page tells a player
+	var/list/at_work = I.agent_work_row() // a mold or smelting pot: fired, and the metal in it
+	for (var/key in at_work)
+		row[key] = at_work[key]
 	if (I.reagents && I.is_open_container())
 		var/list/liquids = list()
 		for (var/datum/reagent/R in I.reagents.reagent_list)

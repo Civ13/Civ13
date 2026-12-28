@@ -96,7 +96,7 @@ ACTIONS = ("go", "flee", "explore", "move", "face", "say", "emote", "click", "us
            "topic", "close_window", "stance", "drive", "screen", "fetch", "swim_out")
 DRIVE_CONTROLS = ("forward", "reverse", "turn_left", "turn_right", "gear_up", "gear_down", "climb", "descend")
 # Plan-only keys the autopilot uses itself; the game's action queue never sees them.
-PLAN_KEYS = ("soft", "blueprint", "at", "reach", "leather", "water", "wary")
+PLAN_KEYS = ("soft", "blueprint", "at", "reach", "leather", "water", "wary", "patience")
 DIRS = ("north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest")
 INTENTS = ("help", "disarm", "grab", "harm")
 EQUIP_SLOTS = ("back", "mask", "belt", "id", "l_ear", "r_ear", "eyes", "gloves", "head", "shoes", "suit", "uniform", "l_store", "r_store", "shoulder")
@@ -2190,6 +2190,8 @@ def expand_plan(plan, self_state, rows=None):
             if error:
                 return steps, error
             steps.extend(expanded)
+        elif step.get("do") == "work":  # exact game steps of a job at the workshop (maker.py)
+            steps.extend(dict(item, patience=step.get("patience") or 0) for item in step["steps"])
         elif step.get("do") == "build":
             held = _expand_craft({key: step[key] for key in ("recipe", "material", "choose") if step.get(key)} | {"do": "craft"}, self_state)
             steps.extend(held[:-1] + [{"do": "face", "dir": step["dir"]}, held[-1]])
@@ -2706,6 +2708,7 @@ def execute(client, character, steps, queue_since):
         if not chunk:
             return queue_since
         soft, wary = any(item.get("soft") for item in chunk), any(item.get("wary") for item in chunk)
+        patience = max(item.get("patience") or 0 for item in chunk)
         actions = [{k: v for k, v in item.items() if k not in PLAN_KEYS} for item in chunk]
         request = {"character": character, "actions": actions}
         if soft:
@@ -2716,7 +2719,9 @@ def execute(client, character, steps, queue_since):
             parts.append(f"refused ({queued.get('error')} {queued.get('detail', '')})")
             failed = True
             return queue_since
-        if len(actions) == 1 and (action := actions[0]).get("do") == "screen" and action.get("act") == "study" and action.get("value") == "basic_tools":
+        if patience > 30:
+            results = wait_for_queue(client, character, queue_since, limit=patience)
+        elif len(actions) == 1 and (action := actions[0]).get("do") == "screen" and action.get("act") == "study" and action.get("value") == "basic_tools":
             # The ordinary first chapter takes about a minute before reading modifiers.
             results = wait_for_queue(client, character, queue_since, limit=180.0, poll=1.5)
         elif any(action.get("do") == "verb" and action.get("name") == scripted_tasks.SIFT_STONE["name"] for action in actions):
@@ -3953,6 +3958,8 @@ def _play(client, args, character, token, model_pool, voice=None):
             feedback = f"\nRecipe book, {asked}: {answer_text}"
             continue
         plan = parse_plan(answer, refs)
+        if choice is not None and choice.plan[0].get("do") == "work":
+            plan = [dict(item) for item in choice.plan]  # exact steps, which no reply of the model may bring
         if talk and choice is None:
             plan = own_words(unbidden(plan, observation, speakers), [text for _, text in speech_lines(heard_speech, self_state.get("name"))])
         if choice is None:

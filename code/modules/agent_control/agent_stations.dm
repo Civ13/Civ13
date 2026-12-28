@@ -1,0 +1,105 @@
+// What an agent character (docs/agent-control.md) sees of the things people work at: furnaces, anvils, mills, wheels,
+// engines and lamps. Each says what its sprite and a look at it (examine) tell a player, as fields of its row in
+// character_observe; tools/agent-control/maker.py works them from there. lit is 1 while it burns or runs.
+
+/// Returns what a look at this thing tells about its work, as fields for its observation row, or null when it is no such thing.
+/atom/movable/proc/agent_work_row()
+	return null
+
+/// Returns the minutes left of a firing, as examining it tells them.
+/proc/agent_minutes_left(deciseconds)
+	return max(1, round(deciseconds / 600))
+
+// Bloomery, kilns, lime kiln and blast furnace.
+/obj/structure/furnace/agent_work_row()
+	var/list/row = list("lit" = on ? 1 : 0, "fuel" = round(fuel, 0.1), "fuel_needed" = firing_fuel_cost())
+	if (iron > 0 || iron_sand > 0)
+		row["charge"] = iron + iron_sand
+		row["holds"] = "[iron] iron ore[iron_sand > 0 ? " and [iron_sand] iron sand" : ""]"
+	for (var/obj/item/weapon/clay/mold/vessel in contents)
+		row["holds"] = "[vessel.name]"
+	var/refusal = firing_refusal()
+	if (refusal)
+		row["refusal"] = refusal
+	return row
+
+/obj/structure/steel_works/agent_work_row()
+	var/list/row = list("lit" = burning ? 1 : 0, "fuel" = round(fuel, 0.1), "fuel_needed" = fuel_needed(), "charge" = charge, "charge_limit" = charge_limit)
+	if (burning)
+		row["minutes_left"] = agent_minutes_left(burn_left)
+	return row
+
+/obj/structure/charcoal_clamp/agent_work_row()
+	var/list/row = list("lit" = burning ? 1 : 0, "charge" = wood_charge)
+	if (burning)
+		row["minutes_left"] = agent_minutes_left(burn_left)
+	return row
+
+/obj/structure/carburizing_pot/agent_work_row()
+	var/list/row = list("lit" = burning ? 1 : 0, "charge" = bars, "fuel" = charcoal, "fuel_needed" = charcoal_needed())
+	if (burning)
+		row["minutes_left"] = agent_minutes_left(burn_left)
+	return row
+
+/obj/structure/anvil/agent_work_row()
+	return list("lit" = in_use ? 1 : 0)
+
+/obj/structure/mill/agent_work_row()
+	return list("lit" = workers_list?.len ? 1 : 0, "fastened" = anchored ? 1 : 0, "holds" = current_material ? "[current_material.name]" : "nothing")
+
+// Mill wheels, windmills and the machines they drive: why one stands still is what a look at it says.
+/obj/structure/workshop_machine/agent_work_row()
+	return list("fastened" = anchored ? 1 : 0)
+
+/obj/structure/workshop_machine/mover/agent_work_row()
+	var/list/row = list("lit" = turning() ? 1 : 0, "fastened" = anchored ? 1 : 0)
+	var/refusal = idle_reason()
+	if (refusal)
+		row["refusal"] = refusal
+	return row
+
+/obj/structure/engine/agent_work_row()
+	var/list/row = list("lit" = on ? 1 : 0, "fastened" = anchored ? 1 : 0, "wired" = connections?.len ? 1 : 0)
+	if (broken)
+		row["refusal"] = "It is broken."
+	if (fueltank)
+		row["fuel"] = round(fueltank.reagents ? fueltank.reagents.total_volume : 0)
+	return row
+
+/obj/structure/lamp/agent_work_row()
+	var/list/row = list("lit" = on ? 1 : 0, "fastened" = anchored ? 1 : 0, "wired" = powersource ? 1 : 0)
+	if (lamp_broken || !lamp_inside)
+		row["refusal"] = lamp_inside ? "Its bulb is broken." : "It has no bulb."
+	return row
+
+// A mold or smelting pot, in a hand, a bag or on the ground: whether it was fired and the metal in it.
+/obj/item/weapon/clay/mold/agent_work_row()
+	var/list/row = list("fired" = fired ? 1 : 0)
+	if (capacity > 0)
+		row["molten"] = list("metal" = current_material, "units" = capacity)
+	var/list/raw = list()
+	for (var/metal in contents_materials)
+		if (contents_materials[metal] > 0)
+			raw[metal] = contents_materials[metal]
+	if (raw.len)
+		row["raw"] = raw
+	if (fired)
+		row["room"] = free_capacity()
+	return row
+
+// A bag, on someone's back or on the ground: the room left in it, in the units agent_item_detail gives as size.
+/obj/item/weapon/storage/agent_work_row()
+	var/room = max_storage_space
+	for (var/obj/item/I in contents)
+		room -= I.get_storage_cost()
+	return list("room" = max(0, room))
+
+/// Returns TRUE when mined-out ground T gives a pickaxe stone but no ore. Its name is that of plain dirt.
+/proc/agent_bedrock_at(turf/T)
+	return mountain_seam_ground(T) && !mountain_seam_is_seam(T.x, T.y)
+
+/// Returns the ore a seam shows on mined-out ground T (mountain_seams.dm draws it there), or null.
+/proc/agent_seam_at(turf/T)
+	if (!mountain_seam_ground(T) || !mountain_seam_is_seam(T.x, T.y))
+		return null
+	return mountain_seam_ore_name(mountain_seam_district_ore(T.x, T.y))
