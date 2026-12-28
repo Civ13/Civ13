@@ -501,6 +501,10 @@ function startTeam(uniform_type) {
 		name = trim(replacetext(name, "|", "")) // parts the fields of the save file
 		if (!name)
 			return
+		var/obj/map_metadata/football/teams_map = map
+		if (istype(teams_map) && teams_map.team_name_taken(name))
+			to_chat(mob, "<span class='warning'>There is already a team called [html_encode(name)]. Choose another name.</span>")
+			return
 		var/uniform_type = href_list["uniform_type"]
 		// Laid out like the map's own teams: name, score, then the three kits.
 		var/list/T = list(name, 0)
@@ -522,6 +526,12 @@ function startTeam(uniform_type) {
 			return
 		if (T["goalkeeper uniform"] && T["secondary uniform"] && T["main uniform"])
 			var/obj/map_metadata/football/FM = map
+			// Somebody else may have finished a team of that name in the meantime.
+			if (FM.team_name_taken(T[1]))
+				pending -= mob.ckey
+				to_chat(mob, "<span class='warning'>There is now a team called [html_encode(T[1])]. Start again with another name.</span>")
+				show_team_ui(mob, CU)
+				return
 			FM.teams[T[1]] = T
 			var/dat2 = {"<html><head>[common_browser_style]</head><body><h2>Success!</h2><p>You successfully added the team <b>[html_encode(T[1])]</b>! It is now selectable.</p><button class='btn' onclick=\"window.location='byond://?src=\ref[src];action=close_success'\">OK</button></body></html>"}
 			show_browse(mob, dat2, "window=team_creator;size=400x200")

@@ -12833,6 +12833,7 @@
 "/obj/map_metadata/football:save_teams": ["", "Writes the sports teams to their save file."],
 "/obj/map_metadata/football:scorers_check": ["", "Announces the goal scorers of the match."],
 "/obj/map_metadata/football:stop_for_goal": ["", "Stops play for a goal: the ball lies in the net for a moment before everyone goes back. Returns FALSE when nobody could be moved back now."],
+"/obj/map_metadata/football:team_name_taken": ["name", "TRUE when a team is already called name, in capitals or not."],
 "/obj/map_metadata/four_colonies:score": ["", "Totals the contents of each faction treasury and announces the scores."],
 "/obj/map_metadata/gladiators:load_gladiators": ["", "Loads the gladiator stats from their save file."],
 "/obj/map_metadata/gladiators:save_gladiators": ["", "Saves the gladiator stats to their save file, keeping a backup."],
