@@ -588,7 +588,7 @@
 			if (isturf(A.loc))
 				commands["pointed"] = "Point To"
 			var/atom/movable/AM = A
-			if (A != H && isturf(A.loc) && !AM.anchored && A.Adjacent(H))
+			if (A != H && isturf(A.loc) && (!AM.anchored || AM.pulls_free()) && A.Adjacent(H))
 				commands["pulled"] = "Pull"
 			if (isobj(A) && isturf(A.loc) && A.Adjacent(H) && nudge_allowed(A))
 				commands["nudge_object"] = "Nudge Object"
