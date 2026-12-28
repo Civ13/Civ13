@@ -478,6 +478,22 @@ class SecurityContractTests(unittest.TestCase):
         self.assertIn("agent_protected_target(target)", call)
         self.assertIn("agent_protected_var(name)", re.search(r"/datum/agent_control/proc/act_set_var\(.*?(?=\n/)", actions, re.S).group(0))
 
+    def test_secrets_are_hidden_by_name(self):
+        actions = dm_source("agent_actions.dm")
+        secret = re.compile(re.search(r'secret = regex\(@"([^"]+)", "i"\)', actions).group(1), re.I)
+        for name in ("webhook_key", "discord_bot_key", "comms_key", "relay_token", "ingame_verify_token", "API_KEY", "password", "session_keys"):
+            self.assertRegex(name, secret)
+        for name in ("author", "keyboard", "tokenised", "monkey", "key_type", "door_key", "authority", "secretary"):
+            self.assertNotRegex(name, secret)
+        get_vars = re.search(r"/datum/agent_control/proc/act_get_vars\(.*?(?=\n/)", actions, re.S).group(0)
+        self.assertEqual(get_vars.count("agent_protected_field(target, name)"), 2)
+        self.assertEqual(get_vars.count("agent_conceals(name, value)"), 2)
+        set_var = re.search(r"/datum/agent_control/proc/act_set_var\(.*?(?=\n/)", actions, re.S).group(0)
+        change = set_var.index("global.vars[name] = value")
+        for guard in ("agent_protected_field(target, name)", "agent_conceals(name, old)", "agent_conceals(name, value)"):
+            self.assertLess(set_var.index(guard), change)
+        self.assertIn("agent_conceals(key, assoc_value)", dm_source("agent_control.dm"))
+
     def test_mutations_are_audited(self):
         sources = dm_source("agent_actions.dm") + dm_source("agent_characters.dm")
         for proc in ("set_var", "call_proc", "call_verb", "announce", "admin_pm", "kick", "start_round", "restart", "spawn_atom", "delete_atom", "character_spawn", "character_release"):

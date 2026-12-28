@@ -95,7 +95,9 @@ class ExtractTests(unittest.TestCase):
                 extract.load(out)
 
     def test_the_game_side_only_reads_and_hides_secrets(self):
-        self.assertIn('agent_protected_var(name)', SOURCE)
+        self.assertIn('agent_protected_field(D, name)', SOURCE)
+        self.assertIn('agent_conceals(name, value)', SOURCE)
+        self.assertIn('agent_conceals(key, held)', SOURCE)
         self.assertIn('agent_protected_target(D)', SOURCE)
         self.assertNotRegex(SOURCE, r'\.vars\[\w+\]\s*=[^=]')
 
