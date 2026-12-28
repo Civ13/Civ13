@@ -456,6 +456,13 @@ if foundry_line>=0 and foundry_age and toolsmith_rows and metals and 'crafting_n
             molten='/obj/item/weapon/clay/mold/claypot/fired#molten_'+metal_name
             sprite_variants[molten]=dict(type='/obj/item/weapon/clay/mold/claypot/fired',name=f'molten {metal_name} (kiln pot or jug)')
             add(f'Cast {metal_name} {name.lower()}','Foundry casting',[(molten,int(metal)),('/obj/item/stack/material/wood',1)],[(result,1)],dedicated_path,dedicated[:foundry_line].count('\n')+1,f"Casting foundry; molten metal units from a fired blacksmith pot or jug; Machined Tools; era ordinal {foundry_age[1]} and later outside Persistence; no anvil or smithing skill; {30+15*int(metal)} ticks per tool, up to 10 per action; output beside the foundry.", 'foundry commit_tool')
+    foundry_path='code/game/objects/structures/blacksmithing/casting_foundry.dm'
+    foundry_text=files.get(foundry_path,'')
+    iron_rows=list(re.finditer(r'"([^"]+)" = list\("result" = (/obj/item/[\w/]+), "metal" = (\d+), "count" = (\d+), "max_age" = \d+, "iron" = TRUE\)',foundry_text))
+    for m in iron_rows:
+        add(m[1],'Foundry casting',[('/obj/item/stack/ore/iron_pig',int(m[3]))],[(m[2],int(m[4]))],foundry_path,foundry_text[:m.start()].count('\n')+1,f"Casting foundry; molten iron from a foundry ladle or a cupola right beside it; Machined Tools; era ordinal {foundry_age[1]} and later outside Persistence; {30+15*int(m[3])} ticks per pour, up to 10 per action; output beside the foundry.",'foundry iron_castings')
+    if foundry_text and not iron_rows:
+        issues.append(dict(file=foundry_path,line=1,reason='Foundry iron castings changed; inspect atlas extraction',raw='iron_castings'))
 elif dedicated:
     issues.append(dict(file=dedicated_path,line=1,reason='Foundry casting contract changed; inspect atlas extraction',raw='foundry'))
 if casting_path in files and not sand_castings:

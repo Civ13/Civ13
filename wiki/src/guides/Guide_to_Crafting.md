@@ -544,6 +544,7 @@ Each of these stations is set to one recipe at a time. Click it with an empty ha
 | Joiner's bench | 10 soft wood (Basic Furniture research) | Hewn table or bed, pegged stool, chair from a stool, wooden document drawers or parts cabinet | Logs (planks for the drawers and the cabinet), wooden dowel sets, and a chisel and hammer or mallet |
 | Toolsmith's bench | 10 iron (iron-anvil research) | Hatchet, pickaxe, shovel, spear, throwing axe or battle axe | Smelted metal (2 for a shovel, 8 for a battle axe, 3 otherwise) and 1 soft wood |
 | Casting foundry | 20 steel (steel-anvil research) | Hatchet, pickaxe, shovel, spear or throwing axe | The same metal, as molten metal from a blacksmith pot or jug, and 1 soft wood |
+| Casting foundry | | Cast iron gear set, wheel or pipes | 2 molten iron for a gear set or a wheel, 8 for ten pipes |
 
 **Weapon assembly workbench.** Works like the tool assembly workbench, but for weapon heads from the anvil or a mold. Insert one matching head and one handle, then **Assemble** (10 seconds). The weapon keeps the head's material, quality and condition.
 
@@ -564,6 +565,10 @@ What the bow is made of sets its **draw**. Hardwood pulls hardest, then bamboo, 
 **Toolsmith's bench.** A shortcut past the separate head and handle steps. Ore is not accepted, so smelt it first. Place the bench next to an anchored anvil: the anvil decides which metals you can work, so a stone anvil can't take iron and steel needs a steel-faced or steel anvil. You need the same Crafting skill (1.20x) and, on faction maps, the same blacksmith job as the anvil. Load one stack of copper, bronze, iron or steel and one stack of soft wood, then **Make tools**. Each tool takes 10 seconds plus 1.5 seconds per metal sheet, and one action makes up to five. Cancelling keeps the tools already made and the unused stock. Battle axes follow the anvil head's era limit.
 
 **Casting foundry.** Available from the 1873 era with Machined Tools. Melt copper, bronze, iron or steel in a fired blacksmith pot or jug in a kiln as usual, set the vessel in the foundry and load soft wood. **Make tools** pours and casts up to ten tools per action, 3 seconds plus 1.5 seconds per unit of metal each. No anvil or smithing skill is needed. Pouring empties the vessel as it goes, and **Retrieve / cancel** gives back the vessel with what is left in it.
+
+It also casts gear sets, wheels and pipes from [cast iron](Guide_to_Metallurgy.md#cupola-and-cast-iron), with no patterns or sand. Pour in molten iron from a **foundry ladle**, up to 40, or build a **cupola** right beside the foundry and the iron runs in when a firing ends. Iron stays molten in it for ten minutes, then sets as pig iron.
+
+**Cast by itself** sets the foundry to keep casting what you selected, tools included, without anyone at it. It needs an engine, water wheel, windmill or treadwheel turning beside it, and it stops when the metal runs out or twelve things lie beside it. Picking another recipe or **Retrieve / cancel** ends it. [Belts and arms](Guide_to_Factory_Automation.md) can load it and carry the pieces away.
 
 #### Mining
 

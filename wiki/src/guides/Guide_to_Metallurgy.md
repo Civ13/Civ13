@@ -142,6 +142,8 @@ A **cupola furnace** melts pig iron in bulk, enough for several castings from on
 4. **Light it.** After three minutes the iron is molten. 95 in 100 parts of it are left; the rest is slag.
 5. **Tap it** by clicking it with the ladle, which holds 20, and click a rammed mold to pour. Iron stays molten for ten minutes in the cupola and two in the ladle. After that it sets as pig iron, and you can melt it again.
 
+The ladle also fills a [casting foundry](Guide_to_Crafting.md#dedicated-crafting-stations), which casts gear sets, wheels and pipes without sand or patterns. A cupola right beside a foundry that is set to one of these runs its iron straight in.
+
 Cast iron is hard but brittle. It can't be forged.
 
 - **Gear sets and wheels** work in any machine that takes metal ones, but wear out sooner than iron or steel ones.
