@@ -145,6 +145,9 @@
 	for (var/obj/item/clothing/accessory/A in C.accessories)
 		var/list/detail = agent_worn_row(A)
 		detail["slot"] = A.slot
+		var/obj/item/clothing/accessory/worn_cape/over = A
+		if (istype(over) && over.get_cape())
+			detail["type"] = "[over.get_cape().type]" // told as the cape it is, not as what fastens it
 		var/obj/item/weapon/storage/hold = agent_gear_hold(A)
 		if (hold)
 			detail["contents"] = agent_container_contents(hold)

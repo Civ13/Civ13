@@ -516,7 +516,8 @@ def cast(work, way, runs):
 
 CROPS = {"grain": ("wheat", "oat", "barley"), "cotton": ("cotton",), "flax": ("flax",)}  # what a way calls for -> the plants that give it
 PLANT, SEEDS = "/obj/structure/farming/plant/", "/obj/item/stack/farming/seeds/"
-PLOUGHED, SOIL, WELL = "/turf/floor/dirt/ploughed", ("/turf/floor/dirt", "/turf/floor/grass"), "/obj/structure/sink/well"
+PLOUGHED, GRASS, WELL = "/turf/floor/dirt/ploughed", "/turf/floor/grass", "/obj/structure/sink/well"
+SOIL, POOR = ("/turf/floor/dirt", GRASS), ("/turf/floor/grass/jungle", "/turf/floor/dirt/jungledirt", "/turf/floor/dirt/burned", "/turf/floor/dirt/dust", UNDERGROUND)
 WATERS = ((goods.OPEN_WATER, 2), (WELL, 3))  # what waters a plot, from so many tiles away
 RIPENS = 420  # seconds from the seed to the first look at a crop
 LOOKS = 20  # looks at a crop, a minute apart, before she takes it for lost
@@ -584,37 +585,39 @@ def _reap(work, memo, ripe):
 
 
 def _seek_seed(work, crops, memo, had):
-    """Search the grass for the seed of each crop in turn: the game says at once when one does not grow here. None when there is none about."""
+    """Search the grass for the seed of a crop that grows here. None when there is none about."""
     spot = memo.setdefault("spot", {"at": None, "had": 0, "misses": 0, "patches": 0})
+    offered = (work.sit.observation.get("here") or {}).get("seeds") or []  # what can be found where she stands
+    grows = [crop for crop in crops if f"{crop} seeds" in offered]
     if had > spot["had"]:
         spot.update(misses=0, patches=0)
     elif spot["at"] == list(work.here):
         spot["misses"] += 1
     if spot["at"] != list(work.here):
-        spot.update(at=list(work.here), misses=0, patches=spot["patches"] + 1)
+        spot.update(at=list(work.here), misses=0, patches=spot["patches"] + (1 if grows or not offered else PATCHES // 3))
     spot["had"] = had
-    if spot["patches"] > PATCHES:
+    if spot["patches"] > PATCHES:  # nothing left in the ground, or not the climate or the season for it
         memo.pop("spot")
         return None
-    open_ground = str((work.sit.observation.get("here") or {}).get("type", "")).startswith(SOIL)
-    if not open_ground or spot["misses"] >= max(SEARCHES, len(crops)) or work.shop and scripts.away(work.here, work.shop) < SEEN:
+    if not grows or spot["misses"] >= SEARCHES or work.shop and scripts.away(work.here, work.shop) < SEEN:
         return scripts.explore(work.sit)
-    crop = crops[spot["misses"] % len(crops)]
+    crop = grows[spot["misses"] % len(grows)]
     return work.work([{"do": "verb", "name": "Forage For", "text": f"{crop} seeds"}], f"look for {crop} seed", patience=60)
 
 
 def _sow(work, memo, seeds, taken):
     """Break ground beside fresh water and put a seed in it."""
+    if step := work.out_of_the_water():
+        return step
     terrain = [row for row in work.sit.observation.get("terrain") or [] if isinstance(row, dict) and scripts._distance(row) < 99]
     wet = [(row, reach) for row in terrain + work.rows for kind, reach in WATERS if str(row.get("type", "")).startswith(kind) and not row.get("salty")]
     if not wet:
-        known = memo.get("water")
-        step = work.walk(tuple(known), 1) if known and scripts.away(work.here, known) > SEEN else None
+        bank = memo.get("bank")  # where she stood when she sowed last
+        step = work.walk(tuple(bank)) if bank and scripts.away(work.here, bank) > 1 else None
         if step is None:
-            memo.pop("water", None)
+            memo.pop("bank", None)
         return step or scripts.to_water(work.sit) or scripts.explore(work.sit)
     source = work.place(min(wet, key=lambda pair: scripts._distance(pair[0]))[0])
-    memo["water"] = list(source)
     lanes = {(x, y) for aisle in maker.AISLES for x, y in work.lanes(aisle)}
 
     def good(row):  # watered, bare, and nobody's way
@@ -622,7 +625,8 @@ def _sow(work, memo, seeds, taken):
         return place not in taken and place != work.here and place[:2] not in lanes and any(work.off(water, place) <= reach for water, reach in wet)
 
     plot = next((row for row in terrain if str(row.get("type", "")).startswith(PLOUGHED) and good(row)), None)
-    spot = plot or min((row for row in terrain if str(row.get("type", "")).startswith(SOIL) and good(row)), key=scripts._distance, default=None)
+    soil = [row for row in terrain if str(row.get("type", "")).startswith(SOIL) and not str(row["type"]).startswith(POOR)]
+    spot = plot or min(filter(good, soil), key=scripts._distance, default=None)
     if not spot:  # another side of the water may have some
         return work.walk(source, 1) if scripts.away(work.here, source) > 1 else scripts.explore(work.sit)
     place = work.place(spot)
@@ -632,8 +636,10 @@ def _sow(work, memo, seeds, taken):
     if not plot:
         if not work.grip(hands, ways.PLOUGH):
             return None
-        hands.do(click(spot["ref"]))
+        for _ in range(2 if str(spot.get("type", "")).startswith(GRASS) else 1):  # the turf first, then the earth under it
+            hands.do(click(spot["ref"]))
     hands.take(seeds)
+    memo["bank"] = list(work.here)
     memo["fields"] = [field for field in memo["fields"] if tuple(field["at"]) != place] + [{"at": list(place), "until": time.time() + RIPENS, "looks": 0}]
     return work.work(hands.do(click(spot["ref"])), f"sow {str(seeds.get('name') or 'the seed').split(' (')[0]}", patience=60)
 

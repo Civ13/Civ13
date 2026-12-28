@@ -1062,9 +1062,16 @@
 			here_row["cave_supported"] = U.mine_supported() ? TRUE : FALSE
 	if (here_row)
 		here_row["season"] = season // as in the status panel
-		// What the foraging panel tells a player: food can be found in this ground now.
-		if (map?.foraging_active() && foraging_site(here) && foraging_offers(here, FORAGE_FOOD) && foraging_available(here))
-			here_row["forage"] = TRUE
+		// What the foraging panel tells a player: whether food can be found in this ground now, and which seeds.
+		if (map?.foraging_active() && foraging_site(here) && foraging_available(here))
+			if (foraging_offers(here, FORAGE_FOOD))
+				here_row["forage"] = TRUE
+			if (radius >= 4)
+				var/list/seeds = list()
+				for (var/obj/item/stack/farming/seeds/kind as anything in foraging_finds(here, FORAGE_SEEDS))
+					seeds += lowertext(initial(kind.name))
+				if (seeds.len)
+					here_row["seeds"] = seeds
 		if (deep_sides.len)
 			here_row["deep_sides"] = deep_sides
 		if (radius >= 4 && C.lasting())
@@ -1685,7 +1692,7 @@
 			else
 				agent_fail("bad_args", "until takes message, holding or amount")
 		out["until"] = kept_until
-	for (var/key in list("x", "y", "dir", "text", "target", "onto", "modifier", "intent", "recipe", "amount", "item", "choose", "zone", "name", "expect_name", "window", "link", "label", "move", "defense", "tactic", "secondary", "face_lock", "aim", "slot", "control"))
+	for (var/key in list("x", "y", "dir", "text", "target", "onto", "modifier", "intent", "recipe", "amount", "item", "choose", "zone", "name", "expect_name", "window", "link", "label", "move", "defense", "tactic", "secondary", "face_lock", "aim", "slot", "control", "alternate"))
 		if (!isnull(step[key]))
 			out[key] = step[key]
 	return out

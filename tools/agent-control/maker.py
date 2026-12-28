@@ -40,6 +40,7 @@ DEPTH = 12  # a thing made of things made of things
 FAITH = 1.5  # how much cheaper another way must be before she leaves the one she is at
 SEEN = 4  # tiles round her in which nothing is missed
 DARK = 0.2  # light in which only what lies next to her is seen
+AFLOAT = ("/obj/covers", "/obj/structure/vehicleparts", "/obj/structure/vehicle")  # a bridge, a raft or a boat keeps her dry over water
 LANE = 7  # length of the lane, in tiles
 AISLES = (0, 4, -4)  # lanes beside the first one, when that is full
 YARD = 8  # tiles round the shop whose ground she remembers
@@ -259,7 +260,7 @@ class Works:
         if not self.set_out_here():  # what she laid out for a job is hers to pick up again once she has left it
             self.memo.pop("out", None)
         everything = len(self.sit.observation.get("nearby") or []) < 64  # nothing was left out of the list
-        if self.shop and (self.at_shop or scripts.away(self.here, self.shop) < SEEN and not self.dark):
+        if self.shop and scripts.away(self.here, self.shop) < (2 if self.dark else SEEN):  # by night she sees things two tiles off
             lying = [[row.get("type"), row.get("name"), much(row), row.get("condition"), oil(row)] for row in self.loose if self.reaches(self.shop, self.place(row))]
             if everything or lying:
                 self.memo["stock"] = lying
@@ -621,6 +622,8 @@ class Works:
 
     def work(self, steps, why, patience=0):
         """Raw game steps as a plan step. None when the same steps have changed nothing over and over."""
+        if step := self.out_of_the_water():
+            return step
         steps = goods.calm(self.me) + (steps.steps if isinstance(steps, Hands) else steps)
         sign = json.dumps([steps, list(self.here), sorted((row.get("type") or "", much(row), oil(row)) for row in self.mine)], sort_keys=True)
         last = self.memo.get("last") or ["", 0]
@@ -631,6 +634,15 @@ class Works:
         return [{"do": "work", "steps": steps, "patience": patience, "why": why}]
 
     # Moving about -----------------------------------------------------------------------------------------------
+
+    def out_of_the_water(self):
+        """The step onto the nearest dry tile when she stands in water, where a current breaks off all work, else None."""
+        if not str(prerequisites.fields(self.sit.observation, "here").get("type", "")).startswith(goods.OPEN_WATER):
+            return None
+        if any(scripts._distance(row) == 0 and str(row.get("type", "")).startswith(AFLOAT) for row in self.rows):
+            return None
+        bank = min((tile for tile, height in self.ground().items() if height is not None), key=self._steps_to, default=None)
+        return self.travel(*bank) if bank else None
 
     def travel(self, x, y):
         """The walk to a tile. She steps aside when somebody stands in her way, and it is None once that has not helped."""
