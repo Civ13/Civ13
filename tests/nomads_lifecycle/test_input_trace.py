@@ -233,6 +233,12 @@ class InputTrace(unittest.TestCase):
                                    '\t\t\treturn\n')
         self.assertEqual(prior.count(approved_upstairs_throw), 1, 'upstairs Throw click guard')
         prior = prior.replace(approved_upstairs_throw, '', 1)
+        # #10734 takes the clicks of somebody marking walls out (wall_marks.dm).
+        # It returns FALSE at once for everybody else.
+        approved_wall_marking = ('\t\tif (wall_marking_click(H, A)) // marking walls out (wall_marks.dm)\n'
+                                 '\t\t\treturn\n')
+        self.assertEqual(prior.count(approved_wall_marking), 1, 'wall marking click guard')
+        prior = prior.replace(approved_wall_marking, '', 1)
         # #9149 keeps reach on one same-level storey (loft_storeys.dm).
         approved_loft_reach = (
             '\t\t\t// Up on a loft or under one: only the same storey is in reach\n'
