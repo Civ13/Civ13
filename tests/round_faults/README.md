@@ -17,6 +17,9 @@ python3 tests/round_faults/native_probe.py --byond-bin ~/byond-516.1694/byond/bi
 ball lies in the net where nobody can take it, and goes back to its spot after
 2.5 seconds, or later when a save holds it.
 
+`team_probe.py` runs the same way too: football teams made by players keep their
+names and kits in the save file, as do all the others.
+
 A crowd that dances for minutes must not make a new limb mask at every turn: the
 source test keeps the core's `cuts_for()` working each one out once.
 
