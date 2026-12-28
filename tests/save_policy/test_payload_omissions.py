@@ -53,6 +53,18 @@ class SavePayloadOmissions(unittest.TestCase):
         self.assertIn('/obj/item/weapon/reagent_containers/food/snacks', self.functions)
         self.assertIn('if (key != "attack_verb" && key != "armor" && key != "basematerials" && key != "item_state_slots")', self.functions)
 
+    def test_filters_are_saved_from_a_plain_copy(self):
+        # A live filter list refuses the lookup by member that the stream
+        # encoder makes, so one person standing in water stopped every save.
+        self.assertIn(
+            'else if(v == "filters")\n'
+            '\t\t\t\t\t// The live filter list is no /list to istype() and refuses a lookup by member,\n'
+            '\t\t\t\t\t// which stops the stream encoder ("bad index"): save a plain copy of it.\n'
+            '\t\t\t\t\tvar/list/live_filters = raw\n'
+            '\t\t\t\t\tvalue = encode_saved_value(savefile, live_filters.Copy())',
+            self.saving,
+        )
+
     def test_fast_scalar_path_skips_per_field_frame_and_work_checks(self):
         loop = self.saving[self.saving.index('var/plain_written = 0'):]
         loop = loop[:loop.index('drain_save_transfers(frame)')]

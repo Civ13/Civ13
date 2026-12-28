@@ -21,6 +21,8 @@
 	storeys_replace_levels = TRUE
 	// Hills: per-tile heights for the surface (docs/terrain-height.md).
 	terrain_height_file = "maps/heights/nomads_gaia.txt"
+	// Mined-out mountain floor keeps giving stone and regrowing ore seams (mountain_seams.dm).
+	mountain_seams = TRUE
 	// New nomads start at random on the surface, level 1 (nomads_start.dm).
 	new_player_start_z = 1
 	// Ships, walkers, trains and admin sends arrive on the surface

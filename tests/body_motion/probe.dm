@@ -663,12 +663,42 @@ var/body_motion_probe_checks = 0
 	qdel(probe_guitar)
 	qdel(V)
 
+/// Returns the steps of a dance for somebody who faces way.
+/proc/body_motion_probe_dance(mob/living/human/H, dance, way)
+	H.set_dir(way)
+	var/obj/effect/dance_rig/R = H.limbs()
+	R.home = way
+	return dance_steps(dance, R)
+
+/// Dances written twice, side on and from the front: every way round has the same moves in the same time, and a step aside goes the way the dancer faces.
+/proc/body_motion_probe_dances()
+	var/mob/living/human/body_motion_probe/D = new(locate(9, 5, 1))
+	for (var/dance in dance_hit_names())
+		body_motion_probe_assert((dance in dance_names()) && (dance in dance_free_hands()) && (dance in dance_own_way()), "[dance]_is_listed")
+		var/list/south = body_motion_probe_dance(D, dance, SOUTH)
+		for (var/way in list(SOUTH, NORTH, EAST, WEST))
+			var/list/steps = body_motion_probe_dance(D, dance, way)
+			var/beats = 0
+			var/facing = 0
+			for (var/list/move in steps)
+				beats += move[1]
+				facing = move[3] || facing
+			body_motion_probe_assert(steps.len == south.len && steps[1][3] == way && facing == way, "[dance]_[way]_same_moves_and_faces_its_own_way")
+			body_motion_probe_assert(abs(beats - (dance == "dougie" ? 16 : 32)) < 0.01, "[dance]_[way]_whole_bars")
+	// To the right first: left on the screen facing the viewer, right facing away, down facing east and up facing west.
+	body_motion_probe_assert(body_motion_probe_dance(D, "dougie", SOUTH)[1][4]["x"] < 0 && body_motion_probe_dance(D, "dougie", NORTH)[1][4]["x"] > 0, "dougie_goes_right_from_front_and_back")
+	body_motion_probe_assert(body_motion_probe_dance(D, "dougie", EAST)[1][4]["y"] < 0 && body_motion_probe_dance(D, "dougie", WEST)[1][4]["y"] > 0, "dougie_goes_right_side_on")
+	// Up to the rail, whichever side it is on.
+	body_motion_probe_assert(body_motion_probe_dance(D, "rail bounce", EAST)[1][4]["x"] > 0 && body_motion_probe_dance(D, "rail bounce", WEST)[1][4]["x"] < 0, "rail_bounce_leans_to_the_rail")
+	qdel(D)
+
 /world/New()
 	OpenPort("none")
 	var/error = null
 	try
 		body_motion_probe_run()
 		body_motion_probe_angled()
+		body_motion_probe_dances()
 		if (fexists("render.flag"))
 			body_motion_probe_render()
 	catch (var/exception/probe_error)

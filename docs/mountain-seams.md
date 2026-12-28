@@ -1,8 +1,8 @@
 # Mountain seams
 
-On the Americas maps the ground where a mountain stood stays a mine, so mining
-never runs out when the mountain rock is gone. Both maps are one surface level
-with no cave level below (a cave plane would double their cells; see
+On Gaia, the Americas, Asia and the seven Earth-shaped lands the ground where a mountain stood stays a mine, so mining
+never runs out when the mountain rock is gone. Both Americas maps are one surface
+level with no cave level below (a cave plane would double their cells; see
 [americas-regions.md](americas-regions.md)), and their mountain rock is finite:
 47,944 rock tiles in the north and 40,669 in the south.
 
@@ -14,8 +14,8 @@ Plan and decisions: project file `mining-loop/plan.md` (approved 2026-11-15).
 ## Where
 
 A map opts in with `mountain_seams = TRUE` (`americas_north`,
-`americas_south` and `asia`, the one-level lands whose mountains stand on the
-surface; Asia can also dig a cave level under it). Seam ground is open `/turf/floor/dirt` (not standing rock)
+`americas_south`, `asia`, `gaia` and the seven `earth_*` lands, whose mountains
+stand on the surface). Seam ground is open `/turf/floor/dirt` (not standing rock)
 on z 1 inside `/area/caribbean/void/caves`, with no road or floor cover and no
 dense anchored structure. On both maps that area holds exactly the mountain
 rock, and mining swaps the turf but keeps the area, so seam ground is the
@@ -24,6 +24,13 @@ maps. Shovel-excavated rock counts too.
 
 Asia is hand-drawn rather than generated: its caves area is mountain rock plus
 about 140 tiles of open cave floor, which are seam ground from the first day.
+
+Gaia is hand-drawn too. About 4% of its rock lies outside the caves area
+(under forest, taiga and sea areas) and gives nothing once it is mined.
+
+A pickaxe in harm intent skips the seam and breaks away the rock overhead
+([open-cave-roof.md](open-cave-roof.md)). The tile then leaves the caves area,
+so it is no longer seam ground. Examining a tile that can be opened says so.
 
 ## What a pickaxe gets
 
