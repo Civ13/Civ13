@@ -538,6 +538,9 @@ dragging the item onto that inventory slot does. A storage container next to
 the character lists its `contents` (refs and names, as opening it shows), and
 `click` reaches an item inside a container that is next to the character or
 carried by it. `here` reports the tile's terrain `height` and `light` (0-1).
+For a lasting character `here.ground` is a 9 by 9 grid of the heights around it,
+rows from south to north, null for water and rock, so it can choose where to
+build. `here.on_roof` says it stands on a rooftop, which only Climb Down leaves.
 
 <a id="windows"></a>Menu windows (research, trade posts, suppliers, faction and recruitment
 desks, books and other HTML windows a player sees) are listed under `windows`
