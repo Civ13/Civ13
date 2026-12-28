@@ -55,6 +55,7 @@
 	for (var/mob/OM in view(sight_from(M), M))
 		if (isturf(OM.loc) && cells[OM.loc])
 			.[OM.loc] = TRUE
+	follow_things(.)
 
 /// Returns the atom H is currently viewing through for Discord Activity (a live TV or overwatch camera eye, else H).
 /proc/discord_watch_eye(mob/living/human/H)
