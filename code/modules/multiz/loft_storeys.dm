@@ -1748,15 +1748,13 @@ var/global/list/loft_treads = null
 
 // Glides this person from where they stand to dest over time deciseconds,
 // moving the camera with them so the view slides instead of cutting.
-/// Moves this human to dest with a smooth glide of sprite and camera, or by climb, up or down stairs (storey_climbing.dm).
-/mob/living/human/proc/loft_glide_to(turf/dest, time, datum/storey_climb/climb = null)
+/// Moves this human to dest with a smooth glide of sprite and camera, or by climb, up or down stairs (storey_climbing.dm). step: they walk there, and their legs show it.
+/mob/living/human/proc/loft_glide_to(turf/dest, time, datum/storey_climb/climb = null, step = FALSE)
 	var/turf/start = get_turf(src)
 	if (!dest || !start)
 		return
 	var/dx = (start.x - dest.x) * world.icon_size + step_x
 	var/dy = (start.y - dest.y) * world.icon_size + step_y
-	var/base_x = pixel_x
-	var/base_y = pixel_y
 	// The slide below draws the whole step. Dream Seeker would also move the
 	// body a tick ahead on its own (animate_movement), which jerked each step.
 	loft_slide_claim()
@@ -1774,9 +1772,21 @@ var/global/list/loft_treads = null
 		return
 	if (!time || (!dx && !dy))
 		return
+	if (step)
+		if (!client)
+			// As on the ground: the next step goes on from where this one is drawn, and the legs and arms move.
+			human_tile_step_slide(-dx, -dy, time)
+			return
+		limb_moved(-dx, -dy, time) // before the slide, as a change of picture can cut one short
+	loft_slide_draw(dx, dy, time)
+
+/// Draws this human, who has just come to this tile from dx, dy pixels off, sliding here over time with their player's camera.
+/mob/living/human/proc/loft_slide_draw(dx, dy, time)
 	// In a craft's swing or a turned or tilted view it is drawn as a step on the ground is.
 	if (step_lag_drawn(dx, dy, time))
 		return
+	var/base_x = pixel_x
+	var/base_y = pixel_y
 	pixel_x = base_x + dx
 	pixel_y = base_y + dy
 	animate(src, pixel_x = base_x, pixel_y = base_y, time = time)
@@ -2061,11 +2071,24 @@ var/global/list/loft_treads = null
 			stop_pulling()
 			return FALSE
 		M.loft_floor = floor
+	if (H)
+		H.loft_slide_claim() // drawn by loft_dragged_slide()
 	AM.forceMove(to_turf)
 	if (H)
 		H.loft_moved_at = world.time
 		H.loft_floor.storey_stepped(H)
 	return TRUE
+
+/// Draws the tile from from that this human was just pulled over on a storey as a slide over time, the time their puller's step takes.
+/mob/living/human/proc/loft_dragged_slide(turf/from, time)
+	if (!isturf(from) || !isturf(loc) || from.z != z)
+		return
+	var/dx = (from.x - x) * world.icon_size
+	var/dy = (from.y - y) * world.icon_size
+	if (client)
+		loft_slide_draw(dx, dy, time)
+	else
+		human_tile_step_slide(-dx, -dy, time)
 
 /// Hides this human from the room below once they are up on the loft.
 /mob/living/human/proc/loft_hide_from_below()
@@ -2211,7 +2234,7 @@ var/global/list/loft_treads = null
 		return FALSE
 	var/turf/here = get_turf(src)
 	var/turf/dest = get_step(here, direct)
-	dir = direct
+	set_dir(direct) // turns the limbs too
 	if (!dest)
 		return FALSE
 	for (var/obj/structure/loft_stairs/S in dest)
@@ -2246,12 +2269,16 @@ var/global/list/loft_treads = null
 		var/atom/movable/dragged = pulling
 		loft_floor = L
 		var/step_time = max(1, isnull(delay) ? loft_step_delay() : delay)
-		loft_glide_to(dest, step_time)
+		loft_glide_to(dest, step_time, step = TRUE)
 		if (dragged)
 			var/turf/dragged_from = dragged.loc
 			// It moves by forceMove, which Dream Seeker draws as a jump of a whole tile.
 			if (loft_drag_pulled(dragged, here) && dragged.loc != dragged_from)
-				human_tile_drag_slide(dragged, dragged_from, step_time)
+				if (ishuman(dragged))
+					var/mob/living/human/hauled = dragged
+					hauled.loft_dragged_slide(dragged_from, step_time)
+				else
+					human_tile_drag_slide(dragged, dragged_from, step_time)
 		// Their step can be heard faintly through boards, without revealing its tile.
 		if (m_intent != "stealth" && m_intent != "proning" && !carried_by_vehicle())
 			playsound(dest, "woodfootsteps", L.step_volume, TRUE, footstep_storey = L.storey)

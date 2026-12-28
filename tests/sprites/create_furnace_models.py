@@ -178,7 +178,7 @@ def smoke(name):
     return out
 
 
-def dmi_bytes(things):
+def dmi_bytes(things, blink=BLINK):
     """-> an icon file. things: state name -> its pictures one after the other."""
     wide, high = SIZE
     shots = [view for views in things.values() for view in views]
@@ -190,7 +190,7 @@ def dmi_bytes(things):
     for state, views in things.items():
         text += [f'state = "{state}"', "\tdirs = 1", f"\tframes = {len(views)}"]
         if len(views) > 1:
-            text.append("\tdelay = " + ",".join([str(BLINK)] * len(views)))
+            text.append("\tdelay = " + ",".join([str(blink)] * len(views)))
     info = PngImagePlugin.PngInfo()
     info.add_text("Description", "\n".join([*text, "# END DMI", ""]), zip=True)
     out = io.BytesIO()

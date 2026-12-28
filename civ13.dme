@@ -263,6 +263,7 @@
 #include "code\modules\free_view\controls.dm"
 #include "code\modules\free_view\curtains.dm"
 #include "code\modules\free_view\filming.dm"
+#include "code\modules\free_view\fittings.dm"
 #include "code\modules\free_view\follow.dm"
 #include "code\modules\free_view\free_view.dm"
 #include "code\modules\free_view\hauling.dm"

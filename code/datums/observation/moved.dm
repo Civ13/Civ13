@@ -65,6 +65,8 @@ GLOBAL_DATUM_INIT(moved_event, /decl/observ/moved, new)
 	if (free_view_moved && !free_view_moved[src])
 		free_view_moved[src] = free_view_place(src) // free_view/straight.dm
 	. = ..()
+	if (free_view_moved && !isturf(old_loc) && isturf(loc) && isitem(src))
+		free_view_put_down(src) // free_view/passing.dm
 	if(. && !loc)
 		GLOB.moved_event.raise_event(src, old_loc, null)
 	// Views of the level below through open air (open_air_view.dm).
