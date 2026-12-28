@@ -653,6 +653,9 @@ var/global/list/flooring_non_grass_cache
 			if (join)
 				overlays += join
 		return
+	// Every pinch has water straight north or south of the bank.
+	if (!water_join_liquid(get_step(src, NORTH)) && !water_join_liquid(get_step(src, SOUTH)))
+		return
 	for (var/d in corner_dirs)
 		var/turf/floor/V = get_step(src, d & (NORTH|SOUTH))
 		var/turf/floor/H = get_step(src, d & (EAST|WEST))

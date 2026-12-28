@@ -128,12 +128,14 @@ var/world_is_open = TRUE
 
 	// The compiled map's floors were placed with icon updates deferred (floor.dm).
 	floor_icon_updates_deferred = FALSE
-	if (!(map && map.streamed_width > 0))
+	if (map && map.streamed_width > 0)
+		lighting_skip_streamed_boot = TRUE
+	else if (persistence_startup_will_load())
+		floor_icons_await_load = TRUE // the load draws every floor (load_expected.dm)
+	else
 		var/floor_icons_started = world.timeofday
 		var/floor_icons = refresh_deferred_floor_icons()
 		world.log << "Floor icons: [floor_icons] floors refreshed once in [round((world.timeofday - floor_icons_started) / 10, 0.1)] s."
-	else
-		lighting_skip_streamed_boot = TRUE
 	// The compiled map's walls join once too (walls.dm).
 	var/wall_joins_started = world.timeofday
 	var/mapped_walls = release_wall_joins()

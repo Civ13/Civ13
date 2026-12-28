@@ -226,7 +226,8 @@ var/list/delayed_hard_garbage = list()
 /// object: 18 ms per datum and 67 ms per mob on a populated Gaia save. Reference
 /// counting collects an unreferenced queued target for free; a retained one is
 /// still force-deleted after the grace period under the collector's budget.
-/// Icons, images and turfs keep immediate deletion below.
+/// Images and turfs keep immediate deletion below. An icon is only a picture
+/// being put together: whoever drops the last reference to it frees it.
 /datum/proc/finalize_qdel()
 	if (IsPooled(src))
 		PlaceInPool(src, TRUE)
@@ -239,7 +240,6 @@ var/list/delayed_hard_garbage = list()
 
 /icon/finalize_qdel()
 	gcDestroyed = world.time + 1
-	del(src)
 
 /image/finalize_qdel()
 	gcDestroyed = world.time + 1
