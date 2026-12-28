@@ -10,7 +10,14 @@ type Snapshot = { beats: Beat[]; cards: Places; stack: Places; lag: number };
 /** A spell shown in the middle. */
 type Shown = { key: string; card: CardView };
 
-type Props = { view: GameView; moving: boolean; assetBaseUrl?: string | null; children: ReactNode };
+type Props = {
+  view: GameView;
+  moving: boolean;
+  /** What the player has picked so far, since a picked land moves to a pile of its own. */
+  picks?: string;
+  assetBaseUrl?: string | null;
+  children: ReactNode;
+};
 
 const EASE = 'cubic-bezier(0.35, 0.05, 0.25, 1)';
 const SOFT = 'ease-in-out';
@@ -44,11 +51,15 @@ export class Stage extends Component<Props, { shown: Shown[] }, Snapshot | null>
   private stale = false;
 
   getSnapshotBeforeUpdate(before: Props): Snapshot | null {
-    const { view, moving } = this.props;
-    if (before.view === view && before.moving === moving) return null;
-    const beats = moving && !document.hidden ? plan(before.view, view) : [];
-    if (!moving || before.view.matchId !== view.matchId) this.stop();
-    if (!beats.length || !this.layer.current?.animate) return null;
+    const { view, moving, picks } = this.props;
+    const same = before.view === view;
+    if (same && before.moving === moving && before.picks === picks) return null;
+    const another = before.view.matchId !== view.matchId;
+    if (!moving || another) this.stop();
+    if (!moving || another || document.hidden || !this.layer.current?.animate) return null;
+    const beats = same ? [] : plan(before.view, view);
+    // Lands change piles when they are tapped or picked, also when nothing else happens.
+    if (!beats.length) return { beats, ...this.places(), lag: same ? 0 : Math.max(0, this.until - performance.now()) };
     // What the player did themselves is shown at once. Anything else waits for the end of what plays now.
     const left = this.until - performance.now();
     const own = beats.some(beat => beat.events.some(event => event.seat === view.viewerSeat && (event.type === 'cast' || event.from === 'hand')));
@@ -142,7 +153,10 @@ export class Stage extends Component<Props, { shown: Shown[] }, Snapshot | null>
   private flyer(card: HTMLElement, at: Place): HTMLElement {
     const box = document.createElement('div');
     box.className = `mtg-flyer ${at.group === 'hand' ? 'mtg-hand' : 'mtg-board-row'}`;
-    Object.assign(card.style, { margin: '0', top: '0', width: `${at.width}px`, height: `${at.height}px` });
+    Object.assign(card.style, { margin: '0', top: '0', left: '0', width: `${at.width}px`, height: `${at.height}px` });
+    // It leaves its pile, or is not in it yet.
+    card.classList.remove('mtg-card-under');
+    card.querySelector('.mtg-pile-count')?.remove();
     if (!at.turned) card.style.transform = 'none';
     box.append(card);
     return this.put(box, at);
@@ -193,7 +207,7 @@ export class Stage extends Component<Props, { shown: Shown[] }, Snapshot | null>
     if (!this.layer.current) return;
     const { cards: after, stack: stackAfter } = this.places();
     const start = (beat: Beat) => beat.at + lag;
-    this.until = performance.now() + lag + ends(beats);
+    if (beats.length) this.until = performance.now() + lag + ends(beats);
 
     const leaves = beats.filter(beat => beat.kind === 'leave');
     const arrives = beats.find(beat => beat.kind === 'arrive');
@@ -203,7 +217,8 @@ export class Stage extends Component<Props, { shown: Shown[] }, Snapshot | null>
       const was = before.get(id);
       if (!was || was.group !== now.group || !now.node) continue;
       const [x, y] = [was.x - now.x, was.y - now.y];
-      if (Math.abs(x) + Math.abs(y) > 1) {
+      // When nothing happened, only what changed its place in the row moves, and not a table that was pushed up or down.
+      if (Math.abs(x) + (beats.length ? Math.abs(y) : 0) > 1) {
         const delay = now.group === 'table' ? settle : dealt ? start(dealt) : lag;
         this.animate(now.node, [{ translate: `${x}px ${y}px` }, { translate: '0px 0px' }], { delay, duration: 380, easing: EASE, composite: 'add' });
       }

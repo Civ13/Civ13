@@ -59,6 +59,11 @@ Cards on the table also show it on themselves:
 | Arrow beside its power and toughness | It is stronger (up) or weaker (down) than the card says |
 | Red power and toughness | It was damaged this turn. The number after the minus is how much |
 | **Token** | It was made by another card, and is gone once it leaves the table |
+| **x4** on a pile | Four lands of the same name lie there, all tapped or all untapped |
+
+Lands of the same name lie in one pile, and those that are tapped in another one
+beside it. A land with counters or with a card attached to it lies on its own. When
+you have to choose several lands, each click on a pile takes one more from it.
 
 Cards fly to where they go when they are drawn, played or destroyed. A spell of
 your opponent is shown large in the middle first. You can go on playing while this

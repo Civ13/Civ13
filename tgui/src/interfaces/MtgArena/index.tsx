@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Button, NoticeBox } from 'tgui-core/components';
 import type { ScreenProps } from '../../types';
 import { cardImageUrl } from './art';
@@ -8,6 +8,7 @@ import { type Draft, PromptBar, draftKey, newDraft, pick, toggleBlock } from './
 import { cardNotes } from './marks';
 import { useMotion } from './motion';
 import { DoneList, prize } from './parts';
+import { pileLands, pileStep } from './piles';
 import { Stage } from './stage';
 import { useMtgTransport } from './transport';
 import type { BattlefieldCardView, CardView, GameMove, GameView, MtgArenaData, PromptOption } from './types';
@@ -164,12 +165,11 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
     return Boolean(able?.some(action => action.move.type === 'play' || !view.legalActions?.abilities?.some(ability =>
       ability.isMana && ability.objectId === action.id && action.move.type === 'use' && ability.index === action.move.index)));
   };
-  const chosen = (card: CardView) => {
+  const picked = (card: CardView) => {
     const option = optionOf(card.id);
-    return Boolean(current.menu !== null && current.menu === card.id)
-      || Boolean(option && (current.picks.includes(option.value) || current.attacks[option.value] !== undefined || current.blocks[option.value] || current.blocker === card.id));
+    return Boolean(option && (current.picks.includes(option.value) || current.attacks[option.value] !== undefined || current.blocks[option.value] || current.blocker === card.id));
   };
-  const tile = (card: BattlefieldCardView, extra: { onTable?: boolean; className?: string; style?: React.CSSProperties } = {}) => (
+  const tile = (card: BattlefieldCardView, extra: { onTable?: boolean; className?: string; style?: CSSProperties; pile?: number } = {}) => (
     <CardTile
       key={card.id}
       card={card}
@@ -177,7 +177,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
       usable={clickable(card)}
       attacking={attackers.has(card.id)}
       blocking={blocking.has(card.id)}
-      selected={chosen(card)}
+      selected={picked(card) || (current.menu !== null && current.menu === card.id)}
       badge={card.attachedTo ? `On ${nameOf(card.attachedTo)}` : undefined}
       onClick={() => clickCard(card)}
       onHover={setHovered}
@@ -185,10 +185,18 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
       {...extra}
     />
   );
+  const holds = new Set(battlefield.flatMap(card => typeof card.attachedTo === 'number' ? [card.attachedTo] : []));
   const board = (seat: number | undefined, landsFirst: boolean) => {
     const cards = battlefield.filter(card => card.controller === seat);
-    const rows = [cards.filter(card => !isLand(card)), cards.filter(isLand)];
-    return (landsFirst ? rows.reverse() : rows).map((row, at) => <div key={at} className="mtg-board-row">{row.map(card => tile(card, { onTable: true }))}</div>);
+    const others = cards.filter(card => !isLand(card)).map(card => tile(card, { onTable: true }));
+    // The cards of a pile stay beside each other in the row, so that each one can still be clicked and followed.
+    const lands = pileLands(cards.filter(isLand), holds, card => ({ picked: picked(card), usable: clickable(card) })).map(({ card, at, of }) => tile(card, of < 2 ? { onTable: true } : {
+      onTable: true,
+      pile: at === of - 1 ? of : undefined,
+      className: ['mtg-card-piled', at ? 'mtg-card-atop' : '', at < of - 1 ? 'mtg-card-under' : ''].join(' '),
+      style: at ? { left: (at - of + 1) * pileStep(of) } : { marginRight: (of - 1) * pileStep(of) },
+    }));
+    return (landsFirst ? [lands, others] : [others, lands]).map((row, at) => <div key={at} className="mtg-board-row">{row}</div>);
   };
   const hud = (player: typeof self) => {
     if (!player) return null;
@@ -214,7 +222,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
   const previewSrc = preview && cardImageUrl(data.assetBaseUrl, preview.scryfallId, 'normal', preview.transformed ? 'back' : 'front');
 
   return (
-    <Stage view={view} moving={moving} assetBaseUrl={data.assetBaseUrl}>
+    <Stage view={view} moving={moving} picks={current.picks.join()} assetBaseUrl={data.assetBaseUrl}>
       <div className="mtg-arena-main">
         {message ? <NoticeBox>{message}</NoticeBox> : null}
         {transport.wsStatus === 'reconnecting' && <NoticeBox>The connection was lost. Trying to get back to the game.</NoticeBox>}
