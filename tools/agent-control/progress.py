@@ -50,7 +50,9 @@ GOODS = (
     ("wooden cart", "carts", "wooden cart", PLANK, 40, ("cart",)),
 )
 # Parts a recipe takes beside its material: (name in the game, how many, recipe, material, amount for one).
-PARTS = {"raft": (("rope", 2, None, None, 0),), "wooden cart": (("wheel", 2, "wooden wheel", LOG, 3),)}
+# What else must lie within her reach: (name, how many, recipe, material, amount for one). No recipe: only what she finds.
+PARTS = {"raft": (("rope", 2, None, None, 0),), "wooden cart": (("chisel", 1, "chisel", STONE, 8), ("wheel", 2, "wooden wheel", LOG, 3))}
+WORK_LIMIT = 150  # steps spent on one thing before she lets it be
 SITE_LOOKS = 8  # walks in search of open ground for a building before she goes back to her book
 # Buildings by the chapters they need, best last.
 BUILDINGS = (("hut", ("primitive_construction", "basic_furniture")), ("house", ("primitive_construction", "basic_furniture", "stone_masonry")))
@@ -332,6 +334,24 @@ def _has(sit, words):
                                                              for word in words)) is not None
 
 
+def _parts(sit, name):
+    """The next step towards the parts a thing is made with, DONE once they are in reach, None when she cannot get one.
+
+    The game takes a part from her hands or from beside her, so parts may lie on the ground while she works."""
+    for part, wanted, recipe, part_stack, part_count in PARTS.get(name, ()):
+        loose = [row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and row.get("item") and part in scripts._lower(row.get("name"))]
+        have = scripts.amount(sit.me, part) + sum(max(1, row.get("amount") or 1) for row in loose if _distance(row) <= 1)
+        if have >= wanted:
+            continue
+        away = [row for row in loose if _distance(row) > 1]
+        if away:
+            return [{"do": "go", "target": min(away, key=_distance)["ref"]}]
+        if not recipe:
+            return None
+        return make(sit, recipe, part_stack, part_count)
+    return DONE
+
+
 def goods(sit):
     """The next thing to make for use from what she has learned, or None."""
     if scholar(sit) is None:
@@ -345,16 +365,14 @@ def goods(sit):
         if _has(sit, words):
             row["done"] = True
             continue
-        need = DONE
-        for part, wanted, part_recipe, part_stack, part_count in PARTS.get(name, ()):
-            if scripts.amount(sit.me, part) >= wanted:
-                continue
-            need = make(sit, part_recipe, part_stack, part_count) if part_recipe else None
-            break
+        need = _parts(sit, name)
         if need == DONE:
             need = material(sit, stack, count)
         if need is None:
             continue  # a part she cannot get alone yet
+        row["work"] = row.get("work", 0) + 1
+        if row["work"] > WORK_LIMIT:
+            continue
         if need != DONE:
             return need
         row["tries"] += 1

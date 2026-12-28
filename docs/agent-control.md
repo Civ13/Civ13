@@ -788,8 +788,9 @@ them. An open bench screen has `study`: the book, subject, points, target, what
 is left to try and what can be inspected.
 
 It makes only things one person can gather for: wood, planks, leaves, stone it
-sifts, and clay it already has. A subject with fewer than two such things, or one
-that stays unfinished after six, is set aside. Bronze Working needs a clay mold,
+sifts, and clay it already has. A subject without any such thing, or one that
+stays unfinished after seven, is set aside. For a building it first looks for open
+ground. Its place at the bench is kept in its memory file. Bronze Working needs a clay mold,
 so without clay the character stays at the first two eras' other subjects.
 Finishing an era's capstone advances the land for everyone, as it does when a
 player finishes it.
@@ -1453,8 +1454,9 @@ join a faction through the player interface, acquire a blank book and writing
 slate, work at a bench in adequate light, assign Basic Toolmaking, retrieve the
 finished book, and study the chapter. Verify learned knowledge on a character
 subject to study requirements. The existing fixture provides an empty bench
-and applies that study requirement to its test character. Ada's ordinary
-agent body is exempt from personal recipe knowledge. Regional advancement
+and applies that study requirement to its test character. A spawned
+agent body is exempt from personal recipe knowledge; Ada's own lasting character
+is not. Regional advancement
 still needs the map's faction or era prerequisites and can be verified through
 the normal prototype, demonstration and progression rules for that map.
 

@@ -196,8 +196,18 @@ class GoodsTests(unittest.TestCase):
     def test_a_cart_waits_for_its_wheels_and_a_raft_for_rope(self):
         logs = item("wood logs", "/obj/item/stack/material/wood", 10)
         box = {"goods": {name: {"tries": 0, "done": True} for name, *_ in progress.GOODS if name not in ("raft", "wooden cart")}}
-        self.assertEqual(progress.goods(situation(look(me(left=logs, known=["carts"])), box)),
+        lay = lambda name, dx, ref: {"ref": ref, "name": name, "type": "/obj/item/part", "item": True, "dx": dx, "dy": 0}  # noqa: E731
+        stones = item("stone block", "/obj/item/stack/material/stone", 8)
+        self.assertEqual(progress.goods(situation(look(me(left=stones, known=["carts"])), box)),
+                         [{"do": "craft", "recipe": "chisel", "material": "stone block"}])  # a wheel is cut with one
+        chisel, wheels = lay("chisel", 0, "[0xc]"), [lay("wooden wheel", 1, "[0xw1]"), lay("wooden wheel", 0, "[0xw2]")]
+        self.assertEqual(progress.goods(situation(look(me(left=logs, known=["carts"]), [chisel]), box)),
                          [{"do": "craft", "recipe": "wooden wheel", "material": "wood log"}])
+        boards = item("woodplank planks", "/obj/item/stack/material/woodplank", 40)
+        self.assertEqual(progress.goods(situation(look(me(left=boards, known=["carts"]), [chisel] + wheels), box)),
+                         [{"do": "craft", "recipe": "wooden cart", "material": "plank"}])
+        far = [chisel, lay("wooden wheel", 4, "[0xw1]")]
+        self.assertEqual(progress.goods(situation(look(me(left=boards, known=["carts"]), far), box)), [{"do": "go", "target": "[0xw1]"}])
         rope = item("rope", "/obj/item/stack/material/rope", 2)
         self.assertEqual(progress.goods(situation(look(me(left=logs, right=rope, known=["carts"])), box)),
                          [{"do": "craft", "recipe": "raft", "material": "wood log"}])
