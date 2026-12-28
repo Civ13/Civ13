@@ -235,6 +235,16 @@ var/global/list/station_dishes = null
 	decay = 20*600
 	satisfaction = 8
 
+/obj/item/weapon/reagent_containers/food/snacks/cooked_dish/pretzel
+	name = "pretzel"
+	desc = "A twist of bread with a dark, glossy crust from its dip in lye water."
+	icon = 'icons/obj/food/lye_food.dmi'
+	icon_state = "pretzel"
+	filling_color = "#7A3E14"
+	nutriment_desc = list("pretzel" = 3)
+	decay = 35*600
+	rots = FALSE
+
 /////////////////////////////// Seasoning and garnish ///////////////////////////////
 
 /obj/item/weapon/reagent_containers/food/snacks

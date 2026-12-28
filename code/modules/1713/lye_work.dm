@@ -215,16 +215,6 @@
 	satisfaction = -2
 	decay = 25*600
 
-/obj/item/weapon/reagent_containers/food/snacks/cooked_dish/pretzel
-	name = "pretzel"
-	desc = "A twist of bread with a dark, glossy crust from its dip in lye water."
-	icon = 'icons/obj/food/lye_food.dmi'
-	icon_state = "pretzel"
-	filling_color = "#7A3E14"
-	nutriment_desc = list("pretzel" = 3)
-	decay = 35*600
-	rots = FALSE
-
 // ---- Paper ----
 
 /// Returns TRUE when this mob knows how to make paper, telling them when they do not.

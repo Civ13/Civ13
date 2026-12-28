@@ -48,7 +48,8 @@ class LyeWorkSourceTests(unittest.TestCase):
         data = (ROOT / 'icons/obj/food/lye_food.dmi').read_bytes()
         at = data.index(b'zTXtDescription\0\0') + len(b'zTXtDescription\0\0')
         states = re.findall(r'state = "(\w+)"', zlib.decompressobj().decompress(data[at:]).decode())
-        used = re.findall(r"icon = 'icons/obj/food/lye_food.dmi'\n\ticon_state = \"(\w+)\"", read(SOURCE))
+        used = re.findall(r"icon = 'icons/obj/food/lye_food.dmi'\n\ticon_state = \"(\w+)\"",
+                          read(SOURCE) + read('code/game/objects/structures/kitchen/cooked_dishes.dm'))
         self.assertEqual(sorted(states), sorted(used))
 
 
