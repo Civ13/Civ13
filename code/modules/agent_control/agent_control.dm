@@ -455,6 +455,7 @@ var/global/list/agent_characters = list()
 		"delete_atom" = list("scope" = "spawn"),
 		"character_spawn" = list("scope" = "characters"),
 		"character_list" = list("scope" = "characters"),
+		"land_wake" = list("scope" = "characters"),
 		"character_session" = list("scope" = "characters"),
 		"character_join" = list("scope" = "characters"),
 		"character_observe" = list("scope" = "characters"),
@@ -515,6 +516,7 @@ var/global/list/agent_characters = list()
 		if ("delete_atom") return act_delete_atom(A, req)
 		if ("character_spawn") return act_character_spawn(A, req)
 		if ("character_list") return act_character_list(A, req)
+		if ("land_wake") return act_land_wake(A, req)
 		if ("character_session") return act_character_session(A, req)
 		if ("character_join") return act_character_join(A, req)
 		if ("character_observe") return act_character_observe(A, req)

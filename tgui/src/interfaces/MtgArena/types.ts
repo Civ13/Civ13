@@ -34,6 +34,35 @@ export type BattlefieldCardView = CardView & {
   damage?: number;
   attachedTo?: number | null;
   counters?: Record<string, number>;
+  token?: Flag;
+  /** It stays tapped in its controller's next untap step. */
+  frozen?: Flag;
+  /** What the card itself says, to tell whether it is stronger or weaker now. */
+  printedPower?: number | null;
+  printedToughness?: number | null;
+  defense?: number | null;
+  /** How many times it regenerates this turn. */
+  shields?: number;
+  suspected?: Flag;
+  goadedBy?: number | null;
+  prepared?: Flag;
+};
+
+/** One thing that just happened; see "What just happened" in the game server's arena-server.md. */
+export type RecentEvent = {
+  seq: number;
+  type: 'cast' | 'ability' | 'move' | 'damage' | 'life';
+  id?: number;
+  seat?: number;
+  card?: CardView | null;
+  /** `p:<seat>`, `o:<id>` or `s:<id>`. */
+  targets?: string[];
+  target?: string;
+  from?: string;
+  to?: string;
+  token?: Flag;
+  amount?: number;
+  combat?: Flag;
 };
 
 export type PlayerView = {
@@ -98,6 +127,8 @@ export type PromptView = {
   cancel?: Flag;
   attackTargets?: { value: string; label: string }[];
   total?: number;
+  /** Advice for a beginner, in games against the computer. */
+  tip?: string | null;
 };
 
 export type LegalPlayAction = { id?: number; how?: string; label?: string; castCost?: string | null };
@@ -124,6 +155,91 @@ export type GameView = {
   legalActions?: { canPass?: Flag; plays?: LegalPlayAction[]; abilities?: LegalAbilityAction[] };
   prompt?: PromptView | null;
   recentLog?: string[];
+  recentEvents?: RecentEvent[];
+  /** The solo battle this is. */
+  battle?: { id?: string; name?: string } | null;
+  /** What the game brought this player, once it is over. */
+  result?: { points?: number; packs?: number; first?: Flag; done?: DoneView[] } | null;
+};
+
+/** A mission or goal that was just reached. */
+export type DoneView = { label?: string; points?: number; packs?: number };
+
+/** A card outside a game: in a pack, the collection or a deck. */
+export type OwnedCardView = CardView & {
+  key?: string;
+  rarity?: string;
+  colors?: string[];
+  manaValue?: number;
+  /** How many the player owns; null for basic lands, which are free. */
+  count?: number | null;
+  /** How many of them are in decks. */
+  used?: number;
+  buy?: number;
+  sell?: number;
+  /** How many are in the deck that is looked at. */
+  copies?: number;
+  isNew?: Flag;
+};
+
+export type StageView = {
+  id?: string;
+  name?: string;
+  life?: number;
+  colors?: string[];
+  points?: number;
+  packs?: number;
+  card?: OwnedCardView | null;
+  cleared?: Flag;
+  open?: Flag;
+};
+export type ChapterView = { name?: string; text?: string; stages?: StageView[] };
+export type MissionView = { label?: string; progress?: number; goal?: number; points?: number; packs?: number };
+export type StarterView = { id?: string; name?: string; text?: string; colors?: string[]; card?: OwnedCardView | null };
+export type DeckSummary = { id?: string; name?: string; size?: number; colors?: string[]; active?: Flag; problem?: string | null; card?: OwnedCardView | null };
+
+/** How things stand for a player between games. */
+export type HomeView = {
+  name?: string;
+  points?: number;
+  wins?: number;
+  losses?: number;
+  draws?: number;
+  cards?: number;
+  kinds?: number;
+  /** What the spare copies would sell for. */
+  extras?: number;
+  packs?: number;
+  /** Seconds until the next free pack; 0 when it can be opened. */
+  freePackIn?: number;
+  sets?: { code?: string; name?: string; price?: number; colors?: string[] }[];
+  starter?: string | null;
+  starters?: StarterView[];
+  decks?: DeckSummary[];
+  /** Whether decks can be asked for in the player's own words. */
+  deckHelp?: boolean;
+  missions?: { daily?: MissionView[]; weekly?: MissionView[]; dailyEndsIn?: number; weeklyEndsIn?: number };
+  goals?: MissionView[];
+  chapters?: ChapterView[];
+};
+export type PackView = { set?: string; color?: string; cards?: OwnedCardView[]; done?: DoneView[] };
+export type CardPageView = { page?: number; pages?: number; found?: number; have?: number; cards?: OwnedCardView[] };
+export type DeckDetailView = { id?: string; name?: string; cards?: OwnedCardView[]; problem?: string | null };
+export type DeckChangeView = { out?: string | null; in?: string | null; count?: number; why?: string };
+/** An answer about decks, or `waiting`: the seconds after which to ask for it again by its id. */
+export type HelpView = { id?: string; waiting?: number; task?: 'build' | 'improve' | 'question'; lines?: string[]; changes?: DeckChangeView[]; deck?: DeckDetailView };
+export type ReceiptView = { points?: number; cards?: number; names?: string[] };
+
+/** The last answer to a request between games. `nr` tells a new answer from one that is only shown again. */
+export type PocketView = {
+  nr?: number;
+  home?: HomeView;
+  pack?: PackView;
+  cards?: CardPageView;
+  deck?: DeckDetailView;
+  help?: HelpView;
+  bought?: ReceiptView;
+  sold?: ReceiptView;
 };
 
 /** The moves the server understands; see PlayerMoves in DiscordPHP-MTGPocket. */
@@ -152,6 +268,7 @@ export type TableView = {
 export type MtgArenaData = {
   view?: GameView | null;
   tables?: TableView[];
+  pocket?: PocketView | null;
   assetBaseUrl?: string | null;
   wsUrl?: string | null;
   tableName?: string;

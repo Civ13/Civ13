@@ -171,45 +171,72 @@
   z-index: 4;
 }
 
-.mtg-card-tapped {
-  transform: rotate(12deg) translateX(4px);
-  opacity: 0.88;
-}
-
-.mtg-card-tapped:hover {
-  transform: rotate(12deg) translateY(-4px);
-}
-
-.mtg-board-row .mtg-card-land.mtg-card-tapped {
-  transform: none;
-  opacity: 0.7;
-}
-
 .mtg-card-playable {
   border-color: #53c77a;
-  box-shadow: 0 0 8px rgba(83, 199, 122, 0.55);
 }
 
 .mtg-card-attacking {
   border-color: #e35d42;
-  box-shadow: 0 0 10px rgba(227, 93, 66, 0.65);
 }
 
 .mtg-card-blocking {
   border-color: #5ea3e8;
-  box-shadow: 0 0 10px rgba(94, 163, 232, 0.65);
 }
 
 .mtg-card-selected {
   border-color: #f4ce63;
-  box-shadow: 0 0 10px rgba(244, 206, 99, 0.8);
 }
 
 .mtg-card-art {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+  visibility: hidden;
+}
+
+// A picture shows the whole card. The marks stay off its last line, with the artist and the copyright.
+.mtg-card-pictured {
+  background: #0d0b09;
+}
+
+.mtg-card-pictured .mtg-card-art {
+  visibility: visible;
+}
+
+.mtg-hand .mtg-card-pictured {
+  width: 84px;
+}
+
+.mtg-board-row .mtg-card-pictured {
+  width: 71px;
+}
+
+.mtg-card-pictured .mtg-card-chips {
+  top: 16px;
+  bottom: auto;
+}
+
+.mtg-board-row .mtg-card-pictured.mtg-card-land {
+  width: 86px;
+}
+
+.mtg-board-row .mtg-card-land .mtg-card-art {
   object-fit: cover;
-  display: block;
+}
+
+.mtg-board-row .mtg-card-pictured.mtg-card-land .mtg-card-fallback {
+  position: absolute;
+  inset: 0 0 auto;
+  height: auto;
+  padding: 1px 4px 2px;
+  background: rgba(16, 14, 11, 0.78);
+}
+
+.mtg-board-row .mtg-card-pictured.mtg-card-land .mtg-card-cost,
+.mtg-board-row .mtg-card-pictured.mtg-card-land .mtg-card-text {
+  display: none;
 }
 
 .mtg-card-fallback {
@@ -243,9 +270,6 @@
 }
 
 .mtg-card-pt {
-  position: absolute;
-  right: 3px;
-  bottom: 3px;
   background: rgba(18, 15, 12, 0.92);
   border: 1px solid #967b4d;
   border-radius: 3px;
@@ -280,21 +304,11 @@
   color: #f3e4c3;
 }
 
-.mtg-chip-sick {
-  border-color: #82a3ba;
-  color: #bfe0f5;
-}
-
 .mtg-chip-badge {
   border-color: #f4ce63;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.mtg-chip-counter {
-  border-color: #d6a244;
-  color: #ffe299;
 }
 
 .mtg-combat-strip {
@@ -394,8 +408,10 @@
 
 .mtg-preview-img {
   width: 100%;
-  border-radius: 8px;
-  border: 1px solid #5e4f3a;
+  // The size of the card while its picture is on its way, and its corners, which the picture has white.
+  aspect-ratio: 488 / 680;
+  border-radius: 4.75% / 3.5%;
+  background: #1c1712;
   display: block;
 }
 
@@ -553,6 +569,371 @@
 
 @media (max-width: 860px) {
   .mtg-arena {
+    grid-template-columns: 1fr;
+  }
+
+  // The window is scrolled as a whole there, so that no card is cut off.
+  .mtg-battlefield {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}
+
+// Between games.
+.mtg-home .Button {
+  margin: 0;
+}
+
+// Plain, since stripes are hard on some eyes.
+.mtg-arena .NoticeBox,
+.mtg-home .NoticeBox,
+.mtg-lobby .NoticeBox {
+  margin: 0;
+  padding: 6px 10px;
+  color: #f3e4c3;
+  font-style: normal;
+  background: #4a3820;
+  border: 1px solid #8a6432;
+  border-radius: 4px;
+}
+
+.mtg-home {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  color: #efe7d6;
+  background: radial-gradient(circle at 35% 20%, #26211c 0%, #171411 72%);
+  border: 1px solid #44392b;
+  border-radius: 6px;
+}
+
+.mtg-home h2,
+.mtg-home h3,
+.mtg-home p {
+  margin: 0;
+}
+
+.mtg-home > section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mtg-home input,
+.mtg-home select {
+  padding: 3px 6px;
+  color: #efe7d6;
+  background: #15120f;
+  border: 1px solid #594b39;
+  border-radius: 3px;
+}
+
+.mtg-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.mtg-dim {
+  color: #b5a88e;
+  font-size: 11px;
+}
+
+.mtg-short {
+  color: #f2b38a;
+}
+
+.mtg-dots {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+}
+
+.mtg-color {
+  width: 26px;
+  height: 22px;
+  font-weight: 700;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.mtg-color-picked {
+  border-color: #f4ce63;
+}
+
+.mtg-split {
+  display: grid;
+  grid-template-columns: 1fr 236px;
+  gap: 12px;
+}
+
+.mtg-editor {
+  display: grid;
+  grid-template-columns: 1fr 270px 240px;
+  gap: 12px;
+}
+
+.mtg-split > section,
+.mtg-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mtg-details {
+  align-self: start;
+}
+
+.mtg-details .mtg-controls {
+  margin-top: 6px;
+}
+
+.mtg-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 208px));
+  gap: 10px;
+}
+
+.mtg-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px;
+  text-align: center;
+  background: rgba(20, 17, 14, 0.9);
+  border: 1px solid #423628;
+  border-radius: 5px;
+}
+
+.mtg-stage-next {
+  border-color: #d6a244;
+}
+
+.mtg-stage-locked > .mtg-card {
+  opacity: 0.45;
+}
+
+.mtg-stage-text {
+  flex: 1;
+  font-size: 11px;
+  color: #cbbd9f;
+}
+
+.mtg-card.mtg-card-large {
+  width: 146px;
+  height: 204px;
+}
+
+.mtg-pack .mtg-card.mtg-card-large {
+  width: 122px;
+  height: 170px;
+}
+
+// Below the line with the name.
+.mtg-card-large.mtg-card-pictured .mtg-card-chips {
+  top: 28px;
+}
+
+.mtg-card-large .mtg-card-fallback {
+  font-size: 12px;
+}
+
+.mtg-card-large .mtg-card-type,
+.mtg-card-large .mtg-card-text {
+  font-size: 11px;
+}
+
+.mtg-card-missing {
+  opacity: 0.4;
+}
+
+.mtg-rarity-uncommon { border-color: #9fb4c0; }
+.mtg-rarity-rare { border-color: #d6a244; }
+.mtg-rarity-mythic { border-color: #e0703a; }
+
+.mtg-card-back {
+  color: #d7b97e;
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+  background: radial-gradient(circle, #5c3f24 0%, #2c1d11 75%);
+  border-color: #8a6432;
+}
+
+.mtg-pack,
+.mtg-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mtg-grid {
+  align-content: flex-start;
+  min-height: 494px;
+}
+
+.mtg-offers,
+.mtg-missions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.mtg-offer,
+.mtg-missions > section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.mtg-missions > section > * {
+  width: 100%;
+}
+
+.mtg-bar {
+  height: 6px;
+  margin: 4px 0 2px;
+  background: #3a3126;
+  border-radius: 3px;
+}
+
+.mtg-bar > div {
+  height: 100%;
+  background: #d6a244;
+  border-radius: 3px;
+}
+
+.mtg-mission-done .mtg-bar > div {
+  background: #4aa568;
+}
+
+.mtg-decklist {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mtg-decklist input {
+  width: 190px;
+}
+
+.mtg-wish {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mtg-wish input {
+  width: 100%;
+  max-width: 460px;
+}
+
+.mtg-help {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.mtg-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mtg-side .mtg-details {
+  align-self: stretch;
+}
+
+.mtg-empty-deck {
+  margin-top: 8px;
+}
+
+.mtg-help .mtg-wish {
+  width: 100%;
+}
+
+.mtg-help-answer {
+  max-height: 420px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mtg-help-answer p {
+  margin: 0 0 6px;
+}
+
+.mtg-help-answer ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.mtg-deck-rows {
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.mtg-deck-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 0;
+  font-size: 12px;
+}
+
+.mtg-deck-row > span:first-child {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mtg-intro {
+  align-items: flex-start;
+  width: 100%;
+  max-width: 640px;
+  margin: 24px auto;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.mtg-result {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-color: #d6a244;
+}
+
+.mtg-result > strong {
+  font-size: 15px;
+}
+
+.mtg-done {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.mtg-tip {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #cbdcc3;
+}
+
+@media (max-width: 860px) {
+  .mtg-split,
+  .mtg-editor,
+  .mtg-offers,
+  .mtg-missions {
     grid-template-columns: 1fr;
   }
 }

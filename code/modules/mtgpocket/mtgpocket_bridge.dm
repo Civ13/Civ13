@@ -12,6 +12,10 @@
 
 #define MTGPOCKET_DEFAULT_URL "http://127.0.0.1:45304"
 #define MTGPOCKET_DEFAULT_TOKEN_FILE "config/sidecar-mtgpocket-token.txt"
+/// Where a game window gets its card pictures: one by one from the card database, which allows it.
+#define MTGPOCKET_DEFAULT_ASSETS "https://cards.scryfall.io"
+/// The same for the Discord page, which may only load from its own address (tools/discord_activity/mtg.mjs).
+#define MTGPOCKET_PAGE_ASSETS "/mtg/cards"
 #define MTGPOCKET_HTTP_TIMEOUT_TICKS 60
 #define MTGPOCKET_UNAVAILABLE "The card game is not available on this server right now."
 
@@ -49,10 +53,13 @@ var/global/datum/mtgpocket_bridge/mtgpocket_bridge_instance = null
 		var/regex/trailing = regex(@"/+$")
 		base_url = trailing.Replace(base_url, "")
 	if (isnull(asset_base_url))
-		// A game window has no address of its own, so pictures need a whole one. Without it cards show their text.
+		// Another address can be set. Anything that is not one, such as "none", leaves cards with their text.
 		var/env_assets = world.GetConfig("env", "MTGPOCKET_ASSET_BASE_URL")
 		var/static/regex/web_address = regex(@"^https?://[^\s'<>]+$")
-		asset_base_url = (istext(env_assets) && web_address.Find(env_assets)) ? env_assets : ""
+		if (!length(env_assets))
+			asset_base_url = MTGPOCKET_DEFAULT_ASSETS
+		else
+			asset_base_url = web_address.Find(env_assets) ? env_assets : ""
 	if (!token)
 		var/env_token = world.GetConfig("env", "MTGPOCKET_SIDECAR_TOKEN")
 		if (istext(env_token) && length(trim(env_token)))
@@ -63,6 +70,11 @@ var/global/datum/mtgpocket_bridge/mtgpocket_bridge_instance = null
 				token_path = MTGPOCKET_DEFAULT_TOKEN_FILE
 			if (fexists(token_path))
 				token = trim(file2text(token_path))
+
+/// Returns where the window of this user loads card pictures from, or "" for no pictures.
+/datum/mtgpocket_bridge/proc/assets_for(mob/user)
+	ensure_config()
+	return (asset_base_url && !user?.client) ? MTGPOCKET_PAGE_ASSETS : asset_base_url
 
 /datum/mtgpocket_bridge/proc/is_configured()
 	ensure_config()
@@ -127,13 +139,19 @@ var/global/datum/mtgpocket_bridge/mtgpocket_bridge_instance = null
 		decoded["message"] = istext(decoded["error"]) ? decoded["error"] : "That did not work."
 	return decoded
 
-/// Starts a practice game, or opens a table that waits for a second player.
-/datum/mtgpocket_bridge/proc/create_match(player_id, player_name, practice = TRUE)
+/// Starts a practice game or the solo battle battle_id, or opens a table that waits for a second player.
+/datum/mtgpocket_bridge/proc/create_match(player_id, player_name, practice = TRUE, battle_id = null)
 	return request(RUSTG_HTTP_METHOD_POST, "/api/v1/matches/create", list(
+		"battle" = battle_id,
 		"practice" = practice ? 1 : 0,
 		"rulesStrict" = 1,
 		"seats" = list(list("id" = player_id, "name" = player_name)),
 	))
+
+/// Asks for something between games: packs, cards, decks, the shop. request_json is the JSON text of the window, passed on unchanged;
+/// player_id is written after it, so that nothing in that text can name another player.
+/datum/mtgpocket_bridge/proc/pocket(player_id, player_name, request_json)
+	return request(RUSTG_HTTP_METHOD_POST, "/api/v1/pocket", "{\"request\":[request_json],\"name\":[json_encode(player_name)],\"playerId\":[json_encode(player_id)]}")
 
 /// Lists the tables that wait for a player and the games that go on.
 /datum/mtgpocket_bridge/proc/list_matches()
@@ -152,13 +170,16 @@ var/global/datum/mtgpocket_bridge/mtgpocket_bridge_instance = null
 	var/list/answer = request(RUSTG_HTTP_METHOD_GET, "/api/v1/matches/[match_id]/view?playerId=[url_encode(player_id)]")
 	return answer["ok"] ? list("ok" = TRUE, "view" = answer) : answer
 
-/// Sends one move for player_id. command_json is the JSON text of the window, passed on unchanged.
+/// Sends one move for player_id. command_json is the JSON text of the window, passed on unchanged;
+/// player_id is written after it, so that nothing in that text can name another player.
 /datum/mtgpocket_bridge/proc/send_command(match_id, player_id, command_json)
 	if (!is_safe_match_id(match_id))
 		return list("ok" = FALSE, "message" = "That table is no longer there.")
-	return request(RUSTG_HTTP_METHOD_POST, "/internal/v1/matches/[match_id]/command", "{\"playerId\":[json_encode(player_id)],\"command\":[command_json]}")
+	return request(RUSTG_HTTP_METHOD_POST, "/internal/v1/matches/[match_id]/command", "{\"command\":[command_json],\"playerId\":[json_encode(player_id)]}")
 
 #undef MTGPOCKET_DEFAULT_URL
 #undef MTGPOCKET_DEFAULT_TOKEN_FILE
+#undef MTGPOCKET_DEFAULT_ASSETS
+#undef MTGPOCKET_PAGE_ASSETS
 #undef MTGPOCKET_HTTP_TIMEOUT_TICKS
 #undef MTGPOCKET_UNAVAILABLE

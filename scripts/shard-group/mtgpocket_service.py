@@ -67,6 +67,12 @@ def service_dir(group):
     return Path(group['root'])
 
 
+def help_spool(group):
+    """Where the server asks Ask for Help about decks. The main group's Help finds it by itself
+    (shard_group.help_cards), and without one the server answers on its own."""
+    return service_dir(group).absolute() / 'player-help'
+
+
 def pid_path(group):
     return service_dir(group) / 'service.pid'
 
@@ -255,6 +261,8 @@ def build_command(group, region):
         '--port', str(region['port']),
         '--db', cfg['db'],
         '--token-file', cfg['token_file'],
+        # Last: a server too old to know this option stops reading options here.
+        '--help-spool', str(help_spool(group)),
     ]
 
 

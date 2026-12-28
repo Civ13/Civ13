@@ -7288,6 +7288,14 @@ def help_games(group):
     return found
 
 
+def help_cards(group):
+    """{'spool': folder} where the card game's server beside this group asks Help about decks, or {}."""
+    if group.get('served_by'):
+        return {}
+    other = next((other for other in companions(group) if other.get('game') == 'mtgpocket' and not dormant(other)), None)
+    return {'spool': str(mtgpocket_service.help_spool(other))} if other else {}
+
+
 def help_pid(group, region_id, now=time.time, folder=None):
     """The process serving this region's spool, or None: the shared service, or an older
     standalone bridge. A standalone bridge we started recently may still be loading."""
@@ -7350,8 +7358,8 @@ def write_changed_json(path, data):
 
 def ensure_help(group, start=detach):
     """Keep one Player Help service running for the whole group and the servers beside it. It serves
-    every region's own spool; the regions.json manifest tells it where they are, and games.json
-    where the other games' wikis are."""
+    every region's own spool; the regions.json manifest tells it where they are, games.json
+    where the other games' wikis are and cards.json where the card game asks about decks."""
     settings = group.get('player_help')
     folder = help_dir(group)
     manifest = folder / 'regions.json'
@@ -7363,6 +7371,7 @@ def ensure_help(group, start=detach):
         # "listed" stays in the manifest for a service started by older host scripts.
         write_changed_json(manifest, {region_id: {'game_root': str(place.absolute()), 'listed': True} for region_id, place in worlds.items()})
         write_changed_json(folder / 'games.json', help_games(group) if settings else {})
+        write_changed_json(folder / 'cards.json', help_cards(group) if settings else {})
         if not help_wanted(group):
             return [], {}
         wanted = [region_id for region_id, place in worlds.items() if not help_pid(group, region_id, folder=place)]
@@ -8354,6 +8363,8 @@ def supervise(group, start=detach):
     # Player activity (docs/player-activity.md) is read into the host database every
     # PLAYER_ACTIVITY_MINUTES, beside this pass so a slow disk holds nothing else up.
     start_player_activity(group)
+    # AI characters that look after themselves (docs/agent-control.md): their program is started again when it stopped.
+    agent_runs.start_keeping([region_dir(group, r['id']) / 'data' / 'agent-control' for r in owned])
     # Daily maintenance (daily_maintenance.py): today's run starts at its time; a side job too.
     if owned:
         try:

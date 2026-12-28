@@ -2,12 +2,14 @@
 // script and the unit tests read these, so a window's sample data lives in one
 // place. Names and text are invented for previews. Node runs this file as it is,
 // so it uses only type syntax that can be erased.
-import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, DesignPlannerData, HaircutData, ChemistryData, CrewLogData, FarmersAlmanacData, KnownLanguagesData, MtgArenaData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, SpellworkComposerData, StorageWindowData, VendingData, WarehouseData, WeaponInspectData } from './data.ts';
+import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, DesignPlannerData, HaircutData, ChemistryData, CrewLogData, FarmersAlmanacData, FishingData, KnownLanguagesData, MtgArenaData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, SpellworkComposerData, StorageWindowData, VendingData, WarehouseData, WeaponInspectData } from './data.ts';
+import { mtgPocket } from './interfaces/MtgArena/fixture.mts';
+import type { HomeView } from './interfaces/MtgArena/types.ts';
 import type { Data } from './types.ts';
 // Windows with a declared snapshot type; their fixtures are checked against it.
 type Typed = {
   'appearance_changer.tmpl': AppearanceData; 'body_status.tmpl': BodyStatusData; 'character_setup.tmpl': CharacterSetupData; 'chem_disp.tmpl': ChemistryData; 'computer.tmpl': ComputerData; 'design_planner.tmpl': DesignPlannerData; 'haircut.tmpl': HaircutData; 'crew_log.tmpl': CrewLogData; 'known_languages.tmpl': KnownLanguagesData;
-  'farmers_almanac.tmpl': FarmersAlmanacData; 'mtg_arena.tmpl': MtgArenaData; 'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'picker.tmpl': PickerData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'spellwork_composer.tmpl': SpellworkComposerData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData; 'weapon_inspect.tmpl': WeaponInspectData;
+  'farmers_almanac.tmpl': FarmersAlmanacData; 'fishing.tmpl': FishingData; 'mtg_arena.tmpl': MtgArenaData; 'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'picker.tmpl': PickerData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'spellwork_composer.tmpl': SpellworkComposerData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData; 'weapon_inspect.tmpl': WeaponInspectData;
   'vending_machine.tmpl': VendingData; 'vending_machine2.tmpl': VendingData; 'vending_machine_gulag.tmpl': VendingData; 'vending_machine_taotd.tmpl': VendingData;
 };
 // status: the window's usual server status when it is not 2 (interactive).
@@ -17,7 +19,7 @@ export const screens: Fixture[] = [];
 const sizes = {
   'appearance_changer.tmpl': [800, 450], 'body_status.tmpl': [520, 720], 'book_reader.tmpl': [625, 650], 'character_flavor.tmpl': [500, 200], 'character_notes.tmpl': [625, 650], 'character_setup.tmpl': [860, 720],
   'chem_disp.tmpl': [390, 655], 'computer.tmpl': [640, 480], 'crafting_atlas.tmpl': [1000, 700], 'crafting_window.tmpl': [940, 680], 'crew_log.tmpl': [500, 520], 'design_planner.tmpl': [1180, 760],
-  'farmers_almanac.tmpl': [620, 640], 'faction_creation.tmpl': [620, 900], 'god_console.tmpl': [720, 560], 'gunsmith_bench.tmpl': [760, 620], 'haircut.tmpl': [800, 660], 'faction_list.tmpl': [420, 520], 'faction_symbol.tmpl': [620, 760], 'known_languages.tmpl': [600, 480],
+  'farmers_almanac.tmpl': [620, 640], 'faction_creation.tmpl': [620, 900], 'fishing.tmpl': [664, 540], 'god_console.tmpl': [720, 560], 'gunsmith_bench.tmpl': [760, 620], 'haircut.tmpl': [800, 660], 'faction_list.tmpl': [420, 520], 'faction_symbol.tmpl': [620, 760], 'known_languages.tmpl': [600, 480],
   'paper_editor.tmpl': [625, 650], 'panel.tmpl': [380, 420], 'people_remembered.tmpl': [620, 640], 'photo_viewer.tmpl': [360, 400], 'picker.tmpl': [470, 550], 'prompt.tmpl': [420, 240], 'recruitment_station.tmpl': [520, 640],
   'religion_list.tmpl': [450, 450], 'research_bench.tmpl': [900, 680], 'research_book.tmpl': [620, 660], 'ship_stocks.tmpl': [500, 520], 'spawn_menu.tmpl': [640, 640], 'spellwork_composer.tmpl': [720, 480], 'storage_window.tmpl': [760, 600], 'tech_tree.tmpl': [900, 680], 'tool_workbench.tmpl': [640, 560],
   'vending_machine.tmpl': [540, 600], 'vending_machine2.tmpl': [540, 600], 'vending_machine_gulag.tmpl': [540, 600], 'vending_machine_taotd.tmpl': [540, 600],
@@ -278,6 +280,16 @@ const haircut: HaircutData = {
   hair_styles: cuts(['Bald', 'Skinhead', 'Buzzcut', 'Short Hair', 'Cut Hair', 'Crewcut', 'Quiff', 'Bowl', 'Parted', 'Mohawk', 'Bedhead', 'Combover', 'Fade', 'Undercut', 'Half-banged Hair', 'Spiky', 'Dreadlocks', 'Shoulder-length Hair'], [0, 0, 1, 1, 1, 1, 1, 1, 2, 1, 2, 1, 1, 1, 2, 2, 3, 3], 0),
   beard_styles: cuts(['Shaved', '3 O\'clock Shadow', 'Goatee', 'Chinstrap', 'Mutton Chops', 'Medium Beard', 'Full Beard'], [0, 1, 1, 1, 2, 2, 3], 40),
 };
+// Fishing: a river bank with a baited rod, a pier over the sea at dusk, and a hole in the ice.
+const swims = (id: string, kind: string, size: number, depth: number, strength: number, wary: number) => ({ id, kind, name: kind, size, depth, strength, wary, fight: 1.2 + 2 * strength });
+const fishing: FishingData = {
+  water: 'river', stand: 'bank', night: 0, hair: '#603818', skin: '#dba982', reel: 1, skill: 0.4, hunger: 1.2, bait: 3, waiting: 0,
+  reading: 'The water is alive with fish.', conditions: 'The salmon are running.', news: { number: 1, text: 'You land a trout.' },
+  fish: [swims('1', 'salmon', 0.65, 0.45, 0.7, 0.45), swims('2', 'trout', 0.45, 0.5, 0.55, 0.5), swims('3', 'catfish', 0.9, 0.92, 0.85, 0.3), swims('4', 'fish', 0.35, 0.35, 0.35, 0.2)],
+};
+add('fishing', 'fishing.tmpl', fishing, 'Fishing');
+add('fishing-pier', 'fishing.tmpl', { ...fishing, water: 'sea', stand: 'deck', night: 1, reel: 0, bait: 0, conditions: null, news: null, fish: [swims('1', 'cod', 0.6, 0.75, 0.55, 0.25), swims('2', 'herring', 0.2, 0.3, 0.2, 0.2), swims('3', 'tuna', 1, 0.5, 1, 0.45), swims('4', 'squid', 0.4, 0.6, 0.35, 0.5)] }, 'Fishing');
+add('fishing-ice', 'fishing.tmpl', { ...fishing, stand: 'ice', conditions: null, news: null }, 'Fishing');
 add('haircut', 'haircut.tmpl', haircut, 'Haircut');
 add('haircut-barber', 'haircut.tmpl', { ...haircut, self: 0, beard_styles: [] }, 'Haircut');
 // Storage window: your things on the left, a basket, a chest and the floor on the right, one move running.
@@ -651,8 +663,25 @@ const mtgSample: MtgArenaData = {
     recentLog: ['Turn 4: Ada.', 'Bram casts Opt.'],
   },
 };
+// What the game server answers between games, for a player with a starter deck and two battles won.
+const mtgHome = (change: Partial<HomeView> = {}): MtgArenaData => ({ tableName: 'MTGPocket Arena', assetBaseUrl: '', tables: [{ matchId: 'open1', stage: 'waiting', joinable: 1, players: [{ name: 'Bram' }] }], pocket: { nr: 1, home: { ...mtgPocket.home, deckHelp: true, ...change } } });
+add('mtg-arena-home', 'mtg_arena.tmpl', mtgHome(), 'MTGPocket Arena - Home');
+add('mtg-arena-new-player', 'mtg_arena.tmpl', mtgHome({ starter: null, starters: mtgPocket.starters, decks: [], points: 0, wins: 0 }), 'MTGPocket Arena - New player');
+add('mtg-arena-won', 'mtg_arena.tmpl', { ...mtgSample, view: { ...mtgSample.view, stage: 'over', winner: 0, practice: 1, prompt: null, battle: { id: 'graves', name: 'The Restless Graves' },
+  result: { points: 100, packs: 1, first: 1, done: [{ label: 'Win a game', points: 40 }] } } }, 'MTGPocket Arena - Battle won');
 const mtgAsked = (prompt: NonNullable<NonNullable<MtgArenaData['view']>['prompt']>, change: MtgArenaData['view'] = {}): MtgArenaData => ({ ...mtgSample, view: { ...mtgSample.view, ...change, prompt } });
 add('mtg-arena', 'mtg_arena.tmpl', mtgSample, 'MTGPocket Arena');
+// One card for each thing a card on the table can show about itself.
+add('mtg-arena-marks', 'mtg_arena.tmpl', { ...mtgSample, view: { ...mtgSample.view, stack: [], battlefield: [
+  { ...mtgCard(17, 'Grizzly Bears', '{1}{G}', 'Creature - Bear', '', 3, 3), controller: 0, counters: { '+1/+1': 1 }, printedPower: 2, printedToughness: 2 },
+  { ...mtgCard(18, 'Forest', null, 'Basic Land - Forest'), controller: 0, tapped: 1 },
+  { ...mtgCard(19, 'Prodigal Pyromancer', '{2}{R}', 'Creature - Human Wizard', '{T}: Prodigal Pyromancer deals 1 damage to any target.', 1, 1), controller: 0, tapped: 1, printedPower: 1, printedToughness: 1 },
+  { ...mtgCard(41, 'Goblin', null, 'Token Creature - Goblin', '', 1, 1), controller: 0, token: 1, sick: 1, printedPower: 1, printedToughness: 1 },
+  { ...mtgCard(31, 'Air Elemental', '{3}{U}{U}', 'Creature - Elemental', 'Flying', 4, 4), controller: 1, tapped: 1, keywords: ['Flying'], counters: { stun: 2 }, damage: 1, printedPower: 4, printedToughness: 4 },
+  { ...mtgCard(33, 'Hill Giant', '{3}{R}', 'Creature - Giant', '', 2, 2), controller: 1, tapped: 1, frozen: 1, counters: { '-1/-1': 1 }, printedPower: 3, printedToughness: 3 },
+  { ...mtgCard(34, 'Wall of Runes', '{U}', 'Creature - Wall', '', 0, 4), controller: 1, counters: { shield: 1, charge: 2 }, shields: 1, suspected: 1, goadedBy: 0, printedPower: 0, printedToughness: 4 },
+  { ...mtgCard(32, 'Island', null, 'Basic Land - Island'), controller: 1 },
+] } }, 'MTGPocket Arena - Marks');
 add('mtg-arena-choice', 'mtg_arena.tmpl', mtgAsked({
   id: 'mulligan.0.0.0', kind: 'mulligan', decision: 'mulligan', text: 'Keep this hand, or shuffle it away and draw a new seven?',
   buttons: [{ value: '#keep', label: 'Keep this hand' }, { value: '#mulligan', label: 'Draw a new hand' }],

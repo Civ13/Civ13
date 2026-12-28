@@ -283,8 +283,15 @@ export type WeaponInspectData = {
   // view: optional; the view a newly opened window starts on (attachments or internals). The game does not send it; previews do.
   view?: string;
 };
+import type { FishInfo } from './interfaces/Fishing/pond.ts';
 export type { MtgArenaData } from './interfaces/MtgArena/types';
 export type { DesignPlannerData } from './interfaces/DesignPlanner/types.ts';
+// Fishing: the water a line is in, the fish that show there now, and what the last catch was.
+export type FishingData = {
+  water?: string; stand?: string; night?: Flag; hair?: string; skin?: string; reel?: Flag;
+  fish?: FishInfo[]; skill?: number; hunger?: number; bait?: number; waiting?: Flag;
+  reading?: string | null; conditions?: string | null; news?: { number?: number; text?: string } | null;
+};
 export type ToolWorkbenchData = {
   name?: string;
   domain?: string;

@@ -10,6 +10,8 @@
 
 /// Book research (book_research.dm)
 #define BOOK_RESEARCH_REACH 1
+/// Books that sit on a bench at once (Val, 2026-11-10). The first one is where research is written; Swap books changes which.
+#define BENCH_MAX_BOOKS 2
 /// Work while the bench runs (chat feedback, 2026-11-17): the scholar leading
 /// the work counts while within this many tiles and in sight of the bench, at
 /// full pace beside it and BOOK_RESEARCH_AWAY_RATE further off, so they can

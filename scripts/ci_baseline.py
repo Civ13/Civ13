@@ -2188,6 +2188,8 @@ SUITES = {
     # Research bench screen and book window wiring; offline only.
     'research_interface': {'files': ('tests/research_interface/test_contract.py',),
         'paths': ('tests/research_interface/',), 'shared_paths': (
+            'code/modules/research_tree/field_research_kit.dm',
+            'code/modules/research_tree/research_trials.dm',
             'code/modules/research_tree/book_interface.dm',
             'code/modules/research_tree/book_research.dm',
             'code/modules/research_tree/book_pages.dm',
@@ -2709,6 +2711,7 @@ SUITES = {
             'tests/agent_control/test_visibility.py',
             'tests/agent_control/test_action_contract.py',
             'tests/agent_control/test_navigation_replay.py',
+            'tests/agent_control/test_lifecycle.py',
             'tests/agent_control/test_needs_routines.py',
             'tests/agent_control/test_voice.py',
             'tests/agent_control/test_inactive_jobs.py',
@@ -3199,7 +3202,7 @@ SUITES = {
     # set; both belong to this suite alone (wiki.yml also runs it).
     'help_wiki_guides': {'files': ('tests/player_help/test_wiki_guides.py', 'tests/player_help/test_wiki_answers.py',
                                    'tests/player_help/test_hillclimb_eval.py', 'tests/player_help/test_reviewed_notes.py',
-                                   'tests/player_help/test_game_wikis.py'),
+                                   'tests/player_help/test_game_wikis.py', 'tests/player_help/test_card_help.py'),
         'paths': ('wiki/src/', 'tests/player_help/wiki_eval/'), 'shared_paths': (
             'code/game/mob/living/carbon/human/shit_piss.dm',
             'code/game/mob/living/carbon/human/emotes/emote.dm',

@@ -395,21 +395,34 @@
 	if (autospawns[A.name] || ("managed_character" in A.scopes))
 		agent_fail("normal_player_setup", "This agent uses a persistent character. Create or continue it through the ordinary player setup.")
 	prune_characters()
+	// "start": a new life where the map would start a new player (agent_lifecycle.dm).
+	var/new_life = req["start"] ? TRUE : FALSE
+	if (new_life)
+		adopt_travellers(A)
+		var/mob/living/human/alive = agent_living_body(A)
+		if (alive)
+			var/datum/agent_character/mine = agent_character_for(alive)
+			if (!mine)
+				agent_fail("limit", "this agent's character is here but cannot be taken up yet")
+			agent_claim_body(A, alive)
+			return character_state(mine)
+		if (req["type"])
+			agent_fail("bad_args", "a new life is always a human")
 	var/owned = 0
-	for (var/mob/M in agent_characters)
+	for (var/mob/living/M in agent_characters)
 		var/datum/agent_character/C = agent_characters[M]
-		if (C.owner_agent == A.name)
+		if (C.owner_agent == A.name && M.stat != DEAD)
 			owned++
 	if (owned >= max_characters)
 		agent_fail("limit", "this agent already controls [owned] of [max_characters] allowed characters")
 	var/path = req["type"] ? text2path("[req["type"]]") : /mob/living/human
 	if (!ispath(path, /mob/living))
 		agent_fail("bad_type", "type must be a /mob/living path")
-	var/turf/T = get_turf(agent_resolve_target(req["target"]))
+	var/turf/T = new_life ? agent_life_start(A) : get_turf(agent_resolve_target(req["target"]))
 	if (!T)
 		agent_fail("bad_target", "target has no turf")
 	// A job gives the character a late joiner's kit, name and spawn point.
-	var/job_title = istext(req["job"]) ? trim(req["job"]) : null
+	var/job_title = istext(req["job"]) ? trim(req["job"]) : (new_life ? "Nomad" : null)
 	if (job_title)
 		if (!ispath(path, /mob/living/human))
 			agent_fail("bad_type", "a job needs a human character")
@@ -451,7 +464,7 @@
 		if (job_title && !job_master.EquipRank(M, job_title, TRUE))
 			agent_fail("bad_job", "[job_title] could not be equipped")
 		// "stay": keep the job's kit but start at the target rather than the job's spawn point.
-		if (job_title && req["stay"] && get_turf(M) != T)
+		if (job_title && (req["stay"] || new_life) && get_turf(M) != T)
 			M.forceMove(T)
 		if (istext(req["name"]) && length(trim(req["name"])))
 			var/new_name = sanitize(copytext(req["name"], 1, 33))
@@ -476,6 +489,9 @@
 	if (ishuman(M))
 		var/mob/living/human/HB = M
 		HB.human_tile_slide_claim()
+	if (new_life)
+		C.awaiting_driver = TRUE // the watcher plays a new life at once
+		agent_begin_life(A, M)
 	var/turf/at = get_turf(M)
 	audit(A, "character_spawn", "[M] ([agent_ref(M)], [M.type][job_title ? ", [job_title]" : ""]) at [at.x],[at.y],[at.z]")
 	return character_state(C)
@@ -499,6 +515,9 @@
 		if (C.sea_crossing_order?.sleep_ready && !C.sea_crossing_order.started)
 			row["sea_crossing"] = C.sea_crossing_order.route[1]
 		row["stat"] = M.stat
+		var/mob/living/human/own = M
+		if (C.owner_agent && istype(own) && own.persistence_owner_ckey && own.persistence_owner_ckey == agent_account_for(C.owner_agent))
+			row["lasting"] = TRUE // saved as the agent's own character, so a restart keeps it
 		if (C.awaiting_driver)
 			row["waiting"] = TRUE
 			row["goal"] = C.requested_goal
@@ -610,6 +629,10 @@
 		out["items"] = details
 		if (H.original_job_title)
 			out["job"] = H.original_job_title
+		if (C.owner_agent && !C.handover_ckey)
+			var/list/ways = agent_land_ways(H)
+			if (ways.len)
+				out["ways"] = ways
 		// What the Known Languages window and the Origin note tell a player.
 		var/origin = H.origin_summary()
 		if (origin)
@@ -729,6 +752,9 @@
 				var/obj/structure/branch/B = AM
 				// A fallen branch is not an item: grab intent takes its leaves, harm intent strips a cleared one into a stick.
 				row["branch"] = B.leaves ? "leafy" : (B.branched ? "cleared" : "bare")
+			if (istype(AM, /obj/structure/wild/forage))
+				var/obj/structure/wild/forage/plant = AM
+				row["ripe"] = (plant.portions > 0 && !plant.forage_dormant()) ? TRUE : FALSE
 			if (istype(AM, /obj/structure/wild) && !istype(AM, /obj/structure/wild/rock))
 				var/obj/structure/wild/W = AM
 				// Trees and plants say whether harm intent can break a branch off them right now.
@@ -840,6 +866,16 @@
 				side["flood"] = flood_band_name(side_flood)
 				side["flood_band"] = side_flood
 			surroundings[dir2text(d)] = side
+	// Deep water beside the character, corners included, and the way out of it for one who swims.
+	var/list/deep_sides = list()
+	var/list/shore = null
+	if (here && !steering && !lifejacket)
+		for (var/d in alldirs)
+			if (agent_deep_water(get_step(here, d)))
+				deep_sides += dir2text(d)
+		if (agent_deep_water(here) && !M.buckled)
+			var/turf/land = agent_nearest_shore(here)
+			shore = list("dx" = land ? land.x - here.x : null, "dy" = land ? land.y - here.y : null)
 	// The nearest tile of each kind of terrain, so water and the like can be clicked.
 	var/list/terrain = list()
 	if (here)
@@ -888,6 +924,13 @@
 		if (HA && HA.location == AREA_INSIDE)
 			here_row["cave_supported"] = U.mine_supported() ? TRUE : FALSE
 	if (here_row)
+		// What the foraging panel tells a player: food can be found in this ground now.
+		if (map?.foraging_active() && foraging_site(here) && foraging_offers(here, FORAGE_FOOD) && foraging_available(here))
+			here_row["forage"] = TRUE
+		if (deep_sides.len)
+			here_row["deep_sides"] = deep_sides
+		if (shore)
+			here_row["swimming"] = shore // dx, dy to the nearest ground that holds a walker, null when none is near
 		var/here_flood = flood_band_at(here)
 		if (here_flood != FLOOD_BAND_NONE)
 			here_row["flood"] = flood_band_name(here_flood)

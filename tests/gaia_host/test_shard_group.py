@@ -2791,6 +2791,19 @@ class PlayerHelpTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'player_help games'):
             self.load()
 
+    def test_the_card_game_beside_the_group_can_ask_about_decks(self):
+        cards = lambda group: (self.published(group), json.loads((shard_group.help_dir(group) / 'cards.json').read_text()))[1]
+        self.assertEqual({}, cards(self.load()))
+        self.beside('mtgpocket', 'MTGPOCKET', 45304, game='mtgpocket', mainland='mtgpocket',
+                    mtgpocket={'php': 'php', 'script': 'server.php', 'db': 'games.sqlite', 'token_file': 'token.txt'})
+        group = self.load()
+        spool = str(self.base / 'mtgpocket' / 'player-help')
+        self.assertEqual({'spool': spool}, cards(group))
+        self.assertNotIn('mtgpocket', self.published(group)[0], 'it has no guides or world of its own')
+        # Its server is told the same folder, as its last option.
+        other = shard_group.companions(group)[0]
+        self.assertEqual(['--help-spool', spool], shard_group.mtgpocket_service.build_command(other, other['regions'][0])[-2:])
+
     def test_relative_help_config_is_shared_beside_the_group_file(self):
         self.group['player_help']['config'] = 'private/help.json'
         group = self.load()
@@ -6174,6 +6187,31 @@ class AgentRunsTests(unittest.TestCase):
         self.assertEqual(killed, [200, 100])
         self.assertEqual(result['pid'], 555)
         self.assertEqual(launched[0][0], ['autopilot.py', '--watch'])
+
+    def test_a_kept_watcher_is_started_again_when_it_stops(self):
+        record = {'pid': 99999999, 'python': 'python.exe', 'argv': ['autopilot.py', '--watch'], 'started': 0, 'keep': True,
+                  'pause_file': str(self.logs / 'ada.pause'), 'token_in_env': False}
+        beat = self.logs / 'watcher.alive'
+        beat.write_text('1')
+        now = beat.stat().st_mtime
+        launched, tried = [], {}
+
+        def keep(at, processes=(), **changes):
+            (self.logs / 'watcher.json').write_text(json.dumps(dict(record, **changes)))
+            return self.agent_runs.keep_running([self.logs, self.logs / 'none'], at, [self.other] + list(processes), tried=tried,
+                                                launch=lambda r, d: launched.append(d) or 7,
+                                                restart=lambda pid: launched.append(pid) or {'text': 'again'})
+
+        self.assertEqual(keep(now + 60), {})  # it is alive
+        self.assertEqual(keep(now + 300, keep=False), {})  # an ordinary watcher, or one stopped by hand
+        self.assertEqual(keep(now + 300, [self.watcher]), {})  # slow, not hung
+        Path(record['pause_file']).write_text('stop')
+        self.assertEqual(keep(now + 300), {})
+        Path(record['pause_file']).unlink()
+        self.assertEqual(keep(now + 300), {str(self.logs): 'started as pid 7'})
+        self.assertEqual(keep(now + 400), {})  # not again at once
+        self.assertEqual(keep(now + 1300, [self.watcher]), {str(self.logs): 'again'})  # hung
+        self.assertEqual(launched, [str(self.logs), 100])
 
 
 class DiscordAppTests(unittest.TestCase):

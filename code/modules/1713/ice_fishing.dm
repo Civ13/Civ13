@@ -124,6 +124,10 @@
 	else
 		to_chat(user, "Now and then something moves in the dark water.")
 
+/// The chance a line has down this hole, in percent.
+/obj/structure/ice_hole/proc/line_chance(list/profile, baited, datum/fishing_ground/G)
+	return min(95, fish_tool_chance(profile, baited, G) * ICE_HOLE_FACTOR)
+
 /obj/structure/ice_hole/attackby(obj/item/W, mob/user)
 	if (ishuman(user) && user.a_intent == I_HARM && ice_break_tool_delay(W) && istype(loc, /turf/floor/beach/water/ice))
 		ice_break(loc, W, user) // ice_breaking.dm
@@ -131,10 +135,16 @@
 	if (ishuman(user) && ice_hole_tool_delay(W))
 		cut_block(W, user)
 		return
-	var/list/profile = fishing_tool_profile(W)
-	if (!profile || !ishuman(user))
+	if (!ishuman(user) || !fishing_tool_profile(W))
 		return ..()
-	var/mob/living/human/H = user
+	lower_line(W, user)
+
+/// Has H fish through the hole with W. sit: wait out a plain cast, though H could have the fishing window. Returns the number of fish landed.
+/obj/structure/ice_hole/proc/lower_line(obj/item/W, mob/living/human/H, sit = FALSE)
+	var/list/profile = fishing_tool_profile(W)
+	if (H.fish_fight)
+		H.fish_fight.reel()
+		return
 	if (profile[3] || profile[4] > 1)
 		to_chat(H, SPAN_WARNING("The hole is too narrow for that. Use a fishing pole or rod."))
 		return
@@ -152,6 +162,8 @@
 		return
 	var/obj/item/weapon/fishing/line = W
 	var/baited = istype(line) && line.bait_uses > 0
+	if (istype(line) && !sit && angling_open(H, line, loc, src))
+		return
 	H.ocean_fishing = TRUE
 	H.visible_message(SPAN_NOTICE("[H] lowers \the [W] into the ice hole."), SPAN_NOTICE("You lower the line into the hole[baited ? " with bait on it" : ""]."))
 	var/done = do_after(H, profile[1], src)
@@ -164,8 +176,8 @@
 		return
 	if (baited && line.bait_uses > 0)
 		line.bait_uses--
-	var/chance = min(95, fish_tool_chance(profile, baited, G) * ICE_HOLE_FACTOR)
-	fish_land(H, loc, G, G.kind, chance, 1, baited, FALSE)
+	var/chance = line_chance(profile, baited, G)
+	return fish_land(H, loc, G, G.kind, chance, 1, baited, FALSE)
 
 // Cuts a block of ice from the hole's edge and sets it at the cutter's feet.
 /// Cuts an ice block from the hole with tool W for H. Returns the block or null.

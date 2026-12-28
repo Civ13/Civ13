@@ -228,5 +228,37 @@ class ResearchInterfaceContract(unittest.TestCase):
         self.assertNotIn("SCHOLAR_TUTOR_RATE", snapshot)
         self.assertNotIn("timed_study(", snapshot)
 
+class FieldResearchKit(unittest.TestCase):
+    def setUp(self):
+        self.source = read("code/modules/research_tree/field_research_kit.dm")
+
+    def test_case_holds_books_and_plain_fields_so_it_can_travel(self):
+        pack = proc(self.source, "/obj/item/weapon/storage/backpack/field_research_kit/proc/pack_from")
+        unpack = proc(self.source, "/obj/item/weapon/storage/backpack/field_research_kit/proc/unpack_into")
+        for field in ("assigned_node", "research_queue", "research_supplies", "tier", "era_floor", "faction", "rushed"):
+            self.assertIn("%s = B.%s" % (field, field), pack)
+            self.assertIn("B.%s = " % field, unpack)
+        self.assertIn("I.forceMove(src)", pack)
+        self.assertNotIn("B.forceMove(", self.source)
+
+    def test_it_holds_only_what_a_bench_takes(self):
+        fits = proc(self.source, "/obj/item/weapon/storage/backpack/field_research_kit/can_be_inserted")
+        self.assertIn("research_bench_takes(W, assigned_node)", fits)
+        self.assertIn("w_class = ITEM_SIZE_HUGE", self.source)
+
+    def test_folding_moves_everything_out_before_deleting_the_bench(self):
+        fold = proc(self.source, "/obj/structure/research_bench/proc/fold_up")
+        self.assertLess(fold.index("F.pack_from(src)"), fold.index("qdel(src)"))
+        self.assertEqual(fold.count("fold_problem(H)"), 2)
+        setup = proc(self.source, "/obj/item/weapon/storage/backpack/field_research_kit/proc/set_up_bench")
+        self.assertLess(setup.index("unpack_into(B)"), setup.index("qdel(src)"))
+
+    def test_inspection_rechecks_after_the_wait(self):
+        inspect = proc(self.source, "/obj/item/weapon/storage/backpack/field_research_kit/proc/inspect_with")
+        after = inspect[inspect.index("research_inspection_wait("):]
+        for check in ("QDELETED(src)", "H.item_is_in_hands(src)", "within_reach(H, target)", "packed_book() != B", "inspection_node() != node_id"):
+            self.assertIn(check, after)
+
+
 if __name__ == "__main__":
     unittest.main()

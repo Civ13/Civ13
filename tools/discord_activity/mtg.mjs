@@ -5,9 +5,10 @@
  * - GET /mtg                                         (browser + Discord Activity launcher shell)
  * - GET /mtg/client.js                               (CSP-safe browser window.Civ13Tgui bridge)
  * - GET /mtg/civ13-tgui.js, /mtg/civ13-tgui.css      (React 19 TGUI bundle served directly)
- * - GET /mtg/cards/{size}/{face}/{scryfallId}.webp   (same-origin disk-caching Scryfall WebP proxy)
+ * - GET /mtg/cards/{size}/{face}/{scryfallId}.webp   (same-origin card pictures, fetched when first asked for)
  * - GET /api/v1/matches                              (authenticated proxy to mtgpocket-server)
  * - POST /api/v1/matches/create                      (authenticated proxy to mtgpocket-server)
+ * - POST /api/v1/pocket                             (authenticated proxy: packs, cards, decks, shop, missions)
  * - GET /api/v1/matches/{id}/view                    (authenticated proxy to mtgpocket-server)
  * - POST /api/v1/matches/{id}/command                (authenticated proxy to mtgpocket-server)
  * - POST /api/v1/matches/{id}/join                   (authenticated proxy to mtgpocket-server)
@@ -17,7 +18,7 @@
  * Standard library only (node:fs, node:http, node:net, node:path, node:crypto, node:url).
  */
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, stat, unlink, utimes, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
@@ -32,6 +33,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const MATCH_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const TICKET_RE = /^[A-Za-z0-9._-]{16,256}$/;
 const MAX_CARD_BYTES = 5 * 1024 * 1024;
+const MAX_CACHE_BYTES = 256 * 1024 * 1024;
 const MAX_API_BODY = 64 * 1024;
 const CARD_ROUTE_RE = /^\/mtg\/cards\/([a-z_]{4,12})\/(front|back)\/([0-9a-f-]{36})\.webp$/i;
 const API_VIEW_RE = /^\/api\/v1\/matches\/([A-Za-z0-9_-]{1,64})\/view$/;
@@ -67,16 +69,25 @@ export function isValidMatchId(id) {
 }
 
 /**
- * Same-origin Scryfall WebP disk-caching proxy.
+ * Card pictures from Scryfall, for pages that may only load from their own address. Each is fetched
+ * when a page first asks for it and kept on disk; past maxCacheBytes the ones unused the longest go.
  * Uses strict allowlists + resolved-path containment to prevent SSRF and path traversal.
  */
 export class ScryfallImageCache {
-  constructor({ cacheDir, fetchImpl = globalThis.fetch, upstreamBaseUrl = 'https://cards.scryfall.io', userAgent = 'Civ13-MTGPocket-Proxy/1.0' } = {}) {
+  constructor({ cacheDir, fetchImpl = globalThis.fetch, upstreamBaseUrl = 'https://cards.scryfall.io', userAgent = 'Civ13-MTGPocket-Proxy/1.0', maxCacheBytes = MAX_CACHE_BYTES } = {}) {
     if (!cacheDir || typeof cacheDir !== 'string') throw new Error('cacheDir is required');
     this.cacheDir = path.resolve(cacheDir);
     this.fetchImpl = fetchImpl;
     this.upstreamBaseUrl = upstreamBaseUrl.replace(/\/+$/, '');
     this.userAgent = userAgent;
+    this.maxCacheBytes = maxCacheBytes;
+    /** Path = the fetch that is under way for it, so that a picture two pages want is fetched once. */
+    this.pending = new Map();
+    /** Path = size, the longest unused first; read from disk with the first picture asked for. */
+    this.kept = null;
+    this.keptBytes = 0;
+    /** The last change to what is kept: one follows the other, so that none removes what another is just adding. */
+    this.changing = Promise.resolve();
   }
 
   diskPath({ size, face, id }) {
@@ -89,33 +100,38 @@ export class ScryfallImageCache {
     return target;
   }
 
-  upstreamUrl({ size, face, id }, ext = 'webp') {
-    return `${this.upstreamBaseUrl}/${size}/${face}/${id[0]}/${id[1]}/${id}.${ext}`;
+  upstreamUrl({ size, face, id }) {
+    return `${this.upstreamBaseUrl}/${size}/${face}/${id[0]}/${id[1]}/${id}.jpg`;
   }
 
   async get(spec) {
     const target = this.diskPath(spec);
     try {
       const body = await readFile(target);
+      await this.touch(target);
       const isJpeg = body.length >= 2 && body[0] === 0xff && body[1] === 0xd8;
       return { body, contentType: isJpeg ? 'image/jpeg' : 'image/webp', cacheHit: true };
     } catch (err) {
       if (err?.code !== 'ENOENT') throw err;
     }
 
-    const fetchSpec = async ext => this.fetchImpl(this.upstreamUrl(spec, ext), {
+    let fetching = this.pending.get(target);
+    if (!fetching) {
+      fetching = this.fetchCard(spec, target).finally(() => this.pending.delete(target));
+      this.pending.set(target, fetching);
+    }
+    return fetching;
+  }
+
+  async fetchCard(spec, target) {
+    const upstream = await this.fetchImpl(this.upstreamUrl(spec), {
       method: 'GET',
       headers: {
-        'Accept': 'image/webp,image/jpeg,image/*;q=0.8',
+        'Accept': 'image/jpeg,image/*;q=0.8',
         'User-Agent': this.userAgent,
       },
       redirect: 'follow',
     });
-
-    let upstream = await fetchSpec('webp');
-    if (upstream && upstream.status === 404) {
-      upstream = await fetchSpec('jpg');
-    }
 
     if (!upstream || !upstream.ok) {
       const status = upstream?.status ?? 502;
@@ -143,13 +159,70 @@ export class ScryfallImageCache {
     const tmp = `${target}.${randomBytes(6).toString('hex')}.tmp`;
     try {
       await writeFile(tmp, body);
-      await rename(tmp, target);
+      await this.inTurn(async () => {
+        await rename(tmp, target);
+        this.keptBytes += body.length - (this.kept.get(target) ?? 0);
+        this.kept.delete(target);
+        this.kept.set(target, body.length);
+        await this.trim(target);
+      });
     } catch (err) {
       await unlink(tmp).catch(() => {});
       throw err;
     }
 
     return { body, contentType, cacheHit: false };
+  }
+
+  /** Changes what is kept once earlier changes are done, and after the first look at the disk. */
+  inTurn(change) {
+    const done = this.changing.then(async () => {
+      if (!this.kept) await this.readKept();
+      return change();
+    });
+    this.changing = done.catch(() => {});
+    return done;
+  }
+
+  /** Marks a kept picture as just used, on disk as well so that a restart remembers it. */
+  async touch(target) {
+    const now = new Date();
+    utimes(target, now, now).catch(() => {});
+    if (!this.kept) {
+      await this.inTurn(() => this.trim(target)).catch(() => {});
+    }
+    const entry = this.kept?.get(target);
+    if (!entry) return;
+    this.kept.delete(target);
+    this.kept.set(target, entry);
+  }
+
+  /** Removes the pictures unused the longest while there are too many, but not the one just asked for. */
+  async trim(asked) {
+    for (const [oldest, bytes] of [...this.kept]) {
+      if (this.keptBytes <= this.maxCacheBytes) break;
+      if (oldest === asked) continue;
+      try {
+        await unlink(oldest);
+      } catch (err) {
+        if (err?.code !== 'ENOENT') continue; // still on the disk, so it still counts and is tried again
+      }
+      this.kept.delete(oldest);
+      this.keptBytes -= bytes;
+    }
+  }
+
+  async readKept() {
+    const found = [];
+    for (const entry of await readdir(this.cacheDir, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.webp')) continue;
+      const file = path.join(entry.parentPath, entry.name);
+      const info = await stat(file).catch(() => null);
+      if (info) found.push([file, info.size, info.mtimeMs]);
+    }
+    found.sort((a, b) => a[2] - b[2]);
+    this.kept = new Map(found.map(([file, size]) => [file, size]));
+    this.keptBytes = found.reduce((sum, one) => sum + one[1], 0);
   }
 }
 
@@ -222,7 +295,7 @@ function launcherHtml(appName = 'MTGPocket Arena') {
  * CSP-safe browser bootstrap script served at `GET /mtg/client.js`.
  * Defines `window.Civ13Tgui` before `civ13-tgui.js` executes and answers the
  * actions of the MtgArena screen (`create_match`, `join_match`, `spectate`,
- * `refresh`, `leave`, `command`) from `/api/v1/*`. The screen itself opens
+ * `refresh`, `leave`, `command`, `pocket`) from `/api/v1/*`. The screen itself opens
  * `/ws/v1/matches/{id}` for as long as it shows a game.
  */
 export function clientBridgeJs() {
@@ -238,12 +311,14 @@ export function clientBridgeJs() {
   let matchId = null;
   // Every change of what is shown has a number; the answer to an older request is thrown away.
   let shown = 0;
+  let asked = 0;
   const arena = {
     tableName: title,
     assetBaseUrl: dataset.mtgAssets || '/mtg/cards',
     wsUrl: null,
     view: null,
     tables: [],
+    pocket: null,
     statusMessage: null,
     offline: 0,
     isGuest: 0,
@@ -290,6 +365,7 @@ export function clientBridgeJs() {
     if (authBanner) authBanner.hidden = status !== 401;
     arena.offline = status === 0 || status === 502 || status === 503 ? 1 : 0;
     if (response && response.ok && data) return data;
+    if (status === 404 && pathname === '/pocket') return null; // an older card game server has none of this
     arena.statusMessage = (data && (data.message || data.error)) || 'The card game did not answer. Try again in a moment.';
     if (status === 404 && matchId) show(null, null);
     return null;
@@ -307,9 +383,22 @@ export function clientBridgeJs() {
     }
     const listed = await ask('GET', '/matches');
     if (at === shown && listed && Array.isArray(listed.matches)) arena.tables = listed.matches;
+    if (at === shown && listed) await pocket('{"do":"home"}');
+  }
+
+  // Cards, decks and rewards. They have a number of their own, so that a game that opens meanwhile stays.
+  async function pocket(payload) {
+    const nr = ++asked;
+    const answer = await ask('POST', '/pocket', { request: JSON.parse(payload) });
+    if (nr === asked && answer && answer.home) arena.pocket = Object.assign(answer, { nr: nr });
   }
 
   async function handle(action, params) {
+    if (action === 'pocket') {
+      arena.statusMessage = null;
+      if (params && typeof params.payload === 'string') await pocket(params.payload);
+      return;
+    }
     if (action !== 'refresh') {
       shown += 1;
       arena.statusMessage = null;
@@ -319,7 +408,7 @@ export function clientBridgeJs() {
     if (action === 'create_match' || action === 'join_match') {
       if (action === 'join_match' && !MATCH.test(id)) return;
       const opened = action === 'create_match'
-        ? await ask('POST', '/matches/create', { practice: id !== 'table', rulesStrict: true })
+        ? await ask('POST', '/matches/create', Object.assign({ practice: id !== 'table', rulesStrict: true }, id.startsWith('battle:') ? { battle: id.slice(7) } : {}))
         : await ask('POST', '/matches/' + encodeURIComponent(id) + '/join', {});
       if (at !== shown) return;
       if (opened && opened.view) show(String(opened.matchId), opened.view);
@@ -476,10 +565,11 @@ export class MtgGateway {
 
     const isList = req.method === 'GET' && pathname === '/api/v1/matches';
     const isCreate = req.method === 'POST' && pathname === '/api/v1/matches/create';
+    const isPocket = req.method === 'POST' && pathname === '/api/v1/pocket';
     const isMint = req.method === 'POST' && pathname === '/api/v1/sessions/mint';
     const viewMatch = req.method === 'GET' ? API_VIEW_RE.exec(pathname) : null;
     const moveMatch = req.method === 'POST' ? API_CMD_RE.exec(pathname) ?? API_JOIN_RE.exec(pathname) : null;
-    if (!isList && !isCreate && !isMint && !viewMatch && !moveMatch) return false;
+    if (!isList && !isCreate && !isPocket && !isMint && !viewMatch && !moveMatch) return false;
 
     const identity = await this.authResolver(req);
     if (!identity || !identity.user) {

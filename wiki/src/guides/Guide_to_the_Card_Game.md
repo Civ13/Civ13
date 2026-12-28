@@ -1,0 +1,111 @@
+# Guide to the Card Game
+
+Sit down at a card table and play Magic: The Gathering, against the computer or
+against another player. You collect cards from packs, build your own decks and win
+more packs in solo battles. This guide is for anyone who wants to play, also if you
+have never held these cards before.
+
+## Where to play
+
+- Click a card table. There is one in the tavern of the
+  [TDM Barracks](../gamemodes/TDM_Barracks.md), in the arcade of the space station
+  and in the bar of [The Art of the Deal](../gamemodes/The_Art_of_the_Deal.md).
+- Anywhere else, use the **Open MTGPocket Arena** verb.
+
+Your cards, decks and points are the same at every table. Guests can only play
+practice games.
+
+## Getting started
+
+The first time you open the game, it explains the rules in a few short pages. You
+can read them again with **How to play**.
+
+Then pick one of five starter decks. You keep its cards for good:
+
+| Deck | How it plays |
+| --- | --- |
+| Clear Skies | Small flying creatures that most others cannot block |
+| Blood and Blessings | Gains life, and turns it into stronger creatures |
+| Goblin Raid | Quick creatures that attack every turn |
+| Call of the Wilds | Makes mana fast and plays very big creatures |
+| Spark and Storm | Instants and sorceries that make its wizards hit harder |
+
+## Solo battles
+
+There are 15 battles against the computer, in three chapters. You start with 20
+life in each of them. Winning one opens the next.
+
+| Chapter | Opponents | First win of each battle |
+| --- | --- | --- |
+| First Steps | Simple decks, 10 to 18 life | 100 points and a pack |
+| The Five Rivals | The starter decks, 20 life | 150 points and a pack |
+| Masters of the Arena | Strong decks, 22 to 30 life | 200 points and two packs |
+
+A battle you have won before pays 15 points. A tip under each question helps you
+in these games.
+
+## Reading the table
+
+Point at a card to read it on the right, with everything that is true of it now.
+Cards on the table also show it on themselves:
+
+| On the card | What it means |
+| --- | --- |
+| It lies on its side, or a land leans and is darker | Tapped: it was used, and untaps at the start of its player's turn |
+| **New** | It cannot attack or tap for its own abilities until its player's next turn |
+| **Stunned** and three stars | When it would untap, it loses a stun counter and stays tapped. A number says how many are left |
+| **Frozen** | It stays tapped the next time its player's cards untap |
+| Green or red number in a circle | +1/+1 or -1/-1 counters |
+| Arrow beside its power and toughness | It is stronger (up) or weaker (down) than the card says |
+| Red power and toughness | It was damaged this turn. The number after the minus is how much |
+| **Token** | It was made by another card, and is gone once it leaves the table |
+
+Cards fly to where they go when they are drawn, played or destroyed. A spell of
+your opponent is shown large in the middle first. You can go on playing while this
+happens. **Moving cards** below the table turns it off.
+
+## Packs
+
+- One pack is free every day.
+- You get two more at the start, and others from solo battles and goals.
+- You can also buy a pack with points.
+
+All cards of a pack have the same color, which you choose before you open it. Pick
+one that your deck uses.
+
+## Your cards and decks
+
+**Cards** shows everything you own. Click a card to buy another copy with points or
+to sell one. A deck can hold four copies of a card, so the ones past the fourth can
+all be sold at once.
+
+**Decks** is where you build:
+
+1. Start from an empty deck, change one you have, or let the game build one for you.
+   Say what kind of deck you want, such as "a fast deck with goblins".
+2. Click your cards to put them in. A deck needs at least 40 cards.
+3. Use **Fill up with lands** to add the lands it needs. Plains, islands, swamps,
+   mountains and forests are free.
+4. Save it, then choose it as the deck you play with.
+
+While you change a deck you can also ask for help with it. Ask for a change, such as
+"make it faster" or "more flying creatures", and the game shows which cards to swap
+before anything changes. Or ask a question, such as "why do I run out of cards?" It only
+uses cards you own.
+
+About 17 lands in a deck of 40 cards is a good start.
+
+## Playing with others
+
+**Open a table for two** and wait for someone to join, or join a table in the list.
+Both of you play with your own deck. A win pays 50 points, and any other end 10. You
+can also watch a game that is going on.
+
+Games that end before the third turn pay nothing, and only ten games a day pay
+points. The prize for a battle won for the first time is always paid.
+
+## Missions and goals
+
+Every day brings three missions and every week two, such as opening a pack or
+winning a game. Goals are done once and pay points, and most of them a pack as well.
+Rewards are added on their own when you finish one.

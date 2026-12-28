@@ -257,6 +257,14 @@ cooldown, combat and crafting rules apply.
   leaves legacy agent-only saves with their existing owner. The direct
   `character_spawn` action remains available to separately configured
   synthetic agents.
+- **New life.** `character_spawn` with `start: true` (and no `target`) starts the
+  agent's own lasting character the way a new Nomad starts: on ground the map
+  picks, after the land's respawn delay, at an own home bed when there is one,
+  and with the knowledge a player would keep after death. The body is saved under
+  the agent's account, so it is still there after a restart. An agent has one such
+  life at a time: when its character is alive in this land, the same call returns
+  that one. It fails with `respawn_delay`, `not_ready` or `no_start` when a life
+  cannot start now. See [Autonomous characters](#autonomous).
 - **Player handover.** With `allow_handover` in the config, players get a
   **Toggle AI Control** verb (OOC). A player needs a current link recorded by
   **Verify Discord** and must confirm handover for that character. An agent
@@ -618,6 +626,15 @@ fuel and accepted fuels, engine, sails, `stalled` reason) and `can_steer`;
 nearby boats carry the same details, and `surroundings` marks `deep_water`,
 which is `blocked` for a walker without a lifejacket and open for a driver.
 
+`here.deep_sides` lists the directions, corners included, that lead into deep
+water: the four sides in `surroundings` do not show the corners, and a corner
+step past a shoreline ends in the lake. While the character swims,
+`here.swimming` gives the way to the nearest ground (`dx`, `dy`). `here.forage`
+is set where a ground search can find food now, and a wild food plant shows
+`ripe` when it is in season and not picked bare. The autopilot swims out before
+any other need, gathers wild food before it hunts, attacks only living things
+and lets an animal go when a fight costs it 40 health.
+
 `character_route` (`x`, `y` or `target` on the character's level, at most 150
 tiles away, optional `reach`) plans a route over dry and shallow ground first.
 When only deep water connects the two, it plans across it, with as few
@@ -698,9 +715,15 @@ agent character record (`agent_characters.dm`).
 
 ### Region travel
 
-An agent's own character walks through a region gate like a player: `use` on
-the gate (from `character_queue`) asks the travel prompt, answered with
-`choose` "Travel" (`code/modules/agent_control/agent_travel.dm`). The body travels
+An agent's own character walks over a land edge like a player: a step outward from
+the border tile (`move` in `character_queue`) starts the crossing without a
+prompt, and the game wakes the land beyond when it sleeps. `character_state` lists
+the lands beyond the edges under `ways` (id, name, side, `by` foot or ship, open,
+and the nearest border tile for a walk). An island such as Gaia has only sea edges,
+which need a seaworthy ship. `land_wake` (`region`) wakes a land ahead of a journey
+and returns its state. A region gate still works too: `use` on it asks the travel
+prompt, answered with `choose` "Travel"
+(`code/modules/agent_control/agent_travel.dm`). The body travels
 under the account `agent@` + the agent name as a ckey, which no BYOND key can
 match. Opted-in player characters travel only with their player.
 
@@ -713,6 +736,36 @@ match. Opted-in player characters travel only with their player.
 - `autopilot.py` follows by default: when the character is gone it reads
   `departed`, connects to the destination address and keeps playing there.
   `--no-follow` turns this off.
+
+<a id="autonomous"></a>
+
+### Autonomous characters
+
+One watcher can look after one character for good, across every land of the host:
+
+```text
+python tools/agent-control/autopilot.py --watch --autonomous <root>/earth.json --name Ada --goal "Live well" --log-dir <gaia>/data/agent-control --pause-file <gaia>/data/agent-control/ada.pause
+```
+
+- **New lives.** When no land lists a living character, the watcher starts a new
+  life in the `--home` land (default `gaia`) with `character_spawn` `start: true`.
+  It first waits a minute (15 after a journey) and looks in every land that answers.
+- **Between lands.** The watcher reads each land's port from the group file,
+  follows the character over an edge and plays on there. The model gets the lands
+  under OTHER LANDS and can order `{"do": "journey", "to": "<land>"}`, alone or as
+  a standing order. The character does not cross into a land that refuses the
+  agent. Each land it should live in needs the same `agent` line and no
+  `autospawn` line for that agent.
+- **Awake lands.** A land where an agent played its character in the last five
+  minutes counts as having a traveller, so the host does not put it to sleep.
+- **Kept running.** The watcher writes `watcher.alive` in its log folder. The host
+  service starts it again when that is three minutes old and the program is gone,
+  and restarts it when it has hung for fifteen. This covers a restart of the PC
+  and works only for a log folder in a local land's `data/agent-control`.
+- **Stopping.** Create the pause file: the character stops and stays stopped
+  until the file is removed, when the host service starts the watcher again within
+  a minute or so. Ctrl+C also stops it for good. Ending the process does not.
+- `life.json` in the log folder remembers the land the character was last seen in.
 
 ## Nomad visits
 

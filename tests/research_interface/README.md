@@ -17,6 +17,10 @@ one chapter and all of them, the blank sheet helper and writing from memory.
 `--fixtures <dir>` keeps the screen data it produced (`bench.json`,
 `book.json`) for browser previews of the interfaces.
 
+`--game field_research_kit.dm` runs the field research kit instead: folding a
+bench and setting it up, inspecting a structure with the case in hand, crossing to
+another region and the faction bench limit.
+
 The React screens have their own tests in `tgui/src/interfaces/ResearchBench.test.tsx`
 and `ResearchBook.test.tsx`; `tests/tgui/test_backend_contract.py` checks that
 every button reaches a Topic branch. None of this is in-game, client or

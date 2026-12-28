@@ -10,11 +10,30 @@ Fish live in the water itself. Any river, lake or sea can be fished; there is no
 
 * Equip yourself with one of the fishing tools.
 * Stand next to water: on the bank, in the shallows, on a bridge or pier, or on a boat.
-* Click the water with the tool and wait. A cast takes about 15 seconds with a pole or net and 12 with a modern rod. Bites are not guaranteed.
+* Click the water with the tool. A pole or rod opens the [fishing window](#the-fishing-window), where you catch the fish yourself. With a net or spear you wait: a throw of the net takes about 15 seconds, and bites are not guaranteed.
 * A pole, rod or spear lands one fish at a time. A **fishing net** can bring up as many as three in one throw, so it feeds more people, and it empties a stretch of water faster.
 * A sharpened stick, harpoon or flint spear only works in shallow water. A line reaches deep water too, as long as you have a deck, bridge or pier under you.
 
 Alternately, you can build a **fishing cage** in water for a more passive approach. Its fish come out of the same water you would fish with a line, so a cage in a fished-out stretch brings up only shellfish, crabs, lobster and the like until the fish come back.
+
+### The fishing window
+
+<img src="../images/Fishing_window.png" alt="The fishing window: an angler on the bank with a fish on the line">
+
+The window shows the water from the side, with the fish that swim in it. Everything is done with one button, **Space** or the mouse.
+
+1. **Cast:** hold the button to draw the rod back, and let go. The bar shows how far the hook will fly.
+2. **Tempt a fish:** the hook sinks by itself. Short taps make it twitch, and fish that see it come nearer. Reeling fast past a wary fish scares it off, and so does a hook that lands right on top of it.
+3. **Strike:** a ring opens around the hook when a fish bites. Press before it fades.
+4. **Reel in:** hold to pull the fish in. When it runs, let go, or the line snaps and takes the bait with it. Do not wait too long after a run either, or the hook slips out.
+
+Hold the button to bring in an empty hook. Each cast uses the bait once.
+
+The better the water, the season, the weather and your bait, the more fish you see and the more readily they bite. When you have caught one, the next takes a few seconds to swim up. **Dexterity** gives you longer to strike and a line that holds more. Tuna and squid only show while there is bait on the hook.
+
+**Sit and wait** makes a plain cast instead: about 15 seconds with a pole and 12 with a modern rod, with no promise of a bite.
+
+The window also opens at an ice hole and at an underground pool. It closes when you walk away or put the rod down.
 
 ### Reading the water
 
@@ -62,7 +81,7 @@ Now and then the sea comes alive: gulls gather in a crowd, fish leap everywhere,
 
 ### Bait
 
-Use raw meat or raw fish on your pole or rod to bait it. A net takes no bait. One piece lasts three casts, used up whether or not anything bites, and makes bites much more likely on any water.
+Use raw meat or raw fish on your pole or rod to bait it. A net takes no bait. One piece lasts four casts, used up whether or not anything bites, and makes bites much more likely on any water.
 
 ### Ice fishing
 
