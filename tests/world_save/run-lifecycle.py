@@ -39,6 +39,10 @@ var/persistence_played_since_load = FALSE
 	return null
 /proc/away_travellers()
 	return list()
+/datum/nomads_lifecycle_control/proc/own_records_state()
+	return null
+/datum/nomads_lifecycle_control/proc/finish_own_records(warn)
+	return
 /proc/discord_players()
 	return 0
 /datum/live_load_fixture/var/save_checked = FALSE

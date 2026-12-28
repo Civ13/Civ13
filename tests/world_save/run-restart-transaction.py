@@ -37,6 +37,9 @@ var/datum/shared_records/shared_records = new
 /datum/fixture_ground/proc/write_all()
 	return refusals ? refusals-- : 0
 var/datum/fixture_ground/streamed_ground = null
+// No god has a share of the reserve to write back here.
+/proc/divine_reserve_flush()
+	return
 // Only the Outbreak map has an Outbreak world.
 /proc/outbreak()
 	return null

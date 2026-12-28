@@ -29,6 +29,8 @@ var/recovery_fixture_late_arrived = FALSE
 /proc/recovery_fixture_expected_slot_ok(datum/recovery_fixture_client/C)
 	return C && !C.gateway_expected_slot
 
+/datum/recovery_fixture_client/proc/owner_key()
+	return ckey // These clients play their first character.
 /datum/recovery_fixture_client/proc/quickBan_isbanned(kind)
 	return kind == "Playing" ? playing_banned : server_banned
 /proc/recovery_fixture_client(account)

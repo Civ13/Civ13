@@ -1209,10 +1209,12 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 			if(structure)
 				if(F["/format_version"] != 5 || !isnum(structure["entries"])) throw EXCEPTION("Candidate structure record does not match the saved level")
 				continue
+			var/helper_proved = FALSE
 			if(F["/format_version"] == 5)
 				var/list/stream_preflight = stream_level_preflight(F, round_state["generation"])
 				if(islist(stream_preflight) && (!stream_preflight["ok"] || !stream_preflight["valid"] || !stream_preflight["generation_ok"]))
 					throw EXCEPTION("Stream level [z] failed helper preflight: [stream_preflight["first_error"] ? stream_preflight["first_error"] : json_encode(stream_preflight)]")
+				helper_proved = islist(stream_preflight)
 			var/project_roofs = roof_root && validated_roof_walk_levels["[z]"]
 			var/list/validated_lists = alist()
 			// Grid turf entry -> y * 4096 + x. The entry's type, irrigation
@@ -1272,6 +1274,9 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 						throw EXCEPTION("Missing or duplicate turf at [x],[y],[z]")
 					turf_refs["[ref]"] = y * 4096 + x
 				TICK_CHECK
+			// The save helper can vouch for a stream level without the walk below.
+			if(helper_proved && !candidate && version == 3 && judge_stream_level(F, z, turf_refs, turf_grid, player_owners, level_links, durable_targets, pending_areas, project_roofs))
+				continue
 			var/list/entries
 			if(F["/format_version"] == 4 || F["/format_version"] == 5)
 				entries = level_segment_entries(F)
@@ -2210,6 +2215,11 @@ var/global/persistence_memory_probe_error
 
 /map_storage/proc/stream_level_preflight(savefile/F, expected_generation = null)
 	return null
+
+// TRUE when the save helper's facts prove level z as the entry walk would
+// (stream/level_facts.dm); FALSE leaves it to the walk.
+/map_storage/proc/judge_stream_level(savefile/F, z, list/turf_refs, list/turf_grid, list/player_owners, list/level_links, list/durable_targets, list/pending_areas, project_roofs)
+	return FALSE
 
 /map_storage/proc/drop_segment_reader()
 	var/datum/level_segment_reader/R = segment_reader
