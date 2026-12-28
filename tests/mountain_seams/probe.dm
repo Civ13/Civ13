@@ -118,6 +118,12 @@ var/global/list/probe_chat = list()
 	return user.finish_do_after
 // Production helpers the seam code calls, reduced to what the fixture checks.
 #define WORK_MINE "mine"
+#define I_HELP "help"
+#define I_HARM "harm"
+/mob/var/a_intent = I_HELP
+// Every fixture tile counts as an edge tile whose rock overhead can go.
+/turf/proc/open_cave_roof_refusal(mob/user)
+	return null
 /proc/within_reach(atom/A, atom/B, dist = 1)
 	return get_dist(A, B) <= dist
 /proc/work_delay_per_speed(mob/user, time_per_speed, kind, obj/item/tool)
@@ -266,6 +272,11 @@ var/global/probe_failures = 0
 	check(H.strength_gained == 1, "the action trains strength once")
 	check(H.finished_work == 1, "successful mining reports completion once for the miner")
 	check(!length(mountain_seam_busy), "busy flags are cleared")
+	clear_tile(bed)
+	H.a_intent = I_HARM
+	check(!bed.attackby(pick, H), "harm intent leaves the click to the rock overhead")
+	check(!count_type(bed, /obj/item/stack/material/stone) && H.finished_work == 1, "harm intent quarries nothing")
+	H.a_intent = I_HELP
 	clear_tile(bed)
 	H.finish_do_after = FALSE
 	check(!mountain_seam_work(H, pick, bed), "interrupted mining does not finish")

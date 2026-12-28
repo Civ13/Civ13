@@ -314,14 +314,6 @@ def build(name, width=None, height=None):
         near_shore = np.clip(5.0 * soft * (1.0 - soft), 0.0, 1.0)
         bays = soft + near_shore * (spec['ragged_coast'] * 0.20 * fbm(rng, w, h, 30 * scale, 4) + 0.09 * value_noise(rng, w, h, 6))
         land = np.where(islet, land, bays > 0.5)
-    if spec.get('coast_detail'):
-        # Coves and points a few tiles deep. The noise has a generator of its
-        # own, so rivers, climates and ranges stay where they were, and it only
-        # acts close to the drawn shore, so narrow seas and necks of land hold.
-        own = np.random.default_rng(spec['seed'] * 53)
-        soft = blur(drawn, 3.2 * scale)
-        near_shore = np.clip(4.0 * soft * (1.0 - soft), 0.0, 1.0)
-        land = coast + near_shore * spec['coast_detail'] * (fbm(own, w, h, 17 * scale, 3) + 0.35 * value_noise(own, w, h, 5)) > 0.5
     p = Painter(w, h)
     for pts, width_tiles in spec.get('land_strokes', []):
         p.stroke(fr.pts(pts), width_tiles)
