@@ -191,7 +191,7 @@ With the **Cannon** research you can make the cannon from more than steel. Hold 
 | --- | --- | --- | --- |
 | Cannon (steel) | 35 steel | No limit | It does not wear. |
 | Iron cannon | 35 iron | About 204 shots | No warning. Once it has fired about half of that, any shot has a small chance to burst it. |
-| Bronze cannon | 35 bronze | About 101 shots | The barrel starts to bulge at three quarters, splits when spent, and bursts on the shot after. |
+| Bronze cannon | 35 bronze, [cast in sand](Guide_to_Metallurgy.md#sand-casting) in persistent worlds | About 101 shots | The barrel starts to bulge at three quarters, splits when spent, and bursts on the shot after. |
 | Iron-hooped wooden cannon | 12 wood, 4 iron and a hammer | About 5 shots | The same warnings as bronze. |
 
 - Examine a cannon to read its barrel, how many shots it is good for and its condition.

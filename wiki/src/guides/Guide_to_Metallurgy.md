@@ -94,6 +94,28 @@ Molds are made with **[Clay](../Full_Crafting_List.md#clay)** (to make clay, fil
 </tbody>
 </table>
 
+### Sand casting
+
+<img src="../images/molding_box.png"> <img src="../images/bell_pattern.png"> <img src="../images/cannon_pattern.png">
+
+Things too big for a clay mold are cast in a **molding box** packed with sand. In persistent worlds this is the only way to make a **bell** or a **bronze cannon**. In rounds you can still build both straight from bronze.
+
+| Casting | Pattern | Sand | Molten bronze | Cools for | Research |
+| --- | --- | --- | --- | --- | --- |
+| Bell | 3 wood planks | 5 | 8 | 2 minutes | Bronze Working |
+| Bronze cannon | 6 wood planks | 15 | 35 | 5 minutes | Cannon |
+
+1. **Build a molding box** from 6 wood planks (Bronze Working).
+2. **Carve the pattern** with a hatchet and a chisel in reach. A pattern lasts for any number of castings. The cannon pattern takes a Crafting skill of 1.80x.
+3. **Lay the pattern** in the box and add the sand.
+4. **Ram the sand** by clicking the box with an empty hand. You get the pattern back.
+5. **Pour in the bronze** from fired blacksmith pots or jugs. A cannon takes more than one, so melt it all before you start: if a minute passes between two pours, the metal sets and the casting is lost.
+6. **Break it out** with a hammer once it has cooled. The piece stands loose beside the box. Drag it where you want it and right-click it to set it in place.
+
+The sand stays in the box for the next casting. **Empty** takes out the sand and the pattern, and a box with metal in it can't be moved.
+
+A casting can crack. About 15 in 100 do when a beginner rams the sand, and 2 in 100 when the smith has a Crafting skill of 1.80x or more. A lost casting gives all its bronze back as a **broken bronze casting**, which melts in a pot like ore.
+
 ## Furnaces
 
 Furnaces are operated similarly to the **[campfire and ovens](Guide_to_Crafting.md#campfire-and-ovens)**, apart from that they do not have continuous fire - the fire will go out after an operation is finished. To insert items into a furnace be on help intent.
