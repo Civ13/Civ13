@@ -23,7 +23,7 @@ SHARED = [
 # the lower-left corner of their icon.
 SIZES = {'needs': (64, 32), 'swap hand': (64, 32), 'damage zone': (32, 64),
          'drop': (16, 16), 'throw': (16, 16), 'pull': (16, 16), 'resist': (16, 16)}
-# Shown only while aiming a gun, in the row above the action corner.
+# The aim key and the two permission keys it brings up, around the action corner.
 GUN = {'toggle gun mode', 'allow movement', 'allow item use'}
 
 
@@ -309,7 +309,7 @@ class ConsoleStyleLayout(unittest.TestCase):
 
     def test_gun_buttons_clear_the_action_corner(self):
         tiles = default_tiles()
-        placed = rects({k: v for k, v in tiles.items() if k in GUN or k in ('tactic', 'mode', 'secondary attack', 'random damage zone', 'fixeye')}, 480)
+        placed = rects({k: v for k, v in tiles.items() if k in GUN or k in ('tactic', 'mode', 'secondary attack', 'stance', 'm_intent', 'random damage zone', 'fixeye')}, 480)
         self.assertEqual(collisions(placed), [])
 
     def test_groups_stay_together_while_they_fit(self):
