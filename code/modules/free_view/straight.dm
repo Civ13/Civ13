@@ -59,6 +59,23 @@
 	if (back)
 		animate(pixel_x = rest_x, pixel_y = rest_y, time = S[5] * back)
 
+// The view holds a picture straight by a matrix for the place it stands at, and works that out anew over one tick after a move. Under a
+// slide that runs longer the picture was thrown back by most of the way it had moved, and caught up: the rescue helicopter did it at each step.
+/// Runs the picture of A, which isn't somebody, along with a slide it starts now: A has moved by x, y pixels, is drawn lag_x, lag_y pixels off its new place and gets there over time.
+/datum/free_view/proc/straight_glide(atom/movable/A, x, y, lag_x, lag_y, time)
+	var/list/pic = shown[A]
+	if (!straight || !pic)
+		return
+	var/image/I = pic[FREE_PIC_IMAGE]
+	var/list/angles = leg_angles()
+	if (I.plane != tilt_plane || angles.len > 1)
+		return // the view itself is turning, and draws everything anew
+	straight_shift(I, x, y, free_view_screen_offset(lag_x, lag_y, quarter) + list(world.time, time), angles, leg_each(angles))
+	// The end of the tick needn't do it.
+	var/list/at = free_view_place(A)
+	LAZYSET(straight_since, A, at)
+	LAZYSET(straight_raised_at, I, at)
+
 /// Does that for the seats and loads of vehicles, which stand here in pictures of their own. A vehicle rolls by pixels between her tile steps: without this her load ran ahead of her bed, by a third of a tile for each one she went up the screen.
 /datum/free_view/proc/straight_loads(list/seen, list/angles, each)
 	for (var/atom/movable/A as anything in vehicle_offset_riders)

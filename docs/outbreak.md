@@ -250,8 +250,13 @@ the left edge of the map.
 `rope_rescue.dm` takes people up. `finish()` starts an `/datum/outbreak_rescue`, and `conclude()` says how it went and ends the
 round only 3 seconds after the helicopter has left. It keeps still over a tile beside the flare (`hold_over()`), and for each
 person a rope comes down, they walk to it, take hold and are wound in with it, in about 3 seconds each. Whoever can't walk there
-has the rope come to them. Whoever dies before they are inside is not saved; the dead leave alone who is on the rope. Inside, people
+has the rope come to them. A player is walked there as if they had clicked the place (`walk_player()`), since whole tile steps throw
+their view about. Whoever dies before they are inside is not saved; the dead leave alone who is on the rope. Inside, people
 are in an `/obj/effect/outbreak_cabin` where the rope was, so their view stays and they see the helicopter go.
+
+The helicopter draws its own steps (`glide_to()`): each slide starts where the last one has got to. In a tilted view the picture's
+matrix has to run along with the slide, or the picture is thrown back at every step: `straight_glide()` in `free_view/straight.dm`
+does that for anything that isn't a mob and slides for longer than a tick.
 
 For a film, `outbreak_rope_rescue(T, people, looks, holds)` does the same with named people in that order, anywhere in the county.
 In `looks` a person may have something to look back at before they go up, and in `holds` how many deciseconds they stay on the
