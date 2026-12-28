@@ -130,6 +130,11 @@
 			return FALSE
 	return TRUE
 
+/// Returns TRUE when nothing hides target from viewer, on whichever storeys they are: also through a window upstairs (los_storeys.dm).
+/proc/outbreak_sees_who(atom/viewer, atom/target)
+	var/storey = storey_of(viewer)
+	return storey == storey_of(target) ? outbreak_sees_on(get_turf(viewer), get_turf(target), storey) : los_between_storeys(viewer, target)
+
 /// Returns TRUE when nothing opaque lies between tiles A and B on storey.
 /proc/outbreak_sees_on(turf/A, turf/B, storey)
 	if (!storey)
@@ -144,7 +149,7 @@
 		if (loft_wall_on(T, storey))
 			return FALSE
 		for (var/obj/structure/S in T) // any storey: the storey is checked below
-			if (S.storey_fitting == storey && S.density && (istype(S, /obj/structure/simple_door) || (istype(S, /obj/structure/curtain) && initial(S.opacity))))
+			if (S.storey_fitting == storey && S.storey_hides())
 				return FALSE
 	return FALSE
 

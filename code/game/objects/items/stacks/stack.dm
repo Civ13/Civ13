@@ -1696,6 +1696,10 @@
 	// Vertically paired sleeves and their sewer pieces may overlap in x/y
 	// on different built storeys, but remain unique on the builder's floor.
 	var/sewer_stack_piece = sewer_stack_recipe_piece(recipe.result_type)
+	// A curtain covers the window or the door panes in front of whoever makes it (curtains.dm).
+	var/turf/curtain_over = null
+	if (!ship_craft && ispath(recipe.result_type, /obj/structure/curtain))
+		curtain_over = curtain_spot(user)
 
 	if (!can_use(required))
 		if (produced>1)
@@ -1705,8 +1709,12 @@
 		secondary_refund(H)
 		return
 
-	if (!ship_craft && recipe.one_per_turf && ((sewer_stack_piece && sewer_stack_piece_already_here(H, recipe.result_type)) || (!sewer_stack_piece && (storey_locate(recipe.result_type, user.loc, H)))) && !well_relining(recipe.result_type, user.loc))
+	if (!ship_craft && recipe.one_per_turf && !curtain_over && ((sewer_stack_piece && sewer_stack_piece_already_here(H, recipe.result_type)) || (!sewer_stack_piece && (storey_locate(recipe.result_type, user.loc, H)))) && !well_relining(recipe.result_type, user.loc))
 		to_chat(user, "<span class='warning'>There is another [recipe.title] here!</span>")
+		secondary_refund(H)
+		return
+	if (curtain_over && storey_locate(/obj/structure/curtain, curtain_over, H))
+		to_chat(user, SPAN_WARNING("A curtain hangs there already."))
 		secondary_refund(H)
 		return
 
@@ -1982,6 +1990,11 @@
 	// Anything else is built where the builder stands now.
 	if (!stairs_down && !ship_craft)
 		build_loc = user.loc
+	if (curtain_over)
+		if (curtain_spot(user) != curtain_over || storey_locate(/obj/structure/curtain, curtain_over, H))
+			to_chat(user, SPAN_WARNING("Keep facing the window or door until the curtain hangs."))
+			return
+		build_loc = curtain_over
 	if (stairs_down)
 		var/list/stairs_why = list()
 		var/list/stairs_now = stairs_down_spot(user, recipe.result_type, stairs_why)
@@ -2195,13 +2208,14 @@
 					T.icon_state = "m16"
 			return
 
-		if (istype(O, /obj/structure/curtain) && !istype(O,/obj/structure/curtain/leather))
-			var/input = WWinput(user, "Choose the color:", "Color" , "#FFFFFF", "color")
-			if (input == null || input == "")
-				return
-			else
-				O.color = input
-				return
+		if (istype(O, /obj/structure/curtain))
+			var/obj/structure/curtain/hung = O
+			hung.add_fingerprint(user)
+			storey_fitting_settle(hung, user)
+			hung.hung_by(user)
+			if (!istype(hung, /obj/structure/curtain/leather))
+				hung.color = WWinput(user, "Choose the color:", "Color" , "#FFFFFF", "color") || hung.color
+			return
 
 		if (istype(O, /obj/structure/closet/crate/wall_mailbox) && !istype(O, /obj/structure/closet/crate/wall_mailbox/wood_mailbox))
 			var/input = WWinput(user, "Choose the color:", "Color" , "#FFFFFF", "color")

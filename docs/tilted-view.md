@@ -191,6 +191,10 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
 - What hangs in its own picture, such as a ceiling lamp and its beam, can't be ordered against each floor over it. It is
   left out when a floor or roof lies across the line from the viewer to it (`floor_hides()`).
 - Windows and doors beside each other in a row are one wall: no side is drawn between two openings.
+- A curtain over a window or on a door hangs on the room side of that wall, and from outside only what the panes show of it is
+  drawn (`curtains.dm`). It goes away with a wall that is cut low, but stays on a door that stands there alone. Its pictures are in
+  `icons/effects/tilt_curtains.dmi` (`tests/sprites/create_curtains.py`). A new kind of door with panes needs its own there, and a
+  name for it in `pane_kind()`.
 - What the line of sight hides stays hidden. A building partly in sight shows its whole roof, and never what is inside.
 
 ## Filming

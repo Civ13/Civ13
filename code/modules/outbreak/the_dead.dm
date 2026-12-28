@@ -224,11 +224,11 @@
 			return T
 	return null
 
-/// Returns TRUE when nobody is close enough to T to see something appear on it.
+/// Returns TRUE when nobody is close enough to T to see somebody appear on it, also from a window upstairs.
 /datum/outbreak_dead/proc/unseen(turf/T)
 	for (var/mob/living/human/H as anything in people)
 		var/far = get_dist(T, H)
-		if (far < DEAD_HIDDEN || (far < DEAD_UNSEEN && outbreak_sees(get_turf(H), T)))
+		if (far < DEAD_HIDDEN || (far < DEAD_UNSEEN && (storey_of(H) ? los_between_storeys(H, T, 1.5) : outbreak_sees(get_turf(H), T))))
 			return FALSE
 	return TRUE
 

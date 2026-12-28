@@ -80,7 +80,10 @@ where nobody can see and are a number again once nobody is within 44 tiles.
   those who stand about near a person off together: one heading, one pace, everybody in their place. A crowded square
   brings several out side by side, still going the way it drifted.
 
-- **Floors** (`walker_storeys.dm`). They see people on their own storey only, but hear on which one a noise was. Then they
+- **Floors** (`walker_storeys.dm`). Through a window they also see people on another storey (`outbreak_sees_who()`): the line of
+  sight runs from their eyes to a head up there (`los_between_storeys()`, `code/modules/visibility/los_storeys.dm`), so
+  somebody one tile inside shows from about four tiles off the house, somebody further in only from further away, and nobody
+  who lies down or has drawn the curtain. They hear on which storey a noise was. Then they
   take the nearest stairs (`change_floor()`), find a way across the upper floor (`floor_way()`), and pull down whoever
   holds the top of the stairs. In a building with an upper floor some stand up there from the start.
 - **Senses.** They see about 10 tiles by day and a third of that in the dark. Crouching, crawling and staying behind
@@ -126,7 +129,10 @@ few houses, boarded them up and died there with what they had gathered.
   the life of the world, for 75 seconds, and is heard 55 tiles away. A claimed safehouse has none.
 - **Boards** (`code/game/objects/structures/boards.dm`) work on every map. The dead have to break them first.
 - **Glass** stays in a broken window's frame and cuts whoever climbs through, until a tool knocks it out.
-  The dead see through a whole pane and break it (`in_the_way()`); a drawn curtain hides who is behind it.
+  The dead see through a whole pane, and the panes of a shut door, and break them (`in_the_way()`).
+- **Curtains** (`code/game/objects/structures/curtains.dm`) hang over windows, empty frames and doors with panes, on every map:
+  `pane_kind()` says what has panes, and a curtain made in front of one goes on it (`curtain_spot()`). A drawn one hides who is
+  behind it (`hides()`), but not while its door stands open.
 - **Town maps** (`town_maps.dm`) are printed from the plan of the county when somebody first looks at one. Some have a
   survivor house marked on them.
 

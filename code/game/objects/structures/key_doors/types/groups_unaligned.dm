@@ -180,6 +180,11 @@
 	desc = "A wood paneled privacy door."
 	override_material = FALSE
 
+// See-through from the start: an opacity taken away after New() would leave its tile marked as blocking light and sight.
+/obj/structure/simple_door/key_door/anyone/singledoor/housedoor
+	override_opacity = TRUE
+	opacity = FALSE
+
 /obj/structure/simple_door/key_door/anyone/singledoor/housedoor/New(var/newloc,var/material_name)
 	..(newloc, "wood")
 	name = "wooden house door"
@@ -189,8 +194,6 @@
 	color = null // the sheet is drawn in its own colours, not tinted by the wood
 	desc = "A wood paneled house door with seethrough windows."
 	override_material = FALSE
-	override_opacity = TRUE
-	opacity = FALSE
 
 // A door saved before it had its own sheet comes back with the old icon and the wood tint; restore the drawn one.
 /obj/structure/simple_door/key_door/anyone/singledoor/after_load()

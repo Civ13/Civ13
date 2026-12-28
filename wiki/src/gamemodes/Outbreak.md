@@ -35,7 +35,7 @@ The [tutorial](../New_Player_Guide.md#in-game-tutorial) has three short lessons 
 
 ## The dead
 
-- They **see** you best by day and in front of them. Crouching, darkness and staying behind them help.
+- They **see** you best by day and in front of them. Crouching, darkness and staying behind them help. From the street they also see you upstairs when you stand close to a window.
 - They **hear** steps, doors, voices, engines, alarms and above all guns. A loud noise draws them from far away, and they go to where they heard it.
 - They **break in.** Doors, windows, fences and boards hold them for a while.
 - They **climb stairs.** They come up after you, and pull you down if you hold the top. Block the stairs with something heavy, or keep another way out.
@@ -52,7 +52,7 @@ The [tutorial](../New_Player_Guide.md#in-game-tutorial) has three short lessons 
 Stand inside a building and claim it on the **Safehouse** display (**IC > Safehouse**). You can ask others to share it there. A claimed house stays as you left it, its cupboards are not filled again, and nobody comes back from the dead around it. It is given up when none of its people have been online for seven days.
 
 - **Boards:** a hammer, nails and planks over windows and doors.
-- **Curtains:** the dead see you through glass. Draw the curtains to stay out of sight. You can make more from [cloth](#cloth-bandages-and-curtains).
+- **Curtains:** the dead see you through windows and through the panes of a front door, upstairs too. Draw the curtains to stay out of sight. You can make more from [cloth](#cloth-bandages-and-curtains).
 - **Power and water** fail some days or weeks in. Collect rain, and keep a petrol generator for when the mains go. Run it **outside**: its fumes kill indoors, and it can be heard.
 - **Food:** cans keep. Fridges stop with the power. Plant a garden or planter boxes, keep hens, [fish](../guides/Guide_to_Fishing.md), and look for wild food with [**Search As You Walk**](../guides/Guide_to_Farming.md).
 - **Weeds and slugs** come into gardens. Pull weeds and pick slugs off with an empty hand.
@@ -67,6 +67,8 @@ Old clothes are the easiest way to get cloth.
 Shirts, trousers and dresses give 1 cloth, and jackets and coats 2. A sewing kit gets more out of them once you are good at tailoring. Leather and armour can't be torn by hand.
 
 Use the cloth in your hand to open its crafting list. One cloth makes a **bandage** (under healthcare) or a **curtain** (under furniture).
+
+To hang a curtain, face a window or a door with panes while you make it. A broken window can have one too. Click it to draw it or open it.
 
 ## How you feel
 

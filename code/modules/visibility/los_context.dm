@@ -1056,13 +1056,13 @@ var/global/list/los_active_contexts
 	S.clear_footprints[footprint_key] = result
 	return result
 
-/// Returns whether target is the ground of an open doorway, or stands on it: the door, someone walking through, a thing left there. A glazed door counts as open.
+/// Returns whether target is the ground of an open doorway or a window, or stands on it: the door, the glass and its curtain, someone walking through, a thing left there. A glazed door counts as open.
 /proc/los_open_doorway(atom/target)
 	var/turf/T = isturf(target) ? target : target.loc
 	if (!isturf(T) || (T != target && storey_of(target)))
 		return FALSE
-	for (var/obj/structure/simple_door/D in T) // any storey: the next line asks for the ground's own
-		if (!D.opacity && !storey_of(D))
+	for (var/obj/structure/S in T) // any storey: the next line asks for the ground's own
+		if (!S.opacity && (istype(S, /obj/structure/simple_door) || istype(S, /obj/structure/window) || istype(S, /obj/structure/window_frame)) && !storey_of(S))
 			return TRUE
 	return FALSE
 
