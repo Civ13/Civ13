@@ -107,6 +107,10 @@ var/global/list/skill_master_stats = list("crafting", "medical", "farming", "hun
 		for (var/key in value)
 			if (istext(key) && length(key) && length(key) <= 160 && result.len < SCHOLAR_LESSON_LIMIT)
 				result |= key
+				// Failed tries keep their count, which raises the next try's odds.
+				var/count = value[key]
+				if (isnum(count) && count >= 1)
+					result[key] = min(2, round(count))
 	return result
 
 // ---------- Variety and masters for body skills ----------

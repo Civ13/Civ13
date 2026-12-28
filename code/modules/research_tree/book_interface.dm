@@ -332,7 +332,7 @@
 	out["milestone_state"] = milestone_state_for(assigned_node, H)
 	out["milestone_label"] = milestone_state_label(out["milestone_state"])
 	out["dp_target"] = needed
-	out["trial_odds"] = research_trial_odds(H, src, assigned_node)
+	out["trial_odds"] = research_trial_odds(H, src, assigned_node, trial_record_key(H, assigned_node))
 	out["prop_bonus"] = practice_prop_bonus()
 	out["supply"] = supply
 	out["supply_cap"] = SCHOLAR_SUPPLY_CAP
