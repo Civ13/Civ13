@@ -179,8 +179,12 @@
 
 /// Returns what C can be taken apart into, or null.
 /proc/outbreak_seams_of(obj/item/clothing/C)
+	return outbreak_seams_for(C.type)
+
+/// Returns what clothing of a type can be taken apart into, or null.
+/proc/outbreak_seams_for(type)
 	for (var/path in outbreak_seams())
-		if (istype(C, path))
+		if (ispath(type, path))
 			return outbreak_seams()[path]
 	return null
 
@@ -278,8 +282,7 @@
 			to_chat(H, SPAN_NOTICE("Taking it apart showed you how such a thing is made. You can make your own now, given the bench and the materials."))
 		else
 			to_chat(H, SPAN_NOTICE("You would need to know more about tailoring to see how it was put together."))
-	for (var/obj/item/I in C.contents)
-		I.forceMove(T)
+	C.outbreak_empty(T, storey_of(H)) // torn_clothes.dm
 	H.drop_from_inventory(C)
 	qdel(C)
 	return TRUE
