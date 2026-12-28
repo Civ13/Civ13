@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Draws the four leather loincloths, worn and as items.
+"""Draws the four leather loincloths and the cotton one, worn and as items.
 
-The old ones were a square of speckled brown whose side views left the hip and
-thigh bare. Each colour is now a hide wrap of its own cut that covers the hips
-from all four sides: tied over the left hip, worn hair side out, with a flap
-front and back, and patched.
+The old ones were a speckled square whose side views left the hip and thigh
+bare. Each is now a wrap of its own cut that covers the hips from all four
+sides: the leather ones tied over the left hip, worn hair side out, with a flap
+front and back, and patched; the cotton one wound round the waist and tucked in.
 
 Side on, the near hand and forearm hang over the wrap, so their pixels stay
 empty. In front and behind, the two middle columns are filled down to the hem,
 which is where the moving limbs (core/docs/limbs.md) read a skirt's length.
 
-Only the eight loincloth states change. Safe to run again. Run from anywhere:
+Only the ten loincloth states change. Safe to run again. Run from anywhere:
 
-    python3 tests/sprites/create_leather_loincloths.py
+    python3 tests/sprites/create_loincloths.py
 """
 from pathlib import Path
 import re
@@ -264,6 +264,61 @@ LOOKS = {
             ....kppk222232211.....
             ....0012212221100.....
             .....0110011010.......""")),
+    # Cotton, wound round the waist and tucked in, with its loose end hanging in front.
+    "loincloth1": (
+        palette((126, 118, 105), (156, 148, 133), (186, 179, 164), (209, 203, 189), (229, 224, 213),
+                cord=((126, 118, 105), (156, 148, 133))),
+        rows("""
+            .344434443.
+            .111424111.
+            .233343322.
+            .123343231.
+            .123343231.
+            .123343231.
+            .122343221.
+            .011343110.
+            ...1231...."""),
+        rows("""
+            .344444443.
+            .111111111.
+            .233323332.
+            .123323321.
+            .123423321.
+            .123423331.
+            .122322321.
+            .011212110.
+            ...0000...."""),
+        rows("""
+            .....4443.
+            .....1114.
+            .....3324.
+            .2..33234.
+            .23332234.
+            .12332234.
+            .12232234.
+            .01121124.
+            ..000..12."""),
+        rows("""
+            .3444.....
+            .4111.....
+            .4233.....
+            .43233..2.
+            .43223332.
+            .43223321.
+            .43223221.
+            .42112110.
+            .21..000.."""),
+        rows("""
+            ....3444443444443.....
+            ....1111142411111.....
+            ....2333334333332.....
+            ....1233334333321.....
+            ....1233234323321.....
+            ....1233234323321.....
+            ....1223234323221.....
+            ....0112234322110.....
+            .......0123210........
+            .........111..........""")),
 }
 
 
