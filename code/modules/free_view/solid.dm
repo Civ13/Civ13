@@ -51,6 +51,7 @@
 		/obj/structure/vehicleparts/movement = TILT_SHAPE_CAR,
 		/obj/structure/vehicleparts/license_plate = TILT_SHAPE_CAR,
 		/obj/structure/bedsheetbin = TILT_SHAPE_BOX,
+		/obj/item/weapon/bedsheet = TILT_SHAPE_SHEET,
 		/obj/structure/modular_computer/desktop = TILT_SHAPE_BOX,
 		/obj/structure/bed/sofa = TILT_SHAPE_SOFA,
 		/obj/structure/bed/custsofa = TILT_SHAPE_SOFA,
@@ -279,6 +280,8 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 		. += ",[civ_storey_fast(A)],[!!lift_ride_of(A)]"
 	if (istype(A, /obj/structure/curtain))
 		. += curtain_key(A)
+	if (shape == TILT_SHAPE_SHEET)
+		. += sheet_key(A)
 
 /datum/free_view/civ13/fv_solid_extra_pieces(atom/A, shape, seen, lift, storey)
 	switch (shape)
@@ -288,6 +291,8 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 			return car_pieces(A, seen, lift, storey)
 		if (TILT_SHAPE_LIFT)
 			return lift_pieces(A, seen, lift, storey)
+		if (TILT_SHAPE_SHEET)
+			return sheet_pieces(A, seen, lift, storey)
 	return list()
 
 /datum/free_view/civ13/fv_solid_box_extra_pieces(atom/A, front, seen, lift, storey, y, deep, top_h)
