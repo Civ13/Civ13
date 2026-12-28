@@ -1227,7 +1227,7 @@ button.sv-chip:hover:not(:disabled) { border-color: var(--civ-highlight); }
 .sv-mark { flex: 0 0 10px; }
 .sv-line .sv-name { flex: none; }
 .sv-column-work .sv-name { flex: 1; }
-.sv-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: var(--civ-dim); }
+.sv-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11px; line-height: 20px; color: var(--civ-dim); }
 .sv-points { flex: none; min-width: 22px; text-align: right; font-variant-numeric: tabular-nums; }
 .sv-rules { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 10px; background: var(--civ-panel); border: 1px solid var(--civ-line); }
 .sv-rules p { margin: 4px 0; }
@@ -1237,11 +1237,12 @@ button.sv-chip:hover:not(:disabled) { border-color: var(--civ-highlight); }
 .sv-now { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 5px 8px; background: var(--civ-inset); border: 1px solid var(--civ-line-soft); }
 .sv-how { display: flex; flex: 1 1 200px; flex-wrap: wrap; gap: 4px; }
 .sv-sheet { display: grid; grid-template-columns: minmax(0, 1fr) 210px; align-items: start; gap: 6px; flex: 1; min-height: 0; overflow-y: auto; }
-.sv-skills { columns: 2; column-gap: 14px; padding: 4px 8px; background: var(--civ-panel); border: 1px solid var(--civ-line); }
-.sv-skills section { break-inside: avoid; padding-bottom: 6px; }
+.sv-skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; padding: 4px 8px; background: var(--civ-panel); border: 1px solid var(--civ-line); }
+.sv-skills section { padding-bottom: 6px; }
 .sv-skills li { display: flex; align-items: center; gap: 6px; min-height: 20px; }
 .sv-skills .sv-name { flex: 1; min-width: 0; line-height: 14px; }
 .sv-skills small, .sv-clothes small { display: block; font-size: 11px; font-weight: normal; color: var(--civ-dim); }
+.sv-skills small { display: inline; margin-left: 6px; }
 .sv-clothes small { color: var(--civ-warn); }
 .sv-untrained { color: var(--civ-faint); }
 .sv-bar { flex: 0 0 40px; height: 6px; background: var(--civ-bg); border: 1px solid var(--civ-line-soft); }
@@ -1252,4 +1253,4 @@ button.sv-chip:hover:not(:disabled) { border-color: var(--civ-highlight); }
 .sv-clothes th:first-child { text-align: left; }
 .sv-clothes thead th { font-size: 11px; color: var(--civ-dim); border-bottom: 1px solid var(--civ-line-soft); }
 @media (max-width: 760px) { .sv-about { min-height: 40px; } .sv-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sv-line .sv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .sv-text { display: none; } .sv-head { flex-wrap: wrap; } }
-@media (max-width: 520px) { .sv-who { flex-basis: 100%; } .sv, header + .sv { height: auto; } .sv-columns, .sv-sheet { display: flex; flex-direction: column; align-items: stretch; } .sv-skills { columns: 1; } }
+@media (max-width: 520px) { .sv-who { flex-basis: 100%; } .sv, header + .sv { height: auto; } .sv-columns, .sv-sheet { display: flex; flex-direction: column; align-items: stretch; } .sv-skills { grid-template-columns: 1fr; } }
