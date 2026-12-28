@@ -523,6 +523,41 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		interface_check(!missing && ("archery" in name_ids) && ("school_archery" in name_ids) && name_ids.len == expected_ids.len, "two subjects that share a name are both offered ([name_ids.len] of [expected_ids.len], [missing] missing)")
 		interface_check(length(name_window["writable"]) == expected_ids.len && name_window["write_all"]["count"] == expected_ids.len, "the window lists both, not one under the other's name")
 
+		// --- Studying a whole book ---
+		for(var/obj/item/weapon/book/old in bench.placed_books())
+			old.forceMove(locate(1,1,1))
+		var/obj/item/weapon/book/coursebook = new(H)
+		coursebook.name = "coursebook"
+		// The child is written first, so the run has to put its groundwork before it.
+		coursebook.add_research_chapter(child)
+		coursebook.add_research_chapter(root)
+		var/stranded = null
+		for(var/node_id in research_nodes)
+			var/datum/research_node/SN = get_research_node(node_id)
+			if(!length(SN.prereqs) || (root in SN.prereqs) || (child in SN.prereqs))
+				continue
+			stranded = node_id
+			break
+		coursebook.add_research_chapter(stranded)
+		var/mob/living/human/interface_fixture/reader = new(locate(3,2,1))
+		reader.known_recipe_nodes = list()
+		H.hold(coursebook)
+		bench.book_place(coursebook, H)
+		var/list/course = coursebook.chapters_to_study(reader)
+		interface_check(course.len == 2 && course[1] == root && course[2] == child, "a whole book is read groundwork first, without the chapter that lacks its groundwork ([jointext(course, ", ")])")
+		var/list/course_ui = coursebook.study_all_ui(reader)
+		interface_check(course_ui["count"] == 2 && course_ui["minutes"] > 0, "the window offers both chapters and their time")
+		reader.study_queue = list(root)
+		interface_check(coursebook.study_all_chapters(reader) == 0 && length(reader.study_queue) == 1, "a run under way refuses a second one")
+		reader.study_queue = null
+		interface_wait_result = FALSE
+		interface_check(coursebook.study_all_chapters(reader) == 0 && !reader.study_queue && !reader.study_queue_book && !reader.knows_recipe_node(root), "a stopped chapter ends the run and clears the queue")
+		interface_wait_result = TRUE
+		interface_check(bench.book_study_all(reader, 2) == 0 && bench.book_study_all(reader, null) == 0, "a book that isn't on the bench can't be studied")
+		interface_check(bench.book_study_all(reader, 1) == 2 && reader.knows_recipe_node(root) && reader.knows_recipe_node(child) && !reader.knows_recipe_node(stranded) && !reader.study_queue, "one press learns every chapter the reader can follow")
+		interface_check(coursebook.study_all_chapters(reader) == 0, "nothing is left to study")
+		qdel(reader)
+
 		// Screen data for cloud previews of the two windows.
 		bench.book_take(H, 1)
 		H.empty_hands()

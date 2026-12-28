@@ -770,6 +770,7 @@
 	data["can_swap"] = books.len >= 2
 	data["can_copy"] = any_copy
 	data["can_study"] = any_chapter
+	data["studying"] = length(H.study_queue) ? 1 : 0
 	data["viewer"] = book_viewer_ui(H)
 	data["lit"] = research_lit() ? 1 : 0
 	data["assigned"] = book_assigned_ui(H)
