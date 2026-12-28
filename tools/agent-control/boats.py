@@ -2,7 +2,7 @@
 
 The game plans the route (character_route, code/modules/agent_control/agent_boats.dm): walking legs, and boat legs
 where deep water is in the way, with the launch tile (the last dry tile), the landing tile, boats near the launch and
-the raft recipe (10 wood logs, crafted where she stands). A travel step then:
+the raft recipe (10 wood logs and 2 rope, crafted where she stands). A travel step then:
   walk legs        queue a few moves at a time; a blocked move plans the route again
   boat leg, aboard steer one tile per move (a raft is paddled; a motor boat needs fuel and its engine running)
   boat leg, ashore board a boat near the launch, or craft a raft on the launch tile and board it
@@ -18,6 +18,8 @@ craft_steps(step, self_state) -> steps that hold the right stack and craft.
 import re
 
 RAFT_LOGS = 10
+RAFT_ROPE = 2
+ROPE = "/obj/item/stack/material/rope"
 MOVES = {"n": "north", "s": "south", "e": "east", "w": "west"}
 DIRS = {"north": (0, 1), "south": (0, -1), "east": (1, 0), "west": (-1, 0)}
 FUEL_WORDS = ("diesel", "gasoline", "petrol", "fuel", "ethanol", "biodiesel", "kerosene")
@@ -253,9 +255,11 @@ def travel(client, character, step, queue_since, hooks, budget=60):
         # No boat: build a raft on the launch tile.
         wood, logs = raft_wood(me)
         launch = route.get("launch")
-        if logs < RAFT_LOGS:
-            return travelled > 0, (f"deep water ahead: you need {RAFT_LOGS} wood logs to build a raft at the shore "
-                                   f"({launch[0]},{launch[1]}) and have {logs}; chop trees for logs first") if launch else "deep water ahead and no boat", queue_since
+        rope = sum(row.get("amount") or 1 for row in me.get("items") or [] if isinstance(row, dict) and str(row.get("type", "")).startswith(ROPE))
+        if logs < RAFT_LOGS or rope < RAFT_ROPE:
+            return travelled > 0, (f"deep water ahead: you need {RAFT_LOGS} wood logs and {RAFT_ROPE} rope to build a raft at the shore "
+                                   f"({launch[0]},{launch[1]}) and have {logs} and {rope}; chop trees for logs, and twist rope from the sinew "
+                                   "of a large animal") if launch else "deep water ahead and no boat", queue_since
         steps = craft_steps({"do": "craft", "recipe": "raft", "material": wood}, me)
         summary, queue_since = run(steps, queue_since)
         if "craft ok" not in summary:

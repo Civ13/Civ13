@@ -96,6 +96,7 @@ ACTIONS = {
         "item": ITEM,
         "amount": {"type": "integer", "minimum": 1},
         "dir": {"type": "string", "enum": ["north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest"]},
+        "break_off": {"type": "boolean", "description": "move: step away from timed work that is still going on (self.busy), which ends it; without this a move waits for the work"},
         "text": {"type": "string"},
         "target": TARGET,
         "x": {"type": "integer", "minimum": 1, "description": "walk_to: map x of the destination on your level (instead of target)"},

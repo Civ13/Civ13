@@ -517,8 +517,9 @@ class SecurityContractTests(unittest.TestCase):
         self.assertIn("C.can_drive(A)", run)
         self.assertIn("dispatch_handover(CALLBACK(src, PROC_REF(perform_step), A, C, step, TRUE))", run)
         direct = re.search(r"/datum/agent_control/proc/act_character_act\(.*?(?=\n/)", chars, re.S).group(0)
-        self.assertIn("C.wait_for(action)", direct)
-        self.assertIn("body.may_do_after", wait_for)  # timed work is not cancelled by the next step
+        self.assertIn("C.wait_for(action, ", direct)
+        # Timed work is not cancelled by the next step, unless a direct move is meant to break it off.
+        self.assertIn('if (!body.may_do_after && !(break_off && action == "move"))', wait_for)
         self.assertNotIn("next_click = 0", chars)  # clicks keep the mob's own cooldown
         queue = re.search(r"/datum/agent_control/proc/act_character_queue\(.*?(?=\n/)", chars, re.S).group(0)
         self.assertIn("AGENT_CHARACTER_QUEUE_MAX", queue)
@@ -2770,7 +2771,9 @@ class BoatTravelTests(unittest.TestCase):
         return Client(), sent
 
     def test_builds_a_raft_crosses_and_moors_it(self):
-        me = {"x": 17, "y": 20, "z": 2, "items": [{"name": "wood logs", "amount": 12}], "left_hand": None, "right_hand": None, "active_hand": "left"}
+        cord = {"name": "sinew binding cord", "type": "/obj/item/stack/material/rope", "amount": 1}
+        me = {"x": 17, "y": 20, "z": 2, "items": [{"name": "wood logs", "amount": 12}, cord, dict(cord, name="Rope")],
+              "left_hand": None, "right_hand": None, "active_hand": "left"}
         aboard = {"ref": "[0xraft]", "name": "raft", "role": "driver", "x": 22, "y": 20, "z": 2}
         routes = [
             {"reachable": True, "needs_boat": True, "legs": [self.WALK, self.BOAT, self.ASHORE], "launch": [17, 20], "boats": []},
@@ -2797,14 +2800,19 @@ class BoatTravelTests(unittest.TestCase):
         self.assertEqual(boats.moored(detail), ("raft", 22, 20, 2))
         self.assertEqual(sum(1 for action, _ in sent if action == "character_route"), 5)
 
-    def test_without_logs_says_what_a_raft_needs(self):
-        me = {"x": 17, "y": 20, "z": 2, "items": [{"name": "wood logs", "amount": 3}]}
-        routes = [{"reachable": True, "needs_boat": True, "legs": [self.BOAT, self.ASHORE], "launch": [17, 20], "boats": []}]
-        client, _ = self._client(routes, me)
-        ok, detail, _ = boats.travel(client, "[0xada]", {"x": 24, "y": 20}, 0, {"run": lambda steps, since: ("", since), "craft_steps": autopilot._expand_craft})
-        self.assertFalse(ok)
-        self.assertIn("10 wood logs", detail)
-        self.assertIn("have 3", detail)
+    def test_without_logs_or_rope_says_what_a_raft_needs(self):
+        needs = json.loads((ROOT / "config/craft_needs.json").read_text(encoding="utf-8"))["/obj/structure/vehicle/raft"]
+        self.assertEqual(needs["inputs"], {boats.ROPE: boats.RAFT_ROPE})
+        for logs, have in ((3, "have 3 and 0"), (12, "have 12 and 0")):
+            with self.subTest(logs=logs):
+                me = {"x": 17, "y": 20, "z": 2, "items": [{"name": "wood logs", "amount": logs}]}
+                routes = [{"reachable": True, "needs_boat": True, "legs": [self.BOAT, self.ASHORE], "launch": [17, 20], "boats": []}]
+                client, _ = self._client(routes, me)
+                ok, detail, _ = boats.travel(client, "[0xada]", {"x": 24, "y": 20}, 0,
+                                             {"run": lambda steps, since: ("", since), "craft_steps": autopilot._expand_craft})
+                self.assertFalse(ok)
+                self.assertIn("10 wood logs and 2 rope", detail)
+                self.assertIn(have, detail)
 
     def test_takes_a_moored_boat_and_refuels_a_stalled_one(self):
         me = {"x": 17, "y": 20, "z": 2, "items": [{"name": "jerrycan", "liquids": {"gasoline": 40}}]}

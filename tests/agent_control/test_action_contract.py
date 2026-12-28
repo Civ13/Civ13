@@ -218,6 +218,29 @@ class ReceiptTests(unittest.TestCase):
         with self.assertRaises(ContractError):
             autopilot.wait_for_queue(Refused(), "[0x1]", 0)
 
+    def test_long_work_is_broken_off_once_when_she_is_hurt(self):
+        class Working:
+            """A long job of a character who loses 6 health at each look."""
+            def __init__(self):
+                self.health, self.moves = 100, []
+
+            def request(self, action, args=None):
+                if action == "character_act":
+                    self.moves.append(args)
+                    return {"ok": True}
+                self.health -= 6
+                busy = not self.moves or self.health > 70
+                return {"ok": True, "result": {"self": {"busy": busy, "health": self.health}, "queue": {"pending": [], "running": busy},
+                                               "surroundings": {"north": {"blocked": 1}, "west": {"blocked": 0}}}}
+
+        world = Working()
+        self.assertEqual(autopilot.wait_for_queue(world, "[0x1]", 0, limit=270, poll=0), [])
+        self.assertEqual(world.moves, [{"character": "[0x1]", "do": "move", "dir": "west", "break_off": True}])
+        world = Working()
+        with patch.object(autopilot.time, "monotonic", side_effect=[0, 1, 2, 3, 31]), self.assertRaises(ContractError):
+            autopilot.wait_for_queue(world, "[0x1]", 0, poll=0)  # short work runs to its end
+        self.assertEqual(world.moves, [])
+
     def test_hard_failed_chunk_does_not_execute_later_high_level_step(self):
         class Failed:
             def request(self, action, args=None):

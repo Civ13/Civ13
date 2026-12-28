@@ -452,7 +452,10 @@ the bug report queue."}'`.
 A direct `character_act` that is still cooling down fails with `cooldown` and
 the ticks to wait. Cooldowns are the character's movement delay, the mob's own
 click cooldowns (`next_move`, `next_click`) and one second between `say`,
-`emote`, `ooc` or `bug_report`.
+`emote`, `ooc` or `bug_report`. While timed work goes on (`self.busy`) every
+action that would end it fails the same way. A direct `move` with `break_off`
+ends it on purpose, as walking off does for a player. The autopilot does that
+when something hurts the character during long work, such as sifting for stone.
 
 `character_queue` takes a plan of up to 32 `actions` (64 pending per
 character), each shaped like `character_act` arguments, plus
@@ -606,8 +609,8 @@ be checked. It models the game's rules, not the Dream Seeker menu itself.
 ### Boats
 
 Characters use the same boats players do (`code/modules/agent_control/agent_boats.dm`):
-a raft (10 wood logs, crafted where the character stands, research-gated like
-any recipe), and outrigger, sail and motor boats.
+a raft (10 wood logs and 2 rope, crafted where the character stands,
+research-gated like any recipe), and outrigger, sail and motor boats.
 
 - `board` (`target`: a raft or boat within one tile) climbs on, as dragging
   yourself onto it does. The first one aboard drives; a boat with a rudder

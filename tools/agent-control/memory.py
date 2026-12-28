@@ -112,8 +112,9 @@ class CharacterMemory:
         self.data = {"version": VERSION, "character": name, "home": None, "places": {}, "people": {},
                      "events": [], "facts": [], "steps": 0, "structures": [], "made": {},
                      "project": None, "progression": {}, "sites": {}, "belongings": {}, "region": "",
-                     # Her place in learning and making (progress.py): the bench and what was tried, goods, buildings.
-                     "study": {}, "goods": {}, "buildings": {}}
+                     # Her place in getting on: the bench and its chapter (study.py), the job in hand (goods.py, progress.py),
+                     # and what the prosperity score knows of her home and things (prosperity.py).
+                     "study": {}, "work": {}, "prosperity": {}}
         self.current_sites = set()
         self.dirty = False
 

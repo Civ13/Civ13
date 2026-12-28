@@ -33,6 +33,42 @@ def _lower(name):
     return str(name or "").lower()
 
 
+def position(me):
+    """Where she stands: (x, y, z)."""
+    return me.get("x"), me.get("y"), me.get("z")
+
+
+def place(here, row):
+    """Where a listed thing is."""
+    return here[0] + row["dx"], here[1] + row["dy"], here[2]
+
+
+def away(here, there):
+    """Tiles between two places. Another level, or a place not known, is out of reach."""
+    if None in tuple(here) or None in tuple(there) or here[2] != there[2]:
+        return 999
+    return max(abs(here[0] - there[0]), abs(here[1] - there[1]))
+
+
+def base(sit):
+    """Where she lives: before the door of her house, or at the camp she made home. None before she has one."""
+    if home := (sit.box.get("prosperity") or {}).get("home"):
+        return tuple(home)
+    camp = sit.box.get("home") or {}
+    return (camp["x"], camp["y"], camp.get("z")) if "x" in camp and "y" in camp else None
+
+
+def towards(here, there, short=2):
+    """The walk to a place, stopping a little short of it: a fire is no place to stand."""
+    side = lambda axis: there[axis] + _sign(here[axis] - there[axis]) * min(short, abs(here[axis] - there[axis]))  # noqa: E731
+    return [{"do": "travel", "x": side(0), "y": side(1)}]
+
+
+def go_home(sit):
+    """The way home."""
+    return towards(position(sit.me), base(sit))
+
+
 def item_type(row, path):
     kind = str(row.get("type", "")) if isinstance(row, dict) else ""
     return kind == path or kind.startswith(path + "/")
@@ -146,7 +182,7 @@ def flint(sit):
     return [{"do": "find_flint", "target": rock["ref"]}]
 
 
-def _has_spear(sit):
+def has_spear(sit):
     return sit.carrying(lambda n: "sharpened stick" in n or "spear" in n)
 
 
@@ -180,9 +216,9 @@ def stick(sit):
     return explore(sit)
 
 
-def spear(sit):
-    """A sharpened stick: sharpened flint, a stick, then sharpen the stick."""
-    if _has_spear(sit) or sit.carrying(lambda n: ("axe" in n and "pickaxe" not in n) or "hatchet" in n):
+def spear(sit, another=False):
+    """A sharpened stick: sharpened flint, a stick, then sharpen the stick. Any spear or axe does, unless she wants another stick."""
+    if sit.carrying(lambda n: "sharpened stick" in n) or not another and (has_spear(sit) or has_axe(sit)):
         return DONE
     need = flint(sit)
     if need != DONE:
@@ -193,12 +229,12 @@ def spear(sit):
     return [{"do": "sharpen_stick", "target": 0}]
 
 
-def axe(sit):
+def axe(sit, another=False):
     """A flint axe: a spear, sharpened flint, then twine (two grass cuttings twisted) or sinew to bind them."""
     kit = sit.kit
-    if sit.carrying(lambda n: ("axe" in n and "pickaxe" not in n) or "hatchet" in n):
+    if has_axe(sit) and not another:
         return DONE
-    need = spear(sit)
+    need = spear(sit, another=True)
     if need != DONE:
         return need
     need = flint(sit)  # the spear's sharpening may have used the flint up
@@ -214,7 +250,7 @@ def axe(sit):
     return explore(sit)
 
 
-def _has_axe(sit):
+def has_axe(sit):
     return sit.carrying(lambda n: ("axe" in n and "pickaxe" not in n) or "hatchet" in n)
 
 
@@ -262,8 +298,12 @@ def gather(sit, problem):
     return None
 
 
+def is_fire(sit, row):
+    return not row.get("item") and any(word in _lower(row.get("name")) for word in sit.kit.fire_words)
+
+
 def _fire(sit):
-    return sit.nearest(lambda row: not row.get("item") and any(word in _lower(row.get("name")) for word in sit.kit.fire_words))
+    return sit.nearest(lambda row: is_fire(sit, row))
 
 
 def campfire(sit):
@@ -331,10 +371,65 @@ def water(sit):
     return [{"do": "boil_water"}] if need == DONE else need
 
 
-def _prey(sit):
+def _prey(sit, wanted=lambda row: True):
     kit = sit.kit
     return sit.nearest(lambda row: row.get("mob") and row.get("stat") in (None, 0) and _distance(row) <= PREY_RANGE
-                       and str(row.get("type", "")).startswith("/mob/living/simple_animal") and not kit.is_predator(row))
+                       and str(row.get("type", "")).startswith("/mob/living/simple_animal") and not kit.is_predator(row) and wanted(row))
+
+
+READY_WORDS = ("roasted", "cooked", "berr", "fruit", "bread", "apple", "wild garlic")
+
+
+def is_ready(name):
+    """Food that needs no cooking, or has had it."""
+    return any(word in _lower(name) for word in READY_WORDS)
+
+
+def cook(sit, laid=False):
+    """Raw food onto the fire in view, the fire lit once food lies on it (laid), and the cooked food off it. None without either."""
+    kit = sit.kit
+    cooked = sit.nearest(lambda row: row.get("item") and kit.is_food(row.get("name")) and is_ready(row.get("name")) and _distance(row) <= 3)
+    if cooked:
+        return [{"do": "pick_up", "target": cooked["ref"]}]
+    fire = _fire(sit)
+    if not fire:
+        return None
+    lit, fuel = fire.get("lit"), fire.get("fuel")
+    if sit.carrying(lambda n: kit.is_food(n) and not is_ready(n)):
+        if not lit and isinstance(fuel, (int, float)) and fuel < 1 and sit.carrying(kit.is_fuel):
+            return [{"do": "fuel_fire", "target": fire["ref"]}]
+        return [{"do": "cook", "target": fire["ref"]}]
+    return [{"do": "light_fire", "target": fire["ref"]}] if laid and prerequisites.flag(lit) is False else None
+
+
+KNOWN_WATER = 150  # tiles: farther than this she looks for new water instead
+SEA_WORDS = ("sea", "ocean", "salt")
+
+
+def known_water(sit):
+    """The nearest remembered water she cannot see from here, clean before unclean, as (place, direction), or None."""
+    x, y, z = position(sit.me)
+    if type(x) is not int or type(y) is not int:
+        return None
+    places = sit.box.get("places") or {}
+    for kind in ("clean water", "unclean water"):
+        known = []
+        for spot in places.get(kind) or []:
+            dx, dy = spot["x"] - x, spot["y"] - y
+            far = max(abs(dx), abs(dy))
+            if spot.get("z") == z and 4 < far <= KNOWN_WATER and (spot["x"], spot["y"], z) not in sit.unreached \
+                    and not any(word in str(spot.get("name", "")).lower() for word in SEA_WORDS):
+                known.append((far, dx, dy, (spot["x"], spot["y"], z)))
+        if known:
+            _, dx, dy, spot = min(known)
+            return spot, ("east" if dx > 0 else "west") if abs(dx) > abs(dy) else ("north" if dy > 0 else "south")
+    return None
+
+
+def to_water(sit):
+    """The way back to water she remembers, or None."""
+    known = known_water(sit)
+    return [{"do": "explore", "dir": known[1]}] if known else None
 
 
 TRAP_TARGET = 2  # traps of hers in view before the traps script counts its work as done
@@ -407,7 +502,7 @@ def hunt(sit):
     if plant:
         return [{"do": "forage", "target": plant["ref"]}]
     prey = _prey(sit)
-    if prey and _has_spear(sit):
+    if prey and (has_spear(sit) or has_axe(sit)):
         return [{"do": "attack", "target": prey["ref"]}]
     searched = search_ground(sit)
     if searched:
@@ -416,6 +511,23 @@ def hunt(sit):
     if need != DONE:
         return need
     return explore(sit)
+
+
+# Animals large enough to give sinew.
+BIG_GAME = tuple("/mob/living/simple_animal/" + kind for kind in ("deer", "goat", "sheep", "pig_", "boar_", "cattle", "bison", "horse", "camel"))
+
+
+def big_game(sit):
+    """A large animal for its sinew: butcher a dead one in view, or arm herself and go after a living one."""
+    large = lambda row: str(row.get("type", "")).startswith(BIG_GAME)  # noqa: E731
+    carcass = sit.nearest(lambda row: sit.kit.skill_targets["butcher"][0](row) and large(row))
+    need = (flint(sit) if not _has_blade(sit) else DONE) if carcass else spear(sit)
+    if need != DONE:
+        return need
+    if carcass:
+        return [{"do": "butcher", "target": carcass["ref"]}]
+    prey = _prey(sit, large)
+    return [{"do": "attack", "target": prey["ref"]}] if prey else explore(sit)
 
 
 def search_ground(sit):
@@ -478,11 +590,11 @@ def from_text(text):
 
 def ladder(sit):
     """The early survival ladder as a script name, or "" once a camp has its tools and fire (then the director leads)."""
-    if not _has_blade(sit) and not _has_axe(sit):
+    if not _has_blade(sit) and not has_axe(sit):
         return "flint"
-    if not _has_axe(sit) and not _has_spear(sit):
+    if not has_axe(sit) and not has_spear(sit):
         return "spear"
-    if not _has_axe(sit):
+    if not has_axe(sit):
         return "axe"
     if not _fire(sit):
         return "campfire"

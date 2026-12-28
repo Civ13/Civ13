@@ -37,6 +37,7 @@ import fetch  # noqa: E402
 import lifecycle  # noqa: E402
 import senses  # noqa: E402
 import needs  # noqa: E402
+import prosperity  # noqa: E402
 import routines  # noqa: E402
 import scripts as scripted_tasks  # noqa: E402
 import prerequisites  # noqa: E402
@@ -147,7 +148,9 @@ traps: crafts snares (2 rope) or deadfalls (2 stone), sets them nearby and tends
 making what it needs first. {"skill": "<skill>", "times": 1-40, "word": "<a word in the target's name>"} repeats a skill on
 the nearest fitting target (chop trees, mine rock, cut grass); {"do": "build_next"|"leather_next"|"boil_water"|"explore",
 "times": n} repeats that; "none" stops all work until you give more. Without a routine she follows the survival ladder
-(flint, spear, axe, campfire) and any blueprint or leather project by herself. Give a routine for repetitive work.
+(flint, spear, axe, campfire) and any blueprint or leather project by herself, then does what her life lacks most: PROSPERITY
+scores that, names the job, and says what a new era for the whole land waits for (tell people who ask). Leave her to it
+unless something matters more. Give a routine for repetitive work.
 "priorities": {"<need>": 0 to 3} makes a need matter more or less (hunger, thirst, warmth, health, relief, energy, hygiene,
 social; 1 is normal). Needs no routine can meet (washing, company, cooling down) are yours to plan.
 MEMORY in the observation is what you remember from before: your home, places you found, and the people you know.
@@ -205,8 +208,9 @@ hatchet for bark, soak the bark in the mug for tannin, tan the dry hide, then cr
 backpack (6 leather). Hides and bark are worked on the ground next to you.
 Travel: {"do": "travel", "x": X, "y": Y} (or "dir": north|south|east|west with "tiles": 1-150, or "to": "home"|"boat"|
 "ore"|"clean water"|... a place you remember) walks there by a planned route. When deep water is in the way it crosses by
-boat by itself: it boards a free boat near the shore, or builds a raft there from 10 wood logs you carry, paddles across,
-and leaves the boat moored on the far shore (you remember where). Carry 10 wood logs when you go exploring past rivers.
+boat by itself: it boards a free boat near the shore, or builds a raft there from 10 wood logs and 2 rope you carry, paddles
+across, and leaves the boat moored on the far shore (you remember where). Carry both when you go exploring past rivers; rope is
+sinew you hold and use.
 Boats: {"do": "board", "target": number} gets on a raft or boat next to you; while you drive one, "move" steers it a tile
 over water; {"do": "disembark"} gets off at a shore. A motor boat needs fuel (hold fuel and click the boat) and its
 engine started (use the rudder in your hand once). The BOAT line says what a boat needs.
@@ -1434,14 +1438,17 @@ def parse_decision(text, refs):
             args["material"] = material[:64]
     elif action == "drop" and str(data.get("material", "")).strip():
         args["material"] = str(data["material"]).strip()[:64]  # that thing, whichever hand holds it
-    elif action == "equip" and str(data.get("slot", "")).strip().lower() in EQUIP_SLOTS:
-        args["slot"] = str(data["slot"]).strip().lower()
+    elif action == "equip":
+        if str(data.get("slot", "")).strip().lower() in EQUIP_SLOTS:
+            args["slot"] = str(data["slot"]).strip().lower()
+        if str(data.get("material", "")).strip():
+            args["material"] = str(data["material"]).strip()[:64]
     elif action == "intent":
         intent = str(data.get("intent", "")).lower()
         if intent not in INTENTS:
             return None
         args["intent"] = intent
-    if action in ("use", "click") and str(data.get("choose", "")).strip():
+    if action in ("use", "click", "craft", "build") and str(data.get("choose", "")).strip():
         args["choose"] = str(data["choose"]).strip()[:64]  # the answer to a menu this step opens
     return args
 
@@ -2126,7 +2133,7 @@ def expand_plan(plan, self_state, rows=None):
                 return steps, error
             steps.extend(expanded)
         elif step.get("do") == "build":
-            held = _expand_craft({"do": "craft", "recipe": step["recipe"], "material": step.get("material", "")}, self_state)
+            held = _expand_craft({key: step[key] for key in ("recipe", "material", "choose") if step.get(key)} | {"do": "craft"}, self_state)
             steps.extend(held[:-1] + [{"do": "face", "dir": step["dir"]}, held[-1]])
         elif step.get("do") == "roof":
             held = _expand_craft({"do": "use", "material": step.get("material") or "roof"}, self_state)
@@ -2158,9 +2165,15 @@ def _axe_on_rock(step, earlier, self_state, rows):
     return "rock" in str(row.get("type", "")).lower() or "rock" in str(row.get("name", "")).lower()
 
 
+HURT_AT_WORK = 10  # health lost during long work before she steps away from it
+
+
 def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5):
-    """Poll until the queue drains and timed work ends (or limit seconds pass); return its new results."""
+    """Poll until the queue drains and timed work ends (or limit seconds pass); return its new results.
+
+    Long work is broken off by a step to the side, as a player does, when something hurts her meanwhile."""
     deadline = time.monotonic() + limit
+    began = None  # her health when the work started; "" once she has stepped away
     while True:
         reply = client.request("character_observe", {"character": character, "radius": 1, "queue_since": queue_since})
         if not reply.get("ok"):
@@ -2171,6 +2184,13 @@ def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5):
         busy = reply["result"].get("self", {}).get("busy")
         if not queue.get("pending") and not queue.get("running") and not busy:
             return queue.get("results", [])
+        health = reply["result"].get("self", {}).get("health")
+        if limit > 30 and busy and began != "" and prerequisites.number(health):
+            began = health if began is None else began
+            away = open_direction(reply["result"]) if began - health >= HURT_AT_WORK else None
+            if away:
+                client.request("character_act", {"character": character, "do": "move", "dir": away, "break_off": True})
+                began = ""
         if time.monotonic() > deadline:
             raise ContractError("queued action timed out; outcome is uncertain")
         time.sleep(poll)
@@ -2543,6 +2563,9 @@ def execute(client, character, steps, queue_since):
         if len(actions) == 1 and (action := actions[0]).get("do") == "screen" and action.get("act") == "study" and action.get("value") == "basic_tools":
             # The ordinary first chapter takes about a minute before reading modifiers.
             results = wait_for_queue(client, character, queue_since, limit=180.0, poll=1.5)
+        elif any(action.get("do") == "verb" and action.get("name") == scripted_tasks.SIFT_STONE["name"] for action in actions):
+            # Sifting for one stone takes three minutes by hand.
+            results = wait_for_queue(client, character, queue_since, limit=270.0, poll=2.0)
         elif any(action.get("do") == "verb" and str(action.get("name", "")).lower() == "forage for" for action in actions):
             # A ground search takes 20 to 45 seconds before a slow server stretches it.
             results = wait_for_queue(client, character, queue_since, limit=120.0, poll=1.0)
@@ -3622,6 +3645,9 @@ def _play(client, args, character, token, model_pool, voice=None):
             choice, director_why = scheduler.schedule(situation, talk, alarm, bool(unanswered),
                                                       reviewed=interrupted_review is not None and not interrupted_review.done())
         else:
+            prosperity.look(situation)
+            if voice is not None:
+                voice.beat(doing=prosperity.saying(situation))
             director_why = scheduler.director_reason(situation, talk, alarm, bool(unanswered))
             choice = None if director_why else scheduler.choose(situation)
         if choice is None and not director_why:
@@ -3766,6 +3792,12 @@ def _play(client, args, character, token, model_pool, voice=None):
             plan = own_words(unbidden(plan, observation, speakers), [text for _, text in speech_lines(heard_speech, self_state.get("name"))])
         if choice is None:
             plan = wiser(plan, observation, ignored)
+            plan, too_soon = prosperity.hold_back(situation, plan)
+            if too_soon:
+                print(f"step {step}: {too_soon}")
+                feedback = f"\n{too_soon}"
+                previous_self = self_state
+                continue
         before = json.dumps(box.get("project"), sort_keys=True)
         plan, built_note = blueprint_plan(plan, observation, box, ledger)
         if memory is not None and json.dumps(box.get("project"), sort_keys=True) != before:
@@ -4271,7 +4303,7 @@ def project_line(box, observation, ledger=()):
 
 
 # How many of a recipe a camp can use in a while; past that, more of it is an old habit, not progress.
-HABIT_CAPS = (("wall", 12), ("roof", 12), ("floor", 9), ("support", 6), ("plank", 6), ("arrow", 20), ("fence", 16), ("palisade", 16))
+HABIT_CAPS = (("wall", 12), ("roof", 12), ("floor", 9), ("matting", 9), ("support", 6), ("plank", 6), ("arrow", 20), ("fence", 16), ("palisade", 16))
 HABIT_WINDOW = 25  # steps
 HABIT_DEFAULT = 3
 

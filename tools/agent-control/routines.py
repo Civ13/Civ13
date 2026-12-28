@@ -15,9 +15,11 @@ import copy
 import json
 
 import blueprints
+import goods
 import needs
 import prerequisites
 import progress
+import prosperity
 import scripts
 from memory import campfire, fire_seconds
 
@@ -31,7 +33,6 @@ LOG_KEEP = 8
 WORK_DOS = ("build_next", "leather_next", "explore", "boil_water", "journey")
 SELF_SKILLS = ("twist_twine", "eat", "treat", "dig_down")
 DIRS = ("north", "south", "east", "west")
-READY_WORDS = ("roasted", "cooked", "berr", "fruit", "bread", "apple", "wild garlic")
 MILESTONES = ("flint", "campfire", "basic_toolmaking", "pickaxe")
 SURVIVAL_NEEDS = ("safety", "health", "thirst", "hunger", "warmth", "energy")
 HUNGRY = 50  # level below which a need is seen to without asking: she looks for food and makes the fire to cook it
@@ -166,33 +167,9 @@ def plan_relieve(sit):
     return None
 
 
-KNOWN_WATER = 150  # tiles: farther than this she looks for new water instead
-SEA_WORDS = ("sea", "ocean", "salt")
-
-
-def known_water(sit):
-    """The nearest remembered water she cannot see from here, clean before unclean, as (place, direction), or None."""
-    x, y, z = (sit.me.get(axis) for axis in ("x", "y", "z"))
-    if type(x) is not int or type(y) is not int:
-        return None
-    places = sit.box.get("places") or {}
-    for kind in ("clean water", "unclean water"):
-        known = []
-        for place in places.get(kind) or []:
-            dx, dy = place["x"] - x, place["y"] - y
-            far = max(abs(dx), abs(dy))
-            if place.get("z") == z and 4 < far <= KNOWN_WATER and (place["x"], place["y"], z) not in sit.unreached \
-                    and not any(word in str(place.get("name", "")).lower() for word in SEA_WORDS):
-                known.append((far, dx, dy, (place["x"], place["y"], z)))
-        if known:
-            _, dx, dy, place = min(known)
-            return place, ("east" if dx > 0 else "west") if abs(dx) > abs(dy) else ("north" if dy > 0 else "south")
-    return None
-
-
 def plan_drink(sit):
     step = sit.kit.thirst_plan(sit.observation, sit.explore_dir, sit.ignored, threshold=float("inf"))
-    if step and step.get("do") == "explore" and (known := known_water(sit)):
+    if step and step.get("do") == "explore" and (known := scripts.known_water(sit)):
         sit.water_place, direction = known
         return [{"do": "explore", "dir": direction}]  # back to water she has seen, not on into the unknown
     if step and step.get("do") == "boil_water":
@@ -201,45 +178,22 @@ def plan_drink(sit):
     return [step] if step else None
 
 
-def _ready(name):
-    name = str(name).lower()
-    return any(word in name for word in READY_WORDS)
-
-
 def plan_eat(sit):
     kit = sit.kit
-    if sit.carrying(lambda n: kit.is_food(n) and _ready(n)):
+    if sit.carrying(lambda n: kit.is_food(n) and scripts.is_ready(n)):
         return [{"skill": "eat", "target": 0}]
     if sit.levels.get("hunger", 100) < needs.CRITICAL["hunger"] and sit.carrying(kit.is_food):
         return [{"skill": "eat", "target": 0}]  # starving: raw food beats none
     return None
 
 
-def _is_fire(sit, row):
-    return not row.get("item") and any(word in str(row.get("name", "")).lower() for word in sit.kit.fire_words)
-
-
 def plan_cook(sit):
     kit = sit.kit
-    cooked = sit.nearest(lambda row: row.get("item") and kit.is_food(row.get("name")) and _ready(row.get("name")) and _distance(row) <= 3)
-    if cooked:
-        return [{"skill": "pick_up", "target": cooked["ref"]}]
-    fire = sit.nearest(lambda row: _is_fire(sit, row))
-    raw = sit.carrying(lambda n: kit.is_food(n) and not _ready(n))
-    if not fire:
-        if not raw or sit.levels.get("hunger", 100) >= HUNGRY:
-            return None
+    raw = sit.carrying(lambda n: kit.is_food(n) and not scripts.is_ready(n))
+    if raw and sit.levels.get("hunger", 100) < HUNGRY and not sit.nearest(lambda row: scripts.is_fire(sit, row)):
         step = scripts.campfire(sit)  # food to cook and nothing to cook it on: that is what the hunt was for
         return None if step == scripts.DONE else step
-    lit = fire.get("lit")
-    fuel = fire.get("fuel")
-    if raw and not lit and isinstance(fuel, (int, float)) and fuel < 1 and sit.carrying(kit.is_fuel):
-        return [{"skill": "fuel_fire", "target": fire["ref"]}]
-    if raw:
-        return [{"skill": "cook", "target": fire["ref"]}]
-    if lit is False and sit.last == "cook":
-        return [{"skill": "light_fire", "target": fire["ref"]}]  # the food she just put in cooks once it burns
-    return None
+    return scripts.cook(sit, laid=sit.last == "cook")  # the food she just put in cooks once the fire burns
 
 
 def plan_warm(sit):
@@ -347,7 +301,7 @@ def need_evidence(sit, name, need):
     if name in ("warm up", "eat", "cook", "hunt", "drink", "tend traps"):
         items = sorted(json.dumps(item, sort_keys=True) for item in sit.me.get("items") or [])
         local = {row["ref"]: (row.get("lit"), row.get("trap"), row.get("fish")) for row in sit.rows()
-                 if row.get("ref") and (row.get("mine") or _is_fire(sit, row))}
+                 if row.get("ref") and (row.get("mine") or scripts.is_fire(sit, row))}
         return level, (items, local)
     return level, ()
 
@@ -449,7 +403,6 @@ def parse_order(raw):
     return order
 
 
-HOME_RANGE = 60  # tiles from her fire within which she does not build another just to have one
 FAR_PROJECT = 40  # tiles: a building plan farther than this is from another life or land
 
 
@@ -597,12 +550,9 @@ class Routines:
     # Choosing ---------------------------------------------------------------------------------------------
 
     def _home_fire(self, sit):
-        """True while a campfire of hers stands within a walk, though not in sight: one camp is enough."""
-        home = sit.box.get("home") or {}
-        try:
-            return home.get("z") == sit.me.get("z") and max(abs(home["x"] - sit.me["x"]), abs(home["y"] - sit.me["y"])) <= HOME_RANGE
-        except (KeyError, TypeError):
-            return False
+        """True while she has a home within a walk, though not in sight: one camp is enough."""
+        home = scripts.base(sit)
+        return home is not None and scripts.away(scripts.position(sit.me), home) <= prosperity.HOME_RANGE
 
     def _work(self, sit):
         """The standing order's next step (or the active project's), as (name, plan) or (name, None)."""
@@ -618,7 +568,7 @@ class Routines:
             elif rung and not (rung == "campfire" and self._home_fire(sit)):
                 order = {"script": rung}
             else:
-                # Tools and a fire: what she has learned is put to use, and the next chapter written.
+                # Tools and a fire: from here on her prosperity picks the work (prosperity.py).
                 plan = progress.step(sit)
                 if not plan:
                     return "", None
@@ -645,7 +595,7 @@ class Routines:
             except (KeyError, TypeError, ValueError):
                 steps, piece, problem = [], None, ""  # a project the planner cannot read: build_next reports it
             if not steps and piece is not None and problem.startswith("gather"):
-                fetch = progress.planks(sit, blueprints.COST["bed"]) if "finished plank" in problem else scripts.gather(sit, problem)
+                fetch = goods.material(sit, goods.PLANK, blueprints.COST["bed"]) if "finished plank" in problem else scripts.gather(sit, problem)
                 if fetch and fetch != scripts.DONE:
                     return name, fetch
             return name, [{"do": "build_next"}]
@@ -902,6 +852,8 @@ class Routines:
             lines.append(f"MILESTONE: {active or 'none'} | options: {', '.join(options) or 'none'}")
         else:
             lines.append("ROUTINE: " + describe_order(self.order))
+            if living := prosperity.line(sit):
+                lines.append(living)
         if self.log:
             label = "RECENT ROUTINES: " if self.balanced else "ON ROUTINES SINCE YOU LAST DECIDED: "
             lines.append(label + " | ".join(self.log))
