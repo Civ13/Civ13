@@ -133,6 +133,8 @@ few houses, boarded them up and died there with what they had gathered.
   the life of the world, for 75 seconds, and is heard 55 tiles away. A claimed safehouse has none.
 - **Boards** (`code/game/objects/structures/boards.dm`) work on every map. The dead have to break them first.
 - **Glass** stays in a broken window's frame and cuts whoever climbs through, until a tool knocks it out.
+  A shard falls on the floor beside the window (`drop_shard()`). In the 2.5D view whoever is in the frame is drawn up in the opening
+  (`code/modules/free_view/sills.dm`).
   The dead see through a whole pane, and the panes of a shut door, and break them (`in_the_way()`).
 - **Out of an upstairs window** (`code/modules/multiz/window_drop.dm`), on every map: who stands in a frame without glass and
   moves outwards is told how far down it is, and drops when they move there again. It hurts the legs, more with each storey.

@@ -1015,6 +1015,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	// Broken glass.
 	pane = locate() in side
 	pane.shatter()
+	check(!(locate(/obj/item/weapon/material/shard) in side) && (locate(/obj/item/weapon/material/shard) in range(1, side)), "the glass falls beside the wall and not into it")
 	var/obj/structure/window_frame/frame = locate() in side
 	check(frame?.jagged, "a broken window leaves glass in its frame")
 	H.rejuvenate()
@@ -4182,6 +4183,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	var/turf/start = locate(open.x - 12, open.y + 3, open.z)
 	O.copter.forceMove(start)
 	O.copter.hold_over(start)
+	O.copter.hold_heading = 90 // the way it is going to fly
 	sleep(20)
 	picture_meanwhile(name)
 	while (!fexists("got_[name]")) // the camera is on, so the flight in is filmed from its start
@@ -4765,6 +4767,12 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(storey_of(H) == 1 && H.loc == inside, "and somebody who tries stays in the room")
 	seen_upstairs(H, pane, inside, get_dir(inside, opening))
 	pane.shatter()
+	var/obj/item/weapon/material/shard/glass = null
+	for (var/obj/item/weapon/material/shard/G in range(1, opening))
+		if (storey_of(G) == 1)
+			glass = G
+	var/obj/structure/loft/under = glass ? loft_at(glass.loc, 1) : null
+	check(glass && glass.loc != opening && under && !under.blocks, "its glass falls on the floor upstairs")
 	var/up = 0
 	for (var/obj/structure/window_frame/F in opening) // any storey
 		if (F.storey_fitting == 1)
@@ -5265,6 +5273,113 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		picture("low_broken[storey]2", 8)
 		turn_view(H, bearings[1])
 		picture("low_broken[storey]1")
+
+/// For a real client to film: the dead that climb in and out through a broken window, seen from the street and from the room.
+/datum/outbreak_probe/proc/look_sills()
+	var/client/player = viewer()
+	if (!player)
+		return
+	daylight(1)
+	outbreak().dead.still = TRUE
+	var/list/found = find_high(streamed_ground.source:middle_towns(1)[1], "house")
+	go_to_stairs(found)
+	var/list/at = window_of(found, 0, SOUTH)
+	var/obj/structure/window/pane = at[1]
+	var/turf/sill = get_turf(pane)
+	var/turf/room = at[2]
+	var/way = get_dir(room, sill)
+	var/turf/street = get_step(sill, way)
+	clear_around(get_step(street, way), 1)
+	for (var/obj/structure/curtain/C in sill) // any storey
+		qdel(C)
+	var/mob/living/human/H = survivor("probelook", street)
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	settle(1500)
+	pane.shatter()
+	H.client.tilt_view(TRUE)
+	for (var/view in list("in", "out"))
+		var/turf/stands = view == "out" ? locate(street.x + 2, street.y - 2, 1) : get_step(room, turn(way, 180))
+		H.forceMove(stands)
+		turn_view(H, view == "out" ? 45 : 315)
+		sleep(20)
+		picture_meanwhile("film_sill[view]")
+		while (!fexists("got_film_sill[view]"))
+			sleep(1)
+		for (var/inward in list(TRUE, FALSE))
+			var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(inward ? street : room, inward ? turn(way, 180) : way)
+			Z.next_act = world.time + 6000
+			sleep(8)
+			Z.tread(Z.dir)
+			sleep(16)
+			Z.tread(Z.dir)
+			sleep(18)
+			qdel(Z)
+			sleep(4)
+		sleep(10)
+	picture("after_film_sill")
+
+/// For a real client to film: somebody who drags a cupboard about on the ground and upstairs, from two sides.
+/datum/outbreak_probe/proc/look_drag()
+	var/client/player = viewer()
+	if (!player)
+		return
+	daylight(1)
+	outbreak().dead.still = TRUE
+	var/turf/open = open_ground()
+	clear_around(open, 8)
+	streamed_ground.extra_visitors = list(open)
+	var/mob/living/human/H = survivor("probelook", locate(open.x, open.y - 3, open.z))
+	H.key = player.key
+	sleep(30)
+	H.forceMove(locate(open.x, open.y - 3, open.z))
+	settle()
+	H.client.tilt_view(TRUE)
+	for (var/x in open.x - 5 to open.x + 5)
+		for (var/y in open.y + 1 to open.y + 2)
+			new /obj/structure/loft(locate(x, y, open.z))
+	back_up(H, locate(open.x, open.y + 2, open.z)) // where both storeys show
+	var/mob/living/human/low = survivor("dragslow", locate(open.x - 4, open.y - 1, open.z))
+	low.forceMove(locate(open.x - 4, open.y - 1, open.z))
+	var/mob/living/human/high = survivor("dragshigh", locate(open.x - 4, open.y + 1, open.z))
+	high.forceMove(locate(open.x - 4, open.y + 1, open.z))
+	high.loft_floor = loft_at(high.loc, 1)
+	for (var/mob/living/human/P in list(low, high))
+		var/obj/structure/closet/C = new(get_step(P, WEST))
+		C.anchored = FALSE
+		if (P == high)
+			C.storey_fitting_put(1)
+		usr = P
+		P.start_pulling(C)
+		check(P.pulling == C, "[P] pulls a cupboard")
+	for (var/bearing in list(45, 135))
+		for (var/mob/living/human/P in list(low, high)) // back to where they start
+			P.pulling.forceMove(locate(open.x - 5, P.y, open.z))
+			P.forceMove(locate(open.x - 4, P.y, open.z))
+		turn_view(H, bearing)
+		sleep(20)
+		picture_meanwhile("film_drag[bearing]")
+		while (!fexists("got_film_drag[bearing]"))
+			sleep(1)
+		sleep(5)
+		var/way = EAST
+		for (var/n in 1 to 6)
+			high.loft_step(way, 5)
+			// As agent_walk_step() moves a body with no player.
+			var/turf/was = low.loc
+			var/atom/movable/load = low.pulling
+			var/turf/load_was = load?.loc
+			low.human_tile_walking_step = TRUE
+			low.human_tile_walk_time = 5
+			low.Move(get_step(low, way), way)
+			low.human_tile_walking_step = FALSE
+			if (low.loc != was)
+				low.human_tile_step_slide((low.x - was.x) * 32, 0, 5)
+				if (load && load.loc != load_was)
+					low.human_tile_drag_slide(load, load_was, 5)
+			sleep(5)
+		sleep(15)
+	picture("after_film_drag")
 
 /// For a real client to look at: a crowd of the dead that starts, turns and bunches up at a house, and people without a player who walk about beyond it.
 /datum/outbreak_probe/proc/look_crowd()

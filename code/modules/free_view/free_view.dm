@@ -367,9 +367,6 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 /datum/free_view/civ13/fv_swing_rows(list/was_at, angle, time, steps, px, py)
 	swing_rows(was_at, angle, time, steps, px, py)
 
-/datum/free_view/civ13/fv_swung_nearer(atom/A)
-	return swung_rows && swung_rows[A] ? swung_nearer(A) : 0
-
 /datum/free_view/civ13/fv_rows_look(list/things)
 	rows_look(things)
 

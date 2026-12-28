@@ -138,7 +138,7 @@
 // /datum/free_view/civ13 tilted hooks & hot-path overrides
 
 /datum/free_view/civ13/lift_of(atom/A)
-	return (!owner || owner.view_squash == 1) ? 0 : TILT_FOOT + (!isnull(ground_base) ? fv_hill_lift(A) : 0) + civ_storey_fast(A) * TILT_STOREY + A.view_flies() + tilt_on_table(A) + tilt_on_seat(A) + tilt_on_deck(A) + tilt_hang(A) + (climbs.len ? fv_on_climb(A) : 0) - tilt_in_pit(A)
+	return (!owner || owner.view_squash == 1) ? 0 : TILT_FOOT + (!isnull(ground_base) ? fv_hill_lift(A) : 0) + civ_storey_fast(A) * TILT_STOREY + A.view_flies() + tilt_on_table(A) + tilt_on_seat(A) + tilt_on_deck(A) + tilt_hang(A) + (climbs.len ? fv_on_climb(A) : 0) + (sills ? sills["\ref[A]"]?[3] : 0) - tilt_in_pit(A)
 
 /// Nothing hides what flies over the roofs but a roof over the viewer.
 /datum/free_view/civ13/left_out(atom/A, turf/T)
@@ -188,13 +188,17 @@
 	if (opening && !fv_is_door_atom(opening))
 		. += low_window_pieces(T, opening, cut)
 
-/// Returns the pieces that show the window or empty frame opening on top of its wall, which is cut low on storey s: the sill, and the foot of the glass (icons/effects/tilt_low_windows.dmi).
-/datum/free_view/civ13/proc/low_window_pieces(turf/T, atom/opening, s)
+/// Returns whether the wall on storey s of T runs north and south.
+/datum/free_view/proc/wall_upright(turf/T, s)
 	var/turf/north = get_step(T, NORTH)
 	var/turf/south = get_step(T, SOUTH)
 	var/turf/east = get_step(T, EAST)
 	var/turf/west = get_step(T, WEST)
-	var/upright = (north && walled(north, s)) + (south && walled(south, s)) > (east && walled(east, s)) + (west && walled(west, s))
+	return (north && walled(north, s)) + (south && walled(south, s)) > (east && walled(east, s)) + (west && walled(west, s))
+
+/// Returns the pieces that show the window or empty frame opening on top of its wall, which is cut low on storey s: the sill, and the foot of the glass (icons/effects/tilt_low_windows.dmi).
+/datum/free_view/civ13/proc/low_window_pieces(turf/T, atom/opening, s)
+	var/upright = wall_upright(T, s)
 	var/kind = fv_is_window_frame(opening) ? "broken" : "window"
 	var/atom/hung = s ? fv_carrier(T) : opening
 	var/up = s * TILT_STOREY + TILT_STUB

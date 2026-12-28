@@ -274,6 +274,7 @@
 #include "code\modules\free_view\pits.dm"
 #include "code\modules\free_view\riding.dm"
 #include "code\modules\free_view\rising.dm"
+#include "code\modules\free_view\sills.dm"
 #include "code\modules\free_view\sofas.dm"
 #include "code\modules\free_view\solid.dm"
 #include "code\modules\free_view\standing.dm"

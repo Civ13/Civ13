@@ -64,21 +64,68 @@
 /// Runs the picture of A, which isn't somebody, along with a slide it starts now: A has moved by x, y pixels, is drawn lag_x, lag_y pixels off its new place and gets there over time.
 /datum/free_view/proc/straight_glide(atom/movable/A, x, y, lag_x, lag_y, time)
 	var/list/pic = shown[A]
-	if (!pic)
+	if (!pic && !solids[A])
 		return
-	// Where in its tile it is drawn has changed, and nothing else: the next look needn't make its picture anew, which would end the slide.
-	pic[FREE_PIC_LOOK] = A.appearance
+	if (pic)
+		// Where in its tile it is drawn has changed, and nothing else: the next look needn't make its picture anew, which would end the slide.
+		pic[FREE_PIC_LOOK] = A.appearance
 	if (!straight)
 		return
-	var/image/I = pic[FREE_PIC_IMAGE]
+	var/list/pictures = list()
+	if (pic)
+		pictures += pic[FREE_PIC_IMAGE]
+	var/list/slide = free_view_screen_offset(lag_x, lag_y, quarter) + list(world.time, time)
+	if (solids[A])
+		LAZYSET(glides, "\ref[A]", slide + list(lag_x, lag_y))
+		addtimer(CALLBACK(src, PROC_REF(glide_done), A), time, TIMER_UNIQUE | TIMER_OVERRIDE)
+		for (var/list/piece as anything in solids[A][3])
+			var/image/P = piece[1]
+			P.layer = tilt_layer(A, piece[6], piece[5])
+			pictures += P
 	var/list/angles = leg_angles()
-	if (I.plane != tilt_plane || angles.len > 1)
+	if (angles.len > 1)
 		return // the view itself is turning, and draws everything anew
-	straight_shift(I, x, y, free_view_screen_offset(lag_x, lag_y, quarter) + list(world.time, time), angles, leg_each(angles))
 	// The end of the tick needn't do it.
 	var/list/at = free_view_place(A)
-	LAZYSET(straight_since, A, at)
-	LAZYSET(straight_raised_at, I, at)
+	for (var/image/I as anything in pictures)
+		if (I.plane != tilt_plane)
+			continue
+		straight_shift(I, x, y, slide, angles, leg_each(angles))
+		LAZYSET(straight_raised_at, I, at)
+		LAZYSET(straight_since, A, at)
+
+/// "\ref" of furniture that slides now = list(lag across, lag up the screen, start, time, lag east, lag north). Lazy.
+/datum/free_view/var/list/glides = null
+
+/// Puts furniture that has slid to its new tile in the order of that tile.
+/datum/free_view/proc/glide_done(atom/movable/A)
+	var/key = "\ref[A]"
+	var/list/glide = glides?[key]
+	if (!glide || world.time < glide[3] + glide[4])
+		return
+	LAZYREMOVE(glides, key)
+	if (QDELETED(A) || !owner || !solids[A])
+		return
+	for (var/list/piece as anything in solids[A][3])
+		var/image/P = piece[1]
+		P.layer = tilt_layer(A, piece[6], piece[5])
+
+/// Returns how many rows nearer than its own tile A is, which slides there from a nearer one: that tile's floor, on an upper storey, would hide its foot.
+/datum/free_view/proc/glide_rows(atom/A)
+	var/list/glide = glides?["\ref[A]"]
+	if (!glide || world.time >= glide[3] + glide[4])
+		return 0
+	return order_rows_left(list(glide[5], glide[6]), sin(depth_bearing), cos(depth_bearing))
+
+// What is drawn as a solid, such as a cupboard, gets new pictures for each tile it comes to, so its slide is given to those.
+/datum/free_view/civ13/solid_look(atom/A, shape, seen, list/kept, list/angles, each, list/sets, list/fresh, list/gone, reorder)
+	var/list/glide = glides?["\ref[A]"]
+	var/list/had = glide ? solids[A] : null
+	. = ..()
+	if (!glide || !straight || angles.len > 1 || !kept[A] || kept[A] == had || world.time >= glide[3] + glide[4])
+		return
+	for (var/list/piece as anything in kept[A][3])
+		straight_shift(piece[1], 0, 0, glide, angles, each)
 
 /// Does that for the seats and loads of vehicles, which stand here in pictures of their own. A vehicle rolls by pixels between her tile steps: without this her load ran ahead of her bed, by a third of a tile for each one she went up the screen.
 /datum/free_view/proc/straight_loads(list/seen, list/angles, each)
