@@ -1,4 +1,5 @@
 import { Component, type ReactNode, createRef } from 'react';
+import { backImage } from './art';
 import { CardTile } from './cards';
 import { type Beat, ends, plan } from './motion';
 import type { CardView, GameView, RecentEvent } from './types';
@@ -162,12 +163,13 @@ export class Stage extends Component<Props, { shown: Shown[] }, Snapshot | null>
     return this.put(box, at);
   }
 
-  /** The back of a card goes from one place to another. */
-  private flyBack(from: Place, to: Place, delay: number, time: number, vanish: boolean) {
+  /** The back of a player's card goes from one place to another. */
+  private flyBack(seat: number | undefined, from: Place, to: Place, delay: number, time: number, vanish: boolean) {
     const base: Place = { ...from, width: 62, height: 86, group: 'table' };
     this.later(delay, () => {
       const card = document.createElement('div');
       card.className = 'mtg-card mtg-card-back';
+      card.style.backgroundImage = backImage(this.props.assetBaseUrl, this.props.view.players?.find(player => player.seat === seat)?.back) ?? '';
       this.fly(this.flyer(card, base), base, from, to, 0, time, vanish);
     });
   }
@@ -278,7 +280,7 @@ export class Stage extends Component<Props, { shown: Shown[] }, Snapshot | null>
             this.animate(gone.box, [{ opacity: 1, scale: '1' }, { opacity: 0, scale: '0.86' }], { delay, duration: beat.time, easing: SOFT, fill: 'forwards' }, true);
           } else if (event.from === 'hand' && pile) {
             const hand = this.spot(`hand:${event.seat}`);
-            if (hand) this.flyBack(hand, pile, delay, beat.time, true);
+            if (hand) this.flyBack(event.seat, hand, pile, delay, beat.time, true);
           }
         });
       }
@@ -344,7 +346,7 @@ export class Stage extends Component<Props, { shown: Shown[] }, Snapshot | null>
       const to = card ?? this.spot(`${event.to}:${event.seat}`);
       if (!from || !to) return;
       const delay = at + nr * STAGGER;
-      this.flyBack(from, to, delay, beat.time, !card);
+      this.flyBack(event.seat, from, to, delay, beat.time, !card);
       this.hide(card?.node, delay + beat.time * 0.9);
     });
   }

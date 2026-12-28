@@ -7,6 +7,7 @@ import { MtgLobby } from './lobby';
 import { type Draft, PromptBar, draftKey, newDraft, pick, toggleBlock } from './prompt';
 import { cardNotes } from './marks';
 import { useMotion } from './motion';
+import { unlockedText } from './looks';
 import { DoneList, prize } from './parts';
 import { pileLands, pileStep } from './piles';
 import { Stage } from './stage';
@@ -179,6 +180,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
       blocking={blocking.has(card.id)}
       selected={picked(card) || (current.menu !== null && current.menu === card.id)}
       badge={card.attachedTo ? `On ${nameOf(card.attachedTo)}` : undefined}
+      back={players.find(player => player.seat === card.owner)?.back}
       onClick={() => clickCard(card)}
       onHover={setHovered}
       tracked
@@ -204,6 +206,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
     return (
       <PlayerHud
         player={player}
+        assetBaseUrl={data.assetBaseUrl}
         isActive={view.activeSeat === player.seat}
         own={!watching && player === self}
         hasPriority={Boolean(view.waitingOn?.includes(player.seat ?? -1))}
@@ -231,6 +234,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
             <strong>{typeof view.winner !== 'number' ? 'The game is a draw.' : !watching && view.winner === view.viewerSeat ? 'You won the game.' : `${seatName(view.winner)} won the game.`}</strong>
             {result && prize(result) && <span>{result.first ? `You beat ${view.battle?.name ?? 'your opponent'} for the first time and get` : 'You get'} {prize(result)}.</span>}
             <DoneList done={result?.done} />
+            {result?.unlocked?.length ? <span>{unlockedText(result.unlocked)}</span> : null}
             <div className="mtg-controls">
               <Button color="good" onClick={() => act('leave')}>{view.battle ? 'Back to the battles' : 'Back to the tables'}</Button>
               {!watching && view.practice ? <Button disabled={!interactive} onClick={() => act('create_match', { value: view.battle?.id ? `battle:${view.battle.id}` : 'practice' })}>Play it again</Button> : null}

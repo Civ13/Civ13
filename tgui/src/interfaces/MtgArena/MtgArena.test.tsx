@@ -2,7 +2,7 @@ import { act as settle, cleanup, fireEvent, screen, within } from '@testing-libr
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screens } from '../../fixtures.mjs';
 import { render } from '../../testing';
-import { ART_KEEP, cardImageUrl } from './art';
+import { ART_KEEP, CLASSIC_BACK, backImage, cardImageUrl } from './art';
 import { mtgPocket } from './fixture.mts';
 import { MtgArena } from './index';
 import type { GameView, MtgArenaData, PocketView } from './types';
@@ -28,6 +28,11 @@ function show(data: MtgArenaData, interactive = true) {
     sent: () => act.mock.calls.filter(([action]) => action === 'command').map(([, params]) => JSON.parse(params.payload)),
   };
 }
+const SCRYFALL = 'https://cards.scryfall.io';
+const NEW_YORK = '774519d7-8b63-46cd-98fc-7944b50d762c';
+const ANNIVERSARY = '049a6229-ace9-4363-816a-60cb8773e95d';
+/** A back as an element's style says it. */
+const backOf = (id: string) => Object.assign(document.createElement('i').style, { backgroundImage: backImage(SCRYFALL, id) }).backgroundImage;
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const text = (label: string | RegExp) => fireEvent.click(screen.getByText(label));
 
@@ -303,6 +308,7 @@ describe('MtgArena between games', () => {
   it('starts the next solo battle and keeps the ones after it closed', () => {
     const { act } = show(fixture('mtg-arena-home'));
     expect(screen.getAllByText('Fight again')).toHaveLength(2);
+    expect(screen.getByText(/ Win every battle here to unlock the card back New York 1996 and the lands Quiet Country\.$/)).toBeTruthy();
     text('Fight');
     expect(act.mock.calls.at(-1)).toEqual(['create_match', { value: 'battle:graves' }]);
     const calls = act.mock.calls.length;
@@ -327,6 +333,80 @@ describe('MtgArena between games', () => {
     // The same answer again, with other news, is not another pack.
     update({ ...opened, tables: [], pocket: { ...opened.pocket } });
     expect(screen.getByText('Open a pack')).toBeTruthy();
+  });
+
+  it('shows the backs a player chose on packs, and those of both players at the table', () => {
+    const data = { ...fixture('mtg-arena-home'), assetBaseUrl: SCRYFALL };
+    const { update } = show(data);
+    update(answer(data, { pack: mtgPocket.pack }));
+    expect(screen.getByRole('button', { name: 'Turn over card 1' }).style.backgroundImage).toBe(backOf(NEW_YORK).replace('small', 'normal'));
+    cleanup();
+    show({ ...fixture('mtg-arena'), assetBaseUrl: SCRYFALL });
+    const shown = (spot: string) => [...document.querySelectorAll<HTMLElement>(`[data-spot="${spot}"] .mtg-backs > span`)].map(node => node.style.backgroundImage);
+    expect(shown('library:0')).toEqual([backOf(NEW_YORK), backOf(NEW_YORK)]);
+    expect(shown('library:1')).toEqual([backOf(ANNIVERSARY), backOf(ANNIVERSARY)]);
+    expect(new Set(shown('hand:1'))).toEqual(new Set([backOf(ANNIVERSARY)]));
+    expect(shown('hand:0')).toEqual([]); // the player sees those cards themselves
+  });
+
+  it('shows the printed back of real cards, and a plain card without pictures', () => {
+    const berlin = '0645a083-9e19-43db-9e76-4a424d53895d';
+    expect(backImage(SCRYFALL, berlin)).toBe(`url("https://backs.scryfall.io/small/0/6/${berlin}.jpg")`);
+    expect(backImage('/mtg/cards/', berlin.toUpperCase(), 'normal')).toBe(`url("/mtg/cards/normal/cardback/${berlin}.webp")`);
+    for (const back of [null, undefined, '', 'one of tomorrow', '../x")']) expect(backImage(SCRYFALL, back)).toBe(backImage(SCRYFALL, CLASSIC_BACK));
+    for (const base of [null, undefined, '']) expect(backImage(base, berlin)).toBeUndefined();
+  });
+
+  it('unlocks, buys and chooses backs and lands', () => {
+    const data = fixture('mtg-arena-home');
+    const { act, update } = show(data);
+    text('6. Backs and lands (2)');
+    expect(asked(act).at(-1)).toEqual({ do: 'looks' });
+    const looks = structuredClone(mtgPocket.looks);
+    update(answer(data, { looks }));
+    expect(screen.getByRole('button', { name: 'New York 1996, In use' }).textContent).toContain('New');
+    fireEvent.click(screen.getByRole('button', { name: 'Planechase, 12 of 30' }));
+    expect(screen.getByText('Collect 30 different white cards.')).toBeTruthy();
+    expect(screen.queryByText('Use this back')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Berlin 2003, 400 points' }));
+    const before = act.mock.calls.length;
+    text('Buy for 400 points'); // 340 are not enough
+    expect(act.mock.calls).toHaveLength(before);
+    update(answer(data, { looks, home: { ...data.pocket?.home, points: 400 } }));
+    text('Buy for 400 points');
+    expect(asked(act).at(-1)).toEqual({ do: 'buy_look', look: 'back:berlin' });
+    fireEvent.click(screen.getByRole('button', { name: 'Classic, Unlocked' }));
+    text('Use this back');
+    expect(asked(act).at(-1)).toEqual({ do: 'use_back', back: 'classic' });
+
+    text('Lands (1 new)');
+    expect(screen.getByRole('button', { name: 'Foundations, In use for 4 lands' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Quiet Country, In use for 1 land' }));
+    press('Swamp');
+    text('Only for Swamp');
+    expect(asked(act).at(-1)).toEqual({ do: 'use_lands', lands: 'country', land: 'Swamp' });
+    text('Use for all lands');
+    expect(asked(act).at(-1)).toEqual({ do: 'use_lands', lands: 'country' });
+    // What was new stays marked, also when the next answer no longer calls it that.
+    for (const look of looks.looks ?? []) look.isNew = false;
+    looks.lands = Object.fromEntries(Object.keys(looks.lands ?? {}).map(name => [name, 'country']));
+    update(answer(data, { looks }));
+    expect(screen.getByRole('button', { name: 'Quiet Country, In use' }).textContent).toContain('New');
+  });
+
+  it('says what was unlocked, and shows no backs when the game server has none', () => {
+    const data = fixture('mtg-arena-home');
+    const { update } = show(data);
+    update(answer(data, { unlocked: [{ kind: 'back', id: 'newyork', name: 'New York 1996' }, { kind: 'lands', id: 'country', name: 'Quiet Country' }] }));
+    expect(screen.getByText('You unlocked the card back New York 1996 and the lands Quiet Country. Choose what you play with under Backs and lands.')).toBeTruthy();
+    cleanup();
+    show(fixture('mtg-arena-won'));
+    expect(screen.getByText(/^You unlocked the lands Where the Owls Fly\./)).toBeTruthy();
+    cleanup();
+    const older = fixture('mtg-arena-home');
+    delete older.pocket?.home?.newLooks;
+    show(older);
+    expect(screen.queryByText(/Backs and lands/)).toBeNull();
   });
 
   it('looks through the cards, and sells one with the page as it is afterwards', () => {

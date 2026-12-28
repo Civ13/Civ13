@@ -63,6 +63,16 @@ describe('ScryfallImageCache (disk caching & upstream validation)', () => {
   });
 });
 
+describe('ScryfallImageCache (card backs)', () => {
+  it('fetches the back of cards from the host that has them, and keeps it apart from the sides of a card', async () => {
+    assert.deepEqual(parseCardImageRequest(`/mtg/cards/small/cardback/${VALID_ID}.webp`), { size: 'small', face: 'cardback', id: VALID_ID });
+    const cache = new ScryfallImageCache({ cacheDir: os.tmpdir() });
+    assert.equal(cache.upstreamUrl({ size: 'small', face: 'cardback', id: VALID_ID }), `https://backs.scryfall.io/small/a/a/${VALID_ID}.jpg`);
+    assert.equal(cache.upstreamUrl({ size: 'small', face: 'back', id: VALID_ID }), `https://cards.scryfall.io/small/back/a/a/${VALID_ID}.jpg`);
+    assert.notEqual(cache.diskPath({ size: 'small', face: 'cardback', id: VALID_ID }), cache.diskPath({ size: 'small', face: 'back', id: VALID_ID }));
+  });
+});
+
 describe('ScryfallImageCache (what is kept)', () => {
   const ids = [1, 2, 3, 4].map(n => `${n}aaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee`);
   const upstream = calls => async url => {

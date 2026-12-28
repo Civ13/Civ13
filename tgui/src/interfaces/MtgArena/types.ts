@@ -75,6 +75,8 @@ export type PlayerView = {
   speed?: number;
   lost?: Flag;
   autoPass?: Flag;
+  /** The Scryfall id of the back of their cards, see backImage. */
+  back?: string | null;
   manaPool?: ManaPoolView;
   counts?: ZoneCountsView;
   hand?: CardView[];
@@ -159,11 +161,31 @@ export type GameView = {
   /** The solo battle this is. */
   battle?: { id?: string; name?: string } | null;
   /** What the game brought this player, once it is over. */
-  result?: { points?: number; packs?: number; first?: Flag; done?: DoneView[] } | null;
+  result?: { points?: number; packs?: number; first?: Flag; done?: DoneView[]; unlocked?: UnlockedView[] } | null;
 };
 
 /** A mission or goal that was just reached. */
 export type DoneView = { label?: string; points?: number; packs?: number };
+
+/** A card back, or pictures for the basic lands. */
+export type UnlockedView = { kind?: 'back' | 'lands'; id?: string; name?: string };
+export type LookView = UnlockedView & {
+  owned?: Flag;
+  /** The player has not seen it since it was unlocked. */
+  isNew?: Flag;
+  /** How to unlock it, in a sentence. */
+  how?: string;
+  progress?: number;
+  goal?: number;
+  /** What it costs, when it is bought. */
+  price?: number;
+  /** The Scryfall id of a back. */
+  picture?: string | null;
+  /** The five lands with these pictures. */
+  cards?: OwnedCardView[];
+};
+/** All there is to choose from, and what is chosen: a back, and by the name of each land the id of its pictures. */
+export type LooksView = { back?: string; lands?: Record<string, string>; looks?: LookView[] };
 
 /** A card outside a game: in a pack, the collection or a deck. */
 export type OwnedCardView = CardView & {
@@ -193,7 +215,8 @@ export type StageView = {
   cleared?: Flag;
   open?: Flag;
 };
-export type ChapterView = { name?: string; text?: string; stages?: StageView[] };
+/** `unlocks`: what winning every battle of the chapter unlocks. */
+export type ChapterView = { name?: string; text?: string; stages?: StageView[]; unlocks?: UnlockedView[] };
 export type MissionView = { label?: string; progress?: number; goal?: number; points?: number; packs?: number };
 export type StarterView = { id?: string; name?: string; text?: string; colors?: string[]; card?: OwnedCardView | null };
 export type DeckSummary = { id?: string; name?: string; size?: number; colors?: string[]; active?: Flag; problem?: string | null; card?: OwnedCardView | null };
@@ -221,6 +244,10 @@ export type HomeView = {
   missions?: { daily?: MissionView[]; weekly?: MissionView[]; dailyEndsIn?: number; weeklyEndsIn?: number };
   goals?: MissionView[];
   chapters?: ChapterView[];
+  /** The Scryfall id of the back of the player's cards. */
+  back?: string | null;
+  /** How many backs and lands they unlocked and have not seen yet. Not there on a game server that has none. */
+  newLooks?: number;
 };
 export type PackView = { set?: string; color?: string; cards?: OwnedCardView[]; done?: DoneView[] };
 export type CardPageView = { page?: number; pages?: number; found?: number; have?: number; cards?: OwnedCardView[] };
@@ -240,6 +267,8 @@ export type PocketView = {
   help?: HelpView;
   bought?: ReceiptView;
   sold?: ReceiptView;
+  looks?: LooksView;
+  unlocked?: UnlockedView[];
 };
 
 /** The moves the server understands; see PlayerMoves in DiscordPHP-MTGPocket. */

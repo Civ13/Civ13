@@ -55,8 +55,8 @@ export function DoneList({ done }: { done?: DoneView[] }) {
   );
 }
 
-/** Everything about one card, large enough to read. */
-export function CardDetails({ card, src, children }: { card: OwnedCardView | null; src: string | null; children?: React.ReactNode }) {
+/** Everything about one card, large enough to read, or something else in its place. */
+export function CardDetails({ card, src, instead, children }: { card: OwnedCardView | null; src: string | null; instead?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <aside className="mtg-panel mtg-details" aria-label="Card">
       {card ? (
@@ -70,7 +70,7 @@ export function CardDetails({ card, src, children }: { card: OwnedCardView | nul
           </div>
           {children}
         </>
-      ) : <div className="mtg-preview-meta">Point at a card to read it.</div>}
+      ) : instead ? <>{instead}{children}</> : <div className="mtg-preview-meta">Point at a card to read it.</div>}
     </aside>
   );
 }
