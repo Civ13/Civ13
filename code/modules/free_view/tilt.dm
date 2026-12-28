@@ -179,6 +179,21 @@
 /datum/free_view/civ13/fv_is_window_frame(atom/A)
 	return istype(A, /obj/structure/window_frame)
 
+/// Returns whether A is a window frame without any glass left in it.
+/proc/tilt_frame_empty(atom/A)
+	var/obj/structure/window_frame/F = A
+	return istype(F) && !F.jagged
+
+// The core draws every frame with shards in it. One without gets an icon in which that picture has none (tests/sprites/create_wall_sides.py).
+/datum/free_view/civ13/tilt_opening_overlay(atom/opening, tall, light, walls_ic = null)
+	return ..(opening, tall, light, tilt_frame_empty(opening) ? 'icons/effects/tilt_empty_window.dmi' : walls_ic)
+
+// Glass that is knocked out changes nothing on the frame's own icon.
+/datum/free_view/civ13/site_stamp(turf/T, list/parts)
+	. = ..()
+	for (var/obj/structure/window_frame/F in T) // any storey
+		. += "[F.jagged]"
+
 // ---- Windows in a wall cut low ----
 
 /datum/free_view/civ13/raised_pieces(turf/T, cut, skip_blanks = FALSE, seen_sides = 0)
@@ -199,7 +214,7 @@
 /// Returns the pieces that show the window or empty frame opening on top of its wall, which is cut low on storey s: the sill, and the foot of the glass (icons/effects/tilt_low_windows.dmi).
 /datum/free_view/civ13/proc/low_window_pieces(turf/T, atom/opening, s)
 	var/upright = wall_upright(T, s)
-	var/kind = fv_is_window_frame(opening) ? "broken" : "window"
+	var/kind = !fv_is_window_frame(opening) ? "window" : (tilt_frame_empty(opening) ? "empty" : "broken")
 	var/atom/hung = s ? fv_carrier(T) : opening
 	var/up = s * TILT_STOREY + TILT_STUB
 	var/list/sill = solid_piece(hung, 'icons/effects/tilt_low_windows.dmi', "[kind]_[upright ? "ns" : "ew"]", "#ffffff", flat_place(0, 0), up, 0, s, -0.02)
