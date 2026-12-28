@@ -57,6 +57,9 @@ What is the naming convention for planes or layers?
 
 #define HUD_PLANE 15
 
+/// The black round the turned and 2.5D view, which is drawn wider than the player's own view. It must have no plane master (see free_view_edge_plane()).
+#define VIEW_COVER_PLANE 16
+
 #define LIGHTING_PLANE 3
 // Production composition; compile-time opt-out remains available for rollback.
 #ifndef LIGHTING_COMPOSITION_V2

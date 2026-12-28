@@ -154,6 +154,9 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 /datum/core_hooks/civ13/free_view_chat_plane()
 	return CHAT_PLANE
 
+/datum/core_hooks/civ13/free_view_edge_plane()
+	return VIEW_COVER_PLANE
+
 /datum/core_hooks/civ13/free_view_tiles_icon()
 	return 'core/core/icons/free_view_tiles.dmi'
 
@@ -168,6 +171,9 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 		var/obj/structure/bed/B = A
 		return B.base_icon
 	return A.icon_state
+
+/datum/core_hooks/civ13/free_view_on_tilt_changed(client/C, on)
+	C.refresh_ambient_occlusion()
 
 /datum/core_hooks/civ13/free_view_new_view(client/C)
 	if (C && !free_view_allowed(C))
