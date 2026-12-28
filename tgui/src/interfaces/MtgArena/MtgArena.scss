@@ -673,7 +673,7 @@
 
 .mtg-editor {
   display: grid;
-  grid-template-columns: 1fr 270px 210px;
+  grid-template-columns: 1fr 270px 240px;
   gap: 12px;
 }
 
@@ -822,6 +822,59 @@
 
 .mtg-decklist input {
   width: 190px;
+}
+
+.mtg-wish {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mtg-wish input {
+  width: 100%;
+  max-width: 460px;
+}
+
+.mtg-help {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.mtg-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mtg-side .mtg-details {
+  align-self: stretch;
+}
+
+.mtg-empty-deck {
+  margin-top: 8px;
+}
+
+.mtg-help .mtg-wish {
+  width: 100%;
+}
+
+.mtg-help-answer {
+  max-height: 420px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mtg-help-answer p {
+  margin: 0 0 6px;
+}
+
+.mtg-help-answer ul {
+  margin: 0;
+  padding-left: 16px;
 }
 
 .mtg-deck-rows {
