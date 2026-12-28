@@ -22,6 +22,7 @@ actions and under a player's rules.
 | `care.py` | first aid for her own wounds, rest while she is weak, bandages to carry |
 | `homestead.py` | a shut, barred and locked door, a chest, a well, repairs |
 | `study.py`, `engines.py` | chapters at the research bench, and the machines some of them have to be shown with |
+| `lorry.py` | the lorry of the 1943 capstone: building it, loading it and the drive |
 
 ## The score
 
@@ -153,6 +154,12 @@ unfired axehead mold, which Stone Arms teaches; its clay is dirt dug with a spad
 and wetted from a bucket. The [research rules](land-eras.md) refuse work in the
 dark, so Ada lights a fire beside the bench, or does something else until it is light.
 
+Later capstones want a bill of material on the bench, and a machine shown at work: a
+steam engine, an electric lamp, and for 1943 a lorry that carries a load for 100
+tiles. Ada looks for a level lane near her shop, clears it of trees, lays the parts
+out on it and joins them, fills the tank with petroleum from a spring, puts a stone
+in the crate and drives up and down until the log is written.
+
 An agent's own character counts as the living scholar an era needs for as long as
 it is played: every order it takes notes the time, as a login does for a player.
 
@@ -176,5 +183,5 @@ bite of one that came unseen, and leaves alone what lies within 5 tiles of one.
 
 Progress is kept in the character's memory file under `work`, `study` and
 `prosperity`. Tests, all in `tests/agent_control/`: `test_prosperity.py` for the
-score, `test_progress.py` for the work, `test_maker.py`, `test_gear.py`, `test_care.py`
-and `test_homestead.py` for the modules of these names.
+score, `test_progress.py` for the work, `test_maker.py`, `test_gear.py`, `test_care.py`,
+`test_homestead.py` and `test_lorry.py` for the modules of these names.

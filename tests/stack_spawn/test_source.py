@@ -44,6 +44,20 @@ class StackSpawnSource(unittest.TestCase):
         dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
         self.assertIn('#include "code\\game\\objects\\items\\stacks\\stack_spawn.dm"', dme)
 
+    def test_what_leaves_a_hand_takes_no_pile_along(self):
+        """It passes the holder's tile on its way into a bag, a crate or a machine, and a pile there came along."""
+        def body(path, header):
+            return (ROOT / path).read_text(encoding='utf-8').split(header, 1)[1].split('\n/', 1)[0]
+        stacks = 'code/game/objects/items/stacks/stack.dm'
+        crossed = body(stacks, '/obj/item/stack/Crossed(')
+        self.assertIn('!S.let_go', crossed[:crossed.index('merge(S)')])
+        moved = body(stacks, '/obj/item/stack/forceMove(')
+        steps = [moved.index(step) for step in ('let_go = from_hand', '. = ..()', 'let_go = FALSE', 'landing_sequence++', 'PROC_REF(join_pile), loc, landing_sequence')]
+        self.assertEqual(steps, sorted(steps))
+        joins = body(stacks, '/obj/item/stack/proc/join_pile(')  # only what still lies where it was let go
+        self.assertLess(joins.index('loc != landing || sequence != landing_sequence'), joins.index('pile.Crossed(src)'))
+        self.assertIn('I.forceMove(loc, MOVED_DROP)', body('code/game/mob/inventory.dm', '/mob/proc/remove_from_mob('))
+
     def test_control_pattern_is_detected(self):
         old = '\tvar/obj/item/stack/material/copper/NM = new/obj/item/stack/material/copper(loc)\n\tNM.amount = tamt\n'
         self.assertIsNotNone(LOSSY.search(old))

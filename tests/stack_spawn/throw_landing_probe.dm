@@ -162,4 +162,5 @@ var/landing_runtime_error = FALSE
 	landing_check(returned.loc == return_tile && returned.amount == 3 && returned_pile.amount == 50, "drop returns the same stack to its original turf")
 	returned_pile.use(1)
 	sleep(4)
-	landing_check(returned.amount == 3 && returned_pile.amount == 49 && returned.loc == return_tile, "pickup and drop cancel the earlier landing even on the same turf")
+	// The drop lets the pile join the stack. The landing would have moved the stack into the pile.
+	landing_check(returned.amount == 50 && returned_pile.amount == 2 && returned.loc == return_tile, "pickup and drop cancel the earlier landing even on the same turf")

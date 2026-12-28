@@ -1,6 +1,6 @@
 # Mines
 
-A **mine** is a small world of its own under a mine head you dig. When you open it, the rock forms fresh with new veins. You work it, and once everyone has left it falls in. The next time it is opened it forms again with new rock. A mine never runs out for good, and it keeps the crowding out of the rock under your land.
+A **mine** is a small world of its own under a mine head you dig. When you open it, the rock forms fresh with new veins. You work it, and once everyone has left it falls in. A pit mine is then finished, while a deep shaft or drift forms again with new rock the next time it is opened. Mines keep the crowding out of the rock under your land.
 
 Lands across the sea have no mines.
 
@@ -26,7 +26,7 @@ The dig takes about a minute (faster with strength and crafting skill). A pit mi
 
 ## Opening the mine
 
-Use the mine head with an empty hand. The first time, it asks whether to open a new mine there. Each account can open one new mine every three hours. Mines already dug can be opened again at any time.
+Use the mine head with an empty hand. The first time, it asks whether to open a new mine there. Each account can open one new mine every three hours. A deep shaft or drift already dug can be opened again at any time.
 
 The mine takes a few minutes to form. Until it is ready, the head tells you that the mine crews are opening it. Try again shortly.
 
@@ -54,7 +54,9 @@ Nothing left in a mine is lost when it falls in. Everything left lying on its fl
 
 Use the mine head to look inside. You can take one thing at a time, or take everything and have it laid beside the head. Anyone can take things out, and nobody can put anything in.
 
-A mine cannot be opened again until its entrance store is empty. If a mine will not open, check the head for things still waiting in it.
+**A pit mine is worked once.** After it falls in it cannot be opened again, and its mine head disappears when the last thing is taken out of the entrance store. If nothing was left in the pit, use the head once to clear it away. You can then dig a new pit on the same spot.
+
+A deep shaft or drift can be opened again once its entrance store is empty. If it will not open, check the head for things still waiting in it.
 
 ## Bad air
 

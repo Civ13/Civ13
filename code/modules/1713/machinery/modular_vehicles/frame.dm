@@ -275,6 +275,11 @@
 						if (w_back[1] == "" || w_back[7] == TRUE)
 							return TRUE
 	return FALSE
+
+/// TRUE when no wall stands on this frame, so that anybody can step onto it from every side and off again.
+/obj/structure/vehicleparts/frame/proc/open_deck()
+	return entry_open(NORTH) && entry_open(SOUTH) && entry_open(EAST) && entry_open(WEST)
+
 // Someone walking freely by pixels (the deck under way carries them at an
 // offset) meets the frame's walls as a whole-tile step does: an open side lets
 // them cross onto or along the deck, a wall on that side stops them.

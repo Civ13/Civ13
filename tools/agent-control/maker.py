@@ -175,6 +175,20 @@ class Hands:
                 self.swap()
         return self
 
+    def free(self, wanted):
+        """At the shop the working hand is free after this, and what she wants to take along is still on her: False when she can carry no more."""
+        hands = enumerate((self.active,) if self.works.lame else (self.active, self.other))
+        for turn, row in sorted(hands, key=lambda hand: isinstance(hand[1], dict)):  # an empty one first
+            needed = isinstance(row, dict) and wanted(row)
+            if needed and not self.fits(row):
+                continue
+            if turn:
+                self.swap()
+            if isinstance(row, dict):
+                self.use_up({"do": "equip"} if (needed or self.works.is_kit(row)) and self.stow(row) else {"do": "drop"})
+            return True
+        return False
+
     def _stays(self, row):
         if self.works.learning:
             return str(row.get("type", "")).startswith(BOOK)
@@ -765,7 +779,7 @@ class Works:
             self._ground = blueprints.ground_heights(self.sit.observation, self.here) or {}
             for row in self.rows:
                 kind = str(row.get("type", ""))
-                if not row.get("item") and not row.get("mob") and (flag(row, "dense") or kind.startswith(ways.CAMPFIRE)):
+                if not row.get("mob") and (flag(row, "dense") or kind.startswith(ways.CAMPFIRE)):  # a barrel is a loose thing, and bars the way all the same
                     self._ground[self.place(row)[:2]] = None
         return self._ground
 
@@ -956,26 +970,32 @@ class Works:
             self.memo.pop("home")
         return step
 
-    def lay_down(self, keep=()):
-        """At the shop, before a trip: what she needs not carry stays there. DONE when there is nothing to lay down."""
+    def lay_down(self, keep=(), kit=True):
+        """At the shop, before a trip: what she needs not carry stays there, without kit her everyday tools too. DONE when there is nothing to lay down."""
         if not self.at_shop:
             return DONE
-        needless = [row for row in self.needless(keep) if row in self.bag]
+        needless = [row for row in self.needless(keep, kit) if row in self.bag]
         hands = Hands(self)
         for hand in ("active", "other"):
-            if (row := getattr(hands, hand)) and not self._wanted(row, keep):
+            if (row := getattr(hands, hand)) and not self._wanted(row, keep, kit):
                 if hand == "other":
                     hands.swap()
                 hands.use_up({"do": "drop"})
         return (self.work(self._unpack(hands, needless[:8]), "lay down what she needs not carry") or DONE) if hands.steps or needless else DONE
 
-    def needless(self, keep=()):
+    def needless(self, keep=(), kit=True):
         """What she carries and needs not for a job with these tools. What hangs in a harness weighs nothing and stays."""
         racked = {rack["name"] for rack in self.racks}
-        return [row for row in list(self.hands) + self.bag if row and row.get("in") not in racked and not self._wanted(row, keep)]
+        return [row for row in list(self.hands) + self.bag if row and row.get("in") not in racked and not self._wanted(row, keep, kit)]
 
-    def _wanted(self, row, keep):
-        return self.is_kit(row) or any(fits(row.get("type"), key, row.get("name") or "") for key in keep)
+    def _wanted(self, row, keep, kit=True):
+        return kit and self.is_kit(row) or any(fits(row.get("type"), key, row.get("name") or "") for key in keep)
+
+    def carries(self, rows, keep):
+        """True when she finds room for all these things in her bag, her pockets and her hands beside what she keeps."""
+        hands = Hands(self)
+        free = sum(not row or not self._wanted(row, keep, False) for row in self.hands[:1 if self.lame else 2])
+        return sum(not hands.stow(row) for row in rows) <= free
 
     def _unpack(self, hands, rows):
         """Things come out of the bag onto the ground."""
@@ -1020,25 +1040,29 @@ class Works:
                 hands.use_up(click(heap["ref"]) if heap else {"do": "drop"})
         return False
 
-    def load(self, needs):
-        """Take these along, from beside her or from the shop: the step for it, None when they are not there."""
+    def load(self, needs, keep=()):
+        """Take these along, from beside her or from the shop: the step for it, None when they are not there or she can carry no more. keep is what else she wants on her."""
         if row := next((row for key, _ in needs for row in self.lying(key) if not self.shop or not self.reaches(self.shop, self.place(row))), None):
             return self.pick_up(row)
         if not self.shop:
             return None
         if not self.at_shop:
             return self.walk(self.shop)
-        if self.room() < 8 and (step := self.lay_down([key for key, _ in needs])) != DONE:
+        wanted, taken = [key for key, _ in needs] + list(keep), []
+        if self.room() < 8 and (step := self.lay_down(wanted)) != DONE:
             return step
         hands = Hands(self)
         for key, count in needs[:4]:
             row = next(iter(self.lying(key)), None)
             if not row:
                 return None
+            if not hands.free(lambda held: self._wanted(held, wanted, False)):  # the rest is for another trip
+                break
             hands.take(row, count if much(row) >= 2 * count else 0)
             if hands.stow(row):
                 hands.use_up({"do": "equip"})
-        return self.work(hands, "take " + ", ".join(short(key) for key, _ in needs[:4]))
+            taken.append(short(key))
+        return self.work(hands, "take " + ", ".join(taken)) if taken else None
 
     def at_station(self, key, needs=()):
         """(the station, None) once she can work it with all of these at hand, or (None, the next step)."""
@@ -1072,7 +1096,7 @@ def works(sit):
 
 def craft(work, way, runs):
     """A hand recipe. A thing that stands is made on the tile where it is to stand, everything else at the shop."""
-    stands = way.makes.startswith("/obj/structure")
+    stands = way.makes.startswith(ways.SOLID)
     if way.both and work.lame:
         return None
     main, each = way.takes[0]
