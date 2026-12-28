@@ -2495,6 +2495,7 @@
 #include "code\modules\persistence\character_portraits.dm"
 #include "code\modules\persistence\character_summary.dm"
 #include "code\modules\persistence\variable_observability.dm"
+#include "code\modules\persistence\snapshot_broker.dm"
 #include "code\modules\persistence\functions.dm"
 #include "code\modules\persistence\last_save_status.dm"
 #include "code\modules\persistence\restore_contract.dm"
@@ -3470,6 +3471,7 @@
 #include "code\modules\1713\extraction\modern_city.dm"
 #include "code\modules\1713\extraction\city_zombies.dm"
 #include "code\modules\1713\extraction\mall.dm"
+#include "code\modules\1713\extraction\instances.dm"
 // BEGIN_SELECTED_MAP
 #ifdef EXTRACTION_MODERN_CITY_MAP
 #include "maps\extraction\modern_city_extraction.dmm"

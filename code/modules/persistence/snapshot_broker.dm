@@ -1,0 +1,306 @@
+// Candidate snapshot broker contract (docs/persistence-snapshot-broker-proposal.md).
+// Inactive by default: map_storage.restore_policy remains null unless a caller
+// explicitly installs a provider. Never hides finalization in release_transients().
+
+#define SNAPSHOT_BROKER_PROTOCOL "civ13.snapshot-broker.candidate.v1"
+#define SNAPSHOT_BROKER_STATE_RESERVED "reserved"
+#define SNAPSHOT_BROKER_STATE_MUTATION_STARTED "mutation_started"
+#define SNAPSHOT_BROKER_STATE_RESTORE_VERIFIED "restore_verified"
+#define SNAPSHOT_BROKER_STATE_FINALIZED "finalized"
+#define SNAPSHOT_BROKER_MAX_MEMBERS 64
+#define SNAPSHOT_BROKER_MAX_MEMBER_BYTES 67108864
+
+/proc/snapshot_broker_id_valid(value)
+	if(!istext(value) || !length(value) || length(value) > 64)
+		return FALSE
+	for(var/i = 1, i <= length(value), i++)
+		var/c = text2ascii(value, i)
+		if(!((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 45 || c == 95 || c == 46))
+			return FALSE
+	return TRUE
+
+/proc/snapshot_broker_digest_valid(value)
+	if(!istext(value) || length(value) != 64)
+		return FALSE
+	for(var/i = 1, i <= 64, i++)
+		var/c = text2ascii(value, i)
+		if(!((c >= 48 && c <= 57) || (c >= 97 && c <= 102)))
+			return FALSE
+	return TRUE
+
+/proc/snapshot_broker_state_rank(state)
+	switch(state)
+		if(SNAPSHOT_BROKER_STATE_RESERVED)
+			return 1
+		if(SNAPSHOT_BROKER_STATE_MUTATION_STARTED)
+			return 2
+		if(SNAPSHOT_BROKER_STATE_RESTORE_VERIFIED)
+			return 3
+		if(SNAPSHOT_BROKER_STATE_FINALIZED)
+			return 4
+	return 0
+
+/proc/snapshot_broker_members_signature(list/members)
+	if(!islist(members) || !members.len || members.len > SNAPSHOT_BROKER_MAX_MEMBERS)
+		return null
+	var/list/rows = list()
+	var/list/seen = list()
+	for(var/datum/snapshot_broker_member/M in members)
+		if(!istype(M) || !M.valid())
+			return null
+		var/key = "[M.kind]:[M.id]"
+		if(key in seen)
+			return null
+		seen += key
+		rows += list(list(M.kind, M.id, M.byte_length, M.sha256))
+	if(rows.len != members.len)
+		return null
+	return json_encode(rows)
+
+/datum/snapshot_broker_member
+	should_save = FALSE
+	var/kind
+	var/id
+	var/backing_path
+	var/byte_length = 0
+	var/sha256
+
+	New(member_kind, member_id, member_path, member_bytes, member_sha256)
+		..()
+		kind = member_kind
+		id = member_id
+		backing_path = member_path
+		byte_length = member_bytes
+		sha256 = member_sha256
+
+	proc/valid()
+		if(!(kind in list("level", "metadata")))
+			return FALSE
+		if(!snapshot_broker_id_valid(id))
+			return FALSE
+		if(!istext(backing_path) || !length(backing_path))
+			return FALSE
+		if(!isnum(byte_length) || byte_length < 0 || byte_length > SNAPSHOT_BROKER_MAX_MEMBER_BYTES || round(byte_length) != byte_length)
+			return FALSE
+		return snapshot_broker_digest_valid(sha256)
+
+	persistence_runtime_var(key)
+		return (key in list("kind", "id", "backing_path", "byte_length", "sha256")) || ..()
+
+/datum/snapshot_broker_selection
+	should_save = FALSE
+	var/operation_id
+	var/generation
+	var/process_id
+	var/world_id
+	var/recovery_id
+	var/members_signature
+	var/list/members = list()
+	var/closed = FALSE
+
+	New(op_id, gen, proc_id, wid, rec_id, list/member_list, sig)
+		..()
+		operation_id = op_id
+		generation = gen
+		process_id = proc_id
+		world_id = wid
+		recovery_id = rec_id
+		members = islist(member_list) ? member_list.Copy() : list()
+		members_signature = sig
+
+	proc/is_bound(expected_op, expected_gen, expected_proc, expected_world)
+		if(closed)
+			return FALSE
+		return operation_id == expected_op && generation == expected_gen && process_id == expected_proc && world_id == expected_world
+
+	proc/find_member(member_kind, member_id)
+		if(closed)
+			return null
+		for(var/datum/snapshot_broker_member/M in members)
+			if(istype(M) && M.kind == member_kind && M.id == member_id && M.valid())
+				return M
+		return null
+
+	proc/read_level(member_id)
+		return find_member("level", member_id)
+
+	proc/read_metadata(member_id = "metadata")
+		return find_member("metadata", member_id)
+
+	// Closes only transient reader ownership. Never finalizes or deletes recovery.
+	proc/close_once()
+		if(closed)
+			return FALSE
+		closed = TRUE
+		return TRUE
+
+	persistence_runtime_var(key)
+		return (key in list("operation_id", "generation", "process_id", "world_id", "recovery_id", "members_signature", "members", "closed")) || ..()
+
+// Monotonic in-memory journal implementing the candidate broker protocol.
+// Does not perform disk I/O or replace host SQLite custody in production.
+/datum/snapshot_broker_journal
+	should_save = FALSE
+	var/protocol = SNAPSHOT_BROKER_PROTOCOL
+	var/list/generations = list()
+	var/list/operations = list()
+	var/recovery_sequence = 0
+
+	proc/publish(generation, list/members)
+		if(!snapshot_broker_id_valid(generation))
+			return null
+		var/sig = snapshot_broker_members_signature(members)
+		if(!sig)
+			return null
+		var/list/existing = generations[generation]
+		if(existing)
+			return existing["signature"] == sig ? existing.Copy() : null
+		var/list/receipt = list(
+			"protocol" = protocol,
+			"generation" = generation,
+			"signature" = sig,
+			"members" = members.Copy(),
+			"published" = TRUE
+		)
+		generations[generation] = receipt
+		return receipt.Copy()
+
+	proc/reserve_restore(operation_id, generation, world_id, process_id, list/expected_members)
+		if(!snapshot_broker_id_valid(operation_id) || !snapshot_broker_id_valid(generation) || !snapshot_broker_id_valid(world_id) || !snapshot_broker_id_valid(process_id))
+			return null
+		var/list/published = generations[generation]
+		if(!published)
+			return null
+		var/sig = snapshot_broker_members_signature(expected_members)
+		if(!sig || sig != published["signature"])
+			return null
+		var/list/existing = operations[operation_id]
+		if(existing)
+			if(existing["generation"] != generation || existing["world_id"] != world_id || existing["signature"] != sig)
+				return null
+			return new /datum/snapshot_broker_selection(operation_id, generation, process_id, world_id, existing["recovery_id"], published["members"], sig)
+		var/rec_id = "rec-[++recovery_sequence]"
+		operations[operation_id] = list(
+			"operation_id" = operation_id,
+			"generation" = generation,
+			"world_id" = world_id,
+			"signature" = sig,
+			"recovery_id" = rec_id,
+			"state" = SNAPSHOT_BROKER_STATE_RESERVED,
+			"decision" = null
+		)
+		return new /datum/snapshot_broker_selection(operation_id, generation, process_id, world_id, rec_id, published["members"], sig)
+
+	proc/advance_state(operation_id, recovery_id, target_state)
+		var/list/entry = operations[operation_id]
+		if(!entry || entry["recovery_id"] != recovery_id)
+			return FALSE
+		var/cur_rank = snapshot_broker_state_rank(entry["state"])
+		var/next_rank = snapshot_broker_state_rank(target_state)
+		if(!cur_rank || !next_rank || next_rank < cur_rank)
+			return FALSE
+		entry["state"] = target_state
+		return TRUE
+
+	proc/mark_mutation_started(operation_id, recovery_id)
+		return advance_state(operation_id, recovery_id, SNAPSHOT_BROKER_STATE_MUTATION_STARTED)
+
+	proc/mark_restore_verified(operation_id, recovery_id)
+		return advance_state(operation_id, recovery_id, SNAPSHOT_BROKER_STATE_RESTORE_VERIFIED)
+
+	proc/finalize_restore(operation_id, recovery_id, decision)
+		if(!snapshot_broker_id_valid(decision))
+			return null
+		var/list/entry = operations[operation_id]
+		if(!entry || entry["recovery_id"] != recovery_id)
+			return null
+		if(entry["state"] == SNAPSHOT_BROKER_STATE_FINALIZED)
+			return entry["decision"] == decision ? entry.Copy() : null
+		if(entry["state"] != SNAPSHOT_BROKER_STATE_RESTORE_VERIFIED)
+			return null
+		entry["state"] = SNAPSHOT_BROKER_STATE_FINALIZED
+		entry["decision"] = decision
+		return entry.Copy()
+
+	proc/recover_pending()
+		var/list/pending = list()
+		for(var/op_id in operations)
+			var/list/entry = operations[op_id]
+			if(entry["state"] != SNAPSHOT_BROKER_STATE_FINALIZED)
+				pending += list(entry.Copy())
+		return pending
+
+	persistence_runtime_var(key)
+		return (key in list("protocol", "generations", "operations", "recovery_sequence")) || ..()
+
+// Adapter binding the candidate broker journal to map_storage.restore_policy.
+/datum/persistence_restore_policy/snapshot_broker
+	should_save = FALSE
+	var/datum/snapshot_broker_journal/journal
+	var/operation_id
+	var/generation
+	var/world_id
+	var/process_id
+	var/list/expected_members = list()
+
+	New(datum/snapshot_broker_journal/broker_journal, op_id, gen, wid, proc_id, list/members)
+		..()
+		journal = broker_journal
+		operation_id = op_id
+		generation = gen
+		world_id = wid
+		process_id = proc_id
+		expected_members = islist(members) ? members.Copy() : list()
+
+	begin_attempt(map_storage/storage)
+		if(!istype(journal) || !istype(storage))
+			return null
+		var/datum/snapshot_broker_selection/selection = journal.reserve_restore(operation_id, generation, world_id, process_id, expected_members)
+		if(!istype(selection))
+			return null
+		var/datum/persistence_restore_attempt/snapshot_broker/attempt = new
+		attempt.storage = storage
+		attempt.policy = src
+		attempt.journal = journal
+		attempt.selection = selection
+		return attempt
+
+	persistence_runtime_var(key)
+		return (key in list("journal", "operation_id", "generation", "world_id", "process_id", "expected_members")) || ..()
+
+/datum/persistence_restore_attempt/snapshot_broker
+	should_save = FALSE
+	var/datum/snapshot_broker_journal/journal
+	var/datum/snapshot_broker_selection/selection
+
+	// Conservatively commits mutation_started before returning TRUE, matching
+	// the existing loadmap() seam described in the proposal.
+	before_mutation()
+		if(!istype(journal) || !istype(selection) || selection.closed)
+			return FALSE
+		return journal.mark_mutation_started(selection.operation_id, selection.recovery_id)
+
+	fail(phase, original_failure, mutation_started)
+		var/datum/persistence_restore_failure/F = new
+		F.attempt = src
+		F.recovery_retained = !!mutation_started
+		return F
+
+	// Only closes transient reader ownership. Never finalizes or clears recovery.
+	release_transients()
+		if(!istype(selection))
+			return FALSE
+		return selection.close_once()
+
+	proc/verify_restored()
+		if(!istype(journal) || !istype(selection))
+			return FALSE
+		return journal.mark_restore_verified(selection.operation_id, selection.recovery_id)
+
+	proc/finalize(decision)
+		if(!istype(journal) || !istype(selection))
+			return null
+		return journal.finalize_restore(selection.operation_id, selection.recovery_id, decision)
+
+	persistence_runtime_var(key)
+		return (key in list("journal", "selection")) || ..()
