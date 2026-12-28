@@ -26,6 +26,7 @@ import scripts
 import water as water_steps
 from memory import campfire, fire_seconds
 
+IDLE_DOS = ("intent", "swap_hand", "face")  # plan steps that only get her ready: a plan of nothing else brings nothing about
 WORK_DRIVE = 0.25  # what a standing order is worth against a need's urgency
 MIN_NEED = 0.08  # needs pulling less than this are left alone even when idle
 STICKY = 0.05  # bonus that keeps the last routine going rather than flip-flopping
@@ -500,8 +501,9 @@ class Routines:
 
     # The director -------------------------------------------------------------------------------------
 
-    def directed(self, answer):
-        """Read priorities and a standing order from the model's reply; returns a short note of what changed."""
+    def directed(self, answer, sit=None):
+        """Read priorities and a standing order from the model's reply; returns a short note of what changed.
+        An order for something she has already is not taken: her own work goes on."""
         self.director_calls += 1
         self.since_director = 0
         self.problem = ""
@@ -523,11 +525,25 @@ class Routines:
                 self.implicit = False  # she idles (needs only) until the director gives work again
                 notes.append("routine stopped")
             elif order:
-                self.order = order
-                self.implicit = True
-                self.failures.pop("work", None)
-                notes.append("routine " + describe_order(order))
+                if note := self._take(order, sit):
+                    notes.append(note)
         return "; ".join(notes)
+
+    def _take(self, order, sit=None):
+        """Make an order the standing one, unless its product is in her hands already. Returns what became of it."""
+        self.implicit = True
+        if sit is not None and order.get("script") and self._script(sit, order) == scripts.DONE:
+            self.order = None
+            return f"routine {describe_order({'script': order['script']})} is done already, own work goes on"
+        self.order = order
+        self.failures.pop("work", None)
+        return "routine " + describe_order(order)
+
+    @staticmethod
+    def _script(sit, order):
+        """The next step of an ordered script; scripts.DONE once the product is in hand."""
+        script = scripts.SCRIPTS[order["script"]]
+        return script(sit, order.get("logs", 4)) if order["script"] == "wood" else script(sit)
 
     def set_priorities(self, raw):
         if not isinstance(raw, dict):
@@ -539,9 +555,10 @@ class Routines:
                 self.priorities[name] = value
         return True
 
-    def adopt_text_plan(self, answer):
+    def adopt_text_plan(self, answer, sit=None):
         """A plan written as plain sentences ("Chop tree for wood logs") becomes the standing order for the first
-        sentence that names a script, so a small model's direction still runs. Returns the order's description or ""."""
+        sentence that names a script, so a small model's direction still runs. Returns the order's description or "".
+        So does the note beside a plan that only gets her ready, such as a change of intent."""
         try:
             data = json.loads(answer)
         except (TypeError, ValueError):
@@ -552,7 +569,9 @@ class Routines:
         # names a script, since the reply as a whole had no step that could run. An explicit "none" still pauses work.
         if "routine" in data and parse_order(data.get("routine")) == "none":
             return ""
-        for item in data["plan"]:
+        for item in data["plan"] or [data.get("note")]:
+            if isinstance(item, dict) and item.get("do") in IDLE_DOS:
+                item = data.get("note")
             if not isinstance(item, str):
                 continue
             words = item.lower().split()
@@ -562,10 +581,8 @@ class Routines:
                 script = scripts.from_text(item)
                 order = parse_order({"script": script}) if script else None
             if order:
-                self.order = order
-                self.implicit = True
-                self.failures.pop("work", None)
-                return describe_order(order)
+                self._take(order, sit)
+                return describe_order(self.order) if self.order else ""
         return ""
 
     def director_reason(self, sit, talk="", alarm="", prompted=False):
@@ -623,9 +640,7 @@ class Routines:
         self.working = order
         name = "work: " + describe_order({k: v for k, v in order.items() if k not in ("times", "logs")})
         if order.get("script"):
-            script = scripts.SCRIPTS[order["script"]]
-            step = script(sit, order.get("logs", 4)) if order["script"] == "wood" else script(sit)
-            return name, step  # scripts.DONE once the product is in hand
+            return name, self._script(sit, order)
         action = order.get("do")
         if action == "build_next":
             project = sit.box.get("project")
@@ -693,14 +708,14 @@ class Routines:
         place = {key: copy.deepcopy(sit.box[key]) for key in progress.STATE if key in sit.box}
         need_choice = best
         work_name, work_plan = self._work(sit)
+        if work_plan == scripts.DONE and self.order:  # an order carried out: her own work goes on until the next review
+            done = f"your routine ({describe_order({'script': self.order['script']})}) is done"
+            self.order = None
+            work_name, work_plan = self._work(sit)
+            if best is None and (not work_plan or work_plan == scripts.DONE):
+                self.problem = done
+                return None
         if work_plan == scripts.DONE:
-            if self.order:
-                self.problem = f"your routine ({describe_order({'script': self.order['script']})}) is done"
-                self.order = None
-                # A low need goes on by itself: a hunt that ends with raw meat in hand is followed by the cooking.
-                if best is None or best.score < needs.CRITICAL_URGENCY and sit.levels.get(best.need, 100) >= HUNGRY:
-                    return None
-                self.problem = ""
             work_name, work_plan = "", None
         if work_name and self.failures.get("work", 0) < FAIL_LIMIT:
             plan = numbered(work_plan, sit.refs) if work_plan else None

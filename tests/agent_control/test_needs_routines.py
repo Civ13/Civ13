@@ -298,6 +298,19 @@ class RoutineTests(unittest.TestCase):
         sit = situation(observe(me()), box={"leather": "belt"})[0]
         self.assertEqual(routines.Routines().choose(sit).plan, [{"do": "leather_next", "make": "belt"}])
 
+    def test_an_order_carried_out_gives_way_to_her_own_work(self):
+        armed = me(right_hand={"ref": "[0xaxe]", "name": "flint axe"})
+        sit = situation(observe(armed, nearby=[TREE]))[0]
+        scheduler = routines.Routines()
+        scheduler.order = {"script": "axe", "times": 30}
+        self.assertEqual(scheduler.choose(sit).name, "work: make campfire")
+        self.assertEqual((scheduler.order, scheduler.problem), (None, ""))
+        self.assertIn("done already", scheduler.directed(json.dumps({"routine": {"script": "axe"}}), sit))
+        self.assertIsNone(scheduler.order)
+        self.assertIn("make wood", scheduler.directed(json.dumps({"routine": {"script": "wood", "logs": 6}}), sit))
+        self.assertEqual(scheduler.adopt_text_plan(json.dumps({"plan": [{"do": "intent", "intent": "harm"}], "note": "Make a campfire"}), sit), "make campfire (30 more)")
+        self.assertEqual(scheduler.adopt_text_plan(json.dumps({"plan": [{"do": "chop", "target": 1}], "note": "Make a campfire"}), sit), "")
+
     def test_director_triggers(self):
         scheduler = routines.Routines(director_every=2)
         sit = situation(observe(me()))[0]
@@ -1117,6 +1130,15 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(model.calls, 1)
         chops = [actions for actions in game.queued if any(a.get("target") == "[0xtree]" for a in actions)]
         self.assertEqual(len(chops), 3)
+
+    def test_an_order_for_what_she_has_does_not_stop_her_own_work(self):
+        # Live Gaia 2026-12-28: the model answered every look with "make axe" and a change of intent. She held one, so she stood still for 47 looks.
+        armed = me(right_hand={"ref": "[0xaxe]", "name": "flint axe"})
+        for note in ("Chop tree for logs", "a fine morning"):
+            answer = json.dumps({"plan": [{"do": "intent", "intent": "harm"}], "note": note, "routine": {"script": "axe"}})
+            code, game, model = self.run_loop(observe(armed, nearby=[TREE]), answer, steps=4)
+            self.assertEqual((code, model.calls), (0, 1))
+            self.assertEqual(sum(1 for actions in game.queued if any(a.get("target") == "[0xtree]" for a in actions)), 3)
 
     def test_deep_sleep_uses_wake_up_then_plays(self):
         # Live Gaia 2026-11-17: a restored Ada slept (inducedSSD) with no client to use Wake Up, so she never woke.

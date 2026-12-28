@@ -3946,9 +3946,9 @@ def _play(client, args, character, token, model_pool, voice=None):
                 return 1 if "model" in stop else 0
             print(f"  {timing_line(stats, time.monotonic() - asked_at)}")
             history.append({"role": "assistant", "content": answer})
-            directed = scheduler.directed(answer) if scheduler.enabled and not scheduler.balanced else ""
-            if scheduler.enabled and not scheduler.balanced and not parse_plan(answer, refs):
-                adopted = scheduler.adopt_text_plan(answer)
+            directed = scheduler.directed(answer, situation) if scheduler.enabled and not scheduler.balanced else ""
+            if scheduler.enabled and not scheduler.balanced and all(item.get("do") in routines.IDLE_DOS for item in parse_plan(answer, refs)):
+                adopted = scheduler.adopt_text_plan(answer, situation)
                 if adopted:
                     directed = (directed + "; " if directed else "") + f"plain-sentence plan read as routine {adopted}"
             if directed:
