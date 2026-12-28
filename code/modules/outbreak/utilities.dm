@@ -137,12 +137,13 @@
 /proc/outbreak_dark()
 	return time_of_day in list("Evening", "Night", "Dark Night", "Early Morning")
 
-/// Hangs the light planned over T. One in eight was left on by whoever ran.
-/datum/ground_source/outbreak/proc/hang_light(turf/T, path)
+/// Hangs the light planned over T. One in eight was left on by whoever ran. Returns it.
+/datum/ground_source/outbreak/proc/hang_light(turf/T, path, salt = 132)
 	var/obj/structure/light_fixture/electric/L = new path(T)
 	var/datum/outbreak/O = outbreak()
-	if (L.switched_on || (O?.mains_power() && ground_hash(seed, T.x, T.y, 132) % 8 == 0))
+	if (L.switched_on || (O?.mains_power() && ground_hash(seed, T.x, T.y, salt) % 8 == 0))
 		L.switch_on()
+	return L
 
 // ---------------------------------------------------------------- cold food
 

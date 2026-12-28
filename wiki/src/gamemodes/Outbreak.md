@@ -26,6 +26,7 @@ When you log out, your character stays for a minute and then leaves the world wi
 
 1. **Stay quiet and look around.** Crouch with the **stance** button on the HUD, and close doors behind you.
 2. **Search houses.** Food and tools are in kitchen cupboards, fridges and garages, clothes in wardrobes, medicine in bathrooms and clinics. Outer doors can be locked, and some buildings have an alarm.
+   Some houses and most blocks of flats have rooms upstairs. Click the stairs to go up or down.
 3. **Take a bag and a weapon.** Nearly any tool will do.
 4. **Fill bottles with water** while the taps still run.
 5. **Pick a house** with few windows, away from the middle of town, and make it your safehouse.
@@ -37,6 +38,7 @@ The [tutorial](../New_Player_Guide.md#in-game-tutorial) has three short lessons 
 - They **see** you best by day and in front of them. Crouching, darkness and staying behind them help.
 - They **hear** steps, doors, voices, engines, alarms and above all guns. A loud noise draws them from far away, and they go to where they heard it.
 - They **break in.** Doors, windows, fences and boards hold them for a while.
+- They **climb stairs.** They come up after you, and pull you down if you hold the top. Block the stairs with something heavy, or keep another way out.
 - They **walk in hordes.** Those who stand about set off together now and then, often to where people have been. Let a horde pass, or get out of its way before it hears you.
 - **Watch how they move.** One that shambles with its arms down has not noticed you. One with its arms out is coming for you. One bent over a body is feeding, and has to get up first.
 - One at a time you can manage: shove it over on **Disarm** (2), then stamp on it on **Harm** (4). A blow from behind before it notices you does far more. Three or more can drag you down.
