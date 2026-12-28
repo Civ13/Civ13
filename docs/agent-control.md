@@ -1344,10 +1344,9 @@ for the old 400 and 350 pools and are scaled to her `max_nutrition` and
 and, at the end, how many turns ran on routines and how many the model decided.
 
 Recipe book (`techtree.py`): the autopilot plans crafting from the game's own
-recipes rather than trial and error. On first use it builds
-`data/agent-control/game-catalog.json` with
-`scripts/build-crafting-atlas.py --catalog-only`, and rebuilds it when
-`config/crafting/` changes. It reads the global material list (nomad maps), the
+recipes rather than trial and error, from the catalog behind the game's Crafting
+Atlas (`UI/crafting-atlas.json`; after a recipe change build it anew with
+`python3 scripts/agent_preflight.py generated --write`). It reads the global material list (nomad maps), the
 processing routes (smelting, tanning, rope making), a few hand-checked
 blacksmithing routes and the stone-age chain that lives in DM procs rather than
 recipe files (flint, sharpened flint, stick, sharpened stick, flint hatchet, hand
