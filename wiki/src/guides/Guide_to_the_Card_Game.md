@@ -72,6 +72,20 @@ Cards fly to where they go when they are drawn, played or destroyed. A spell of
 your opponent is shown large in the middle first. You can go on playing while this
 happens. **Moving cards** below the table turns it off.
 
+## Taking your turn
+
+- Click a card in your hand to pick it, and read it on the right. Click it again, or
+  use the **Play** button, to play it. On a touchscreen the first touch shows any card
+  and the second one plays or chooses it.
+- When a card asks you to sacrifice, discard or exile something for its cost, you
+  choose what. Some cards can be paid for in two ways, and you choose that too.
+  **Cancel** takes the card back into your hand while you are still choosing.
+- **Pass to the next step** passes once. **Pass until something happens** goes on
+  passing until your opponent does something you could respond to, you are attacked or
+  have a choice to make, or your next turn begins.
+- Arrows show who attacks and who blocks whom, also while you are still choosing, and
+  what a spell on the stack is aimed at.
+
 ## Packs
 
 - One pack is free every day.

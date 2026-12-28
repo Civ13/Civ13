@@ -88,21 +88,56 @@ describe('MtgArena', () => {
     vi.useRealTimers();
   });
 
-  it('plays a card at one click, asks which way when there are several, and passes', () => {
+  it('picks a card at the first click and plays it at the second, asks which way when there are several, and passes', () => {
     const { sent } = show(fixture('mtg-arena'));
     press('Mountain');
+    expect(sent()).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Mountain', pressed: true })).toBeTruthy();
+    text('Play Mountain');
+    expect(sent()).toHaveLength(1);
+    press('Mountain');
     expect(sent().at(-1)).toEqual({ type: 'play', cardId: 21, how: '', expectedSeq: 18 });
+    expect(sent()).toHaveLength(2);
 
     press('Lightning Bolt');
-    expect(sent()).toHaveLength(1);
+    expect(sent()).toHaveLength(2);
     text('Play Lightning Bolt, kicked for {4}{R}');
     expect(sent().at(-1)).toEqual({ type: 'play', cardId: 22, how: 'kicked', expectedSeq: 18 });
 
     press('Craw Wurm'); // cannot be paid
-    expect(sent()).toHaveLength(2);
+    expect(sent()).toHaveLength(3);
     text('Never mind');
     text('Pass and let the stack resolve');
     expect(sent().at(-1)).toEqual({ type: 'pass', expectedSeq: 18 });
+  });
+
+  it('passes until something happens, and stops when asked to', () => {
+    const data = fixture('mtg-arena');
+    const { sent, update } = show(data);
+    expect(screen.queryByText('Pass until something happens')).toBeNull(); // an older game server
+    data.view!.legalActions!.canPassUntil = true;
+    update(structuredClone(data));
+    text('Pass until something happens');
+    data.view!.prompt = { id: 'wait', kind: 'wait', text: '' };
+    data.view!.players!.find(player => player.seat === data.view!.viewerSeat)!.passing = true;
+    update(structuredClone(data));
+    text('Stop passing');
+    expect(sent().map(({ type }) => type)).toEqual(['pass_until', 'stop_passing']);
+  });
+
+  it('shows a card at the first touch and chooses it at the second', () => {
+    const { sent } = show(fixture('mtg-arena-targets'));
+    const touch = (name: string) => {
+      const card = screen.getByRole('button', { name });
+      fireEvent.pointerDown(card, { pointerType: 'touch' });
+      fireEvent.click(card);
+    };
+    touch('Air Elemental');
+    expect(sent()).toEqual([]);
+    expect(document.querySelector('.mtg-reading')?.textContent).toContain('Air Elemental');
+    touch('Air Elemental');
+    text(/^Choose Air Elemental/);
+    expect(sent().map(({ values }) => values)).toEqual([['o:31'], ['o:31']]);
   });
 
   it('offers abilities on the board and of cards that are nowhere to be clicked', () => {
@@ -269,6 +304,7 @@ describe('MtgArena', () => {
     expect(screen.getByText('Something else')).toBeTruthy();
     say({ seq: 20, turn: 7 }); // the game went on, so that message is old
     expect(screen.queryByText('Something else')).toBeNull();
+    press('Mountain');
     press('Mountain');
     expect(JSON.parse(sockets[0].sent[0])).toEqual({ type: 'command', command: { type: 'play', cardId: 21, how: '', expectedSeq: 20 } });
     expect(act).not.toHaveBeenCalled();
