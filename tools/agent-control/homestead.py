@@ -302,13 +302,19 @@ def _shelter_site(sit):
     return min(near, key=lambda site: scripts.away(here, (*doorway(site)[1], here[2])), default=None)
 
 
+def weak(sit):
+    """True while she is too weak to meet the next beast."""
+    health = sit.me.get("health")
+    return prerequisites.number(health) and health < WEAK
+
+
 def staying(sit):
-    """Whether she stays indoors now: a beast is about, or she is too weak to meet the next one."""
+    """Whether she keeps out of harm's way now: indoors while a beast is about, and wherever she is while she is weak."""
     memo, now, health = goods.memo(sit), time.time(), sit.me.get("health")
     stay = memo.get("shelter") or {}
     if stay.get("until", 0) > now and not (stay.get("weak") and prerequisites.number(health) and health >= WELL):
-        return _shelter_site(sit) is not None
-    if prerequisites.number(health) and health < WEAK and now >= stay.get("again", 0) and _shelter_site(sit):
+        return bool(stay.get("weak")) or _shelter_site(sit) is not None
+    if weak(sit) and now >= stay.get("again", 0):
         memo["shelter"] = {"until": now + HEAL, "again": now + HEAL + HEAL_AGAIN, "weak": True}
         return True
     return False

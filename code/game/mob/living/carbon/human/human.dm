@@ -1154,7 +1154,8 @@
 		update_inv_l_hand()
 		update_inv_r_hand()
 		return TRUE
-	else if (put_in_inactive_hand(W))
+	// What a hand held on a wound is given would end the hold, so it falls at one's feet instead.
+	else if (!hand_holds_injury(hand ? "r_hand" : "l_hand") && put_in_inactive_hand(W))
 		update_inv_l_hand()
 		update_inv_r_hand()
 		return TRUE

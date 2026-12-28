@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_progress import AXE, FIRE, item, lay, logs, look, me, situation, standing_house  # noqa: E402
 
 import blueprints  # noqa: E402
+import gear  # noqa: E402
 import goods  # noqa: E402
 import progress  # noqa: E402
 import prosperity  # noqa: E402
@@ -214,8 +215,40 @@ class JobTests(unittest.TestCase):
         sit.box["prosperity"]["living"] = [[0, 600.0, 600.0 * 30]]  # but not after a season of hunger
         self.assertEqual(self.names(sit), ["larder", "spade"])
 
+    def test_what_keeps_her_alive_is_learned_before_the_weakest_side_has_its_say(self):
+        opened = ["basic_furniture", "padded_armor", "herbalism", "primitive_construction", "weaving", "basic_tools"]
+        with patch.object(study, "within_her", return_value=True):
+            chapters = [name for name in self.names(situation(look(me(right=AXE, opened=opened), [FIRE]))) if name.startswith("chapter:")]
+        self.assertEqual(chapters[:4], ["chapter:" + chapter for chapter in prosperity.SURVIVAL + prosperity.ARMOR])
+        self.assertEqual(set(chapters[4:]), {"chapter:primitive_construction", "chapter:basic_furniture"})
+
+    def test_she_dresses_before_she_learns_about_armor(self):
+        robe, chapters = "wear:/obj/item/clothing/under/customtribalrobe", ["chapter:weaving", "chapter:herbalism"]
+        for price, order in ((27, chapters + [robe]), (5, [robe] + chapters)):  # what takes little work even before the short chapters
+            plan = gear.Plan(gear.Outfit({}), gear.Outfit({}), [], True, {}, robe[5:], price, True, dict.fromkeys(("clothes", "armor", "carry"), 0))
+            with self.subTest(price=price), patch.object(study, "within_her", return_value=True), patch.multiple(gear, look=lambda sit: plan, promise=lambda *_: 0):
+                names = self.names(situation(look(me(right=AXE, opened=["padded_armor", "herbalism", "weaving"]), [FIRE])))
+                self.assertEqual(names[:4], order + ["chapter:padded_armor"])
+
+    def test_bandages_are_made_once_she_knows_how_and_before_a_house_when_they_are_cheap(self):
+        cheap = lambda price: patch.object(prosperity.care, "cost", return_value=price)  # noqa: E731
+        sit = lambda *items, **kw: situation(look(me(items=list(items), **dict({"known": ["herbalism", "weaving"], "opened": ["basic_tools"]}, **kw))))  # noqa: E731
+        with cheap(3):
+            names = self.names(sit())
+            self.assertLess(names.index("bandages"), names.index("chapter:basic_tools"))
+            self.assertNotIn("bandages", self.names(sit(known=["weaving"])))
+            self.assertNotIn("bandages", self.names(sit(item("cloth bandages", "/obj/item/stack/medical/bruise_pack", 2))))
+        with cheap(20):
+            names = self.names(sit())
+            self.assertEqual(names.index("bandages"), names.index("chapter:basic_tools") + 1)
+            self.assertNotIn("bandages", self.names(sit(item("cloth bandages", "/obj/item/stack/medical/bruise_pack", 1))))  # a spare one is worth less trouble
+        with cheap(None):
+            self.assertNotIn("bandages", self.names(sit()))
+        self.assertIn("bandages", prosperity.UPKEEP)
+        self.assertEqual(prosperity.describe("bandages"), "make bandages to carry")
+
     def test_the_chapter_that_helps_the_weakest_side_comes_first(self):
-        actor = dict(known=["basic_tools"], opened=["weaving", "primitive_construction"])
+        actor = dict(known=["basic_tools", "weaving"], opened=["basic_furniture", "stone_masonry", "primitive_construction"])
         self.assertEqual([name for name in self.names(situation(look(me(right=AXE, **actor), [FIRE]))) if ":" in name][0], "chapter:primitive_construction")
 
     def test_she_learns_to_make_a_mug_before_she_is_thirsty(self):
@@ -225,7 +258,7 @@ class JobTests(unittest.TestCase):
 
         self.assertEqual(first(), "chapter:pottery_storage")
         self.assertEqual(first(study={"row": {"book": "book", "subject": "weaving", "points": 20}}), "chapter:weaving")  # a chapter begun is finished first
-        self.assertNotIn("chapter", first(places={"clean water": [{"name": "water well", "x": 60, "y": 50, "z": 1}]}))
+        self.assertEqual(first(places={"clean water": [{"name": "water well", "x": 60, "y": 50, "z": 1}]}), "chapter:weaving")
 
     def test_a_basket_for_her_tools_comes_before_the_tools(self):
         self.assertEqual(self.names(situation(look(me(known=["weaving", "basic_tools"], opened=[]))))[0], "pack basket")

@@ -3,7 +3,9 @@
 prosperity.py scores her life and lists what would make it better; this module does the job at the top of that list, one step
 a turn, and keeps at it until it is done or has failed for good:
 
-  goods.py   things to carry, wear and set up in the yard
+  goods.py   things to carry and set up in the yard
+  gear.py    clothes, armor and bags: making, changing and mending them
+  care.py    bandages to carry, for the wounds it treats
   study.py   chapters written at the research bench
   here       the house, what goes into it, food put by, and small things made to learn crafting
 
@@ -14,6 +16,8 @@ import time
 import traceback
 
 import blueprints
+import care
+import gear
 import goods
 import homestead
 import maker
@@ -21,14 +25,12 @@ import prerequisites
 import prosperity
 import scripts
 import study
-import ways
 import workshop  # noqa: F401 - its jobs enter themselves in maker.JOBS
 
 DONE = scripts.DONE
 STATE = ("study", "work", "prosperity")  # what the modules named above keep in her memory
 # Walks in search of open ground for a building, round the place where she lives.
 SITE_WALK = ("north", "east", "south", "south", "west", "west", "north", "north")
-SPLINTS = "herbalism"  # the chapter that teaches splints and bandages
 COOKING_LOOKS = 18  # waits of 5 seconds beside a fire: food laid on a burning one can take 90
 
 
@@ -185,29 +187,6 @@ def note_fire(box, plan):
         memo.pop("cooking", None)
 
 
-# A broken limb --------------------------------------------------------------------------------------------------
-
-
-def mend(sit):
-    """The next step towards a splint on a broken limb of hers, or None. Only a splinted bone heals, and a hand on a loose arm holds nothing."""
-    limb = sit.kit.loose_limb(sit.me)
-    if not limb:
-        return None
-    if limb.get("dislocated"):
-        return [{"do": "verb", "name": "Undislocate Joint", "choose": limb["zone"]}]
-    if sit.carrying(lambda name: "splint" in scripts._lower(name)):
-        return [{"skill": "treat", "target": 0}]
-    if study.scholar(sit) is None or getattr(sit.kit, "tree", None) is None:
-        return None
-    works = maker.works(sit)
-    if SPLINTS in works.known:
-        step = works.get(ways.SPLINT)
-        step = works.take_up(ways.SPLINT) if step == DONE else step
-    else:
-        step = study.study(sit, SPLINTS)
-    return [{"do": "wait", "ticks": 50}] if step == study.LATER else None if step == DONE else step
-
-
 # The job in hand ------------------------------------------------------------------------------------------------
 
 
@@ -218,6 +197,10 @@ def do(sit, job):
         if kind == "advance":
             prosperity.notes(sit)["advancing"] = subject
         return study.study(sit, subject)
+    if kind == "wear":
+        return gear.fetch(sit, subject)
+    if job in ("dress", "mend", "bandages"):
+        return {"dress": gear.dress, "mend": gear.mend, "bandages": care.stock}[job](sit)
     if job in ("house", "visit", "larder"):
         return {"house": house, "visit": visit, "larder": larder}[job](sit)
     if job == "bench":
@@ -266,11 +249,12 @@ def step(sit, stuck=False):
         names.insert(0, "advance:" + subject)
     if now not in names:
         steps.pop(now, None)  # it is done
-    # One job at a time, then the one that waited for a fire, but a meal before she is starving.
-    for name in (waiting, now, "larder" if prosperity.hungry(sit) else now):
+    # One job at a time, then the one that waited for a fire, but a meal before she is starving. To change clothes takes a moment.
+    for name in (waiting, now, "larder" if prosperity.hungry(sit) else now, "dress"):
         if name in names:
             names.remove(name)
             names.insert(0, name)
+    later = ""
     for name in names:
         try:
             plan = do(sit, name)
@@ -278,7 +262,7 @@ def step(sit, stuck=False):
             print(f"fault in the job {name}:\n{traceback.format_exc()}")
             plan = None
         if plan == study.LATER:
-            memo["waiting"] = name
+            memo["waiting"] = later = later or name  # the first of them comes first again
             if maker.works(sit).soon():
                 plan = [{"do": "wait", "ticks": 50}]
         if plan in (DONE, study.LATER):

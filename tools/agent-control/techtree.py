@@ -74,10 +74,10 @@ SUPPLEMENT = [
                                                         "inputs": [("/obj/item/weapon/branch/sharpened", "sharpened stick", "1"), ("/obj/item/weapon/flint/sharpened", "sharpened flint", "1"),
                                                                    ("/obj/item/stack/crude_twine", "crude twine", "1")], "tools": [],
                                                         "how": "bind_axe: hold the sharpened flint, keep the sharpened stick in your other hand or under you and the twine (sinew or rope also bind) in a pocket or under you"}),
+    ("/obj/item/weapon/material/hatchet/tribal/hand_axe", {"name": "hand axe", "era": 0, "research": "basic_tools", "inputs": [("/obj/item/weapon/flint", "flint", "2")], "tools": [],
+                                                           "how": "knap_axe: carry two raw flints, one is worked with the other (needs Basic Toolmaking; it outlasts a flint hatchet)"}),
     ("/material/iron", {"name": "wrought iron", "inputs": [("/obj/item/stack/ore/iron_sponge", "sponge iron", "")], "tools": ["anvil"],
                         "how": "click the anvil while holding the sponge iron to hammer it into wrought iron"}),
-    ("/material/steel", {"name": "steel", "inputs": [("/obj/item/stack/ore/iron_pig", "pig iron", "")], "tools": ["anvil"],
-                         "how": "click the anvil while holding the pig iron to hammer it into steel"}),
 ] + [
     (f"/obj/item/weapon/clay/mold/{shape}/fired", {"name": f"fired {shape} mold", "inputs": [(f"/obj/item/weapon/clay/mold/{shape}", f"unfired {shape} mold", "1")],
                                                     "tools": ["clay kiln"], "how": "fire the unfired clay mold in a lit kiln"})

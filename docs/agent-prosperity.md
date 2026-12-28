@@ -16,7 +16,12 @@ actions and under a player's rules.
 | `prosperity.py` | the score, the list of jobs, and whether a new era may begin |
 | `progress.py` | the job in hand, a step each turn: house, furniture, food, practice |
 | `goods.py` | what to make, and how one person gathers for it |
-| `study.py` | chapters at the research bench |
+| `ways.py`, `lands.py` | every way to come by a thing, with its cost in logs, and where a land has rock and springs |
+| `maker.py`, `workshop.py` | makes anything `ways.py` knows a way to: tools and stations first, then the parts; the jobs at the rock, the fire, the anvil and the field |
+| `gear.py` | clothes, armor, bags, belts and harnesses: what to wear, make, mend and wash |
+| `care.py` | first aid for her own wounds, rest while she is weak, bandages to carry |
+| `homestead.py` | a shut, barred and locked door, a chest, a well, repairs |
+| `study.py`, `engines.py` | chapters at the research bench, and the machines some of them have to be shown with |
 
 ## The score
 
@@ -26,10 +31,10 @@ what it counts.
 
 | Side | What it counts |
 | --- | --- |
-| Living | food, varied diet, stored food, drink, clean water, health, mood; averaged over the last 90 minutes of play, one season |
-| Home | how much of the best building Ada could have stands, its comforts, a fire |
+| Living | food, varied diet, stored food, drink, clean water, health, bandages at hand, cleanliness, clothes that suit the weather, mood; averaged over the last 90 minutes of play, one season |
+| Home | how much of the best building Ada could have stands, its comforts, a door that keeps people out, walls without gaps, a fire |
 | Craft | a research bench near home, cooking, each kind of work done once (joinery, weaving, clay), Crafting skill up to the 110 a log wall takes |
-| Equipment | one good thing for each use: cut, dig, carry, haul, hold water, hunt, wear, travel |
+| Equipment | one good thing for each use: cut, dig, haul, hold water, hunt, travel; and clothes (which count double), armor and room to carry, each against the best to be had here |
 | Achievements | chapters learned out of those that can be learned here, a home, and up to four seasons lived |
 
 - Each kind of thing counts once, so making more of one adds nothing.
@@ -43,15 +48,73 @@ what it counts.
 
 The weakest side comes first, and in it the job that takes the least work. A
 chapter counts for the sides it opens something for. Ada sees one job through
-before the next, with two exceptions: a meal goes first once hunger is below 50,
-and a job that comes to nothing six turns running is let go.
+before the next, with these exceptions: a meal goes first once hunger is below 50,
+a change into better clothes goes in between, and a job is let go when it comes to
+nothing six turns running, or when it brings her back to the very same place with the
+very same things a fifth time within forty turns.
 
-Before any other chapter Ada learns Pottery & Cookware, unless there is clean water
-near home: most rivers and pools carry cholera, and a mug is what water is boiled in.
+What keeps one person alive goes before all that, whatever side is weakest:
+
+1. Pottery & Cookware, unless there is clean water near home: most rivers and pools
+   carry cholera, and a mug is what water is boiled in.
+2. A bag, and then the other pieces of a first outfit and the bandages that take
+   little work.
+3. The chapters for clothes, tools and bandages (Weaving, Basic Toolmaking,
+   Herbalism), which are short and need nothing before them.
+4. The rest of that first outfit and of the bandages, and while cotton grows for it
+   the chapter for armor (Primitive Armor). Then the house, which takes some sixty logs.
 
 Things that stand in the yard are made within 12 tiles of home, and never against
 a door. Upkeep (food, the bench, a look at the house, putting the book back and
 opening it) comes back after half an hour when it fails.
+
+## Clothes, armor and bags
+
+`gear.py` weighs whole outfits, not single things, with what the game tells about
+each kind of garment, armor, bag and holder ([`gear_sheet`](agent-control.md#clothes-armor-and-bags)):
+
+- **Clothes** count for how well they dress her (a loincloth hardly does), sound
+  shoes, warmth in the coldest air of the last game day and never less than frost,
+  and the rain, wind and sun they keep off. Warmth goes by the game's own rule: each
+  part of the body has its share, and a second layer on the same part adds little.
+- **Armor** counts for the blows, arrows and shots it holds off, part by part. From
+  the Imperial Age on, shots count for more. What slows her counts against it.
+- **Carrying** counts for the room on her back, tools hung at hand in a harness, a
+  sheath or a loop, small things in pouches, and places left to hang more.
+
+From this come four jobs. `dress` puts on the best of what she has, one piece at a
+time: a suit comes off before the uniform under it, and what hung from the old
+garment or lay in the old bag goes over to the new one. `wear:<kind>` makes the
+piece that helps most for its cost. A first outfit goes before better pieces and
+before a house: a bag, something more to wear than a loincloth, armor, a helmet and
+shoes, each place filled by what is easiest to make. `mend` patches what is torn
+with rags or cloth, and tears an old garment into rags when there is neither.
+Washing is a need, not a job: beside fresh water she undresses, washes each garment
+and herself, and dresses again.
+
+A chapter that teaches better gear counts as opening something for Equipment. Cloth
+comes from cotton she sows, which grows only in spring and summer in most lands, so
+a life that starts in autumn waits for it while other work goes on.
+
+## Wounds
+
+A wound bleeds a second for each point of its damage, but one of more than 30 points
+bleeds until it is bandaged, and a big animal's bite so kills within minutes. One of
+more than 15 points never closes without a bandage. `care.py` sees to Ada's own wounds
+as a need, before any work:
+
+- What she carries is used at once: a bandage or a sprig of yarrow on each wound that
+  wants one, then herbs or an ointment, and a splint on a broken limb once nothing
+  bleeds.
+- Without any she first holds an empty hand on a wound she could bleed to death from and
+  works with the other one. Then she takes what is quickest: yarrow in reach, a bandage
+  from cloth, leather or rags, rags torn from an old garment, or from the one she wears.
+  A cord tied above a wound on an arm or a leg gives her the time to learn Herbalism.
+- She keeps two bandages on her once she knows how to make them (the job `bandages`).
+
+Below 50 health she stops working until she is back at 80, or for eight minutes at most:
+indoors when she has a house, else where she is. She runs from a strong animal in sight
+meanwhile.
 
 ## A new era
 
@@ -81,7 +144,9 @@ At the bench Ada runs experiments until they teach no more, then takes the draft
 along and makes the subject's own things, lays them beside the bench and has them
 inspected. Only things made from one gathered material are used: wood, planks,
 leaves, stone, clay. A subject without any is not tried, and one still
-unfinished after seven such things is set aside until the next chapter.
+unfinished after seven such things is set aside until the next chapter. When the
+last points come cheaper from the easiest of them made once more, she makes that
+and not a new kind. While a beast stands by the bench she does something else.
 
 A capstone wants a finished piece laid on the bench first. For Bronze Working that is an
 unfired axehead mold, which Stone Arms teaches; its clay is dirt dug with a spade
@@ -90,6 +155,16 @@ dark, so Ada lights a fire beside the bench, or does something else until it is 
 
 An agent's own character counts as the living scholar an era needs for as long as
 it is played: every order it takes notes the time, as a login does for a player.
+
+## Looking for things
+
+What she has not seen, such as large animals for hides or wild plants for seed, she
+looks for from places 12 tiles apart round her shop. After every four places seen in
+vain such a thing counts as eight logs more work for half an hour, so she turns to
+another way or another job once it is no longer worth the walk: a first bandage is
+worth about fifteen places, a spare one none. A place she cannot get to is left out
+after three tries, and so is all ground within 10 tiles of a strong animal she saw in
+the last ten minutes.
 
 ## Strong animals
 
@@ -100,5 +175,6 @@ bite of one that came unseen, and leaves alone what lies within 5 tiles of one.
 ## Memory and tests
 
 Progress is kept in the character's memory file under `work`, `study` and
-`prosperity`. Tests: `tests/agent_control/test_prosperity.py` for the score and
-`test_progress.py` for the work.
+`prosperity`. Tests, all in `tests/agent_control/`: `test_prosperity.py` for the
+score, `test_progress.py` for the work, `test_maker.py`, `test_gear.py`, `test_care.py`
+and `test_homestead.py` for the modules of these names.

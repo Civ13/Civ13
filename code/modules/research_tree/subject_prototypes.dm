@@ -192,7 +192,7 @@
 		to_chat(H, SPAN_NOTICE("You work from [B] as a reference. It has nothing more to learn from prototypes of <b>[N.name]</b>; finish the chapter and read it to work at full speed."))
 		return 0
 	B.add_prototype_made(node_id)
-	var/points = max(1, round(N.cost_ticks * SUBJECT_PROTO_POINTS))
+	var/points = subject_prototype_points(N)
 	var/finished = B.add_research_work(node_id, points, FALSE, H)
 	H.gain_active_scholarship(node_id, points, "prototype:[node_id]:[B.prototypes_made(node_id)]")
 	to_chat(H, SPAN_NOTICE("You note how the prototype came out in [B]: <b>[N.name]</b> advances by [points] points[finished ? " and the chapter is finished" : ""]. ([B.prototypes_made(node_id)] of [SUBJECT_PROTO_MAX] prototypes for this book.)"))
@@ -203,6 +203,10 @@
 		var/left = SUBJECT_PROTO_MAX - B.prototypes_made(node_id)
 		to_chat(H, SPAN_NOTICE("The chapter has [chapter_points_text(B.research_ticks(node_id), chapter_points_needed(node_id))] discovery points. [left > 0 ? "[left] more prototype\s can add to it; the rest" : "Prototypes can add no more; the rest"] needs work at a research bench or other field work."))
 	return points
+
+/// Returns the discovery points one prototype brings the chapter N.
+/proc/subject_prototype_points(datum/research_node/N)
+	return max(1, round(N.cost_ticks * SUBJECT_PROTO_POINTS))
 
 // Prototypes a book has recorded for a subject, and the most that count.
 /// Returns a list of prototypes made and the maximum counted for node_id.

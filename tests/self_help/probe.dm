@@ -133,6 +133,25 @@ var/probe_runtime_error = FALSE
 	C.Weaken(5)
 	probe_check(C.try_self_pressure("l_leg") && LL.applied_pressure == C, "you can hold a wound while knocked down")
 
+	// What the game hands out while one hand is on a wound.
+	var/mob/living/human/K = probe_body(7, "Kim")
+	var/obj/item/organ/external/leg = probe_bleed(K, "l_leg")
+	K.hand = 1
+	probe_check(K.try_self_pressure("l_leg") && K.self_pressure_l == leg, "the left hand holds a wound")
+	K.hand = 0
+	K.put_in_active_hand(new /obj/item/weapon/flint(K))
+	var/obj/item/weapon/flint/given = new(K.loc)
+	probe_check(K.r_hand && !K.put_in_hands(given) && given.loc == K.loc && leg.applied_pressure == K && !K.l_hand, "what the full hand cannot take falls at one's feet instead of filling the hand on the wound")
+	leg.status &= ~ORGAN_BLEEDING
+	K.check_pressure(K, "l_leg", "l_hand")
+	leg.fracture()
+	K.hand = 1
+	probe_check(K.try_self_pressure("l_leg") && K.self_brace_l == leg, "the same hand holds the bone once the wound has closed")
+	K.hand = 0
+	probe_check(!K.put_in_hands(given) && given.loc == K.loc && K.self_brace_l == leg, "nor does it fill a hand that holds a broken bone")
+	K.release_self_brace("l_hand")
+	probe_check(K.put_in_hands(given) && K.l_hand == given, "a hand that holds nothing takes it")
+
 /proc/tourniquet_checks()
 	var/mob/living/human/D = probe_body(8, "Dee")
 	var/obj/item/organ/external/LA = D.get_organ("l_arm")
@@ -176,6 +195,25 @@ var/probe_runtime_error = FALSE
 	heart.handle_blood()
 	return before - E.vessel.get_reagent_amount("blood")
 
+// Blood lost from a deep cut on an arm in one go of the body's own blood routine (blood.dm), 100 units short of full.
+/proc/probe_cut_loss(x, held, rope, full)
+	var/mob/living/human/E = probe_body(x, "Ivy[x]")
+	E.make_blood()
+	E.vessel.add_reagent("blood", E.species.blood_volume - E.vessel.total_volume)
+	E.vessel.remove_reagent("blood", 100)
+	var/obj/item/organ/external/arm = E.get_organ("l_arm")
+	arm.createwound(CUT, 45)
+	arm.update_damages()
+	if (rope)
+		arm.apply_tourniquet(TOURNIQUET_ROPE_TICKS)
+	if (full)
+		arm.apply_tourniquet()
+	if (held)
+		arm.applied_pressure = E
+	var/before = E.vessel.get_reagent_amount("blood")
+	E.handle_blood()
+	return before - E.vessel.get_reagent_amount("blood")
+
 /proc/bleeding_checks()
 	var/open = probe_artery_loss(10, FALSE, FALSE, FALSE)
 	var/makeshift = probe_artery_loss(11, TRUE, FALSE, FALSE)
@@ -185,6 +223,16 @@ var/probe_runtime_error = FALSE
 	probe_check(makeshift > 0 && makeshift < open, "a makeshift tourniquet slows it ([makeshift] < [open])")
 	probe_check(held == 0, "a makeshift tourniquet plus a hand on the wound stops it ([held])")
 	probe_check(full == 0, "a proper tourniquet stops it ([full])")
+	open = probe_cut_loss(16, FALSE, FALSE, FALSE)
+	var/pressed = probe_cut_loss(17, TRUE, FALSE, FALSE)
+	makeshift = probe_cut_loss(18, FALSE, TRUE, FALSE)
+	held = probe_cut_loss(19, TRUE, TRUE, FALSE)
+	full = probe_cut_loss(16, FALSE, FALSE, TRUE)
+	probe_check(open > 0, "a deep cut bleeds ([open])")
+	probe_check(pressed > 0 && pressed <= open / 2, "a hand on it slows it a lot ([pressed] < [open])")
+	probe_check(makeshift > 0 && makeshift < open, "rope above it slows it ([makeshift] < [open])")
+	probe_check(held == 0, "rope and a hand stop it, and no blood builds back under them ([held])")
+	probe_check(full == 0, "a proper tourniquet stops it, and no blood builds back below it ([full])")
 
 /proc/brace_checks()
 	var/mob/living/human/F = probe_body(15, "Fay")

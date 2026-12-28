@@ -25,6 +25,7 @@ BONE, RAWHIDE, LEATHER, ROPE, GLASS = "/material/bone", "/material/rawhide", "/m
 COPPER, TIN, BRONZE, BRASS, ZINC, LEAD = ("/material/" + metal for metal in ("copper", "tin", "bronze", "brass", "zinc", "lead"))
 SILVER, GOLD, IRON, STEEL, BLISTER = "/material/silver", "/material/gold", "/material/iron", "/material/steel", "/material/steel/blister"
 SINEW, TWINE, RUBBER = "/obj/item/stack/sinew", "/obj/item/stack/crude_twine", "/material/rubber"
+COTTON, FLAX, WOOL, CLOTH, WOOLCLOTH = ("/material/" + fibre for fibre in ("cotton", "flax", "wool", "cloth", "woolcloth"))
 PETROLEUM = "petroleum"  # by the unit, in a bucket
 ORE = "/obj/item/stack/ore/"
 SAND, CHARCOAL, SPONGE, PIG, COKE = ORE + "glass", ORE + "charcoal", ORE + "iron_sponge", ORE + "iron_pig", ORE + "coke"
@@ -39,11 +40,13 @@ KNIFE = "/obj/item/weapon/material/kitchen/utensil/knife"
 TOOLS = {"hatchet": HATCHET, "knife": KNIFE, "hammer": "/obj/item/weapon/hammer", "wrench": "/obj/item/weapon/wrench",
          "chisel": "/obj/item/weapon/chisel", "screwdriver": "/obj/item/weapon/screwdriver", "wirecutters": "/obj/item/weapon/wirecutters",
          "crowbar": "/obj/item/weapon/crowbar", "welder": "/obj/item/weapon/weldingtool"}
-FLINT_AXE, WOOD_SPADE, SIEVE = HATCHET + "/tribal/flint", "/obj/item/weapon/material/shovel/spade/wood", "/obj/item/weapon/resource_sieve"
+FLINT_AXE, HAND_AXE = HATCHET + "/tribal/flint", HATCHET + "/tribal/hand_axe"
+WOOD_SPADE, SIEVE = "/obj/item/weapon/material/shovel/spade/wood", "/obj/item/weapon/resource_sieve"
 HANDLE, SPEAR = "/obj/item/weapon/material/handle", "/obj/item/weapon/material/spear"
 BUCKET, PENCIL, CABLE = "/obj/item/weapon/reagent_containers/glass/bucket", "/obj/item/weapon/pen/pencil", "/obj/item/stack/cable_coil"
 PLOUGH = "/obj/item/weapon/plough"
 SPLINT = "/obj/item/stack/medical/splint/wooden"
+BANDAGE, TRAUMA_KIT, YARROW = ("/obj/item/stack/medical/" + dressing for dressing in ("bruise_pack", "advanced/bruise_pack", "wild_herb/yarrow"))
 HEAD = "/obj/item/weapon/material/part/"
 # Clay ware: an unfired piece and the same piece fired.
 WARE = "/obj/item/weapon/clay/mold"
@@ -54,9 +57,10 @@ STONE_ANVIL, IRON_ANVIL = "/obj/structure/anvil/stone", "/obj/structure/anvil"
 FACED_ANVIL, STEEL_ANVIL = "/obj/structure/anvil/steel_faced", "/obj/structure/anvil/steel"
 KILN, BLOOMERY = "/obj/structure/furnace/kiln", "/obj/structure/furnace"
 CLAMP, CARBURIZING_POT, CEMENTATION = "/obj/structure/charcoal_clamp", "/obj/structure/carburizing_pot", "/obj/structure/steel_works/cementation"
-TOOLSMITH, MILL = "/obj/structure/component_workbench/toolsmith", "/obj/structure/mill"
+TOOLSMITH, MILL, LOOM = "/obj/structure/component_workbench/toolsmith", "/obj/structure/mill", "/obj/structure/loom"
 FURNACE, STEAM_ENGINE, LAMP = "/obj/structure/heatsource", "/obj/structure/engine/external/steam", "/obj/structure/lamp/lamp_small"
 BAKELIZER = "/obj/structure/bakelizer"
+FRAME = "/obj/item/machine_frame"  # what heavy machines are built on
 
 # Any of these will do.
 GROUPS = {
@@ -67,12 +71,15 @@ GROUPS = {
     "lacing": (SINEW, ROPE, TWINE),
     "grain": (WHEAT, GROWN + "oat", GROWN + "barley"),
     "blade": (KNIFE, HATCHET),
+    "dressing": (BANDAGE, TRAUMA_KIT, YARROW),
     # Tools of the first metals, by either of them.
     **{f"soft {name}": (tool + "#copper", tool + "#bronze") for name, tool in (("pickaxe", PICKAXE), ("hatchet", HATCHET), ("shovel", SHOVEL), ("spear", SPEAR))},
 }
 LASHED = {"stone", "sandstone", "bone"}  # heads of these are tied to their handle
-# Another kind of thing lies under the same path: split wood under logs, every furnace under the bloomery.
-EXACT = {LOG, BLOOMERY, IRON_ANVIL, FURNACE}
+# Another kind of thing lies under the same path: split wood under logs, palm and fern under leaves, every furnace under the bloomery.
+EXACT = {LOG, LEAF, BLOOMERY, IRON_ANVIL, FURNACE}
+# The seasons a crop grows in, by the game's names for them. The others grow in all of them.
+GROWS = {COTTON: ("SPRING", "SUMMER", "Wet Season", "Dry Season")}
 # Stacks that do not go by the name of their material.
 STACKS = {PLANK: STACK + "woodplank", "/material/barbedwire": STACK + "barbwire"}
 # Which anvil works which metal: stone does for the soft ones, lead and steel want a steel face.
@@ -81,8 +88,21 @@ ANVILS = {**dict.fromkeys((COPPER, TIN, BRONZE, BRASS, ZINC, SPONGE), "anvil"), 
 
 # What a half written chapter lets its reader build roughly, though another chapter teaches it (demonstrations.dm).
 KITS = {LAMP: "electricity"}
-# Recipes that ask for a name or a color, want a key or a faction, or are fitted in a way of their own.
+# Recipes that ask for a name or a color, want a key or a faction, or are fitted in a way of their own. A garment asks for its
+# colors only when it is used in the hand, so it can be worn as it comes.
+CLOTHING, STORAGE = "/obj/item/clothing/", "/obj/item/weapon/storage/"  # each kind of these is a thing of its own
 AWKWARD = re.compile(r"custom|signpost|gravestone|market stall|tin can|passport|locked|faction|^joinery|motorcycle|boat frame|seal", re.I)
+ROUNDS_ONLY = "Outside Persistence only"  # how the catalog marks what a lasting land refuses to build from bars (sand_casting.dm)
+# Recipes that want a second material held in the other hand, by a part of their title and in the game's order (produce_recipe()
+# in stack.dm). The catalog does not tell about these.
+HELD = (("bell stand", COPPER, 3), ("chimalli", LEATHER, 2), ("aztec harness", LEATHER, 0.2), ("primitive wood armor", ROPE, 3),
+        ("primitive bone hair-pipe armor", ROPE, 3), ("doge hat", GOLD, 1), ("doge outfit", GOLD, 1), ("gold laurel crown", GOLD, 1), ("leaf crown", LEATHER, 2),
+        ("fiendish headdress", BONE, 2), ("black african mask", "/material/cowpelt", 2), ("fortress wall", "/material/stonebrick", 8),
+        ("arabic turban helmet", IRON, 3), ("emirate turban", IRON, 3), ("grandfather clock", GLASS, 2), ("standing clock", GLASS, 2),
+        ("wooden house door", GLASS, 2), ("plague doctor mask", "/obj/item/stack/medical/advanced/herbs", 2), ("khepresh war crown", GOLD, 1),
+        ("steppe leather helmet", IRON, 2), ("leather skullcap helmet", IRON, 2), ("television", IRON, 4), ("napoleonic bearskin hat", BRONZE, 2),
+        ("fire lance", SPEAR, 1), ("electronic circuits", IRON, 1), *((drill, STEEL, 20) for drill in ("industrial drill", "hydraulic fracturing rig",
+        "powered soil sifter", "powered river concentrator", "powered stamp mill")))
 CAST = ("copper", "bronze")  # metals whose tool heads come out of a mold
 # What an anvil makes only out of a filled mold, never from bars.
 MOLD_ONLY = {"axes", "knives", "swords", "machetes", "keys"}
@@ -101,14 +121,21 @@ class Way(NamedTuple):
     chapter: str = ""  # what one must have learned
     era: int = 0  # the land's first and last era for it
     last: int = 99
+    since: int = 0  # the era it came up in
     how: str = "craft"  # the job in maker.JOBS that does it
     recipe: str = ""  # its title, or what the job needs to know
     work: float = 0.3  # the time it takes itself, in logs
     skill: float = 0.0  # the Crafting it asks for
+    both: bool = False  # the second of what it takes is held in the other hand, so no draft can be
 
     @property
     def id(self):
         return f"{self.how} {self.recipe or self.takes[0][0] if self.takes else self.recipe} > {self.makes}"
+
+    @property
+    def search(self):
+        """What she walks the land for on this way: animals serve for hides and sinew, each crop has a seed of its own."""
+        return "game" if self.how in ("hunt", "tan") else f"farm {self.recipe}" if self.how == "farm" else self.how
 
 
 def path(key):
@@ -130,7 +157,7 @@ def fits(kind, key, name=""):
     kind, made_of = str(kind or ""), name.lower().split(" ")[0]
     if of and of != made_of or not of and made_of in LASHED and wanted.startswith(HEAD):
         return False
-    return kind == wanted or (key not in EXACT and not key.startswith(WARE) and kind.startswith(wanted + "/"))
+    return kind == wanted or (key not in EXACT and not key.startswith((WARE, CLOTHING, STORAGE)) and kind.startswith(wanted + "/"))
 
 
 def key_of(kind):
@@ -180,14 +207,16 @@ def _gathered():
         Way(STONE, how="sift", recipe="Stone", work=6.0),
         Way(SAND, how="sift", recipe="Sand", work=6.0),
         Way(FLINT_AXE, how="axe", work=6.0),
+        Way(HAND_AXE, how="axe", chapter="basic_tools", work=3.0),
         Way(TWINE, how="twine", work=1.0),
         Way(SINEW, how="hunt", work=16.0),  # nobody knows how far off the next large animal is
         Way(BONE, how="hunt", work=10.0),
         Way(RAWHIDE, how="hunt", work=16.0),
         Way(FAT, how="hunt", work=16.0),
         Way(ROPE, ((SINEW, 1),), how="twist", work=0.3),
-        Way(LEATHER, how="tan", work=20.0),
-        Way(WHEAT, how="farm", tools=(PLOUGH, "blade"), work=20.0),
+        Way(LEATHER, how="tan", work=12.0),
+        Way(WHEAT, how="farm", recipe="grain", tools=(PLOUGH, "blade"), work=20.0),
+        *(Way(fibre, count=2, how="farm", recipe=fibre.rsplit("/", 1)[-1], tools=(PLOUGH, "blade"), work=12.0) for fibre in (COTTON, FLAX)),
         Way(PETROLEUM, how="draw", tools=(BUCKET,), work=0.2),
     ]
     for ore, (mined, sifted, era, name) in ORES.items():
@@ -208,6 +237,7 @@ def _smelted():
         Way(GLASS, ((SAND, 1), (LOG, 0.2)), stations=(CAMPFIRE,), how="fire", work=0.2),
         Way(FACED_ANVIL, ((STEEL, 5),), stations=(IRON_ANVIL,), chapter="steelmaking", how="face", work=1.0, skill=SMITH),
         Way(FLOUR, (("grain", 1),), stations=(MILL,), chapter="resource_processing", how="mill", work=0.5),
+        *(Way(cloth, ((fibre, 1),), stations=(LOOM,), chapter="weaving", how="weave", work=0.1) for cloth, fibre in ((CLOTH, COTTON), (WOOLCLOTH, WOOL))),
         Way(RUBBER, ((PETROLEUM, 10), (LOG, 1)), tools=(TOOLS["wrench"], CABLE), stations=(FURNACE, STEAM_ENGINE, BAKELIZER), chapter="combustion",
             how="bake", recipe="rubber", work=0.5),
     ]
@@ -226,6 +256,12 @@ def _time(recipe):
     return 0.1 + (int(found.group(1)) / 300 if found else 0.1)
 
 
+def _since(recipe):
+    """The era a recipe comes from, 0 when the catalog does not know it."""
+    era = recipe.get("era_sort")
+    return era if isinstance(era, int) and era < 99 else 0
+
+
 def _inputs(recipe):
     return [(techtree._key(item.get("id", "")), _number(item.get("quantity", "1")) or 1) for item in recipe.get("inputs", [])]
 
@@ -234,15 +270,20 @@ def _crafted(recipe, needs):
     """A hand recipe, with the tools and further materials the game wants within reach."""
     key = techtree._key(recipe["outputs"][0]["id"])
     need = needs.get(path(key), {})
-    if AWKWARD.search(recipe["name"]) or need.get("water") or need.get("metal_parts") or need.get("hold_inputs"):
+    if AWKWARD.search(recipe["name"].replace("custom", "") if key.startswith(CLOTHING) else recipe["name"]) or ROUNDS_ONLY in recipe.get("conditions", ""):
         return None
-    takes = _inputs(recipe)
-    takes += [("lacing", need["lacing"])] if need.get("lacing") else []
+    if need.get("water") or need.get("metal_parts") or need.get("hold_inputs"):
+        return None
+    takes, lacing = _inputs(recipe), need.get("lacing") or 0
+    held = next(((stuff, each) for title, stuff, each in HELD if title in recipe["name"].lower()), None)
+    if held and lacing and held[0] in GROUPS["lacing"]:  # laced from the same pile
+        held, lacing = (held[0], held[1] + lacing), 0
+    takes += ([held] if held else []) + ([("lacing", lacing)] if lacing else [])
     stuff = takes[0][0].rsplit("/", 1)[-1]
     key += "#" + stuff if key.startswith(HEAD) and stuff in LASHED else ""
     return Way(key, tuple(takes), tools=tuple(TOOLS[tool] for tool in need.get("tools", ()) if tool in TOOLS), chapter=(recipe.get("research_nodes") or [""])[0],
-               last=recipe.get("maximum_era") or 99, recipe=recipe["name"], work=_time(recipe),
-               skill=next((level for word, level in SKILLS if word in recipe["name"].lower()), 0.0))
+               last=recipe.get("maximum_era") or 99, since=_since(recipe), recipe=recipe["name"], work=_time(recipe),
+               skill=next((level for word, level in SKILLS if word in recipe["name"].lower()), 0.0), both=bool(held))
 
 
 def _forged(recipe):
@@ -255,7 +296,7 @@ def _forged(recipe):
     metal, units = takes[0]
     name = re.sub(r" \[[a-z]+\]$", "", recipe["name"])
     return Way(techtree._key(recipe["outputs"][0]["id"]), ((metal, units),), stations=(ANVILS[metal],), chapter=(recipe.get("research_nodes") or [""])[0],
-               era=int(eras.group(1)) if eras else 0, last=int(eras.group(2)) if eras else 99, how="forge",
+               era=int(eras.group(1)) if eras else 0, last=int(eras.group(2)) if eras else 99, since=_since(recipe), how="forge",
                recipe=f"{category.group(1)}|{name} - {int(units)} {metal.rsplit('/', 1)[-1]}", work=0.2 + units / 30, skill=SMITH)
 
 
@@ -331,11 +372,11 @@ class Ways:
             self._options[used] = tuple(keys)
         return self._options[used]
 
-    def prices(self, known, era, owned=frozenset(), bad=frozenset()):
+    def prices(self, known, era, owned=frozenset(), bad=frozenset(), weary=frozenset()):
         """What everything costs somebody who has learned these chapters and has these tools and stations: {key: [Price, ...]}.
 
-        Starts from what is gathered and lowers the rest until nothing changes."""
-        asked = (frozenset(known), era, frozenset(owned), frozenset(bad))
+        Starts from what is gathered and lowers the rest until nothing changes. weary holds (Way.search, logs): what looking in vain adds to the work."""
+        asked = (frozenset(known), era, frozenset(owned), frozenset(bad), frozenset(weary))
         if asked not in self._prices:
             if len(self._prices) > 12:
                 self._prices.clear()
@@ -374,8 +415,9 @@ class Ways:
         taught = not way.chapter or way.chapter in known or learning and learning in (way.chapter, KITS.get(way.makes))
         return bool(taught) and way.era <= era <= way.last and way.id not in bad
 
-    def _weigh_all(self, known, era, owned, bad):
-        ways = [way for way in self.ways if self.open(way, known, era, bad)]
+    def _weigh_all(self, known, era, owned, bad, weary):
+        more = dict(weary)
+        ways = [way._replace(work=way.work + more[way.search]) if way.search in more else way for way in self.ways if self.open(way, known, era, bad)]
         best = {}
         changed = True
         while changed:

@@ -40,7 +40,7 @@ cancellation and operator pause.
   | `moderation` | `kick` |
   | `server` | `start_round`, `restart` |
   | `spawn` | `spawn_atom`, `delete_atom` |
-  | `characters` | `character_spawn`, `character_list`, `character_observe`, `character_act`, `character_queue`, `character_release` |
+  | `characters` | `character_spawn`, `character_list`, `character_observe`, `character_act`, `character_queue`, `character_route`, `gear_sheet`, `character_release` |
   | `visits` | `visit_status`, `visit_order`, `visit_start` |
   | `ooc` | the `ooc` character action (with `characters`) |
   | `bug_report` | the `bug_report` character action (with `characters`) |
@@ -250,6 +250,10 @@ cooldown, combat and crafting rules apply.
   held item at `target`. Both run only from `character_queue`. Wound rows
   (`self.wounds` and nearby people's `wounds`) name the limb by its
   zone-selector name (`l_arm`), so `click` with that `zone` aims at it.
+  `pressed` names the hand (`left` or `right`) that the hurt person holds on
+  the wound themselves: grab intent, an empty active hand and a click on
+  oneself with the `zone` press on it, which slows the bleeding for as long as
+  that hand stays empty. `salved` tells that herbs or ointment are on it.
 
 - **Host characters without a ckey.** `character_spawn` creates a mob (default
   `/mob/living/human`) owned by that agent, up to `max_characters` (default 4).
@@ -435,9 +439,11 @@ heard (after normal language scrambling) since the `since` id.
 (`text`), `wake` (the Wake Up verb for a character in deep sleep, `asleep` in
 its state; it wakes after 30 seconds), `click` (`target` ref the character can see, optional `modifier`),
 `use` (the held item), `craft` (`recipe` from the held stack, optional
-`amount`), `equip` (the held item, as the quick-equip key does; `no_slot`
-when nothing can take it), `take` (`item`: a stowed item's name, into the
-empty active hand), `examine`
+`amount`, never more than the recipe makes at once, which is one for most),
+`equip` (the held item, as the quick-equip key does; `no_slot`
+when nothing can take it), `take` (`item`: the name or type path of a stowed or
+worn item, or the `ref` of a worn one, into the empty active hand; a type path
+gives the biggest of several piles), `examine`
 (`target`), `drop`, `swap_hand`, `intent` (`help`, `disarm`, `grab`, `harm`)
 and `resist`. Crafting goes through the stack's own recipe handler, so costs,
 tools and research gates apply. Click, use and craft can start timed work; a
@@ -624,6 +630,44 @@ blanks), or blanked for their client (an override image with `mouse_opacity`
 0). It works for players, ghosts and agent characters, so a headless world can
 be checked. It models the game's rules, not the Dream Seeker menu itself.
 
+### Clothes, armor and bags
+
+What a character wears, and what a kind of garment does
+(`code/modules/agent_control/agent_gear.dm`):
+
+- `self.worn_slots` lists each worn thing by slot: `ref`, `type`, `name`,
+  `condition`, what a look at it tells (`dirt` 0-100, `fleas`) and `accessories`,
+  the things that hang from it. Each of those has its `ref`, the accessory `slot`
+  it takes, and for a pouch, sheath, loop or harness its `contents` and how much
+  still goes in (`room`, `places`).
+- `self.dress` tells how the weather feels: `feel` is the word a player reads
+  (bitter, freezing, cold, cool, mild, warm, hot), `degrees` is there only while a
+  thermometer is carried. `skin` says how wet the character is, `suits` whether the
+  clothes suit the weather, as the mood judges it, and `fleas` that it has them.
+- An `items` row names in `in` the bag, pouch or harness the thing is in; one
+  without `in` is in a hand or a pocket.
+- `gear_sheet` (`types`: 1 to 64 type paths) tells what each kind does when worn:
+  the `slots` it fits, by the names `equip` takes, its `size`, how much it slows
+  (`slow`), what it holds (`holds`: `places`, `size`, `space`, `only`), the body
+  parts it `covers` and `warms`, the coldest air in degrees C it still warms in
+  (`warm_to`), `armor` (`melee`, `arrow`, `gun`), the percent of `wind`, `sun` and
+  `rain` it keeps off, its `health`, whether rags and cloth mend it (`patched`),
+  which accessories it `takes` (`takes_one`: only one of that slot), and the slot it
+  hangs in itself (`hangs`). Kinds that cannot be worn are left out. It is the same
+  for every garment of a kind, so ask once.
+
+They are changed with a player's own actions:
+
+- `equip` puts the held thing on, `take` takes a worn one off into the empty hand.
+  What is in the pockets falls to the ground with the uniform.
+- `click` a garment with an accessory in the hand to hang it on. The verb "Remove
+  Accessory" on the garment takes it off, with its contents still in it; when
+  several hang there, `choose` names the one.
+- A held thing goes into a pouch, loop, sheath or harness that takes it before it
+  goes into the bag.
+- `use` with `alternate` tears a garment in the hand into rags. A click on a worn
+  garment with rags or cloth in the hand patches it.
+
 ### Boats
 
 Characters use the same boats players do (`code/modules/agent_control/agent_boats.dm`):
@@ -655,8 +699,10 @@ which is `blocked` for a walker without a lifejacket and open for a driver.
 water: the four sides in `surroundings` do not show the corners, and a corner
 step past a shoreline ends in the lake. While the character swims,
 `here.swimming` gives the way to the nearest ground (`dx`, `dy`). `here.forage`
-is set where a ground search can find food now, and a wild food plant shows
-`ripe` when it is in season and not picked bare. The autopilot swims out before
+is set where a ground search can find food now, `here.seeds` names the seeds it
+can find there, as the foraging panel lists them. A wild food plant shows
+`ripe` when it is in season and not picked bare, a patch of wild herbs when it has a
+sprig to pick, as examining it says. `here.season` is the season. The autopilot swims out before
 any other need, gathers wild food before it hunts, attacks only living things
 and lets an animal go when a fight costs it 40 health.
 
@@ -818,8 +864,9 @@ order it with `"routine": {"script": "progress"}`.
 subjects open to it (`open`, earliest era first), as the Technology Tree shows
 them, those among them that would move the land on (`advances`) and the land's
 `era`. An open bench screen has `study`: the book, subject, points, target, what
-is left to try, what can be inspected, whether a prototype is needed
-(`needs_prototype`) and whether there is light enough to work (`lit`).
+is left to try, what one more prototype is worth (`prototype_points`), what can be
+inspected, whether a prototype is needed (`needs_prototype`) and whether there is
+light enough to work (`lit`).
 
 ## Nomad visits
 
@@ -1233,7 +1280,7 @@ wins. Hunger goes by `calories`, the energy stored in the body (a day's work fit
 into a full store of 15000), since only an empty store harms anyone; an empty
 stomach alone counts as half, and raw meat is eaten only when `calorie_reserve` is
 "starving". Every turn the scheduler first scores routines: cure (chew herbs), treat
-(bandage), drink (or boil water, or explore for it), warm up, eat, cook (fuel,
+([first aid](agent-prosperity.md#wounds)), drink (or boil water, or explore for it), warm up, eat, cook (fuel,
 cook, light the fire, pick up the roasted food), relieve (the `pee` and `poop`
 emote verbs) and rest (stand still for stamina). Each advertises the share of a
 need it restores; its score is that share times the need's urgency. The
@@ -1250,7 +1297,10 @@ two needs critical, food or water in view comes before looking for the other. Th
 with no water in view goes back to water in her memory (up to 150 tiles), and
 any other search turns outward in a widening square. She waits beside food she laid on
 a fire. A need's routine that fails out again right after the director's turn rests for
-a minute, so that a need nobody can meet yet does not stop everything else.
+a minute, so that a need nobody can meet yet does not stop everything else. So does
+whatever led her back to the very same place, with the same things in her hands and
+about her, for the fifth time within forty turns: two steps that undo each other would
+go on for ever.
 
 The model is asked only when something needs judgement: the first look, danger,
 speech, an open game prompt, a routine that failed twice or finished, a standing
@@ -1278,7 +1328,9 @@ a player; `check_trap` refuses a set trap, because an empty hand on it takes it
 up. Covered pits are never reported. The director orders one with `"routine": {"script":
 "axe"}`; it ends when the product is in hand. With no order she follows the
 early survival ladder by herself (flint, spear, axe, campfire), after any
-blueprint or leather project. An order that is done, or for something she has
+blueprint or leather project. Once she knows Basic Toolmaking the axe is a hand
+axe knapped from two flints (`knap_axe`): it takes no stick or cord and lasts
+about five times as long as a flint tied on with grass cord. An order that is done, or for something she has
 already, gives way to that work. So does `"routine": "none"`, which only ends the
 order; when it answers somebody who talks to her, all work waits two minutes. A
 rung that comes to nothing six turns running rests for a minute. Hunger with no
@@ -1298,8 +1350,8 @@ recipes rather than trial and error. On first use it builds
 `config/crafting/` changes. It reads the global material list (nomad maps), the
 processing routes (smelting, tanning, rope making), a few hand-checked
 blacksmithing routes and the stone-age chain that lives in DM procs rather than
-recipe files (flint, sharpened flint, stick, sharpened stick, flint hatchet),
-named with the autopilot's own skills. Every ladder goal from flint to metal
+recipe files (flint, sharpened flint, stick, sharpened stick, flint hatchet, hand
+axe), named with the autopilot's own skills. Every ladder goal from flint to metal
 tools gets a `HOW` line with the cheapest route: basics are gathered, hand
 tools (a sharp tool, a container) are only named, and parts already carried are
 skipped. The route named like the query wins a tie (a stone pickaxe is made from
