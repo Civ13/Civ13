@@ -4111,6 +4111,20 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		drawn_y = at_y
 	check(flying.holds_still(), "it gets there")
 	check(worst <= 2, "its picture is never thrown back or ahead ([worst])")
+	// In a tilted view its picture lives on through its steps. One made anew at each would end its slide, and it would bounce.
+	var/list/round = tilt_model(flying)
+	check(round && tilt_model_sides(round[1], round[2]) == 128, "it has a picture for every 3 degrees")
+	var/datum/free_view/civ13/view = new(null)
+	view.shown = list()
+	view.shown[flying] = view.model_picture(flying, round)
+	var/image/drawn = view.shown[flying][FREE_PIC_IMAGE]
+	var/drawn_across = drawn.pixel_x
+	flying.pixel_x += 11
+	view.straight_glide(flying, 11, 0, -11, 0, 2)
+	check(view.shown[flying][FREE_PIC_LOOK] == flying.appearance, "a step between tiles leaves its picture as it is")
+	var/image/later = view.model_picture(flying, round)[FREE_PIC_IMAGE]
+	check(drawn_across == -initial(flying.pixel_x) && later.pixel_x == drawn_across, "and one made between tiles stands where it is ([drawn_across])")
+	qdel(view)
 	QDEL_NULL(O.copter)
 	for (var/mob/living/human/H as anything in people)
 		O.present -= H.persistence_owner_ckey

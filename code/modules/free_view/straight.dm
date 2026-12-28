@@ -64,7 +64,11 @@
 /// Runs the picture of A, which isn't somebody, along with a slide it starts now: A has moved by x, y pixels, is drawn lag_x, lag_y pixels off its new place and gets there over time.
 /datum/free_view/proc/straight_glide(atom/movable/A, x, y, lag_x, lag_y, time)
 	var/list/pic = shown[A]
-	if (!straight || !pic)
+	if (!pic)
+		return
+	// Where in its tile it is drawn has changed, and nothing else: the next look needn't make its picture anew, which would end the slide.
+	pic[FREE_PIC_LOOK] = A.appearance
+	if (!straight)
 		return
 	var/image/I = pic[FREE_PIC_IMAGE]
 	var/list/angles = leg_angles()

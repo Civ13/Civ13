@@ -160,6 +160,7 @@
 "/atom:structure_impact_part": ["", "Returns TRUE when this atom is a structural part for impacts. FALSE by default."],
 "/atom:structure_impact_resistance": ["kind = IMPACT_CRUSH", "Returns how strongly this structure resists an impact of the given kind."],
 "/atom:takes_wall_slot": ["", "Returns TRUE when this atom occupies a wall slot. FALSE by default."],
+"/atom:tilt_model_place": ["", "Returns the pixel_x and pixel_y that its pictures from every side already hold."],
 "/atom:tilt_over": ["", "Returns the icon_state in the icon of its pictures from every side that is drawn over all of them, for a part that moves by itself, or null."],
 "/atom:tilt_own_model": ["", "Returns the pictures from every side of a thing that isn't a structure (those have tilt_icon), as list(icon, name, null, how far up its foot is), or null. Its dir and its transform turn them. The same for all of its type."],
 "/atom:tilt_texture": ["", "Returns the picture of what this is built of, as a state of tilt_walls.dmi, or null for one plain colour."],

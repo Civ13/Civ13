@@ -258,7 +258,7 @@
 
 /// Makes it keep still right over T, for a rope.
 /obj/effect/outbreak_copter/proc/hold_over(turf/T)
-	var/way = T.x - true_x
+	var/way = T.x - x
 	if (!holding || abs(way) > 3)
 		holding = TRUE
 		hold_heading = (abs(way) > 3 ? way < 0 : sin(heading) < 0) ? 270 : 90 // from afar it arrives nose first
@@ -294,6 +294,10 @@
 
 /obj/effect/outbreak_copter/tilt_own_model()
 	return list('icons/effects/tilt_helicopter.dmi', "huey", null, 96)
+
+// The rest of its offset is where between two tiles it is.
+/obj/effect/outbreak_copter/tilt_model_place()
+	return list(initial(pixel_x), initial(pixel_y))
 
 /obj/effect/outbreak_copter/tilt_over()
 	return "huey_rotor"

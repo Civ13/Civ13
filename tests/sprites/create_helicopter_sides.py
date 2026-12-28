@@ -20,6 +20,7 @@ import create_solid_models as models
 SIZE, FOOT = (320, 270), 96  # of one picture, and how far up it the tile's middle on the ground is
 WIDE, LONG, HIGH = 92, 214, 78  # of the whole machine without its rotors, in pixels
 MID, MAST = WIDE / 2, 68  # its middle line, and how far behind the nose the mast is
+SIDES = 128  # pictures all round: its tail is so far out that it would jump along with fewer
 ROTOR, FRAMES = 72, 6  # how high the main rotor turns over the skids, and in how many pictures it goes half way round
 TAIL, TAIL_HIGH, TAIL_REACH, TAIL_OUT = 205, 62, 20, 6  # where the tail rotor turns, its reach, and how far beside the fin
 
@@ -179,7 +180,7 @@ def rotor():
 
 
 def icon():
-    views = machine().views(SIZE, FOOT)
+    views = machine().views(SIZE, FOOT, SIDES)
     views = [tail_rotor(view, step * 2 * math.pi / len(views)) for step, view in enumerate(views)]
     blades = rotor()
     wide, high = SIZE
