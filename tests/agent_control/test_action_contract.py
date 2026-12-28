@@ -218,6 +218,75 @@ class ReceiptTests(unittest.TestCase):
         with self.assertRaises(ContractError):
             autopilot.wait_for_queue(Refused(), "[0x1]", 0)
 
+    def test_long_work_is_broken_off_once_when_she_is_hurt(self):
+        class Working:
+            """A long job of a character who loses 6 health at each look."""
+            def __init__(self):
+                self.health, self.moves = 100, []
+
+            def request(self, action, args=None):
+                if action == "character_act":
+                    self.moves.append(args)
+                    return {"ok": True}
+                self.health -= 6
+                busy = not self.moves or self.health > 70
+                return {"ok": True, "result": {"self": {"busy": busy, "health": self.health}, "queue": {"pending": [], "running": busy},
+                                               "surroundings": {"north": {"blocked": 1}, "west": {"blocked": 0}}}}
+
+        world = Working()
+        self.assertEqual(autopilot.wait_for_queue(world, "[0x1]", 0, limit=270, poll=0), [])
+        self.assertEqual(world.moves, [{"character": "[0x1]", "do": "move", "dir": "west", "break_off": True}])
+        world = Working()
+        with patch.object(autopilot.time, "monotonic", side_effect=[0, 1, 2, 3, 31]), self.assertRaises(ContractError):
+            autopilot.wait_for_queue(world, "[0x1]", 0, poll=0)  # short work runs to its end
+        self.assertEqual(world.moves, [])
+
+    def test_any_work_is_broken_off_when_a_predator_comes_for_her(self):
+        class Chopping:
+            """Work that lasts until she steps away from it, and an animal in view."""
+            def __init__(self, name, dx):
+                self.beast = {"ref": "[0xa]", "name": name, "type": "/mob/living/simple_animal/hostile/" + name, "mob": True, "stat": 0, "dx": dx, "dy": 0}
+                self.moves = []
+
+            def request(self, action, args=None):
+                if action == "character_act":
+                    self.moves.append((args["dir"], args["break_off"]))
+                    return {"ok": True}
+                near = [self.beast] if self.beast["dx"] <= args["radius"] else []
+                return {"ok": True, "result": {"self": {"busy": not self.moves, "health": 100}, "queue": {"pending": [], "running": False},
+                                               "nearby": near, "surroundings": {side: {"blocked": 0} for side in ("north", "east", "west")}}}
+
+        for name, dx in (("alligator", 4), ("wolf", 1)):
+            world = Chopping(name, dx)
+            self.assertEqual(autopilot.wait_for_queue(world, "[0x1]", 0, poll=0), [])
+            self.assertEqual(world.moves, [("west", True)], name)
+        world = Chopping("wolf", 4)  # one that is still a way off does not end the work: she fights it when it comes
+        with patch.object(autopilot.time, "monotonic", side_effect=[0, 1, 2, 3, 31]), self.assertRaises(ContractError):
+            autopilot.wait_for_queue(world, "[0x1]", 0, poll=0)
+        self.assertEqual(world.moves, [])
+
+    def test_a_wary_walk_ends_when_a_beast_comes_into_sight_or_she_is_hurt(self):
+        class Walking:
+            """A walk of six moves: a beast that is in sight from a given look on, and what she loses with each look."""
+            def __init__(self, name="alligator", dx=6, since=2, loss=0):
+                self.beast = {"ref": "[0xa]", "name": name, "type": "/mob/living/simple_animal/hostile/" + name, "mob": True, "stat": 0, "dx": dx, "dy": 0}
+                self.since, self.loss, self.looks, self.left, self.cleared = since, loss, 0, 6, False
+
+            def request(self, action, args=None):
+                if action == "character_queue":
+                    self.left, self.cleared = 0, args == {"character": "[0x1]", "clear": True}
+                    return {"ok": True}
+                self.looks += 1
+                self.left = max(0, self.left - 1)
+                near = [self.beast] if self.looks >= self.since and self.beast["dx"] <= args["radius"] else []
+                return {"ok": True, "result": {"self": {"health": 100 - self.loss * self.looks}, "nearby": near,
+                                               "queue": {"pending": [1] * self.left, "running": self.left > 0}}}
+
+        for world, stopped in ((Walking(), True), (Walking(since=1), False), (Walking(dx=4, since=1), True), (Walking("wolf"), False),
+                               (Walking("wolf", dx=1), True), (Walking(since=99, loss=6), True), (Walking(since=99, loss=1), False)):
+            autopilot.wait_for_queue(world, "[0x1]", 0, poll=0, wary=True)
+            self.assertEqual(world.cleared, stopped, vars(world))
+
     def test_hard_failed_chunk_does_not_execute_later_high_level_step(self):
         class Failed:
             def request(self, action, args=None):

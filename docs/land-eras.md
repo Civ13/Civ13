@@ -25,8 +25,12 @@ there. With book research regions no longer follow the mainland's epoch
 | A new capstone is written while someone in the land already knows it | the land moves into that era at once. Simply completing or copying a chapter does not teach it. |
 
 A book alone cannot keep or advance an era. A living character physically in
-the region counts even if sleeping there and disconnected. A later book can
-settle before someone learns it, but advancement requires both at the check.
+the region counts even if sleeping there and disconnected. On Gaia it stops
+counting once nobody has played it for 7 days. An
+[agent's own lasting character](agent-control.md#autonomous-characters) counts
+the same way: every order it carries out notes the time, as a login does. A later
+book can settle before someone learns it, but advancement requires both at the
+check.
 
 The clocks are real time (`world.realtime`) kept in the map field
 `era_records_state` (durable map field version 7, as text so JSON keeps the

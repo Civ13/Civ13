@@ -331,6 +331,23 @@ var/observe_runtime_error = FALSE
 	C.body.step_x = 0
 	C.body.step_y = 0
 
+/// Checks that the play-in-Discord page is sent exactly the tiles it shows, with the body at any offset.
+/proc/observe_watch_checks(datum/agent_character/C)
+	for (var/tilted in list(FALSE, TRUE))
+		var/datum/discord_watch/civ13/W = new
+		W.start_over()
+		W.tilt(tilted)
+		for (var/list/at in list(list(0, 0), list(-4, -14), list(4, 14), list(16, 16)))
+			C.body.step_x = at[1]
+			C.body.step_y = at[2]
+			W.next_whole = 0
+			var/list/want = block(locate(max(1, C.body.x - 7), max(1, C.body.y - W.rows), 1), locate(min(world.maxx, C.body.x + 7), min(world.maxy, C.body.y + W.rows), 1))
+			var/list/got = W.look(C.body)
+			observe_check(got.len == want.len && !length(want - got), "the Discord page ([tilted ? "tilted" : "flat"]) from [at[1]], [at[2]] gets every tile it shows and no other ([got.len] of [want.len])")
+		qdel(W)
+	C.body.step_x = 0
+	C.body.step_y = 0
+
 /proc/observe_view_checks()
 	var/datum/agent_character/C = observe_character(15, 15, "Looker")
 	var/obj/item/weapon/material/spear/spear = new(locate(16, 15, 1))
@@ -367,6 +384,7 @@ var/observe_runtime_error = FALSE
 	observe_check(found, "the character is in its own view")
 	for (var/list/at in list(list(-4, -14), list(4, 14), list(-16, 0), list(16, 16)))
 		observe_check(observe_view_off(C, at[1], at[2]) == 0, "a view from between tiles ([at[1]], [at[2]]) holds every tile of its region and no other")
+	observe_watch_checks(C)
 	var/at_rest = observe_view_body_alpha(C)
 	var/obj/effect/limb_rig/view_probe/rig = new(null, C.body)
 	observe_check(C.body.alpha == 0 && at_rest == 255 && observe_view_body_alpha(C) == 255, "somebody whose limbs move is still seen in a still view ([observe_view_body_alpha(C)])")

@@ -73,6 +73,9 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
   `icons/effects/tilt_models.dmi`), and the one that suits the bearing is shown. A structure defined elsewhere sets `tilt_icon`
   and `tilt_state`. `tests/sprites/create_solid_models.py` draws them from solid models coloured by the 2D pictures. A thing
   with neither faces the viewer.
+- Kilns, furnaces and boxes of earth have theirs in `icons/effects/tilt_furnaces.dmi` (`tests/sprites/create_furnace_models.py`).
+  `tilt_one_sided` is for a thing with a front whose `dir` says nothing: it turns its back to the wall it stands at.
+  `tilt_grown()` returns pictures that stand in it and face the viewer, such as a crop.
 - What isn't a structure returns such pictures from `tilt_own_model()`, a part of it that moves by itself, such as a rotor, from
   `tilt_over()`, and how high it is from `view_flies()`. With `view_overhead()` it is drawn over every roof and tree, and only a
   roof over the viewer hides it. Whatever turns it calls `turn_model()`. The helicopter of Outbreak does all of this

@@ -260,6 +260,8 @@
 /// Makes this mob examine A and offers a crafting reference link for it.
 /mob/proc/examine_details(atom/A)
 	A.examine(src)
+	if (isturf(A) || istype(A, /obj/covers))
+		build_marker_examine(src, get_turf(A)) // what is marked out there (build_markers.dm)
 	if (A && !QDELETED(A))
 		crafting_atlas_reference.examine_link(src, A)
 

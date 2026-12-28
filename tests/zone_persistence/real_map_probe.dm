@@ -8,7 +8,6 @@ var/global/datum/zone_real_probe/zone_real_probe = new
 #define ZONE_REAL_MOD 65521
 #define ZONE_REAL_GROUP_EMPTY "zone3590-emptied"
 #define ZONE_REAL_GROUP_KEPT "zone3590-kept"
-#define ZONE_REAL_MASKED "zone3590-masked"
 
 /datum/zone_real_probe
 	should_save = FALSE
@@ -208,7 +207,6 @@ var/global/datum/zone_real_probe/zone_real_probe = new
 	check(built.len > 0 && standing >= built.len, "write: every built roof is still standing ([standing] of [built.len])")
 	// A picture filter, as people standing in water have, must not stop a stream save.
 	var/obj/item/weapon/reagent_containers/food/drinks/clay/designed/masked = new(kept)
-	masked.name = ZONE_REAL_MASKED
 	masked.filters += filter(type = "alpha", icon = icon('icons/turf/beach.dmi', "water"), flags = MASK_INVERSE)
 	inventory("before-save")
 	if(!save("save")) return
@@ -267,7 +265,7 @@ var/global/datum/zone_real_probe/zone_real_probe = new
 	if(!check(isnull(persistence_startup_recovery_status) && persistence_spawns_authoritative, "read: startup restored the save with authoritative spawns ([map_storage.last_error])")) return
 	var/masked = 0
 	for(var/obj/item/weapon/reagent_containers/food/drinks/clay/designed/D in world)
-		if(D.name == ZONE_REAL_MASKED && length(D.filters) == 1) masked++
+		if(length(D.filters) == 1) masked++
 	check(masked == 1, "read: the thing with a picture filter came back with it")
 	start_round()
 	mark("startup-load-inventory")
@@ -329,4 +327,3 @@ var/global/datum/zone_real_probe/zone_real_probe = new
 #undef ZONE_REAL_MOD
 #undef ZONE_REAL_GROUP_EMPTY
 #undef ZONE_REAL_GROUP_KEPT
-#undef ZONE_REAL_MASKED

@@ -4118,6 +4118,8 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	var/list/rooms = list()
 	var/shut = 0
 	var/beside = 0
+	var/railed = 0
+	var/unrailed = 0
 	var/facing_wall = 0
 	var/loot = 0
 	var/shown = 0
@@ -4140,6 +4142,15 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 					var/way = G.facing[D.stairs_tile]
 					if (G.props[D.stairs_tile] != /obj/structure/loft_stairs/built || G.blocked[D.stairs_tile] || !way)
 						beside++
+					for (var/side in list(NORTH, SOUTH, EAST, WEST))
+						var/i = D.stairs_tile + (side == EAST) - (side == WEST) + G.w * ((side == NORTH) - (side == SOUTH))
+						var/list/up = G.upstairs["[i]"]
+						var/list/rail = up && up.len > 6 ? up[7] : null
+						if (up && G.passable(up[1]) && !G.is_door(up[1]) && side != way)
+							railed++
+							unrailed += rail?[2] != turn(side, 180)
+						else
+							unrailed += !!rail
 					var/list/reached = list()
 					var/top = D.stairs_tile + (way == EAST) - (way == WEST) + G.w * ((way == NORTH) - (way == SOUTH))
 					reached["[top]"] = TRUE
@@ -4191,6 +4202,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(high["house"] > 20 && high["apartment"] && high["office"], "many houses, flats and offices have an upper floor")
 	check(high["house"] < looked["house"] / 2, "most houses don't")
 	check(!beside, "every upper floor has its stairs")
+	check(railed > 50 && !unrailed, "a railing keeps people out of every open side of the stairwells, and off the side where they step off ([railed] sides, [unrailed] wrong)")
 	check(!shut, "every room upstairs can be walked to from the stairs ([shut] can't)")
 	check(!facing_wall, "nobody sits facing a wall up there")
 	check(loot > 200, "there is something to find up there")
@@ -4923,6 +4935,93 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		Z.notice(H)
 		run_dead(60)
 		qdel(Z)
+
+/// The centre line runs the way its road does: in towns, and on the highways out of them.
+/datum/outbreak_probe/proc/road_lines()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+	var/list/middle = county.crossroads(C.i, C.j)
+	var/across = 0
+	var/upright = 0
+	var/wrong = 0
+	var/list/places = list(locate(middle[1], middle[2], 1))
+	for (var/list/road in C.roads)
+		var/mid_x = round((max(road[1], C.i * OUTBREAK_CELL + 1) + min(road[3], (C.i + 1) * OUTBREAK_CELL)) / 2)
+		var/mid_y = round((max(road[2], C.j * OUTBREAK_CELL + 1) + min(road[4], (C.j + 1) * OUTBREAK_CELL)) / 2)
+		places += locate(clamp(mid_x, 30, world.maxx - 30), clamp(mid_y, 30, world.maxy - 30), 1)
+	for (var/turf/place in places)
+		streamed_ground.extra_visitors = list(place)
+		settle()
+		for (var/turf/floor/plating/road/yellowline_center/T in range(26, locate(place.x, place.y, 1)))
+			var/up = (T.dir & (EAST|WEST)) != 0
+			if (up)
+				upright++
+			else
+				across++
+			// The line may stop at a crossroads, but beside it there is only plain road.
+			for (var/way in up ? list(EAST, WEST) : list(NORTH, SOUTH))
+				if (istype(get_step(T, way), /turf/floor/plating/road/yellowline_center))
+					wrong++
+	check(across > 20 && upright > 20, "roads run both ways ([across] and [upright] tiles of line)")
+	check(!wrong, "and the line runs along each ([wrong] tiles across it)")
+
+/// For a real client to look at: a crossroads, from above and in the 2.5D view.
+/datum/outbreak_probe/proc/look_roads()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	var/client/player = viewer()
+	if (!player)
+		return
+	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
+	var/list/middle = county.crossroads(C.i, C.j)
+	var/turf/T = locate(middle[1], middle[2], 1)
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	var/mob/living/human/H = survivor("probelook", locate(T.x, T.y, 1))
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	settle()
+	sleep(30)
+	H.client.tilt_view(FALSE)
+	picture("roads_flat")
+	H.client.tilt_view(TRUE)
+	for (var/bearing in list(0, 45))
+		turn_view(H, bearing)
+		picture("roads[bearing]")
+
+/// For a real client to look at: boxes of earth with crops, and kilns and furnaces cold and lit, turned every way.
+/datum/outbreak_probe/proc/look_kilns()
+	var/client/player = viewer()
+	if (!player)
+		return
+	season = SEASON_SUMMER
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	clear_around(open, 7)
+	var/mob/living/human/H = survivor("probelook", locate(open.x, open.y - 1, 1))
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	sleep(50)
+	var/n = 0
+	for (var/what in list(null, "carrot", "tomato", "corn", "cabbage"))
+		var/obj/structure/hydroponics_tray/planter/box = new(locate(open.x - 4 + n * 2, open.y - 3, 1))
+		box.earth = n ? 2 : 1
+		box.crop = what
+		box.stage = 3 + n % 2 * 4
+		box.update_icon()
+		n++
+	n = 0
+	for (var/kind in list(/obj/structure/furnace/kiln/stone/campfire, /obj/structure/furnace/kiln/sandstone, /obj/structure/furnace/kiln, /obj/structure/furnace, /obj/structure/furnace/blast_furnace, /obj/structure/furnace/lime_kiln))
+		for (var/lit in 0 to 1)
+			var/obj/structure/furnace/F = new kind(locate(open.x - 5 + n * 2, open.y + 1 + lit * 2, 1))
+			F.on = lit
+			F.update_icon()
+			check(tilt_model(F), "[F] has a shape[lit ? " when lit" : ""]")
+		n++
+	H.client.tilt_view(TRUE)
+	for (var/bearing in list(0, 45, 150))
+		turn_view(H, bearing)
+		picture("kilns[bearing]")
 
 /datum/outbreak_probe/proc/up_there(mob/living/M)
 	return storey_of(M) == 1

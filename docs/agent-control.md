@@ -84,7 +84,8 @@ ill human also gets `illness`: `type`, `severe`, `stage` (`mild`, `early`,
 On maps with personal research knowledge (persistent worlds), each human also
 gets `research`: `known` (research node ids the character has learned),
 `studying` (node id to percent read, for chapters or manuals they stopped
-part-way through) and `exempt` (agent characters craft without books). Admins
+part-way through) and `exempt` (agent characters craft without books, except an
+agent's own lasting character, which learns as a player does). Admins
 see this in game with **Special > Check Research Knowledge** (everyone, plus
 who knows each node, including sleeping offline characters) and right-click
 **Show Research Knowledge** on one character.
@@ -451,7 +452,10 @@ the bug report queue."}'`.
 A direct `character_act` that is still cooling down fails with `cooldown` and
 the ticks to wait. Cooldowns are the character's movement delay, the mob's own
 click cooldowns (`next_move`, `next_click`) and one second between `say`,
-`emote`, `ooc` or `bug_report`.
+`emote`, `ooc` or `bug_report`. While timed work goes on (`self.busy`) every
+action that would end it fails the same way. A direct `move` with `break_off`
+ends it on purpose, as walking off does for a player. The autopilot does that
+when something hurts the character during long work, such as sifting for stone.
 
 `character_queue` takes a plan of up to 32 `actions` (64 pending per
 character), each shaped like `character_act` arguments, plus
@@ -479,10 +483,10 @@ Controlled characters are not treated as SSD.
 the character's level, up to 32 tiles away: the route a player gets with
 Ctrl+click (`code/modules/1713/click_route.dm`). The planner weighs each step by
 what Check Movement says it costs (pace, snow, mud, flood, wading and hills),
-goes round walls, locked doors, deep water, lava, open air and fire, never cuts
-a corner, and ends next to a goal that cannot be stood on. The queue takes one
-step per movement delay through the same rules as `move`, and plans again (at
-most three times) when a step is blocked. The step's receipt is `arrived`, or
+goes round walls, locked doors, deep water, lava, open air and fire (a burning
+campfire included), never cuts a corner, and ends next to a goal that cannot be
+stood on. The queue takes one step per movement delay through the same rules as
+`move`, and plans again (at most three times) when a step is blocked. The step's receipt is `arrived`, or
 `stopped: <reason>` such as `stopped: you are hurt`, `stopped: the wolf is
 close` (a hostile animal that came within 5 tiles) or `stopped: there is no way
 to get there`; a stopped route fails the step, so `stop_on_failure` applies.
@@ -537,6 +541,9 @@ dragging the item onto that inventory slot does. A storage container next to
 the character lists its `contents` (refs and names, as opening it shows), and
 `click` reaches an item inside a container that is next to the character or
 carried by it. `here` reports the tile's terrain `height` and `light` (0-1).
+For a lasting character `here.ground` is a 9 by 9 grid of the heights around it,
+rows from south to north, null for water and rock, so it can choose where to
+build. `here.on_roof` says it stands on a rooftop, which only Climb Down leaves.
 
 <a id="windows"></a>Menu windows (research, trade posts, suppliers, faction and recruitment
 desks, books and other HTML windows a player sees) are listed under `windows`
@@ -602,8 +609,8 @@ be checked. It models the game's rules, not the Dream Seeker menu itself.
 ### Boats
 
 Characters use the same boats players do (`code/modules/agent_control/agent_boats.dm`):
-a raft (10 wood logs, crafted where the character stands, research-gated like
-any recipe), and outrigger, sail and motor boats.
+a raft (10 wood logs and 2 rope, crafted where the character stands,
+research-gated like any recipe), and outrigger, sail and motor boats.
 
 - `board` (`target`: a raft or boat within one tile) climbs on, as dragging
   yourself onto it does. The first one aboard drives; a boat with a rudder
@@ -643,6 +650,10 @@ as strings of `n`/`s`/`e`/`w` moves), the `launch` tile (last dry tile), the
 `landing` tile, up to five free `boats` near the launch with a `board_from`
 tile each, and the raft recipe. A boat leg starts on the launch tile and
 includes the shallows on either side, so a raft built there can take it.
+`shun` takes the refs of living creatures to keep away from: the route stays 5
+tiles off each of them when there is such a way, and as far off as the
+character already is when they start closer. When the only way leads past one,
+the route comes back with `past_shunned`.
 
 ### Cars, tanks, aircraft, turrets and drones
 
@@ -766,6 +777,22 @@ python tools/agent-control/autopilot.py --watch --autonomous <root>/earth.json -
   until the file is removed, when the host service starts the watcher again within
   a minute or so. Ctrl+C also stops it for good. Ending the process does not.
 - `life.json` in the log folder remembers the land the character was last seen in.
+
+#### Climbing the tech tree
+
+A lasting character learns from books as a player does. Once it has an axe and a
+fire and no other order it works on its own life: tools, a home, a food store,
+furniture, chapters at the research bench. A prosperity score picks the next job
+and settles when a new era is due: only when life is sound and nothing worthwhile
+is left in this one. See [How Ada gets on](agent-prosperity.md). The director can
+order it with `"routine": {"script": "progress"}`.
+
+`self.research` in the observation lists every learned chapter (`known`), the
+subjects open to it (`open`, earliest era first), as the Technology Tree shows
+them, those among them that would move the land on (`advances`) and the land's
+`era`. An open bench screen has `study`: the book, subject, points, target, what
+is left to try, what can be inspected, whether a prototype is needed
+(`needs_prototype`) and whether there is light enough to work (`lit`).
 
 ## Nomad visits
 
@@ -1078,7 +1105,8 @@ step (see [Walk to](#walk-to); `explore` routes about 10 tiles that way, fails w
 it ends where it began, and turns when it keeps starting from the same place),
 stepping tile by tile only for the last stretch or when the server has no
 `walk_to`, and does not retry a route the game stopped (hurt, a predator close,
-no way there); it then swaps to the right hand and intent before the click, stows (or drops) a
+no way there). At a tile it stops beside it, since a held item does not work on
+the tile under the character's feet. It then swaps to the right hand and intent before the click, stows (or drops) a
 spare item rather than a tool when it needs a free hand, works a fallen
 branch where it lies (leaves, then stick) instead of trying to pick it up, and refuses a skill whose
 tool is not in either hand or a branch skill on a tree with no branches. The
@@ -1125,11 +1153,19 @@ an explosion within 12 tiles is a warning line), and any game prompt a step coul
 not answer, with its options and how to repeat the step with `choose`. While the character is
 unconscious the run waits for them to come round (checking every 10 seconds,
 with no model calls), and it stops once the character is dead. A target the
-character cannot walk to is hidden for a while instead of retried. Water marked
+character cannot walk to is hidden for a while instead of retried; one it was kept from
+by a wound or a beast close by is not. Exploring step by step keeps to dry ground while
+there is any, since the sea carries a wader out into deep water. Water marked
 `(unclean)` (rivers, puddles, dirty wells) gives cholera, so `{"do": "boil_water"}`
 crafts a wood mug, fills it, throws a stone onto a lit campfire, boils the mug with
 the hot stone (mug in the active hand, a stick in the other) and drinks it; the
-thirst override uses it unless the character is close to dying of thirst. A
+thirst override uses it unless the character is close to dying of thirst. A mug takes
+the chapter Pottery & Cookware where recipes come from books. Until it is learned the
+character stays thirsty while there is only unclean water, and drinks the least
+unclean in sight once it would die otherwise. Frozen water gives nothing until
+`break_ice` opens it with an axe, which the autopilot does before it fills a mug
+or when the character is dying of thirst. Only the tile's type tells a frozen
+river from the frozen sea. A
 serious illness (the `illness` field of `self`) comes before the plan: the
 character chews a healing herb whenever the herb remedy runs low. The autopilot runs the
 steps through `character_queue` and shows the next
@@ -1148,7 +1184,11 @@ follows `character_route`. On a boat leg it boards a free boat near the
 launch, or crafts a raft there from 10 carried wood logs, refuels a motor
 boat from a carried fuel container and starts its engine, paddles across,
 disembarks and walks on. The boat it leaves moored is remembered as the
-`boat` place, so the way back takes it again. A `BOAT` line in the prompt
+`boat` place, so the way back takes it again. Before each stretch on foot it
+looks round and plans round the strong animals in sight (`shun`), and it ends
+the trip when the only way leads past one. A walk under way is broken off when a
+strong animal comes into sight, a beast is at hand or she is losing health; the
+rest of the way is then planned afresh. A `BOAT` line in the prompt
 says what boat she is on or sees and what it needs. `--minutes` caps the run time. It shows the
 model only names and offsets (refs stay local), marks game text as untrusted,
 and validates every reply before acting.
@@ -1178,7 +1218,9 @@ exactly a player's verbs and clicks. Reflexes still come first.
 A critical need always runs before a low one, whatever priorities the model set. With
 two needs critical, food or water in view comes before looking for the other. Thirst
 with no water in view goes back to water in her memory (up to 150 tiles), and
-any other search turns outward in a widening square.
+any other search turns outward in a widening square. She waits beside food she laid on
+a fire. A need's routine that fails out again right after the director's turn rests for
+a minute, so that a need nobody can meet yet does not stop everything else.
 
 The model is asked only when something needs judgement: the first look, danger,
 speech, an open game prompt, a routine that failed twice or finished, a standing
@@ -1295,15 +1337,16 @@ spells it (`thatch floor`, `floors/thatch floor (1)`).
 Blueprints (`blueprints.py`): a blueprint is a small north-up grid of pieces (`#` wall, `D` door,
 `s` roof support, `b` bed, `t` table, `.` floor; every tile inside the walls is roofed). There are
 two: `hut` (2x2 room) and `house` (3x3 room). `{"do": "blueprint", "name": "hut"}` plans one on the
-nearest clear spot in view (no fixed objects, water or rock, and not next to someone else's
-building). `{"do": "build_next"}` builds the next missing piece; it starts a hut when nothing is
+nearest clear spot in view (no fixed objects, water or rock, no ground so high beside it that one
+walks onto the roof from there, and not next to someone else's building). `{"do": "build_next"}` builds the next missing piece; it starts a hut when nothing is
 planned. The game builds a crafted structure on the tile the crafter stands on, so the autopilot walks
 onto the piece's own tile and crafts it there from what she carries (wood logs, stone blocks); a roof
 goes on the faced tile, so she stands on a neighbouring tile and uses thatch roofing on it. Walls go
 up first, then the support, the roof, the furniture and the door last, so the room stays open. Roofing
 is crafted from leaf bundles; it drops at her feet, is picked up, and roofs on the next turn. Recipes
 fall back in order (log wall, straw wall, stone wall) when the game does not offer one, and a piece
-with no recipe left (a bed needs sawn planks) is skipped. Every placing attempt counts, since the game
+with no recipe left is skipped. A piece waits for its material (a bed takes finished planks), in one
+stack that is large enough. Every placing attempt counts, since the game
 answers "craft ok" even when it refuses to build; a piece tried three times is skipped. Progress is
 read from what the game shows at each tile, with the structure ledger covering tiles out of view. The
 plan is saved as `project` in the memory file. The `PROJECT` line in the prompt gives the next piece
@@ -1312,10 +1355,13 @@ and the materials still needed.
 Hands: when a step needs a free hand and both are full, the less useful item is stowed, or
 dropped at her feet when no pocket, belt or bag has room, so the step still runs: material before
 a tool, and of two tools the weaker weapon (a sharpened stick fits a belt; the hatchet stays in
-hand). The same applies when a craft needs a stowed stack and when a skill's product (leaves, a
+hand). The same applies when a craft needs a stowed stack (a recipe takes from one stack, so the one in
+hand is first joined with the one in the bag) and when a skill's product (leaves, a
 stick, grass, sinew, stone, logs after `chop`) is picked up afterwards. When a predator
 is close, the reflex first takes the best weapon within reach (other hand, a pocket or belt, or the
-ground next to her), then fights. A plain click that would swing an axe at rock is refused.
+ground next to her), then fights. From a strong one she runs until it gives up, 10 tiles off. In deep
+water the reflex swims to the nearest ground. Neither waits for the model, whose answer can take longer
+than she has. A plain click that would swing an axe at rock is refused.
 A step the autopilot cannot accept, including `go` or a skill aimed at 0 (herself), is explained to
 the model and printed to the run log. A second greeting to someone greeted in the last 10 minutes
 is trimmed from what she says. The mining goal names the next concrete step, such as `dig_down`
@@ -1426,8 +1472,9 @@ join a faction through the player interface, acquire a blank book and writing
 slate, work at a bench in adequate light, assign Basic Toolmaking, retrieve the
 finished book, and study the chapter. Verify learned knowledge on a character
 subject to study requirements. The existing fixture provides an empty bench
-and applies that study requirement to its test character. Ada's ordinary
-agent body is exempt from personal recipe knowledge. Regional advancement
+and applies that study requirement to its test character. A spawned
+agent body is exempt from personal recipe knowledge; Ada's own lasting character
+is not. Regional advancement
 still needs the map's faction or era prerequisites and can be verified through
 the normal prototype, demonstration and progression rules for that map.
 

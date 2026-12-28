@@ -19,6 +19,8 @@
 	icon_state = "box"
 	flammable = TRUE
 	powerneeded = 0
+	tilt_icon = 'icons/effects/tilt_furnaces.dmi'
+	tilt_state = "*"
 	/// Piles of earth in it.
 	var/earth = 0
 
@@ -80,6 +82,21 @@
 /obj/structure/hydroponics_tray/planter/update_icon()
 	icon_state = earth >= PLANTER_EARTH ? "box_full" : (earth ? "box_half" : "box")
 	..()
+
+// In the 2.5D view it is a solid box (tests/sprites/create_furnace_models.py) with its crop standing in the earth.
+/obj/structure/hydroponics_tray/planter/tilt_look()
+	return icon_state
+
+/obj/structure/hydroponics_tray/planter/tilt_grown()
+	. = list()
+	for (var/growing in overlays)
+		var/image/I = new
+		I.appearance = growing
+		I.pixel_x = 0
+		I.pixel_y = 0
+		I.pixel_w = 8 // these two stay put when the screen turns
+		I.pixel_z = 20
+		. += I
 
 /obj/structure/hydroponics_tray/planter/plant_seed(mob/user, obj/item/stack/farming/seeds/S)
 	if (earth < PLANTER_EARTH)

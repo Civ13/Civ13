@@ -24,6 +24,8 @@
 /obj/structure/var/tilt_roof = FALSE // Whether it is a roof over the tiles round its own, and covers whoever is under it.
 /obj/structure/var/tilt_ceiling = FALSE // Whether it hangs from the ceiling, and is only drawn there with a floor or roof over it.
 
+/obj/structure/var/tilt_one_sided = FALSE // Whether it has a front and turns its back to the wall it stands at, whatever its dir says.
+
 /// Returns an object to hang in each picture of it on a tilted screen, for a light whose colour keeps changing, or null.
 /obj/structure/proc/tilt_shine()
 	return null
@@ -110,7 +112,7 @@ var/global/list/tilt_model_cache = null // lazy: type = list(icon, name, icon_st
 				. = own
 		if (.)
 			var/obj/structure/S = A
-			. += !!own || .[2] == "*" || (istype(S) && S.tilt_turns) || !!tilt_art(A.icon, A.icon_state, EAST)
+			. += !!own || (.[2] == "*" && !(istype(S) && S.tilt_one_sided)) || (istype(S) && S.tilt_turns) || !!tilt_art(A.icon, A.icon_state, EAST)
 		tilt_model_cache[A.type] = .
 	if (!.)
 		return null
@@ -128,6 +130,10 @@ var/global/list/tilt_model_cache = null // lazy: type = list(icon, name, icon_st
 
 /// Returns the icon_state in the icon of its pictures from every side that is drawn over all of them, for a part that moves by itself, or null.
 /atom/proc/tilt_over()
+	return null
+
+/// Returns the images that stand in it on a tilted screen and face the viewer, such as a crop, or null. Their lower left corner is that of the pictures from every side.
+/obj/structure/proc/tilt_grown()
 	return null
 
 /// Returns the name of the pictures from every side that suit it as it looks now, or null when none do.
@@ -240,6 +246,11 @@ var/global/list/tilt_side_counts = null // lazy: "\ref[icon]" = list(name = how 
 	var/over = A.tilt_over()
 	if (over)
 		I.overlays += image(model[1], over)
+	if (istype(A, /obj/structure))
+		var/obj/structure/holder = A
+		var/list/grown = holder.tilt_grown()
+		if (grown)
+			I.overlays += grown
 	if (tilt_own_light(A))
 		var/obj/structure/S = A
 		var/obj/shine = S.tilt_shine()

@@ -489,7 +489,7 @@
 		return // posted while the pegs were being cut
 	if (length(peg_set))
 		build_markers_pull(peg_set)
-	var/set_id = "rail-[H.ckey]-[world.realtime]-[rand(1000, 9999)]"
+	var/set_id = "rail-[build_marker_key(H)]-[world.realtime]-[rand(1000, 9999)]"
 	var/list/result = rail_plan_peg_out(D, origin_x, origin_y, here.z, set_id)
 	if (!result)
 		to_chat(H, SPAN_WARNING("The plan does not fit here: it would run off the edge of the land."))

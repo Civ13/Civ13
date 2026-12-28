@@ -118,7 +118,8 @@ few houses, boarded them up and died there with what they had gathered.
 
 - **Upper floors** (`upper_floors.dm`). Hospitals, police stations, most flats and offices and about a third of houses
   have one (`upper_chance()`). It is planned after the ground floor with a generator of its own, over the same inner walls,
-  so the ground floor comes out as in older worlds. `find_flight()` puts the stairs where they shut nothing off. In the
+  so the ground floor comes out as in older worlds. `find_flight()` puts the stairs where they shut nothing off. Railings
+  stand round the stairwell, on the tiles beside it, but not where one steps off the stairs. In the
   world it is storey 1 (`code/modules/multiz/loft_storeys.dm`): loft pieces and fittings on the same tiles, written down with them. A world begun
   before there were any (no `floors` in `map.json`) decides once for each building: one that somebody changed or claimed
   keeps its one floor (`has_upstairs()`, kept in `floors.json`).
