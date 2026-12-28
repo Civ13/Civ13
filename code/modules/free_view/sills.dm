@@ -10,7 +10,7 @@
 #define SILL_LOW 8 // how high a wall is that is cut low, as TILT_STUB there
 #define SILL_STEP 3 // deciseconds they take to get up on it or down
 
-/// "\ref" of a mob in a broken window or just out of one = list(east, north, up, rows nearer), as this player sees them. Lazy.
+/// "\ref" of a mob in a broken window or just out of one = list(east, north, up, rows nearer), as this player sees them, and for one who still comes from behind also the first three of where they come up. Lazy.
 /datum/free_view/civ13/var/list/sills = null
 
 /// Returns that for M now, or null when no window has to do with them.
@@ -31,7 +31,7 @@
 		if (tilt_cut(T) <= s)
 			return list(0, 0, SILL_LOW, 0)
 		if (from_x * side[1] + from_y * side[2] < 0)
-			return list(0, 0, 0, -4 / TILT_ROW_PARTS) // still on their way from behind it
+			return list(0, 0, 0, -4 / TILT_ROW_PARTS, list(side[1] * 16, side[2] * 16, SILL_UP)) // still on their way from behind it
 		return list(side[1] * 16, side[2] * 16, SILL_UP, max(0, side[3] - 1.2 / TILT_ROW_PARTS))
 	if (!from_x && !from_y)
 		return null
@@ -83,7 +83,10 @@
 	. = ..()
 	var/image/I = .
 	var/list/angles = leg_angles()
-	if (!I || I != drawn || angles.len > 1 || now?[4] < 0 || was?[4] < 0)
+	if (!now && was.len > 4) // straight on without a stop in the opening: out of it, not out of the wall beside it
+		was = was[5]
+		drawn = I
+	if (!I || I != drawn || angles.len > 1 || now?[4] < 0 || (was?.len > 3 && was[4] < 0))
 		return
 	var/east = (was ? was[1] : 0) - (now ? now[1] : 0)
 	var/north = (was ? was[2] : 0) - (now ? now[2] : 0)
@@ -96,6 +99,13 @@
 	I.pixel_w = G.a * off[1] + G.b * off[2]
 	I.pixel_z = G.d * off[1] + G.e * off[2] + up
 	animate(I, pixel_w = 0, pixel_z = 0, time = SILL_STEP, flags = ANIMATION_PARALLEL)
+
+/// A step only slides the picture that is there, so whoever steps into a window or out of one is looked at again at once, not at the next look round.
+/datum/free_view/civ13/straight_shift(image/I, x, y, list/slide, list/angles, each)
+	. = ..()
+	var/mob/M = I.loc
+	if (slide && ismob(M) && creatures[M] == I && (sills?["\ref[M]"] || locate(/obj/structure/window_frame) in M.loc)) // any storey: sill_of() checks it
+		creature_picture(M)
 
 /// Draws M anew, who has come to a sill from behind the wall or gone down behind it.
 /datum/free_view/civ13/proc/sill_look(mob/M)
