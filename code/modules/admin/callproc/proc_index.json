@@ -2878,6 +2878,7 @@
 "/datum/discord_watch/civ13:lobby_frame": ["datum/agent_character/discord/lobby/L", "Builds what is new on the setup page since the last frame as JSON text, or returns null when nothing is."],
 "/datum/discord_watch/civ13:look": ["mob/living/human/H, atom/eye = null", "Reads the tiles H sees now, or of them only those with people (lively_tiles), as turf -> list(x, y, area, turf, then per thing: appearance, step_x, step_y, number, walk time)."],
 "/datum/discord_watch/civ13:raised": ["turf/T", "Returns what is raised on T at the storey they look at, as list(x, y, material, colour, the number of the door or window in it, whether that is a door), or null."],
+"/datum/discord_watch/civ13:sight_from": ["atom/movable/eye", "Returns what view() takes to reach every tile shown around eye. Around somebody standing between tiles view() is a tile off to one side, so it reads one more all around, and look() leaves out what is past the edge."],
 "/datum/discord_watch/civ13:tilt": ["on", "Goes over to the tilted view or back."],
 "/datum/discord_watch/civ13:tilt_news": ["list/out, list/changed", "Adds to a frame what is new about what stands: changed are the rows of the tiles that look different now, gone those out of sight."],
 "/datum/discord_watch:_split_utf8_chunks": ["encoded_text, part_size", "Splits multi-byte UTF-8 text into codepoint-aligned chunks each <= part_size bytes."],
