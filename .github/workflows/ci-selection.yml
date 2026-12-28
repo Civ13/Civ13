@@ -36,6 +36,11 @@ on:
         value: ${{ jobs.changes.outputs.attempt }}
 permissions:
   contents: read
+# A download from GitHub sometimes goes silent. Give up on it after 30 seconds
+# without a byte, so the checkout step's own retry fits inside its time limit.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: "1"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
 jobs:
   changes:
     runs-on: ubuntu-latest
