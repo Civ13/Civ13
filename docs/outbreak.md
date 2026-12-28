@@ -242,8 +242,23 @@ round starts.
 A scenario is a `/datum/outbreak_scenario` in `scenarios.dm`; `scenario_round.dm` runs it. Give it `words`, `minutes`, `day`,
 `season_from`, `hour` and `least` (players), and override what differs: `settings()`, `find_base()`, `equip()`, `second()`, `done()`,
 `won()` and `goal_words()`. With `pickup` set, a flare burns 130 to 190 tiles from the start, a helicopter hovers there for the
-last two minutes, and whoever is within 6 tiles at the end is out. The goal and the time left stand at the top of the words on
+last two minutes, and at the end it takes up whoever is within 6 tiles. The goal and the time left stand at the top of the words on
 the left edge of the map.
+
+### The rope
+
+`rope_rescue.dm` takes people up. `finish()` starts an `/datum/outbreak_rescue`, and `conclude()` says how it went and ends the
+round only 3 seconds after the helicopter has left. It keeps still over a tile beside the flare (`hold_over()`), and for each
+person a rope comes down, they walk to it, take hold and are wound in with it, in about 3 seconds each. Whoever can't walk there
+has the rope come to them. Whoever dies before they are inside is not saved; the dead leave alone who is on the rope. Inside, people
+are in an `/obj/effect/outbreak_cabin` where the rope was, so their view stays and they see the helicopter go.
+
+For a film, `outbreak_rope_rescue(T, people, looks, holds)` does the same with named people in that order, anywhere in the county.
+In `looks` a person may have something to look back at before they go up, and in `holds` how many deciseconds they stay on the
+ground with the rope in their hands. Fill both with `looks[person] = thing`: `list(person = thing)` takes the variable's name for the
+key. It sends for a helicopter unless one is there; to have it wait over the place, call `outbreak().send_copter(person)` and
+`hold_over(T)` on `outbreak().copter` first. `gone` is TRUE once it leaves. The rope's pictures come from
+`tests/sprites/create_outbreak_rope.py`, whose times must stay the same as those in the code.
 
 ## The view
 
@@ -306,5 +321,5 @@ details):
     python3 tests/outbreak/run.py --byond-bin ~/byond-516.1694/byond/bin --output /fresh/dir
 
 `county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
-returning, death and the world's record; `dead` checks what the dead do; `limbs` checks their looks, movements and hordes; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `lessons` checks the tutorial's lessons, `survivors` checks trades, condition, sleep, books, clothes and salvage; `ways_out` checks that furniture shuts off no part of a building (`open_ways()`); `upstairs` checks upper floors on paper, `floors` in the world, with the dead on the stairs, and `old_county` a world from before them; `pumps` checks petrol pumps; `making` checks that common crafts are open to anybody; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `rules` checks engines, exhausts, manuals, presets, music and fights over a safehouse; `seasons` checks the year; `scenarios` checks all eight scenarios and `one_day` plays one as a round on its own map (run it alone); `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_copter`, `look_cars`, `look_boarding` (people getting in, all four headings), `look_doors`, `look_floors`, `look_walls`, `look_country`, `look_yard`, `look_scenarios` and `look_trades` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
+returning, death and the world's record; `rope` checks the helicopter's rope; `dead` checks what the dead do; `limbs` checks their looks, movements and hordes; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `lessons` checks the tutorial's lessons, `survivors` checks trades, condition, sleep, books, clothes and salvage; `ways_out` checks that furniture shuts off no part of a building (`open_ways()`); `upstairs` checks upper floors on paper, `floors` in the world, with the dead on the stairs, and `old_county` a world from before them; `pumps` checks petrol pumps; `making` checks that common crafts are open to anybody; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `rules` checks engines, exhausts, manuals, presets, music and fights over a safehouse; `seasons` checks the year; `scenarios` checks all eight scenarios and `one_day` plays one as a round on its own map (run it alone); `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_copter`, `look_cars`, `look_boarding` (people getting in, all four headings), `look_doors`, `look_floors`, `look_walls`, `look_country`, `look_yard`, `look_scenarios` and `look_trades` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
 --params draw=1` also writes the middle town as letters.

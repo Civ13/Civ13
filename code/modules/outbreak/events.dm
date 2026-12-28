@@ -9,6 +9,7 @@
 #define COPTER_STEP_TIME 2
 #define COPTER_TURN 16 // degrees it turns in a step at most
 #define COPTER_DRIFT 16 // how long it takes to drift a tile while it hovers, in deciseconds
+#define COPTER_GETS_AWAY 8 // steps it takes to get up speed when it leaves
 #define COPTER_HIGH 144 // pixels it flies over the ground in a tilted view, over the roof of a house of two storeys
 #define COPTER_LOW 100 // and where it hovers to pick people up
 /// Tiles a far noise is away, and carries.
@@ -100,8 +101,14 @@
 	var/tmp/heading = 180
 	/// Where on its circle round whom it follows it goes next, in degrees anticlockwise from east.
 	var/tmp/circling = 0
-	/// When it drifts next while it hovers.
+	/// When it drifts next while it hovers, or flies the next of the steps that are slower than the rest.
 	var/tmp/next_drift = 0
+	/// TRUE while it keeps still over the very place it hovers at, with its side to the north, for a rope.
+	var/tmp/holding = FALSE
+	/// Which way its nose points then: 90 or 270.
+	var/tmp/hold_heading = 90
+	/// How many steps it has flown since it left with the people it picked up, or null.
+	var/tmp/left_for = null
 	var/tmp/fly_timer
 
 /obj/effect/outbreak_copter/New()
@@ -134,6 +141,10 @@
 
 /// Picks the next place to fly to: near whom it follows, or away once its time is up.
 /obj/effect/outbreak_copter/proc/pick_goal()
+	if (holding)
+		goal_x = hovers[1]
+		goal_y = hovers[2]
+		return
 	if (hovers)
 		goal_x = clamp(hovers[1] + rand(-2, 2), 10, streamed_ground.width - 10)
 		goal_y = clamp(hovers[2] + rand(-2, 2), 10, streamed_ground.height - 10)
@@ -159,12 +170,16 @@
 	sound_off()
 	var/far = max(abs(goal_x - x), abs(goal_y - y))
 	if (!far)
-		pick_goal()
+		if (holding)
+			turn_towards(hold_heading, COPTER_STEP_TIME)
+		else
+			pick_goal()
 		return
-	var/drifts = hovers && far <= 3
-	if (drifts && world.time < next_drift)
+	var/leaves = !isnull(left_for)
+	var/drifts = hovers && !holding && far <= 3
+	if ((drifts || holding || leaves) && world.time < next_drift)
 		return
-	var/step = min(far, drifts || (hovers && far <= 10) ? 1 : COPTER_STEP)
+	var/step = min(far, drifts || (hovers && far <= 10) || (leaves && left_for < COPTER_GETS_AWAY) ? 1 : COPTER_STEP)
 	var/dx = round((goal_x - x) * step / far, 1)
 	var/dy = round((goal_y - y) * step / far, 1)
 	var/turf/next = locate(x + dx, y + dy, z)
@@ -172,18 +187,54 @@
 		qdel(src)
 		return
 	var/time = drifts ? COPTER_DRIFT : COPTER_STEP_TIME
+	if ((holding && far <= 3) || (leaves && left_for < 3))
+		time *= 2
+	if (leaves)
+		left_for++
 	next_drift = world.time + time
 	forceMove(next)
 	glide_slide(src, dx, dy, time, drifts ? SINE_EASING : LINEAR_EASING)
 	shadow.forceMove(next)
 	glide_slide(shadow, dx, dy, time, drifts ? SINE_EASING : LINEAR_EASING)
 	if (!drifts)
-		var/off = map_turn_fold(arctan(goal_y - (y - dy), goal_x - (x - dx)) - heading)
-		if (off)
-			off = clamp(off, -COPTER_TURN, COPTER_TURN)
-			heading = map_turn_angle_norm(heading + off)
-			show_heading(time, off)
+		turn_towards(holding && far <= 10 ? hold_heading : arctan(goal_y - (y - dy), goal_x - (x - dx)), time)
 	free_views_show(src)
+
+/// Turns its nose towards way, as far as it can in time.
+/obj/effect/outbreak_copter/proc/turn_towards(way, time)
+	var/off = map_turn_fold(way - heading)
+	if (!off)
+		return
+	off = clamp(off, -COPTER_TURN, COPTER_TURN)
+	heading = map_turn_angle_norm(heading + off)
+	show_heading(time, off)
+
+/// Makes it stay over x, y.
+/obj/effect/outbreak_copter/proc/hover(x, y)
+	SET_WEAK(followed, null)
+	hovers = list(x, y)
+	until = max(until, world.time + COPTER_STAYS)
+	pick_goal()
+
+/// Makes it keep still right over T, for a rope.
+/obj/effect/outbreak_copter/proc/hold_over(turf/T)
+	if (!holding)
+		holding = TRUE
+		hold_heading = sin(heading) < 0 ? 270 : 90
+	hover(T.x, T.y)
+
+/// Returns whether it does.
+/obj/effect/outbreak_copter/proc/holds_still()
+	return holding && x == hovers[1] && y == hovers[2] && heading == hold_heading && world.time >= next_drift
+
+/// Makes it fly off the way its nose points, as low as it hovered, until it is over the edge of the map or has been gone for a while.
+/obj/effect/outbreak_copter/proc/fly_off()
+	goal_x = x + (hold_heading > 180 ? -400 : 400)
+	goal_y = y
+	hovers = null
+	holding = FALSE
+	left_for = 0
+	until = world.time
 
 /// Turns it and its shadow by degrees to the way its nose points now, in time.
 /obj/effect/outbreak_copter/proc/show_heading(time, degrees = 0)
@@ -195,7 +246,7 @@
 		C.free_view?.turn_model(src, degrees, time)
 
 /obj/effect/outbreak_copter/view_flies()
-	return hovers ? COPTER_LOW : COPTER_HIGH
+	return hovers || !isnull(left_for) ? COPTER_LOW : COPTER_HIGH
 
 /obj/effect/outbreak_copter/view_overhead()
 	return TRUE
@@ -290,6 +341,7 @@
 #undef COPTER_STEP_TIME
 #undef COPTER_TURN
 #undef COPTER_DRIFT
+#undef COPTER_GETS_AWAY
 #undef COPTER_HIGH
 #undef COPTER_LOW
 #undef FAR_NEAREST
