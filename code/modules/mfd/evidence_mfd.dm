@@ -100,17 +100,17 @@
 			if (page == "PEOPLE" && H.acquaintances && islist(H.acquaintances[value]))
 				H.acquaintances -= value
 				H.case_unpin(value)
-				return "Forgotten."
+				return mfd_done(view, "Forgotten.")
 			if (page == "THINGS" && H.remembered_things && islist(H.remembered_things[value]))
 				H.remembered_things -= value
 				H.case_unpin(value)
-				return "Forgotten."
+				return mfd_done(view, "Forgotten.")
 			return "You don't remember that."
 		if ("pin")
 			if (page == "PEOPLE" && H.person_entry(value))
-				return H.case_pin("p", value)
+				return H.case_pin("p", value, view)
 			if (page == "THINGS" && H.remembered_things && islist(H.remembered_things[value]))
-				return H.case_pin("t", value)
+				return H.case_pin("t", value, view)
 			return "You don't remember that."
 		if ("record")
 			if (page != "PEOPLE" || !H.person_entry(value))
@@ -137,7 +137,7 @@
 		if ("unpin")
 			if (page != "CASE")
 				return null
-			return H.case_unpin(value) ? "Unpinned." : "That is not on the board."
+			return H.case_unpin(value) ? mfd_done(view, "Unpinned.") : "That is not on the board."
 		if ("note")
 			if (page != "CASE")
 				return null
@@ -156,7 +156,7 @@
 				return null
 			typed = copytext(trim(sanitize(typed)), 1, EVIDENCE_NOTE_MAX + 1)
 			pin["n"] = typed
-			return typed ? "Noted." : "Note cleared."
+			return mfd_done(view, typed ? "Noted." : "Note cleared.")
 		if ("link")
 			if (page != "CASE")
 				return null
@@ -166,7 +166,7 @@
 			if (ends.len != 2)
 				return "Pick two pins to link."
 			prompting = TRUE
-			. = H.case_link(ends[1], ends[2])
+			. = H.case_link(ends[1], ends[2], view)
 			prompting = FALSE
 			return .
 		if ("unlink")
@@ -177,12 +177,12 @@
 			if (!islist(links) || !isnum(index) || index < 1 || index > links.len)
 				return "There is no such link."
 			links.Cut(index, index + 1)
-			return "Link removed."
+			return mfd_done(view, "Link removed.")
 		if ("clear")
 			if (page != "CASE")
 				return null
 			H.case_board = null
-			return "The board is clear."
+			return mfd_done(view, "The board is clear.")
 	return "Nothing answers."
 
 // ---------------------------------------------------------------- readings
@@ -303,7 +303,7 @@
 	return islist(thing) && istext(thing["l"]) ? thing["l"] : "something forgotten"
 
 /// Pins a person ("p") or thing ("t") to the case board. Returns a line for the display.
-/mob/living/human/proc/case_pin(kind, id)
+/mob/living/human/proc/case_pin(kind, id, datum/mfd/view = null)
 	if (case_find_pin(id))
 		return "It is already on the board."
 	if (!islist(case_board))
@@ -312,7 +312,7 @@
 	if (pins.len >= EVIDENCE_PINS)
 		return "The board is full."
 	pins += list(list("k" = kind, "id" = id, "n" = ""))
-	return "Pinned to the case."
+	return mfd_done(view, "Pinned to the case.")
 
 /// Takes id off the case board with its links. Returns TRUE when it was there.
 /mob/living/human/proc/case_unpin(id)
@@ -328,7 +328,7 @@
 	return TRUE
 
 /// Links two pins with a label asked of the player. Returns a line for the display.
-/mob/living/human/proc/case_link(a, b)
+/mob/living/human/proc/case_link(a, b, datum/mfd/view = null)
 	if (a == b || !case_find_pin(a) || !case_find_pin(b))
 		return "Pick two different pins."
 	var/list/links = case_board["links"]
@@ -348,7 +348,7 @@
 			return null
 	typed = copytext(trim(sanitize(typed)), 1, EVIDENCE_NOTE_MAX + 1)
 	links += list(list("a" = a, "b" = b, "n" = typed))
-	return "Linked."
+	return mfd_done(view, "Linked.")
 
 /// Returns a cleaned copy of a case board, dropping anything malformed. Used for travel.
 /proc/case_board_clean(list/B)

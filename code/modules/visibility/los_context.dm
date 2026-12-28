@@ -1026,7 +1026,7 @@ var/global/list/los_active_contexts
 		footprint_key += "|tree-surface-\ref[target]"
 	var/cached = S.clear_footprints[footprint_key]
 	if (!isnull(cached))
-		if (!cached && !target.opacity && !outside_view && los_open_doorway(target) && S.opaque_borders_visible(target_tile_x, target_tile_y))
+		if (!cached && !target.opacity && !outside_view && los_open_doorway(target, los_upstairs_storey(body)) && S.opaque_borders_visible(target_tile_x, target_tile_y))
 			return LOS_SURFACE
 		return cached
 	S.query_top = query_top
@@ -1050,19 +1050,19 @@ var/global/list/los_active_contexts
 		// Seen along the wall, a door that opens stays as much in sight as it was
 		// shut, and so does whoever stands in it. The answer is not kept: things
 		// on the storeys over the doorway share the key.
-		if (!target.opacity && !outside_view && los_open_doorway(target) && S.opaque_borders_visible(target_tile_x, target_tile_y))
+		if (!target.opacity && !outside_view && los_open_doorway(target, los_upstairs_storey(body)) && S.opaque_borders_visible(target_tile_x, target_tile_y))
 			return LOS_SURFACE
 		return LOS_DENY
 	S.clear_footprints[footprint_key] = result
 	return result
 
-/// Returns whether target is the ground of an open doorway or a window, or stands on it: the door, the glass and its curtain, someone walking through, a thing left there. A glazed door counts as open.
-/proc/los_open_doorway(atom/target)
+/// Returns whether target is the tile of an open doorway or a window on the viewer's storey, or stands on it: the door, the glass and its curtain, someone walking through, a thing left there. A glazed door counts as open, and so does a shut one upstairs, where nothing is opaque.
+/proc/los_open_doorway(atom/target, storey = 0)
 	var/turf/T = isturf(target) ? target : target.loc
-	if (!isturf(T) || (T != target && storey_of(target)))
+	if (!isturf(T) || (T != target && storey_of(target) != storey))
 		return FALSE
-	for (var/obj/structure/S in T) // any storey: the next line asks for the ground's own
-		if (!S.opacity && (istype(S, /obj/structure/simple_door) || istype(S, /obj/structure/window) || istype(S, /obj/structure/window_frame)) && !storey_of(S))
+	for (var/obj/structure/S in T) // any storey: the next line asks for the viewer's own
+		if (!S.opacity && (istype(S, /obj/structure/simple_door) || istype(S, /obj/structure/window) || istype(S, /obj/structure/window_frame)) && storey_of(S) == storey)
 			return TRUE
 	return FALSE
 

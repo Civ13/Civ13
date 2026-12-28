@@ -194,7 +194,8 @@
 	var/list/raise = list()
 	for (var/skill in work["skills"])
 		raise[skill] += work["skills"][skill]
-	for (var/name in traits + work["traits"])
+	// A list plus null holds a null, which would be a trait without a name.
+	for (var/name in traits + (work["traits"] || list()))
 		survivor.traits[name] = TRUE
 		var/list/trait = outbreak_traits()[name]
 		if (length(trait) >= 4)

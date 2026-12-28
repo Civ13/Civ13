@@ -285,6 +285,9 @@ PERSISTENCE_MEMORY_LIMIT_MB 3072
 #savefile levels: segmented (format 4) under the low-memory plan, otherwise one
 #full file per level (format 3). Uncomment to always use savefiles.
 #PERSISTENCE_NO_STREAM_SAVES
+#the same library reads things' changed fields straight from the engine, about twice
+#as fast for a whole save. Uncomment to read them in DM instead (same save, slower).
+#PERSISTENCE_NO_NATIVE_FIELDS
 
 #if uncommented, a save's candidate check re-reads every stream level from disk
 #(several minutes on a large world) instead of checking the objects it just wrote.

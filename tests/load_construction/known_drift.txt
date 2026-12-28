@@ -386,8 +386,6 @@
 /obj/item/clothing/shoes/fur colorn
 /obj/item/clothing/shoes/fur icon_state
 /obj/item/clothing/shoes/fur item_state
-/obj/item/clothing/under/loinleather icon_state
-/obj/item/clothing/under/loinleather item_state
 /obj/item/stack/material/fossil icon_state
 /obj/item/stack/money/gems icon_state
 /obj/item/stack/money/goldvaluables icon_state

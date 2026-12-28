@@ -87,6 +87,11 @@ var/global/list/tailoring_catalogue = null
 	C["made_shirt"] = list("name" = "shirt", "slot" = "under", "art" = "tailoring", "base" = "tl_shirt", "panels" = list(), "options" = list("Pattern" = list("Plain" = null, "Stripes" = "tl_shirt_stripes", "Checks" = "tl_shirt_checks", "Hem band" = "tl_shirt_hem"), "Sleeves" = sleeves.Copy(), "Neckline" = necks.Copy(), "Legwear" = list("Trousers" = "tl_legs_trousers", "Shorts" = "tl_legs_shorts", "Breeches" = "tl_legs_breeches", "Skirt" = "tl_legs_skirt"), "Waist" = waist.Copy(), "Sleeve trim" = sleeve_trim.Copy()), "node" = "weaving", "cost" = 2, "covers" = UPPER_TORSO)
 	C["made_tunic"] = list("name" = "knee tunic", "slot" = "under", "art" = "tailoring", "base" = "tl_tunic", "panels" = list(), "options" = list("Pattern" = list("Plain" = null, "Stripes" = "tl_tunic_stripes", "Checks" = "tl_tunic_checks", "Hem band" = "tl_tunic_hem"), "Sleeves" = sleeves.Copy(), "Neckline" = necks.Copy(), "Waist" = waist.Copy(), "Sleeve trim" = sleeve_trim.Copy()), "node" = "weaving", "cost" = 3, "covers" = UPPER_TORSO|LOWER_TORSO)
 	C["made_gown"] = list("name" = "gown", "slot" = "under", "art" = "tailoring", "base" = "tl_gown", "panels" = list(), "options" = list("Pattern" = list("Plain" = null, "Stripes" = "tl_gown_stripes", "Checks" = "tl_gown_checks", "Hem band" = "tl_gown_hem"), "Sleeves" = sleeves.Copy(), "Neckline" = necks.Copy(), "Waist" = waist.Copy(), "Sleeve trim" = sleeve_trim.Copy()), "node" = "classical_dress", "cost" = 4, "covers" = UPPER_TORSO|LOWER_TORSO|LEGS)
+	// Modern underwear: two bodies with one set of waistbands and tops.
+	var/list/waistbands = list("Elastic" = "tl_under_band", "Plain" = null, "Bow" = "tl_under_bow")
+	var/list/undershirts = list("None" = null, "Tank top" = "tl_under_tank", "T-shirt" = "tl_under_tee", "Bra" = "tl_under_bra")
+	C["made_briefs"] = list("name" = "briefs", "slot" = "under", "art" = "tailoring", "base" = "tl_briefs", "panels" = list(), "options" = list("Pattern" = list("Plain" = null, "Pinstripes" = "tl_briefs_pinstripes", "Dots" = "tl_briefs_dots"), "Edging" = list("None" = null, "Piping" = "tl_briefs_piping", "Lace" = "tl_briefs_lace"), "Waistband" = waistbands.Copy(), "Top" = undershirts.Copy()), "node" = "ready_made", "cost" = 1, "covers" = LOWER_TORSO)
+	C["made_boxers"] = list("name" = "boxer shorts", "slot" = "under", "art" = "tailoring", "base" = "tl_boxers", "panels" = list(), "options" = list("Pattern" = list("Plain" = null, "Pinstripes" = "tl_boxers_pinstripes", "Dots" = "tl_boxers_dots"), "Hem" = list("Plain" = null, "Hem band" = "tl_boxers_hem"), "Front" = list("Plain" = null, "Buttoned fly" = "tl_boxers_fly"), "Waistband" = waistbands.Copy(), "Top" = undershirts.Copy()), "node" = "ready_made", "cost" = 1, "covers" = LOWER_TORSO)
 	var/list/coat_sleeves = list("Long" = "tl_coat_sleeve_long", "Cuffed" = "tl_coat_sleeve_cuffed", "None" = null)
 	var/list/collars = list("None" = null, "Stand collar" = "tl_collar_stand", "Lapels" = "tl_collar_lapels", "Fur collar" = "tl_collar_fur")
 	var/list/closures = list("None" = null, "Buttons" = "tl_buttons_single", "Double buttons" = "tl_buttons_double", "Toggles" = "tl_toggles")
@@ -142,6 +147,9 @@ var/global/list/tailoring_piece_info = tailoring_piece_info_table()
 	"tl_legs_breeches" = list("tailoring", 1, LOWER_TORSO|LEGS),
 	"tl_legs_skirt" = list("weaving", 2, LOWER_TORSO|LEGS),
 	"tl_sash" = list("classical_dress", 0, 0),
+	"tl_briefs_lace" = list("fine_garments", 0, 0),
+	"tl_under_tank" = list("ready_made", 1, UPPER_TORSO),
+	"tl_under_tee" = list("ready_made", 1, UPPER_TORSO),
 	"tl_shirt_checks" = list("tailoring", 0, 0),
 	"tl_tunic_checks" = list("tailoring", 0, 0),
 	"tl_gown_checks" = list("tailoring", 0, 0),
@@ -193,7 +201,7 @@ var/global/list/tailoring_fabrics = tailoring_fabrics_table()
 
 #define TAILORING_WOVEN list("cloth", "woolcloth", "silk")
 // Pieces with a sheen state ("[state]_sheen") in the tailoring art.
-#define TAILORING_SHEEN_PIECES "|tl_shirt|tl_tunic|tl_gown|tl_jacket|tl_coat|tl_cloak|tl_sleeve_long|tl_sleeve_ruffled|tl_coat_sleeve_long|tl_coat_sleeve_cuffed|"
+#define TAILORING_SHEEN_PIECES "|tl_shirt|tl_tunic|tl_gown|tl_jacket|tl_coat|tl_cloak|tl_sleeve_long|tl_sleeve_ruffled|tl_coat_sleeve_long|tl_coat_sleeve_cuffed|tl_briefs|tl_boxers|tl_under_tank|tl_under_tee|"
 #define TAILORING_SHEEN_ALPHA 120
 
 /// Returns the sheen state drawn over this piece on a shiny fabric, or null.

@@ -210,7 +210,7 @@ its ready-made version, so the list of garments grows as you learn more.
 | Tailoring | arabic tunic, haori, renaissance outfit, short colonial outfit, poncho, haori jacket, colonial jacket, colonial coat, jacket, coat, beret, feathered cap, hennin, soft hat |
 | Fine Garments | tunic, layered, buttoned and laced dresses, pontifical robes, pyjamas, colonial outfit, noble hat, infantry cap, tall hat |
 | Textile Mills | victorian uniform, peaked cap |
-| Ready-Made Clothing | modern, baggy and short modern outfits, cloth jacket, blazer, hoodie, field cap |
+| Ready-Made Clothing | briefs, boxer shorts, modern, baggy and short modern outfits, cloth jacket, blazer, hoodie, field cap |
 | Synthetic Fabrics | tracksuit jacket |
 
 Hats take one or two sheets. The feathered cap's feather, the keffiyeh's
@@ -268,6 +268,26 @@ knowledge than the garment itself: V necks, breeches, checks, ruffled sleeves
 and sleeve trim need **Tailoring**; high collars, lapels, double buttons and
 cuffed sleeves need **Fine Garments**; and a sash or neck scarf needs
 **Classical Dress**.
+
+### Underwear
+
+Briefs and boxer shorts need **Ready-Made Clothing** and one sheet of fabric.
+**Pieces** gives them a pattern, a waistband and a matching top, each in its
+own colour.
+
+<img src="images/tailored_underwear.png" alt="Briefs and boxer shorts in several colours, some with a tank top, T-shirt or bra, from all four sides and lying on the ground">
+
+| Part | Briefs | Boxer shorts |
+| --- | --- | --- |
+| Pattern | plain, pinstripes, dots | plain, pinstripes, dots |
+| Edge | none, piping, lace | plain, hem band |
+| Front | | plain, buttoned fly |
+| Waistband | elastic, plain, bow | elastic, plain, bow |
+| Top | none, tank top, T-shirt, bra | none, tank top, T-shirt, bra |
+
+A tank top or T-shirt takes one more sheet and covers the chest. Lace needs
+**Fine Garments**. Underwear is worn in the same place as a shirt and
+trousers, so you wear one or the other, but a jacket or coat fits over it.
 
 ### Hats from pieces
 

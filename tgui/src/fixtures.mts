@@ -2,14 +2,14 @@
 // script and the unit tests read these, so a window's sample data lives in one
 // place. Names and text are invented for previews. Node runs this file as it is,
 // so it uses only type syntax that can be erased.
-import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, DesignPlannerData, HaircutData, ChemistryData, CrewLogData, FarmersAlmanacData, FishingData, KnownLanguagesData, MtgArenaData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, SpellworkComposerData, StorageWindowData, VendingData, WarehouseData, WeaponInspectData } from './data.ts';
+import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, DesignPlannerData, HaircutData, ChemistryData, CrewLogData, FarmersAlmanacData, FishingData, KnownLanguagesData, MtgArenaData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, SpellworkComposerData, StorageWindowData, SurvivorChoiceData, SurvivorSheetData, VendingData, WarehouseData, WeaponInspectData } from './data.ts';
 import { mtgPocket } from './interfaces/MtgArena/fixture.mts';
 import type { HomeView } from './interfaces/MtgArena/types.ts';
 import type { Data } from './types.ts';
 // Windows with a declared snapshot type; their fixtures are checked against it.
 type Typed = {
   'appearance_changer.tmpl': AppearanceData; 'body_status.tmpl': BodyStatusData; 'character_setup.tmpl': CharacterSetupData; 'chem_disp.tmpl': ChemistryData; 'computer.tmpl': ComputerData; 'design_planner.tmpl': DesignPlannerData; 'haircut.tmpl': HaircutData; 'crew_log.tmpl': CrewLogData; 'known_languages.tmpl': KnownLanguagesData;
-  'farmers_almanac.tmpl': FarmersAlmanacData; 'fishing.tmpl': FishingData; 'mtg_arena.tmpl': MtgArenaData; 'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'picker.tmpl': PickerData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'spellwork_composer.tmpl': SpellworkComposerData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData; 'weapon_inspect.tmpl': WeaponInspectData;
+  'farmers_almanac.tmpl': FarmersAlmanacData; 'fishing.tmpl': FishingData; 'mtg_arena.tmpl': MtgArenaData; 'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'picker.tmpl': PickerData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'spellwork_composer.tmpl': SpellworkComposerData; 'storage_window.tmpl': StorageWindowData; 'survivor_choice.tmpl': SurvivorChoiceData; 'survivor_sheet.tmpl': SurvivorSheetData; 'warehouse_book.tmpl': WarehouseData; 'weapon_inspect.tmpl': WeaponInspectData;
   'vending_machine.tmpl': VendingData; 'vending_machine2.tmpl': VendingData; 'vending_machine_gulag.tmpl': VendingData; 'vending_machine_taotd.tmpl': VendingData;
 };
 // status: the window's usual server status when it is not 2 (interactive).
@@ -21,7 +21,7 @@ const sizes = {
   'chem_disp.tmpl': [390, 655], 'computer.tmpl': [640, 480], 'crafting_atlas.tmpl': [1000, 700], 'crafting_window.tmpl': [940, 680], 'crew_log.tmpl': [500, 520], 'design_planner.tmpl': [1180, 760],
   'farmers_almanac.tmpl': [620, 640], 'faction_creation.tmpl': [620, 900], 'fishing.tmpl': [664, 540], 'god_console.tmpl': [720, 560], 'gunsmith_bench.tmpl': [760, 620], 'haircut.tmpl': [800, 660], 'faction_list.tmpl': [420, 520], 'faction_symbol.tmpl': [620, 760], 'known_languages.tmpl': [600, 480],
   'paper_editor.tmpl': [625, 650], 'panel.tmpl': [380, 420], 'people_remembered.tmpl': [620, 640], 'photo_viewer.tmpl': [360, 400], 'picker.tmpl': [470, 550], 'prompt.tmpl': [420, 240], 'recruitment_station.tmpl': [520, 640],
-  'religion_list.tmpl': [450, 450], 'research_bench.tmpl': [900, 680], 'research_book.tmpl': [620, 660], 'ship_stocks.tmpl': [500, 520], 'spawn_menu.tmpl': [640, 640], 'spellwork_composer.tmpl': [720, 480], 'storage_window.tmpl': [760, 600], 'tech_tree.tmpl': [900, 680], 'tool_workbench.tmpl': [640, 560],
+  'religion_list.tmpl': [450, 450], 'research_bench.tmpl': [900, 680], 'research_book.tmpl': [620, 660], 'ship_stocks.tmpl': [500, 520], 'spawn_menu.tmpl': [640, 640], 'spellwork_composer.tmpl': [720, 480], 'storage_window.tmpl': [760, 600], 'survivor_choice.tmpl': [1152, 675], 'survivor_sheet.tmpl': [820, 500], 'tech_tree.tmpl': [900, 680], 'tool_workbench.tmpl': [640, 560],
   'vending_machine.tmpl': [540, 600], 'vending_machine2.tmpl': [540, 600], 'vending_machine_gulag.tmpl': [540, 600], 'vending_machine_taotd.tmpl': [540, 600],
   'warehouse_book.tmpl': [400, 500], 'weapon_inspect.tmpl': [720, 760], 'wiremod_circuit.tmpl': [760, 700], 'mtg_arena.tmpl': [1120, 720],
 } satisfies Record<string, [number, number]>;
@@ -866,3 +866,130 @@ add('god-console', 'god_console.tmpl', {
   actions: [],
   notes: [],
 }, 'Divine Console');
+const outbreakRules = {
+  title: 'The usual', notes: ['Slow and fast dead, scarce goods, and mains that fail within weeks.', 'Survivors can hurt each other here.', 'The world goes on while you are away. Your character leaves a minute after you log out and comes back where you left them.'],
+  rows: [
+    { label: 'Speed of the dead', value: 'mixed' },
+    { label: 'Strength of the dead', value: 'normal' },
+    { label: 'Toughness of the dead', value: 'normal' },
+    { label: 'How long the dead remember', value: 'normal' },
+    { label: 'Sight of the dead', value: 'normal' },
+    { label: 'Hearing of the dead', value: 'normal' },
+    { label: 'What infects', value: 'bites and wounds' },
+    { label: 'Game days an infection takes to kill (0 for never)', value: '3' },
+    { label: 'How many dead (1 is the usual)', value: '1' },
+    { label: 'How many times as many dead after 28 game days', value: '1.5' },
+    { label: 'Share of the killed who are replaced each game day where nobody goes (0 for never)', value: '0.1' },
+    { label: 'When power and water stop', value: 'usual' },
+    { label: 'Aircraft and far noises stir up the dead', value: 'yes' },
+    { label: 'How much is left to find (1 is the usual)', value: '1' },
+    { label: 'People need sleep', value: 'yes' },
+    { label: 'Survivors can hurt each other', value: 'yes' },
+    { label: 'Safehouses can be fought over', value: 'no' },
+    { label: 'Music follows the danger', value: 'yes' },
+  ],
+};
+add('survivor-choice', 'survivor_choice.tmpl', {
+  occupation: 'Carpenter', points: -6, problem: 'You are 6 points short. Take a bad trait, or leave out a good one.', rules: outbreakRules,
+  works: [
+    { id: 'Out of work', name: 'Out of work', points: 8, text: 'No trade, and the most points to spend on traits.' },
+    { id: 'Police officer', name: 'Police officer', points: -4, text: 'Used to handguns and to trouble. Pistols +3, hand weapons +1, fitness +1.' },
+    { id: 'Firefighter', name: 'Firefighter', points: -2, text: 'Strong, fit and good with an axe. Strength +1, fitness +2, hand weapons +1.' },
+    { id: 'Soldier on leave', name: 'Soldier on leave', points: -8, text: 'Good with rifles, and does not panic. Rifles +3, automatic guns +2, fitness +1. Comes with steady nerves.' },
+    { id: 'Security guard', name: 'Security guard', points: -2, text: 'Long nights have taught them to go with little sleep. Fitness +1, hand weapons +1. Comes with light sleeper.' },
+    { id: 'Doctor', name: 'Doctor', points: 0, text: 'Knows wounds, stitches and medicines. First aid +5.' },
+    { id: 'Nurse', name: 'Nurse', points: 2, text: 'First aid, and quiet on their feet. First aid +3, quiet movement +1.' },
+    { id: 'Carpenter', name: 'Carpenter', points: -2, text: 'Boards up a house faster, and the boards hold longer. Carpentry +4, making things +1, weapon care +1.' },
+    { id: 'Builder', name: 'Builder', points: -2, text: 'Strong, and handy with wood, stone and heavy tools. Carpentry +1, making things +1, strength +1, hand weapons +1.' },
+    { id: 'Handyman', name: 'Handyman', points: -4, text: 'A little of every trade, and looks after tools. Carpentry +1, mechanics +1, electrical work +1, making things +1, weapon care +2.' },
+    { id: 'Electrician', name: 'Electrician', points: -2, text: 'Gets more parts out of appliances, and knows generators. Electrical work +5.' },
+    { id: 'Engineer', name: 'Engineer', points: -4, text: 'Good at making things, from traps to machines. Making things +3, electrical work +1, mechanics +1.' },
+    { id: 'Mechanic', name: 'Mechanic', points: -2, text: 'Gets more metal out of a wreck, and keeps cars running. Mechanics +5, making things +1.' },
+    { id: 'Metalworker', name: 'Metalworker', points: -6, text: 'Cuts and welds, and knows how plate armour is made. Mechanics +2, making things +2, strength +1.' },
+    { id: 'Gunsmith', name: 'Gunsmith', points: -6, text: 'Keeps guns in order, and makes them. Making things +3, weapon care +2, pistols +1.' },
+    { id: 'Tailor', name: 'Tailor', points: 0, text: 'Mends clothes so that they stop teeth, and makes new ones. Tailoring +5.' },
+    { id: 'Farmer', name: 'Farmer', points: 0, text: 'Knows crops and hard work. Farming +4, strength +1.' },
+    { id: 'Rancher', name: 'Rancher', points: -2, text: 'Lives with animals and a rifle. Farming +1, hunting and tracking +1, rifles +1, strength +1.' },
+    { id: 'Fishing guide', name: 'Fishing guide', points: 0, text: 'Feeds themselves from any water. Hunting and tracking +3, swimming +2.' },
+    { id: 'Lumberjack', name: 'Lumberjack', points: 0, text: 'Strong, and at home with an axe. Hand weapons +2, strength +2, weapon care +1.' },
+    { id: 'Park ranger', name: 'Park ranger', points: -4, text: 'Reads tracks, moves quietly and lives outdoors. Hunting and tracking +3, quiet movement +1, hand weapons +1, first aid +1.' },
+    { id: 'Cook', name: 'Cook', points: 2, text: 'Good with knives, and sure of what is fit to eat. Making things +1, hand weapons +1. Comes with iron stomach.' },
+    { id: 'Burglar', name: 'Burglar', points: -6, text: 'Quiet, quick, and not easily noticed. Quiet movement +3, dexterity +2.' },
+    { id: 'Fitness coach', name: 'Fitness coach', points: -6, text: 'Runs far, and tires late. Fitness +4, strength +1, dexterity +1.' },
+  ],
+  traits: [
+    { id: 'Brave', name: 'Brave', points: -4, text: 'Panics a third as much.' },
+    { id: 'Thrill seeker', name: 'Thrill seeker', points: -4, text: 'Runs faster while in a panic.' },
+    { id: 'Light on their feet', name: 'Light on their feet', points: -4, text: 'The dead hear their steps from half as far.', taken: 1 },
+    { id: 'Easily overlooked', name: 'Easily overlooked', points: -4, text: 'The dead notice them from less far.' },
+    { id: 'Keen ears', name: 'Keen ears', points: -5, text: 'Hears the dead come, and from where.' },
+    { id: 'Athletic', name: 'Athletic', points: -9, text: 'Fitness +4.' },
+    { id: 'Fit', name: 'Fit', points: -5, text: 'Fitness +2.' },
+    { id: 'Strong', name: 'Strong', points: -9, text: 'Strength +4.' },
+    { id: 'Sturdy', name: 'Sturdy', points: -5, text: 'Strength +2.' },
+    { id: 'Pack mule', name: 'Pack mule', points: -4, text: 'Carries a third more before it slows them.' },
+    { id: 'Fast reader', name: 'Fast reader', points: -2, text: 'Reads skill books a third faster.' },
+    { id: 'Crafty', name: 'Crafty', points: -3, text: 'Learns every trade a third faster.' },
+    { id: 'Handy', name: 'Handy', points: -6, text: 'Carpentry +1, making things +1, weapon care +1.' },
+    { id: 'Weekend mechanic', name: 'Weekend mechanic', points: -3, text: 'Mechanics +2.' },
+    { id: 'Tinkers with radios', name: 'Tinkers with radios', points: -3, text: 'Electrical work +2.' },
+    { id: 'Sews', name: 'Sews', points: -3, text: 'Tailoring +2.' },
+    { id: 'First aid course', name: 'First aid course', points: -2, text: 'First aid +1.' },
+    { id: 'Keeps a garden', name: 'Keeps a garden', points: -2, text: 'Farming +1.' },
+    { id: 'Hunter', name: 'Hunter', points: -7, text: 'Hunting +1, rifles +1, quiet movement +1, hand weapons +1.' },
+    { id: 'Ball player', name: 'Ball player', points: -4, text: 'Hand weapons +1, throwing +1.' },
+    { id: 'Brawler', name: 'Brawler', points: -6, text: 'Hand weapons +1, bare hands +2.' },
+    { id: 'Gymnast', name: 'Gymnast', points: -5, text: 'Quiet movement +1, dexterity +2.' },
+    { id: 'Tough hide', name: 'Tough hide', points: -7, text: 'One in three scratches, cuts and bites does not break the skin.' },
+    { id: 'Fast healer', name: 'Fast healer', points: -5, text: 'Wounds close on their own.' },
+    { id: 'Iron stomach', name: 'Iron stomach', points: -2, text: 'Rarely sick from bad food.' },
+    { id: 'Light sleeper', name: 'Light sleeper', points: -3, text: 'Needs a third less sleep, and wakes at a noise.' },
+    { id: 'Cowardly', name: 'Cowardly', points: 3, text: 'Panics twice as much. Goes after putting down 60 of the dead.' },
+    { id: 'Clumsy', name: 'Clumsy', points: 3, text: 'The dead hear their steps from half as far again.', refused: 'It does not go with light on their feet.' },
+    { id: 'Hard to miss', name: 'Hard to miss', points: 4, text: 'The dead notice them from further away.' },
+    { id: 'Fear of blood', name: 'Fear of blood', points: 4, text: 'Panics near bodies and when bleeding.' },
+    { id: 'Fear of open places', name: 'Fear of open places', points: 4, text: 'Panics outdoors, away from walls.' },
+    { id: 'Fear of small rooms', name: 'Fear of small rooms', points: 4, text: 'Panics indoors.' },
+    { id: 'Restless sleeper', name: 'Restless sleeper', points: 5, text: 'Sleep does them half as much good.' },
+    { id: 'Sleepyhead', name: 'Sleepyhead', points: 4, text: 'Tires a third faster.' },
+    { id: 'Bad dreams', name: 'Bad dreams', points: 2, text: 'Often wakes in a panic.' },
+    { id: 'Slow reader', name: 'Slow reader', points: 2, text: 'Reads skill books a third slower.' },
+    { id: 'Cannot read', name: 'Cannot read', points: 7, text: 'Skill books are of no use to them.' },
+    { id: 'Out of shape', name: 'Out of shape', points: 6, text: 'Fitness -2. Goes with exercise.' },
+    { id: 'Weak', name: 'Weak', points: 6, text: 'Strength -2. Goes with hard work.' },
+    { id: 'Heavy', name: 'Heavy', points: 4, text: 'A little slower, but lives long on what they ate before.' },
+    { id: 'Thin', name: 'Thin', points: 4, text: 'Starts underfed, and hits less hard.' },
+    { id: 'Badly packed', name: 'Badly packed', points: 4, text: 'Carries a third less before it slows them.' },
+    { id: 'Thin-skinned', name: 'Thin-skinned', points: 7, text: 'Scratches more often go deep.' },
+    { id: 'Slow healer', name: 'Slow healer', points: 4, text: 'Is sore for twice as long.' },
+    { id: 'Smoker', name: 'Smoker', points: 3, text: 'Without cigarettes, stress builds up. Goes after 20 game days without one.' },
+    { id: 'Easily bored', name: 'Easily bored', points: 2, text: 'Gets bored twice as fast.' },
+    { id: 'Gentle', name: 'Gentle', points: 3, text: 'Learns to fight and shoot a quarter slower.' },
+    { id: 'All thumbs', name: 'All thumbs', points: 4, text: 'Dexterity -2.' },
+  ],
+}, 'New survivor');
+add('survivor-sheet', 'survivor_sheet.tmpl', {
+  occupation: 'Carpenter', kills: 17, days: 9, load: 118, rules: outbreakRules,
+  traits: [{ name: 'Light on their feet', text: 'The dead hear their steps from half as far.' }, { name: 'Smoker', text: 'Without cigarettes, stress builds up.' }],
+  conditions: [{ text: 'Bleeding', bad: 3 }, { text: 'Very tired', bad: 2 }, { text: 'Hungry', bad: 1 }, { text: 'Heavy load', bad: 1 }],
+  clothes: [
+    { part: 'Head', nails: 0, teeth: 0 },
+    { part: 'Chest', nails: 20, teeth: 10 },
+    { part: 'Groin', nails: 20, teeth: 10 },
+    { part: 'Left arm', nails: 20, teeth: 10 },
+    { part: 'Right arm', nails: 20, teeth: 10 },
+    { part: 'Left hand', nails: 0, teeth: 0 },
+    { part: 'Right hand', nails: 0, teeth: 0 },
+    { part: 'Left leg', nails: 15, teeth: 5 },
+    { part: 'Right leg', nails: 0, teeth: 0, holes: 'jeans' },
+    { part: 'Left foot', nails: 30, teeth: 20 },
+    { part: 'Right foot', nails: 30, teeth: 20 },
+  ],
+  skills: [
+    { name: 'Body', skills: [{ name: 'Strength', level: 0 }, { name: 'Fitness', level: 0 }, { name: 'Dexterity', level: 0 }, { name: 'Swimming', level: 0 }, { name: 'Quiet movement', level: 2 }] },
+    { name: 'Fighting', skills: [{ name: 'Hand weapons', level: 0 }, { name: 'Bare hands', level: 0 }, { name: 'Throwing', level: 0 }, { name: 'Weapon care', level: 1 }] },
+    { name: 'Shooting', skills: [{ name: 'Pistols', level: 0 }, { name: 'Rifles', level: 0 }, { name: 'Automatic guns', level: 0 }, { name: 'Bows', level: 0 }] },
+    { name: 'Trades', skills: [{ name: 'Making things', level: 1 }, { name: 'Carpentry', level: 5, pace: 'learns fast' }, { name: 'Mechanics', level: 0 }, { name: 'Electrical work', level: 0 }, { name: 'Tailoring', level: 0 }] },
+    { name: 'Survival', skills: [{ name: 'First aid', level: 0 }, { name: 'Farming', level: 0 }, { name: 'Hunting and tracking', level: 0 }] },
+  ],
+}, 'Nora Harrow');

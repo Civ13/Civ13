@@ -37,7 +37,7 @@
 	var/obj/structure/S = A
 	return istype(S) && S.tilt_glows
 
-/// Returns type = list(its name in icons/effects/tilt_models.dmi, the icon_state it shows, or how those it shows begin and a *).
+/// Returns type = list(its name in icons/effects/tilt_models.dmi, the icon_state it shows, or how those it shows begin and a *, another icon if its pictures are there).
 /// The name "*" stands for the one its tilt_look() returns. A type below one with pictures has them too, unless it is listed as null.
 /proc/tilt_models()
 	return list(
@@ -85,7 +85,11 @@
 		/obj/structure/vending/sales/market_stall = list("food_stall", "market_stall"),
 		/obj/structure/props/slot_machine = list("slot_machine", "slotmachine0"),
 		/obj/structure/piano = list("grand_piano", "piano"),
-		/obj/structure/lamp/streetlight = list("street_light", "streetlight"))
+		/obj/structure/lamp/streetlight = list("street_light", "streetlight"),
+		/obj/structure/vehicleparts/shipwheel = list("ship_wheel", "ship_wheel", 'icons/effects/tilt_ship_wheel.dmi'),
+		/obj/structure/vessel_helm = list("ship_wheel", "ship_wheel", 'icons/effects/tilt_ship_wheel.dmi'),
+		/obj/structure/hull_tiller = list("ship_wheel", "ship_wheel", 'icons/effects/tilt_ship_wheel.dmi'),
+		/obj/structure/voyage = list("ship_wheel", "ship_wheel", 'icons/effects/tilt_ship_wheel.dmi'))
 
 var/global/list/tilt_model_cache = null // lazy: type = list(icon, name, icon_state, how far up its foot is, whether it turns with its dir), or 0
 
@@ -101,7 +105,8 @@ var/global/list/tilt_model_cache = null // lazy: type = list(icon, name, icon_st
 		for (var/kind in kinds)
 			if (istype(A, kind) && (!nearest || ispath(kind, nearest)))
 				nearest = kind
-				. = kinds[kind] ? list('icons/effects/tilt_models.dmi') + kinds[kind] + MODEL_FOOT : 0
+				var/list/named = kinds[kind]
+				. = named ? list(named.len > 2 ? named[3] : 'icons/effects/tilt_models.dmi', named[1], named[2], MODEL_FOOT) : 0
 		if (istype(A, /obj/structure))
 			var/obj/structure/S = A
 			if (S.tilt_icon && S.tilt_state)
@@ -185,7 +190,7 @@ var/global/list/tilt_chair_looks = null // lazy: state in bed_chair.dmi = TRUE, 
 /// Returns how many rows nearer than the middle of its tile A goes at bearing: a seat seen from behind goes over whoever sits in it, and what reaches out of its tile (tilt_reaches) goes by the way it does, a doorway (tilt_doorway) over whoever walks through it, and a roof (tilt_roof) over whoever is under it.
 /datum/free_view/proc/order_in_tile(atom/A, bearing)
 	var/obj/structure/S = A
-	if (istype(S) && S.tilt_doorway)
+	if (istype(S) && S.tilt_over_people())
 		return 0.06 // over people
 	if (istype(S) && S.tilt_roof)
 		return 2.3 // over the walls it stands on, and under what stands at their corners
@@ -229,18 +234,30 @@ var/global/list/tilt_side_counts = null // lazy: "\ref[icon]" = list(name = how 
 /atom/proc/tilt_model_place()
 	return list(pixel_x, pixel_y)
 
+/// Returns the pixel_w and pixel_z that only centre a big flat picture on its tile, or null. Its pictures from every side are centred without them.
+/atom/proc/tilt_model_hung()
+	return null
+
+/// Returns whether whoever is on its tile stands in it and is drawn behind its near side.
+/obj/structure/proc/tilt_over_people()
+	return tilt_doorway
+
 /// Returns the record of a picture of A from every side.
 /datum/free_view/proc/model_picture(atom/A, list/model)
 	var/image/free_view_picture/I = new(model[1], A, "[model[2]]-0")
 	I.override = TRUE
 	I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA | PIXEL_SCALE
-	I.alpha = A.alpha
+	I.alpha = model_alpha(A)
 	var/list/size = free_view_icon_size(model[1])
 	I.icon_dx = (size[1] - 32) * 0.5
 	I.icon_dy = (size[2] - 32) * 0.5
 	var/list/hung = wide_corner(A)
 	I.pixel_w = 16 - size[1] / 2 - hung[1]
 	I.pixel_z = 16 - model[4] - hung[2]
+	var/list/centred = A.tilt_model_hung()
+	if (centred)
+		I.pixel_w -= centred[1]
+		I.pixel_z -= centred[2]
 	if (ismovable(A))
 		// Where it stands in its tile is in the pictures.
 		var/list/stands = A.tilt_model_place()

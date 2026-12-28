@@ -260,6 +260,10 @@
 /map_storage/proc/rejuvenate_unowned_human_on_load()
 	return TRUE
 
+// TRUE when this load restored the level's parts while the old world was still saving them
+// (stream/live_handoff.dm). A load over the finished files then keeps what it finds.
+/map_storage/var/tmp/load_followed_save = FALSE
+
 // Entries left out because their type was removed from the code since the save.
 /map_storage/var/removed_type_entries = 0
 
@@ -720,7 +724,7 @@ var/global/list/persistence_removed_fields_logged = list()
 					TICK_CHECK
 		// References may precede the roof object in the saved graph. Rebuild only
 		// the roof topology proven by preflight, before any object fields decode.
-		materialize_saved_roof_areas()
+		if(!load_followed_save) materialize_saved_roof_areas()
 		begin_level_link_import()
 		persistence_load_phase_log("allocating every level's turfs", allocation_started)
 	catch(var/exception/allocation_error)
@@ -735,9 +739,10 @@ var/global/list/persistence_removed_fields_logged = list()
 			// rebuilds every floor of the level once, then after_load and the
 			// next level's work refresh neighbours as they change turfs.
 			set_floor_icon_updates_deferred(TRUE)
-			existing_references = alist()
-			all_loaded = list()
-			loaded_lists = alist()
+			if(!load_followed_save) // else its entries are here already: only what is missing is read
+				existing_references = alist()
+				all_loaded = list()
+				loaded_lists = alist()
 			if(!fexists("map_saves/[B].sav"))
 				throw EXCEPTION("Missing saved level [B]")
 			var/savefile/savefile = open_saved_level(B)
@@ -937,13 +942,17 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 /map_storage/proc/current_build_identity()
 	return save_build_identity ? save_build_identity : persistence_boot_build_identity
 
-/map_storage/proc/validation_record_checksums(maxz)
+// The names of every file of the generation in directory that a load reads.
+/map_storage/proc/saved_generation_files(directory, maxz)
 	var/list/names = list("map.txt", "round.json")
 	for(var/z = 1, z <= maxz, z++)
 		names += "[z].sav"
-		names += level_segment_files("map_saves/", z)
+		names += level_segment_files(directory, z)
+	return names
+
+/map_storage/proc/validation_record_checksums(maxz)
 	var/list/sums = list()
-	for(var/name in names)
+	for(var/name in saved_generation_files("map_saves/", maxz))
 		if(!fexists("map_saves/[name]")) return null
 		var/digest = md5(file("map_saves/[name]"))
 		if(!digest) return null

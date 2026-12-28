@@ -17,7 +17,7 @@ On the colony maps, **only the Blacksmith can use an anvil**. Other colonists ge
 ## Setting up a smithy
 
 1. Pick a spot with the Head Architect. Stone floors and walls are a sensible choice around furnaces.
-2. Use your iron to build an **iron anvil** (20 iron). Secure or move it with a wrench.
+2. Use your iron to build an **iron anvil** (20 iron). Pull it to move it, and bolt it down with a wrench if you want it to stay put. See [Moving or removing an anvil](guides/Guide_to_Metallurgy.md#moving-or-removing-an-anvil).
 3. Build a **bloomery** (10 clay) to smelt iron ore into sponge iron, and a **kiln** for casting with molds.
 4. Leave room to store ore, fuel, finished goods and orders waiting for collection.
 

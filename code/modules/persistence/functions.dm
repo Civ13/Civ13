@@ -410,52 +410,14 @@ var/global/list/persistence_field_allowlists = list()
 			var/atom/movable/linked = src
 			if (linked.persistent_id)
 				to_save |= "persistent_id"
-	else if (persistence_reads_changes)
+	else if (!persistence_counts_skips())
 		to_save = persistence_changed_fields(src)
 	else
 		var/list/runtime_cache = persistence_runtime_var_cache[type]
 		if (!runtime_cache)
 			runtime_cache = list()
 			persistence_runtime_var_cache[type] = runtime_cache
-#ifndef CIV13_VARIABLE_OBSERVABILITY
-		var/static/list/field_tables = null
-		if (!field_tables)
-			field_tables = list()
-		var/list/table = field_tables[type]
-		if (!table)
-			table = list()
-			field_tables[type] = table
-			for (var/key in src.vars)
-				if (key == "verbs" || key == "locs" || key == "group")
-					continue
-				var/instance_key = persistence_runtime_var_instance_keys[key]
-				if (instance_key)
-					table |= key
-					table[key] = initial(src.vars[key])
-					continue
-				var/cached = null
-				if (!instance_key)
-					cached = runtime_cache[key]
-				if (isnull(cached))
-					var/is_runtime = persistence_runtime_var(key)
-					if (is_runtime)
-						cached = TRUE
-					else
-						cached = FALSE
-					if (!instance_key)
-						runtime_cache[key] = cached
-				if (cached)
-					continue
-				table |= key
-				table[key] = initial(src.vars[key])
-		to_save |= "name"
-		for (var/key in table)
-			if (src.vars[key] != table[key])
-				if (persistence_runtime_var_instance_keys[key] && persistence_runtime_var(key))
-					continue
-				to_save |= key
-		return to_save
-#endif
+		// The long way, for a save that counts the fields it skips.
 		for (var/key in src.vars)
 #ifdef CIV13_VARIABLE_OBSERVABILITY
 			// Every field is classified here, so this check uses the cache too.
@@ -496,10 +458,33 @@ var/global/list/persistence_field_allowlists = list()
 	return to_save
 
 // Set around a comparison of a cell with the shipped map (authored_baseline.dm),
-// which asks every thing on a level for its changed fields at each save: the
-// same list as above without the counts a save keeps, in a third of the time.
+// which asks every thing on a level for its changed fields at each save: those
+// questions are no part of what a save skips.
 var/global/persistence_reads_changes = FALSE
+
+// The proc that asks the stream save library for a thing's changed fields
+// (stream/native_fields.dm), or null while the loop below does the work.
+var/global/persistence_native_reader = null
+
+// TRUE while a save counts the fields it skips (variable_observability.dm).
+/proc/persistence_counts_skips()
+#ifdef CIV13_VARIABLE_OBSERVABILITY
+	return !persistence_reads_changes && persistence_active_operation && persistence_active_operation.observability_collecting
+#else
+	return FALSE
+#endif
+
+// The fields of D that differ from their compiled default and can be saved,
+// "name" first. The stream save library answers when it is there
+// (stream/native_fields.dm), eight times as fast as the loop below.
 /proc/persistence_changed_fields(datum/D)
+	if (persistence_native_reader)
+		. = call(persistence_native_reader)(D)
+		if (.)
+			for (var/key in persistence_runtime_var_instance_keys)
+				if ((key in .) && D.persistence_runtime_var(key))
+					. -= key
+			return
 	// By type: the fields it can save, each with its compiled default.
 	var/static/list/tables = null
 	if (!tables)
@@ -509,14 +494,14 @@ var/global/persistence_reads_changes = FALSE
 		table = list()
 		tables[D.type] = table
 		for (var/key in D.vars)
-			if (key == "verbs" || key == "locs" || key == "group")
+			if (key == "verbs" || key == "locs" || key == "group" || key == "name" || key == "vars")
 				continue
 			if (persistence_runtime_var_instance_keys[key] || !persistence_runtime_field(D, key))
 				table[key] = initial(D.vars[key])
 	. = list("name")
 	for (var/key in table)
 		if (D.vars[key] != table[key] && (!persistence_runtime_var_instance_keys[key] || !D.persistence_runtime_var(key)))
-			. |= key
+			. += key
 
 // Fields a running map works out again by itself (which cables a cable joins),
 // so on a level that keeps its shipped map (/datum/sparse_baseline keeps_map)
@@ -525,6 +510,14 @@ var/global/persistence_reads_changes = FALSE
 // is not.
 /datum/proc/persistence_map_rebuilt_var(key)
 	return FALSE
+
+// Every field an override above names: the export asks about no other
+// (tests/save_policy/test_runtime_var_cache.py keeps the two in step).
+var/global/list/persistence_map_rebuilt_keys = null
+/proc/persistence_map_rebuilt_fields()
+	if (!persistence_map_rebuilt_keys)
+		persistence_map_rebuilt_keys = list("powersource", "powered", "connections", "power_consumers", "powerflow", "currentflow", "on", "light_range", "light_color", "icon_state", "state", "density", "opacity", "locked", "persistent_id", "dock_x", "dock_y", "maptext")
+	return persistence_map_rebuilt_keys
 
 // get_saved_vars and the export (BuildVarDirectory) cache persistence_runtime_var
 // per type and field. Overrides whose answer reads the instance must name those fields here, and
@@ -1626,6 +1619,29 @@ var/global/world_save_notice_started = null
 	var/ready_round
 	var/ready_generation
 	operation.restart_transaction = transaction
+	// A handover's load that follows the save while the old world writes it: every part is
+	// restored first, and the finished files are then checked and loaded over them as below.
+	// By name: fixtures omit stream/live_handoff.dm.
+	var/datum/followed = ("live_load" in storage.vars) ? storage.vars["live_load"] : null
+	if(followed)
+		try
+			operation.diagnostic_phase = "follow"
+			call(followed, "follow")(operation)
+			expected_intent = call(transaction, "adopt_intent")()
+		catch(var/exception/follow_error)
+			var/follow_failure = "[follow_error] on [follow_error.file]:[follow_error.line]"
+			call(followed, "close")()
+			storage.cleanup_world_operation()
+			storage.last_error = follow_failure
+			if(game_ready_hook && ready_ticket) call(game_ready_hook)("load_failed", ready_ticket, operation)
+			operation.finish(FALSE)
+			world.log << "Loading beside the old world's save failed: [follow_failure]"
+			return FALSE
+	// Checks the save's files against their record and prepares this restore's own
+	// (snapshot_custody.dm; fixtures omit it).
+	var/custody_hook = text2path("/proc/snapshot_custody_restore_starting")
+	var/custody_refusal = custody_hook ? call(custody_hook)(storage) : null
+	var/custody_end_hook = text2path("/proc/snapshot_custody_restore_ended")
 	var/datum/persistence_restore_policy/policy = storage.restore_policy
 	operation.restore_policy = policy
 	var/datum/persistence_restore_attempt/attempt
@@ -1636,6 +1652,7 @@ var/global/world_save_notice_started = null
 	storage.restore_cleanup_error = null
 	var/load_phase_started = world.timeofday
 	try
+		if(custody_refusal) throw EXCEPTION(custody_refusal)
 		if(policy)
 			attempt = policy.begin_attempt(storage)
 			if(!istype(attempt) || attempt.storage != storage || attempt.policy != policy)
@@ -1644,7 +1661,10 @@ var/global/world_save_notice_started = null
 			operation.restore_attempt = attempt
 		if(operation.restore_policy != policy || storage.restore_policy != policy || !operation.current(storage, "load"))
 			throw EXCEPTION("Restore attempt binding changed before preflight")
-		if(!storage.prepare_saved_dimensions(expected_intent, operation) || (!operation || storage.exact_validation_operation != operation) && !storage.validate_world_save())
+		if(followed)
+			if(!call(storage, "live_check_finished_save")(expected_intent, operation))
+				throw EXCEPTION(storage.last_error ? storage.last_error : "World-save preflight rejected")
+		else if(!storage.prepare_saved_dimensions(expected_intent, operation) || (!operation || storage.exact_validation_operation != operation) && !storage.validate_world_save())
 			throw EXCEPTION(storage.last_error ? storage.last_error : "World-save preflight rejected")
 		// Validated just above: compare the files' identity without a second walk.
 		if(expected_intent && (!transaction || !transaction.matches(expected_intent, transaction.current_identity(FALSE))))
@@ -1658,7 +1678,7 @@ var/global/world_save_notice_started = null
 			ready_generation = saved_round["generation"]
 		if(transaction && saved_round["generation"] != transaction.expected_generation)
 			throw EXCEPTION("Restart generation changed before import")
-		storage.require_durable_world_idle()
+		if(!followed) storage.require_durable_world_idle()
 		operation.authorize_restore_mutation(storage)
 		phase = "clear"
 		operation.diagnostic_phase = "restore"
@@ -1666,11 +1686,12 @@ var/global/world_save_notice_started = null
 		if(transaction) transaction.import_started = TRUE
 		// Validated geography must be authoritative before replacement constructors.
 		map.restore_elevation_snapshot(saved_round, world.maxx, world.maxy, storage.save_validation_maxz())
-		storage.begin_zone_restore(operation)
-		storage.reset_player_restoration()
-		storage.suspend_durable_world()
-		invalidate_persistence_area_snapshots()
-		storage.ClearMap()
+		if(!followed) // else done before its first part
+			storage.begin_zone_restore(operation)
+			storage.reset_player_restoration()
+			storage.suspend_durable_world()
+			invalidate_persistence_area_snapshots()
+			storage.ClearMap()
 		load_phase_started = persistence_load_phase_log("clearing the map", load_phase_started)
 		phase = "world"
 		if(!storage.run_world_operation("load", operation))
@@ -1728,14 +1749,17 @@ var/global/world_save_notice_started = null
 		storage.last_error = primary_failure
 		if(game_ready_hook && ready_ticket) call(game_ready_hook)("load_failed", ready_ticket, operation)
 		operation.finish(FALSE)
+		if(custody_end_hook) call(custody_end_hook)(storage, attempt, FALSE)
 		world.log << "World-save import failed: [storage.last_error]"
 		message_admins("Import failed during restoration; restart from the original map before retrying: [e]")
 		return FALSE
 	if(operation.finish(TRUE) != TRUE)
+		if(custody_end_hook) call(custody_end_hook)(storage, attempt, FALSE)
 		if(game_ready_hook && ready_ticket) call(game_ready_hook)("load_failed", ready_ticket, operation)
 		storage.last_error = "World-save operation release was not confirmed."
 		persistence_startup_recovery_status = "unresolved"
 		return FALSE
+	if(custody_end_hook) call(custody_end_hook)(storage, attempt, TRUE)
 	persistence_startup_recovery_status = null
 	if(game_ready_hook && ready_ticket) call(game_ready_hook)("loaded", ready_ticket, operation, storage, transaction, ready_round, ready_generation)
 	// Restart recovery reclaims waiting clients after consuming its intent.

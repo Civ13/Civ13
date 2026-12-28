@@ -6,7 +6,7 @@ Every pixel is placed by this script from the row tables, point lists and the
 fixed grey ramp below (Pillow only); there is no external, traced or generated
 artwork. Released under Civ13 AGPL-3.0. Run from the repository root:
 
-    python3 tests/sprites/create_tailoring_pieces.py [--check] [--preview sheet.png] [--sheet states.png] [--hats hats.png] [--accessories accessories.png]
+    python3 tests/sprites/create_tailoring_pieces.py [--check] [--preview sheet.png] [--sheet states.png] [--hats hats.png] [--accessories accessories.png] [--underwear underwear.png]
 
 It owns two files and every state in them:
 
@@ -24,6 +24,7 @@ of STATES, and share one coordinate frame per direction, so any sleeve,
 neckline or waist piece fits every body it is offered for. The body necklines
 are cut to the deepest opening (the V); `tl_neck_round` and `tl_neck_high`
 fill it in. Legwear starts at row 20, directly under the shirt hem at row 19.
+Underwear starts at its waistband on row 19, and its tops end on row 18.
 The `*_sheen` states are not tinted: the game draws them part see-through
 over a silk garment's body and sleeves. The item states reuse the laid-flat front of each piece (the spread back for
 the cloak and its pieces), so a loose garment is built from the same overlays.
@@ -291,7 +292,8 @@ def neck_scarf():
 # Silk catches the light. A sheen state is drawn untinted and part see-through
 # over its piece: short streaks down the lit side of the cloth.
 SHEEN_OF = ('tl_shirt', 'tl_tunic', 'tl_gown', 'tl_jacket', 'tl_coat', 'tl_cloak', 'tl_sleeve_long',
-            'tl_sleeve_ruffled', 'tl_coat_sleeve_long', 'tl_coat_sleeve_cuffed')
+            'tl_sleeve_ruffled', 'tl_coat_sleeve_long', 'tl_coat_sleeve_cuffed', 'tl_briefs', 'tl_boxers', 'tl_under_tank',
+            'tl_under_tee')
 
 
 def sheen(frames):
@@ -1078,6 +1080,161 @@ def item_accessories():
     return items
 
 
+# ---------------------------------------------------------------- modern underwear
+# Two bodies, fitted briefs and loose boxer shorts, that share their waistband
+# and their tops. Worn, the waistband is row 19 and the tops end on it. Each
+# state also has its own loose drawing, larger than life like the gloves: the
+# top laid out above, the bottoms below it.
+TANK_S = rows((10, 11, (12, 13), (17, 18)), (12, 12, (12, 14), (16, 18)), (13, 13, (11, 19)), (14, 18, (11, 19)))
+TANK_N = rows((10, 11, (12, 13), (17, 18)), (12, 12, (12, 18)), (13, 18, (11, 19)))
+TANK_E = rows((10, 11, (14, 15)), (12, 12, (15, 17)), (13, 17, (15, 19)), (18, 18, (16, 19)))
+TEE_S = SHORT_S | rows((13, 15, (10, 20)), (16, 18, (11, 19))) | rows((10, 10, (11, 12), (18, 19)), (11, 11, (10, 20)), (12, 12, (9, 21)), (13, 13, (8, 22)), (14, 14, (7, 23)))
+TEE_N = SHORT_S | rows((10, 10, (11, 13), (17, 19)), (13, 15, (10, 20)), (16, 18, (11, 19))) | rows((11, 11, (10, 20)), (12, 12, (9, 21)), (13, 13, (8, 22)), (14, 14, (7, 23)))
+TEE_E = rows((10, 10, (13, 14)), (11, 11, (12, 18)), (12, 14, (11, 19)), (15, 17, (15, 19)), (18, 18, (16, 19)))
+BRIEFS_S = rows((19, 21, (11, 19)), (22, 22, (12, 18)), (23, 23, (14, 16)))
+BRIEFS_N = rows((19, 21, (11, 19)), (22, 22, (11, 19)), (23, 23, (12, 18)))
+BRIEFS_E = rows((19, 20, (16, 19)), (21, 21, (15, 18)), (22, 22, (13, 18)), (23, 23, (13, 15)))
+BOXERS_S = rows((19, 21, (11, 19)), (22, 23, (10, 20)), (24, 25, (10, 14), (16, 20)))
+# Side on no wider than the leg, or a stride turns the corners of the hem down between the legs.
+BOXERS_E = rows((19, 20, (16, 19)), (21, 22, (13, 18)), (23, 25, (13, 17)))
+
+
+def briefs(d):
+    f = cloth((BRIEFS_S, BRIEFS_N, BRIEFS_E)[d])
+    if d == 0:
+        dots(f, FOLD, (13, 20), (17, 20), (14, 21), (16, 21))        # the seams of the front panel
+    elif d == 1:
+        dots(f, FOLD, (15, 21)); dots(f, CREASE, (15, 22))
+    else:
+        dots(f, FOLD, (15, 22))
+    return f
+
+
+def boxers(d):
+    f = cloth((BOXERS_S, BOXERS_S, BOXERS_E)[d])
+    if d < 2:
+        dots(f, FOLD, (15, 21), (12, 23), (18, 22), (12, 24), (17, 24)); dots(f, CREASE, (15, 22)); dots(f, DEEP, (15, 23))
+    else:
+        dots(f, FOLD, (15, 23), (15, 24), (16, 21))
+    return f
+
+
+def under_tank(d):
+    f = cloth((TANK_S, TANK_N, TANK_E)[d])
+    if d < 2:
+        dots(f, FOLD, (13, 16), (17, 17))
+    else:
+        dots(f, FOLD, (17, 16))
+    return f
+
+
+def under_tee(d):
+    f = cloth((TEE_S, TEE_N, TEE_E)[d])
+    if d < 2:
+        pair(f, FOLD, (10, 13), (10, 14))                            # the seams of the sleeves
+        dots(f, FOLD, (13, 17), (17, 16))
+    else:
+        dots(f, FOLD, (15, 13), (15, 14), (17, 16))
+    if d == 0:
+        dots(f, MID, (13, 11), (17, 11)); dots(f, HI, (14, 12), (15, 12), (16, 12))    # the round neck
+    return f
+
+
+def under_bra():
+    s = cloth(rows((13, 14, (11, 14), (16, 19)), (15, 15, (11, 19))))
+    pair(s, LIT, (12, 10), (12, 11), (13, 12)); pair(s, HI, (12, 13), (13, 13)); pair(s, LIT, (11, 13), (12, 14), (13, 14))
+    pair(s, MID, (14, 13), (11, 14)); pair(s, FOLD, (14, 14)); dots(s, CREASE, (15, 14))
+    n = cloth(rows((14, 15, (11, 19))))
+    pair(n, MID, (13, 10), (13, 11), (13, 12), (13, 13)); dots(n, CREASE, (15, 14), (15, 15))      # the hooks
+    e = cloth(rows((13, 13, (17, 19)), (14, 15, (15, 19))))
+    dots(e, LIT, (14, 10), (15, 11), (16, 12)); dots(e, HI, (18, 13))
+    return four(s, n, e)
+
+
+def leg_edge(frame, low=20):
+    """The cells along the leg openings: cloth with nothing below it, or beside it below the hips."""
+    f = Frame()
+    f.px = {(x, y): g(HI) for x, y in frame.px if y >= low and
+            ((x, y + 1) not in frame.px or y > low + 1 and ((x - 1, y) not in frame.px or (x + 1, y) not in frame.px))}
+    return f
+
+
+def lace(frame):
+    """An edging in scallops: every other cell of it lit, and hanging one cell lower."""
+    f = Frame()
+    for x, y in frame.px:
+        f.put(x, y, g(SHINE if x % 2 else MID))
+    return f
+
+
+def print_on(frames, keep):
+    """A printed pattern: the kept cells of a garment, but none in its creases and dark outline."""
+    out = cut(frames, keep)
+    for f in out:
+        f.px = {at: grey for at, grey in f.px.items() if grey[0] > CREASE}
+    return four(*out[:3]) if len(out) == 4 else out
+
+
+def worn_underwear():
+    worn = {}
+    for name, draw in (('tl_briefs', briefs), ('tl_boxers', boxers), ('tl_under_tank', under_tank), ('tl_under_tee', under_tee)):
+        worn[name] = four(draw(0), draw(1), draw(2))
+    worn['tl_under_bra'] = under_bra()
+    band = rows((19, 19, (11, 19)))
+    worn['tl_under_band'] = four(bar(band), bar(band), bar(rows((19, 19, (16, 19)))))
+    worn['tl_under_bow'] = four(dots(spots(SHINE, (14, 19), (16, 19)), CREASE, (15, 19)), Frame(), spots(SHINE, (19, 19)))
+    worn['tl_briefs_piping'] = [leg_edge(f) for f in worn['tl_briefs']]
+    worn['tl_briefs_lace'] = [lace(leg_edge(f)) for f in worn['tl_briefs']]
+    worn['tl_boxers_hem'] = [spots(LIT, *(at for at in f.px if at[1] == 25)) for f in worn['tl_boxers']]
+    worn['tl_boxers_fly'] = four(dots(spots(CREASE, (15, 20), (15, 22)), SHINE, (15, 21)), Frame(), spots(MID, (18, 21)))
+    for name in ('tl_briefs', 'tl_boxers'):
+        worn[name + '_pinstripes'] = print_on(worn[name], lambda x, y: x % 3 == 0)
+        worn[name + '_dots'] = print_on(worn[name], lambda x, y: y % 2 == 1 and (x + y // 2 % 2 * 2) % 4 == 1)
+    return worn
+
+
+UNDER_TOP = 15                                    # the tile row of a loose waistband
+
+
+def item_underwear():
+    items = {}
+    f = cloth(rows((15, 18, (6, 24)), (19, 19, (7, 23)), (20, 20, (9, 21)), (21, 21, (10, 20)), (22, 22, (11, 19)),
+                   (23, 24, (12, 18))))
+    pair(f, FOLD, (11, 17), (12, 18), (12, 19), (13, 20), (13, 21), (14, 22))         # the seams of the front panel
+    items['tl_briefs'] = f
+    f = cloth(rows((15, 17, (6, 24)), (18, 20, (5, 25)), (21, 22, (4, 26)), (23, 26, (4, 14), (16, 26))))
+    dots(f, FOLD, (15, 17), (15, 18), (15, 19)); dots(f, CREASE, (15, 20), (15, 21)); dots(f, DEEP, (15, 22))
+    pair(f, FOLD, (8, 22), (8, 23), (7, 24), (12, 21), (12, 22))
+    items['tl_boxers'] = f
+    band = rows((15, 16, (6, 24)))
+    items['tl_under_band'] = bar(band)
+    f = Frame()
+    pair(f, SHINE, (12, 15), (13, 15), (12, 16)); pair(f, MID, (13, 16), (14, 16)); pair(f, LIT, (14, 17), (13, 18))
+    dots(f, CREASE, (15, 16))
+    items['tl_under_bow'] = f
+    items['tl_briefs_piping'] = leg_edge(items['tl_briefs'], 18)
+    items['tl_briefs_lace'] = lace(leg_edge(items['tl_briefs'], 18))
+    items['tl_boxers_hem'] = bar({at for at in items['tl_boxers'].px if at[1] >= 25})
+    f = bar(rows((17, 21, (15, 17))), DIM, DIM)
+    col(f, 14, 17, 21, CREASE); dots(f, SHINE, (16, 18), (16, 20))
+    items['tl_boxers_fly'] = f
+    for name in ('tl_briefs', 'tl_boxers'):
+        items[name + '_pinstripes'] = print_on([items[name]], lambda x, y: x % 4 == 3)[0]
+        items[name + '_dots'] = print_on([items[name]], lambda x, y: y % 3 == 0 and (x + y // 3 % 2 * 2) % 4 == 1)[0]
+    f = cloth(sym((2, 4, (9, 11)), (5, 5, (9, 12)), (6, 6, (8, 13))) | rows((7, 14, (8, 22))))
+    dots(f, FOLD, (11, 10), (11, 11), (19, 9), (19, 10), (19, 11))
+    items['tl_under_tank'] = f
+    f = cloth(rows((2, 2, (10, 12), (18, 20)), (3, 3, (7, 13), (17, 23)), (4, 4, (5, 25)), (5, 5, (4, 26)), (6, 6, (3, 27)),
+                   (7, 7, (3, 6), (8, 22), (24, 27)), (8, 14, (8, 22))))
+    pair(f, FOLD, (8, 5), (8, 6)); dots(f, FOLD, (11, 10), (11, 11), (19, 9), (19, 10), (19, 11))
+    dots(f, HI, (14, 4), (15, 4), (16, 4))
+    items['tl_under_tee'] = f
+    f = cloth(rows((8, 8, (9, 12), (18, 21)), (9, 10, (8, 14), (16, 22)), (11, 11, (5, 25)), (12, 12, (5, 25))))
+    pair(f, MID, (9, 4), (9, 5), (9, 6), (9, 7)); dots(f, CREASE, (15, 11)); pair(f, HI, (10, 9), (11, 9))
+    items['tl_under_bra'] = f
+    return items
+
+
 # ---------------------------------------------------------------- state table
 def build():
     worn = {}
@@ -1125,6 +1282,7 @@ def build():
     worn['tl_sleeve_ruffle_edging'] = ruffle_edging()
     worn['tl_cuff_band'] = cuff_band()
     worn['tl_neck_scarf'] = neck_scarf()
+    worn.update(worn_underwear())
     for name in SHEEN_OF:
         worn[name + '_sheen'] = sheen(worn[name])
     # Loose items lie flat, front up; the cloak is spread out on its back with
@@ -1135,6 +1293,9 @@ def build():
              for name, frames in worn.items()}
     worn.update(worn_accessories())
     items.update(item_accessories())
+    items.update(item_underwear())
+    for name in ('tl_briefs', 'tl_boxers', 'tl_under_tank', 'tl_under_tee'):
+        items[name + '_sheen'] = sheen([items[name]] * 3)[0]
     return {name: worn[name] for name in STATES}, {name: items[name] for name in STATES}
 
 
@@ -1160,11 +1321,14 @@ STATES = (
     'tl_waist_buckle_plate', 'tl_waist_studs', 'tl_waist_stripe', 'tl_waist_end', 'tl_waist_sash_stripes',
     'tl_waist_sash_fringe',
     'tl_sleeve_ruffled', 'tl_sleeve_ruffle_edging', 'tl_cuff_band', 'tl_neck_scarf',
+    'tl_briefs', 'tl_boxers', 'tl_briefs_pinstripes', 'tl_briefs_dots', 'tl_briefs_piping', 'tl_briefs_lace',
+    'tl_boxers_pinstripes', 'tl_boxers_dots', 'tl_boxers_hem', 'tl_boxers_fly', 'tl_under_band', 'tl_under_bow',
+    'tl_under_tank', 'tl_under_tee', 'tl_under_bra',
 ) + tuple(name + '_sheen' for name in SHEEN_OF)
 # Empty from the north.
 BACKLESS = ('tl_buttons_single', 'tl_buttons_double', 'tl_toggles', 'tl_cloak_clasp', 'tl_hat_peak', 'tl_hat_badge',
             'tl_boot_toecap', 'tl_shoes_laces', 'tl_boots_laces', 'tl_boots_tall_laces', 'tl_waist_buckle_square',
-            'tl_waist_buckle_round', 'tl_waist_buckle_plate', 'tl_waist_end')
+            'tl_waist_buckle_round', 'tl_waist_buckle_plate', 'tl_waist_end', 'tl_under_bow', 'tl_boxers_fly')
 # The sash is knotted on the wearer's left, so its fringe is hidden from the east.
 SIDELESS = ('tl_waist_sash_fringe',)
 
@@ -1575,20 +1739,47 @@ ACCESSORIES = {
 
 def write_accessory_preview(path, worn, items, scale=5):
     """Tinted gloves, boots and belts on the dressed base body (S, N, E, W), then the loose item."""
-    cell, gap, label = 32 * scale, 8, 30
     dressed = []
     for d in range(4):
         body = base_body(d)
         for name, colour in LINEN[:-1]:
             body.alpha_composite(tinted(worn[name][d], colour))
         dressed.append(body)
+    write_worn_and_loose(path, worn, items, ACCESSORIES, dressed, 'Tailored gloves, boots and belts', scale)
+
+
+UNDERWEAR = {
+    'tl_briefs': [
+        ('plain', [('tl_briefs', CREAM)]),
+        ('elastic waistband', [('tl_briefs', CREAM), ('tl_under_band', NAVY)]),
+        ('piping, tank top', [('tl_briefs', NAVY), ('tl_briefs_piping', CREAM), ('tl_under_band', CREAM), ('tl_under_tank', CREAM)]),
+        ('lace, bow, bra', [('tl_briefs', PLUM), ('tl_briefs_lace', CREAM), ('tl_under_bow', CREAM), ('tl_under_bra', PLUM)]),
+    ],
+    'tl_boxers': [
+        ('buttoned fly', [('tl_boxers', SKY), ('tl_boxers_fly', SKY), ('tl_under_band', NAVY)]),
+        ('hem band, tank top', [('tl_boxers', RED), ('tl_boxers_hem', CREAM), ('tl_under_band', CREAM), ('tl_under_tank', CREAM)]),
+        ('dots, T-shirt', [('tl_boxers', TEAL), ('tl_boxers_dots', (86, 150, 152)), ('tl_under_band', BLACK), ('tl_under_tee', CREAM)]),
+        ('pinstripes, bra', [('tl_boxers', BLACK), ('tl_boxers_pinstripes', (92, 92, 104)), ('tl_under_band', BLACK),
+                             ('tl_under_bra', BLACK)]),
+    ],
+}
+
+
+def write_underwear_preview(path, worn, items, scale=5):
+    """Tinted underwear on the bare base body (S, N, E, W), then the loose item."""
+    write_worn_and_loose(path, worn, items, UNDERWEAR, [base_body(d) for d in range(4)], 'Tailored underwear', scale)
+
+
+def write_worn_and_loose(path, worn, items, table, dressed, title, scale):
+    """One row for each body of a table: every combination worn (S, N, E, W), then the loose item."""
+    cell, gap, label = 32 * scale, 8, 30
     block = 5 * cell + gap
-    sheet = Image.new('RGBA', (120 + 4 * (block + gap), 30 + len(ACCESSORIES) * (label + cell + gap) + 8), BG)
+    sheet = Image.new('RGBA', (120 + 4 * (block + gap), 30 + len(table) * (label + cell + gap) + 8), BG)
     draw = ImageDraw.Draw(sheet)
-    draw.text((8, 8), 'Tailored gloves, boots and belts - tinted combinations worn (S, N, E, W) and as the loose item, %dx' % scale,
+    draw.text((8, 8), '%s - tinted combinations worn (S, N, E, W) and as the loose item, %dx' % (title, scale),
               fill=INK)
     y = 30
-    for body, combos in ACCESSORIES.items():
+    for body, combos in table.items():
         draw.text((8, y + label + cell // 2), body, fill=INK)
         for c, (text, parts) in enumerate(combos):
             x = 120 + c * (block + gap)
@@ -1639,7 +1830,7 @@ def main(argv):
     write_dmi(OBJ, items, 1)
     print('wrote', MOB.relative_to(ROOT), 'and', OBJ.relative_to(ROOT))
     for flag, draw in (('--preview', write_preview), ('--sheet', write_state_sheet), ('--hats', write_hat_preview),
-                       ('--accessories', write_accessory_preview)):
+                       ('--accessories', write_accessory_preview), ('--underwear', write_underwear_preview)):
         if flag in argv:
             draw(argv[argv.index(flag) + 1], worn, items)
             print('wrote', argv[argv.index(flag) + 1])

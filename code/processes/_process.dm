@@ -199,9 +199,16 @@
 /process/proc/process()
 	. = TRUE
 	started()
-	if (!paused)
+	var/fired = !paused
+	var/began = world.time
+	var/usage = world.tick_usage
+	if (fired)
 		. = fire()
+	// A run that slept shared its ticks with others, so its own part can't be told.
+	var/spent = world.time == began ? world.tick_usage - usage : null
 	. = finished(.)
+	if (fired)
+		note_cost(spent, .)
 	return .
 
 /// Sets the state to running.

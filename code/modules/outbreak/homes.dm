@@ -223,6 +223,7 @@ var/global/list/outbreak_wall_looks = null // lazy
 	to_chat(user, SPAN_NOTICE("You start knocking the broken glass out of \the [src]."))
 	if (do_after(user, 15, src) && jagged)
 		jagged = FALSE
+		free_views_window_changed(get_turf(src))
 		playsound(src, 'sound/effects/glass_step.ogg', 50, TRUE)
 		to_chat(user, SPAN_NOTICE("The frame is clear."))
 	return TRUE

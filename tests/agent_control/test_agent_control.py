@@ -427,7 +427,7 @@ class CatalogSyncTests(unittest.TestCase):
         scopes = re.search(r"/proc/agent_control_scopes\(\)\n\treturn list\(([^)]*)\)", source).group(1)
         self.assertEqual(tuple(re.findall(r'"([^"]+)"', scopes)), SCOPES)
         for name in ACTIONS:
-            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm") + dm_source("agent_discord_bridge.dm") + dm_source("agent_discord_view.dm") + dm_source("agent_discord_plan.dm") + dm_source("agent_discord_watch.dm") + dm_source("agent_discord_play.dm") + dm_source("agent_discord_requests.dm") + dm_source("agent_panel_view.dm") + dm_source("agent_gear.dm") + dm_source("agent_lifecycle.dm") + dm_source("../hotel/hotel_control.dm"), rf"/datum/agent_control/proc/act_{name}\(")
+            self.assertRegex(source + dm_source("agent_actions.dm") + dm_source("agent_characters.dm") + dm_source("agent_boats.dm") + dm_source("agent_visits.dm") + dm_source("agent_view.dm") + dm_source("agent_travel.dm") + dm_source("agent_discord_bridge.dm") + dm_source("agent_discord_view.dm") + dm_source("agent_discord_plan.dm") + dm_source("agent_discord_watch.dm") + dm_source("agent_discord_play.dm") + dm_source("agent_discord_requests.dm") + dm_source("agent_panel_view.dm") + dm_source("agent_gear.dm") + dm_source("agent_extract.dm") + dm_source("agent_lifecycle.dm") + dm_source("../hotel/hotel_control.dm"), rf"/datum/agent_control/proc/act_{name}\(")
 
 
 class SecurityContractTests(unittest.TestCase):
@@ -477,6 +477,22 @@ class SecurityContractTests(unittest.TestCase):
         call = re.search(r"/datum/agent_control/proc/act_call_proc\(.*?(?=\n/)", actions, re.S).group(0)
         self.assertIn("agent_protected_target(target)", call)
         self.assertIn("agent_protected_var(name)", re.search(r"/datum/agent_control/proc/act_set_var\(.*?(?=\n/)", actions, re.S).group(0))
+
+    def test_secrets_are_hidden_by_name(self):
+        actions = dm_source("agent_actions.dm")
+        secret = re.compile(re.search(r'secret = regex\(@"([^"]+)", "i"\)', actions).group(1), re.I)
+        for name in ("webhook_key", "discord_bot_key", "comms_key", "relay_token", "ingame_verify_token", "API_KEY", "password", "session_keys"):
+            self.assertRegex(name, secret)
+        for name in ("author", "keyboard", "tokenised", "monkey", "key_type", "door_key", "authority", "secretary"):
+            self.assertNotRegex(name, secret)
+        get_vars = re.search(r"/datum/agent_control/proc/act_get_vars\(.*?(?=\n/)", actions, re.S).group(0)
+        self.assertEqual(get_vars.count("agent_protected_field(target, name)"), 2)
+        self.assertEqual(get_vars.count("agent_conceals(name, value)"), 2)
+        set_var = re.search(r"/datum/agent_control/proc/act_set_var\(.*?(?=\n/)", actions, re.S).group(0)
+        change = set_var.index("global.vars[name] = value")
+        for guard in ("agent_protected_field(target, name)", "agent_conceals(name, old)", "agent_conceals(name, value)"):
+            self.assertLess(set_var.index(guard), change)
+        self.assertIn("agent_conceals(key, assoc_value)", dm_source("agent_control.dm"))
 
     def test_mutations_are_audited(self):
         sources = dm_source("agent_actions.dm") + dm_source("agent_characters.dm")

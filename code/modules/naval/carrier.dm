@@ -302,6 +302,8 @@
 /obj/structure/vessel_helm/New(loc)
 	..()
 	vessel = vessel_at(get_turf(src))
+	if (vessel)
+		set_dir(vessel.dir) // whoever is at the wheel looks to her bow
 
 /obj/structure/vessel_helm/before_save()
 	..()

@@ -31,8 +31,8 @@ cancellation and operator pause.
 
   | Scope | Actions |
   | --- | --- |
-  | `observe` | `discover`, `status`, `players`, `inspect`, `look`, `find`, `logs`, `job`, `panel_view` |
-  | `vars_read` | `get_vars` |
+  | `observe` | `discover`, `status`, `players`, `inspect`, `look`, `find`, `logs`, `job`, `save_record` ([save record](snapshot-custody.md)), `processes`, `panel_view` |
+  | `vars_read` | `get_vars`, `extract`, `extract_read` ([memory extraction](memory-extraction.md)) |
   | `vars_write` | `set_var` |
   | `call_proc` | `call_proc` |
   | `admin_verbs` | `list_verbs`, `call_verb` (further limited by the agent's rights) |
@@ -62,9 +62,21 @@ cancellation and operator pause.
   through long-range radio relays (speaker key, region and relay).
 - **Protected state.** Agent control's own objects (the controller, agent
   identities, proxies and their admin holders, jobs) cannot be read, edited or
-  have procs called on them, and `get_vars`/`set_var` never touch the globals
+  have procs called on them, and `get_vars`, `extract` and `set_var` never touch the globals
   `agent_control` and `agent_characters` or any `token`, `address`,
   `computer_id` or `lastKnownIP` variable, whatever scopes an agent holds.
+- **Secrets.** Text and lists under a name that says they are a secret (a
+  token, password, webhook, API key or service key, such as `webhook_key`)
+  answer `{"protected": true}` in `get_vars` and `extract`, also as list
+  entries, and `set_var` refuses them. `call_proc` is not limited this way.
+- **Long variable lists.** `get_vars` without `names` can be too large for one
+  answer, as it is for `global`. `offset` and `limit` (500 at most) read it in
+  pages; each answers `total` and `next_offset`, which is null on the last one.
+- **Process costs.** `processes` lists what each background process cost in the
+  last full minute, dearest first. `tick_percent` is its share of every tick,
+  `average` and `highest` are percent of a tick per run. Runs that slept are
+  counted in `slept` and not in the cost. Admins see the same figures in See
+  Processes.
 - **Guards kept.** `set_var` refuses `VVlocked` variables plus `type`,
   `parent_type`, `vars`, `ckey`, `key`, `computer_id` and `lastKnownIP`.
   `kick` refuses admins. `delete_atom` refuses mobs with a connected player.

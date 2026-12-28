@@ -1234,6 +1234,14 @@
       "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
     },
     {
+      "path": "code/modules/persistence/stream/live_handoff.dm",
+      "scope": "/datum/live_handoff_load/proc/prepare",
+      "source": "if(T.type != type) T.ChangeTurf(type, FALSE, FALSE)",
+      "count": 1,
+      "class": "save-reconstruction",
+      "why": "Restores backing turfs from the world save, not a player-selected floor finish."
+    },
+    {
       "path": "code/modules/space/habitat_modules.dm",
       "scope": "/proc/habitat_unfold",
       "source": "T.ChangeTurf(/turf/floor/habitat, FALSE, FALSE)",

@@ -258,10 +258,19 @@ var/global/list/limb_work_words = null
 		for (var/i = 1 to 3)
 			R.dance_speck(paint, at[1] + rand(-3, 3), at[2] - 4, rand(-9, 9), rand(4, 11), 4)
 	var/obj/thing = target
-	if (istype(thing, /obj/structure) && !QDELETED(thing) && !istype(thing, /obj/structure/vehicle) && !istype(thing, /obj/structure/vehicleparts))
+	if (!QDELETED(thing) && work_gives(thing))
 		var/push = dx > 0 ? 1 : (dx < 0 ? -1 : 0)
 		// Relative, so that it ends where it stood however many strike it at once.
 		animate(thing, pixel_w = push, time = 0.5, flags = ANIMATION_RELATIVE | ANIMATION_PARALLEL)
 		animate(pixel_w = -push, time = 1.5, flags = ANIMATION_RELATIVE)
+
+/// Returns whether thing gives a little when it is struck in work. What is set in a wall stays put: in the 2.5D view the whole wall hangs on it and would jump along.
+/proc/work_gives(obj/thing)
+	if (!istype(thing, /obj/structure))
+		return FALSE
+	for (var/fixed in list(/obj/structure/vehicle, /obj/structure/vehicleparts, /obj/structure/window, /obj/structure/window_frame, /obj/structure/simple_door))
+		if (istype(thing, fixed))
+			return FALSE
+	return TRUE
 
 #undef WORK_SHORTEST

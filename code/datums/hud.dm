@@ -29,8 +29,8 @@
 
 	HUDoverlays = list(
 		"damageoverlay" = 	list("type" = /obj/screen/damageoverlay, "loc" = "1,1", "icon" = 'icons/mob/screen1_full.dmi'),
-		"flash" =  			list("type" = /obj/screen/full_1_tile_overlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi', "icon_state" = "blank"),
-		"pain" = 			list("type" = /obj/screen/full_1_tile_overlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi', "icon_state" = "blank"),
+		"flash" =  			list("type" = /obj/screen/full_1_tile_overlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi'),
+		"pain" = 			list("type" = /obj/screen/full_1_tile_overlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi'),
 		"drugeffect" = 		list("type" = /obj/screen/drugoverlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon_state" = "blank"),
 		"nvg" = 			list("type" = /obj/screen/nvgoverlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon_state" = "blank"),
 		"thermal" = 		list("type" = /obj/screen/thermaloverlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon_state" = "blank"),
@@ -68,6 +68,8 @@
 		"craft" = 				list("type" = /obj/screen/craft,	   "loc" = "0,7"),
 		// Opens the Context Display (mfd/context_mfd.dm).
 		"context display" = 	list("type" = /obj/screen/context_display,	   "loc" = "-2,8"),
+		// A quarter-tile key that unlocks the HUD to be dragged about (hud_layout.dm).
+		"hud lock" = 			list("type" = /obj/screen/hud_lock,	   "loc" = "-2,10"),
 		"go up" = 				list("type" = /obj/screen/updown,	   "loc" = "-1,9"),
 		"go down" = 			list("type" = /obj/screen/updown/down,	   "loc" = "-1,8"),
 		// Tap to step on or off (subtile_movement.dm).
@@ -116,8 +118,8 @@
 
 	HUDoverlays = list(
 		"damageoverlay" = 	list("type" = /obj/screen/damageoverlay, 		"loc" = "1,1", "icon" = 'icons/mob/screen1_full.dmi'),
-		"flash" =  			list("type" = /obj/screen/full_1_tile_overlay, 	"loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi', "icon_state" = "blank"),
-		"pain" = 			list("type" = /obj/screen/full_1_tile_overlay, 	"loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi', "icon_state" = "blank"),
+		"flash" =  			list("type" = /obj/screen/full_1_tile_overlay, 	"loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi'),
+		"pain" = 			list("type" = /obj/screen/full_1_tile_overlay, 	"loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi'),
 		"drugeffect" = 		list("type" = /obj/screen/drugoverlay, 			"loc" = "WEST,SOUTH to EAST,NORTH", "icon_state" = "blank"),
 		"nvg" = 			list("type" = /obj/screen/nvgoverlay, 			"loc" = "WEST,SOUTH to EAST,NORTH", "icon_state" = "blank"),
 		"thermal" = 		list("type" = /obj/screen/thermaloverlay, 		"loc" = "WEST,SOUTH to EAST,NORTH", "icon_state" = "blank"),
@@ -158,6 +160,8 @@
 		"craft" = 				list("type" = /obj/screen/craft,	   "loc" = "13,2"),
 		// Opens the Context Display (mfd/context_mfd.dm).
 		"context display" = 	list("type" = /obj/screen/context_display,	   "loc" = "11,2"),
+		// A quarter-tile key that unlocks the HUD to be dragged about (hud_layout.dm).
+		"hud lock" = 			list("type" = /obj/screen/hud_lock,	   "loc" = "14:16,3"),
 		// The eye button is a whole tile standing on the 14px Random label, so
 		// everything above it in the column starts 14px up as well.
 		"go up" = 				list("type" = /obj/screen/updown,	   "loc" = "15,5:14"),
@@ -210,8 +214,8 @@
 
 	HUDoverlays = list(
 		"damageoverlay" = 	list("type" = /obj/screen/damageoverlay, 		"loc" = "1,1", "icon" = 'icons/mob/screen1_full.dmi'),
-		"flash" =  			list("type" = /obj/screen/full_1_tile_overlay, 	"loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi', "icon_state" = "blank"),
-		"pain" = 			list("type" = /obj/screen/full_1_tile_overlay, 	"loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi', "icon_state" = "blank"),
+		"flash" =  			list("type" = /obj/screen/full_1_tile_overlay, 	"loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi'),
+		"pain" = 			list("type" = /obj/screen/full_1_tile_overlay, 	"loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi'),
 		"drugeffect" = 		list("type" = /obj/screen/drugoverlay, 			"loc" = "WEST,SOUTH to EAST,NORTH", "icon_state" = "blank"),
 		"nvg" = 			list("type" = /obj/screen/nvgoverlay, 			"loc" = "WEST,SOUTH to EAST,NORTH", "icon_state" = "blank"),
 		"thermal" = 		list("type" = /obj/screen/thermaloverlay, 		"loc" = "WEST,SOUTH to EAST,NORTH", "icon_state" = "blank"),
@@ -259,6 +263,8 @@
 		// Stack up the right edge, a gap above the eye button: the Context Display
 		// (mfd/context_mfd.dm), tap step, then down and up a level.
 		"context display" = 	list("type" = /obj/screen/context_display,	   "loc" = "EAST,SOUTH+3:26"),
+		// A quarter-tile key that unlocks the HUD to be dragged about (hud_layout.dm).
+		"hud lock" = 			list("type" = /obj/screen/hud_lock,	   "loc" = "WEST+3:2,SOUTH:2"),
 		"go up" = 				list("type" = /obj/screen/updown,	   "loc" = "EAST,SOUTH+6:26"),
 		"go down" = 			list("type" = /obj/screen/updown/down,	   "loc" = "EAST,SOUTH+5:26"),
 		// Tap to step on or off (subtile_movement.dm).
@@ -309,8 +315,8 @@
 
 	HUDoverlays = list(
 		"damageoverlay" = list("type" = /obj/screen/damageoverlay, "loc" = "1,1", "icon" = 'icons/mob/screen1_full.dmi'),
-		"flash" =  list("type" = /obj/screen/full_1_tile_overlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi', "icon_state" = "blank"),
-		"pain" = list("type" = /obj/screen/full_1_tile_overlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi', "icon_state" = "blank"),
+		"flash" =  list("type" = /obj/screen/full_1_tile_overlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi'),
+		"pain" = list("type" = /obj/screen/full_1_tile_overlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi'),
 		"drugeffect" = list("type" = /obj/screen/drugoverlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon_state" = "blank"),
 		"nvg" = list("type" = /obj/screen/nvgoverlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon_state" = "blank"),
 		"thermal" = list("type" = /obj/screen/thermaloverlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon_state" = "blank"),
@@ -343,6 +349,8 @@
 		"craft" = 				list("type" = /obj/screen/craft,	   "loc" = "13,2"),
 		// Opens the Context Display (mfd/context_mfd.dm).
 		"context display" = 	list("type" = /obj/screen/context_display,	   "loc" = "11,2"),
+		// A quarter-tile key that unlocks the HUD to be dragged about (hud_layout.dm).
+		"hud lock" = 			list("type" = /obj/screen/hud_lock,	   "loc" = "14:16,3"),
 		// The eye button is a whole tile standing on the 9px Random label, so
 		// everything above it in the column starts 9px up as well.
 		"go up" = 				list("type" = /obj/screen/updown,	   "loc" = "15,5:9"),
@@ -393,8 +401,8 @@
 
 	HUDoverlays = list(
 		"damageoverlay" = list("type" = /obj/screen/damageoverlay, "loc" = "1,1", "icon" = 'icons/mob/screen1_full.dmi'),
-		"flash" =  list("type" = /obj/screen/full_1_tile_overlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi', "icon_state" = "blank"),
-		"pain" = list("type" = /obj/screen/full_1_tile_overlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi', "icon_state" = "blank"),
+		"flash" =  list("type" = /obj/screen/full_1_tile_overlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi'),
+		"pain" = list("type" = /obj/screen/full_1_tile_overlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon" = 'icons/mob/screen/effects.dmi'),
 		"drugeffect" = list("type" = /obj/screen/drugoverlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon_state" = "blank"),
 		"nvg" = list("type" = /obj/screen/nvgoverlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon_state" = "blank"),
 		"thermal" = list("type" = /obj/screen/thermaloverlay, "loc" = "WEST,SOUTH to EAST,NORTH", "icon_state" = "blank"),
@@ -427,6 +435,8 @@
 		"craft" = 				list("type" = /obj/screen/craft,	   "loc" = "13,2"),
 		// Opens the Context Display (mfd/context_mfd.dm).
 		"context display" = 	list("type" = /obj/screen/context_display,	   "loc" = "11,2"),
+		// A quarter-tile key that unlocks the HUD to be dragged about (hud_layout.dm).
+		"hud lock" = 			list("type" = /obj/screen/hud_lock,	   "loc" = "14:16,3"),
 		// The eye button stands on the Random label, one pixel into the next
 		// tile, so everything above it in the column starts 1px up as well.
 		"go up" = 				list("type" = /obj/screen/updown,	   "loc" = "15,5:1"),

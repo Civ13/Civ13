@@ -147,14 +147,73 @@ var/tilt_runtime_error = FALSE
 	for (var/kind in models)
 		if (!models[kind] || models[kind][1] == "*")
 			continue
-		var/sides = tilt_model_sides('icons/effects/tilt_models.dmi', models[kind][1])
+		var/list/kind_model = models[kind]
+		var/from = kind_model.len > 2 ? kind_model[3] : 'icons/effects/tilt_models.dmi'
+		var/list/kind_named = kind_model.len > 2 ? icon_states(from) : named
+		var/sides = tilt_model_sides(from, kind_model[1])
 		tilt_check(sides == 16 || sides == 32 || sides == 64, "[kind] has a whole round of pictures ([sides])")
 		for (var/k = 0 to sides - 1)
-			if (!("[models[kind][1]]-[k]" in named))
+			if (!("[kind_model[1]]-[k]" in kind_named))
 				tilt_check(FALSE, "[kind] has picture [k]")
 	var/obj/structure/toilet/seen_round = new(here)
 	tilt_check(tilt_model(seen_round) && !tilt_solid(seen_round), "a toilet is drawn from every side")
 	qdel(seen_round)
+	// ---- A ship's wheel, masts and sails (rigging.dm) ----
+	var/obj/structure/vehicleparts/shipwheel/steering = new(here)
+	tilt_check(tilt_model(steering)?[2] == "ship_wheel" && !tilt_solid(steering), "a ship's wheel is drawn from every side")
+	qdel(steering)
+	for (var/rig in list(/obj/structure/vehicleparts/movement/sail, /obj/structure/vehicleparts/movement/sail/crows_nest, /obj/structure/vehicleparts/movement/sail/bowsprit))
+		var/obj/structure/vehicleparts/movement/sail/R = new rig(here)
+		var/list/size = null
+		for (var/look in list("sail0", "sail1", "sail2"))
+			R.icon_state = look
+			var/list/model = tilt_model(R)
+			tilt_check(model && tilt_model_sides(model[1], model[2]) == 64, "[rig] has a whole round of pictures as [look] ([model ? model[2] : "none"])")
+			size = free_view_icon_size(model[1])
+			var/datum/free_view/civ13/rigged = new(null)
+			var/image/pic = rigged.model_picture(R, model)[FREE_PIC_IMAGE]
+			// The client adds the thing's own pixel_w and pixel_z to its picture's.
+			tilt_check(pic.pixel_w + R.pixel_w == 16 - size[1] / 2 && pic.pixel_z + R.pixel_z == 16 - R.tilt_foot, "and its foot is on the middle of its tile ([pic.pixel_w + R.pixel_w],[pic.pixel_z + R.pixel_z])")
+			qdel(rigged)
+		qdel(R)
+	var/obj/structure/vehicleparts/movement/sail/set_sail = new(here)
+	set_sail.icon_state = set_sail.movement_icon
+	LAZYINITLIST(sun_mast_casters)
+	sun_mast_casters |= set_sail
+	var/mob/living/human/tilt_probe/topman = new(here)
+	tilt_check(!tilt_aloft(topman), "whoever stands by a mast is on the deck")
+	topman.climbed_tree = set_sail
+	var/yard = tilt_aloft(topman)
+	set_sail.crows_nest = TRUE
+	tilt_check(yard > TILT_STOREY && tilt_aloft(topman) > yard && set_sail.tilt_over_people(), "up it they stand on the yard, or higher in its crow's nest ([yard], [tilt_aloft(topman)])")
+	set_sail.crows_nest = FALSE
+	topman.climbed_tree = null
+	var/datum/free_view/civ13/at_sea = new(null)
+	var/datum/tilt_probe_owner/sailor = new
+	at_sea.owner = sailor
+	sailor.mob = topman
+	var/list/hidden_at = list()
+	for (var/steps = 1 to 5) // the mast is between them and a camera in the south
+		topman.loc = locate(here.x, here.y + steps, 1)
+		at_sea.centre = topman.loc
+		if (set_sail in at_sea.hiding_sails(0))
+			hidden_at += steps
+	tilt_check((1 in hidden_at) && !(5 in hidden_at), "a set sail hides whoever stands near behind it, and not further off ([jointext(hidden_at, ", ")])")
+	topman.loc = locate(here.x, here.y + 1, 1)
+	at_sea.centre = topman.loc
+	tilt_check(!at_sea.hiding_sails(180).len && !at_sea.hiding_sails(90).len, "not from the other side, nor from beside it")
+	at_sea.lowered = list()
+	for (var/S in at_sea.hiding_sails(0))
+		at_sea.lowered[S] = TRUE
+	tilt_check(at_sea.model_alpha(set_sail) < set_sail.alpha / 2 && at_sea.model_for(set_sail, tilt_model(set_sail))[2] == "mast_sail2", "and it is seen through then")
+	at_sea.lowered = list()
+	set_sail.icon_state = "sail1"
+	tilt_check(!at_sea.hiding_sails(0).len && at_sea.model_alpha(set_sail) == set_sail.alpha, "a furled one hides nobody")
+	at_sea.owner = null
+	at_sea.centre = null
+	qdel(at_sea)
+	qdel(topman)
+	qdel(set_sail)
 	for (var/car_seat in list("car_seat", "driver_seat")) // where a car stands over them (tests/outbreak)
 		tilt_check("[car_seat]-0" in named, "a [car_seat] has pictures")
 	// Chairs name theirs by how they look now.
@@ -272,6 +331,42 @@ var/tilt_runtime_error = FALSE
 			var/list/west = pieces[5][10]
 			tilt_check(east[1] == last - 16 && west[1] == first - 17, "and those meet it ([kind]: [west[1]] to [east[1]], its top [first - 17] to [last - 16])")
 		qdel(flat_top)
+	// A bedsheet lies flat: by itself, spread over a bed and, higher, over whoever sleeps there.
+	var/obj/item/weapon/bedsheet/blue/sheet = new(here)
+	var/list/spread = S.solid_pieces(sheet, tilt_solid(sheet), SOUTH | WEST)
+	tilt_check(!sheet.view_stands() && spread.len == 1 && length(spread[1][10]) == 6 && spread[1][3] == 1, "a sheet on the ground lies flat ([spread.len] pieces)")
+	var/sheet_was = S.sheet_key(sheet)
+	var/obj/structure/bed/padded/bedstead = new(here)
+	tilt_check(bedstead.padding_material && S.sheet_key(sheet) != sheet_was, "a bed under it is noticed, and a made one has its mattress")
+	sheet_was = S.sheet_key(sheet)
+	spread = S.solid_pieces(sheet, tilt_solid(sheet), SOUTH | WEST)
+	var/bed_top = S.solid_pieces(bedstead, TILT_SHAPE_TABLE, 0)[1][3]
+	tilt_check(spread.len == 3 && length(spread[1][10]) == 6 && spread[1][3] == bed_top + 1 && spread[1][5] < TILT_CREATURES, "on a bed it is spread over the mattress, with two sides hanging ([spread.len] pieces, [spread[1][3]] up)")
+	var/mob/living/human/tilt_probe/sleeper = new(here)
+	sleeper.lying = TRUE
+	spread = S.solid_pieces(sheet, tilt_solid(sheet), SOUTH | WEST)
+	tilt_check(S.sheet_key(sheet) != sheet_was && spread[1][3] > bed_top + 1 && spread[1][5] > TILT_CREATURES, "and over whoever lies there")
+	var/icon/linen = icon(spread[1][1]:icon)
+	tilt_check(linen.GetPixel(8, 2) && linen.GetPixel(8, 29) && !linen.GetPixel(24, 16), "up to their chin")
+	S.owner = new /datum/tilt_probe_owner
+	var/turf/sheet_centre = S.centre
+	var/sheet_order = S.raised_for
+	S.centre = here
+	S.raised_for = S.order_key()
+	S.solids[sheet] = list(sheet.appearance, "over a sleeper", spread, sheet.density)
+	for (var/list/sheet_piece as anything in spread)
+		S.owner.images += sheet_piece[1]
+	sleeper.lying = FALSE
+	S.sheets_show(list(sheet))
+	var/list/sheet_now = S.solids[sheet][3]
+	tilt_check(sheet_now[1][3] == bed_top + 1 && S.owner.images.len == sheet_now.len && !(spread[1][1] in S.owner.images), "and it comes off their head as soon as they sit up")
+	S.solids -= sheet
+	S.owner = null
+	S.centre = sheet_centre
+	S.raised_for = sheet_order
+	qdel(sleeper)
+	qdel(bedstead)
+	qdel(sheet)
 	// Two by two, it has a leg at each corner only, from behind and from the sides too. Its front is its own picture.
 	var/list/four = list()
 	for (var/turf/place in block(here, locate(here.x + 1, here.y + 1, here.z)))
@@ -1556,8 +1651,19 @@ var/tilt_runtime_error = FALSE
 	// Whoever stands in a broken window: at the side of the wall that the viewer sees, not in the middle of it.
 	for (var/obj/structure/window/unbroken in window_at)
 		qdel(unbroken)
-	new /obj/structure/window_frame(window_at)
+	var/obj/structure/window_frame/broken_one = new(window_at)
+	broken_one.jagged = TRUE
 	D.read_site(window_at)
+	var/glass_mark = D.marks[window_at]
+	var/list/glass_low = D.low_window_pieces(window_at, broken_one, 0)
+	var/image/glass_edge = glass_low[2][1]
+	broken_one.jagged = FALSE
+	D.read_site(window_at)
+	var/list/clear_low = D.low_window_pieces(window_at, broken_one, 0)
+	var/image/clear_edge = clear_low[2][1]
+	tilt_check(glass_edge.icon_state == "broken_edge" && clear_edge.icon_state == "empty_edge", "glass knocked out of a frame is gone from the picture ([glass_edge.icon_state], [clear_edge.icon_state])")
+	tilt_check(D.marks[window_at] != glass_mark, "and its wall is drawn anew then")
+	tilt_check(!work_gives(broken_one) && work_gives(new /obj/structure/closet), "a window that is worked on stays where it is, or its wall would jump along")
 	D.depth_bearing = 45
 	D.cuts[window_at] = 99
 	var/mob/living/human/tilt_probe/climbs_in = new(window_at)
@@ -1621,6 +1727,23 @@ var/tilt_runtime_error = FALSE
 	D.sites = list()
 	D.read_site(doorway)
 	tilt_check(!D.roof_piece(doorway), "in one that has no roof the wall's top goes on over the open door")
+
+	// A shut door upstairs, in a wall that is cut away for the viewer: it stands alone, on its floor.
+	var/turf/landing = locate(9, 27, 1)
+	var/list/up_there = list(new /obj/structure/loft/wall/built(locate(8, 27, 1)), new /obj/structure/loft/wall/built(locate(10, 27, 1)), new /obj/structure/loft/built(landing))
+	var/obj/structure/simple_door/key_door/anyone/wood/upper_door = new(landing)
+	upper_door.storey_fitting_put(1)
+	up_there += upper_door
+	for (var/turf/T in block(locate(8, 27, 1), locate(10, 27, 1)))
+		D.read_site(T)
+		D.cuts[T] = 1
+	var/laid_there = 0
+	for (var/list/piece in D.raised_pieces(landing, 1))
+		laid_there += piece[2] == "laid"
+	tilt_check(!D.door_in_wall(upper_door) && laid_there == 1, "the floor shows under a shut door upstairs whose wall is cut away ([laid_there])")
+	tilt_check(los_open_doorway(upper_door, 1) && !los_open_doorway(upper_door), "and from upstairs it stays in sight along its wall")
+	for (var/piece_there in up_there)
+		qdel(piece_there)
 
 	// ---- Backs to the wall ----
 	// What is drawn from the front only stands with its back to its wall, here the one from 2,27 to 6,27, and shows a plain back from behind.

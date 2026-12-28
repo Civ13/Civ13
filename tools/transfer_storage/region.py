@@ -48,6 +48,9 @@ REMOVE, CREDIT, RETURN = 'remove', 'credit', 'return'
 TENTATIVE, CONFIRMED, JOURNALED = 'tentative', 'confirmed', 'journaled'
 
 
+# How long a withdrawn request id is remembered (settle_request). A request
+# still on its way to the agent arrives within minutes or not at all.
+WITHDRAWN_KEEP_SECONDS = 86400
 ACCOUNT_OPS = ('claim', 'arrive', 'depart', 'release', 'colony', 'colony_used', 'start')
 HOME_STATUS_MAX_AGE = 30  # seconds since this process applied a coordinator snapshot
 _DISCORD_ACCOUNT = re.compile(r'(?:@[234])?d:[1-9][0-9]{16,19}')
@@ -539,6 +542,11 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
             records TEXT NOT NULL)''')
         if 'return_scholars' not in {row[1] for row in db.execute('PRAGMA table_info(journal)')}:
             db.execute('ALTER TABLE journal ADD COLUMN return_scholars TEXT')
+        # The world's id for the request that journaled an effect, and the ids it
+        # withdrew because no answer reached it (settle_request).
+        if 'request' not in {row[1] for row in db.execute('PRAGMA table_info(journal)')}:
+            db.execute('ALTER TABLE journal ADD COLUMN request TEXT')
+        db.execute('CREATE TABLE IF NOT EXISTS withdrawn_request(request TEXT PRIMARY KEY, at INTEGER NOT NULL)')
         db.execute('''CREATE TABLE IF NOT EXISTS outbox(
             direction TEXT NOT NULL, peer TEXT NOT NULL, step TEXT NOT NULL, body TEXT NOT NULL,
             PRIMARY KEY(direction, peer))''')
@@ -732,7 +740,8 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
 
     # -- world effects (called by DM before it changes the world) --------
 
-    def begin_escrow(self, peer, payloads, fast=False, train_lease=None, return_scholars=None, vehicle_lock_trip=None):
+    def begin_escrow(self, peer, payloads, fast=False, train_lease=None, return_scholars=None, vehicle_lock_trip=None,
+                     request=None):
         """Source: record the tentative removal of items, before DM removes them.
 
         Returns (transfer_id, effect_id). DM removes the items only after this
@@ -762,6 +771,7 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
             _require_characters(payloads)
         with self._tx():
             self._require_open()
+            self._check_request(request)
             epoch, settled = self._fence(OUT, peer)
             if train:
                 try:
@@ -813,7 +823,7 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
             effect_id = tid + ':' + REMOVE
             self.db.execute('INSERT INTO effect VALUES (?, ?, ?, ?)', (effect_id, tid, REMOVE, TENTATIVE))
             if fast:
-                self._journal(effect_id, tid, REMOVE, payloads)
+                self._journal(effect_id, tid, REMOVE, payloads, request)
             return tid, effect_id
 
     def dispatch_safehouse_forward(self, effect_id):
@@ -943,7 +953,7 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
             return self.db.execute('DELETE FROM effect WHERE effect_id=? AND state=?',
                                    (effect_id, TENTATIVE)).rowcount == 1
 
-    def begin_import(self, tid, fast=False):
+    def begin_import(self, tid, fast=False, request=None):
         """Destination: record the tentative credit, before DM creates the items.
 
         Returns (effect_id, payloads). With fast, the credit is journaled and the
@@ -951,6 +961,7 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
         """
         with self._tx():
             self._require_open()
+            self._check_request(request)
             row = self._active_by_id(tid)
             if row is None or row[0] != IN or row[4] != COMMIT_RECEIVED:
                 raise TransferError('transfer is not ready to import')
@@ -974,17 +985,18 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
                 _require_characters(payloads)
             self.db.execute('INSERT INTO effect VALUES (?, ?, ?, ?)', (effect_id, tid, CREDIT, TENTATIVE))
             if fast:
-                self._journal(effect_id, tid, CREDIT, payloads)
+                self._journal(effect_id, tid, CREDIT, payloads, request)
             return effect_id, payloads
 
     def begin_return(self, tid, fast=False):
         result = self.return_effect(tid, fast)
         return result['effect_id'], result['payloads']
 
-    def return_effect(self, tid, fast=False):
+    def return_effect(self, tid, fast=False, request=None):
         """Return the original payloads and any home-region-only state in one transaction."""
         with self._tx():
             self._require_open()
+            self._check_request(request)
             row = self._active_by_id(tid)
             if row is None or row[0] != OUT or row[4] != RETURNING:
                 raise TransferError('transfer is not ready to return')
@@ -1001,7 +1013,7 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
             if row:
                 result['return_scholars'] = json.loads(row[0])
             if fast:
-                self._journal(effect_id, tid, RETURN, payloads)
+                self._journal(effect_id, tid, RETURN, payloads, request)
                 if row:
                     self.db.execute('UPDATE journal SET return_scholars=? WHERE effect_id=?', (row[0], effect_id))
             return result
@@ -1286,14 +1298,44 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
         After a load, the world applies these again (they happened after the
         save it loaded) and lists them in its next save.
         """
-        entries = []
-        for effect, kind, payloads, scholars in self.db.execute(
-                'SELECT effect_id, kind, payloads, return_scholars FROM journal ORDER BY seq'):
-            entry = {'effect_id': effect, 'kind': kind, 'payloads': json.loads(payloads)}
-            if scholars:
-                entry['return_scholars'] = json.loads(scholars)
-            entries.append(entry)
-        return entries
+        return [self._journal_entry(row) for row in self.db.execute(
+            'SELECT effect_id, kind, payloads, return_scholars FROM journal ORDER BY seq')]
+
+    @staticmethod
+    def _journal_entry(row):
+        effect, kind, payloads, scholars = row
+        entry = {'effect_id': effect, 'kind': kind, 'payloads': json.loads(payloads)}
+        if scholars:
+            entry['return_scholars'] = json.loads(scholars)
+        return entry
+
+    def _check_request(self, request):
+        """Refuse a malformed request id, or one the world gave up on."""
+        if request is None:
+            return
+        if not isinstance(request, str) or not re.fullmatch(r'[0-9a-f]{32}', request):
+            raise TransferError('invalid request id')
+        if self.db.execute('SELECT 1 FROM withdrawn_request WHERE request = ?', (request,)).fetchone():
+            raise TransferError('the world withdrew this request')
+
+    def settle_request(self, request):
+        """Say for good what became of a request whose answer the world never got.
+
+        Returns the effect it journaled, for the world to apply, or None when it
+        journaled nothing. The id is then withdrawn, so the same request is
+        refused if it is still on its way and arrives after this answer.
+        """
+        if not isinstance(request, str) or not re.fullmatch(r'[0-9a-f]{32}', request):
+            raise TransferError('invalid request id')
+        with self._tx():
+            row = self.db.execute('SELECT effect_id, kind, payloads, return_scholars FROM journal WHERE request = ?',
+                                  (request,)).fetchone()
+            if row:
+                return self._journal_entry(row)
+            now = int(time.time())
+            self.db.execute('DELETE FROM withdrawn_request WHERE at < ?', (now - WITHDRAWN_KEEP_SECONDS,))
+            self.db.execute('INSERT OR IGNORE INTO withdrawn_request VALUES (?, ?)', (request, now))
+            return None
 
     def pending_freight_credit(self, applied):
         """Read one freight credit whose reply the running world may have missed."""
@@ -1307,9 +1349,9 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
                 return {'effect_id': effect, 'kind': CREDIT, 'payloads': items}
         return None
 
-    def _journal(self, effect_id, tid, kind, payloads):
-        self.db.execute('INSERT INTO journal(effect_id, kind, payloads) VALUES (?, ?, ?)',
-                        (effect_id, kind, json.dumps(payloads)))
+    def _journal(self, effect_id, tid, kind, payloads, request=None):
+        self.db.execute('INSERT INTO journal(effect_id, kind, payloads, request) VALUES (?, ?, ?, ?)',
+                        (effect_id, kind, json.dumps(payloads), request))
         self._step_for(tid, kind)
         self.db.execute('UPDATE effect SET state = ? WHERE effect_id = ?', (JOURNALED, effect_id))
 

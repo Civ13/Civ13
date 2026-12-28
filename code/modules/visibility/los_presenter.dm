@@ -118,7 +118,7 @@
 		half_size = 0
 	if(!los_footprint_hits_cell(0, 0, tx - ex, ty - ey, half_size, cx, cy))
 		return TRUE
-	if((!A.opacity && !los_open_doorway(A)) || root_tree_family(A))
+	if((!A.opacity && !los_open_doorway(A, los_upstairs_storey(context.body))) || root_tree_family(A))
 		return FALSE
 	// A wall, or a doorway in it, is seen from the open ground beside it (opaque_borders_visible()).
 	for(var/way in alldirs)

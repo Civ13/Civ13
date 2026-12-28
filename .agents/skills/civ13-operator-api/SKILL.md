@@ -66,7 +66,10 @@ Actions in the `observe` and `vars_read` scopes change nothing:
 | `find` `{"type": "/obj/...", "z": 2, "name": "...", "limit": 200}` | Every atom of a type, optionally on one z or matching a name |
 | `inspect` `{"target": ...}` | One object: type, location, contents |
 | `look` `{"target": ..., "radius": 0-7}` | What is around a target (256 items at most; narrow the radius if cut off) |
-| `get_vars` `{"target": ..., "names": [...]}` | Named variables (100 at most); omit `names` for a summary |
+| `get_vars` `{"target": ..., "names": [...]}` | Named variables (100 at most); omit `names` for a summary, in pages with `offset` and `limit` when it is too large (as for `global`) |
+| `extract`, `extract_read` | A copy of an object and what it links to, kept in a file: `tools/agent-control/extract.py` ([guide](../../../docs/memory-extraction.md)) |
+| `save_record` `{"verify": true}` | Recent saves and restores, and whether the files on disk still match their record |
+| `processes` | What each background process cost in the last full minute, dearest first |
 | `logs` `{"count": N}` | Recent admin log lines, including agent actions (`kind` `food` or `radio` for those logs) |
 | `list_verbs` | Admin verbs the operator may call |
 | `job` `{"job": id}` | Result of a proc or verb that slept |

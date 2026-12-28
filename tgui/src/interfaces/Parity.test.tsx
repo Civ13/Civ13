@@ -139,6 +139,8 @@ describe('standard screen parity', () => {
       'spawn_menu.tmpl',
       'spellwork_composer.tmpl',
       'storage_window.tmpl',
+      'survivor_choice.tmpl',
+      'survivor_sheet.tmpl',
       'tech_tree.tmpl',
       'tool_workbench.tmpl',
       'vending_machine.tmpl',

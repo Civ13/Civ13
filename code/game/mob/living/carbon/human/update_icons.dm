@@ -188,6 +188,8 @@ Please contact me on #coderbus IRC. ~Carn x
 //this proc is messy as I was forced to include some old laggy cloaking code to it so that I don't break cloakers
 //I'll work on removing that stuff by rewriting some of the cloaking stuff at a later date.
 /mob/living/human/update_icons()
+	if (lying != lying_prev)
+		free_views_lying_changed(src)
 	lying_prev = lying	//so we don't update overlays for lying/standing unless our stance changes again
 	overlays_dirty = FALSE
 	overlays.Cut()

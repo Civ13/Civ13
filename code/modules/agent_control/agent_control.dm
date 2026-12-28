@@ -440,6 +440,10 @@ var/global/list/agent_characters = list()
 		"logs" = list("scope" = "observe"),
 		"job" = list("scope" = "observe"),
 		"get_vars" = list("scope" = "vars_read"),
+		"extract" = list("scope" = "vars_read"),
+		"extract_read" = list("scope" = "vars_read"),
+		"save_record" = list("scope" = "observe"),
+		"processes" = list("scope" = "observe"),
 		"set_var" = list("scope" = "vars_write"),
 		"call_proc" = list("scope" = "call_proc"),
 		"list_verbs" = list("scope" = "admin_verbs"),
@@ -502,6 +506,10 @@ var/global/list/agent_characters = list()
 		if ("logs") return act_logs(A, req)
 		if ("job") return act_job(A, req)
 		if ("get_vars") return act_get_vars(A, req)
+		if ("extract") return act_extract(A, req)
+		if ("extract_read") return act_extract_read(A, req)
+		if ("save_record") return act_save_record(A, req)
+		if ("processes") return act_processes(A, req)
 		if ("set_var") return act_set_var(A, req)
 		if ("call_proc") return act_call_proc(A, req)
 		if ("list_verbs") return act_list_verbs(A, req)
@@ -602,7 +610,7 @@ var/global/list/agent_characters = list()
 				assoc_value = L[key]
 			if (!isnull(assoc_value))
 				assoc = TRUE
-			items += list(list(agent_encode(key, depth + 1), agent_encode(assoc_value, depth + 1)))
+			items += list(list(agent_encode(key, depth + 1), agent_conceals(key, assoc_value) ? list("protected" = TRUE) : agent_encode(assoc_value, depth + 1)))
 		var/list/out = list("list_len" = L.len, "truncated" = L.len > AGENT_CONTROL_MAX_LIST)
 		var/list/flat = list()
 		for (var/list/pair in items)

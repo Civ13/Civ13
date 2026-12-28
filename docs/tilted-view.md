@@ -148,6 +148,11 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
   from their own by `tests/sprites/create_car_wrecks.py`.
 - Any other vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
   crew under such a vehicle's roof lie with it, since `TILT_PLANE` would show them through the roof.
+- A ship's wheel, her masts and her bowsprit have pictures from every side (`rigging.dm`), in icons of their own that
+  `tests/sprites/create_ship_rig.py` draws. An entry of `tilt_models()` can name such an icon third. The `pixel_w` and `pixel_z`
+  that centre a mast's flat picture are taken off again (`tilt_model_hung()`). Whoever has climbed a mast stands on its yard, or in
+  its crow's nest (`tilt_aloft()`). A set sail that hides the player is seen through (`hiding_sails()`, `model_alpha()`).
+  The Voyage ships' big sails, and all masts on the Discord page, still lie flat.
 - A vehicle rolls by pixels between its tile steps. What it carries follows it every tick (`straight_loads()`), and takes its new
   place in the order as it comes to another tile (`rows_look()`).
 - While a vehicle's turn is drawn (`craft/turn_swing.dm`), the solid things that turn with it are turned about their tile's
@@ -174,7 +179,7 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
 
 - A hull made of structures (the Kettle lander) is cut down to its foot on the player's side for whoever is inside
   (`lowered.dm`): its floor names the pieces round it with `tilt_walls()`, and each has pictures for that in `tilt_low`.
-- A window or empty window frame in a wall cut low shows on top of the low wall: its sill, and the foot of the glass or the broken edge
+- A window or empty window frame in a wall cut low shows on top of the low wall: its sill, and the foot of the glass, the broken edge or nothing
   (`low_window_pieces()`, `icons/effects/tilt_low_windows.dmi`, drawn by `tests/sprites/create_low_windows.py`). A wall's pieces hang on
   the window in it, so whatever puts in, breaks or removes one calls `free_views_window_changed()`, or the wall has a gap until the next
   scan.

@@ -266,6 +266,13 @@ Using iron, steel, bronze or kevlar sheets on an anvil opens the **Crafting wind
 </tbody>
 </table>
 
+### Moving or removing an anvil
+
+- **Move it** by pulling it. An anvil stands by its own weight, so you need no tool.
+- **Set it down** by right-clicking it and choosing **Set Anvil in Place**. Until then it slides when somebody walks into it.
+- **Bolt it down** with a wrench if you don't want others to drag it off. It then takes a wrench to free it.
+- **Break up a stone anvil** by using any hammer on it with harm intent. It takes eight seconds and gives back 12 stone.
+
 ### Quench tub
 
 A **quench tub** is a wooden tub of water that stands next to an anvil. Make one from 8 soft wood once you know Iron Smithing, set it beside the anvil and fasten it with a wrench or hammer.
