@@ -153,9 +153,9 @@ def box_cooling():
     return frames
 
 
-def box_set():
+def box_set(tones=(BRONZE[1], DULL[0], DULL[1])):
     c = box(rammed)
-    gate(c, (BRONZE[1], DULL[0], DULL[1]))
+    gate(c, tones)
     return [c]
 
 
@@ -188,6 +188,42 @@ def pattern_cannon():
     return [turned(CANNON, 12, (8, 9, 18, 25), upright=False, extra=[(x, y) for x in (13, 14, 15) for y in (12, 13, 19, 20)])]
 
 
+def carved(faces, tones, edge):
+    """A shape from (left, top, right, bottom, tone) boxes, later ones in front."""
+    c = Canvas()
+    for a, t, b, u, tone in faces:
+        for y in range(t, u + 1):
+            for x in range(a, b + 1):
+                c.put(x, y, tones[min(3, tone + (1 if x == b and b > a else 0))])
+    c.outline(edge)
+    return c
+
+
+# An anvil from the side: face, horn on the left, waist and foot.
+ANVIL = [(9, 10, 27, 11, 0), (6, 11, 9, 12, 0), (8, 12, 27, 14, 1), (9, 15, 24, 15, 2), (12, 16, 21, 17, 2),
+         (13, 18, 20, 20, 2), (11, 21, 22, 22, 1), (8, 23, 25, 25, 2)]
+# A machine bed on two feet, with two uprights and a cross bar.
+FRAME = [(7, 7, 10, 20, 1), (21, 7, 24, 20, 1), (7, 7, 24, 9, 0), (11, 10, 20, 10, 2), (3, 20, 28, 21, 0), (3, 22, 28, 24, 1),
+         (4, 25, 8, 27, 2), (23, 25, 27, 27, 2)]
+WOOD_EDGE = (74, 50, 30)
+CAST = [(142, 144, 152), (112, 114, 122), (84, 86, 94), (58, 60, 68)]
+
+
+def pattern_anvil():
+    return [carved(ANVIL, PALE, WOOD_EDGE)]
+
+
+def pattern_frame():
+    return [carved(FRAME, PALE, WOOD_EDGE)]
+
+
+def machine_frame():
+    c = carved(FRAME, CAST, (28, 28, 34))
+    for x, y in ((8, 8), (22, 8), (5, 23), (14, 23), (17, 23), (26, 23)):
+        c.put(x, y, CAST[3])  # bolt holes
+    return [c]
+
+
 def laid(make):
     """A pattern lying in the sand of the box, small enough to fit in it."""
     im = make()[0].im
@@ -199,7 +235,7 @@ def laid(make):
     return [c]
 
 
-def scrap_bronze():
+def scrap(tones):
     c = Canvas()
     chunks = [(6, 18, [(2, 6), (0, 8), (0, 9), (1, 9), (2, 7)]), (16, 15, [(1, 5), (0, 8), (1, 9), (2, 9), (3, 8), (4, 6)]),
               (12, 21, [(3, 6), (1, 8), (0, 9), (1, 7)])]
@@ -209,7 +245,7 @@ def scrap_bronze():
                 tone = 0 if i == 0 else 1 if i < len(spans) - 2 else 2
                 if x == b or grain(x + ox, i + oy) == 1:
                     tone = min(3, tone + 1)
-                c.put(ox + x, oy + i, BRONZE[tone])
+                c.put(ox + x, oy + i, tones[tone])
         for i, (a, b) in enumerate(spans[1:], 1):
             c.put(ox + a - 1, oy + i, EDGE)
             c.put(ox + b + 1, oy + i, EDGE)
@@ -228,7 +264,14 @@ STATES = [
     ('laid_cannon', lambda: laid(pattern_cannon), None),
     ('pattern_bell', pattern_bell, None),
     ('pattern_cannon', pattern_cannon, None),
-    ('scrap_bronze', scrap_bronze, None),
+    ('scrap_bronze', lambda: scrap(BRONZE), None),
+    ('molding_box_set_iron', lambda: box_set((CAST[1], CAST[2], CAST[3])), None),
+    ('laid_anvil', lambda: laid(pattern_anvil), None),
+    ('laid_machine_frame', lambda: laid(pattern_frame), None),
+    ('pattern_anvil', pattern_anvil, None),
+    ('pattern_machine_frame', pattern_frame, None),
+    ('scrap_iron', lambda: scrap(CAST), None),
+    ('machine_frame', machine_frame, None),
 ]
 
 

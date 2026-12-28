@@ -2,6 +2,7 @@
 from the same hand recipes players build her with, and her burden and
 ballast from the same figures her ledger uses afloat. Stdlib only.
 """
+import json
 import re
 import unittest
 from pathlib import Path
@@ -24,6 +25,17 @@ RECIPE_PATH = {
 }
 
 
+# Hand recipes that take a machine frame too: 8 bars forge one, and a yard pays
+# for it in the engine's own metal.
+NEEDS = json.loads((ROOT / 'config/craft_needs.json').read_text(encoding='utf-8'))
+FRAME_BARS = 8
+
+
+def frame_bars(path):
+    need = NEEDS.get(path)
+    return FRAME_BARS * need['inputs'].get('/obj/item/machine_frame', 0) if isinstance(need, dict) else 0
+
+
 def recipe_costs():
     out = {}
     for line in RECIPES.splitlines():
@@ -31,7 +43,7 @@ def recipe_costs():
             continue
         fields = line[len('RECIPE: '):].split(',')
         if len(fields) == 13:
-            out.setdefault(fields[2].strip(), []).append((fields[0].strip(), float(fields[3])))
+            out.setdefault(fields[2].strip(), []).append((fields[0].strip(), float(fields[3]) + frame_bars(fields[2].strip())))
     return out
 
 

@@ -15,7 +15,7 @@ BASELINE = 'e3c8d02f31f1a23c1320eaec949fb4af56e964f3'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--byond-bin', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
-parser.add_argument('--negative-control', choices=['smoothing', 'duplicate', 'overlay'])
+parser.add_argument('--negative-control', choices=['smoothing', 'duplicate', 'overlay', 'deferred'])
 args = parser.parse_args()
 repo = Path(__file__).resolve().parents[2]
 path = 'code/game/turfs/wall_icon_exp.dm'
@@ -37,6 +37,8 @@ for old, new in (
      '/turf/wall/update_icon()\n\tvar/material/M = effective_material()\n\tif (!M)\n\t\treturn\n\n\tif (!damage_overlays.len || !damage_overlays[1]) //list hasn\'t been populated\n\t\tgenerate_overlays()\n\n\tif (density)\n\t\tcheck_relatives(1,1)\n\telse\n\t\tset_wall_state("[M.icon_base]fwall_open")\n\n\tif (damage == FALSE)\n\t\tif (damage_overlay != FALSE)\n\t\t\toverlays -= damage_overlays[damage_overlay]\n\t\t\tdamage_overlay = FALSE\n\telse if (density)\n\t\tvar/integrity = M.integrity\n'),
     ('/turf/wall/check_relatives(var/update_self = FALSE, var/update_others = FALSE)\n\tif (!material)\n\t\treturn\n\tvar/junction\n\tif (update_self)\n\t\tjunction = FALSE\n\tfor (var/checkdir in cardinal)\n\t\tvar/turf/wall/T = get_step(src, checkdir)\n\t\tif (!istype(T) || !T.material)\n\t\t\tcontinue\n\t\tif (!can_join_with(T))\n\t\t\tcontinue\n\t\tif (update_self)\n\t\t\tjunction |= get_dir(src,T)\n\t\tif (update_others)\n\t\t\tT.check_relatives(1,0)\n\tif (!isnull(junction))\n\t\tset_wall_state("[material.icon_base][junction]")\n',
      '/turf/wall/check_relatives(var/update_self = FALSE, var/update_others = FALSE)\n\tvar/material/M = effective_material()\n\tif (!M)\n\t\treturn\n\tvar/junction\n\tif (update_self)\n\t\tjunction = FALSE\n\tfor (var/checkdir in cardinal)\n\t\tvar/turf/wall/T = get_step(src, checkdir)\n\t\tif (!istype(T) || !T.effective_material())\n\t\t\tcontinue\n\t\tif (!can_join_with(T))\n\t\t\tcontinue\n\t\tif (update_self)\n\t\t\tjunction |= get_dir(src,T)\n\t\tif (update_others)\n\t\t\tT.check_relatives(1,0)\n\tif (!isnull(junction))\n\t\tset_wall_state("[M.icon_base][junction]")\n'),
+    ('/turf/wall/check_relatives(var/update_self = FALSE, var/update_others = FALSE)\n',
+     '/turf/wall/check_relatives(var/update_self = FALSE, var/update_others = FALSE)\n\tif (wall_joins_deferred)\n\t\tLAZYSET(wall_joins_waiting, src, TRUE)\n\t\treturn\n'),
 ):
     assert expected.count(old) == 1
     expected = expected.replace(old, new)
@@ -72,6 +74,13 @@ constructor = re.search(r'^/turf/wall/New\([\s\S]*?(?=^/turf/wall/Destroy)', wal
 abashiri_new = re.search(r'^/turf/wall/abashiri/New\(\)\n[\s\S]*?(?=^/turf/wall/abashiri/Destroy)', types, re.M).group()
 old_new = re.search(r'^/turf/wall/old_stone/New\(\)\n\treturn\n', types, re.M).group()
 source = ''.join(variant(body + abashiri + old_stone + constructor + abashiri_new + old_new, name) for name, body in [('baseline', baseline), ('candidate', candidate)])
+# Joining once after the map is placed (release_wall_joins), against joining as each wall is placed.
+release = re.search(r'^/proc/release_wall_joins\(\)\n(?:\t[^\n]*\n)+', walls, re.M).group()
+if args.negative_control == 'deferred':
+    needle = 'if (istype(T) && !waiting[T] && W.can_join_with(T))'
+    assert release.count(needle) == 1
+    release = release.replace(needle, 'if (istype(T) && !W)')
+source += variant(release, 'candidate')
 building_levels = (repo / 'code/game/objects/building_levels.dm').read_text()
 source += re.search(r'^/proc/building_recheck_storeys_above\([^\n]*\)\n(?:\t[^\n]*\n|\n)+', building_levels, re.M).group()
 probe = Path(__file__).with_name('probe.dm').read_text()
@@ -97,7 +106,7 @@ with tempfile.TemporaryDirectory(prefix='civ13-wall-appearance-') as temp:
     # Collaborators the wall constructor/Del gained later: the bulk-placement flag
     # (off, as in ordinary play), and roofs, loft storeys and lighting overlays, of
     # which this fixture builds none.
-    (root / 'adapters.dm').write_text('var/global/wall_bulk_placement = FALSE\nvar/global/ground_placing = FALSE\n'
+    (root / 'adapters.dm').write_text('#define LAZYSET(L, A, I) if(!L) { L = list(); } L[A] = I;\nvar/global/wall_joins_deferred = FALSE\nvar/global/list/wall_joins_waiting = null\nvar/global/wall_bulk_placement = FALSE\nvar/global/ground_placing = FALSE\n'
                                       '/turf/proc/turf_base_new()\n\treturn\n'
                                       '/turf/wall/var/initial_material = DEFAULT_WALL_MATERIAL\n'
                                       '/turf/wall/proc/effective_material()\n\treturn material ? material : (initial_material ? get_material_by_name(initial_material) : null)\n'
@@ -122,7 +131,12 @@ with tempfile.TemporaryDirectory(prefix='civ13-wall-appearance-') as temp:
     args.output.write_text(json.dumps(result, indent=2))
     (logs / 'dirty.patch').write_bytes(subprocess.check_output(['git', 'diff', 'HEAD'], cwd=repo))
     assert result['scenes'] == 1536 and result['comparisons'] == 4608, 'Incomplete fixture'
-    if args.negative_control:
+    assert result['deferred_walls'] > 400, 'Incomplete deferred placement'
+    if args.negative_control == 'deferred':
+        assert result['deferred_failures'] > 0, 'Deferred control escaped detection'
+    else:
+        assert result['deferred_failures'] == 0, 'Walls joined after placement differ'
+    if args.negative_control in ('smoothing', 'duplicate', 'overlay'):
         assert result['appearance_failures'] + result['count_failures'] > 0, 'Control escaped detection'
         if args.negative_control in ('smoothing','overlay'):
             assert result['appearance_failures'] > 0, 'Visual control escaped appearance comparison'

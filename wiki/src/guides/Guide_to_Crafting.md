@@ -1039,7 +1039,7 @@ ingots).
 <td><b>Power:</b> 45</td>
 
 <td><b>Fuel (iron furnace):</b> wood, branches, coal, charcoal, flammable cloth and wooden items</td>
-<td>Available at 95 Industrial research. Made with 15 steel sheets (engine), plus 15 iron ingots (furnace). This engine requires an external combustion source, and that is the function of the iron furnace.
+<td>Available at 95 Industrial research. Made with 7 steel sheets and a <a href="Guide_to_Metallurgy.md#sand-casting">machine frame</a> (engine), plus 15 iron ingots (furnace). This engine requires an external combustion source, and that is the function of the iron furnace.
 
 Build both the furnace and the engine, and place them next to each other, in neighbouring tiles. Add fuel to the furnace and click the furnace to light the fire. Now click the steam engine to start it. As long as the furnace has fire burning and remains next to the engine, the engine will keep working.</td>
 </tr>

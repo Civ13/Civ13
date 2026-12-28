@@ -53,8 +53,8 @@ SHA=git('rev-parse','HEAD').decode().strip()
 paths=git('ls-files','-z').decode().split('\0')
 files={p:(ROOT/p).read_text(encoding='utf-8',errors='replace') for p in paths if p and (p.endswith('.dm') or p.startswith('config/crafting/') or p=='civ13.dme')}
 casting_path='code/game/objects/structures/blacksmithing/sand_casting.dm'
-sand_castings={m[1]:(m[2],m[3],int(m[4]),int(m[5]),int(m[6]),m[7] or 'null',files[casting_path][:m.start()].count('\n')+1) for m in re.finditer(
-    r'"([^"]+)" = list\("result" = (/\w[\w/]+), "metal" = "(\w+)", "units" = (\d+), "sand" = (\d+), "cool" = (\d+), "recipe" = (?:null|"(\w+)")\)',files.get(casting_path,''))}
+sand_castings={m[1]:(m[2],m[3],m[4],int(m[5]),int(m[6]),int(m[7]),m[8] or 'null',files[casting_path][:m.start()].count('\n')+1) for m in re.finditer(
+    r'"([^"]+)" = list\("pattern" = "([^"]+)", "result" = (/\w[\w/]+), "metal" = "([\w ]+)", "units" = (\d+), "sand" = (\d+), "cool" = (\d+), "recipe" = (?:null|"(\w+)")\)',files.get(casting_path,''))}
 def uncomment(s):
     s=re.sub(r'/\*.*?\*/',lambda m:'\n'*m[0].count('\n'),s,flags=re.S)
     return '\n'.join(re.sub(r'//.*','',x) for x in s.splitlines())
@@ -81,7 +81,9 @@ def label(s):
     if s.rstrip('/') in ('/obj/item/weapon/bedroll/cloth', '/obj/structure/bed/bedroll/cloth'):
         return 'cloth bedroll'
     if s.startswith('/obj/item/weapon/casting_pattern/'):
-        return s.rstrip('/').split('/')[-1]+' pattern'
+        return s.rstrip('/').split('/')[-1].replace('_',' ')+' pattern'
+    if s.rstrip('/') == '/obj/structure/anvil/cast':
+        return 'cast iron anvil'
     # This item type's DM name is sand; the similarly named glass material is distinct.
     if s.rstrip('/') == '/obj/item/stack/ore/glass':return 'sand'
     if s == 'category:hard_material':return 'any hard material'
@@ -205,7 +207,7 @@ for p,s in files.items():
                 tool_notes+=' Uses up one wood handle held or worn; its wood sets durability and speed.'
             if b == '/obj/item/weapon/material/handle':
                 tool_notes+={'wood handle':' Tools built on it: the usual durability and speed.','plank handle':' Tools built on it last 35% longer and work 35% faster.','reinforced handle':' Tools built on it last 50% longer at the usual speed.','plastic handle':' Tools built on it last 40% longer and work 40% faster.'}.get(n,'')
-            if any(row[0] == b and row[5] == mat for row in sand_castings.values()):
+            if any(row[1] == b and row[6] == mat for row in sand_castings.values()):
                 tool_notes += ' Outside Persistence only: there it has to be cast in sand.'
             need=craft_needs.get(canon(b))
             if need:
@@ -452,10 +454,15 @@ elif dedicated:
     issues.append(dict(file=dedicated_path,line=1,reason='Foundry casting contract changed; inspect atlas extraction',raw='foundry'))
 if casting_path in files and not sand_castings:
     issues.append(dict(file=casting_path,line=1,reason='Sand casting table changed; inspect atlas extraction',raw='sand_castings'))
-for key,(result,metal,units,sand,cool,recipe,line) in sand_castings.items():
-    molten='/obj/item/weapon/clay/mold/claypot/fired#molten_'+metal
-    sprite_variants[molten]=dict(type='/obj/item/weapon/clay/mold/claypot/fired',name=f'molten {metal} (kiln pot or jug)')
-    add(f'Cast {metal} {key}','Sand casting',[(molten,units)],[(result,1)],casting_path,line,f"Molding box; {key} pattern and {sand} sand, both used again; molten metal units from fired blacksmith pots or jugs, with no more than a minute between pours; cools for {cool/10:g} s; a hammer breaks it out. A mold can spoil the casting, which then gives its metal back as broken pieces.",'sand_castings')
+for key,(pattern,result,metal,units,sand,cool,recipe,line) in sand_castings.items():
+    if metal=='pig iron':
+        molten='/obj/item/stack/ore/iron_pig'
+        source='pig iron that a blast furnace right beside the box runs into it when its firing ends'
+    else:
+        molten='/obj/item/weapon/clay/mold/claypot/fired#molten_'+metal
+        sprite_variants[molten]=dict(type='/obj/item/weapon/clay/mold/claypot/fired',name=f'molten {metal} (kiln pot or jug)')
+        source='molten metal units from fired blacksmith pots or jugs, with no more than a minute between pours'
+    add('Cast '+(key if metal=='pig iron' else f'{metal} {key}'),'Sand casting',[(molten,units)],[(result,1)],casting_path,line,f"Molding box; {pattern} pattern and {sand} sand, both used again; {source}; cools for {cool/10:g} s; a hammer breaks it out. A mold can spoil the casting, which then gives its metal back as broken pieces.",'sand_castings')
 armor_path='code/game/objects/structures/blacksmithing/armor_workbench.dm'
 armor=uncomment(files.get(armor_path,''))
 for match in re.finditer(r'^\s*"([^"]+)" = list\("node" = "([^"]+)", "era" = (\d+), "result" = (/\w[\w/]+), "inputs" = list\((.*)$',armor,re.M):
