@@ -147,14 +147,73 @@ var/tilt_runtime_error = FALSE
 	for (var/kind in models)
 		if (!models[kind] || models[kind][1] == "*")
 			continue
-		var/sides = tilt_model_sides('icons/effects/tilt_models.dmi', models[kind][1])
+		var/list/kind_model = models[kind]
+		var/from = kind_model.len > 2 ? kind_model[3] : 'icons/effects/tilt_models.dmi'
+		var/list/kind_named = kind_model.len > 2 ? icon_states(from) : named
+		var/sides = tilt_model_sides(from, kind_model[1])
 		tilt_check(sides == 16 || sides == 32 || sides == 64, "[kind] has a whole round of pictures ([sides])")
 		for (var/k = 0 to sides - 1)
-			if (!("[models[kind][1]]-[k]" in named))
+			if (!("[kind_model[1]]-[k]" in kind_named))
 				tilt_check(FALSE, "[kind] has picture [k]")
 	var/obj/structure/toilet/seen_round = new(here)
 	tilt_check(tilt_model(seen_round) && !tilt_solid(seen_round), "a toilet is drawn from every side")
 	qdel(seen_round)
+	// ---- A ship's wheel, masts and sails (rigging.dm) ----
+	var/obj/structure/vehicleparts/shipwheel/steering = new(here)
+	tilt_check(tilt_model(steering)?[2] == "ship_wheel" && !tilt_solid(steering), "a ship's wheel is drawn from every side")
+	qdel(steering)
+	for (var/rig in list(/obj/structure/vehicleparts/movement/sail, /obj/structure/vehicleparts/movement/sail/crows_nest, /obj/structure/vehicleparts/movement/sail/bowsprit))
+		var/obj/structure/vehicleparts/movement/sail/R = new rig(here)
+		var/list/size = null
+		for (var/look in list("sail0", "sail1", "sail2"))
+			R.icon_state = look
+			var/list/model = tilt_model(R)
+			tilt_check(model && tilt_model_sides(model[1], model[2]) == 64, "[rig] has a whole round of pictures as [look] ([model ? model[2] : "none"])")
+			size = free_view_icon_size(model[1])
+			var/datum/free_view/civ13/rigged = new(null)
+			var/image/pic = rigged.model_picture(R, model)[FREE_PIC_IMAGE]
+			// The client adds the thing's own pixel_w and pixel_z to its picture's.
+			tilt_check(pic.pixel_w + R.pixel_w == 16 - size[1] / 2 && pic.pixel_z + R.pixel_z == 16 - R.tilt_foot, "and its foot is on the middle of its tile ([pic.pixel_w + R.pixel_w],[pic.pixel_z + R.pixel_z])")
+			qdel(rigged)
+		qdel(R)
+	var/obj/structure/vehicleparts/movement/sail/set_sail = new(here)
+	set_sail.icon_state = set_sail.movement_icon
+	LAZYINITLIST(sun_mast_casters)
+	sun_mast_casters |= set_sail
+	var/mob/living/human/tilt_probe/topman = new(here)
+	tilt_check(!tilt_aloft(topman), "whoever stands by a mast is on the deck")
+	topman.climbed_tree = set_sail
+	var/yard = tilt_aloft(topman)
+	set_sail.crows_nest = TRUE
+	tilt_check(yard > TILT_STOREY && tilt_aloft(topman) > yard && set_sail.tilt_over_people(), "up it they stand on the yard, or higher in its crow's nest ([yard], [tilt_aloft(topman)])")
+	set_sail.crows_nest = FALSE
+	topman.climbed_tree = null
+	var/datum/free_view/civ13/at_sea = new(null)
+	var/datum/tilt_probe_owner/sailor = new
+	at_sea.owner = sailor
+	sailor.mob = topman
+	var/list/hidden_at = list()
+	for (var/steps = 1 to 5) // the mast is between them and a camera in the south
+		topman.loc = locate(here.x, here.y + steps, 1)
+		at_sea.centre = topman.loc
+		if (set_sail in at_sea.hiding_sails(0))
+			hidden_at += steps
+	tilt_check((1 in hidden_at) && !(5 in hidden_at), "a set sail hides whoever stands near behind it, and not further off ([jointext(hidden_at, ", ")])")
+	topman.loc = locate(here.x, here.y + 1, 1)
+	at_sea.centre = topman.loc
+	tilt_check(!at_sea.hiding_sails(180).len && !at_sea.hiding_sails(90).len, "not from the other side, nor from beside it")
+	at_sea.lowered = list()
+	for (var/S in at_sea.hiding_sails(0))
+		at_sea.lowered[S] = TRUE
+	tilt_check(at_sea.model_alpha(set_sail) < set_sail.alpha / 2 && at_sea.model_for(set_sail, tilt_model(set_sail))[2] == "mast_sail2", "and it is seen through then")
+	at_sea.lowered = list()
+	set_sail.icon_state = "sail1"
+	tilt_check(!at_sea.hiding_sails(0).len && at_sea.model_alpha(set_sail) == set_sail.alpha, "a furled one hides nobody")
+	at_sea.owner = null
+	at_sea.centre = null
+	qdel(at_sea)
+	qdel(topman)
+	qdel(set_sail)
 	for (var/car_seat in list("car_seat", "driver_seat")) // where a car stands over them (tests/outbreak)
 		tilt_check("[car_seat]-0" in named, "a [car_seat] has pictures")
 	// Chairs name theirs by how they look now.

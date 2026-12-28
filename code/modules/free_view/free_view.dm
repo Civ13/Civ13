@@ -201,7 +201,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	take_tree(A)
 
 /datum/free_view/civ13/fv_is_tall_tree(atom/A)
-	return (A.opacity && root_tree_family(A)) || A.view_overhead() // it reaches into the screen from a tile below it
+	return (A.opacity && root_tree_family(A)) || A.view_overhead() || istype(A, /obj/structure/vehicleparts/movement/sail) // it reaches into the screen from a tile below it
 
 /datum/free_view/civ13/fv_never_drawn(tilted)
 	return free_view_never(tilted)

@@ -87,6 +87,7 @@
 	if (B.placed())
 		B.set_afloat(FALSE)
 	B.adopt(survey, T, heading || B.dir)
+	set_dir(B.dir) // whoever is at the wheel looks to her bow
 	if (hull_name)
 		B.hull_name = hull_name
 		craft.name = hull_name
@@ -159,6 +160,7 @@
 	if (!B.restore_state(state, get_turf(src)))
 		qdel(B)
 		return
+	set_dir(B.dir) // saved before commission() turned the wheel to her bow
 	craft = new /datum/craft(B)
 	craft.anchored = state["anchored"] ? TRUE : FALSE
 	// A record with no ledger is from before there were any: an empty one
