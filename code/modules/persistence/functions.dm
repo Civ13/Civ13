@@ -1626,6 +1626,24 @@ var/global/world_save_notice_started = null
 	var/ready_round
 	var/ready_generation
 	operation.restart_transaction = transaction
+	// A handover's load that follows the save while the old world writes it: every part is
+	// restored first, and the finished files are then checked and loaded over them as below.
+	// By name: fixtures omit stream/live_handoff.dm.
+	var/datum/followed = ("live_load" in storage.vars) ? storage.vars["live_load"] : null
+	if(followed)
+		try
+			operation.diagnostic_phase = "follow"
+			call(followed, "follow")(operation)
+			expected_intent = transaction.adopt_intent()
+		catch(var/exception/follow_error)
+			var/follow_failure = "[follow_error] on [follow_error.file]:[follow_error.line]"
+			call(followed, "close")()
+			storage.cleanup_world_operation()
+			storage.last_error = follow_failure
+			if(game_ready_hook && ready_ticket) call(game_ready_hook)("load_failed", ready_ticket, operation)
+			operation.finish(FALSE)
+			world.log << "Loading beside the old world's save failed: [follow_failure]"
+			return FALSE
 	// Checks the save's files against their record and prepares this restore's own
 	// (snapshot_custody.dm; fixtures omit it).
 	var/custody_hook = text2path("/proc/snapshot_custody_restore_starting")
@@ -1650,7 +1668,10 @@ var/global/world_save_notice_started = null
 			operation.restore_attempt = attempt
 		if(operation.restore_policy != policy || storage.restore_policy != policy || !operation.current(storage, "load"))
 			throw EXCEPTION("Restore attempt binding changed before preflight")
-		if(!storage.prepare_saved_dimensions(expected_intent, operation) || (!operation || storage.exact_validation_operation != operation) && !storage.validate_world_save())
+		if(followed)
+			if(!call(storage, "live_check_finished_save")(expected_intent, operation))
+				throw EXCEPTION(storage.last_error ? storage.last_error : "World-save preflight rejected")
+		else if(!storage.prepare_saved_dimensions(expected_intent, operation) || (!operation || storage.exact_validation_operation != operation) && !storage.validate_world_save())
 			throw EXCEPTION(storage.last_error ? storage.last_error : "World-save preflight rejected")
 		// Validated just above: compare the files' identity without a second walk.
 		if(expected_intent && (!transaction || !transaction.matches(expected_intent, transaction.current_identity(FALSE))))
@@ -1664,7 +1685,7 @@ var/global/world_save_notice_started = null
 			ready_generation = saved_round["generation"]
 		if(transaction && saved_round["generation"] != transaction.expected_generation)
 			throw EXCEPTION("Restart generation changed before import")
-		storage.require_durable_world_idle()
+		if(!followed) storage.require_durable_world_idle()
 		operation.authorize_restore_mutation(storage)
 		phase = "clear"
 		operation.diagnostic_phase = "restore"
@@ -1672,11 +1693,12 @@ var/global/world_save_notice_started = null
 		if(transaction) transaction.import_started = TRUE
 		// Validated geography must be authoritative before replacement constructors.
 		map.restore_elevation_snapshot(saved_round, world.maxx, world.maxy, storage.save_validation_maxz())
-		storage.begin_zone_restore(operation)
-		storage.reset_player_restoration()
-		storage.suspend_durable_world()
-		invalidate_persistence_area_snapshots()
-		storage.ClearMap()
+		if(!followed) // else done before its first part
+			storage.begin_zone_restore(operation)
+			storage.reset_player_restoration()
+			storage.suspend_durable_world()
+			invalidate_persistence_area_snapshots()
+			storage.ClearMap()
 		load_phase_started = persistence_load_phase_log("clearing the map", load_phase_started)
 		phase = "world"
 		if(!storage.run_world_operation("load", operation))

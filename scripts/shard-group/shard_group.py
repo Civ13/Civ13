@@ -3828,6 +3828,30 @@ class RegionHost(Host):
                 except OSError:
                     pass  # still loaded; the next handover deletes it
 
+    def boot_standby(self, spare, spare_port, token):
+        """Start the staged build and wait until it waits for a save: its pid, its session and
+        whether it can load a save while the old world still writes it."""
+        standby_pid = self.platform.start_standby(spare, spare_port)
+        # A standby prepares the whole map before it waits, so a large land
+        # (North America, 2026-11-16) can need longer than an empty boot. A
+        # standby that never comes up is stopped here: left running, it holds
+        # region.rsc and the next build fails on locked icons.
+        boot_timeout = max(self.config['start_timeout_seconds'], self.config.get('load_timeout_seconds', 0))
+        self._standby_pid = standby_pid
+        try:
+            standby = self.wait_world(spare_port, token, lambda s: s.get('standby') == 'waiting',
+                                     boot_timeout, 'the standby world did not boot', standby=True)
+        except BaseException:
+            self.stop_standby(spare_port, standby_pid)
+            raise
+        finally:
+            self._standby_pid = None
+        standby_session = standby.get('session', '')
+        if not gaia_host.HEX32.match(standby_session or ''):
+            self.stop_standby(spare_port, standby_pid)
+            raise RuntimeError('the standby world gave no valid session')
+        return standby_pid, standby_session, bool(standby.get('live_handover'))
+
     def handover_work(self, operation, group, region, revision, port, spare_port, token, before, session, automatic=False):
         try:
             self.require_mainland_update_ready(group, revision)
@@ -3863,25 +3887,7 @@ class RegionHost(Host):
             raise RuntimeError('the staged build changed before the standby boot')
         self.renew_natives(operation, revision, '*.dll')  # before the standby loads them
         self.record(phase='booting the standby')
-        standby_pid = self.platform.start_standby(spare, spare_port)
-        # A standby prepares the whole map before it waits, so a large land
-        # (North America, 2026-11-16) can need longer than an empty boot. A
-        # standby that never comes up is stopped here: left running, it holds
-        # region.rsc and the next build fails on locked icons.
-        boot_timeout = max(self.config['start_timeout_seconds'], self.config.get('load_timeout_seconds', 0))
-        self._standby_pid = standby_pid
-        try:
-            standby = self.wait_world(spare_port, token, lambda s: s.get('standby') == 'waiting',
-                                     boot_timeout, 'the standby world did not boot', standby=True)
-        except BaseException:
-            self.stop_standby(spare_port, standby_pid)
-            raise
-        finally:
-            self._standby_pid = None
-        standby_session = standby.get('session', '')
-        if not gaia_host.HEX32.match(standby_session or ''):
-            self.stop_standby(spare_port, standby_pid)
-            raise RuntimeError('the standby world gave no valid session')
+        standby_pid, standby_session, standby_live = self.boot_standby(spare, spare_port, token)
         generation = None
         backup = None
         try:
@@ -3914,20 +3920,26 @@ class RegionHost(Host):
                 # (Val, 2026-12-02). A player arriving first makes the world save after all.
                 fields = {**(fields or {}), 'skip_save_if_unplayed': '1'}
                 self.record(phase='moving the last save (nobody has played since the world started)')
+            # Both worlds' builds can: the standby then loads each part as the old world saves it.
+            live = standby_live and bool(before.get('live_handover')) and 'skip_save_if_unplayed' not in (fields or {})
+            if live:
+                fields = {**(fields or {}), 'live': '1'}
             answer = (self.platform.query(port, token, 'handover_save', operation, session, extra=fields) if fields
                       else self.platform.query(port, token, 'handover_save', operation, session))
             if answer.get('operation') != operation:
                 raise RuntimeError('the world did not accept the save: %s' % (answer.get('error') or 'no operation in its reply'))
+            if live:
+                live = self.follow_save(operation, spare_port, token, standby_session)
             self.wait_world(port, token, lambda s: s.get('handover') == 'saved', self.config['save_timeout_seconds'],
                             'the save did not finish in time; the world was left running')
             self.record(phase='backing up')
             saves = self.repo / 'map_saves'
             for _ in range(120):
-                if not any(p.name.endswith('.lk') for p in saves.iterdir()):
+                if not self.held_saves(saves):
                     break
                 self.platform.sleep(0.5)
             else:
-                if any(p.name.endswith('.lk') for p in saves.iterdir()):
+                if self.held_saves(saves):
                     raise RuntimeError('the save still has BYOND lock files after waiting')
             generation = gaia_host.check_save(saves)
             # The old world saved with its own helper programs; the standby loads with the new ones.
@@ -3937,14 +3949,22 @@ class RegionHost(Host):
             # load added to the pause). Both only read map_saves; the switch waits for it.
             backup = self.start_backup(saves, backups, operation)
             self.record(phase='loading the standby', generation=generation, backup=str(backups / operation))
-            answer = self.ask_world(spare_port, token, 'standby_load', operation, standby_session,
-                                    taken=lambda s: s.get('operation') == operation,
-                                    untaken=lambda s: s.get('standby') == 'waiting')
-            if answer.get('operation') != operation:
-                raise RuntimeError('the standby world did not accept the load: %s' % (answer.get('error') or 'no operation in its reply'))
-            self.wait_world(spare_port, token, lambda s: s.get('ready') and not s.get('restart_hold'),
-                            self.config['load_timeout_seconds'], 'the standby world did not load the save in time',
-                            standby=True)
+            if live:
+                live = self.finish_following(operation, spare_port, token, standby_session)
+            if not live:
+                # A standby that began to follow the save has changed: a fresh one loads it.
+                if self.standby_used(spare_port, token):
+                    self.stop_standby(spare_port, standby_pid)
+                    self.wait_port_free(spare_port)
+                    self.record(phase='booting another standby')
+                    standby_pid, standby_session, _ = self.boot_standby(spare, spare_port, token)
+                    self.record(phase='loading the standby')
+                answer = self.ask_world(spare_port, token, 'standby_load', operation, standby_session,
+                                        taken=lambda s: s.get('operation') == operation,
+                                        untaken=lambda s: s.get('standby') == 'waiting')
+                if answer.get('operation') != operation:
+                    raise RuntimeError('the standby world did not accept the load: %s' % (answer.get('error') or 'no operation in its reply'))
+                self.wait_loaded(spare_port, token)
             self.finish_backup(backup)
             self.require_loaded_build_still_wanted(group, revision)
             if region.get('kind') == 'OCEANIC':
@@ -4057,7 +4077,58 @@ class RegionHost(Host):
             self.record(checkout_warning=str(error)[:300])
         self.record(phase='handed over', revision=revision, generation=generation, build=spare, staged=True)
 
-    def ask_world(self, port, token, action, operation, session, taken, untaken, gone_is_taken=False):
+    def held_saves(self, saves):
+        """BYOND's lock files in the save. A standby reading it makes value files of its own there."""
+        return [p.name for p in saves.iterdir() if p.name.endswith('.lk') and not gaia_host.STREAM_VALUE_SCRATCH.match(p.name)]
+
+    def wait_loaded(self, spare_port, token):
+        self.wait_world(spare_port, token, lambda s: s.get('ready') and not s.get('restart_hold'),
+                        self.config['load_timeout_seconds'], 'the standby world did not load the save in time', standby=True)
+
+    def follow_save(self, operation, spare_port, token, session):
+        """Have the standby load the save while the old world writes it. False when it will not:
+        it then loads the finished save, as a standby of any older build does."""
+        try:
+            answer = self.ask_world(spare_port, token, 'standby_load', operation, session,
+                                    taken=lambda s: s.get('operation') == operation,
+                                    untaken=lambda s: s.get('standby') == 'waiting', extra={'live': '1'})
+            if answer.get('operation') == operation:
+                return True
+            error = answer.get('error') or 'no operation in its reply'
+        except (OSError, RuntimeError, ValueError) as failure:
+            error = str(failure)
+        self.record(live_load_warning=error[:300])
+        return False
+
+    def finish_following(self, operation, spare_port, token, session):
+        """The save is whole and checked: let the standby that followed it finish and wait for
+        that. False when it could not, which costs time and never the save."""
+        try:
+            self.ask_world(spare_port, token, 'standby_finish', operation, session,
+                           taken=lambda s: s.get('following') == 'checked' or s.get('ready'),
+                           untaken=lambda s: not s.get('error'))
+            self.wait_loaded(spare_port, token)
+            return True
+        except (OSError, RuntimeError, ValueError) as error:
+            self.stop_if_killed(operation)
+            self.record(live_load_warning=str(error)[:300])
+            return False
+
+    def standby_used(self, spare_port, token):
+        """Whether the standby can no longer take an ordinary load."""
+        try:
+            return self.platform.query(spare_port, token).get('standby') != 'waiting'
+        except (OSError, RuntimeError, ValueError):
+            return True
+
+    def wait_port_free(self, port):
+        deadline = self.platform.now() + SWITCH_SECONDS
+        while self.platform.listening(port):
+            if self.platform.now() > deadline:
+                raise RuntimeError('port %d (the standby port) is still in use' % port)
+            self.platform.sleep(0.25)
+
+    def ask_world(self, port, token, action, operation, session, taken, untaken, gone_is_taken=False, extra=None):
         """Send a handover request that a busy world may answer late. A request that gets no
         reply in time (OSError: a timeout or reset, not a refusal) is checked through status:
         taken(status) means the world took it, untaken(status) that it did not, so it is sent
@@ -4065,6 +4136,8 @@ class RegionHost(Host):
         deadline = self.platform.now() + ASK_SECONDS
         while True:
             try:
+                if extra:
+                    return self.platform.query(port, token, action, operation, session, extra=extra)
                 return self.platform.query(port, token, action, operation, session)
             except OSError as error:
                 self.record(phase='%s got no reply in time (%s); checking the world' % (action, error))

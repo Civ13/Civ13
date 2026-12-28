@@ -118,6 +118,7 @@
 	stream.put("/generation", generation_id)
 	stream.put("/level", level)
 	..()
+	if(storage.live_sender) storage.live_sender.begin(stream, generation_id) // live_handoff.dm
 
 /datum/level_segment_writer/stream/open_next()
 	close_current()
@@ -140,6 +141,7 @@
 	drain(current, owner.saving_stream_native_paths)
 	owner.saving_stream_native_paths = null
 	current = null
+	if(owner.live_sender) owner.live_sender.part_finished(stream)
 
 // What the open segment starts with: a segment only rotates between tiles
 // and roster members, so one far past the budget is a single connected group.
@@ -220,7 +222,9 @@
 
 /datum/level_segment_writer/stream/finish()
 	close_current()
-	if(late_file) drain(late_file, list()) // Late writes rewrite content lists: no text.
+	if(late_file)
+		drain(late_file, list()) // Late writes rewrite content lists: no text.
+		if(owner.live_sender) owner.live_sender.part_finished(stream)
 	late_file = null
 	late_loaded = list()
 	stream.waits = TRUE

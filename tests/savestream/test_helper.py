@@ -284,6 +284,117 @@ class HelperTest(unittest.TestCase):
         finally:
             r.close()
 
+    def follow_next(self, reader) -> tuple[str, list[str], str]:
+        """One "@next" reply as (kind, rewritten paths, note)."""
+        reply = reader.request("G", "@next").decode()
+        if reply == "W":
+            return "W", [], ""
+        self.assertNotIn("ERR:", reply)
+        head, rest = reply.split("\n", 1)
+        lines = rest.split("\n", int(head[1:]))
+        return head[0], lines[:-1], lines[-1]
+
+    def test_follow_reads_a_stream_while_it_is_written(self):
+        out = self.tmp / "live.stream"
+        plain, _ = self.write("live-plain.stream", [
+            record("/generation", "g1") + record("/entries/0/2/type", "b") + record("/entries/0/10/type", "j")
+            + tok_str("T", "/entries/0/2/icon|. = " + ICON_TEXT),
+            record("/entries/0/3/type", "c") + tok_str("T", "/entries/0/3/icon|. = " + ICON_TEXT.replace("AAEC", "AAEE")),
+            record("/entries/0/2/content", ["late"]) + record("/entries/0/2/type", "b2"),
+        ])
+        w = Helper(self.exe, "write", out)
+        live = Path(str(out) + ".live")
+        first = record("/generation", "g1") + record("/entries/0/2/type", "b") + record("/entries/0/10/type", "j")
+        first += tok_str("T", "/entries/0/2/icon|. = " + ICON_TEXT)
+        self.assertEqual(w.request("W", first), b"OK")
+        self.assertFalse(live.exists(), "a save nobody follows wrote a checkpoint file")
+        self.assertEqual(w.request("W", tok_str("C", '{"tiles":[1,2]}\nsecond line')), b"OK")
+        r = Helper(self.exe, "read", live)
+        self.assertEqual(r.request("G", "/entries/0/2/type"), b"?", "nothing is readable before its checkpoint is taken in")
+        self.assertEqual(self.follow_next(r), ("C", [], '{"tiles":[1,2]}\nsecond line'))
+        self.assertEqual(self.follow_next(r)[0], "W")
+        self.assertEqual(parse_token(r.request("G", "/entries/0/2/type"))[0], "b")
+        # Written but not checkpointed: still unknown to the reader.
+        self.assertEqual(w.request("W", record("/entries/0/3/type", "c") + tok_str("T", "/entries/0/3/icon|. = " + ICON_TEXT.replace("AAEC", "AAEE"))), b"OK")
+        self.assertEqual(self.follow_next(r)[0], "W")
+        self.assertEqual(r.request("G", "/entries/0/3/type"), b"?")
+        self.assertEqual(w.request("W", tok_str("C", "")), b"OK")
+        self.assertEqual(self.follow_next(r), ("C", [], ""))
+        self.assertIn(b"AAEE", r.request("T", "/entries/0"))
+        self.assertTrue(r.request("P", "").startswith(b"ERR:"), "an unfinished stream cannot be validated")
+        # A late write to an earlier node replaces it and is named.
+        self.assertEqual(w.request("W", record("/entries/0/2/content", ["late"]) + record("/entries/0/2/type", "b2") + tok_str("C", "late")), b"OK")
+        self.assertEqual(self.follow_next(r), ("C", ["/entries/0/2/type"], "late"))
+        self.assertEqual(parse_token(r.request("G", "/entries/0/2/type"))[0], "b2")
+        summary = json.loads(w.request("F", ""))
+        self.assertTrue(summary["published"], summary)
+        w.close()
+        kind, _, note = self.follow_next(r)
+        self.assertEqual((kind, json.loads(note)["nodes"]), ("F", summary["nodes"]))
+        self.assertTrue(r.request("G", "@next").startswith(b"ERR:"))
+        # The published file is the one a save without checkpoints writes, and both read alike.
+        self.assertEqual(out.read_bytes(), plain.read_bytes())
+        done = Helper(self.exe, "read", out)
+        for op, payload in (("I", "0;100"), ("T", "/entries/0"), ("T", "/entries/0\n2\n3"), ("D", "/entries/0"), ("K", "/entries/0/3")):
+            self.assertEqual(r.request(op, payload), done.request(op, payload), (op, payload))
+        done.close()
+        r.close()
+        # A reader that starts after the publish still reads every checkpoint.
+        late = Helper(self.exe, "read", live)
+        self.assertEqual([self.follow_next(late)[0] for _ in range(4)], ["C", "C", "C", "F"])
+        self.assertEqual(parse_token(late.request("G", "/entries/0/2/type"))[0], "b2")
+        late.close()
+        self.write("live.stream", [record("/a", 1)])
+        self.assertFalse(live.exists(), "the next save left the earlier one's checkpoints behind")
+
+    def test_follow_sees_an_abandoned_save_and_ignores_a_torn_checkpoint(self):
+        out = self.tmp / "torn.stream"
+        live = Path(str(out) + ".live")
+        w = Helper(self.exe, "write", out)
+        self.assertEqual(w.request("W", record("/a", 1) + tok_str("C", "one")), b"OK")
+        r = Helper(self.exe, "read", live)
+        self.assertEqual(self.follow_next(r)[2], "one")
+        whole = live.read_bytes()
+        self.assertEqual(w.request("W", record("/b", 2) + tok_str("C", "two")), b"OK")
+        grown = live.read_bytes()
+        for cut in range(len(whole), len(grown)):  # every way the second chunk can be half there
+            live.write_bytes(grown[:cut])
+            self.assertEqual(self.follow_next(r)[0], "W", cut)
+        live.write_bytes(grown)
+        self.assertEqual(self.follow_next(r)[2], "two")
+        self.assertEqual(w.request("A"), b"OK")
+        self.assertEqual(self.follow_next(r)[0], "X")
+        w.close()
+        r.close()
+        self.assertFalse(out.exists())
+        for damage in (b"C13LIVE\0" + b"\xff\xff\xff\xff" + b"C", b"C13LIVE\0" + b"\x05\0\0\0C\xff\xff\xff\x7f", b"C13LIVE\0" + b"\x04\0\0\0Q\0\0\0"):
+            out.with_name("torn.stream.tmp").write_bytes(b"C13STRM\0" + b"\x01\0\0\0\0\0\0\0")
+            live.write_bytes(damage)
+            bad = Helper(self.exe, "read", live)
+            reply = bad.request("G", "@next")
+            self.assertTrue(reply.startswith(b"ERR:"), (damage, reply))
+            bad.close()
+
+    def test_follow_index_matches_the_finished_one_whatever_the_write_order(self):
+        import random
+        rng = random.Random(7)
+        out = self.tmp / "shuffled.stream"
+        w = Helper(self.exe, "write", out)
+        r = None
+        for part in range(12):
+            batch = "".join(record(f"/entries/{rng.randrange(6)}/{rng.randrange(400)}/{rng.choice('abc')}", rng.random()) for _ in range(300))
+            self.assertEqual(w.request("W", batch + tok_str("C", str(part))), b"OK")
+            r = r or Helper(self.exe, "read", Path(str(out) + ".live"))
+            if part % 3 == 2:
+                for _ in range(3):
+                    self.assertEqual(self.follow_next(r)[0], "C")
+        self.assertTrue(json.loads(w.request("F", "force"))["published"])
+        w.close()
+        done = Helper(self.exe, "read", out)
+        self.assertEqual(r.request("I", "0;100000"), done.request("I", "0;100000"))
+        done.close()
+        r.close()
+
     def test_bad_record_reports_error(self):
         out = self.tmp / "bad.stream"
         h = Helper(self.exe, "write", out)

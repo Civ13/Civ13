@@ -41,6 +41,11 @@ last, so a file whose writer died has no trailer and is never read; the
 writer publishes `<file>` from `<file>.tmp` only after the structure validates
 (every referenced entry and list exists) or when `finish(force = TRUE)`.
 
+A save can also be read while it is being written: a checkpoint in a write batch makes
+what came before it readable through `<file>.live` (`core/tools/savestream/README.md`).
+A handover uses it so that the new world loads while the old one saves
+(`code/modules/persistence/stream/live_handoff.dm`).
+
 ## Build and test
 
 ```bash
