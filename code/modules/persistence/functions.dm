@@ -724,6 +724,7 @@ var/map_storage/map_storage = new("SS13")
 
 //Key thing that stops lag. Cornerstone of performance in ss13, Just sitting here, in unsorted.dm.
 /proc/stoplag()
+	if(persistence_active_operation && persistence_active_operation.load_keeps_going()) return 0
 	. = 1
 	sleep(world.tick_lag)
 	if(world.tick_usage > TICK_LIMIT_TO_RUN) //woke up, still not enough tick, sleep for more.
@@ -1053,6 +1054,23 @@ var/global/datum/persistence_admission_identity
 // serialization and cleanup. Retain the legacy load/recovery admission hold.
 /proc/persistence_sleep_transfer_blocked()
 	return persistence_save_in_progress || persistence_save_active()
+
+// A world load with nobody connected has no one to keep the game smooth for. Yielding
+// at 80% of each tick left a fifth of the machine idle, so it yields one tick a second
+// instead, which still answers the host's status requests. The first client to connect
+// brings the ordinary yields back.
+/datum/persistence_world_operation
+	var/tmp/load_last_yield = null
+
+/// TRUE while a load may work on past the end of the tick; FALSE when it must yield now.
+/datum/persistence_world_operation/proc/load_keeps_going()
+	if(kind != "load") return FALSE
+	for(var/client/C) return FALSE
+	var/now = world.timeofday
+	// The absolute difference: the clock starts again at midnight.
+	if(!isnull(load_last_yield) && abs(now - load_last_yield) < 10) return TRUE
+	load_last_yield = now
+	return FALSE
 
 // One admission point for verbs, automatic saves, lifecycle recovery and direct
 // lower-level calls. The identity, not the legacy busy flag, owns release.

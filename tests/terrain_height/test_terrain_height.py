@@ -315,6 +315,8 @@ class Wiring(unittest.TestCase):
     def test_shading_is_placed_once_and_kept_on_turf_changes(self):
         ticker = (ROOT / 'code/processes/ticker.dm').read_text(encoding='utf-8')
         self.assertIn('\tterrain_shading_check()\n', ticker)
+        # A world about to restore a save waits: the load replaces the shaded ground.
+        self.assertIn('!map.terrain_height_file || persistence_load_expected())\n\t\treturn', MODULE)
         changing = (ROOT / 'code/game/turfs/turf_changing.dm').read_text(encoding='utf-8')
         self.assertIn('\tif (terrain_shading_applied)\n\t\tW.terrain_shade_refresh()\n', changing)
         self.assertIn('I.mouse_opacity = 0', MODULE)

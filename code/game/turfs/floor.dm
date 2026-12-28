@@ -129,7 +129,8 @@ var/global/floor_icon_updates_deferred = TRUE
 								var/decl/flooring/k_e = kinds[idx + 1]
 								var/decl/flooring/k_s = kinds[idx - mx]
 								var/decl/flooring/k_n = kinds[idx + mx]
-								if (k_w == FL && k_e == FL && k_s == FL && k_n == FL \
+								// Tier 0 ground (cave floor) edges against its own kind too (floor_icon.dm).
+								if ((FL.tier || (FL.flags & SMOOTH_ONLY_WITH_ITSELF)) && k_w == FL && k_e == FL && k_s == FL && k_n == FL \
 									&& kinds[idx - mx - 1] == FL && kinds[idx - mx + 1] == FL \
 									&& kinds[idx + mx - 1] == FL && kinds[idx + mx + 1] == FL)
 									continue

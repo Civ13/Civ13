@@ -2551,6 +2551,7 @@
 #include "code\modules\persistence\player_reclaim.dm"
 #include "code\modules\persistence\bed_return.dm"
 #include "code\modules\persistence\offline_sleep_protection.dm"
+#include "code\modules\persistence\load_expected.dm"
 #include "code\modules\persistence\loading.dm"
 #include "code\modules\persistence\map_record.dm"
 #include "code\modules\persistence\persistence.dm"
