@@ -94,7 +94,7 @@ function Strength({ card }: { card: BattlefieldCardView }) {
 }
 
 /** The marks on a card. They stay upright when the card is turned, and off the line with the artist. */
-export function CardMarks({ card, badge }: { card: BattlefieldCardView; badge?: string }) {
+export function CardMarks({ card, badge, pile }: { card: BattlefieldCardView; badge?: string; pile?: number }) {
   const marks = cardMarks(card);
   const shown = marks.slice(0, marks.length > 3 ? 2 : 3);
   const rest = marks.slice(shown.length);
@@ -110,6 +110,7 @@ export function CardMarks({ card, badge }: { card: BattlefieldCardView; badge?: 
       {card.counters?.stun ? (
         <span className="mtg-stars" aria-hidden="true">{[0, 1, 2].map(at => <span key={at}>{icon(STAR)}</span>)}</span>
       ) : null}
+      {pile ? <span className="mtg-pile-count" title={`${pile} of them lie here.`}>x{pile}</span> : null}
       {card.tapped ? <span className="mtg-tap-mark" title="Tapped">{icon(TURN)}</span> : null}
       <div className="mtg-card-numbers">
         <div className="mtg-card-extras">

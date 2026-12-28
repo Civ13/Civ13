@@ -34,7 +34,56 @@
 
 .mtg-board-row .mtg-card-land.mtg-card-tapped {
   transform: rotate(-5deg);
-  opacity: 0.72;
+}
+
+// Dimmed inside its edge, so that the land below it in a pile does not show through.
+.mtg-board-row .mtg-card-land.mtg-card-tapped .mtg-card-art,
+.mtg-board-row .mtg-card-land.mtg-card-tapped .mtg-card-fallback {
+  opacity: 0.68;
+}
+
+// Lands that are alike lie in one pile. Each card after the first takes no room in the row, and is shifted from there (see index.tsx).
+.mtg-board-row .mtg-card-atop {
+  margin-left: -94px;
+}
+
+.mtg-board-row .mtg-card-piled:hover {
+  z-index: auto;
+}
+
+// Only the land on top shows its name and what can be done, so that the edges below it stay quiet.
+.mtg-board-row .mtg-card-under:not(.mtg-card-selected) {
+  --mtg-glow: 0 0 0 transparent;
+  border-color: #40362a;
+}
+
+.mtg-board-row .mtg-card-under .mtg-card-name,
+.mtg-board-row .mtg-card-under .mtg-card-marks {
+  visibility: hidden;
+}
+
+// Where a land lies is changed at once, and its way there is played by stage.tsx.
+.mtg-moving .mtg-board-row .mtg-card-land {
+  transition: transform var(--mtg-turn) ease-in-out, box-shadow 240ms ease, border-color 240ms ease;
+}
+
+.mtg-moving .mtg-board-row .mtg-card-land .mtg-card-art,
+.mtg-moving .mtg-board-row .mtg-card-land .mtg-card-fallback {
+  transition: opacity var(--mtg-turn) ease-in-out;
+}
+
+.mtg-pile-count {
+  position: absolute;
+  bottom: 3px;
+  left: 3px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #f3e4c3;
+  background: rgba(16, 14, 11, 0.88);
+  border: 1px solid #6c5b43;
+  border-radius: 9px;
 }
 
 // Marks. They cover the card as it lies, and stay upright while it turns.
