@@ -77,11 +77,11 @@ Anyone can work a rich seam, so the side that holds the province will want to gu
 
 ## Opening a mined mountain to the sky
 
-Mining into a mountain leaves the rock above you in place, so a dug-out hall stays dark and roofed and needs mine supports. To open it up, use a pickaxe on a mined tile that sits next to open ground. After about 12 seconds (faster with strength and a better pickaxe) the rock overhead is broken away and that spot is outdoors: it gets sun and rain, outdoor crops grow there, and it no longer needs supports. Work inward from the open edge one tile at a time. This gives no stone or ore, and the rock does not grow back, but you can still build a roof over the spot later. Clear away furniture and other structures first; mine supports can stay.
+Mining into a mountain leaves the rock above you in place, so a dug-out hall stays dark and roofed and needs mine supports. To open it up, switch to **harm intent** and use a pickaxe on a mined tile that sits next to open ground (on lands without old mountain floor to work, any intent does). After about 12 seconds (faster with strength and a better pickaxe) the rock overhead is broken away and that spot is outdoors: it gets sun and rain, outdoor crops grow there, and it no longer needs supports. Work inward from the open edge one tile at a time. This gives no stone or ore, the spot stops being [old mountain floor](#old-mountain-floor-and-ore-seams) you can quarry, and the rock does not grow back, but you can still build a roof over the spot later. Clear away furniture and other structures first; mine supports can stay.
 
 ## Old mountain floor and ore seams
 
-On the North and South America and Asia lands, the ground left behind once a mountain has been mined away is still worth working. Use a pickaxe on that bare floor. Each job takes twice as long as breaking a rock wall.
+On Gaia and on every continent, the ground left behind once a mountain has been mined away is still worth working. Use a pickaxe on that bare floor in any intent but harm. Each job takes twice as long as breaking a rock wall.
 
 - Most of the old floor is bedrock and gives **6-10 stone** every time. It never runs out.
 - About one tile in twelve is an **ore seam**. Mining the rock above a seam reveals it ("A vein of copper runs on down into the floor here."), and a faint ore mark stays on the tile. Each job on a seam gives **4-8 ore** and some stone. Coal gives 8-12, saltpeter, sulphur and lead 3-4, and silver and gold 1-2.

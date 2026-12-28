@@ -11,6 +11,7 @@ only the human's transform, on top of the posture transform.
   committed sources (`git archive HEAD`): feet pivot, first draw snaps, eased
   fall and stand-up, redraws during a motion, recoil standing and lying,
   priorities and the gap, unwatched bodies, config levels, dead bodies and
-  untouched pixel channels.
+  untouched pixel channels. Also the dances of `dance_hits.dm`: the same moves
+  and beats whichever way the dancer faces, and steps aside that go their way.
 
 Neither proves how a motion looks in Dream Seeker; that needs a client capture.
