@@ -119,26 +119,34 @@
 	if (fexists(F))
 		fdel(F)
 	for (var/i in teams)
-		var/txtexport = "[teams[i]["name"]]|||[list2params(teams[i]["main_uniform"])]===[list2params(teams[i]["secondary_uniform"])]===[list2params(teams[i]["goalkeeper_uniform"])]"
+		var/list/team = teams[i]
+		var/txtexport = "[team[1]]|||[list2params(team["main uniform"])]===[list2params(team["secondary uniform"])]===[list2params(team["goalkeeper uniform"])]"
 		text2file(txtexport,F)
 	return
-/// Loads the sports teams from their save file.
+/// The colours of a saved kit. Older files wrote "0" for parts without a colour of their own.
+/obj/map_metadata/football/proc/read_kit(saved)
+	. = list()
+	var/list/colors = params2list(saved)
+	for (var/part in colors)
+		if (colors[part] && colors[part] != "0")
+			.[part] = colors[part]
+
+/// Loads the sports teams from their save file. The map's own teams stay, also when the file has lost them.
 /obj/map_metadata/football/proc/load_teams()
 	var/F = file("SQL/sports_teams.txt")
-	var/list/teamlist = list()
 	if (fexists(F))
-		teams = list()
 		var/list/temp_stats1 = file2list(F,"\n")
 		for (var/i = 1, i <= temp_stats1.len, i++)
 			if (findtext(temp_stats1[i], "|||"))
 				var/list/temp_stats2 = splittext(temp_stats1[i], "|||")
 				var/list/temp_stats3 = splittext(temp_stats2[2], "===")
-				var/list/main_uni = params2list(temp_stats3[1])
-				var/list/sec_uni = params2list(temp_stats3[2])
-				var/list/gk_uni = params2list(temp_stats3[3])
+				if (!temp_stats2[1] || temp_stats3.len < 3) // rows from when saving dropped the names and kits
+					continue
+				var/list/main_uni = read_kit(temp_stats3[1])
+				var/list/sec_uni = read_kit(temp_stats3[2])
+				var/list/gk_uni = read_kit(temp_stats3[3])
 
-				teams += list(temp_stats2[1] = list(temp_stats2[1],0,"main uniform" = main_uni,"secondary uniform" = sec_uni,"goalkeeper uniform" = gk_uni))
-				teamlist += temp_stats2[1]
+				teams[temp_stats2[1]] = list(temp_stats2[1],0,"main uniform" = main_uni,"secondary uniform" = sec_uni,"goalkeeper uniform" = gk_uni)
 				world.log << "Finished loading teams."
 	return
 /// Announces the current match score every 30 seconds.
@@ -406,9 +414,11 @@
 		"Redmenia Utd." = list("Redmenia Utd.",0,"main uniform" = list("shorts_color" = "#262626","shirt_color"="#BB0000","shirt_sleeves_color"="#C19306"),"secondary uniform" = list("shorts_color"="#C19306","shirt_color"="#ffffff","shirt_sleeves_color"="#BB0000","shirt_sides_color"="#C19306"),"goalkeeper uniform" = list("shorts_color"="#BB0000","shirt_color"="#C19306","shirt_sides_color"="#BB0000")),
 	)
 
-/obj/map_metadata/football/campaign/New()
-	..()
-	// Restore default teams for the campaign
-	teams = initial(teams)
+/// The campaign is always played by its own two teams, and leaves the saved ones alone.
+/obj/map_metadata/football/campaign/load_teams()
+	return
+
+/obj/map_metadata/football/campaign/save_teams()
+	return
 
 #undef FOOTBALL_GOAL_CELEBRATION
