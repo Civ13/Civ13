@@ -8,8 +8,9 @@ and then another is built.
   ready()  gets what the machine takes while the book still lies on the bench
   show()   builds it, sets it going and writes the demonstration down, with the book in her hands
 
-The machines stand in her workshop: an iron furnace, the steam engine beside it, and the lamp next to that, on the east
-or west side of the engine so that one cable under each joins them. Plain steps for maker.py's Works.
+The machines stand in her workshop: an iron furnace, the steam engine beside it, and what runs on its current in the
+engine's row, to the east or west, so that one straight line of cable joins them. The bakelizer that makes rubber
+(workshop.py) runs on the same engine. Plain steps for maker.py's Works.
 """
 import math
 
@@ -25,7 +26,8 @@ LOW, HOT = 120, 300  # seconds of fuel below which she feeds the furnace, and wh
 LOG_BURNS = 60  # seconds one log keeps the furnace hot
 STEEL_FOR = 15  # steel in a steam engine
 CLEAR = 2  # tiles she keeps from an engine that may burst
-WIRES = 3  # lengths of cable: one under the engine, one under the lamp, and one to spare
+WIRES = 4  # lengths of cable: under the engine, under the lamp, between them, and one to spare
+LAID = "/obj/structure/cable"
 
 
 def _seen(work, key):
@@ -34,10 +36,10 @@ def _seen(work, key):
     return (work.row_at(found[1], key) if found else None) or {}
 
 
-def _logs(work):
-    """Logs the furnace still wants, as far as she can see it."""
+def _logs(work, burn=HOT):
+    """Logs the furnace still wants to burn for so many seconds, as far as she can see it."""
     fuel = _seen(work, ways.FURNACE).get("fuel") or 0
-    return 0 if fuel >= LOW else math.ceil((HOT - fuel) / LOG_BURNS)
+    return 0 if fuel >= burn - HOT + LOW else math.ceil((burn - fuel) / LOG_BURNS)
 
 
 def _steam_needs(work):
@@ -57,11 +59,11 @@ def _built(work, key):
     return work.at_station(key)
 
 
-def _heat(work):
-    """The furnace burns, with fuel for the whole demonstration: DONE then."""
+def _heat(work, burn=HOT):
+    """The furnace burns, with fuel for the whole demonstration or for so many seconds: DONE then."""
     if not work.standing(ways.FURNACE):
         return work.get(ways.FURNACE, 1, 1)
-    logs = _logs(work)
+    logs = _logs(work, burn)
     if flag(_seen(work, ways.FURNACE), "lit") and not logs:
         return DONE
     if logs and (step := work.get(ways.LOG, logs, 1)) != DONE:
@@ -100,6 +102,27 @@ def _side(work, place):
     return work.travel(*min(free, key=lambda tile: (tile not in lane, work._steps_to(tile)))) if free else None
 
 
+def wire(work, key):
+    """The steam engine and a machine are bolted down, and cable lies under both and between them: DONE then."""
+    for one in (ways.STEAM_ENGINE, key):
+        if (step := _wire(work, one)) != DONE:
+            return step
+    (x, y, z), (end, *_) = work.standing(ways.STEAM_ENGINE)[1], work.standing(key)[1]
+    for tile in range(min(x, end) + 1, max(x, end)):
+        if work.row_at((tile, y, z), LAID):
+            continue
+        if not work.at_hand(ways.CABLE) and (step := work.load([(ways.CABLE, 1)])) != DONE:
+            return step
+        if (step := work.walk((tile, y, z))) != DONE:
+            return step
+        hands = work.open_draft(Hands(work))
+        if not work.grip(hands, ways.CABLE):
+            return None
+        # A length used in the hand is laid underfoot, the way one faces.
+        return work.work(hands.do({"do": "face", "dir": "east"}).do({"do": "use"}), "lay a cable", patience=20)
+    return DONE
+
+
 def _wire(work, key):
     """A machine is bolted down and has its cable: DONE then."""
     if flag(_seen(work, key), "wired"):
@@ -118,21 +141,20 @@ def _wire(work, key):
     return work.work(hands.do(click(row["ref"])), f"lay a cable to the {row.get('name')}" if tool == ways.CABLE else f"bolt down the {row.get('name')}", patience=40)
 
 
-def _steam(work):
-    """A steam engine that runs beside its lit furnace."""
+def steam(work, burn=HOT):
+    """A steam engine that runs beside its lit furnace, for so many seconds."""
     if not work.standing(ways.STEAM_ENGINE) and (step := work.get(ways.STEAM_ENGINE, 1, 1)) != DONE:
         return step
-    if (step := _heat(work)) != DONE:
+    if (step := _heat(work, burn)) != DONE:
         return step
     return _start(work)
 
 
 def _lamp(work):
     """A lamp that burns on the current of the steam engine."""
-    for key in (ways.STEAM_ENGINE, ways.LAMP):
-        if (step := _wire(work, key)) != DONE:
-            return step
-    if (step := _steam(work)) != DONE:
+    if (step := wire(work, ways.LAMP)) != DONE:
+        return step
+    if (step := steam(work)) != DONE:
         return step
     if row := _seen(work, ways.LAMP):
         return DONE if flag(row, "lit") else LATER
@@ -141,7 +163,7 @@ def _lamp(work):
 
 # Chapter -> (what it takes, the steps that set the machine going, the machine she watches).
 SHOWS = {
-    "steam_power": (_steam_needs, _steam, ways.STEAM_ENGINE),
+    "steam_power": (_steam_needs, steam, ways.STEAM_ENGINE),
     "electricity": (_lamp_needs, _lamp, ways.LAMP),
 }
 # What a demonstration takes that other chapters make, to know whether she could give it at all.

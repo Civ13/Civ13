@@ -24,7 +24,8 @@ LOG, PLANK, STONE, LEAF, CLAY = "/material/wood", "/material/wood/soft", "/mater
 BONE, RAWHIDE, LEATHER, ROPE, GLASS = "/material/bone", "/material/rawhide", "/material/leather", "/material/rope", "/material/glass"
 COPPER, TIN, BRONZE, BRASS, ZINC, LEAD = ("/material/" + metal for metal in ("copper", "tin", "bronze", "brass", "zinc", "lead"))
 SILVER, GOLD, IRON, STEEL, BLISTER = "/material/silver", "/material/gold", "/material/iron", "/material/steel", "/material/steel/blister"
-SINEW, TWINE = "/obj/item/stack/sinew", "/obj/item/stack/crude_twine"
+SINEW, TWINE, RUBBER = "/obj/item/stack/sinew", "/obj/item/stack/crude_twine", "/material/rubber"
+PETROLEUM = "petroleum"  # by the unit, in a bucket
 ORE = "/obj/item/stack/ore/"
 SAND, CHARCOAL, SPONGE, PIG, COKE = ORE + "glass", ORE + "charcoal", ORE + "iron_sponge", ORE + "iron_pig", ORE + "coke"
 FAT = "/obj/item/weapon/reagent_containers/food/snacks/animalfat"
@@ -55,6 +56,7 @@ KILN, BLOOMERY = "/obj/structure/furnace/kiln", "/obj/structure/furnace"
 CLAMP, CARBURIZING_POT, CEMENTATION = "/obj/structure/charcoal_clamp", "/obj/structure/carburizing_pot", "/obj/structure/steel_works/cementation"
 TOOLSMITH, MILL = "/obj/structure/component_workbench/toolsmith", "/obj/structure/mill"
 FURNACE, STEAM_ENGINE, LAMP = "/obj/structure/heatsource", "/obj/structure/engine/external/steam", "/obj/structure/lamp/lamp_small"
+BAKELIZER = "/obj/structure/bakelizer"
 
 # Any of these will do.
 GROUPS = {
@@ -184,6 +186,7 @@ def _gathered():
         Way(ROPE, ((SINEW, 1),), how="twist", work=0.3),
         Way(LEATHER, how="tan", work=20.0),
         Way(WHEAT, how="farm", tools=(PLOUGH, "blade"), work=20.0),
+        Way(PETROLEUM, how="draw", tools=(BUCKET,), work=0.2),
     ]
     for ore, (mined, sifted, era, name) in ORES.items():
         ways.append(Way(ORE + ore, how="mine", tools=(PICKAXE,), era=era, recipe=ore, work=mined))
@@ -203,6 +206,8 @@ def _smelted():
         Way(GLASS, ((SAND, 1), (LOG, 0.2)), stations=(CAMPFIRE,), how="fire", work=0.2),
         Way(FACED_ANVIL, ((STEEL, 5),), stations=(IRON_ANVIL,), chapter="steelmaking", how="face", work=1.0, skill=SMITH),
         Way(FLOUR, (("grain", 1),), stations=(MILL,), chapter="resource_processing", how="mill", work=0.5),
+        Way(RUBBER, ((PETROLEUM, 10), (LOG, 1)), tools=(TOOLS["wrench"], CABLE), stations=(FURNACE, STEAM_ENGINE, BAKELIZER), chapter="combustion",
+            how="bake", recipe="rubber", work=0.5),
     ]
 
 

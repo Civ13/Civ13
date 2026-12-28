@@ -6,6 +6,7 @@ on her or at the shop by then; the job carries it to where it is worked.
 import math
 import time
 
+import engines
 import goods
 import lands
 import leatherwork
@@ -187,18 +188,26 @@ def _full(work):
     return work.room() < 2 and any(str(row.get("type", "")).startswith(SPOILS) for row in work.bag)
 
 
-def _to_rock(work):
-    """The way to the nearest rock face on the land's map, or a look round where there is no map."""
-    gone = {tuple(tile) for tile in work.memo.get("no_rock") or []}
-    region = prerequisites.fields(work.sit.observation, "memory_identity").get("region")
-    while tile := lands.nearest_rock(region, work.here, gone):
+def _region(work):
+    return prerequisites.fields(work.sit.observation, "memory_identity").get("region")
+
+
+def _to_nearest(work, tiles, gone):
+    """The way to the nearest of these tiles of the land's map, or None when there is none left. gone names her list of those that were no use."""
+    left_out = {tuple(tile) for tile in work.memo.get(gone) or []}
+    while tile := lands.nearest(tiles, work.here, left_out):
         place = (*tile, work.here[2])
         step = work.walk(place, 1) if scripts.away(work.here, place) > 2 else None
         if step is not None:
             return step
-        gone.add(tile)  # mined out, nothing safe to work, or no way to it
-        work.memo["no_rock"] = ([list(place) for place in work.memo.get("no_rock") or []] + [list(tile)])[-300:]
-    return scripts.explore(work.sit)
+        left_out.add(tile)  # it is not there any more, or there is no way to it
+        work.memo[gone] = ([list(place) for place in work.memo.get(gone) or []] + [list(tile)])[-300:]
+    return None
+
+
+def _to_rock(work):
+    """The way to the nearest rock face on the land's map, or a look round where there is no map."""
+    return _to_nearest(work, lands.rock(_region(work)), "no_rock") or scripts.explore(work.sit)
 
 
 def _at_rock(work, way, faces):
@@ -612,6 +621,89 @@ def mill(work, way, runs):
         return None
     work.attempt(way)
     return work.work(hands.do(click(row["ref"])), "grind the grain", patience=60)
+
+
+# Petroleum and rubber ------------------------------------------------------------------------------------------
+
+BATCH_OIL = 10  # units of petroleum in a sheet of rubber, and what a spring gives at a time
+SHEET = 60  # seconds a sheet takes, and a spring until it gives again
+PAIL = 120  # units a bucket holds
+RUBBER_SETTING = ("synthetic_rubber", "synthetic rubber")  # as the game keeps it, and as its menu shows it
+maker.ROUNDS["rubber"] = PAIL // BATCH_OIL  # one bucket a go
+
+
+@job("draw")
+def draw(work, way, runs):
+    """Petroleum into a bucket from the nearest spring, which fills again within a minute."""
+    if (step := _trip(work, way)) != DONE:
+        return step
+    dry = work.memo.setdefault("springs", {})
+    spring = work.sit.nearest(lambda row: fits(row.get("type"), lands.SPRING) and dry.get(_name(work.place(row)), [0])[0] < STUBBORN)
+    if not spring:
+        return _to_nearest(work, lands.springs(_region(work)), "no_spring")
+    if (step := work.walk(work.place(spring), 1)) != DONE:
+        return step
+    pail = max((row for row in work.mine if fits(row.get("type"), ways.BUCKET)), key=maker.oil)
+    name = _name(work.place(spring))
+    tries, had, until = dry.get(name) or [0, 0, 0]
+    if time.time() < until:
+        return [{"do": "wait", "ticks": 100}]
+    tries = 0 if maker.oil(pail) > had else tries + 1
+    dry[name] = [tries, maker.oil(pail), time.time() + SHEET]
+    hands = Hands(work)
+    hands.take(pail)
+    return work.work(hands.do(click(spring["ref"])), "draw petroleum", patience=20)
+
+
+def _rubber_out(work, way):
+    """The sheets that lie ready in the bakelizer come out of it once it stands still."""
+    found = work.standing(ways.BAKELIZER)
+    row = work.row_at(found[1], ways.BAKELIZER) if found else None
+    if not row or not row.get("ready") or flag(row, "lit"):
+        return None
+    if (step := work.beside(found[1])) != DONE:
+        return step
+    return work.work([{"do": "verb", "name": "Remove Plastic", "target": row["ref"]}], "take the rubber out")
+
+
+UNDERWAY["bake"] = _rubber_out
+
+
+@job("bake")
+def bake(work, way, runs):
+    """Rubber out of petroleum in the bakelizer, a sheet a minute, on the current of the steam engine. It works alone from then on."""
+    if (step := engines.wire(work, ways.BAKELIZER)) != DONE:
+        return step
+    if pail := next((row for row in work.mine + work.lying(ways.BUCKET, reach=SEEN) if maker.oil(row) >= 1), None):
+        if "dx" in pail and work.off(pail, work.here) > 1:
+            return work.pick_up(pail)
+        row, step = work.at_station(ways.BAKELIZER)
+        if not row:
+            return step
+        hands = Hands(work)
+        hands.take(pail)
+        if hands.steps and pail.get("ref") is None:  # out of the bag into the hand first
+            return work.work(hands, "take the bucket")
+        return work.work(hands.do(click(row["ref"])), "pour the petroleum into the bakelizer")
+    row, step = work.at_station(ways.BAKELIZER)
+    if not row:
+        return step
+    sheets = math.floor(maker.oil(row) / BATCH_OIL)
+    if flag(row, "lit"):
+        work.lit(row, way, way.makes, sheets + (row.get("ready") or 0), SHEET * max(1, sheets))
+        return LATER
+    if not sheets:
+        return work.walk(work.shop) if work.shop and not work.at_shop else None
+    if row.get("setting") != RUBBER_SETTING[0]:
+        return work.work([{"do": "verb", "name": "Change Setting", "target": row["ref"], "choose": RUBBER_SETTING[1]}], "set the bakelizer to rubber")
+    if (step := engines.steam(work, SHEET * (sheets + 1))) != DONE:
+        return step
+    if (step := work.beside(work.place(row))) != DONE:
+        return step
+    hands = Hands(work)
+    work.lit(row, way, way.makes, sheets, SHEET * sheets)
+    work.memo["oil"] = 0
+    return work.work(hands.empty().do(click(row["ref"])), "start the bakelizer")
 
 
 # Hides -----------------------------------------------------------------------------------------------------------

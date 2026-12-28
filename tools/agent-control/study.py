@@ -56,6 +56,7 @@ CAPSTONES = {
     "watermills": (ways.FLOUR,),
     "gunpowder": (ways.POUCH,),
     "steam_power": (ways.ORE + "coal", ways.IRON, ways.COPPER) + engines.TAKES["steam_power"],
+    "electricity": (ways.COPPER, ways.ZINC, ways.LEAD, ways.RUBBER) + engines.TAKES["electricity"],
 }
 ERAS = tuple(CAPSTONES) + ("gunpowder", "printing_currency", "steam_power", "electricity", "powered_flight", "mechanized_war", "aviation_rocketry")
 

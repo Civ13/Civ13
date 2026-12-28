@@ -76,6 +76,11 @@
 		row["refusal"] = lamp_inside ? "Its bulb is broken." : "It has no bulb."
 	return row
 
+// What it is set to make, the petroleum in it, and the sheets of rubber that lie ready.
+/obj/structure/bakelizer/agent_work_row()
+	return list("lit" = active ? 1 : 0, "fastened" = anchored ? 1 : 0, "wired" = powersource ? 1 : 0, "setting" = setting,
+		"petroleum" = round(volume), "ready" = synthetic_rubber)
+
 // A mold or smelting pot, in a hand, a bag or on the ground: whether it was fired and the metal in it.
 /obj/item/weapon/clay/mold/agent_work_row()
 	var/list/row = list("fired" = fired ? 1 : 0)

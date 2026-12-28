@@ -54,15 +54,24 @@ KIT = (goods.BY_KEY["axe"].words, goods.BY_KEY["mug"].words, goods.BY_KEY["bucke
 METALS = ("copper", "bronze", "iron", "steel")  # what a tool is made of, best last
 SMOKY = (ways.CAMPFIRE, ways.CLAMP)  # seldom used, so they leave the places round the shop to others
 STATIONS = (ways.CAMPFIRE, "kiln", "anvil", ways.BLOOMERY, ways.CLAMP, ways.CARBURIZING_POT, ways.CEMENTATION, ways.TOOLSMITH, ways.MILL,
-            ways.FURNACE, ways.STEAM_ENGINE, ways.LAMP)
-# What works only with another station at its side. A lamp goes to the east or west of its engine, where one cable under each joins them.
-PARTNERS = {ways.TOOLSMITH: ("iron anvil", "anvil"), "iron anvil": (ways.TOOLSMITH,), ways.STEAM_ENGINE: (ways.FURNACE,), ways.LAMP: (ways.STEAM_ENGINE,)}
+            ways.FURNACE, ways.STEAM_ENGINE, ways.LAMP, ways.BAKELIZER)
+# What works only with another station at its side.
+PARTNERS = {ways.TOOLSMITH: ("iron anvil", "anvil"), "iron anvil": (ways.TOOLSMITH,), ways.STEAM_ENGINE: (ways.FURNACE,)}
+# What runs on the current of the steam engine stands in its row, to the east or west, so that one straight line of cable joins them.
+WIRED = (ways.LAMP, ways.BAKELIZER)
+LINE = 5  # tiles from the engine that line goes at most
 
 
 def much(row):
     """How many there are of a listed thing. Half a log is no log to a recipe."""
     value = row.get("amount")
     return math.floor(value) if prerequisites.number(value) else 1
+
+
+def oil(row):
+    """The petroleum in a vessel or a machine."""
+    held = prerequisites.fields(row, "liquids").get(ways.PETROLEUM) if "liquids" in (row or {}) else (row or {}).get("petroleum")
+    return held if prerequisites.number(held) else 0
 
 
 def flag(row, key):
@@ -213,9 +222,11 @@ class Works:
         at = self.memo.get("shop")
         self.shop = tuple(at["at"]) if at else None
         self.at_shop = bool(self.shop) and scripts.away(self.here, self.shop) == 0
+        if not self.set_out_here():  # what she laid out for a job is hers to pick up again once she has left it
+            self.memo.pop("out", None)
         everything = len(self.sit.observation.get("nearby") or []) < 64  # nothing was left out of the list
         if self.shop and (self.at_shop or scripts.away(self.here, self.shop) < SEEN and not self.dark):
-            lying = [[row.get("type"), row.get("name"), much(row), row.get("condition")] for row in self.loose if self.reaches(self.shop, self.place(row))]
+            lying = [[row.get("type"), row.get("name"), much(row), row.get("condition"), oil(row)] for row in self.loose if self.reaches(self.shop, self.place(row))]
             if everything or lying:
                 self.memo["stock"] = lying
         standing = self.memo.setdefault("stands", {})
@@ -227,19 +238,22 @@ class Works:
         for kind, place in list(standing.items()):
             if everything and scripts.away(self.here, place) <= (1 if self.dark else SEEN) and not self.row_at(place, kind):
                 standing.pop(kind)
+        if machine := next((row for row in self.rows if fits(row.get("type"), ways.BAKELIZER)), None):
+            self.memo["oil"] = 0 if flag(machine, "lit") else oil(machine)  # what is in it while it runs is spoken for
         self._look_at_fires()
 
     def _look_at_fires(self):
-        """A fire of hers she sees is done with when what it makes lies there, and has failed when it went out without that."""
+        """A fire of hers she sees is done with when what it makes lies there or in it, and has failed when it went out without that."""
         kept = []
         for fire in self.memo.get("fires") or []:
             place = tuple(fire["at"])
             if scripts.away(self.here, place) > (1 if self.dark else SEEN):
                 kept.append(fire)
                 continue
-            if sum(much(row) for row in self.lying(fire["makes"], place)) > fire["had"]:
+            station = self.row_at(place, fire["station"]) or {}
+            if sum(much(row) for row in self.lying(fire["makes"], place)) > fire["had"] or station.get("ready") and not flag(station, "lit"):
                 continue
-            if flag(self.row_at(place, fire["station"]), "lit"):
+            if flag(station, "lit"):
                 if time.time() > fire["until"]:
                     fire["until"], fire["late"] = time.time() + 30, fire.get("late", 0) + 1
                 if fire.get("late", 0) <= OVERDUE:
@@ -367,6 +381,9 @@ class Works:
         """How many she has, on her, at the shop and set out beside her. Of things that stand, whether she knows of one."""
         if self.is_station(key):
             return 1 if self.standing(key) else 0
+        if key == ways.PETROLEUM:
+            at_shop = [row[4] for row in self.memo.get("stock") or [] if len(row) > 4] if self.shop else map(oil, self.lying(ways.BUCKET))
+            return math.floor(sum(map(oil, self.mine)) + sum(at_shop) + (self.memo.get("oil") or 0))
         poured = 0
         if key.startswith(ways.ORE):  # what lies in a melting pot already
             poured = sum(prerequisites.fields(row, "raw").get(short(key)) or 0 for row in self.vessels())
@@ -739,8 +756,20 @@ class Works:
             height = yard.get(tile)
             return height is not None and abs(height - level) <= SLOPE and tile not in taken
 
-        def ends(tile):  # the free places east and west of it
-            return [(tile[0] + side, tile[1]) for side in (1, -1) if (tile[0] + side, tile[1]) not in lane and free((tile[0] + side, tile[1]))]
+        wired = {tuple(place[:2]) for station, place in self.memo.get("stands", {}).items() if any(fits(station, used) for used in WIRED)}
+
+        def row_of(tile, but=None):  # the free places in an engine's row that a straight cable reaches, nearest first
+            found = []
+            for side in (1, -1):
+                for off in range(1, LINE + 1):
+                    spot = (tile[0] + side * off, tile[1])
+                    if spot in wired:
+                        continue
+                    if spot == but or yard.get(spot) is None or abs(yard[spot] - level) > SLOPE:
+                        break
+                    if spot not in lane and spot not in taken:
+                        found.append((off, spot))
+            return [spot for _, spot in sorted(found)]
 
         def round_it(tile):
             return [(tile[0] + sx, tile[1] + sy) for sx in (-1, 0, 1) for sy in (-1, 0, 1) if (sx or sy) and (tile[0] + sx, tile[1] + sy) not in lane]
@@ -748,9 +777,13 @@ class Works:
         def fine(tile):
             if not free(tile) or partner and scripts.away((*tile, z), partner) != 1:
                 return False
-            if kind == ways.FURNACE:  # it wants room for an engine, and for a lamp next to that
-                return any(free(engine) and [end for end in ends(engine) if end != tile] for engine in round_it(tile))
-            return not (kind == ways.LAMP and tile[1] != partner[1] or kind == ways.STEAM_ENGINE and not ends(tile))
+            if kind == ways.FURNACE:  # it wants room for an engine, and for what runs on that
+                return any(free(engine) and len(row_of(engine, tile)) >= len(WIRED) for engine in round_it(tile))
+            return kind != ways.STEAM_ENGINE or len(row_of(tile)) >= len(WIRED)
+
+        if any(fits(kind, used) for used in WIRED):
+            engine = self.standing(ways.STEAM_ENGINE)
+            return next(iter(row_of(engine[1][:2])), None) if engine else None, None
 
         sketch = self.learning and not any(fits(kind, used) for used in STATIONS)  # made only to learn from: the bench looks at what stands near it
         for aisle in () if sketch else AISLES:
