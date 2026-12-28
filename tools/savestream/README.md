@@ -26,6 +26,7 @@ address space.
 | `src/savestream_format.h` | File format, wire tokens and pipe protocol. |
 | `code/modules/persistence/stream/save_stream.dm` | DM API: `/datum/save_stream` with `open_write`/`put`/`put_text`/`finish` and `open_read`/`get`/`dir`/`iterate`/`seek`/`subtree`. |
 | `code/modules/persistence/stream/level_stream.dm` | Level format 5: the stream writer and reader behind the format-4 segment seams. |
+| `code/modules/persistence/stream/native_fields.dm` | Lets the shim read and write things' plain fields straight from the engine during a stream save; `PERSISTENCE_NO_NATIVE_FIELDS` in the config turns it off. |
 | `../../savestream.dll`, `../../savestream_helper.exe` | Windows builds shipped at the repository root (like `rust_g.dll`); `shipped.json` pins their bytes and sources. |
 | `code/_helpers/async_files.dm` | DM API for the background file reads and copies. |
 | `bench/` | Converter and benchmark modes (one Dream Daemon process per mode). |
@@ -54,6 +55,7 @@ bash tools/savestream/build.sh windows   # needs mingw-w64; savestream.dll (x86)
 python3 -m unittest tests/savestream/test_helper.py tests/savestream/test_shim.py   # offline, host compiler only (CI suite "savestream")
 python3 tests/async_files/run.py                      # Linux Dream Daemon against disks that do not answer
 python3 tests/savestream/run_native.py                # Linux Dream Daemon round trip (pinned BYOND)
+python3 tests/savestream/run_native_fields.py         # the shim's field exports against the same work in DM
 ```
 
 Binaries go to `tools/savestream/bin/` and are not committed. To use them in

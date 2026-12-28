@@ -367,6 +367,7 @@ class CharacterReturnTests(unittest.TestCase):
                    initial_var=lambda value, key: value.defaults.get(key),
                    persistence_runtime_var=lambda key: False, type='/mob/living/human',
                    persistence_reads_changes=False,
+                   persistence_counts_skips=lambda: True,  # the field by field way
                    persistence_runtime_var_cache=Assoc(), persistence_runtime_var_instance_keys=Assoc(),
                    isnull=lambda value: value is None)
         saved = adapter.project('/datum/proc/get_saved_vars()\n' + fields + '\n',

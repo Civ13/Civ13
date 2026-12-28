@@ -410,52 +410,14 @@ var/global/list/persistence_field_allowlists = list()
 			var/atom/movable/linked = src
 			if (linked.persistent_id)
 				to_save |= "persistent_id"
-	else if (persistence_reads_changes)
+	else if (!persistence_counts_skips())
 		to_save = persistence_changed_fields(src)
 	else
 		var/list/runtime_cache = persistence_runtime_var_cache[type]
 		if (!runtime_cache)
 			runtime_cache = list()
 			persistence_runtime_var_cache[type] = runtime_cache
-#ifndef CIV13_VARIABLE_OBSERVABILITY
-		var/static/list/field_tables = null
-		if (!field_tables)
-			field_tables = list()
-		var/list/table = field_tables[type]
-		if (!table)
-			table = list()
-			field_tables[type] = table
-			for (var/key in src.vars)
-				if (key == "verbs" || key == "locs" || key == "group")
-					continue
-				var/instance_key = persistence_runtime_var_instance_keys[key]
-				if (instance_key)
-					table |= key
-					table[key] = initial(src.vars[key])
-					continue
-				var/cached = null
-				if (!instance_key)
-					cached = runtime_cache[key]
-				if (isnull(cached))
-					var/is_runtime = persistence_runtime_var(key)
-					if (is_runtime)
-						cached = TRUE
-					else
-						cached = FALSE
-					if (!instance_key)
-						runtime_cache[key] = cached
-				if (cached)
-					continue
-				table |= key
-				table[key] = initial(src.vars[key])
-		to_save |= "name"
-		for (var/key in table)
-			if (src.vars[key] != table[key])
-				if (persistence_runtime_var_instance_keys[key] && persistence_runtime_var(key))
-					continue
-				to_save |= key
-		return to_save
-#endif
+		// The long way, for a save that counts the fields it skips.
 		for (var/key in src.vars)
 #ifdef CIV13_VARIABLE_OBSERVABILITY
 			// Every field is classified here, so this check uses the cache too.
@@ -496,10 +458,33 @@ var/global/list/persistence_field_allowlists = list()
 	return to_save
 
 // Set around a comparison of a cell with the shipped map (authored_baseline.dm),
-// which asks every thing on a level for its changed fields at each save: the
-// same list as above without the counts a save keeps, in a third of the time.
+// which asks every thing on a level for its changed fields at each save: those
+// questions are no part of what a save skips.
 var/global/persistence_reads_changes = FALSE
+
+// The proc that asks the stream save library for a thing's changed fields
+// (stream/native_fields.dm), or null while the loop below does the work.
+var/global/persistence_native_reader = null
+
+// TRUE while a save counts the fields it skips (variable_observability.dm).
+/proc/persistence_counts_skips()
+#ifdef CIV13_VARIABLE_OBSERVABILITY
+	return !persistence_reads_changes && persistence_active_operation && persistence_active_operation.observability_collecting
+#else
+	return FALSE
+#endif
+
+// The fields of D that differ from their compiled default and can be saved,
+// "name" first. The stream save library answers when it is there
+// (stream/native_fields.dm), eight times as fast as the loop below.
 /proc/persistence_changed_fields(datum/D)
+	if (persistence_native_reader)
+		. = call(persistence_native_reader)(D)
+		if (.)
+			for (var/key in persistence_runtime_var_instance_keys)
+				if ((key in .) && D.persistence_runtime_var(key))
+					. -= key
+			return
 	// By type: the fields it can save, each with its compiled default.
 	var/static/list/tables = null
 	if (!tables)
@@ -509,14 +494,14 @@ var/global/persistence_reads_changes = FALSE
 		table = list()
 		tables[D.type] = table
 		for (var/key in D.vars)
-			if (key == "verbs" || key == "locs" || key == "group")
+			if (key == "verbs" || key == "locs" || key == "group" || key == "name" || key == "vars")
 				continue
 			if (persistence_runtime_var_instance_keys[key] || !persistence_runtime_field(D, key))
 				table[key] = initial(D.vars[key])
 	. = list("name")
 	for (var/key in table)
 		if (D.vars[key] != table[key] && (!persistence_runtime_var_instance_keys[key] || !D.persistence_runtime_var(key)))
-			. |= key
+			. += key
 
 // Fields a running map works out again by itself (which cables a cable joins),
 // so on a level that keeps its shipped map (/datum/sparse_baseline keeps_map)
@@ -525,6 +510,14 @@ var/global/persistence_reads_changes = FALSE
 // is not.
 /datum/proc/persistence_map_rebuilt_var(key)
 	return FALSE
+
+// Every field an override above names: the export asks about no other
+// (tests/save_policy/test_runtime_var_cache.py keeps the two in step).
+var/global/list/persistence_map_rebuilt_keys = null
+/proc/persistence_map_rebuilt_fields()
+	if (!persistence_map_rebuilt_keys)
+		persistence_map_rebuilt_keys = list("powersource", "powered", "connections", "power_consumers", "powerflow", "currentflow", "on", "light_range", "light_color", "icon_state", "state", "density", "opacity", "locked", "persistent_id", "dock_x", "dock_y", "maptext")
+	return persistence_map_rebuilt_keys
 
 // get_saved_vars and the export (BuildVarDirectory) cache persistence_runtime_var
 // per type and field. Overrides whose answer reads the instance must name those fields here, and
