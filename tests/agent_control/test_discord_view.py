@@ -82,7 +82,8 @@ class PanelViewSource(unittest.TestCase):
         self.assertIn("isarea(target)", center)
         view = (ROOT / "code/modules/agent_control/agent_view.dm").read_text(encoding="utf-8")
         self.assertIn("var/see = M ? M.see_invisible : SEE_INVISIBLE_LIVING", view)
-        self.assertIn("view(radius, M || here)", view)
+        self.assertIn("view(radius + 1, M || here)", view)
+        self.assertIn("T.x < x1 || T.x > x2 || T.y < y1 || T.y > y2", view)  # no tile past the radius
 
     def test_no_hud_collects_nothing_from_the_screen(self):
         view = (ROOT / "code/modules/agent_control/agent_view.dm").read_text(encoding="utf-8")
