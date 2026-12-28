@@ -9,12 +9,16 @@ learn first; until then she drinks raw water, and only when she would die of thi
 A mug that stands beside her counts as hers: it stays there while she sees to the fire, and only filling, boiling and
 drinking take it up. Otherwise the wood for the fire and the mug would push each other out of her hands.
 
+The game answers "ok" to a boil it refuses, so tally counts them: a mug still raw after BOILS goes makes her live for a while
+as one who cannot boil, who goes to clean water and drinks raw water only when she would die of thirst otherwise.
+
 next_steps(observation) returns (steps, note) for the next stage; steps use the autopilot's own skills and the
 queue's actions, and an empty list comes with a note that says what is missing.
 """
 
 import math
 import re
+import time
 
 import needs
 import prerequisites
@@ -25,11 +29,14 @@ FIRE_WORDS = ("campfire",)
 BOIL_VERB = "Boil water with a hot stone"
 STONE = "stone block"  # the stone stack's name; a stone pickaxe or wall is not one
 EMERGENCY = 15  # below this much water, drinking unboiled water beats dying of thirst: harm only begins a little under 0, minutes later
+PARCHED = -15  # here thirst begins to harm her: she drinks whatever her mug holds. From the hands raw water is the smaller risk
 DRINK = 75  # what one drink from the hands gives
 QUENCHED = 0.9  # share of all she can hold at which she has drunk enough
 DRINKS = 5  # drinks in a row at most, five seconds each
 ARM = 2  # spits down to the water of a well that her hands still reach
 MUG_CHAPTER = "pottery_storage"  # the chapter that teaches her to make a mug
+STICKS = ("/obj/item/weapon/branch", "/obj/item/weapon/material/handle")  # what the game moves a hot stone with
+BOILS, UNBOILED = 3, 600  # goes at boiling a mug that leave it raw, and the seconds she then does without
 
 
 def _name(item):
@@ -125,16 +132,37 @@ def filled(vessel):
     return vessel is not None and _liquid(vessel, "water") > 0
 
 
+def tally(box, plan):
+    """Count the goes at boiling, until she drinks what came of them."""
+    work, doing = box.setdefault("work", {}), {step.get("do") for step in plan}
+    if "drink_mug" in doing and not in_vain(box):
+        work.pop("boils", None)
+    elif "boil_mug" in doing:
+        work["boils"] = [(work["boils"][0] if in_vain(box, 1) else 0) + 1, time.time()]
+
+
+def in_vain(box, goes=BOILS):
+    """True while so many goes at boiling have come to nothing of late."""
+    count, last = (box.get("work") or {}).get("boils") or (0, 0)
+    return count >= goes and time.time() - last < UNBOILED
+
+
 def can_boil(observation):
-    """True when she has a mug to boil water in, sees one close by, or knows how to make one."""
+    """True when she has a mug to boil water in, sees one close by, or knows how to make one, and boiling works here."""
     me = observation.get("self", {})
-    return _mug(me) is not None or _loose_mug(observation) is not None or prerequisites.knows(me, MUG_CHAPTER)
+    return not me.get("boils_in_vain") and (_mug(me) is not None or _loose_mug(observation) is not None or prerequisites.knows(me, MUG_CHAPTER))
 
 
 def dying(me):
     """True once drinking unboiled water beats dying of thirst."""
     level = me.get("water")
     return isinstance(level, (int, float)) and level < needs.scaled(me, "water", EMERGENCY)
+
+
+def parched(me):
+    """True once thirst harms her."""
+    level = me.get("water")
+    return isinstance(level, (int, float)) and level < PARCHED  # the same for a big body as for a small one
 
 
 def better_dry(observation):
@@ -162,15 +190,18 @@ def _log(me):
     return any(not prerequisites.number(row.get("amount")) or row["amount"] >= 1 for row in rows) if rows else _has(me, "log")
 
 
-def is_stick(name):
-    """True for what moves a hot stone: a plain stick or a tool's bare handle."""
-    return bool(re.search(r"\b(stick|handle)\b", str(name).lower())) and "sharpened" not in str(name).lower()
+def is_stick(thing):
+    """True for what moves a hot stone: a stick, sharp or not, or a tool's bare handle. A digging stick is neither, and the game refuses it."""
+    kind = str(thing.get("type") or "") if isinstance(thing, dict) else ""
+    if kind:
+        return any(kind == path or kind.startswith(path + "/") for path in STICKS)
+    return bool(re.fullmatch(r"(sharpened )?stick|(.+ )?handle", _name(thing).lower()))
 
 
 def stick(me):
-    """The stick or handle she carries to move a hot stone with, or None."""
-    names = [_name(me.get("left_hand")), _name(me.get("right_hand"))] + [str(n) for n in me.get("carried") or []]
-    return next((n.split(" (", 1)[0] for n in names if is_stick(n)), None)
+    """The name of the stick or handle she carries to move a hot stone with, or None."""
+    things = [me.get("left_hand"), me.get("right_hand")] + list(me.get("items") or []) + [str(n).split(" (", 1)[0] for n in me.get("carried") or []]
+    return next((_name(thing) for thing in things if is_stick(thing)), None)
 
 
 def fire(observation):
@@ -229,6 +260,22 @@ def next_need(observation):
         if not listed:
             return [], "your mug is empty and no water is listed: explore to find a river, lake or well", "source"
         return take or [{"skill": "fill_vessel", "target": listed[0].get("ref"), "item": name}], "", ""
+    steps, note, missing = _boil(observation, me, name, take)
+    if not steps and parched(me):
+        return take or [{"do": "drink_mug", "item": name}], "", ""
+    return steps, note, missing
+
+
+def boils_here(observation):
+    """True when she can go on boiling the water in her mug at once, with nothing to fetch first."""
+    vessel = mug(observation)
+    return filled(vessel) and bool(_boil(observation, observation.get("self", {}), _name(vessel), [])[0])
+
+
+def _boil(observation, me, name, take):
+    """next_need for raw water in her mug."""
+    if me.get("boils_in_vain"):
+        return [], "boiling came to nothing here again and again: look for a clean well, or another river", ""
     blaze = fire(observation)
     if blaze is None:
         return [], "boiling needs a lit campfire next to you: build one from 4 wood logs, fuel_fire it and light_fire it", "fire"

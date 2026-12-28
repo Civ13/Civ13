@@ -1797,15 +1797,16 @@ def thirst_plan(observation, explore_dir="north", ignored=(), threshold=200):
     clean = [row for row in rows if not water.is_unclean(row) and (not water.too_deep(row) or water.can_boil(observation))]
     if clean:
         return {"do": "boil_water"} if water.too_deep(clean[0]) else {"skill": "drink", "target": clean[0].get("ref")}
-    if water.boiled(water.mug(observation)):
-        return {"do": "boil_water"}  # which only drinks it
+    mug = water.mug(observation)
+    if water.boiled(mug) or water.dying(me) and water.boils_here(observation):
+        return {"do": "boil_water"}  # she only has to drink it, or to go on with what is all there
     frozen = water.ice(observation)
     if water.dying(me) and (rows or frozen):
         return {"skill": "drink", "target": min(rows, key=lambda row: (row.get("sickness", 1), _distance(row))).get("ref")} if rows \
             else {"skill": "break_ice", "target": frozen.get("ref")}
     if (rows or frozen) and water.better_dry(observation):
         return None
-    if rows or frozen or water.filled(water.mug(observation)):
+    if rows or frozen or water.filled(mug) and (water.can_boil(observation) or water.parched(me)):
         return {"do": "boil_water"}
     return {"do": "explore", "dir": explore_dir}
 
@@ -1875,8 +1876,7 @@ def cold_plan(observation, ignored=(), threshold=COLD_DANGER):
 
 
 def _is_plain_stick(name):
-    name = str(name or "").lower()
-    return name == "stick" or (name.endswith(" stick") and "sharpened" not in name and "cleared" not in name)
+    return str(name or "").lower() == "stick"  # a digging stick is a plough to the game, and takes no point
 
 
 def _is_junk(name):
@@ -4267,6 +4267,7 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
         else:
             signatures.extend(f"{self_state.get('x')},{self_state.get('y')}:{json.dumps(item, sort_keys=True)}" for item in plan)
             plan = trim_greetings(plan, speakers, greeted, time.monotonic())
+            water.tally(box, plan)
             steps, error = expand_plan(plan, self_state, target_rows(observation))
             if not scripted:  # balanced routines confirm outcomes against the next observation
                 error = error or habit_problem(plan, made_recent, step, goal)
@@ -4597,7 +4598,8 @@ def _hold_pair(self_state, first, second=None):
     left, right = _name(self_state.get("left_hand")), _name(self_state.get("right_hand"))
     active, other = (left, right) if self_state.get("active_hand") == "left" else (right, left)
     wants = [w.lower() for w in (first, second) if w]
-    fits = lambda name, want: want in str(name).lower()
+    exact = {str(name).lower() for name in (left, right, *_stowed(self_state))}  # a digging stick is not the stick she carries as well
+    fits = lambda name, want: str(name).lower() == want if want in exact else want in str(name).lower()
     wanted = lambda name: any(fits(name, w) for w in wants)
     stow = [{"do": "equip", "soft": True}, {"do": "drop", "soft": True}]
     steps = []

@@ -1233,7 +1233,13 @@ there is any, since the sea carries a wader out into deep water. Water marked
 `(unclean)` (rivers, puddles, dirty wells) gives cholera, so `{"do": "boil_water"}`
 crafts a wood mug, fills it, throws a stone onto a lit campfire, boils the mug with
 the hot stone (mug in the active hand, a stick in the other) and drinks it; the
-thirst override uses it unless the character is close to dying of thirst. A mug takes
+thirst override uses it unless the character is close to dying of thirst. The game takes
+only a stick, sharp or not, or a tool's bare handle for the hot stone. It answers "ok" to a
+boil it refuses, for instance with a digging stick, so the autopilot counts them: after
+three goes that leave the mug raw the character lives for ten minutes as one who cannot
+boil. It then goes to clean water it knows, and to raw water once it would die otherwise:
+from its hands first, which is the smaller risk, and from the mug when thirst does harm
+already and no water is known. A mug takes
 the chapter Pottery & Cookware where recipes come from books. Until it is learned the
 character stays thirsty while there is only unclean water, and drinks the least
 unclean in sight once it would die otherwise. Frozen water gives nothing until

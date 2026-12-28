@@ -3017,6 +3017,7 @@
 #include "code\modules\research_tree\learning_by_doing.dm"
 #include "code\modules\research_tree\trade_learning.dm"
 #include "code\modules\research_tree\study_progress.dm"
+#include "code\modules\research_tree\study_queue.dm"
 #include "code\modules\research_tree\study_fields.dm"
 #include "code\modules\research_tree\team_research.dm"
 #include "code\modules\research_tree\compare_notes.dm"

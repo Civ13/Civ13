@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, Section, NoticeBox } from 'tgui-core/components';
 import type { Data, ScreenProps } from '../types';
 import { Action, list, str } from './common';
-import { Bar, Checks, Factors, FieldWork, FilterChips, RecipeTags, StateBadge, matches, minutes, nodeState, pointsLine, stateRank } from './researchShared';
+import { Bar, Checks, Factors, FieldWork, FilterChips, RecipeTags, StateBadge, matches, minutes, nodeState, pointsLine, queueLabel, stateRank } from './researchShared';
 // The tech tree outlines every unknown step, not just the locked ones.
 export function lockedAncestors(nodes: Data[], id: string, missing = (node: Data) => node.status_text === 'Locked'): Set<string> {
   const byId = new Map(nodes.map(node => [String(node.id), node]));
@@ -59,10 +59,11 @@ function BookShelf({ ui, open }: { ui: ScreenProps; open: (id: string) => void }
           <Action ui={ui} action="take_book" value={Number(book.idx)}>Take</Action></span></div>
       {list(book.chapters).length ? <div className="rs-chapters">{list(book.chapters).map(chapter =>
         <button type="button" key={chapter.id} className={`rs-chapter rs-${chapter.state}`} title={chapter.state === 'known' ? 'You know this chapter' : chapter.state === 'study' ? 'You can study this chapter now' : 'You need its groundwork first'} onClick={() => open(String(chapter.id))}>
-          {str(chapter.name)}{chapter.state === 'study' && <em> - study</em>}
+          {str(chapter.name)}{queueLabel(chapter) ? <em> - {queueLabel(chapter).toLowerCase()}</em> : chapter.state === 'study' && <em> - study</em>}
         </button>)}</div> : <p className="rs-dim">No finished chapters yet.</p>}
       {list(book.unfinished).map(item => <div key={item.id} className="rs-unfinished">
         <button type="button" className="rs-link" onClick={() => open(String(item.id))}>{str(item.name)}</button> <span className="rs-dim">{pointsLine(item.ticks, item.cost)}</span><Bar value={item.percent} label={`${str(item.name)} progress`} /></div>)}
+      {Number(book.study_all?.count) > 1 && <Action ui={ui} action="study_all" value={Number(book.idx)} disabled={!!data.studying}>Study all {book.study_all.count} chapters ({Number(book.study_all.minutes) > 0 ? `about ${minutes(book.study_all.minutes)}` : 'less than a minute'})</Action>}
       {Number(book.copy_missing) > 0 && <Action ui={ui} action="copy_all" value={Number(book.idx)}>Copy {book.copy_missing === 1 ? 'the 1 chapter' : `all ${book.copy_missing} chapters`} {str(book.other_name)} lacks</Action>}
     </div>)}</div>
     {!!data.book_room && !!books.length && <p className="rs-dim">There's room for one more book. With two, chapters can be copied between them.</p>}

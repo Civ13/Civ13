@@ -309,7 +309,7 @@ class BackendContract(unittest.TestCase):
         self.assertEqual(allowed('research_bench.tmpl'), handled)
         self.assertLessEqual(buttons('Research.tsx'), handled)
         book_mode = bench.split('if (book_mode())', 1)[1].split('if (!H.civilization', 1)[0]
-        for action in ('assign', 'take_book', 'swap_books', 'study', 'copy', 'copy_all', 'write', 'queue', 'unqueue', 'clear_queue', 'stop_research'):
+        for action in ('assign', 'take_book', 'swap_books', 'study', 'study_all', 'copy', 'copy_all', 'write', 'queue', 'unqueue', 'clear_queue', 'stop_research'):
             self.assertIn('href_list["%s"]' % action, book_mode)
         self.assertLess(bench.index('in_range(src, usr)'), bench.index('if (book_mode())'))
         book = (ROOT / 'code/modules/research_tree/book_interface.dm').read_text().split('/obj/item/weapon/book/Topic', 1)[1].split('/obj/item/weapon/book/AltClick', 1)[0]

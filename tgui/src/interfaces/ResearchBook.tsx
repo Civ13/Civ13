@@ -3,7 +3,7 @@ import { NoticeBox, Section } from 'tgui-core/components';
 import type { Data, ScreenProps } from '../types';
 import { Action, list, str } from './common';
 import { Pill } from './kit';
-import { Bar, FilterChips, RecipeTags, matches, minutes, pointsLine, stateTone } from './researchShared';
+import { Bar, FilterChips, RecipeTags, matches, minutes, pointsLine, queueLabel, stateTone } from './researchShared';
 
 type ChapterFilter = 'all' | 'study' | 'locked' | 'known';
 const filters: [ChapterFilter, string][] = [['all', 'All'], ['study', 'Ready to study'], ['locked', 'Needs groundwork'], ['known', 'Known']];
@@ -33,6 +33,9 @@ export function ResearchBook(ui: ScreenProps) {
   // stamina run out, so it needs a pen, a hand free and something left to write.
   const allCount = Number(writeAll.count) || 0;
   const canWriteAll = canWrite && allCount > 1;
+  const studyAll: Data = data.study_all ?? {};
+  const studyCount = Number(studyAll.count) || 0;
+  const studyAllTime = Number(studyAll.minutes) > 0 ? `about ${minutes(studyAll.minutes)}` : 'less than a minute';
   return <div className="rs-bookwin">
     <Section title={str(data.name) || 'Book'}>
       <p className="rs-dim">{data.author ? `By ${str(data.author)}. ` : ''}{chapters.length} research chapter{chapters.length === 1 ? '' : 's'}{unfinished.length ? `, ${unfinished.length} unfinished` : ''}.</p>
@@ -44,6 +47,10 @@ export function ResearchBook(ui: ScreenProps) {
     <Section title="Chapters">
       {!chapters.length && <NoticeBox>No finished chapters yet.</NoticeBox>}
       {!!chapters.length && !shown.length && <p className="rs-dim">Nothing matches.</p>}
+      {studyCount > 1 && <p className="rs-row">
+        <span className="rs-row-main"><strong>{data.studying ? `${studyCount} chapters left to study` : `Study all ${studyCount} chapters`}</strong><small>{studyAllTime}, one after another, groundwork first. Moving away stops it and keeps what you have read.</small></span>
+        <span className="rs-row-action"><Action ui={ui} action="study_all" disabled={!!data.studying}>{data.studying ? 'Studying' : 'Study all'}</Action></span>
+      </p>}
       <div className="rs-list">{shown.map(row => {
         const isOpen = expanded === String(row.id);
         const missing = list(row.groundwork).filter(item => !item.known);
@@ -53,8 +60,8 @@ export function ResearchBook(ui: ScreenProps) {
             <strong>{str(row.name)}</strong>
             <small>{str(row.era_name)} - {str(row.discipline)}{row.state === 'locked' && missing.length ? ` - first learn ${missing.map(item => str(item.name)).join(', ')}` : ''}{row.read_problem ? ` - ${str(row.read_problem)}` : ''}{row.state === 'study' ? `${Number(row.read_percent) > 0 ? ` - ${row.read_percent}% read` : ''} - ${studyTime}${Number(row.read_percent) > 0 ? ' left' : ''}${row.tutor ? ` with ${str(row.tutor)} tutoring` : ''}` : ''}</small>
           </button>
-          <Pill tone={stateTone(row.state)}>{labels[row.state] ?? str(row.state)}</Pill>
-          <span className="rs-row-action">{row.state === 'study' && <Action ui={ui} action="study" value={row.id}>{Number(row.read_percent) > 0 ? 'Continue' : 'Study'}</Action>}{row.state === 'known' && !!data.held && <Action ui={ui} action="aloud" value={row.id} disabled={!!data.busy}>Read aloud</Action>}</span>
+          <Pill tone={Number(row.queued) > 0 ? 'progress' : stateTone(row.state)}>{queueLabel(row) || (labels[row.state] ?? str(row.state))}</Pill>
+          <span className="rs-row-action">{row.state === 'study' && <Action ui={ui} action="study" value={row.id} disabled={!!data.studying}>{Number(row.read_percent) > 0 ? 'Continue' : 'Study'}</Action>}{row.state === 'known' && !!data.held && <Action ui={ui} action="aloud" value={row.id} disabled={!!data.busy}>Read aloud</Action>}</span>
           {isOpen && <div className="rs-row-detail">
             <h3>Groundwork</h3>
             {list(row.groundwork).length ? <ul className="rs-checks">{list(row.groundwork).map(item => <li key={item.id} className={item.known ? 'rs-ok' : 'rs-missing'}><span aria-hidden="true">{item.known ? '✓' : '✗'}</span> {str(item.name)} <span className="rs-dim">{item.known ? 'known' : 'not known yet'}</span></li>)}</ul> : <p className="rs-dim">None required.</p>}

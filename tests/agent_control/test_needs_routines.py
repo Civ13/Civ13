@@ -26,6 +26,7 @@ import progress  # noqa: E402
 import prosperity  # noqa: E402
 import routines  # noqa: E402
 import scripts  # noqa: E402
+import water  # noqa: E402
 
 
 def me(**over):
@@ -1592,6 +1593,49 @@ class StarvingTests(unittest.TestCase):
         self.assertEqual(self.choose(row, nearby=[ROCK], terrain=[ice])[1].plan, [{"do": "find_flint", "target": 2}])
         armed = dict(row, right_hand={"ref": "[0xaxe]", "name": "flint hatchet"})
         self.assertEqual(self.choose(armed, nearby=[ROCK], terrain=[ice])[1].plan, [{"do": "break_ice", "target": 1}])
+
+    def test_a_boil_that_comes_to_nothing_is_not_repeated_for_ever(self):
+        # Live Gaia 2026-12-28: with a digging stick in the other hand the game refused 178 boils and answered "ok", until she died of thirst.
+        mug = {"name": "wood mug", "liquids": {"water": 38, "cholera": 2}}
+        thing = lambda name, kind: {"name": name, "type": "/obj/item/weapon/" + kind}
+        digging, stick = thing("digging stick", "plough/digging_stick"), thing("stick", "branch")
+        row = lambda tool, level=100: dict(holding(), nutrition=500, max_nutrition=600, water=level, max_water=500, left_hand=mug, right_hand=tool, items=[mug, tool])
+        hot = [dict(FIRE, lit=True), {"ref": "[0xpile]", "name": "stone blocks", "item": True, "amount": 1, "dx": 1, "dy": 0}]
+        self.assertEqual(self.choose(row(digging), hot + [TREE])[1].plan, [{"do": "break_branch", "target": 3}])
+        for tool, fits in ((stick, True), (digging, False), (thing("sharpened stick", "branch/sharpened"), True), (thing("wood handle", "material/handle"), True),
+                           ("stick", True), ("digging stick", False), ("sharpened stick", True), ("crude wooden handle", True), ("chopsticks", False)):
+            self.assertEqual(water.is_stick(tool), fits, tool)
+        # What stops the boiling may be something else: after a few goes that leave the mug raw she lives as one who cannot boil.
+        box, boil = {}, [{"do": "boil_water"}]
+        run = lambda body, **kw: self.choose(body, hot, box=box, **kw)[1]
+        for _ in range(water.BOILS):
+            self.assertEqual(run(row(stick)).plan, boil)
+            water.tally(box, autopilot.water_plan(boil, observe(row(stick), nearby=hot))[0])
+        self.assertEqual(run(row(stick)).plan, [{"do": "explore", "dir": "north"}])  # she looks for other water
+        river, well = ({"name": name, "x": 10, "y": -40, "z": None} for name in ("river", "water well"))
+        box["places"] = {"unclean water": [river]}
+        self.assertIsNone(run(row(stick)))  # raw water is for when she has to
+        there = [{"do": "travel", "x": 10, "y": -38}]
+        self.assertEqual(run(row(stick, 10)).plan, there)
+        box["places"] = {"clean water": [well]}
+        self.assertEqual(run(row(stick)).plan, there)
+        box["places"] = {}
+        self.assertEqual(run(row(stick, 10), terrain=[dict(RIVER, sickness=1)]).plan, [{"do": "drink", "target": 1}])
+        # With no water anywhere and thirst harming her she drinks what the mug holds.
+        parched = row(stick, -20)
+        self.assertEqual(run(parched).plan, boil)
+        seen = observe(dict(parched, boils_in_vain=True), nearby=hot)
+        self.assertEqual(autopilot.water_plan(boil, seen)[0], [{"do": "drink_mug", "item": "wood mug", "water": True}])
+        with mock.patch.object(water.time, "time", return_value=time.time() + water.UNBOILED + 1):
+            self.assertEqual(run(row(stick)).plan, boil)  # and later tries again
+            water.tally(box, [{"do": "drink_mug"}])
+            self.assertNotIn("boils", box["work"])
+
+    def test_the_stick_is_taken_not_what_only_sounds_like_it(self):
+        body = dict(me(), left_hand={"name": "wood mug"}, right_hand={"name": "digging stick"}, carried=["stick (pocket)"])
+        steps, error = autopilot._hold_pair(body, "wood mug", "stick")
+        self.assertEqual((error, steps), ("", [{"do": "equip", "soft": True}, {"do": "drop", "soft": True}, {"do": "take", "item": "stick"}, {"do": "swap_hand"}]))
+        self.assertFalse(autopilot._is_plain_stick("digging stick"))
 
     def test_thirst_goes_back_to_water_she_has_seen(self):
         row = dict(holding(), nutrition=500, max_nutrition=600, water=150, max_water=500, z=2)

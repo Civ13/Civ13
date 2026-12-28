@@ -23,7 +23,7 @@ PATHS = ("code/_helpers/mobs.dm", "code/game/turfs/floor_attackby.dm",
 DISABLED_SHA256 = {
  PATHS[0]: "f5119e41d3da5a2d16dcd21c13841c6c103590a9b00cc4f7677df66bb39af4b9",
  PATHS[1]: "8e4df6ef38b0bad5173141f10c15ab50df59154c011b7fc2f5b857c26dfeb11e",
- PATHS[2]: "3cf880f43b2eaf4c2d436299cd2598e63c4aff46b738eca2b4debca12a9657c3",
+ PATHS[2]: "484a1480943be214fcb02fe0d635d83a6f8cec9db327105a7643ab60f96e7dc9",
  PATHS[3]: "95c1f401ed1728e2257b0220c0b4ae9895cfcca817bfb347d07cb945d2a87b02",
 }
 CLIENT_FILES = ("code/modules/client/client_procs.dm", "code/modules/client/movement.dm",
