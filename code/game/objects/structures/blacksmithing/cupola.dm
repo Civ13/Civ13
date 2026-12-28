@@ -137,8 +137,17 @@
 /obj/structure/steel_works/cupola/produce(turf/T)
 	molten = round(charge * output_ratio)
 	visible_message(SPAN_NOTICE("The iron in \the [src] has melted: [molten] molten iron stands ready to be tapped."))
+	. = molten
 	start_holding(CUPOLA_HOLD)
-	return molten
+	run_into_foundries()
+
+/// Lets its molten iron run into casting foundries right beside it that are set to an iron casting (casting_foundry.dm).
+/obj/structure/steel_works/cupola/proc/run_into_foundries()
+	for (var/obj/structure/component_workbench/toolsmith/foundry/F in range(1, src))
+		if (molten <= 0)
+			return
+		if (storey_same_actual_floor(src, F))
+			F.draw_iron()
 
 /// Keeps the iron molten for this many deciseconds more.
 /obj/structure/steel_works/cupola/proc/start_holding(time_left)
@@ -239,7 +248,7 @@
 
 /obj/item/weapon/foundry_ladle
 	name = "foundry ladle"
-	desc = "A clay-lined iron bucket on a long bar. Fill it with molten iron at a cupola and pour it into a sand mold."
+	desc = "A clay-lined iron bucket on a long bar. Fill it with molten iron at a cupola and pour it into a sand mold or a casting foundry."
 	icon = 'icons/obj/casting.dmi'
 	icon_state = "ladle"
 	w_class = ITEM_SIZE_LARGE
@@ -356,6 +365,7 @@
 	desc = "Lengths of cast iron pipe. Click the ground beside you to lay one, or use them in your hand to lay one where you stand."
 	icon = 'icons/obj/casting.dmi'
 	icon_state = "pipe_lengths"
+	can_stack = TRUE
 	w_class = ITEM_SIZE_LARGE
 	max_amount = 20
 	force = 6
@@ -364,6 +374,9 @@
 	/// The pipe it lays, and the material of that pipe.
 	var/pipe_type = /obj/structure/fluid_pipe/plain
 	var/pipe_material = "cast iron"
+
+/obj/item/stack/pipe_lengths/stack_compatible(obj/item/stack/S)
+	return S && S.type == type && ..()
 
 /obj/item/stack/pipe_lengths/update_icon()
 	icon_state = initial(icon_state)

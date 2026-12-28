@@ -457,4 +457,15 @@ with coke only, a blast check in `start_problem()` and no solid output: `molten`
 - `/material/cast_iron` has no stack: only castings are made of it. Pipes are `/obj/item/stack/pipe_lengths`, which lays
   `pipe_type` in `pipe_material`.
 
-`python3 tests/ecology_spawning/run_linux.py . tests/sand_casting/probe.dm 300` checks both parts.
+## Casting foundry
+
+The tools are in `dedicated_workbenches.dm`; `casting_foundry.dm` adds iron castings and working by itself.
+
+- `iron_castings()` is the table: result, "metal" per pour, "count" per pour. The foundry's `tool_recipes()` is the toolsmith's
+  table plus this one, so the bench's own procs read `tool_recipes()`, never `toolsmith_recipes()`.
+- `draw_iron()` takes molten iron from a cupola right beside it, only while an iron casting is selected.
+- `start_line()` checks what the player knows once; the saved `by_itself` then stands for that until the choice changes.
+  Each piece is one `addtimer` step, and `line_problem()` says why it waits.
+- `pay_for_cast()` and `make_cast()` serve both the worker and the line.
+
+`python3 tests/ecology_spawning/run_linux.py . tests/sand_casting/probe.dm 300` checks all three parts.

@@ -58,6 +58,7 @@ Arms can load and unload:
 - the **powered saw mill**, which holds up to 20 logs and cuts one log a second into planks while powered;
 - the **tanning drum** (see [Tanning drum](#tanning-drum)), which takes hides and bark and leaves leather;
 - the **powered stamp mill** (see [Stone crushing](#stone-crushing));
+- the **casting foundry**, which takes soft wood and pots or jugs of molten metal and gives back the finished pieces and the empty vessels. Set it to **Cast by itself** and turn it with an engine or a wheel. For cast iron gear sets, wheels and pipes, put a [cupola](Guide_to_Metallurgy.md#cupola-and-cast-iron) right beside it and feed the cupola with pig iron and coke;
 - **train wagons and shopping carts**, with the same limits as a person filling them by hand;
 - **barrels**, to and from oil wells, refineries, engines and barrel stations.
 
