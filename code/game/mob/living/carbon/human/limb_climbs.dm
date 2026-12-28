@@ -112,12 +112,12 @@ var/global/list/limb_climb_cache = null
 				front["l_lift"] = 2
 			behind = front.Copy()
 		if ("on a rope")
-			// Both hands on it over the head, one above the other, and the legs left to hang and swing a little.
-			side = dance_pose(ra = 172, re = 4, la = 164, le = 12, rl = 16, rk = -30, ll = -6, lk = -14, lean = -2, head = -4)
-			front = dance_pose(ra = 164, re = 44, la = 158, le = 54)
+			// Both hands on it over the head, one above the other, the elbows out beside it, and the legs left to hang and swing a little.
+			side = dance_pose(ra = 160, re = 4, la = 152, le = 12, rl = 16, rk = -30, ll = -6, lk = -14, lean = -2, head = -4)
+			front = dance_pose(ra = 170, re = 55, la = 170, le = 62)
 			for (var/list/P in list(side, front))
-				P["r_ashort"] = -3 // at full stretch
-				P["l_ashort"] = -2
+				P["r_ashort"] = -5 // at full stretch
+				P["l_ashort"] = -4
 			front["r_lift"] = 2
 			front["r_leg"] = 3
 			front["r_knee"] = -4
@@ -135,7 +135,11 @@ var/global/list/limb_climb_cache = null
 		P["steady"] = 2
 		P["x"] = 0 // not null: strike() would take the change to 0 for a move of the whole body, and stop its fade
 		P["y"] = 0
-	. = limb_faced_round(side, front, behind, way, FALSE)
+	if (which == "rungs") // a hand on each side of the ladder
+		limb_hands_apart(front, side, 7, 7)
+		limb_hands_apart(behind, side, 7, 7)
+	// Arms straight up on a rope are in the picture as they are written.
+	. = which == "on a rope" ? limb_faced(side, front, behind, way, FALSE) : limb_faced_round(side, front, behind, way, FALSE)
 	if (!right && which != "over the edge" && which != "off the wall")
 		. = way & (EAST | WEST) ? limb_climb_other_side(.) : limb_pose_mirrored(.)
 	limb_climb_cache[key] = .
