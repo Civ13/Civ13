@@ -1,0 +1,179 @@
+// The stream save library's field exports against the same work done in DM.
+// Run by tests/savestream/run_native_fields.py; writes PASS or FAIL lines.
+#define LIBRARY (world.system_type == MS_WINDOWS ? "savestream.dll" : "./libsavestream.so")
+#define HELPER (world.system_type == MS_WINDOWS ? "savestream_helper.exe" : "savestream_helper")
+
+/obj/thing
+	name = "thing"
+	var/count = 1
+	var/label = "x"
+	var/list/bag
+	var/kind
+	var/big = 5
+	var/empty
+	var/zero
+	var/asked = 0
+	var/hidden = 0
+	var/needless = 3
+/obj/thing/sub
+/mob/m
+/turf/t
+/area/a
+/datum/d
+
+// Text and numbers that DM keeps in a form of its own.
+/obj/odd
+	name = "\improper odd thing"
+	var/macros
+	var/long
+	var/list/itself
+	var/nan
+	var/below
+	var/tiny
+
+var/global/failures = 0
+
+/proc/check(what, ok)
+	if(ok) return
+	failures++
+	text2file("FAIL [what]", "result.txt")
+
+/proc/native(fn)
+	return load_ext(LIBRARY, "byond:savestream_[fn]")
+
+/proc/classic(fn, ...)
+	return call_ext(LIBRARY, "savestream_[fn]")(arglist(args.Copy(2)))
+
+/proc/token(value)
+	if(isnull(value)) return "N"
+	if(isnum(value)) return "F[num2text(value, 9)];"
+	if(istext(value)) return "S[length(value)]:[value]"
+	var/text = "[value]"
+	return "P[length(text)]:[text]"
+
+/world/New()
+	fdel("result.txt")
+	try
+		run_checks()
+	catch(var/exception/error)
+		check("runtime error [error] at [error.file]:[error.line]", FALSE)
+	text2file(failures ? "FAILED" : "PASS", "result.txt")
+	shutdown()
+
+/proc/run_checks()
+	check("engine interface", call_ext(native("native"))() == 1)
+	call_ext(native("tables_reset"))()
+	var/id = classic("open", "write", "native_test.stream", HELPER)
+	var/session = text2num(id)
+	check("session [id]", session)
+	var/obj/thing/sub/T = new
+	T.count = 2.5
+	T.label = "caf\u00e9\nline"
+	T.bag = list("k" = 1, "z", 3)
+	T.kind = /mob/m
+	T.big = 1#INF
+	T.zero = 0
+	T.empty = ""
+	T.hidden = 1
+	T.asked = 4
+	var/list/names = list()
+	var/list/defaults = list()
+	var/list/flags = list()
+	for(var/key in T.vars)
+		if(key in list("vars", "type", "parent_type", "loc", "locs", "contents", "verbs", "group", "x", "y", "z", "vis_locs", "pixloc")) continue
+		names += key
+		defaults += list(initial(T.vars[key]))
+		flags += key == "hidden" ? 1 : key == "asked" ? 2 : key == "needless" ? 4 : key == "kind" ? 16 : 0
+	var/table = call_ext(native("table"))(names, defaults, flags)
+	check("table", table == 1)
+	var/list/asked = call_ext(native("changed"))(T, table)
+	check("a field without flags is asked about: [json_encode(asked)]", asked ~= list(null, "kind"))
+	check("flags", call_ext(native("flags"))(table, list("kind"), list(0)) == 1)
+	var/list/changed = call_ext(native("changed"))(T, table)
+	var/list/expected = list("name")
+	for(var/key in names)
+		if(key != "name" && key != "hidden" && T.vars[key] != initial(T.vars[key])) expected += key
+	check("changed [json_encode(changed)] is [json_encode(expected)]", changed ~= expected)
+	var/list/left = call_ext(native("put_fields"))(session, T, table, "/entries/0/1", changed + "needless" + "hidden" + "unheard")
+	var/list/plain = list()
+	for(var/key in changed)
+		var/value = T.vars[key]
+		if(isnull(value) || isnum(value) || istext(value) || ispath(value)) plain += key
+	plain -= "asked"
+	check("left [json_encode(left)]", left ~= (changed - plain + "unheard"))
+	var/list/values = list("mob" = /mob/m, "turf" = /turf/t, "area" = /area/a, "datum" = /datum/d, "atom" = /atom, "movable" = /atom/movable, "none" = null, "zero" = 0, "small" = -1.5e-20, "large" = 16777216, "third" = 1/3, "text" = "abc")
+	for(var/key in values)
+		check("value [key]", call_ext(native("put_value"))(session, "/v/[key]", values[key]) == 1)
+	check("envelope", call_ext(native("put_value"))(session, "/v/envelope", list("kind" = "entry", "ref" = 5)) == 1)
+	check("nested", call_ext(native("put_value"))(session, "/v/nested", list("q" = list(1, 2, null), 7)) == 1)
+	check("a thing is refused", call_ext(native("put_value"))(session, "/v/thing", T) == 0)
+	check("a list of things is refused", call_ext(native("put_value"))(session, "/v/things", list(1, T)) == 0)
+	check("scalars", call_ext(native("put_scalars"))(session, "/lists/1", list("a", "b" = 2, 7, null, "a")) == 1)
+	check("empty scalars", call_ext(native("put_scalars"))(session, "/lists/2", list()) == 1)
+	check("nested scalars are refused", call_ext(native("put_scalars"))(session, "/lists/3", list("a", list())) == 0)
+	check("a wrong session is refused", call_ext(native("put_value"))(7, "/v/x", 1) == 0)
+	check("a wrong table is refused", isnull(call_ext(native("changed"))(T, 99)))
+	var/held = refcount(T.bag)
+	for(var/i in 1 to 20000)
+		var/list/again = call_ext(native("changed"))(T, table)
+		call_ext(native("put_fields"))(session, T, table, "/entries/1/[i]", again)
+		call_ext(native("put_scalars"))(session, "/lists/[i + 512]", T.bag)
+		if(!(i % 512)) check("write", classic("write", id) == "OK")
+	check("references are given back ([held] to [refcount(T.bag)])", refcount(T.bag) == held)
+	check("write", classic("write", id) == "OK")
+	check("empty write", classic("write", id) == "OK")
+	for(var/key in plain)
+		check("field [key] [classic("get", id, "/entries/0/1/[key]")]", classic("get", id, "/entries/0/1/[key]") == (key == "big" ? "Finf;" : token(T.vars[key])))
+	check("type", classic("get", id, "/entries/0/1/type") == token(T.type))
+	for(var/key in changed - plain + list("hidden", "needless"))
+		check("field [key] is left out", classic("get", id, "/entries/0/1/[key]") == "?")
+	for(var/key in values)
+		check("read [key] [classic("get", id, "/v/[key]")]", classic("get", id, "/v/[key]") == token(values[key]))
+	check("read envelope", classic("get", id, "/v/envelope") == "L2;S4:kind=S5:entryS3:ref=F5;")
+	check("read nested", classic("get", id, "/v/nested") == "L2;S1:q=L3;F1;.F2;.N.F7;.")
+	check("refused values are absent", classic("get", id, "/v/things") == "?" && classic("get", id, "/lists/3") == "?")
+	check("read scalars", classic("get", id, "/lists/1") == "L4;S4:kind=S7:scalarsS6:length=F5;S4:keys=L5;S1:a.S1:b.F7;.N.S1:a.S6:values=L5;N.F2;.N.N.N.")
+	var/obj/odd/O = new
+	O.name = "\proper Odd \the [T] of \red red"
+	O.macros = "\a [T] and \an egg, \icon[T], \ref[T] \s"
+	O.long = ""
+	for(var/i in 1 to 9000) O.long += "0123456789abcdef"
+	O.nan = sqrt(2) * (1#INF - 1#INF)
+	O.below = -0.1
+	O.tiny = 1e-38
+	names = list("name", "macros", "long", "itself", "nan", "below", "tiny")
+	defaults = list()
+	flags = list()
+	for(var/key in names)
+		defaults += list(initial(O.vars[key]))
+		flags += 0
+	table = call_ext(native("table"))(names, defaults, flags)
+	changed = call_ext(native("changed"))(O, table)
+	left = call_ext(native("put_fields"))(session, O, table, "/entries/0/2", changed)
+	check("write", classic("write", id) == "OK")
+	for(var/key in names - "itself")
+		var/value = O.vars[key]
+		classic("write", id, "W[length("/entries/1/2/[key]")]:/entries/1/2/[key]" + (key == "nan" ? "Fnan;" : istext(value) ? "S[num2text(length(value), 12)]:" + value : token(value)))
+		var/a = classic("get", id, "/entries/0/2/[key]")
+		var/b = classic("get", id, "/entries/1/2/[key]")
+		check("odd [key] ([length(value)]) is [length(a)] [json_encode(copytext(a, 1, 200))], in DM [length(b)] [json_encode(copytext(b, 1, 200))] left [json_encode(left)]", a == b)
+	O.itself = list(1)
+	O.itself += list(O.itself)
+	check("a list inside itself is refused", call_ext(native("put_value"))(session, "/v/itself", O.itself) == 0)
+	O.itself = null
+	var/list/summary = json_decode(classic("finish", id, "1"))
+	check("published", summary["published"])
+	classic("close", id)
+	// Records of a save that was given up must not reach the next one.
+	id = classic("open", "write", "native_test2.stream", HELPER)
+	session = text2num(id)
+	call_ext(native("put_value"))(session, "/v/stale", 1)
+	classic("close", id)
+	var/again = classic("open", "write", "native_test3.stream", HELPER)
+	check("the session number is used again", again == id)
+	classic("write", again)
+	check("no record of the last session is left", classic("get", again, "/v/stale") == "?")
+	check("a last record", call_ext(native("put_value"))(session, "/v/last", 1) == 1)
+	summary = json_decode(classic("finish", again, "1"))
+	check("a record nothing sent is in the finished file", summary["nodes"] == 1)
+	classic("close", again)

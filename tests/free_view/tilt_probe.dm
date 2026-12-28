@@ -331,6 +331,42 @@ var/tilt_runtime_error = FALSE
 			var/list/west = pieces[5][10]
 			tilt_check(east[1] == last - 16 && west[1] == first - 17, "and those meet it ([kind]: [west[1]] to [east[1]], its top [first - 17] to [last - 16])")
 		qdel(flat_top)
+	// A bedsheet lies flat: by itself, spread over a bed and, higher, over whoever sleeps there.
+	var/obj/item/weapon/bedsheet/blue/sheet = new(here)
+	var/list/spread = S.solid_pieces(sheet, tilt_solid(sheet), SOUTH | WEST)
+	tilt_check(!sheet.view_stands() && spread.len == 1 && length(spread[1][10]) == 6 && spread[1][3] == 1, "a sheet on the ground lies flat ([spread.len] pieces)")
+	var/sheet_was = S.sheet_key(sheet)
+	var/obj/structure/bed/padded/bedstead = new(here)
+	tilt_check(bedstead.padding_material && S.sheet_key(sheet) != sheet_was, "a bed under it is noticed, and a made one has its mattress")
+	sheet_was = S.sheet_key(sheet)
+	spread = S.solid_pieces(sheet, tilt_solid(sheet), SOUTH | WEST)
+	var/bed_top = S.solid_pieces(bedstead, TILT_SHAPE_TABLE, 0)[1][3]
+	tilt_check(spread.len == 3 && length(spread[1][10]) == 6 && spread[1][3] == bed_top + 1 && spread[1][5] < TILT_CREATURES, "on a bed it is spread over the mattress, with two sides hanging ([spread.len] pieces, [spread[1][3]] up)")
+	var/mob/living/human/tilt_probe/sleeper = new(here)
+	sleeper.lying = TRUE
+	spread = S.solid_pieces(sheet, tilt_solid(sheet), SOUTH | WEST)
+	tilt_check(S.sheet_key(sheet) != sheet_was && spread[1][3] > bed_top + 1 && spread[1][5] > TILT_CREATURES, "and over whoever lies there")
+	var/icon/linen = icon(spread[1][1]:icon)
+	tilt_check(linen.GetPixel(8, 2) && linen.GetPixel(8, 29) && !linen.GetPixel(24, 16), "up to their chin")
+	S.owner = new /datum/tilt_probe_owner
+	var/turf/sheet_centre = S.centre
+	var/sheet_order = S.raised_for
+	S.centre = here
+	S.raised_for = S.order_key()
+	S.solids[sheet] = list(sheet.appearance, "over a sleeper", spread, sheet.density)
+	for (var/list/sheet_piece as anything in spread)
+		S.owner.images += sheet_piece[1]
+	sleeper.lying = FALSE
+	S.sheets_show(list(sheet))
+	var/list/sheet_now = S.solids[sheet][3]
+	tilt_check(sheet_now[1][3] == bed_top + 1 && S.owner.images.len == sheet_now.len && !(spread[1][1] in S.owner.images), "and it comes off their head as soon as they sit up")
+	S.solids -= sheet
+	S.owner = null
+	S.centre = sheet_centre
+	S.raised_for = sheet_order
+	qdel(sleeper)
+	qdel(bedstead)
+	qdel(sheet)
 	// Two by two, it has a leg at each corner only, from behind and from the sides too. Its front is its own picture.
 	var/list/four = list()
 	for (var/turf/place in block(here, locate(here.x + 1, here.y + 1, here.z)))
