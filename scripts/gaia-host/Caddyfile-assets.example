@@ -1,0 +1,38 @@
+# Example Caddy snippet for Civ13 content-hashed asset streaming webroot.
+# Point `root` at the directory passed to:
+#   py -3 scripts/gaia-host/asset_packs.py --repo . --out-dir /srv/civ13-assets --base-url <url>
+#
+# BYOND 516 TLS note:
+# Dream Seeker fetches `client.preload_rsc` `.zip` URLs outside the embedded browser.
+# Ensure TLS 1.2 remains enabled (`protocols tls1.2 tls1.3`), or test real Dream Seeker
+# downloads before switching live servers from local delivery to `https://`.
+
+cdn.example.invalid {
+	handle_path /civ13/* {
+		root * /srv/civ13-assets
+
+		# Match only existing files on disk so 404 misses never receive a 1-year immutable Cache-Control.
+		@immutable {
+			path /packs/* /ui/*
+			file
+		}
+		header @immutable Cache-Control "public, max-age=31536000, immutable"
+
+		@pack_or_ui path /packs/* /ui/*
+		header @pack_or_ui X-Content-Type-Options "nosniff"
+
+		@ui path /ui/*
+		header @ui Access-Control-Allow-Origin "*"
+
+		@manifest path /manifest.json
+		header @manifest Cache-Control "no-cache"
+		header @manifest Access-Control-Allow-Origin "*"
+		header @manifest X-Content-Type-Options "nosniff"
+
+		file_server
+	}
+
+	handle_errors {
+		header Cache-Control "no-store"
+	}
+}
