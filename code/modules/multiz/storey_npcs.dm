@@ -152,13 +152,14 @@
 	npc_loft_board(F, S)
 	return TRUE
 
-/// Puts this NPC on storey floor L, gliding onto its tile, or climbing there by stairs via.
-/mob/living/simple_animal/proc/npc_loft_board(obj/structure/loft/L, obj/structure/loft_stairs/via = null)
+/// Puts this NPC on storey floor L, gliding onto its tile, climbing there by stairs via, or drawn as climb goes on.
+/mob/living/simple_animal/proc/npc_loft_board(obj/structure/loft/L, obj/structure/loft_stairs/via = null, datum/storey_climb/climb = null)
 	if (!L)
 		return FALSE
 	var/obj/structure/loft/was_on = loft_floor
 	storey_climb_end()
-	var/datum/storey_climb/climb = via ? storey_climb_by(src, via, get_turf(L), L.storey == via.storey, move_to_delay) : null
+	if (via)
+		climb = storey_climb_by(src, via, get_turf(L), L.storey == via.storey, move_to_delay)
 	loft_floor = L
 	npc_loft_moved_at = world.time
 	if (isnull(npc_loft_old_layer))
@@ -188,13 +189,14 @@
 	creature_depth_keep_together(initial(appearance_flags) & KEEP_TOGETHER)
 	invisibility = initial(invisibility)
 
-/// Takes this NPC off its storey to dest (the foot of stairs via), or onto its own tile when dest is null.
-/mob/living/simple_animal/proc/npc_loft_leave(turf/dest, fell = FALSE, obj/structure/loft_stairs/via = null)
+/// Takes this NPC off its storey to dest (the foot of stairs via, or where climb ends), or onto its own tile when dest is null.
+/mob/living/simple_animal/proc/npc_loft_leave(turf/dest, fell = FALSE, obj/structure/loft_stairs/via = null, datum/storey_climb/climb = null)
 	if (!loft_floor)
 		return
 	var/from_storey = loft_floor.storey
 	storey_climb_end()
-	var/datum/storey_climb/climb = via ? storey_climb_by(src, via, dest, FALSE, move_to_delay) : null
+	if (via)
+		climb = storey_climb_by(src, via, dest, FALSE, move_to_delay)
 	loft_floor = null
 	npc_loft_moved_at = world.time
 	if (!climb)

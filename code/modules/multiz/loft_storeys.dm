@@ -2274,6 +2274,10 @@ var/global/list/loft_treads = null
 	// Off the storey's edge onto a hillside at its height (storey_building.dm).
 	if (storey_step_off_to_hill(here, dest, delay))
 		return TRUE
+	// Out of a broken window, and down (window_drop.dm).
+	var/turf/outside = window_way_out(direct)
+	if (outside)
+		return window_drop_step(outside)
 	if (world.time >= loft_warned_at + 20)
 		loft_warned_at = world.time
 		var/obj/structure/loft/on = loft_floor

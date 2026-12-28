@@ -383,11 +383,10 @@
 		delay *= 2
 	next_act = world.time + delay
 	move_to_delay = delay
-	var/turf/was = loc
 	var/way = get_dir(src, T)
 	var/turf/next = loft_floor ? floor_way(T) : (get_dist(src, T) <= 14 ? get_step_to(src, T, 0) : null)
 	var/step_dir = next ? get_dir(src, next) : way
-	if (step_dir && step(src, step_dir) && loc != was)
+	if (tread(step_dir))
 		stuck = 0
 		trample_plants()
 		return
@@ -395,7 +394,7 @@
 	if ((!next || loft_floor || in_the_way(next)) && force_way(step_dir))
 		return
 	for (var/turning in shuffle(list(45, -45)))
-		if (step(src, turn(way, turning)) && loc != was)
+		if (tread(turn(way, turning)))
 			return
 	if (++stuck > 12)
 		stuck = 0
@@ -421,7 +420,7 @@
 				goal_until = world.time + 20 SECONDS
 			return
 	if (prob(25))
-		step(src, pick(cardinal))
+		tread(pick(cardinal))
 	else if (prob(30))
 		dir = pick(cardinal)
 	else if (pose == WALKER_STANDING && prob(60))

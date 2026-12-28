@@ -310,7 +310,10 @@
 		C.show_tread(loft_tread)
 	if (C.from_storey != C.to_storey)
 		storey_climb_due = TRUE
-		addtimer(CALLBACK(src, PROC_REF(storey_climb_turned), C), C.turn)
+		if (C.turn)
+			addtimer(CALLBACK(src, PROC_REF(storey_climb_turned), C), C.turn)
+		else
+			storey_climb_settle()
 	if (client)
 		client.move_delay = max(client.move_delay, world.time + C.time)
 
