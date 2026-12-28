@@ -7,6 +7,7 @@ step ({"do": skill, "target": ref or 0}), so it runs through the same expansion 
 """
 
 import re
+import time
 
 import leatherwork
 import water as water_steps
@@ -156,6 +157,20 @@ def raw_flints(me):
     return sum(1 for item in rows if isinstance(item, dict) and is_raw_flint(item.get("name")))
 
 
+def _spare_hand(sit):
+    """Raw flint and something else fill both hands: the flint goes into a pocket or the bag, else the other thing is laid down by the rock."""
+    worn = prerequisites.fields(sit.me, "worn_slots")
+    bag = worn.get("back")
+    pocket = isinstance(worn.get("uniform"), dict) and not all(isinstance(worn.get(slot), dict) for slot in ("l_store", "r_store"))
+    if pocket or isinstance(bag, dict) and (bag.get("room") or 0) >= 1:
+        return [{"do": "equip", "material": "flint"}]
+    rock = _rock(sit)
+    if rock and _distance(rock) > 1:
+        return [{"do": "go", "target": rock["ref"]}]
+    active = sit.me.get(f"{sit.me.get('active_hand')}_hand")
+    return ([{"do": "swap_hand"}] if is_raw_flint(active.get("name")) else []) + [{"do": "drop"}]
+
+
 def knap(sit):
     """A sharp flake without the Stone Arms chapter: strike one raw flint with another."""
     raw = raw_flints(sit.me)
@@ -163,7 +178,7 @@ def knap(sit):
         return [{"do": "knap", "target": 0}]
     held = [sit.me.get(hand) for hand in ("left_hand", "right_hand")]
     if raw and all(isinstance(item, dict) for item in held) and any(is_raw_flint(item.get("name")) for item in held):
-        return [{"do": "equip", "material": "flint"}]  # the search needs a hand, and would drop the flint for it
+        return _spare_hand(sit)  # the search needs a hand, and would drop the flint for it
     loose = sit.nearest(lambda row: row.get("item") and is_raw_flint(row.get("name")) and _distance(row) <= 4)
     return [{"do": "pick_up", "target": loose["ref"]}] if loose else raw_flint(sit)
 
@@ -520,9 +535,8 @@ def hunt(sit):
     if carcass:
         need = flint(sit) if not _has_blade(sit) else DONE
         return need if need != DONE else [{"do": "butcher", "target": carcass["ref"]}]
-    meat = sit.nearest(lambda row: row.get("item") and kit.is_food(row.get("name")) and _distance(row) <= 4)
-    if meat:
-        return [{"do": "pick_up", "target": meat["ref"]}]
+    if step := fetch_meat(sit):
+        return step
     plant = sit.nearest(kit.skill_targets["forage"][0])
     if plant:
         return [{"do": "forage", "target": plant["ref"]}]
@@ -536,6 +550,38 @@ def hunt(sit):
     if need != DONE:
         return need
     return explore(sit)
+
+
+MEAT_RANGE, MEAT_KEEPS = 40, 1200  # tiles she goes back for meat, and seconds it is worth going back for
+
+
+def fetch_meat(sit):
+    """The step towards food that lies here, or None. Raw meat waits until there is a fire: the flint and the logs for one
+    take both hands, so she would only lay it down again. She remembers where it lies."""
+    here, memo = position(sit.me), sit.box.setdefault("work", {})
+    food = sit.nearest(lambda row: row.get("item") and sit.kit.is_food(row.get("name")) and _distance(row) <= 4)
+    if food and not is_ready(food.get("name")) and None not in here:
+        memo["meat"] = [*place(here, food), int(time.time())]
+    if food and (is_ready(food.get("name")) or _fire_known(sit)):
+        memo.pop("meat", None)
+        return [{"do": "pick_up", "target": food["ref"]}]
+    spot = memo.get("meat")
+    if not spot:
+        return [{"do": "pick_up", "target": food["ref"]}] if food else None
+    far = away(here, spot[:3])
+    if not food and far <= 1 or far > MEAT_RANGE or time.time() - spot[3] > MEAT_KEEPS:
+        memo.pop("meat")  # eaten, rotten or too far away
+        return None
+    if _fire_known(sit):
+        return towards(here, spot, 1)
+    step = campfire(sit)
+    return None if step == DONE else step
+
+
+def _fire_known(sit):
+    """A fire in view, or the campfire of hers that she remembers near by."""
+    known = ((sit.box.get("prosperity") or {}).get("things") or {}).get("campfire")
+    return bool(_fire(sit)) or bool(known) and away(position(sit.me), known) <= MEAT_RANGE
 
 
 # Animals large enough to give sinew.
