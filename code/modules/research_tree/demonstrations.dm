@@ -432,7 +432,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	for (var/obj/item/weapon/book/B in get_demonstration_carried())
 		if (istype(B, /obj/item/weapon/book/research/tree_book) || B.has_research_chapter(node_id))
 			continue
-		if (B.research_ticks(node_id) >= N.cost_ticks * DEMO_KIT_SHARE)
+		if (B.research_ticks(node_id) >= max(1, chapter_points_needed(node_id)) * DEMO_KIT_SHARE)
 			return B
 	return null
 

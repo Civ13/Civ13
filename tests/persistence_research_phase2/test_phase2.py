@@ -59,6 +59,21 @@ class PersistenceResearchPhase2Tests(unittest.TestCase):
         self.assertIn('/obj/structure/research_bench/proc/inspect_nearby_structure(', trials)
         self.assertIn('/mob/living/human/proc/note_reference_craft(', trials)
 
+    def test_drafts_are_measured_against_their_point_target(self):
+        # A chapter finishes on milestone_dp_target(); a share of the old tick
+        # cost read 161% and put late prototypes and demonstrations out of reach.
+        tasks = read('code/modules/research_tree/research_tasks.dm')
+        self.assertIn('/proc/chapter_points_needed(', tasks)
+        self.assertIn('var/needed = milestone_dp_target(node_id)', tasks)
+        self.assertNotIn('cost_ticks', read('code/modules/research_tree/book_interface.dm'))
+        book = read('code/modules/research_tree/book_research.dm')
+        self.assertNotIn('/ N.cost_ticks', book)
+        self.assertNotIn('AN.cost_ticks', book)
+        self.assertIn('max(1, chapter_points_needed(node_id)) * DEMO_KIT_SHARE', read('code/modules/research_tree/demonstrations.dm'))
+        protos = read('code/modules/research_tree/subject_prototypes.dm')
+        self.assertNotIn('N.cost_ticks * SUBJECT_PROTO_SHARE', protos)
+        self.assertEqual(protos.count('max(1, chapter_points_needed(node_id)) * SUBJECT_PROTO_SHARE'), 2)
+
     def test_inspired_charges_and_rebalanced_bills(self):
         mood = read('code/game/mob/living/carbon/human/mood_living.dm')
         bills = read('code/modules/research_tree/era_bills.dm')

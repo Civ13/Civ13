@@ -29,13 +29,19 @@ export function Bar({ value, label }: { value: unknown; label?: string }) {
   const percent = Math.max(0, Math.min(100, Number(value) || 0));
   return <div className="rs-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={label}><div style={{ width: `${percent}%` }} /></div>;
 }
+// How far a chapter is and how much it still takes, in the points the game counts.
+export function pointsLine(have: unknown, needed: unknown): string {
+  const got = Number(have) || 0, all = Number(needed) || 0;
+  const left = Math.round((all - got) * 10) / 10;
+  return `${got} of ${all} discovery points - ${left > 0 ? `${left} to go` : 'all in'}`;
+}
 // A requirement list: each line says plainly whether it is met.
 export function FieldWork({ rows }: { rows: unknown }) {
   const items = list(rows);
   if (!items.length) return null;
   return <><h3>Without waiting</h3><p className="rs-dim">Optional. Do the work anywhere, then stand at the bench and it is written into the book at once.</p>
     <ul className="rs-checks">{items.map((row, i) => <li key={i} className={row.done ? 'rs-ok' : 'rs-dim'}>
-      <span aria-hidden="true">{row.done ? '✓' : '○'}</span> {str(row.label)}: {row.percent}% of the work
+      <span aria-hidden="true">{row.done ? '✓' : '○'}</span> {str(row.label)}: {row.points ? `+${row.points} discovery point${Number(row.points) === 1 ? '' : 's'}` : `${row.percent}% of the work`}
       <span className="rs-dim"> ({row.done ? 'in the book' : `you have ${row.have} of ${row.needed}`})</span>
       {!row.done && !!list(row.examples).length && <div className="rs-dim">Any of: {list(row.examples).map(name => str(name)).join(', ')}</div>}
     </li>)}</ul></>;

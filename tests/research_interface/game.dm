@@ -169,7 +169,7 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		bench.fixture_lit = TRUE
 		data = bench.bench_ui_data(H)
 		node = interface_node(data, root)
-		interface_check(node["state"] == "progress" && findtext(node["state_label"], "% written") && data["books"][1]["unfinished"][1]["id"] == root, "the subject shows as in progress on the tree and in the book")
+		interface_check(node["state"] == "progress" && findtext(node["state_label"], " points written") && node["points_needed"] == chapter_points_needed(root) && data["books"][1]["unfinished"][1]["id"] == root, "the subject shows as in progress on the tree and in the book")
 		interface_check(data["viewer"]["tool"] == pencil.name && data["assigned"]["id"] == root, "the viewer's tool and the current subject are in the data")
 
 		// --- Finished chapter: study with one click ---
@@ -285,7 +285,8 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		// craftable recipes of its own, so the row is checked for being known.
 		interface_check(chapter && chapter["state"] == "known" && islist(chapter["recipe_names"]) && !!chapter["discipline"], "the window lists a chapter the scholar knows")
 		var/list/unfinished = interface_row(window["unfinished"], child)
-		interface_check(unfinished && unfinished["ticks"] == 10 && unfinished["cost"] == CN.cost_ticks, "the window lists unfinished research with its progress")
+		interface_check(unfinished && unfinished["ticks"] == 10 && unfinished["cost"] == chapter_points_needed(child) && unfinished["percent"] == chapter_percent(10, chapter_points_needed(child)), "the window lists unfinished research with its progress")
+		interface_check(chapter_percent(97, 100) == 97 && chapter_percent(97, 65) == 100 && chapter_percent(0, 0) == 0 && chapter_points_text(97, 100) == "97 of 100", "a draft is measured against its points and never reads past the whole chapter")
 		var/list/writable = interface_row(window["writable"], extra[1])
 		interface_check(writable && writable["write_minutes"] > 0 && writable["stamina"] > 0 && !interface_row(window["writable"], root), "the window offers known chapters the book lacks for writing")
 		H.hold(pencil)
