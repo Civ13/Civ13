@@ -294,6 +294,21 @@ for up to `discord_num_predict` tokens (default 1500, 100 to 2000; the game
 uses 450) and keeps answers of up to 8,000 characters, which the bot splits
 over several messages.
 
+### Decks for the card game
+
+The Magic card game (DiscordPHP-MTGPocket) asks this service about decks. Its server writes
+`<card game root>/player-help/N.request.json`, then `N.ready`, and the answer comes back as
+`N.response.json`, like the questions of a region. `shard_group.py` starts that server with
+`--help-spool` and names the folder in `player-help/cards.json`, beside `regions.json`; the service
+reads that file every second and serves the folder as `_cards`.
+
+A request has a `card_help` object: `messages` (the first is the system message), `schema`,
+which the answer is held to, and optionally `num_predict`. `card_help()` in
+`scripts/player_help_bridge.py` checks its sizes, and only the `_cards` folder may use it. No wiki or
+game knowledge is added. The card game picks every card and words every answer itself; the model only
+reads what the player wants, or what a question is about. `health.json` says `card_help: 1`, so a
+card game server never waits for a service that is too old for it.
+
 ### Designs for Discord
 
 The bot's `/civ design` asks this spool for a design of any kind a design sheet draws. A request with `design_plan`

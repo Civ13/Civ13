@@ -2791,6 +2791,19 @@ class PlayerHelpTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'player_help games'):
             self.load()
 
+    def test_the_card_game_beside_the_group_can_ask_about_decks(self):
+        cards = lambda group: (self.published(group), json.loads((shard_group.help_dir(group) / 'cards.json').read_text()))[1]
+        self.assertEqual({}, cards(self.load()))
+        self.beside('mtgpocket', 'MTGPOCKET', 45304, game='mtgpocket', mainland='mtgpocket',
+                    mtgpocket={'php': 'php', 'script': 'server.php', 'db': 'games.sqlite', 'token_file': 'token.txt'})
+        group = self.load()
+        spool = str(self.base / 'mtgpocket' / 'player-help')
+        self.assertEqual({'spool': spool}, cards(group))
+        self.assertNotIn('mtgpocket', self.published(group)[0], 'it has no guides or world of its own')
+        # Its server is told the same folder, as its last option.
+        other = shard_group.companions(group)[0]
+        self.assertEqual(['--help-spool', spool], shard_group.mtgpocket_service.build_command(other, other['regions'][0])[-2:])
+
     def test_relative_help_config_is_shared_beside_the_group_file(self):
         self.group['player_help']['config'] = 'private/help.json'
         group = self.load()

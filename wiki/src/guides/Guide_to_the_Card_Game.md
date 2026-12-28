@@ -81,12 +81,17 @@ all be sold at once.
 
 **Decks** is where you build:
 
-1. Start from an empty deck, change one you have, or let the game build one from
-   your best cards.
+1. Start from an empty deck, change one you have, or let the game build one for you.
+   Say what kind of deck you want, such as "a fast deck with goblins".
 2. Click your cards to put them in. A deck needs at least 40 cards.
 3. Use **Fill up with lands** to add the lands it needs. Plains, islands, swamps,
    mountains and forests are free.
 4. Save it, then choose it as the deck you play with.
+
+While you change a deck you can also ask for help with it. Ask for a change, such as
+"make it faster" or "more flying creatures", and the game shows which cards to swap
+before anything changes. Or ask a question, such as "why do I run out of cards?" It only
+uses cards you own.
 
 About 17 lands in a deck of 40 cards is a good start.
 
