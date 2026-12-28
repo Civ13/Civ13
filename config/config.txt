@@ -132,6 +132,9 @@ NO_DEAD_VOTE
 ## Uncomment this to stop people connecting to your server without a registered ckey. (i.e. guest-* are all blocked from connecting)
 GUEST_BAN
 
+## Uncomment this to stop players having a computer remembered, which signs them in to their own key when BYOND's login is down.
+#NO_DEVICE_LOGIN
+
 ## Comment to disable checking for the cid randomizer dll. (disabled if database isn't enabled or connected)
 CHECK_RANDOMIZER
 
