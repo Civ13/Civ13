@@ -1188,4 +1188,11 @@ div.computer-prompt { margin: 6px 0; } div.computer-prompt .computer-field { mar
 .dp-code-box { width: 100%; font-family: monospace; resize: vertical; }
 .dp-modal-actions { display: flex; gap: 8px; margin-top: 10px; }
 @media (max-width: 960px) { .dp-workspace { grid-template-columns: 1fr; } .dp-stack-body, .dp-graph-lists { grid-template-columns: 1fr; } }
+// Fishing (Fishing/index.tsx): the water is drawn on a canvas of its own pixels, shown larger.
+.fishing-water { cursor: pointer; touch-action: none; user-select: none; }
+.fishing-water canvas { display: block; width: 100%; image-rendering: pixelated; border: 2px solid var(--civ-line-soft); }
+.fishing-advice { text-align: center; color: var(--civ-dim); margin: 6px 0 0; }
+.fishing-said { min-height: 1.5em; margin: 2px 0 6px; text-align: center; font-size: 16px; color: var(--civ-highlight); }
+.fishing-under { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fishing-facts { text-align: right; color: var(--civ-faint); }
 

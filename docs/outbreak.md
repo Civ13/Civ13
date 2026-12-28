@@ -41,8 +41,8 @@ takes it.
   wool and won't go into a trailer until it calms down or somebody pets it.
 - **Tracks and droppings** lie where animals went, point their way and say how old they are. Hunting skill tells more.
 - **Foraging** is the [search mode](foraging.md#search-mode) of all maps. Streets and yards have rubbish (`forage_rubbish()`).
-- **Fishing** is the [fishing](../code/modules/1713/fishing_grounds.dm) of all maps. Here a fish fights on the line
-  (`fishing_line.dm`, map var `fish_fights`), and shots and engines keep fish down for two minutes (`fish_noise.dm`).
+- **Fishing** is the [fishing](../code/modules/1713/fishing_grounds.dm) of all maps. Here a fish that bites
+  while you sit and wait fights on the line (`fishing_line.dm`, map var `fish_fights`), and shots and engines keep fish down for two minutes (`fish_noise.dm`).
 - **Weeds and slugs** (`garden_pests.dm`) come up in gardens: weeds eat what the soil feeds the crop, slugs come when it
   is wet or dark and eat it. An empty hand clears both, salt kills slugs and pesticide keeps them off.
 - **Tents** stand at camps in the woods. Under one a sleeper is dry and harder to notice.

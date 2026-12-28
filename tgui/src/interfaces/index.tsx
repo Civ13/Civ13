@@ -26,6 +26,7 @@ import { StorageWindow } from './StorageWindow';
 import { SpawnMenu } from './SpawnMenu';
 import { WiremodCircuit } from './WiremodCircuit';
 import { Haircut } from './Haircut';
+import { Fishing } from './Fishing';
 import { Computer } from './Computer';
 import { PeopleRemembered } from './PeopleRemembered';
 import { BodyStatus } from './BodyStatus';
@@ -42,6 +43,7 @@ export const readers: ReadonlySet<string> = new Set(['character_notes.tmpl', 'fa
 export const interfaces: Record<string, ComponentType<ScreenProps>> = {
   'appearance_changer.tmpl': Appearance,
   'chem_disp.tmpl': Chemistry,
+  'fishing.tmpl': Fishing,
   'faction_creation.tmpl': Faction,
   'faction_symbol.tmpl': Faction,
   'research_bench.tmpl': Research,
