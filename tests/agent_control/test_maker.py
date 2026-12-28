@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_progress import AXE, boards, item, lay, logs, look, me, recipe, situation  # noqa: E402
 
+import engines  # noqa: E402
 import maker  # noqa: E402
 import ways  # noqa: E402
 import workshop  # noqa: E402
@@ -335,6 +336,24 @@ class FarmTests(unittest.TestCase):
         way = next(way for way in WAYS.by_key[ways.CLOTH] if way.how == "weave" and way.takes[0][0] == ways.COTTON)
         plan = workshop.weave(works([loom], right=item("cotton", "/obj/item/stack/material/cotton", 3)), way, 3)
         self.assertEqual((plan[0]["why"], steps(plan)), ("weave cloth", ["click [0xloom]"]))
+
+
+class RecipeBookTests(unittest.TestCase):
+    """What she reads out of the game's own recipe catalog (ways.py), and what her machines take by it (engines.py)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.book = ways.load()
+
+    def test_what_a_lasting_land_wants_cast_is_not_built_from_bars(self):
+        self.assertNotIn("/obj/structure/bell", self.book.by_key)
+        self.assertEqual({way.takes[0][0] for way in self.book.by_key["/obj/structure/cannon"]}, {ways.STEEL})
+
+    def test_a_steam_engine_takes_what_its_recipe_says(self):
+        recipe_ = self.book.by_key[ways.STEAM_ENGINE][0]
+        needs = engines.SHOWS["steam_power"][0](works(ways_=self.book))
+        self.assertEqual([need for need in needs if need in recipe_.takes], list(recipe_.takes))
+        self.assertIn(ways.FRAME, dict(recipe_.takes))
 
 
 if __name__ == "__main__":

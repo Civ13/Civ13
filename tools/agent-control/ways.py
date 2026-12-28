@@ -60,6 +60,7 @@ CLAMP, CARBURIZING_POT, CEMENTATION = "/obj/structure/charcoal_clamp", "/obj/str
 TOOLSMITH, MILL, LOOM = "/obj/structure/component_workbench/toolsmith", "/obj/structure/mill", "/obj/structure/loom"
 FURNACE, STEAM_ENGINE, LAMP = "/obj/structure/heatsource", "/obj/structure/engine/external/steam", "/obj/structure/lamp/lamp_small"
 BAKELIZER = "/obj/structure/bakelizer"
+FRAME = "/obj/item/machine_frame"  # what heavy machines are built on
 
 # Any of these will do.
 GROUPS = {
@@ -91,6 +92,7 @@ KITS = {LAMP: "electricity"}
 # colors only when it is used in the hand, so it can be worn as it comes.
 CLOTHING, STORAGE = "/obj/item/clothing/", "/obj/item/weapon/storage/"  # each kind of these is a thing of its own
 AWKWARD = re.compile(r"custom|signpost|gravestone|market stall|tin can|passport|locked|faction|^joinery|motorcycle|boat frame|seal", re.I)
+ROUNDS_ONLY = "Outside Persistence only"  # how the catalog marks what a lasting land refuses to build from bars (sand_casting.dm)
 # Recipes that want a second material held in the other hand, by a part of their title and in the game's order (produce_recipe()
 # in stack.dm). The catalog does not tell about these.
 HELD = (("bell stand", COPPER, 3), ("chimalli", LEATHER, 2), ("aztec harness", LEATHER, 0.2), ("primitive wood armor", ROPE, 3),
@@ -268,7 +270,9 @@ def _crafted(recipe, needs):
     """A hand recipe, with the tools and further materials the game wants within reach."""
     key = techtree._key(recipe["outputs"][0]["id"])
     need = needs.get(path(key), {})
-    if AWKWARD.search(recipe["name"].replace("custom", "") if key.startswith(CLOTHING) else recipe["name"]) or need.get("water") or need.get("metal_parts") or need.get("hold_inputs"):
+    if AWKWARD.search(recipe["name"].replace("custom", "") if key.startswith(CLOTHING) else recipe["name"]) or ROUNDS_ONLY in recipe.get("conditions", ""):
+        return None
+    if need.get("water") or need.get("metal_parts") or need.get("hold_inputs"):
         return None
     takes, lacing = _inputs(recipe), need.get("lacing") or 0
     held = next(((stuff, each) for title, stuff, each in HELD if title in recipe["name"].lower()), None)
