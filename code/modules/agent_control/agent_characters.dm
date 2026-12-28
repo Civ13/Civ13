@@ -60,6 +60,9 @@
 	var/sound_serial = 0
 	var/list/seen // ref -> signature of the last observe's nearby rows, for change lists
 	var/seen_rev = 0
+	var/turf/room_judged_at // where room_judged() last looked round
+	var/room_judged_until = 0
+	var/list/room_row
 
 /// Records a text message the character saw, keeping only the most recent ones.
 /datum/agent_character/proc/capture(message)
@@ -187,6 +190,28 @@
 /datum/agent_character/proc/lasting()
 	var/mob/living/human/own = body
 	return owner_agent && istype(own) && own.persistence_owner_ckey && own.persistence_owner_ckey == agent_account_for(owner_agent) ? TRUE : FALSE
+
+// What Judge This Room tells a player about the room they stand in: which comforts it has and which it lacks.
+/// Returns the judgement of the room the body stands in, or null outside one. It looks again after 5 seconds or a step.
+/datum/agent_character/proc/room_judged()
+	var/turf/here = get_turf(body)
+	if (here == room_judged_at && world.time < room_judged_until)
+		return room_row
+	room_judged_at = here
+	room_judged_until = world.time + 5 SECONDS
+	room_row = null
+	var/list/judged = home_comfort_judge(here, body)
+	if (judged["tiles"])
+		var/list/found = judged["have"]
+		var/list/have = list()
+		var/list/missing = list()
+		for (var/comfort in home_comfort_categories)
+			if (found[comfort])
+				have += comfort
+			else
+				missing += comfort
+		room_row = list("tier" = home_tier_name(judged["tier"]), "points" = judged["points"], "tiles" = judged["tiles"], "have" = have, "missing" = missing)
+	return room_row
 
 /// Whether this record is still the body's current controller.
 /datum/agent_character/proc/still_registered()
@@ -333,6 +358,9 @@
 	if (!C || !C.can_drive(A))
 		agent_fail("forbidden", "that character is not under this agent's control")
 	C.last_driven = world.time
+	if (C.lasting())
+		var/mob/living/human/own = C.body
+		own.note_played_now() // it lives here as a player does, so what it knows counts for the land's era (era_loss.dm)
 	return C
 
 /datum/agent_character/proc/issue_queue_guard(datum/agent_identity/A)
@@ -602,6 +630,13 @@
 		for (var/obj/item/I in H.get_equipped_items())
 			worn += I.name
 		out["worn"] = worn
+		var/list/slots = list() // what sits in which slot
+		for (var/slot_name in agent_equip_slot_names())
+			var/obj/item/I = H.get_equipped_item(region_travel_slots[slot_name])
+			if (I)
+				var/list/detail = agent_item_detail(I)
+				slots[slot_name] = detail[1]
+		out["worn_slots"] = slots
 		// The rest of a player's needs bars, for need-driven routines (tools/agent-control/needs.py).
 		out["max_nutrition"] = H.max_nutrition
 		out["max_water"] = H.max_water
@@ -609,6 +644,10 @@
 		out["bowels"] = H.bowels
 		out["stamina"] = H.stats["stamina"][1]
 		out["max_stamina"] = H.stats["stamina"][2]
+		// Where the mood settles when left alone, and what moves that: a click on the mood icon tells a player.
+		out["mood_rest"] = round(H.mood_resting_level())
+		if (islist(H.mood_rest_parts) && H.mood_rest_parts.len)
+			out["mood_rest_parts"] = H.mood_rest_parts.Copy()
 		agent_character_prerequisites(H, out)
 		out["resting"] = H.resting ? TRUE : FALSE
 		out["asleep"] = H.inducedSSD ? TRUE : FALSE // deep sleep: only Wake Up (do "wake") ends it
@@ -692,7 +731,10 @@
 	var/list/learning = list("book_mode" = map.book_research_enabled() ? TRUE : FALSE, "exempt" = H.recipe_knowledge_exempt() ? TRUE : FALSE, "known" = known.Copy(), "known_total" = known.len, "basic_tools_known" = ("basic_tools" in known) ? TRUE : FALSE, "basic_tools_studied" = H.study_percent("basic_tools"))
 	out["research"] = learning
 	if (learning["book_mode"])
-		learning["open"] = agent_open_subjects(H)
+		var/list/open = agent_open_subjects(H)
+		learning["open"] = open
+		learning["advances"] = agent_advancing_subjects(open)
+		learning["era"] = map.ordinal_age
 		var/list/scholarship = list()
 		for (var/discipline in scholar_disciplines)
 			scholarship[discipline] = round(H.scholar_level(discipline))
@@ -947,6 +989,9 @@
 			here_row["deep_sides"] = deep_sides
 		if (radius >= 4 && C.lasting())
 			here_row["ground"] = agent_ground_heights(here) // for choosing where to build
+			var/list/room = C.room_judged()
+			if (room)
+				here_row["home"] = room
 		if (ishuman(M))
 			var/mob/living/human/HM = M
 			if (istype(HM.loft_floor, /obj/structure/loft/built/roof_top))
@@ -1020,13 +1065,13 @@
 
 // Ticks until the character may take this action: the agent pacing plus the
 // mob's own click cooldown (next_move/next_click) and a speech spacing.
-/// Returns how many ticks the character must still wait before it can perform action.
-/datum/agent_character/proc/wait_for(action)
+/// Returns how many ticks the character must still wait before it can perform action. break_off steps away from timed work.
+/datum/agent_character/proc/wait_for(action, break_off = FALSE)
 	var/ready = world.time
 	if (action in list("move", "walk_to", "click", "use", "craft", "equip", "take", "drop", "board", "disembark", "drag", "verb", "throw", "topic", "drive", "screen"))
 		ready = max(ready, next_action)
 		// Timed work (do_after) in progress: acting now would cancel it.
-		if (!body.may_do_after)
+		if (!body.may_do_after && !(break_off && action == "move"))
 			ready = max(ready, world.time + 2)
 	if (action in list("click", "use", "craft", "verb", "throw", "topic", "screen"))
 		ready = max(ready, body.next_move, body.next_click + 1)
@@ -1038,7 +1083,7 @@
 /datum/agent_control/proc/act_character_act(datum/agent_identity/A, list/req)
 	var/datum/agent_character/C = character_arg(A, req)
 	var/action = lowertext("[req["do"]]")
-	var/wait = (action in agent_character_actions()) ? C.wait_for(action) : 0
+	var/wait = (action in agent_character_actions()) ? C.wait_for(action, req["break_off"] == TRUE || req["break_off"] == 1) : 0
 	if (wait)
 		agent_fail("cooldown", "wait [wait] ticks")
 	if (action != "say") // speech changes nothing an observation guards, and the voice thread speaks between turns
@@ -1223,7 +1268,7 @@
 				return list("done" = action, "self" = character_state(C))
 			H.equip_active_item()
 			C.next_action = world.time + 2
-			if (I.loc == M && (I == M.l_hand || I == M.r_hand))
+			if (I.loc == M && (I == M.l_hand || I == M.r_hand) && !agent_stow_in_bag(H, I))
 				agent_fail("no_slot", "there is nowhere free to put [I]")
 			detail = "[I]"
 		if ("examine")
@@ -1890,7 +1935,7 @@
 #undef AGENT_SCREEN_VALUE
 #undef AGENT_WATCH_WINDOW
 
-/// Returns a list describing item I for agents: name, stack amount and open container contents.
+/// Returns a list describing item I for agents: name, stack amount, condition and open container contents.
 /proc/agent_item_detail(obj/item/I)
 	if (!istype(I))
 		return list()
@@ -1898,6 +1943,10 @@
 	if (istype(I, /obj/item/stack))
 		var/obj/item/stack/ST = I
 		row["amount"] = ST.amount
+	else
+		var/condition = I.mfd_condition()
+		if (!isnull(condition))
+			row["condition"] = round(100 * condition) // percent, as the GEAR page tells a player
 	if (I.reagents && I.is_open_container())
 		var/list/liquids = list()
 		for (var/datum/reagent/R in I.reagents.reagent_list)

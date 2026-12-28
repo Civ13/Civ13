@@ -17,6 +17,16 @@
 				open += node_id
 	return open
 
+// Finishing one of these does more than teach its writer: the whole land enters a new era (book_research_node_finished()).
+/// Returns the ids of the given subjects that open a later era than this land's.
+/proc/agent_advancing_subjects(list/subjects)
+	var/list/advancing = list()
+	for (var/node_id in subjects)
+		var/datum/research_node/N = research_nodes[node_id]
+		if (N && N.mode == RESEARCH_MODE_PROTOTYPE && N.era_tier > (map ? map.ordinal_age : 0))
+			advancing += node_id
+	return advancing
+
 // What the bench's own page tells its reader about the chapter being written, in a few fields: the page itself
 // is longer than one part of a screen.
 /// Returns the state of the chapter bench B is set to, as H can work on it.
