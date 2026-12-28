@@ -16,6 +16,9 @@
 	if (iron > 0 || iron_sand > 0)
 		row["charge"] = iron + iron_sand
 		row["holds"] = "[iron] iron ore[iron_sand > 0 ? " and [iron_sand] iron sand" : ""]"
+	var/list/bars = melting_load() // melting.dm
+	if (bars.len)
+		row["melts_into"] = melting_text(bars)
 	for (var/obj/item/weapon/clay/mold/vessel in contents)
 		row["holds"] = "[vessel.name]"
 	var/refusal = firing_refusal()

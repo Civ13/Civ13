@@ -20,7 +20,7 @@
 // Ore and metal a bloomery or blast furnace firing smelts.
 /// Returns the amount of smelting work this furnace's iron counts for.
 /obj/structure/furnace/proc/smelt_charge()
-	return max(0, iron)
+	return max(0, iron) + melting_bars() // melting.dm
 
 // A kiln melts the metal in its filled vessels.
 /obj/structure/furnace/kiln/smelt_charge()
