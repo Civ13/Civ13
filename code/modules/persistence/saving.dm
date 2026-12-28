@@ -377,6 +377,12 @@
 			catch(var/exception/candidate_record_error)
 				world.log << "Handover candidate record failed: [candidate_record_error]"
 	if(transfer_capture) transfer_saved(transfer_capture)
+	// Record the finished save's files (snapshot_custody.dm; fixtures omit it).
+	var/custody_hook = text2path("/proc/snapshot_custody_saved")
+	if(custody_hook)
+		save_phase_started = world.timeofday
+		call(custody_hook)(generation, world.maxz)
+		persistence_save_phase_log("save record", save_phase_started)
 	if(debug_policy)
 		try
 			world.log << "Debug lossy save committed: [json_encode(round_state["debug_recovery"])]"
