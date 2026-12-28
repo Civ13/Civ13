@@ -150,36 +150,41 @@ def visit(sit):
 
 def larder(sit):
     """Cooked food to carry: hunted or gathered, and cooked at the fire at home."""
-    memo = goods.memo(sit)
-    if prosperity.meal(sit):
-        memo.pop("cooking", None)
-        return DONE
-    fire = sit.nearest(lambda row: scripts.is_fire(sit, row))
-    if not sit.carrying(sit.kit.is_food):
-        if not memo.get("cooking"):
-            return scripts.hunt(sit)
-        step = scripts.cook(sit, laid=True) or (None if fire else _to_fire(sit))
-        if step or not fire or memo["cooking"] > COOKING_LOOKS:
-            return step or _leave_fire(sit)
-        memo["cooking"] += 1
-        return [{"do": "wait", "ticks": 50}]
-    if not fire:
+    if not prosperity.meal(sit) and (step := cooking(sit)):
+        note_fire(sit.box, step)
+        return step
+    goods.memo(sit).pop("cooking", None)
+    return DONE if prosperity.meal(sit) else scripts.hunt(sit)
+
+
+def cooking(sit):
+    """The next step for raw food she carries or has on a fire: lay it on, light the fire, wait beside it, take it off.
+    None when there is no such food, or it has had its time."""
+    looks = goods.memo(sit).get("cooking", 0)
+    if step := scripts.cook(sit, laid=looks > 0):
+        return step
+    if sit.carrying(sit.kit.is_food):
         return _to_fire(sit) or scripts.campfire(sit)
-    step = scripts.cook(sit)
-    if step and step[0]["do"] == "cook":
-        memo["cooking"] = 1
+    if not 0 < looks <= COOKING_LOOKS:
+        return None
+    if sit.nearest(lambda row: scripts.is_fire(sit, row)):
+        return [{"do": "wait", "ticks": 50}]
+    if not (step := _to_fire(sit)):
+        goods.memo(sit).pop("cooking")  # a campfire burns up in the end, and the food is gone with it
     return step
 
 
+def note_fire(box, plan):
+    """Keep count of her looks at food on a fire, so that she does not wait there for ever."""
+    memo, did = box.setdefault("work", {}), plan[0].get("do") if plan else ""
+    if did in ("cook", "wait"):
+        memo["cooking"] = 1 if did == "cook" else memo.get("cooking", 0) + 1
+
+
 def _to_fire(sit):
-    """The way back to the campfire she remembers, or None."""
+    """The way back to the campfire she remembers, so near that she would see it in the dark too, or None."""
     place, here = (prosperity.notes(sit).get("things") or {}).get("campfire"), scripts.position(sit.me)
-    return scripts.towards(here, place) if place and 3 < scripts.away(here, place) <= prosperity.HOME_RANGE else None
-
-
-def _leave_fire(sit):
-    goods.memo(sit).pop("cooking", None)
-    return scripts.hunt(sit)
+    return scripts.towards(here, place, 1) if place and prosperity.NIGHT_SIGHT < scripts.away(here, place) <= prosperity.HOME_RANGE else None
 
 
 # The job in hand ------------------------------------------------------------------------------------------------

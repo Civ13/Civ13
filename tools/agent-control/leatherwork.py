@@ -15,6 +15,9 @@ set the hand and intent. One stage per turn: what a step makes appears on the gr
 
 import re
 
+import prerequisites
+import water as water_steps
+
 PRODUCTS = {"leather belt satchel": 3, "leather backpack": 6, "leather": 1}
 ALIASES = {"belt": "leather belt satchel", "leather belt": "leather belt satchel", "belt satchel": "leather belt satchel",
            "backpack": "leather backpack", "bag": "leather backpack"}
@@ -158,6 +161,8 @@ def _vessel_or_make(me, observation):
     loose = _ground(observation, "mug", reach=3) or _ground(observation, "bucket", reach=3)
     if loose:
         return [{"skill": "pick_up", "target": loose.get("ref")}], ""
+    if not prerequisites.knows(me, water_steps.MUG_CHAPTER):
+        return [], "the wood mug recipe is not available yet (it needs more research); keep the hides"
     if _count(me, "log") >= 1:
         return [{"do": "craft", "recipe": "wood mug", "material": "wood log"}], ""
     return [], "you need a wood mug (1 wood log) or a bucket to carry water and tannin"

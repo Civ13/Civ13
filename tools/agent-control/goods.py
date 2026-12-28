@@ -402,8 +402,7 @@ def get(sit, thing):
     if back := fetch(sit, thing.key):
         return back
     if not thing.recipe:
-        plan = scripts.axe(sit, another=True) if thing.key == "axe" else scripts.spear(sit, another=True)
-        return plan
+        return scripts.axe(sit, another=True) if thing.key == "axe" else scripts.spear(sit, another=True)
     step = material(sit, thing.stack, thing.amount)
     if step == DONE and (worn_out := carried(sit.me, thing.words)):
         memo(sit)["dropping"] = thing.key  # its place on the ground is noted when she sees it lie there (prosperity.look)

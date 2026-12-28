@@ -42,6 +42,7 @@ FIRE_RANGE = 15
 SITE = 20  # tiles round home in which she looks for a place to build
 WHOLE = 0.85  # share of a building's pieces from which it can be lived in
 DIM = 0.2  # light below which a thing that is not listed may only be out of sight
+NIGHT_SIGHT = 2  # tiles she sees in any light
 HUNGRY = 50  # level of hunger below which finding and cooking a meal goes before all other work
 WORK_LIMIT = 150  # turns spent on one job before she lets it be
 CHAPTER_LIMIT = 400  # the same for a chapter
@@ -56,6 +57,7 @@ ORDER = ("basic_tools", "primitive_construction", "basic_furniture", "pottery_st
 RESERVE = {"well stocked": 1.0, "healthy": 1.0, "lean": 0.6, "nearly spent": 0.25, "starving": 0.0}
 DIET = {"plenty": 1.0, "adequate": 1.0, "low": 0.5, "depleted": 0.1}
 WORKS = (("joinery", ("stool",)), ("weaving", ("woven basket", "pack basket", "sandals")), ("clay work", ("clay jug",)))
+MUG = goods.BY_KEY["mug"]
 TOOLS = {"chisel": ("chisel",), "mallet": ("mallet",), "wheel": ("wheel",)}  # what she sets down between jobs
 TRACKED = dict({thing.key: thing.words for thing in goods.THINGS}, **TOOLS)
 
@@ -186,7 +188,7 @@ def _see_things(sit, state, here):
             else:
                 things[key] = list(scripts.place(here, row))
         place = things.get(key)
-        if place and lit and scripts.away(here, place) <= 3 and indoors(sit, place) == inside \
+        if place and scripts.away(here, place) <= (3 if lit else NIGHT_SIGHT) and indoors(sit, place) == inside \
                 and not any(scripts.away(scripts.place(here, row), place) <= 1 for row in close):
             things.pop(key)  # she looks at where it was
     fire = sit.nearest(lambda row: scripts.is_fire(sit, row))
@@ -363,7 +365,7 @@ def meal(sit):
 
 def clean_water(sit):
     """True when she knows clean water near home, or has a mug to boil other water in."""
-    if goods.usable(sit, goods.BY_KEY["mug"]):
+    if goods.usable(sit, MUG):
         return True
     home = scripts.base(sit) or scripts.position(sit.me)
     return any(scripts.away(home, (spot.get("x"), spot.get("y"), spot.get("z"))) <= scripts.KNOWN_WATER
@@ -416,7 +418,7 @@ def jobs(sit):
         rivals = [other for other in goods.THINGS if other.use == thing.use and other.side == thing.side and other.level > thing.level]
         if any(has(sit, other) or other.chapter in learned and goods.effort(other) <= 5 and not given_up(sit, other.key) for other in rivals):
             continue  # she has a better one, or can make it as easily
-        if thing.key == "mug" and clean_water(sit) or thing.key in did and not _counts(sit, thing):
+        if thing is MUG and clean_water(sit) or thing.key in did and not _counts(sit, thing):
             continue
         add(thing.key, thing.side if _counts(sit, thing) else "craft", goods.effort(thing), thing.key in did)
     if building := next_building(sit):
@@ -434,6 +436,8 @@ def jobs(sit):
     opens = {chapter: _opens(sit, chapter) for chapter in able}
     sides, _ = score(sit)
     out = [Job(name, "achievements", 0, True) for name, due in (("shelve", study.finished(sit)), ("book", study.book_due(sit))) if due]
+    if MUG.chapter in able and not clean_water(sit):  # raw water can kill, and what she has drunk lasts about two hours
+        out.append(Job("chapter:" + (begun or MUG.chapter), "living", 40))
     out += [job for job in found["equipment"] if job.name == "pack basket"]  # everything else is carried in it
     for side in sorted(SIDES, key=lambda side: sides[side]):
         out += sorted(found[side], key=lambda job: job.effort)

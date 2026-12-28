@@ -45,6 +45,7 @@ class Tree:
             "/obj/item/wedge": [route("wooden wedge", "primitive_construction", "/material/wood", 1)],
             "/obj/structure/support": [route("roof support", "primitive_construction", "/material/wood", 2)],
             "/obj/item/basket": [route("woven basket", "weaving", "/material/leaf", 6)],
+            "/obj/item/mug": [route("wood mug", "pottery_storage", "/material/wood", 1)],
             "/obj/item/club": [route("wooden club", "stone_arms", "/material/wood", 3)],
             "/obj/item/anvil": [route("stone anvil", "bronze_working", "/material/wood", 5)],
             MOLD: [route("unfired axehead mold", "stone_arms", "/material/clay", 1.5)],
@@ -501,7 +502,7 @@ class LarderTests(unittest.TestCase):
     def test_food_is_hunted_cooked_at_home_and_kept(self):
         box = {"prosperity": {"things": {"campfire": [70, 50, 1]}}}
         self.assertEqual(self.turn(me(right=AXE), box=box)[0]["do"], "explore")
-        self.assertEqual(self.turn(me(right=self.MEAT), box=box), [{"do": "travel", "x": 68, "y": 50}])
+        self.assertEqual(self.turn(me(right=self.MEAT), box=box), [{"do": "travel", "x": 69, "y": 50}])
         cold = dict(FIRE, dx=1, lit=0, fuel=5)
         self.assertEqual(self.turn(me(right=self.MEAT), [cold], box), [{"do": "cook", "target": FIRE["ref"]}])
         self.assertEqual(self.turn(me(), [cold], box), [{"do": "light_fire", "target": FIRE["ref"]}])
@@ -511,7 +512,7 @@ class LarderTests(unittest.TestCase):
 
     def test_food_on_a_fire_out_of_sight_is_gone_back_for(self):
         box = {"work": {"cooking": 1}, "prosperity": {"things": {"campfire": [70, 50, 1]}}}
-        self.assertEqual(self.turn(me(right=AXE), box=box), [{"do": "travel", "x": 68, "y": 50}])
+        self.assertEqual(self.turn(me(right=AXE), box=box), [{"do": "travel", "x": 69, "y": 50}])
         lost = {"work": {"cooking": 1}}
         self.assertEqual(self.turn(me(right=AXE), box=lost)[0]["do"], "explore")  # no fire she knows of: hunt again
         self.assertNotIn("cooking", lost["work"])
@@ -613,6 +614,11 @@ class RoutineTests(unittest.TestCase):
         choice = routines.Routines().choose(situation(look(me(right=AXE), [FIRE, BENCH])))
         self.assertEqual(choice.name, "work: make a campfire")  # the log says what she is at
         self.assertTrue(choice.plan)
+
+    def test_half_a_log_does_not_count_as_a_whole_one(self):
+        actor = lambda count: me(right=logs(3), items=[AXE, item("wood log", "/obj/item/stack/material/wood", count, ref="[0xhalf]")])  # noqa: E731
+        self.assertEqual(scripts.campfire(situation(look(actor(1))))[0]["do"], "craft")
+        self.assertEqual(scripts.campfire(situation(look(actor(0.5))))[0]["do"], "explore")
 
     def test_one_campfire_is_enough_for_a_camp(self):
         actor = me(right=AXE, left=logs(4))

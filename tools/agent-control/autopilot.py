@@ -110,7 +110,7 @@ MAX_WINDOW_TEXT = 400
 UNCONSCIOUS_POLL = 10  # seconds between checks while the character is out cold
 WAKE_RETRY = 120  # seconds between Wake Up attempts while she stays deeply asleep
 STALL_LIMIT = 600  # seconds a turn may take before the run dumps its stack and exits (the watcher restarts it)
-FOOD_WORDS = ("meat", "steak", "berr", "fruit", "apple", "fish", "bread", "mushroom", "egg", "potato", "carrot", "corn", "nut", "organ", "offal", "stew", "soup",
+FOOD_WORDS = ("meat", "steak", "berr", "fruit", "apple", "fish", "bread", "mushroom", "egg", "potato", "carrot", "corn", "nut", "organ", "offal", "giblets", "stew", "soup",
               "wild garlic", "nettle", "chanterelle", "morel", "acorn", "cattail root", "fiddlehead")
 FUEL_WORDS = ("plank", "log", "stick", "branch", "leaf", "leaves", "dung", "charcoal", "coal", "wood chips")
 FIRE_WORDS = ("campfire", "fireplace", "oven", "stove", "furnace")
@@ -746,7 +746,7 @@ def wiser(plan, observation, ignored=()):
     rows = target_rows(observation)
     sources = [row for row in water.sources(observation) if row.get("ref") not in ignored and _is_drinkable(row)]
     clean = next((row for row in sources if not water.is_unclean(row)), None)
-    dying = isinstance(me.get("water"), (int, float)) and me["water"] < needs.scaled(me, "water", water.EMERGENCY)
+    dying = water.dying(me)
     held = [name for name in (_name(me.get("left_hand")), _name(me.get("right_hand"))) if _is_food(name)]
     stowed = [name for name in _stowed(me) if _is_food(name)]
     free = "empty" in (_name(me.get("left_hand")), _name(me.get("right_hand")))
@@ -943,8 +943,8 @@ def reflex(observation, previous=None):
     """An immediate plan when she would drown or a predator threatens her: (steps, what) or (None, "").
 
     She swims for the shore without asking anyone: a model can take longer to answer than she can stay afloat.
-    Animals pursue, so once one is on her she fights with her best weapon; she runs only from a strong
-    predator, once it has hurt her. A predator a few tiles off that is not attacking yet is avoided early.
+    Animals pursue, so once one is on her she fights with her best weapon; only from a strong predator she
+    runs, after its first bite. A predator a few tiles off that is not attacking yet is avoided early.
     """
     if isinstance((observation.get("here") or {}).get("swimming"), dict):
         return [{"do": "swim_out"}], "swam for the nearest ground"
@@ -970,7 +970,7 @@ def reflex(observation, previous=None):
     active, other = (left, right) if me.get("active_hand") == "left" else (right, left)
     armed = lambda held: any(word in str(held).lower() for word in WEAPON_WORDS)
     health, most = me.get("health"), me.get("max_health") or 100
-    hurt = isinstance(health, (int, float)) and health < 0.6 * most  # a big one takes a quarter of her health with each bite
+    hurt = isinstance(health, (int, float)) and health < 0.85 * most  # a big one takes a quarter of her health with each bite
     strong = is_strong_predator(row)
     engaged = named or distance <= 1
     draw = arm_steps(me, observation.get("nearby", []))  # a better weapon within reach comes first
@@ -981,7 +981,7 @@ def reflex(observation, previous=None):
             return draw, f"grabbed your best weapon against the {row.get('name')}"
         return None, ""  # the best weapon at hand is already in the active hand: let it come
     if strong and hurt:
-        return [{"do": "flee", "target": row["ref"]}], f"ran from the {row.get('name')} (badly hurt)"
+        return [{"do": "flee", "target": row["ref"]}], f"ran from the {row.get('name')}, which had bitten you"
     # Only arm_steps decides which hand fights: a second rule (any weapon word) swapped back and forth
     # between a sharpened flint and a pickaxe every poll while a predator hovered nearby.
     steps = list(draw)
@@ -1719,8 +1719,10 @@ def thirst_plan(observation, explore_dir="north", ignored=(), threshold=200):
     clean = [row for row in rows if not water.is_unclean(row)]
     if clean:
         return {"skill": "drink", "target": clean[0].get("ref")}
-    if rows and level < needs.scaled(me, "water", water.EMERGENCY):
-        return {"skill": "drink", "target": rows[0].get("ref")}
+    if rows and water.dying(me):
+        return {"skill": "drink", "target": min(rows, key=lambda row: (row.get("sickness", 1), _distance(row))).get("ref")}
+    if rows and water.better_dry(observation):
+        return None
     if rows or water.boiled(water._mug(me)):
         return {"do": "boil_water"}
     return {"do": "explore", "dir": explore_dir}
@@ -1728,11 +1730,11 @@ def thirst_plan(observation, explore_dir="north", ignored=(), threshold=200):
 
 def thirst_override(observation, explore_dir, ignored, levels, routine):
     """The water step that replaces a plan which leaves her thirsty, or None. A routine was already weighed against
-    thirst, and somebody starving does not drop a meal to go looking for water."""
+    thirst, and nobody drops a meal when starving, or anything for water they had better not drink, to go looking for it."""
     if routine:
         return None
     step = thirst_plan(observation, explore_dir, ignored)
-    if step and step.get("do") == "explore" and levels.get("hunger", 100) < needs.CRITICAL["hunger"] <= levels.get("thirst", 100):
+    if step and step.get("do") == "explore" and (water.better_dry(observation) or levels.get("hunger", 100) < needs.CRITICAL["hunger"] <= levels.get("thirst", 100)):
         return None
     return step
 
@@ -2356,11 +2358,35 @@ def closed_sides(observation):
     return walls | deep_sides(observation) | {d for d, step in DIR_STEPS.items() if step in fires}
 
 
+def wet_sides(observation):
+    """The directions that lead into water: wading is slow, piranhas bite and the sea carries a wader out.
+
+    surroundings has only the four straight ones. A corner is judged by the heights of the ground, which water and rock
+    have none of, and without them by the sides next to it."""
+    wet = {d for d, v in observation.get("surroundings", {}).items() if isinstance(v, dict) and _is_water_name(v.get("turf"))}
+    ground = blueprints.ground_heights(observation, (0, 0))
+    return wet | {d for d, step in DIR_STEPS.items() if all(step) and (ground.get(step) is None if ground else any(side in d for side in wet))}
+
+
 SWIM_STEPS = 30  # about as far as an untrained swimmer gets
 
 
+def wade_ashore(client, character, queue_since):
+    """Out of the shallows to dry ground, when some is near: a current would carry her back out. Returns queue_since."""
+    look = client.request("character_observe", {"character": character, "radius": 4, "queue_since": queue_since})
+    seen = look.get("result", {}) if look.get("ok") else {}
+    x, y = seen.get("self", {}).get("x"), seen.get("self", {}).get("y")
+    if not isinstance(x, int) or not isinstance(y, int) or not _is_water_name((seen.get("here") or {}).get("turf")):
+        return queue_since
+    dry = [tile for tile, height in blueprints.ground_heights(seen, (x, y)).items() if height is not None]
+    if not dry:
+        return queue_since
+    nearest = min(dry, key=lambda tile: math.dist(tile, (x, y)))
+    return route(client, character, queue_since, {"do": "walk_to", "x": nearest[0], "y": nearest[1]})[2]
+
+
 def swim_out(client, character, queue_since):
-    """Swim to the nearest ground. Returns (ok, detail, queue_since)."""
+    """Swim to the nearest ground, and on to dry land. Returns (ok, detail, queue_since)."""
     straight = "north"
     for step in range(SWIM_STEPS):
         reply = client.request("character_observe", {"character": character, "radius": 1, "queue_since": queue_since})
@@ -2368,7 +2394,7 @@ def swim_out(client, character, queue_since):
             return False, "could not look around", queue_since
         shore = (reply["result"].get("here") or {}).get("swimming")
         if not isinstance(shore, dict):
-            return True, f"out of the deep water after {step} strokes", queue_since
+            return True, f"out of the deep water after {step} strokes", wade_ashore(client, character, queue_since)
         if type(shore.get("dx")) is int and type(shore.get("dy")) is int:
             straight = choose_step(shore["dx"], shore["dy"]) or straight
         if not client.request("character_queue", {"character": character, "actions": [{"do": "move", "dir": straight}]}).get("ok"):
@@ -2446,8 +2472,7 @@ FLIGHTS = 5  # stretches of a flight: a bite ends one, and so does a way that le
 
 def ways_from(observation, row):
     """The open directions that lead away from a row, straightest first; through water only when there is no other way."""
-    stuck = closed_sides(observation)
-    wet = {d for d, v in observation.get("surroundings", {}).items() if isinstance(v, dict) and _is_water_name(v.get("turf"))}
+    stuck, wet = closed_sides(observation), wet_sides(observation)
     dx, dy = _offset(row.get("dx"), 0), _offset(row.get("dy"), 0)
     lead = {d: -(dx * sx + dy * sy) / math.hypot(sx, sy) for d, (sx, sy) in DIR_STEPS.items()}
     return sorted((d for d in DIR_STEPS if d not in stuck and lead[d] >= 0), key=lambda d: (d in wet, -lead[d]))
@@ -2502,16 +2527,13 @@ def walk(client, character, queue_since, direction=None, away_from=None, moves=6
             here = (me["x"], me["y"])
             start = start or here
             visited.add(here)
-        around = observation.get("surroundings", {})
         stuck = closed_sides(observation) | blocked
-        # Wading is slow, piranhas bite and the sea carries a wader out, so she goes through water only when there is no other way.
-        dry = stuck | {d for d, v in around.items() if isinstance(v, dict) and _is_water_name(v.get("turf"))}
+        dry = stuck | wet_sides(observation)  # tried first
         if away_from is not None:
             row = target_rows(observation).get(away_from)
             if not row:
                 return True, f"walked {walked} tiles; it is out of sight", queue_since
-            away = (-row.get("dx", 0) * 10, -row.get("dy", 0) * 10)
-            choice = choose_step(*away, dry) or choose_step(*away, stuck)
+            choice = next((way for way in ways_from(observation, row) if way not in blocked), None)
         else:
             sx, sy = DIR_STEPS[direction]
             # Around an obstacle, not back over tiles this walk already used: that only paces up and down in front of it.
@@ -3604,6 +3626,10 @@ def _play(client, args, character, token, model_pool, voice=None):
             print(f"observe failed: {reply.get('error')} {reply.get('detail', '')}", file=sys.stderr)
             return 1
         observation = reply["result"]
+        if (observation.get("queue") or {}).get("running"):
+            # An earlier run began work that still goes on (sifting takes three minutes), and the game takes no new step until it ends.
+            wait_for_queue(client, character, queue_since, limit=270.0, poll=2.0)
+            continue
         since = observation.get("last_message", since)
         self_state = observation.get("self", {})
         if getattr(args, "memory", "") != "none":

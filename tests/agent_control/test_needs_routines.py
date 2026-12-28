@@ -8,6 +8,7 @@ import json
 import sys
 import tempfile
 import threading
+import time
 import types
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -20,6 +21,7 @@ sys.path.insert(0, str(ROOT / "tools" / "agent-control"))
 import autopilot  # noqa: E402
 import needs  # noqa: E402
 import prerequisites  # noqa: E402
+import progress  # noqa: E402
 import routines  # noqa: E402
 import scripts  # noqa: E402
 
@@ -155,16 +157,63 @@ class RoutineTests(unittest.TestCase):
         self.assertEqual(quiet().choose(situation(observe(starving))[0]).name, "eat")
 
     def test_cooks_raw_meat_then_lights_the_fire(self):
-        scheduler = quiet()
+        scheduler, box = quiet(), {}
         hungry = me(nutrition=150, left_hand={"ref": "[0xm]", "name": "raw meat"})
-        choice = scheduler.choose(situation(observe(hungry, nearby=[FIRE]))[0])
+        choice = scheduler.choose(situation(observe(hungry, nearby=[FIRE]), box=box)[0])
         self.assertEqual((choice.name, choice.plan), ("cook", [{"do": "cook", "target": 1}]))
         scheduler.record(choice, "click ok (put the meat in)")
-        choice = scheduler.choose(situation(observe(me(nutrition=150), nearby=[FIRE]))[0])
+        choice = scheduler.choose(situation(observe(me(nutrition=150), nearby=[FIRE]), box=box)[0])
         self.assertEqual((choice.name, choice.plan), ("cook", [{"do": "light_fire", "target": 1}]))
         roasted = {"ref": "[0xr]", "name": "roasted meat", "item": True, "dx": 1, "dy": 1}
         choice = quiet().choose(situation(observe(me(nutrition=150), nearby=[FIRE, roasted]))[0])
         self.assertEqual(choice.plan, [{"do": "pick_up", "target": 2}])
+
+    def test_she_waits_by_food_on_the_fire(self):
+        scheduler, box, burning = quiet(), {}, dict(FIRE, lit=True)
+
+        def turn(actor):
+            choice = scheduler.choose(situation(observe(actor, nearby=[burning]), box=box)[0])
+            scheduler.record(choice, "ok")
+            return choice.name, choice.plan[0]["do"]
+
+        self.assertEqual(turn(me(nutrition=150, left_hand={"ref": "[0xm]", "name": "raw meat"})), ("cook", "cook"))
+        waits = [turn(me(nutrition=150)) for _ in range(progress.COOKING_LOOKS)]
+        self.assertEqual(waits, [("cook", "wait")] * progress.COOKING_LOOKS)
+        self.assertEqual(turn(me(nutrition=150))[0], "hunt")  # it is gone or never cooks
+
+    def test_she_goes_back_once_to_a_fire_that_burned_up(self):
+        scheduler, box = quiet(), {"work": {"cooking": 2}, "prosperity": {"things": {"campfire": [30, 10, 1]}}}
+
+        def turn(x):
+            choice = scheduler.choose(situation(observe(me(nutrition=150, x=x, z=1)), box=box)[0])
+            scheduler.record(choice, "ok")
+            return choice.name
+
+        self.assertEqual([turn(10), turn(28), turn(10)], ["cook", "hunt", "hunt"])
+
+    def test_a_need_that_cannot_be_met_is_left_alone_for_a_while(self):
+        scheduler, thirsty = quiet(), observe(me(water=60), terrain=[RIVER])
+        now = time.monotonic()
+
+        def turn(result="failed", later=0):
+            with mock.patch.object(routines.time, "monotonic", return_value=now + later):
+                choice = scheduler.choose(situation(thirsty)[0])
+                if choice:
+                    scheduler.record(choice, result)
+            return choice and choice.name
+
+        def dropped():
+            names = [turn() for _ in range(routines.FAIL_LIMIT)]
+            self.assertIn("the drink routine failed", scheduler.problem)
+            scheduler.directed("{}")
+            return names
+
+        dropped()
+        self.assertEqual(turn("ok"), "drink")  # it worked in between, so the count starts again
+        dropped()
+        self.assertEqual(dropped(), ["drink"] * routines.FAIL_LIMIT)
+        self.assertIsNone(turn())
+        self.assertEqual(turn(later=routines.NEED_REST + 1), "drink")
 
     def test_standing_order_repeats_a_skill_until_done(self):
         scheduler = quiet()
@@ -1078,6 +1127,25 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(game.woken, 1)
         self.assertTrue(any({"do": "verb", "name": "pee"} in actions for actions in game.queued))
 
+    def test_work_an_earlier_run_began_is_waited_for(self):
+        # Sifting for a stone takes three minutes, and the game takes no new step from a restarted autopilot until it ends.
+        class Sifting(FakeGame):
+            looks = 0
+
+            def request(self, action, params=None):
+                reply = super().request(action, params)
+                if action == "character_observe":
+                    self.looks += 1
+                    reply["result"].setdefault("queue", {})["running"] = self.looks <= 3
+                elif self.looks <= 3:
+                    return {"ok": False, "error": "action_pending"}
+                return reply
+
+        game, model = Sifting(observe(me(bladder=420))), FakeModel(json.dumps({"plan": [{"do": "wait"}]}))
+        with mock.patch.object(autopilot, "load_tips", return_value=[]), mock.patch("builtins.print"), mock.patch.object(autopilot.time, "sleep"):
+            self.assertEqual(autopilot._run(game, run_args(steps=3), "[0xme]", None, model), 0)
+        self.assertEqual(len(game.queued), 2)  # nothing was asked of her meanwhile
+
     def test_no_routines_asks_the_model_every_turn(self):
         answer = json.dumps({"plan": [{"do": "wait", "ticks": 5}]})
         code, game, model = self.run_loop(observe(me(bladder=420)), answer, steps=3, routines=False)
@@ -1200,6 +1268,16 @@ class StarvingTests(unittest.TestCase):
         self.assertIsNone(override(sit, False))
         self.assertEqual(override(situation(observe(dict(row, nutrition=500)))[0], False), {"do": "explore", "dir": "north"})
         self.assertIsNotNone(override(situation(observe(dict(row, water=40)))[0], False))
+
+    def test_with_only_raw_water_known_she_waits_until_she_has_to_drink(self):
+        row = dict(holding(), nutrition=500, max_nutrition=600, water=150, max_water=500, research={"book_mode": 1, "exempt": 0, "known": []})
+        raw = {"name": "river", "x": row["x"] - 5, "y": row["y"] - 60, "z": row.get("z")}
+        box = {"places": {"unclean water": [raw]}}
+        self.assertIsNone(self.choose(row, box=box)[1])
+        self.assertIsNone(autopilot.thirst_override(observe(row), "north", (), {}, False))  # nor does she drop anything to look for more
+        south = [{"do": "explore", "dir": "south"}]
+        self.assertEqual(self.choose(dict(row, water=100), box=box)[1].plan, south)
+        self.assertEqual(self.choose(row, box={"places": {"unclean water": [raw], "clean water": [dict(raw, name="water well")]}})[1].plan, south)
 
     def test_thirst_goes_back_to_water_she_has_seen(self):
         row = dict(holding(), nutrition=500, max_nutrition=600, water=150, max_water=500, z=2)

@@ -120,7 +120,7 @@ def amount(me, word):
     for row in me.get("items") or []:
         if isinstance(row, dict) and word in _lower(row.get("name")):
             value = row.get("amount")
-            total += value if isinstance(value, int) and not isinstance(value, bool) else 1
+            total += value if type(value) in (int, float) else 1  # half a log is common
     if total:
         return total
     names = [_lower((me.get(hand) or {}).get("name") if isinstance(me.get(hand), dict) else "") for hand in ("left_hand", "right_hand")]
@@ -378,6 +378,8 @@ def water(sit):
         need = stick(sit)
     elif missing == "stone":
         return sift_stone(sit)
+    elif missing == "chapter":
+        return None  # her prosperity sees to it that she learns it (prosperity.jobs)
     else:
         return explore(sit)
     return [{"do": "boil_water"}] if need == DONE else need
@@ -418,13 +420,13 @@ KNOWN_WATER = 150  # tiles: farther than this she looks for new water instead
 SEA_WORDS = ("sea", "ocean", "salt")
 
 
-def known_water(sit):
+def known_water(sit, kinds=("clean water", "unclean water")):
     """The nearest remembered water she cannot see from here, clean before unclean, as (place, direction), or None."""
     x, y, z = position(sit.me)
     if type(x) is not int or type(y) is not int:
         return None
     places = sit.box.get("places") or {}
-    for kind in ("clean water", "unclean water"):
+    for kind in kinds:
         known = []
         for spot in places.get(kind) or []:
             dx, dy = spot["x"] - x, spot["y"] - y
@@ -456,7 +458,7 @@ def material(me, word):
         name = _lower(row.get("name")).split(" (", 1)[0].strip()
         if name in (word, word + "s"):
             value = row.get("amount")
-            total += value if isinstance(value, int) and not isinstance(value, bool) else 1
+            total += value if type(value) in (int, float) else 1  # half a log is common
     return total
 
 

@@ -46,6 +46,9 @@ chapter counts for the sides it opens something for. Ada sees one job through
 before the next, with two exceptions: a meal goes first once hunger is below 50,
 and a job that comes to nothing six turns running is let go.
 
+Before any other chapter Ada learns Pottery & Cookware, unless there is clean water
+near home: most rivers and pools carry cholera, and a mug is what water is boiled in.
+
 Things that stand in the yard are made within 12 tiles of home, and never against
 a door. Upkeep (food, the bench, a look at the house, putting the book back and
 opening it) comes back after half an hour when it fails.
@@ -77,8 +80,8 @@ numbers. The thresholds are starting values at the top of `prosperity.py`.
 At the bench Ada runs experiments until they teach no more, then takes the draft
 along and makes the subject's own things, lays them beside the bench and has them
 inspected. Only things made from one gathered material are used: wood, planks,
-leaves, stone, clay. A subject without any is not tried, and one that is
-unfinished after seven is set aside until the next chapter.
+leaves, stone, clay. A subject without any is not tried, and one still
+unfinished after seven such things is set aside until the next chapter.
 
 A capstone wants a finished piece laid on the bench first. For Bronze Working that is an
 unfired axehead mold, which Stone Arms teaches; its clay is dirt dug with a spade
@@ -91,8 +94,8 @@ it is played: every order it takes notes the time, as a login does for a player.
 ## Strong animals
 
 A bear, alligator, big cat, gorilla or buffalo gives up a chase only at 10 tiles. When
-one comes within 4 tiles Ada stops any work and runs 12, and leaves alone what lies
-within 5 tiles of one.
+one comes within 4 tiles Ada stops any work and runs 12, runs as well after the first
+bite of one that came unseen, and leaves alone what lies within 5 tiles of one.
 
 ## Memory and tests
 

@@ -1088,7 +1088,7 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(autopilot.reflex({"self": armed, "nearby": [lion], "messages": []})[0], [{"do": "flee", "target": "[0x5]"}])  # back off early
         close_lion = dict(lion, dx=1)
         self.assertIn("fought", autopilot.reflex({"self": armed, "nearby": [close_lion], "messages": []})[1])
-        self.assertIn("ran", autopilot.reflex({"self": dict(armed, health=20), "nearby": [close_lion], "messages": []})[1])
+        self.assertIn("ran", autopilot.reflex({"self": dict(armed, health=71), "nearby": [close_lion], "messages": []})[1])  # one bite is enough
         far_wolf = dict(wolf, dx=3)
         self.assertEqual(autopilot.reflex({"self": dict(armed, active_hand="left"), "nearby": [far_wolf], "messages": []})[0], [{"do": "swap_hand"}])
         self.assertEqual(autopilot.reflex({"self": armed, "nearby": [dict(wolf, stat=2)], "messages": []}), (None, ""))
@@ -1114,9 +1114,27 @@ class AutopilotTests(unittest.TestCase):
         self.assertTrue(autopilot._is_drinkable({"name": "river"}))
         self.assertFalse(autopilot.SKILL_TARGETS["fill_vessel"][0](well))
         import leatherwork
-        from memory import _is_water
+        from water import is_water
         self.assertEqual(leatherwork._water({"nearby": [well, water]})["name"], "water well")
-        self.assertFalse(_is_water({"name": "wooden oil well"}))
+        self.assertFalse(is_water({"name": "wooden oil well"}))
+
+    def test_raw_water_waits_until_she_can_boil_it_or_would_die(self):
+        import water
+        still = {"ref": "turf:4,5,1", "name": "water", "dx": 1, "dy": 0, "sickness": 1}
+        river = {"ref": "turf:7,5,1", "name": "river", "dx": 4, "dy": 0, "sickness": 0.5}
+        unread = {"book_mode": 1, "exempt": 0, "known": ["basic_tools"]}
+        me = {"ref": "[0x9]", "water": 150, "left_hand": None, "right_hand": None, "active_hand": "right", "carried": ["wood log (pocket)"], "research": unread}
+        obs = {"self": me, "nearby": [], "terrain": [still, river]}
+        self.assertIsNone(autopilot.thirst_plan(obs))
+        steps, note = water.next_steps(obs)
+        self.assertEqual(steps, [])  # no mug that the game would refuse
+        self.assertIn("Pottery & Cookware", note)
+        # Close to dying of thirst she takes the water with the fewest germs, though other water is nearer.
+        self.assertEqual(autopilot.thirst_plan(dict(obs, self=dict(me, water=50))), {"skill": "drink", "target": "turf:7,5,1"})
+        for able in (dict(me, research=dict(unread, known=["pottery_storage"])), dict(me, research=dict(unread, book_mode=0)), dict(me, right_hand={"name": "wood mug"})):
+            self.assertEqual(autopilot.thirst_plan(dict(obs, self=able)), {"do": "boil_water"})
+        mug = {"ref": "[0x44]", "name": "wood mug", "item": True, "dx": 2, "dy": 0}
+        self.assertEqual(autopilot.thirst_plan(dict(obs, nearby=[mug])), {"do": "boil_water"})
 
     def test_boiling_unclean_water(self):
         import water
@@ -1923,6 +1941,19 @@ class CharacterMemoryTest(unittest.TestCase):
         self.assertFalse(memory.path.with_suffix(".tmp").exists())
         self.assertTrue(memory.path.exists())
 
+    def test_only_water_she_can_drink_is_remembered_as_water(self):
+        def names(memory):
+            return {place["name"] for kind in ("clean water", "unclean water") for place in memory.data["places"].get(kind, [])}
+
+        memory = self.Memory.load("Ada", self.dir)
+        rows = [{"name": name, "dx": dx, "dy": 0} for dx, name in enumerate(("sea", "saltwater", "river", "research bench"))]
+        memory.observe(self.observation(nearby=[{"name": "seagull", "mob": True, "dx": 1, "dy": 1}], terrain=rows))
+        self.assertEqual(names(memory), {"river"})
+        memory.data["places"]["clean water"].append({"name": "research bench", "x": 90, "y": 90, "z": 2})  # as older files have it
+        memory.dirty = True
+        memory.save()
+        self.assertEqual(names(self.Memory.load("Ada", self.dir)), {"river"})
+
     def test_replies_keep_facts_and_results_set_a_home(self):
         self.assertEqual(autopilot.parse_remember('{"plan": [], "remember": "Bob owes me a spear"}'), "Bob owes me a spear")
         self.assertEqual(autopilot.parse_remember('{"plan": []}'), "")
@@ -2540,6 +2571,11 @@ class LeatherworkTest(unittest.TestCase):
         steps, note = self.lw.next_steps(self.obs(nearby=[bare]), "belt")
         self.assertEqual(steps, [])
         self.assertIn("wood mug", note)
+        unread = self.obs(items=[{"name": "wood logs", "amount": 2}], nearby=[bare])
+        unread["self"]["research"] = {"book_mode": 1, "exempt": 0, "known": []}
+        steps, note = self.lw.next_steps(unread, "belt")
+        self.assertEqual(steps, [])  # she cannot make a mug yet
+        self.assertIn("recipe is not available yet", note)
         empty_mug = {"name": "wood mug", "liquids": {}, "volume": 40}
         steps, _ = self.lw.next_steps(self.obs(items=[empty_mug], nearby=[bare], terrain=[water]), "belt")
         self.assertEqual(steps, [{"skill": "fill_vessel", "target": "turf:5,5,1"}])

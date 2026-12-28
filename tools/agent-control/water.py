@@ -3,7 +3,8 @@
 Untreated rivers, lakes, puddles and dirty wells give cholera on about one drink in seven, and cholera kills in
 about 20 minutes without a medicine course. A clean well is safe. Otherwise the stone-age way is a hot stone:
 fill a wood mug, put a stone block on a lit campfire's tile, hold the mug and a stick, and use the mug's
-"Boil water with a hot stone" verb. Then drink from the mug.
+"Boil water with a hot stone" verb. Then drink from the mug. Where recipes come from books the mug is one she has to
+learn first; until then she drinks raw water, and only when she would die of thirst otherwise.
 
 next_steps(observation) returns (steps, note) for the next stage; steps use the autopilot's own skills and the
 queue's actions, and an empty list comes with a note that says what is missing.
@@ -11,12 +12,16 @@ queue's actions, and an empty list comes with a note that says what is missing.
 
 import re
 
+import needs
+import prerequisites
+
 WATER_WORDS = ("water", "river", "lake", "pond", "puddle", "stream", "well")
 NOT_WATER_WORDS = ("oil", "petroleum", "tar", "fuel", "acid")
 FIRE_WORDS = ("campfire",)
 BOIL_VERB = "Boil water with a hot stone"
 STONE = "stone block"  # the stone stack's name; a stone pickaxe or wall is not one
 EMERGENCY = 100  # below this much water, drinking unboiled water beats dying of thirst
+MUG_CHAPTER = "pottery_storage"  # the chapter that teaches her to make a mug
 
 
 def _name(item):
@@ -61,6 +66,28 @@ def _mug(me):
         if "mug" in name.lower():
             return {"name": name.split(" (", 1)[0]}
     return None
+
+
+def _loose_mug(observation):
+    """A mug that lies within a few steps, or None."""
+    return next((row for row in observation.get("nearby", []) if row.get("item") and "mug" in str(row.get("name", "")).lower() and _distance(row) <= 3), None)
+
+
+def can_boil(observation):
+    """True when she has a mug to boil water in, sees one close by, or knows how to make one."""
+    me = observation.get("self", {})
+    return _mug(me) is not None or _loose_mug(observation) is not None or prerequisites.knows(me, MUG_CHAPTER)
+
+
+def dying(me):
+    """True once drinking unboiled water beats dying of thirst."""
+    level = me.get("water")
+    return isinstance(level, (int, float)) and level < needs.scaled(me, "water", EMERGENCY)
+
+
+def better_dry(observation):
+    """True while she had better stay thirsty: raw water can kill, and she has nothing to boil it in yet."""
+    return not dying(observation.get("self", {})) and not can_boil(observation)
 
 
 def _liquid(mug, reagent):
@@ -110,13 +137,14 @@ def next_steps(observation):
 
 
 def next_need(observation):
-    """next_steps plus what is missing when there is no step: "mug", "source", "fire", "fuel", "stone", "stick" or ""."""
+    """next_steps plus what is missing when there is no step: "mug", "chapter", "source", "fire", "fuel", "stone", "stick" or ""."""
     me = observation.get("self", {})
     mug = _mug(me)
     if mug is None:
-        loose = next((row for row in observation.get("nearby", []) if row.get("item") and "mug" in str(row.get("name", "")).lower() and _distance(row) <= 3), None)
-        if loose:
+        if loose := _loose_mug(observation):
             return [{"skill": "pick_up", "target": loose.get("ref")}], "", ""
+        if not prerequisites.knows(me, MUG_CHAPTER):
+            return [], "you have not learned to make a mug to boil water in yet: write the chapter Pottery & Cookware at your research bench", "chapter"
         if _has(me, "log"):
             return [{"do": "craft", "recipe": "wood mug", "material": "wood log"}], "", ""
         return [], "boiling water needs a wood mug: chop a tree for wood logs and craft one (1 wood log)", "mug"

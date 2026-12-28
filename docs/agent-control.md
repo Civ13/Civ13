@@ -1154,7 +1154,10 @@ there is any, since the sea carries a wader out into deep water. Water marked
 `(unclean)` (rivers, puddles, dirty wells) gives cholera, so `{"do": "boil_water"}`
 crafts a wood mug, fills it, throws a stone onto a lit campfire, boils the mug with
 the hot stone (mug in the active hand, a stick in the other) and drinks it; the
-thirst override uses it unless the character is close to dying of thirst. A
+thirst override uses it unless the character is close to dying of thirst. A mug takes
+the chapter Pottery & Cookware where recipes come from books. Until it is learned the
+character stays thirsty while there is only unclean water, and drinks the least
+unclean in sight once it would die otherwise. A
 serious illness (the `illness` field of `self`) comes before the plan: the
 character chews a healing herb whenever the herb remedy runs low. The autopilot runs the
 steps through `character_queue` and shows the next
@@ -1203,7 +1206,9 @@ exactly a player's verbs and clicks. Reflexes still come first.
 A critical need always runs before a low one, whatever priorities the model set. With
 two needs critical, food or water in view comes before looking for the other. Thirst
 with no water in view goes back to water in her memory (up to 150 tiles), and
-any other search turns outward in a widening square.
+any other search turns outward in a widening square. She waits beside food she laid on
+a fire. A need's routine that fails out again right after the director's turn rests for
+a minute, so that a need nobody can meet yet does not stop everything else.
 
 The model is asked only when something needs judgement: the first look, danger,
 speech, an open game prompt, a routine that failed twice or finished, a standing

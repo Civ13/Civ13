@@ -242,6 +242,14 @@ class WaterAndHuntTests(unittest.TestCase):
         self.assertTrue(queued)
         self.assertFalse({"north", "northeast", "northwest"} & {item["dir"] for item in queued})
 
+    def test_a_corner_of_the_sea_counts_as_water(self):
+        sand = {"turf": "sand"}
+        look = {"surroundings": {"north": {"turf": "saltwater"}, "east": sand, "south": sand, "west": sand}, "here": {}}
+        self.assertEqual(autopilot.wet_sides(look), {"north", "northeast", "northwest"})  # the look names the straight sides only
+        heights = [[0.5] * 9 for _ in range(9)]
+        heights[5][5] = None  # with the heights of the ground she knows each corner: this one is up and to the right
+        self.assertEqual(autopilot.wet_sides(dict(look, here={"ground": heights})), {"north", "northeast"})
+
     def test_swimming_is_a_danger_that_comes_before_every_need(self):
         observation = {"self": {"ref": "[0x1]", "x": 5, "y": 5, "nutrition": 10}, "here": {"swimming": {"dx": -4, "dy": 1}}, "nearby": [], "terrain": []}
         self.assertIn("deep water", autopilot.danger(observation))
@@ -253,10 +261,17 @@ class WaterAndHuntTests(unittest.TestCase):
         self.assertEqual(autopilot.reflex(dict(observation, here={})), (None, ""))
 
     def test_she_swims_to_the_nearest_ground(self):
-        client, queued = self.game([{"here": {"swimming": {"dx": -2, "dy": 0}}}, {"here": {"swimming": {"dx": -1, "dy": 0}}}, {"here": {}}])
+        swim = [{"here": {"swimming": {"dx": -2, "dy": 0}}}, {"here": {"swimming": {"dx": -1, "dy": 0}}}, {"here": {}}]
+        client, queued = self.game(swim + [{"here": {"turf": "sand"}, "self": {"x": 5, "y": 5}}])
         ok, detail, _since = autopilot.swim_out(client, "[0x1]", 0)
         self.assertTrue(ok, detail)
         self.assertEqual([item["dir"] for item in queued], ["west", "west"])
+        # The shallows have a current too: it does not end there while dry ground is near.
+        heights = [[None] * 9 for _ in range(9)]
+        heights[0][3], heights[2][4] = 1, 0.5  # rows run from south to north, 4 tiles around her
+        client, queued = self.game(swim + [{"here": {"turf": "saltwater", "ground": heights}, "self": {"x": 5, "y": 5}}])
+        self.assertTrue(autopilot.swim_out(client, "[0x1]", 0)[0])
+        self.assertEqual(queued[2:], [{"do": "walk_to", "x": 5, "y": 3}])
 
     def test_she_does_not_step_into_a_burning_fire(self):
         fire = {"ref": "[0x6]", "name": "campfire", "type": "/obj/structure/oven/fireplace", "lit": 1, "dx": 1, "dy": 1}

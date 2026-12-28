@@ -1,4 +1,5 @@
 """The prosperity score, the job it picks and when it lets a new era begin (tools/agent-control/prosperity.py), without the game."""
+import copy
 import sys
 import unittest
 from pathlib import Path
@@ -130,10 +131,12 @@ class LookTests(unittest.TestCase):
         self.assertTrue(prosperity.has(sit, goods.BY_KEY["travois"]))
         self.turn(box, me(x=60))
         self.assertIn("travois", box["prosperity"]["things"])  # out of sight
-        self.turn(box, me(x=51), light=0.1)
+        self.turn(box, me(x=53), light=0.1)
         self.assertIn("travois", box["prosperity"]["things"])  # too dark to tell
-        self.turn(box, me(x=51))
-        self.assertNotIn("travois", box["prosperity"]["things"])
+        for near, light in ((53, 0.6), (52, 0.1)):  # by day, or from close by
+            gone = copy.deepcopy(box)
+            self.turn(gone, me(x=near), light=light)
+            self.assertNotIn("travois", gone["prosperity"]["things"])
 
     def test_what_the_game_refused_was_not_made(self):
         box = {}
@@ -196,6 +199,15 @@ class JobTests(unittest.TestCase):
     def test_the_chapter_that_helps_the_weakest_side_comes_first(self):
         actor = dict(known=["basic_tools"], opened=["weaving", "primitive_construction"])
         self.assertEqual([name for name in self.names(situation(look(me(right=AXE, **actor), [FIRE]))) if ":" in name][0], "chapter:primitive_construction")
+
+    def test_she_learns_to_make_a_mug_before_she_is_thirsty(self):
+        def first(**box):
+            actor = me(known=["basic_tools", "primitive_construction"], opened=["weaving", "basic_furniture", "pottery_storage"])
+            return self.names(situation(look(actor, [FIRE]), box))[0]
+
+        self.assertEqual(first(), "chapter:pottery_storage")
+        self.assertEqual(first(study={"row": {"book": "book", "subject": "weaving", "points": 20}}), "chapter:weaving")  # a chapter begun is finished first
+        self.assertNotIn("chapter", first(places={"clean water": [{"name": "water well", "x": 60, "y": 50, "z": 1}]}))
 
     def test_a_basket_for_her_tools_comes_before_the_tools(self):
         self.assertEqual(self.names(situation(look(me(known=["weaving", "basic_tools"], opened=[]))))[0], "pack basket")
