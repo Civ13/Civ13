@@ -52,7 +52,7 @@
 	if (!center || world.time >= next_whole || center != stood || see != saw || !cells.len)
 		return null
 	. = mob_tiles.Copy()
-	for (var/mob/OM in view(sight, M))
+	for (var/mob/OM in view(sight_from(M), M))
 		if (isturf(OM.loc) && cells[OM.loc])
 			.[OM.loc] = TRUE
 
@@ -110,8 +110,8 @@
 	var/now = frame_seq
 	rigs = list()
 	var/list/wading = list()
-	for (var/turf/T in tiles || view(sight, view_source))
-		if (T.z != here_z)
+	for (var/turf/T in tiles || view(sight_from(view_source), view_source))
+		if (T.z != here_z || abs(T.x - here.x) > DISCORD_WATCH_RADIUS || abs(T.y - here.y) > rows)
 			continue
 		var/area/place = T.loc
 		var/area_app = areas[place]

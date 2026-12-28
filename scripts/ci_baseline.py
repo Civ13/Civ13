@@ -4133,6 +4133,10 @@ SUITES = {
         'paths': ('tests/butter/', 'code/modules/1713/butter.dm', 'tests/sprites/create_butter.py')},
     'syrups': {'files': ('tests/syrups/test_syrups.py',),
         'paths': ('tests/syrups/', 'code/modules/1713/syrups.dm')},
+    # Lye for hides, food, paper and cloth: source contracts (native probe tests/lye_work/probe.dm).
+    'lye_work': {'files': ('tests/lye_work/test_lye_work.py',),
+        'paths': ('tests/lye_work/', 'code/modules/1713/lye_work.dm',
+                  'icons/obj/food/lye_food.dmi', 'tools/sprites/create_lye_food.py')},
     'sealed_food': {'files': ('tests/sealed_food/test_sealed_food.py',),
         'paths': ('tests/sealed_food/', 'code/modules/1713/sealed_food.dm',
                   'icons/obj/sealed_food.dmi', 'tests/sprites/create_sealed_food.py')},

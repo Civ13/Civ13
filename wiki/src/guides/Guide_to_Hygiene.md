@@ -154,11 +154,12 @@ Dirty clothing and footwear can carry parasites and disease. Examine an item wit
 
 Washing with soap or laundry detergent also keeps clothes clean for longer. For a while after the wash, worn clothing gets dirty much more slowly. Examine the item to see whether this still applies.
 
-- **By hand:** hold the soap or detergent in your other hand while you wash the clothing at a sink, well, puddle or water tile. Each wash uses 2 of a soap bar's 30 uses.
+- **By hand:** hold the soap or detergent in your other hand while you wash the clothing at a sink, well, puddle or water tile. Each wash uses 2 of a soap bar's 30 uses. An open container of [lye](Guide_to_Crafting.md#lye) in your other hand works too, and each wash uses 1 lye.
 - **Washing machine:** click the machine with soap or detergent to load one dose. Its next finished wash treats every item inside. Examine the machine to see whether a dose is loaded.
 
 | Cleaner | Dirt prevented | Lasts (worn time) |
 | --- | --- | --- |
+| Lye | 35% | About an hour |
 | Lard soap | 35% | About an hour |
 | Soap or deluxe soap | 50% | About an hour |
 | Laundry detergent | 75% | About two hours |
