@@ -45,6 +45,7 @@ HANDLE, SPEAR = "/obj/item/weapon/material/handle", "/obj/item/weapon/material/s
 BUCKET, PENCIL, CABLE = "/obj/item/weapon/reagent_containers/glass/bucket", "/obj/item/weapon/pen/pencil", "/obj/item/stack/cable_coil"
 PLOUGH = "/obj/item/weapon/plough"
 SPLINT = "/obj/item/stack/medical/splint/wooden"
+BANDAGE, TRAUMA_KIT, YARROW = ("/obj/item/stack/medical/" + dressing for dressing in ("bruise_pack", "advanced/bruise_pack", "wild_herb/yarrow"))
 HEAD = "/obj/item/weapon/material/part/"
 # Clay ware: an unfired piece and the same piece fired.
 WARE = "/obj/item/weapon/clay/mold"
@@ -68,6 +69,7 @@ GROUPS = {
     "lacing": (SINEW, ROPE, TWINE),
     "grain": (WHEAT, GROWN + "oat", GROWN + "barley"),
     "blade": (KNIFE, HATCHET),
+    "dressing": (BANDAGE, TRAUMA_KIT, YARROW),
     # Tools of the first metals, by either of them.
     **{f"soft {name}": (tool + "#copper", tool + "#bronze") for name, tool in (("pickaxe", PICKAXE), ("hatchet", HATCHET), ("shovel", SHOVEL), ("spear", SPEAR))},
 }

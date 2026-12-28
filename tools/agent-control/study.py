@@ -309,8 +309,8 @@ def _hand_in(sit, state, key, count=1):
     return works.work(hands, f"lay {maker.short(key)} on the bench")
 
 
-def study(sit, subject=""):
-    """The next step towards a chapter: the one begun on her bench, else this one.
+def study(sit, subject="", first=False):
+    """The next step towards a chapter: the one begun on her bench, else this one. With first this one goes before the one begun.
 
     LATER when the bench is no use just now, None when she can do nothing for the chapter."""
     if scholar(sit) is None or getattr(sit.kit, "tree", None) is None:
@@ -322,6 +322,8 @@ def study(sit, subject=""):
         state["row"], state["bench"] = dict(screen["study"]), list(scripts.place(scripts.position(sit.me), near))
     row = state.get("row") or {}  # what the bench last said, also while she is away gathering
     begun = writing(sit)
+    if first and begun != subject:
+        begun = ""  # what is written of the other one stays in the book
     proof = None
     if begun and not book:
         if row.get("needs_prototype") or _written(row):
@@ -353,7 +355,7 @@ def study(sit, subject=""):
         return LATER
     if work and prerequisites.flag(row.get("lit")) is False and (step := _light(sit, state, near if near and _screen(sit, near) else None)):
         return step
-    if not begun and (step := works.clear_out()) != DONE:
+    if not begun and not first and (step := works.clear_out()) != DONE:
         return step
     table, step = bench(sit)
     if not table:

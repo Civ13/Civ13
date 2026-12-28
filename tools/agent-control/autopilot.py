@@ -123,8 +123,8 @@ FIRE_WORDS = ("campfire", "fireplace", "oven", "stove", "furnace")
 STRONG_PREDATORS = ("lion", "sabertooth", "bear", "mammoth", "alligator", "crocodile", "troll", "gorilla", "panther", "jaguar", "tiger", "buffalo", "wendigo", "groundsloth", "constrictor", "python")
 PREDATOR_WORDS = STRONG_PREDATORS + ("wolf", "fox", "snake", "cobra", "boar", "hyena", "jackal", "spider", "scorpion")
 WEAPON_WORDS = ("spear", "sharpened stick", "axe", "hatchet", "sword", "knife", "club", "mace", "pike", "dagger", "machete")
-BANDAGE_WORDS = ("bandage", "gauze", "trauma kit")
-HEAL_WORDS = BANDAGE_WORDS + ("healing herb", "herbs", "poultice", "ointment", "burn kit", "sulfa")
+BANDAGE_WORDS = ("bandage", "gauze", "trauma kit", "yarrow", "silver dressing")
+SALVE_WORDS = ("healing herb", "herbs", "poultice", "ointment", "burn kit", "comfrey")
 # First aid for someone else: herbs are chewed by whoever takes them, so only bandages and splints work on others.
 SPLINT_WORDS = ("splint",)
 AID_GAP = 60.0  # seconds between offers of help to the same person
@@ -1078,14 +1078,20 @@ def arm_steps(me, nearby=()):
     return steps
 
 
-def worst_wound(self_state):
-    """The injury to treat first: unbandaged bleeding, then the most damaged limb. None when unhurt."""
+def untreated(self_state):
+    """The wounds first aid still does something for, in the order to treat them: what bleeds without a bandage, then limbs that lack a bandage or a salve."""
     wounds = [w for w in self_state.get("wounds") or [] if isinstance(w, dict) and w.get("zone")]
-    bleeding = [w for w in wounds if w.get("bleeding") and not w.get("bandaged")]
-    if bleeding:
-        return max(bleeding, key=lambda w: w.get("damage") or 0)
-    hurt = [w for w in wounds if (w.get("damage") or 0) >= 10]
-    return max(hurt, key=lambda w: w.get("damage") or 0) if hurt else None
+    wanting = [w for w in wounds if needs.unclosed(w) or (w.get("damage") or 0) >= 10 and not w.get("salved")]
+    return sorted(wanting, key=lambda w: (not _bleeds(w), not w.get("artery_cut"), -(w.get("damage") or 0)))
+
+
+def _bleeds(wound):
+    return bool(wound.get("bleeding")) and not wound.get("bandaged")
+
+
+def worst_wound(self_state):
+    """The injury to treat first, or None when there is none left to treat."""
+    return next(iter(untreated(self_state)), None)
 
 
 def loose_limb(self_state):
@@ -1095,19 +1101,24 @@ def loose_limb(self_state):
 
 
 def favour(self_state):
-    """Show a lame hand as taken, so that nothing is put into it. Returns the hand to turn to when the lame one is the active one, or ""."""
-    loose = {str(w["zone"]) for w in self_state.get("wounds") or [] if isinstance(w, dict) and w.get("zone") and (w.get("broken") or w.get("dislocated")) and not w.get("splinted")}
-    lame = [side for side, zones in (("left", {"l_hand", "l_arm"}), ("right", {"r_hand", "r_arm"})) if zones & loose]
+    """Show a hand that must not take anything as taken: a lame one, or one she holds on a wound of hers.
+
+    Returns the hand to turn to when that one is the active one, or ""."""
+    wounds = [w for w in self_state.get("wounds") or [] if isinstance(w, dict) and w.get("zone")]
+    loose = {str(w["zone"]) for w in wounds if (w.get("broken") or w.get("dislocated")) and not w.get("splinted")}
+    lame, holds = [side for side, zones in (("left", {"l_hand", "l_arm"}), ("right", {"r_hand", "r_arm"})) if zones & loose], scripted_tasks.LAME
+    if not lame:  # with one arm lame she needs the other for everything
+        lame, holds = [w["pressed"] for w in wounds if w.get("pressed") in ("left", "right")], scripted_tasks.PRESSING
     if len(lame) != 1:
         return ""
     if not isinstance(self_state.get(lame[0] + "_hand"), dict):
-        self_state[lame[0] + "_hand"] = {"ref": None, "type": "", "name": scripted_tasks.LAME}
+        self_state[lame[0] + "_hand"] = {"ref": None, "type": "", "name": holds}
     return {"left": "right", "right": "left"}[lame[0]] if self_state.get("active_hand") == lame[0] else ""
 
 
 def _medicine_for(wound, names):
-    """The best carried item for a wound: bandages for bleeding, herbs or kits otherwise."""
-    wanted = BANDAGE_WORDS if wound.get("bleeding") and not wound.get("bandaged") else HEAL_WORDS
+    """The best carried item for a wound: a bandage while it wants one, then a salve, which only helps once nothing bleeds."""
+    wanted = (BANDAGE_WORDS if needs.unclosed(wound) else ()) + (() if wound.get("salved") or _bleeds(wound) else SALVE_WORDS)
     for word in wanted:
         for name in names:
             if word in str(name).lower():
@@ -1118,7 +1129,7 @@ def _medicine_for(wound, names):
 def patient_wound(row):
     """The injury to treat first on someone else: unbandaged bleeding (a cut artery first), then an unsplinted break."""
     wounds = [w for w in row.get("wounds") or [] if isinstance(w, dict) and w.get("zone")]
-    bleeding = [w for w in wounds if w.get("bleeding") and not w.get("bandaged")]
+    bleeding = [w for w in wounds if _bleeds(w)]
     if bleeding:
         return max(bleeding, key=lambda w: (bool(w.get("artery_cut")), w.get("damage") or 0))
     broken = [w for w in wounds if w.get("broken") and not w.get("splinted")]
@@ -1127,7 +1138,7 @@ def patient_wound(row):
 
 def _aid_for(wound, names):
     """A carried item that treats this wound on someone else (bandage for bleeding, splint for a break)."""
-    wanted = BANDAGE_WORDS if wound.get("bleeding") and not wound.get("bandaged") else SPLINT_WORDS
+    wanted = BANDAGE_WORDS if _bleeds(wound) else SPLINT_WORDS
     return next((name for word in wanted for name in names if word in str(name).lower()), None)
 
 
@@ -1190,23 +1201,24 @@ def aid_plan(self_state, row):
 
 
 def treat_plan(self_state):
-    """Steps that treat the worst wound with carried medicine: (steps, error). A splint goes on a break once nothing bleeds."""
-    wound, limb = worst_wound(self_state), loose_limb(self_state)
-    if not wound and not limb:
+    """Steps that treat the worst wound she carries medicine for: (steps, error). A splint goes on a break once nothing bleeds."""
+    wounds, limb = untreated(self_state), loose_limb(self_state)
+    if not wounds and not limb:
         return [], "you have no wound that needs treating"
     left, right = _name(self_state.get("left_hand")), _name(self_state.get("right_hand"))
     active, other = (left, right) if self_state.get("active_hand") == "left" else (right, left)
     names = [active, other] + _stowed(self_state)
     splint = next((name for name in names if any(word in str(name).lower() for word in SPLINT_WORDS)), None)
-    if limb and splint and not (wound and wound.get("bleeding") and not wound.get("bandaged")):
+    bleeding = [w for w in wounds if _bleeds(w)]
+    if limb and splint and not bleeding:
         return _medicine_steps(splint, active, other, self_state, self_state.get("ref"), limb["zone"]), ""
-    if not wound:
+    for wound in bleeding or wounds:
+        if item := _medicine_for(wound, names):
+            return _medicine_steps(item, active, other, self_state, self_state.get("ref"), wound["zone"]), ""
+    if not wounds:
         return [], "a broken limb needs a splint: a wooden one takes 2 wood logs and the chapter Herbalism"
-    item = _medicine_for(wound, names)
-    if not item:
-        need = "bandages (cloth, rags or leather) or healing herbs" if wound.get("bleeding") else "healing herbs or bandages"
-        return [], f"treat needs {need}; craft bandages from cloth, rags or leather, or cut healing herbs from jungle bushes with a knife"
-    return _medicine_steps(item, active, other, self_state, self_state.get("ref"), wound["zone"]), ""
+    need = "bandages (cloth, rags or leather) or healing herbs" if wounds[0].get("bleeding") else "healing herbs or bandages"
+    return [], f"treat needs {need}; craft bandages from cloth, rags or leather, or cut healing herbs from jungle bushes with a knife"
 
 
 def _medicine_steps(item, active, other, self_state, target, zone):
@@ -1740,7 +1752,7 @@ def _free_active(active, other):
     tool, loose leaves and grass go straight to the ground, and of two tools the weaker weapon is put away
     (a sharpened stick fits a belt; a flint hatchet does not).
     """
-    if other == scripted_tasks.LAME:
+    if other in scripted_tasks.TAKEN:
         spare_is_other = False
     elif _is_tool(active) and _is_tool(other):
         spare_is_other = (weapon_rank(other), other) < (weapon_rank(active), active)
@@ -2750,6 +2762,7 @@ def collect(client, character, queue_since, word="", *, new_part=None, before=()
         return "", queue_since
     observation = reply["result"]
     me = observation.get("self", {})
+    sound = favour(me)
     nearby = observation.get("nearby", [])
     if new_part == scripted_tasks.PICKAXE and any(
             scripted_tasks.item_type(me.get(hand), part)
@@ -2766,8 +2779,8 @@ def collect(client, character, queue_since, word="", *, new_part=None, before=()
     if not found:
         return "", queue_since
     left, right = _name(me.get("left_hand")), _name(me.get("right_hand"))
-    active, other = (left, right) if me.get("active_hand") == "left" else (right, left)
-    steps = []
+    active, other = (left, right) if (sound or me.get("active_hand")) == "left" else (right, left)
+    steps = [{"do": "swap_hand"}] if sound else []
     if _same_stack(active, found[0].get("name")) or _same_stack(other, found[0].get("name")):
         if not _same_stack(active, found[0].get("name")):
             steps.append({"do": "swap_hand"})  # the piles merge into the stack already in hand
@@ -4362,7 +4375,7 @@ def routine_kit():
     return types.SimpleNamespace(
         target_rows=target_rows, has=_has, is_food=_is_food, fire_words=FIRE_WORDS,
         is_fuel=lambda name: any(word in str(name).lower() for word in FUEL_WORDS),
-        thirst_plan=thirst_plan, cold_plan=cold_plan, worst_wound=worst_wound, treat_plan=treat_plan, loose_limb=loose_limb,
+        thirst_plan=thirst_plan, cold_plan=cold_plan, treat_plan=treat_plan, loose_limb=loose_limb,
         illness_plan=illness_plan, skills=SKILLS, skill_targets=SKILL_TARGETS,
         tree=None, sheet=None, is_plain_stick=_is_plain_stick, binding_words=BINDING_WORDS, is_predator=is_predator, is_strong_predator=is_strong_predator,
         is_trap_kit=is_trap_kit, is_trap_ground=is_trap_ground, trap_ready=trap_ready)

@@ -787,6 +787,12 @@
 			row["dislocated"] = TRUE
 		if (E.has_infected_wound() || E.germ_level >= INFECTION_LEVEL_ONE)
 			row["infected"] = TRUE
+		if (E.wounds.len && E.is_salved())
+			row["salved"] = TRUE
+		// The hand of their own that is held on it: it bleeds slower while that hand stays empty.
+		for (var/hand in list("l_hand", "r_hand"))
+			if (H.self_pressure_hand_limb(hand) == E)
+				row["pressed"] = hand == "l_hand" ? "left" : "right"
 		wounds += list(row)
 	return wounds
 

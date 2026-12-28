@@ -41,6 +41,8 @@ DATED = 0.05  # what a garment loses with each era that passes after the one tha
 CLOTHES, ARMOR, CARRY, SLOWNESS, BLINKERED = 1.2, 1.0, 0.6, 0.15, 0.05  # what an outfit is worth, and what it costs her
 BAG, TOOLS, POUCHES, HOOKS = 28.0, 5.0, 48.0, 5  # room on her back, tools hung at hand, room in pouches and places to hang more that are plenty
 HOLDERS = ("utility", "decor", "loop")  # how pouches, harnesses and loops hang from clothes
+FIRST_OUTFIT = ("back", "uniform", "suit", "head", "shoes")  # the places she fills before she thinks of better pieces, and before she builds
+DEAR = 40  # logs a first helmet, armor or pair of shoes may cost. A bag and something to wear are worth any work
 RACKED = (ways.HATCHET, ways.PICKAXE, ways.SHOVEL, *ways.TOOLS.values())  # the tools a harness or a sheath should take
 HABIT = 0.015  # how much better another piece must be before she changes
 LEAST = 0.02  # gain below which nothing is made for it
@@ -119,12 +121,17 @@ def _sound(piece):
     return piece.shape > TORN
 
 
+def _scant(piece):
+    """True for a loincloth, a leaf skirt and the like, which the game takes for clothes."""
+    return any(word in piece.row["name"].lower() for word in SCANT)
+
+
 def _dressed(piece, era):
     """How well a uniform dresses her, 0 to 1."""
     if not piece:
         return 0.0
     name = piece.row["name"].lower()
-    much = 0.1 if any(word in name for word in SCANT) else 0.4 if any(word in name for word in HALF) else 1.0
+    much = 0.1 if _scant(piece) else 0.4 if any(word in name for word in HALF) else 1.0
     return much * (1.0 if _sound(piece) else 0.3) * max(0.8, 1 - DATED * max(0, era - piece.first - 1))
 
 
@@ -325,6 +332,7 @@ class Plan(NamedTuple):
     gear: dict  # the sheet's rows
     next: str = ""  # the kind to make next
     price: float = 0.0
+    pressing: bool = False  # True when it fills a place of her first outfit
     shares: dict = {}  # clothes, armor and carrying, each against the best she could come by here
 
 
@@ -415,19 +423,28 @@ def _signs(works, outfit):
     return works.known, works.era, tuple(f"{piece.kind}{piece.shape:.1f}" for piece in worn)
 
 
+def _lacks(outfit, slot):
+    """True while a place of her first outfit is empty, or holds a loincloth where a dress belongs."""
+    piece = outfit.worn.get(slot)
+    return not piece or slot == "uniform" and _scant(piece)
+
+
 def _next(sit, works, sheet, outfit, cold):
-    """(the kind to make next, its price): the most gain for the least work, and first of all a bag. ("", 0) for none."""
+    """(the kind to make next, its price, whether it is pressing): the most gain for the least work, first a bag, then what else her
+    first outfit lacks. ("", 0, False) for none."""
     state, (offers, whole) = memo(sit), _offers(sit, works, sheet, outfit, cold)
     if not whole or not offers:  # better ones may still turn up
-        return "", 0.0
-    if not outfit.worn.get("back") and (bags := [offer for offer in offers if offer[3].worn.get("back")]):
-        offers = bags
+        return "", 0.0, False
+    empty = [slot for slot in FIRST_OUTFIT if _lacks(outfit, slot)]
+    first = [offer for offer in offers if any(not _lacks(offer[3], slot) and (slot in ("back", "uniform") or offer[1] <= DEAR) for slot in empty)]
+    bags = [offer for offer in first if "back" in empty and not _lacks(offer[3], "back")]
+    offers = bags or first or offers
     chosen = next((offer for offer in offers if offer[2] == state.get("next")), None)
     top = max(offers, key=lambda offer: (offer[0] / (offer[1] + 2), offer[2]))
     if not chosen or top[0] / (top[1] + 2) > maker.FAITH * chosen[0] / (chosen[1] + 2):
         chosen = top
     state["next"] = chosen[2]
-    return chosen[2], chosen[1]
+    return chosen[2], chosen[1], bool(first)
 
 
 def _shares(sit, works, sheet, now, top, cold):
@@ -616,13 +633,6 @@ def called(kind):
     return name if name.endswith("s") and not name.endswith("ss") else f"a{'n' if name[0].lower() in 'aeiou' else ''} {name}"
 
 
-def pressing(plan):
-    """True while the next piece is one she can hardly do without: her first bag, or clothes to call by that name."""
-    row, uniform = plan.next and plan.gear.get(plan.next) or {}, plan.best.worn.get("uniform")
-    slots = row.get("slots") or ()
-    return "back" in slots and not plan.best.worn.get("back") or "uniform" in slots and (not uniform or any(word in uniform.row["name"].lower() for word in SCANT))
-
-
 def torn(plan):
     """What she wears that is in the worst shape and can be patched, or None."""
     return min((piece for piece in plan.worn.worn.values() if piece and piece.row.get("patched") and piece.shape < MENDED), key=lambda piece: piece.shape, default=None)
@@ -643,15 +653,29 @@ def mend(sit):
     for stuff in (RAGS, ways.CLOTH, ways.WOOLCLOTH):
         if works.have(stuff):
             return works.load([(stuff, 1)])
-    wears = [id(best) for best in plan.best.worn.values()]
-    old = next((one for one in plan.pieces if one.row.get("patched") and not one.at and id(one) not in wears and "uniform" in one.row["slots"]), None)
-    if not old:
-        return works.get(ways.CLOTH)
+    old = spare(sit)
+    return tear(sit, old) if old else works.get(ways.CLOTH)
+
+
+def spare(sit, strip=False):
+    """An old garment of hers that is good for rags, or None. With strip also one of the best she has, and last of all what she wears."""
+    plan = look(sit)
+    wears = {id(piece) for piece in plan.best.worn.values()} if plan else ()
+    old = [one for one in (plan.pieces if plan else ()) if one.row.get("patched") and "uniform" in one.row.get("slots", ())
+           and (strip or not one.at and id(one) not in wears)]
+    return min(old, key=lambda one: (id(one) in wears, bool(one.at)), default=None)
+
+
+def tear(sit, old):
+    """The next step towards rags from a garment of hers."""
+    works, name = maker.works(sit), old.row["name"]
+    if old.at:
+        return works.work(_change(sit, look(sit), old.at, None), f"take off the {name} to tear it up")
     if (step := _to_hand(works, old)) != DONE:
         return step
     hands = maker.Hands(works)
     hands.take(old.thing)
-    return works.work(hands.use_up({"do": "use", "alternate": True}), f"tear the {old.row['name']} into rags", patience=PATCH)
+    return works.work(hands.use_up({"do": "use", "alternate": True}), f"tear the {name} into rags", patience=PATCH)
 
 
 def wash(sit):

@@ -26,6 +26,7 @@ SOCIAL_HOURS = 0.5  # hours alone before social is empty
 # work fits into a full one, while the stomach is empty again 20 minutes after a meal.
 STORE = ((0, 0), (2000, 15), (4000, 30), (8000, 50), (15000, 100))
 EMPTY_STOMACH = 50  # the level an empty stomach counts as with enough in store: it only spoils the mood
+CLOSES = 15  # damage up to which a wound closes by itself (autoheal_cutoff in code/modules/organs/wound.dm)
 
 
 def _number(value):
@@ -90,6 +91,11 @@ def warmth_level(body):
     return 100.0
 
 
+def unclosed(row):
+    """True for a wound (a row of the state's "wounds") that wants a bandage: it bleeds, or is too big to close by itself."""
+    return not row.get("bandaged") and (bool(row.get("bleeding")) or (_number(row.get("damage")) or 0) > CLOSES)
+
+
 def health_level(me):
     health, most = _number(me.get("health")), _number(me.get("max_health")) or 100.0
     level = 100.0 if health is None else _clamp(100.0 * health / most)
@@ -100,7 +106,7 @@ def health_level(me):
     if any(row.get("bleeding") for row in wounds):
         level = min(level, 30.0)
     elif wounds:
-        level = min(level, 80.0)
+        level = min(level, 45.0 if any(map(unclosed, wounds)) else 80.0)
     sick = me.get("illness")
     if isinstance(sick, dict) and sick.get("severe"):
         remedy = _number(sick.get("remedy")) or 0

@@ -80,7 +80,8 @@ class HandsTests(unittest.TestCase):
         class Sheet:
             rows = {HARNESS: {"holds": {"places": 4, "size": 3, "space": 12, "only": ["/obj/item/weapon/material/hatchet"]}}}
 
-        worn = {"uniform": {"name": "tribal robe", "type": ROBE, "accessories": [{"name": "leather harness", "type": HARNESS, "places": 3, "room": 10}]}}
+        worn = {"uniform": {"name": "tribal robe", "type": ROBE, "accessories": [{"name": "leather harness", "type": HARNESS, "places": 3, "room": 10}]},
+                "l_store": item("flint", "/obj/item/weapon/flint"), "r_store": item("flint", "/obj/item/weapon/flint")}
         work = works(right=AXE, items=[dict(PLOUGH, **{"in": "leather harness"})], worn_slots=worn)
         self.assertEqual(work.racks, [])  # before the game has told what a harness takes
         work.sit.kit.sheet = Sheet
@@ -88,6 +89,20 @@ class HandsTests(unittest.TestCase):
         hands = maker.Hands(work).put_away()
         self.assertEqual((hands.steps, hands.racks[0]["places"], work.racks[0]["places"]), ([{"do": "equip"}], 2, 3))
         self.assertNotIn("digging stick", [row["name"] for row in work.needless()])
+
+    def test_small_things_go_into_her_pockets_when_she_has_no_bag(self):
+        flint, dressed = item("flint", "/obj/item/weapon/flint", size=2), {"uniform": {"name": "tribal robe", "type": ROBE}}
+        for worn, size, free in ((dressed, 2, 1), (dict(dressed, l_store=flint), 2, 0), (dict(dressed, l_store=flint, r_store=flint), 2, None), (dressed, 4, None), ({}, 2, None)):
+            with self.subTest(worn=list(worn), size=size):
+                hands = maker.Hands(works(right=dict(flint, size=size), worn_slots=worn, at=(60, 50))).put_away()
+                self.assertEqual(hands.steps, [{"do": "drop" if free is None else "equip"}])
+                self.assertEqual(hands.pockets, sum(pocket not in worn for pocket in ("l_store", "r_store")) if free is None and worn else free or 0)
+
+    def test_with_full_hands_and_no_bag_she_brings_home_what_she_has_before_she_takes_more(self):
+        near, both = lay(item("flint", "/obj/item/weapon/flint", ref="[0xflint]", size=2), 1), dict(left=logs(3), right=boards(4), at=(60, 50))
+        self.assertEqual(works([near], worn_slots={}, **both).pick_up(near), [{"do": "travel", "x": 50, "y": 50}])
+        step = works([near], worn_slots={"uniform": {"name": "tribal robe", "type": ROBE}}, **both).pick_up(near)[0]
+        self.assertEqual([one["do"] for one in step["steps"]][-2:], ["click", "equip"])  # it goes into a pocket
 
 
 class ShopTests(unittest.TestCase):

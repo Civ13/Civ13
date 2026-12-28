@@ -1,0 +1,223 @@
+"""What Ada does about her wounds, and the bandages she keeps (tools/agent-control/care.py, autopilot.py), without the game."""
+import sys
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from test_progress import AXE, BENCH, item, lay, logs, look, me, recipe, situation, standing_house  # noqa: E402
+
+import autopilot  # noqa: E402
+import care  # noqa: E402
+import gear  # noqa: E402
+import homestead  # noqa: E402
+import needs  # noqa: E402
+import progress  # noqa: E402
+import routines  # noqa: E402
+import scripts  # noqa: E402
+import study  # noqa: E402
+import ways  # noqa: E402
+
+RAGS, ROBE, LOINCLOTH = "/obj/item/stack/material/rags", "/obj/item/clothing/under/customtribalrobe", "/obj/item/clothing/under/loinleather"
+WAYS = ways.Ways([
+    recipe("cloth bandages", ways.BANDAGE, "herbalism", (ways.CLOTH, 1)),
+    recipe("rag bandages", ways.BANDAGE, "herbalism", (gear.RAGS, 2)),
+    recipe("wooden splint", ways.SPLINT, "herbalism", (ways.LOG, 2)),
+    recipe("campfire", ways.CAMPFIRE, "", (ways.LOG, 4)),
+    recipe("tribal robe", ROBE, "weaving", (ways.CLOTH, 3)),
+    recipe("loom", ways.LOOM, "weaving", (ways.PLANK, 8)),
+], {})
+BANDAGE, SPLINT = item("cloth bandages", ways.BANDAGE, 2, size=1), item("wooden splint", ways.SPLINT, size=2)
+FLINT = item("sharpened flint", "/obj/item/weapon/flint/sharpened", size=1)
+SELF = "[0xme]"
+
+
+def wound(zone="l_leg", damage=45, bleeding=1, **kw):
+    return dict({"zone": zone, "name": zone.replace("l_", "left ").replace("r_", "right "), "damage": damage, "bleeding": bleeding}, **kw)
+
+
+def hurt(*wounds, near=(), box=None, books=True, terrain=(), **kw):
+    """Ada with these wounds, as the autopilot shows her to her routines."""
+    state = me(wounds=list(wounds), **dict({"health": 60, "known": ["herbalism"], "opened": ["weaving"]}, **kw))
+    autopilot.favour(state)
+    sit = situation(look(state, near, terrain=terrain, light=1), box, tree=books)
+    sit.kit.ways = WAYS
+    return sit
+
+
+def said(plan):
+    """What a plan does, in short."""
+    out = []
+    for step in plan or ():
+        for one in step.get("steps", [step]):
+            out.append(" ".join(str(one[key]) for key in ("do", "skill", "intent", "item", "target", "zone", "recipe") if one.get(key) not in (None, 0)))
+    return out
+
+
+def grown(name, kind, ref, **kw):
+    return dict({"ref": ref, "name": name, "type": kind, "dx": 1, "dy": 0}, **kw)
+
+
+class WoundTests(unittest.TestCase):
+    def test_which_wounds_want_a_bandage(self):
+        self.assertTrue(needs.unclosed(wound(damage=5)))  # it bleeds
+        self.assertTrue(needs.unclosed(wound(damage=16, bleeding=0)))
+        self.assertFalse(needs.unclosed(wound(damage=15, bleeding=0)))
+        self.assertFalse(needs.unclosed(wound(bandaged=1)))
+        self.assertTrue(care.grave(wound(damage=31)))
+        self.assertTrue(care.grave(wound(damage=20, artery_cut=1)))
+        self.assertFalse(care.grave(wound(damage=30)))
+        self.assertFalse(care.grave(wound(damage=50, bandaged=1)))
+
+    def test_a_wound_is_seen_to_before_work_and_a_scratch_is_not(self):
+        pull = lambda *rows: needs.urgencies(needs.read(me(wounds=list(rows))))["health"]  # noqa: E731
+        self.assertGreaterEqual(pull(wound(damage=4)), 1)  # anything that bleeds is critical
+        self.assertGreater(pull(wound(damage=20, bleeding=0)), routines.WORK_DRIVE)
+        self.assertLess(pull(wound(damage=12, bleeding=0)), routines.MIN_NEED)
+        self.assertLess(pull(wound(damage=40, bleeding=0, bandaged=1)), routines.MIN_NEED)
+
+    def test_the_bandage_goes_on_what_bleeds_and_the_salve_on_what_does_not(self):
+        herbs = item("healing herbs", "/obj/item/stack/medical/advanced/herbs", 3)
+        plan = lambda *rows, **kw: autopilot.treat_plan(me(wounds=list(rows), **kw))  # noqa: E731
+        click = lambda zone: {"do": "click", "target": SELF, "zone": zone}  # noqa: E731
+        both = dict(right=BANDAGE, left=herbs)
+        self.assertEqual(plan(wound("chest", 20, 0), wound("l_leg", 12), **both)[0][-1], click("l_leg"))  # the smaller one bleeds
+        self.assertEqual(plan(wound("chest", 20, 0, bandaged=1), **both)[0], [{"do": "swap_hand"}, click("chest")])
+        self.assertIn("no wound", plan(wound("chest", 20, 0, bandaged=1, salved=1), **both)[1])
+        self.assertEqual(plan(wound("chest", 20, 0, bandaged=1), right=BANDAGE)[0], [])  # one bandage is enough for it
+        self.assertEqual(plan(wound("chest", 20), left=herbs)[0], [])  # a salve stops no blood
+
+    def test_a_splint_waits_until_nothing_bleeds(self):
+        broken = wound("l_arm", 25, 0, broken=1, bandaged=1, salved=1)
+        self.assertEqual(autopilot.treat_plan(me(wounds=[broken], right=SPLINT))[0][-1]["zone"], "l_arm")
+        steps, _ = autopilot.treat_plan(me(wounds=[broken, wound("r_leg", 8)], right=SPLINT, left=BANDAGE))
+        self.assertEqual(steps[-1]["zone"], "r_leg")
+
+    def test_a_hand_on_a_wound_is_left_there(self):
+        state = me(wounds=[wound(pressed="left")], active_hand="left")
+        self.assertEqual(autopilot.favour(state), "right")
+        self.assertEqual((state["left_hand"]["name"], state["right_hand"]), (scripts.PRESSING, "empty"))
+        both = me(wounds=[wound(pressed="left"), wound("chest", pressed="right")])
+        self.assertEqual((autopilot.favour(both), both["left_hand"]), ("", "empty"))  # she needs one of them to work with
+        lame = me(wounds=[wound(pressed="left"), wound("r_arm", 20, 0, broken=1)])
+        autopilot.favour(lame)
+        self.assertEqual((lame["left_hand"], lame["right_hand"]["name"]), ("empty", scripts.LAME))
+
+
+class TendTests(unittest.TestCase):
+    def test_what_she_carries_is_used_and_a_world_without_books_ends_there(self):
+        self.assertEqual(care.tend(hurt(wound(), right=BANDAGE)), [{"skill": "treat", "target": 0}])
+        self.assertIsNone(care.tend(hurt()))
+        self.assertEqual(care.tend(hurt(wound(), right=BANDAGE, books=False)), [{"skill": "treat", "target": 0}])
+        self.assertIsNone(care.tend(hurt(wound(), books=False)))
+
+    def test_a_grave_wound_is_held_first(self):
+        self.assertEqual(said(care.tend(hurt(wound(), right=AXE))), ["swap_hand", "intent grab", f"click {SELF} l_leg", "intent help"])
+        self.assertEqual(said(care.tend(hurt(wound(), right=AXE, left=FLINT)))[0], "drop")
+        # No hand reaches the arm it is on.
+        self.assertEqual(said(care.tend(hurt(wound("r_arm"))))[0], "swap_hand")
+        self.assertEqual(said(care.tend(hurt(wound("l_hand"))))[0], "intent grab")
+        self.assertNotIn("intent grab", said(care.tend(hurt(wound(damage=20)))))  # that one stops by itself
+
+    def test_yarrow_close_by_is_picked_once_it_is_ripe(self):
+        herb = grown("yarrow", care.PATCH, "[0xherb]", ripe=1)
+        held = dict(near=[herb], known=[], opened=["herbalism"])
+        self.assertEqual(said(care.tend(hurt(wound(pressed="left"), **held))), ["click [0xherb]"])
+        looks_like_it = grown("yarrow", "/obj/structure/wild/flowers/yarrow_scenery", "[0xherb]", ripe=1)
+        for other in (dict(herb, ripe=0), looks_like_it, dict(herb, dx=care.CLOSE + 1)):
+            with self.subTest(other=other), patch.object(study, "study", return_value=["book"]):
+                self.assertEqual(care.tend(hurt(wound(pressed="left"), **dict(held, near=[other]))), ["book"])
+
+    def test_cloth_and_rags_become_bandages_and_an_old_garment_becomes_rags(self):
+        held = wound(pressed="left")
+        self.assertEqual(said(care.tend(hurt(held, right=item("rags", RAGS, 3))))[-1], "craft rag bandages")
+        self.assertEqual(said(care.tend(hurt(held, right=item("cloth", "/obj/item/stack/material/cloth", 1))))[-1], "craft cloth bandages")
+        old = gear.Piece(LOINCLOTH, {"name": "leather loincloth", "slots": ["uniform"], "patched": 1}, thing=item("leather loincloth", LOINCLOTH))
+        with patch.object(gear, "spare", side_effect=lambda sit, strip=False: old if strip else None), patch.object(gear, "tear", return_value=["torn"]) as torn:
+            self.assertEqual(care.tend(hurt(held)), ["torn"])  # for a grave wound also the one she wears
+            self.assertEqual(torn.call_args.args[1], old)
+            self.assertIsNone(care.quick(hurt(held)))
+
+    def test_a_cord_is_tied_above_a_wound_on_a_limb(self):
+        held, new = wound(pressed="left"), dict(known=[], opened=["herbalism"])
+        twine, cuttings = item("crude twine", ways.TWINE), item("grass cuttings", "/obj/item/stack/material/grass_cuttings", 2)
+        self.assertEqual(said(care.tend(hurt(held, right=twine, **new))), [f"click {SELF} l_leg"])
+        self.assertEqual(care.tend(hurt(held, right=cuttings, **new)), [{"do": "twist_twine", "target": 0}])
+        with patch.object(study, "study", return_value=["book"]):
+            self.assertEqual(care.tend(hurt(wound("chest", pressed="left"), right=twine, **new)), ["book"])
+            self.assertEqual(care.tend(hurt(wound(pressed="left", tourniquet=1), right=twine, **new)), ["book"])
+
+    def test_bandages_are_learned_when_she_cannot_make_any(self):
+        with patch.object(study, "study", return_value=["book"]) as learned:
+            self.assertEqual(care.tend(hurt(wound(pressed="left"), known=[], opened=["herbalism"])), ["book"])
+        self.assertEqual((learned.call_args.args[1], learned.call_args.kwargs), ("herbalism", {"first": True}))
+        with patch.object(study, "study", return_value=study.LATER):
+            self.assertEqual(care.tend(hurt(wound(pressed="left"), known=[], opened=["herbalism"]))[0]["do"], "wait")
+
+    def test_a_wound_that_only_does_not_close_waits_for_something_cheap(self):
+        slow = wound(damage=20, bleeding=0)
+        self.assertIsNone(care.tend(hurt(slow, health=80)))
+        self.assertIsNone(care.tend(hurt(slow, health=80, known=[])))
+        self.assertEqual(said(care.tend(hurt(slow, health=80, right=item("rags", RAGS, 2))))[-1], "craft rag bandages")
+
+
+class RestTests(unittest.TestCase):
+    def test_weak_and_without_a_house_she_waits_where_she_is_until_she_is_well(self):
+        box = {}
+        self.assertEqual(care.rest(hurt(health=40, box=box)), [{"do": "wait", "ticks": 50}])
+        self.assertEqual(care.rest(hurt(health=70, box=box)), [{"do": "wait", "ticks": 50}])
+        self.assertIsNone(care.rest(hurt(health=homestead.WELL, box=box)))
+        self.assertIsNone(care.rest(hurt(health=70, box={})))
+        box["work"]["shelter"]["until"] = time.time() - 1  # it does not go on for ever
+        self.assertIsNone(care.rest(hurt(health=40, box=box)))
+
+    def test_her_wounds_come_first_and_the_house_is_better_than_open_ground(self):
+        self.assertEqual(care.rest(hurt(wound(), right=BANDAGE, health=40)), [{"skill": "treat", "target": 0}])
+        self.assertEqual(care.rest(hurt(health=40, box=standing_house(x=52, y=50, door={"bar": True})))[0]["do"], "travel")
+
+    def test_a_strong_beast_in_sight_is_run_from(self):
+        bear = grown("brown bear", "/mob/living/simple_animal/hostile/bear", "[0xbear]", mob=1, stat=0, dx=9)
+        self.assertEqual(care.rest(hurt(health=40, near=[bear])), [{"do": "flee", "target": "[0xbear]"}])
+        self.assertEqual(care.rest(hurt(health=40, near=[bear], box=standing_house(x=52, y=50, door={"bar": True})))[0]["do"], "travel")
+
+    def test_resting_goes_before_all_work(self):
+        sit = hurt(health=40, right=AXE, near=[lay(logs(3)), BENCH], box={"character": "Ada"})
+        self.assertEqual(sit.levels["safety"], routines.HIDING_SAFETY)
+        self.assertEqual(routines.Routines().choose(sit).name, "stay in")
+
+
+class DressingTests(unittest.TestCase):
+    def test_she_keeps_some_on_her_once_she_knows_how(self):
+        rags = item("rags", RAGS, 4)
+        self.assertEqual([care.due(hurt(**kw)) for kw in (dict(right=rags), dict(right=BANDAGE), dict(right=rags, known=[]))], [True, False, False])
+        self.assertEqual([care.short(hurt(**kw)) for kw in ({}, dict(right=dict(BANDAGE, amount=1)), dict(right=BANDAGE))], [2, 1, 0])
+        self.assertEqual(said(progress.do(hurt(right=rags), "bandages"))[-1], "craft rag bandages")
+        self.assertEqual(care.stock(hurt(right=BANDAGE)), care.DONE)
+
+    def test_yarrow_counts_as_a_bandage(self):
+        self.assertEqual(care.short(hurt(right=item("yarrow", ways.YARROW, 3))), 0)
+
+    def test_what_the_next_one_costs(self):
+        self.assertIsNone(care.cost(hurt(known=[])))
+        self.assertEqual(care.cost(hurt(right=BANDAGE)), 1)
+        with patch.object(gear, "spare", return_value=object()):
+            self.assertEqual(care.cost(hurt()), 1)
+
+
+class SplintTests(unittest.TestCase):
+    def test_a_loose_limb_is_set_and_splinted(self):
+        broken = wound("l_leg", 10, 0, broken=1)
+        self.assertIsNone(care.splint(hurt(wound())))
+        self.assertEqual(care.splint(hurt(wound("l_arm", 5, 0, dislocated=1))), [{"do": "verb", "name": "Undislocate Joint", "choose": "l_arm"}])
+        self.assertEqual(care.splint(hurt(broken, right=SPLINT)), [{"skill": "treat", "target": 0}])
+        self.assertEqual(said(care.splint(hurt(broken, right=logs(2))))[-1], "craft wooden splint")
+        self.assertIsNone(care.splint(hurt(broken, books=False)))
+        with patch.object(study, "study", return_value=["book"]) as learned:
+            self.assertEqual(care.splint(hurt(broken, known=[], opened=["herbalism"])), ["book"])
+        self.assertEqual(learned.call_args.args[1:], ("herbalism",))
+
+
+if __name__ == "__main__":
+    unittest.main()

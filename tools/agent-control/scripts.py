@@ -15,7 +15,8 @@ import water as water_steps
 import prerequisites
 
 DONE = "done"
-LAME = "broken arm"  # what a hand that cannot hold anything is shown to hold (autopilot.favour)
+LAME, PRESSING = "broken arm", "hand held on a wound"  # what a hand that must not take anything is shown to hold (autopilot.favour)
+TAKEN = (LAME, PRESSING)
 
 PREY_RANGE = 8  # tiles: animals farther away are left to exploring or the director
 PICKAXE = "/obj/item/weapon/material/pickaxe"
@@ -324,15 +325,17 @@ def has_axe(sit):
 
 
 def wood(sit, logs=4):
-    """At least `logs` wood logs: an axe, then chop the nearest tree (logs are picked up after chopping)."""
-    if amount(sit.me, "log") >= logs:
+    """At least `logs` wood logs: those that lie near, then an axe and the nearest tree (logs are picked up after chopping).
+
+    When there are too few she makes the axe first: it takes both hands, and she would only lay the logs down again."""
+    have = amount(sit.me, "log")
+    if have >= logs:
         return DONE
-    loose = sit.nearest(lambda row: row.get("item") and "log" in _lower(row.get("name")) and _distance(row) <= 4)
-    if loose:
-        return [{"do": "pick_up", "target": loose["ref"]}]
-    need = axe(sit)
-    if need != DONE:
+    loose = [row for row in sit.rows() if row.get("item") and "log" in _lower(row.get("name")) and _distance(row) <= 4]
+    if have + sum(row.get("amount") or 1 for row in loose) < logs and (need := axe(sit)) != DONE:
         return need
+    if loose:
+        return [{"do": "pick_up", "target": min(loose, key=_distance)["ref"]}]
     tree = sit.nearest(sit.kit.skill_targets["chop"][0])
     return [{"do": "chop", "target": tree["ref"]}] if tree else explore(sit)
 
@@ -659,9 +662,8 @@ def fetch_meat(sit):
 
 
 def _fire_known(sit):
-    """A fire in view, or the campfire of hers that she remembers near by."""
-    known = ((sit.box.get("prosperity") or {}).get("things") or {}).get("campfire")
-    return bool(_fire(sit)) or bool(known) and away(position(sit.me), known) <= MEAT_RANGE
+    """A fire in view, or one of hers near by that must still burn."""
+    return bool(_fire(sit)) or to_fire(sit, MEAT_RANGE) is not None
 
 
 # Animals large enough to give sinew.

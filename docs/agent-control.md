@@ -238,6 +238,10 @@ cooldown, combat and crafting rules apply.
   held item at `target`. Both run only from `character_queue`. Wound rows
   (`self.wounds` and nearby people's `wounds`) name the limb by its
   zone-selector name (`l_arm`), so `click` with that `zone` aims at it.
+  `pressed` names the hand (`left` or `right`) that the hurt person holds on
+  the wound themselves: grab intent, an empty active hand and a click on
+  oneself with the `zone` press on it, which slows the bleeding for as long as
+  that hand stays empty. `salved` tells that herbs or ointment are on it.
 
 - **Host characters without a ckey.** `character_spawn` creates a mob (default
   `/mob/living/human`) owned by that agent, up to `max_characters` (default 4).
@@ -682,8 +686,9 @@ water: the four sides in `surroundings` do not show the corners, and a corner
 step past a shoreline ends in the lake. While the character swims,
 `here.swimming` gives the way to the nearest ground (`dx`, `dy`). `here.forage`
 is set where a ground search can find food now, `here.seeds` names the seeds it
-can find there, as the foraging panel lists them, and a wild food plant shows
-`ripe` when it is in season and not picked bare. `here.season` is the season. The autopilot swims out before
+can find there, as the foraging panel lists them. A wild food plant shows
+`ripe` when it is in season and not picked bare, a patch of wild herbs when it has a
+sprig to pick, as examining it says. `here.season` is the season. The autopilot swims out before
 any other need, gathers wild food before it hunts, attacks only living things
 and lets an animal go when a fight costs it 40 health.
 
@@ -1260,7 +1265,7 @@ wins. Hunger goes by `calories`, the energy stored in the body (a day's work fit
 into a full store of 15000), since only an empty store harms anyone; an empty
 stomach alone counts as half, and raw meat is eaten only when `calorie_reserve` is
 "starving". Every turn the scheduler first scores routines: cure (chew herbs), treat
-(bandage), drink (or boil water, or explore for it), warm up, eat, cook (fuel,
+([first aid](agent-prosperity.md#wounds)), drink (or boil water, or explore for it), warm up, eat, cook (fuel,
 cook, light the fire, pick up the roasted food), relieve (the `pee` and `poop`
 emote verbs) and rest (stand still for stamina). Each advertises the share of a
 need it restores; its score is that share times the need's urgency. The
@@ -1277,7 +1282,10 @@ two needs critical, food or water in view comes before looking for the other. Th
 with no water in view goes back to water in her memory (up to 150 tiles), and
 any other search turns outward in a widening square. She waits beside food she laid on
 a fire. A need's routine that fails out again right after the director's turn rests for
-a minute, so that a need nobody can meet yet does not stop everything else.
+a minute, so that a need nobody can meet yet does not stop everything else. So does
+whatever led her back to the very same place, with the same things in her hands and
+about her, for the fifth time within forty turns: two steps that undo each other would
+go on for ever.
 
 The model is asked only when something needs judgement: the first look, danger,
 speech, an open game prompt, a routine that failed twice or finished, a standing

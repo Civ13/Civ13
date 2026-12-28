@@ -433,7 +433,7 @@ class HouseTests(unittest.TestCase):
         box["work"]["maker"].update(tries={}, bad={}, made=[DRILL])
         self.assertEqual(turn()[0]["steps"][-1]["recipe"], "wooden spade")  # each kind teaches her once
         planned = {"project": blueprints.start("hut", look(me()))}
-        self.assertEqual(routines.Routines().choose(situation(look(unskilled(right=AXE), [FIRE, BENCH]), planned)).name, "work: make a campfire")
+        self.assertEqual(routines.Routines().choose(situation(look(unskilled(right=AXE, opened=[]), [FIRE, BENCH]), planned)).name, "work: make a campfire")
 
     def test_open_ground_is_looked_for_round_home(self):
         box = {}
@@ -629,7 +629,7 @@ class RoutineTests(unittest.TestCase):
 
     def test_a_camp_with_its_tools_gets_on_by_itself(self):
         choice = routines.Routines().choose(situation(look(me(right=AXE), [FIRE, BENCH])))
-        self.assertEqual(choice.name, "work: make a campfire")  # the log says what she is at
+        self.assertEqual(choice.name, "work: learn basic tools")  # the log says what she is at
         self.assertTrue(choice.plan)
 
     def test_half_a_log_does_not_count_as_a_whole_one(self):
@@ -638,7 +638,7 @@ class RoutineTests(unittest.TestCase):
         self.assertEqual(scripts.campfire(situation(look(actor(0.5))))[0]["do"], "explore")
 
     def test_one_campfire_is_enough_for_a_camp(self):
-        actor = me(right=AXE, left=logs(4))
+        actor = me(right=AXE, left=logs(4), opened=[])
         near = {"home": {"x": 70, "y": 50, "z": 1}, "prosperity": {"things": {"campfire": [70, 50, 1]}}}
         self.assertEqual(routines.Routines().choose(situation(look(actor), near)).name, "work: build a research bench")
         far = {"home": {"x": 300, "y": 50, "z": 1}}

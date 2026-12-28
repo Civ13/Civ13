@@ -397,6 +397,7 @@ class BaselinePolicyTests(unittest.TestCase):
             'tests/agent_control/test_homestead.py',
             'tests/agent_control/test_maker.py',
             'tests/agent_control/test_gear.py',
+            'tests/agent_control/test_care.py',
             'tests/agent_control/test_voice.py',
             'tests/agent_control/test_inactive_jobs.py',
             'tests/agent_control/test_discord_view.py',

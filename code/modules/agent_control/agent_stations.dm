@@ -85,6 +85,10 @@
 /obj/structure/oil_spring/agent_work_row()
 	return counter > 0 ? null : list("dry" = 1)
 
+// A patch of wild herbs: whether it has a sprig to pick now, as examining it says.
+/obj/structure/wild/flowers/wild_herb/agent_work_row()
+	return list("ripe" = (sprigs > 0 && !herb_dormant()) ? 1 : 0)
+
 // A mold or smelting pot, in a hand, a bag or on the ground: whether it was fired and the metal in it.
 /obj/item/weapon/clay/mold/agent_work_row()
 	var/list/row = list("fired" = fired ? 1 : 0)

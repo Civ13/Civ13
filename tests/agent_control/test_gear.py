@@ -217,14 +217,23 @@ class DressTests(unittest.TestCase):
 
 
 class MakingTests(unittest.TestCase):
-    def test_a_bag_comes_first_then_clothes_to_call_by_that_name(self):
-        plan = gear.look(dressed())
-        self.assertEqual((plan.next, gear.pressing(plan), gear.called(plan.next)), (BASKET, True, "a pack basket"))
-        plan = gear.look(dressed(worn={"uniform": LOINCLOTH, "back": BASKET, "shoes": SANDALS}))
-        self.assertEqual((plan.next, gear.pressing(plan)), (ROBE, True))
+    def test_her_first_outfit_is_a_bag_and_then_what_is_easiest_for_each_bare_place(self):
+        def outfit(**worn):
+            made = []
+            while (plan := gear.look(dressed(worn=worn, known=["weaving", "padded_armor"]))).pressing:
+                made.append(plan.next)
+                worn[SHEET[plan.next]["slots"][0]] = plan.next
+            return made
+
+        self.assertEqual(outfit(uniform=LOINCLOTH), [BASKET, SANDALS, WARPLATE, ROBE])
+        self.assertEqual(outfit(uniform=ROBE, back=FRAME), [SANDALS, WARPLATE])
+        with patch.object(gear, "DEAR", 10):  # a costly armor is no part of it, and waits its turn
+            self.assertEqual(outfit(uniform=LOINCLOTH), [BASKET, SANDALS, ROBE])
+            plan = gear.look(dressed(worn={"uniform": ROBE, "back": BASKET, "shoes": SANDALS}, known=["weaving", "padded_armor"]))
+            self.assertEqual((plan.next, plan.pressing), (WARPLATE, False))
         plan = gear.look(dressed(worn={"uniform": ROBE, "back": BASKET, "shoes": SANDALS}))
-        self.assertEqual((plan.next, gear.pressing(plan)), ("", False))
-        self.assertEqual(gear.called(SANDALS), "sandals")
+        self.assertEqual((plan.next, plan.pressing), ("", False))
+        self.assertEqual([gear.called(kind) for kind in (BASKET, SANDALS)], ["a pack basket", "sandals"])
 
     def test_a_new_piece_is_made_until_a_sound_one_lies_ready(self):
         sit = dressed([lay(logs(3))])

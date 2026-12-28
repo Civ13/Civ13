@@ -51,10 +51,11 @@ SLOPE = 2  # how much higher or lower than the shop a station may stand
 ROAM = 12  # tiles between the places she looks from when she searches the land round the shop
 ROAMS = 49  # such places, a square round the shop: when all are seen in vain she turns to other work
 PILE = 50  # a stack holds no more of most things
+SMALL = 2  # the largest thing a pocket takes
 # How many she brings home from one trip. Fewer would mean walking for each.
 BATCH = {ways.LOG: 12, ways.STONE: 30, ways.CLAY: 6, ways.ORE + "iron": 40, ways.ORE + "copper": 24, ways.ORE + "tin": 12, ways.ORE + "coal": 30}
 # What stays on her when she lays the rest down at the shop.
-KIT = (goods.BY_KEY["axe"].words, goods.BY_KEY["mug"].words, goods.BY_KEY["bucket"].words, ("book",), ("bandage",), ("sharpened flint",))
+KIT = (goods.BY_KEY["axe"].words, goods.BY_KEY["mug"].words, goods.BY_KEY["bucket"].words, ("book",), ("bandage", "yarrow"), ("sharpened flint",))
 METALS = ("copper", "bronze", "iron", "steel")  # what a tool is made of, best last
 SMOKY = (ways.CAMPFIRE, ways.CLAMP)  # seldom used, so they leave the places round the shop to others
 STATIONS = (ways.CAMPFIRE, "kiln", "anvil", ways.BLOOMERY, ways.CLAMP, ways.CARBURIZING_POT, ways.CEMENTATION, ways.TOOLSMITH, ways.MILL, ways.LOOM,
@@ -116,7 +117,7 @@ class Hands:
     def __init__(self, works):
         self.works, self.steps = works, []
         self.active, self.other = works.hands
-        self.room, self.racks = works.room(), [dict(rack) for rack in works.racks]
+        self.room, self.pockets, self.racks = works.room(), works.pockets, [dict(rack) for rack in works.racks]
 
     def do(self, step):
         self.steps.append(step)
@@ -131,15 +132,22 @@ class Hands:
         self.active, self.other = self.other, self.active
         return self.do({"do": "swap_hand"})
 
+    def fits(self, row):
+        """True when a thing still finds room on her."""
+        size = row.get("size") or 4
+        return size <= self.room or size <= SMALL and self.pockets > 0 or bool(self.works.rack(row, self.racks))
+
     def stow(self, row):
-        """True when a thing still finds room on her, which is then taken: a tool in a harness, the rest in her bag."""
+        """True when a thing still finds room on her, which is then taken: a small one in a pocket, a tool in a harness, the rest in her bag."""
         size, rack = row.get("size") or 4, self.works.rack(row, self.racks)
-        if rack:
-            rack.update(places=rack["places"] - 1, room=rack["room"] - size)
-        elif size <= self.room:
-            self.room -= size
-        else:
+        if not self.fits(row):
             return False
+        if size <= SMALL and self.pockets > 0:  # the game fills them first
+            self.pockets -= 1
+        elif rack:
+            rack.update(places=rack["places"] - 1, room=rack["room"] - size)
+        else:
+            self.room -= size
         return True
 
     def put_away(self):
@@ -165,7 +173,7 @@ class Hands:
     def _stays(self, row):
         if self.works.learning:
             return str(row.get("type", "")).startswith(BOOK)
-        return not self.works.at_shop and (row.get("size") or 4) > self.room and not self.works.rack(row, self.racks)
+        return not self.works.at_shop and not self.fits(row)
 
     def take(self, row, exactly=0):
         """Get a thing into the working hand, out of the other hand, the bag or from the ground beside her.
@@ -204,14 +212,15 @@ class Works:
         self.era = research.get("era") or 0
         skill = prerequisites.fields(sit.me, "skills").get("crafting")
         self.skill = skill if prerequisites.number(skill) else 99
-        self.lame = any(isinstance(hand, dict) and hand.get("name") == scripts.LAME for hand in goods.hands(sit.me))  # the hand she does not work with holds nothing
+        self.lame = any(isinstance(hand, dict) and hand.get("name") in scripts.TAKEN for hand in goods.hands(sit.me))  # the hand she does not work with holds nothing
         self.learning = ""  # a chapter whose recipes the draft she carries opens
         self.doing = ""  # what this turn's step is for, in her log
         self.hands, self.bag = self._carried()
         # What she wears is taken off by its kind (Hands.take), so its ref stays out of these rows.
         self.worn = [{name: value for name, value in row.items() if name != "ref"}
                      for slot, row in prerequisites.fields(sit.me, "worn_slots").items() if isinstance(row, dict) and not slot.endswith("_store")]
-        self.racks = self._racks()
+        self.racks, dressed = self._racks(), prerequisites.fields(sit.me, "worn_slots")
+        self.pockets = sum(pocket not in dressed for pocket in ("l_store", "r_store")) if dressed.get("uniform") else 0  # the free ones
         season = prerequisites.fields(sit.observation, "here").get("season")
         self.resting = frozenset(way.id for crop, seasons in ways.GROWS.items() if season and season not in seasons for way in self.ways.by_key.get(crop, ()))
         self.mine = [row for row in self.hands if row] + self.bag + self.worn
@@ -227,7 +236,7 @@ class Works:
         """((what the working hand holds, what the other holds), what is stowed away). Only a thing in a hand has a ref."""
         stowed, held = [row for row in self.me.get("items") or [] if isinstance(row, dict)], []
         for hand in goods.hands(self.me):
-            if isinstance(hand, dict) and hand.get("name") != scripts.LAME:
+            if isinstance(hand, dict) and hand.get("name") not in scripts.TAKEN:
                 row = next((row for row in stowed if (row.get("type"), row.get("name")) == (hand.get("type"), hand.get("name"))), None)
                 if row:
                     stowed.remove(row)
@@ -748,14 +757,14 @@ class Works:
         """Fetch a loose thing in view into her bag, or into a hand when it does not fit."""
         hands = Hands(self)
         size = self.takes_up(row)
-        full = hands.active and hands.other and min(size, *(held.get("size") or 4 for held in (hands.active, hands.other))) > hands.room
+        full = hands.active and hands.other and size and not any(map(hands.fits, (row, hands.active, hands.other)))
         if not self.reaches(self.here, self.place(row)):
             step = self.walk(self.place(row), min(1, self.off(row, self.here) - 1))
         elif full and self.shop and not self.at_shop:
             return self.go_home()
         else:
             hands.take(row)
-            if size <= hands.room:
+            if not size or hands.fits(row):
                 hands.do({"do": "equip", "soft": True})
                 for more in self._alike(row):  # they go onto the same pile in the bag
                     hands.active = None

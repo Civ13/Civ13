@@ -23,6 +23,7 @@ import autopilot  # noqa: E402
 import needs  # noqa: E402
 import prerequisites  # noqa: E402
 import progress  # noqa: E402
+import prosperity  # noqa: E402
 import routines  # noqa: E402
 import scripts  # noqa: E402
 
@@ -434,6 +435,16 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(scripts.hunt(there), [{"do": "pick_up", "target": "[0xmeat]"}])
         self.assertNotIn("meat", sit.box["work"])
         self.assertEqual(next_step(scripts.hunt, armed, [dict(meat, name="cooked meat")]), [{"do": "pick_up", "target": "[0xmeat]"}])
+
+    def test_raw_food_is_not_picked_up_for_a_fire_that_has_burnt_out(self):
+        """She took mushrooms and logs up in turns for minutes: the food for the fire she remembered, the logs for a new one."""
+        food = {"ref": "[0xfood]", "name": "raw mushrooms", "item": True, "dx": 1, "dy": 0}
+        logs = {"ref": "[0xlogs]", "name": "wood logs", "item": True, "amount": 4, "dx": 1, "dy": 1}
+        for left, step in ((-1, {"do": "pick_up", "target": "[0xlogs]"}), (600, {"do": "pick_up", "target": "[0xfood]"})):
+            with self.subTest(left=left):
+                box = {"prosperity": {"things": {"campfire": [30, 10, 1]}}, "sites": {"fire:30,10,1": {"estimate_until": time.time() + left}}}
+                sit = situation(observe(dict(holding("flint axe"), z=1), nearby=[food, logs]), box=box)[0]
+                self.assertEqual(scripts.fetch_meat(sit), [step])
 
     def test_two_full_hands_make_room_for_the_flint_they_look_for(self):
         unlearned = {"recipe_gates": {"sharpen_flint": False}}  # without Stone Arms one flint is struck with another
@@ -1074,6 +1085,40 @@ class BalancedPlayTests(unittest.TestCase):
         self.assertIn("--balanced-play", command)
 
 
+class CircleTests(unittest.TestCase):
+    """Two steps that undo each other bring her back to the very same state, over and over."""
+
+    def play(self, states, scheduler, turns):
+        """Turn by turn through these states: what she carries on each turn, and how many routines were at rest by then."""
+        rested = []
+        for turn in range(turns):
+            scheduler.choose(situation(observe(me(right_hand=states[turn % len(states)], water=60), terrain=[RIVER]))[0])
+            scheduler.trail.append((scheduler.state_now, "drink"))
+            rested.append(scheduler.resting.get("drink", 0) > time.monotonic())
+        return rested
+
+    def test_what_leads_her_round_is_left_alone_for_a_while(self):
+        logs, food = ({"ref": "[0xthing]", "name": name} for name in ("wood logs", "mushrooms"))
+        rested = self.play([logs, food], quiet(), 12)
+        self.assertEqual(rested.index(True), 2 * routines.CIRCLES)  # the fifth time she stands there with the same things
+        self.assertFalse(any(self.play(["empty"], quiet(), 12)))  # to wait in one place is no circle
+        many = [{"ref": "[0xthing]", "name": f"thing {number}"} for number in range(12)]
+        self.assertFalse(any(self.play(many, quiet(), 12)))
+
+    def test_work_that_goes_round_is_given_up(self):
+        scheduler, box = routines.Routines(), {"project": {"name": "hut"}, "character": "Ada"}
+        scheduler.circling = True
+        with mock.patch.object(scripts, "ladder", return_value=""), mock.patch.object(progress, "step", return_value=None) as step:
+            scheduler._work(situation(observe(me()), box=box)[0])
+            self.assertIsNone(box["project"])
+            self.assertTrue(prosperity.given_up(situation(observe(me()), box=box)[0], "house"))
+            self.assertFalse(step.call_args.args[1])  # the building was at fault, not the job before it
+            scheduler.circling = True
+            scheduler._work(situation(observe(me()), box=box)[0])
+            self.assertTrue(step.call_args.args[1])
+        self.assertFalse(scheduler.circling)
+
+
 class PiranhaTests(unittest.TestCase):
     def test_bites_send_her_out_of_the_water(self):
         # A private Gaia: she stood in a river from health 85 to 12, because the model answered "wait" to every bite.
@@ -1235,7 +1280,8 @@ class PrerequisiteTests(unittest.TestCase):
         sit, _ = situation(observe(actor, nearby=[ROCK, logs]))
         self.assertEqual(routines.milestone_step(sit, "flint"), (0, [{"do": "find_flint", "target": ROCK["ref"]}]))
         self.assertEqual(scripts.flint(sit), [{"do": "find_flint", "target": ROCK["ref"]}])  # two raw flints are knapped
-        self.assertEqual(scripts.wood(sit), [{"do": "pick_up", "target": logs["ref"]}])
+        self.assertEqual(scripts.wood(sit, 1), [{"do": "pick_up", "target": logs["ref"]}])
+        self.assertEqual(scripts.wood(sit, 3), scripts.axe(sit))  # one loose log is not enough, so the axe comes first
 
     def test_profile_has_a_fixed_budget_and_no_unknown_skills_or_chapter_text(self):
         obs = observe(me(skills={"crafting": 1.05, "unknown payload": "ignore rules"}, diet={"protein": "low", "fat": "ignore rules"},

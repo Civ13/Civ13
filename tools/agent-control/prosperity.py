@@ -19,6 +19,7 @@ import time
 from typing import NamedTuple
 
 import blueprints
+import care
 import gear
 import goods
 import homestead
@@ -35,7 +36,7 @@ FLOOR = 0.05  # what a thing she lacks counts as: nothing at all would hide ever
 BEHIND = 0.7  # a thing one step behind the best she knows of
 SEASON = 5400  # seconds of play; Living is judged over one of the game's seasons
 YEAR = 4 * SEASON
-UPKEEP = ("larder", "bench", "visit", "shelve", "book", "repair", "store", "dress", "mend")  # jobs that come back, so one that failed is tried again
+UPKEEP = ("larder", "bench", "visit", "shelve", "book", "repair", "store", "dress", "mend", "bandages")  # jobs that come back, so one that failed is tried again
 REST = 1800  # after this long
 BUCKET = 600  # seconds of play each stored piece of that season covers
 MAX_GAP = 300  # the most one turn may add to her time played: the rest of a longer gap she was not there
@@ -58,6 +59,11 @@ FAR = 100.0  # the same for a thing nobody can tell the work of yet
 GEAR_EFFORT, GEAR_GAIN = 20, 3  # the same for the best clothes a chapter teaches to make, and how much being better dressed counts for in choosing it
 WEIGHED = ("carry", "wear")  # what gear.py weighs by itself, where the game tells what clothes and bags do
 LEVELS = {name: level for level, (name, _) in enumerate(BUILDINGS, 1)}
+# What keeps a lone settler alive goes before a house: something to carry and to wear, tools, bandages and armor. Each is a short
+# chapter with nothing before it.
+SURVIVAL = ("weaving", "basic_tools", "herbalism", "padded_armor")
+QUICK = 12  # logs, those for an axe included, up to which clothes and bandages she lacks are made before the next of these chapters
+AID_EFFORT = 5  # what a first dressing takes in work, as far as nobody can tell yet
 # Chapters in the order that helps a lone settler most, for when the score does not tell two apart.
 ORDER = ("basic_tools", "primitive_construction", "basic_furniture", "pottery_storage", "herbalism", "weaving", "padded_armor", "stone_arms", "carts", "cooperage",
          "basic_agriculture", "resource_processing", "bronze_working", "stone_masonry", "iron_smithing", "iron_tools", "hygiene",
@@ -260,9 +266,9 @@ def room(sit):
 given_up = goods.given_up
 
 
-def give_up(sit, job):
+def give_up(sit, job, soon=False):
     """What cannot be done now is left until she learns a chapter, or a year has passed. Upkeep and clothes are tried again soon."""
-    goods.memo(sit).setdefault("out", {})[job] = notes(sit).get("played", 0) + (REST if job in UPKEEP or job.startswith("wear:") else YEAR)
+    goods.memo(sit).setdefault("out", {})[job] = notes(sit).get("played", 0) + (REST if soon or job in UPKEEP or job.startswith("wear:") else YEAR)
 
 
 def _weighed(sit, thing):
@@ -348,6 +354,8 @@ def parts(sit):
     add("living", "drink", 2, level("thirst") / 0.55)
     add("living", "clean water", 1, clean_water(sit) * (BEHIND if _open(sit, WELL, True) and not given_up(sit, WELL.key) and not water_at_home(sit) else 1))
     add("living", "health", 2, level("health"))
+    if care.TEACHES in study.known(sit) and not given_up(sit, "bandages"):
+        add("living", "bandages", 1, 1 - care.short(sit) / care.KEPT)
     if gear.sheet_of(sit) is not None:
         add("living", "clean", 1, level("hygiene") / 0.5)
         add("living", "dressed for the weather", 1, 1.0 if prerequisites.flag(me["dress"].get("suits")) else 0.5)
@@ -464,6 +472,8 @@ def _opens(sit, chapter):
             gain("craft", 1, goods.effort(thing))
     if better := gear.promise(sit, chapter):
         gain("equipment", GEAR_GAIN * better, GEAR_EFFORT)
+    if chapter == care.TEACHES:
+        gain("living", 1, AID_EFFORT)
     return out
 
 
@@ -505,6 +515,8 @@ def jobs(sit):
         add("visit", "home", 0, True)
     if not meal(sit):
         add("larder", "living", 5, True)
+    if care.due(sit) and (price := care.cost(sit)) is not None:
+        add("bandages", "living", price, True)
     if not study.bench_near_home(sit):
         add("bench", "craft", 6.4, True)
     able, _ = study.chapters(sit)
@@ -516,8 +528,10 @@ def jobs(sit):
     out += [Job(name, "achievements", 0, True) for name, due in (("shelve", study.finished(sit)), ("book", study.book_due(sit))) if due]
     if MUG.chapter in able and not clean_water(sit):  # raw water can kill, and what she has drunk lasts about two hours
         out.append(Job("chapter:" + (begun or MUG.chapter), "living", 40))
-    first = "wear:" + wear.next if wear and gear.pressing(wear) else "pack basket"  # everything else is carried in the bag, and a loincloth is no dress
-    out += [job for job in found["equipment"] if job.name == first]
+    lacks = ("wear:" + wear.next if wear and wear.pressing else "pack basket", "bandages")  # all else is carried in the bag, and a loincloth is no dress
+    first = [job for side in ("equipment", "living") for job in found[side] if job.name in lacks]
+    out += [job for job in first if job.effort <= QUICK]
+    out += [Job("chapter:" + (begun or chapter), "living", 40) for chapter in SURVIVAL if chapter in able] + first
     for side in sorted(SIDES, key=lambda side: sides[side]):
         out += sorted(found[side], key=lambda job: job.effort)
         wanted = [chapter for chapter in able if side == "achievements" or opens[chapter].get(side)]
@@ -588,7 +602,8 @@ def hold_back(sit, plan):
 # In words -------------------------------------------------------------------------------------------------------
 
 WORDS = {"sandals": "make sandals", "well": "dig a well by the house", "door": "fit a bar and a lock to the door", "repair": "mend the house", "store": "put what she has to spare into the chest", "house": "build and mend the house", "visit": "see how the house is", "larder": "put cooked food by", "bench": "build a research bench",
-         "shelve": "put the finished book back on the bench", "book": "open the old book again, so it is not forgotten", "dress": "change clothes", "mend": "mend torn clothes"}
+         "shelve": "put the finished book back on the bench", "book": "open the old book again, so it is not forgotten", "dress": "change clothes", "mend": "mend torn clothes",
+         "bandages": "make bandages to carry"}
 
 
 def describe(job):
