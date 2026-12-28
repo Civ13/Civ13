@@ -62,6 +62,8 @@
 		if (client.prefs && client.prefs.cursor && client.prefs.cursor != client.mouse_pointer_icon)
 			client.mouse_pointer_icon = client.prefs.cursor
 		var/rebuilt_controls = check_HUD()
+		// A new client starts with the HUD locked; the key may show the last one's state.
+		hud_lock_refresh()
 		// Items equipped or redrawn while the HUD was missing (restore, spawn
 		// before login) carry a stale slot position; realign before showing.
 		sync_inventory_screen_locs()
