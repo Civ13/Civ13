@@ -20,7 +20,7 @@ UNDERGROUND = "/turf/floor/dirt/underground"
 SPOILS = ("/obj/item/stack/ore/", "/obj/item/stack/material/stone")  # what a pickaxe brings down
 STROKE = 240  # seconds one stroke of work at the rock may take with a poor pickaxe
 LOADS, REST = 6, 1200  # loads a seam gives, and the seconds until it gives one again
-STUBBORN = 3  # times a rock is worked in vain before she lets it be
+STUBBORN = 3  # times a rock or a tree is worked in vain before she lets it be
 
 
 def job(name):
@@ -51,8 +51,12 @@ def _trip(work, way, also=()):
 def wood(work, way, runs):
     if (step := _trip(work, way)) != DONE:
         return step
-    tree = work.sit.nearest(work.sit.kit.skill_targets["chop"][0])
-    return [{"do": "chop", "target": tree["ref"]}] if tree else scripts.explore(work.sit)
+    tried, is_tree = work.memo.setdefault("trees", {}), work.sit.kit.skill_targets["chop"][0]
+    tree = work.sit.nearest(lambda row: is_tree(row) and tried.get(row["ref"], 0) < STUBBORN)
+    if not tree:
+        return scripts.explore(work.sit)
+    work.memo["trees"] = dict(list(tried.items())[-20:], **{tree["ref"]: tried.get(tree["ref"], 0) + 1})  # a current carries her off from some
+    return [{"do": "chop", "target": tree["ref"]}]
 
 
 @job("leaves")
@@ -138,7 +142,7 @@ def _faces(work):
         if opened or solid and flag(row, "safe_to_mine"):
             if given_up.get(_name(place), 0) < STUBBORN:
                 faces.append((scripts._distance(row), dict(row, solid=solid), place))
-    return sorted(faces, key=lambda face: face[0])
+    return sorted(faces, key=lambda face: (face[0], not work.reaches(work.here, face[2])))
 
 
 def _name(place):
@@ -155,9 +159,9 @@ def _strike(work, row, place):
     """Pick up what the last stroke brought down, then the next stroke, in one go."""
     hands = Hands(work)
     pick = next((item for item in (hands.active, hands.other) if isinstance(item, dict) and fits(item.get("type"), ways.PICKAXE)), None)
-    carried = {row.get("type") for row in work.mine}
+    carried = set()
     for loose in [loose for loose in work.loose if str(loose.get("type", "")).startswith(SPOILS) and work.off(loose, work.here) <= 1][:8]:
-        size = 0 if loose["type"] in carried else loose.get("size") or 4  # more of the same goes onto the same pile
+        size = 0 if loose["type"] in carried else work.takes_up(loose)
         if size > hands.room:
             continue
         if pick and hands.active is pick:
@@ -201,10 +205,20 @@ def _at_rock(work, way, faces):
     """Work the first of these faces, or go where there is one."""
     if _full(work):
         return work.go_home() if work.shop else None
+    # A look lists one rock of each kind, so the one she walked up to may not be on the list now.
+    goal = work.memo.pop("face", None)
+    if goal and work.reaches(work.here, tuple(goal["at"])) and scripts.away(work.here, goal["at"]) == 1:
+        return _strike(work, goal["row"], tuple(goal["at"]))
     if not faces:
         return _to_rock(work)
-    distance, row, place = faces[0]
-    return work.walk(place, 1) if distance > 1 else _strike(work, row, place)
+    _, row, place = faces[0]
+    if (step := work.beside(place)) not in (DONE, None):
+        work.memo["face"] = {"at": list(place), "row": {key: row[key] for key in ("ref", "seam", "bedrock") if row.get(key)}}
+        return step
+    if step is None or not work.reaches(work.here, place):  # walled in on every side
+        work.memo["rock"][_name(place)] = STUBBORN
+        return _at_rock(work, way, faces[1:])
+    return _strike(work, row, place)
 
 
 @job("mine")
@@ -454,7 +468,7 @@ def cast(work, way, runs):
     ores = METALS[way.recipe]
     pots = [row for row in work.vessels() if not _molten(row) and set(row.get("raw") or ()) <= set(ores)]
     if not pots:
-        return None
+        return work.walk(work.shop) if work.shop and not work.at_shop else None
     pot = max(pots, key=lambda row: (len(row.get("raw") or ()), row.get("room") or 0))
     found = work.standing(way.stations[0])
     kiln = work.row_at(found[1], way.stations[0]) if found else None

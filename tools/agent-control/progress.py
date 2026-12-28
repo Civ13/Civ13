@@ -14,6 +14,7 @@ import time
 
 import blueprints
 import goods
+import maker
 import prerequisites
 import prosperity
 import scripts
@@ -66,16 +67,9 @@ def house(sit):
 
 def practice(sit):
     """A small thing she has never made: each new kind teaches her crafting, which a log wall takes."""
-    done = goods.memo(sit).setdefault("practised", [])
-    kinds = [row for chapter in study.known(sit) for row in study.proofs(sit.kit.tree, chapter) if row[3].startswith("/obj/item/") and row[0] not in done]
-    for recipe, stack, amount, _ in sorted(kinds, key=lambda row: (goods.EFFORT[row[1]] * row[2], row[0])):
-        step = goods.material(sit, stack, amount)
-        if step == DONE:
-            done.append(recipe)
-            return [{"do": "craft", "recipe": recipe, "material": stack}]
-        if step:
-            return step
-    return None
+    works = maker.works(sit)
+    step = works.settle()
+    return works.practise() if step == DONE else step
 
 
 # What goes into it ----------------------------------------------------------------------------------------------
@@ -207,6 +201,8 @@ def do(sit, job):
     if job in ("shelve", "book"):
         return {"shelve": study.shelve, "book": study.open_book}[job](sit)
     thing = goods.BY_KEY[job]
+    if thing.makes:
+        return maker.works(sit).renew(thing)
     if thing.place == "room":
         return furnish(sit, thing)
     if thing.place == "yard":
@@ -229,7 +225,7 @@ def step(sit, stuck=False):
     if study.scholar(sit) is None or getattr(sit.kit, "tree", None) is None:
         return None
     memo = goods.memo(sit)
-    steps, now = memo.setdefault("steps", {}), memo.get("now")
+    steps, now, waiting = memo.setdefault("steps", {}), memo.get("now"), memo.get("waiting")
     if stuck and now:
         give_up(sit, now)
     left = prosperity.jobs(sit)
@@ -238,15 +234,20 @@ def step(sit, stuck=False):
         names.insert(0, "advance:" + subject)
     if now not in names:
         steps.pop(now, None)  # it is done
-    for name in (now, "larder" if prosperity.hungry(sit) else now):  # one job at a time, but a meal before she is starving
+    # One job at a time, then the one that waited for a fire, but a meal before she is starving.
+    for name in (waiting, now, "larder" if prosperity.hungry(sit) else now):
         if name in names:
             names.remove(name)
             names.insert(0, name)
     for name in names:
         plan = do(sit, name)
+        if plan == study.LATER:
+            memo["waiting"] = name
+            if maker.works(sit).soon():
+                plan = [{"do": "wait", "ticks": 50}]
         if plan in (DONE, study.LATER):
             continue
-        if plan and steps.get(name, 0) < (prosperity.CHAPTER_LIMIT if ":" in name else prosperity.WORK_LIMIT):
+        if plan and steps.get(name, 0) < (prosperity.LONG_LIMIT if ":" in name or goods.BY_KEY.get(name, goods.SPADE).makes else prosperity.WORK_LIMIT):
             memo["now"], steps[name] = name, steps.get(name, 0) + 1
             return plan
         give_up(sit, name)

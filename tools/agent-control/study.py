@@ -3,39 +3,56 @@
 On worlds where knowledge is written in books a character starts with almost no recipes. A lone scholar still climbs
 the tree the way any player does, at a research bench with a blank book on it:
 
+  findings      what she learned at work elsewhere, such as mining, smelting or foraging, is written in
   trials        experiments at the bench write half a chapter
   prototypes    from a third of the chapter on, the subject's own things can be made with the draft book in hand
   inspections   each kind of thing of the subject within 4 tiles of the bench is sketched into the book
 
-The finished chapter is learned at once, and opens the next subjects. A chapter that opens a new era (a capstone) first
-wants one finished prototype laid on the bench. The game says what is open and how far the chapter is ("research" and
-the bench screen's "study" in the observation, code/modules/research_tree/agent_study.dm); this module only picks the
-next ordinary player step. Which chapter to write is prosperity.py's choice.
+The finished chapter is learned at once, and opens the next subjects. A chapter that opens a new era (a capstone) also
+wants a finished piece laid on the bench, or a pile of materials. The game says what is open and how far the chapter is
+("research" and the bench screen's "study" in the observation, code/modules/research_tree/agent_study.dm); this module
+only picks the next ordinary player step. Which chapter to write is prosperity.py's choice, and maker.py makes the things.
 
 Plain steps from an observation: no sockets, no model. What the observation cannot show is kept in box["study"], which
 is the character's memory file.
 """
+import math
 import time
 
 import goods
+import maker
 import prerequisites
 import scripts
+import ways
 
 DONE = scripts.DONE
-LATER = "later"  # the answer when there is nothing to do for a chapter just now
+LATER = maker.LATER  # the answer when there is nothing to do for a chapter just now
 BENCH = "/obj/structure/research_bench"
 BOOK = "/obj/item/weapon/book"
 BENCH_RANGE = 150  # tiles she walks back to her bench; farther away she builds another
 BENCH_HOME = 20  # tiles from home within which the bench, and the book on it, count as looked after
 PROOF_LIMIT = 7  # things made for one subject before it is set aside (five prototypes count)
 MAX_LOST = 3  # walks to a bench that is not there any more
-MAX_COST = 20.0  # a prototype that takes more work than this is not worth making to learn from
+MAX_COST = 20.0  # a thing that takes more work than this, in logs, is not worth making to learn from
+ROAD_COST = 400.0  # but for a chapter on the road to the later eras
+STANDING_COST = 6.0  # and what stands takes up ground for good
+SKETCHED = 105  # points up to which a chapter that opens an era can be written by looking at things
 IDLE_PRESSES = 15  # goes at the bench that teach nothing before she turns to other work
 PAUSE = 300  # seconds she then leaves the bench alone
 BOOK_DAYS = 7  # a land forgets a chapter nobody opens for two weeks (era_loss.dm): she takes the book up twice as often
 # Prototypes she leaves alone: they lay a floor or wall under her feet, or say something about a town she is not running.
 UNWANTED = ("floor", "wall", "door", "road", "bridge", "stairs", "grave", "gallows", "skull", "charter", "recruitment", "faction", "nation", "propaganda",
             "pillory", "trap", "bomb", "seat", "flag", "stamp", "boundary", "depot", "outhouse")
+# The chapters that lead to the later eras, in the order one person best learns them.
+ROAD = ("basic_tools", "stone_arms", "pottery_storage", "primitive_construction", "bronze_working", "resource_processing", "iron_smithing", "iron_tools",
+        "watermills", "papermaking", "early_cells", "carts", "gunpowder", "cannon", "blast_furnaces", "wagons_ships", "steelmaking", "field_artillery",
+        "machined_tools", "steam_power", "combustion", "galvanic_cells", "electricity", "automobiles", "mechanized_war")
+# What a chapter that opens an era asks for besides its points, made by other chapters: a finished piece first, then materials.
+CAPSTONES = {
+    "bronze_working": (ways.WARE + "/axehead",),
+    "watermills": (ways.FLOUR,),
+}
+ERAS = tuple(CAPSTONES) + ("gunpowder", "printing_currency", "steam_power", "electricity", "powered_flight", "mechanized_war", "aviation_rocketry")
 
 
 def _is(row, path):
@@ -71,57 +88,37 @@ def start_over(sit):
 # What a chapter can be learned from -----------------------------------------------------------------------------
 
 
-def _single(route):
-    """(material, amount) of a recipe that takes one gatherable material and nothing else, or None."""
-    if route["kind"] != "Material / global" or route["tools"] or len(route["inputs"]) != 1:
-        return None
-    source, _, quantity = route["inputs"][0]
-    try:
-        return (source, max(1, -int(-float(quantity) // 1))) if source in goods.MATERIALS else None
-    except ValueError:
-        return None
-
-
-def proofs(tree, subject):
-    """The subject's own things she can make from what one person gathers, easiest first: (recipe, material, amount, type)."""
-    if tree is None:
-        return []
-    cache = tree.__dict__.setdefault("_proofs", {})
-    if subject not in cache:
-        found = {}
-        for key, routes in tree.routes.items():
-            if not key.startswith("/obj/"):
+def proofs(sit, subject):
+    """The ways to make the subject's own things that she can afford to learn from, the easiest first, one for each kind."""
+    works = maker.works(sit)
+    kept = works.__dict__.setdefault("proofs", {})
+    if subject not in kept:
+        prices, bad, best = works.prices(), works.bad(), {}
+        for way in works.ways.by_chapter.get(subject, ()):
+            if way.how != "craft" or not way.makes.startswith("/obj/") or way.skill > works.skill or any(word in way.recipe.lower() for word in UNWANTED):
                 continue
-            for route in routes:
-                if (route["research"] or "") != subject or any(word in route["name"].lower() for word in UNWANTED):
-                    continue
-                if not (single := _single(route)) or single[0] == "/material/bone":
-                    continue
-                stack, effort = goods.MATERIALS[single[0]]
-                cost = single[1] * effort + (2 if key.startswith("/obj/structure/") else 0)  # a structure stays where it is made
-                if cost <= MAX_COST and (key not in found or cost < found[key][0]):
-                    found[key] = (cost, route["name"], stack, single[1], key)
-        cache[subject] = [row[1:] for row in sorted(found.values())]
-    return cache[subject]
+            cost = works.ways.cost(way, 1, prices, works.have) if works.ways.open(way, works.known, works.era, bad, subject) else None
+            if cost is not None:
+                cost += STANDING_COST if works.is_station(way.makes) else 0
+                if cost <= (ROAD_COST if subject in ROAD else MAX_COST) and (way.makes not in best or cost < best[way.makes][0]):
+                    best[way.makes] = (cost, way.id)
+        kept[subject] = [works.ways.by_id[name] for _, name in sorted(best.values())]
+    return kept[subject]
 
 
-def prototype(tree, kind, learned):
-    """How to make the finished prototype a capstone asks for: (recipe, material, amount), or None when she cannot."""
-    ways = []
-    for route in (tree.routes.get(kind) or []) if tree else []:
-        if (not route["research"] or route["research"] in learned) and (single := _single(route)):
-            stack, effort = goods.MATERIALS[single[0]]
-            ways.append((single[1] * effort, route["name"], stack, single[1]))
-    return min(ways)[1:] if ways else None
+def within_her(sit, subject):
+    """True when she can finish a chapter here: things to learn from, and for one that opens an era what else it asks for."""
+    works = maker.works(sit)
+    return bool(proofs(sit, subject)) and (subject not in ERAS or subject in CAPSTONES and all(works.could(key) for key in CAPSTONES[subject]))
 
 
 def chapters(sit):
     """(chapters she can write here, chapters among the open ones that would move the land into a new era)."""
     research = scholar(sit) or {}
-    tree = getattr(sit.kit, "tree", None)
-    aside = notes(sit)["set_aside"]
-    advances = set(research.get("advances") or [])
-    able = [node for node in research.get("open") or [] if isinstance(node, str) and node not in aside and proofs(tree, node)]
+    if getattr(sit.kit, "tree", None) is None:
+        return [], []
+    aside, advances = notes(sit)["set_aside"], set(research.get("advances") or [])
+    able = [node for node in research.get("open") or [] if isinstance(node, str) and node not in aside and within_her(sit, node)]
     return [node for node in able if node not in advances], [node for node in able if node in advances]
 
 
@@ -225,23 +222,74 @@ def _book(sit):
 
 def _bench_work(row):
     """What the bench alone can still teach of a chapter: its button, or ""."""
-    if row.get("trials_left") and row.get("points", 0) < row.get("target", 0):
+    if row.get("findings"):
+        return "log_findings"
+    if row.get("trials_left") and not _written(row):
         return "run_experiment"
     return "inspect_structure" if row.get("inspect") else ""
 
 
+def _written(row):
+    """True once a chapter has all its points and only waits for what else it asks."""
+    return (row.get("points") or 0) >= (row.get("target") or 0) > 0
+
+
 def _proof(sit, state, row):
-    """The next thing to make for the chapter: a kind not inspected yet, then another prototype of one she can make."""
-    seen = row.get("inspected") or []
-    tried = state["tried"].get(row["subject"], [])
+    """The next thing to make for the chapter: a kind the bench has not seen, else another prototype of the easiest."""
+    subject, seen = row["subject"], row.get("inspected") or []
+    tried, beyond = state["tried"].get(subject, []), state["beyond"].get(subject, [])
     if len(tried) >= PROOF_LIMIT:
         return None
-    beyond = state["beyond"].get(row["subject"], [])
-    able = [proof for proof in proofs(sit.kit.tree, row["subject"]) if proof[0] not in beyond]
-    fresh = next((proof for proof in able if proof[3] not in seen and proof[0] not in tried), None)
-    if fresh or not able or not row.get("prototypes_left"):
-        return fresh
-    return min(able, key=lambda proof: tried.count(proof[0]))  # another of the same still counts as a prototype
+    able = [way for way in proofs(sit, subject) if way.id not in beyond]
+    drawn = subject in ERAS and row.get("points", 0) >= SKETCHED  # looking at more kinds of thing brings nothing now
+    fresh = next((way for way in able if _kind(way) not in seen and way.id not in tried), None) if not drawn else None
+    return fresh or (able[0] if able and row.get("prototypes_left") else None)
+
+
+def _kind(way):
+    """The type path of what a way makes, as the bench names it."""
+    return ways.path(way.makes).partition("#")[0]
+
+
+def _made(sit, way):
+    """How many of a thing she has, or how many stand where the bench can look at them."""
+    works = maker.works(sit)
+    if not works.is_station(way.makes):
+        return works.have(way.makes)
+    return sum(not row.get("item") and row.get("type") == _kind(way) and works.off(row, notes(sit)["bench"]) <= maker.SKETCHED for row in works.rows)
+
+
+def _asked(sit, state, row):
+    """The next step towards what a chapter asks for besides its points, or None when she cannot do it."""
+    if kind := row.get("needs_prototype"):
+        if maker.works(sit).have(ways.key_of(kind)) < 1 and state.get("told") != row["subject"] and (say := _announce(sit, row["subject"])):
+            state["told"] = row["subject"]
+            return say
+        return _hand_in(sit, state, ways.key_of(kind))
+    waiting = None
+    for kind, owed in (row.get("bill") or {}).items():
+        step = _hand_in(sit, state, ways.key_of(kind), min(math.ceil(owed), maker.PILE))
+        if step not in (None, LATER):
+            return step
+        waiting = waiting or step
+    return waiting
+
+
+def _hand_in(sit, state, key, count=1):
+    """The next step towards so many of a thing on the bench."""
+    works = maker.works(sit)
+    if (step := works.get(key, count)) != DONE:
+        return step
+    table, step = bench(sit)
+    if not table:
+        return step
+    if works.shop and (step := works.walk(works.shop)) != DONE:
+        return step
+    hands = maker.Hands(works)
+    if works.grip(hands, key, count):
+        hands.do(maker.click(table["ref"]))
+        state.pop("row", None)  # read the bench again
+    return works.work(hands, f"lay {maker.short(key)} on the bench")
 
 
 def study(sit, subject=""):
@@ -250,7 +298,7 @@ def study(sit, subject=""):
     LATER when the bench is no use just now, None when she can do nothing for the chapter."""
     if scholar(sit) is None or getattr(sit.kit, "tree", None) is None:
         return None
-    state = notes(sit)
+    state, works = notes(sit), maker.works(sit)
     book = _book(sit)
     near = sit.nearest(lambda row: _is(row, BENCH))
     if near and (screen := _screen(sit, near)):
@@ -259,24 +307,22 @@ def study(sit, subject=""):
     begun = writing(sit)
     proof = None
     if begun and not book:
-        if row.get("needs_prototype"):
-            step = _hand_in(sit, state, row)
-            if step:
-                return step
+        if row.get("needs_prototype") or _written(row):
+            step = _asked(sit, state, row)
+        elif _bench_work(row):
+            step = DONE
+        else:
+            # Everything the bench alone can teach is written: get ready for the next prototype before taking the book.
+            step = works.settle()
+            while step == DONE and (proof := _proof(sit, state, row)) and (step := works.prepare(proof)) is None:
+                state["beyond"].setdefault(begun, []).append(proof.id)  # she cannot get what it takes
+                step = DONE
+            step = step if step != DONE or proof else None
+        if step not in (DONE, None):
+            return step
+        if step is None:
             state["set_aside"].append(begun)
             begun = ""
-        elif not _bench_work(row):
-            # Everything the bench alone can teach is written: gather for the next prototype before taking the book.
-            while (proof := _proof(sit, state, row)) is not None:
-                need = goods.material(sit, proof[1], proof[2])
-                if need == DONE:
-                    break
-                if need:
-                    return need
-                state["beyond"].setdefault(begun, []).append(proof[0])  # a material she cannot get alone
-            else:
-                state["set_aside"].append(begun)
-                begun = ""
     if not begun and (not subject or subject in state["set_aside"]):
         return None
     if book:
@@ -289,6 +335,8 @@ def study(sit, subject=""):
     if work and time.time() < state.get("pause", 0):
         return LATER
     if work and prerequisites.flag(row.get("lit")) is False and (step := _light(sit, state, near if near and _screen(sit, near) else None)):
+        return step
+    if not begun and (step := works.clear_out()) != DONE:
         return step
     table, step = bench(sit)
     if not table:
@@ -307,25 +355,8 @@ def study(sit, subject=""):
             state.pop("idle")
             return _pause(state)
         return _press(screen, work)
-    state["proof"] = dict(zip(("name", "stack", "count", "kind"), proof), subject=begun)
-    return goods.free_hand(sit.me, keep=proof[1]) + _press(screen, "take_book")
-
-
-def _hand_in(sit, state, row):
-    """A capstone wants its finished prototype first: make it by a chapter she knows and lay it on the bench. None: beyond her."""
-    kind = row["needs_prototype"]
-    way = prototype(sit.kit.tree, kind, known(sit))
-    if made := next((item for item in goods.belongings(sit.me) if _is(item, kind)), None):
-        table, step = bench(sit)
-        return _at(sit, table, goods.hold(sit.me, made["name"]) + [{"do": "click", "target": table["ref"]}]) if table else step
-    if loose := sit.nearest(lambda item: item.get("item") and _is(item, kind) and scripts._distance(item) <= 4):
-        return [{"do": "pick_up", "target": loose["ref"]}]
-    if not way:
-        return None
-    if state.get("told") != row["subject"] and (say := _announce(sit, row["subject"])):
-        state["told"] = row["subject"]
-        return say
-    return _make(sit, *way)
+    state["proof"] = {"way": proof.id, "subject": begun, "had": _made(sit, proof)}
+    return goods.free_hand(sit.me) + _press(screen, "take_book")
 
 
 def _announce(sit, subject):
@@ -336,21 +367,25 @@ def _announce(sit, subject):
 
 
 def _with_book(sit, state, book):
-    """The draft is in her hands: make the prototype beside the bench, lay it down, and put the book back."""
+    """The draft is in her hands: make the thing at the shop beside the bench, lay it down there, and put the book back."""
     table, step = bench(sit)
     if not table:
         return step
-    proof = state.get("proof")
-    if proof and not finished(sit):
-        name, stack, count, kind = proof["name"], proof["stack"], proof["count"], proof["kind"]
-        if made := next((item for item in goods.belongings(sit.me) if _is(item, kind)), None):
-            return _at(sit, table, [{"do": "drop", "material": made["name"]}])  # an inspection needs it on the ground
-        if not proof.get("tried") and goods.count(sit.me, stack) >= count:
-            if scripts._distance(table) > 2:
-                return [{"do": "go", "target": table["ref"]}]
-            proof["tried"] = True
-            state["tried"].setdefault(proof["subject"], []).append(name)
-            return [{"do": "craft", "recipe": name, "material": stack}]
+    proof, works = state.get("proof"), maker.works(sit)
+    way = works.ways.by_id.get(proof["way"]) if proof and not finished(sit) else None
+    if way and not proof.get("over"):
+        works.learning = proof["subject"]
+        if _made(sit, way) <= proof["had"]:
+            step = works.follow(way, 1)
+            if step not in (None, LATER):
+                return step
+            state["beyond"].setdefault(works.learning, []).append(way.id)  # it did not work out
+        else:
+            if not works.is_station(way.makes) and (step := works.put_down(way.makes)) not in (DONE, None):
+                return step  # the bench looks at what lies near it
+            state["tried"].setdefault(works.learning, []).append(way.id)
+            works.waste(way.makes)
+        proof["over"] = True
     if scripts._distance(table) > 1:
         return [{"do": "go", "target": table["ref"]}]
     for key in ("proof", "row"):  # read the bench again once the book lies on it

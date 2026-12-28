@@ -300,12 +300,13 @@ def _add(prices, price):
 class Ways:
     def __init__(self, recipes, needs):
         self.ways = _gathered() + _smelted() + _ware() + _cast() + list(_catalog(recipes, needs))
-        self.by_key, self.by_chapter = {}, {}
+        self.by_key, self.by_chapter, self.by_id = {}, {}, {way.id: way for way in self.ways}
         for way in self.ways:
             self.by_key.setdefault(way.makes, []).append(way)
             if way.chapter:
                 self.by_chapter.setdefault(way.chapter, []).append(way)
         self.standing = {used for way in self.ways for used in way.stations + way.tools}  # paid for once
+        self.used = self.standing | {used for way in self.ways for used, _ in way.takes}
         self.lessons = [way for way in self.ways if way.how == "craft" and way.takes[0][1] >= 2 and not way.makes.startswith("/obj/structure")]
         self._options, self._prices, self._reach = {}, {}, {}
 

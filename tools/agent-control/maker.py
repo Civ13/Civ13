@@ -32,6 +32,7 @@ SAME = 4  # times the same steps bring no change before a way is left alone
 STUCK = 3  # times she sets out for a place and gets nowhere
 PAUSE = 600  # seconds a way is left alone
 OVERDUE = 5  # half minutes a fire may take longer than it should
+WAIT = 45  # seconds she waits for a fire before she turns to other work
 DEPTH = 12  # a thing made of things made of things
 FAITH = 1.5  # how much cheaper another way must be before she leaves the one she is at
 SEEN = 4  # tiles round her in which nothing is missed
@@ -39,6 +40,9 @@ DARK = 0.2  # light in which only what lies next to her is seen
 LANE = 7  # length of the lane, in tiles
 AISLES = (0, 4, -4)  # lanes beside the first one, when that is full
 YARD = 8  # tiles round the shop whose ground she remembers
+SKETCHED = 4  # tiles from her bench within which it looks at a thing she made to learn from
+CLUTTER = 8  # things made only to learn from that may lie at the shop
+HEAP = 9  # tiles from the shop to the heap they are thrown on
 SLOPE = 2  # how much higher or lower than the shop a station may stand
 PILE = 50  # a stack holds no more of most things
 # How many she brings home from one trip. Fewer would mean walking for each.
@@ -106,15 +110,20 @@ class Hands:
         return self
 
     def empty(self):
-        """The working hand is free after this. The draft she works from stays in a hand."""
+        """The working hand is free after this. The draft she works from stays in a hand, and on the way what does not fit into the bag."""
         if isinstance(self.active, dict):
             if isinstance(self.other, dict):
-                if self.works.learning and str(self.active.get("type", "")).startswith(BOOK):
+                if self._stays(self.active) and not self._stays(self.other):
                     self.swap()
                 self.put_away()
             else:
                 self.swap()
         return self
+
+    def _stays(self, row):
+        if self.works.learning:
+            return str(row.get("type", "")).startswith(BOOK)
+        return not self.works.at_shop and (row.get("size") or 4) > self.room
 
     def take(self, row, exactly=0):
         """Get a thing into the working hand, out of the other hand, the bag or from the ground beside her.
@@ -219,6 +228,10 @@ class Works:
             tries[fire["way"]] = tries.get(fire["way"], 0) + 1
         self.memo["fires"] = kept
 
+    def soon(self):
+        """True when a fire of hers is done so soon that it pays to wait for it."""
+        return any(fire["until"] - time.time() < WAIT for fire in self.memo.get("fires") or [])
+
     def lit(self, row, way, makes, count, seconds, had=None):
         """Remember a fire she lights, so nothing it is making is gathered for again. had is how many lie there already."""
         place = self.place(row)
@@ -261,13 +274,71 @@ class Works:
         rows = [{"type": row[0], "name": row[1], "condition": row[3] if len(row) > 3 else None} for row in self.memo.get("stock") or []]
         return max((row for row in rows if goods.named(row["name"], words)), key=goods.shape, default=None)
 
+    def shape(self, thing):
+        """What is left of a thing of hers that is sound enough to go on with, on her or at the shop, 0 when there is none."""
+        if self.is_station(thing.makes):
+            return float(bool(self.standing(thing.makes)))
+        rows = [row for row in self.mine if goods.named(row.get("name"), thing.words)] + [self.stocked(thing.words) or {"condition": 0}]
+        best = max(map(goods.shape, rows))
+        return best if best > goods.WORN else 0.0
+
+    def renew(self, thing):
+        """The next step towards a sound one of a thing. Worn ones are kept, and do not count."""
+        if self.shape(thing):
+            return DONE
+        return self.get(thing.makes, 1 if self.is_station(thing.makes) else self.have(thing.makes) + 1)
+
     def could(self, key, wider=False):
         """True when she could make one in this era with the chapters she knows, or (wider) could begin now."""
         return self.ways.could(key, self.known | self.begun if wider else self.known, self.era)
 
+    def price(self, key):
+        """What one of a thing would cost her now, in logs, or None when she cannot make it."""
+        prices, bad = self.prices(), self.bad()
+        return min((cost for used in self.ways.options(key) for way in self.ways.by_key[used] if self.ways.open(way, self.known, self.era, bad)
+                    if (cost := self.ways.cost(way, 1, prices, self.have)) is not None), default=None)
+
     def take_up(self, key):
         """A thing of hers from the shop onto her: DONE once she has it."""
         return DONE if self.is_station(key) or self.on_her(key) else self.load([(key, 1)])
+
+    def put_down(self, key):
+        """A thing of hers comes out of her hands or her bag onto the ground of the shop: DONE when none is on her."""
+        row = next((row for row in self.mine if fits(row.get("type"), key, row.get("name") or "")), None)
+        if not row:
+            return DONE
+        if self.shop and not self.at_shop:
+            return self.walk(self.shop)
+        hands = Hands(self)
+        hands.take(row)
+        return self.work(hands.use_up({"do": "drop"}), f"lay down the {row.get('name')}")
+
+    def waste(self, key):
+        """Remember a thing that was made only to learn from. What some way uses is worth keeping."""
+        if key not in self.ways.used:
+            self.memo["waste"] = (self.memo.get("waste") or [])[-60:] + [ways.path(key)]
+
+    def clear_out(self):
+        """What was made only to learn from goes onto a heap once much of it lies about the shop: DONE when little does."""
+        waste = self.memo.get("waste") or []
+        junk = lambda row: row.get("type") in waste and not self.is_kit(row)  # noqa: E731
+        carried = [row for row in self.bag if junk(row)]
+        if not self.shop or not carried and sum(row[0] in waste for row in self.memo.get("stock") or []) < CLUTTER:
+            return DONE
+        if not carried and not self.at_shop:
+            return self.walk(self.shop)
+        room = self.room()
+        if self.at_shop and (row := next((row for row in self.loose if junk(row) and self.off(row, self.here) <= 1 and (row.get("size") or 4) <= room), None)):
+            return self.pick_up(row)
+        if not carried:
+            return DONE
+        (dx, dy), heap = self.memo["shop"]["dir"], self.memo.get("heap")
+        if not heap:
+            heap = self.memo["heap"] = [self.shop[0] + dx * HEAP, self.shop[1] + dy * HEAP, self.shop[2]]
+        step = self.walk(tuple(heap), 1)
+        if step is None:  # there is no way there: here will do
+            self.memo["heap"] = list(self.here)
+        return self.work(self._unpack(Hands(self), carried[:8]), "throw what is of no use on the heap") if step in (DONE, None) else step
 
     def have(self, key):
         """How many she has, on her, at the shop and set out beside her. Of things that stand, whether she knows of one."""
@@ -537,10 +608,11 @@ class Works:
     def pick_up(self, row):
         """Fetch a loose thing in view into her bag, or into a hand when it does not fit."""
         hands = Hands(self)
-        size = 0 if any(held.get("type") == row.get("type") for held in self.bag) else row.get("size") or 4  # more of the same goes onto the same pile
+        size = self.takes_up(row)
+        full = hands.active and hands.other and min(size, *(held.get("size") or 4 for held in (hands.active, hands.other))) > hands.room
         if self.off(row, self.here) > 1:
             step = self.walk(self.place(row), 1)
-        elif size > hands.room and hands.active and hands.other and self.shop and not self.at_shop:
+        elif full and self.shop and not self.at_shop:
             return self.go_home()
         else:
             hands.take(row)
@@ -551,6 +623,11 @@ class Works:
             self.memo["left"] = (self.memo.get("left") or [])[-20:] + [row.get("ref")]
         return step
 
+    def takes_up(self, row):
+        """The room a loose thing takes in her bag: more of the same goes onto the same pile until that is full."""
+        joins = any(held.get("type") == row.get("type") and much(held) + much(row) <= PILE and prerequisites.number(row.get("amount")) for held in self.bag)
+        return 0 if joins else row.get("size") or 4
+
     # The shop ----------------------------------------------------------------------------------------------------
 
     def settle(self):
@@ -558,7 +635,7 @@ class Works:
 
         Before she has a bench it starts where she stands."""
         bench = (self.sit.box.get("study") or {}).get("bench")
-        if self.shop and not (bench and self.memo["shop"].get("camp")):
+        if self.shop and not (bench and (self.memo["shop"].get("camp") or scripts.away(self.shop, bench) > 1)):
             return self.go_home() if self.memo.get("home") else DONE
         if bench and scripts.away(self.here, bench) > 2:
             return self.walk(tuple(bench), 1)
@@ -612,7 +689,8 @@ class Works:
             height = yard.get(tile)
             return height is not None and abs(height - level) <= SLOPE and tile not in taken and (not partner or scripts.away((*tile, z), partner[1]) == 1)
 
-        for aisle in AISLES:
+        sketch = self.learning and not any(fits(kind, used) for used in STATIONS)  # made only to learn from: the bench looks at what stands near it
+        for aisle in () if sketch else AISLES:
             for step, (x, y) in enumerate(self.lanes(aisle)):
                 if (x, y) not in yard and scripts.away(self.here, (x, y, z)) > SEEN and (walk := self.walk((x, y, z), 1)) not in (None, DONE):
                     return None, walk
@@ -624,8 +702,11 @@ class Works:
                         return tile, None
         # No room by the lanes: any place near the shop where it blocks no way.
         lane = set(self.lanes())
-        spots = [tile for tile in yard if fine(tile) and tile not in lane and 1 < scripts.away((*tile, z), self.shop) and self._clears(yard, tile)]
-        return min(spots, default=None, key=lambda tile: (scripts.away((*tile, z), self.shop), tile)), None
+        bench = (self.sit.box.get("study") or {}).get("bench") or self.shop
+        spots = [tile for tile in yard if fine(tile) and tile not in lane and 1 < scripts.away((*tile, z), self.shop) and self._clears(yard, tile)
+                 and (not sketch or scripts.away((*tile, z), tuple(bench)) <= SKETCHED)]
+        far = -1 if sketch else 1  # the places nearest the shop are kept for what is used
+        return min(spots, default=None, key=lambda tile: (far * scripts.away((*tile, z), self.shop), tile)), None
 
     def _clears(self, yard, tile):
         """True when the free ground round a tile stays in one piece once something stands on it."""
@@ -675,6 +756,14 @@ class Works:
         return self.work(self._unpack(Hands(self), rows[:8]), "set out what she needs") if rows else DONE
 
     # Hands -------------------------------------------------------------------------------------------------------
+
+    def open_draft(self, hands):
+        """The draft she makes something from goes into the hand she does not work with."""
+        is_book = lambda row: isinstance(row, dict) and str(row.get("type", "")).startswith(BOOK)  # noqa: E731
+        if self.learning and not is_book(hands.active) and not is_book(hands.other) and (book := next(filter(is_book, self.bag), None)):
+            hands.take(book)
+            hands.swap()
+        return hands
 
     def at_hand(self, key, count=1):
         """True when so many are on her or within reach."""
@@ -763,7 +852,7 @@ def craft(work, way, runs):
             return step
     elif not all(work.at_hand(key, count) for key, count in needs):
         return work.walk(work.shop) if work.shop and not work.at_shop else None
-    hands = Hands(work)
+    hands = work.open_draft(Hands(work))
     if not work.grip(hands, main, each * runs):
         return work.work(hands, f"gather {short(main)} in one pile")
     hands.do(dict({"do": "craft", "recipe": way.recipe}, **({"amount": runs} if runs > 1 else {})))

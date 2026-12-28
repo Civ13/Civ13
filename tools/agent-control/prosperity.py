@@ -20,6 +20,7 @@ from typing import NamedTuple
 
 import blueprints
 import goods
+import maker
 import prerequisites
 import scripts
 import study
@@ -45,21 +46,24 @@ DIM = 0.2  # light below which a thing that is not listed may only be out of sig
 NIGHT_SIGHT = 2  # tiles she sees in any light
 HUNGRY = 50  # level of hunger below which finding and cooking a meal goes before all other work
 WORK_LIMIT = 150  # turns spent on one job before she lets it be
-CHAPTER_LIMIT = 400  # the same for a chapter
+LONG_LIMIT = 1200  # the same for a chapter, and for what maker.py makes from the ground up
+AS_EASY = 1.5  # how much more work a better thing may be to be made at once
 # Buildings by the chapters they need, best last.
 BUILDINGS = (("hut", ("primitive_construction", "basic_furniture")), ("house", ("primitive_construction", "basic_furniture", "stone_masonry")))
 HOUSE_EFFORT = 30  # in logs, like goods.effort()
+FAR = 100.0  # the same for a thing nobody can tell the work of yet
 LEVELS = {name: level for level, (name, _) in enumerate(BUILDINGS, 1)}
 # Chapters in the order that helps a lone settler most, for when the score does not tell two apart.
 ORDER = ("basic_tools", "primitive_construction", "basic_furniture", "pottery_storage", "weaving", "stone_arms", "carts", "cooperage",
          "basic_agriculture", "resource_processing", "bronze_working", "stone_masonry", "iron_smithing", "iron_tools", "hygiene", "herbalism",
          "archery", "field_defenses")
+ORDER += tuple(chapter for chapter in study.ROAD if chapter not in ORDER)
 RESERVE = {"well stocked": 1.0, "healthy": 1.0, "lean": 0.6, "nearly spent": 0.25, "starving": 0.0}
 DIET = {"plenty": 1.0, "adequate": 1.0, "low": 0.5, "depleted": 0.1}
 WORKS = (("joinery", ("stool",)), ("weaving", ("woven basket", "pack basket", "sandals")), ("clay work", ("clay jug",)))
 MUG = goods.BY_KEY["mug"]
 TOOLS = {"chisel": ("chisel",), "mallet": ("mallet",), "wheel": ("wheel",)}  # what she sets down between jobs
-TRACKED = dict({thing.key: thing.words for thing in goods.THINGS}, **TOOLS)
+TRACKED = dict({thing.key: thing.words for thing in goods.THINGS if not thing.makes}, **TOOLS)  # maker.py knows where the rest is
 
 
 class Part(NamedTuple):
@@ -102,9 +106,10 @@ def look(sit, now=None):
         for key in ("home", "buildings", "room", "things", "had"):
             state.pop(key, None)
         sit.box["home"] = None
-    chapters = len(study.known(sit))
-    if chapters != state.get("chapters"):  # each chapter may open a way to what was out of reach
-        state["chapters"] = chapters
+    chapters = [len(study.known(sit)), prerequisites.fields(sit.me, "research").get("era") or 0]
+    # Each chapter, and each era, may open a way to what was out of reach. What failed is also tried again after a season.
+    if chapters != state.get("chapters") or state["played"] - state.get("afresh", 0.0) > SEASON:
+        state["chapters"], state["afresh"] = chapters, state["played"]
         goods.memo(sit).update(tries={}, steps={}, out={}, looks=0)
         study.start_over(sit)
     if None in here:
@@ -195,6 +200,7 @@ def _see_things(sit, state, here):
     if fire and home and scripts.away(home, scripts.place(here, fire)) <= FIRE_RANGE:
         things["campfire"] = list(scripts.place(here, fire))
     state["near"], state["had"] = near, carried
+    did += [thing.key for thing in goods.THINGS if thing.makes and thing.key not in did and maker.works(sit).shape(thing)]
 
 
 # Places ---------------------------------------------------------------------------------------------------------
@@ -255,8 +261,23 @@ def _counts(sit, thing):
     return thing.use != "furniture" or "t" in "".join(blueprints.BLUEPRINTS[house(sit) or "hut"]["grid"])
 
 
+def _open(sit, thing, wider=False):
+    """True when she could make a thing with what she knows, or (wider) could begin to learn now."""
+    if thing.makes:
+        return maker.works(sit).could(thing.makes, wider)
+    return not thing.chapter or thing.chapter in (_within_reach(sit) if wider else study.known(sit))
+
+
+def _effort(sit, thing):
+    """How much work a thing is now, in logs."""
+    price = maker.works(sit).price(thing.makes) if thing.makes else goods.effort(thing)
+    return FAR if price is None else price
+
+
 def has(sit, thing):
     """How good a thing of hers is, 0 to 1; 0 when she has none."""
+    if thing.makes:
+        return maker.works(sit).shape(thing)
     if thing.place not in ("yard", "shore", "room"):
         row = goods.usable(sit, thing)
         return goods.shape(row) if row and goods.in_place(sit, thing) else 0.0
@@ -277,9 +298,8 @@ def has(sit, thing):
 
 def _things(sit, side="", use=""):
     """The things of a side, or for one use, that she could have here."""
-    reach = _within_reach(sit)
     return [thing for thing in goods.THINGS if (not side or thing.side == side) and (not use or thing.use == use)
-            and (not thing.chapter or thing.chapter in reach) and (has(sit, thing) or not given_up(sit, thing.key))]
+            and (has(sit, thing) or _open(sit, thing, True) and not given_up(sit, thing.key))]
 
 
 def _best(sit, things):
@@ -323,6 +343,9 @@ def parts(sit):
     for work, keys in WORKS:
         if any(key in did for key in keys) or any(thing.key in keys for thing in _things(sit)):
             add("craft", work, 1, any(key in did for key in keys))
+    for use in dict.fromkeys(thing.use for thing in goods.THINGS if thing.side == "craft" and thing.makes):
+        if things := _things(sit, "craft", use):
+            add("craft", use, 1, _best(sit, things))
     skill = prerequisites.fields(me, "log_wall_skill")
     if skill.get("need"):
         add("craft", "crafting skill", 1, skill.get("have", 0) / skill["need"])
@@ -393,8 +416,12 @@ def _opens(sit, chapter):
     for name, needs in BUILDINGS:
         if chapter in needs and not learned.issuperset(needs):
             gain("home", 3, HOUSE_EFFORT)
-    did = notes(sit).get("did") or []
+    did, works = notes(sit).get("did") or [], maker.works(sit)
     for thing in goods.THINGS:
+        if thing.makes:
+            if not works.could(thing.makes) and works.ways.could(thing.makes, works.known, works.era, chapter) and not has(sit, thing):
+                gain(thing.side, 1, FAR)
+            continue
         if thing.chapter != chapter or has(sit, thing):
             continue
         if thing.side != "craft" and _counts(sit, thing):
@@ -413,14 +440,15 @@ def jobs(sit):
     found = {side: [] for side in SIDES}
     add = lambda name, side, effort=0.0, upkeep=False: found[side].append(Job(name, side, effort, upkeep))  # noqa: E731
     for thing in goods.THINGS:
-        if thing.chapter and thing.chapter not in learned or has(sit, thing) or thing.place == "room" and not owned:
+        if not _open(sit, thing) or has(sit, thing) or thing.place == "room" and not owned:
             continue
         rivals = [other for other in goods.THINGS if other.use == thing.use and other.side == thing.side and other.level > thing.level]
-        if any(has(sit, other) or other.chapter in learned and goods.effort(other) <= 5 and not given_up(sit, other.key) for other in rivals):
+        easy = max(5, AS_EASY * _effort(sit, thing))
+        if any(has(sit, other) or _open(sit, other) and not given_up(sit, other.key) and _effort(sit, other) <= easy for other in rivals):
             continue  # she has a better one, or can make it as easily
         if thing is MUG and clean_water(sit) or thing.key in did and not _counts(sit, thing):
             continue
-        add(thing.key, thing.side if _counts(sit, thing) else "craft", goods.effort(thing), thing.key in did)
+        add(thing.key, thing.side if _counts(sit, thing) else "craft", _effort(sit, thing), thing.key in did)
     if building := next_building(sit):
         add("house", "home", HOUSE_EFFORT, building == owned)
     seen = state.get("room") or {}

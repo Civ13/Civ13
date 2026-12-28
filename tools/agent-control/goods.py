@@ -12,6 +12,7 @@ from typing import NamedTuple
 import blueprints
 import prerequisites
 import scripts
+import ways
 
 DONE = scripts.DONE
 LOG, PLANK, STONE, LEAF, CLAY, BONE, ROPE = "wood log", "plank", "stone block", "leaf bundle", "clay", "bone", "rope"
@@ -56,6 +57,7 @@ class Thing(NamedTuple):
     level: int = 1
     parts: tuple = ()
     tools: tuple = ()  # must be at hand, and out of the bag, while she makes it
+    makes: str = ""  # its key in ways.py: maker.py makes it, whatever that takes
 
 
 FLINT = "sharpened flint"
@@ -64,6 +66,18 @@ CHISEL = Part("chisel", 1, "chisel", STONE, 8)
 MALLET = Part("mallet", 1, "wooden mallet", LOG, 5)
 WHEELS = Part("wheel", 2, "wooden wheel", LOG, 3, "chisel")
 LASHING = Part("rope", 2, stack=ROPE)
+
+
+def _metal(name, use, tool, level=2):
+    """The same tool in better and better metal."""
+    return tuple(Thing(f"{of[-1]} {name}", use, "equipment", "", "", "", 0, tuple(f"{metal} {name}" for metal in of), level=level + step, makes=key)
+                 for step, (of, key) in enumerate(((("copper", "bronze"), f"soft {name}"), (("iron",), f"{tool}#iron"), (("steel",), f"{tool}#steel"))))
+
+
+def _station(key, use, makes, level=1):
+    """A place to work that she sets up at her workshop."""
+    return Thing(key, use, "craft", "", "", "", 0, (key,), "yard", level, makes=makes)
+
 
 THINGS = (
     # What she carries and wears: one good item for each job.
@@ -77,6 +91,8 @@ THINGS = (
     Thing("travois", "haul", "equipment", "primitive_construction", "travois", LOG, 8, ("travois",), "yard"),
     Thing("cart", "haul", "equipment", "carts", "wooden cart", PLANK, 40, ("wooden cart",), "yard", 2, (CHISEL, WHEELS)),
     Thing("raft", "travel", "equipment", "carts", "raft", LOG, 10, ("raft",), "shore", 1, (LASHING,)),
+    Thing("pickaxe", "mine", "equipment", "", "", "", 0, ("pickaxe",), makes=ways.PICKAXE),
+    *_metal("hatchet", "cut", ways.HATCHET), *_metal("pickaxe", "mine", ways.PICKAXE), *_metal("shovel", "dig", ways.SHOVEL), *_metal("spear", "hunt", ways.SPEAR, 3),
     Thing("mug", "clean water", "living", "pottery_storage", "wood mug", LOG, 1, ("wood mug",)),
     Thing("campfire", "fire", "home", "", "campfire", LOG, 4, ("campfire",), "yard"),
     # What makes a room a home, by the comforts the game counts (home_comfort.dm).
@@ -89,6 +105,11 @@ THINGS = (
           (DOWELS, CHISEL, MALLET), ("chisel", "mallet")),
     # A first try at a craft that the rest does not cover.
     Thing("clay jug", "clay work", "craft", "pottery_storage", "unfired clay jug", CLAY, 2, ("unfired clay jug",), "yard"),
+    # Her workshop.
+    _station("charcoal clamp", "charcoal", ways.CLAMP), _station("kiln", "melting", "kiln"), _station("bloomery", "smelting", ways.BLOOMERY),
+    _station("stone anvil", "smithing", ways.STONE_ANVIL), _station("iron anvil", "smithing", ways.IRON_ANVIL, 2),
+    _station("steel-faced anvil", "smithing", ways.FACED_ANVIL, 3), _station("toolsmith's bench", "tool making", ways.TOOLSMITH),
+    _station("grain mill", "milling", ways.MILL), _station("carburizing pot", "steel", ways.CARBURIZING_POT), _station("cementation furnace", "steel", ways.CEMENTATION, 2),
 )
 BY_KEY = {thing.key: thing for thing in THINGS}
 SPADE, BUCKET = BY_KEY["spade"], BY_KEY["bucket"]
