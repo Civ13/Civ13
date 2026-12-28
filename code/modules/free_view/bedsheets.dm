@@ -12,7 +12,7 @@
 #define SHEET_ROWS 12 // rows of a sheet's picture, over any tassels: a border, then the pattern, and at the bottom SHEET_HEM
 #define SHEET_HEM 4 // rows with the fold along its lower edge.
 
-var/global/list/tilt_sheet_cache = null // lazy: icon_state of a sheet and how wide it is on a bed, or nothing for its own size = list(its cloth, the colour of its edge as a picture, ...)
+var/global/list/tilt_sheet_cache = null // lazy: "icon_state,width on a bed or 0" = what tilt_sheet_art() returns
 
 /// Returns the bed that sheet A is spread on, or null.
 /proc/tilt_sheet_bed(atom/movable/A)
@@ -94,6 +94,34 @@ var/global/list/tilt_sheet_cache = null // lazy: icon_state of a sheet and how w
 		else
 			place = upright_place(middle, way == SOUTH ? -SHEET_DEEP / 2 : SHEET_DEEP / 2, way == SOUTH ? wide : -wide, 0)
 		. += list(solid_piece(A, art[2], "", way == WEST ? "#b4b4b4" : "#d2d2d2", place, lift + low, top - low, storey, part - 0.01))
+
+/// Draws the sheets on M's tile anew in every tilted view, as M lay down or got up. Until the next look one would go on covering the head of somebody who sits up.
+/proc/free_views_lying_changed(mob/living/M)
+	if (!isturf(M.loc) || !clients.len)
+		return
+	var/list/sheets = list()
+	for (var/obj/item/weapon/bedsheet/sheet in storey_contents(M.loc, M))
+		sheets += sheet
+	if (!sheets.len)
+		return
+	for (var/client/C in clients)
+		var/datum/free_view/V = C.free_view
+		if (C.view_squash != 1 && V)
+			V.sheets_show(sheets)
+
+/// Draws these sheets anew at once, those of them that are in view.
+/datum/free_view/proc/sheets_show(list/sheets)
+	if (!owner || !centre || raised_for != order_key())
+		return
+	var/list/angles = leg_angles()
+	var/each = leg_each(angles)
+	var/list/fresh = list()
+	var/list/gone = list()
+	for (var/obj/sheet as anything in sheets)
+		if (solids[sheet])
+			solid_look(sheet, TILT_SHAPE_SHEET, sides_seen(), solids, angles, each, raised_sets_for(angles), fresh, gone, FALSE)
+	owner.images -= gone
+	owner.images += fresh
 
 #undef SHEET_BED_UP
 #undef SHEET_FROM
