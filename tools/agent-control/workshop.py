@@ -109,7 +109,12 @@ def sift(work, way, runs):
     if (step := _trip(work, way)) != DONE:
         return step
     if not scripts._siftable(work.sit.observation.get("here")):
+        earth = work.memo.get("earth")
+        if earth and scripts.away(work.here, earth) and (step := work.walk(tuple(earth))) not in (None, DONE):
+            return step
+        work.memo.pop("earth", None)
         return goods.stone(work.sit, runs)  # the way to bare earth
+    work.memo["earth"] = list(work.here)
     if not way.tools:
         return [dict(scripts.SIFT_STONE, choose=way.recipe)]
     hands = Hands(work)
@@ -311,6 +316,20 @@ def hammer(work, way, runs):
     return work.work(hands, "hammer sponge iron", patience=180)
 
 
+@job("face")
+def face(work, way, runs):
+    """A steel face welded onto the iron anvil."""
+    steel, count = way.takes[0]
+    row, step = work.at_station(way.stations[0], [(steel, count)])
+    if not row:
+        return step
+    hands = Hands(work)
+    if not work.grip(hands, steel, count):
+        return work.work(hands, "gather the steel in one pile")
+    work.attempt(way)
+    return work.work(hands.do(click(row["ref"])), "weld a steel face onto the anvil", patience=60)
+
+
 @job("forge")
 def forge(work, way, runs):
     """Pieces from bars: the anvil asks for the kind of thing, then for the thing."""
@@ -499,6 +518,8 @@ def farm(work, way, runs):
         if young and field["looks"] < 20:
             return LATER
         memo.pop("field")
+    if (step := _trip(work, way, also=tuple(SEEDS + crop for crop in CROPS))) != DONE:
+        return step
     seeds = next((row for row in work.mine + work.loose if _is_crop(row, SEEDS)), None)
     if not seeds:
         return _seek_seed(work, memo)
@@ -541,7 +562,12 @@ def _sow(work, way, memo, seeds):
     terrain = [row for row in work.sit.observation.get("terrain") or [] if isinstance(row, dict) and scripts._distance(row) < 99]
     water = [row for row in terrain if str(row.get("type", "")).startswith(goods.OPEN_WATER) and not row.get("salty")]
     if not water:
-        return scripts.to_water(work.sit) or scripts.explore(work.sit)
+        known = memo.get("water")
+        step = work.walk(tuple(known), 1) if known and scripts.away(work.here, known) > SEEN else None
+        if step is None:
+            memo.pop("water", None)
+        return step or scripts.to_water(work.sit) or scripts.explore(work.sit)
+    memo["water"] = list(work.place(min(water, key=scripts._distance)))
     near = lambda row: any(max(abs(row["dx"] - wet["dx"]), abs(row["dy"] - wet["dy"])) <= 2 for wet in water)  # noqa: E731
     plots = [row for row in terrain if str(row.get("type", "")).startswith(PLOUGHED) and near(row)]
     soil = plots or [row for row in terrain if str(row.get("type", "")).startswith(SOIL) and near(row) and scripts._distance(row) > 0]
@@ -552,8 +578,6 @@ def _sow(work, way, memo, seeds):
         return work.walk(work.place(spot), 1)
     hands = Hands(work)
     if not plots:
-        if not work.at_hand(ways.PLOUGH):
-            return work.load([(ways.PLOUGH, 1)])
         if not work.grip(hands, ways.PLOUGH):
             return None
         return work.work(hands.do(click(spot["ref"])), "plough a plot", patience=60)

@@ -38,7 +38,7 @@ TOOLS = {"hatchet": HATCHET, "knife": KNIFE, "hammer": "/obj/item/weapon/hammer"
          "chisel": "/obj/item/weapon/chisel", "screwdriver": "/obj/item/weapon/screwdriver", "wirecutters": "/obj/item/weapon/wirecutters",
          "crowbar": "/obj/item/weapon/crowbar", "welder": "/obj/item/weapon/weldingtool"}
 FLINT_AXE, WOOD_SPADE, SIEVE = HATCHET + "/tribal/flint", "/obj/item/weapon/material/shovel/spade/wood", "/obj/item/weapon/resource_sieve"
-HANDLE = "/obj/item/weapon/material/handle"
+HANDLE, SPEAR = "/obj/item/weapon/material/handle", "/obj/item/weapon/material/spear"
 PLOUGH = "/obj/item/weapon/plough"
 HEAD = "/obj/item/weapon/material/part/"
 # Clay ware: an unfired piece and the same piece fired.
@@ -61,6 +61,8 @@ GROUPS = {
     "lacing": (SINEW, ROPE, TWINE),
     "grain": (WHEAT, GROWN + "oat", GROWN + "barley"),
     "blade": (KNIFE, HATCHET),
+    # Tools of the first metals, by either of them.
+    **{f"soft {name}": (tool + "#copper", tool + "#bronze") for name, tool in (("pickaxe", PICKAXE), ("hatchet", HATCHET), ("shovel", SHOVEL), ("spear", SPEAR))},
 }
 LASHED = {"stone", "sandstone", "bone"}  # heads of these are tied to their handle
 # Another kind of thing lies under the same path: split wood under logs, every furnace under the bloomery.
@@ -76,6 +78,10 @@ AWKWARD = re.compile(r"custom|signpost|gravestone|market stall|tin can|passport|
 CAST = ("copper", "bronze")  # metals whose tool heads come out of a mold
 # What an anvil makes only out of a filled mold, never from bars.
 MOLD_ONLY = {"axes", "knives", "swords", "machetes", "keys"}
+# The Crafting an anvil asks for, and recipes by a word of their title (recipe_skill_needs.dm).
+SMITH = 1.2
+SKILLS = (("locomotive", 1.9), ("cannon", 1.8), ("catapult", 1.8), ("carriage", 1.7), ("matchlock", 1.55), ("musket", 1.55), ("fuel pump", 1.35),
+          ("statue", 1.35), ("clock", 1.35), ("fire lance", 1.25), ("wall", 1.1), ("well", 1.1), ("iron door", 1.1), ("electronics", 2.2), ("powered", 2.2))
 
 
 class Way(NamedTuple):
@@ -90,6 +96,7 @@ class Way(NamedTuple):
     how: str = "craft"  # the job in maker.JOBS that does it
     recipe: str = ""  # its title, or what the job needs to know
     work: float = 0.3  # the time it takes itself, in logs
+    skill: float = 0.0  # the Crafting it asks for
 
     @property
     def id(self):
@@ -140,12 +147,12 @@ def _cast():
             SILVER: ((ORE + "silver", 1),), GOLD: ((ORE + "gold", 1),),
             BRONZE: ((ORE + "copper", 1), (ORE + "tin", 1)), BRASS: ((ORE + "copper", 1), (ORE + "zinc", 1))}
     ways = [Way(metal, tuple(ore) + ((LOG, 0.3),), tools=("vessel", INGOT_MOLD), stations=("kiln", ANVILS[metal]), chapter="bronze_working",
-                how="cast", recipe=metal.rsplit("/", 1)[-1], work=0.3) for metal, ore in ores.items()]
+                how="cast", recipe=metal.rsplit("/", 1)[-1], work=0.3, skill=SMITH) for metal, ore in ores.items()]
     for metal in (COPPER, BRONZE):
         for head, shape, units in (("pickaxe", "/pickaxe", 3), ("shovel", "/shovel", 2), ("axehead/hatchet", "/axehead", 3)):
             takes, of = tuple((ore, units * each) for ore, each in ores[metal]) + ((LOG, 1),), metal.rsplit("/", 1)[-1]
             ways.append(Way(f"{HEAD}{head}#{of}", takes, tools=("vessel", WARE + shape + "/fired"), stations=("kiln", "anvil"), chapter="bronze_working",
-                            how="cast", recipe=of, work=1.0))
+                            how="cast", recipe=of, work=1.0, skill=SMITH))
     return ways
 
 
@@ -186,10 +193,11 @@ def _smelted():
     return [
         Way(CHARCOAL, ((LOG, 2),), stations=(CLAMP,), how="burn", recipe="clamp", work=0.1),
         Way(SPONGE, ((ORE + "iron", 1), (LOG, 1.3)), stations=(BLOOMERY,), how="burn", recipe="bloomery", work=0.1),
-        Way(IRON, ((SPONGE, 1),), stations=("anvil",), how="hammer", work=0.1),
+        Way(IRON, ((SPONGE, 1),), stations=("anvil",), how="hammer", work=0.1, skill=SMITH),
         Way(BLISTER, ((IRON, 1.25), (CHARCOAL, 1.7)), stations=(CARBURIZING_POT,), how="burn", recipe="carburizing pot", work=0.2),
         Way(BLISTER, ((IRON, 1.25), (CHARCOAL, 1.4)), stations=(CEMENTATION,), how="burn", recipe="cementation", work=0.1),
         Way(GLASS, ((SAND, 1), (LOG, 0.2)), stations=(CAMPFIRE,), how="fire", work=0.2),
+        Way(FACED_ANVIL, ((STEEL, 5),), stations=(IRON_ANVIL,), chapter="steelmaking", how="face", work=1.0, skill=SMITH),
         Way(FLOUR, (("grain", 1),), stations=(MILL,), chapter="resource_processing", how="mill", work=0.5),
     ]
 
@@ -222,7 +230,8 @@ def _crafted(recipe, needs):
     stuff = takes[0][0].rsplit("/", 1)[-1]
     key += "#" + stuff if key.startswith(HEAD) and stuff in LASHED else ""
     return Way(key, tuple(takes), tools=tuple(TOOLS[tool] for tool in need.get("tools", ()) if tool in TOOLS), chapter=(recipe.get("research_nodes") or [""])[0],
-               last=recipe.get("maximum_era") or 99, recipe=recipe["name"], work=_time(recipe))
+               last=recipe.get("maximum_era") or 99, recipe=recipe["name"], work=_time(recipe),
+               skill=next((level for word, level in SKILLS if word in recipe["name"].lower()), 0.0))
 
 
 def _forged(recipe):
@@ -236,7 +245,7 @@ def _forged(recipe):
     name = re.sub(r" \[[a-z]+\]$", "", recipe["name"])
     return Way(techtree._key(recipe["outputs"][0]["id"]), ((metal, units),), stations=(ANVILS[metal],), chapter=(recipe.get("research_nodes") or [""])[0],
                era=int(eras.group(1)) if eras else 0, last=int(eras.group(2)) if eras else 99, how="forge",
-               recipe=f"{category.group(1)}|{name} - {int(units)} {metal.rsplit('/', 1)[-1]}", work=0.2 + units / 30)
+               recipe=f"{category.group(1)}|{name} - {int(units)} {metal.rsplit('/', 1)[-1]}", work=0.2 + units / 30, skill=SMITH)
 
 
 def _catalog(recipes, needs):
@@ -254,7 +263,7 @@ def _catalog(recipes, needs):
             metal = takes[0][0]
             if metal in ANVILS:
                 way = Way(f"{techtree._key(recipe['outputs'][0]['id'])}#{metal.rsplit('/', 1)[-1]}", tuple(takes), stations=(TOOLSMITH, ANVILS[metal]),
-                          chapter=recipe["research_nodes"][0], how="toolsmith", recipe=recipe["name"].split(" ", 2)[2].capitalize(), work=0.5)
+                          chapter=recipe["research_nodes"][0], how="toolsmith", recipe=recipe["name"].split(" ", 2)[2].capitalize(), work=0.5, skill=SMITH)
         elif kind == "Tool assembly":
             (head, _), handle, *binding = _inputs(recipe)
             makes, lacing = techtree._key(recipe["outputs"][0]["id"]), (("lacing", 1),) if binding else ()
@@ -297,12 +306,14 @@ class Ways:
             if way.chapter:
                 self.by_chapter.setdefault(way.chapter, []).append(way)
         self.standing = {used for way in self.ways for used in way.stations + way.tools}  # paid for once
-        self._options, self._prices = {}, {}
+        self.lessons = [way for way in self.ways if way.how == "craft" and way.takes[0][1] >= 2 and not way.makes.startswith("/obj/structure")]
+        self._options, self._prices, self._reach = {}, {}, {}
 
     def options(self, used):
         """The things she could make that would do for a key or a group."""
         if used not in self._options:
             keys = [key for key in self.by_key if fits(path(key).partition("#")[0], used, key.partition("#")[2])]
+            keys += [key for key in GROUPS.get(used, ()) if key in self.by_key and key not in keys]
             if used == "kiln":
                 keys = [key for key in self.by_key if key.startswith(KILN)]
             self._options[used] = tuple(keys)
@@ -314,10 +325,37 @@ class Ways:
         Starts from what is gathered and lowers the rest until nothing changes."""
         asked = (frozenset(known), era, frozenset(owned), frozenset(bad))
         if asked not in self._prices:
-            if len(self._prices) > 8:
+            if len(self._prices) > 12:
                 self._prices.clear()
             self._prices[asked] = self._weigh_all(*asked)
         return self._prices[asked]
+
+    def reach(self, known, era, learned=""):
+        """Every key somebody with these chapters could make, whatever it costs; learned is one more chapter."""
+        asked = (frozenset(known), era, learned)
+        if asked not in self._reach:
+            if len(self._reach) > 200:
+                self._reach.clear()
+            have = set(self.reach(known, era)) if learned else set()
+            left = [way for way in self.ways if way.makes not in have and self.open(way, known, era, learning=learned)]
+            met, count = {}, -1
+            while count != len(have):
+                count = len(have)
+                for way in left:
+                    if way.makes not in have and all(self._met(used, have, met) for used in [key for key, _ in way.takes] + list(way.tools + way.stations)):
+                        have.add(way.makes)
+                left = [way for way in left if way.makes not in have]
+            self._reach[asked] = frozenset(have)
+        return self._reach[asked]
+
+    def _met(self, used, have, met):
+        if not met.get(used):
+            met[used] = any(key in have for key in self.options(used))
+        return met[used]
+
+    def could(self, used, known, era, learned=""):
+        """True when they could make something that does for a key or a group."""
+        return self._met(used, self.reach(known, era, learned), {})
 
     def open(self, way, known, era, bad=frozenset(), learning=""):
         """True when she may use a way now. learning is a chapter she is studying: its recipes work with the draft in hand."""

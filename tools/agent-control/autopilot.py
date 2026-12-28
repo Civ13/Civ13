@@ -1900,6 +1900,12 @@ def adjacent(row):
         return False
 
 
+def shut_off(row, rows):
+    """True for a thing at her corner with something solid on both sides of it: her hands do not reach round that."""
+    solid = {(other.get("dx"), other.get("dy")) for other in rows if other.get("dense")}
+    return adjacent(row) and bool(row["dx"] and row["dy"]) and {(row["dx"], 0), (0, row["dy"])} <= solid
+
+
 def _knap(me, active, other):
     """One raw flint in each hand, then the held one struck on the other."""
     raw = scripted_tasks.is_raw_flint
@@ -2026,7 +2032,7 @@ def expand_skill(step, self_state, rows=None):
     if row is not None:
         if step["skill"] in ("break_branch", "pick_leaves") and "branches" in row and not _int(row.get("branches"), 0):
             return [], f"the {row.get('name')} has no branches; pick a tree marked (has branches)"
-        if not adjacent(row):
+        if not adjacent(row) or shut_off(row, (rows or {}).values()):
             steps.append({"do": "go", "target": step["target"]})
     if step["skill"] == "pick_up" and row is not None and row.get("item"):
         # The same stack already in a hand: click the pile with it and the piles merge, no free hand needed.
@@ -2363,7 +2369,17 @@ def step_to(client, character, ref, queue_since, limit=MAX_APPROACH, reach=1):
         if offset is None:
             return False, "lost sight of the target", queue_since
         if max(abs(offset[0]), abs(offset[1])) <= reach:
-            return True, "there" if reach == 0 else "next to it", queue_since
+            near = observation.get("nearby") or []
+            if not reach or not shut_off({"dx": offset[0], "dy": offset[1]}, near):
+                return True, "there" if reach == 0 else "next to it", queue_since
+            ground = blueprints.ground_heights(observation, (0, 0))
+            taken = {(row.get("dx"), row.get("dy")) for row in near if row.get("dense")}
+            sides = [side for side in ((offset[0] + x, offset[1] + y) for x, y in ROUTE_STEPS.values()) if side not in taken and ground.get(side, 0) is not None]
+            if not sides:
+                return False, "something stands in the way on every side", queue_since
+            side = min(sides, key=lambda tile: max(map(abs, tile)))
+            status, detail, queue_since = route(client, character, queue_since, {"do": "walk_to", "x": here[0] + side[0], "y": here[1] + side[1]})
+            return status == "arrived", detail, queue_since
         if me.get("can_move") is False:
             return False, "you cannot move right now (hurt, stunned or held)", queue_since
         stuck = closed_sides(observation) | blocked.get(here, set())
