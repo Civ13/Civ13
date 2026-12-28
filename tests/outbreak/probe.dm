@@ -1013,6 +1013,9 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	for (var/n in 1 to 30)
 		frame.cut_climber(H)
 	check(H.getBruteLoss() > 0, "which cuts whoever climbs through")
+	H.rejuvenate() // so many cuts can make them drop the crowbar
+	if (H.get_active_hand() != bar)
+		H.put_in_active_hand(bar)
 	H.a_intent = I_HELP
 	frame.attackby(bar, H)
 	check(!frame.jagged, "until it is knocked out")
@@ -4579,9 +4582,12 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(H.drop_asked == under, "it says what is out there")
 	check(H.loft_step(way, 3) && H.loc == under && !storey_of(H), "moving there again does")
 	check(!H.getBruteLoss(), "they are not hurt until they land")
-	sleep(10)
+	var/fell_down = FALSE
+	for (var/n in 1 to 10) // a strong one can be back up within the second
+		sleep(1)
+		fell_down ||= H.weakened > 0
 	var/hurt = H.getBruteLoss()
-	check(hurt >= 6 && hurt <= 16 && H.weakened, "and hits the ground ([hurt] hurt)")
+	check(hurt >= 6 && hurt <= 16 && fell_down, "and hits the ground ([hurt] hurt, [fell_down ? "knocked down" : "still standing"])")
 	back_up(H, opening)
 	H.loft_step(way, 3)
 	sleep(55)
