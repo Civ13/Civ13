@@ -1,7 +1,10 @@
 # Snapshot broker candidate architecture
 
-Source proposal for automated architecture review. No broker, protocol, database,
-service account or production adapter is implemented or installed. This is the
+Source proposal for automated architecture review. No broker process, database,
+service account or production adapter is implemented or installed.
+`code/modules/persistence/snapshot_broker.dm` holds an in-memory model of the
+journal states and the `restore_policy` adapter below. Nothing installs it, it
+keeps nothing on disk, and its receipts are not durable evidence. This is the
 next candidate after the native reader probe demonstrated same-world mutability.
 The selected goal is same-server faction save/restore with interrupted recovery;
 cross-server transfer follows only after that boundary is established.

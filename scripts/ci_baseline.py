@@ -3922,6 +3922,10 @@ SUITES = {
         'shared_paths': ('code/processes/time_of_day.dm', 'code/__defines/time_of_day.dm',
             'code/processes/_process.dm', 'code/game/mob/mob.dm', 'civ13.dme')},
     # Current-world Persistence census and complete largest-faction tally; offline only.
+    # Candidate snapshot broker: inactive in-memory journal and restore adapter.
+    'persistence_snapshot_broker': {'files': ('tests/persistence_snapshot_broker/test_snapshot_broker.py',),
+        'paths': ('tests/persistence_snapshot_broker/', 'code/modules/persistence/snapshot_broker.dm'), 'shared_paths': (
+            'code/modules/1713/extraction/instances.dm', 'code/modules/persistence/functions.dm', 'civ13.dme')},
     'persistence_status': {'files': ('tests/persistence_status/test_status.py',),
         'paths': ('tests/persistence_status/',), 'shared_paths': (
             'code/modules/1713/battlereport_variables.dm', 'code/modules/admin/verbs/1713.dm',

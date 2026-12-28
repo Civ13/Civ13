@@ -48,6 +48,26 @@ class SnapshotBrokerSourceTests(unittest.TestCase):
             block = self.src[idx : idx + 200]
             self.assertIn("should_save = FALSE", block, datum)
 
+    def test_only_finalize_restore_finalizes(self):
+        body = self.src.split("proc/advance_state(", 1)[1].split("\n\tproc/", 1)[0]
+        self.assertIn("target_state == SNAPSHOT_BROKER_STATE_FINALIZED", body)
+        self.assertIn("next_rank != cur_rank && next_rank != cur_rank + 1", body)
+
+    def test_failure_receipt_reads_the_journal(self):
+        body = self.src.split("\tfail(phase", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("journal.recovery_recorded(", body)
+        self.assertNotIn("!!mutation_started", body)
+
+    def test_nothing_in_the_game_uses_the_broker_or_instances(self):
+        words = re.compile(r"snapshot_broker|extraction_instance_")
+        own = {BROKER, ROOT / "code/modules/1713/extraction/instances.dm"}
+        users = [
+            str(path.relative_to(ROOT))
+            for path in (ROOT / "code").rglob("*.dm")
+            if path not in own and words.search(path.read_text(encoding="utf-8", errors="replace"))
+        ]
+        self.assertEqual(users, [])
+
     def test_default_restore_policy_not_activated_globally(self):
         self.assertNotIn("map_storage.restore_policy =", self.src)
 

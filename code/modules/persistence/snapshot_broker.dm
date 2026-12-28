@@ -57,6 +57,14 @@
 		return null
 	return json_encode(rows)
 
+// Members are plain datums that callers keep, so the journal and each
+// selection hold their own copies.
+/proc/snapshot_broker_members_copy(list/members)
+	var/list/copies = list()
+	for(var/datum/snapshot_broker_member/M in members)
+		copies += new /datum/snapshot_broker_member(M.kind, M.id, M.backing_path, M.byte_length, M.sha256)
+	return copies
+
 /datum/snapshot_broker_member
 	should_save = FALSE
 	var/kind
@@ -105,7 +113,7 @@
 		process_id = proc_id
 		world_id = wid
 		recovery_id = rec_id
-		members = islist(member_list) ? member_list.Copy() : list()
+		members = snapshot_broker_members_copy(member_list)
 		members_signature = sig
 
 	proc/is_bound(expected_op, expected_gen, expected_proc, expected_world)
@@ -154,16 +162,21 @@
 			return null
 		var/list/existing = generations[generation]
 		if(existing)
-			return existing["signature"] == sig ? existing.Copy() : null
+			return existing["signature"] == sig ? publication_receipt(existing) : null
 		var/list/receipt = list(
 			"protocol" = protocol,
 			"generation" = generation,
 			"signature" = sig,
-			"members" = members.Copy(),
+			"members" = snapshot_broker_members_copy(members),
 			"published" = TRUE
 		)
 		generations[generation] = receipt
-		return receipt.Copy()
+		return publication_receipt(receipt)
+
+	proc/publication_receipt(list/record)
+		var/list/receipt = record.Copy()
+		receipt["members"] = snapshot_broker_members_copy(record["members"])
+		return receipt
 
 	proc/reserve_restore(operation_id, generation, world_id, process_id, list/expected_members)
 		if(!snapshot_broker_id_valid(operation_id) || !snapshot_broker_id_valid(generation) || !snapshot_broker_id_valid(world_id) || !snapshot_broker_id_valid(process_id))
@@ -191,13 +204,17 @@
 		)
 		return new /datum/snapshot_broker_selection(operation_id, generation, process_id, world_id, rec_id, published["members"], sig)
 
+	// One step at a time; repeating the current step is a retry. Only
+	// finalize_restore() may finalize, because it records the decision.
 	proc/advance_state(operation_id, recovery_id, target_state)
 		var/list/entry = operations[operation_id]
 		if(!entry || entry["recovery_id"] != recovery_id)
 			return FALSE
 		var/cur_rank = snapshot_broker_state_rank(entry["state"])
 		var/next_rank = snapshot_broker_state_rank(target_state)
-		if(!cur_rank || !next_rank || next_rank < cur_rank)
+		if(!cur_rank || !next_rank || target_state == SNAPSHOT_BROKER_STATE_FINALIZED)
+			return FALSE
+		if(next_rank != cur_rank && next_rank != cur_rank + 1)
 			return FALSE
 		entry["state"] = target_state
 		return TRUE
@@ -221,6 +238,13 @@
 		entry["state"] = SNAPSHOT_BROKER_STATE_FINALIZED
 		entry["decision"] = decision
 		return entry.Copy()
+
+	// TRUE once this restore may have changed the world, whatever came after.
+	proc/recovery_recorded(operation_id, recovery_id)
+		var/list/entry = operations[operation_id]
+		if(!entry || entry["recovery_id"] != recovery_id)
+			return FALSE
+		return snapshot_broker_state_rank(entry["state"]) >= snapshot_broker_state_rank(SNAPSHOT_BROKER_STATE_MUTATION_STARTED)
 
 	proc/recover_pending()
 		var/list/pending = list()
@@ -250,7 +274,7 @@
 		generation = gen
 		world_id = wid
 		process_id = proc_id
-		expected_members = islist(members) ? members.Copy() : list()
+		expected_members = snapshot_broker_members_copy(members)
 
 	begin_attempt(map_storage/storage)
 		if(!istype(journal) || !istype(storage))
@@ -283,7 +307,9 @@
 	fail(phase, original_failure, mutation_started)
 		var/datum/persistence_restore_failure/F = new
 		F.attempt = src
-		F.recovery_retained = !!mutation_started
+		// Report what the journal holds, not what the caller believes: it records
+		// the mutation before the caller's own flag is set.
+		F.recovery_retained = istype(journal) && istype(selection) && journal.recovery_recorded(selection.operation_id, selection.recovery_id)
 		return F
 
 	// Only closes transient reader ownership. Never finalizes or clears recovery.
@@ -304,3 +330,11 @@
 
 	persistence_runtime_var(key)
 		return (key in list("journal", "selection")) || ..()
+
+#undef SNAPSHOT_BROKER_PROTOCOL
+#undef SNAPSHOT_BROKER_STATE_RESERVED
+#undef SNAPSHOT_BROKER_STATE_MUTATION_STARTED
+#undef SNAPSHOT_BROKER_STATE_RESTORE_VERIFIED
+#undef SNAPSHOT_BROKER_STATE_FINALIZED
+#undef SNAPSHOT_BROKER_MAX_MEMBERS
+#undef SNAPSHOT_BROKER_MAX_MEMBER_BYTES
