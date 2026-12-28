@@ -24,6 +24,7 @@ export function CardTile({
   badge,
   onTable,
   tracked,
+  pile,
   className = '',
   style,
   onClick,
@@ -39,6 +40,8 @@ export function CardTile({
   onTable?: boolean;
   /** Whether it is one of the cards of the game, whose way over the table is shown. */
   tracked?: boolean;
+  /** How many cards lie in the pile it is on top of. */
+  pile?: number;
   className?: string;
   style?: CSSProperties;
   onClick?: () => void;
@@ -78,7 +81,7 @@ export function CardTile({
       onMouseEnter={() => onHover(card)}
       onFocus={() => onHover(card)}
       aria-label={cardName(card)}
-      aria-description={cardNotes(card).map(({ label }) => label).join(', ') || undefined}
+      aria-description={[...cardNotes(card).map(({ label }) => label), ...(pile ? [`${pile} in this pile`] : [])].join(', ') || undefined}
       data-card={tracked ? card.id : undefined}
       aria-pressed={selected || undefined}
     >
@@ -91,7 +94,7 @@ export function CardTile({
           <div className="mtg-card-text">{card.text || ''}</div>
         </div>
       )}
-      <CardMarks card={card} badge={badge} />
+      <CardMarks card={card} badge={badge} pile={pile} />
     </button>
   );
 }
