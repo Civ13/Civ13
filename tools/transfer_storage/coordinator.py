@@ -1186,6 +1186,17 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
         self.records = player_records.Snapshots(
             self.db, records_dir or os.path.join(root, player_records.RECORDS_DIR),
             activity_db if activity_db is not None else os.path.join(root, 'player-activity.sqlite'))
+        # A new store after a fresh world: accounts keep their accolades, bans and notes.
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            kept, reread = player_records.reseed(self.db, self.records.root)
+            self.db.execute('COMMIT')
+        except Exception:
+            self.db.execute('ROLLBACK')
+            raise
+        self.records.dirty |= reread
+        if kept:
+            print('player records: took back %d account records from the published files' % kept, flush=True)
         # Hidden karma (karma.py): per-ckey files in shared-records/karma/.
         self.karma = player_karma.KarmaFiles(self.db, self.records.root)
         # Durable cross-region SQLite inbox (asleep/cold-safe, inbox.py).

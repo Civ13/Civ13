@@ -14,7 +14,7 @@ Open the **OOC** tab and click **Accolades**. The window shows:
 - accolades you have earned but not claimed yet, each with a **Claim** button;
 - every accolade, how it is earned, its points and whether you have claimed it.
 
-An accolade you have earned waits for you until you claim it, in any land. Once claimed, its points are yours for good.
+An accolade you have earned waits for you until you claim it, in any land. Once claimed, its points are yours for good. Accolades, points and unlocked character slots stay with your account when the world starts afresh; your characters do not.
 
 ## Accolades
 
