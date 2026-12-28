@@ -49,7 +49,7 @@
 			. += M
 
 /// H declares a fight for safehouse name. Returns what happened, in words.
-/datum/outbreak/proc/declare_war(mob/living/human/H, name)
+/datum/outbreak/proc/declare_war(mob/living/human/H, name, datum/mfd/view = null)
 	var/why = war_refusal(H, name)
 	if (why)
 		return why
@@ -58,7 +58,7 @@
 	war_tell(name, "[H.real_name] wants your safehouse. In [WAR_NOTICE] minutes their people may fight you for it, for an hour. They win if they hold it for five minutes without any of you inside.", "[H.real_name] has declared a fight for another safehouse. It begins in [WAR_NOTICE] minutes and lasts an hour. Hold the place for five minutes without anyone who lives there inside.")
 	log_game("Outbreak: [key_name(H)] of safehouse [mine] declared a fight for safehouse [name].")
 	write_world()
-	return "Declared. It begins in [WAR_NOTICE] minutes."
+	return mfd_done(view, "Declared. It begins in [WAR_NOTICE] minutes.")
 
 /// Tells the people of the safehouse fought over and those who want it.
 /datum/outbreak/proc/war_tell(name, words, other_words)
@@ -150,11 +150,11 @@
 	return list("can" = !why, "text" = why || "You can fight for this place. Its people get half an hour's notice.")
 
 /// H orders a fight for the safehouse they stand in. Returns what came of it, in words.
-/obj/map_metadata/proc/home_fight_order(mob/living/human/H, here)
+/obj/map_metadata/proc/home_fight_order(mob/living/human/H, here, datum/mfd/view = null)
 	return "Nothing answers."
 
-/obj/map_metadata/nomads/outbreak/home_fight_order(mob/living/human/H, here)
-	return here && outbreak() ? outbreak().declare_war(H, here) : ..()
+/obj/map_metadata/nomads/outbreak/home_fight_order(mob/living/human/H, here, datum/mfd/view = null)
+	return here && outbreak() ? outbreak().declare_war(H, here, view) : ..()
 
 #undef WAR_NOTICE
 #undef WAR_LASTS

@@ -63,16 +63,6 @@ class SnapshotBrokerSourceTests(unittest.TestCase):
         self.assertIn("journal.recovery_recorded(", body)
         self.assertNotIn("!!mutation_started", body)
 
-    def test_nothing_in_the_game_uses_the_broker_or_instances(self):
-        words = re.compile(r"snapshot_broker|extraction_instance_")
-        own = {BROKER, ROOT / "code/modules/1713/extraction/instances.dm"}
-        users = [
-            str(path.relative_to(ROOT))
-            for path in (ROOT / "code").rglob("*.dm")
-            if path not in own and words.search(path.read_text(encoding="utf-8", errors="replace"))
-        ]
-        self.assertEqual(users, [])
-
     def test_default_restore_policy_not_activated_globally(self):
         self.assertNotIn("map_storage.restore_policy =", self.src)
 

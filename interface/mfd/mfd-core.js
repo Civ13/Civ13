@@ -1,5 +1,5 @@
 // MFD core shell, helpers, router, and client-ready handshake (ES5).
-var REF=DATA.REF||'';var R=DATA.FIRST||{};var SAID='',saidAt=0,keysSig='',SHOWN='',MFD_BOOTED=false;
+var REF=DATA.REF||'';var R=DATA.FIRST||{};var SAID='',saidAt=0,DONE=false,keysSig='',SHOWN='',MFD_BOOTED=false;
 var PAGES={};var MFD_HTML=[];
 function mfdMountHtml(h){MFD_HTML.push(h);}
 function mfdRegister(m){var k;for(k in m)if(Object.prototype.hasOwnProperty.call(m,k))PAGES[k]=m[k];}
@@ -19,7 +19,9 @@ function num(n,d){n=Number(n);if(isNaN(n))return '-';return n.toFixed(d||0);}
 function pct(n){return Math.round(Math.max(0,Math.min(1,Number(n)||0))*100);}
 function go(order,v){location.href='byond://?src='+REF+';mfd='+order+';p='+encodeURIComponent(R.page||'')+(R.ctx?';t='+encodeURIComponent(R.ctx.t):'')+(v===undefined||v===null||v===''?'':';v='+encodeURIComponent(v));}
 function mfdData(j){try{R=JSON.parse(j)||{};}catch(e){return;}render();}
-function mfdSay(t){SAID=String(t||'');saidAt=new Date().getTime();bSaid(SAID);status();}
+function mfdSay(t){if(!t&&DONE)return;DONE=false;SAID=String(t||'');saidAt=new Date().getTime();bSaid(SAID);status();}
+// an order that worked: the empty mfdSay that follows it leaves it standing
+function mfdDone(t){mfdSay(t);DONE=!!SAID;status();}
 function flash(id){var e=$(id);if(!e)return;e.className+=' hit';setTimeout(function(){e.className=e.className.replace(' hit','');},120);}
 function colour(c,or){return /^#[0-9a-fA-F]{3,8}$/.test(String(c))?c:or;}
 
@@ -42,8 +44,8 @@ kb.className='';kb.innerHTML=h;if(kb.scrollWidth>kb.clientWidth)kb.className='ti
 function turn(i){var ps=R.pages||[];if(i>=0&&i<ps.length&&ps[i]!=R.page)go('page',ps[i]);}
 function status(){
 var now=new Date().getTime(),e=$('status');
-if(SAID&&now-saidAt<5000){e.className='say';put('status',esc(SAID));return;}
-SAID='';e.className='';
+if(SAID&&now-saidAt<5000){e.className=DONE?'say done':'say';put('status',esc(SAID));return;}
+SAID='';DONE=false;e.className='';
 var d=R.d||{},t='',key=(R.kind||'')+'/'+R.page;
 if(key=='train/DRIVE')t=d.summary||'';
 else if(key=='train/LINE')t='The track ahead the way the reverser is set, the train at the foot of the scope. The bright run from the train is where it would stop if the brake went on now.';

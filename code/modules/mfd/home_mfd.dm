@@ -256,14 +256,14 @@
 			H.names[me] = owner.real_name
 			streamed_ground.homes[name] = H
 			streamed_ground.set_home(name, B[1], B[2], B[3], B[4], list(me))
-			return "This is your safehouse now."
+			return mfd_done(view, "This is your safehouse now.")
 		if ("ask", "remove", "giveup")
 			if (!H || H.keeper != me)
 				return "Only the keeper of a safehouse does that."
 	switch (order)
 		if ("fight")
 			var/list/B = building()
-			return map.home_fight_order(owner, B ? streamed_ground.home_over(B) : null)
+			return map.home_fight_order(owner, B ? streamed_ground.home_over(B) : null, view)
 		if ("ask")
 			for (var/mob/living/human/M in people_near())
 				if (home_row_id(M.ckey) != value || (M.ckey in H.people))
@@ -274,7 +274,7 @@
 					return "You have asked them already."
 				H.asked[M.ckey] = M.known_name_of(owner)
 				to_chat(M, SPAN_NOTICE("[capitalize(M.known_name_of(owner))] asks you to share their safehouse. Answer on the <b>Safehouse</b> display (IC tab)."))
-				return "Asked."
+				return mfd_done(view, "Asked.")
 			return "They are not beside you any more."
 		if ("remove")
 			var/person = home_row_person(H.people, value)
@@ -284,11 +284,11 @@
 			tell(list(person), "You no longer live in [H.names[me]]'s safehouse.")
 			H.names -= person
 			streamed_ground.write_homes()
-			return "They no longer live here."
+			return mfd_done(view, "They no longer live here.")
 		if ("giveup")
 			tell(H.people, "[H.names[me]] has given up the safehouse you lived in.")
 			streamed_ground.drop_home(mine)
-			return "You have given up your safehouse."
+			return mfd_done(view, "You have given up your safehouse.")
 		if ("leave")
 			if (!H || H.keeper == me)
 				return H ? "You keep this safehouse: give it up instead." : "You have no safehouse."
@@ -299,7 +299,7 @@
 				streamed_ground.write_homes()
 			else
 				streamed_ground.drop_home(mine)
-			return "You have left the safehouse."
+			return mfd_done(view, "You have left the safehouse.")
 		if ("accept", "decline")
 			var/datum/ground_home/A = null
 			for (var/name in streamed_ground.homes)
@@ -312,12 +312,12 @@
 			A.asked -= me
 			if (order == "decline")
 				tell(list(A.keeper), "Your offer to share your safehouse was declined.")
-				return "Declined."
+				return mfd_done(view, "Declined.")
 			A.people += me
 			A.names[me] = owner.real_name
 			tell(A.people, "[owner.real_name] now lives in your safehouse.")
 			streamed_ground.write_homes()
-			return "You live there now."
+			return mfd_done(view, "You live there now.")
 	return "Nothing answers."
 
 #undef HOME_ASK_RANGE

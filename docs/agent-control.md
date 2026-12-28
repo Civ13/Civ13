@@ -31,8 +31,8 @@ cancellation and operator pause.
 
   | Scope | Actions |
   | --- | --- |
-  | `observe` | `discover`, `status`, `players`, `inspect`, `look`, `find`, `logs`, `job`, `panel_view` |
-  | `vars_read` | `get_vars` |
+  | `observe` | `discover`, `status`, `players`, `inspect`, `look`, `find`, `logs`, `job`, `save_record` ([save record](snapshot-custody.md)), `panel_view` |
+  | `vars_read` | `get_vars`, `extract`, `extract_read` ([memory extraction](memory-extraction.md)) |
   | `vars_write` | `set_var` |
   | `call_proc` | `call_proc` |
   | `admin_verbs` | `list_verbs`, `call_verb` (further limited by the agent's rights) |
@@ -62,7 +62,7 @@ cancellation and operator pause.
   through long-range radio relays (speaker key, region and relay).
 - **Protected state.** Agent control's own objects (the controller, agent
   identities, proxies and their admin holders, jobs) cannot be read, edited or
-  have procs called on them, and `get_vars`/`set_var` never touch the globals
+  have procs called on them, and `get_vars`, `extract` and `set_var` never touch the globals
   `agent_control` and `agent_characters` or any `token`, `address`,
   `computer_id` or `lastKnownIP` variable, whatever scopes an agent holds.
 - **Guards kept.** `set_var` refuses `VVlocked` variables plus `type`,

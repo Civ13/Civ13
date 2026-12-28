@@ -123,7 +123,7 @@ var/global/variable_observability_operation_sequence = 0
 		return FALSE
 
 /map_storage/proc/variable_observability_finish(datum/persistence_world_operation/P, success)
-	if(!variable_observability_enabled()) return
+	if(!P || !variable_observability_enabled()) return
 	last_variable_operation = variable_observability_operation(P)
 	last_variable_operation["success"] = !!success
 	last_variable_operation["finished_tick"] = world.time
@@ -160,8 +160,9 @@ var/global/variable_observability_operation_sequence = 0
 	evidence["owner_chain_truncated"] = saving_export_stack.len > 8
 	evidence["policy_classification"] = "rejected_by_persistence_guard"
 	// Exact serializer identifiers are already bounded scalar context.
-	for(var/key in list("kind", "saved_z", "current_entry", "first_z", "first_entry"))
-		evidence[key] = last_save_reference_failure[key]
+	if(islist(last_save_reference_failure))
+		for(var/key in list("kind", "saved_z", "current_entry", "first_z", "first_entry"))
+			evidence[key] = last_save_reference_failure[key]
 	evidence["historical"] = TRUE
 	evidence["live_resolution"] = "unsupported"
 	evidence["partial"] = FALSE
@@ -172,8 +173,8 @@ var/global/variable_observability_operation_sequence = 0
 	var/list/state = variable_observability_envelope()
 	state["enabled"] = TRUE
 	state["operation"] = variable_observability_operation(persistence_active_operation)
-	state["last_operation"] = map_storage.last_variable_operation
-	state["failure"] = map_storage.last_variable_failure
+	state["last_operation"] = map_storage ? map_storage.last_variable_operation : null
+	state["failure"] = map_storage ? map_storage.last_variable_failure : null
 	if(length(json_encode(state)) > VARIABLE_OBSERVABILITY_LIMIT - 8192)
 		state["failure"] = list("partial" = TRUE, "error" = "status_size_limit")
 	return state
