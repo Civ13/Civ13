@@ -394,7 +394,7 @@ def summarize(observation, note="", ignored=(), muted=()):
     wants = []
     if isinstance(self_state.get("water"), (int, float)) and self_state["water"] < needs.scaled(self_state, "water", 250):
         wants.append("thirsty: find water (explore if none is listed) and drink")
-    if isinstance(self_state.get("nutrition"), (int, float)) and self_state["nutrition"] < needs.scaled(self_state, "nutrition", 250):
+    if needs.hungry(self_state):
         wants.append("hungry: find or make food and eat it")
     temperature = temperature_need(self_state)
     if temperature:
@@ -828,7 +828,7 @@ def current_goal(observation):
     near = [str(row.get("name", "")).lower() for row in observation.get("nearby", [])]
     fire = any(any(word in name for word in FIRE_WORDS) for name in near)
     wood = _has(me, lambda n: "plank" in n or "log" in n)
-    hungry = isinstance(me.get("nutrition"), (int, float)) and me["nutrition"] < needs.scaled(me, "nutrition", 250)
+    hungry = needs.hungry(me)
     wound = worst_wound(me)
     sick = illness(me)
     if sick and _float(sick.get("remedy"), 0) < 3:

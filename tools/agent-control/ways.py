@@ -79,6 +79,8 @@ STACKS = {PLANK: STACK + "woodplank", "/material/barbedwire": STACK + "barbwire"
 ANVILS = {**dict.fromkeys((COPPER, TIN, BRONZE, BRASS, ZINC, SPONGE), "anvil"), **dict.fromkeys((IRON, GOLD, SILVER), "iron anvil"),
           **dict.fromkeys((STEEL, LEAD), "steel anvil")}
 
+# What a half written chapter lets its reader build roughly, though another chapter teaches it (demonstrations.dm).
+KITS = {LAMP: "electricity"}
 # Recipes that ask for a name or a color, want a key or a faction, or are fitted in a way of their own.
 AWKWARD = re.compile(r"custom|signpost|gravestone|market stall|tin can|passport|locked|faction|^joinery|motorcycle|boat frame|seal", re.I)
 CAST = ("copper", "bronze")  # metals whose tool heads come out of a mold
@@ -369,7 +371,8 @@ class Ways:
 
     def open(self, way, known, era, bad=frozenset(), learning=""):
         """True when she may use a way now. learning is a chapter she is studying: its recipes work with the draft in hand."""
-        return (not way.chapter or way.chapter in known or way.chapter == learning) and way.era <= era <= way.last and way.id not in bad
+        taught = not way.chapter or way.chapter in known or learning and learning in (way.chapter, KITS.get(way.makes))
+        return bool(taught) and way.era <= era <= way.last and way.id not in bad
 
     def _weigh_all(self, known, era, owned, bad):
         ways = [way for way in self.ways if self.open(way, known, era, bad)]

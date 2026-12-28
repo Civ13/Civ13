@@ -393,6 +393,8 @@ def _with_book(sit, state, book):
     if proof and "show" in proof and not proof.get("over") and not finished(sit):
         if (step := engines.show(works, proof["subject"], proof["show"])) not in (DONE, None):
             return [{"do": "wait", "ticks": 10}] if step == LATER else step
+        if step is None:  # she could not even begin
+            state["shown"][proof["subject"]] = state["shown"].get(proof["subject"], 0) + SHOWN_LIMIT // 4
         proof["over"] = True
     way = works.ways.by_id.get(proof["way"]) if proof and proof.get("way") and not finished(sit) else None
     if way and not proof.get("over"):

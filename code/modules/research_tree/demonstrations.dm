@@ -739,6 +739,13 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		else
 			to_chat(src, SPAN_WARNING("You don't know enough to make sense of any demonstration yet."))
 		return FALSE
+	// A book takes only some chapters: a lamp lit by a steam engine asks nothing in a book on Electricity.
+	var/list/fitting = list()
+	for (var/id in found)
+		if (demonstration_carrier_ok(carrier, id))
+			fitting[id] = found[id]
+	if (fitting.len)
+		found = fitting
 	var/node_id = found[1]
 	if (found.len > 1)
 		var/list/names = list()

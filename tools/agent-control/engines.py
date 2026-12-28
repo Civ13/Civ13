@@ -30,7 +30,7 @@ WIRES = 4  # lengths of cable: under the engine, under the lamp, between them, a
 LAID = "/obj/structure/cable"
 
 
-def _seen(work, key):
+def seen(work, key):
     """What her machine of this kind looks like from here: its row, or {} when it is out of view."""
     found = work.standing(key)
     return (work.row_at(found[1], key) if found else None) or {}
@@ -38,7 +38,7 @@ def _seen(work, key):
 
 def _logs(work, burn=HOT):
     """Logs the furnace still wants to burn for so many seconds, as far as she can see it."""
-    fuel = _seen(work, ways.FURNACE).get("fuel") or 0
+    fuel = seen(work, ways.FURNACE).get("fuel") or 0
     return 0 if fuel >= burn - HOT + LOW else math.ceil((burn - fuel) / LOG_BURNS)
 
 
@@ -64,7 +64,7 @@ def _heat(work, burn=HOT):
     if not work.standing(ways.FURNACE):
         return work.get(ways.FURNACE, 1, 1)
     logs = _logs(work, burn)
-    if flag(_seen(work, ways.FURNACE), "lit") and not logs:
+    if flag(seen(work, ways.FURNACE), "lit") and not logs:
         return DONE
     if logs and (step := work.get(ways.LOG, logs, 1)) != DONE:
         return step
@@ -83,7 +83,7 @@ def _heat(work, burn=HOT):
 
 def _start(work):
     """The steam engine runs: DONE then."""
-    if flag(_seen(work, ways.STEAM_ENGINE), "lit"):
+    if flag(seen(work, ways.STEAM_ENGINE), "lit"):
         return DONE
     row, step = _built(work, ways.STEAM_ENGINE)
     if not row:
@@ -111,7 +111,7 @@ def wire(work, key):
     for tile in range(min(x, end) + 1, max(x, end)):
         if work.row_at((tile, y, z), LAID):
             continue
-        if not work.at_hand(ways.CABLE) and (step := work.load([(ways.CABLE, 1)])) != DONE:
+        if not work.on_her(ways.CABLE) and (step := work.load([(ways.CABLE, 1)])) != DONE:
             return step
         if (step := work.walk((tile, y, z))) != DONE:
             return step
@@ -125,17 +125,22 @@ def wire(work, key):
 
 def _wire(work, key):
     """A machine is bolted down and has its cable: DONE then."""
-    if flag(_seen(work, key), "wired"):
+    now = seen(work, key)
+    if flag(now, "wired"):
         return DONE
+    if not now:
+        now, step = _built(work, key)
+        if not now:
+            return step
+    tool = ways.CABLE if flag(now, "fastened") else ways.TOOLS["wrench"]
+    if not work.on_her(tool) and (step := work.load([(tool, 1)])) != DONE:
+        return step
     row, step = _built(work, key)
     if not row:
         return step
     if (step := _side(work, work.place(row))) != DONE:
         return step
     hands = work.open_draft(Hands(work))
-    tool = ways.CABLE if flag(row, "fastened") else ways.TOOLS["wrench"]
-    if not work.at_hand(tool) and (step := work.load([(tool, 1)])) != DONE:
-        return step
     if not work.grip(hands, tool):
         return None
     return work.work(hands.do(click(row["ref"])), f"lay a cable to the {row.get('name')}" if tool == ways.CABLE else f"bolt down the {row.get('name')}", patience=40)
@@ -156,15 +161,15 @@ def _lamp(work):
         return step
     if (step := steam(work)) != DONE:
         return step
-    if row := _seen(work, ways.LAMP):
+    if row := seen(work, ways.LAMP):
         return DONE if flag(row, "lit") else LATER
     return work.walk(work.standing(ways.LAMP)[1], CLEAR)
 
 
-# Chapter -> (what it takes, the steps that set the machine going, the machine she watches).
+# Chapter -> (what it takes, the steps that set the machine going, the machine she watches, its title in the game's menu).
 SHOWS = {
-    "steam_power": (_steam_needs, steam, ways.STEAM_ENGINE),
-    "electricity": (_lamp_needs, _lamp, ways.LAMP),
+    "steam_power": (_steam_needs, steam, ways.STEAM_ENGINE, "Steam Power"),
+    "electricity": (_lamp_needs, _lamp, ways.LAMP, "Electricity"),
 }
 # What a demonstration takes that other chapters make, to know whether she could give it at all.
 TAKES = {
@@ -183,7 +188,7 @@ def show(work, subject, memo):
     if memo.get("written"):  # last turn; whether it worked is what the bench says
         return DONE
     work.learning = subject
-    _, going, machine = SHOWS[subject]
+    _, going, machine, title = SHOWS[subject]
     if (step := going(work)) != DONE:
         return step
     if not work.on_her(ways.PENCIL):
@@ -194,7 +199,7 @@ def show(work, subject, memo):
     if not _pencil(work, hands):
         return None
     memo["written"] = True
-    return work.work(hands.do({"do": "verb", "name": VERB}), f"write down how the {maker.short(machine)} works", patience=WATCH)
+    return work.work(hands.do({"do": "verb", "name": VERB, "choose": title}), f"write down how the {maker.short(machine)} works", patience=WATCH)
 
 
 def _stand_off(work, place):

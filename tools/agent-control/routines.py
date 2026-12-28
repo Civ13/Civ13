@@ -209,8 +209,8 @@ def plan_eat(sit):
     kit = sit.kit
     if sit.carrying(lambda n: kit.is_food(n) and scripts.is_ready(n)):
         return [{"skill": "eat", "target": 0}]
-    starving = sit.levels.get("hunger", 100) < STARVING or sit.me.get("calorie_reserve") == "starving"
-    if starving and sit.carrying(kit.is_food):
+    reserve = sit.me.get("calorie_reserve")  # an empty stomach harms nobody while the body has something stored; raw meat makes her very ill
+    if (reserve == "starving" if reserve else sit.levels.get("hunger", 100) < STARVING) and sit.carrying(kit.is_food):
         return [{"skill": "eat", "target": 0}]  # raw food beats none
     return None
 
@@ -369,7 +369,7 @@ NEED_ROUTINES = (
     ("splint", "health", 55, plan_splint),
     ("drink", "thirst", 70, plan_drink),
     ("warm up", "warmth", 70, plan_warm),
-    ("eat", "hunger", 60, plan_eat),
+    ("eat", "hunger", 130, plan_eat),  # a moment's work, so an empty stomach is enough for it
     ("cook", "hunger", 45, plan_cook),
     ("hunt", "hunger", 30, plan_hunt),
     ("relieve", "relief", 85, plan_relieve),

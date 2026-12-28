@@ -14,6 +14,7 @@ carrying anything; the rest stand along both sides of the lane.
 import json
 import math
 import time
+import zlib
 
 import blueprints
 import goods
@@ -30,6 +31,8 @@ ROUNDS = {}  # Way.recipe -> how many goes one firing takes at most
 TRIES = 2  # times a way fails before it is left alone
 SAME = 4  # times the same steps bring no change before a way is left alone
 STUCK = 3  # times she sets out for a place and gets nowhere
+ROUNDS_MADE = 5  # times she sets out from one place for another with the very same things before a job is going round in circles
+TRODDEN = 300  # such walks she remembers
 PAUSE = 600  # seconds a way is left alone
 OVERDUE = 5  # half minutes a fire may take longer than it should
 WAIT = 45  # seconds she waits for a fire before she turns to other work
@@ -576,7 +579,7 @@ class Works:
     def work(self, steps, why, patience=0):
         """Raw game steps as a plan step. None when the same steps have changed nothing over and over."""
         steps = goods.calm(self.me) + (steps.steps if isinstance(steps, Hands) else steps)
-        sign = json.dumps([steps, list(self.here), sorted((row.get("type") or "", much(row)) for row in self.mine)], sort_keys=True)
+        sign = json.dumps([steps, list(self.here), sorted((row.get("type") or "", much(row), oil(row)) for row in self.mine)], sort_keys=True)
         last = self.memo.get("last") or ["", 0]
         self.memo["last"] = [sign, last[1] + 1 if last[0] == sign else 1]
         if self.memo["last"][1] >= SAME:
@@ -591,6 +594,8 @@ class Works:
         if tree := self.shut_in():
             return [{"do": "chop", "target": tree["ref"]}]
         goal, here = [x, y], list(self.here)
+        if self._in_circles(goal):
+            return None
         last = self.memo.get("walk") or [None, None, 0, 0]
         same = last[0] == goal
         stood = last[2] + 1 if same and last[1] == here else 0  # times she set out from here for it in vain
@@ -604,6 +609,19 @@ class Works:
             if aside:
                 return [{"do": "move", "dir": aside[tries % len(aside)]}]
         return [{"do": "travel", "x": x, "y": y}]
+
+    def _in_circles(self, goal):
+        """True when she has set out on this walk over and over while nothing she has changed: two steps of a job undo each other."""
+        things = [sorted((row.get("type") or "", much(row), oil(row)) for row in self.mine), self.memo.get("stock"), self.memo.get("stands")]
+        sign = str(zlib.crc32(json.dumps([goal, list(self.here), things], sort_keys=True).encode()))
+        trodden = self.memo.setdefault("trodden", {})
+        times = trodden.pop(sign, 0) + 1
+        if times > ROUNDS_MADE:
+            return True
+        trodden[sign] = times  # the newest stands last
+        while len(trodden) > TRODDEN:
+            trodden.pop(next(iter(trodden)))
+        return False
 
     def shut_in(self):
         """The tree that has grown across the only way out of where she stands, or None."""

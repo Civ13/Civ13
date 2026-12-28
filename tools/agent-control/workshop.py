@@ -626,7 +626,8 @@ def mill(work, way, runs):
 # Petroleum and rubber ------------------------------------------------------------------------------------------
 
 BATCH_OIL = 10  # units of petroleum in a sheet of rubber, and what a spring gives at a time
-SHEET = 60  # seconds a sheet takes, and a spring until it gives again
+SHEET = 60  # seconds a sheet takes
+REFILL = 70  # seconds until a spring gives again
 PAIL = 120  # units a bucket holds
 RUBBER_SETTING = ("synthetic_rubber", "synthetic rubber")  # as the game keeps it, and as its menu shows it
 maker.ROUNDS["rubber"] = PAIL // BATCH_OIL  # one bucket a go
@@ -649,7 +650,7 @@ def draw(work, way, runs):
     if time.time() < until:
         return [{"do": "wait", "ticks": 100}]
     tries = 0 if maker.oil(pail) > had else tries + 1
-    dry[name] = [tries, maker.oil(pail), time.time() + SHEET]
+    dry[name] = [tries, maker.oil(pail), time.time() + REFILL]
     hands = Hands(work)
     hands.take(pail)
     return work.work(hands.do(click(spring["ref"])), "draw petroleum", patience=20)
@@ -685,9 +686,10 @@ def bake(work, way, runs):
         if hands.steps and pail.get("ref") is None:  # out of the bag into the hand first
             return work.work(hands, "take the bucket")
         return work.work(hands.do(click(row["ref"])), "pour the petroleum into the bakelizer")
-    row, step = work.at_station(ways.BAKELIZER)
-    if not row:
-        return step
+    if not (row := engines.seen(work, ways.BAKELIZER)):
+        row, step = work.at_station(ways.BAKELIZER)
+        if not row:
+            return step
     sheets = math.floor(maker.oil(row) / BATCH_OIL)
     if flag(row, "lit"):
         work.lit(row, way, way.makes, sheets + (row.get("ready") or 0), SHEET * max(1, sheets))
@@ -695,8 +697,10 @@ def bake(work, way, runs):
     if not sheets:
         return work.walk(work.shop) if work.shop and not work.at_shop else None
     if row.get("setting") != RUBBER_SETTING[0]:
+        if (step := work.beside(work.place(row))) != DONE:
+            return step
         return work.work([{"do": "verb", "name": "Change Setting", "target": row["ref"], "choose": RUBBER_SETTING[1]}], "set the bakelizer to rubber")
-    if (step := engines.steam(work, SHEET * (sheets + 1))) != DONE:
+    if (step := engines.steam(work, SHEET * (sheets + 1))) != DONE:  # which may lead her to the shop for wood first
         return step
     if (step := work.beside(work.place(row))) != DONE:
         return step

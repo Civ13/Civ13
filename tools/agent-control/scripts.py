@@ -7,6 +7,7 @@ step ({"do": skill, "target": ref or 0}), so it runs through the same expansion 
 """
 
 import re
+import time
 
 import leatherwork
 import water as water_steps
@@ -537,9 +538,8 @@ def hunt(sit):
     if carcass:
         need = flint(sit) if not _has_blade(sit) else DONE
         return need if need != DONE else [{"do": "butcher", "target": carcass["ref"]}]
-    meat = sit.nearest(lambda row: row.get("item") and kit.is_food(row.get("name")) and _distance(row) <= 4)
-    if meat:
-        return [{"do": "pick_up", "target": meat["ref"]}]
+    if step := fetch_meat(sit):
+        return step
     plant = sit.nearest(kit.skill_targets["forage"][0])
     if plant:
         return [{"do": "forage", "target": plant["ref"]}]
@@ -553,6 +553,38 @@ def hunt(sit):
     if need != DONE:
         return need
     return explore(sit)
+
+
+MEAT_RANGE, MEAT_KEEPS = 40, 1200  # tiles she goes back for meat, and seconds it is worth going back for
+
+
+def fetch_meat(sit):
+    """The step towards food that lies here, or None. Raw meat waits until there is a fire: the flint and the logs for one
+    take both hands, so she would only lay it down again. She remembers where it lies."""
+    here, memo = position(sit.me), sit.box.setdefault("work", {})
+    food = sit.nearest(lambda row: row.get("item") and sit.kit.is_food(row.get("name")) and _distance(row) <= 4)
+    if food and not is_ready(food.get("name")) and None not in here:
+        memo["meat"] = [*place(here, food), int(time.time())]
+    if food and (is_ready(food.get("name")) or _fire_known(sit)):
+        memo.pop("meat", None)
+        return [{"do": "pick_up", "target": food["ref"]}]
+    spot = memo.get("meat")
+    if not spot:
+        return [{"do": "pick_up", "target": food["ref"]}] if food else None
+    far = away(here, spot[:3])
+    if not food and far <= 1 or far > MEAT_RANGE or time.time() - spot[3] > MEAT_KEEPS:
+        memo.pop("meat")  # eaten, rotten or too far away
+        return None
+    if _fire_known(sit):
+        return towards(here, spot, 1)
+    step = campfire(sit)
+    return None if step == DONE else step
+
+
+def _fire_known(sit):
+    """A fire in view, or the campfire of hers that she remembers near by."""
+    known = ((sit.box.get("prosperity") or {}).get("things") or {}).get("campfire")
+    return bool(_fire(sit)) or bool(known) and away(position(sit.me), known) <= MEAT_RANGE
 
 
 # Animals large enough to give sinew.
