@@ -1544,7 +1544,7 @@ def atom(x,y,*,tree=False,opaque=False,turf=False):
 
 def model(source=None):
     source=source or SOURCE.read_text()
-    body=atom(10,10);owner=N(images=List(),creature_depth_sight=lambda A,seen:None,item_pile_images=List(),free_view=None,root_tree_presenter=None,los_held_at=-1)
+    body=atom(10,10);owner=N(images=List(),creature_depth_sight=lambda A,seen:None,item_pile_images=List(),free_view=None,root_tree_presenter=None,los_held_at=-1,view_squash=1)
     context=N(body=body,revision=1,policy_key=lambda:'fresh',eligible=lambda:True,
               verified_snapshot=None,verified_snapshot_time=-1,clear_audit_scene=lambda:None)
     presenter=N(owner=owner,context=context,retired=False,dirty=True,deck=None,
@@ -1677,6 +1677,21 @@ class FallbackTreeSource(unittest.TestCase):
         self.assertIsNone(m.P.images[upstairs])
         self.assertIn(ground, decided)
         self.assertIsNotNone(m.P.images[ground])
+
+    def test_thing_above_the_roofs_is_masked_only_in_the_flat_view(self):
+        for squash, masked in ((1, True), (0.5, False)):
+            m = model()
+            m.C.view_squash = squash
+            flying = atom(12, 10)
+            flying.view_overhead = lambda: 1
+            ground = atom(13, 10)
+            ground.view_overhead = lambda: 0
+            for target in (flying, ground):
+                m.include(target)
+            m.V.decision_snapshot = lambda target, snapshot, operation: 0 if target in (flying, ground) else 1
+            self.assertTrue(m.P.refresh(m.S))
+            self.assertEqual(m.P.images[flying] is not None, masked)
+            self.assertIsNotNone(m.P.images[ground])
 
     def test_hull_moving_her_parts_leaves_masks_until_all_have_moved(self):
         m = model()
