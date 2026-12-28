@@ -1,6 +1,6 @@
 # Wall material appearance regression
 
-Run `run.py --byond-bin <516.1681-bin> --output <fresh.json>` with a verified Python interpreter. Repeat with `--negative-control smoothing`, `duplicate`, and `overlay`. The runner compiles baseline and candidate production wall procedures, real wall constructors and update overrides together, using native turfs, images, cardinal adjacency and disk storage. External lighting requests use an isolated adapter. Native outputs live in temporary storage; reports and compiler/runtime logs remain beside the requested output.
+Run `run.py --byond-bin <516.1681-bin> --output <fresh.json>` with a verified Python interpreter. Repeat with `--negative-control smoothing`, `duplicate`, `overlay`, and `deferred`. The runner compiles baseline and candidate production wall procedures, real wall constructors and update overrides together, using native turfs, images, cardinal adjacency and disk storage. External lighting requests use an isolated adapter. Native outputs live in temporary storage; reports and compiler/runtime logs remain beside the requested output.
 
 ## Measured work and parity
 
@@ -31,3 +31,9 @@ Gaia has two existing 500x350 levels: 350,000 tiles. Provisional fourfold area i
 - Wall images already use a global state/color cache. New caching requires bounded cardinality and explicit invalidation; this patch adds none.
 - getFlatIcon recursively composites native icons. Source call-site counts are not runtime frequency; vendors, human examine and telephone code are subsequent profiling candidates.
 - Wall construction/deletion also refreshes lighting in view(21,src). Reuse the existing bounded lighting scheduler if actual queue measurements justify further work.
+
+## Joining once while the map is placed
+
+While the compiled map is placed, `check_relatives()` only notes the wall, and `release_wall_joins()` joins each noted wall once before the round is set up. The fixture places three fields of mixed walls (ordinary, sub-bulkhead, abashiri, old stone, rock), joins them wall by wall with their neighbours and once at the end, and compares every wall. `--negative-control deferred` leaves out the walls that never ask for themselves and must fail.
+
+Measured on BYOND 516.1694 in a cloud session: Stalingrad (23,205 walls) went from 16.6 s to 11.1 s until its lighting was done, and every wall's icon state and overlays were the same as before. The same comparison on Wizard Boy (3,669 walls) and Capitol Hill (9,631 walls), which have the most walls beside rock, showed no difference either.
