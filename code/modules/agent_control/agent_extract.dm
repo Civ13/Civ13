@@ -153,7 +153,7 @@
 	var/size = length(json_encode(row)) + 60
 	var/list/values = D == "global" ? global.vars : D.vars
 	for (var/name in values)
-		if (agent_protected_var(name) || (name in list("vars", "contents", "type", "parent_type", "verbs", "locs", "vis_locs", "overlays", "underlays", "appearance")))
+		if (agent_protected_field(D, name) || (name in list("vars", "contents", "type", "parent_type", "verbs", "locs", "vis_locs", "overlays", "underlays", "appearance")))
 			continue
 		var/value
 		var/same = FALSE
@@ -170,7 +170,7 @@
 			if (!all_vars && D != "global" && !istype(value, /datum) && !islist(value))
 				same = value == initial(D.vars[name])
 			if (!same && !(!all_vars && islist(value) && !length(value)))
-				copy = list(take(value, 0))
+				copy = list(agent_conceals(name, value) ? list("protected" = TRUE) : take(value, 0))
 		catch
 			copy = list(list("unreadable" = TRUE)) // Some of the engine's own values refuse a look.
 		if (!copy)
@@ -216,7 +216,7 @@
 			var/held = null
 			if (keyed || !isnum(key))
 				held = L[key]
-			items += list(list(take(key, list_depth + 1), isnull(held) ? null : take(held, list_depth + 1), !isnull(held)))
+			items += list(list(take(key, list_depth + 1), isnull(held) ? null : (agent_conceals(key, held) ? list("protected" = TRUE) : take(held, list_depth + 1)), !isnull(held)))
 		var/pairs = keyed
 		for (var/list/item in items)
 			if (item[3])

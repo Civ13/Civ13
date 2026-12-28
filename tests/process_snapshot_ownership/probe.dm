@@ -44,6 +44,8 @@ var/failures = 0
 	if(current_list.len)
 		return PROCESS_TICK_CHECK_RETURNED_EARLY
 	return TRUE
+/process/proc/note_cost(spent, result)
+	return
 /process/proc/reset_current_list()
 	return
 /process/proc/may_run(allowance)

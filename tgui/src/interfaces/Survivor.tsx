@@ -82,6 +82,16 @@ export function SurvivorChoice(ui: ScreenProps<SurvivorChoiceData>) {
   </div>;
 }
 
+// Each group goes under the shorter column, so that both end at about the same height.
+function halves(groups: NonNullable<SurvivorSheetData['skills']>) {
+  const columns = [{ lines: 0, groups: [] as typeof groups }, { lines: 0, groups: [] as typeof groups }];
+  for (const group of groups) {
+    const column = columns[1].lines < columns[0].lines ? columns[1] : columns[0];
+    column.groups.push(group);
+    column.lines += list(group.skills).length + 1;
+  }
+  return columns.map(column => column.groups);
+}
 const badness: Record<number, Tone> = { 1: 'muted', 2: 'progress', 3: 'warn' };
 export function SurvivorSheet({ data }: ScreenProps<SurvivorSheetData>) {
   const [rules, setRules] = useState(false);
@@ -102,15 +112,15 @@ export function SurvivorSheet({ data }: ScreenProps<SurvivorSheetData>) {
         <span>Days here <b>{str(data.days)}</b></span>
       </div>
       <div className="sv-sheet">
-        <div className="sv-skills">{list(data.skills).map(group => <section key={str(group.name)} aria-label={str(group.name)}>
+        <div className="sv-skills">{halves(list(data.skills)).map((groups, i) => <div key={i}>{groups.map(group => <section key={str(group.name)} aria-label={str(group.name)}>
           <h2>{str(group.name)}</h2>
           <ul>{list(group.skills).map(skill => {
             const level = Number(skill.level) || 0;
             return <li key={str(skill.name)} className={level ? undefined : 'sv-untrained'}>
-              <span className="sv-name">{str(skill.name)}{skill.pace ? <small>{str(skill.pace)}</small> : null}</span>
+              <span className="sv-name">{str(skill.name)}{skill.pace ? <small> {str(skill.pace)}</small> : null}</span>
               <span className="sv-bar" aria-hidden="true"><i style={{ width: `${Math.min(level, 10) * 10}%` }} /></span>
               <span className="sv-points">{level}</span></li>;
-          })}</ul></section>)}</div>
+          })}</ul></section>)}</div>)}</div>
         <table className="sv-clothes"><caption>Your clothes stop</caption>
           <thead><tr><th scope="col">Part</th><th scope="col">Nails</th><th scope="col">Teeth</th></tr></thead>
           <tbody>{list(data.clothes).map(row => <tr key={str(row.part)}>

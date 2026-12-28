@@ -99,21 +99,21 @@ var/anvil_probe_runtime_error = FALSE
 		var/obj/item/weapon/hammer/hammer = new(P)
 		var/obj/item/weapon/wrench/wrench = new(P)
 		var/obj/structure/anvil/A = new(spot)
-		anvil_probe_check(A.anchored && !A.bolted, "a new anvil stands firmly and is not bolted")
+		anvil_probe_check(A.anchored && !A.wrenched_down, "a new anvil stands firmly and is not bolted")
 		anvil_probe_check(anvil_probe_pull(P, A) && !A.anchored, "bare hands pull it off its spot")
 		usr = P
 		A.set_in_place()
-		anvil_probe_check(A.anchored && !A.bolted && !P.pulling, "it can be set in place without a tool")
+		anvil_probe_check(A.anchored && !A.wrenched_down && !P.pulling, "it can be set in place without a tool")
 		A.in_use = TRUE
 		anvil_probe_check(!anvil_probe_pull(P, A) && A.anchored, "it stays while somebody works at it")
 		A.in_use = FALSE
 		anvil_probe_use(A, P, wrench)
-		anvil_probe_check(A.anchored && A.bolted, "a wrench bolts it down")
+		anvil_probe_check(A.anchored && A.wrenched_down, "a wrench bolts it down")
 		anvil_probe_check(!anvil_probe_pull(P, A) && A.anchored, "bare hands cannot move a bolted anvil")
 		A = anvil_probe_reload(A, spot)
-		anvil_probe_check(A && A.anchored && A.bolted, "the bolts outlast a save and load")
+		anvil_probe_check(A && A.anchored && A.wrenched_down, "the bolts outlast a save and load")
 		anvil_probe_use(A, P, wrench)
-		anvil_probe_check(!A.anchored && !A.bolted, "a wrench frees a bolted anvil")
+		anvil_probe_check(!A.anchored && !A.wrenched_down, "a wrench frees a bolted anvil")
 		P.a_intent = I_HARM
 		anvil_probe_use(A, P, hammer)
 		anvil_probe_check(!QDELETED(A), "a hammer does not break an iron anvil")
