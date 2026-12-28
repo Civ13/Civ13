@@ -16,9 +16,9 @@
 // when its world is up; the trip down is then an ordinary region trip, and
 // the way up (mine_world.dm) brings travellers back to this head.
 //
-// A pit mine is worked once: when it falls in it stays shut, and its head goes
-// with the last thing taken out of its entrance store. Deep shafts and drifts
-// form afresh.
+// A mine is worked once: when it falls in it stays shut, and its head goes with
+// the last thing taken out of its entrance store. A drift's store is at the
+// surface head, so its mouth goes the next time somebody uses it.
 //
 // Nothing here runs unless the host turned mines on (group option mines).
 
@@ -186,7 +186,7 @@ var/global/mine_heads_read_at = 0
 	var/kind = mine_head_flavor_name(flavor)
 	var/choice = "Mine head"
 	if(instead)
-		choice = WWinput(user, "[instead], or sink the head of a [kind]? A mine head takes [MINE_HEAD_TIMBER] wood planks for its timbering; [flavor == "pit" ? "the pit is its own small world and falls in for good once it is left" : "the mine is its own small world, formed afresh each time it is opened"].", "Digging", instead, list(instead, "Mine head", "Cancel"))
+		choice = WWinput(user, "[instead], or sink the head of a [kind]? A mine head takes [MINE_HEAD_TIMBER] wood planks for its timbering; the mine is its own small world and falls in for good once it is left.", "Digging", instead, list(instead, "Mine head", "Cancel"))
 	if(choice == instead)
 		return FALSE
 	if(choice != "Mine head" || get_turf(user) != here || storey_of(user) != storey)
@@ -273,16 +273,14 @@ var/global/mine_heads_read_at = 0
 		return "No word comes up the shaft. Try again in a minute."
 	var/list/store = entry["store"]
 	if(islist(store) && flavor == "drift")
-		return "The drift has fallen in. What it left lies in the entrance store at the mine head up on the surface; once that is emptied the drift can be opened again."
-	if(islist(store) && flavor == "pit")
-		return "The pit has fallen in for good. Its entrance store holds [store["items"]] thing\s left in it; once they are all taken out the mine head falls in too."
+		return "The drift has fallen in for good. What it left lies in the entrance store at the mine head up on the land."
 	if(islist(store))
-		return "The mine has fallen in. Its entrance store holds [store["items"]] thing\s left in it; once they are all taken out the mine can be opened again."
+		return "The mine has fallen in for good. Its entrance store holds [store["items"]] thing\s left in it; once they are all taken out the mine head falls in too."
 	if(fallen_in())
-		return "The pit has fallen in for good."
+		return "The mine has fallen in for good."
 	var/list/trip = entry["trip"]
 	if(!islist(trip))
-		return "The mine has fallen in. Climb down to open it again: it forms afresh."
+		return "The mine never opened. Climb down to call for it again."
 	switch(trip["state"])
 		if("ASSIGNED")
 			return "The mine crews are opening the mine. It takes a few minutes; try again soon."
@@ -295,24 +293,23 @@ var/global/mine_heads_read_at = 0
 	destination = trip["region"]
 	return ..()
 
-// TRUE when this is a pit whose mine has fallen in: it never opens again.
+// TRUE when this head's mine has fallen in: it never opens again.
 // destination is set once its world was seen up, so a mine that never formed
 // (no trip either) can still be asked for again.
 /obj/structure/region_gate/mine_head/proc/fallen_in()
-	if(flavor != "pit")
-		return FALSE
 	var/list/entry = mine_entry()
 	if(!entry)
 		return FALSE
 	return islist(entry["store"]) || (!islist(entry["trip"]) && !!destination)
 
-// Removes the head of a fallen pit once nothing is left in its store, nor in
-// the store of any drift dug from it. TRUE when it went.
+// Removes the head of a fallen mine once nothing is left in its store, nor in
+// the store of any drift dug from it. A drift's mouth holds no store and goes
+// at once. TRUE when it went.
 /obj/structure/region_gate/mine_head/proc/fall_in_if_spent()
 	// Read afresh before it goes: the cached list may be behind.
 	if(QDELETED(src) || !fallen_in() || !mine_heads_read() || QDELETED(src) || !fallen_in() || store_count())
 		return FALSE
-	var/list/mines = mine_heads_mines()
+	var/list/mines = flavor == "drift" ? list() : mine_heads_mines()
 	for(var/id in mines)
 		var/list/entry = mines[id]
 		if(islist(entry) && islist(entry["store"]) && store_belongs(id, mines))
@@ -550,8 +547,8 @@ var/global/mine_heads_read_at = 0
 	log_game("Mine heads: [key_name(user)] emptied the store at [x],[y],[z] ([made] things).")
 	empty_stores(user)
 
-// A store taken out to the last thing tells the coordinator, so its mine may
-// form again. The head of a fallen pit goes with it.
+// A store taken out to the last thing tells the coordinator, which
+// drops its copy. The head of a fallen mine goes with it.
 /obj/structure/region_gate/mine_head/proc/empty_stores(mob/living/human/user)
 	var/list/held = held_stores()
 	busy = TRUE
@@ -573,8 +570,8 @@ var/global/mine_heads_read_at = 0
 
 /obj/structure/region_gate/mine_head/proc/store_prompt(count)
 	if(fallen_in())
-		return "The entrance store holds [count] thing\s the pit left when it fell in for good. Once it is empty the mine head falls in too."
-	return "The entrance store holds [count] thing\s the mine left when it fell in. Take them out; the mine forms again once it is empty."
+		return "The entrance store holds [count] thing\s the mine left when it fell in for good. Once it is empty the mine head falls in too."
+	return "The entrance store holds [count] thing\s left behind in the mines below."
 
 // What the first descent asks the coordinator for (op dig), standing at T.
 /obj/structure/region_gate/mine_head/proc/dig_request(mob/living/human/user, turf/T)
@@ -592,12 +589,10 @@ var/global/mine_heads_read_at = 0
 
 // What the first descent is asked to confirm.
 /obj/structure/region_gate/mine_head/proc/open_prompt()
-	if(flavor == "pit")
-		return "Open a new pit mine here? It is its own small world: it forms now, and falls in for good once nobody is left inside. Each account opens one new mine every three hours."
-	return "Open a new [mine_head_flavor_name(flavor)] here? It is its own small world: it forms now, falls in once nobody is left inside, and forms afresh with new rock the next time it is opened. Each account opens one new mine every three hours."
+	return "Open a new [mine_head_flavor_name(flavor)] here? It is its own small world: it forms now, and falls in for good once nobody is left inside. Each account opens one new mine every three hours."
 
 // TRUE when climbing down must first ask for the mine: its first descent, or
-// a mine with no world (fallen in with an empty store, or one that could not form).
+// a mine that could not form.
 /obj/structure/region_gate/mine_head/proc/needs_opening()
 	if(!mine_id)
 		return TRUE

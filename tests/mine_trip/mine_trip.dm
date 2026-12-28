@@ -11,8 +11,8 @@
 // With nobody left, the last one up having let it fall in, it gathers its
 // spill and reports itself empty. The runner then collapses it into the
 // entrance store; the land checks both miners came up at the head, the store
-// holds what was left and takes everything out. The pit head then goes for
-// good; a deep shaft may open again.
+// holds what was left and takes everything out. The head then goes
+// for good.
 // With "flavor": "deep" in mine_trip.json, the land opens a gallery 25 storeys
 // down and sinks a deep shaft from it instead, and the miners must come back
 // up onto that gallery; the store gives its things back on the same storey.
@@ -213,8 +213,7 @@ var/global/datum/mine_trip_test/mine_trip_test = new
 	var/count = head.store_count()
 	var/reason = head.closed_reason()
 	require(findtext(reason, "entrance store"), "the head says: [reason]")
-	if (flavor == "pit")
-		require(head.fallen_in() && !head.needs_opening() && !head.fall_in_if_spent(), "a fallen pit with things in its store must stand shut")
+	require(head.fallen_in() && !head.needs_opening() && !head.fall_in_if_spent(), "a fallen mine with things in its store must stand shut")
 	pass("store_filled", list("items" = count, "head_says" = reason))
 
 	phase = "take"
@@ -235,17 +234,9 @@ var/global/datum/mine_trip_test/mine_trip_test = new
 	require(QDELETED(head) || !head.store_count(), "the store still holds [head.store_count()] things")
 	pass("store_taken", list("coal" = coal, "wood" = wood, "storey" = storey))
 
-	if (flavor == "pit")
-		phase = "head_gone"
-		require(QDELETED(head) && !(locate(/obj/structure/region_gate/mine_head) in at), "the fallen pit's head still stands")
-		pass("pit_head_gone")
-		return
-
-	phase = "reopen"
-	var/list/entry = head.mine_entry(TRUE)
-	require(islist(entry) && isnull(entry["store"]), "the coordinator still keeps the store: [json_encode(entry)]")
-	require(head.needs_opening(), "the mine does not ask to be opened again")
-	pass("mine_can_reopen", list("generation" = entry["generation"]))
+	phase = "head_gone"
+	require(QDELETED(head) && !(locate(/obj/structure/region_gate/mine_head) in at), "the fallen mine's head still stands")
+	pass("head_gone")
 
 // ---------------------------------------------------------------- the mine
 
