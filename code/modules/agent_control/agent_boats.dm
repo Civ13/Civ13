@@ -130,7 +130,7 @@
 
 /// Returns TRUE when a campfire burns on T and singes whoever walks over it (/obj/structure/oven/fireplace/Crossed()).
 /proc/agent_route_burns(turf/T)
-	var/obj/structure/oven/fireplace/fire = locate() in T
+	var/obj/structure/oven/fireplace/fire = storey_locate_at(/obj/structure/oven/fireplace, T, 0)
 	return fire && fire.on ? TRUE : FALSE
 
 // Open deep water a human cannot walk into (it is fine on a raft or boat).

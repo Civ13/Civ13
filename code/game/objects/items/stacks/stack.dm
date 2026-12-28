@@ -73,7 +73,7 @@
 /obj/item/stack/proc/join_pile(turf/landing, sequence)
 	if (QDELETED(src) || loc != landing || sequence != landing_sequence)
 		return
-	for (var/obj/item/stack/pile in landing)
+	for (var/obj/item/stack/pile in storey_contents(landing, src))
 		if (pile != src)
 			pile.Crossed(src)
 
