@@ -781,6 +781,13 @@
 		wounds += list(row)
 	return wounds
 
+/// Returns TRUE when somebody or something solid stands on T, on M's own storey, so that M can't step there now.
+/proc/agent_tile_taken(turf/T, mob/M)
+	for (var/atom/movable/A in storey_contents(T, M))
+		if (A.density && A != M)
+			return TRUE
+	return FALSE
+
 /// Returns the terrain height of the ground within 4 tiles of here, a list per row from south to north, west to east. Null: water, rock or no land.
 /proc/agent_ground_heights(turf/here)
 	. = list()
@@ -1003,14 +1010,20 @@
 					continue
 				if (!U.mine_supported())
 					kind = "[T.name] (unstable)"
+			// A tile somebody stands on, or something solid, is listed only when there is no free one of its kind.
 			var/list/best = nearest[kind]
-			if (!best || d < best["d"])
-				nearest[kind] = list("d" = d, "turf" = T)
+			if (best && !best["taken"] && d >= best["d"])
+				continue
+			var/taken = agent_tile_taken(T, M)
+			if (!best || taken < best["taken"] || (taken == best["taken"] && d < best["d"]))
+				nearest[kind] = list("d" = d, "turf" = T, "taken" = taken)
 		for (var/turf_name in nearest)
 			if (terrain.len >= 16)
 				break
 			var/turf/T = nearest[turf_name]["turf"]
 			var/list/row = list("ref" = "turf:[T.x],[T.y],[T.z]", "name" = T.name, "type" = "[T.type]", "dx" = T.x - here.x, "dy" = T.y - here.y)
+			if (nearest[turf_name]["taken"])
+				row["taken"] = TRUE
 			if (T.has_snow_cover())
 				row["snow"] = TRUE
 			var/seam = agent_seam_at(T)
@@ -1129,8 +1142,8 @@
 	var/ready = world.time
 	if (action in list("move", "walk_to", "click", "use", "craft", "equip", "take", "drop", "board", "disembark", "drag", "verb", "throw", "topic", "drive", "screen"))
 		ready = max(ready, next_action)
-		// Timed work (do_after) in progress: acting now would cancel it.
-		if (!body.may_do_after && !(break_off && action == "move"))
+		// Timed work (do_after) in progress: acting now would cancel it. A driver's buttons do not: a log is kept on the road.
+		if (!body.may_do_after && action != "drive" && !(break_off && action == "move"))
 			ready = max(ready, world.time + 2)
 	if (action in list("click", "use", "craft", "verb", "throw", "topic", "screen"))
 		ready = max(ready, body.next_move, body.next_click + 1)

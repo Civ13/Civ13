@@ -420,6 +420,9 @@ class HouseTests(unittest.TestCase):
         self.assertEqual(progress.house(there)[0]["do"], "wait")
         self.assertEqual((box["project"]["name"], box["project"]["x"]), ("cabin", 52))
         self.assertEqual([bool(progress.house(there)) for _ in range(2)], [True, False])
+        # Another piece found missing is another reason to go back.
+        box["prosperity"]["buildings"]["cabin"]["share"] = 0.8
+        self.assertEqual([bool(progress.house(there)) for _ in range(3)], [True, True, False])
 
     def test_small_things_are_made_until_a_wall_is_within_her_skill(self):
         unskilled = lambda **kw: me(known=STONE_AGE, log_wall_skill={"need": 110, "have": 108, "ok": 0}, **kw)  # noqa: E731

@@ -200,6 +200,62 @@ def situation(observation, box):
 
 
 WAYS = ways.load()
+NAMES = {"wall": "log wall", "roof support": "roof support", "chest": "hewn log chest", "door": "rustic door", "bed": "bed"}
+BENCH = {"ref": "[0xbench]", "name": "research bench", "type": "/obj/structure/research_bench", "dense": 1}
+
+
+def raw_cabin():
+    """What she remembers of a cabin whose log walls still want their corners notched."""
+    box = standing_house("cabin", door={"brackets": False, "bar": False, "lock": False})
+    box["structures"] = [dict({"name": NAMES[piece["role"]], "x": piece["x"], "y": piece["y"], "z": 1}, **({"wear": {"unnotched": 1}} if piece["role"] == "wall" else {}))
+                         for piece in blueprints.pieces(SITE) if piece["role"] != "roof"]
+    return box
+
+
+def walls(box, here, *tiles):
+    """The rows of those of its walls that she sees from a tile."""
+    wear = {(row["x"], row["y"]): row.get("wear") or {} for row in box["structures"] if row["name"] == "log wall"}
+    return [dict({"ref": f"[0x{x}{y}]", "name": "log wall", "type": "/obj/covers/wood_wall/log", "dense": 1, "dx": x - here[0], "dy": y - here[1]}, **wear[x, y]) for x, y in tiles]
+
+
+class RepairTests(unittest.TestCase):
+    def turn(self, box, here, near=()):
+        return homestead.repair(situation(look(me(right=AXE, x=here[0], y=here[1]), near), box), SITE)
+
+    def test_three_walls_are_notched_from_one_place_and_then_the_next(self):
+        box, north = raw_cabin(), [(x, 60) for x in range(60, 65)]
+        step = self.turn(box, (62, 61), walls(box, (62, 61), *north))
+        self.assertEqual({click["target"] for click in step[0]["steps"]}, {"[0x6160]", "[0x6260]", "[0x6360]"})
+        for row in box["structures"]:
+            if (row["x"], row["y"]) in ((61, 60), (62, 60), (63, 60)):
+                row.pop("wear")
+        step = self.turn(box, (62, 61), walls(box, (62, 61), *north))
+        self.assertEqual((step[0]["do"], (step[0]["x"], step[0]["y"]) in ((60, 61), (64, 61))), ("travel", True))
+
+    def test_a_wall_between_the_bench_and_the_support_is_let_be(self):
+        """Nobody can stand beside it: she ran in and out of the house for it without end."""
+        box, here = raw_cabin(), (61, 61)
+        for row in box["structures"]:
+            if row.get("wear") and (row["x"], row["y"]) not in ((62, 60), (61, 60)):
+                row.pop("wear")
+        near = [dict(BENCH, dx=1, dy=0)] + walls(box, here, (60, 60), (61, 60), (62, 60))
+        self.assertEqual([click["target"] for click in self.turn(box, here, near)[0]["steps"]], ["[0x6160]"])
+        next(row for row in box["structures"] if (row["x"], row["y"]) == (61, 60)).pop("wear")
+        near = [dict(BENCH, dx=1, dy=0)] + walls(box, here, (60, 60), (61, 60), (62, 60))
+        self.assertEqual(self.turn(box, here, near), "done")
+        box["structures"].append({"name": "research bench", "x": 62, "y": 61, "z": 1})  # inside, where she does not see the bench
+        self.assertEqual(self.turn(box, (62, 58), walls(box, (62, 58), (62, 60))), "done")
+
+    def test_what_blows_do_not_change_is_let_be_until_it_looks_different(self):
+        box, here = raw_cabin(), (62, 61)
+        for row in box["structures"]:
+            if (row["x"], row["y"]) != (62, 60):
+                row.pop("wear", None)
+        turns = lambda: [self.turn(box, here, walls(box, here, (62, 60))) for _ in range(homestead.MEND_TRIES + 1)]  # noqa: E731
+        blows = turns()
+        self.assertEqual((blows[0][0]["do"], blows[-1]), ("work", "done"))
+        box["structures"][[(row["x"], row["y"]) for row in box["structures"]].index((62, 60))]["wear"] = {"unnotched": 1, "cracks": 1}
+        self.assertNotEqual(self.turn(box, here, walls(box, here, (62, 60))), "done")
 
 
 if __name__ == "__main__":

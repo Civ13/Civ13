@@ -162,10 +162,15 @@ def _log(me):
     return any(not prerequisites.number(row.get("amount")) or row["amount"] >= 1 for row in rows) if rows else _has(me, "log")
 
 
+def is_stick(name):
+    """True for what moves a hot stone: a plain stick or a tool's bare handle."""
+    return bool(re.search(r"\b(stick|handle)\b", str(name).lower())) and "sharpened" not in str(name).lower()
+
+
 def stick(me):
-    """The plain stick she carries to move a hot stone with, or None."""
+    """The stick or handle she carries to move a hot stone with, or None."""
     names = [_name(me.get("left_hand")), _name(me.get("right_hand"))] + [str(n) for n in me.get("carried") or []]
-    return next((n.split(" (", 1)[0] for n in names if re.search(r"\bstick\b", n.lower()) and "sharpened" not in n.lower()), None)
+    return next((n.split(" (", 1)[0] for n in names if is_stick(n)), None)
 
 
 def fire(observation):

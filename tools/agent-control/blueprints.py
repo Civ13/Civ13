@@ -69,6 +69,7 @@ PIECES = {
     "c": ("chest", ("chest",), (("hewn log chest", "wood"),)),
 }
 ROOF = ("roof", ("roof",), (("thatch roofing", "leaves"),))
+KINDS = tuple({"role": role, "words": words} for role, words, _ in (*PIECES.values(), ROOF))
 ROOFING = "roofing"  # the roofbuilder item: "thatch roofing"
 INTERIOR = "sbtc."
 DENSE_ROLES = ("wall", "door", "table", "chest", "roof support")  # what a character cannot step onto once built
@@ -76,6 +77,7 @@ DENSE_ROLES = ("wall", "door", "table", "chest", "roof support")  # what a chara
 ORDER = {"wall": 0, "roof support": 1, "roof": 2, "bed": 3, "table": 4, "chest": 4, "door": 5}
 COST = {"stone wall": 8, "log wall": 4, "straw wall": 1, "rustic door": 4, "primitive wood fence door": 3,
         "roman door": 5, "roof support": 2, "bed": 4, "table": 4, "hewn log chest": 6, "thatch roofing": 2}
+ALSO = {"straw wall": ("hay", 4)}  # what a recipe takes besides its material; without it the game builds nothing and says "ok" all the same
 MAX_TRIES = 3
 LOAD = 40  # logs or leaves she fetches in one go for a building that still takes as many
 DIRS = {"north": (0, 1), "south": (0, -1), "east": (1, 0), "west": (-1, 0)}
@@ -156,11 +158,18 @@ def wear(row):
 
 def note_walls(observation, ledger, project=None):
     """Keep in the ledger how the walls and roofs in view are: "low", the logs a log wall still lacks, and "wear". A wall that has grown
-    has its tries back."""
+    has its tries back. Pieces of a building that ought to be in view and are not there go out of it: their tiles are returned."""
     here = _here(observation)
     if here is None:
-        return
+        return set()
     at = _rows_at(observation, here)
+    in_view, gone = _in_view(observation, here, at, ledger), set()
+    for item in ledger:
+        tile, kinds = (item.get("x"), item.get("y")), [piece for piece in KINDS if _named(piece, item.get("name"))]
+        if kinds and item.get("z") == here[2] and in_view(tile) and not any(_named(piece, row.get("name")) and not row.get("item") for piece in kinds for row in at.get(tile, [])):
+            gone.add(tile)
+            item["gone"] = True
+    ledger[:] = [item for item in ledger if not item.pop("gone", False)]
     for item in ledger:
         name = str(item.get("name", ""))
         kind = "/obj/covers" if "wall" in name else "/obj/roof" if "roof" in name and "support" not in name else None
@@ -174,6 +183,7 @@ def note_walls(observation, ledger, project=None):
             item.pop(key, None)
             if value:
                 item[key] = value
+    return gone
 
 
 def _low(piece, at, ledger):
@@ -197,11 +207,21 @@ def _in_view(observation, here, at, ledger):
     """A test for the tiles whose things the game would list to her now: near enough for the light, and no wall or shut door in between."""
     light = (observation.get("here") or {}).get("light")
     sight = DARK_SIGHT if isinstance(light, (int, float)) and light < DIM else SIGHT
-    full = len(observation.get("nearby") or []) >= LISTING_CAP
+    listed = [row for row in observation.get("nearby") or [] if isinstance(row, dict)]
+    if len(listed) >= LISTING_CAP:  # the nearest come first, so only the last ring is cut short
+        sight = min(sight, max(max(abs(row.get("dx") or 0), abs(row.get("dy") or 0)) for row in listed) - 1)
     blocks = lambda name: any(word in str(name or "").lower() for word in ("wall", "door"))  # noqa: E731
     walls = {tile for tile, rows in at.items() if any(blocks(row.get("name")) and not row.get("item") and not logs_missing(row) for row in rows)}
     walls |= {(item.get("x"), item.get("y")) for item in ledger or [] if item.get("z") == here[2] and blocks(item.get("name")) and not item.get("low")}
-    return lambda tile: not full and max(abs(tile[0] - here[0]), abs(tile[1] - here[1])) <= sight and not (tuple(tile) != here[:2] and _between(here, tile) & walls)
+
+    def seen(tile):
+        away = max(abs(tile[0] - here[0]), abs(tile[1] - here[1]))
+        if away > 1:
+            return away <= sight and not _between(here, tile) & walls
+        corners = {(here[0], tile[1]), (tile[0], here[1])} - {here[:2], tuple(tile)}  # past one wall she sees the next tile, not past two that meet
+        return away <= sight and not (corners and corners <= walls)
+
+    return seen
 
 
 def is_built(piece, at, ledger, in_view=lambda tile: True):
@@ -414,7 +434,9 @@ def recipe_for(piece, project, self_state):
     or (None, None) when the game offers none of its recipes."""
     choices = [c for c in piece["choices"] if c[0] not in project.get("unavailable", [])]
     for recipe, material in choices:
-        held = _holding(self_state, MATERIALS[material][1])
+        held, (also, count) = _holding(self_state, MATERIALS[material][1]), ALSO.get(recipe, ("", 0))
+        if also and not (_holding(self_state, also) and _enough(self_state, (also,), count)):
+            continue
         if held and _enough(self_state, MATERIALS[material][1], COST.get(recipe, 1)):
             return recipe, held
     if not choices:

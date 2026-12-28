@@ -23,6 +23,7 @@ import re
 import subprocess
 import sys
 import time
+import traceback
 import urllib.parse
 import urllib.request
 import uuid
@@ -3622,6 +3623,27 @@ def arm_watchdog(args):
             pass  # stderr without a file descriptor (tests): no watchdog
 
 
+FAULTS, FAULT_TURNS = 5, 40  # so many faults of the program itself within so many turns end the run
+
+
+class Turn:
+    """Where a run stands, so that a fault in the program costs her a turn and not her life.
+
+    What she was about to do counts as failed, by which her routines leave it alone for a while (routines.py). Without that
+    she met the same fault in every run the watcher started, and stood helpless meanwhile."""
+
+    def __init__(self):
+        self.step, self.choice, self.scheduler, self.faults = 0, None, None, []
+
+    def go_on(self):
+        """Note a fault. True while the run may go on."""
+        self.faults = [step for step in self.faults if self.step - step < FAULT_TURNS] + [self.step]
+        if self.scheduler is not None and self.choice is not None:
+            self.scheduler.record(self.choice, "failed: a fault in the program")
+        self.choice = None
+        return len(self.faults) < FAULTS
+
+
 def _run(client, args, character, token, model_pool):
     voice = None
     if getattr(args, "voice", False):
@@ -3631,8 +3653,18 @@ def _run(client, args, character, token, model_pool):
                                                   num_ctx=args.num_ctx, think=args.think,
                                                   keep_alive=getattr(args, "keep_alive", DEFAULT_KEEP_ALIVE)),
                       args.goal, speech_lines, {}, SPEECH_GAP, ears=Ears()).start()
+    turn = Turn()
     try:
-        return _play(client, args, character, token, model_pool, voice)
+        while True:
+            try:
+                return _play(client, args, character, token, model_pool, voice, turn)
+            except (AgentError, OSError):
+                raise  # the game or the network: main() ends the run and says why
+            except Exception:
+                print(f"fault in turn {turn.step}{f', {turn.choice.name}' if turn.choice else ''}:\n{traceback.format_exc()}")
+                if not turn.go_on():
+                    raise
+                time.sleep(args.interval)
     finally:
         if voice is not None:
             voice.stop()
@@ -3719,7 +3751,8 @@ def director_prompt(view, alarm="", talk="", feedback="", report="", why=""):
             + "OBSERVATION\n" + view + "\nEND OBSERVATION\nWhat do you do next?")
 
 
-def _play(client, args, character, token, model_pool, voice=None):
+def _play(client, args, character, token, model_pool, voice=None, turn=None):
+    turn = turn or Turn()
     history = [{"role": "system", "content": director_system(args.goal)}]
     since = 0
     queue_since = 0
@@ -3754,9 +3787,9 @@ def _play(client, args, character, token, model_pool, voice=None):
     decisions = DecisionSlot()
     interrupted_review = None
     # Need-driven routines run most turns; the model directs (goals, priorities, standing orders) and handles the rest.
-    scheduler = routines.Routines(enabled=getattr(args, "routines", True), director_every=getattr(args, "director_every", DIRECTOR_EVERY),
-                                  balanced=getattr(args, "balanced_play", False),
-                                  leads=(getattr(args, "lead", None) or ("scripts" if getattr(args, "autonomous", None) else "model")) == "scripts")
+    scheduler = turn.scheduler = turn.scheduler or routines.Routines(enabled=getattr(args, "routines", True), director_every=getattr(args, "director_every", DIRECTOR_EVERY),
+                                                                     balanced=getattr(args, "balanced_play", False),
+                                                                     leads=(getattr(args, "lead", None) or ("scripts" if getattr(args, "autonomous", None) else "model")) == "scripts")
     if scheduler.balanced:
         history[0]["content"] += (
             '\nWhen asked to review milestones, reply {"plan":[],"milestone":"<one listed option>"}. '
@@ -3773,7 +3806,8 @@ def _play(client, args, character, token, model_pool, voice=None):
             decisions.cancel()
             raise ContractError("character memory identity changed; stopping this run")
 
-    for step in range(1, args.steps + 1):
+    for step in range(turn.step + 1, args.steps + 1):
+        turn.step, turn.choice = step, None
         arm_watchdog(args)
         step_started = time.monotonic()
         if voice is not None:
@@ -3955,6 +3989,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                 voice.beat(doing=prosperity.saying(situation))
             director_why = scheduler.director_reason(situation, talk, alarm, bool(unanswered))
             choice = None if director_why else scheduler.choose(situation)
+        turn.choice = choice
         if choice is None and not director_why:
             director_why = scheduler.problem or routines.IDLE
         if choice is not None:
@@ -4563,8 +4598,8 @@ def _hold_pair(self_state, first, second=None):
 
 def _expand_water(step, self_state, rows=None):
     """Steps for water.py's drink_mug, place_stone and boil_mug. Returns (steps, error)."""
-    me = self_state.get("ref")
-    row = (rows or {}).get(step.get("fire"))
+    me, fire = self_state.get("ref"), step.get("fire") or step.get("target")
+    row = (rows or {}).get(fire)
     if step["do"] == "drink_mug":
         steps, error = _hold_pair(self_state, step["item"])
         if error:
@@ -4577,12 +4612,12 @@ def _expand_water(step, self_state, rows=None):
         steps, error = _hold_pair(self_state, water.STONE)
         if error:
             return [], f"putting a stone on the campfire: {error}"
-        return steps + [{"do": "throw", "target": step["fire"]}], ""
+        return steps + [{"do": "throw", "target": fire}], ""
     steps, error = _hold_pair(self_state, step["item"], step["stick"])
     if error:
         return [], f"boiling the mug: {error}"
     if row is None or not adjacent(row):
-        steps.insert(0, {"do": "go", "target": step["fire"]})
+        steps.insert(0, {"do": "go", "target": fire})
     return steps + [{"do": "verb", "name": water.BOIL_VERB}], ""
 
 

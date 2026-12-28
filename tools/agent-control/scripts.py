@@ -367,7 +367,7 @@ def gather(sit, problem):
     if "log" in text or "plank" in text or "wood" in text:
         return wood(sit, 99)
     if "stone" in text:
-        return sift_stone(sit)
+        return stone(sit)
     return None
 
 
@@ -396,13 +396,14 @@ SIFT_STONE = {"do": "verb", "name": "Sift soil for resources", "choose": "Stone"
 
 
 SIFT_TURFS = ("/turf/floor/dirt", "/turf/floor/beach/sand")  # the game sifts only uncovered dirt or sand
+LYING_NEAR = 6  # tiles she walks for a stone or a stick that lies about: sifting for one stone takes three minutes
 STEP_DIRS = {(0, 1): "north", (0, -1): "south", (1, 0): "east", (-1, 0): "west",
              (1, 1): "northeast", (-1, 1): "northwest", (1, -1): "southeast", (-1, -1): "southwest"}
 
 
 def _siftable(row):
     kind = str((row or {}).get("type", ""))
-    return kind.startswith(SIFT_TURFS) and not kind.startswith("/turf/floor/dirt/underground") and not row.get("snow")
+    return kind.startswith(SIFT_TURFS) and not kind.startswith("/turf/floor/dirt/underground") and not row.get("snow") and not row.get("taken")
 
 
 def _sign(value):
@@ -423,6 +424,17 @@ def sift_stone(sit):
     if _distance(row) <= 1:
         return [{"do": "move", "dir": STEP_DIRS[(_sign(int(row["dx"])), _sign(int(row["dy"])))]}]
     return [{"do": "go", "target": row["ref"], "reach": 0}]
+
+
+def _lying(sit, wanted):
+    """The step that picks up what lies near, or None. wanted takes its name in small letters."""
+    loose = sit.nearest(lambda row: row.get("item") and wanted(_lower(row.get("name"))) and _distance(row) <= LYING_NEAR)
+    return [{"do": "pick_up", "target": loose["ref"]}] if loose else None
+
+
+def stone(sit):
+    """A stone block: one that lies near, as what she sifts falls at her feet, else she sifts for one."""
+    return _lying(sit, lambda name: water_steps.STONE in name) or sift_stone(sit)
 
 
 def water(sit):
@@ -464,9 +476,9 @@ def water(sit):
 def _lacking(sit, what):
     """The next step towards what boiling lacks, DONE once she carries it."""
     if what == "stone":
-        return DONE if sit.carrying(lambda name: water_steps.STONE in name) else sift_stone(sit)
+        return DONE if sit.carrying(lambda name: water_steps.STONE in name) else stone(sit)
     if what == "stick":
-        return DONE if water_steps.stick(sit.me) else stick(sit)
+        return DONE if water_steps.stick(sit.me) else _lying(sit, water_steps.is_stick) or stick(sit)
     return wood(sit, 4 if what == "fire" else 1) if what in ("fire", "fuel") else DONE
 
 

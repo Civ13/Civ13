@@ -519,7 +519,7 @@ class SecurityContractTests(unittest.TestCase):
         direct = re.search(r"/datum/agent_control/proc/act_character_act\(.*?(?=\n/)", chars, re.S).group(0)
         self.assertIn("C.wait_for(action, ", direct)
         # Timed work is not cancelled by the next step, unless a direct move is meant to break it off.
-        self.assertIn('if (!body.may_do_after && !(break_off && action == "move"))', wait_for)
+        self.assertIn('if (!body.may_do_after && action != "drive" && !(break_off && action == "move"))', wait_for)
         self.assertNotIn("next_click = 0", chars)  # clicks keep the mob's own cooldown
         queue = re.search(r"/datum/agent_control/proc/act_character_queue\(.*?(?=\n/)", chars, re.S).group(0)
         self.assertIn("AGENT_CHARACTER_QUEUE_MAX", queue)
@@ -1171,7 +1171,7 @@ class AutopilotTests(unittest.TestCase):
         obs["nearby"] = [puddle, fire]
         steps = water.next_steps(obs)[0]
         self.assertEqual(steps, [{"do": "place_stone", "target": "[0x42]"}])
-        expanded, error = autopilot.expand_plan([{"do": "place_stone", "fire": "[0x42]"}], me, rows)
+        expanded, error = autopilot.expand_plan(steps, me, rows)
         self.assertEqual(error, "")
         self.assertEqual(expanded[-1], {"do": "throw", "target": "[0x42]"})
         self.assertIn({"do": "take", "item": "stone block"}, expanded)
@@ -2438,6 +2438,9 @@ class BlueprintTest(unittest.TestCase):
         steps, _, _ = blueprints.next_steps(project, self.observe())
         blueprints.record_result(project, steps, "craft failed (not_found no recipe log wall for wood logs; see craftable in character_observe)")
         self.assertEqual(project["unavailable"], ["log wall"])
+        # Without the hay it takes besides its log the game builds no straw wall, and says "ok" all the same.
+        self.assertEqual(blueprints.next_steps(project, self.observe())[2], "gather wood logs for a straw wall")
+        self.me = dict(self.me, carried=[*self.me["carried"], "hay (4)"])
         self.assertEqual(blueprints.next_steps(project, self.observe())[0][1]["recipe"], "straw wall")
         # The game answers "craft ok" even when it refuses to build, so each placing attempt counts.
         for _ in range(blueprints.MAX_TRIES):
@@ -2523,11 +2526,28 @@ class BlueprintReviewTest(unittest.TestCase):
         roof_done = lambda observation: roof["key"] in [p["key"] for p in blueprints.progress(self.project, observation, roofed)[0]]  # noqa: E731
         self.assertFalse(roof_done(me))
         self.assertTrue(roof_done(dict(me, self={"x": 120, "y": 120, "z": 2})))
-        self.assertTrue(roof_done(dict(me, nearby=[{"name": "grass", "dx": 5, "dy": 5}] * blueprints.LISTING_CAP)))
+        # The game lists the nearest things first: of a full listing only the farthest ring may lack something.
+        self.assertTrue(roof_done(dict(me, nearby=[{"name": "grass", "dx": 3, "dy": 3}] * blueprints.LISTING_CAP)))
+        self.assertFalse(roof_done(dict(me, nearby=[{"name": "grass", "dx": 5, "dy": 5}] * blueprints.LISTING_CAP)))
         self.assertTrue(roof_done(dict(me, here={"light": 0.05})))
         wall = {"name": "log wall", "type": "/obj/covers/wood_wall/log", "dx": 0, "dy": -1}
         self.assertTrue(roof_done(dict(me, nearby=[wall])))
         self.assertFalse(roof_done(dict(me, nearby=[dict(wall, name="log wall sill", logs_missing=3)])))  # she looks over that one
+
+    def test_a_wall_that_is_not_there_leaves_the_ledger(self):
+        """The game answers "craft ok" to a straw wall without hay, so three gaps in her cabin counted as built."""
+        front = [{"name": "straw wall", "x": x, "y": 99, "z": 2} for x in (100, 102)]
+        seen = lambda x, y, *rows: {"self": {"x": x, "y": y, "z": 2}, "nearby": list(rows), "terrain": []}  # noqa: E731
+        ledger = [dict(wall) for wall in front]
+        self.assertEqual((blueprints.note_walls(seen(101, 98), ledger), ledger), ({(100, 99), (102, 99)}, []))
+        ledger = [dict(wall) for wall in front]
+        standing = [{"name": "straw wall", "type": "/obj/covers/straw_wall", "dx": dx, "dy": 1} for dx in (-1, 1)]
+        self.assertEqual((blueprints.note_walls(seen(101, 98, *standing), ledger), len(ledger)), (set(), 2))
+        # Past the corner where two walls meet she sees nothing: what stands there is not missing.
+        ledger = [{"name": "straw wall", "x": 102, "y": 99, "z": 2}]
+        corner = [{"name": "log wall", "type": "/obj/covers/wood_wall/log", "dx": dx, "dy": dy} for dx, dy in ((1, 0), (0, -1))]
+        self.assertEqual((blueprints.note_walls(seen(101, 100, *corner), ledger), len(ledger)), (set(), 1))
+        self.assertEqual((blueprints.note_walls(seen(101, 100, corner[0]), ledger), ledger), ({(102, 99)}, []))
 
     def test_a_log_wall_is_raised_to_its_full_height(self):
         """The recipe lays the bottom log only: until three more lie on it the wall keeps nobody out."""

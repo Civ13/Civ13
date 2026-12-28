@@ -471,6 +471,17 @@ class ScriptTests(unittest.TestCase):
         lit = dict(FIRE, lit=True)
         on_dirt = situation(dict(observe(mug, nearby=[lit], terrain=unclean), here={"turf": "dirt", "type": "/turf/floor/dirt"}))[0]
         self.assertEqual(scripts.water(on_dirt), [scripts.SIFT_STONE])
+        # A stone at her feet is taken first: sifted ones fall there, and she went on sifting for another.
+        pile = {"ref": "[0xpile]", "name": "stone blocks", "item": True, "amount": 6, "dx": 0, "dy": 0}
+        on_dirt = situation(dict(observe(mug, nearby=[lit, pile], terrain=unclean), here={"turf": "dirt", "type": "/turf/floor/dirt"}))[0]
+        self.assertEqual(scripts.water(on_dirt), [{"do": "pick_up", "target": "[0xpile]"}])
+        # The stone lies on the fire: a tool's bare handle moves it as well as a stick does.
+        handle = {"ref": "[0xhandle]", "name": "wood handle", "item": True, "dx": -2, "dy": 0}
+        hot = [lit, dict(pile, dx=lit["dx"], dy=lit["dy"])]
+        self.assertEqual(scripts.water(sit(mug, hot + [handle])), [{"do": "pick_up", "target": "[0xhandle]"}])
+        self.assertEqual(scripts.water(sit(mug, hot + [TREE])), [{"do": "break_branch", "target": "[0xtree]"}])
+        held = thirsty("flint axe", "wood handle", items=[{"name": "wood mug", "liquids": {"water": 20, "cholera": 1}}])
+        self.assertEqual(scripts.water(sit(held, hot)), [{"do": "boil_water"}])
         self.assertEqual(scripts.water(sit(dict(holding(), water=340))), scripts.DONE)
         self.assertEqual(scripts.name_of("drink"), "water")
 
@@ -1092,6 +1103,68 @@ class LeadTests(unittest.TestCase):
         self.assertEqual(lead.director_reason(sit), "")
         lead.since_director = lead.director_every * routines.REVIEWS_APART
         self.assertEqual(lead.director_reason(sit), "time to review")
+
+    def test_a_step_into_something_solid_counts_as_failed(self):
+        """She walked into the same tile a hundred times: "blocked" was no failure."""
+        lead = routines.Routines(leads=True)
+        sit = situation(observe(holding(), nearby=[ROCK]))[0]
+        for _ in range(routines.FAIL_LIMIT):
+            lead.record(lead.choose(sit), "move ok (blocked)")
+        self.assertIn("failed 2 times", lead.problem)
+        dirt = {"ref": "turf:11,10,2", "name": "dirt", "type": "/turf/floor/dirt", "dx": 1, "dy": 0}
+        grass = {"turf": "grass", "type": "/turf/floor/grass"}
+        for taken, step in ((False, {"do": "move", "dir": "east"}), (True, {"do": "explore", "dir": "north"})):
+            row = dict(dirt, taken=1) if taken else dirt
+            self.assertEqual(scripts.sift_stone(situation(dict(observe(me(), terrain=[row]), here=grass))[0]), [step])
+        # The game lists a tile that is free, and says so when none of its kind is.
+        source = (ROOT / "code/modules/agent_control/agent_characters.dm").read_text(encoding="utf-8")
+        self.assertIn('row["taken"] = TRUE', source)
+        self.assertIn('taken < best["taken"]', source)
+
+    def test_a_fault_in_one_routine_leaves_her_the_others(self):
+        lead = routines.Routines(leads=True)
+        sit = situation(observe(dict(holding(), water=0), nearby=[ROCK], terrain=[RIVER]))[0]
+        self.assertEqual(lead.choose(sit).name, "drink")
+
+        def broken(sit):
+            raise KeyError("fire")
+
+        table = [row[:3] + (broken,) if row[0] == "drink" else row for row in routines.NEED_ROUTINES]
+        with mock.patch.object(routines, "NEED_ROUTINES", table), mock.patch("builtins.print") as said:
+            self.assertEqual([lead.choose(sit).name for _ in range(2)], ["work: make flint"] * 2)
+        self.assertEqual(said.call_count, 1)  # it rests a while, so she is not told every turn
+        self.assertIn("KeyError", said.call_args[0][0])
+
+    def test_a_fault_costs_a_turn_and_not_her_life(self):
+        """One fault in every run the watcher started left her standing until beasts killed her."""
+        turn, summaries = autopilot.Turn(), []
+        turn.scheduler = types.SimpleNamespace(record=lambda choice, summary: summaries.append((choice, summary)))
+        for step in (3, 4, 5, 6):
+            turn.step, turn.choice = step, "work"
+            self.assertTrue(turn.go_on())
+        self.assertEqual(summaries, [("work", "failed: a fault in the program")] * 4)
+        turn.step += autopilot.FAULT_TURNS  # those are long past by now
+        later = []
+        for _ in range(autopilot.FAULTS):
+            later.append(turn.go_on())
+            turn.step += 1
+        self.assertEqual(later, [True] * (autopilot.FAULTS - 1) + [False])
+        self.assertEqual(len(summaries), 4)  # nothing was chosen in those turns
+
+        game, plays = FakeGame(observe(holding())), []
+
+        def play(client, args, character, token, pool, voice, turn):
+            plays.append(turn.step)
+            turn.step += 1
+            if len(plays) < 3:
+                raise KeyError("ref")
+            return 0
+
+        with mock.patch.object(autopilot, "_play", play), mock.patch("builtins.print"), mock.patch.object(autopilot.time, "sleep"):
+            self.assertEqual(autopilot._run(game, run_args(), "[0xme]", None, None), 0)
+        self.assertEqual(plays, [0, 1, 2])
+        with mock.patch.object(autopilot, "_play", side_effect=OSError("gone")), mock.patch("builtins.print"), self.assertRaises(OSError):
+            autopilot._run(game, run_args(), "[0xme]", None, None)
 
     def test_what_came_to_nothing_is_tried_again_without_asking(self):
         lead = routines.Routines(leads=True)

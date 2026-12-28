@@ -52,6 +52,8 @@ PRIVY = 9  # tiles her dung has to be away from her well and her house
 # Repairs.
 SEASONS_LEFT = 8  # a wall or roof with no longer than this to stand is mended
 CRACKS = 2
+MEND_TRIES = 4  # walks to a wall and blows at it that change nothing before she leaves it alone
+STANDS = ("wall", "door", "support", "chest", "table", "bench")  # what of her things nobody walks through
 ROOFING = "thatch roofing"
 
 
@@ -503,13 +505,34 @@ def worn(sit, site):
                   key=lambda row: (not _bad(row), row.get("seasons_left", 99) * (not row.get("ruin")), not row.get("unnotched"), near(row)))
 
 
+def _to_mend(sit, site):
+    """What is worn of a building and can be got at: the rows of worn() with "near", True when she reaches it from here, and else "side", the
+    tile to go to. What some walks and blows have not changed is left alone until it looks different."""
+    here, works, tried = scripts.position(sit.me), maker.works(sit), goods.memo(sit).setdefault("mending", {})
+    taken = {scripts.place(here, thing)[:2] for thing in sit.observation.get("nearby") or [] if isinstance(thing, dict) and thing.get("dense")}
+    taken |= {(item["x"], item["y"]) for item in sit.box.get("structures") or [] if item.get("z") == site["z"] and any(word in item["name"] for word in STANDS)}
+    rows, all_keys = [], set()
+    for row in worn(sit, site):
+        key, signs = f"{row['at'][0]},{row['at'][1]} {_job(row)}", blueprints.wear(row)
+        all_keys.add(key)
+        if key in tried and tried[key][1] != signs:
+            del tried[key]
+        near = bool(row.get("ref")) and here[2] == site["z"] and works.reaches(here, (*row["at"], site["z"]))
+        side = None if near else blueprints.beside(row["at"], sit.observation, taken, rooms=blueprints.interior(site))
+        if (near or side and side != here[:2]) and tried.get(key, [0])[0] < MEND_TRIES:
+            rows.append(dict(row, key=key, signs=signs, near=near, side=side))
+    for key in set(tried) - all_keys:
+        del tried[key]
+    return rows
+
+
 def repair(sit, site):
     """The next step to mend a wall or roof of a building with what it is made of, or to finish a log wall: its corners are notched
-    with an axe and its gaps stopped with clay, which keeps the wind out. DONE when nothing she knows of needs it."""
-    rows = worn(sit, site)
+    with an axe and its gaps stopped with clay, which keeps the wind out. DONE when nothing she knows of needs it and can be got at."""
+    rows = _to_mend(sit, site)
     if not rows:
         return DONE
-    here, works, row, name, job = scripts.position(sit.me), maker.works(sit), rows[0], rows[0]["name"], _job(rows[0])
+    works, row, name, job = maker.works(sit), rows[0], rows[0]["name"], _job(rows[0])
     # What it takes first, for the wood, the clay and the workshop are not at the house.
     if job == "mend" and "roof" in name:
         why, stack = f"mend the {name}", ROOFING
@@ -531,10 +554,13 @@ def repair(sit, site):
         if not works.on_her(ways.CLAY):
             return works.take_up(ways.CLAY)
     # From one side of a building she reaches three of its walls: a click past two walls that meet does nothing.
-    near = [other["ref"] for other in rows if other.get("ref") and _job(other) == job and here[2] == site["z"] and works.reaches(here, (*other["at"], site["z"]))]
+    near = [other for other in rows if other["near"] and _job(other) == job][:1 if job == "mend" else 3]
+    ready = near and goods.hold(sit.me, stack)
+    if ready:
+        return ready
+    tried = goods.memo(sit)["mending"]
+    for other in near or [row]:
+        tried[other["key"]] = [tried.get(other["key"], [0])[0] + 1, other["signs"]]
     if not near:
-        dense = {scripts.place(here, thing)[:2] for thing in sit.observation.get("nearby") or [] if isinstance(thing, dict) and thing.get("dense")}
-        walls = {(item["x"], item["y"]) for item in sit.box.get("structures") or [] if "wall" in item["name"]}
-        side = blueprints.beside(row["at"], sit.observation, dense | walls, rooms=blueprints.interior(site))
-        return [{"do": "travel", "x": side[0], "y": side[1]}] if side and side[:2] != here[:2] else None
-    return goods.hold(sit.me, stack) or works.work([{"do": "click", "target": ref} for ref in near[:1 if job == "mend" else 3]], why, patience=40)
+        return [{"do": "travel", "x": row["side"][0], "y": row["side"][1]}]
+    return works.work([{"do": "click", "target": other["ref"]} for other in near], why, patience=40)

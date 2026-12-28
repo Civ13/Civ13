@@ -11,6 +11,7 @@ Plain steps from an observation: no sockets, no model. Her place in a job is kep
 box["prosperity"], which are in the character's memory file.
 """
 import time
+import traceback
 
 import blueprints
 import goods
@@ -49,13 +50,14 @@ def house(sit):
     memo, here = goods.memo(sit), scripts.position(sit.me)
     site = (prosperity.notes(sit).get("buildings") or {}).get(name)
     if site:
-        tries = memo.setdefault("tries", {})
-        if tries.get(name, 0) >= goods.GIVE_UP:
+        times, share = memo.setdefault("back", {}).get(name, (0, None))
+        times = times if share == site["share"] else 0  # it has grown since, or she has found another piece missing
+        if times >= goods.GIVE_UP:
             return None
         door = prosperity.front(name, site)
         if scripts.away(here, door) > 1:
             return [{"do": "travel", "x": door[0], "y": door[1]}]
-        tries[name] = tries.get(name, 0) + 1
+        memo["back"][name] = [times + 1, site["share"]]
         sit.box["project"] = {"name": name, "x": site["x"], "y": site["y"], "z": site["z"], "tries": {}, "skipped": [], "unavailable": [], "started": int(time.time())}
         return [{"do": "wait", "ticks": 1}]
     looks, home = memo.get("looks", 0), scripts.base(sit)
@@ -270,7 +272,11 @@ def step(sit, stuck=False):
             names.remove(name)
             names.insert(0, name)
     for name in names:
-        plan = do(sit, name)
+        try:
+            plan = do(sit, name)
+        except Exception:  # a fault in one job must not end her life: it is noted, and the job set aside
+            print(f"fault in the job {name}:\n{traceback.format_exc()}")
+            plan = None
         if plan == study.LATER:
             memo["waiting"] = name
             if maker.works(sit).soon():

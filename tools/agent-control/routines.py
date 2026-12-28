@@ -14,6 +14,7 @@ through the same parsing, expansion and execution as the model's plans: the same
 import copy
 import json
 import time
+import traceback
 
 import blueprints
 import goods
@@ -38,6 +39,7 @@ MAX_TIMES = 40  # most repeats a director may order at once
 SCRIPT_BUDGET = 30  # steps a script order may take before the director reviews it
 FAIL_LIMIT = 2  # failed runs in a row before a routine is dropped and the director asked
 NEED_REST = 60  # seconds a need's routine is left alone when it fails like that again right after the director's turn
+BLOCKED = "move ok (blocked)"  # what a turn says whose one step was a step against something: it came to nothing
 STUCK_LIMIT = 6  # turns in a row that came to nothing at all before the job in hand is given up (progress.py)
 LOG_KEEP = 8
 WORK_DOS = ("build_next", "leather_next", "explore", "boil_water", "journey")
@@ -762,7 +764,11 @@ class Routines:
             pull = pulls.get(need, 0.0)
             if pull < MIN_NEED or self.failures.get(name, 0) >= FAIL_LIMIT or self.resting.get(name, 0) > time.monotonic():
                 continue
-            plan = plan_for(sit)
+            try:
+                plan = plan_for(sit)
+            except Exception:  # a fault in one routine must not end her life: it is noted, and the routine rests
+                print(f"fault in the routine {name}:\n{traceback.format_exc()}")
+                self.resting[name], plan = time.monotonic() + NEED_REST, None
             plan = numbered(plan, sit.refs) if plan else None
             if not plan:
                 continue
@@ -963,11 +969,11 @@ class Routines:
             self.record_balanced(choice, summary)
             return
         self.since_director += 1
-        failed = "failed" in summary or "not possible" in summary or "refused" in summary
+        failed = "failed" in summary or "not possible" in summary or "refused" in summary or summary == BLOCKED
         if failed and choice.name == "drink" and self.water_place:
             self.unreached.add(self.water_place)
         self.before = choice, self.failures.get(_key(choice), 0), self.rounds.get(_key(choice), 0), self.fruitless
-        self._count(choice, failed, failed and " ok" not in summary, summary)
+        self._count(choice, failed, failed and (" ok" not in summary or summary == BLOCKED), summary)
         if choice.need == "work" and self.order and not failed:
             self.order["times"] = self.order.get("times", 1) - 1
             if self.order["times"] <= 0:

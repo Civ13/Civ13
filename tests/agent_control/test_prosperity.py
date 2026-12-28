@@ -177,6 +177,23 @@ class LookTests(unittest.TestCase):
             self.turn(box, me(x=x, y=y))
         self.assertEqual((owned(), box["prosperity"]["buildings"]["hut"]["share"]), ("hut", 0.6))
 
+    def test_a_house_with_a_wall_gone_is_built_again(self):
+        """What she sees of a whole house does not change its share, as its own walls hide the rest, but a gap does."""
+        box = standing_house()
+        box["project"] = None
+        site = prosperity.site_of(situation(look(me()), box), "hut")
+        box["structures"] = [{"name": {"wall": "log wall", "roof support": "roof support", "door": "rustic door", "bed": "bed", "roof": "roof"}[piece["role"]],
+                              "x": piece["x"], "y": piece["y"], "z": site["z"]} for piece in blueprints.pieces(site)]
+        door = next(piece for piece in blueprints.pieces(site) if piece["role"] == "door")
+        gap, rows = (door["x"] - 1, door["y"]), []
+        for item in box["structures"]:
+            if item["name"] != "roof" and (item["x"], item["y"]) != gap:
+                rows.append({"ref": f"[0x{len(rows) + 16:x}]", "name": item["name"], "type": "/obj/covers/wood_wall/log" if "wall" in item["name"] else "", "dx": item["x"] - door["x"], "dy": item["y"] - door["y"] + 1})
+        self.turn(box, me(x=door["x"], y=door["y"] - 1), rows)
+        self.assertNotIn(gap, [(item["x"], item["y"]) for item in box["structures"]])
+        self.assertLess(box["prosperity"]["buildings"]["hut"]["share"], 0.999)
+        self.assertEqual(prosperity.next_building(situation(look(me()), box)), "hut")
+
     def test_the_games_judgement_of_the_room_is_taken_inside_only(self):
         box = standing_house()
         x, y = sorted(blueprints.interior(prosperity.site_of(situation(look(me()), box), "hut")))[0]

@@ -141,7 +141,10 @@ def _share(sit, name, site):
 def _see_buildings(sit, state, here):
     sites = state.setdefault("buildings", {})
     plan = sit.box.get("project")
-    blueprints.note_walls(sit.observation, sit.box.get("structures") or [], plan if isinstance(plan, dict) else None)
+    gone = blueprints.note_walls(sit.observation, sit.box.get("structures") or [], plan if isinstance(plan, dict) else None)
+    for name, site in sites.items():
+        if site["z"] == here[2] and gone & blueprints.footprint(dict(site, name=name)):
+            site["share"] = _share(sit, name, site)  # a piece she took for built is not there
     name = plan.get("name") if isinstance(plan, dict) else ""
     if name in blueprints.BLUEPRINTS and all(type(plan.get(axis)) is int for axis in ("x", "y", "z")):
         place = {axis: plan[axis] for axis in ("x", "y", "z")}

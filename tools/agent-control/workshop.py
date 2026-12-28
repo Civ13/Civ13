@@ -402,6 +402,8 @@ def fit(work, way, runs):
     if not work.grip(hands, needs[0][0]):
         return None
     head = hands.active
+    if not head.get("ref"):  # worn or still in the bag: it can be pointed at once it is in a hand
+        return work.work(hands, f"take the {short(needs[0][0])}")
     hands.swap()
     if not work.grip(hands, needs[1][0]):
         return None

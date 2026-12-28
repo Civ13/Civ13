@@ -246,6 +246,20 @@ class NavigationReplayTests(unittest.TestCase):
         stays.nearby = [ram]
         self.assertEqual(stays.travel()[:2], (False, "the goat ram stands in the only way"))
 
+    def test_a_door_opens_when_she_walks_into_it(self):
+        door = {"ref": "[0xdoor]", "name": "rustic door", "dx": 1, "dy": 0, "dense": True, "door": {"passable": 1}}
+        walk = Replay([route("ee"), route("ee"), route("")],
+                      ["move ok (blocked); move failed (skipped: an earlier move was blocked)", "wait ok (waited 13 ticks)", "move ok (done); move ok (done)"])
+        walk.nearby = [door]
+        ok, detail, _ = walk.travel()
+        self.assertTrue(ok, detail)
+        self.assertEqual(walk.actions[1], [{"do": "wait", "ticks": boats.DOOR_TICKS}])
+        self.assertEqual([query.get("shun") for query in walk.queries], [None, None, None])
+        # The game plans no way through one that is barred or locked against her.
+        source = (Path(__file__).resolve().parents[2] / "code/modules/agent_control/agent_boats.dm").read_text(encoding="utf-8")
+        self.assertIn("!walker || D.door_route_passable(walker)", source)
+        self.assertEqual(source.count("walker = M)"), 3)
+
     def test_only_confirmed_blocked_receipts_allow_a_replan(self):
         self.assertTrue(boats._can_replan("move ok (blocked)", 0))
         self.assertFalse(boats._can_replan("move ok (blocked)", boats.BLOCKED_REPLANS))

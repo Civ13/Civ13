@@ -34,6 +34,7 @@ MAX_TILES = 150  # the game plans at most this far ahead
 BLOCKED_REPLANS = 1  # one fresh route after a confirmed zero-progress blockage
 WAITS = 3  # times she waits for an animal to leave the only way
 WAIT_TICKS = 50
+DOOR_TICKS = 13  # what a door takes to open, and a little
 MOORED = re.compile(r"left the (.+?) moored at \((\d+),(\d+),(\d+)\)")
 
 
@@ -169,11 +170,11 @@ def _can_replan(summary, replans):
 
 
 def _standing(client, character, queue_since, move):
-    """The living creature on the next tile in a direction ("n"), or None: the game plans its ways as if none stood there."""
+    """The living creature or the door on the next tile in a direction ("n"), or None: the game plans its ways as if they were not there."""
     if move not in MOVES:
         return None
     ahead = DIRS[MOVES[move]]
-    return next((row for row in _observe(client, character, queue_since).get("nearby") or [] if row.get("mob") and row.get("stat") != 2
+    return next((row for row in _observe(client, character, queue_since).get("nearby") or [] if (row.get("mob") and row.get("stat") != 2 or row.get("door"))
                  and row.get("ref") and (row.get("dx"), row.get("dy")) == ahead), None)
 
 
@@ -241,6 +242,8 @@ def travel(client, character, step, queue_since, hooks, budget=60):
                 return False, f"movement stopped ({summary[-120:] or 'no movement receipt'})", queue_since
             if stopped:
                 standing = _standing(client, character, queue_since, leg["moves"][went:went + 1])
+            if standing and standing.get("door"):  # it opens when walked into, which takes a moment
+                standing, queue_since = None, run([{"do": "wait", "ticks": DOOR_TICKS}], queue_since)[1]
             if stopped and not went and not standing:
                 if _can_replan(summary, blocked_replans):
                     blocked_replans += 1

@@ -654,8 +654,10 @@ When only deep water connects the two, it plans across it, with as few
 crossings as it can, and returns `needs_boat`, `legs` (`walk` and `boat` legs
 as strings of `n`/`s`/`e`/`w` moves), the `launch` tile (last dry tile), the
 `landing` tile, up to five free `boats` near the launch with a `board_from`
-tile each, and the raft recipe. A boat leg starts on the launch tile and
-includes the shallows on either side, so a raft built there can take it.
+tile each, and the raft recipe. A shut door on the way opens when the character
+walks into it; one that is barred or locked against them is no way through. A
+boat leg starts on the launch tile and includes the shallows on either side, so
+a raft built there can take it.
 `shun` takes the refs of living creatures to keep away from: the route stays 5
 tiles off each of them when there is such a way, and as far off as the
 character already is when they start closer. When the only way leads past one,
