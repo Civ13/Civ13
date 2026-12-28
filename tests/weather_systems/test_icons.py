@@ -95,7 +95,7 @@ class StormArtTests(unittest.TestCase):
         levels = range(STORM.EDGE_LEVELS + 1)
         every = {f"m{a}{b}{c}{d}" for a in levels for b in levels for c in levels for d in levels}
         # Nothing at all and the whole piece need no mask.
-        self.assertEqual(have, every - {"m0000", "m3333"})
+        self.assertEqual(have, every - {"m0000", "m3333"} | {"clear"})
 
     def test_an_edge_fade_runs_evenly_between_its_corners(self):
         size = STORM.SIZE
@@ -110,6 +110,18 @@ class StormArtTests(unittest.TestCase):
         east = STORM.edge_mask(2, 3, 3, 0).getchannel("A")
         for y in range(0, size, 9):
             self.assertLessEqual(abs(west.getpixel((size - 1, y)) - east.getpixel((0, y))), 3, y)
+
+    def test_the_single_tiles_of_a_shadow_are_cut_from_its_pieces(self):
+        self.assertTrue(TOOL.same_icon(STORM.STORM_TILES, STORM.build_tiles()), "run python3 tools/weather/make_storm_art.py")
+        tiles = STORM.SIZE // STORM.TILE
+        pieces = {name: frames[0] for name, frames, _ in STORM.shadow_frames()}
+        for name, frames, _ in STORM.shadow_frames(STORM.TILE):
+            look, place = name.rsplit("_", 1)
+            x, y = int(place[0]), int(place[1])
+            piece = pieces[f"{look}_{x // tiles}{y // tiles}"]
+            left, top = x % tiles * STORM.TILE, STORM.SIZE - (y % tiles + 1) * STORM.TILE
+            cut = piece.crop((left, top, left + STORM.TILE, top + STORM.TILE))
+            self.assertEqual(cut.tobytes(), frames[0].tobytes(), name)
 
     def test_a_bolt_stands_on_the_middle_of_its_tile(self):
         for name, frames, _ in STORM.bolt_states():

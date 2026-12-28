@@ -1544,7 +1544,8 @@ def atom(x,y,*,tree=False,opaque=False,turf=False):
 
 def model(source=None):
     source=source or SOURCE.read_text()
-    body=atom(10,10);owner=N(images=List(),creature_depth_sight=lambda A,seen:None,item_pile_images=List(),free_view=None,root_tree_presenter=None,los_held_at=-1,view_squash=1)
+    body=atom(10,10);owner=N(images=List(),creature_depth_sight=lambda A,seen:None,item_pile_images=List(),free_view=None,root_tree_presenter=None,los_held_at=-1,view_squash=1,
+                                    weather_on_ground=lambda:False)
     context=N(body=body,revision=1,policy_key=lambda:'fresh',eligible=lambda:True,
               verified_snapshot=None,verified_snapshot_time=-1,clear_audit_scene=lambda:None)
     presenter=N(owner=owner,context=context,retired=False,dirty=True,deck=None,
@@ -1561,6 +1562,7 @@ def model(source=None):
         ismovable=lambda a:not a.type.startswith('/turf/'),ishuman=lambda a:False,
         isturf=lambda a:a.type.startswith('/turf/'),istype=lambda a,t:a.type.startswith(t),
         TILE_BOUND=16,RESET_COLOR=1,RESET_ALPHA=2,RESET_TRANSFORM=4,LOS_DENY=0,
+        GAME_PLANE=1,GROUND_UNSEEN_LAYER=10.6,matrix=lambda *a:a,
         world=N(maxx=25,maxy=25,time=1),locate=lambda x,y,z:grid.get((x,y,z)),
         inclusive_range=lambda lo,hi:range(int(lo),int(hi)+1),
         los_weather_cut=lambda:None,los_eye_x=lambda m:0,los_eye_y=lambda m:0,
@@ -1568,7 +1570,7 @@ def model(source=None):
         get_step=lambda a,way:grid.get((a.x+way[0],a.y+way[1],a.z)),
         los_turf_blocks_sight=lambda t:t.opacity or any(a.opacity for a in t.contents),
         los_upstairs_storey=lambda M:0,los_open_doorway=lambda A,storey=0:getattr(A,'doorway',False))
-    fields=list(vars(presenter))+['owns_atom','hidden_image','native_tree_image','withdraw_tree_image','clear_images','invalidate','still_seen_past']
+    fields=list(vars(presenter))+['owns_atom','hidden_image','lay_black','native_tree_image','withdraw_tree_image','clear_images','invalidate','still_seen_past']
     def project(name,args):
         declaration='/datum/los_presenter/proc/'+name
         text=declaration+'('+args+')\n'+adapter.extract(source,declaration)+'\n'
@@ -1584,7 +1586,7 @@ def model(source=None):
         text=re.sub(r'for\(var/(c[xy]) = (.*), \1 <= (.*), \1\+\+\)',
                     r'for(var/\1 in inclusive_range(\2, \3))',text)
         return adapter.project(text,declaration,'self'+(', '+args if args else ''),env)
-    for name,args in [('withdraw_tree_image','A'),('hidden_image','A'),('native_tree_image','A'),
+    for name,args in [('withdraw_tree_image','A'),('hidden_image','A'),('lay_black','I, A'),('native_tree_image','A'),
                       ('owns_atom','A'),('invalidate','changed=None, possible_opacity=False, viewer_refresh=False'),
                       ('still_seen_past','A, tx, ty, cell'),('refresh','S=None'),('clear_images',''),('retire','')]:
         f=project(name,args);setattr(presenter,name,lambda *a,_f=f:_f(presenter,*a))
@@ -1757,6 +1759,24 @@ class FallbackTreeSource(unittest.TestCase):
         reconcile = life.split('/client/proc/reconcile_geometric_los()', 1)[1]
         self.assertTrue(reconcile.startswith(
             '\n\tif(los_held_at == world.time)\n\t\tlos_dirty = TRUE\n\t\treturn TRUE\n'))
+
+    def test_black_ground_covers_weather_drawn_on_the_ground(self):
+        m = model()
+        shore = atom(13, 10)
+        m.include(shore)
+        shore.loc.plane, shore.loc.layer = 0, 2
+        m.env['los_deck_floor'] = lambda deck, T: None
+        m.outcomes[shore.loc] = 0
+        self.assertTrue(m.P.refresh(m.S))
+        black = m.P.images[shore.loc]
+        self.assertEqual((black.plane, black.layer, black.transform), (0, 2, None))
+        m.C.weather_on_ground = lambda: True
+        m.P.lay_black(black, shore.loc)
+        self.assertEqual((black.plane, black.layer), (1, 10.6))
+        self.assertGreater(black.transform[0], 1)
+        m.C.weather_on_ground = lambda: False
+        m.P.lay_black(black, shore.loc)
+        self.assertEqual((black.plane, black.layer, black.transform), (0, 2, None))
 
     def test_hidden_deck_under_way_is_black_itself_not_its_tile(self):
         m = model()

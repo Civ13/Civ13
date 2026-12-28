@@ -542,6 +542,8 @@
 		blips += I
 	blip_client = H.client
 	blip_client.images += blips
+	if (blip_client.free_view)
+		blip_client.free_view.text_plane_use()
 	playsound(get_turf(src), 'sound/machines/computer/beep.ogg', 15, TRUE, -4)
 
 #undef MOTION_DETECTOR_RANGE

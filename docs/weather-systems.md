@@ -104,8 +104,35 @@ that fades in over two seconds while the old one fades out.
 Roofed areas (`location == AREA_INSIDE`) draw `icons/effects/weather_roof.dmi`
 on `WEATHER_ROOF_PLANE`, which is never shown. The weather plane (plane 3)
 has an inverse alpha mask filter from it, so weather is cut away over roofs.
-The mask is drawn almost clear and made solid by its plane master, so a
-client without that plane master sees nothing of it.
+The mask is drawn almost clear and made solid by a colour filter on its plane
+master, so a client without that plane master sees nothing of it. The plane
+master's own `color` can't do it: the client reads a hidden plane before that
+colour is laid on.
+
+### In the 2.5D view
+
+A turned plane is a hidden picture of some 2,000 pixels a side that the client
+fills for each frame, so the weather's plane, its roof mask and their result
+cost more than the rain. `weather_ground.dm` draws the weather with the things
+on the ground instead, on `GAME_PLANE`:
+
+- cloud shadow (`GROUND_SHADOW_LAYER`) and rain or snow (`GROUND_WEATHER_LAYER`)
+  over all that lies on the ground, the black of unseen tiles over both
+  (`GROUND_UNSEEN_LAYER`, set by `los_presenter.dm` and `loft_storeys.dm`) and
+  the roofs over all;
+- what stands upright has a plane of its own above, so no rain is drawn on walls
+  and people;
+- no roof mask: a roofed area has no weather to draw, and a storm's piece beside
+  a roof is made of its open tiles only (`weather_ground_piece()`).
+
+The pieces of a storm are things without a place, shared by all who see them.
+Each client holds one image that shows them in its `vis_contents`, on an anchor
+that goes along with the view. An image on a turf would take the clicks meant
+for the things under it, and isn't drawn where its turf is out of sight.
+
+The client draws whatever an area wears higher than its layer says, by a layer
+for every 8,192 rows from the map's south edge. `free_view_area_lift()` in the
+core takes that off again, or the rain would show on the black.
 
 Both icons are built from the existing weather sheet, with no new art:
 
@@ -113,6 +140,9 @@ Both icons are built from the existing weather sheet, with no new art:
 python3 tools/weather/make_chunks.py            # rewrite both icons
 python3 tools/weather/make_chunks.py --check    # exit 1 if either is stale
 ```
+
+`tools/weather/make_storm_art.py` does the same for the cloud shadow, its single
+tiles (`weather_storm_tiles.dmi`, for pieces beside a roof) and the fades.
 
 ### Cloud shadow
 

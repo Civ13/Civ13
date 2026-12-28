@@ -149,6 +149,16 @@ var/global/list/free_view_put = null // lazy: what was put down in this tick, to
 /client/proc/map_mark_plane()
 	return free_view ? CHAT_PLANE : HUD_PLANE
 
+/// Tells every turned view that may come to show mark A within time deciseconds. Needed for a mark that is no overhead text (stand_text()).
+/proc/free_view_mark_shown(atom/A, time)
+	var/turf/T = get_turf(A)
+	if (!T)
+		return
+	for (var/client/C in clients)
+		var/datum/free_view/V = C.free_view
+		if (V && V.centre && V.centre.z == T.z && get_dist(V.centre, T) <= V.reach * 2)
+			V.text_plane_use(time)
+
 /// Returns the faction badges in want as this player's screen can show them. Everyone shares the same image of a badge, so one on a turned view is a copy.
 /datum/free_view/proc/badges(list/want)
 	var/list/copies = list()
