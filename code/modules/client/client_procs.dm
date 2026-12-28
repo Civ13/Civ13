@@ -39,6 +39,10 @@
 		if (chat)
 			chat.on_ready()
 		return
+	// The Remembered Computers page, also before a guest has a mob (code/modules/accounts/device_login.dm).
+	if (href_list["device_login"])
+		device_login_topic(href_list)
+		return
 	// A chat line the page wants translated (code/modules/chat/chat_translate.dm).
 	if (href_list["chat_translate"])
 		chat_translator().handle_topic(src, href_list)
@@ -130,6 +134,7 @@
 	var/voice_age = discord_voice().age_from_topic(TopicData) // civ13_age=1: the launcher confirmed Discord's minimum age
 	var/midi_topic_key = midi_key_from_topic(TopicData) // code/game/objects/items/devices/instrument_midi.dm
 	var/presence_topic_key = presence_key_from_topic(TopicData) // code/modules/launcher_presence/launcher_presence.dm
+	device_login_recognise(TopicData) // a guest on a remembered computer gets their own key back
 	TopicData = null							//Prevent calls to client.Topic from connect
 
 	if (!(connection in list("seeker", "web")))					//Invalid connection type.
@@ -189,6 +194,7 @@
 	prefs.last_ip = public_address()
 	prefs.last_id = computer_id
 
+	device_login_body()
 	. = ..()	//calls mob.Login()
 
 
@@ -280,6 +286,7 @@
 	send_resources()
 
 	fix_nanoUI()
+	device_login_renew()
 
 	chat = new(src)
 	chat.load()
@@ -386,6 +393,7 @@
 		los_context.retire()
 	if(CIV13_ROOT_TREE_PRESENTATION && root_tree_presenter)
 		root_tree_presenter.retire()
+	device_login_body()
 	var/mob/living/human/designer = mob
 	if (istype(designer))
 		designer.retire_train_designer()

@@ -57,6 +57,7 @@
 	var/automute_on = FALSE					//enables automuting/spam prevention
 
 	var/guests_allowed = TRUE
+	var/device_login = TRUE // players may have a computer remembered (code/modules/accounts/device_login.dm)
 	var/debugparanoid = FALSE
 
 	var/ssd_invisibility_timer = 10
@@ -441,6 +442,9 @@
 
 				if ("guest_ban")
 					config.guests_allowed = FALSE
+
+				if ("no_device_login")
+					config.device_login = FALSE
 
 				if ("disable_ooc")
 					config.ooc_allowed = FALSE

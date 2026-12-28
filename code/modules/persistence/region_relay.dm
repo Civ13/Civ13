@@ -126,7 +126,7 @@
 
 /datum/shard_group/proc/open_player_link(client/C, url, id = null)
 	if(!C || !url) return FALSE
-	C << link(civ13_voice_link(C, launcher_presence_link(C, url, id)))
+	C << link(device_login_link(C, civ13_voice_link(C, launcher_presence_link(C, url, id))))
 	return TRUE
 
 // Resolve the route before an event return changes the character waiting at home.
@@ -281,6 +281,7 @@
 	return !shard_group.relay_on() || (relay_checked && world.host && key == world.host)
 
 /client/New(TopicData)
+	device_login_recognise(TopicData) // before the relay is asked about their key (code/modules/accounts/device_login.dm)
 	if(istext(TopicData) && length(TopicData) <= 4096)
 		var/list/options = params2list(TopicData)
 		var/return_ticket = options["event_return_ticket"]

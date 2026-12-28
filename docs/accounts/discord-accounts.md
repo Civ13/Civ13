@@ -7,6 +7,9 @@ credentials are stored by the server. The full design, with phases and the
 review that shaped it, is in the project's design doc ("Civ13 accounts:
 Discord login design").
 
+[Remembered computers](device-login.md) bring a player back to their own key when BYOND's login is
+down.
+
 ## Account keys
 
 An account key is `d:` followed by the Discord user ID, for example
