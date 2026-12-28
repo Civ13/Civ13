@@ -428,7 +428,7 @@ class MedicalCare(unittest.TestCase):
         state = block(AGENT, "/proc/agent_wound_rows")
         for key in ('row["artery_cut"]', 'row["tourniquet"]', 'row["splinted"]', 'row["infected"]'):
             self.assertIn(key, state)
-        self.assertIn("!artery && !E.tourniquet", state)
+        self.assertIn("!artery && !out_of_joint && !E.tourniquet", state)
 
     def test_every_era_can_splint_a_break(self):
         recipes = (ROOT / "config/crafting/material_recipes_global.txt").read_text(encoding="utf-8")

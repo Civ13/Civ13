@@ -423,6 +423,16 @@ var/late_wait_result = TRUE
 	for (var/key in node_bill("rocketry"))
 		rk.deliver_bill("rocketry", key, 1000)
 	late_check(rk.add_research_work("rocketry", 0) && rk.has_research_chapter("rocketry"), "with its bill paid, the studied subject is finished")
+	// Someone who has handled the machines owes half of the bill, and that half finishes the chapter.
+	var/mob/living/human/late_fixture/handler = new(locate(5,6,1))
+	handler.contact_nodes = list("rocketry" = list("a rocket"))
+	var/obj/item/weapon/book/half = new(locate(1,1,1))
+	late_check(!half.add_research_work("rocketry", RK.cost_ticks, FALSE, null, handler), "a smaller bill still has to be paid")
+	var/list/owed = half.bill_left("rocketry", handler)
+	for (var/key in owed)
+		late_check(owed[key] == max(1, round(node_bill("rocketry")[key] * 0.5)), "someone who handled the machines owes half of the [key]")
+		half.deliver_bill("rocketry", key, owed[key])
+	late_check(half.add_research_work("rocketry", 0, FALSE, null, handler) && half.has_research_chapter("rocketry"), "the bill that person was asked for finishes the chapter")
 	map.book_research = FALSE
 	var/obj/item/weapon/book/plain = new(locate(1,1,1))
 	late_check(!node_bill("steam_power") && plain.bill_complete("steam_power"), "bills apply only on book-research worlds")
