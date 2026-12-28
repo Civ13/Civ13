@@ -24,6 +24,11 @@ Each file is written to a temporary name in the same folder and renamed, so a
 world never reads half a file. Other features may keep their own folders beside
 these (karma/ belongs to the karma ledger); this module never touches them.
 
+The table goes with the coordinator's store when a group starts a fresh world,
+but what belongs to an account (accolades, character slots, bans, notes, karma)
+is meant to outlive the world. A coordinator with no records yet takes those
+back from the players/ files (reseed).
+
 Playtime comes from the host's player activity database (tools/player_activity):
 only minutes when the player was connected and their character alive and awake.
 """
@@ -44,6 +49,11 @@ OUTBOX_BATCH = 200
 SNAPSHOT_SECONDS = 60  # the index is rewritten at least this often (playtime, expired bans)
 RECORDS_DIR = 'shared-records'
 INDEX_VERSION = 1
+# Kinds about a character or its doings in one world. They end with that world;
+# every other kind belongs to the account and outlives it. A slot bought with
+# lifetime points is the account's.
+WORLD_KIND_PREFIXES = ('character_', 'away_', 'offering')
+ACCOUNT_KINDS = ('character_slot',)
 
 
 class RecordError(ValueError):
@@ -203,6 +213,66 @@ def store_records(db, region, records, now=None):
     return ids, ckeys
 
 
+def outlives_world(kind):
+    """True for a record kind that stays with the account when its world is replaced."""
+    return kind in ACCOUNT_KINDS or not kind.startswith(WORLD_KIND_PREFIXES)
+
+
+def reseed(db, root):
+    """Fill an empty table from the players/ files an earlier coordinator left
+    under root: the account's records only (outlives_world). Does nothing when
+    the table already holds a record. Only players the last index lists count: a
+    file it does not list was left by a store before that one, whose records were
+    given up. Returns (records stored, ckeys whose file was read); every one of
+    those files must be written again, because it may still show records of the
+    old world."""
+    if db.execute('SELECT 1 FROM player_record LIMIT 1').fetchone():
+        return 0, set()
+    try:
+        with open(os.path.join(root, 'index.json'), encoding='utf-8') as f:
+            index = json.load(f)
+        listed = index.get('files')
+        if not isinstance(listed, list):  # written before the index had the list
+            listed = [ckey for ckey, known in index['players'].items() if known.get('kinds')]
+    except FileNotFoundError:
+        return 0, set()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        print('player records: cannot read the last index, nothing taken back: %s' % error, flush=True)
+        return 0, set()
+    listed = set(listed)
+    rows, ckeys = [], set()
+    for folder, _folders, names in os.walk(os.path.join(root, 'players')):
+        for name in names:
+            if not name.endswith('.json'):
+                continue
+            try:
+                with open(os.path.join(folder, name), encoding='utf-8') as f:
+                    data = json.load(f)
+                ckey, records = data['ckey'], data['records']
+                if not ckey_valid(ckey) or not isinstance(records, list):
+                    raise ValueError('not a player file')
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                print('player records: cannot take back %s: %s' % (name, error), flush=True)
+                continue
+            ckeys.add(ckey)
+            for record in records if ckey in listed else []:
+                try:
+                    row = normalise(record)
+                except RecordError:
+                    continue
+                if outlives_world(row['kind']):
+                    rows.append((unix_int(record.get('seq')) or 0, unix_int(record.get('received')) or row['at'], row))
+    # In the order they were first stored: the latest rating or watch flag counts.
+    rows.sort(key=lambda item: item[:2])
+    stored = 0
+    for _seq, received, row in rows:
+        stored += db.execute('INSERT OR IGNORE INTO player_record(id, ckey, kind, author, rank, region, at, received, body) '
+                             'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                             (row['id'], row['ckey'], row['kind'], row['author'], row['rank'], row['region'],
+                              row['at'], received, row['body'])).rowcount
+    return stored, ckeys
+
+
 def _rows(db, where='', args=()):
     return [{'seq': s, 'id': i, 'ckey': c, 'kind': k, 'author': a, 'rank': r, 'region': g, 'at': t,
              'received': rc, 'body': json.loads(b)}
@@ -318,7 +388,8 @@ def build_index(db, now, hours=None, accounts=None):
     pulls = {r: unix_text(t) for r, t in db.execute('SELECT region, at FROM record_pull')}
     seq = db.execute('SELECT COALESCE(MAX(seq), 0) FROM player_record').fetchone()[0]
     index = {'version': INDEX_VERSION, 'generated': unix_text(now), 'seq': seq, 'pulled': pulls,
-             'accounts': accounts or {}, 'players': players, 'adopted': adopted, 'retired': retired}
+             'accounts': accounts or {}, 'players': players, 'adopted': adopted, 'retired': retired,
+             'files': [c for (c,) in db.execute('SELECT DISTINCT ckey FROM player_record ORDER BY ckey')]}
     return index, {'version': INDEX_VERSION, 'generated': unix_text(now), 'bans': bans}
 
 
