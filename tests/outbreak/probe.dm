@@ -4467,6 +4467,13 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		falling += !edge
 	say("[pieces] pieces of upper floors loaded, [length(loft_wall_pieces)] of them walls")
 	check(pieces > 50 && !falling, "every floor and wall up there is held up ([falling] of [pieces] are not)")
+	// The middle of a wide room is out of reach of every wall, and it fell when a window near it broke.
+	var/turf/wide = locate(S.x, S.y - 60, 1)
+	var/obj/structure/loft/built/upstairs/middle = new(wide)
+	storey_recheck_around(wide)
+	sleep(80)
+	check(!QDELETED(middle) && middle.loc == wide, "a floor of the town stays up when something near it breaks")
+	qdel(middle)
 	var/doubled = 0
 	for (var/turf/T in inside)
 		var/doors = 0

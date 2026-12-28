@@ -1570,6 +1570,7 @@ var/tilt_runtime_error = FALSE
 	climbs_in.straight_slide = list(0, 32, world.time, 50)
 	sill = D.sill_of(climbs_in)
 	tilt_check(sill && !sill[2] && sill[4] < 0, "nothing shows of them on their way from behind the wall ([json_encode(sill)])")
+	tilt_check(sill?.len == 5 && sill[5][2] == -16 && sill[5][3] == 11, "and straight on they come out of the opening ([json_encode(sill)])")
 	climbs_in.straight_slide = null
 	D.cuts[window_at] = 0
 	sill = D.sill_of(climbs_in)
