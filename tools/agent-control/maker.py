@@ -28,6 +28,7 @@ BOOK = "/obj/item/weapon/book"
 JOBS = {}  # Way.how -> the job that does it: job(works, way, runs) (workshop.py)
 UNDERWAY = {}  # Way.how -> what is left to do of a job already begun, asked before anything is gathered for a new one
 ROUNDS = {}  # Way.recipe -> how many goes one firing takes at most
+GOES = 8  # times a hand recipe is made before she looks around again
 TRIES = 2  # times a way fails before it is left alone
 SAME = 4  # times the same steps bring no change before a way is left alone
 STUCK = 3  # times she sets out for a place and gets nowhere
@@ -1044,7 +1045,7 @@ def craft(work, way, runs):
         return None
     main, each = way.takes[0]
     each = math.ceil(each)
-    runs = 1 if stands else min(runs, max(1, PILE // each))
+    runs = 1 if stands else min(runs, GOES, max(1, PILE // each))
     needs = [(main, each * runs)] + [(key, math.ceil(count * runs)) for key, count in way.takes[1:]] + [(tool, 1) for tool in way.tools]
     if stands:
         tile, step = work.plot(way.makes)
@@ -1068,9 +1069,10 @@ def craft(work, way, runs):
             hands.swap().put_away()
     if not work.grip(hands, main, each * runs):
         return work.work(hands, f"gather {short(main)} in one pile")
-    hands.do(dict({"do": "craft", "recipe": way.recipe}, **({"amount": runs} if runs > 1 else {})))
+    for _ in range(runs):  # the game makes one at a time
+        hands.do({"do": "craft", "recipe": way.recipe})
     work.attempt(way)
-    return work.work(hands, f"make {way.recipe}", patience=120)
+    return work.work(hands, f"make {way.recipe}", patience=60 + 60 * runs)
 
 
 JOBS["craft"] = craft

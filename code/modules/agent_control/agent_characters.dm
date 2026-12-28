@@ -1336,7 +1336,9 @@
 			if (!found)
 				agent_fail("not_found", "no recipe [wanted] for [S]; see craftable in character_observe")
 			var/datum/stack_recipe/R = found["recipe"]
-			var/amount = clamp(round(text2num("[req["amount"]]") || 1), 1, max(1, round(S.amount / max(1, R.req_amount))))
+			// Most recipes make one at a time, and Topic() refuses a bigger number without a word.
+			var/most = R.max_res_amount > 1 ? max(1, round(R.max_res_amount / max(1, R.res_amount))) : 1
+			var/amount = clamp(round(text2num("[req["amount"]]") || 1), 1, min(most, max(1, round(S.amount / max(1, R.req_amount)))))
 			var/list/href = list("make" = "[found["index"]]", "multiplier" = "[amount]")
 			if (found["sublist"])
 				href["sublist"] = "[found["sublist"]]"

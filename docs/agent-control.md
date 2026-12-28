@@ -439,7 +439,8 @@ heard (after normal language scrambling) since the `since` id.
 (`text`), `wake` (the Wake Up verb for a character in deep sleep, `asleep` in
 its state; it wakes after 30 seconds), `click` (`target` ref the character can see, optional `modifier`),
 `use` (the held item), `craft` (`recipe` from the held stack, optional
-`amount`), `equip` (the held item, as the quick-equip key does; `no_slot`
+`amount`, never more than the recipe makes at once, which is one for most),
+`equip` (the held item, as the quick-equip key does; `no_slot`
 when nothing can take it), `take` (`item`: the name or type path of a stowed or
 worn item, or the `ref` of a worn one, into the empty active hand), `examine`
 (`target`), `drop`, `swap_hand`, `intent` (`help`, `disarm`, `grab`, `harm`)
@@ -1325,7 +1326,9 @@ a player; `check_trap` refuses a set trap, because an empty hand on it takes it
 up. Covered pits are never reported. The director orders one with `"routine": {"script":
 "axe"}`; it ends when the product is in hand. With no order she follows the
 early survival ladder by herself (flint, spear, axe, campfire), after any
-blueprint or leather project. An order that is done, or for something she has
+blueprint or leather project. Once she knows Basic Toolmaking the axe is a hand
+axe knapped from two flints (`knap_axe`): it takes no stick or cord and lasts
+about five times as long as a flint tied on with grass cord. An order that is done, or for something she has
 already, gives way to that work. So does `"routine": "none"`, which only ends the
 order; when it answers somebody who talks to her, all work waits two minutes. A
 rung that comes to nothing six turns running rests for a minute. Hunger with no
@@ -1345,8 +1348,8 @@ recipes rather than trial and error. On first use it builds
 `config/crafting/` changes. It reads the global material list (nomad maps), the
 processing routes (smelting, tanning, rope making), a few hand-checked
 blacksmithing routes and the stone-age chain that lives in DM procs rather than
-recipe files (flint, sharpened flint, stick, sharpened stick, flint hatchet),
-named with the autopilot's own skills. Every ladder goal from flint to metal
+recipe files (flint, sharpened flint, stick, sharpened stick, flint hatchet, hand
+axe), named with the autopilot's own skills. Every ladder goal from flint to metal
 tools gets a `HOW` line with the cheapest route: basics are gathered, hand
 tools (a sharp tool, a container) are only named, and parts already carried are
 skipped. The route named like the query wins a tie (a stone pickaxe is made from

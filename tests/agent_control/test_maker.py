@@ -181,6 +181,14 @@ class ShopTests(unittest.TestCase):
         self.assertEqual(work.get(ways.PLANK, 8), [{"do": "travel", "x": 52, "y": 50}])
         self.assertEqual(works([lay(boards(8), 0, 0)]).get(ways.PLANK, 8), maker.DONE)
 
+    def test_several_of_a_thing_are_made_one_at_a_time(self):
+        """The game refuses a bigger number of most recipes without a word."""
+        club = next(way for way in WAYS.by_key["/obj/item/club"] if way.recipe == "wooden club")
+        plan = maker.craft(works(right=logs(40)), club, 3)
+        self.assertEqual([step for step in plan[0]["steps"] if step["do"] == "craft"], [{"do": "craft", "recipe": "wooden club"}] * 3)
+        plan = maker.craft(works(right=logs(40)), club, 30)
+        self.assertEqual(sum(step["do"] == "craft" for step in plan[0]["steps"]), maker.GOES)
+
     def test_a_way_once_chosen_is_kept_until_another_is_far_cheaper(self):
         club = "/obj/item/club"
         work = works([lay(logs(20))], right=AXE)
