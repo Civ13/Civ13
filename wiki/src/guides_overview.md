@@ -34,6 +34,7 @@ New to the game? Go to [Start Here](topics/Start_Here.md).
 - [Environments & Life Support](guides/Guide_to_Environments_and_Life_Support.md)
 - [Pollution](guides/Guide_to_Pollution.md)
 - [Needs & Focus](guides/Guide_to_Needs_and_Focus.md)
+- [Volcanoes & Lava](guides/Guide_to_Volcanoes_Lava.md)
 
 ## [Food & Farming](topics/Food_and_Farming.md)
 

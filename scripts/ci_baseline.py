@@ -2605,6 +2605,14 @@ SUITES = {
         'paths': ('tests/canals/',), 'shared_paths': (
             'code/modules/1713/canals.dm', 'code/modules/1713/trench.dm', 'icons/obj/canal_lock.dmi',
             'tests/sprites/create_canal_lock.py')},
+    # Loose water and lava, erupting craters: source contracts and sprite check (native probe tests/loose_liquids/probe.dm).
+    'loose_liquids': {'files': ('tests/loose_liquids/test_source.py',),
+        'paths': ('tests/loose_liquids/', 'code/modules/1713/liquids/'), 'shared_paths': (
+            'code/__defines/liquids.dm', 'code/processes/liquids.dm', 'code/modules/1713/trench.dm',
+            'code/modules/1713/river_flood.dm', 'code/modules/1713/flood_storey_cellars.dm',
+            'code/modules/1713/flood_effects.dm', 'code/modules/multiz/storey_rock_caverns.dm',
+            'icons/effects/loose_liquid.dmi', 'icons/effects/floodwater.dmi', 'icons/turf/floors.dmi',
+            'tests/sprites/create_loose_liquid.py')},
     # Lifts between storeys: source contracts and sprite check (native probe tests/lifts/probe.dm).
     'lifts': {'files': ('tests/lifts/test_source.py',),
         'paths': ('tests/lifts/',), 'shared_paths': (

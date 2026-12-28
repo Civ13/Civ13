@@ -143,7 +143,7 @@ var/global/list/loft_stairs_all = null
 			var/list/ends = ends_of[S]
 			var/turf/head = ends[3]
 			// From the ground: real floodwater at its head. Deeper: water still running in from above.
-			var/pouring = high ? !!LAZYACCESS(storey_pour_fed, "[head.x],[head.y],[high]") : flood_depth_at(head) >= CELLAR_POUR_DEPTH
+			var/pouring = high ? !!LAZYACCESS(storey_pour_fed, "[head.x],[head.y],[high]") : river_flood_depth_at(head) >= CELLAR_POUR_DEPTH
 			var/reach = LAZYACCESS(storey_pour_fill, S) || 0
 			if (pouring)
 				reach = min(CELLAR_FILL_MAX, reach + CELLAR_FILL_RATE * minutes)
@@ -241,6 +241,9 @@ var/global/list/loft_stairs_all = null
 			continue
 		// Beside a flooded rock passage the passage step runs it (multiz/storey_rock_floods.dm).
 		if (length(rock_flood_passages) && rock_storey(C.storey_fitting) && length(rock_flood_passages_near(C)))
+			continue
+		// Beside loose water its own minute runs it (liquids/liquid_feeds.dm).
+		if (length(loose_liquids) && length(liquid_water_near(C)))
 			continue
 		C.cellar_minute()
 

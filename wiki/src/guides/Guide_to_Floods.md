@@ -26,6 +26,15 @@ Rain also gathers in **hollows**: low ground with no way out. A long storm can l
 
 Boots made for wading help in shallow water, as they do in a river's shallows. A boat, a lifejacket or a diving suit keeps you up in deep floodwater. Use **Check Movement** (IC tab) to see how deep the floodwater under you is and how much it slows you.
 
+## Water that runs
+
+Water you let out of a canal or a flooded cavern runs on by itself. It falls down steps first, then spreads to the lowest ground beside it. Walls, shut doors, windows and shut sluice gates hold it back, and any gap lets it through.
+
+- **Down the steps.** Dig a canal right up to the top of cellar steps and the canal pours down them until the cellar is full. A shut trapdoor stops it.
+- **Out of the rock.** A mine gallery dug beside a [flooded passage](Guide_to_Construction.md#galleries-in-the-rock) takes in its water until both stand equally high.
+- **How deep.** Examine the water to see. You wade, swim and drown in it as in floodwater, and it puts out fires.
+- **Getting rid of it.** It soaks away into bare soil within a minute or two. On stone or a wooden floor only a thin film dries by itself, so bail the rest out with a bucket or set up a [cellar pump](#keeping-dry).
+
 ## Reading the land
 
 After a flood, examine a tree, a wall or the ground. A line of dried silt shows how high the last floods rose there, from ankle-deep up to over your head. The marks fade over a few years, so they show recent floods. Look for them before you choose where to build. Where a flood has just gone down, the ground it covered is also left with a skin of dried silt, thicker where the water stood deeper, which fades along with the marks.
@@ -156,7 +165,7 @@ When a river runs low, the deep water along its banks falls far enough to wade. 
 
 - **Retention ponds.** A **retention pond** (6 stone, **Irrigation**) is a stone-lined basin built at the low point of a hollow that floods. When rain pools there it fills first, holding a good share of the water, and lets it soak slowly away into the ground, so the hollow stands lower and dries sooner. Several ponds hold more. Examine one to see whether it is dry, holding water or brim full. It does nothing on ground where no water pools.
 - **Build on stilts or a plinth.** A **stilt platform** (4 wood, once your people know **Primitive Construction**) keeps everything on it dry until the water outside stands two levels deep. A **stone plinth** (4 stone, **Stone Masonry**) does the same for one level. Build your floors, walls and stores on top.
-- **Sluice gates.** A **sluice gate** (6 wood, **Irrigation**) set in a gap in a levee holds the river back like the bank around it while it is shut. Draw it up with an empty hand to let floodwater onto the fields behind on purpose: the water leaves fertile silt where it stands. Shut it again to keep the next flood out. A [lever's cord](Guide_to_Levers_and_Mechanisms.md) can draw it up and lower it from a distance.
+- **Sluice gates.** A **sluice gate** (6 wood, **Irrigation**) set in a gap in a levee holds the river back like the bank around it while it is shut. Draw it up with an empty hand to let floodwater onto the fields behind on purpose: the water leaves fertile silt where it stands. Shut it again to keep the next flood out. A [lever's cord](Guide_to_Levers_and_Mechanisms.md) can draw it up and lower it from a distance. Set in a trench, a shut gate also keeps a canal from running on into the dry trench behind it, and opening it lets the water through.
 - **Lifting water out.** A **shaduf** (4 wood, **Basic Agriculture**) or an **Archimedes screw** (8 wood and a shaft, **Irrigation**) on the edge of a flooded hollow, beside the ground outside it, lifts the pooled water out over the rim while you work it. The screw lifts three times as much as the shaduf. Set a screw beside a treadwheel, horse gin, mill wheel or windmill, or on a line shaft, and it turns on its own and drains the hollow while it is driven.
 - **Cisterns.** A **cistern** (10 stone, once your people know **Paved Infrastructure**) stores rainwater for the dry months. Rain falling on it runs in, and so does rain from every roofed tile within two tiles through the gutters, so build it beside your houses. Draw from it with a bucket. A pump can also fill it through a factory pipe. Set up on an upper floor, it feeds the water pipes beside it and the floors below; see [Construction](Guide_to_Construction.md#cables-and-pipes-through-walls-and-floors).
 - **River gauge.** Drive a **river gauge** (2 wood, **Basic Agriculture**) in within two tiles of the river and examine it to read how far the river stands below the top of its banks, and how high the last floods rose. Hang a **handbell** on the gauge to make it a **flood bell**: it rings for everyone nearby when the river rises close under the top of its banks, and rings again, louder, when the river tops them. Take the bell down with an empty hand.
