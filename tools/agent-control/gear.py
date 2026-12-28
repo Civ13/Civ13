@@ -51,6 +51,7 @@ WORTHWHILE = 1000  # logs of work a gain of 1 is worth in the first era, half as
 TORN, MENDED = 0.3, 0.6  # a garment in worse shape is all but gone, or is mended while that can be done
 FEELS = {"bitter": -20, "freezing": -5, "cold": 5, "cool": 14, "mild": 22, "warm": 30, "hot": 36}  # degrees C a word for the air stands for
 TOO_COLD = ("bitter",)  # no weather to undress in for half a minute
+MILD = 10  # degrees C in which she can do without a loincloth for a while
 DAY = 7200  # seconds of a game day
 TRIES, PAUSE = 3, 1800  # times one change is tried in vain, and the seconds that piece is left alone after that
 AWAY = 60  # tiles she goes back for clothes she left lying
@@ -313,11 +314,15 @@ def _since(works, kind):
     return min((way.since for way in works.ways.by_key.get(kind, ())), default=0)
 
 
+def air(sit):
+    """What the air feels like to her, in degrees C: as a thermometer of hers says, or as the word for it stands for."""
+    felt = sit.me["dress"].get("degrees")
+    return felt if prerequisites.number(felt) else FEELS.get(sit.me["dress"].get("feel"), 14)
+
+
 def coldest(sit):
     """The coldest the air has felt to her within a game day, and never warmer than frost: winter comes round soon enough."""
-    dress, state = sit.me["dress"], memo(sit)
-    felt = dress.get("degrees")
-    felt = felt if prerequisites.number(felt) else FEELS.get(dress.get("feel"), 14)
+    felt, state = air(sit), memo(sit)
     kept, at = state.get("cold") or [felt, 0]
     if felt <= kept or time.time() - at > DAY:
         kept, at = felt, time.time()
@@ -658,12 +663,15 @@ def mend(sit):
     return tear(sit, old) if old else works.get(ways.CLOTH)
 
 
-def spare(sit, strip=False):
-    """An old garment of hers that is good for rags, or None. With strip also one of the best she has, and last of all what she wears."""
+def spare(sit, strip=False, wound=False):
+    """An old garment of hers that is good for rags, or None. For a wound, unless it is cold, also the loincloth or the like she wears.
+
+    With strip also one of the best she has, and last of all what she wears."""
     plan = look(sit)
     wears = {id(piece) for piece in plan.best.worn.values()} if plan else ()
+    scant = bool(plan) and wound and air(sit) >= MILD
     old = [one for one in (plan.pieces if plan else ()) if one.row.get("patched") and "uniform" in one.row.get("slots", ())
-           and (strip or not one.at and id(one) not in wears)]
+           and (strip or scant and _scant(one) or not one.at and id(one) not in wears)]
     return min(old, key=lambda one: (id(one) in wears, bool(one.at)), default=None)
 
 

@@ -274,6 +274,14 @@ class MakingTests(unittest.TestCase):
 
 
 class CareTests(unittest.TestCase):
+    def test_a_loincloth_she_wears_is_torn_up_for_a_wound_unless_it_is_cold(self):
+        robe = {"uniform": ROBE}
+        for sit, asked, kind in ((dressed(), {}, None), (dressed(), {"wound": True}, LOINCLOTH), (dressed(feel="cold"), {"wound": True}, None),
+                                 (dressed(worn=robe), {"wound": True}, None), (dressed(worn=robe), {"strip": True}, ROBE)):
+            with self.subTest(asked=asked, kind=kind):
+                old = gear.spare(sit, **asked)
+                self.assertEqual(old and old.kind, kind)
+
     def test_a_rag_mends_a_torn_robe_and_an_old_garment_gives_the_rags(self):
         worn = {"uniform": (ROBE, {"condition": 40}), "back": BASKET, "shoes": SANDALS}
         rags = item("rags", "/obj/item/stack/material/rags", 3)

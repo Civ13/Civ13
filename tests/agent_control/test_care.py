@@ -137,7 +137,7 @@ class TendTests(unittest.TestCase):
         self.assertEqual(said(care.tend(hurt(held, right=item("rags", RAGS, 3))))[-1], "craft rag bandages")
         self.assertEqual(said(care.tend(hurt(held, right=item("cloth", "/obj/item/stack/material/cloth", 1))))[-1], "craft cloth bandages")
         old = gear.Piece(LOINCLOTH, {"name": "leather loincloth", "slots": ["uniform"], "patched": 1}, thing=item("leather loincloth", LOINCLOTH))
-        with patch.object(gear, "spare", side_effect=lambda sit, strip=False: old if strip else None), patch.object(gear, "tear", return_value=["torn"]) as torn:
+        with patch.object(gear, "spare", side_effect=lambda sit, strip=False, wound=False: old if strip else None), patch.object(gear, "tear", return_value=["torn"]) as torn:
             self.assertEqual(care.tend(hurt(held)), ["torn"])  # for a grave wound also the one she wears
             self.assertEqual(torn.call_args.args[1], old)
             self.assertIsNone(care.quick(hurt(held)))

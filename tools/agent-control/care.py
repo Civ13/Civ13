@@ -117,11 +117,11 @@ def tie(sit, wound):
 def quick(sit, strip=False):
     """The next step towards a dressing from what is near: one of hers, yarrow in sight, or a bandage from cloth, leather or an old garment.
 
-    With strip also from the clothes she wears. None when there is nothing of the kind."""
+    A loincloth she wears will do too, and with strip any of her clothes. None when there is nothing of the kind."""
     works = maker.works(sit)
     if works.have("dressing"):
         return _or_wait(works.take_up("dressing"))
-    return _yarrow(sit, works) or _from_cloth(sit, works, strip)
+    return _yarrow(sit, works) or _from_cloth(sit, works, strip, wound=True)
 
 
 def _yarrow(sit, works):
@@ -134,14 +134,14 @@ def _yarrow(sit, works):
     return works.work(maker.Hands(works).empty().do(click(herb["ref"])), "pick yarrow to staunch a wound")
 
 
-def _from_cloth(sit, works, strip=False):
+def _from_cloth(sit, works, strip=False, wound=False):
     """The step to a bandage from stuff she has, or to rags from a garment. None without either."""
     if TEACHES not in works.known:
         return None
     if any(all(works.have(key) >= each for key, each in way.takes) for made in works.ways.options("dressing") for way in works.ways.by_key[made]
            if works.ways.open(way, works.known, works.era)):
         return _or_wait(works.get("dressing", works.have("dressing") + 1, depth=1))  # here and now: the shop can wait
-    old = gear.spare(sit, strip)
+    old = gear.spare(sit, strip, wound)
     return gear.tear(sit, old) if old else None
 
 
