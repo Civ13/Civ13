@@ -174,6 +174,10 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
 
 - A hull made of structures (the Kettle lander) is cut down to its foot on the player's side for whoever is inside
   (`lowered.dm`): its floor names the pieces round it with `tilt_walls()`, and each has pictures for that in `tilt_low`.
+- A window or empty window frame in a wall cut low shows on top of the low wall: its sill, and the foot of the glass or the broken edge
+  (`low_window_pieces()`, `icons/effects/tilt_low_windows.dmi`, drawn by `tests/sprites/create_low_windows.py`). A wall's pieces hang on
+  the window in it, so whatever puts in, breaks or removes one calls `free_views_window_changed()`, or the wall has a gap until the next
+  scan.
 - `tilt_cut()` decides for whole straight walls, not tile by tile, so nothing ends in steps. In a building, a wall goes down when
   a room lies behind it. Outside, the building or wall that would hide the player goes down. What hangs on such a wall goes
   with it (`wall_gone()`).

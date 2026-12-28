@@ -389,6 +389,8 @@
 
 	if (!ground_placing)
 		update_nearby_icons()
+		if (isturf(loc))
+			free_views_window_changed(loc)
 	else if (!is_fulltile() && basestate)
 		icon_state = "[basestate]"
 
@@ -396,8 +398,10 @@
 	if (density)
 		power_point_barrier_changed(get_turf(src))
 	density = FALSE
+	var/turf/stood = isturf(loc) ? loc : null
 	loc = null
 	..()
+	free_views_window_changed(stood)
 
 
 /obj/structure/window/Move()
