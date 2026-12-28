@@ -485,9 +485,8 @@ Ctrl+click (`code/modules/1713/click_route.dm`). The planner weighs each step by
 what Check Movement says it costs (pace, snow, mud, flood, wading and hills),
 goes round walls, locked doors, deep water, lava, open air and fire (a burning
 campfire included), never cuts a corner, and ends next to a goal that cannot be
-stood on. The queue takes one
-step per movement delay through the same rules as `move`, and plans again (at
-most three times) when a step is blocked. The step's receipt is `arrived`, or
+stood on. The queue takes one step per movement delay through the same rules as
+`move`, and plans again (at most three times) when a step is blocked. The step's receipt is `arrived`, or
 `stopped: <reason>` such as `stopped: you are hurt`, `stopped: the wolf is
 close` (a hostile animal that came within 5 tiles) or `stopped: there is no way
 to get there`; a stopped route fails the step, so `stop_on_failure` applies.
@@ -1149,7 +1148,9 @@ an explosion within 12 tiles is a warning line), and any game prompt a step coul
 not answer, with its options and how to repeat the step with `choose`. While the character is
 unconscious the run waits for them to come round (checking every 10 seconds,
 with no model calls), and it stops once the character is dead. A target the
-character cannot walk to is hidden for a while instead of retried. Water marked
+character cannot walk to is hidden for a while instead of retried; one it was kept from
+by a wound or a beast close by is not. Exploring step by step keeps to dry ground while
+there is any, since the sea carries a wader out into deep water. Water marked
 `(unclean)` (rivers, puddles, dirty wells) gives cholera, so `{"do": "boil_water"}`
 crafts a wood mug, fills it, throws a stone onto a lit campfire, boils the mug with
 the hot stone (mug in the active hand, a stick in the other) and drinks it; the
@@ -1320,15 +1321,15 @@ Blueprints (`blueprints.py`): a blueprint is a small north-up grid of pieces (`#
 `s` roof support, `b` bed, `t` table, `.` floor; every tile inside the walls is roofed). There are
 two: `hut` (2x2 room) and `house` (3x3 room). `{"do": "blueprint", "name": "hut"}` plans one on the
 nearest clear spot in view (no fixed objects, water or rock, no ground so high beside it that one
-walks onto the roof from there, and not next to someone else's
-building). `{"do": "build_next"}` builds the next missing piece; it starts a hut when nothing is
+walks onto the roof from there, and not next to someone else's building). `{"do": "build_next"}` builds the next missing piece; it starts a hut when nothing is
 planned. The game builds a crafted structure on the tile the crafter stands on, so the autopilot walks
 onto the piece's own tile and crafts it there from what she carries (wood logs, stone blocks); a roof
 goes on the faced tile, so she stands on a neighbouring tile and uses thatch roofing on it. Walls go
 up first, then the support, the roof, the furniture and the door last, so the room stays open. Roofing
 is crafted from leaf bundles; it drops at her feet, is picked up, and roofs on the next turn. Recipes
 fall back in order (log wall, straw wall, stone wall) when the game does not offer one, and a piece
-with no recipe left (a bed needs finished planks) is skipped. Every placing attempt counts, since the game
+with no recipe left is skipped. A piece waits for its material (a bed takes finished planks), in one
+stack that is large enough. Every placing attempt counts, since the game
 answers "craft ok" even when it refuses to build; a piece tried three times is skipped. Progress is
 read from what the game shows at each tile, with the structure ledger covering tiles out of view. The
 plan is saved as `project` in the memory file. The `PROJECT` line in the prompt gives the next piece

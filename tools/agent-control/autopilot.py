@@ -2504,19 +2504,20 @@ def walk(client, character, queue_since, direction=None, away_from=None, moves=6
             visited.add(here)
         around = observation.get("surroundings", {})
         stuck = closed_sides(observation) | blocked
+        # Wading is slow, piranhas bite and the sea carries a wader out, so she goes through water only when there is no other way.
+        dry = stuck | {d for d, v in around.items() if isinstance(v, dict) and _is_water_name(v.get("turf"))}
         if away_from is not None:
             row = target_rows(observation).get(away_from)
             if not row:
                 return True, f"walked {walked} tiles; it is out of sight", queue_since
             away = (-row.get("dx", 0) * 10, -row.get("dy", 0) * 10)
-            # Wading is slow and piranhas bite, so she runs through water only when there is no other way.
-            wet = {d for d, v in around.items() if isinstance(v, dict) and _is_water_name(v.get("turf"))}
-            choice = choose_step(*away, stuck | wet) or choose_step(*away, stuck)
+            choice = choose_step(*away, dry) or choose_step(*away, stuck)
         else:
             sx, sy = DIR_STEPS[direction]
             # Around an obstacle, not back over tiles this walk already used: that only paces up and down in front of it.
             ahead = here and (here[0] + sx, here[1] + sy) in visited
-            choice = direction if direction not in stuck and not ahead else choose_step(sx * 10, sy * 10, stuck, visited, here or (0, 0))
+            goal, seen = (sx * 10, sy * 10), (visited, here or (0, 0))
+            choice = direction if direction not in dry and not ahead else choose_step(*goal, dry, *seen) or choose_step(*goal, stuck, *seen)
         if choice is None:
             break
         if not client.request("character_queue", {"character": character, "actions": [{"do": "move", "dir": choice}]}).get("ok"):

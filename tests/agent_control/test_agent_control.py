@@ -1433,6 +1433,31 @@ class AutopilotTests(unittest.TestCase):
         self.assertTrue(ok, detail)
         self.assertGreater(wall.pos[0], 1)
 
+    def test_exploring_keeps_to_the_shore(self):
+        """The sea north of y 0: its current carries off whoever wades in."""
+        class Coast:
+            def __init__(self, land):
+                self.land, self.pos, self.last = land, (0, 0), None
+
+            def request(self, action, args):
+                if action == "character_queue":
+                    sx, sy = autopilot.DIR_STEPS[args["actions"][0]["dir"]]
+                    self.pos = (self.pos[0] + sx, self.pos[1] + sy)
+                    self.last = {"id": (self.last or {"id": 0})["id"] + 1, "do": "move", "ok": True, "detail": "done"}
+                    return {"ok": True}
+                around = {d: {"turf": "sand" if self.land(self.pos[0] + sx, self.pos[1] + sy) else "shallow water"} for d, (sx, sy) in autopilot.DIR_STEPS.items()}
+                results = [self.last] if self.last and args.get("queue_since", 0) < self.last["id"] else []
+                return {"ok": True, "result": {"self": {"x": self.pos[0], "y": self.pos[1]}, "surroundings": around, "nearby": [], "queue": {"results": results}}}
+
+        coast = Coast(lambda x, y: y <= 0)
+        ok, detail, _ = autopilot.walk(coast, "[0x9]", 0, direction="north")
+        self.assertTrue(ok, detail)
+        self.assertLessEqual(coast.pos[1], 0)
+        self.assertGreater(abs(coast.pos[0]), 3)
+        ford = Coast(lambda x, y: False)  # standing in the water already: straight on
+        autopilot.walk(ford, "[0x9]", 0, direction="north")
+        self.assertEqual(ford.pos, (0, 6))
+
     def test_exploring_from_the_same_place_again_is_pacing(self):
         trail = []
         here = {"x": 141, "y": 283, "z": 2}
