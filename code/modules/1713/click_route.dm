@@ -58,7 +58,7 @@
 /proc/click_route_can_step(mob/living/M, turf/A, turf/B)
 	if (!A || !B || A.z != B.z || B.density)
 		return FALSE
-	if (click_route_hazard_turf(B))
+	if (click_route_hazard_turf(B) || liquid_hazard_at(B, storey_of(M)))
 		return FALSE
 	if (!B.CanPass(M, B))
 		return FALSE

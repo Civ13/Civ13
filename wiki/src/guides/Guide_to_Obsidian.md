@@ -6,7 +6,7 @@ Obsidian is black volcanic glass. You find it around volcanoes from the very fir
 
 - <img src="../images/Obsidian_outcrop.png"> **Outcrops.** Some tiles of cooled lava have black glass showing through. Click one on **Grab intent** to pry loose an **obsidian nodule**. Each outcrop gives three nodules, and then it needs about half an hour before it gives more.
 - **Mining near a volcano.** Underground rock walls close to lava or cooled lava sometimes give **rough obsidian**, in addition to any ore. This works on the same level as the lava and on the level below it.
-- **Cooling lava.** When fresh lava hardens it sometimes leaves a nodule behind. This happens more often where the lava meets water.
+- **Cooling lava.** When fresh lava hardens it sometimes leaves a nodule behind. This happens more often where the lava meets water, so pouring water on lava is a way to make obsidian. See [Volcanoes & Lava](Guide_to_Volcanoes_Lava.md).
 
 To get nodules from rough obsidian, use a hammerstone on it and you knock off one nodule at a time. A chisel and hammer still cut rough obsidian into blocks for building.
 

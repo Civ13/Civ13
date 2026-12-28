@@ -37,7 +37,9 @@
 
 /obj/structure/window_frame/Destroy()
 	building_window_support_lost(src)
+	var/turf/stood = isturf(loc) ? loc : null
 	..()
+	free_views_window_changed(stood)
 
 /obj/structure/window/classic/Destroy()
 	building_window_support_lost(src)

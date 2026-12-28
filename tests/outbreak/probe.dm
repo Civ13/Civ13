@@ -2422,6 +2422,14 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	while (!fexists("got_[name]") && REALTIMEOFDAY < until)
 		sleep(2)
 
+/// Lets the dead go after what they hear for time while the caller goes on. They see nobody.
+/datum/outbreak_probe/proc/keep_the_dead_going(time)
+	set waitfor = FALSE
+	var/datum/outbreak/O = outbreak()
+	for (var/until = world.time + time, world.time < until, sleep(world.tick_lag))
+		O.dead.people = list()
+		O.dead.step_all()
+
 /// Asks for a picture or film while the caller goes on.
 /datum/outbreak_probe/proc/picture_meanwhile(name)
 	set waitfor = FALSE
@@ -5022,6 +5030,102 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 			Z.tread(Z == walkers[1] ? EAST : (i % 2 ? NORTHEAST : SOUTHEAST))
 		sleep(6)
 	sleep(50)
+
+/// For a real client to look at: a window in a wall that is cut low, whole and just broken, from inside the room, on the ground and upstairs.
+/datum/outbreak_probe/proc/look_low_windows()
+	var/client/player = viewer()
+	if (!player)
+		return
+	daylight(1)
+	var/list/found = find_high(streamed_ground.source:middle_towns(1)[1], "house")
+	go_to_stairs(found)
+	var/mob/living/human/H = survivor("probelook", get_turf(window_of(found, 0, SOUTH)[2]))
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	settle(1500)
+	for (var/storey in 0 to 1)
+		var/list/at = window_of(found, storey, SOUTH) || window_of(found, storey)
+		var/obj/structure/window/pane = at[1]
+		var/way = get_dir(at[2], pane)
+		for (var/obj/structure/curtain/C in pane.loc) // any storey
+			if (!storey)
+				qdel(C)
+		if (storey)
+			back_up(H, at[2])
+		else
+			H.forceMove(at[2])
+		H.client.tilt_view(TRUE)
+		var/list/bearings = way == EAST ? list(270, 315) : (way == WEST ? list(90, 45) : (way == NORTH ? list(180, 225) : list(0, 45)))
+		for (var/i in 1 to 2)
+			turn_view(H, bearings[i])
+			picture("low_whole[storey][i]")
+		var/turf/stood = pane.loc
+		pane.shatter()
+		var/gone = 0
+		var/shown = 0
+		for (var/list/piece as anything in H.client.free_view.raised[stood]?[2])
+			var/image/I = piece[1]
+			gone += !I.loc || QDELETED(I.loc)
+			shown += I.icon_state == "broken_ns" || I.icon_state == "broken_ew"
+		check(shown && !gone, "the low wall under a window that breaks is drawn anew at once, with the broken window in it ([shown], [gone] pieces on the old one)")
+		picture("low_broken[storey]2", 8)
+		turn_view(H, bearings[1])
+		picture("low_broken[storey]1")
+
+/// For a real client to look at: a crowd of the dead that starts, turns and bunches up at a house, and people without a player who walk about beyond it.
+/datum/outbreak_probe/proc/look_crowd()
+	var/client/player = viewer()
+	if (!player)
+		return
+	daylight(1)
+	var/list/found = find_high(streamed_ground.source:middle_towns(1)[1], "house")
+	go_to_stairs(found)
+	var/list/at = window_of(found, 0, SOUTH)
+	var/turf/front = get_step(get_turf(at[1]), SOUTH)
+	clear_around(locate(front.x, front.y - 6, 1), 5)
+	var/mob/living/human/H = survivor("probelook", locate(front.x, front.y - 5, 1))
+	H.zombie_horde_anchor = FALSE
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	settle(1500)
+	H.client.tilt_view(TRUE)
+	turn_view(H, 300)
+	var/list/crowd = list()
+	var/list/people = list()
+	for (var/n in 1 to 14)
+		var/turf/T = locate(front.x - 7 + (n * 5) % 15, front.y - 3 - n % 5, 1)
+		if (T.density || (locate(/mob/living) in T))
+			continue
+		var/mob/living/simple_animal/hostile/human/zombie/walker/Z = new(T)
+		Z.move_to_delay = n % 3 ? 6 : 3
+		Z.next_act = world.time + 600
+		crowd += Z
+	for (var/n in 1 to 3)
+		var/mob/living/human/P = survivor("probewalk[n]", locate(front.x - 8 + n * 2, front.y - 2 - n % 2, 1))
+		P.zombie_horde_anchor = FALSE
+		people += P
+	sleep(30)
+	keep_the_dead_going(300)
+	for (var/take in 1 to 2)
+		picture_meanwhile("film_crowd[take]")
+		sleep(40)
+		outbreak().ringing += list(list(front, world.time + 100))
+		outbreak().dead.noise(front, 55)
+		for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z as anything in crowd)
+			Z.next_act = world.time + rand(0, 20)
+		for (var/i in 1 to 14)
+			for (var/mob/living/human/P as anything in people)
+				var/turf/was = P.loc
+				var/way = i % 4 < 2 ? (take == 1 ? NORTHEAST : NORTHWEST) : (take == 1 ? SOUTHEAST : SOUTHWEST)
+				// As agent_walk_step() moves a body with no player.
+				P.human_tile_walking_step = TRUE
+				P.human_tile_walk_time = 4
+				P.Move(get_step(P, way), way)
+				P.human_tile_walking_step = FALSE
+				if (P.loc != was && get_dist(was, P) == 1)
+					P.human_tile_step_slide((P.x - was.x) * 32, (P.y - was.y) * 32, 4)
+			sleep(4)
+		sleep(30)
 
 /// For a real client to look at: boxes of earth with crops, and kilns and furnaces cold and lit, turned every way.
 /datum/outbreak_probe/proc/look_kilns()

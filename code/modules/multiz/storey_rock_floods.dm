@@ -9,7 +9,9 @@
 // (/obj/structure/cave_floodwater) that stands at one level across the
 // passage, from chest-deep to the ceiling.
 //
-// The water is bounded: it does not run out into the galleries or refill.
+// The water is bounded: it does not refill. A gallery dug right beside it lets
+// it run in until it stands level on both sides (1713/liquids/liquid_feeds.dm);
+// passages that were open before that, and buried places, keep theirs.
 // Standing in it works like any water on a storey (storey_water.dm): wading
 // from knee-deep, no air at the ceiling. No one swings a pick under water, so
 // the faces round a flooded passage stay shut until it is drained.

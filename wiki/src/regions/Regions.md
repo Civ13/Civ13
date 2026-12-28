@@ -45,6 +45,7 @@ Every other trip crosses the sea. A ship you built can sail to any land with a c
 - **One sky.** Weather systems drift from one land to the next (see [Weather & Climate](../guides/Guide_to_Weather.md)).
 - **Climate zones.** Each land is made of climate zones, and the zone sets the temperature, the crops that grow, the wild plants and the animals (see [How cold it gets](../guides/Guide_to_Survival.md#how-cold-it-gets)).
 - **Hills and rivers.** Every land has hills that slow you climbing, and rivers that flood after long rain and in the spring thaw (see [Hills](../maps/The_Americas.md#hills) and [Rivers & Floods](../guides/Guide_to_Floods.md)).
+- **Volcanoes** on many of the lands. They erupt rarely, after ten minutes of rumbling (see [Volcanoes & Lava](../guides/Guide_to_Volcanoes_Lava.md)).
 - **Rock underground,** dug storey by storey under the cellars and richer the deeper you go (see [Digging down](../guides/Guide_to_Resource_Extraction.md#digging-down)).
 - **Room to build upward,** and open sky over the land for planes (see [Construction](../guides/Guide_to_Construction.md) and [Aircraft](../guides/Guide_to_Aircraft.md)).
 - **Provinces.** Every land is divided into provinces that factions can hold, and two or three of them are rich in one of the land's own ores (see [Provinces](../gamemodes/Civilizations_and_Nomads.md#provinces) and [Rich provinces](../guides/Guide_to_Resource_Extraction.md#rich-provinces)).

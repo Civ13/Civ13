@@ -175,6 +175,7 @@ class ReturnFixture:
                         # Mirrors tile_has_floor: a floor turf, or a floor cover (upper storeys).
                         tile_has_floor=lambda T: T is not None and (getattr(T, 'kind', '').startswith('/turf/floor') or any(
                             getattr(A, 'kind', '').startswith('/obj/covers') and not getattr(A, 'wall', False) for A in T)),
+                        liquid_lava_at=lambda T, storey=0: getattr(T, 'loose_lava', False),
                         IsGuestKey=lambda key: key.startswith('Guest'), DEAD=2,
                         typed_iter=lambda values, kind: [v for v in values if
                             (getattr(v, 'kind', '').startswith(('/obj', '/mob')) if kind == '/atom/movable'
