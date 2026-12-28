@@ -754,14 +754,14 @@ var/naval_runtime_error = FALSE
 		var/obj/structure/vehicleparts/movement/sail/bowsprit/turned_sprit = new(bow_turf)
 		turned_sprit.set_dir(bow_dir)
 		var/sprit_turns = 0
-		var/sprit_square = (turned_sprit.pixel_x == -32 && turned_sprit.pixel_y == -32)
+		var/sprit_square = (turned_sprit.pixel_w == -32 && turned_sprit.pixel_z == -32)
 		for (var/heading in list(turn(bow_dir, 90), turn(bow_dir, 180), turn(bow_dir, -90), bow_dir))
 			if (!petrel_craft.body.turn_to(heading))
 				continue
 			sprit_turns++
-			if (turned_sprit.dir != heading || turned_sprit.pixel_x != -32 || turned_sprit.pixel_y != -32)
+			if (turned_sprit.dir != heading || turned_sprit.pixel_w != -32 || turned_sprit.pixel_z != -32)
 				sprit_square = FALSE
-		naval_check(sprit_turns == 4 && sprit_square, "turned to every heading, her bowsprit points ahead and keeps its picture centred on its tile ([sprit_turns] turns, [turned_sprit.pixel_x],[turned_sprit.pixel_y])")
+		naval_check(sprit_turns == 4 && sprit_square, "turned to every heading, her bowsprit points ahead and keeps its picture centred on its tile ([sprit_turns] turns, [turned_sprit.pixel_w],[turned_sprit.pixel_z])")
 		qdel(turned_sprit)
 	qdel(petrel)
 	draught_design_checks()

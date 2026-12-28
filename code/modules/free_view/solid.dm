@@ -302,7 +302,7 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 	return tilt_on_seat(A)
 
 /datum/free_view/civ13/fv_seat_pixel_y(mob/M)
-	return tilt_seat_pixel_y(M)
+	return tilt_seat_pixel_y(M) + (tilt_aloft(M) ? M.pixel_y : 0) // up a mast, tilt_aloft() has all of its lift
 
 #undef SOLID_TABLE_UP
 #undef SOLID_LEGS

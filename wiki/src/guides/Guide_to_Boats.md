@@ -267,7 +267,7 @@ After **Mechanized Warfare** you can craft a **bow ramp frame** from 8 steel. It
 
 3. Place the **ship rudder control** (the wheel) on one of the frames.
 4. Give the ship a way to move:
-   - **Sail:** place one or more **ship masts** on frames and click each mast with a **small sail**. The mast sprite is larger than one tile, so it looks offset; this is how it sits when the ship faces north:
+   - **Sail:** place one or more **ship masts** on frames and click each mast with a **small sail**. The mast stands in the middle of its tile, and its yard reaches over the tiles beside it. This is how it looks when the ship faces north:
 
      <img src="../images/ship31.png">
 
