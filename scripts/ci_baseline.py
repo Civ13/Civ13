@@ -3785,7 +3785,8 @@ SUITES = {
                               'tests/save_policy/test_private_scratch_savefiles.py',
                               'tests/save_policy/test_stack_recipes_unsaved.py',
                               'tests/save_policy/test_action_locks_unsaved.py',
-                              'tests/save_policy/test_occupied_checkpoint.py'), 'paths': (
+                              'tests/save_policy/test_occupied_checkpoint.py',
+                              'tests/save_policy/test_native_things.py'), 'paths': (
         'tests/save_policy/', 'code/world.dm', 'code/datums/vote.dm',
         'code/modules/research_tree/scholar_practice.dm', 'code/game/objects/structures/tree_climbing.dm',
         'code/game/mob/living/carbon/human/resuscitation.dm',
