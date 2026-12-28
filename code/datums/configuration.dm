@@ -165,6 +165,7 @@
 	var/persistence_low_memory_always = FALSE
 	var/persistence_segment_size = 4096 // saved entries plus lists per low-memory level segment.
 	var/persistence_stream_saves = TRUE // write levels through the savestream helper when its files are present.
+	var/persistence_native_fields = TRUE // let that library read things' fields straight from the engine.
 	var/persistence_scratch_dir = null // optional absolute path for Windows stream scratch savefiles; unset uses data/scratch-saves/.
 	var/persistence_candidate_readback = FALSE // walk every stream level back from disk during a save's candidate check instead of checking the pinned objects.
 	// Asset streaming (core/core_assets.dme, code/modules/client/asset_streaming.dm).
@@ -564,6 +565,9 @@
 
 				if ("persistence_no_stream_saves")
 					config.persistence_stream_saves = FALSE
+
+				if ("persistence_no_native_fields")
+					config.persistence_native_fields = FALSE
 
 				if ("persistence_scratch_dir")
 					var/scratch_path = trim(value)
