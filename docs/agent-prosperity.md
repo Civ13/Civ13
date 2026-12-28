@@ -144,7 +144,9 @@ At the bench Ada runs experiments until they teach no more, then takes the draft
 along and makes the subject's own things, lays them beside the bench and has them
 inspected. Only things made from one gathered material are used: wood, planks,
 leaves, stone, clay. A subject without any is not tried, and one still
-unfinished after seven such things is set aside until the next chapter.
+unfinished after seven such things is set aside until the next chapter. When the
+last points come cheaper from the easiest of them made once more, she makes that
+and not a new kind. While a beast stands by the bench she does something else.
 
 A capstone wants a finished piece laid on the bench first. For Bronze Working that is an
 unfired axehead mold, which Stone Arms teaches; its clay is dirt dug with a spade
@@ -153,6 +155,16 @@ dark, so Ada lights a fire beside the bench, or does something else until it is 
 
 An agent's own character counts as the living scholar an era needs for as long as
 it is played: every order it takes notes the time, as a login does for a player.
+
+## Looking for things
+
+What she has not seen, such as large animals for hides or wild plants for seed, she
+looks for from places 12 tiles apart round her shop. After every four places seen in
+vain such a thing counts as eight logs more work for half an hour, so she turns to
+another way or another job once it is no longer worth the walk: a first bandage is
+worth about fifteen places, a spare one none. A place she cannot get to is left out
+after three tries, and so is all ground within 10 tiles of a strong animal she saw in
+the last ten minutes.
 
 ## Strong animals
 

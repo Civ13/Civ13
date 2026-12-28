@@ -442,7 +442,8 @@ its state; it wakes after 30 seconds), `click` (`target` ref the character can s
 `amount`, never more than the recipe makes at once, which is one for most),
 `equip` (the held item, as the quick-equip key does; `no_slot`
 when nothing can take it), `take` (`item`: the name or type path of a stowed or
-worn item, or the `ref` of a worn one, into the empty active hand), `examine`
+worn item, or the `ref` of a worn one, into the empty active hand; a type path
+gives the biggest of several piles), `examine`
 (`target`), `drop`, `swap_hand`, `intent` (`help`, `disarm`, `grab`, `harm`)
 and `resist`. Crafting goes through the stack's own recipe handler, so costs,
 tools and research gates apply. Click, use and craft can start timed work; a
@@ -863,8 +864,9 @@ order it with `"routine": {"script": "progress"}`.
 subjects open to it (`open`, earliest era first), as the Technology Tree shows
 them, those among them that would move the land on (`advances`) and the land's
 `era`. An open bench screen has `study`: the book, subject, points, target, what
-is left to try, what can be inspected, whether a prototype is needed
-(`needs_prototype`) and whether there is light enough to work (`lit`).
+is left to try, what one more prototype is worth (`prototype_points`), what can be
+inspected, whether a prototype is needed (`needs_prototype`) and whether there is
+light enough to work (`lit`).
 
 ## Nomad visits
 
