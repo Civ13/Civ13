@@ -235,6 +235,10 @@
 	edge_text = "The floor ends here. Take the stairs down."
 	reach_out_text = "You can't reach down there from upstairs."
 
+/// A house of the town stands on joists that span its rooms, as its roof does (zombie_city/levels.dm): the middle of a room is further from a wall than loose boards reach, and came down when a window or door nearby broke.
+/obj/structure/loft/built/upstairs/storey_supported()
+	return TRUE
+
 /obj/structure/loft/built/upstairs/tiled
 	name = "tiled floor"
 	desc = "Tiles laid on the joists of the room below."
