@@ -2465,6 +2465,7 @@
 #include "code\modules\outbreak\survivor_sheet.dm"
 #include "code\modules\outbreak\survivors.dm"
 #include "code\modules\outbreak\the_dead.dm"
+#include "code\modules\outbreak\torn_clothes.dm"
 #include "code\modules\outbreak\town_maps.dm"
 #include "code\modules\outbreak\upper_floors.dm"
 #include "code\modules\outbreak\utilities.dm"

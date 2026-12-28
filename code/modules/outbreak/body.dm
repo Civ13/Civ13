@@ -80,8 +80,15 @@
 		I.forceMove(loc)
 		if (storey_of(src))
 			storey_put_new(I, storey_of(src))
+		take_off(I.type)
 		found++
-	if (!found)
+	var/cloth = length(cloth_left()) // torn_clothes.dm
+	if (found)
+		if (cloth)
+			to_chat(user, SPAN_NOTICE("The clothes left on it are only good for cloth. Click it again to tear them up."))
+	else if (cloth && user.survivor)
+		tear_clothes(user)
+	else
 		to_chat(user, SPAN_NOTICE("There is nothing left on it."))
 
 /// Decides what it had on it, the first time somebody looks.

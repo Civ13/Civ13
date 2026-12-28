@@ -150,6 +150,9 @@ other map). It is written down with the person.
   silent after 9 days, and tapes go on working.
 - **Clothes** (`mending.dm`). Each layer over a part of the body stops some nails and half as many teeth, up to 85% and
   60%. Hits tear holes. A sewing kit closes them and adds patches; paper tied round a limb adds 25%.
+- **Cloth** (`torn_clothes.dm`). The secondary action key tears held clothes into cloth here, not rags: half of what
+  `outbreak_seams()` says is in them. What one of the dead still wears is torn up on the body, by clicking it again once its
+  pockets are empty. Bandages and curtains are the game's own cloth recipes.
 - **Salvage** (`workshop.dm`). Wrecks, junk and appliances come apart with ordinary tools into iron, steel, springs,
   leather, wire and electronics. `outbreak_salvage()` says what gives what. It is how weapons and armour are made here: the
   gun, armour and toolsmith benches are the game's own, and some shops have one. A workshop has the benches, tools and
