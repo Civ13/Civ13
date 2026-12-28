@@ -20,7 +20,9 @@ var/global/persistence_native_put_scalars = null
 var/global/list/persistence_native_tables = null
 // TRUE once this world asked the library.
 var/global/persistence_native_asked = FALSE
-// FALSE keeps saves in DM, for comparisons and tests.
+var/global/persistence_native_entry = null
+var/global/persistence_native_restore = null
+// FALSE keeps saves and loads in DM, for comparisons and tests.
 var/global/persistence_native_allowed = TRUE
 
 // How the library treats a field of a table (savestream_shim.c).
@@ -29,6 +31,7 @@ var/global/persistence_native_allowed = TRUE
 #define NATIVE_FIELD_DEFAULT 4
 #define NATIVE_FIELD_NO_NULL 8
 #define NATIVE_FIELD_UNKNOWN 16
+#define NATIVE_FIELD_LOAD_ASK 32
 
 // Calls a load_ext() handle. The documentation parser knows only the form with
 // a library and a name.
@@ -48,7 +51,8 @@ var/global/persistence_native_allowed = TRUE
 	var/datum/settings = ("config" in global.vars) ? global.vars["config"] : null
 	if(settings && ("persistence_native_fields" in settings.vars) && !settings.vars["persistence_native_fields"]) return FALSE
 	try
-		if(!findtext(library.lib_call("savestream_version", list()), "native=1")) return FALSE
+		var/version = library.lib_call("savestream_version", list())
+		if(!findtext(version, "native=1")) return FALSE
 		if(!call_ext(library.lib, "byond:savestream_native")()) return FALSE
 		call_ext(library.lib, "byond:savestream_tables_reset")()
 		persistence_native_tables = list()
@@ -56,10 +60,13 @@ var/global/persistence_native_allowed = TRUE
 		persistence_native_put_value = load_ext(library.lib, "byond:savestream_put_value")
 		persistence_native_put_scalars = load_ext(library.lib, "byond:savestream_put_scalars")
 		persistence_native_changed = load_ext(library.lib, "byond:savestream_changed")
+		if(findtext(version, "shelf=1"))
+			persistence_native_entry = load_ext(library.lib, "byond:savestream_entry")
+			persistence_native_restore = load_ext(library.lib, "byond:savestream_restore")
 		persistence_native_reader = /proc/persistence_native_changes
 	catch(var/exception/error)
 		stop_native_fields()
-		world.log << "Stream saves read fields in DM: [error]"
+		world.log << "Stream saves and loads handle fields in DM: [error]"
 	return !isnull(persistence_native_changed)
 
 /proc/stop_native_fields()
@@ -68,6 +75,8 @@ var/global/persistence_native_allowed = TRUE
 	persistence_native_put_fields = null
 	persistence_native_put_value = null
 	persistence_native_put_scalars = null
+	persistence_native_entry = null
+	persistence_native_restore = null
 
 // The number of D's type's table, made on first use; 0 when it has none.
 /proc/persistence_native_table(datum/D)
@@ -97,6 +106,8 @@ var/global/persistence_native_allowed = TRUE
 	else if(persistence_runtime_field(D, key)) . |= NATIVE_FIELD_RUNTIME
 	if(allowlist && (key in allowlist)) . |= NATIVE_FIELD_DEFAULT
 	if(persistence_empty_engine_list_field(key)) . |= NATIVE_FIELD_NO_NULL
+	// Its saved value may be from before it was a lazy field (lazy_fields.dm).
+	if(key in lazy_fields_of(D)) . |= NATIVE_FIELD_LOAD_ASK
 
 // D's changed fields from the library, or null when it cannot say.
 /proc/persistence_native_changes(datum/D)
@@ -137,9 +148,109 @@ var/global/persistence_native_allowed = TRUE
 	if(isnull(left)) return list()
 	return islist(left) ? left : null
 
+// ---- Loading ----
+//
+// Load_Entry builds each thing; the library then puts its saved plain values,
+// lists of them and links to things already loaded into it, in the order they
+// were saved, and stops at every field the game has to handle. Without it the
+// level's fields pass through scratch savefiles (loading.dm), with the same
+// result.
+
+/map_storage
+	// Number of the open level stream while its entries load through the
+	// library, and the level's index file.
+	var/tmp/loading_native = null
+	var/tmp/savefile/loading_native_file = null
+	// Things the library restored on the last level loaded.
+	var/tmp/entries_restored_natively = 0
+
+// The library asks for a saved type by name.
+/proc/savestream_type(name)
+	return text2path(name)
+
+/map_storage/start_native_load(savefile/F)
+	stop_native_load()
+	entries_restored_natively = 0
+	var/datum/level_segment_reader/stream/R = level_segments(F)
+	if(!istype(R) || !R.stream || !start_native_fields(R.stream) || !persistence_native_restore || !persistence_native_allowed) return
+	if(persistence_counts_skips()) return
+	loading_native = text2num(R.stream.id)
+	loading_native_file = F
+	R.one_by_one = TRUE
+
+/map_storage/stop_native_load()
+	loading_native = null
+	loading_native_file = null
+	var/datum/level_segment_reader/stream/R = segment_reader
+	if(istype(R)) R.one_by_one = FALSE
+
+// Entry ref's type and the names of its saved fields, or null when its fields
+// have to be read from a savefile. Living things read more than their fields
+// there as they are restored.
+/map_storage/native_entry(savefile/F, ref)
+	if(!loading_native || (F != loading_native_file && !segment_reader.owns_file(F))) return null
+	. = NATIVE_CALL(persistence_native_entry)(loading_native, isnum(ref) ? ref : text2num(ref))
+	if(. && ispath(.[1], /mob/living)) return null
+
+/map_storage/load_native_entry_fields(ind, datum/object, list/saved_fields, nocontents, lag_fix)
+	var/savefile/level_file = loading_native_file
+	var/datum/level_segment_reader/stream/R = segment_reader
+	var/ref = isnum(ind) ? ind : text2num(ind)
+	var/nextContents = nocontents ? 2 : null
+	var/table = persistence_native_table(object)
+	if(!table) throw EXCEPTION("No field table for saved entry [ind] ([object.type])")
+	entries_restored_natively++
+	saved_fields.Cut(1, 2) // the type
+	var/list/legacy_lazy_fields = null
+	// Only a field set to a datum can hold a lazy reference of its own.
+	var/list/linked_fields = list()
+	var/place = 0
+	while(TRUE)
+		var/list/left = NATIVE_CALL(persistence_native_restore)(loading_native, object, table, ref, place, loaded_lists, existing_references)
+		if(isnull(left)) break
+		if(!islist(left)) throw EXCEPTION("Saved entry [ind] ([object.type]) could not be restored")
+		place = left[1]
+		var/v = left[2]
+		var/kind = left[3]
+		var/value = left[4]
+		if(left[5])
+			call_ext(native_library, "byond:savestream_flags")(table, list(v), list(persistence_native_flag(object, v, object.persistence_field_allowlist())))
+		if(lazy_field_saved_raw(object, v, saved_fields))
+			legacy_lazy_fields = (legacy_lazy_fields || list()) + v
+			object.set_lazy_field(v, null) // drops a link its New() made
+		else if(persistence_runtime_field(object, v))
+			continue
+		switch(v)
+			if("type", "loc", "locs", "pixloc", "contents", "vars", "parent_type", "x", "y", "z", "vis_locs", "client", "key", "ckey")
+				continue
+		if(v != "content" && !persistence_type_vars(object)[v])
+			persistence_note_removed_field(object, v)
+			continue
+		if(kind == "ask")
+			value = R.stream.get("[entry_path(level_file, ref)]/[v]")
+			if(v == "content") kind = "content"
+		if(v == "content")
+			if(kind != "content") throw EXCEPTION("Invalid saved contents of entry [ind] ([object.type])")
+			if(nocontents != 2)
+				var/list/refs = clear_for_saved_contents(object, value, 3)
+				for(var/x in refs)
+					Load_Entry(level_file, x, null, object, nocontents = nextContents, lag_fix = lag_fix)
+		else if(kind == "value")
+			object.vars[v] = value
+		else if(kind == "ask" && is_level_link_value(value))
+			// The target may be on a later level; assign after all levels load.
+			loading_level_link_fields += list(list(object, v, level_link_row(value)))
+		else
+			if(kind == "entry") linked_fields += v
+			object.vars[v] = decode_saved_value(level_file, kind == "ask" ? value : list("kind" = kind, "ref" = value))
+		TICK_CHECK
+	finish_entry_fields(object, saved_fields, linked_fields, legacy_lazy_fields)
+	return object
+
 #undef NATIVE_FIELD_RUNTIME
 #undef NATIVE_FIELD_ASK
 #undef NATIVE_FIELD_DEFAULT
 #undef NATIVE_FIELD_NO_NULL
 #undef NATIVE_FIELD_UNKNOWN
+#undef NATIVE_FIELD_LOAD_ASK
 #undef NATIVE_CALL
