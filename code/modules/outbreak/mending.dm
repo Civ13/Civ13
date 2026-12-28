@@ -133,7 +133,10 @@
 		for (var/obj/item/clothing/C as anything in outbreak_layers(part))
 			if (C.mending && C.mending[zone] < 0)
 				holes += C.name
-		. += list(list(capitalize(parse_zone(zone)), "[outbreak_clothes_guard(part)]%", "[outbreak_clothes_guard(part, TRUE)]%", holes.len ? panel_cell(jointext(holes, ", "), "warn") : ""))
+		var/list/row = list("part" = capitalize(parse_zone(zone)), "nails" = outbreak_clothes_guard(part), "teeth" = outbreak_clothes_guard(part, TRUE))
+		if (holes.len)
+			row["holes"] = jointext(holes, ", ")
+		. += list(row)
 
 // ---------------------------------------------------------------- mending them
 

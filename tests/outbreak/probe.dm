@@ -1141,10 +1141,27 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 
 	// The sheet of the lobby.
 	var/datum/outbreak_choice/choice = O.choice_of("probechoice")
-	for (var/page in list("work", "good", "bad"))
-		choice.page = page
-		var/list/sections = choice.sections()
-		check(length(sections) == 3 && length(sections[3]["items"]) >= 15, "the page [page] lists what there is ([length(sections[3]["items"])])")
+	var/list/shown = choice.sheet_data()
+	check(length(shown["works"]) == works.len, "the sheet lists every occupation ([length(shown["works"])])")
+	var/good = 0
+	var/bad = 0
+	for (var/list/trait in shown["traits"])
+		if (trait["points"] < 0)
+			good++
+		else
+			bad++
+	check(good >= 15 && bad >= 15, "the sheet lists the good and the bad traits ([good], [bad])")
+	check(length(shown["rules"]["rows"]) && shown["points"] == 8 && !shown["problem"], "the sheet has the rules and the points")
+	choice.occupation = "Security guard"
+	choice.traits = list("Clumsy")
+	for (var/list/trait in choice.sheet_data()["traits"])
+		switch (trait["name"])
+			if ("Clumsy")
+				check(trait["taken"] && !trait["refused"], "a trait taken is marked")
+			if ("Light on their feet")
+				check(trait["refused"] && !trait["taken"], "a trait that clashes says why")
+			if ("Light sleeper")
+				check(trait["fixed"] && !trait["refused"], "a trait of the occupation is marked")
 	choice.occupation = "Police officer"
 	choice.traits = list("Smoker", "Easily bored")
 	var/datum/outbreak_choice/taken = O.taken_choice("probechoice")
@@ -1193,7 +1210,8 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		for (var/path in work["things"])
 			check(one.outbreak_carries(path) || (locate(path) in T), "[name] has [path]")
 		check(one.w_uniform && one.back, "[name] is dressed")
-		check(length(one.survivor.sheet(one)) >= 7, "[name] has a sheet")
+		var/list/sheet = one.survivor.sheet(one)
+		check(sheet["occupation"] == name && length(sheet["skills"]) == 5 && length(sheet["clothes"]) >= 11, "[name] has a sheet")
 		O.present -= "probework"
 		qdel(one)
 	for (var/obj/item/I in T)
