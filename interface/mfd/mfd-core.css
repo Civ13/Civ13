@@ -12,6 +12,7 @@ body{background:#15191c;color:#9fe8f0;font-family:Consolas,'Lucida Console','Cou
 .pg{position:absolute;left:0;top:0;right:0;bottom:0;padding:8px 8px 6px 8px;box-sizing:border-box;display:none;overflow:hidden}
 #status{flex:0 0 32px;height:32px;box-sizing:border-box;border-top:1px solid #1c4a55;margin:0 8px;padding:2px 2px 0 2px;font-size:11px;line-height:14px;color:#4f8f9a;overflow:hidden}
 #status.say{color:#ff8a70}
+#status.done{color:#7be495}
 #keys{flex:0 0 46px;height:46px;display:flex;align-items:center}
 .sk{flex:0 0 auto;min-width:92px;height:30px;line-height:28px;box-sizing:border-box;margin-right:8px;padding:0 9px 0 10px;text-align:center;background:#2a3136;border:1px solid #454f55;border-bottom-color:#0c0f11;border-right-color:#0c0f11;border-radius:3px;color:#aab4b9;font-family:inherit;font-size:12px;letter-spacing:1px;cursor:pointer;white-space:nowrap;position:relative}
 .sk small{color:#6d787e;font-size:10px;margin-right:6px}

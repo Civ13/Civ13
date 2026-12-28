@@ -47,7 +47,9 @@ display of M shows. It returns null when the window opened, or a refusal.
   the page, `other` opens the other display; neither is held back. Any other
   order goes to the vehicle, at most one every 0.2 s per display, and only
   for the page it was pressed on.
-- The server answers with `mfdData(json)` and `mfdSay(text)`. Players' words
+- The server answers with `mfdData(json)` and `mfdSay(text)`, which shows a
+  refusal in red. An order that worked and has something to say returns
+  `mfd_done(view, text)`, which shows it in green (`mfdDone(text)`). Players' words
   (names, station boards) reach the first reading with `<` escaped, so they
   cannot close the page's script block.
 - A page with no renderer of its own in the window is drawn as a table of

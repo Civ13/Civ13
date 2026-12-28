@@ -77,6 +77,13 @@
 	if (C && (!source || C.source == source))
 		C.close()
 
+/// Shows on view that an order worked, in the green of good news, and returns null. Without a view it returns text, as a refusal would be.
+/proc/mfd_done(datum/mfd/view, text)
+	if (!view || !view.viewer)
+		return text
+	mfd_frame().push(view.viewer, view.window(), "mfdDone", "[text]")
+	return null
+
 /// Returns the open display of mob M in slot, or null.
 /proc/vehicle_mfd_of(mob/M, slot)
 	return mfd_frame().display_of(M, slot)

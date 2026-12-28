@@ -112,5 +112,19 @@ class RuntimeVarCache(unittest.TestCase):
         observed = observed[:observed.index('#endif')]
         self.assertIn('observed = runtime_cache[key]', observed)
 
+    def test_map_rebuilt_fields_are_listed(self):
+        # The export asks persistence_map_rebuilt_var() about the listed fields only.
+        functions = (ROOT / 'code/modules/persistence/functions.dm').read_text(encoding='utf-8')
+        body = functions[functions.index('/proc/persistence_map_rebuilt_fields()'):]
+        listed = set(re.findall(r'"(\w+)"', body[:body.index('return persistence_map_rebuilt_keys')]))
+        named = set()
+        for path in (ROOT / 'code').rglob('*.dm'):
+            text = path.read_text(encoding='utf-8', errors='replace')
+            for match in re.finditer(r'^/[\w/]+/persistence_map_rebuilt_var\(key\)\n((?:\t.*\n|\n(?=\t))+)', text, re.M):
+                named |= set(re.findall(r'"(\w+)"', match.group(1)))
+        self.assertGreater(len(named), 10)
+        self.assertEqual(named - listed, set(), 'add these to persistence_map_rebuilt_fields()')
+
+
 if __name__ == '__main__':
     unittest.main()

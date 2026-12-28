@@ -72,13 +72,16 @@ class SavePayloadOmissions(unittest.TestCase):
         self.assertIn('if(!fast_scalar)\n\t\t\t\t\trequire_export_frame(frame)', loop)
         self.assertIn('else if(++plain_written >= 32)', loop)
 
-    def test_get_saved_vars_caches_per_type_field_table(self):
+    def test_get_saved_vars_uses_the_per_type_field_table(self):
         body = self.functions[self.functions.index('/datum/proc/get_saved_vars()'):]
         body = body[:body.index('\n// Set around a comparison')]
-        self.assertIn('#ifndef CIV13_VARIABLE_OBSERVABILITY', body)
-        self.assertIn('var/static/list/field_tables = null', body)
-        self.assertIn('var/list/table = field_tables[type]', body)
-        self.assertIn('to_save |= "name"\n\t\tfor (var/key in table)', body)
+        # Only a save that counts what it skips walks every var of every thing.
+        self.assertIn('else if (!persistence_counts_skips())\n\t\tto_save = persistence_changed_fields(src)', body)
+        table = self.functions[self.functions.index('/proc/persistence_changed_fields(datum/D)'):]
+        table = table[:table.index('\n// Fields a running map')]
+        self.assertIn('var/list/table = tables[D.type]', table)
+        self.assertIn('. = list("name")\n\tfor (var/key in table)', table)
+        self.assertIn('if (persistence_native_reader)', table)
 
 
 if __name__ == '__main__':

@@ -29,7 +29,9 @@
 	amount = crafted_wear(amount) // crafting_quality.dm: good work wears more slowly
 	amount = outbreak_wear(amount) // outbreak/survivor.dm: weapon care
 	if (!wear_split(amount)) // tool_part_wear.dm: hafted tools wear head, handle and lashing apart
-		health -= amount
+		start_tool_wear() // tool_wear.dm: a plain tool gets its health the first time it wears
+		if (!isnull(health)) // null less anything is below 0, which would break it on the spot
+			health -= amount
 	return check_health(consumed)
 
 /// Hook: spreads amount of wear over the item's own parts. TRUE when it did.

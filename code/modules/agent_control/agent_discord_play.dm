@@ -318,7 +318,7 @@
 	. += H.HUDfrippery
 	. += H.HUDinventory
 	for (var/name in H.HUDneed)
-		if (name != "hover name" && name != "context display")
+		if (name != "hover name" && name != "context display" && name != "hud lock")
 			. += H.HUDneed[name]
 	for (var/obj/item/I in H.contents)
 		if (I.screen_loc)

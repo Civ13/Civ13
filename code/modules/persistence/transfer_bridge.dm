@@ -55,6 +55,14 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	// until it finishes and is checked, so they are checked again later and no
 	// new request is sent while too many are still out.
 	var/list/abandoned = list()
+	// TRUE once the agent says it can settle a request whose answer was lost (/effect/settle).
+	var/settles = FALSE
+	// Ids of fast requests that got no answer. Each may have been recorded: nothing else
+	// leaves or arrives until the agent has said (settle_lost_effects).
+	var/list/unsettled = list()
+	// world.time before which nothing leaves, after a lost departure was applied late.
+	var/lost_departure_until = 0
+	var/request_serial = 0
 
 /datum/transfer_bridge/New()
 	..()
@@ -252,11 +260,25 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	// The save's capture holds at most TRANSFER_CAPTURE_MAX effect ids; keep
 	// room for a replay and wait for the next save to clear the list.
 	if(!ready() || persistence_save_active() || length(applied) >= TRANSFER_CAPTURE_MAX / 2) return null
+	if(unsettled.len || (path == "/escrow" && world.time < lost_departure_until)) return null
 	var/list/asked_under = loaded_capture
+	var/ask = null
+	if(body["fast"] && settles)
+		ask = md5("[world.realtime]|[world.time]|[++request_serial]|[rand(1, 2147483647)]|[rand(1, 2147483647)]")
+		body["request"] = ask
 	var/list/answer = request(path, body)
+	// No answer to a fast request leaves its outcome unknown: the agent may have
+	// recorded it and sent the traveller on. Refusing it blindly would leave them in
+	// both regions, or in neither, so ask what became of it.
+	if(!answer && ask) answer = settle_request(ask)
 	if(!answer || !answer["ok"]) return null
 	var/list/result = answer["result"]
 	if(!islist(result) || !istext(result["effect_id"])) return null
+	// The world was loaded again meanwhile. Its reconciliation replays what was
+	// recorded before it; the next poll finds out about anything recorded after.
+	if(ask && (asked_under != loaded_capture || !ready() || (result["effect_id"] in applied)))
+		unsettled |= ask
+		return null
 	// A save may have started while the request was in flight. An ordinary effect
 	// is still tentative in the agent and will be voided, so refuse it here. A fast
 	// one is already on its way: refusing it would leave the traveller or cargo in
@@ -269,6 +291,45 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 		if(asked_under != loaded_capture || !ready() || (result["effect_id"] in applied)) return null
 	applied += result["effect_id"]
 	return result
+
+// Asks what became of a fast request that got no answer, twice at most. Returns its
+// effect as the request would have, or null when it was never recorded or the agent
+// is still silent. A silent agent is asked again by the poll loop.
+/datum/transfer_bridge/proc/settle_request(ask)
+	for(var/attempt in 1 to 2)
+		var/list/answer = request("/effect/settle", list("request" = ask))
+		if(answer && answer["ok"] && islist(answer["result"]))
+			// Null: nothing was recorded, and the agent refuses the request if it still arrives.
+			return islist(answer["result"]["effect"]) ? list("ok" = TRUE, "result" = answer["result"]["effect"]) : null
+		if(settling_unknown(answer)) return null
+		sleep(10)
+	unsettled |= ask
+	log_game("Transfer bridge: a trip's record is unknown because the transfer agent does not answer. Trips wait until it does.")
+	return null
+
+// TRUE when an older agent has taken this one's place and cannot settle anything.
+/datum/transfer_bridge/proc/settling_unknown(list/answer)
+	if(!answer || answer["error"] != "unknown path") return FALSE
+	settles = FALSE
+	unsettled.Cut()
+	return TRUE
+
+// Applies trips that were recorded although the world never heard so.
+/datum/transfer_bridge/proc/settle_lost_effects()
+	for(var/ask in unsettled.Copy())
+		var/polled_ledger = ledger_base
+		var/list/polled_applied = applied
+		var/list/answer = request("/effect/settle", list("request" = ask))
+		if(settling_unknown(answer) || !answer || !answer["ok"] || !islist(answer["result"])) return
+		// A save or a load in the meantime can make this answer old: ask again at the next poll.
+		if(!ready() || polled_ledger != ledger_base || polled_applied != applied || persistence_active_operation || persistence_save_active()) return
+		unsettled -= ask
+		var/list/entry = answer["result"]["effect"]
+		if(!islist(entry)) continue
+		log_game("Transfer bridge: [entry["effect_id"]] was recorded although its answer was lost; it is applied now.")
+		// A party packed before this departure must not be recorded a second time.
+		if(entry["kind"] == "remove") lost_departure_until = world.time + 150
+		replay(list(entry))
 
 /datum/transfer_bridge/proc/status(list/freight_applied = null)
 	var/list/body = islist(freight_applied) ? list("freight_applied" = freight_applied) : null
@@ -463,6 +524,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 				while(persistence_active_operation || persistence_save_active())
 					sleep(10)
 				ledger_base = result["ledger_seq"]
+				settles = result["settles"] ? TRUE : FALSE
 				replay(result["replay"])
 				if(!polling)
 					polling = TRUE
@@ -528,6 +590,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	while(enabled())
 		sleep(poll_interval)
 		if(ready() && !persistence_save_active())
+			if(unsettled.len) settle_lost_effects()
 			poll_once()
 			pigeon_flight_poll(src) // pigeon_flights.dm
 

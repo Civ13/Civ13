@@ -510,6 +510,7 @@
 	desc = "Used to steer the ship."
 	icon = 'icons/obj/vehicles/vehicleparts_boats.dmi'
 	icon_state = "ship_wheel"
+	dir = EAST // the ship's bow
 	layer = 2.99
 	density = TRUE
 	anchored = TRUE

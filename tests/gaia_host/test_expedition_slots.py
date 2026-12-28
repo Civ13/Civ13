@@ -128,7 +128,7 @@ class ExpeditionSlotTests(unittest.TestCase):
         self.assertEqual('archived notice', (archived / notice).read_text())
         self.assertFalse((self.slot / notice).exists())
         self.assertEqual('3,4', json.loads((archived / 'slot.json').read_text())['key'])
-        self.assertFalse((self.slot / 'map_saves').exists())
+        self.assertEqual([], list((self.slot / 'map_saves').iterdir()))
         record = slots.read_slot(self.group, 'far1')
         self.assertEqual('FREE', record['state'])
         self.assertEqual(['land', 'archive'], [h['event'] for h in record['history']])
@@ -284,7 +284,7 @@ class ExpeditionSlotTests(unittest.TestCase):
         self.machine.up.discard(1721)
         self.assertEqual({'far1': {'archived': '3,4'}}, self.serve()[0])
         self.assertEqual('FREE', slots.read_slot(self.group, 'far1')['state'])
-        self.assertFalse((self.slot / 'map_saves').exists())
+        self.assertEqual([], list((self.slot / 'map_saves').iterdir()))
         self.assertIsNone(slots.read_wish(self.group, slots.ABANDONED, 'far1'))
 
     # -- parking: an idle land gives its slot up and comes back, save and all --

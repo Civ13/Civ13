@@ -22,7 +22,7 @@ SHARED = [
 # Drawn sizes that are not one 32px tile. The hand buttons are 16px, drawn in
 # the lower-left corner of their icon.
 SIZES = {'needs': (64, 32), 'swap hand': (64, 32), 'damage zone': (32, 64),
-         'drop': (16, 16), 'throw': (16, 16), 'pull': (16, 16), 'resist': (16, 16)}
+         'drop': (16, 16), 'throw': (16, 16), 'pull': (16, 16), 'resist': (16, 16), 'hud lock': (16, 16)}
 # The aim key and the two permission keys it brings up, around the action corner.
 GUN = {'toggle gun mode', 'allow movement', 'allow item use'}
 

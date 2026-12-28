@@ -35,7 +35,7 @@
 
 /// Returns how A stands on a tilted screen: one of the TILT_SHAPE_ numbers, DISCORD_TILT_STANDS, or 0 when it lies on the ground.
 /proc/discord_tilt_kind(atom/movable/A)
-	if (A.view_overhead())
+	if (A.view_overhead() || istype(A, /obj/structure/vehicleparts/movement/sail))
 		return 0 // the page has only its picture from above, which would stand on its nose
 	return tilt_solid(A) || (A.view_stands() || tilt_model(A) ? DISCORD_TILT_STANDS : 0)
 

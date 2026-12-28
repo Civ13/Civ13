@@ -67,6 +67,8 @@ Actions in the `observe` and `vars_read` scopes change nothing:
 | `inspect` `{"target": ...}` | One object: type, location, contents |
 | `look` `{"target": ..., "radius": 0-7}` | What is around a target (256 items at most; narrow the radius if cut off) |
 | `get_vars` `{"target": ..., "names": [...]}` | Named variables (100 at most); omit `names` for a summary |
+| `extract`, `extract_read` | A copy of an object and what it links to, kept in a file: `tools/agent-control/extract.py` ([guide](../../../docs/memory-extraction.md)) |
+| `save_record` `{"verify": true}` | Recent saves and restores, and whether the files on disk still match their record |
 | `logs` `{"count": N}` | Recent admin log lines, including agent actions (`kind` `food` or `radio` for those logs) |
 | `list_verbs` | Admin verbs the operator may call |
 | `job` `{"job": id}` | Result of a proc or verb that slept |

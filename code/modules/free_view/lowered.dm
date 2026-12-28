@@ -7,8 +7,11 @@
 //
 // A landed craft's roof is a structure too (tilt_roof in models.dm). tilt_cut() names what a craft leaves out for whoever
 // is in it or right behind it. A roof's tilt_low picture is an empty one.
+//
+// A set sail has no such pictures: one that hides the player is seen through (rigging.dm).
 
 #define LOWERED_REACH 6 // tiles from a landed craft in which it can hide somebody
+#define SEEN_THROUGH 0.35 // how much is left of what hides the player and can't be cut down
 
 /obj/structure/var/tilt_low = null // the name of its pictures from every side cut down to its foot, or null
 
@@ -30,6 +33,8 @@
 			if (L.z == centre.z && get_dist(L, centre) <= LOWERED_REACH)
 				for (var/S in L.tilt_cut(centre, bearing_now()))
 					now[S] = TRUE
+		for (var/S in hiding_sails(bearing_now()))
+			now[S] = TRUE
 	var/list/changed = (lowered - now) + (now - lowered)
 	if (changed.len)
 		settled_for = null // the look that would pass over them goes over everything
@@ -41,10 +46,16 @@
 
 /// Returns model, how A is drawn from every side (tilt_model()), as this player sees it.
 /datum/free_view/proc/model_for(atom/A, list/model)
-	if (!lowered[A])
-		return model
 	var/obj/structure/S = A
+	if (!lowered[A] || !S.tilt_low)
+		return model
 	. = model.Copy()
 	.[2] = S.tilt_low
 
+/// Returns the alpha of the picture of A from every side: what hides the player and can't be cut down is seen through.
+/datum/free_view/proc/model_alpha(atom/A)
+	var/obj/structure/S = A
+	return lowered[A] && !S.tilt_low ? A.alpha * SEEN_THROUGH : A.alpha
+
 #undef LOWERED_REACH
+#undef SEEN_THROUGH

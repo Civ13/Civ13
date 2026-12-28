@@ -347,6 +347,7 @@ def _observe_has_news(result, args):
 # Tool annotations (MCP hints for clients deciding what needs a confirmation).
 READ_ONLY_ACTIONS = frozenset({
     "discover", "status", "players", "inspect", "look", "context_menu", "find", "logs", "job", "get_vars", "list_verbs",
+    "extract", "extract_read", "save_record",
     "character_list", "character_observe", "character_view", "character_route", "visit_status",
 })
 DESTRUCTIVE_ACTIONS = frozenset({"set_var", "call_proc", "call_verb", "kick", "restart", "delete_atom", "character_release"})

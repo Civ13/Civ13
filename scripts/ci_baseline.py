@@ -1842,7 +1842,7 @@ SUITES = {
                   'code/modules/materials/tool_wear.dm', 'code/modules/materials/farm_tools.dm',
                   'tests/sprites/create_farm_tools.py', 'icons/obj/farm_tools.dmi',
                   'config/recipe_variants.json', 'scripts/recipe_variants.py'),
-        'shared_paths': ('code/modules/materials/part_roles.dm', 'code/modules/materials/material_properties.dm',
+        'shared_paths': ('code/_helpers/item_wear.dm', 'code/modules/materials/part_roles.dm', 'code/modules/materials/material_properties.dm',
                          'code/modules/1713/tools.dm', 'code/game/objects/items/weapons/tools.dm',
                          'code/game/objects/weapons.dm', 'code/_helpers/tools.dm',
                          'code/modules/reagents/reagent_containers/glass.dm', 'code/_onclick/item_attack.dm',
@@ -3922,10 +3922,18 @@ SUITES = {
         'shared_paths': ('code/processes/time_of_day.dm', 'code/__defines/time_of_day.dm',
             'code/processes/_process.dm', 'code/game/mob/mob.dm', 'civ13.dme')},
     # Current-world Persistence census and complete largest-faction tally; offline only.
-    # Candidate snapshot broker: inactive in-memory journal and restore adapter.
-    'persistence_snapshot_broker': {'files': ('tests/persistence_snapshot_broker/test_snapshot_broker.py',),
-        'paths': ('tests/persistence_snapshot_broker/', 'code/modules/persistence/snapshot_broker.dm'), 'shared_paths': (
-            'code/modules/1713/extraction/instances.dm', 'code/modules/persistence/functions.dm', 'civ13.dme')},
+    # The record of saves and restores: rules, journal on disk and its hooks.
+    'persistence_snapshot_broker': {'files': ('tests/persistence_snapshot_broker/test_snapshot_broker.py',
+            'tests/snapshot_custody/test_snapshot_custody.py'),
+        'paths': ('tests/persistence_snapshot_broker/', 'tests/snapshot_custody/',
+            'code/modules/persistence/snapshot_broker.dm', 'code/modules/persistence/snapshot_custody.dm'), 'shared_paths': (
+            'code/modules/1713/extraction/instances.dm', 'code/modules/persistence/functions.dm',
+            'code/modules/persistence/loading.dm', 'code/modules/persistence/saving.dm', 'civ13.dme')},
+    # Copies of live objects taken out over the operator API.
+    'memory_extraction': {'files': ('tests/memory_extraction/test_memory_extraction.py',),
+        'paths': ('tests/memory_extraction/', 'code/modules/agent_control/agent_extract.dm', 'tools/agent-control/extract.py'),
+        'shared_paths': ('code/modules/agent_control/agent_control.dm', 'tools/agent-control/catalog.py',
+            'tools/agent-control/civ13_agent.py', 'civ13.dme')},
     'persistence_status': {'files': ('tests/persistence_status/test_status.py',),
         'paths': ('tests/persistence_status/',), 'shared_paths': (
             'code/modules/1713/battlereport_variables.dm', 'code/modules/admin/verbs/1713.dm',
