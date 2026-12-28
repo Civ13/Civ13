@@ -43,6 +43,7 @@
 		/obj/structure/bed/chair/comfy/diner_booth = TILT_SHAPE_SOFA,
 		/obj/structure/bed/chair/comfy/fancy_sofa = TILT_SHAPE_SOFA,
 		/obj/structure/medicalbed = TILT_SHAPE_TABLE,
+		/obj/structure/optable = TILT_SHAPE_TABLE,
 		/obj/structure/toilet = TILT_SHAPE_STOOL,
 		/obj/structure/toilet/outhouse = 0,
 		/obj/structure/toilet/pit_latrine = 0,
@@ -64,6 +65,7 @@
 		/obj/covers = TILT_SHAPE_CLIMB,
 		/turf/floor/trench = TILT_SHAPE_PIT,
 		/obj/structure/railing = TILT_SHAPE_EDGE,
+		/obj/structure/boards = TILT_SHAPE_FACE,
 		/obj/structure/simple_door = TILT_SHAPE_DOOR,
 		/obj/structure/lift_platform = TILT_SHAPE_LIFT,
 		/obj/structure/barricade/velvet_rope = TILT_SHAPE_FACE,
@@ -220,7 +222,7 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 		var/obj/structure/S = A
 		if (istype(S) && S.tilt_one_sided)
 			return TRUE
-		return !model[5] && (istype(A, /obj/structure/reagent_dispensers/fountain) || istype(A, /obj/structure/table/rack/shelf/store) || istype(A, /obj/structure/modular_computer/desktop) || istype(A, /obj/structure/props/slot_machine))
+		return !model[5] && (istype(A, /obj/structure/reagent_dispensers/fountain) || istype(A, /obj/structure/table/rack/shelf/store) || istype(A, /obj/structure/modular_computer/desktop) || istype(A, /obj/structure/props/slot_machine) || istype(A, /obj/machinery/washing_machine))
 	return tilt_solid(A) == TILT_SHAPE_BOX
 
 // ---------------------------------------------------------------------------
@@ -280,6 +282,8 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 		. += ",[civ_storey_fast(A)],[!!lift_ride_of(A)]"
 	if (istype(A, /obj/structure/curtain))
 		. += curtain_key(A)
+	else if (istype(A, /obj/structure/boards))
+		. += boards_key(A)
 	if (shape == TILT_SHAPE_SHEET)
 		. += sheet_key(A)
 

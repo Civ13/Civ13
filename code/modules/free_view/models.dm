@@ -38,7 +38,7 @@
 	return istype(S) && S.tilt_glows
 
 /// Returns type = list(its name in icons/effects/tilt_models.dmi, the icon_state it shows, or how those it shows begin and a *, another icon if its pictures are there).
-/// The name "*" stands for the one its tilt_look() returns. A type below one with pictures has them too, unless it is listed as null.
+/// The name "*" stands for the one its tilt_look() returns, and "=" for the icon_state it shows, where the icon has pictures of that name. A type below one with pictures has them too, unless it is listed as null.
 /proc/tilt_models()
 	return list(
 		/obj/structure/bed/chair = list("*", null),
@@ -50,6 +50,18 @@
 		/obj/structure/bed/chair/gunner = null,
 		/obj/structure/bed/chair/loader = null,
 		/obj/structure/bed/chair/mgunner = null,
+		/obj/structure/anvil = list("=", null, 'icons/effects/tilt_town.dmi'),
+		/obj/structure/component_workbench = list("=", null, 'icons/effects/tilt_town.dmi'),
+		/obj/structure/gunbench = list("=", null, 'icons/effects/tilt_town.dmi'),
+		/obj/structure/repair = list("=", null, 'icons/effects/tilt_town.dmi'),
+		/obj/structure/filingcabinet = list("=", null, 'icons/effects/tilt_town.dmi'),
+		/obj/structure/largecrate = list("=", null, 'icons/effects/tilt_town.dmi'),
+		/obj/structure/oven/stove = list("=", null, 'icons/effects/tilt_town.dmi'),
+		/obj/structure/props/stove = list("=", null, 'icons/effects/tilt_town.dmi'),
+		/obj/structure/props/barrel = list("=", null, 'icons/effects/tilt_town.dmi'),
+		/obj/structure/telecom/tv = list("=", null, 'icons/effects/tilt_town.dmi'),
+		/obj/structure/TV = list("=", null, 'icons/effects/tilt_town.dmi'),
+		/obj/machinery/washing_machine = list("=", null, 'icons/effects/tilt_town.dmi'),
 		/obj/structure/toilet = list("toilet", "toilet*"),
 		/obj/structure/sink = list("sink", "sink"),
 		/obj/structure/modular_computer/desktop = list("computer", "desktop_off"),
@@ -125,6 +137,8 @@ var/global/list/tilt_model_cache = null // lazy: type = list(icon, name, icon_st
 		var/obj/structure/S = A
 		var/look = S.tilt_look()
 		return look ? list(.[1], look, null, .[4], .[5]) : null
+	if (.[2] == "=")
+		return tilt_drawn_round(.[1], A.icon_state) ? list(.[1], A.icon_state, null, .[4], .[5]) : null
 	var/state = .[3]
 	if (state && state != A.icon_state && !(text2ascii(state, -1) == 42 && findtext(A.icon_state, copytext(state, 1, -1), 1, length(state))))
 		return null // it is open, broken or alight, and drawn as its own picture is
@@ -159,6 +173,45 @@ var/global/list/tilt_chair_looks = null // lazy: state in bed_chair.dmi = TRUE, 
 	. = tilt_padded() ? "chair_padding" : icon_state || base_icon
 	if (!tilt_chair_looks[.])
 		return null
+
+var/global/list/tilt_names_round = null // lazy: icon = list(name = TRUE) for the names it has pictures from every side of
+
+/// Returns whether an icon has pictures from every side with this name.
+/proc/tilt_drawn_round(icon, name)
+	LAZYINITLIST(tilt_names_round)
+	var/list/names = tilt_names_round["[icon]"]
+	if (!names)
+		names = list()
+		for (var/named in icon_states(icon))
+			if (copytext(named, -2) == "-0")
+				names[copytext(named, 1, -2)] = TRUE
+		tilt_names_round["[icon]"] = names
+	return names[name]
+
+// These have a front and nobody turns them, so they stand with their back to a wall.
+/obj/structure/component_workbench
+	tilt_one_sided = TRUE
+
+/obj/structure/filingcabinet
+	tilt_one_sided = TRUE
+
+/obj/structure/gunbench
+	tilt_one_sided = TRUE
+
+/obj/structure/oven/stove
+	tilt_one_sided = TRUE
+
+/obj/structure/props/stove
+	tilt_one_sided = TRUE
+
+/obj/structure/repair
+	tilt_one_sided = TRUE
+
+/obj/structure/telecom/tv
+	tilt_one_sided = TRUE
+
+/obj/structure/TV
+	tilt_one_sided = TRUE
 
 // A car's seats stand up with the car (vehicles_raised.dm). Under any other roof, and out in the open, their flat pictures do.
 /obj/structure/bed/chair/carseat/tilt_look()
