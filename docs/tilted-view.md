@@ -82,6 +82,8 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
   `icons/effects/tilt_town.dmi` (`tests/sprites/create_town_models.py`), under the names of their 2D pictures. The name "=" in
   `tilt_models()` stands for the `icon_state` it shows, and one without such pictures faces the viewer. A new state of one of
   these goes in `THINGS` there.
+- Junk heaps have theirs in `icons/effects/tilt_junk.dmi` (`tests/sprites/create_junk_models.py`), one for each of the ten
+  different pictures. Their `dir` turns them, and each new one gets one at random. The flat view doesn't show it.
 - Built railings and the boards over a window or door are put together from posts, rails and planks (`fittings.dm`). The
   boards lie on both sides of the wall, and on the door itself where that stands alone.
 - What is put down is drawn on its table in the same tick (`passing.dm`), and not with the view's next look, or it would lie

@@ -389,11 +389,12 @@
 	not_movable = FALSE
 	not_disassemblable = TRUE
 	density = FALSE
-	opacity = TRUE
+	opacity = FALSE // it reaches to the knee, and people walk over it
 	anchored = TRUE
 /obj/structure/props/junk/New()
 	..()
 	icon_state = "Junk_[rand(1,14)]"
+	dir = pick(cardinal) // only the 2.5D view shows which way it lies
 
 /obj/structure/props/barrel
 	name = "barrel"
