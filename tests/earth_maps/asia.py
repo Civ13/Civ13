@@ -13,6 +13,8 @@ ASIA = {
     'lon': (52.0, 190.0),
     'lat': (78.0, 0.0),
     'ice': (71.5, -90.0),
+    'coast_detail': 0.32,   # coves and points along the drawn shore
+    'ice_wander': 5.0,
     'dry_biomes': ('desert',),
     'pond_depth': 34.0,
     'land': [

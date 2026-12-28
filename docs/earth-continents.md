@@ -75,10 +75,27 @@ and would fly through anything taller. Greenland and Antarctica are ice domes an
 set `no_cliffs`. The province files were cut before the cliffs and are kept, so
 no border moves under a faction that holds land.
 
+## Shores
+
+On 2026-12-28 the other seven generated lands (the five here and both
+Americas) were redrawn with finer shores, right after a world reset. Rivers,
+climates and ranges stayed where they were, because these options draw from a
+random generator of their own on a land that sets `coast_detail`:
+
+| Option | What it does |
+| --- | --- |
+| `coast_detail` | coves and points a few tiles deep along the drawn shore; straits, necks of land and small islands hold, and the shore at the map's edge is kept |
+| `fjords` | the arms of the sea on the north-west of Europe, the west of both Americas and Oceania's southern island |
+| `ice_wander` | an uneven edge to the sea ice, which was a straight line before |
+
+`ragged_coast` (below) is too coarse for these lands: it closes the Red Sea and
+the English Channel. In the far south of South America the ice edge is set so
+that the strait stays open to ships.
+
 ## The ice lands
 
 Greenland and Antarctica were redrawn on 2026-12-22, before anyone had settled
-them. Their designs set options no other land uses, so the other maps come out
+them. Their designs set options of their own, so the other maps came out
 byte for byte the same (`tests/americas_maps/build.py`, `generate.py`):
 
 | Option | What it does |

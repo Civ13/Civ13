@@ -16,6 +16,15 @@ NORTH = {
     'lon': (169.0, 50.0),
     'lat': (75.0, 7.0),
     'ice': (58.0, -90.0),
+    'coast_detail': 0.32,   # coves and points along the drawn shore
+    'ice_wander': 5.0,
+    # Arms of the sea, mouth first: (points, width at the mouth, at the head).
+    'fjords': [
+        # The rainy north-west coast, south to north.
+        ([(126, 49.8), (124.6, 50.2)], 4, 2.5), ([(128.6, 52.2), (126.8, 52.5)], 4.5, 2.5),
+        ([(131.6, 55.5), (129.6, 56)], 4.5, 2.5), ([(135.6, 58.2), (134.2, 59.2)], 4.5, 2.5),
+        ([(148, 59.8), (148.6, 60.8)], 4, 2.5),
+    ],
     'land': [
         # The mainland, clockwise from the Bering coast along the Arctic.
         [(168, 65.6), (162, 66.6), (166, 68.4), (157, 71.2), (148, 70.3), (141, 69.6), (135, 69.4), (128, 70.2),
@@ -223,7 +232,15 @@ SOUTH = {
     'design_width': 600,
     'lon': (83.0, 34.6),
     'lat': (13.5, -56.5),
-    'ice': (90.0, -54.2),
+    'ice': (90.0, -55.0),
+    'coast_detail': 0.32,   # coves and points along the drawn shore
+    'ice_wander': 1.4,   # small, so the strait in the far south stays open
+    # Arms of the sea, mouth first: (points, width at the mouth, at the head).
+    'fjords': [
+        # The far south-west, north to south.
+        ([(74.6, -43.8), (72.6, -43.6)], 4, 2.5), ([(76, -46), (73.6, -46.2)], 4.5, 2.5), ([(76, -48.3), (73.8, -48)], 4.5, 2.5),
+        ([(75.8, -50.6), (73.4, -50.6)], 4.5, 2.5), ([(74.8, -52.8), (72.2, -52.6)], 4.5, 2.5),
+    ],
     'land': [
         [(77.4, 8.6), (76.2, 9.3), (75.5, 10.6), (74.8, 11.1), (73, 11.4), (72.2, 12.2), (71.3, 12.4), (71.2, 11.4),
          (70.2, 11.5), (69.9, 12.1), (69.5, 11.5), (68.3, 10.9), (66.2, 10.6), (64.5, 10.2), (62.8, 10.7),
