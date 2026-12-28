@@ -60,7 +60,7 @@ var/cast_probe_runtime_error = FALSE
 	M.current_material = metal
 	return M
 
-/proc/cast_probe_reload(obj/structure/molding_box/A, turf/site)
+/proc/cast_probe_reload(obj/A, turf/site)
 	var/savefile/F = new("mold.sav")
 	F["/format_version"] << 2
 	map_storage.clear_bookkeeping()
@@ -69,7 +69,7 @@ var/cast_probe_runtime_error = FALSE
 	A.loc = null
 	qdel(A)
 	map_storage.clear_bookkeeping()
-	var/obj/structure/molding_box/restored = map_storage.Load_Entry(F, ref, starting_loc = site)
+	var/obj/restored = map_storage.Load_Entry(F, ref, starting_loc = site)
 	restored?.after_load()
 	return restored
 
@@ -122,7 +122,7 @@ var/cast_probe_runtime_error = FALSE
 			if (findtext(line, "RECIPE: ") == 1)
 				rows += list(splittext(copytext(line, 9), ","))
 		craftlist_lists = list("global" = rows)
-		basic_crafting_recipes |= list("/obj/structure/bell", "/obj/structure/cannon", "/obj/structure/anvil/cast", "/obj/item/machine_frame") // research is tested elsewhere
+		basic_crafting_recipes |= list("/obj/structure/oven/woodstove/cast", "/obj/structure/gas_lamp", "/obj/item/stack/pipe_lengths", "/obj/item/cannon_ball", "/obj/item/machine_part/gear", "/obj/item/machine_part/wheel", "/obj/structure/bell", "/obj/structure/cannon", "/obj/structure/anvil/cast", "/obj/item/machine_frame") // research is tested elsewhere
 		var/turf/spot = locate(8, 8, 1)
 		var/turf/beside = locate(8, 9, 1)
 		var/turf/front = locate(8, 7, 1)
@@ -284,6 +284,91 @@ var/cast_probe_runtime_error = FALSE
 		qdel(block)
 		for (var/path in list("/obj/structure/workshop_machine/rolling_mill", "/obj/structure/workshop_machine/lathe/engine", "/obj/structure/hot_press", "/obj/structure/engine/external/steam"))
 			cast_probe_check(craft_needs_for(path)["inputs"]["/obj/item/machine_frame"] == 1, "[path] is built on a machine frame")
+
+		// The cupola and its ladle.
+		var/turf/shaft = locate(9, 9, 1)
+		var/obj/structure/steel_works/cupola/C = new(shaft)
+		var/obj/item/stack/ore/iron_pig/pigs = new(beside, 9, FALSE)
+		cast_probe_use(C, P, pigs)
+		var/obj/item/stack/ore/coke/coke = new(beside, 30, FALSE)
+		cast_probe_use(C, P, coke)
+		cast_probe_check(C.charge == 9 && C.fuel == 30 && findtext(C.start_problem(), "at least 10"), "nine pig iron are too little to fire")
+		var/obj/item/stack/ore/casting_scrap/iron/bits = new(beside, 31, FALSE)
+		cast_probe_use(C, P, bits)
+		cast_probe_check(C.charge == 40 && C.fuel_needed() == 14, "40 iron take 14 coke ([C.fuel_needed()])")
+		cast_probe_free(P)
+		C.attack_hand(P)
+		cast_probe_check(!C.burning, "it does not fire without a blast")
+		C.take_blast()
+		C.attack_hand(P)
+		cast_probe_check(C.burning && C.fuel == 16 && C.burn_left == 1800, "bellows give it one: it burns for three minutes")
+		var/obj/item/weapon/foundry_ladle/L = new(beside)
+		cast_probe_use(C, P, L)
+		cast_probe_check(!L.held, "nothing runs out while it burns")
+		while (C.burning)
+			C.burn_step(C.burn_epoch)
+		cast_probe_check(C.molten == 38 && !C.charge, "40 iron give 38 molten ([C.molten])")
+		cast_probe_check(findtext(C.start_problem(), "Tap"), "it is tapped before the next firing")
+		C = cast_probe_reload(C, shaft)
+		cast_probe_check(C.molten == 38 && C.hold_left > 0, "molten iron outlasts a save")
+		cast_probe_use(C, P, L)
+		cast_probe_check(L.held == 20 && C.molten == 18, "a ladle takes 20")
+		L = cast_probe_reload(L, beside)
+		cast_probe_check(L.held == 20 && L.hold_left > 0, "and so does the iron in the ladle")
+		var/list/cast_iron_made = list("stove" = /obj/item/weapon/casting_pattern/stove, "lamp post" = /obj/item/weapon/casting_pattern/lamp_post, "pipes" = /obj/item/weapon/casting_pattern/pipe, "cannon balls" = /obj/item/weapon/casting_pattern/cannon_ball, "gear sets" = /obj/item/weapon/casting_pattern/gear, "wheels" = /obj/item/weapon/casting_pattern/wheel)
+		for (var/key in cast_iron_made)
+			var/list/row = sand_castings()[key]
+			var/want = row["count"] || 1
+			var/made_count = 0
+			var/worth = 0
+			for (var/i in 1 to 9)
+				for (var/turf/T in list(front, spot, beside))
+					cast_probe_clear(T)
+				L = new(beside)
+				L.fill(20)
+				cast_probe_mold(B, P, cast_iron_made[key], 0, null)
+				cast_probe_use(B, P, L)
+				if (B.poured != row["units"] || L.held != 20 - row["units"])
+					cast_probe_check(FALSE, "[key]: [B.poured] poured, [L.held] left")
+				cast_probe_pass(B, row["cool"])
+				B.packer_skill = 1.8
+				cast_probe_use(B, P, new /obj/item/weapon/hammer(beside))
+				for (var/atom/movable/A in front)
+					if (!istype(A, row["result"]))
+						continue
+					var/obj/item/stack/pile = A
+					made_count += istype(pile) ? pile.amount : 1
+					if (istype(A, /obj/item))
+						worth += cast_iron_units(A)
+					else
+						var/obj/structure/solid = A
+						var/list/bars = solid.melts_into()
+						worth += bars ? bars["pig iron"] : 0
+				if (made_count)
+					break
+			cast_probe_check(made_count == want && worth < row["units"], "a ladle casts [made_count] [key], worth [worth] of [row["units"]] pig iron")
+		var/obj/item/machine_part/wheel/W = locate() in front
+		cast_probe_check(W && W.part_material == "cast iron" && W.part_is_metal(), "the wheels are cast iron")
+		var/list/iron_life = part_rating(ROLE_GEAR, "cast iron")
+		cast_probe_check(iron_life && iron_life[2] < part_rating(ROLE_GEAR, "iron")[2] && iron_life[2] < part_rating(ROLE_GEAR, "steel")[2], "cast gears wear out before iron and steel ones ([iron_life ? iron_life[2] : 0])")
+		cast_probe_use(C, P, W)
+		cast_probe_check(C.charge == 1 && QDELETED(W), "a cast wheel melts again")
+		var/obj/item/stack/pipe_lengths/tubes = new(beside, 10, FALSE)
+		cast_probe_check(isnull(tubes.lay_problem(locate(6, 6, 1), P)), "a pipe can be laid on open ground")
+		var/obj/structure/fluid_pipe/plain/laid = new(locate(6, 6, 1), "cast iron")
+		cast_probe_check(laid.name == "cast iron pipe" && istext(tubes.lay_problem(laid.loc, P)) && pipe_pressure("cast iron") < pipe_pressure("iron"), "one pipe to a tile, and it holds less than wrought iron")
+		C.hold_left = 50
+		C.hold_step(C.hold_epoch)
+		cast_probe_check(!C.molten && cast_probe_metal(shaft, /obj/item/stack/ore/iron_pig) == 18, "untapped iron sets as pig iron")
+		L = new(beside)
+		L.fill(7)
+		cast_probe_clear(beside)
+		L = new(beside)
+		L.fill(7)
+		L.hold_left = 50
+		L.hold_step(L.hold_epoch)
+		cast_probe_check(!L.held && cast_probe_metal(beside, /obj/item/stack/ore/iron_pig) == 7, "iron left in a ladle sets as pig iron")
+		qdel(C)
 
 		// Broken with metal in it.
 		cast_probe_clear(spot)

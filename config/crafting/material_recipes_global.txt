@@ -1831,6 +1831,7 @@ RECIPE: /material/stone/,low stone window,/obj/structure/window_frame/joined/sto
 
 RECIPE: /material/stone/,stone kiln,/obj/structure/furnace/kiln/stone,10,150,1,1,production,26,0,0,8,null
 RECIPE: /material/stone/,lime kiln,/obj/structure/furnace/lime_kiln,20,200,1,1,production,26,0,0,8,null
+RECIPE: /material/stone/,cupola furnace,/obj/structure/steel_works/cupola,30,300,1,1,production,0,0,0,8,null
 RECIPE: /material/stone/,grindstone,/obj/structure/repair/grindstone,18,180,1,1,production,25,0,0,8,null
 RECIPE: /material/stone/,stone anvil,/obj/structure/anvil/stone,25,150,1,1,production,0,16,0,8,null
 
@@ -3247,6 +3248,12 @@ RECIPE: /material/wood/soft/,bell pattern,/obj/item/weapon/casting_pattern/bell,
 RECIPE: /material/wood/soft/,cannon pattern,/obj/item/weapon/casting_pattern/cannon,6,300,0,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/soft/,anvil pattern,/obj/item/weapon/casting_pattern/anvil,3,200,0,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/soft/,machine frame pattern,/obj/item/weapon/casting_pattern/machine_frame,5,250,0,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/soft/,stove pattern,/obj/item/weapon/casting_pattern/stove,4,200,0,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/soft/,lamp post pattern,/obj/item/weapon/casting_pattern/lamp_post,4,200,0,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/soft/,pipe pattern,/obj/item/weapon/casting_pattern/pipe,3,150,0,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/soft/,cannon ball pattern,/obj/item/weapon/casting_pattern/cannon_ball,2,100,0,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/soft/,gear pattern,/obj/item/weapon/casting_pattern/gear,3,200,0,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/soft/,wheel pattern,/obj/item/weapon/casting_pattern/wheel,3,200,0,1,economy & production,0,0,0,8,null
 
 RECIPE: /material/wood/soft/,cigar case,/obj/item/weapon/storage/fancy/cigar,2,80,1,1,entertainment & other,65,0,0,8,null
 RECIPE: /material/wood/soft/,deck of cards,/obj/item/weapon/deck/cards,2,80,1,1,entertainment & other,65,0,0,8,null
@@ -3520,6 +3527,7 @@ RECIPE: /material/iron/,engine maker,/obj/item/weapon/enginemaker,5,80,0,1,tools
 
 RECIPE: /material/iron/,iron blast furnace,/obj/structure/furnace/blast_furnace,25,220,1,1,production,0,45,0,8,null
 RECIPE: /material/iron/,finery forge,/obj/structure/steel_works/finery,15,200,1,1,production,0,0,0,8,null
+RECIPE: /material/iron/,foundry ladle,/obj/item/weapon/foundry_ladle,4,120,0,1,tools,0,0,0,8,null
 RECIPE: /material/iron/,Bessemer converter,/obj/structure/steel_works/bessemer,40,300,1,1,production,0,0,0,8,null
 RECIPE: /material/iron/,iron furnace,/obj/structure/heatsource,15,140,1,1,production,0,87,0,8,null
 RECIPE: /material/iron/,mercury retort,/obj/structure/workshop_machine/mercury_retort,10,150,1,1,production,25,0,0,8,null

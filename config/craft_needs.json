@@ -223,6 +223,56 @@
     ],
     "inputs": {}
   },
+  "/obj/item/weapon/casting_pattern/stove": {
+    "tools": [
+      "hatchet",
+      "chisel"
+    ],
+    "inputs": {}
+  },
+  "/obj/item/weapon/casting_pattern/lamp_post": {
+    "tools": [
+      "hatchet",
+      "chisel"
+    ],
+    "inputs": {}
+  },
+  "/obj/item/weapon/casting_pattern/pipe": {
+    "tools": [
+      "hatchet",
+      "chisel"
+    ],
+    "inputs": {}
+  },
+  "/obj/item/weapon/casting_pattern/cannon_ball": {
+    "tools": [
+      "hatchet",
+      "chisel"
+    ],
+    "inputs": {}
+  },
+  "/obj/item/weapon/casting_pattern/gear": {
+    "tools": [
+      "hatchet",
+      "chisel"
+    ],
+    "inputs": {}
+  },
+  "/obj/item/weapon/casting_pattern/wheel": {
+    "tools": [
+      "hatchet",
+      "chisel"
+    ],
+    "inputs": {}
+  },
+  "/obj/structure/steel_works/cupola": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/stack/material/iron": 8
+    }
+  },
   "/obj/item/machine_part/wheel": {
     "tools": [
       "hatchet",

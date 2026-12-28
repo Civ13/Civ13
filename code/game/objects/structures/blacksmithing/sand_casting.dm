@@ -2,7 +2,7 @@
 //
 // A wooden pattern gives the shape. It is laid in a molding box, sand is shovelled round it and rammed hard, and
 // the pattern comes out again for the next mold. Molten metal from fired blacksmith pots and jugs, or pig iron
-// that a blast furnace beside the box taps into it, fills the hollow, cools, and is broken out with a hammer. The box and its sand stay for the next casting.
+// that a blast furnace beside the box taps into it or a ladle brings from a cupola (cupola.dm), fills the hollow, cools, and is broken out with a hammer. The box and its sand stay for the next casting.
 // A mold that waits too long half full sets as scrap, and a casting can come out flawed. Both give the metal back
 // as broken pieces that melt again: bronze in a pot, iron in a blast furnace.
 
@@ -25,7 +25,7 @@
 
 /// Returns what can be cast in sand: key -> its pattern, result, metal, units of metal, units of sand and cooling time.
 /// Rows that share a pattern share their sand and result. "recipe" is the material the plain bar recipe
-/// for the same thing supplies, which a lasting world refuses, or "kept" when that recipe stays.
+/// for the same thing supplies, which a lasting world refuses, or "kept" when that recipe stays. "count" is how many come out of one mold, 1 when it is left out.
 /proc/sand_castings()
 	var/static/list/castings
 	if (!castings)
@@ -34,7 +34,13 @@
 			"cannon" = list("pattern" = "cannon", "result" = /obj/structure/cannon, "metal" = "bronze", "units" = 35, "sand" = 15, "cool" = 3000, "recipe" = "bronze"),
 			"iron cannon" = list("pattern" = "cannon", "result" = /obj/structure/cannon, "metal" = "pig iron", "units" = 40, "sand" = 15, "cool" = 3000, "recipe" = "iron"),
 			"anvil" = list("pattern" = "anvil", "result" = /obj/structure/anvil/cast, "metal" = "pig iron", "units" = 24, "sand" = 8, "cool" = 1800, "recipe" = null),
-			"machine frame" = list("pattern" = "machine frame", "result" = /obj/item/machine_frame, "metal" = "pig iron", "units" = 12, "sand" = 6, "cool" = 1200, "recipe" = "kept"))
+			"machine frame" = list("pattern" = "machine frame", "result" = /obj/item/machine_frame, "metal" = "pig iron", "units" = 12, "sand" = 6, "cool" = 1200, "recipe" = "kept"),
+			"stove" = list("pattern" = "stove", "result" = /obj/structure/oven/woodstove/cast, "metal" = "pig iron", "units" = 12, "sand" = 8, "cool" = 1200, "recipe" = null),
+			"lamp post" = list("pattern" = "lamp post", "result" = /obj/structure/gas_lamp, "metal" = "pig iron", "units" = 6, "sand" = 6, "cool" = 900, "recipe" = "kept"),
+			"pipes" = list("pattern" = "pipe", "result" = /obj/item/stack/pipe_lengths, "metal" = "pig iron", "units" = 8, "sand" = 5, "cool" = 900, "recipe" = "kept", "count" = 10),
+			"cannon balls" = list("pattern" = "cannon ball", "result" = /obj/item/cannon_ball, "metal" = "pig iron", "units" = 16, "sand" = 5, "cool" = 900, "recipe" = "kept", "count" = 4),
+			"gear sets" = list("pattern" = "gear", "result" = /obj/item/machine_part/gear, "metal" = "pig iron", "units" = 8, "sand" = 4, "cool" = 600, "recipe" = "kept", "count" = 4),
+			"wheels" = list("pattern" = "wheel", "result" = /obj/item/machine_part/wheel, "metal" = "pig iron", "units" = 8, "sand" = 5, "cool" = 600, "recipe" = "kept", "count" = 4))
 	return castings
 
 /// Returns the sand_castings() keys that this pattern can shape, one for each metal.
@@ -121,6 +127,43 @@
 	desc = "The bed and uprights of a machine, carved from wood. Lay it in a molding box to cast an iron machine frame."
 	icon_state = "pattern_machine_frame"
 	casting = "machine frame"
+
+/obj/item/weapon/casting_pattern/stove
+	name = "stove pattern"
+	desc = "The plates of a stove, carved from wood. Lay it in a molding box to cast an iron stove."
+	icon_state = "pattern_stove"
+	casting = "stove"
+
+/obj/item/weapon/casting_pattern/lamp_post
+	name = "lamp post pattern"
+	desc = "A street lamp's post, carved from wood. Lay it in a molding box to cast an iron gas lamp."
+	icon_state = "pattern_lamp_post"
+	w_class = ITEM_SIZE_HUGE
+	casting = "lamp post"
+
+/obj/item/weapon/casting_pattern/pipe
+	name = "pipe pattern"
+	desc = "Ten lengths of pipe carved from wood on one board. Lay it in a molding box to cast iron pipes."
+	icon_state = "pattern_pipe"
+	casting = "pipe"
+
+/obj/item/weapon/casting_pattern/cannon_ball
+	name = "cannon ball pattern"
+	desc = "Four balls carved from wood on one board. Lay it in a molding box to cast iron cannon balls."
+	icon_state = "pattern_cannon_ball"
+	casting = "cannon ball"
+
+/obj/item/weapon/casting_pattern/gear
+	name = "gear pattern"
+	desc = "Four gear sets carved from wood on one board. Lay it in a molding box to cast iron gears."
+	icon_state = "pattern_gear"
+	casting = "gear"
+
+/obj/item/weapon/casting_pattern/wheel
+	name = "wheel pattern"
+	desc = "Four spoked wheels carved from wood on one board. Lay it in a molding box to cast iron wheels."
+	icon_state = "pattern_wheel"
+	casting = "wheel"
 
 //////////////////////////////////////////////////////////////////////////////
 // Cast iron things
@@ -272,7 +315,7 @@
 			var/list/ways = list()
 			for (var/key in castings_from(row["pattern"]))
 				var/list/way = sand_castings()[key]
-				ways += way["metal"] == CASTING_IRON ? "[way["units"]] pig iron from a blast furnace beside it" : "[way["units"]] molten [way["metal"]] from a blacksmith pot or jug"
+				ways += way["metal"] == CASTING_IRON ? "[way["units"]] pig iron from a ladle or a blast furnace beside it" : "[way["units"]] molten [way["metal"]] from a blacksmith pot or jug"
 			return "The sand is rammed round the shape of [article_for(row["pattern"])]. Pour in [english_list(ways, and_text = " or ")]."
 		if (MOLD_POURING)
 			return "It holds [poured] of [row["units"]] [row["metal"]]. Pour in the rest before it sets."
@@ -313,6 +356,9 @@
 		return
 	if (istype(I, /obj/item/weapon/clay/mold))
 		pour_from(I, H)
+		return
+	if (istype(I, /obj/item/weapon/foundry_ladle))
+		pour_from_ladle(I, H) // cupola.dm
 		return
 	if (is_tool(I, TOOL_HAMMER) && poured > 0)
 		if (stage == MOLD_SET)
@@ -491,27 +537,44 @@
 	var/flawed = spoiled || prob(casting_flaw_chance(packer_skill)) || trial_craft_ruined(H, "[result]")
 	if (flawed)
 		give_scrap()
-		to_chat(H, SPAN_WARNING(spoiled ? "You break up the half-filled casting." : "The [called] is cracked right through and falls to pieces. The metal can be melted again."))
+		to_chat(H, SPAN_WARNING(spoiled ? "You break up the half-filled casting." : "The casting is cracked right through and falls to pieces. The metal can be melted again."))
 	else
-		var/atom/movable/made = new result(casting_place(), row["metal"] == CASTING_IRON ? "iron" : row["metal"])
-		if (storey_of(src))
-			storey_load_set(made, storey_of(src))
-		var/obj/structure/S = made
-		if (istype(S))
-			S.anchored = FALSE
-			S.anchor_toggled()
-		var/obj/structure/cannon/gun = made
-		if (istype(gun))
-			gun.cast_iron = row["metal"] == CASTING_IRON
+		var/count = row["count"] || 1
+		var/turf/place = casting_place()
+		var/atom/movable/made
+		if (ispath(result, /obj/item/stack))
+			made = spawn_stack(result, place, count)
+			if (storey_of(src))
+				storey_load_set(made, storey_of(src))
+		else
+			for (var/i in 1 to count)
+				made = cast_piece(H, result, place, row["metal"])
 		note_craft_practice(H, "[result]")
 		H.need_note_crafting() // needs_focus.dm
-		to_chat(H, SPAN_NOTICE("You break \the [made] out of the sand. The sand stays in the box for the next mold."))
+		to_chat(H, SPAN_NOTICE("You break [count > 1 ? "[count] [called]" : "\the [made]"] out of the sand. The sand stays in the box for the next mold."))
 	stage = MOLD_OPEN
 	casting = null
 	poured = 0
 	spoiled = FALSE
 	update_icon()
 	return TRUE
+
+/// Makes one piece of type result, cast in the metal by H, on turf place.
+/obj/structure/molding_box/proc/cast_piece(mob/living/human/H, result, turf/place, metal)
+	var/iron = metal == CASTING_IRON
+	var/atom/movable/made = new result(place, !iron ? metal : ispath(result, /obj/item/machine_part) ? "cast iron" : "iron")
+	if (storey_of(src))
+		storey_load_set(made, storey_of(src))
+	var/obj/structure/S = made
+	if (istype(S))
+		S.anchored = FALSE
+		S.anchor_toggled()
+	var/obj/structure/cannon/gun = made
+	if (istype(gun))
+		gun.cast_iron = iron
+	if (istype(made, /obj/item))
+		apply_maker_quality(H, made) // crafting_quality.dm
+	return made
 
 /// Returns a free tile beside the box for the finished piece, or its own tile.
 /obj/structure/molding_box/proc/casting_place()
