@@ -587,16 +587,18 @@
 	return result
 
 /// Returns a list describing the character's state: health, hands, stance and status.
-/datum/agent_control/proc/character_state(datum/agent_character/C)
+/datum/agent_control/proc/character_state(datum/agent_character/C, brief = FALSE)
 	var/mob/living/M = C.body
 	var/list/out = agent_encode(M)
 	out["stat"] = M.stat
 	out["health"] = M.health
 	out["max_health"] = M.maxHealth
+	out["busy"] = M.may_do_after ? FALSE : TRUE
+	if (brief)
+		return out
 	out["dir"] = dir2text(M.dir)
 	out["intent"] = M.a_intent
 	out["stance"] = agent_stance_row(M) // HUD toggles: movement mode, defense, tactic, secondary attack, aim
-	out["busy"] = M.may_do_after ? FALSE : TRUE
 	out["active_hand"] = M.hand ? "left" : "right"
 	out["left_hand"] = agent_encode(M.l_hand)
 	out["right_hand"] = agent_encode(M.r_hand)
@@ -792,6 +794,7 @@
 	var/mob/living/M = C.body
 	var/radius = clamp(round(text2num("[req["radius"]]") || 5), 1, 7)
 	var/since = text2num("[req["since"]]") || 0
+	var/brief = req["brief"] == TRUE || req["brief"] == 1 // asked over and over while it works or walks
 	var/list/signatures = list()
 	C.awaiting_driver = FALSE // an autopilot is driving it now
 	audit_read(A, "character_observe", "[M] ([agent_ref(M)])")
@@ -810,6 +813,19 @@
 			var/list/row = list("ref" = agent_ref(AM), "name" = AM.name, "type" = "[AM.type]", "dx" = T.x - here.x, "dy" = T.y - here.y)
 			if (AM.density)
 				row["dense"] = TRUE
+			if (brief)
+				// Only what can end the work or bar the way: animals and people, walls and fires.
+				if (ismob(AM))
+					var/mob/beast = AM
+					row["mob"] = TRUE
+					row["stat"] = beast.stat
+				else if (istype(AM, /obj/structure/oven))
+					var/obj/structure/oven/O = AM
+					row["lit"] = O.on ? TRUE : FALSE
+				else if (!AM.density)
+					continue
+				nearby += list(row)
+				continue
 			if (istype(AM, /obj/item) && !AM.anchored)
 				row["item"] = TRUE
 			if (istype(AM, /obj/structure/branch))
@@ -945,7 +961,7 @@
 			shore = list("dx" = land ? land.x - here.x : null, "dy" = land ? land.y - here.y : null)
 	// The nearest tile of each kind of terrain, so water and the like can be clicked.
 	var/list/terrain = list()
-	if (here)
+	if (here && !brief)
 		var/list/nearest = list()
 		for (var/turf/T in view(radius, M))
 			if (T == here || !T.name)
@@ -1030,6 +1046,8 @@
 			here_row["flood"] = flood_band_name(here_flood)
 			here_row["flood_band"] = here_flood
 	C.issue_queue_guard(A)
+	if (brief)
+		return list("brief" = TRUE, "self" = character_state(C, TRUE), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
 	var/list/out = list("self" = character_state(C), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "terrain" = terrain, "messages" = heard, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
 	if (istype(C, /datum/agent_character/disconnect))
 		var/datum/agent_character/disconnect/D = C

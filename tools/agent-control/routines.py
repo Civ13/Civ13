@@ -17,6 +17,7 @@ import time
 
 import blueprints
 import goods
+import leatherwork
 import needs
 import prerequisites
 import progress
@@ -294,7 +295,7 @@ def milestone_step(sit, goal):
            for row in sit.observation.get("nearby") or []):
         return 17, scripts.DONE
     logs = min(4, scripts.amount(sit.me, "wood log"))
-    axe = sit.carrying(lambda name: ("axe" in name and "pickaxe" not in name) or "hatchet" in name)
+    axe = sit.carrying(leatherwork.is_axe)
     spear = sit.carrying(lambda name: "sharpened stick" in name or "spear" in name)
     binding = sit.carrying(lambda name: any(word in name for word in sit.kit.binding_words))
     toolkit = 2 * int(sharpened) + int(raw)
@@ -338,7 +339,7 @@ def plan_home_firewood(sit):
         return None
     if max(abs(home["x"] - x), abs(home["y"] - y)) > 3 or scripts.amount(sit.me, "wood log"):
         return None
-    if not sit.carrying(lambda name: "hatchet" in name or ("axe" in name and "pickaxe" not in name)):
+    if not sit.carrying(leatherwork.is_axe):
         return None
     for row in sit.rows():
         if campfire(row) and (row.get("dx"), row.get("dy")) == (home["x"] - x, home["y"] - y):

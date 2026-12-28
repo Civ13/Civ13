@@ -503,6 +503,12 @@ everything changed), with `nearby_removed` refs and a `nearby_unchanged`
 count. When the baseline is gone (another observe ran in between) the full
 list comes back without `changes_since`.
 
+`brief` is for asking often while the character works or walks. It returns
+`self` with health and `busy`, `here`, `surroundings`, the queue, and only the
+mobs, walls and fires of `nearby`: a full observe also reads every item, recipe
+and verb, which costs the server far more. A brief observe has no `rev`, so it
+leaves the baseline alone.
+
 <a id="prompts"></a>Game prompts reach agent characters through `WWinput` and through
 `player_input`/`player_alert`, which gameplay code uses instead of raw `input()`
 and `alert()` (amounts, names, text, colours and picks from a list). A player

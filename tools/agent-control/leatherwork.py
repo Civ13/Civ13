@@ -129,7 +129,8 @@ def _tool_nearby(observation, test, reach=3):
     return min(rows, key=_distance) if rows else None
 
 
-def _is_axe(name):
+def is_axe(name):
+    """True for an axe to fell and cut with: neither a pickaxe nor the head or the mold of an axe."""
     name = str(name or "").lower()
     return ("axe" in name or "hatchet" in name) and "pickaxe" not in name and "head" not in name
 
@@ -145,8 +146,7 @@ def _locked(me, material, recipe):
 
 
 def _has_axe(me):
-    return any(("axe" in str(row.get("name", "")).lower() or "hatchet" in str(row.get("name", "")).lower())
-               and "pickaxe" not in str(row.get("name", "")).lower() for row in _details(me))
+    return any(is_axe(row.get("name")) for row in _details(me))
 
 
 def _fill(observation, vessel):
@@ -181,7 +181,7 @@ def _tannin(me, observation, vessel):
     logs = _ground(observation, "log", reach=3)
     if logs is not None and int(logs.get("amount") or 2) >= 2:
         if not _has_axe(me):
-            axe = _tool_nearby(observation, _is_axe)
+            axe = _tool_nearby(observation, is_axe)
             if axe is not None:
                 return [{"skill": "pick_up", "target": axe.get("ref")}], ""
             return [], "cutting logs for bark needs a hatchet or axe"

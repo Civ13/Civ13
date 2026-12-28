@@ -850,7 +850,7 @@ def current_goal(observation):
         return "find flint at a rock and sharpen it", "then make a spear"
     if not _has(me, lambda n: "sharpened flint" in n or "axe" in n or "hatchet" in n or "knife" in n):
         return "sharpen your flint on a rock", "then make a spear"
-    has_axe = _has(me, lambda n: ("axe" in n or "hatchet" in n) and "pickaxe" not in n)
+    has_axe = _has(me, leatherwork.is_axe)
     if not has_axe and not _has(me, lambda n: "sharpened stick" in n or "spear" in n):
         if _has(me, _is_plain_stick):
             return "make a spear: you carry a stick, so sharpen_stick it now with your sharpened flint", "then make an axe"
@@ -1645,7 +1645,7 @@ def _holds(name, need):
     if need == "flint":
         return scripted_tasks.is_raw_flint(name)  # a flint hatchet struck on a rock breaks
     if need == "axe":
-        return "axe" in name or "hatchet" in name
+        return leatherwork.is_axe(name)  # a pickaxe fells no tree
     if need == "food":
         return _is_food(name)
     if need == "raw food":
@@ -1802,7 +1802,7 @@ def cold_plan(observation, ignored=(), threshold=COLD_DANGER):
     if _has(me, lambda n: "log" in n):
         return {"do": "craft", "recipe": "campfire", "material": "wood log"}
     trees = [row for row in observation.get("nearby", []) if row.get("ref") not in ignored and "branches" in row]
-    if trees and _has(me, lambda n: ("axe" in n or "hatchet" in n) and "pickaxe" not in n):
+    if trees and _has(me, leatherwork.is_axe):
         return {"skill": "chop", "target": min(trees, key=lambda row: max(abs(_offset(row.get("dx"))), abs(_offset(row.get("dy"))))).get("ref")}
     return None
 
@@ -2239,7 +2239,7 @@ def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=Fa
     known = None  # the strong predators in sight when a wary walk began
     while True:
         radius = boats.SIGHT if wary else TOO_CLOSE if busy else 1
-        reply = client.request("character_observe", {"character": character, "radius": radius, "queue_since": queue_since})
+        reply = client.request("character_observe", {"character": character, "radius": radius, "queue_since": queue_since, "brief": True})
         if not reply.get("ok"):
             raise ContractError("could not confirm queued action completion")
         if reply.get("operator_paused"):

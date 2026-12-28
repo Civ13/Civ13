@@ -9,6 +9,7 @@ things are made with it, so each price holds the cost of a unit and the set of t
 """
 import json
 import math
+import pathlib
 import re
 from typing import NamedTuple
 
@@ -27,7 +28,8 @@ SINEW, TWINE = "/obj/item/stack/sinew", "/obj/item/stack/crude_twine"
 ORE = "/obj/item/stack/ore/"
 SAND, CHARCOAL, SPONGE, PIG, COKE = ORE + "glass", ORE + "charcoal", ORE + "iron_sponge", ORE + "iron_pig", ORE + "coke"
 FAT = "/obj/item/weapon/reagent_containers/food/snacks/animalfat"
-WHEAT = "/obj/item/weapon/reagent_containers/food/snacks/grown/wheat"
+GROWN = "/obj/item/weapon/reagent_containers/food/snacks/grown/"
+WHEAT = GROWN + "wheat"
 FLOUR = "/obj/item/weapon/reagent_containers/food/condiment/flour"
 # Tools. Any kind of one does.
 HATCHET, PICKAXE, SHOVEL = ("/obj/item/weapon/material/" + tool for tool in ("hatchet", "pickaxe", "shovel"))
@@ -35,7 +37,7 @@ KNIFE = "/obj/item/weapon/material/kitchen/utensil/knife"
 TOOLS = {"hatchet": HATCHET, "knife": KNIFE, "hammer": "/obj/item/weapon/hammer", "wrench": "/obj/item/weapon/wrench",
          "chisel": "/obj/item/weapon/chisel", "screwdriver": "/obj/item/weapon/screwdriver", "wirecutters": "/obj/item/weapon/wirecutters",
          "crowbar": "/obj/item/weapon/crowbar", "welder": "/obj/item/weapon/weldingtool"}
-FLINT_AXE, WOOD_SPADE, SIEVE = HATCHET + "/tribal/flint", "/obj/item/weapon/material/shovel/spade/small", "/obj/item/weapon/resource_sieve"
+FLINT_AXE, WOOD_SPADE, SIEVE = HATCHET + "/tribal/flint", "/obj/item/weapon/material/shovel/spade/wood", "/obj/item/weapon/resource_sieve"
 HANDLE = "/obj/item/weapon/material/handle"
 PLOUGH = "/obj/item/weapon/plough"
 HEAD = "/obj/item/weapon/material/part/"
@@ -57,16 +59,21 @@ GROUPS = {
     "steel anvil": (FACED_ANVIL, STEEL_ANVIL),
     "vessel": (POT, JUG),
     "lacing": (SINEW, ROPE, TWINE),
+    "grain": (WHEAT, GROWN + "oat", GROWN + "barley"),
+    "blade": (KNIFE, HATCHET),
 }
 LASHED = {"stone", "sandstone", "bone"}  # heads of these are tied to their handle
-# A thing of another kind lies under the same path: planks under logs, every furnace under the bloomery.
+# Another kind of thing lies under the same path: split wood under logs, every furnace under the bloomery.
 EXACT = {LOG, BLOOMERY, IRON_ANVIL}
+# Stacks that do not go by the name of their material.
+STACKS = {PLANK: STACK + "woodplank", "/material/barbedwire": STACK + "barbwire"}
 # Which anvil works which metal: stone does for the soft ones, lead and steel want a steel face.
 ANVILS = {**dict.fromkeys((COPPER, TIN, BRONZE, BRASS, ZINC, SPONGE), "anvil"), **dict.fromkeys((IRON, GOLD, SILVER), "iron anvil"),
           **dict.fromkeys((STEEL, LEAD), "steel anvil")}
 
 # Recipes that ask for a name or a color, want a key or a faction, or are fitted in a way of their own.
 AWKWARD = re.compile(r"custom|signpost|gravestone|market stall|tin can|passport|locked|faction|^joinery|motorcycle|boat frame|seal", re.I)
+CAST = ("copper", "bronze")  # metals whose tool heads come out of a mold
 # What an anvil makes only out of a filled mold, never from bars.
 MOLD_ONLY = {"axes", "knives", "swords", "machetes", "keys"}
 
@@ -91,27 +98,31 @@ class Way(NamedTuple):
 
 def path(key):
     """The type path of a key."""
-    return STACK + key[len("/material/"):] if key.startswith("/material/") else key
+    if not key.startswith("/material/"):
+        return key
+    name = key[len("/material/"):]
+    return STACKS.get(key) or STACK + ("pelt/" if "pelt" in name else "") + name
 
 
 def fits(kind, key, name=""):
     """True when a thing of this type (and name) will do for a key or a group.
 
-    A stone or bone tool head has the type of a metal one, and only its name tells: its key ends in "#stone"."""
+    What a tool or its head is made of shows only in its name, and a key asks for it at its end: "#iron". A head of stone
+    or bone does not do for one that is not asked for: it has to be lashed."""
     if key in GROUPS:
         return any(fits(kind, option, name) for option in GROUPS[key])
     wanted, _, of = path(key).partition("#")
-    kind = str(kind or "")
-    if wanted.startswith(HEAD):
-        made_of = name.lower().split(" ")[0]
-        if of != (made_of if made_of in LASHED else ""):
-            return False
+    kind, made_of = str(kind or ""), name.lower().split(" ")[0]
+    if of and of != made_of or not of and made_of in LASHED and wanted.startswith(HEAD):
+        return False
     return kind == wanted or (key not in EXACT and not key.startswith(WARE) and kind.startswith(wanted + "/"))
 
 
 def key_of(kind):
     """The key of a type path."""
-    return "/material/" + kind[len(STACK):] if str(kind).startswith(STACK) else str(kind)
+    kind = str(kind)
+    known = next((key for key, stack in STACKS.items() if stack == kind), None)
+    return known or ("/material/" + kind[len(STACK):] if kind.startswith(STACK) else kind)
 
 
 # The jobs that no recipe describes ------------------------------------------------------------------------------
@@ -132,9 +143,9 @@ def _cast():
                 how="cast", recipe=metal.rsplit("/", 1)[-1], work=0.3) for metal, ore in ores.items()]
     for metal in (COPPER, BRONZE):
         for head, shape, units in (("pickaxe", "/pickaxe", 3), ("shovel", "/shovel", 2), ("axehead/hatchet", "/axehead", 3)):
-            takes = tuple((ore, units * each) for ore, each in ores[metal]) + ((LOG, 1),)
-            ways.append(Way(HEAD + head, takes, tools=("vessel", WARE + shape + "/fired"), stations=("kiln", "anvil"), chapter="bronze_working",
-                            how="cast", recipe=metal.rsplit("/", 1)[-1], work=1.0))
+            takes, of = tuple((ore, units * each) for ore, each in ores[metal]) + ((LOG, 1),), metal.rsplit("/", 1)[-1]
+            ways.append(Way(f"{HEAD}{head}#{of}", takes, tools=("vessel", WARE + shape + "/fired"), stations=("kiln", "anvil"), chapter="bronze_working",
+                            how="cast", recipe=of, work=1.0))
     return ways
 
 
@@ -155,13 +166,13 @@ def _gathered():
         Way(SAND, how="sift", recipe="Sand", work=6.0),
         Way(FLINT_AXE, how="axe", work=6.0),
         Way(TWINE, how="twine", work=1.0),
-        Way(SINEW, how="hunt", work=12.0),
-        Way(BONE, how="hunt", work=6.0),
-        Way(RAWHIDE, how="hunt", work=12.0),
-        Way(FAT, how="hunt", work=12.0),
+        Way(SINEW, how="hunt", work=16.0),  # nobody knows how far off the next large animal is
+        Way(BONE, how="hunt", work=10.0),
+        Way(RAWHIDE, how="hunt", work=16.0),
+        Way(FAT, how="hunt", work=16.0),
         Way(ROPE, ((SINEW, 1),), how="twist", work=0.3),
         Way(LEATHER, how="tan", work=20.0),
-        Way(WHEAT, how="farm", tools=(PLOUGH, KNIFE), work=20.0),
+        Way(WHEAT, how="farm", tools=(PLOUGH, "blade"), work=20.0),
     ]
     for ore, (mined, sifted, era, name) in ORES.items():
         ways.append(Way(ORE + ore, how="mine", tools=(PICKAXE,), era=era, recipe=ore, work=mined))
@@ -179,7 +190,7 @@ def _smelted():
         Way(BLISTER, ((IRON, 1.25), (CHARCOAL, 1.7)), stations=(CARBURIZING_POT,), how="burn", recipe="carburizing pot", work=0.2),
         Way(BLISTER, ((IRON, 1.25), (CHARCOAL, 1.4)), stations=(CEMENTATION,), how="burn", recipe="cementation", work=0.1),
         Way(GLASS, ((SAND, 1), (LOG, 0.2)), stations=(CAMPFIRE,), how="fire", work=0.2),
-        Way(FLOUR, ((WHEAT, 1),), stations=(MILL,), chapter="resource_processing", how="mill", work=0.5),
+        Way(FLOUR, (("grain", 1),), stations=(MILL,), chapter="resource_processing", how="mill", work=0.5),
     ]
 
 
@@ -240,14 +251,16 @@ def _catalog(recipes, needs):
             way = _forged(recipe)
         elif kind == "Toolsmith":
             takes = _inputs(recipe)
-            if takes[0][0] in ANVILS:
-                way = Way(techtree._key(recipe["outputs"][0]["id"]), tuple(takes), stations=(TOOLSMITH, ANVILS[takes[0][0]]), chapter=recipe["research_nodes"][0],
-                          how="toolsmith", recipe=recipe["name"].split(" ", 2)[2].capitalize(), work=0.5)
+            metal = takes[0][0]
+            if metal in ANVILS:
+                way = Way(f"{techtree._key(recipe['outputs'][0]['id'])}#{metal.rsplit('/', 1)[-1]}", tuple(takes), stations=(TOOLSMITH, ANVILS[metal]),
+                          chapter=recipe["research_nodes"][0], how="toolsmith", recipe=recipe["name"].split(" ", 2)[2].capitalize(), work=0.5)
         elif kind == "Tool assembly":
-            head, handle, *binding = _inputs(recipe)
-            head = (head[0] + "#" + recipe["name"].split()[1], 1) if binding else head
-            way = Way(techtree._key(recipe["outputs"][0]["id"]), (head, handle) + ((("lacing", 1),) if binding else ()), chapter=recipe["research_nodes"][0],
-                      how="fit", recipe=recipe["name"], work=0.2)
+            (head, _), handle, *binding = _inputs(recipe)
+            makes, lacing = techtree._key(recipe["outputs"][0]["id"]), (("lacing", 1),) if binding else ()
+            for of in ([recipe["name"].split()[1]] if binding else CAST):
+                yield Way(makes if binding else f"{makes}#{of}", ((f"{head}#{of}", 1), handle) + lacing, chapter=recipe["research_nodes"][0],
+                          how="fit", recipe=recipe["name"], work=0.2)
         if way:
             yield way
 
@@ -257,6 +270,22 @@ class Price(NamedTuple):
     unit: float
     first: frozenset  # what must be made before the first one
     way: Way
+
+
+ALTERNATIVES = 3  # prices kept for one thing
+
+
+def _add(prices, price):
+    """prices, cheapest first, with a new one that is cheaper or needs fewer things made first. None when it is neither.
+
+    Stone is cheapest with a pickaxe, but the first pickaxe is made of stone picked out of the soil."""
+    if any(old.value <= price.value + 0.001 and old.first <= price.first for old in prices):
+        return None
+    kept = sorted([old for old in prices if not (price.value <= old.value and price.first <= old.first)] + [price], key=lambda one: one.value)
+    if len(kept) > ALTERNATIVES:  # the one that needs least made first always stays
+        plain = min(kept, key=lambda one: (len(one.first), one.value))
+        kept = kept[:ALTERNATIVES] if plain in kept[:ALTERNATIVES] else kept[:ALTERNATIVES - 1] + [plain]
+    return kept if price in kept else None
 
 
 class Ways:
@@ -280,7 +309,7 @@ class Ways:
         return self._options[used]
 
     def prices(self, known, era, owned=frozenset(), bad=frozenset()):
-        """What everything costs somebody who has learned these chapters and has these tools and stations: {key: Price}.
+        """What everything costs somebody who has learned these chapters and has these tools and stations: {key: [Price, ...]}.
 
         Starts from what is gathered and lowers the rest until nothing changes."""
         asked = (frozenset(known), era, frozenset(owned), frozenset(bad))
@@ -302,23 +331,24 @@ class Ways:
             changed, cheap = False, {}
             for way in ways:
                 price = self._weigh(way, best, owned, cheap)
-                if price and price.value < (best[way.makes].value if way.makes in best else math.inf) - 0.001:
-                    best[way.makes], changed = price, True
+                if price and (prices := _add(best.get(way.makes, []), price)):
+                    best[way.makes], changed = prices, True
         return best
 
-    def cheapest(self, used, best, cheap=None):
-        """The best price for a key or a group, or None when she cannot make any."""
+    def cheapest(self, used, best, cheap=None, without=""):
+        """The best price for a key or a group that needs no `without` made first, or None when she cannot make any."""
         if cheap is None or used not in cheap:
-            found = min((best[key] for key in self.options(used) if key in best), default=None, key=lambda price: price.value)
-            if cheap is None:
-                return found
-            cheap[used] = found
-        return cheap[used]
+            found = sorted((price for key in self.options(used) for price in best.get(key, ())), key=lambda price: price.value)
+            if cheap is not None:
+                cheap[used] = found
+        else:
+            found = cheap[used]
+        return next((price for price in found if without not in price.first), None)
 
     def _weigh(self, way, best, owned, cheap=None):
         unit, first = way.work, set()
         for used, each in way.takes:
-            price = self.cheapest(used, best, cheap)
+            price = self.cheapest(used, best, cheap, way.makes)  # a pickaxe is not mined for with the pickaxe being made
             if not price:
                 return None
             unit += each * price.unit
@@ -326,14 +356,12 @@ class Ways:
         for used in way.tools + way.stations:
             if used in owned:
                 continue
-            price = self.cheapest(used, best, cheap)
-            if not price:
+            price = self.cheapest(used, best, cheap, way.makes)
+            if not price or price.way.makes == way.makes:
                 return None
             first |= price.first | {price.way.makes}
-        if way.makes in first:
-            return None  # a pickaxe is not mined for with the pickaxe being made
         unit /= way.count
-        return Price(unit * NOMINAL + sum(best[key].unit for key in first), unit, frozenset(first), way)
+        return Price(unit * NOMINAL + sum(best[key][0].unit for key in first), unit, frozenset(first), way)
 
     def cost(self, way, count, best, have):
         """What so many cost by this way with what she has already (have tells how many of a key), or None."""
@@ -342,18 +370,18 @@ class Ways:
         for used, each in way.takes:
             short = each * runs - have(used)
             if short > 0:
-                price = self.cheapest(used, best)
+                price = self.cheapest(used, best, without=way.makes)
                 if not price:
                     return None
                 total += short * price.unit
                 first |= price.first
         for used in way.tools + way.stations:
             if have(used) < 1:
-                price = self.cheapest(used, best)
-                if not price:
+                price = self.cheapest(used, best, without=way.makes)
+                if not price or price.way.makes == way.makes:
                     return None
                 first |= price.first | {price.way.makes}
-        return None if way.makes in first else total + sum(best[key].unit for key in first)
+        return total + sum(best[key][0].unit for key in first)
 
 
 _loaded = {}
@@ -364,7 +392,7 @@ def load(catalog=None):
     source = str(catalog or techtree.DEFAULT_CACHE)
     if source not in _loaded:
         techtree.load(catalog)  # makes the catalog when it is missing or older than the recipes
-        recipes = json.loads(open(source, encoding="utf-8").read())["recipes"]
+        recipes = json.loads(pathlib.Path(source).read_text(encoding="utf-8"))["recipes"]
         _loaded[source] = Ways([recipe for recipe in recipes if techtree._is_global(recipe)], json.loads(NEEDS.read_text(encoding="utf-8")))
     return _loaded[source]
 

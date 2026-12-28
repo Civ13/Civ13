@@ -263,7 +263,7 @@ def axe(sit, another=False):
 
 
 def has_axe(sit):
-    return sit.carrying(lambda n: ("axe" in n and "pickaxe" not in n) or "hatchet" in n)
+    return sit.carrying(leatherwork.is_axe)
 
 
 def wood(sit, logs=4):
