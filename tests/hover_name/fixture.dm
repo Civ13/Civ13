@@ -395,3 +395,11 @@
 	C.MouseExited(cutlet, null, "map", "")
 	check(!length(C.images), "leaving the tile removes the viewer-specific override")
 	world.log << "PASS hover name"
+// Marked covers and building pegs are outside this fixture.
+/obj/covers
+/proc/get_turf(atom/A)
+	while (A && !isturf(A))
+		A = A.loc
+	return A
+/proc/build_marker_label(mob/living/human/H, turf/T)
+	return null

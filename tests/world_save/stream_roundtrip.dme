@@ -27,3 +27,4 @@
 #include "../../code/modules/persistence/stream/level_facts.dm"
 #include "stream_text_check.dm"
 #include "stream_facts_check.dm"
+#include "stream_restore_check.dm"

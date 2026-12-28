@@ -27,6 +27,9 @@
 	return !!user && !!target && operation == "hover"
 /proc/los_tree_canopy_readable(atom/A)
 	return FALSE
+// No building pegs here (code/game/objects/build_markers.dm).
+/proc/build_marker_label(mob/living/human/H, turf/T)
+	return null
 // Only the calls hover text makes: this fixture's players know every name (code/modules/recognition/recognition.dm).
 /proc/names_masked()
 	return FALSE

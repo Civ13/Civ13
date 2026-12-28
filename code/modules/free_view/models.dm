@@ -346,7 +346,7 @@ var/global/list/tilt_side_counts = null // lazy: "\ref[icon]" = list(name = how 
 		else
 			I.color = A.color
 	else
-		I.color = tilt_lit(tilt_colour(A), tile_light(get_turf(A)))
+		I.color = tilt_lit(tilt_colour(A), light_over(A, get_turf(A)))
 	return list(I, A.appearance, A.dir, TRUE, size[2] / 2 - model[4], list(model[2], model[5] ? tilt_model_turned(A) : tilt_one_front(A) ? 180 - dir2angle(stand_way(A)) - tilt_lean(A) : 0, tilt_model_sides(model[1], model[2])))
 
 /// Turns the picture in record pic of A, which has one for every side, through angles, each lasting each.
