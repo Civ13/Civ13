@@ -121,6 +121,17 @@
 		"dead run" = list(42, 42, 3.4),
 		"drag" = list(0, 26, 8))
 
+/// Returns the numbers of the steps of those that walk (the core's limb_step_size()): one foot is set down and stays there, and the other is dragged after it along the ground.
+/proc/limb_dead_steps()
+	var/list/shamble = limb_step_like("walk", list("ground" = 12, "round" = 6, "least" = 5, "most" = 6, "fold" = 32, "lift" = 3, "tuck" = 0.05, "twist" = 9, "reach" = 1.5, "rise" = 0.8, "sway" = 1))
+	shamble["bad"] = limb_step_like("walk", list("ahead" = 0.5, "landing" = 3, "loaded" = 2, "leaving" = 4, "fold" = 6, "lift" = 0, "tuck" = 0, "rise" = 0.2))
+	var/list/stalk = shamble.Copy()
+	stalk["ground"] = 14
+	stalk["round"] = 4.8
+	stalk["fold"] = 40
+	var/list/run = limb_step_like("sprint", list("fold" = 84, "twist" = 6))
+	return list("shamble" = shamble, "shamble l" = shamble, "stalk" = stalk, "stalk l" = stalk, "dead run" = run)
+
 /// Returns the name of the way it moves now.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/limb_gait()
 	if (pose != WALKER_STANDING)
@@ -144,10 +155,10 @@
 	R.stepped(limb_gait(), sqrt(dx * dx + dy * dy) / time, time)
 
 /obj/effect/limb_rig/person/walker/gait_pose(which, angle)
-	return limb_dead_gait_pose(which, angle, facing) || ..()
+	return limb_dead_gait_pose(which, angle, facing, step_pose(which, angle)) || ..()
 
-/// Returns the pose of a gait of the dead at an angle of its round, or null for any other gait.
-/proc/limb_dead_gait_pose(which, angle, facing)
+/// Returns the pose of a gait of the dead at an angle of its round, or null for any other gait. steps has its legs, but for one that crawls.
+/proc/limb_dead_gait_pose(which, angle, facing, list/steps)
 	var/side = facing & (EAST | WEST)
 	var/ahead = facing == EAST ? 1 : -1
 	var/near = facing == SOUTH ? 1 : -1
@@ -162,24 +173,21 @@
 		return P
 	if (which == "dead run")
 		// Thrown forward, with the arms out for whoever is ahead and the head wagging.
-		P = limb_gait_pose("sprint", angle, facing)
-		P["lean"] = side ? ahead * (19 + 3 * twice) : 5 * s
-		P["head"] = side ? ahead * (-6 + 6 * twice) : -8 * s
+		P = steps || limb_gait_pose("sprint", angle, facing)
+		var/onto = limb_step_onto(steps, s)
+		P["lean"] = side ? ahead * (19 + 3 * twice) : 5 * onto
+		P["head"] = side ? ahead * (-6 + 6 * twice) : -8 * onto
 		limb_dead_reach(P, side, near, s, 1)
 		return P
 	var/left = findtext(which, " l")
 	var/stalks = findtext(which, "stalk")
 	// One leg steps, the other is dragged after it stiffly, and the whole body falls over it and is caught again.
-	P = limb_gait_pose("walk", angle, facing)
-	var/bad = left ? "l" : "r"
-	var/on_bad = max(0, (left ? -1 : 1) * s)
+	P = steps || limb_gait_pose("walk", angle, facing)
+	var/on_bad = max(0, (left ? -1 : 1) * sin(angle - 122))
 	if (side)
-		P["[bad]_leg"] *= 0.5
-		P["[bad]_knee"] = -3
 		P["lean"] = ahead * ((stalks ? 11 : 7) + 7 * on_bad)
 		P["head"] = ahead * ((stalks ? -4 : 9) - 6 * on_bad)
 	else
-		P["[bad]_short"] = 0.3
 		P["lean"] = (left ? near : -near) * (8 * on_bad - 2)
 		P["hip"] = (left ? near : -near) * 1.1 * on_bad
 		P["head"] = (left ? near : -near) * (5 - 11 * on_bad)
@@ -188,42 +196,17 @@
 		limb_dead_reach(P, side, near, s, 0)
 		return P
 	// After nobody, the arms just hang and swing late.
-	if (side)
-		P["r_arm"] = 14 + 9 * sin(angle - 60)
-		P["l_arm"] = 6 - 9 * sin(angle - 60)
-		P["r_elbow"] = 6
-		P["l_elbow"] = 22
-	else
-		P["r_arm"] = 7 + 4 * sin(angle - 60)
-		P["l_arm"] = 7 - 4 * sin(angle - 60)
-		P["[bad]_elbow"] = -8
+	limb_arm_held(P, "r", side, 14 + 9 * sin(angle - 60), 6)
+	limb_arm_held(P, "l", side, 6 - 9 * sin(angle - 60), 22)
 	return P
 
 /// Puts the arms of pose P out ahead, swaying with s. wild is 0 to 1.
 /proc/limb_dead_reach(list/P, side, near, s, wild)
-	if (side)
-		P["r_arm"] = 82 + (6 + 14 * wild) * s
-		P["l_arm"] = 66 - (6 + 14 * wild) * s
-		P["r_elbow"] = 8 - 6 * s
-		P["l_elbow"] = 20 + 6 * s
-		P["r_ashort"] = 0
-		P["l_ashort"] = 0
-		return
-	if (near > 0)
-		// Held out at the viewer they are short, with the hands before the chest.
-		P["r_arm"] = 40 + 5 * s
-		P["l_arm"] = 40 - 5 * s
-		P["r_elbow"] = -66 - 6 * s
-		P["l_elbow"] = -66 + 6 * s
-		P["r_ashort"] = 3.4 - 0.8 * s
-		P["l_ashort"] = 3.4 + 0.8 * s
-		return
-	P["r_arm"] = 146 + 7 * s
-	P["l_arm"] = 146 - 7 * s
-	P["r_elbow"] = -12
-	P["l_elbow"] = -12
-	P["r_ashort"] = 2
-	P["l_ashort"] = 2
+	// From the front and from behind they are held a little higher, and from behind wider too, or its own back would hide them.
+	var/more = side ? 0 : 12
+	var/out = near > 0 ? 3 : 20
+	limb_arm_held(P, "r", side, 82 + more + (6 + 14 * wild) * s, 8 - 6 * s, out)
+	limb_arm_held(P, "l", side, 66 + more - (6 + 14 * wild) * s, 20 + 6 * s, out)
 
 // ---------------------------------------------------------------- what they do
 
@@ -388,7 +371,7 @@
 		var/time = n ? move[1] : 5
 		n++
 		for (var/obj/effect/limb_rig/R in rigs())
-			R.strike(limb_faced(move[3], move[4], null, R.facing, FALSE), time, move[2])
+			R.strike(limb_faced_round(move[3], move[4], null, R.facing, FALSE, 0, 3), time, move[2])
 		sleep(time)
 	if (run == me && owner)
 		once(limb_rise_moves())
