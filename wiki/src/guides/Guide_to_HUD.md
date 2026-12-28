@@ -19,9 +19,14 @@ the **Swap** bar. The upper row shows how you are doing:
 - The **thermometer** shows whether you are too hot or too cold.
 
 **Bottom right: actions.** Your intent (Help, Disarm, Grab, Harm) with a
-small button for each, walk or run, your fighting stance, dodge or parry,
-kick, and the body figure you click to choose where you aim. **Random** and
-the eye button sit above the body figure.
+small button for each, your fighting stance, dodge or parry, kick, and the
+body figure you click to choose where you aim. The row above dodge and kick
+holds **stand** (stand, crouch or lie prone) and **walk** (walk, run or
+sprint), beside the key that switches a gun between firing and aiming.
+**Random** and the eye button sit above the body figure. Going up from the
+eye, the right edge has the small monitor key for the
+[context display](#the-context-display), the footprint key for one-tile
+steps, and the arrows that take you down or up a storey.
 
 **Bottom left: clothing.** Hat, ears, eyes, mask, hip, clothing, suit,
 gloves and shoes. The hip slot holds one hanging item, such as a lantern,
