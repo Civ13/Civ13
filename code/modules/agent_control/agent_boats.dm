@@ -21,6 +21,7 @@
 #define AGENT_ROUTE_EMBARK 40 // extra cost of putting out onto deep water, so one crossing beats several
 #define AGENT_BOAT_SEARCH 12 // tiles around the launch point searched for a boat
 #define AGENT_RAFT_LOGS 10
+#define AGENT_SHUN_RANGE 4 // tiles a route keeps from each creature it goes round: a beast of prey goes for whoever comes within 3
 
 // The vehicle a character drives or rides, if any.
 /// Returns the vehicle M is driving or riding, or null.
@@ -294,6 +295,21 @@
 		rows.Cut(6)
 	return rows
 
+// The ground a traveller keeps off: AGENT_SHUN_RANGE tiles round each creature, but
+// only what lies nearer to it than the traveller does, so a way out stays open.
+/// Returns the turfs a route from start goes round because of the living creatures whose refs are in shun.
+/proc/agent_shunned_ground(turf/start, list/shun)
+	. = list()
+	if (!islist(shun))
+		return
+	for (var/ref in shun)
+		var/mob/living/L = istext(ref) ? locate(ref) : null
+		if (!istype(L) || L.stat == DEAD || L.z != start.z)
+			continue
+		var/near = min(AGENT_SHUN_RANGE, get_dist(start, L) - 1)
+		if (near >= 0)
+			. |= trange(near, get_turf(L))
+
 /// Agent action that plans a route for a character, by land and boat.
 /datum/agent_control/proc/act_character_route(datum/agent_identity/A, list/req)
 	var/datum/agent_character/C = character_arg(A, req)
@@ -327,7 +343,13 @@
 		out["aboard"] = agent_vehicle_row(aboard, M)
 	var/list/path = null
 	if (agent_route_kind(start) != AGENT_ROUTE_DEEP)
-		path = agent_route_search(start, goal, reach, FALSE)
+		var/list/shunned = agent_shunned_ground(start, req["shun"])
+		if (shunned.len)
+			path = agent_route_search(start, goal, reach, FALSE, avoid = shunned)
+		if (!path)
+			path = agent_route_search(start, goal, reach, FALSE)
+			if (path && length(path & shunned))
+				out["past_shunned"] = TRUE // the only way by land leads close by one of them
 	if (path)
 		out["reachable"] = TRUE
 		out["needs_boat"] = FALSE
@@ -474,3 +496,4 @@
 #undef AGENT_ROUTE_SHALLOW
 #undef AGENT_ROUTE_DEEP
 #undef SHORE_SEARCH
+#undef AGENT_SHUN_RANGE

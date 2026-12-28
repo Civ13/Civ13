@@ -28,6 +28,12 @@ def gate(me, name):
     return flag(fields(me, "recipe_gates").get(name))
 
 
+def knows(me, chapter):
+    """Whether the game lets her use a chapter's recipes: she has learned it, or her land does not ask for it."""
+    research = fields(me, "research")
+    return not flag(research.get("book_mode")) or flag(research.get("exempt")) is not False or chapter in (research.get("known") or [])
+
+
 def number(value):
     return type(value) in (int, float) and 0 <= value <= 10000 and math.isfinite(value)
 

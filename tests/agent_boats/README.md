@@ -18,7 +18,8 @@ that the hull, pilot, and crate stay at the last powered tile.
 
 Covered: deep and shallow water classes; `character_route` needing a boat with
 the launch, landing and walk/boat/walk legs, the raft recipe, and walking a
-bridge instead when one exists; a goal off the map clamped to its edge; an
+bridge instead when one exists; a goal off the map clamped to its edge; a
+route that keeps away from a creature in `shun`, and says so when it cannot; an
 agent character boarding a raft, steering it five tiles across, being refused
 onto land, disembarking, stepping ashore and the moored raft being offered for
 the way back; nearby boats in `character_observe`; boarding twice refused; a

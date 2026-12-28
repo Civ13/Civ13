@@ -29,7 +29,7 @@ GATHER_HINTS = (
     (re.compile(r"^/obj/item/stack/ore/(?!charcoal$|glass$)[a-z]+$"), "mine underground rock with a pickaxe, or sift dirt and sand", "pickaxe",
      "sift dirt or sand for it, or make a bone pickaxe (bone pickaxe head, wood handle, sinew or twine) and mine underground rock"),  # charcoal and glass are made
     (re.compile(r"^/material/(copper|tin|gold|silver|lead)$"), "mine or sift the ore, then smelt it in a kiln or furnace"),
-    ("/material/clay", "dig clay with a shovel at a riverbank or clay ground"),
+    ("/material/clay", "dig up dirt with a spade or shovel, then click the pile with a container that holds 10 units of water"),
     ("/material/sandstone", "mine sandstone with a pickaxe", "pickaxe",
      "mining needs a pickaxe, so make a bone pickaxe (bone pickaxe head, wood handle, sinew or twine) first, then mine sandstone underground in desert"),
     ("/obj/item/stack/grass_cuttings", "cut_grass on grass"),

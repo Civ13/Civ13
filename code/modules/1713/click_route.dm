@@ -37,7 +37,7 @@
 // ---------------------------------------------------------------- planning
 
 // Ground the character would not step onto on purpose.
-/// Returns TRUE when turf T is a hazard that click routing must avoid, such as lava, deep water or open air.
+/// Returns TRUE when turf T is a hazard that click routing must avoid, such as lava, deep water, open air or a burning campfire.
 /proc/click_route_hazard_turf(turf/T)
 	if (istype(T, /turf/floor/lava))
 		return TRUE
@@ -49,7 +49,8 @@
 		return TRUE
 	if (storey_locate_at(/obj/effect/fire, T, 0))
 		return TRUE
-	return FALSE
+	var/obj/structure/oven/fireplace/campfire = storey_locate_at(/obj/structure/oven/fireplace, T, 0)
+	return campfire?.on ? TRUE : FALSE // it burns the legs
 
 // Whether M could step from A onto the neighbouring tile B, by the rules
 // turf/Enter applies, without moving anything or bumping into it.
@@ -179,7 +180,7 @@
 // Plans the quickest route for M from start to goal. Returns the tiles to
 // walk, next one first (empty when already there), or a text reason when
 // there is no route. When the goal itself cannot be stood on (a wall, a
-// table, deep water) the route ends on a tile next to it.
+// table, deep water, a burning campfire) the route ends on a tile next to it.
 /// Plans a route for mob M from start to goal. Returns the path, or text saying why none exists.
 // goal_storey: the storey the goal is on (0, the ground, when null). With
 // storeys near the way, storeys_out and stairs_out are filled for each tile

@@ -15,6 +15,9 @@ set the hand and intent. One stage per turn: what a step makes appears on the gr
 
 import re
 
+import prerequisites
+import water as water_steps
+
 PRODUCTS = {"leather belt satchel": 3, "leather backpack": 6, "leather": 1}
 ALIASES = {"belt": "leather belt satchel", "leather belt": "leather belt satchel", "belt satchel": "leather belt satchel",
            "backpack": "leather backpack", "bag": "leather backpack"}
@@ -96,7 +99,7 @@ def _vessel(me):
 
 def _water(observation):
     rows = [row for row in observation.get("terrain", []) + observation.get("nearby", [])
-            if isinstance(row, dict) and not row.get("item") and not row.get("mob")
+            if isinstance(row, dict) and not row.get("item") and not row.get("mob") and not water_steps.is_ice(row)
             and any(word in str(row.get("name", "")).lower() for word in WATER_WORDS)
             and not any(re.search(rf"\b{word}\b", str(row.get("name", "")).lower()) for word in ("oil", "petroleum", "tar", "fuel", "acid"))]
     return min(rows, key=_distance) if rows else None
@@ -150,7 +153,7 @@ def _fill(observation, vessel):
     water = _water(observation)
     if water is None:
         return [], f"your {vessel} needs water: go to a river, lake or well"
-    return [{"skill": "fill_vessel", "target": water.get("ref")}], ""
+    return [{"skill": "fill_vessel", "target": water.get("ref"), "item": vessel}], ""
 
 
 def _vessel_or_make(me, observation):
@@ -158,6 +161,8 @@ def _vessel_or_make(me, observation):
     loose = _ground(observation, "mug", reach=3) or _ground(observation, "bucket", reach=3)
     if loose:
         return [{"skill": "pick_up", "target": loose.get("ref")}], ""
+    if not prerequisites.knows(me, water_steps.MUG_CHAPTER):
+        return [], "the wood mug recipe is not available yet (it needs more research); keep the hides"
     if _count(me, "log") >= 1:
         return [{"do": "craft", "recipe": "wood mug", "material": "wood log"}], ""
     return [], "you need a wood mug (1 wood log) or a bucket to carry water and tannin"
