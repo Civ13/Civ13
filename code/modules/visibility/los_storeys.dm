@@ -25,7 +25,7 @@
 	var/to_storey = storey_of(target)
 	if (from_storey < 0 || to_storey < 0)
 		return FALSE // the ground lies between them
-	var/eye = from_storey * STOREY_HEIGHT_LEVELS + (ismob(viewer) ? los_eye_level(viewer) : LOS_EYE_STANDING)
+	var/eye = from_storey * STOREY_HEIGHT_LEVELS + los_eye_level(ismob(viewer) ? viewer : null)
 	var/rise = to_storey * STOREY_HEIGHT_LEVELS + top - eye
 	var/dx = B.x - A.x
 	var/dy = B.y - A.y

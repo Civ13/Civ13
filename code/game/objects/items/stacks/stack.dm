@@ -1696,6 +1696,10 @@
 	// Vertically paired sleeves and their sewer pieces may overlap in x/y
 	// on different built storeys, but remain unique on the builder's floor.
 	var/sewer_stack_piece = sewer_stack_recipe_piece(recipe.result_type)
+	// A curtain covers the window or the door panes in front of whoever makes it (curtains.dm).
+	var/turf/curtain_over = null
+	if (!ship_craft && ispath(recipe.result_type, /obj/structure/curtain))
+		curtain_over = curtain_spot(user)
 
 	if (!can_use(required))
 		if (produced>1)
@@ -1705,15 +1709,12 @@
 		secondary_refund(H)
 		return
 
-	// A curtain covers the window or the door panes in front of whoever makes it (curtains.dm).
-	var/turf/curtain_over = !ship_craft && ispath(recipe.result_type, /obj/structure/curtain) ? curtain_spot(user) : null
-	if (curtain_over && storey_locate(/obj/structure/curtain, curtain_over, H))
-		to_chat(user, SPAN_WARNING("A curtain hangs there already."))
+	if (!ship_craft && recipe.one_per_turf && !curtain_over && ((sewer_stack_piece && sewer_stack_piece_already_here(H, recipe.result_type)) || (!sewer_stack_piece && (storey_locate(recipe.result_type, user.loc, H)))) && !well_relining(recipe.result_type, user.loc))
+		to_chat(user, "<span class='warning'>There is another [recipe.title] here!</span>")
 		secondary_refund(H)
 		return
-
-	if (!ship_craft && !curtain_over && recipe.one_per_turf && ((sewer_stack_piece && sewer_stack_piece_already_here(H, recipe.result_type)) || (!sewer_stack_piece && (storey_locate(recipe.result_type, user.loc, H)))) && !well_relining(recipe.result_type, user.loc))
-		to_chat(user, "<span class='warning'>There is another [recipe.title] here!</span>")
+	if (curtain_over && storey_locate(/obj/structure/curtain, curtain_over, H))
+		to_chat(user, SPAN_WARNING("A curtain hangs there already."))
 		secondary_refund(H)
 		return
 

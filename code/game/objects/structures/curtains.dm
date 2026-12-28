@@ -59,7 +59,7 @@
 /obj/structure/curtain/proc/hang_right(drawn = is_drawn())
 	var/obj/structure/simple_door/door = on_door()
 	var/hides = drawn && !storey_fitting && !(door && door.state)
-	if (!opacity == !!hides)
+	if (hides && !opacity || !hides && opacity)
 		toggle()
 	icon_state = drawn ? "closed" : "open"
 	if (door)
