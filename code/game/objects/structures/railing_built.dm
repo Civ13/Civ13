@@ -39,6 +39,8 @@
 	var/gate_open = FALSE
 	// Draws joined pieces (<style>_mid and end posts) instead of one whole picture.
 	var/railing_joins = TRUE
+	// The end posts it has now, "a" and "b" (railing_join_post), for the 2.5D view.
+	var/tmp/list/railing_posts = null
 	// Pixel width of an end post; an outer corner post moves over by this much.
 	var/railing_post_width = 6
 
@@ -125,6 +127,7 @@
 // whole with their own posts; the railings beside them drop theirs.
 /obj/structure/railing/built/update_icon(UpdateNeighbors = TRUE)
 	overlays.Cut()
+	railing_posts = null
 	if (gate)
 		icon_state = gate_open ? "[railing_style]_gate_open" : "[railing_style]_gate"
 	else if (!railing_joins)
@@ -168,6 +171,7 @@
 	I.layer = layer + 0.01
 	I.pixel_x = offset_x
 	overlays += I
+	LAZYADD(railing_posts, end_letter)
 
 /// Redraws the built railings on this tile and the tiles around it.
 /obj/structure/railing/built/proc/railing_join_update_around()

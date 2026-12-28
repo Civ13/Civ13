@@ -32,6 +32,7 @@
 	of = kind
 	health = board_health()
 	draw()
+	free_view_put_down(src)
 
 /obj/structure/boards/after_load()
 	. = ..()

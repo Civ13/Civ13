@@ -211,6 +211,8 @@
 	firm_hold_time = HOLD_HEAVY
 /obj/structure/brazier
 	firm_hold_time = HOLD_HEAVY
+/obj/structure/molding_box
+	firm_hold_time = HOLD_HEAVY
 /obj/structure/anvil
 	firm_hold_time = HOLD_MASSIVE
 /obj/structure/gunbench

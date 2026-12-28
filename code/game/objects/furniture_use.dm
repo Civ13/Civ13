@@ -164,6 +164,7 @@
 // ---- Timed work at things that are not furniture ----
 
 /obj/structure/anvil/work_act = "hammer"
+/obj/structure/molding_box/work_act = "hammer"
 /obj/structure/closet/work_act = "search"
 /obj/item/weapon/storage/work_act = "search"
 /obj/structure/multiz/work_act = "climb"
@@ -529,6 +530,7 @@ USED_AT(/obj/structure/furnace, SOUTH, "stoke")
 USED_AT(/obj/structure/heatsource, SOUTH, "stoke")
 USED_AT(/obj/structure/charcoal_clamp, FRONT_NONE, "stoke")
 USED_AT(/obj/structure/steel_works, SOUTH, "stoke")
+USED_AT(/obj/structure/molding_box, FRONT_NONE, "lean in")
 USED_AT(/obj/structure/tatara, FRONT_NONE, "stoke")
 USED_AT(/obj/structure/props/stove, SOUTH, "turn knob")
 USED_AT(/obj/structure/pot, FRONT_NONE, "work stir")

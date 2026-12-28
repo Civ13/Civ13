@@ -19,8 +19,10 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
   outside and from a room, as Outbreak's towns do.
   That picture brightens whatever is behind a half see-through wall (the client adds it to what is there), so a covered piece keeps
   its light on a face of its own (`tilt_cover()`) and is drawn as one picture while it fades (`tilt_gather()`).
-- A door that is open, or in a wall that is cut away for the player, stands by itself in the middle of its wall
-  (`door_pieces()`). Over an open one the wall goes on.
+- A door that is open, or in a wall that is cut away for the player, stands by itself (`door_pieces()`). In a whole wall its
+  frame is at the wall's outer face (`door_framed()`), beside a cut one in the middle of it. Over an open one the wall goes on.
+  Its frame takes the place of the wall that was drawn round it, so whoever calls `solid_look()` takes the pictures in its
+  list `gone` from the player's screen, or they stay there for good.
   A door that swings shut is drawn shut from the start (`door_looks_shut()`), and one that opens is drawn open in the tick that
   one can pass it (`door_show()`), not with the view's next look.
 - Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Walls, upper floors and
@@ -76,6 +78,14 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
 - Kilns, furnaces and boxes of earth have theirs in `icons/effects/tilt_furnaces.dmi` (`tests/sprites/create_furnace_models.py`).
   `tilt_one_sided` is for a thing with a front whose `dir` says nothing: it turns its back to the wall it stands at.
   `tilt_grown()` returns pictures that stand in it and face the viewer, such as a crop.
+- Assembly benches, anvils, cookers, televisions, washing machines, filing cabinets, crates and steel barrels have theirs in
+  `icons/effects/tilt_town.dmi` (`tests/sprites/create_town_models.py`), under the names of their 2D pictures. The name "=" in
+  `tilt_models()` stands for the `icon_state` it shows, and one without such pictures faces the viewer. A new state of one of
+  these goes in `THINGS` there.
+- Built railings and the boards over a window or door are put together from posts, rails and planks (`fittings.dm`). The
+  boards lie on both sides of the wall, and on the door itself where that stands alone.
+- What is put down is drawn on its table in the same tick (`passing.dm`), and not with the view's next look, or it would lie
+  under the table for a moment.
 - What isn't a structure returns such pictures from `tilt_own_model()`, a part of it that moves by itself, such as a rotor, from
   `tilt_over()`, and how high it is from `view_flies()`. With `view_overhead()` it is drawn over every roof and tree, and only a
   roof over the viewer hides it. Whatever turns it calls `turn_model()`. The helicopter of Outbreak does all of this
@@ -100,6 +110,10 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
   (`on_climb()`).
 - A step's slide of a body without a player starts at the end of the tick (`turned_slide_pending`), so a diagonal, which is two moves
   in one tick, is drawn as one slide.
+- Whoever climbs steps rises from the edge of their tile on (`climb_share()` in the core's `straight.dm`), not from the start of
+  the step.
+- A step on an upper storey goes through `loft_storeys.dm` and not through `Move()`'s own path. It turns the body and calls the
+  same hooks for the legs and the slide as a step on the ground, also for the dead, animals and whoever is dragged.
 - Somebody who goes from one storey to another is on the other one at once on the server. What players see is a `/datum/storey_climb`
   (`multiz/storey_climbing.dm`; by hand, `multiz/hand_climbs.dm`): where along the way the body is at each moment. The tilted view
   raises the body by it and brings it from the row it leaves to the one it reaches (`rising.dm`), without a fade as long as the
