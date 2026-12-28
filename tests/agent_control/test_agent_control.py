@@ -1349,6 +1349,24 @@ class AutopilotTests(unittest.TestCase):
         self.assertTrue(ok, detail)
         self.assertLess(client.pos[1], start[1])  # ran away from the target to the north
 
+    def test_fleeing_wades_only_when_there_is_no_dry_way(self):
+        def first_step(around):
+            moves = []
+
+            class Shore:
+                def request(self, action, args):
+                    if action == "character_queue":
+                        moves.append(args["actions"][0]["dir"])
+                        return {"ok": True}
+                    return {"ok": True, "result": {"self": {"x": 0, "y": 0}, "surroundings": around, "nearby": [{"ref": "[0x2]", "dx": 0, "dy": 2}],
+                                                   "queue": {"results": [{"id": len(moves), "do": "move", "ok": True, "detail": "done"}] if moves else []}}}
+            autopilot.walk(Shore(), "[0x9]", 0, away_from="[0x2]", moves=1)
+            return moves[0]
+        river = {"south": {"turf": "shallow water"}}
+        self.assertNotIn(first_step(river), ("south", "north"))
+        walls = {side: {"turf": "wall", "blocked": True} for side in ("north", "east", "west")}
+        self.assertIn(first_step(dict(walls, **river)), ("south", "southeast", "southwest"))
+
     def test_exploring_a_dead_end_does_not_count_as_getting_somewhere(self):
         class Pocket:
             """Open tiles only; every other tile is a wall."""

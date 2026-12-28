@@ -923,7 +923,7 @@ def reflex(observation, previous=None):
     """An immediate plan when a predator threatens the character: (steps, what) or (None, "").
 
     Animals pursue, so once one is on her she fights with her best weapon; she runs only from a strong
-    predator when nearly dead. A predator a few tiles off that is not attacking yet is avoided early.
+    predator, once it has hurt her. A predator a few tiles off that is not attacking yet is avoided early.
     """
     me = observation.get("self", {})
     alarm = danger(observation, previous)
@@ -947,7 +947,7 @@ def reflex(observation, previous=None):
     active, other = (left, right) if me.get("active_hand") == "left" else (right, left)
     armed = lambda held: any(word in str(held).lower() for word in WEAPON_WORDS)
     health, most = me.get("health"), me.get("max_health") or 100
-    dying = isinstance(health, (int, float)) and health < 0.25 * most
+    hurt = isinstance(health, (int, float)) and health < 0.6 * most  # a big one takes a quarter of her health with each bite
     strong = any(word in name for word in STRONG_PREDATORS)
     engaged = named or distance <= 1
     draw = arm_steps(me, observation.get("nearby", []))  # a better weapon within reach comes first
@@ -957,7 +957,7 @@ def reflex(observation, previous=None):
         if draw:
             return draw, f"grabbed your best weapon against the {row.get('name')}"
         return None, ""  # the best weapon at hand is already in the active hand: let it come
-    if strong and dying:
+    if strong and hurt:
         return [{"do": "flee", "target": row["ref"]}], f"ran from the {row.get('name')} (badly hurt)"
     # Only arm_steps decides which hand fights: a second rule (any weapon word) swapped back and forth
     # between a sharpened flint and a pickaxe every poll while a predator hovered nearby.
@@ -2394,7 +2394,10 @@ def walk(client, character, queue_since, direction=None, away_from=None, moves=6
             row = target_rows(observation).get(away_from)
             if not row:
                 return True, f"walked {walked} tiles; it is out of sight", queue_since
-            choice = choose_step(-row.get("dx", 0) * 10, -row.get("dy", 0) * 10, stuck)
+            away = (-row.get("dx", 0) * 10, -row.get("dy", 0) * 10)
+            # Wading is slow and piranhas bite, so she runs through water only when there is no other way.
+            wet = {d for d, v in around.items() if isinstance(v, dict) and _is_water_name(v.get("turf"))}
+            choice = choose_step(*away, stuck | wet) or choose_step(*away, stuck)
         else:
             sx, sy = DIR_STEPS[direction]
             # Around an obstacle, not back over tiles this walk already used: that only paces up and down in front of it.
