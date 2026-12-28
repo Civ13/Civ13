@@ -172,6 +172,8 @@
 	walking += H
 	H.buckled?.unbuckle_mob()
 	H.stop_pulling()
+	if (H.client && may_walk(H))
+		walk_player(H)
 	var/tries = 14
 	while (!QDELETED(src) && !QDELETED(H) && isturf(H.loc) && H.loc != spot && tries-- > 0 && may_walk(H))
 		var/turf/from = H.loc
@@ -197,6 +199,22 @@
 		sleep(time)
 	if (!QDELETED(src))
 		walking -= H
+
+// Whole tile steps throw a player's view about. A walk to a clicked place goes at their own pace, a few pixels at a time.
+/// Walks H, who has a player, to the rope as if they had clicked there, and waits until they stop.
+/datum/outbreak_rescue/proc/walk_player(mob/living/human/H)
+	var/list/route = H.loc == spot || H.click_route_refusal() ? null : click_route_plan(H, H.loc, spot)
+	if (!islist(route) || !route.len)
+		return
+	H.click_route_cancel()
+	var/datum/click_route/R = new(H, spot, route)
+	H.click_route = R
+	R.steer()
+	var/give_up = world.time + ROPE_WAITS
+	while (!QDELETED(H) && H.click_route == R && world.time < give_up)
+		sleep(world.tick_lag)
+	if (!QDELETED(H) && H.click_route == R)
+		H.click_route_cancel()
 
 /// Puts the rope in the hands of H, who goes up with it from then on. Returns after how many deciseconds they leave the ground.
 /datum/outbreak_rescue/proc/take_hold(mob/living/human/H)

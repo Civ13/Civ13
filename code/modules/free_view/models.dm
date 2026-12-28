@@ -283,7 +283,7 @@ var/global/list/tilt_side_counts = null // lazy: "\ref[icon]" = list(name = how 
 	run_upright(I, angles, each, pic[FREE_PIC_RISE], null, sets, lift_of(A) - TILT_FOOT, tips ? tip_shapes() : null, states)
 
 /// Turns the picture of A, which has just turned by degrees clockwise, to how it points now, in time and through every picture between.
-/datum/free_view/proc/turn_model(atom/A, degrees, time)
+/datum/free_view/proc/turn_model(atom/A, degrees, time, flags = 0)
 	var/list/pic = shown[A]
 	var/list/model = pic ? pic[FREE_PIC_MODEL] : null
 	if (!model)
@@ -301,7 +301,7 @@ var/global/list/tilt_side_counts = null // lazy: "\ref[icon]" = list(name = how 
 	for (var/part = 1 to parts)
 		var/state = "[model[1]]-[tilt_model_side(bearing, now + degrees * (1 - part / parts), model[3])]"
 		if (part == 1)
-			animate(I, icon_state = state, time = time / parts)
+			animate(I, icon_state = state, time = time / parts, flags = flags)
 		else
 			animate(icon_state = state, time = time / parts)
 

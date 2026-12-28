@@ -8,6 +8,7 @@
 #define COPTER_STEP 2
 #define COPTER_STEP_TIME 2
 #define COPTER_TURN 16 // degrees it turns in a step at most
+#define COPTER_TRAILS 0.8 // how much longer a step is drawn than it takes, in deciseconds
 #define COPTER_DRIFT 16 // how long it takes to drift a tile while it hovers, in deciseconds
 #define COPTER_GETS_AWAY 8 // steps it takes to get up speed when it leaves
 #define COPTER_HIGH 144 // pixels it flies over the ground in a tilted view, over the roof of a house of two storeys
@@ -88,6 +89,12 @@
 	layer = 21
 	pixel_x = -128
 	pixel_y = -56
+	animate_movement = NO_STEPS // glide_to() draws every step
+	/// Where it is, in tiles and parts of one: between two tiles its picture stands off the nearer one, so that it flies straight.
+	var/tmp/true_x = 0
+	var/tmp/true_y = 0
+	/// How many pixels east and north of there it was drawn when its last slide began, when that was, and for how long it runs.
+	var/tmp/list/slide = null
 	var/tmp/obj/effect/huey_shadow/shadow // owned
 	/// Whom it follows. Let go of when they are gone (SET_WEAK).
 	var/tmp/mob/living/human/followed = null
@@ -117,6 +124,9 @@
 	overlays += image(icon, "uh1_tailrotor")
 	overlays += image(icon, "uh1_rotor")
 	shadow = new(loc)
+	shadow.animate_movement = NO_STEPS
+	true_x = x
+	true_y = y
 	until = world.time + COPTER_STAYS
 	fly_timer = addtimer(CALLBACK(src, PROC_REF(fly)), COPTER_STEP_TIME, TIMER_STOPPABLE | TIMER_LOOP)
 
@@ -168,7 +178,12 @@
 /// Flies one step, with the noise that goes with it.
 /obj/effect/outbreak_copter/proc/fly()
 	sound_off()
-	var/far = max(abs(goal_x - x), abs(goal_y - y))
+	// Put somewhere else by others.
+	if (round(true_x, 1) != x || round(true_y, 1) != y)
+		true_x = x
+		true_y = y
+		slide = null
+	var/far = max(abs(goal_x - true_x), abs(goal_y - true_y))
 	if (!far)
 		if (holding)
 			turn_towards(hold_heading, COPTER_STEP_TIME)
@@ -180,9 +195,9 @@
 	if ((drifts || holding || leaves) && world.time < next_drift)
 		return
 	var/step = min(far, drifts || (hovers && far <= 10) || (leaves && left_for < COPTER_GETS_AWAY) ? 1 : COPTER_STEP)
-	var/dx = round((goal_x - x) * step / far, 1)
-	var/dy = round((goal_y - y) * step / far, 1)
-	var/turf/next = locate(x + dx, y + dy, z)
+	var/dx = (goal_x - true_x) * step / far
+	var/dy = (goal_y - true_y) * step / far
+	var/turf/next = locate(round(true_x + dx, 1), round(true_y + dy, 1), z)
 	if (!next || world.time > until + 45 SECONDS)
 		qdel(src)
 		return
@@ -192,13 +207,38 @@
 	if (leaves)
 		left_for++
 	next_drift = world.time + time
-	forceMove(next)
-	glide_slide(src, dx, dy, time, drifts ? SINE_EASING : LINEAR_EASING)
-	shadow.forceMove(next)
-	glide_slide(shadow, dx, dy, time, drifts ? SINE_EASING : LINEAR_EASING)
+	var/way = arctan(goal_y - true_y, goal_x - true_x)
+	glide_to(next, dx, dy, time)
 	if (!drifts)
-		turn_towards(holding && far <= 10 ? hold_heading : arctan(goal_y - (y - dy), goal_x - (x - dx)), time)
+		turn_towards(holding && far <= 10 ? hold_heading : way, time)
 	free_views_show(src)
+
+// Each step's slide begins where the last one has got to and runs a little longer than the step, so that it neither stops nor jumps
+// between two steps, whether the next one comes early or late.
+/// Moves it by dx, dy tiles, which brings it nearest to next, and draws it sliding there over time.
+/obj/effect/outbreak_copter/proc/glide_to(turf/next, dx, dy, time)
+	var/lag_x = -dx * world.icon_size
+	var/lag_y = -dy * world.icon_size
+	if (slide)
+		var/left = max(0, 1 - slide_elapsed(slide[3], slide[4]) / slide[5])
+		lag_x += slide[1] * left
+		lag_y += slide[2] * left
+	true_x += dx
+	true_y += dy
+	time += COPTER_TRAILS
+	slide = list(lag_x, lag_y, world.time, world.timeofday, time)
+	var/was_x = x * world.icon_size + pixel_x
+	var/was_y = y * world.icon_size + pixel_y
+	forceMove(next)
+	shadow.forceMove(next)
+	for (var/atom/movable/A as anything in list(src, shadow))
+		var/rest_x = initial(A.pixel_x) + (true_x - x) * world.icon_size
+		var/rest_y = initial(A.pixel_y) + (true_y - y) * world.icon_size
+		A.pixel_x = rest_x + lag_x
+		A.pixel_y = rest_y + lag_y
+		animate(A, pixel_x = rest_x, pixel_y = rest_y, time = time)
+	for (var/client/C in clients)
+		C.free_view?.straight_glide(src, x * world.icon_size + pixel_x - was_x, y * world.icon_size + pixel_y - was_y, lag_x, lag_y, time)
 
 /// Turns its nose towards way, as far as it can in time.
 /obj/effect/outbreak_copter/proc/turn_towards(way, time)
@@ -218,14 +258,15 @@
 
 /// Makes it keep still right over T, for a rope.
 /obj/effect/outbreak_copter/proc/hold_over(turf/T)
-	if (!holding)
+	var/way = T.x - true_x
+	if (!holding || abs(way) > 3)
 		holding = TRUE
-		hold_heading = sin(heading) < 0 ? 270 : 90
+		hold_heading = (abs(way) > 3 ? way < 0 : sin(heading) < 0) ? 270 : 90 // from afar it arrives nose first
 	hover(T.x, T.y)
 
 /// Returns whether it does.
 /obj/effect/outbreak_copter/proc/holds_still()
-	return holding && x == hovers[1] && y == hovers[2] && heading == hold_heading && world.time >= next_drift
+	return holding && true_x == hovers[1] && true_y == hovers[2] && x == hovers[1] && y == hovers[2] && heading == hold_heading && world.time >= next_drift
 
 /// Makes it fly off the way its nose points, as low as it hovered, until it is over the edge of the map or has been gone for a while.
 /obj/effect/outbreak_copter/proc/fly_off()
@@ -243,7 +284,7 @@
 	animate(src, transform = M, time = time, flags = ANIMATION_PARALLEL)
 	animate(shadow, transform = M, time = time, flags = ANIMATION_PARALLEL)
 	for (var/client/C in clients)
-		C.free_view?.turn_model(src, degrees, time)
+		C.free_view?.turn_model(src, degrees, time, ANIMATION_PARALLEL)
 
 /obj/effect/outbreak_copter/view_flies()
 	return hovers || !isnull(left_for) ? COPTER_LOW : COPTER_HIGH

@@ -4089,6 +4089,29 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	for (var/limit = world.time + 600, world.time < limit && !R.gone, sleep(1))
 	check(R.gone && first.loc == R.cabin, "a lost helicopter still ends it ([R.gone], [first.loc])")
 	QDEL_NULL(O.copter)
+	// Each step is drawn from where the last one has got to, and it comes from afar nose first.
+	O.send_copter(second)
+	var/obj/effect/outbreak_copter/flying = O.copter
+	flying.forceMove(locate(open.x - 20, open.y + 5, open.z))
+	flying.hold_over(open)
+	check(flying.hold_heading == 90, "it comes from the west with its nose to the east ([flying.hold_heading])")
+	var/worst = 0
+	var/drawn_x = null
+	var/drawn_y = null
+	for (var/limit = world.time + 300, world.time < limit && !flying.holds_still(), sleep(world.tick_lag))
+		var/list/slide = flying.slide
+		if (!slide)
+			continue
+		var/left = max(0, 1 - (world.time - slide[3]) / slide[5])
+		var/at_x = flying.true_x * 32 + slide[1] * left
+		var/at_y = flying.true_y * 32 + slide[2] * left
+		if (!isnull(drawn_x))
+			worst = max(worst, drawn_x - at_x, abs(at_x - drawn_x) - 40, abs(at_y - drawn_y) - 20)
+		drawn_x = at_x
+		drawn_y = at_y
+	check(flying.holds_still(), "it gets there")
+	check(worst <= 2, "its picture is never thrown back or ahead ([worst])")
+	QDEL_NULL(O.copter)
 	for (var/mob/living/human/H as anything in people)
 		O.present -= H.persistence_owner_ckey
 		qdel(H)
@@ -4113,6 +4136,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	O.dead.still = TRUE
 	var/turf/open = open_ground()
 	streamed_ground.extra_visitors = list(open)
+	clear_around(open, 10)
 	var/mob/living/human/H = survivor("probelook", open)
 	H.key = player.key
 	sleep(30)
@@ -4122,21 +4146,26 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	turn_view(H, bearing)
 	new /obj/effect/outbreak_pickup(open)
 	var/list/people = list()
-	for (var/list/at in list(list(2, 1), list(1, -2)))
+	for (var/list/at in list(list(2, 1)))
 		var/turf/T = locate(open.x + at[1], open.y + at[2], open.z)
 		var/mob/living/human/other = survivor("rope[people.len]", T)
 		other.forceMove(T)
 		people += other
 	people += H
 	O.send_copter(H)
-	O.copter.forceMove(locate(open.x - 14, open.y + 5, open.z))
+	var/turf/start = locate(open.x - 12, open.y + 3, open.z)
+	O.copter.forceMove(start)
+	O.copter.hold_over(start)
+	sleep(20)
+	picture_meanwhile(name)
+	while (!fexists("got_[name]")) // the camera is on, so the flight in is filmed from its start
+		sleep(1)
 	O.copter.hold_over(locate(open.x + 1, open.y, open.z))
 	while (!O.copter.holds_still())
 		sleep(1)
-	sleep(20)
-	picture_meanwhile(name)
+	sleep(10)
 	var/list/looks = list()
-	looks[people[2]] = locate(open.x - 8, open.y - 3, open.z)
+	looks[people[1]] = locate(open.x - 8, open.y - 3, open.z)
 	var/datum/outbreak_rescue/R = outbreak_rope_rescue(locate(open.x + 1, open.y, open.z), people, looks)
 	while (!R.gone)
 		sleep(1)
