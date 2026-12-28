@@ -494,7 +494,7 @@ var/global/persistence_native_reader = null
 		table = list()
 		tables[D.type] = table
 		for (var/key in D.vars)
-			if (key == "verbs" || key == "locs" || key == "group" || key == "name")
+			if (key == "verbs" || key == "locs" || key == "group" || key == "name" || key == "vars")
 				continue
 			if (persistence_runtime_var_instance_keys[key] || !persistence_runtime_field(D, key))
 				table[key] = initial(D.vars[key])

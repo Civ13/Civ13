@@ -21,6 +21,16 @@
 /area/a
 /datum/d
 
+// Text and numbers that DM keeps in a form of its own.
+/obj/odd
+	name = "\improper odd thing"
+	var/macros
+	var/long
+	var/list/itself
+	var/nan
+	var/below
+	var/tiny
+
 var/global/failures = 0
 
 /proc/check(what, ok)
@@ -123,6 +133,47 @@ var/global/failures = 0
 	check("read nested", classic("get", id, "/v/nested") == "L2;S1:q=L3;F1;.F2;.N.F7;.")
 	check("refused values are absent", classic("get", id, "/v/things") == "?" && classic("get", id, "/lists/3") == "?")
 	check("read scalars", classic("get", id, "/lists/1") == "L4;S4:kind=S7:scalarsS6:length=F5;S4:keys=L5;S1:a.S1:b.F7;.N.S1:a.S6:values=L5;N.F2;.N.N.N.")
+	var/obj/odd/O = new
+	O.name = "\proper Odd \the [T] of \red red"
+	O.macros = "\a [T] and \an egg, \icon[T], \ref[T] \s"
+	O.long = ""
+	for(var/i in 1 to 9000) O.long += "0123456789abcdef"
+	O.nan = sqrt(2) * (1#INF - 1#INF)
+	O.below = -0.1
+	O.tiny = 1e-38
+	names = list("name", "macros", "long", "itself", "nan", "below", "tiny")
+	defaults = list()
+	flags = list()
+	for(var/key in names)
+		defaults += list(initial(O.vars[key]))
+		flags += 0
+	table = call_ext(native("table"))(names, defaults, flags)
+	changed = call_ext(native("changed"))(O, table)
+	left = call_ext(native("put_fields"))(session, O, table, "/entries/0/2", changed)
+	check("write", classic("write", id) == "OK")
+	for(var/key in names - "itself")
+		var/value = O.vars[key]
+		classic("write", id, "W[length("/entries/1/2/[key]")]:/entries/1/2/[key]" + (key == "nan" ? "Fnan;" : istext(value) ? "S[num2text(length(value), 12)]:" + value : token(value)))
+		var/a = classic("get", id, "/entries/0/2/[key]")
+		var/b = classic("get", id, "/entries/1/2/[key]")
+		check("odd [key] ([length(value)]) is [length(a)] [json_encode(copytext(a, 1, 200))], in DM [length(b)] [json_encode(copytext(b, 1, 200))] left [json_encode(left)]", a == b)
+	O.itself = list(1)
+	O.itself += list(O.itself)
+	check("a list inside itself is refused", call_ext(native("put_value"))(session, "/v/itself", O.itself) == 0)
+	O.itself = null
 	var/list/summary = json_decode(classic("finish", id, "1"))
 	check("published", summary["published"])
 	classic("close", id)
+	// Records of a save that was given up must not reach the next one.
+	id = classic("open", "write", "native_test2.stream", HELPER)
+	session = text2num(id)
+	call_ext(native("put_value"))(session, "/v/stale", 1)
+	classic("close", id)
+	var/again = classic("open", "write", "native_test3.stream", HELPER)
+	check("the session number is used again", again == id)
+	classic("write", again)
+	check("no record of the last session is left", classic("get", again, "/v/stale") == "?")
+	check("a last record", call_ext(native("put_value"))(session, "/v/last", 1) == 1)
+	summary = json_decode(classic("finish", again, "1"))
+	check("a record nothing sent is in the finished file", summary["nodes"] == 1)
+	classic("close", again)
