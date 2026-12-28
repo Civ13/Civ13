@@ -67,7 +67,7 @@
 	return jointext(parts, " ")
 
 /datum/outbreak_choice/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
-	open_tgui(user, ui_key, "survivor_choice.tmpl", "New survivor", 1000, 660, sheet_data(), ui, force_open, /datum/topic_state/outbreak_choice)
+	open_tgui(user, ui_key, "survivor_choice.tmpl", "New survivor", 1152, 675, sheet_data(), ui, force_open, /datum/topic_state/outbreak_choice)
 
 /datum/outbreak_choice/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	var/value = params["value"]
@@ -133,7 +133,7 @@
 	var/mob/living/human/H = user
 	if (!istype(H) || H.survivor != src)
 		return
-	open_tgui(user, ui_key, "survivor_sheet.tmpl", H.real_name, 680, 470, sheet(H), ui, force_open, /datum/topic_state/outbreak_survivor, auto_update = TRUE)
+	open_tgui(user, ui_key, "survivor_sheet.tmpl", H.real_name, 820, 500, sheet(H), ui, force_open, /datum/topic_state/outbreak_survivor, auto_update = TRUE)
 
 /// Returns the sheet of H, whose survivor this is.
 /datum/outbreak_survivor/proc/sheet(mob/living/human/H)

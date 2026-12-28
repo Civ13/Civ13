@@ -63,7 +63,7 @@ describe('the survivor sheet', () => {
     render(<SurvivorSheet {...props('survivor-sheet')} />);
     expect(screen.getByText('Bleeding!')).toBeTruthy();
     expect(screen.getByText('118%')).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Trades' }).textContent).toContain('Carpentrylearns fast5');
+    expect(screen.getByRole('region', { name: 'Trades' }).textContent).toContain('Carpentry learns fast5');
     expect(screen.getByText('Hole in jeans')).toBeTruthy();
   });
   it('says so when nothing is wrong', () => {
