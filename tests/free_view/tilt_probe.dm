@@ -348,6 +348,22 @@ var/tilt_runtime_error = FALSE
 	tilt_check(S.sheet_key(sheet) != sheet_was && spread[1][3] > bed_top + 1 && spread[1][5] > TILT_CREATURES, "and over whoever lies there")
 	var/icon/linen = icon(spread[1][1]:icon)
 	tilt_check(linen.GetPixel(8, 2) && linen.GetPixel(8, 29) && !linen.GetPixel(24, 16), "up to their chin")
+	S.owner = new /datum/tilt_probe_owner
+	var/turf/sheet_centre = S.centre
+	var/sheet_order = S.raised_for
+	S.centre = here
+	S.raised_for = S.order_key()
+	S.solids[sheet] = list(sheet.appearance, "over a sleeper", spread, sheet.density)
+	for (var/list/sheet_piece as anything in spread)
+		S.owner.images += sheet_piece[1]
+	sleeper.lying = FALSE
+	S.sheets_show(list(sheet))
+	var/list/sheet_now = S.solids[sheet][3]
+	tilt_check(sheet_now[1][3] == bed_top + 1 && S.owner.images.len == sheet_now.len && !(spread[1][1] in S.owner.images), "and it comes off their head as soon as they sit up")
+	S.solids -= sheet
+	S.owner = null
+	S.centre = sheet_centre
+	S.raised_for = sheet_order
 	qdel(sleeper)
 	qdel(bedstead)
 	qdel(sheet)
