@@ -244,6 +244,8 @@ def _written(row):
 
 def _proof(sit, state, row):
     """The next thing to make for the chapter: a kind the bench has not seen, else another prototype of the easiest."""
+    if maker.works(sit).lame:
+        return None  # the draft takes one hand and the work the other
     subject, seen = row["subject"], row.get("inspected") or []
     tried, beyond = state["tried"].get(subject, []), state["beyond"].get(subject, [])
     if len(tried) >= PROOF_LIMIT:
@@ -357,7 +359,7 @@ def study(sit, subject=""):
         return step
     screen = _screen(sit, table)
     if not screen or scripts._distance(table) > 1:
-        return _at(sit, table, goods.free_hand(sit.me) + [{"do": "click", "target": table["ref"]}])
+        return _at(sit, table, goods.calm(sit.me) + goods.free_hand(sit.me) + [{"do": "click", "target": table["ref"]}])
     if not begun:
         return _press(screen, "assign", subject)
     state["opened"] = int(time.time())
@@ -413,7 +415,7 @@ def _with_book(sit, state, book):
     for key in ("proof", "row"):  # read the bench again once the book lies on it
         state.pop(key, None)
     state["opened"] = int(time.time())
-    return goods.hold(sit.me, book["name"]) + [{"do": "click", "target": table["ref"]}]
+    return goods.calm(sit.me) + goods.hold(sit.me, book["name"]) + [{"do": "click", "target": table["ref"]}]
 
 
 def finished(sit):
@@ -446,7 +448,7 @@ def open_book(sit):
         return step
     screen = _screen(sit, table)
     if not screen or scripts._distance(table) > 1:
-        return _at(sit, table, goods.free_hand(sit.me) + [{"do": "click", "target": table["ref"]}])
+        return _at(sit, table, goods.calm(sit.me) + goods.free_hand(sit.me) + [{"do": "click", "target": table["ref"]}])
     if not screen["study"].get("book"):
         return None
     return goods.free_hand(sit.me) + _press(screen, "take_book")

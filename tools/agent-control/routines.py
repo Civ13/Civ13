@@ -111,6 +111,8 @@ class Situation:
             self.levels["safety"] = min(self.levels["safety"], FLOOD_SAFETY.get(band, 0.0))
         if on_roof(observation) and "safety" in self.levels:
             self.levels["safety"] = min(self.levels["safety"], ROOF_SAFETY)
+        if getattr(kit, "loose_limb", None) and kit.loose_limb(self.me):
+            self.levels["health"] = min(self.levels.get("health", 100.0), BROKEN_HEALTH)
 
     def rows(self):
         """What she can turn to: nothing that lies beside a strong predator."""
@@ -131,6 +133,7 @@ class Situation:
 # steps (targets as refs or 0) or None when the routine cannot run here.
 
 ROOF_SAFETY = 30.0  # stranded on a rooftop: nothing else can be reached from there
+BROKEN_HEALTH = 20.0  # a bone that nothing holds still: that arm drops things, that leg limps, and it never heals so
 FLOOD_LEAVE = 3  # waist-deep: slow, and one step from swimming
 FLOOD_SAFETY = {3: 25.0, 4: 0.0}  # safety level while standing in that much floodwater
 
@@ -238,6 +241,10 @@ def plan_treat(sit):
         return None
     steps, error = sit.kit.treat_plan(sit.me)
     return [{"skill": "treat", "target": 0}] if steps and not error else None
+
+
+def plan_splint(sit):
+    return progress.mend(sit)
 
 
 def plan_cure(sit):
@@ -359,6 +366,7 @@ NEED_ROUTINES = (
     ("climb down", "safety", 90, plan_climb_down),
     ("cure", "health", 90, plan_cure),
     ("treat", "health", 60, plan_treat),
+    ("splint", "health", 55, plan_splint),
     ("drink", "thirst", 70, plan_drink),
     ("warm up", "warmth", 70, plan_warm),
     ("eat", "hunger", 60, plan_eat),

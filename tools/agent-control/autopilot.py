@@ -1073,6 +1073,23 @@ def worst_wound(self_state):
     return max(hurt, key=lambda w: w.get("damage") or 0) if hurt else None
 
 
+def loose_limb(self_state):
+    """The worst break or dislocation of hers that nothing holds still: it keeps from healing, and that arm lets go of things. Or None."""
+    loose = [w for w in self_state.get("wounds") or [] if isinstance(w, dict) and w.get("zone") and (w.get("broken") or w.get("dislocated")) and not w.get("splinted")]
+    return max(loose, key=lambda w: (str(w["zone"])[2:] in ("hand", "arm"), w.get("damage") or 0), default=None)
+
+
+def favour(self_state):
+    """Show a lame hand as taken, so that nothing is put into it. Returns the hand to turn to when the lame one is the active one, or ""."""
+    loose = {str(w["zone"]) for w in self_state.get("wounds") or [] if isinstance(w, dict) and w.get("zone") and (w.get("broken") or w.get("dislocated")) and not w.get("splinted")}
+    lame = [side for side, zones in (("left", {"l_hand", "l_arm"}), ("right", {"r_hand", "r_arm"})) if zones & loose]
+    if len(lame) != 1:
+        return ""
+    if not isinstance(self_state.get(lame[0] + "_hand"), dict):
+        self_state[lame[0] + "_hand"] = {"ref": None, "type": "", "name": scripted_tasks.LAME}
+    return {"left": "right", "right": "left"}[lame[0]] if self_state.get("active_hand") == lame[0] else ""
+
+
 def _medicine_for(wound, names):
     """The best carried item for a wound: bandages for bleeding, herbs or kits otherwise."""
     wanted = BANDAGE_WORDS if wound.get("bleeding") and not wound.get("bandaged") else HEAL_WORDS
@@ -1158,13 +1175,19 @@ def aid_plan(self_state, row):
 
 
 def treat_plan(self_state):
-    """Steps that treat the worst wound with carried medicine: (steps, error)."""
-    wound = worst_wound(self_state)
-    if not wound:
+    """Steps that treat the worst wound with carried medicine: (steps, error). A splint goes on a break once nothing bleeds."""
+    wound, limb = worst_wound(self_state), loose_limb(self_state)
+    if not wound and not limb:
         return [], "you have no wound that needs treating"
     left, right = _name(self_state.get("left_hand")), _name(self_state.get("right_hand"))
     active, other = (left, right) if self_state.get("active_hand") == "left" else (right, left)
-    item = _medicine_for(wound, [active, other] + _stowed(self_state))
+    names = [active, other] + _stowed(self_state)
+    splint = next((name for name in names if any(word in str(name).lower() for word in SPLINT_WORDS)), None)
+    if limb and splint and not (wound and wound.get("bleeding") and not wound.get("bandaged")):
+        return _medicine_steps(splint, active, other, self_state, self_state.get("ref"), limb["zone"]), ""
+    if not wound:
+        return [], "a broken limb needs a splint: a wooden one takes 2 wood logs and the chapter Herbalism"
+    item = _medicine_for(wound, names)
     if not item:
         need = "bandages (cloth, rags or leather) or healing herbs" if wound.get("bleeding") else "healing herbs or bandages"
         return [], f"treat needs {need}; craft bandages from cloth, rags or leather, or cut healing herbs from jungle bushes with a knife"
@@ -1702,7 +1725,9 @@ def _free_active(active, other):
     tool, loose leaves and grass go straight to the ground, and of two tools the weaker weapon is put away
     (a sharpened stick fits a belt; a flint hatchet does not).
     """
-    if _is_tool(active) and _is_tool(other):
+    if other == scripted_tasks.LAME:
+        spare_is_other = False
+    elif _is_tool(active) and _is_tool(other):
         spare_is_other = (weapon_rank(other), other) < (weapon_rank(active), active)
     else:
         spare_is_other = (_is_tool(active) and not _is_tool(other)) or (_is_junk(other) and not _is_junk(active))
@@ -3701,6 +3726,10 @@ def _play(client, args, character, token, model_pool, voice=None):
             continue
         since = observation.get("last_message", since)
         self_state = observation.get("self", {})
+        if sound := favour(self_state):
+            # Whatever she takes with a lame hand falls again: work with the other one.
+            _, queue_since = execute(client, character, [{"do": "swap_hand"}], queue_since)
+            self_state["active_hand"] = sound
         if getattr(args, "memory", "") != "none":
             if memory is None:
                 name = self_state.get("name", "")
@@ -3937,6 +3966,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                 decisions.cancel()
                 raise ContractError("cannot revalidate the model decision")
             current = checked["result"]
+            favour(current.get("self", {}))
             require_memory_scope(current)
             candidate = [] if director_why == "review milestones" else parse_plan(answer, refs)
             if not decisions.complete(decision_id, current) or not targets_current(candidate, observation, current):
@@ -4192,7 +4222,7 @@ def routine_kit():
     return types.SimpleNamespace(
         target_rows=target_rows, has=_has, is_food=_is_food, fire_words=FIRE_WORDS,
         is_fuel=lambda name: any(word in str(name).lower() for word in FUEL_WORDS),
-        thirst_plan=thirst_plan, cold_plan=cold_plan, worst_wound=worst_wound, treat_plan=treat_plan,
+        thirst_plan=thirst_plan, cold_plan=cold_plan, worst_wound=worst_wound, treat_plan=treat_plan, loose_limb=loose_limb,
         illness_plan=illness_plan, skills=SKILLS, skill_targets=SKILL_TARGETS,
         tree=None, is_plain_stick=_is_plain_stick, binding_words=BINDING_WORDS, is_predator=is_predator, is_strong_predator=is_strong_predator,
         is_trap_kit=is_trap_kit, is_trap_ground=is_trap_ground, trap_ready=trap_ready)

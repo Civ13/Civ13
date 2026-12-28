@@ -762,7 +762,8 @@
 		var/bleeding = (E.status & ORGAN_BLEEDING) ? TRUE : FALSE
 		var/broken = (E.status & ORGAN_BROKEN) ? TRUE : FALSE
 		var/artery = (E.status & ORGAN_ARTERY_CUT) ? TRUE : FALSE
-		if (!bleeding && !broken && !artery && !E.tourniquet && E.get_damage() < 5)
+		var/out_of_joint = E.dislocated == 2 // the limb itself, not one below it
+		if (!bleeding && !broken && !artery && !out_of_joint && !E.tourniquet && E.get_damage() < 5)
 			continue
 		var/list/row = list("zone" = E.limb_name || E.organ_tag, "name" = E.name, "damage" = round(E.get_damage()), "bleeding" = bleeding, "bandaged" = E.is_bandaged() ? TRUE : FALSE, "broken" = broken)
 		// Field-care state: a cut artery wants a bandage tied as a tourniquet
@@ -773,6 +774,8 @@
 			row["tourniquet"] = TRUE
 		if (E.status & ORGAN_SPLINTED)
 			row["splinted"] = TRUE
+		if (out_of_joint)
+			row["dislocated"] = TRUE
 		if (E.has_infected_wound() || E.germ_level >= INFECTION_LEVEL_ONE)
 			row["infected"] = TRUE
 		wounds += list(row)

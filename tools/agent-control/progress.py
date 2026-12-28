@@ -19,12 +19,14 @@ import prerequisites
 import prosperity
 import scripts
 import study
+import ways
 import workshop  # noqa: F401 - its jobs enter themselves in maker.JOBS
 
 DONE = scripts.DONE
 STATE = ("study", "work", "prosperity")  # what the modules named above keep in her memory
 # Walks in search of open ground for a building, round the place where she lives.
 SITE_WALK = ("north", "east", "south", "south", "west", "west", "north", "north")
+SPLINTS = "herbalism"  # the chapter that teaches splints and bandages
 COOKING_LOOKS = 18  # waits of 5 seconds beside a fire: food laid on a burning one can take 90
 
 
@@ -182,6 +184,29 @@ def _to_fire(sit):
     """The way back to the campfire she remembers, so near that she would see it in the dark too, or None."""
     place, here = (prosperity.notes(sit).get("things") or {}).get("campfire"), scripts.position(sit.me)
     return scripts.towards(here, place, 1) if place and prosperity.NIGHT_SIGHT < scripts.away(here, place) <= prosperity.HOME_RANGE else None
+
+
+# A broken limb --------------------------------------------------------------------------------------------------
+
+
+def mend(sit):
+    """The next step towards a splint on a broken limb of hers, or None. Only a splinted bone heals, and a hand on a loose arm holds nothing."""
+    limb = sit.kit.loose_limb(sit.me)
+    if not limb:
+        return None
+    if limb.get("dislocated"):
+        return [{"do": "verb", "name": "Undislocate Joint", "choose": limb["zone"]}]
+    if sit.carrying(lambda name: "splint" in scripts._lower(name)):
+        return [{"skill": "treat", "target": 0}]
+    if study.scholar(sit) is None or getattr(sit.kit, "tree", None) is None:
+        return None
+    works = maker.works(sit)
+    if SPLINTS in works.known:
+        step = works.get(ways.SPLINT)
+        step = works.take_up(ways.SPLINT) if step == DONE else step
+    else:
+        step = study.study(sit, SPLINTS)
+    return [{"do": "wait", "ticks": 50}] if step == study.LATER else None if step == DONE else step
 
 
 # The job in hand ------------------------------------------------------------------------------------------------

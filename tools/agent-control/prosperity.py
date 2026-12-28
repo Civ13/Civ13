@@ -54,8 +54,8 @@ HOUSE_EFFORT = 30  # in logs, like goods.effort()
 FAR = 100.0  # the same for a thing nobody can tell the work of yet
 LEVELS = {name: level for level, (name, _) in enumerate(BUILDINGS, 1)}
 # Chapters in the order that helps a lone settler most, for when the score does not tell two apart.
-ORDER = ("basic_tools", "primitive_construction", "basic_furniture", "pottery_storage", "weaving", "stone_arms", "carts", "cooperage",
-         "basic_agriculture", "resource_processing", "bronze_working", "stone_masonry", "iron_smithing", "iron_tools", "hygiene", "herbalism",
+ORDER = ("basic_tools", "primitive_construction", "basic_furniture", "pottery_storage", "herbalism", "weaving", "stone_arms", "carts", "cooperage",
+         "basic_agriculture", "resource_processing", "bronze_working", "stone_masonry", "iron_smithing", "iron_tools", "hygiene",
          "archery", "field_defenses")
 ORDER += tuple(chapter for chapter in study.ROAD if chapter not in ORDER)
 RESERVE = {"well stocked": 1.0, "healthy": 1.0, "lean": 0.6, "nearly spent": 0.25, "starving": 0.0}

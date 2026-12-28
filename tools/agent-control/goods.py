@@ -189,6 +189,11 @@ def holds(item, name):
     return isinstance(item, dict) and scripts._lower(name) in scripts._lower(item.get("name"))
 
 
+def calm(me):
+    """The step before a plain click: on harm intent a spade digs a trench and a tool strikes what it should work."""
+    return [] if me.get("intent") in (None, "help") else [{"do": "intent", "intent": "help"}]
+
+
 def free_hand(me, keep=""):
     """Steps that leave the working hand empty; keep names what the other hand should go on holding."""
     active, other = hands(me)
@@ -271,11 +276,12 @@ def dig(sit):
         return scripts.explore(sit)
     row = min(ground, key=scripts._distance)
     if scripts._distance(row) > 1:
+        dug[place(row)] = dug.get(place(row), 0) + 1  # a tree or a rock may bar every way to it
         return [{"do": "go", "target": row["ref"]}]
     if steps := hold(sit.me, spade["name"]):
         return steps
     dug[place(row)] = dug.get(place(row), 0) + 1
-    return [{"do": "click", "target": row["ref"]}]
+    return calm(sit.me) + [{"do": "click", "target": row["ref"]}]
 
 
 def stone(sit, wanted):
@@ -304,7 +310,7 @@ def clay(sit, wanted):
         return dig(sit)
     if scripts._distance(dirt) > 1:
         return [{"do": "go", "target": dirt["ref"]}]
-    return hold(sit.me, bucket["name"]) or [{"do": "click", "target": dirt["ref"]}]
+    return hold(sit.me, bucket["name"]) or calm(sit.me) + [{"do": "click", "target": dirt["ref"]}]
 
 
 def rope(sit, wanted):

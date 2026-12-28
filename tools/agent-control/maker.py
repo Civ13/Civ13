@@ -130,7 +130,9 @@ class Hands:
     def empty(self):
         """The working hand is free after this. The draft she works from stays in a hand, and on the way what does not fit into the bag."""
         if isinstance(self.active, dict):
-            if isinstance(self.other, dict):
+            if self.works.lame:
+                self.put_away()
+            elif isinstance(self.other, dict):
                 if self._stays(self.active) and not self._stays(self.other):
                     self.swap()
                 self.put_away()
@@ -180,6 +182,7 @@ class Works:
         self.era = research.get("era") or 0
         skill = prerequisites.fields(sit.me, "skills").get("crafting")
         self.skill = skill if prerequisites.number(skill) else 99
+        self.lame = any(isinstance(hand, dict) and hand.get("name") == scripts.LAME for hand in goods.hands(sit.me))  # the hand she does not work with holds nothing
         self.learning = ""  # a chapter whose recipes the draft she carries opens
         self.doing = ""  # what this turn's step is for, in her log
         self.hands, self.bag = self._carried()
@@ -197,7 +200,7 @@ class Works:
         """((what the working hand holds, what the other holds), what is stowed away). Only a thing in a hand has a ref."""
         stowed, held = [row for row in self.me.get("items") or [] if isinstance(row, dict)], []
         for hand in goods.hands(self.me):
-            if isinstance(hand, dict):
+            if isinstance(hand, dict) and hand.get("name") != scripts.LAME:
                 row = next((row for row in stowed if (row.get("type"), row.get("name")) == (hand.get("type"), hand.get("name"))), None)
                 if row:
                     stowed.remove(row)
@@ -555,7 +558,7 @@ class Works:
 
     def work(self, steps, why, patience=0):
         """Raw game steps as a plan step. None when the same steps have changed nothing over and over."""
-        steps = steps.steps if isinstance(steps, Hands) else steps
+        steps = goods.calm(self.me) + (steps.steps if isinstance(steps, Hands) else steps)
         sign = json.dumps([steps, list(self.here), sorted((row.get("type") or "", much(row)) for row in self.mine)], sort_keys=True)
         last = self.memo.get("last") or ["", 0]
         self.memo["last"] = [sign, last[1] + 1 if last[0] == sign else 1]
@@ -842,10 +845,12 @@ class Works:
         enough = [row for row in piles if much(row) >= count]
         if enough:
             return hands.take(min(enough, key=lambda row: (row.get("ref") not in refs, not row.get("ref"), much(row))), count if exactly else 0)
-        for row in piles:  # piles laid down on one tile become one
-            if row.get("ref") in refs or not row.get("ref") or self.off(row, self.here) > 0:
+        # A pile clicked with another in the hand takes that one in.
+        heap = max((row for row in piles if row.get("ref") and row["ref"] not in refs), key=much, default=None)
+        for row in piles:
+            if row is not heap:
                 hands.take(row)
-                hands.use_up({"do": "drop"})
+                hands.use_up(click(heap["ref"]) if heap else {"do": "drop"})
         return False
 
     def load(self, needs):

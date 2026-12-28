@@ -13,6 +13,7 @@ import water as water_steps
 import prerequisites
 
 DONE = "done"
+LAME = "broken arm"  # what a hand that cannot hold anything is shown to hold (autopilot.favour)
 
 PREY_RANGE = 8  # tiles: animals farther away are left to exploring or the director
 PICKAXE = "/obj/item/weapon/material/pickaxe"
