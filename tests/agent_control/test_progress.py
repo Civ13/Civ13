@@ -260,6 +260,17 @@ class GoodsTests(unittest.TestCase):
 
 
 class RoutineTests(unittest.TestCase):
+    def test_a_need_that_goes_first_leaves_the_work_untried(self):
+        known, box = ["basic_tools", "primitive_construction", "basic_furniture"], {}
+        box["goods"] = {name: {"tries": 0, "done": True} for name, *_ in progress.GOODS}
+        before = dict(box["goods"])
+        busy = look(me(right=AXE, known=known), [FIRE, BENCH])
+        busy["here"] = {"on_roof": 1}
+        self.assertEqual(routines.Routines().choose(situation(busy, box)).name, "climb down")
+        self.assertEqual((box.get("buildings"), box["goods"]), (None, before))
+        self.assertEqual(routines.Routines().choose(situation(look(me(right=AXE, known=known), [FIRE, BENCH]), box)).plan, [{"do": "blueprint", "name": "hut"}])
+        self.assertEqual(box["buildings"]["begun"], ["hut"])
+
     def test_someone_stranded_on_a_roof_climbs_down(self):
         up = look(me(right=AXE), [FIRE, BENCH])
         up["here"] = {"on_roof": 1}

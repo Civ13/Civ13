@@ -11,6 +11,7 @@ Routines only produce the same plan steps the model would write, with list numbe
 through the same parsing, expansion and execution as the model's plans: the same verbs and clicks a player has.
 """
 
+import copy
 import json
 
 import blueprints
@@ -692,6 +693,9 @@ class Routines:
                 best, best_rank = Choice(name, plan, score, need), rank
         if best is not None and best.name == "drink":
             self.water_place = sit.water_place
+        # Planning work notes what was tried; when a need goes first instead, nothing was.
+        place = {key: copy.deepcopy(sit.box[key]) for key in progress.STATE if key in sit.box}
+        need_choice = best
         work_name, work_plan = self._work(sit)
         if work_plan == scripts.DONE:
             if self.order:
@@ -712,6 +716,10 @@ class Routines:
                 self.problem = f"your routine ({describe_order(self.order)}) has nothing to work on here"
                 self.order = None
                 return None
+        if best is need_choice:
+            for key in progress.STATE:
+                sit.box.pop(key, None)
+            sit.box.update(place)
         if best is None:
             hint = self.hint(sit)
             self.problem = "nothing to do by routine" + (f" ({hint})" if hint else "")

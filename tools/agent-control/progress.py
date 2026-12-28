@@ -53,6 +53,7 @@ GOODS = (
 # What else must lie within her reach: (name, how many, recipe, material, amount for one). No recipe: only what she finds.
 PARTS = {"raft": (("rope", 2, None, None, 0),), "wooden cart": (("chisel", 1, "chisel", STONE, 8), ("wheel", 2, "wooden wheel", LOG, 3))}
 WORK_LIMIT = 150  # steps spent on one thing before she lets it be
+STATE = ("study", "goods", "buildings")  # what this module keeps in her memory
 SITE_LOOKS = 8  # walks in search of open ground for a building before she goes back to her book
 # Buildings by the chapters they need, best last.
 BUILDINGS = (("hut", ("primitive_construction", "basic_furniture")), ("house", ("primitive_construction", "basic_furniture", "stone_masonry")))
