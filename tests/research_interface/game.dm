@@ -169,7 +169,7 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		bench.fixture_lit = TRUE
 		data = bench.bench_ui_data(H)
 		node = interface_node(data, root)
-		interface_check(node["state"] == "progress" && findtext(node["state_label"], "% written") && data["books"][1]["unfinished"][1]["id"] == root, "the subject shows as in progress on the tree and in the book")
+		interface_check(node["state"] == "progress" && findtext(node["state_label"], " points written") && node["points_needed"] == chapter_points_needed(root) && data["books"][1]["unfinished"][1]["id"] == root, "the subject shows as in progress on the tree and in the book")
 		interface_check(data["viewer"]["tool"] == pencil.name && data["assigned"]["id"] == root, "the viewer's tool and the current subject are in the data")
 
 		// --- Finished chapter: study with one click ---
@@ -180,8 +180,10 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		interface_check(node["state"] == "study" && node["can_study"] && node["holder"] == 1 && node["study_minutes"] > 0 && !node["can_copy"], "the finished chapter is ready to study from the bench")
 		interface_check(data["assigned"]["done"] && data["assigned"]["can_study"], "the finished subject offers studying")
 		node = interface_node(data, child)
-		var/skill_needed = node_scholar_requirement(child)
-		interface_check(!skill_needed || (node["research_needs"][1]["ok"] == 0 && findtext(node["research_needs"][1]["label"], "(you have 0)")), "a subject past the scholar's skill lists the level needed and the level held")
+		var/list/expects = expected_competence_for(child, H) ? node["research_needs"][1] : null
+		interface_check(!expects || (expects["note"] && findtext(expects["label"], "(you have 0)") && findtext(expects["label"], "lower experiment odds")), "a subject past the scholar's level notes the level expected, the level held and the odds")
+		var/list/far_expects = interface_check_named(interface_node(data, far)["research_needs"], "Expects")
+		interface_check(far_expects && far_expects["note"] && findtext(far_expects["label"], "15% lower"), "a later subject expects scholarship without requiring it")
 		H.scholarship = list("engineering" = 30, "mathematics" = 30, "natural_science" = 30, "agriculture" = 30, "medicine" = 30, "military" = 30)
 		interface_wait_result = FALSE
 		interface_check(!bench.book_study_node(H, root) && !H.knows_recipe_node(root), "an interrupted study teaches nothing")
@@ -200,6 +202,31 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		interface_check(interface_node(data, root)["state"] == "known" && interface_node(data, child)["state"] == "ready" && interface_node(data, child)["groundwork"][1]["known"], "the chapter is known and its follow-up opens")
 		var/list/tree = tech_tree_view.tree_data(H)
 		interface_check(tree && tree["tech_tree"] && interface_node(tree, root)["state"] == "known" && interface_node(tree, child)["state"] == "ready" && interface_node(tree, child)["groundwork"][1]["known"] && interface_node(tree, far)["state"] != "known", "the tech tree marks only the character's own knowledge")
+
+		// --- Experiments and findings need light and groundwork ---
+		bench.book_try_assign_node(H, child)
+		H.known_recipe_nodes -= root
+		waits_before = interface_wait_count
+		interface_check(!bench.run_experimental_trial(H) && interface_wait_count == waits_before, "an experiment can't start without the groundwork")
+		H.known_recipe_nodes += root
+		H.scholarship = list()
+		H.field_findings = list()
+		for(var/event in research_task_for_node(child)["events"])
+			H.field_findings[event] = 1
+		var/findings = H.field_findings.len
+		bench.fixture_lit = FALSE
+		interface_check(!bench.run_experimental_trial(H) && interface_wait_count == waits_before, "an experiment can't start at a dark bench")
+		interface_check(!bench.inspect_nearby_structure(H) && interface_wait_count == waits_before, "nor can an inspection")
+		interface_check(!bench.log_findings_to_bench(H) && H.field_findings.len == findings && !journal.research_ticks(child), "findings stay unlogged in the dark")
+		bench.fixture_lit = TRUE
+		interface_check(bench.run_experimental_trial(H) && journal.research_ticks(child) > 0, "in the light an untrained scholar earns points")
+		interface_check(!findings || bench.log_findings_to_bench(H), "and logs findings")
+		H.field_findings = null
+		var/list/child_progress = journal.research_progress_map()
+		child_progress -= child
+		journal.set_research_progress_map(child_progress)
+		H.scholarship = list("engineering" = 30, "mathematics" = 30, "natural_science" = 30, "agriculture" = 30, "medicine" = 30, "military" = 30)
+		bench.book_stop_research(H)
 
 		// --- Queue ---
 		bench.book_queue_node(H, far)
@@ -285,7 +312,8 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		// craftable recipes of its own, so the row is checked for being known.
 		interface_check(chapter && chapter["state"] == "known" && islist(chapter["recipe_names"]) && !!chapter["discipline"], "the window lists a chapter the scholar knows")
 		var/list/unfinished = interface_row(window["unfinished"], child)
-		interface_check(unfinished && unfinished["ticks"] == 10 && unfinished["cost"] == CN.cost_ticks, "the window lists unfinished research with its progress")
+		interface_check(unfinished && unfinished["ticks"] == 10 && unfinished["cost"] == chapter_points_needed(child) && unfinished["percent"] == chapter_percent(10, chapter_points_needed(child)), "the window lists unfinished research with its progress")
+		interface_check(chapter_percent(97, 100) == 97 && chapter_percent(97, 65) == 100 && chapter_percent(0, 0) == 0 && chapter_points_text(97, 100) == "97 of 100", "a draft is measured against its points and never reads past the whole chapter")
 		var/list/writable = interface_row(window["writable"], extra[1])
 		interface_check(writable && writable["write_minutes"] > 0 && writable["stamina"] > 0 && !interface_row(window["writable"], root), "the window offers known chapters the book lacks for writing")
 		H.hold(pencil)

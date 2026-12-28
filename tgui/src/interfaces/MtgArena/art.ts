@@ -3,6 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 const SAFE_SCRYFALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The picture host of the card database, which sorts its files by the first letters of their ids. */
 const SCRYFALL_HOST = /^https:\/\/cards\.scryfall\.io$/;
+/** The back of every Magic card, for whoever has not chosen another. */
+export const CLASSIC_BACK = '0aeebaf5-8c7d-4636-9e82-8c27447861f7';
 /** How long a picture stays after its card went out of sight, in milliseconds. */
 export const ART_KEEP = 20_000;
 /** How far out of sight a card may be when its picture is fetched. */
@@ -17,6 +19,14 @@ export function cardImageUrl(assetBaseUrl: string | null | undefined, scryfallId
   const base = assetBaseUrl.replace(/\/+$/, '');
   const id = scryfallId.toLowerCase();
   return SCRYFALL_HOST.test(base) ? `${base}/${size}/${face}/${id[0]}/${id[1]}/${id}.jpg` : `${base}/${size}/${face}/${id}.webp`;
+}
+
+/** The back of a card as CSS shows it, or nothing when there is no picture to show: the card is plain then. */
+export function backImage(assetBaseUrl: string | null | undefined, back?: string | null, size: 'small' | 'normal' = 'small'): string | undefined {
+  if (!assetBaseUrl) return undefined;
+  const base = assetBaseUrl.replace(/\/+$/, '');
+  const id = (back && SAFE_SCRYFALL_ID.test(back) ? back : CLASSIC_BACK).toLowerCase();
+  return SCRYFALL_HOST.test(base) ? `url("https://backs.scryfall.io/${size}/${id[0]}/${id[1]}/${id}.jpg")` : `url("${base}/${size}/cardback/${id}.webp")`;
 }
 
 /**

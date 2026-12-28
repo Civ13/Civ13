@@ -174,7 +174,7 @@ describe('moving cards', () => {
   });
 
   it('shows a new token where it is made, and only the back of a card that is drawn', () => {
-    const data = fixture('mtg-arena');
+    const data = { ...fixture('mtg-arena'), assetBaseUrl: 'https://cards.scryfall.io' };
     const update = table(data);
     update(next(data, [
       { type: 'move', id: 95, seat: 0, to: 'battlefield', token: 1 },
@@ -182,7 +182,9 @@ describe('moving cards', () => {
     ], view => view.battlefield!.push(token)));
     expect(moved('mtg-ring-made')).toHaveLength(1);
     settle(() => { vi.advanceTimersByTime(1000); });
-    expect(layer().querySelector('.mtg-card-back')!.textContent).toBe('');
+    const back = layer().querySelector<HTMLElement>('.mtg-card-back')!;
+    expect(back.textContent).toBe('');
+    expect(back.style.backgroundImage).toContain('https://backs.scryfall.io/small/0/4/049a6229-'); // Bram drew it
     finish();
     expect(layer().children).toHaveLength(0);
   });

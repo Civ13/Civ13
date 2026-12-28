@@ -748,7 +748,7 @@
 	for (var/node_id in progress)
 		var/datum/research_node/N = get_research_node(node_id)
 		var/list/entry = progress[node_id]
-		to_chat(user, "An unfinished chapter on [N.name] ([round(entry[1] / N.cost_ticks * 100)]%).[bill_status_text(src, node_id)]")
+		to_chat(user, "An unfinished chapter on [N.name] ([chapter_points_text(entry[1], chapter_points_needed(node_id))] discovery points).[bill_status_text(src, node_id)]")
 
 /// Fills data with the book-mode bench state for H's research interface.
 /obj/structure/research_bench/proc/book_ui_data(mob/living/human/H, list/data)
@@ -787,7 +787,7 @@
 		data["assigned_done"] = TRUE
 		return
 	var/ticks = B ? B.research_ticks(assigned_node) : 0
-	var/text = "Written into the book: [round((ticks / AN.cost_ticks) * 100)]% ([ticks]/[AN.cost_ticks]). Work only goes on while someone who knows the groundwork stays within [BOOK_RESEARCH_NEAR] tiles and in sight of the bench, with a pencil, pen or writing slate in hand or resting on the bench."
+	var/text = "Written into the book: [chapter_points_text(ticks, chapter_points_needed(assigned_node))] discovery points. Work only goes on while someone who knows the groundwork stays within [BOOK_RESEARCH_NEAR] tiles and in sight of the bench, with a pencil, pen or writing slate in hand or resting on the bench."
 	if (AN.mode == RESEARCH_MODE_PROTOTYPE)
 		text += " It also needs [lowertext(copytext(prototype_need_label(AN), 1, 2))][copytext(prototype_need_label(AN), 2)][B && B.research_prototype_installed(assigned_node) ? " (recorded)" : ""]."
 	text += bill_status_text(B, assigned_node)
@@ -832,7 +832,7 @@
 	to_chat(user, "[B] lies open on it.")
 	var/datum/research_node/N = assigned_node ? get_research_node(assigned_node) : null
 	if (N && !B.has_research_chapter(assigned_node))
-		to_chat(user, "It is set to research <b>[N.name]</b> ([round(B.research_ticks(assigned_node) / N.cost_ticks * 100)]%).")
+		to_chat(user, "It is set to research <b>[N.name]</b> ([chapter_points_text(B.research_ticks(assigned_node), chapter_points_needed(assigned_node))] discovery points).")
 
 /obj/structure/research_bench/AltClick(mob/user)
 	if (book_mode() && ishuman(user) && placed_book() && in_range(src, user))

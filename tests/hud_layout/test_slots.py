@@ -161,11 +161,25 @@ class OwnSpot(unittest.TestCase):
             self.assertEqual((kick[0], kick[1]), (stance[0], stance[1] + 32), columns)
             self.assertEqual([tactic[0], mode[0]], [kick[0] - 64, kick[0] - 32], columns)
 
-    def test_console_movement_buttons_form_one_stack(self):
+    def test_console_stance_and_walk_sit_above_dodge_and_kick(self):
         style = next(s for s in styles() if s[0] == 'ConsoleStyle')
         for columns in (21, 15):
             tiles = placed(style, columns)
-            stack = [tiles[n] for n in ('m_intent', 'tap step', 'go down', 'go up')]
+            for upper, lower in (('stance', 'mode'), ('m_intent', 'secondary attack')):
+                self.assertEqual(tiles[upper][:2], (tiles[lower][0], tiles[lower][1] + 32), (columns, upper))
+            # The aim key closes the row on the left, over the tactic. The two
+            # permission keys that appear with it go one row up, over stance and walk.
+            gun = {name: spot(style[3][name], False, columns * 32) for name in GUN}
+            self.assertEqual(gun['toggle gun mode'], (tiles['stance'][0] - 32, tiles['stance'][1]), columns)
+            for name, (x, y) in gun.items():
+                for other, box in tiles.items():
+                    self.assertFalse(overlap((x, y, 32, 32), box), (columns, name, other))
+
+    def test_console_right_edge_is_one_stack(self):
+        style = next(s for s in styles() if s[0] == 'ConsoleStyle')
+        for columns in (21, 15):
+            tiles = placed(style, columns)
+            stack = [tiles[n] for n in ('context display', 'tap step', 'go down', 'go up')]
             # One column on the right edge, tile on tile, a gap above the eye.
             self.assertEqual({box[0] for box in stack}, {columns * 32 - 32}, columns)
             self.assertEqual([b[1] - a[1] for a, b in zip(stack, stack[1:])], [32, 32, 32], columns)

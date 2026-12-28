@@ -189,6 +189,8 @@ var/global/ground_placing = FALSE
 	open_sidecar()
 	follow_daylight()
 	read_homes()
+	if (begun_low)
+		read_raised()
 	world.log << "Streamed ground: [width] x [height] in [wall_clock_elapsed(started, started_realtime, world.timeofday, world.realtime) / 10] s, seed [num2text(seed, 9)]."
 	return TRUE
 
@@ -928,6 +930,8 @@ var/global/list/ground_floor_edge_flags = null
 				qdel(AM)
 			else
 				leavings += AM
+		if (storey_roof_shadows?[T])
+			storey_shadow_refresh(T)
 	ground_placing = FALSE
 	sweep(S)
 	var/has_wall_sun = !!wall_sun

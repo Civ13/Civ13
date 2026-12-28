@@ -94,7 +94,7 @@ class FieldWork(unittest.TestCase):
     def test_a_recorded_prototype_says_what_is_left(self):
         protos = read("code/modules/research_tree/subject_prototypes.dm")
         record = proc(protos, "/proc/record_subject_prototype")
-        self.assertIn('The chapter is [written]% written.', record)
+        self.assertIn('The chapter has [chapter_points_text(B.research_ticks(node_id), chapter_points_needed(node_id))] discovery points.', record)
         self.assertIn('needs work at a research bench or other field work', record)
         self.assertIn('"protos_made" = prototype_progress(node_id)[1]', read("code/modules/research_tree/book_interface.dm"))
 

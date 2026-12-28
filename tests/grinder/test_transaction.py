@@ -851,6 +851,8 @@ class AcquisitionProjection(Projection):
             railing_build_refusal=lambda *_args: None,
             # Stairs alone may be built down through an opening (edge_climbing.dm).
             cover_type_is_stairs=lambda *_args: False,
+            # Only a curtain is hung on the window or door in front of its maker (curtains.dm).
+            curtain_over=None,
             # Only a new lining on a dug well may replace what stands on the tile (dug_wells.dm).
             well_relining=lambda *_args: False,
             # Mirrors /proc/recipe_age_allowed: max era 8 (RECIPE_OPEN_ENDED_AGE) never retires a row.

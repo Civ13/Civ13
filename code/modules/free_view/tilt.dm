@@ -139,6 +139,13 @@
 /datum/free_view/civ13/lift_of(atom/A)
 	return (!owner || owner.view_squash == 1) ? 0 : TILT_FOOT + (!isnull(ground_base) ? fv_hill_lift(A) : 0) + civ_storey_fast(A) * TILT_STOREY + A.view_flies() + tilt_on_table(A) + tilt_on_seat(A) + tilt_on_deck(A) + tilt_hang(A) + (climbs.len ? fv_on_climb(A) : 0) - tilt_in_pit(A)
 
+/// Nothing hides what flies over the roofs but a roof over the viewer.
+/datum/free_view/civ13/left_out(atom/A, turf/T)
+	if (!A.view_overhead())
+		return ..()
+	var/area/place = get_area(owner.eye)
+	return place?.location == AREA_INSIDE
+
 /datum/free_view/civ13/look_cut(list/tiles, bearing)
 	if (!reader)
 		reader = new /datum/side_view(null, null)

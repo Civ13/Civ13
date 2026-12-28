@@ -4,6 +4,9 @@
 var/interface_failures = 0
 var/interface_wait_result = TRUE
 var/interface_wait_count = 0
+var/interface_dark = FALSE
+/obj/structure/research_bench/research_lit()
+	return !interface_dark
 /world
 	hub = ""
 	hub_password = ""
@@ -27,6 +30,8 @@ var/interface_wait_count = 0
 	return FALSE
 /mob/living/human/interface_fixture/research_presence()
 	return TRUE
+/mob/living/human/interface_fixture/reading_light_problem()
+	return interface_dark ? "It's too dark." : null
 /mob/living/human/interface_fixture/can_use_hands()
 	return TRUE
 /mob/living/human/interface_fixture/remove_from_mob(obj/O)
@@ -156,6 +161,11 @@ var/interface_wait_count = 0
 	interface_check(!research_inspectable(H, desk, subject) && findtext(F.inspection_refusal(desk), "nothing to do with"), "a thing of another subject is turned down by name")
 	interface_wait_result = FALSE
 	interface_check(!F.inspect_with(H, work) && !draft.research_ticks(subject) && research_inspectable(H, work, subject), "an interrupted inspection earns nothing and can be tried again")
+	interface_wait_result = TRUE
+	interface_dark = TRUE
+	var/dark_waits = interface_wait_count
+	interface_check(!F.inspect_with(H, work) && interface_wait_count == dark_waits && !draft.research_ticks(subject), "an inspection can't start in the dark")
+	interface_dark = FALSE
 	interface_wait_result = TRUE
 	interface_check(F.resolve_attackby(work, H) && draft.research_ticks(subject) == 35, "clicking a structure of the subject writes 35 points into the book inside ([draft.research_ticks(subject)])")
 	interface_check(milestone_state_for(subject, H) >= 1, "and counts as physical contact")

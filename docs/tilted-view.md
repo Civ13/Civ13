@@ -73,6 +73,10 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
   `icons/effects/tilt_models.dmi`), and the one that suits the bearing is shown. A structure defined elsewhere sets `tilt_icon`
   and `tilt_state`. `tests/sprites/create_solid_models.py` draws them from solid models coloured by the 2D pictures. A thing
   with neither faces the viewer.
+- What isn't a structure returns such pictures from `tilt_own_model()`, a part of it that moves by itself, such as a rotor, from
+  `tilt_over()`, and how high it is from `view_flies()`. With `view_overhead()` it is drawn over every roof and tree, and only a
+  roof over the viewer hides it. Whatever turns it calls `turn_model()`. The helicopter of Outbreak does all of this
+  (`tests/sprites/create_helicopter_sides.py`).
 - Each model has 16, 32 or 64 such pictures, so that no part of it moves over 3 pixels from one to the next. The game counts
   them (`tilt_model_sides()`). A step of a turn is up to 15 degrees, so `run_model()` cuts it in parts and shows each picture.
 - Chairs have such pictures too, named after the state of their 2D one. `tilt_look()` says which suits a chair as it is now, and
@@ -187,6 +191,10 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
 - What hangs in its own picture, such as a ceiling lamp and its beam, can't be ordered against each floor over it. It is
   left out when a floor or roof lies across the line from the viewer to it (`floor_hides()`).
 - Windows and doors beside each other in a row are one wall: no side is drawn between two openings.
+- A curtain over a window or on a door hangs on the room side of that wall, and from outside only what the panes show of it is
+  drawn (`curtains.dm`). It goes away with a wall that is cut low, but stays on a door that stands there alone. Its pictures are in
+  `icons/effects/tilt_curtains.dmi` (`tests/sprites/create_curtains.py`). A new kind of door with panes needs its own there, and a
+  name for it in `pane_kind()`.
 - What the line of sight hides stays hidden. A building partly in sight shows its whole roof, and never what is inside.
 
 ## Filming

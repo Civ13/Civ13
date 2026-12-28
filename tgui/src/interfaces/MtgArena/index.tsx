@@ -1,12 +1,14 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Button, NoticeBox } from 'tgui-core/components';
 import type { ScreenProps } from '../../types';
+import { Arrows, arrowsOf } from './arrows';
 import { cardImageUrl } from './art';
 import { CardTile, PlayerHud, cardName, isLand } from './cards';
 import { MtgLobby } from './lobby';
 import { type Draft, PromptBar, draftKey, newDraft, pick, toggleBlock } from './prompt';
 import { cardNotes } from './marks';
 import { useMotion } from './motion';
+import { unlockedText } from './looks';
 import { DoneList, prize } from './parts';
 import { pileLands, pileStep } from './piles';
 import { Stage } from './stage';
@@ -59,6 +61,8 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
   // The snapshot whose message is out of date because the game went on over the WebSocket.
   const [outdated, setOutdated] = useState<MtgArenaData | null>(null);
   const [moving, setMoving] = useMotion();
+  // A finger can't point at a card to read it, so its first touch does that and its second one acts.
+  const touched = useRef(false);
 
   // A game reaches this window two ways. An older state never replaces a newer
   // one, and a snapshot that says the same as the last one changes nothing.
@@ -119,15 +123,25 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
   const actions = cardActions(view);
   const optionOf = (id: number | undefined) => id === undefined ? undefined : options.find(option => option.objectId === id);
   const inSight = new Set([...battlefield, ...hand].map(card => card.id));
+  const cardOf = (id: number | null | undefined) => [...battlefield, ...hand].find(card => card.id !== undefined && card.id === id);
   const nameOf = (id: number) => cardName(battlefield.find(card => card.id === id) ?? { name: optionOf(id)?.label ?? 'a creature' });
   const seatName = (seat: number | null | undefined) => players.find(player => player.seat === seat)?.name || 'The other player';
+  const aimedAt = (target: string) => {
+    const [kind, id] = target.split(':');
+    if (kind === 'p') return seatName(Number(id));
+    if (kind === 's') return view.stack?.find(item => item.stackId === Number(id))?.label || 'something on the stack';
+    const card = cardOf(Number(id)) ?? players.flatMap(player => player.graveyard ?? []).find(one => one.id === Number(id));
+    return card ? cardName(card) : 'something that is gone';
+  };
   const graveyard = players.find(player => player.seat === graveyardSeat);
 
   const choose = (option: PromptOption) => {
     if (!interactive || !prompt) return;
     const next = pick(prompt, option, current);
-    if ('type' in next) send(next);
-    else setDraft(next);
+    const card = touched.current ? option.card ?? cardOf(option.objectId) ?? null : null;
+    if (!('type' in next)) setDraft({ ...next, read: card });
+    else if (card && current.look !== option.value) setDraft({ ...current, read: card, look: option.value });
+    else send(next);
   };
 
   const clickCard = (card: CardView) => {
@@ -150,10 +164,10 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
       return;
     }
     const able = actions.get(card.id);
-    if (!able) return;
-    // One thing to do is done at once. Tapping for mana is asked about, since a spell taps what it needs by itself.
-    if (able.length === 1 && able[0].move.type === 'play') send(able[0].move);
-    else setDraft({ ...current, menu: current.menu === card.id ? null : card.id });
+    // The first click only picks a card, so that nothing is cast by a slip or unread. The second one plays it.
+    if (able?.length === 1 && able[0].move.type === 'play' && current.menu === card.id) send(able[0].move);
+    else if (able) setDraft({ ...current, menu: current.menu === card.id ? null : card.id, read: null });
+    else if (touched.current) setDraft({ ...current, menu: null, read: card });
   };
 
   const attackers = new Map((view.combat?.attackers ?? []).map(attacker => [attacker.id, attacker]));
@@ -179,6 +193,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
       blocking={blocking.has(card.id)}
       selected={picked(card) || (current.menu !== null && current.menu === card.id)}
       badge={card.attachedTo ? `On ${nameOf(card.attachedTo)}` : undefined}
+      back={players.find(player => player.seat === card.owner)?.back}
       onClick={() => clickCard(card)}
       onHover={setHovered}
       tracked
@@ -204,6 +219,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
     return (
       <PlayerHud
         player={player}
+        assetBaseUrl={data.assetBaseUrl}
         isActive={view.activeSeat === player.seat}
         own={!watching && player === self}
         hasPriority={Boolean(view.waitingOn?.includes(player.seat ?? -1))}
@@ -222,7 +238,8 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
   const previewSrc = preview && cardImageUrl(data.assetBaseUrl, preview.scryfallId, 'normal', preview.transformed ? 'back' : 'front');
 
   return (
-    <Stage view={view} moving={moving} picks={current.picks.join()} assetBaseUrl={data.assetBaseUrl}>
+    <Stage view={view} onPointerDown={event => { touched.current = event.pointerType === 'touch'; }} moving={moving} picks={current.picks.join()} assetBaseUrl={data.assetBaseUrl}>
+      <Arrows arrows={over ? [] : arrowsOf(view, current)} />
       <div className="mtg-arena-main">
         {message ? <NoticeBox>{message}</NoticeBox> : null}
         {transport.wsStatus === 'reconnecting' && <NoticeBox>The connection was lost. Trying to get back to the game.</NoticeBox>}
@@ -231,6 +248,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
             <strong>{typeof view.winner !== 'number' ? 'The game is a draw.' : !watching && view.winner === view.viewerSeat ? 'You won the game.' : `${seatName(view.winner)} won the game.`}</strong>
             {result && prize(result) && <span>{result.first ? `You beat ${view.battle?.name ?? 'your opponent'} for the first time and get` : 'You get'} {prize(result)}.</span>}
             <DoneList done={result?.done} />
+            {result?.unlocked?.length ? <span>{unlockedText(result.unlocked)}</span> : null}
             <div className="mtg-controls">
               <Button color="good" onClick={() => act('leave')}>{view.battle ? 'Back to the battles' : 'Back to the tables'}</Button>
               {!watching && view.practice ? <Button disabled={!interactive} onClick={() => act('create_match', { value: view.battle?.id ? `battle:${view.battle.id}` : 'practice' })}>Play it again</Button> : null}
@@ -300,8 +318,8 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
         </div>
 
         {prompt && (
-          <PromptBar view={view} prompt={prompt} draft={current} setDraft={setDraft} send={send} act={choose} nameOf={nameOf} onBoard={id => inSight.has(id)}
-            menu={menu} interactive={interactive} assetBaseUrl={data.assetBaseUrl} onHover={setHovered} />
+          <PromptBar view={view} prompt={prompt} draft={current} reading={cardOf(current.menu) ?? current.read} setDraft={setDraft} send={send} act={choose} nameOf={nameOf} onBoard={id => inSight.has(id)}
+            menu={menu} passing={!watching && Boolean(self?.passing)} interactive={interactive} assetBaseUrl={data.assetBaseUrl} onHover={setHovered} />
         )}
         {hud(self)}
 
@@ -348,9 +366,10 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
             {[...(view.stack ?? [])].reverse().map(item => {
               const option = options.find(one => one.stackId !== undefined && one.stackId === item.stackId);
               return (
-                <div key={item.stackId ?? item.objectId} className="mtg-stack-item" data-stack={item.objectId}>
+                <div key={item.stackId ?? item.objectId} className="mtg-stack-item" data-stack={item.objectId} data-stack-item={item.stackId}>
                   <strong>{item.label || 'Ability'}</strong>{item.kicked ? ' (kicked)' : ''}{item.copy ? ' (copy)' : ''}
                   {item.text && <div>{item.text}</div>}
+                  {item.targets?.length ? <div>Aimed at {item.targets.map(aimedAt).join(', ')}</div> : null}
                   {option && <Button disabled={!interactive} onClick={() => choose(option)}>Choose this</Button>}
                 </div>
               );

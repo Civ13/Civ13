@@ -274,6 +274,8 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 		. += shaft_key(A)
 	if (shape == TILT_SHAPE_LIFT)
 		. += ",[civ_storey_fast(A)],[!!lift_ride_of(A)]"
+	if (istype(A, /obj/structure/curtain))
+		. += curtain_key(A)
 
 /datum/free_view/civ13/fv_solid_extra_pieces(atom/A, shape, seen, lift, storey)
 	switch (shape)

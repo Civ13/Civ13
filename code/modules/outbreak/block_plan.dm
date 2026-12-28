@@ -194,6 +194,8 @@
 			return list(list(/obj/structure/closet/fridge, TRUE), list(/obj/structure/props/stove, TRUE), list(/obj/structure/sink, FALSE), list(/obj/structure/closet/cabinet, TRUE), list(/obj/structure/closet/cabinet, TRUE))
 		if ("bedroom")
 			return list(list(/obj/structure/bed/wood, FALSE), list(/obj/structure/closet/wardrobe, TRUE), list(/obj/structure/table/nightstand, TRUE))
+		if ("landing")
+			return list(list(/obj/structure/bookcase, TRUE), list(/obj/structure/closet/cabinet, TRUE), list(/obj/structure/bed/chair/wood, FALSE))
 		if ("bathroom")
 			return list(list(/obj/structure/toilet, FALSE), list(/obj/structure/sink, FALSE), list(/obj/structure/closet/cabinet/first_aid, FALSE))
 		if ("storage", "stockroom")
@@ -227,7 +229,7 @@
 /datum/zombie_city_generator/block/room_fill(kind)
 	. = ..()
 	switch (kind)
-		if ("living", "kitchen", "bedroom", "bathroom")
+		if ("living", "kitchen", "bedroom", "bathroom", "landing")
 			return round(. / 3)
 
 /// Plans a lone place by the highway. way is the side the road is on, when that is south or north.
@@ -341,6 +343,7 @@
 			// Doors are planned after the trees of a park.
 			else if (tree_clearance_type(path) && no_tree_at(x, y))
 				props[i] = null
+	raise_buildings()
 	// Free planning-only grids once the cached block plan is finalized (blocked stays for probe ways_out).
 	owner = null
 	loot_cells = null
@@ -365,11 +368,11 @@
 					blocked[index(over_x, over_y)] = !gone
 					covered[index(over_x, over_y)] = !gone
 
-/// Takes away furniture that shuts off a part of building D, so that nobody starts or gets stuck behind it. Returns FALSE when that was not enough.
-/datum/zombie_city_generator/block/proc/open_ways(datum/zombie_city_building/D, list/covered)
+/// Takes away furniture that shuts off a part of building D, so that nobody starts or gets stuck behind it. One comes in by the tiles from, or by its doors. Returns FALSE when that was not enough.
+/datum/zombie_city_generator/block/proc/open_ways(datum/zombie_city_building/D, list/covered, list/from = null)
 	var/list/reached = new /list(w * h)
 	var/list/queue = list()
-	for (var/i in D.door_cells)
+	for (var/i in from || D.door_cells)
 		reached[i] = TRUE
 		queue += i
 	spread_ways(D, reached, queue)

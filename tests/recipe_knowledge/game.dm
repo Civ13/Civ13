@@ -659,18 +659,16 @@ var/knowledge_practice_waits = 0
 // era it can research, plus title, master and apprentices.
 /proc/check_scholarship_panel()
 	var/mob/living/human/knowledge_fixture/H = new(locate(4,5,1))
-	H.scholarship = list("engineering" = 30, "mathematics" = 6)
-	knowledge_check(H.scholar_research_reach("engineering") == scholar_entry_tier("engineering") + 1, "Basic Mathematics at half the level caps how far a discipline reaches")
-	H.scholarship["mathematics"] = 30
-	knowledge_check(H.scholar_research_reach("engineering") == scholar_entry_tier("engineering") + 2 && H.scholar_research_reach("mathematics") == scholar_entry_tier("mathematics") + 2, "each 12 levels reach one more era")
+	H.scholarship = list("engineering" = 30)
+	knowledge_check(H.scholar_expected_reach("engineering") == 3 && H.scholar_expected_reach("mathematics") == 0, "each 10 levels are enough for one more era, whatever the Basic Mathematics")
 	H.scholarship = list("medicine" = 100, "mathematics" = 60)
-	knowledge_check(H.scholar_research_reach("medicine") == 9, "reach stops at the last era")
+	knowledge_check(H.scholar_expected_reach("medicine") == 9, "reach stops at the last era")
 	H.scholar_master = "someone:Ada Lovelace"
 	var/list/rows = H.scholarship_panel_rows()
 	var/text = ""
 	for (var/list/row in rows)
 		text += "[row[1]] [row[2]]|"
-	knowledge_check(rows.len == scholar_disciplines.len + 5 && findtext(text, "Skills Guide") && findtext(text, "Medicine:</b> 100 / 100, research up to the Digital Age") && findtext(text, "Master of Medicine") && findtext(text, "Master:</b> Ada Lovelace"), "the Scholarship tab lists levels, reach, title and master")
+	knowledge_check(rows.len == scholar_disciplines.len + 5 && findtext(text, "Skills Guide") && findtext(text, "Medicine:</b> 100 / 100, enough for the Digital Age") && findtext(text, "Master of Medicine") && findtext(text, "Master:</b> Ada Lovelace"), "the Scholarship tab lists levels, the age they are enough for, title and master")
 	qdel(H)
 
 // Printing (Val, 2026-11-10): a press prints a whole book, pages and

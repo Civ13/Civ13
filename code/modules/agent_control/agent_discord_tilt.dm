@@ -27,6 +27,8 @@
 
 /// Returns how A stands on a tilted screen: one of the TILT_SHAPE_ numbers, DISCORD_TILT_STANDS, or 0 when it lies on the ground.
 /proc/discord_tilt_kind(atom/movable/A)
+	if (A.view_overhead())
+		return 0 // the page has only its picture from above, which would stand on its nose
 	return tilt_solid(A) || (A.view_stands() || tilt_model(A) ? DISCORD_TILT_STANDS : 0)
 
 /// Returns what is raised on T at the storey they look at, as list(x, y, material, colour, the number of the door or window in it, whether that is a door), or null.

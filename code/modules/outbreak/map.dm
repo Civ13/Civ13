@@ -38,6 +38,10 @@
 	streamed_height = OUTBREAK_CELL * OUTBREAK_CELLS_Y
 	streamed_source = /datum/ground_source/outbreak
 
+/// The upper floors of its houses are whole ceilings to the rooms under them.
+/obj/map_metadata/nomads/outbreak/decks_hidden_from_below()
+	return TRUE
+
 /// A scenario is thrown away with its round.
 /obj/map_metadata/nomads/outbreak/keeps_own_records()
 	return streamed_ground && !streamed_fresh

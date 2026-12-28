@@ -11,7 +11,7 @@ import { Research, filterKey } from './Research';
 import { matches, minutes, nodeState } from './researchShared';
 import type { ScreenProps } from '../types';
 afterEach(cleanup);
-const node = (id: string, name: string, state: string, extra: Record<string, unknown> = {}) => ({ id, name, state, state_label: state, cost_ticks: 100, mode_text: 'Passive study', era_name: 'Stone Age', discipline: 'Engineering', groundwork: [], research_needs: [], recipe_names: [], study_minutes: 1, research_minutes: 17, write_minutes: 2, ...extra });
+const node = (id: string, name: string, state: string, extra: Record<string, unknown> = {}) => ({ id, name, state, state_label: state, cost_ticks: 60, points: 0, points_needed: 100, mode_text: 'Passive study', era_name: 'Stone Age', discipline: 'Engineering', groundwork: [], research_needs: [], recipe_names: [], study_minutes: 1, research_minutes: 17, write_minutes: 2, ...extra });
 const bench = (extra: Record<string, unknown> = {}): ScreenProps => ({ template: 'research_bench.tmpl', interactive: true, act: vi.fn(), data: { book_mode: 1, bench_tier: 0, max_tier: 8, books: [], viewer: { tool: null, sheets: 0, skills: [{ name: 'Engineering', level: 14 }, { name: 'Medicine', level: 0 }] },
   trees: [
     { idx: 0, tree_name: 'Main', layers: [{ layer_name: 'Industrial', nodes: [
@@ -102,7 +102,7 @@ describe('research bench in book mode', () => {
     expect(next.getAttribute('aria-label')).toBe('Stone Masonry');
     expect(next.querySelector('.rs-ok')?.textContent).toContain('Basic Toolmaking');
     expect(next.querySelector('.rs-checks:last-of-type .rs-missing')?.textContent).toContain('Bench tier 1');
-    expect(within(next).getByText(/about 17 minutes at your pace/)).toBeTruthy();
+    expect(within(next).getByText(/This chapter needs 100 discovery points/)).toBeTruthy();
     expect(within(next).getByText('Bronze Working')).toBeTruthy();
     fireEvent.click(within(next).getByText('Add to queue'));
     expect(ui.act).toHaveBeenLastCalledWith('queue', { value: 'masonry' });
@@ -124,7 +124,7 @@ describe('research bench in book mode', () => {
       checks: [{ label: 'You are working on it', ok: 1 }, { label: 'Light to work by', ok: 0 }] }, queue: [{ id: 'bronze', name: 'Bronze Working' }] });
     render(<Research {...ui} />);
     expect(screen.getByRole('progressbar', { name: 'Research progress' }).getAttribute('aria-valuenow')).toBe('40');
-    expect(screen.getByText(/40 of 100 discovery points in the book/)).toBeTruthy();
+    expect(screen.getByText(/40 of 100 discovery points/)).toBeTruthy();
     expect(screen.getByText('Frontier (World-First)')).toBeTruthy();
     expect(screen.getByText('Trial odds: 55%')).toBeTruthy();
     expect(screen.getByText('Desk prop +15%')).toBeTruthy();
@@ -146,15 +146,24 @@ describe('research bench in book mode', () => {
   it('names what sets the speed and what counts as practice', () => {
     const ui = bench({ assigned: { id: 'masonry', name: 'Stone Masonry', percent: 40, ticks: 40, dp_target: 100, cost: 100, working: 1, checks: [],
       factors: [{ label: "Ada's scholarship", effect: 'x1.2', ok: 1 }, { label: 'Supplies on the bench', effect: 'half speed until some are set out', ok: 0 }],
-      field_work: [{ label: 'Make 12 things taught by Basic Toolmaking', percent: 25, done: 0, have: 3, needed: 12, examples: ['flint axe', 'stone hammer', '4 more'] }] } });
+      field_work: [{ label: 'Make 12 things taught by Basic Toolmaking', percent: 25, points: 24, done: 0, have: 3, needed: 12, examples: ['flint axe', 'stone hammer', '4 more'] }] } });
     render(<Research {...ui} />);
     expect(screen.getByText('Speed right now')).toBeTruthy();
     expect(screen.getByText('x1.2')).toBeTruthy();
     expect(document.querySelector('.rs-checks .rs-missing')?.textContent).toContain('half speed until some are set out');
     expect(screen.getByText('Without waiting')).toBeTruthy();
     expect(screen.getByText(/you have 3 of 12/)).toBeTruthy();
+    expect(screen.getByText(/\+24 discovery points/)).toBeTruthy();
     expect(screen.getByText('Any of: flint axe, stone hammer, 4 more')).toBeTruthy();
     expect(screen.queryByText(/Library nearby/)).toBeNull();
+  });
+  it('says how many discovery points a subject needs before and while it is written', () => {
+    const main = { idx: 1, name: 'Journal', is_target: 1, chapters: [], unfinished: [{ id: 'bronze', name: 'Bronze Working', percent: 97, ticks: 97, cost: 100 }] };
+    const view = render(<Research {...bench({ books: [main] })} />);
+    expect(document.querySelector('[data-node="masonry"]')?.textContent).toContain('needs 100 points');
+    expect(screen.getByText('97 of 100 discovery points')).toBeTruthy();
+    view.rerender(<Research {...bench({ books: [{ ...main, unfinished: [{ ...main.unfinished[0], percent: 100, ticks: 100 }] }] })} />);
+    expect(screen.getByText('100 of 100 discovery points')).toBeTruthy();
   });
   it('warns when the scholar holds no writing tool or sheets', () => {
     render(<Research {...bench()} />);

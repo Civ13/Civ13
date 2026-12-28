@@ -41,6 +41,9 @@ life in each of them. Winning one opens the next.
 | The Five Rivals | The starter decks, 20 life | 150 points and a pack |
 | Masters of the Arena | Strong decks, 22 to 30 life | 200 points and two packs |
 
+Winning every battle of a chapter also unlocks a card back and a set of lands, see
+[Card backs and lands](#card-backs-and-lands).
+
 A battle you have won before pays 15 points. A tip under each question helps you
 in these games.
 
@@ -68,6 +71,20 @@ you have to choose several lands, each click on a pile takes one more from it.
 Cards fly to where they go when they are drawn, played or destroyed. A spell of
 your opponent is shown large in the middle first. You can go on playing while this
 happens. **Moving cards** below the table turns it off.
+
+## Taking your turn
+
+- Click a card in your hand to pick it, and read it on the right. Click it again, or
+  use the **Play** button, to play it. On a touchscreen the first touch shows any card
+  and the second one plays or chooses it.
+- When a card asks you to sacrifice, discard or exile something for its cost, you
+  choose what. Some cards can be paid for in two ways, and you choose that too.
+  **Cancel** takes the card back into your hand while you are still choosing.
+- **Pass to the next step** passes once. **Pass until something happens** goes on
+  passing until your opponent does something you could respond to, you are attacked or
+  have a choice to make, or your next turn begins.
+- Arrows show who attacks and who blocks whom, also while you are still choosing, and
+  what a spell on the stack is aimed at.
 
 ## Packs
 
@@ -99,6 +116,44 @@ before anything changes. Or ask a question, such as "why do I run out of cards?"
 uses cards you own.
 
 About 17 lands in a deck of 40 cards is a good start.
+
+## Card backs and lands
+
+Under **Backs and lands** you choose how your cards look: the back of all of them, and
+the pictures of your plains, islands, swamps, mountains and forests. Everyone at the
+table sees what you chose. It changes nothing about how the cards play.
+
+The pictures are those of printed Magic cards. You start with the classic back and the lands
+of the Foundations set. The others are unlocked as you play, and what you did before
+counts too:
+
+| Card back | How to unlock it |
+| --- | --- |
+| New York 1996 | Win every battle of First Steps |
+| Archenemy | Win every battle of The Five Rivals |
+| Defeat a God | Win every battle of Masters of the Arena |
+| Planechase, 30th Anniversary, Vintage Championship, Battle the Horde, Face the Hydra | Collect 30 different white, blue, black, red or green cards |
+| Collectors' Edition | Collect 150 different cards |
+| Seattle 1997 | Play 10 games with other players |
+| Berlin 2003 | 400 points |
+| Heroes of the Realm | 800 points |
+
+| Lands | How to unlock them |
+| --- | --- |
+| Quiet Country | Win every battle of First Steps |
+| Golden Evening | Win every battle of The Five Rivals |
+| Written in the Stars | Win every battle of Masters of the Arena |
+| Spring, Summer, Autumn and Winter in the Valley | Open 5, 15, 30 and 50 packs |
+| Where the Owls Fly | Win 10 solo battles |
+| Mages at Work | Play 5 games with other players |
+| Starships | Win 40 games |
+| Strange Worlds | 600 points |
+| Floating Stones | 900 points |
+| Castles in the Clouds | 1,200 points |
+
+Click a set of lands and then a color to see each picture. **Use for all lands** takes
+the whole set, and the button beside it only the land you are looking at, so you can
+mix them.
 
 ## Playing with others
 
