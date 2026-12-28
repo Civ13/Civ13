@@ -69,6 +69,16 @@ class NeedsTests(unittest.TestCase):
         self.assertEqual(needs.read(me(nutrition=240))["hunger"], 60.0)
         self.assertNotIn("hunger", needs.read(me(nutrition=None, calorie_reserve="starving")))
 
+    def test_hunger_goes_by_the_energy_stored_in_the_body(self):
+        # An empty stomach only spoils the mood; the store is what starves a body, and a full one lasts a day of work.
+        level = lambda store, stomach=0: needs.read(me(nutrition=stomach, calories=store, calorie_reserve="healthy"))["hunger"]
+        self.assertEqual((level(15000), level(15000, 400), level(15000, 200)), (50.0, 100.0, 75.0))
+        self.assertEqual((level(0), level(2000), level(8000, 400)), (0.0, 15.0, 50.0))
+        self.assertLess(level(1000, 400), needs.CRITICAL["hunger"])
+        for store, stomach, hungry in ((9000, 0, False), (7000, 400, True), (None, 100, True), (None, 300, False)):
+            with self.subTest(store=store, stomach=stomach):
+                self.assertEqual(needs.hungry(me(nutrition=stomach, calories=store)), hungry)
+
     def test_levels_follow_the_players_bars(self):
         levels = needs.read(me(water=175, nutrition=100, bladder=250, hygiene=125, stamina=40))
         self.assertEqual(levels["thirst"], 50.0)
@@ -396,6 +406,30 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(next_step(scripts.hunt, holding("flint hatchet"), [dead]), [{"do": "butcher", "target": "[0xdeer]"}])  # binding it used the flint up
         self.assertEqual(next_step(scripts.hunt, holding("raw meat")), scripts.DONE)
 
+    def test_raw_meat_is_fetched_once_there_is_a_fire(self):
+        meat = {"ref": "[0xmeat]", "name": "raw meat", "item": True, "dx": 2, "dy": 0}
+        armed = dict(holding("flint axe"), z=1)
+        sit = situation(observe(armed, nearby=[meat, TREE]))[0]
+        self.assertEqual(scripts.hunt(sit), [{"do": "chop", "target": "[0xtree]"}])  # she would only lay it down again
+        self.assertEqual(sit.box["work"]["meat"][:3], [12, 10, 1])
+        logs = situation(observe(dict(armed, items=[{"name": "wood log", "amount": 4}])), box=sit.box)[0]
+        self.assertEqual(scripts.hunt(logs), [{"do": "craft", "recipe": "campfire", "material": "wood log"}])
+        lit = situation(observe(dict(armed, x=20), nearby=[FIRE]), box=sit.box)[0]
+        self.assertEqual(scripts.hunt(lit)[0]["do"], "travel")  # back to where it lies
+        there = situation(observe(armed, nearby=[meat, FIRE]), box=sit.box)[0]
+        self.assertEqual(scripts.hunt(there), [{"do": "pick_up", "target": "[0xmeat]"}])
+        self.assertNotIn("meat", sit.box["work"])
+        self.assertEqual(next_step(scripts.hunt, armed, [dict(meat, name="cooked meat")]), [{"do": "pick_up", "target": "[0xmeat]"}])
+
+    def test_two_full_hands_make_room_for_the_flint_they_look_for(self):
+        unlearned = {"recipe_gates": {"sharpen_flint": False}}  # without Stone Arms one flint is struck with another
+        full = dict(holding("flint", "raw meat"), **unlearned)
+        self.assertEqual(next_step(scripts.flint, full, [ROCK]), [{"do": "swap_hand"}, {"do": "drop"}])
+        self.assertEqual(next_step(scripts.flint, dict(holding("raw meat", "flint"), **unlearned), [ROCK]), [{"do": "drop"}])
+        self.assertEqual(next_step(scripts.flint, full, [dict(ROCK, dx=4)]), [{"do": "go", "target": "[0xrock]"}])
+        dressed = dict(full, worn_slots={"uniform": {"name": "loincloth"}, "l_store": None, "r_store": None})
+        self.assertEqual(next_step(scripts.flint, dressed, [ROCK]), [{"do": "equip", "material": "flint"}])
+
     def test_hunger_gathers_wild_food_first(self):
         garlic = {"ref": "[0xga]", "name": "wild garlic", "type": "/obj/structure/wild/forage/wild_garlic", "dx": 2, "dy": 0, "ripe": True}
         armed = holding("sharpened stick", "sharpened flint")
@@ -532,16 +566,46 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(scripts.ladder(situation(observe(holding("flint axe"), nearby=rows))[0]), "campfire")
         self.assertEqual(scripts.ladder(situation(observe(holding("flint axe"), nearby=[FIRE]))[0]), "")
 
-    def test_ladder_runs_without_an_order_and_none_pauses_it(self):
+    def test_ladder_runs_without_an_order_and_rests_only_when_somebody_asks(self):
         scheduler = routines.Routines()
         sit = situation(observe(holding(), nearby=[ROCK]))[0]
-        choice = scheduler.choose(sit)
-        self.assertEqual((choice.name, choice.plan), ("work: make flint", [{"do": "find_flint", "target": 1}]))
-        scheduler.directed(json.dumps({"routine": "none"}))
-        self.assertIsNone(scheduler.choose(sit))
+        work = lambda: (lambda choice: (choice.name, choice.plan))(scheduler.choose(sit))  # noqa: E731
+        flint = ("work: make flint", [{"do": "find_flint", "target": 1}])
+        self.assertEqual(work(), flint)
+        # Live Gaia 2026-12-28: a small model wrote "none" (or nothing) at every review, and she stood idle after each.
+        for nothing in ("none", ""):
+            self.assertEqual(scheduler.directed(json.dumps({"routine": nothing}), sit, "time to review"), "")
+            self.assertEqual(work(), flint)
+        self.assertEqual(scheduler.directed(json.dumps({"routine": "none"}), sit, routines.TALKING), "routine stopped")
+        self.assertEqual(work()[1], [{"do": "wait", "ticks": 50}])
+        with mock.patch.object(routines.time, "monotonic", return_value=routines.time.monotonic() + routines.HOLD + 1):
+            self.assertEqual(work(), flint)
         scheduler.directed(json.dumps({"routine": {"script": "make_axe"}}))
         self.assertEqual(scheduler.order["script"], "axe")
         self.assertEqual(scheduler.choose(sit).name, "work: make axe")
+
+    def test_an_order_carried_out_gives_way_to_her_own_work(self):
+        armed = me(right_hand={"ref": "[0xaxe]", "name": "flint axe"})
+        sit = situation(observe(armed, nearby=[TREE]))[0]
+        scheduler = routines.Routines()
+        scheduler.order = {"script": "axe", "times": 30}
+        self.assertEqual(scheduler.choose(sit).name, "work: make campfire")
+        self.assertEqual((scheduler.order, scheduler.problem), (None, ""))
+        self.assertIn("done already", scheduler.directed(json.dumps({"routine": {"script": "axe"}}), sit))
+        self.assertIsNone(scheduler.order)
+        self.assertIn("make wood", scheduler.directed(json.dumps({"routine": {"script": "wood", "logs": 6}}), sit))
+        ready = json.dumps({"plan": [{"do": "intent", "intent": "harm"}], "note": "Make a campfire"})
+        self.assertEqual(scheduler.adopt_text_plan(ready, sit), "make campfire (30 more)")
+        self.assertEqual(scheduler.adopt_text_plan(json.dumps({"plan": [{"do": "chop", "target": 1}], "note": "Make a campfire"}), sit), "")
+
+    def test_a_rung_that_cannot_be_had_here_rests(self):
+        scheduler = routines.Routines()
+        sit = situation(observe(holding(), nearby=[ROCK]))[0]
+        scheduler.fruitless = routines.STUCK_LIMIT
+        self.assertIsNone(scheduler.choose(sit))  # nothing else is known here without a recipe book
+        self.assertGreater(scheduler.resting["rung"], routines.time.monotonic())
+        scheduler.resting["rung"] = 0
+        self.assertEqual(scheduler.choose(sit).name, "work: make flint")
 
     def test_script_order_ends_when_the_product_is_made(self):
         scheduler = routines.Routines()
@@ -984,6 +1048,81 @@ class BalancedPlayTests(unittest.TestCase):
         self.assertIn("--balanced-play", command)
 
 
+class PiranhaTests(unittest.TestCase):
+    def test_bites_send_her_out_of_the_water(self):
+        # A private Gaia: she stood in a river from health 85 to 12, because the model answered "wait" to every bite.
+        bite = lambda text, turf="shallow river": observe(me(name="Ada Hill")) | {"here": {"turf": turf}, "messages": [{"text": text}]}
+        nip = "Something nips your left leg! Piranhas - get out of the water!"
+        for text in (nip, "The water churns red as the piranhas tear at Ada Hill's left leg!", "The piranhas bite Ada Hill's left leg!"):
+            self.assertEqual(autopilot.reflex(bite(text))[0], [{"do": "swim_out"}])
+        for observation in (bite(nip, "grass"), bite("The piranhas bite Tall Man's left leg!"), bite(f'Tall Man says, "{nip}"')):
+            self.assertNotEqual(autopilot.reflex(observation)[0], [{"do": "swim_out"}])
+
+
+class LeadTests(unittest.TestCase):
+    """Her scripts lead (--lead scripts, the rule for an autonomous character): the model talks and suggests."""
+
+    STRANGER = {"ref": "[0xman]", "name": "tall man", "type": "/mob/living/human", "mob": True, "stat": 0, "dx": 2, "dy": 0}
+
+    def test_the_model_is_asked_to_talk_to_answer_and_about_people(self):
+        lead = routines.Routines(leads=True)
+        sit = situation(observe(me(), nearby=[ROCK, WOLF, self.STRANGER]))[0]
+        self.assertEqual(lead.director_reason(sit), "")  # not for a first look
+        self.assertEqual(lead.director_reason(sit, talk="Eve says hello"), routines.TALKING)
+        self.assertEqual(lead.director_reason(sit, prompted=True), "a question is open")
+        self.assertEqual(lead.director_reason(sit, alarm="DANGER: tall man is attacking you (health 80)."), "danger")
+        for alarm in ("DANGER: wolf is attacking you (health 80).", "WARNING: you lost health (now 60)."):
+            self.assertEqual(lead.director_reason(sit, alarm=alarm), "")  # reflexes and needs meet those
+        lead.since_director = lead.director_every
+        self.assertEqual(lead.director_reason(sit), "")
+        lead.since_director = lead.director_every * routines.REVIEWS_APART
+        self.assertEqual(lead.director_reason(sit), "time to review")
+
+    def test_what_came_to_nothing_is_tried_again_without_asking(self):
+        lead = routines.Routines(leads=True)
+        sit = situation(observe(holding(), nearby=[ROCK]))[0]
+        for _ in range(routines.FAIL_LIMIT):
+            lead.record(lead.choose(sit), "go failed (no way there)")
+        self.assertIn("failed 2 times", lead.problem)
+        self.assertEqual(lead.director_reason(sit), "")
+        self.assertEqual((lead.choose(sit).name, lead.fruitless), ("work: make flint", routines.FAIL_LIMIT))  # and it still counts as fruitless
+
+    def test_an_order_is_a_wish_until_there_is_nothing_else(self):
+        lead = routines.Routines(leads=True)
+        sit = situation(observe(holding(), nearby=[ROCK, TREE]))[0]
+        cut = json.dumps({"routine": {"skill": "chop", "times": 3}, "priorities": {"social": 2}})
+        self.assertIn("wish", lead.directed(cut, sit, "time to review"))
+        self.assertEqual((lead.order, lead.priorities), (None, {"social": 2.0}))
+        self.assertEqual(lead.choose(sit).name, "work: make flint")
+        settled = situation(observe(me(right_hand={"ref": "[0xaxe]", "name": "flint axe"}), nearby=[TREE, FIRE]))[0]
+        self.assertEqual(lead.choose(settled).name, "work: chop")
+        lead.order = None
+        self.assertEqual(lead.directed(cut, sit, routines.TALKING), "priorities social x2; routine chop (3 more)")  # somebody asked for it
+
+    def play(self, observation, answer, **over):
+        return LoopTests.run_loop(self, observation, answer, lead="scripts", **over)
+
+    def test_a_review_only_speaks(self):
+        answer = json.dumps({"plan": [{"do": "say", "text": "What a morning."}, {"do": "explore", "dir": "north"}], "routine": "none"})
+        with mock.patch.object(routines, "REVIEWS_APART", 1):
+            code, game, model = self.play(observe(holding(), nearby=[ROCK]), answer, steps=4, director_every=2)
+        self.assertEqual((code, model.calls), (0, 1))
+        queued = [action for actions in game.queued for action in actions]
+        self.assertIn({"do": "say", "text": "What a morning."}, queued)
+        self.assertEqual(sum(1 for action in queued if action.get("target") == "[0xrock]"), 3)
+
+    def test_she_goes_on_without_a_model_that_does_not_answer(self):
+        settled = observe(me(right_hand={"ref": "[0xaxe]", "name": "flint axe"}), nearby=[FIRE])
+        for observation, kept in ((settled, "wait"), (observe(holding(), nearby=[ROCK]), "click")):
+            game = FakeGame(observation)
+            with mock.patch.object(autopilot, "load_tips", return_value=[]), mock.patch("builtins.print"), \
+                    mock.patch.object(routines, "REVIEWS_APART", 0), mock.patch.object(autopilot, "ask_ollama", side_effect=OSError("refused")) as asked, \
+                    concurrent.futures.ThreadPoolExecutor(1) as pool:
+                code = autopilot._run(game, run_args(lead="scripts", steps=4), "[0xme]", None, pool)
+            self.assertEqual((code, asked.call_count), (0, 1))
+            self.assertIn(kept, {action["do"] for actions in game.queued for action in actions})
+
+
 class PrerequisiteTests(unittest.TestCase):
     def test_only_confirmed_research_and_skill_checks_stop_craft(self):
         craft = [{"do": "craft", "recipe": "tools/Digging Stick (2)", "material": "wood log"}]
@@ -1117,6 +1256,15 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(model.calls, 1)
         chops = [actions for actions in game.queued if any(a.get("target") == "[0xtree]" for a in actions)]
         self.assertEqual(len(chops), 3)
+
+    def test_an_order_for_what_she_has_does_not_stop_her_own_work(self):
+        # Live Gaia 2026-12-28: the model answered every look with "make axe" and a change of intent. She held one, so she stood still for 47 looks.
+        armed = me(right_hand={"ref": "[0xaxe]", "name": "flint axe"})
+        for note in ("Chop tree for logs", "a fine morning"):
+            answer = json.dumps({"plan": [{"do": "intent", "intent": "harm"}], "note": note, "routine": {"script": "axe"}})
+            code, game, model = self.run_loop(observe(armed, nearby=[TREE]), answer, steps=4)
+            self.assertEqual((code, model.calls), (0, 1))
+            self.assertEqual(sum(1 for actions in game.queued if any(a.get("target") == "[0xtree]" for a in actions)), 3)
 
     def test_deep_sleep_uses_wake_up_then_plays(self):
         # Live Gaia 2026-11-17: a restored Ada slept (inducedSSD) with no client to use Wake Up, so she never woke.
