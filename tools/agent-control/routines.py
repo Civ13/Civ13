@@ -114,6 +114,8 @@ class Situation:
         self.unreached = frozenset()  # remembered water she failed to walk to
         self.water_place = None  # the remembered water plan_drink heads for
         self.levels = needs.read(self.me, social_age, threatened)
+        if water_steps.in_vain(self.box):
+            self.me["boils_in_vain"] = True
         # Floodwater where she stands (the observation's here.flood_band, 1 ankle to 4 over her head) is a danger too.
         band = flood_band(observation.get("here"))
         if isinstance((observation.get("here") or {}).get("swimming"), dict):
@@ -207,15 +209,14 @@ def plan_drink(sit):
     step = sit.kit.thirst_plan(sit.observation, sit.explore_dir, sit.ignored, threshold=float("inf"))
     clean = scripts.known_water(sit, ("clean water",))
     drink = next((row for row in sit.rows() if row.get("ref") == step.get("target")), {}) if step and step.get("skill") == "drink" else {}
-    mug = water_steps.mug(sit.observation)
-    boiling = water_steps.boiled(mug) or water_steps.filled(mug) and water_steps.fire(sit.observation)
-    if clean and step and (not drink or water_steps.is_unclean(drink)) and not boiling \
-            and scripts.away(scripts.position(sit.me), clean) <= CLEAN_NEAR:
+    boiling = water_steps.boiled(water_steps.mug(sit.observation)) or water_steps.boils_here(sit.observation)
+    dying = water_steps.dying(sit.me)
+    if clean and (not drink or water_steps.is_unclean(drink)) and not boiling and scripts.away(scripts.position(sit.me), clean) <= CLEAN_NEAR:
         return scripts.to_water(sit, ("clean water",))  # nothing to boil there
-    if step and step.get("do") == "explore":
+    if step and (step.get("do") == "explore" or step.get("do") == "boil_water" and dying and not boiling):
         if water_steps.better_dry(sit.observation) and scripts.known_water(sit):
             return scripts.to_water(sit, ("clean water",))  # when she knows none she knows at least where to go once she has to
-        if water_steps.dying(sit.me) or not water_steps.can_boil(sit.observation):
+        if dying or not water_steps.can_boil(sit.observation):
             if there := scripts.to_water(sit):
                 return there  # back to water she has seen, not on into the unknown
         else:
