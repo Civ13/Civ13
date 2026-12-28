@@ -111,7 +111,7 @@ class EraHelperTest(unittest.TestCase):
         # anvil_recipe_offered() so upper-age waivers and every valid sheet
         # category stay in sync with the recipe table instead of era_pick().
         smith = (ROOT / 'code/game/objects/structures/blacksmithing/blacksmithing.dm').read_text(encoding='utf-8')
-        cats = smith[smith.index('/obj/structure/anvil/proc/stack_categories('):smith.index('#define ANVIL_STEEL_FACE_COST')]
+        cats = smith[smith.index('/obj/structure/anvil/proc/stack_categories('):smith.index('var/global/list/anvil_steel_face_nodes')]
         self.assertEqual(len(pick_calls(smith)), 0)
         self.assertIn('for (var/i in anvil_recipes)', cats)
         self.assertIn('anvil_recipe_offered(row, cat, row[cost_index], material_name)', cats)
