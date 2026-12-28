@@ -168,6 +168,77 @@ class HelperTest(unittest.TestCase):
         _, forced = self.write("broken.stream", [batch], force=True)
         self.assertTrue(forced["published"])
 
+    def facts(self, name: str, records: list[str], needed: str = "", parents: str = "") -> tuple[list[str], str]:
+        out, _ = self.write(name, ["".join(records)], force=True)
+        h = Helper(self.exe, "read", out)
+        lines = h.request("P", f"facts={needed}").decode().split("\n")
+        held = h.request("P", f"parents={parents}").decode() if parents else ""
+        h.close()
+        return lines, held
+
+    LEVEL = [
+        record("/entries/0/1/type", Path_("/turf/grass")),
+        record("/entries/0/1/content", ["2;3"]),
+        record("/entries/0/2/type", Path_("/obj/chest")),
+        record("/entries/0/2/content", ["4"]),
+        record("/entries/0/3/type", Path_("/obj/chest")),
+        record("/entries/0/4/type", Path_("/obj/coin")),
+        record("/entries/0/7/type", Path_("/turf/grass")),
+        record("/entries/0/8/type", Path_("/turf/grass")),
+        record("/entries/0/4/owner", {"kind": "value", "value": "someone"}),
+        record("/entries/0/4/kept", {"kind": "value", "value": 1}),
+        record("/entries/0/3/kept", 0),
+        record("/entries/0/3/base", Path_("/area/shore")),
+        record("/entries/0/3/seen", {"kind": "turf", "x": 9, "y": 40, "z": 2}),
+        record("/entries/0/2/home", {"kind": "area", "x": 3, "y": 4, "z": 1, "type": Path_("/area/shore")}),
+        record("/entries/0/4/home", {"kind": "area", "x": 3, "y": 4, "z": 1, "type": Path_("/area/shore")}),
+        record("/entries/0/4/zone", {"kind": "zone", "id": "z:1", "type": Path_("/area/town")}),
+        record("/entries/0/4/link", {"kind": "level_link", "id": 5}),
+        record("/entries/0/4/items", {"kind": "list", "ref": 1}),
+        record("/lists/1/length", 1),
+        record("/lists/1/1/key", {"kind": "turf", "x": 12, "y": 1, "z": 1}),
+        record("/lists/2", {"kind": "scalars", "length": 2, "keys": ["a", 1], "values": [None, "b"]}),
+    ]
+
+    def test_facts_name_each_thing_once(self):
+        lines, held = self.facts("facts.stream", self.LEVEL, "kept,owner,base,absent", "4,3,99,x")
+        self.assertEqual(lines[0], "X\t12\t40\t2")
+        types = [line.split("\t")[1:] for line in lines if line[0] == "T"]
+        self.assertEqual(sorted(types), [["0", "/turf/grass"], ["1", "/obj/chest"], ["1", "/obj/coin"]])
+        self.assertEqual([line for line in lines if line[0] in "AZL"],
+                         ["A\t3\t4\t1\t/area/shore", "Z\tz:1\t/area/town", "L\t5"])
+        self.assertEqual(sorted(line for line in lines if line[0] == "F"),
+                         ["F\tbase\t3=/area/shore", "F\tkept\t3=0,4=1", "F\towner\t4"])
+        number = {name: str(i + 1) for i, (_, name) in enumerate(types)}
+        grass, chest, coin = (number[name] for name in ("/turf/grass", "/obj/chest", "/obj/coin"))
+        self.assertEqual(lines[-1], f"E\t{grass},{chest}*2,{coin},0*2,{grass}*2")
+        self.assertEqual(held, "4,2;2,1;1,0;3,1;99,0;")
+
+    def test_facts_of_a_level_that_breaks_the_format(self):
+        broken = {
+            "raw value": record("/entries/0/4/bad", Raw("matrix(1,0,0,0,1,0)")),
+            "bad coordinate": record("/entries/0/4/bad", {"kind": "turf", "x": 1.5, "y": 1, "z": 1}),
+            "bad area": record("/entries/0/4/bad", {"kind": "area", "x": 1, "y": 1, "z": 1, "type": "text"}),
+            "bad zone": record("/entries/0/4/bad", {"kind": "zone", "id": "a\tb", "type": Path_("/area")}),
+            "bad level link": record("/entries/0/4/bad", {"kind": "level_link", "id": 0}),
+            "bad entry reference": record("/entries/0/4/bad", {"kind": "entry", "ref": -1}),
+            "bad list reference": record("/entries/0/4/bad", {"kind": "list"}),
+            "unknown value": record("/entries/0/4/bad", {"kind": "bogus"}),
+            "level link in a list": record("/lists/1/1/value", {"kind": "level_link", "id": 5}),
+            "bad scalar list": record("/lists/2", {"kind": "scalars", "length": 3, "keys": ["a"], "values": [None]}),
+            "bad list length": record("/lists/1/length", -1),
+            "bad contents": record("/entries/0/3/content", ["4x"]),
+            "contents are no list": record("/entries/0/3/content", "4"),
+            "entry held twice": record("/entries/0/3/content", ["4"]),
+            "entry without a type": record("/entries/0/9/name", "nameless"),
+            "unexpected node": record("/entries/0/4/bad/deeper", 1),
+        }
+        for why, change in broken.items():
+            with self.subTest(why):
+                lines, _ = self.facts("broken-facts.stream", [*self.LEVEL, change])
+                self.assertEqual(len(lines), 1)
+                self.assertTrue(lines[0].startswith(f"B\t{why}"), lines[0])
+
     def test_savefile_subtree_text(self):
         text = (
             "\ntype = /obj/item\nname = list(\"kind\" = \"value\",\"value\" = \"knife\")\n"

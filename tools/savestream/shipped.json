@@ -8,7 +8,7 @@
   },
   "sources": {
     "savestream_format.h": "241cd55dd97fd3fc8227f5f9446e9d05bad310b8f11d7d3f539b9fe4fe36791b",
-    "savestream_helper.c": "cc5361e0fd18c1e4ad33660fa9bc0a2e97346b778c9ea3cdc1d7547a543255f6",
+    "savestream_helper.c": "9d647abbba3d7efe3d8849d2c813d75593c353d923eeca1b25ed534d5d0b4b67",
     "savestream_shim.c": "896b97aca5a04b1a7edc70df0922f1e8f18a23afdc838c447738a5aee1c84468"
   }
 }

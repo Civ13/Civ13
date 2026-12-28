@@ -100,13 +100,14 @@
 			var/cut = findtext(row, "=")
 			if(cut) bases[copytext(row, 1, cut)] = text2path(copytext(row, cut + 1))
 		var/roof_root = text2path("/obj/roof")
-		for(var/ref = 1, ref <= by_ref.len, ref++)
+		// Last to first, as the walk meets them.
+		for(var/ref = by_ref.len, ref >= 1, ref--)
+			if(ref % 4096 == 0) TICK_CHECK
 			if(!ispath(by_ref[ref], roof_root)) continue
 			var/key = num2text(ref, 12)
 			if(!(key in switches) || !(key in bases)) return FALSE
 			roofs[key] = list(by_ref[ref], switches[key], bases[key])
 			asked += key
-			if(ref % 4096 == 0) TICK_CHECK
 	var/level_prefix = "[z]:"
 	for(var/key in durable_targets)
 		if(findtext(key, level_prefix) != 1) continue
