@@ -34,7 +34,8 @@ BENCH_RANGE = 150  # tiles she walks back to her bench; farther away she builds 
 BENCH_HOME = 20  # tiles from home within which the bench, and the book on it, count as looked after
 PROOF_LIMIT = 7  # things made for one subject before it is set aside (five prototypes count)
 SHOWN_LIMIT = 12  # times she shows a machine at work for one chapter: a crude one breaks in two of five
-MAX_LOST = 3  # walks to a bench that is not there any more
+MAX_LOST = 3  # turns beside a bench that is not there any more
+GUARDED = 600  # seconds a beast may stand by her bench before she builds another
 MAX_COST = 20.0  # a thing that takes more work than this, in logs, is not worth making to learn from
 ROAD_COST = 400.0  # but for a chapter on the road to the later eras
 STANDING_COST = 6.0  # and what stands takes up ground for good
@@ -168,15 +169,20 @@ def bench(sit):
     row = sit.nearest(lambda row: _is(row, BENCH) and (home is None or scripts.away(home, scripts.place(here, row)) <= BENCH_HOME))
     if row:
         state["bench"], state["lost"] = list(scripts.place(here, row)), 0
+        state.pop("guarded", None)
         goods.made(sit, "research bench")
         return row, None
     place = state.get("bench")
     if place and bench_near_home(sit) and scripts.away(here, place) <= BENCH_RANGE and state.get("lost", 0) < MAX_LOST:
         if scripts.away(here, place) > 3:
             return None, [{"do": "travel", "x": place[0], "y": place[1]}]
-        state["lost"] = state.get("lost", 0) + 1
-        return None, LATER  # it may only be hidden, by a beast beside it or by the dark
-    for key in ("bench", "row"):
+        # It may only be hidden, by the dark or by a beast beside it: then she turns to other work until that has gone.
+        guarded = any(_is(row, BENCH) and list(scripts.place(here, row)) == place for row in sit.observation.get("nearby") or [] if isinstance(row, dict))
+        since = state.setdefault("guarded", int(time.time())) if guarded else 0
+        if (not guarded or time.time() - since > GUARDED) and not sit.__dict__.get("missed"):  # once a turn, however many chapters ask for it
+            sit.missed, state["lost"] = True, state.get("lost", 0) + 1
+        return None, LATER
+    for key in ("bench", "row", "guarded"):
         state.pop(key, None)
     state["lost"] = 0
     step = goods.material(sit, goods.PLANK, 8)

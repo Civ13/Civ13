@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "agent-control"))
@@ -224,6 +225,25 @@ class StudyTests(unittest.TestCase):
         for far in ({"study": {"bench": [450, 50, 1], "row": row}}, {"study": {"bench": [80, 50, 1], "row": row}, "home": {"x": 50, "y": 50, "z": 1}}):
             with self.subTest(bench=far["study"]["bench"]):
                 self.assertEqual(study.study(situation(look(me(left=boards(8))), far)), [{"do": "craft", "recipe": "research bench", "material": "plank"}])
+
+    def test_a_bench_a_beast_stands_by_is_waited_for_and_not_built_again(self):
+        bear = {"ref": "[0xbear]", "name": "brown bear", "type": "/mob/living/simple_animal/hostile/bear", "mob": 1, "stat": 0, "dx": 3, "dy": 0}
+        box = {"study": {"bench": [51, 50, 1], "row": study_row(points=20)}}
+        turn = lambda *near: study.study(situation(look(me(left=boards(8)), near), box))  # noqa: E731
+        for _ in range(study.MAX_LOST + 1):
+            self.assertEqual(turn(BENCH, bear), study.LATER)
+        self.assertEqual((box["study"]["bench"], box["study"].get("lost", 0)), ([51, 50, 1], 0))
+        box["study"]["guarded"] -= study.GUARDED + 1  # it has settled there
+        for _ in range(study.MAX_LOST):
+            self.assertEqual(turn(BENCH, bear), study.LATER)
+        self.assertEqual(turn(BENCH, bear)[0].get("recipe"), "research bench")
+
+    def test_a_bench_out_of_sight_counts_once_a_turn_and_the_first_chapter_stays_first(self):
+        box = {"study": {"bench": [51, 50, 1]}}
+        sit = situation(look(me(right=AXE, opened=["basic_tools", "primitive_construction"]), [FIRE]), box)
+        with mock.patch.object(prosperity, "jobs", lambda sit: [prosperity.Job(name, "living", 1) for name in ("chapter:basic_tools", "chapter:primitive_construction", "axe")]):
+            progress.step(sit)
+        self.assertEqual((box["study"]["lost"], box["work"]["waiting"]), (1, "chapter:basic_tools"))
 
     def test_a_dark_bench_gets_a_fire_beside_it(self):
         tree = {"ref": "[0xtree]", "name": "tree", "type": "/obj/structure/wild/tree", "branches": 0, "dx": 3, "dy": 0}

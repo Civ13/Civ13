@@ -254,6 +254,7 @@ def step(sit, stuck=False):
         if name in names:
             names.remove(name)
             names.insert(0, name)
+    later = ""
     for name in names:
         try:
             plan = do(sit, name)
@@ -261,7 +262,7 @@ def step(sit, stuck=False):
             print(f"fault in the job {name}:\n{traceback.format_exc()}")
             plan = None
         if plan == study.LATER:
-            memo["waiting"] = name
+            memo["waiting"] = later = later or name  # the first of them comes first again
             if maker.works(sit).soon():
                 plan = [{"do": "wait", "ticks": 50}]
         if plan in (DONE, study.LATER):
