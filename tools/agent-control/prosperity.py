@@ -257,7 +257,7 @@ def has(sit, thing):
     """How good a thing of hers is, 0 to 1; 0 when she has none."""
     if thing.place not in ("yard", "shore", "room"):
         row = goods.usable(sit, thing)
-        return goods.shape(row) if row else 0.0
+        return goods.shape(row) if row and goods.in_place(sit, thing) else 0.0
     state = notes(sit)
     if thing.side == "craft":
         return float(thing.key in (state.get("did") or []))  # work she has done once
@@ -433,7 +433,7 @@ def jobs(sit):
     rank = lambda chapter: ORDER.index(chapter) if chapter in ORDER else len(ORDER) + able.index(chapter)  # noqa: E731
     opens = {chapter: _opens(sit, chapter) for chapter in able}
     sides, _ = score(sit)
-    out = [Job("book", "achievements", 0, True)] if study.book_due(sit) else []
+    out = [Job(name, "achievements", 0, True) for name, due in (("shelve", study.finished(sit)), ("book", study.book_due(sit))) if due]
     out += [job for job in found["equipment"] if job.name == "pack basket"]  # everything else is carried in it
     for side in sorted(SIDES, key=lambda side: sides[side]):
         out += sorted(found[side], key=lambda job: job.effort)
@@ -505,7 +505,7 @@ def hold_back(sit, plan):
 # In words -------------------------------------------------------------------------------------------------------
 
 WORDS = {"house": "build and mend the house", "visit": "see how the house is", "larder": "put cooked food by", "bench": "build a research bench",
-         "book": "open the old book again, so it is not forgotten"}
+         "shelve": "put the finished book back on the bench", "book": "open the old book again, so it is not forgotten"}
 
 
 def describe(job):

@@ -193,8 +193,8 @@ def do(sit, job):
     if job == "bench":
         row, step = study.bench(sit)
         return DONE if row else step
-    if job == "book":
-        return study.open_book(sit)
+    if job in ("shelve", "book"):
+        return {"shelve": study.shelve, "book": study.open_book}[job](sit)
     thing = goods.BY_KEY[job]
     if thing.place == "room":
         return furnish(sit, thing)

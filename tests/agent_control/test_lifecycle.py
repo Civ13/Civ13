@@ -255,6 +255,12 @@ class WaterAndHuntTests(unittest.TestCase):
         self.assertTrue(ok, detail)
         self.assertEqual([item["dir"] for item in queued], ["west", "west"])
 
+    def test_she_does_not_step_into_a_burning_fire(self):
+        fire = {"ref": "[0x6]", "name": "campfire", "type": "/obj/structure/oven/fireplace", "lit": 1, "dx": 1, "dy": 1}
+        observation = {"surroundings": {"north": {"blocked": 1}, "west": "edge", "east": {"blocked": 0}}, "nearby": [fire, self.DEER]}
+        self.assertEqual(autopilot.closed_sides(observation), {"north", "west", "northeast"})
+        self.assertEqual(autopilot.closed_sides(dict(observation, nearby=[dict(fire, lit=0)])), {"north", "west"})
+
     def test_only_living_things_are_attacked(self):
         tree = {"ref": "[0x7]", "name": "tree", "branches": 3, "dx": 1, "dy": 0}
         me = {"ref": "[0x1]", "active_hand": "right", "intent": "help"}
@@ -263,6 +269,18 @@ class WaterAndHuntTests(unittest.TestCase):
         self.assertIn("a living thing", problem)
         steps, problem = autopilot.expand_plan([{"skill": "attack", "target": "[0x5]"}], me, {"[0x5]": self.DEER})
         self.assertEqual(steps[-1], {"do": "strike", "target": "[0x5]"})
+
+    def test_an_animal_is_struck_with_the_best_weapon_she_carries(self):
+        def drawn(**held):
+            me = dict({"ref": "[0x1]", "active_hand": "left", "intent": "harm", "left_hand": "empty", "right_hand": "empty"}, **held)
+            return autopilot.expand_plan([{"skill": "attack", "target": "[0x5]"}], me, {"[0x5]": self.DEER})[0][:-1]
+
+        basket, axe = {"name": "pack basket"}, {"name": "flint hatchet"}
+        self.assertEqual(drawn(left_hand=basket, right_hand=axe), [{"do": "swap_hand"}])
+        self.assertEqual(drawn(left_hand=axe, right_hand=basket), [])
+        self.assertEqual(drawn(left_hand=basket, worn=["flint hatchet"]), [{"do": "swap_hand"}, {"do": "take", "item": "flint hatchet"}])
+        self.assertEqual(drawn(left_hand=axe, carried=["wood spear (in bag)"]), [{"do": "swap_hand"}, {"do": "take", "item": "wood spear"}])
+        self.assertEqual(drawn(left_hand=basket), [])  # nothing better: with what she has
 
     def test_an_animal_is_struck_until_it_falls(self):
         near = {"self": {"health": 100}, "nearby": [self.DEER]}

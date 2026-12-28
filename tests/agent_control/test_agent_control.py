@@ -792,6 +792,9 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(steps, [{"do": "click", "target": "[0x1]"}] * 5)
         sharp = {"active_hand": "left", "left_hand": {"name": "sharpened flint"}, "right_hand": {"name": "stick"}, "intent": "help"}
         self.assertIn("needs flint", autopilot.expand_plan([{"skill": "sharpen_flint", "target": "[0x1]"}], sharp)[1])
+        hatchet = {"active_hand": "right", "right_hand": {"name": "flint hatchet"}, "left_hand": "empty", "carried": ["flint (pocket)"], "intent": "help"}
+        steps, _ = autopilot.expand_plan([{"skill": "sharpen_flint", "target": "[0x1]"}], hatchet)
+        self.assertEqual(steps[:2], [{"do": "swap_hand"}, {"do": "take", "item": "flint"}])  # not with the hatchet, which would break
         # A free hand comes from dropping the spare item, never the tool.
         steps, error = autopilot.expand_plan([{"skill": "drink", "target": "[0x1]"}], sharp)
         # Stow the stick; only when no pocket, belt or bag has room is it dropped, so the drink still happens.
@@ -1367,6 +1370,37 @@ class AutopilotTests(unittest.TestCase):
         self.assertNotIn(first_step(river), ("south", "north"))
         walls = {side: {"turf": "wall", "blocked": True} for side in ("north", "east", "west")}
         self.assertIn(first_step(dict(walls, **river)), ("south", "southeast", "southwest"))
+
+    def test_she_runs_far_enough_for_a_predator_to_give_up(self):
+        class Plain:
+            """Open land with an alligator to the east; ways lists the directions a route can be found in."""
+            def __init__(self, *ways):
+                self.ways, self.asked, self.pace, self.last = ways, [], [], []
+
+            def request(self, action, args):
+                if action == "character_act":
+                    self.pace.append(args["move"])
+                    return {"ok": True}
+                if action == "character_queue":
+                    step = args["actions"][0]
+                    way = (step.get("x", 0) - 50, step.get("y", 0) - 50) if step["do"] == "walk_to" else step["dir"]
+                    self.asked.append(way)
+                    there = step["do"] == "move" or way in self.ways
+                    self.last = [{"id": len(self.asked), "do": step["do"], "ok": there, "detail": "arrived" if there else "stopped: no way there"}]
+                    return {"ok": True}
+                gator = {"ref": "[0x2]", "name": "alligator", "mob": True, "dx": 2, "dy": 0}
+                return {"ok": True, "result": {"self": {"x": 50, "y": 50, "stance": {"move": "walk"}}, "surroundings": {}, "nearby": [gator],
+                                               "queue": {"results": self.last}}}
+
+        world = Plain((-12, 0))
+        ok, detail, _ = autopilot.flee(world, "[0x9]", "[0x2]", 0)
+        self.assertEqual((ok, detail, world.asked, world.pace), (True, "ran 12 tiles west", [(-12, 0)], ["run", "walk"]))
+        world = Plain((-12, 12))  # rock to the west
+        ok, detail, _ = autopilot.flee(world, "[0x9]", "[0x2]", 0)
+        self.assertEqual((ok, detail), (True, "ran 12 tiles northwest"))
+        world = Plain()  # no route at all: tile by tile
+        ok, detail, _ = autopilot.flee(world, "[0x9]", "[0x2]", 0)
+        self.assertEqual((ok, detail, world.asked[3:]), (True, "walked 12 tiles", ["west"] * 12))
 
     def test_exploring_a_dead_end_does_not_count_as_getting_somewhere(self):
         class Pocket:

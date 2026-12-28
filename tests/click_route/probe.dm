@@ -103,6 +103,16 @@ var/click_route_runtime_error = FALSE
 	click_route_check(istext(path), "deep water with no way round has no route ([path])")
 	click_route_set(22, 1, 28, 30, /turf/floor/dirt)
 
+	// A fire in the way is walked round while it burns.
+	var/obj/structure/oven/fireplace/fire = new(locate(24, 10, 1))
+	fire.on = TRUE
+	path = click_route_plan(H, get_turf(H), locate(28, 10, 1))
+	click_route_check(islist(path) && path.len && !(fire.loc in path), "walks round a burning campfire")
+	fire.on = FALSE
+	path = click_route_plan(H, get_turf(H), locate(28, 10, 1))
+	click_route_check(islist(path) && (fire.loc in path), "walks over one that is out")
+	qdel(fire)
+
 	// Too far, other levels and sealed rooms are refused with a reason.
 	path = click_route_plan(H, get_turf(H), locate(59, 10, 1))
 	click_route_check(istext(path) && findtext(path, "too far"), "a far goal is refused ([path])")

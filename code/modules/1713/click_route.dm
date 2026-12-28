@@ -113,6 +113,9 @@
 	for (var/obj/structure/barbwire/W in storey_contents_at(T, 0))
 		. += 40 // cuts the legs: only when there is no other way
 		break
+	var/obj/structure/oven/fireplace/fire = locate() in storey_contents_at(T, 0)
+	if (fire?.on)
+		. += 40 // burns the legs
 	for (var/obj/structure/simple_door/D in storey_contents_at(T, 0))
 		if (D.density)
 			. += 6 // opening it takes a moment

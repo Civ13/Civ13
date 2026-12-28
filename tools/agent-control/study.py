@@ -341,7 +341,7 @@ def _with_book(sit, state, book):
     if not table:
         return step
     proof = state.get("proof")
-    if proof:
+    if proof and not finished(sit):
         name, stack, count, kind = proof["name"], proof["stack"], proof["count"], proof["kind"]
         if made := next((item for item in goods.belongings(sit.me) if _is(item, kind)), None):
             return _at(sit, table, [{"do": "drop", "material": made["name"]}])  # an inspection needs it on the ground
@@ -351,12 +351,23 @@ def _with_book(sit, state, book):
             proof["tried"] = True
             state["tried"].setdefault(proof["subject"], []).append(name)
             return [{"do": "craft", "recipe": name, "material": stack}]
-        state.pop("proof")
     if scripts._distance(table) > 1:
         return [{"do": "go", "target": table["ref"]}]
-    state.pop("row", None)  # read the bench again once the book lies on it
+    for key in ("proof", "row"):  # read the bench again once the book lies on it
+        state.pop(key, None)
     state["opened"] = int(time.time())
     return goods.hold(sit.me, book["name"]) + [{"do": "click", "target": table["ref"]}]
+
+
+def finished(sit):
+    """The book of a chapter she finished with a prototype, while she still carries it, or None."""
+    return _book(sit) if (notes(sit).get("proof") or {}).get("subject") in known(sit) else None
+
+
+def shelve(sit):
+    """Lay a finished book back on the bench, where it is kept and others can read it: DONE once it is out of her hands."""
+    book = finished(sit)
+    return _with_book(sit, notes(sit), book) if book else DONE
 
 
 def book_due(sit, now=None):

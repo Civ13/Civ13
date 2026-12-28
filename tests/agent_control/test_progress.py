@@ -279,6 +279,18 @@ class NewEraTests(unittest.TestCase):
         self.assertIsNone(self.turn(actor, row=self.NEEDED, box=box))
         self.assertEqual(box["study"]["set_aside"], ["bronze_working"])
 
+    def test_the_finished_book_goes_back_on_the_bench(self):
+        proof = {"name": "stone anvil", "stack": "wood log", "count": 5, "kind": "/obj/item/anvil", "subject": "bronze_working", "tried": True}
+        box = {"study": {"proof": proof, "bench": [53, 50, 1]}, "home": {"x": 50, "y": 50, "z": 1}}
+        anvil, far = item("stone anvil", "/obj/item/anvil"), dict(BENCH, dx=3)
+        carrying = me(known=self.KNOWN + ["bronze_working"], opened=[], era=1, left=BOOK, right=anvil)
+        turn = lambda actor, bench: progress.step(situation(look(actor, [bench]), box))  # noqa: E731
+        self.assertEqual(turn(carrying, far), [{"do": "go", "target": BENCH["ref"]}])
+        self.assertEqual(turn(carrying, dict(BENCH, dx=1)), [{"do": "swap_hand"}, {"do": "click", "target": BENCH["ref"]}])
+        self.assertEqual(goods.memo(situation(look(carrying), box))["now"], "shelve")
+        self.assertNotIn("proof", box["study"])
+        self.assertIsNone(study.finished(situation(look(carrying), box)))
+
     def test_the_book_is_opened_again_every_week(self):
         week = study.BOOK_DAYS * 86400
         box = {"study": {"opened": 1000}}
@@ -316,6 +328,8 @@ class GoodsTests(unittest.TestCase):
         basket = item("pack basket", "/obj/item/weapon/storage/backpack/pack_basket")
         self.assertEqual(self.get("pack basket", me(items=[basket]))[-1], {"do": "take", "item": "pack basket"})
         self.assertEqual(self.get("pack basket", me(right=basket)), [{"do": "equip", "slot": "back"}])
+        weaver = me(right=basket, known=STONE_AGE + ["weaving"])
+        self.assertEqual(progress.step(situation(look(weaver))), [{"do": "equip", "slot": "back"}])  # in her hand it carries nothing
 
     def test_clay_is_dirt_from_the_spade_and_water_from_the_bucket(self):
         spade, dry = item("wooden spade", "/obj/item/weapon/material/shovel/spade/wood"), item("bucket", "/obj/item/weapon/reagent_containers/glass/bucket", liquids=[])
@@ -401,7 +415,7 @@ class HouseTests(unittest.TestCase):
         self.assertEqual([turn()[0]["recipe"] for _ in range(3)], ["crude wooden handle", "wooden wedge", "fire drill"])
         self.assertIsNone(turn())  # each kind teaches her once
         planned = {"project": blueprints.start("hut", look(me()))}
-        self.assertEqual(routines.Routines().choose(situation(look(unskilled(right=AXE), [FIRE, BENCH]), planned)).name, "work: get on")
+        self.assertEqual(routines.Routines().choose(situation(look(unskilled(right=AXE), [FIRE, BENCH]), planned)).name, "work: make a campfire")
 
     def test_open_ground_is_looked_for_round_home(self):
         box = {}
@@ -588,13 +602,13 @@ class RoutineTests(unittest.TestCase):
 
     def test_a_camp_with_its_tools_gets_on_by_itself(self):
         choice = routines.Routines().choose(situation(look(me(right=AXE), [FIRE, BENCH])))
-        self.assertEqual(choice.name, "work: get on")
+        self.assertEqual(choice.name, "work: make a campfire")  # the log says what she is at
         self.assertTrue(choice.plan)
 
     def test_one_campfire_is_enough_for_a_camp(self):
         actor = me(right=AXE, left=logs(4))
-        near = {"home": {"x": 70, "y": 50, "z": 1}}
-        self.assertEqual(routines.Routines().choose(situation(look(actor), near)).name, "work: get on")
+        near = {"home": {"x": 70, "y": 50, "z": 1}, "prosperity": {"things": {"campfire": [70, 50, 1]}}}
+        self.assertEqual(routines.Routines().choose(situation(look(actor), near)).name, "work: build a research bench")
         far = {"home": {"x": 300, "y": 50, "z": 1}}
         self.assertEqual(routines.Routines().choose(situation(look(actor), far)).plan[0]["recipe"], "campfire")
 

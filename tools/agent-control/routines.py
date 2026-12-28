@@ -81,6 +81,13 @@ def numbered(plan, refs):
     return out
 
 
+BEAST_GROUND = 5  # tiles round a strong predator she keeps out of: it goes for whoever comes within 3
+
+
+def _offset(row):
+    return tuple(row[axis] if type(row.get(axis)) is int else 99 for axis in ("dx", "dy"))
+
+
 class Situation:
     """What one turn's routines may look at."""
 
@@ -102,8 +109,11 @@ class Situation:
             self.levels["safety"] = min(self.levels["safety"], ROOF_SAFETY)
 
     def rows(self):
-        return [row for row in self.kit.target_rows(self.observation).values()
+        """What she can turn to: nothing that lies beside a strong predator."""
+        rows = [row for row in self.kit.target_rows(self.observation).values()
                 if row.get("ref") not in self.ignored and row.get("ref") in self.refs]
+        beasts = [_offset(row) for row in self.observation.get("nearby") or [] if isinstance(row, dict) and self.kit.is_strong_predator(row)]
+        return [row for row in rows if not any(max(abs(at[0] - x), abs(at[1] - y)) <= BEAST_GROUND for at in [_offset(row)] for x, y in beasts)]
 
     def nearest(self, test):
         rows = [row for row in self.rows() if test(row)]
@@ -265,7 +275,7 @@ def milestone_step(sit, goal):
         progress = research.get("basic_tools_studied")
         return progress if prerequisites.number(progress) else 0, prerequisites.basic_toolmaking(sit)
     sharpened = sit.carrying(lambda name: "sharpened flint" in name)
-    raw = sit.carrying(lambda name: name in ("flint", "flint stone"))
+    raw = sit.carrying(scripts.is_raw_flint)
     if goal == "flint":
         # Searching for raw flint is available before the Stone Arms research gate.
         return (1, scripts.DONE) if raw or sharpened else (0, scripts.raw_flint(sit))
@@ -578,7 +588,7 @@ class Routines:
                 if not plan:
                     return "", None
                 self.working = {"script": "progress"}
-                return "work: get on", plan
+                return "work: " + prosperity.describe(goods.memo(sit)["now"]), plan
         self.working = order
         name = "work: " + describe_order({k: v for k, v in order.items() if k not in ("times", "logs")})
         if order.get("script"):

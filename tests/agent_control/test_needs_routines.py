@@ -131,6 +131,15 @@ class RoutineTests(unittest.TestCase):
         sit, _ = situation(observe(me(bowels=470, bladder=420)))
         self.assertEqual(quiet().choose(sit).plan, [{"do": "verb", "name": "poop"}])
 
+    def test_nothing_beside_a_strong_predator_is_worth_going_for(self):
+        near = {"ref": "[0x1]", "name": "tree", "branches": 2, "dx": 3, "dy": 0}
+        far = {"ref": "[0x2]", "name": "tree", "branches": 2, "dx": -6, "dy": 0}
+        beast = {"ref": "[0x3]", "name": "alligator", "type": "/mob/living/simple_animal/hostile/alligator", "mob": True, "stat": 0, "dx": 7, "dy": 2}
+        tree = lambda row: "branches" in row  # noqa: E731
+        self.assertEqual(situation(observe(me(), nearby=[near, far, beast]))[0].nearest(tree)["ref"], "[0x2]")
+        for harmless in (dict(beast, stat=2), dict(beast, name="deer", type="/mob/living/simple_animal/deer")):
+            self.assertEqual(situation(observe(me(), nearby=[near, far, harmless]))[0].nearest(tree)["ref"], "[0x1]")
+
     def test_eats_cooked_food_but_raw_only_when_starving(self):
         roasted = me(nutrition=120, left_hand={"ref": "[0xm]", "name": "roasted meat"})
         self.assertEqual(quiet().choose(situation(observe(roasted))[0]).name, "eat")

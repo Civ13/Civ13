@@ -385,16 +385,18 @@ def usable(sit, thing):
     return row if row and (thing.place == "back" or shape(row) > WORN) else None  # a bag with things in it is not thrown away
 
 
+def in_place(sit, thing):
+    """True unless a thing is meant to be worn and she does not wear one."""
+    worn = prerequisites.fields(sit.me, "worn_slots").get(thing.place)
+    return thing.place == "bag" or isinstance(worn, dict) and named(worn.get("name"), thing.words)
+
+
 def get(sit, thing):
     """The next step towards having a thing on her, and worn where it is worn."""
-    slot = "" if thing.place == "bag" else thing.place
-    worn = prerequisites.fields(sit.me, "worn_slots").get(slot) if slot else None
     row = usable(sit, thing)
     if row:
         made(sit, thing.recipe)
-        if not slot or isinstance(worn, dict) and named(worn.get("name"), thing.words):
-            return DONE
-        return _wear(sit, row["name"], slot, worn)
+        return DONE if in_place(sit, thing) else _wear(sit, row["name"], thing.place, prerequisites.fields(sit.me, "worn_slots").get(thing.place))
     if loose := lying(sit, thing.words):
         return [{"do": "pick_up", "target": loose["ref"]}]
     if back := fetch(sit, thing.key):

@@ -177,7 +177,7 @@ def flint(sit):
     rock = _rock(sit)
     if not rock:
         return explore(sit)
-    if sit.carrying(lambda n: "flint" in n and not any(word in n for word in ("sharpened", "axe", "knife", "spear", "lock"))):
+    if sit.carrying(is_raw_flint):
         return [{"do": "sharpen_flint", "target": rock["ref"]}]
     return [{"do": "find_flint", "target": rock["ref"]}]
 
