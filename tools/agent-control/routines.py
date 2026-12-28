@@ -200,14 +200,20 @@ CLEAN_NEAR = 60  # tiles: water that needs no boiling is worth that walk
 def plan_drink(sit):
     step = sit.kit.thirst_plan(sit.observation, sit.explore_dir, sit.ignored, threshold=float("inf"))
     clean = scripts.known_water(sit, ("clean water",))
-    if clean and step and step.get("skill") != "drink" and not water_steps.filled(water_steps.mug(sit.observation)) \
+    drink = next((row for row in sit.rows() if row.get("ref") == step.get("target")), {}) if step and step.get("skill") == "drink" else {}
+    mug = water_steps.mug(sit.observation)
+    boiling = water_steps.boiled(mug) or water_steps.filled(mug) and water_steps.fire(sit.observation)
+    if clean and step and (not drink or water_steps.is_unclean(drink)) and not boiling \
             and scripts.away(scripts.position(sit.me), clean) <= CLEAN_NEAR:
         return scripts.to_water(sit, ("clean water",))  # nothing to boil there
     if step and step.get("do") == "explore":
         if water_steps.better_dry(sit.observation) and scripts.known_water(sit):
             return scripts.to_water(sit, ("clean water",))  # when she knows none she knows at least where to go once she has to
-        if there := scripts.to_water(sit):
-            return there  # back to water she has seen, not on into the unknown
+        if water_steps.dying(sit.me) or not water_steps.can_boil(sit.observation):
+            if there := scripts.to_water(sit):
+                return there  # back to water she has seen, not on into the unknown
+        else:
+            step = {"do": "boil_water"}  # the mug comes first: at the water she would only leave again to look for a log
     if step and step.get("skill") == "break_ice":
         return scripts.open_ice(sit)  # with an axe, which she makes first if she has none
     if step and step.get("do") == "boil_water":
@@ -711,12 +717,13 @@ class Routines:
             if load and scripts.amount(sit.me, load[0]) < load[1] and (fetch := scripts.gather(sit, load[0])):
                 return name, fetch
             project.pop("load", None)
-            if tree := blueprints.to_fell(project, sit.observation):
-                return name, scripts.fell(sit, tree)
             try:
+                tree = blueprints.to_fell(project, sit.observation)
                 steps, piece, problem = blueprints.next_steps(json.loads(json.dumps(project)), sit.observation, ledger)
             except (KeyError, TypeError, ValueError):
-                steps, piece, problem = [], None, ""  # a project the planner cannot read: build_next reports it
+                tree, steps, piece, problem = None, [], None, ""  # a project the planner cannot read: build_next reports it
+            if tree:
+                return name, scripts.fell(sit, tree)
             if not steps and piece is not None and problem.startswith("gather"):
                 planks = "finished plank" in problem
                 fetch = goods.material(sit, goods.PLANK, blueprints.COST["bed"]) if planks else scripts.gather(sit, problem)

@@ -24,7 +24,7 @@ NOT_WATER_WORDS = ("oil", "petroleum", "tar", "fuel", "acid")
 FIRE_WORDS = ("campfire",)
 BOIL_VERB = "Boil water with a hot stone"
 STONE = "stone block"  # the stone stack's name; a stone pickaxe or wall is not one
-EMERGENCY = 100  # below this much water, drinking unboiled water beats dying of thirst
+EMERGENCY = 15  # below this much water, drinking unboiled water beats dying of thirst: harm only begins a little under 0, minutes later
 DRINK = 75  # what one drink from the hands gives
 QUENCHED = 0.9  # share of all she can hold at which she has drunk enough
 DRINKS = 5  # drinks in a row at most, five seconds each
@@ -168,7 +168,7 @@ def stick(me):
     return next((n.split(" (", 1)[0] for n in names if re.search(r"\bstick\b", n.lower()) and "sharpened" not in n.lower()), None)
 
 
-def _fire(observation):
+def fire(observation):
     """The nearest campfire, lit ones with fuel first."""
     fires = [row for row in observation.get("nearby", []) if any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS) and not row.get("item")]
     return min(fires, key=lambda row: (not _burning(row), _distance(row))) if fires else None
@@ -214,29 +214,32 @@ def next_need(observation):
     water = _liquid(mug, "water")
     if water > 0 and _liquid(mug, "cholera") <= 0 and mug.get("liquids") is not None:
         return take or [{"do": "drink_mug", "item": name}], "", ""
+    listed = sources(observation)
+    if water > 0 and listed and not is_unclean(listed[0]) and "/sink" in str(listed[0].get("type", "")):
+        # Raw water in the mug, and a clean well here: she tips it out and fills the mug there, which saves the fire.
+        return take or [{"skill": "empty_vessel", "target": listed[0].get("ref"), "item": name}], "", ""
     if water <= 0:
-        listed = sources(observation)
         if not listed and ice(observation):
             return [], "your mug is empty and the water here is frozen: break_ice it with an axe", "ice"
         if not listed:
             return [], "your mug is empty and no water is listed: explore to find a river, lake or well", "source"
         return take or [{"skill": "fill_vessel", "target": listed[0].get("ref"), "item": name}], "", ""
-    fire = _fire(observation)
-    if fire is None:
+    blaze = fire(observation)
+    if blaze is None:
         return [], "boiling needs a lit campfire next to you: build one from 4 wood logs, fuel_fire it and light_fire it", "fire"
-    if float(fire.get("fuel", 1) or 0) < 1:
+    if float(blaze.get("fuel", 1) or 0) < 1:
         if _has(me, "log") or _has(me, "plank") or _has(me, "branch"):
-            return [{"skill": "fuel_fire", "target": fire.get("ref")}], "", ""
+            return [{"skill": "fuel_fire", "target": blaze.get("ref")}], "", ""
         return [], "the campfire is out of fuel: bring wood logs and fuel_fire it", "fuel"
-    if not fire.get("lit", True):
-        return [{"skill": "light_fire", "target": fire.get("ref")}], "", ""
-    if not _stone_on(observation, fire):
+    if not blaze.get("lit", True):
+        return [{"skill": "light_fire", "target": blaze.get("ref")}], "", ""
+    if not _stone_on(observation, blaze):
         if _has(me, STONE):
-            return [{"do": "place_stone", "target": fire.get("ref")}], "", ""
+            return [{"do": "place_stone", "target": blaze.get("ref")}], "", ""
         return [], ("boiling needs a stone block on the campfire's tile: sift soil for one "
                     '({"do": "verb", "name": "Sift soil for resources", "choose": "Stone"} while standing on dirt or sand, 3 minutes), '
                     "or mine underground rock"), "stone"
     handle = stick(me)
     if handle is None:
         return [], "boiling needs a plain stick in your other hand to move the hot stone: break_branch a tree and make_stick", "stick"
-    return take or [{"do": "boil_mug", "item": name, "stick": handle, "fire": fire.get("ref")}], "", ""
+    return take or [{"do": "boil_mug", "item": name, "stick": handle, "fire": blaze.get("ref")}], "", ""

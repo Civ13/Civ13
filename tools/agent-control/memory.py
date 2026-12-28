@@ -39,6 +39,7 @@ VISIBLE_STRUCTURES = ("door", "roof support", "mine support", "fence", "campfire
 TRUST_MIN, TRUST_MAX = -5, 5
 
 # What a nearby or terrain row is, for the places worth finding again.
+WATERS = {"clean water", "unclean water"}
 PLACE_KINDS = (
     ("clean water", lambda row: water.is_water(row) and not row.get("sickness") and not row.get("dry")),
     ("unclean water", lambda row: water.is_water(row) and row.get("sickness") and not row.get("dry")),
@@ -301,6 +302,10 @@ class CharacterMemory:
 
     def _place(self, kind, name, x, y, z):
         places = self.data["places"].setdefault(kind, [])
+        if kind in WATERS:  # a waterhole she lined, or a well that was fouled since
+            for other in WATERS - {kind}:
+                known = self.data["places"].get(other) or []
+                known[:] = [place for place in known if (place["x"], place["y"], place.get("z")) != (x, y, z)]
         for place in places:
             if abs(place["x"] - x) <= 3 and abs(place["y"] - y) <= 3 and place.get("z") == z:
                 place["seen"] = int(time.time())

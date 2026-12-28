@@ -1058,22 +1058,27 @@ class AutopilotTests(unittest.TestCase):
 
     def test_agent_prompt_answers_come_from_the_step(self):
         wrapper = (ROOT / "code/_helpers/WWinput.dm").read_text(encoding="utf-8")
-        self.assertIn("agent.pending_choice = null // one answer per step", wrapper)
-        characters = (ROOT / "code/modules/agent_control/agent_characters.dm").read_text(encoding="utf-8")
-        self.assertIn('C.pending_choice = req["choose"] ?', characters)
+        prompts, characters = dm_source("agent_prompts.dm"), dm_source("agent_characters.dm")
+        # A step may bring the answers to several menus in a row; each menu that takes one uses it up.
+        self.assertIn("C.pending_answers = agent_choose_arg(req)", characters)
+        self.assertEqual(wrapper.count("agent.next_answer()"), 1)
+        self.assertIn("pending_choice = pending_answers[1]", prompts)
+        self.assertIn("#define AGENT_ANSWERS_MAX 4", prompts)
+        self.assertIn('agent_text_arg(list("choose" = answer), "choose", 64)', prompts)
         self.assertIn('kind = "[T.name] (unclean)"', characters)
         # The answer is checked against the choices whether they come as toc1 or toc2, a number prompt gets a
         # number, and an answer no prompt consumed expires instead of answering some later, unrelated prompt.
         self.assertIn("var/list/choices = islist(toc1) ? toc1 : (islist(toc2) ? toc2 : null)", wrapper)
         self.assertIn("answer = text2num(answer)", wrapper)
         self.assertIn("if (choices ? (answer in choices) : !isnull(answer))", wrapper)
-        self.assertIn("world.time > agent.pending_choice_until", wrapper)
+        for source in (wrapper, prompts):
+            self.assertRegex(source, r"world\.time > (agent\.)?pending_choice_until\)\n\t+(agent\.)?drop_answers\(\)")
         self.assertIn("C.pending_choice_until = world.time + AGENT_CHOICE_WINDOW", characters)
-        # Queued steps keep their menu answer and body zone; dig_down and treat run through the queue.
+        # Queued steps keep their menu answers and body zone; dig_down and treat run through the queue.
         kept = re.search(r'for \(var/key in list\(([^)]*)\)\)\n\t\tif \(!isnull\(step\[key\]\)\)', characters).group(1)
         self.assertIn('"choose"', kept)
         self.assertIn('"zone"', kept)
-        self.assertIn('agent_text_arg(step, "choose", 64)', characters)
+        self.assertIn("agent_choose_arg(step)", characters)
 
     def test_reflexes_fight_pursuers_and_avoid_strong_predators(self):
         wolf = {"ref": "[0x5]", "name": "grey wolf", "type": "/mob/living/simple_animal/hostile/wolf", "dx": 1, "dy": 0, "mob": True, "stat": 0}
@@ -1130,7 +1135,7 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(steps, [])  # no mug that the game would refuse
         self.assertIn("Pottery & Cookware", note)
         # Close to dying of thirst she takes the water with the fewest germs, though other water is nearer.
-        self.assertEqual(autopilot.thirst_plan(dict(obs, self=dict(me, water=50))), {"skill": "drink", "target": "turf:7,5,1"})
+        self.assertEqual(autopilot.thirst_plan(dict(obs, self=dict(me, water=10))), {"skill": "drink", "target": "turf:7,5,1"})
         for able in (dict(me, research=dict(unread, known=["pottery_storage"])), dict(me, research=dict(unread, book_mode=0)), dict(me, right_hand={"name": "wood mug"})):
             self.assertEqual(autopilot.thirst_plan(dict(obs, self=able)), {"do": "boil_water"})
         mug = {"ref": "[0x44]", "name": "wood mug", "item": True, "dx": 2, "dy": 0}
@@ -1154,7 +1159,7 @@ class AutopilotTests(unittest.TestCase):
         for logs, missing in ((0.5, "mug"), (1.5, "")):  # a half log is none
             self.assertEqual(water.next_need({"self": dict(me, items=[{"name": "wood log", "amount": logs}]), "terrain": [river]})[2], missing)
         # Close to dying of thirst, raw unclean water is still better than nothing; a clean well always wins.
-        self.assertEqual(autopilot.thirst_plan({"self": dict(me, water=50), "nearby": [puddle], "terrain": [river]}), {"skill": "drink", "target": "[0x40]"})
+        self.assertEqual(autopilot.thirst_plan({"self": dict(me, water=10), "nearby": [puddle], "terrain": [river]}), {"skill": "drink", "target": "[0x40]"})
         self.assertEqual(autopilot.thirst_plan({"self": me, "nearby": [puddle, clean], "terrain": [river]}), {"skill": "drink", "target": "[0x41]"})
         rows = {row["ref"]: row for row in (puddle, river, fire, stone)}
         self.assertIn("boil_water", autopilot.expand_skill({"skill": "drink", "target": "[0x40]"}, me, rows)[1])
@@ -1204,13 +1209,13 @@ class AutopilotTests(unittest.TestCase):
         self.assertIsNone(water.ice(dict(obs, terrain=[sea, dict(ice, dx=0)])))  # nobody breaks the ice they stand on
         self.assertEqual(water.next_need(obs)[2], "ice")
         self.assertEqual(autopilot.thirst_plan(obs), {"do": "boil_water"})
-        self.assertEqual(autopilot.thirst_plan(dict(obs, self=dict(me, water=50))), {"skill": "break_ice", "target": ice["ref"]})
+        self.assertEqual(autopilot.thirst_plan(dict(obs, self=dict(me, water=10))), {"skill": "break_ice", "target": ice["ref"]})
         self.assertEqual(autopilot.thirst_plan(dict(obs, terrain=[sea])), {"do": "explore", "dir": "north"})  # the frozen sea is no water to drink
         rows = {row["ref"]: row for row in (ice, sea)}
         steps, error = autopilot.expand_plan([{"skill": "break_ice", "target": ice["ref"]}], me, rows)
         self.assertEqual((error, steps[0], steps[-2:]), ("", {"do": "go", "target": ice["ref"]}, [{"do": "intent", "intent": "harm"}, {"do": "click", "target": ice["ref"]}]))
         for skill in ("drink", "fill_vessel"):
-            self.assertIn("water", autopilot.expand_plan([{"skill": skill, "target": ice["ref"]}], dict(me, water=50), rows)[1])
+            self.assertIn("water", autopilot.expand_plan([{"skill": skill, "target": ice["ref"]}], dict(me, water=10), rows)[1])
 
     def test_serious_illness_comes_first(self):
         sick = {"type": "cholera", "severe": True, "stage": "worsening", "progression": 300, "course": 0, "treated": False, "remedy": 0}
@@ -2342,18 +2347,33 @@ class BlueprintTest(unittest.TestCase):
         return [{"ref": f"[0x{i}]", "name": names[p["role"]], "dx": p["x"] - 100, "dy": p["y"] - 100, "dense": p["role"] in blueprints.DENSE_ROLES}
                 for i, p in enumerate(blueprints.pieces(project)) if p["role"] in roles]
 
-    def test_site_avoids_trees_water_and_other_buildings(self):
-        tree = {"ref": "[0x1]", "name": "oak tree", "type": "/obj/structure/wild/tree", "dx": 0, "dy": 0}
-        project = blueprints.start("hut", self.observe([tree]))
-        tiles = blueprints.footprint(project)
-        self.assertNotIn((100, 100), tiles)
-        self.assertTrue(all(max(abs(x - 100), abs(y - 100)) <= 4 for x, y in tiles))
+    def test_a_site_is_free_of_water_rock_and_other_buildings(self):
+        def tiles(nearby):
+            return blueprints.footprint(blueprints.start("hut", self.observe(nearby)))
+        self.assertTrue(all(max(abs(x - 100), abs(y - 100)) <= 4 for x, y in tiles([])))
+        # Anything that stays put rules its tile out, and a wall the tiles beside it too.
+        rock = {"ref": "[0x1]", "name": "boulder", "type": "/obj/structure/boulder", "dx": 0, "dy": 0, "dense": True}
+        self.assertNotIn((100, 100), tiles([rock]))
         wall = {"ref": "[0x2]", "name": "log wall", "type": "/obj/covers/wood_wall/log", "dx": 2, "dy": 0}
-        fenced = blueprints.start("hut", self.observe([wall]))
-        self.assertFalse(any(abs(x - 102) <= 1 and abs(y - 100) <= 1 for x, y in blueprints.footprint(fenced)))
+        self.assertFalse(any(abs(x - 102) <= 1 and abs(y - 100) <= 1 for x, y in tiles([wall])))
         water = [{"ref": f"turf:{100 + dx},{100 + dy},2", "name": "river", "type": "/turf/floor/beach/water", "dx": dx, "dy": dy}
                  for dx in range(-4, 5) for dy in range(-4, 5)]
         self.assertIsNone(blueprints.start("hut", {"self": self.me, "nearby": [], "terrain": water}))
+
+    def test_in_a_wood_she_builds_where_the_fewest_trees_stand_and_fells_them(self):
+        def tree(dx, dy, name="oak tree"):
+            return {"ref": f"[0x{(dx + 9) * 100 + dy + 9}]", "name": name, "type": "/obj/structure/wild/tree/live_tree", "branches": 3, "dx": dx, "dy": dy, "dense": True}
+        bush = {"ref": "[0xb]", "name": "bush", "type": "/obj/structure/wild/bush", "dx": 0, "dy": 0}
+        self.assertEqual(blueprints.choose_site("hut", self.observe([bush])), blueprints.choose_site("hut", self.observe([])))
+        wood = [tree(dx, dy) for dx in range(-4, 5) for dy in range(-4, 5) if dx < 0 or dy % 2]
+        project = blueprints.start("hut", self.observe(wood))
+        footprint = blueprints.footprint(project)
+        here = [row for row in wood if (100 + row["dx"], 100 + row["dy"]) in footprint | {blueprints.before_door(project)}]
+        self.assertTrue(all(row["dx"] >= 0 for row in here))
+        first = blueprints.to_fell(project, self.observe(wood))
+        self.assertIn(first, here)
+        self.assertEqual(max(abs(first["dx"]), abs(first["dy"])), min(max(abs(row["dx"]), abs(row["dy"])) for row in here))
+        self.assertIsNone(blueprints.to_fell(project, self.observe([row for row in wood if row not in here])))
 
     def test_structures_are_built_standing_on_their_own_tile_and_the_door_last(self):
         # stack.dm produce_recipe makes the structure at user.loc: she stands on the piece's tile, not next to it.

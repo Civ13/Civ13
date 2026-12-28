@@ -4,6 +4,7 @@ routines.py) and for the autopilot loop that runs them between the model's decis
 import concurrent.futures
 import copy
 import io
+import itertools
 import json
 import sys
 import tempfile
@@ -35,7 +36,7 @@ def me(**over):
     return row
 
 
-RIVER = {"ref": "[0xriver]", "name": "river", "type": "/turf/floor/beach/water/shallow", "dx": 2, "dy": 0}
+RIVER = {"ref": "[0xriver]", "name": "river", "type": "/turf/floor/beach/water/shallow", "dx": 2, "dy": 0, "sickness": 0}
 TREE = {"ref": "[0xtree]", "name": "oak tree", "type": "/obj/structure/wild/tree/live_tree", "branches": 2, "dx": 1, "dy": 1}
 FIRE = {"ref": "[0xfire]", "name": "campfire", "type": "/obj/structure/oven/fireplace", "lit": False, "fuel": 5, "dx": 1, "dy": 0}
 
@@ -488,7 +489,7 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(scripts.gather(sit(grass, [far]), "gather stone blocks"), [{"do": "go", "target": "turf:14,10,2", "reach": 0}])
 
     def test_drink_routine_uses_the_water_script(self):
-        sit, _ = situation(observe(dict(holding(), water=140), nearby=[ROCK], terrain=[RIVER]))
+        sit, _ = situation(observe(dict(holding(), water=140), nearby=[ROCK], terrain=[dict(RIVER, sickness=1)]))
         choice = quiet().choose(sit)
         self.assertEqual((choice.name, choice.plan), ("drink", [{"do": "find_flint", "target": 2}]))
 
@@ -875,7 +876,8 @@ class BalancedPlayTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as memory:
             output, calls = self.replay(world, lambda *_, **__: answer, memory)
             saved = json.loads(next(Path(memory).glob("character-*.json")).read_text())["progression"]
-        self.assertEqual(world.turned, ["craft campfire", "eat", "drink", "craft campfire", "relieve", "craft campfire",
+        self.assertEqual([name for name, _ in itertools.groupby(world.turned)],
+                         ["craft campfire", "eat", "drink", "craft campfire", "relieve", "craft campfire",
                                         "find flint", "craft campfire"], output)
         self.assertIn("milestone campfire stalled after 3 attempts", output)
         self.assertIn("rejected milestone outside the available choices", output)
@@ -1027,7 +1029,7 @@ class BalancedPlayTests(unittest.TestCase):
 
         output, calls = self.replay(world, slow_review, "none", steps=3)
         self.assertIn("survival routine became urgent", output)
-        self.assertEqual(world.turned, ["eat", "drink"], output)
+        self.assertEqual([name for name, _ in itertools.groupby(world.turned)], ["eat", "drink"], output)  # safe water: she drinks her fill
         self.assertEqual(len(calls), 1)
 
     def test_critical_heat_uses_a_supported_adjacent_roof_before_inference(self):
@@ -1461,12 +1463,12 @@ class StarvingTests(unittest.TestCase):
         box = {"places": {"unclean water": [raw]}}
         self.assertIsNone(self.choose(row, box=box)[1])
         self.assertIsNone(autopilot.thirst_override(observe(row), "north", (), {}, False))  # nor does she drop anything to look for more
-        south = [{"do": "explore", "dir": "south"}]
-        self.assertEqual(self.choose(dict(row, water=100), box=box)[1].plan, south)
-        self.assertEqual(self.choose(row, box={"places": {"unclean water": [raw], "clean water": [dict(raw, name="water well")]}})[1].plan, south)
+        there = [{"do": "travel", "x": raw["x"] + 2, "y": raw["y"] + 2}]  # to where she sees it
+        self.assertEqual(self.choose(dict(row, water=20), box=box)[1].plan, there)
+        self.assertEqual(self.choose(row, box={"places": {"unclean water": [raw], "clean water": [dict(raw, name="water well")]}})[1].plan, there)
 
     def test_dying_of_thirst_by_a_frozen_river_she_makes_an_axe_for_the_ice(self):
-        row = dict(holding(), nutrition=500, max_nutrition=600, water=60, max_water=500)
+        row = dict(holding(), nutrition=500, max_nutrition=600, water=20, max_water=500)
         ice = {"ref": "turf:12,10,1", "name": "frozen water", "type": "/turf/floor/beach/water/ice/deep", "dx": 2, "dy": 0, "sickness": 1}
         self.assertEqual(self.choose(row, nearby=[ROCK], terrain=[ice])[1].plan, [{"do": "find_flint", "target": 2}])
         armed = dict(row, right_hand={"ref": "[0xaxe]", "name": "flint hatchet"})
@@ -1477,8 +1479,8 @@ class StarvingTests(unittest.TestCase):
         x, y, z = row["x"], row["y"], row["z"]
         box = {"places": {"clean water": [{"name": "sea", "x": x + 9, "y": y, "z": z}, {"name": "river", "x": x - 5, "y": y - 60, "z": z}]}}
         scheduler, choice = self.choose(row, box=box)
-        self.assertEqual((choice.name, choice.plan), ("drink", [{"do": "explore", "dir": "south"}]))
-        scheduler.record(choice, "explore failed (no way south here)")
+        self.assertEqual((choice.name, choice.plan), ("drink", [{"do": "travel", "x": x - 3, "y": y - 58}]))
+        scheduler.record(choice, "travel failed (there is no way there)")
         self.assertEqual(scheduler.unreached, {(x - 5, y - 60, z)})
         self.assertEqual(self.choose(row, box=box, unreached=scheduler.unreached)[1].plan, [{"do": "explore", "dir": "north"}])
 

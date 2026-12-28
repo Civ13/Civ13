@@ -77,6 +77,7 @@ SKILLS = {
     # Leatherwork (see leatherwork.py): hides and bark are worked where they lie, the tool or vessel in hand.
     "scrape_hide": ("blade", "help", 1),
     "fill_vessel": ("vessel", "help", 8),
+    "empty_vessel": ("vessel", "help", 1),
     "wash_hide": ("vessel", "help", 1),
     "soak_bark": ("vessel", "help", 1),
     "tan_hide": ("vessel", "help", 1),
@@ -1777,6 +1778,8 @@ def thirst_plan(observation, explore_dir="north", ignored=(), threshold=200):
     clean = [row for row in rows if not water.is_unclean(row) and (not water.too_deep(row) or water.can_boil(observation))]
     if clean:
         return {"do": "boil_water"} if water.too_deep(clean[0]) else {"skill": "drink", "target": clean[0].get("ref")}
+    if water.boiled(water.mug(observation)):
+        return {"do": "boil_water"}  # which only drinks it
     frozen = water.ice(observation)
     if water.dying(me) and (rows or frozen):
         return {"skill": "drink", "target": min(rows, key=lambda row: (row.get("sickness", 1), _distance(row))).get("ref")} if rows \
@@ -1910,6 +1913,7 @@ SKILL_TARGETS = {
     "attack": (lambda row: row.get("mob"), "a living thing (chop is for trees)"),
     "check_trap": (trap_ready, "one of your traps that has caught something or was sprung, or your weir with fish"),
     "fill_vessel": (lambda row: not row.get("item") and not row.get("mob") and _is_water_name(row.get("name")) and not water.is_ice(row), "open water"),
+    "empty_vessel": (lambda row: str(row.get("type", "")).startswith("/obj/structure/sink"), "a well or a puddle"),
     "butcher": (lambda row: row.get("mob") and row.get("stat") == 2 and str(row.get("type", "")).startswith("/mob/living/simple_animal"), "a dead animal"),
 }
 BINDING_WORDS = ("crude twine", "sinew", "rope")
@@ -2120,6 +2124,8 @@ def expand_skill(step, self_state, rows=None):
     if step["skill"] == "drink" and row is not None and not water.is_unclean(row):
         clicks = water.drinks(self_state)  # safe water: she drinks her fill while she is there
         long = {"patience": 10 + 6 * clicks} if clicks > 1 else {}
+    if step["skill"] == "empty_vessel":
+        long = {"modifier": "alt"}
     steps.extend(dict({"do": "click", "target": step["target"]}, **long) for _ in range(clicks))
     return steps, ""
 
