@@ -337,7 +337,7 @@ var/global/list/persistence_freeze_notified = list()
 // live: a handover whose standby loads while this world saves (stream/live_handoff.dm).
 // warn_seconds: how long players are warned first (shutdown_notice.dm); null is a minute,
 // or no warning for a handover from a host that predates the setting.
-/datum/persistence_restart_transaction/proc/execute(shutdown = FALSE, operation, session, prewarned = FALSE, expected_persistence = null, handover = FALSE, stay_down = FALSE, stopped_by = null, warn_seconds = null, skip_unplayed_save = FALSE, live = FALSE)
+/datum/persistence_restart_transaction/proc/execute(shutdown = FALSE, operation, session, prewarned = FALSE, expected_persistence = null, handover = FALSE, stay_down = FALSE, stopped_by = null, warn_seconds = null, live = FALSE, skip_unplayed_save = FALSE)
 	if((shutdown || handover) && (!persistence_lifecycle_hex(operation) || !persistence_lifecycle_hex(session)))
 		report("Save/shutdown refused: invalid lifecycle binding")
 		return FALSE
@@ -401,13 +401,11 @@ var/global/list/persistence_freeze_notified = list()
 		// completed save already holds everything; the handover moves that save as it is.
 		// Read through vars: persistence fixtures compile without unplayed_since_load.dm.
 		var/unplayed = handover && skip_unplayed_save && ("persistence_played_since_load" in global.vars) && !global.vars["persistence_played_since_load"] && fexists("map_saves/save_complete.txt")
+		if(live && !unplayed) call(map_storage, "start_live_sender")(operation)
 		if(unplayed)
 			notify("Nobody has played since this world started; the handover moves its last save without saving again")
-		else
-			if(live) call(map_storage, "start_live_sender")(operation)
-			var/saved = save_generation_settled()
-			if(live) call(map_storage, "stop_live_sender")()
-			if(!saved) throw EXCEPTION("World save failed; server remains running")
+		else if(!save_generation_settled()) throw EXCEPTION("World save failed; server remains running")
+		if(live) call(map_storage, "stop_live_sender")()
 		// Gaia, 2026-12-04: a level reader left over from this world's load kept
 		// map_saves/2.sav open, so the host refused the unsaved handover ("the save
 		// still has BYOND lock files"). A save drops it as it starts; let it go here
