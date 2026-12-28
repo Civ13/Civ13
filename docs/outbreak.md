@@ -133,6 +133,8 @@ few houses, boarded them up and died there with what they had gathered.
   the life of the world, for 75 seconds, and is heard 55 tiles away. A claimed safehouse has none.
 - **Boards** (`code/game/objects/structures/boards.dm`) work on every map. The dead have to break them first.
 - **Glass** stays in a broken window's frame and cuts whoever climbs through, until a tool knocks it out.
+  A shard falls on the floor beside the window (`drop_shard()`). In the 2.5D view whoever is in the frame is drawn up in the opening
+  (`code/modules/free_view/sills.dm`).
   The dead see through a whole pane, and the panes of a shut door, and break them (`in_the_way()`).
 - **Out of an upstairs window** (`code/modules/multiz/window_drop.dm`), on every map: who stands in a frame without glass and
   moves outwards is told how far down it is, and drops when they move there again. It hurts the legs, more with each storey.
@@ -251,7 +253,8 @@ the left edge of the map.
 round only 3 seconds after the helicopter has left. It keeps still over a tile beside the flare (`hold_over()`), and for each
 person a rope comes down, they walk to it, take hold and are wound in with it, in about 3 seconds each. Whoever can't walk there
 has the rope come to them. A player is walked there as if they had clicked the place (`walk_player()`), since whole tile steps throw
-their view about. Whoever dies before they are inside is not saved; the dead leave alone who is on the rope. Inside, people
+their view about. Everybody else takes tile steps that the server draws: `human_tile_slide_claim()` has to be called two ticks before
+the first one, or they jump back a tile at it, and the last slide ends a little after the last step. Whoever dies before they are inside is not saved; the dead leave alone who is on the rope. Inside, people
 are in an `/obj/effect/outbreak_cabin` where the rope was, so their view stays and they see the helicopter go.
 
 The helicopter draws its own steps (`glide_to()`): each slide starts where the last one has got to. In a tilted view the picture's

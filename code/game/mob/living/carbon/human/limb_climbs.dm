@@ -135,7 +135,7 @@ var/global/list/limb_climb_cache = null
 		P["steady"] = 2
 		P["x"] = 0 // not null: strike() would take the change to 0 for a move of the whole body, and stop its fade
 		P["y"] = 0
-	. = limb_faced(side, front, behind, way, FALSE)
+	. = limb_faced_round(side, front, behind, way, FALSE)
 	if (!right && which != "over the edge" && which != "off the wall")
 		. = way & (EAST | WEST) ? limb_climb_other_side(.) : limb_pose_mirrored(.)
 	limb_climb_cache[key] = .

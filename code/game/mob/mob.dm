@@ -714,6 +714,9 @@
 
 	SET_LAZY(pulling, AM)
 	SET_LAZY_ON(AM, pulledby, src)
+	// It is about to be drawn on slides (human_tile_drag_slide). Set with its first step, this comes a tick late and it hops back.
+	if (isobj(AM) && (!client || storey_of(src)))
+		AM.animate_movement = NO_STEPS
 
 	/*if (pullin)
 		pullin.icon_state = "pull1"*/

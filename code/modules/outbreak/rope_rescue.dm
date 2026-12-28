@@ -174,6 +174,10 @@
 	H.stop_pulling()
 	if (H.client && may_walk(H))
 		walk_player(H)
+	else if (!H.human_tile_slide_owned && H.loc != spot)
+		// The client has to know that their steps are drawn here before the first one, or it draws that one too and they jump back.
+		H.human_tile_slide_claim()
+		sleep(world.tick_lag * 2)
 	var/tries = 14
 	while (!QDELETED(src) && !QDELETED(H) && isturf(H.loc) && H.loc != spot && tries-- > 0 && may_walk(H))
 		var/turf/from = H.loc
@@ -197,6 +201,9 @@
 		else
 			H.human_tile_step_slide(dx, dy, time)
 		sleep(time)
+	// They are drawn a little behind themselves, so they aren't there yet when the last step is over.
+	if (!QDELETED(H) && H.human_tile_slide_owned && isnum(H.human_tile_slide_start))
+		sleep(max(0, H.human_tile_slide_time - slide_elapsed(H.human_tile_slide_start, H.human_tile_slide_start_tod)))
 	if (!QDELETED(src))
 		walking -= H
 

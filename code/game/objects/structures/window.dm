@@ -92,7 +92,7 @@
 	playsound(get_turf(src), "shatter", 70, TRUE)
 	if (display_message)
 		visible_message("<span class = 'warning'>[src] shatters!</span>")
-		new/obj/item/weapon/material/shard/glass(loc)
+		drop_shard()
 	if (glassed)
 		var/obj/structure/window_frame/frame = null
 		if (istype(src, /obj/structure/window/classic/shoji))
@@ -146,6 +146,26 @@
 		leave_behind(frame)
 	qdel(src)
 	return
+
+/// Drops a shard on the floor beside the window: in its own tile it would lie inside the wall.
+/obj/structure/window/proc/drop_shard()
+	var/list/beside = list()
+	for (var/way in cardinal)
+		var/turf/T = get_step(src, way)
+		if (!T)
+			continue
+		var/obj/structure/loft/floor = storey_fitting ? loft_at(T, storey_fitting) : null
+		if (storey_fitting ? !floor || floor.blocks : T.density)
+			continue
+		var/blocked = FALSE
+		for (var/obj/O in storey_contents_at(T, storey_fitting))
+			if ((O.density && !storey_fitting) || istype(O, /obj/structure/window) || istype(O, /obj/structure/window_frame))
+				blocked = TRUE
+				break
+		if (!blocked)
+			beside += T
+	var/obj/item/weapon/material/shard/glass/G = new(beside.len ? pick(beside) : loc)
+	leave_behind(G)
 
 /// Puts O, left on the tile when this window broke, on the storey the window was built on.
 /obj/structure/window/proc/leave_behind(obj/O)

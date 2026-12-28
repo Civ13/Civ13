@@ -2248,7 +2248,10 @@ var/global/list/loft_treads = null
 		var/step_time = max(1, isnull(delay) ? loft_step_delay() : delay)
 		loft_glide_to(dest, step_time)
 		if (dragged)
-			loft_drag_pulled(dragged, here)
+			var/turf/dragged_from = dragged.loc
+			// It moves by forceMove, which Dream Seeker draws as a jump of a whole tile.
+			if (loft_drag_pulled(dragged, here) && dragged.loc != dragged_from)
+				human_tile_drag_slide(dragged, dragged_from, step_time)
 		// Their step can be heard faintly through boards, without revealing its tile.
 		if (m_intent != "stealth" && m_intent != "proning" && !carried_by_vehicle())
 			playsound(dest, "woodfootsteps", L.step_volume, TRUE, footstep_storey = L.storey)
