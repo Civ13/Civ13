@@ -21087,6 +21087,7 @@
 ":agent_verb_names": ["atom/T, limit = 150", "Returns up to limit names of the agent-usable verbs on T."],
 ":agent_verb_reach": ["mob/living/M, atom/T", "Returns TRUE when M is close enough to use verbs on T: held, carried or adjacent."],
 ":agent_view_dump": ["atom/center, radius, list/extra_screen, no_hud = FALSE, datum/agent_view_dump/D = null", "Builds a dump of everything M can see within radius, for agent clients to render."],
+":agent_view_look": ["atom/movable/A", "Returns the appearance A is seen with. A mob whose limbs move is see-through behind the moving pieces (limb_rig.dm), which a still picture lacks, so it is shown as it stands."],
 ":agent_view_masters": ["", "Returns the cached list of plane master types used when dumping a view, building it on first use."],
 ":agent_view_masters_for": ["mob/M", "Returns the plane masters as M's screen has them now: the light mask takes the time of day, and their eyes in the dark."],
 ":agent_walk_costs": ["mob/living/human/H", "Applies the hunger, thirst, stamina and warmth costs of a step to H according to their movement mode."],

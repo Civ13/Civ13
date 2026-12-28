@@ -407,7 +407,7 @@ class CharacterViewTests(unittest.TestCase):
     def test_view_is_read_only_and_bounded(self):
         self.assertIn("character_view", agent.READ_ONLY_ACTIONS)
         view = (ROOT / "code/modules/agent_control/agent_view.dm").read_text(encoding="utf-8")
-        self.assertIn("view(radius, M || here)", view)  # only what the character can see
+        self.assertIn("view(radius + 1, M || here)", view)  # only what the character can see
         self.assertIn("A.invisibility > see", view)
         self.assertIn('agent_fail("view_gone"', view)
         self.assertIn("AGENT_VIEW_MAX_RUNTIME_ICONS", view)

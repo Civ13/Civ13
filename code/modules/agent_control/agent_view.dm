@@ -133,6 +133,16 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	for (var/obj/screen/plane_master/light_mask/P in .)
 		P.backdrop(M)
 
+/// Returns the appearance A is seen with. A mob whose limbs move is see-through behind the moving pieces
+/// (limb_rig.dm), which a still picture lacks, so it is shown as it stands.
+/proc/agent_view_look(atom/movable/A)
+	var/mob/M = ismob(A) ? A : null
+	if (!M?.limb_rig || M.alpha == M.limb_rig.kept_alpha)
+		return A.appearance
+	var/mutable_appearance/look = new(A.appearance)
+	look.alpha = M.limb_rig.kept_alpha
+	return look.appearance
+
 // The dump for the turfs the character can see within radius; unseen tiles are left out
 // (the renderer draws them black, as a player's screen would).
 // extra_screen: screen objects to draw for a body nobody is playing, which has no client to
@@ -162,14 +172,16 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 		for (var/image/I in M.client.images)
 			if (I.override && !I.icon && I.loc)
 				hidden[I.loc] = TRUE
-	for (var/turf/T in view(radius, M || here))
-		if (T.z != here.z)
+	// view() around a mob standing between tiles is a tile off to one side: read one more and keep the region.
+	for (var/turf/T in view(radius + 1, M || here))
+		if (T.z != here.z || T.x < x1 || T.x > x2 || T.y < y1 || T.y > y2)
 			continue
 		var/list/movables = list()
 		for (var/atom/movable/A in T) // any storey: what this viewer sees decides
 			if (A.loc != T || A.invisibility > see || hidden[A])
 				continue
-			movables += list(list(D.app_index(A, A.appearance), A.step_x, A.step_y, "[A.type]"))
+			var/look = agent_view_look(A)
+			movables += list(list(D.app_index(look, look), A.step_x, A.step_y, "[A.type]"))
 			if (length(A.vis_contents))
 				vis++
 		if (length(T.vis_contents))
