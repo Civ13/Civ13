@@ -95,6 +95,9 @@
 		if (2)
 			return /turf/floor/plating/road
 		if (3)
+			// The line goes on above or below it on a road that runs south to north.
+			if (code_at(x, y + 1) == 3 || code_at(x, y - 1) == 3)
+				return /turf/floor/plating/road/yellowline_center/upright
 			return /turf/floor/plating/road/yellowline_center
 		if (4)
 			return /turf/floor/beach/water

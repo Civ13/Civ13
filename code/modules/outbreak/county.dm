@@ -500,7 +500,7 @@
 		for (var/x in first_x to last_x)
 			var/index = (y - 1) * GROUND_SQUARE + x
 			var/code = codes[index]
-			if (code == ZC_ROAD || code == ZC_ROAD_CENTER)
+			if (code == ZC_ROAD || code == ZC_ROAD_CENTER || code == ZC_ROAD_CENTER_UP)
 				// A junction has no lines and no wrecks.
 				if (x + left >= road[1] && x + left <= road[3] && y + bottom >= road[2] && y + bottom <= road[4])
 					lay(index, ZC_ROAD)
@@ -509,7 +509,7 @@
 			if (x + left < road[1] || x + left > road[3] || y + bottom < road[2] || y + bottom > road[4])
 				lay(index, ZC_GRAVEL)
 				continue
-			lay(index, lane == (COUNTY_HIGHWAY - 1) / 2 ? ZC_ROAD_CENTER : ZC_ROAD)
+			lay(index, lane == (COUNTY_HIGHWAY - 1) / 2 ? (along ? ZC_ROAD_CENTER : ZC_ROAD_CENTER_UP) : ZC_ROAD)
 
 /// Leaves cars and wrecks along road, a stretch of highway of C outside its town. Most stand half on the verge, which leaves the middle of the road open. Here and there a pile-up blocks it.
 /datum/ground_source/outbreak/proc/leave_cars(datum/outbreak_cell/C, list/road)
@@ -634,7 +634,7 @@
 			if (!(row < 0 && column < 0))
 				var/list/line = row < 0 ? C.rows[-row] : C.columns[-column]
 				if (line[2] != 2 && (row < 0 ? y + bottom : x + left) - line[1] == (line[2] - 1) / 2)
-					code = ZC_ROAD_CENTER
+					code = row < 0 ? ZC_ROAD_CENTER : ZC_ROAD_CENTER_UP
 			var/index = (y - 1) * GROUND_SQUARE + x
 			lay(index, code)
 	leave_street_cars(C)

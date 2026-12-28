@@ -50,6 +50,8 @@
 			return /turf/floor/dirt/ploughed
 		if (ZC_GRAVEL)
 			return /turf/floor/gravel
+		if (ZC_ROAD_CENTER_UP)
+			return /turf/floor/plating/road/yellowline_center/upright
 	return ..()
 
 /// Plans a street block of the given district, with a sidewalk all round. special is the one building on it, or null.

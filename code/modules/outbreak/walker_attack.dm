@@ -131,6 +131,8 @@
 	if (nailed)
 		return nailed
 	for (var/obj/structure/S in storey_contents_at(T, storey))
+		if (istype(S, /obj/structure/railing) && !(S.dir & get_dir(T, src)))
+			continue // it runs along another side
 		if ((S.density || S.fills_tile()) && !istype(S, /obj/structure/closet) && !istype(S, /obj/structure/props))
 			return S
 	return null
