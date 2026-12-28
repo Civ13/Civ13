@@ -273,11 +273,16 @@
 /obj/item/weapon/storage/backpack/field_research_kit/proc/inspect_with(mob/living/human/H, obj/target)
 	var/node_id = inspection_node()
 	var/obj/item/weapon/book/B = packed_book()
-	if (!node_id || !research_inspectable(H, target, node_id) || !research_inspection_wait(H, target, target))
+	if (!node_id || !research_inspectable(H, target, node_id))
+		return FALSE
+	if (!H.knows_research_prereqs(node_id))
+		to_chat(H, SPAN_WARNING("You don't know the groundwork for <b>[get_research_node(node_id).name]</b> yet."))
+		return FALSE
+	if (H.too_dark_to_read() || !research_inspection_wait(H, target, target))
 		return FALSE
 	if (QDELETED(src) || !H.item_is_in_hands(src) || !within_reach(H, target))
 		return FALSE
-	if (packed_book() != B || inspection_node() != node_id)
+	if (packed_book() != B || inspection_node() != node_id || H.too_dark_to_read())
 		return FALSE
 	return research_inspection_record(H, target, B, node_id) > 0
 

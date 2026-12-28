@@ -123,10 +123,16 @@
 		rows += list(list("id" = req, "name" = RN ? RN.name : req, "known" = H.knows_recipe_node(req) ? 1 : 0))
 	return rows
 
-// Scholarship a node needs to be researched: list(list("label", "ok")).
-/// Returns display rows for the scholar skill a node requires, with H's level.
+// What H's scholarship does for a node: list(list("label", "ok")). On
+// book-research worlds it is a note about experiment odds, not a need to meet.
+/// Returns display rows comparing H's scholarship with what a node requires or expects.
 /proc/node_scholar_rows(mob/living/human/H, node_id)
 	var/list/rows = list()
+	if (map?.book_research_enabled())
+		var/shift = H.scholar_odds_shift(node_id)
+		if (shift || expected_competence_for(node_id, H))
+			rows += list(list("label" = "[H.scholar_requirement_text(node_id)]: [shift < 0 ? "[-shift]% lower" : (shift ? "[shift]% higher" : "normal")] experiment odds", "ok" = 1, "note" = 1))
+		return rows
 	var/req = node_scholar_requirement(node_id)
 	if (!req)
 		return rows
@@ -308,8 +314,8 @@
 	else
 		checks += list(list("label" = "A scholar within [BOOK_RESEARCH_NEAR] tiles and in sight of the bench", "ok" = 0))
 		checks += list(list("label" = "You know its groundwork", "ok" = H.knows_research_prereqs(assigned_node) ? 1 : 0))
-		checks += node_scholar_rows(H, assigned_node)
 		checks += list(list("label" = "A pencil, pen or writing slate in your hand or resting on the bench", "ok" = lead_tool_rate(H) > 0 ? 1 : 0))
+	checks += node_scholar_rows(H, assigned_node)
 	if (N.min_bench_tier > 0)
 		checks += list(list("label" = "Bench tier [N.min_bench_tier] (this bench is tier [bench_tier()])", "ok" = bench_tier() >= N.min_bench_tier ? 1 : 0))
 	checks += list(list("label" = "Light to work by", "ok" = lit ? 1 : 0))
