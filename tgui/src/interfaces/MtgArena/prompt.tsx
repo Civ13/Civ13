@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from 'tgui-core/components';
-import { CardTile } from './cards';
+import { cardImageUrl } from './art';
+import { CardTile, cardName } from './cards';
 import type { CardView, GameMove, GameView, PromptOption, PromptView } from './types';
 
 /** What a player has picked but not sent yet. It belongs to one question and is gone with it. */
@@ -16,6 +17,9 @@ export type Draft = {
   damage: Record<string, number>;
   /** The card whose menu is open. */
   menu: number | null;
+  /** On a touchscreen: the card that was touched to read it, and the option that a second touch chooses. */
+  read: CardView | null;
+  look: string | null;
 };
 
 /** Gives each target what destroys it, and the last one the rest. */
@@ -37,7 +41,7 @@ export function newDraft(view: GameView): Draft {
   const prompt = view.prompt;
   return {
     key: draftKey(view), picks: [], attacks: {}, target: prompt?.attackTargets?.[0]?.value ?? null,
-    blocks: {}, blocker: null, damage: prompt?.kind === 'damage' ? sharedOut(prompt) : {}, menu: null,
+    blocks: {}, blocker: null, damage: prompt?.kind === 'damage' ? sharedOut(prompt) : {}, menu: null, read: null, look: null,
   };
 }
 
@@ -69,10 +73,12 @@ export function toggleBlock(blocker: PromptOption, attacker: number, draft: Draf
   return { ...draft, blocks: { ...others, [blocker.value]: [...chosen, attacker].slice(-most) }, blocker: most > 1 ? draft.blocker : null };
 }
 
-export function PromptBar({ view, prompt, draft, setDraft, send, act, nameOf, onBoard, menu, interactive, assetBaseUrl, onHover }: {
+export function PromptBar({ view, prompt, draft, reading, setDraft, send, act, nameOf, onBoard, menu, passing, interactive, assetBaseUrl, onHover }: {
   view: GameView;
   prompt: PromptView;
   draft: Draft;
+  /** The card to read here, in a window too narrow for the panel at the side. */
+  reading: CardView | null;
   setDraft: (draft: Draft) => void;
   send: (move: GameMove) => void;
   /** A click on an option. */
@@ -82,6 +88,8 @@ export function PromptBar({ view, prompt, draft, setDraft, send, act, nameOf, on
   onBoard: (id: number) => boolean;
   /** Extra buttons while the player may act: what the clicked card, or a card out of sight, can do. */
   menu: { label: string; move: GameMove }[];
+  /** Whether the player passes until something happens. */
+  passing: boolean;
   interactive: boolean;
   assetBaseUrl?: string | null;
   onHover: (card: CardView) => void;
@@ -93,7 +101,7 @@ export function PromptBar({ view, prompt, draft, setDraft, send, act, nameOf, on
 
   const optionTile = (option: PromptOption) => {
     const at = draft.picks.indexOf(option.value);
-    const selected = at >= 0 || draft.attacks[option.value] !== undefined || Boolean(draft.blocks[option.value]) || (draft.blocker !== null && draft.blocker === option.objectId);
+    const selected = at >= 0 || draft.look === option.value || draft.attacks[option.value] !== undefined || Boolean(draft.blocks[option.value]) || (draft.blocker !== null && draft.blocker === option.objectId);
     if (option.card && !(option.objectId !== undefined && onBoard(option.objectId))) {
       return (
         <CardTile key={option.value} card={option.card} assetBaseUrl={assetBaseUrl} usable selected={selected}
@@ -111,12 +119,33 @@ export function PromptBar({ view, prompt, draft, setDraft, send, act, nameOf, on
   const left = (prompt.total ?? 0) - spent;
   const blocker = options.find(option => option.objectId !== undefined && option.objectId === draft.blocker);
 
+  const looked = options.find(option => option.value === draft.look);
+  const picture = reading && cardImageUrl(assetBaseUrl, reading.scryfallId, 'normal', reading.transformed ? 'back' : 'front');
+
   return (
     <section className={`mtg-prompt ${prompt.kind === 'wait' ? 'mtg-prompt-wait' : ''}`} aria-label="What you can do now">
       <div className="mtg-prompt-text" role="status">
         {prompt.kind === 'wait' && !prompt.text ? `Waiting for ${waiting.join(' and ') || 'the other player'}.` : prompt.text}
         {prompt.tip ? <div className="mtg-tip">Tip: {prompt.tip}</div> : null}
       </div>
+
+      {reading && (
+        <div className="mtg-reading">
+          {picture && <img key={picture} src={picture} alt="" draggable={false} onError={event => { event.currentTarget.style.display = 'none'; }} />}
+          <div>
+            <strong>{cardName(reading)}</strong> {reading.manaCost || ''}
+            <div>{reading.typeLine || (reading.types ?? []).join(' ')}</div>
+            {reading.text && <div className="mtg-preview-text">{reading.text}</div>}
+          </div>
+        </div>
+      )}
+      {looked && <div className="mtg-controls"><Button disabled={!interactive} onClick={() => act(looked)}>Choose {looked.label}</Button></div>}
+      {passing && prompt.kind === 'wait' && (
+        <div className="mtg-controls">
+          <span>You pass until something happens.</span>
+          <Button disabled={!interactive} onClick={() => send({ type: 'stop_passing' })}>Stop passing</Button>
+        </div>
+      )}
 
       {prompt.kind === 'priority' && (
         <div className="mtg-controls">
@@ -125,6 +154,12 @@ export function PromptBar({ view, prompt, draft, setDraft, send, act, nameOf, on
           <Button disabled={!interactive || !view.legalActions?.canPass} onClick={() => send({ type: 'pass' })}>
             {view.stack?.length ? 'Pass and let the stack resolve' : 'Pass to the next step'}
           </Button>
+          {view.legalActions?.canPassUntil ? (
+            <Button disabled={!interactive} onClick={() => send({ type: 'pass_until' })}
+              tooltip="Passes every step until your opponent does something, you are attacked or have to choose, or your next turn begins.">
+              Pass until something happens
+            </Button>
+          ) : null}
         </div>
       )}
 

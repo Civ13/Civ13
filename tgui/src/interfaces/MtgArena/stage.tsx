@@ -1,4 +1,4 @@
-import { Component, type ReactNode, createRef } from 'react';
+import { Component, type PointerEventHandler, type ReactNode, createRef } from 'react';
 import { backImage } from './art';
 import { CardTile } from './cards';
 import { type Beat, ends, plan } from './motion';
@@ -17,6 +17,7 @@ type Props = {
   /** What the player has picked so far, since a picked land moves to a pile of its own. */
   picks?: string;
   assetBaseUrl?: string | null;
+  onPointerDown?: PointerEventHandler;
   children: ReactNode;
 };
 
@@ -82,7 +83,7 @@ export class Stage extends Component<Props, { shown: Shown[] }, Snapshot | null>
 
   render() {
     return (
-      <div className={`mtg-arena ${this.props.moving ? 'mtg-moving' : ''}`} ref={this.root}>
+      <div className={`mtg-arena ${this.props.moving ? 'mtg-moving' : ''}`} ref={this.root} onPointerDownCapture={this.props.onPointerDown}>
         {this.props.children}
         <div className="mtg-layer" ref={this.layer} aria-hidden="true">
           {this.state.shown.map(({ key, card }) => (

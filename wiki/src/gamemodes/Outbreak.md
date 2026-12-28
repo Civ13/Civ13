@@ -44,6 +44,7 @@ The [tutorial](../New_Player_Guide.md#in-game-tutorial) has three short lessons 
 - One at a time you can manage: shove it over on **Disarm** (2), then stamp on it on **Harm** (4). A blow from behind before it notices you does far more. Three or more can drag you down.
 - **A bite infects you**, and a cut or a scratch can. There is no cure. Thick and layered clothes stop many of the teeth, so mend holes with a sewing kit.
 - Whoever dies infected gets up again.
+- **Search a body** by clicking it with an empty hand. Click it again to tear the clothes left on it into [cloth](#cloth-bandages-and-curtains).
 - Burn or bury bodies. A heap of old ones makes people near it ill.
 
 ## A safehouse
@@ -51,10 +52,23 @@ The [tutorial](../New_Player_Guide.md#in-game-tutorial) has three short lessons 
 Stand inside a building and claim it on the **Safehouse** display (**IC > Safehouse**). You can ask others to share it there. A claimed house stays as you left it, its cupboards are not filled again, and nobody comes back from the dead around it. It is given up when none of its people have been online for seven days.
 
 - **Boards:** a hammer, nails and planks over windows and doors.
-- **Curtains:** the dead see you through windows and through the panes of a front door, upstairs too. Face the window or the door and make a curtain from cloth or leather to hang one there, also over a broken window. Click it to draw it or open it.
+- **Curtains:** the dead see you through windows and through the panes of a front door, upstairs too. Draw the curtains to stay out of sight. You can make more from [cloth](#cloth-bandages-and-curtains).
 - **Power and water** fail some days or weeks in. Collect rain, and keep a petrol generator for when the mains go. Run it **outside**: its fumes kill indoors, and it can be heard.
 - **Food:** cans keep. Fridges stop with the power. Plant a garden or planter boxes, keep hens, [fish](../guides/Guide_to_Fishing.md), and look for wild food with [**Search As You Walk**](../guides/Guide_to_Farming.md).
 - **Weeds and slugs** come into gardens. Pull weeds and pick slugs off with an empty hand.
+
+## Cloth, bandages and curtains
+
+Old clothes are the easiest way to get cloth.
+
+- **On a body:** click it with an empty hand to go through its pockets, then click it again to tear up what it still wears.
+- **In your hand:** hold a piece of clothing and press **C** (secondary activation) to tear it up. What is in its pockets falls out.
+
+Shirts, trousers and dresses give 1 cloth, and jackets and coats 2. A sewing kit gets more out of them once you are good at tailoring. Leather and armour can't be torn by hand.
+
+Use the cloth in your hand to open its crafting list. One cloth makes a **bandage** (under healthcare) or a **curtain** (under furniture).
+
+To hang a curtain, face a window or a door with panes while you make it. A broken window can have one too. Click it to draw it or open it.
 
 ## How you feel
 

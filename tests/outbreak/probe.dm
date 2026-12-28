@@ -4771,6 +4771,78 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 
 // ---------------------------------------------------------------- making things
 
+/// Clothes of the dead torn into cloth, and what is made of it.
+/datum/outbreak_probe/proc/cloth()
+	outbreak().dead.still = TRUE
+	var/turf/T = open_ground()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	clear_around(T, 5)
+	var/mob/living/human/H = survivor("probecloth", T)
+	for (var/obj/item/I in list(H.l_hand, H.r_hand))
+		H.drop_from_inventory(I)
+		qdel(I)
+	H.a_intent = I_HELP
+	check(outbreak_torn_cloth(/obj/item/clothing/under/modern2) == 1 && outbreak_torn_cloth(/obj/item/clothing/suit/storage/jacket/navy_suit) == 2, "a shirt gives 1 cloth and a jacket 2")
+	for (var/path in list(/obj/item/clothing/suit/storage/coat/ww2/bomberjacketbrown, /obj/item/clothing/shoes/workboots, /obj/item/clothing/head/helmet/kevlarhelmet, /obj/item/clothing/accessory/armor/coldwar/pasgt, /obj/item/weapon/storage/backpack/duffel, null))
+		check(!outbreak_torn_cloth(path), "no cloth comes of [path || "nothing"]")
+
+	// A body: its pockets first, then what it still wears.
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(locate(T.x + 1, T.y, T.z))
+	Z.dress(list(/obj/item/clothing/under/modern2, /obj/item/clothing/suit/storage/jacket/navy_suit, /obj/item/clothing/shoes/workboots))
+	Z.death()
+	var/obj/structure/outbreak_body/B = locate() in locate(T.x + 1, T.y, T.z)
+	check(B && length(B.cloth_left()) == 2, "one of the dead falls with its clothes on")
+	B.searched = TRUE
+	new /obj/item/clothing/under/modern2(B)
+	B.attack_hand(H)
+	check((locate(/obj/item/clothing/under/modern2) in B.loc) && length(B.cloth_left()) == 1 && !H.get_active_hand(), "what can still be worn comes off it, and is not torn as well")
+	var/drawn = B.overlays.len
+	B.attack_hand(H)
+	var/obj/item/stack/material/cloth/S = H.get_active_hand()
+	check(istype(S) && S.amount == 2, "clicked again, its jacket is torn into 2 cloth ([S?.amount])")
+	check(!length(B.cloth_left()) && B.overlays.len < drawn && findtext(B.outfit, "workboots"), "and it wears it no more, only its boots")
+	check(findtext(json_encode(streamed_ground.tile_record(B.loc, TRUE)), "workboots") && !findtext(json_encode(streamed_ground.tile_record(B.loc, TRUE)), "navy_suit"), "which is written down with the ground")
+	B.attack_hand(H)
+	check(S.amount == 2 && !QDELETED(B), "a third time there is nothing left")
+
+	// Held clothes.
+	H.swap_hand()
+	var/obj/item/clothing/suit/storage/jacket/navy_suit/J = new(T)
+	var/obj/item/weapon/screwdriver/tool = new(J.pockets)
+	H.put_in_active_hand(J)
+	J.secondary_attack_self(H)
+	check(QDELETED(J) && S.amount == 4 && !(locate(/obj/item/stack/material/rags) in T), "a jacket in the hand is torn onto the cloth in the other ([S.amount])")
+	check(!QDELETED(tool) && tool.loc == T, "and what was in its pocket falls out")
+	var/obj/item/clothing/suit/storage/coat/ww2/bomberjacketbrown/L = new(T)
+	check(!outbreak_tear_up(L, H) && !QDELETED(L), "a leather jacket is left to the other ways")
+	qdel(L)
+
+	// What it is for.
+	for (var/path in list(/obj/item/stack/medical/bruise_pack/bint, /obj/structure/curtain))
+		check(crafting_recipe_allowed(H, "[path]"), "anybody can make [path] of it")
+		var/found = FALSE
+		for (var/list/row in craftlist_lists["global"])
+			if (row[1] == "/material/cloth/" && row[3] == "[path]" && text2num(row[4]) == 1)
+				found = TRUE
+		check(found, "and one cloth is enough")
+	S.recipes = S.material.get_recipes_civs(H) // as when it is used in the hand
+	var/list/wanted = list()
+	for (var/entry in S.recipes)
+		var/datum/stack_recipe_list/group = entry
+		for (var/datum/stack_recipe/R in (istype(group) ? group.recipes : list(entry)))
+			if (R.result_type == /obj/item/stack/medical/bruise_pack/bint || R.result_type == /obj/structure/curtain)
+				wanted[R.title] = R
+	check(wanted["bandages"] && wanted["cloth curtain"], "both are in the crafting list of the cloth ([english_list(wanted)])")
+	H.swap_hand()
+	for (var/title in wanted)
+		S.produce_recipe(wanted[title], 1, H)
+	var/obj/item/stack/medical/bruise_pack/bint/bandage = (locate() in T) || (locate() in H)
+	check(bandage, "a bandage is made of it ([bandage?.amount])")
+	check(locate(/obj/structure/curtain) in range(1, T), "and a curtain")
+	check(S.amount == 2, "each for one cloth ([S.amount] of 4 left)")
+	qdel(B)
+
 /// The game's own crafts are open to a survivor without any trade.
 /datum/outbreak_probe/proc/making()
 	var/turf/T = open_ground()

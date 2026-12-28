@@ -311,12 +311,16 @@
   white-space: nowrap;
 }
 
+// Above the arrows, so that it can be read.
 .mtg-combat-strip {
+  position: relative;
+  z-index: 16;
+  margin: 10px 0 4px;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   padding: 5px 8px;
-  background: rgba(94, 30, 22, 0.35);
+  background: #311914;
   border: 1px solid #8a3d30;
   border-radius: 4px;
   font-size: 11px;
@@ -463,6 +467,22 @@
   border-radius: 5px;
 }
 
+// The panel at the side shows the card in a wider window.
+.mtg-reading {
+  display: none;
+  gap: 10px;
+  flex-basis: 100%;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.mtg-reading img {
+  width: 150px;
+  aspect-ratio: 488 / 680;
+  border-radius: 4.75% / 3.5%;
+  background: #1c1712;
+}
+
 .mtg-prompt-wait {
   border-color: #44392c;
   color: #cfc4ae;
@@ -576,6 +596,23 @@
   .mtg-battlefield {
     flex: 1 0 auto;
     overflow: visible;
+  }
+
+  .mtg-arena-main {
+    height: auto;
+    min-height: 0;
+  }
+
+  .mtg-board-half {
+    min-height: 150px;
+  }
+
+  .mtg-prompt {
+    max-height: none;
+  }
+
+  .mtg-reading {
+    display: flex;
   }
 }
 
