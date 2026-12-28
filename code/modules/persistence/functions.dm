@@ -724,7 +724,7 @@ var/map_storage/map_storage = new("SS13")
 
 //Key thing that stops lag. Cornerstone of performance in ss13, Just sitting here, in unsorted.dm.
 /proc/stoplag()
-	if(persistence_active_operation && persistence_active_operation.load_keeps_going()) return 0
+	if(persistence_active_operation && persistence_active_operation.unwatched_works_on()) return 0
 	. = 1
 	sleep(world.tick_lag)
 	if(world.tick_usage > TICK_LIMIT_TO_RUN) //woke up, still not enough tick, sleep for more.
@@ -1055,21 +1055,20 @@ var/global/datum/persistence_admission_identity
 /proc/persistence_sleep_transfer_blocked()
 	return persistence_save_in_progress || persistence_save_active()
 
-// A world load with nobody connected has no one to keep the game smooth for. Yielding
+// A world load or save with nobody connected has no one to keep the game smooth for. Yielding
 // at 80% of each tick left a fifth of the machine idle, so it yields one tick a second
 // instead, which still answers the host's status requests. The first client to connect
 // brings the ordinary yields back.
 /datum/persistence_world_operation
-	var/tmp/load_last_yield = null
+	var/tmp/last_unwatched_yield = null
 
-/// TRUE while a load may work on past the end of the tick; FALSE when it must yield now.
-/datum/persistence_world_operation/proc/load_keeps_going()
-	if(kind != "load") return FALSE
+/// TRUE while the operation may work on past the end of the tick; FALSE when it must yield now.
+/datum/persistence_world_operation/proc/unwatched_works_on()
 	for(var/client/C) return FALSE
 	var/now = world.timeofday
 	// The absolute difference: the clock starts again at midnight.
-	if(!isnull(load_last_yield) && abs(now - load_last_yield) < 10) return TRUE
-	load_last_yield = now
+	if(!isnull(last_unwatched_yield) && abs(now - last_unwatched_yield) < 10) return TRUE
+	last_unwatched_yield = now
 	return FALSE
 
 // One admission point for verbs, automatic saves, lifecycle recovery and direct

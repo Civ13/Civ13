@@ -72,7 +72,7 @@ class HookContracts(unittest.TestCase):
         setup=read('code/setup.dm')
         context=require_once(setup,'call(game_ready_hook)("setup_context", startup)')
         reserve=require_once(setup,'call(game_ready_hook)("reserve_restore", startup_context, null)')
-        spawn=setup.index('spawn(50)',reserve)
+        spawn=setup.index('spawn(5)\n\t\t\t\t\t\tpersistence_await_setup()',reserve)
         load=require_once(setup,'ticker.loadmap(null, null, ready_ticket)')
         self.assertLess(context,reserve);self.assertLess(reserve,spawn);self.assertLess(spawn,load)
         self.assertIn('if(!startup_round_pending)\n\t\tannounce_round_start_once()\n\t\tif(game_ready_hook) call(game_ready_hook)("fresh", startup_context, game_id)',setup)

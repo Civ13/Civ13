@@ -24,6 +24,13 @@ var/global/floor_icons_await_load = FALSE
 	var/list/saved = splittext(file2text("map_saves/map.txt"), "\n")
 	return length(saved) && saved[1] == map.ID
 
+/// Sleeps until everything a load relies on is built. A setup that failed is given a minute, then the load is tried anyway.
+/proc/persistence_await_setup()
+	for (var/tenth in 1 to 600)
+		if (world_setup_finished)
+			return
+		sleep(1)
+
 /// Called by the ticker every 2 seconds: draws the floors left for a load that failed or never came.
 /proc/floor_icons_after_load_check()
 	set waitfor = FALSE
