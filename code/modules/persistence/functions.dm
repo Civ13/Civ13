@@ -1634,7 +1634,7 @@ var/global/world_save_notice_started = null
 		try
 			operation.diagnostic_phase = "follow"
 			call(followed, "follow")(operation)
-			expected_intent = transaction.adopt_intent()
+			expected_intent = call(transaction, "adopt_intent")()
 		catch(var/exception/follow_error)
 			var/follow_failure = "[follow_error] on [follow_error.file]:[follow_error.line]"
 			call(followed, "close")()
