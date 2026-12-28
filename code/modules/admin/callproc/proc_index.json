@@ -20981,6 +20981,7 @@
 ":agent_known_contents": ["mob/living/human/H, atom/S, limit = 12", "Returns up to limit rows (ref, name, amount for stacks) for the known things in container S."],
 ":agent_land_row": ["id, side, by", "One land beyond an edge, as agent_land_ways() lists it."],
 ":agent_land_ways": ["mob/living/human/H", "Rows for the lands beyond this one's edges: id, name, side, \"by\" foot or ship, whether it takes travellers, and for a walk the nearest border tile."],
+":agent_level_ground": ["turf/here", "Returns how many tiles around here, up to 4, the ground stays within one unit of its height: room for a building."],
 ":agent_locked_var": ["name", "Returns TRUE when the variable name may not be changed by agents."],
 ":agent_map_jobs": ["", "Returns the titles of jobs that agent characters can currently take on this map."],
 ":agent_memory_incarnation_valid": ["value", "Checks the format of the optional persisted agent memory incarnation."],

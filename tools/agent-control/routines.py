@@ -94,6 +94,8 @@ class Situation:
             band = 4  # out of her depth in a lake, a river or the sea
         if band >= FLOOD_LEAVE and "safety" in self.levels:
             self.levels["safety"] = min(self.levels["safety"], FLOOD_SAFETY.get(band, 0.0))
+        if on_roof(observation) and "safety" in self.levels:
+            self.levels["safety"] = min(self.levels["safety"], ROOF_SAFETY)
 
     def rows(self):
         return [row for row in self.kit.target_rows(self.observation).values()
@@ -110,6 +112,7 @@ class Situation:
 # Need routines: (name, need, share of the need it restores, plan function). A plan function returns plan
 # steps (targets as refs or 0) or None when the routine cannot run here.
 
+ROOF_SAFETY = 30.0  # stranded on a rooftop: nothing else can be reached from there
 FLOOD_LEAVE = 3  # waist-deep: slow, and one step from swimming
 FLOOD_SAFETY = {3: 25.0, 4: 0.0}  # safety level while standing in that much floodwater
 
@@ -123,6 +126,15 @@ def flood_band(row):
 
 def plan_swim_out(sit):
     return [{"do": "swim_out"}] if isinstance((sit.observation.get("here") or {}).get("swimming"), dict) else None
+
+
+def on_roof(observation):
+    return prerequisites.flag((observation.get("here") or {}).get("on_roof")) is True
+
+
+def plan_climb_down(sit):
+    """Off a rooftop, which only Climb Down leaves."""
+    return [{"do": "verb", "name": "Climb Down"}] if on_roof(sit.observation) else None
 
 
 def plan_leave_flood(sit):
@@ -364,6 +376,7 @@ def plan_home_firewood(sit):
 NEED_ROUTINES = (
     ("swim out", "safety", 100, plan_swim_out),
     ("leave flood", "safety", 95, plan_leave_flood),
+    ("climb down", "safety", 90, plan_climb_down),
     ("cure", "health", 90, plan_cure),
     ("treat", "health", 60, plan_treat),
     ("drink", "thirst", 70, plan_drink),

@@ -724,6 +724,16 @@
 		wounds += list(row)
 	return wounds
 
+/// Returns how many tiles around here, up to 4, the ground stays within one unit of its height: room for a building.
+/proc/agent_level_ground(turf/here)
+	. = 0
+	var/height = terrain_height_at(here)
+	for (var/reach in 1 to 4)
+		for (var/turf/T in range(reach, here))
+			if (get_dist(here, T) == reach && abs(terrain_height_at(T) - height) > 1)
+				return
+		. = reach
+
 /// Agent action that reports what a character sees nearby, within a radius, plus new messages and sounds.
 /datum/agent_control/proc/act_character_observe(datum/agent_identity/A, list/req)
 	var/datum/agent_character/C = character_arg(A, req, allow_disconnect = TRUE, allow_inactive = TRUE)
@@ -934,6 +944,12 @@
 			here_row["forage"] = TRUE
 		if (deep_sides.len)
 			here_row["deep_sides"] = deep_sides
+		if (radius >= 4)
+			here_row["level"] = agent_level_ground(here)
+		if (ishuman(M))
+			var/mob/living/human/HM = M
+			if (istype(HM.loft_floor, /obj/structure/loft/built/roof_top))
+				here_row["on_roof"] = TRUE // it ends at the edge: Climb Down is the way off
 		if (shore)
 			here_row["swimming"] = shore // dx, dy to the nearest ground that holds a walker, null when none is near
 		var/here_flood = flood_band_at(here)

@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "agent-control"))
 
 import autopilot  # noqa: E402
+import blueprints  # noqa: E402
 import memory  # noqa: E402
 import progress  # noqa: E402
 import routines  # noqa: E402
@@ -227,6 +228,23 @@ class GoodsTests(unittest.TestCase):
         self.assertIsNone(progress.building(situation(look(me(known=known), forest), box)))  # back to the book
         self.assertEqual(progress.building(situation(look(me(known=known)), box)), [{"do": "blueprint", "name": "hut"}])
 
+    def test_a_building_goes_on_dry_ground_and_its_roof_is_laid_from_beside_the_support(self):
+        water = {"ref": "turf:12,10,1", "name": "shallow water", "type": "/turf/floor/beach/water", "dx": 2, "dy": 0}
+        near = look(me(), [])
+        near["terrain"] = [water]
+        self.assertIsNone(blueprints.choose_site("hut", near))
+        near["terrain"] = [dict(water, dx=5)]
+        near["here"] = {"level": 1}  # a hillside: whoever comes from above would walk onto the roof
+        self.assertIsNone(blueprints.choose_site("hut", near))
+        near["here"] = {"level": 4}
+        project = blueprints.start("hut", near)
+        self.assertIsNotNone(project)
+        pieces = blueprints.pieces(project)
+        support = next(piece for piece in pieces if piece["role"] == "roof support")
+        for roof in (piece for piece in pieces if piece["role"] == "roof"):
+            stand = blueprints.stand_tile(roof, project, [support])
+            self.assertNotEqual(stand[:2], (support["x"], support["y"]))
+
     def test_her_place_is_kept_over_a_restart(self):
         with tempfile.TemporaryDirectory() as folder:
             kept = memory.CharacterMemory.load("Ada", folder)
@@ -242,6 +260,12 @@ class GoodsTests(unittest.TestCase):
 
 
 class RoutineTests(unittest.TestCase):
+    def test_someone_stranded_on_a_roof_climbs_down(self):
+        up = look(me(right=AXE), [FIRE, BENCH])
+        up["here"] = {"on_roof": 1}
+        choice = routines.Routines().choose(situation(up))
+        self.assertEqual((choice.name, choice.plan), ("climb down", [{"do": "verb", "name": "Climb Down"}]))
+
     def test_a_camp_with_its_tools_gets_on_by_itself(self):
         scheduler = routines.Routines()
         choice = scheduler.choose(situation(look(me(right=AXE), [FIRE, BENCH])))

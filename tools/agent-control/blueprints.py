@@ -58,7 +58,7 @@ PIECES = {
 ROOF = ("roof", ("roof",), (("thatch roofing", "leaves"),))
 ROOFING = "roofing"  # the roofbuilder item: "thatch roofing"
 INTERIOR = "sbt."
-DENSE_ROLES = ("wall", "door", "table")  # what a character cannot step onto once built
+DENSE_ROLES = ("wall", "door", "table", "roof support")  # what a character cannot step onto once built
 # Build order: walls, the support, the roof, furniture, and the door last so the room stays open.
 ORDER = {"wall": 0, "roof support": 1, "roof": 2, "bed": 3, "table": 4, "door": 5}
 COST = {"stone wall": 8, "log wall": 6, "straw wall": 4, "rustic door": 4, "primitive wood fence door": 3,
@@ -166,17 +166,22 @@ def choose_site(name, observation, radius=4):
     grid = BLUEPRINTS[name]["grid"]
     height, width = len(grid), len(grid[0])
     at = _rows_at(observation, here)
-    taken, buildings = set(), set()
+    taken, buildings, blocked_from = set(), set(), None
     for tile, rows in at.items():
         for row in rows:
             text = (str(row.get("name", "")) + " " + str(row.get("type", ""))).lower()
             if row.get("ref", "").startswith("turf:"):
                 if any(word in text for word in BLOCKING_TERRAIN):
-                    taken.add(tile)
+                    # Only the nearest tile of each kind of ground is listed, so from this distance on there may be more of it.
+                    away = max(abs(tile[0] - here[0]), abs(tile[1] - here[1]))
+                    blocked_from = away if blocked_from is None else min(blocked_from, away)
             elif not row.get("item") and not row.get("mob"):
                 taken.add(tile)
                 if any(word in text for word in ("wall", "door", "fence", "palisade")):
                     buildings.add(tile)
+    level = (observation.get("here") or {}).get("level")
+    if isinstance(level, int):
+        radius = min(radius, level)  # on a hillside the uphill neighbour walks straight onto the roof
     best = None
     for dx in range(-radius, radius + 1):
         for dy in range(-radius, radius + 1):
@@ -184,6 +189,8 @@ def choose_site(name, observation, radius=4):
             tiles = {(corner[0] + col, corner[1] - row) for row in range(height) for col in range(width)}
             if any(max(abs(t[0] - here[0]), abs(t[1] - here[1])) > radius for t in tiles):
                 continue  # keep the whole site in view
+            if blocked_from is not None and any(max(abs(t[0] - here[0]), abs(t[1] - here[1])) >= blocked_from for t in tiles):
+                continue
             if tiles & taken:
                 continue
             if any(abs(t[0] - b[0]) <= 1 and abs(t[1] - b[1]) <= 1 for t in tiles for b in buildings):
