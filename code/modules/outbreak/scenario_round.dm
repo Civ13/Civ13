@@ -121,6 +121,8 @@
 	var/tmp/list/base
 	var/tmp/list/goal
 	var/tmp/obj/effect/outbreak_pickup/marker = null // owned
+	/// How the helicopter takes them up at the end.
+	var/tmp/datum/outbreak_rescue/rescue = null // owned
 	/// Minutes left that people have been told about.
 	var/tmp/list/told = list()
 
@@ -131,6 +133,7 @@
 
 /datum/outbreak_scenario/Destroy()
 	QDEL_NULL(marker)
+	QDEL_NULL(rescue)
 	world_state = null
 	return ..()
 
@@ -258,14 +261,19 @@
 	for (var/mob/living/human/H as anything in living)
 		to_chat(H, "<font size=3>[SPAN_NOTICE(text)]</font>")
 
-/// Ends it and says how it went.
+/// Ends it. Where a helicopter comes for them, how it went is said once that has left.
 /datum/outbreak_scenario/proc/finish(list/living)
 	over = TRUE
 	if (pickup)
-		board()
+		if (board())
+			return
 	else if (won())
 		for (var/mob/living/human/H as anything in living)
 			saved |= H.real_name
+	conclude(living)
+
+/// Says how it went and lets the round end.
+/datum/outbreak_scenario/proc/conclude(list/living)
 	to_chat(world, "<font size=4><b>[name]</b></font><br><font size=3>[result(living)]</font>")
 	log_game("Outbreak: the scenario [name] ended with [saved.len] of [joined.len] through it.")
 	if (map)
@@ -319,19 +327,43 @@
 	var/turf/T = locate(goal[1], goal[2], streamed_ground.z)
 	if (QDELETED(marker) && !streamed_ground.is_filler(T) && streamed_ground.square_at(T.x, T.y)?.ready)
 		marker = new /obj/effect/outbreak_pickup(T)
-	if (!world_state.copter && minutes_left() <= PICKUP_WAITS && living().len)
+	if (minutes_left() > PICKUP_WAITS || !living().len)
+		return
+	if (!world_state.copter)
 		world_state.send_copter(pick(living()))
+	if (!world_state.copter.hovers) // it may be the one that passes over the county once
 		world_state.copter.hover(goal[1], goal[2])
 
-/// Takes everybody at the pick-up out of the county.
-/datum/outbreak_scenario/proc/board()
-	if (!goal)
-		return
+/// Returns everybody alive who is near enough to the pick-up to be taken, the nearest to T first.
+/datum/outbreak_scenario/proc/at_pickup(turf/T)
+	var/list/far = list()
 	for (var/mob/living/human/H as anything in living())
-		if (H.z != streamed_ground.z || max(abs(H.x - goal[1]), abs(H.y - goal[2])) > PICKUP_REACH)
-			continue
-		saved |= H.real_name
-		to_chat(H, SPAN_NOTICE("A rope comes down. You are pulled up and away."))
+		var/turf/there = H.loc
+		if (goal && isturf(there) && there.z == streamed_ground.z && max(abs(there.x - goal[1]), abs(there.y - goal[2])) <= PICKUP_REACH)
+			far[H] = T ? get_dist(there, T) : 0
+	return sortTim(far, /proc/cmp_numeric_asc, TRUE)
+
+/// Has the helicopter take everybody at the pick-up out of the county (rope_rescue.dm). Returns FALSE when nobody is there.
+/datum/outbreak_scenario/proc/board()
+	var/turf/flare = goal ? locate(goal[1], goal[2], streamed_ground.z) : null
+	var/list/there = at_pickup(flare)
+	if (!there.len)
+		return FALSE
+	rescue = new(world_state, rope_spot(flare, there[1]))
+	rescue.story = src
+	tell(there, "The helicopter lets a rope down. It takes you up one at a time.")
+	rescue.start()
+	return TRUE
+
+/// Returns the free tile beside the flare that is nearest to H, for the rope.
+/datum/outbreak_scenario/proc/rope_spot(turf/flare, mob/living/human/H)
+	. = flare
+	var/least = INFINITY
+	for (var/turf/T in orange(1, flare))
+		var/far = get_dist(T, H) + (T.x != flare.x && T.y != flare.y ? 0.5 : 0)
+		if (far < least && !world_state.turf_blocked(T))
+			least = far
+			. = T
 
 /// The flare that marks the pick-up.
 /obj/effect/outbreak_pickup
@@ -354,12 +386,6 @@
 /obj/effect/outbreak_copter
 	/// Where it hovers instead of following anybody, or null.
 	var/tmp/list/hovers = null
-
-/// Makes it stay over x, y.
-/obj/effect/outbreak_copter/proc/hover(x, y)
-	SET_WEAK(followed, null)
-	hovers = list(x, y)
-	pick_goal()
 
 #undef SCENARIO_JOIN
 #undef SCENARIO_START_REACH

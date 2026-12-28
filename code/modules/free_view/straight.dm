@@ -9,6 +9,9 @@
 /datum/client_preference/turned_view_hard/toggled(mob/preference_mob, enabled)
 	preference_mob?.client?.free_view?.draw()
 
+/// The last slide drawn for this body in a turned view: list(lag_x, lag_y, start, start_tod, time, rest_x, rest_y).
+/mob/living/var/tmp/list/turned_slide = null
+
 /// The slide this clientless body starts at the end of the tick in a turned view: list(lag_x, lag_y, time).
 /mob/living/var/tmp/list/turned_slide_pending = null
 
@@ -17,7 +20,7 @@
 // north up (human_tile_slide_queue). now draws it at once.
 /mob/living/step_lag_drawn(lag_x, lag_y, time, now = FALSE)
 	if (now)
-		return ..(lag_x, lag_y, time)
+		return turned_slide_drawn(lag_x, lag_y, time, ..(lag_x, lag_y, time))
 	if (free_view_straights)
 		straight_slide = list(lag_x, lag_y, world.time, time)
 	var/datum/storey_climb/lift/ride = storey_climb ? lift_ride_of(src) : null
@@ -28,7 +31,33 @@
 		LAZYINITLIST(human_tile_slides_pending)
 		human_tile_slides_pending[src] = TRUE
 		return TRUE
-	return ..()
+	return turned_slide_drawn(lag_x, lag_y, time, ..())
+
+/// Notes the slide that step_lag_drawn has just drawn in a turned view, for a lunge that comes before it ends. Returns drawn.
+/mob/living/proc/turned_slide_drawn(lag_x, lag_y, time, drawn)
+	turned_slide = drawn && world.time >= craft_drawn_until ? list(lag_x, lag_y, world.time, world.timeofday, time, pixel_x, pixel_y) : null
+	return drawn
+
+// In a turned view a step's slide runs in pixel_x and pixel_y, as a lunge does. Dream Seeker drew a lunge over a running slide in one
+// picture, held it for two ticks and took it back in one picture, and one relative to the slide (ANIMATION_RELATIVE) the same: whoever struck
+// on arriving, as the dead do at a window, jumped 8 px. So the rest of the slide and the lunge are drawn as one track.
+/mob/living/attack_lunge_draw(pixel_x_diff, pixel_y_diff)
+	var/list/S = turned_slide
+	turned_slide = null
+	var/gone = S ? slide_elapsed(S[3], S[4]) : 0
+	if (!S || gone >= S[5] || world.time < craft_drawn_until || !core_hooks().maps_turned())
+		return ..()
+	var/rest_x = S[6]
+	var/rest_y = S[7]
+	var/left = 1 - gone / S[5]
+	var/out = max(0, 1 - (gone + 2) / S[5])
+	var/back = max(0, 1 - (gone + 4) / S[5])
+	pixel_x = rest_x + S[1] * left
+	pixel_y = rest_y + S[2] * left
+	animate(src, pixel_x = rest_x + S[1] * out + pixel_x_diff, pixel_y = rest_y + S[2] * out + pixel_y_diff, time = 2)
+	animate(pixel_x = rest_x + S[1] * back, pixel_y = rest_y + S[2] * back, time = 2)
+	if (back)
+		animate(pixel_x = rest_x, pixel_y = rest_y, time = S[5] * back)
 
 /// Does that for the seats and loads of vehicles, which stand here in pictures of their own. A vehicle rolls by pixels between her tile steps: without this her load ran ahead of her bed, by a third of a tile for each one she went up the screen.
 /datum/free_view/proc/straight_loads(list/seen, list/angles, each)
