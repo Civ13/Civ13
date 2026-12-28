@@ -5319,6 +5319,47 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		sleep(10)
 	picture("after_film_sill")
 
+/// For a real client: after the view jumps far away and turns at once, as a film camera does, everything that stands still
+/// goes by its own place in the drawing order. Televisions and heaps of junk came out in front of the walls that hide them.
+/datum/outbreak_probe/proc/look_far()
+	var/client/player = viewer()
+	if (!player)
+		return
+	daylight(1)
+	var/list/found = find_high(streamed_ground.source:middle_towns(1)[1], "house")
+	go_to_stairs(found)
+	var/list/at = window_of(found, 0, SOUTH)
+	var/turf/room = at[2]
+	var/turf/street = locate(room.x, room.y - 3, 1)
+	var/turf/far = locate(street.x - 130, street.y - 170, 1)
+	new /obj/structure/TV(get_step(room, NORTH))
+	streamed_ground.extra_visitors = list(street, far)
+	settle(1500)
+	var/mob/living/human/H = survivor("probelook", street)
+	H.key = player.key
+	settle(1500)
+	H.client.tilt_view(TRUE)
+	turn_view(H, 45)
+	H.client.set_geometric_los(FALSE)
+	sleep(30)
+	var/datum/free_view/V = H.client.free_view
+	for (var/list/view as anything in list(list(far, 45), list(street, 135), list(far, 45), list(street, 45)))
+		H.forceMove(view[1])
+		H.client.los_dirty = TRUE
+		if (V.quarter != view[2])
+			turn_view(H, view[2])
+		H.sight |= SEE_TURFS|SEE_OBJS
+		sleep(20)
+		var/wrong = 0
+		for (var/obj/structure/S in V.shown)
+			var/image/I = V.shown[S][FREE_PIC_IMAGE]
+			if (I.plane == V.tilt_plane && abs(I.layer - V.standing_layer(S)) > 0.0004)
+				wrong++
+		if (wrong || !V.shown.len)
+			say("FAILED: far view at [view[2]] degrees: [wrong] of [V.shown.len] pictures out of order")
+	picture_meanwhile("film_far")
+	sleep(60)
+
 /// For a real client to film: somebody who drags a cupboard about on the ground and upstairs, from two sides.
 /datum/outbreak_probe/proc/look_drag()
 	var/client/player = viewer()
