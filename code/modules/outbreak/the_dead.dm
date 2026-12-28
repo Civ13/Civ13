@@ -130,7 +130,7 @@
 		if (H.stat == DEAD || QDELETED(H) || !(H.client || H.zombie_horde_anchor || world_state.present[station_owner_key(H)] == H))
 			continue
 		var/turf/T = get_turf(H)
-		if (!T || T.z != streamed_ground.z)
+		if (!T || T.z != streamed_ground.z || H.taken_by_rope())
 			continue
 		people += H
 		standing[H] = list(T.x, T.y)

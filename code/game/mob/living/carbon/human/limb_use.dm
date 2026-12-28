@@ -244,4 +244,4 @@
 	if (bodytemperature < 283 && prob(50))
 		limb_act("shiver")
 		return
-	limb_act(pick("breathe", "breathe", "shift weight", "shift weight", "look round", "look round", "scratch", "roll shoulders"), limb_free_hand())
+	limb_act(pick(limb_idle_moves(dance_rig?.low)), limb_free_hand())

@@ -27,6 +27,9 @@ import water as water_steps
 from memory import campfire, fire_seconds
 
 IDLE_DOS = ("intent", "swap_hand", "face")  # plan steps that only get her ready: a plan of nothing else brings nothing about
+HOLD = 120  # seconds her own work waits when the director stops it for somebody who talks to her
+REVIEWS_APART = 5  # how much rarer the model reviews her while her scripts lead
+SPOKEN = ("say", "emote", "ooc")  # all that such a review may do itself
 WORK_DRIVE = 0.25  # what a standing order is worth against a need's urgency
 MIN_NEED = 0.08  # needs pulling less than this are left alone even when idle
 STICKY = 0.05  # bonus that keeps the last routine going rather than flip-flopping
@@ -390,7 +393,7 @@ def parse_order(raw):
     """A director's standing order from its reply: {"skill"|"do": ..., "times": n, "word": ...}, "none", or None."""
     if isinstance(raw, str):
         text = raw.strip().lower()
-        if text in ("none", "stop", ""):
+        if text in ("none", "stop"):
             return "none"
         raw = {"do": text} if text in WORK_DOS else {"script": text} if scripts.name_of(text) else {"skill": text}
     if not isinstance(raw, dict):
@@ -463,11 +466,27 @@ def _key(choice):
     return "work" if choice.need == "work" else choice.name
 
 
+TALKING, IDLE = "someone is talking", "nothing to do by routine"  # two of the reasons to ask the model
+
+
+def is_person(row):
+    return bool(row.get("mob")) and str(row.get("type", "")).startswith("/mob/living/human")
+
+
+def attacked(sit, alarm):
+    """Whether it is a person who attacks her: what to do about people is the model's to say, animals are met by reflex."""
+    name = alarm.removeprefix("DANGER: ").split(" is attacking", 1)[0].lower() if alarm.startswith("DANGER: ") else ""
+    return bool(name) and any(is_person(row) and name in str(row.get("name", "")).lower() for row in sit.observation.get("nearby") or [])
+
+
 class Routines:
     """The scheduler: needs, the director's priorities and standing order, and a log of what ran without the model."""
 
-    def __init__(self, enabled=True, director_every=8, balanced=False):
+    def __init__(self, enabled=True, director_every=8, balanced=False, leads=False):
         self.enabled = enabled
+        self.leads = leads  # her scripts decide: the model talks, answers questions, and is asked what to do only when they know nothing
+        self.wish = None  # the order it gave meanwhile, for when they have nothing left
+        self.silent = 0.0  # until when it is not asked, because it did not answer
         self.director_every = max(1, int(director_every or 1))
         self.priorities = {}
         self.order = None
@@ -488,6 +507,7 @@ class Routines:
         self.routine_steps = 0
         self.director_calls = 0
         self.implicit = True  # with no order, follow the active project or the early survival ladder
+        self.held = 0.0  # until when that waits, because somebody asked her to stop
         self.balanced = enabled and balanced
         self.turn = 0
         self.last_review = 0
@@ -501,9 +521,13 @@ class Routines:
 
     # The director -------------------------------------------------------------------------------------
 
-    def directed(self, answer, sit=None):
-        """Read priorities and a standing order from the model's reply; returns a short note of what changed.
-        An order for something she has already is not taken: her own work goes on."""
+    def directed(self, answer, sit=None, why=""):
+        """Read priorities and a standing order from the model's reply; returns a short note of what changed. why: what it was asked for.
+
+        Her own work goes on without an order. An order for something she has already is not taken, and "none" only ends the
+        order: a small model answers it at every review. Her own work waits, for a moment, when somebody talked to her. While
+        her scripts lead, an order nobody asked for is a wish."""
+        asked = why == TALKING
         self.director_calls += 1
         self.since_director = 0
         self.problem = ""
@@ -521,17 +545,21 @@ class Routines:
         if "routine" in data:
             order = parse_order(data.get("routine"))
             if order == "none":
-                self.order = None
-                self.implicit = False  # she idles (needs only) until the director gives work again
-                notes.append("routine stopped")
+                stopped, self.order = self.order, None
+                if asked:
+                    self.held = time.monotonic() + HOLD
+                if asked or stopped:
+                    notes.append("routine stopped")
+            elif order and self.leads and not asked and not why.startswith((IDLE, "your routine")):
+                self.wish = order
+                notes.append("wish, for when there is nothing else to do: " + describe_order(order))
             elif order:
-                if note := self._take(order, sit):
-                    notes.append(note)
+                notes.append(self._take(order, sit))
         return "; ".join(notes)
 
     def _take(self, order, sit=None):
         """Make an order the standing one, unless its product is in her hands already. Returns what became of it."""
-        self.implicit = True
+        self.implicit, self.held = True, 0.0
         if sit is not None and order.get("script") and self._script(sit, order) == scripts.DONE:
             self.order = None
             return f"routine {describe_order({'script': order['script']})} is done already, own work goes on"
@@ -569,7 +597,7 @@ class Routines:
         # names a script, since the reply as a whole had no step that could run. An explicit "none" still pauses work.
         if "routine" in data and parse_order(data.get("routine")) == "none":
             return ""
-        for item in data["plan"] or [data.get("note")]:
+        for item in data["plan"]:
             if isinstance(item, dict) and item.get("do") in IDLE_DOS:
                 item = data.get("note")
             if not isinstance(item, str):
@@ -589,23 +617,37 @@ class Routines:
         """Why the model must decide this turn, or "" when routines may carry on."""
         if not self.enabled:
             return "routines off"
-        if alarm:
+        if self.leads and self.silent > time.monotonic():
+            self.look_past()
+            return ""
+        if alarm and (not self.leads or attacked(sit, alarm)):
             return "danger"
         if talk:
-            return "someone is talking"
+            return TALKING
         if prompted:
             return "a question is open"
+        if self.leads:
+            self.look_past()
+            due = self.since_director >= self.director_every * REVIEWS_APART
+            return "time to review" if due else "lonely, and someone is near" if self.since_director >= self.director_every and self._lonely(sit) else ""
         if self.problem:
             return self.problem
         if self.director_calls == 0:
             return "first look"
         if self.since_director >= self.director_every:
             return "time to review"
+        return "lonely, and someone is near" if self._lonely(sit) else ""
+
+    @staticmethod
+    def _lonely(sit):
         social = sit.levels.get("social")
-        if social is not None and social < 30 and any(row.get("mob") and str(row.get("type", "")).startswith("/mob/living/human")
-                                                      and row.get("stat") in (None, 0) for row in sit.rows()):
-            return "lonely, and someone is near"
-        return ""
+        return social is not None and social < 30 and any(is_person(row) and row.get("stat") in (None, 0) for row in sit.rows())
+
+    def look_past(self):
+        """What came to nothing is tried again, without asking the model about it."""
+        if self.problem:
+            self.problem = ""
+            self.failures.clear()
 
     # Choosing ---------------------------------------------------------------------------------------------
 
@@ -618,9 +660,11 @@ class Routines:
         """The standing order's next step (or the active project's), as (name, plan) or (name, None)."""
         order = self.order
         if not order:
-            rung = scripts.ladder(sit) if self.implicit and self.resting.get("rung", 0) <= time.monotonic() else ""
             if not self.implicit:
                 return "", None
+            if self.held > time.monotonic():
+                return "wait: somebody asked", [{"do": "wait", "ticks": 50}]
+            rung = scripts.ladder(sit) if self.resting.get("rung", 0) <= time.monotonic() else ""
             if rung and self.fruitless >= STUCK_LIMIT:  # it cannot be had here and now: get on with the rest of her life
                 self.resting["rung"], self.fruitless, rung = time.monotonic() + NEED_REST, 0, ""
             if sit.box.get("leather"):
@@ -634,7 +678,10 @@ class Routines:
                 stuck, self.fruitless = self.fruitless >= STUCK_LIMIT, 0 if self.fruitless >= STUCK_LIMIT else self.fruitless
                 plan = progress.step(sit, stuck)
                 if not plan:
-                    return "", None
+                    if not self.wish:
+                        return "", None
+                    self.order, self.wish = self.wish, None
+                    return self._work(sit)
                 self.working = {"script": "progress"}
                 return "work: " + prosperity.describe(goods.memo(sit)["now"]), plan
         self.working = order
@@ -726,14 +773,16 @@ class Routines:
             elif self.order and (best is None or best.score < WORK_DRIVE):
                 self.problem = f"your routine ({describe_order(self.order)}) has nothing to work on here"
                 self.order = None
-                return None
+                return self.choose(sit) if self.leads else None
         if best is need_choice:
             for key in progress.STATE:
                 sit.box.pop(key, None)
             sit.box.update(place)
         if best is None:
+            if self.leads and self.silent > time.monotonic():
+                return Choice("rest", [{"do": "wait", "ticks": 50}], 0.0, "idle")
             hint = self.hint(sit)
-            self.problem = "nothing to do by routine" + (f" ({hint})" if hint else "")
+            self.problem = IDLE + (f" ({hint})" if hint else "")
             return None
         return best
 

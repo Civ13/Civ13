@@ -36,14 +36,33 @@ var/global/dance_viewed_at = -1
 	page_look()
 
 /obj/effect/dance_rig/note_holds()
+	for (var/s in list("r", "l"))
+		held_layer(s)
 	..()
 	page_look()
+
+// In-hand pictures have a layer over the body they were drawn for, which leaves out what a standing body hides. A whole
+// picture on the far side of the body gives that up, and lies where its piece is in limb_order().
+/// Puts the picture of what a hand holds over the body or behind it.
+/obj/effect/dance_rig/proc/held_layer(s)
+	var/obj/effect/limb_piece/held = pieces["[s]_held"]
+	var/image/I = held_images?[s]
+	if (!istype(I) || !length(held.overlays))
+		return
+	var/want = held_behind(s) ? FLOAT_LAYER : I.layer
+	var/image/shown = held.overlays[1]
+	if (shown.layer == want)
+		return
+	var/mutable_appearance/look = new(I)
+	look.layer = want
+	held.overlays = list(look)
 
 /obj/effect/dance_rig/follow(obj/effect/dance_rig/main)
 	..()
 	dance = main.dance
 	acting = main.acting
 	holding = main.holding
+	work_over = main.work_over
 	lowered = main.lowered
 	seated_at = main.seated_at
 	home = turn(main.home, by)

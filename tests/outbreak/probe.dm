@@ -758,6 +758,14 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	D.bring_risen()
 	Z = D.walkers.len ? D.walkers[1] : null
 	check(Z && Z.name == name && (locate(/obj/item/weapon/storage) in Z), "and is there again when somebody comes")
+	if (Z)
+		Z.prey = null
+		Z.npc_tile_step_at = world.time
+		Z.npc_tile_step_interval = 8
+		Z.next_act = world.time + 8
+		for (var/n in 1 to 20)
+			Z.hear(locate(Z.x + 5, Z.y, 1), 20)
+		check(Z.next_act == world.time + 8, "a noise doesn't cut its step short")
 
 /datum/outbreak_probe/proc/read_infection(key)
 	return outbreak().read_record(outbreak().person_file(key))?["infected"]
@@ -3991,6 +3999,10 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 			check(O.copter?.hovers, "the helicopter comes")
 		S.began = world.time - S.minutes * 600 - 1
 		S.work()
+		if (S.pickup)
+			check(!ticker.finished && S.rescue && !S.saved.len, "[name] waits for the helicopter to take them up")
+			for (var/limit = world.time + 900, world.time < limit && !ticker.finished, sleep(2))
+			check(istype(people[1]:loc, /obj/effect/outbreak_cabin) && istype(people[2]:loc, /obj/effect/outbreak_cabin) && isturf(people[3]:loc), "[name] takes up those at the pick-up and nobody else")
 		var/done = ticker.finished
 		ticker.finished = FALSE
 		map.win_condition_spam_check = FALSE
@@ -4003,6 +4015,176 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 			qdel(H)
 		QDEL_NULL(O.scenario)
 		check(empty(), "the ground of [name] unloads")
+
+/// The rope: one at a time and in order, who can't walk, who is dead, the dead round about, and a helicopter that is lost.
+/datum/outbreak_probe/proc/rope()
+	var/datum/outbreak/O = outbreak()
+	O.dead.still = TRUE
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	streamed_ground.require(open.x, open.y)
+	settle()
+	var/list/people = list()
+	var/n = 0
+	for (var/list/at in list(list(3, 0), list(-2, 2), list(0, -4), list(4, 4)))
+		var/turf/T = locate(open.x + at[1], open.y + at[2], open.z)
+		var/mob/living/human/H = survivor("rope[++n]", T)
+		H.forceMove(T)
+		people += H
+	var/mob/living/human/first = people[1]
+	var/mob/living/human/second = people[2]
+	var/mob/living/human/asleep = people[3]
+	var/mob/living/human/dead = people[4]
+	asleep.Paralyse(200)
+	asleep.update_canmove()
+	dead.death()
+	var/obj/effect/marker = new(locate(open.x - 8, open.y, open.z))
+	var/began = world.time
+	var/list/looks = list()
+	looks[second] = marker
+	var/datum/outbreak_rescue/R = outbreak_rope_rescue(open, people, looks)
+	check(O.copter?.hovers, "the helicopter is called")
+	var/list/order = list()
+	var/together = 0
+	var/highest = 0
+	var/moved = FALSE
+	var/looked = FALSE
+	var/turf/held = null
+	for (var/limit = world.time + 900, world.time < limit && !R.gone, sleep(world.tick_lag))
+		var/on = 0
+		for (var/mob/living/human/H as anything in people)
+			if (!istype(H.storey_climb_now(), /datum/storey_climb/rope))
+				continue
+			on++
+			if (!(H in order))
+				order += H
+				held = O.copter.loc
+				check(H.loc == O.copter.loc && H.loc == R.spot, "[H] takes hold right under the helicopter")
+			moved = moved || O.copter.loc != held
+			highest = max(highest, H.storey_climb.at()[3])
+			looked = looked || (H == second && H.dir == WEST)
+		together = max(together, on)
+	check(R.gone, "it ends ([(world.time - began) / 10] s)")
+	check(order.len == 3 && order[1] == first && order[2] == second && order[3] == asleep, "they go up in their order, one who sleeps too ([english_list(order)])")
+	check(together == 1, "one at a time ([together])")
+	check(highest > 99, "up to the helicopter ([highest])")
+	check(!moved, "which keeps still meanwhile")
+	check(looked, "one looks back first")
+	check(R.taken.len == 3 && first.loc == R.cabin && second.loc == R.cabin && asleep.loc == R.cabin && first.taken_by_rope(), "they are gone from the ground")
+	check(isturf(dead.loc), "a body stays")
+	check(!(locate(/obj/effect/outbreak_rope) in range(8, open)), "and so does no rope")
+	O.dead.look_for_people()
+	check(!(first in O.dead.people), "the dead no longer know of them")
+	var/hurt = first.getBruteLoss() + first.getOxyLoss()
+	sleep(80)
+	check(first.stat == CONSCIOUS && first.getBruteLoss() + first.getOxyLoss() <= hurt && first.pixel_z == 0, "they are well in there")
+	check(!O.copter || get_dist(O.copter, open) > 30, "the helicopter flies off")
+	// Lost while it holds somebody.
+	QDEL_NULL(O.copter)
+	first.forceMove(open)
+	second.forceMove(locate(open.x + 1, open.y, open.z))
+	R = outbreak_rope_rescue(open, list(first, second))
+	for (var/limit = world.time + 600, world.time < limit && !istype(first.storey_climb_now(), /datum/storey_climb/rope), sleep(1))
+	qdel(O.copter)
+	for (var/limit = world.time + 600, world.time < limit && !R.gone, sleep(1))
+	check(R.gone && first.loc == R.cabin, "a lost helicopter still ends it ([R.gone], [first.loc])")
+	QDEL_NULL(O.copter)
+	// Each step is drawn from where the last one has got to, and it comes from afar nose first.
+	O.send_copter(second)
+	var/obj/effect/outbreak_copter/flying = O.copter
+	flying.forceMove(locate(open.x - 20, open.y + 5, open.z))
+	flying.hold_over(open)
+	check(flying.hold_heading == 90, "it comes from the west with its nose to the east ([flying.hold_heading])")
+	var/worst = 0
+	var/drawn_x = null
+	var/drawn_y = null
+	for (var/limit = world.time + 300, world.time < limit && !flying.holds_still(), sleep(world.tick_lag))
+		var/list/slide = flying.slide
+		if (!slide)
+			continue
+		var/left = max(0, 1 - (world.time - slide[3]) / slide[5])
+		var/at_x = flying.true_x * 32 + slide[1] * left
+		var/at_y = flying.true_y * 32 + slide[2] * left
+		if (!isnull(drawn_x))
+			worst = max(worst, drawn_x - at_x, abs(at_x - drawn_x) - 40, abs(at_y - drawn_y) - 20)
+		drawn_x = at_x
+		drawn_y = at_y
+	check(flying.holds_still(), "it gets there")
+	check(worst <= 2, "its picture is never thrown back or ahead ([worst])")
+	// In a tilted view its picture lives on through its steps. One made anew at each would end its slide, and it would bounce.
+	var/list/round = tilt_model(flying)
+	check(round && tilt_model_sides(round[1], round[2]) == 128, "it has a picture for every 3 degrees")
+	var/datum/free_view/civ13/view = new(null)
+	view.shown = list()
+	view.shown[flying] = view.model_picture(flying, round)
+	var/image/drawn = view.shown[flying][FREE_PIC_IMAGE]
+	var/drawn_across = drawn.pixel_x
+	flying.pixel_x += 11
+	view.straight_glide(flying, 11, 0, -11, 0, 2)
+	check(view.shown[flying][FREE_PIC_LOOK] == flying.appearance, "a step between tiles leaves its picture as it is")
+	var/image/later = view.model_picture(flying, round)[FREE_PIC_IMAGE]
+	check(drawn_across == -initial(flying.pixel_x) && later.pixel_x == drawn_across, "and one made between tiles stands where it is ([drawn_across])")
+	qdel(view)
+	QDEL_NULL(O.copter)
+	for (var/mob/living/human/H as anything in people)
+		O.present -= H.persistence_owner_ckey
+		qdel(H)
+	qdel(marker)
+
+/// Two people taken up in a turned view, a flat one, and the player among them, for a real client. The parts of it: which view.
+/datum/outbreak_probe/proc/look_rope()
+	rope_film(45, TRUE, "film_rope45")
+
+/datum/outbreak_probe/proc/look_rope_back()
+	rope_film(300, TRUE, "film_rope300")
+
+/datum/outbreak_probe/proc/look_rope_flat()
+	rope_film(0, FALSE, "film_ropeflat")
+
+/// Films a rescue with the view turned to bearing.
+/datum/outbreak_probe/proc/rope_film(bearing, tilted, name)
+	var/client/player = viewer()
+	if (!player)
+		return
+	var/datum/outbreak/O = outbreak()
+	O.dead.still = TRUE
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	clear_around(open, 10)
+	var/mob/living/human/H = survivor("probelook", open)
+	H.key = player.key
+	sleep(30)
+	H.forceMove(locate(open.x - 3, open.y - 1, open.z))
+	settle()
+	H.client.tilt_view(tilted)
+	turn_view(H, bearing)
+	new /obj/effect/outbreak_pickup(open)
+	var/list/people = list()
+	for (var/list/at in list(list(2, 1)))
+		var/turf/T = locate(open.x + at[1], open.y + at[2], open.z)
+		var/mob/living/human/other = survivor("rope[people.len]", T)
+		other.forceMove(T)
+		people += other
+	people += H
+	O.send_copter(H)
+	var/turf/start = locate(open.x - 12, open.y + 3, open.z)
+	O.copter.forceMove(start)
+	O.copter.hold_over(start)
+	sleep(20)
+	picture_meanwhile(name)
+	while (!fexists("got_[name]")) // the camera is on, so the flight in is filmed from its start
+		sleep(1)
+	O.copter.hold_over(locate(open.x + 1, open.y, open.z))
+	while (!O.copter.holds_still())
+		sleep(1)
+	sleep(10)
+	var/list/looks = list()
+	looks[people[1]] = locate(open.x - 8, open.y - 3, open.z)
+	var/datum/outbreak_rescue/R = outbreak_rope_rescue(locate(open.x + 1, open.y, open.z), people, looks)
+	while (!R.gone)
+		sleep(1)
+	sleep(60)
+	picture("after_[name]")
 
 /// The map of the scenarios itself (its own build): the vote, the fresh start and the first to join.
 /datum/outbreak_probe/proc/one_day()
@@ -5126,6 +5308,51 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 					P.human_tile_step_slide((P.x - was.x) * 32, (P.y - was.y) * 32, 4)
 			sleep(4)
 		sleep(30)
+
+/// For a real client to film: one of the dead and two people without a player who strike east again and again, standing and between steps.
+/datum/outbreak_probe/proc/look_blows()
+	var/client/player = viewer()
+	if (!player)
+		return
+	outbreak().dead.still = TRUE
+	var/turf/open = open_ground()
+	clear_around(open, 7)
+	streamed_ground.extra_visitors = list(open)
+	var/mob/living/human/H = survivor("probelook", open)
+	H.key = player.key
+	sleep(30)
+	H.forceMove(locate(open.x, open.y - 4, open.z))
+	settle()
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = new(open)
+	Z.next_act = world.time + 6000
+	var/mob/living/human/stands = survivor("blows1", locate(open.x - 4, open.y + 2, open.z))
+	stands.forceMove(locate(open.x - 4, open.y + 2, open.z))
+	var/mob/living/human/walks = survivor("blows2", locate(open.x + 3, open.y + 2, open.z))
+	walks.forceMove(locate(open.x + 3, open.y + 2, open.z))
+	var/mob/living/simple_animal/hostile/human/zombie/walker/steps = new(locate(open.x - 4, open.y - 2, open.z))
+	steps.next_act = world.time + 6000
+	for (var/bearing in list(225, 45))
+		H.client.tilt_view(!!bearing)
+		turn_view(H, bearing)
+		sleep(20)
+		picture_meanwhile("film_blows[bearing]")
+		sleep(20)
+		for (var/n in 1 to 6)
+			for (var/mob/living/M in list(Z, steps, stands, walks))
+				M.dir = EAST
+				M.do_attack_animation(get_step(M, EAST))
+			sleep(12)
+			var/turf/was = walks.loc
+			var/way = n % 2 ? WEST : EAST
+			walks.human_tile_walking_step = TRUE
+			walks.Move(get_step(walks, way), way)
+			walks.human_tile_walking_step = FALSE
+			if (walks.loc != was)
+				walks.human_tile_step_slide((walks.x - was.x) * 32, 0, 6)
+			step(steps, way)
+			sleep(2)
+		sleep(30)
+	picture("after_film_blows")
 
 /// For a real client to look at: boxes of earth with crops, and kilns and furnaces cold and lit, turned every way.
 /datum/outbreak_probe/proc/look_kilns()

@@ -779,6 +779,13 @@ python tools/agent-control/autopilot.py --watch --autonomous <root>/earth.json -
   service starts it again when that is three minutes old and the program is gone,
   and restarts it when it has hung for fifteen. This covers a restart of the PC
   and works only for a log folder in a local land's `data/agent-control`.
+- **Scripts lead.** `--lead scripts`, the default with `--autonomous`, leaves what
+  the character does to its own scripts and needs. The model answers people and
+  open game questions, says what to do about a person who attacks, and is asked
+  what to do when the scripts know nothing. What it orders unasked is kept as a
+  wish for such a moment, a review (five times rarer) only lets it speak, and a
+  model that does not answer is left alone for five minutes while the scripts go
+  on. `--lead model` is the older way described under Needs and routines.
 - **Stopping.** Create the pause file: the character stops and stays stopped
   until the file is removed, when the host service starts the watcher again within
   a minute or so. Ctrl+C also stops it for good. Ending the process does not.
@@ -1126,8 +1133,8 @@ drinking), and loose leaves or grass are dropped rather than juggled when a
 hand is needed. `sharpen_stick` only takes a stick, or with
 target 0 the stick in the other hand. After `pick_leaves`, `make_stick` or
 `cut_grass` the autopilot picks up what fell when a hand is free, and a
-`NEEDS` line leads the observation when water or nutrition drops below 250;
-below 200 water the autopilot replaces the plan with drinking at listed water,
+`NEEDS` line leads the observation when water drops below 250 or she is hungry
+(below half by the energy stored in her body); below 200 water the autopilot replaces the plan with drinking at listed water,
 or exploring for it. Body temperature below 290 K or above 316 K is a need too
 and tops the goal ladder; below 270 K the autopilot replaces the plan with
 putting on carried warm clothes, going to or lighting a listed fire, or
@@ -1208,7 +1215,10 @@ illness). `needs.read` turns them into levels from 0 (empty) to 100 (full) for
 safety, health, thirst, hunger, warmth, relief, energy, hygiene and social
 (time since she last talked with someone). Each need's urgency is its weight
 times the square of what is missing, and a need under its critical level always
-wins. Every turn the scheduler first scores routines: cure (chew herbs), treat
+wins. Hunger goes by `calories`, the energy stored in the body (a day's work fits
+into a full store of 15000), since only an empty store harms anyone; an empty
+stomach alone counts as half, and raw meat is eaten only when `calorie_reserve` is
+"starving". Every turn the scheduler first scores routines: cure (chew herbs), treat
 (bandage), drink (or boil water, or explore for it), warm up, eat, cook (fuel,
 cook, light the fire, pick up the roasted food), relieve (the `pee` and `poop`
 emote verbs) and rest (stand still for stamina). Each advertises the share of a
@@ -1254,9 +1264,12 @@ a player; `check_trap` refuses a set trap, because an empty hand on it takes it
 up. Covered pits are never reported. The director orders one with `"routine": {"script":
 "axe"}`; it ends when the product is in hand. With no order she follows the
 early survival ladder by herself (flint, spear, axe, campfire), after any
-blueprint or leather project, and `"routine": "none"` pauses that work until the
-director gives more. Hunger with no food in hand runs the `hunt` script as a
-need routine. Floodwater is reported on her tile and each side (`flood`,
+blueprint or leather project. An order that is done, or for something she has
+already, gives way to that work. So does `"routine": "none"`, which only ends the
+order; when it answers somebody who talks to her, all work waits two minutes. A
+rung that comes to nothing six turns running rests for a minute. Hunger with no
+food in hand runs the `hunt` script as a need routine; raw meat is left where it
+lies, and remembered, until there is a fire to cook it on. Floodwater is reported on her tile and each side (`flood`,
 `flood_band` 1 ankle to 4 over the head); waist-deep or deeper water drops her
 safety and the `leave flood` routine explores toward the open side with the
 shallowest water. Fixed food and water amounts the autopilot uses were written

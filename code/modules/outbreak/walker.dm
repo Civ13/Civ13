@@ -294,7 +294,11 @@
 	if (pose == WALKER_LYING && far < 8)
 		set_pose(WALKER_DOWN, 12)
 	horde_pace = 0
-	next_act = min(next_act, world.time + rand(3, 12))
+	var/turns = world.time + rand(3, 12)
+	// Not in the middle of a step: the next one would begin with the body still far behind, and it would be drawn a tile ahead at once.
+	if (isnum(npc_tile_step_at))
+		turns = max(turns, npc_tile_step_at + npc_tile_step_interval)
+	next_act = min(next_act, turns)
 
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/moan()
 	if (prob(40))
@@ -314,7 +318,7 @@
 			next_act = up_at
 			return
 		set_pose(WALKER_STANDING)
-	if (prey && (QDELETED(prey) || prey.stat == DEAD || prey.z != z))
+	if (prey && (QDELETED(prey) || prey.stat == DEAD || prey.z != z || prey.taken_by_rope()))
 		lose()
 	if (world.time >= next_look)
 		next_look = world.time + (prey || goal_until > world.time ? 8 : 15)

@@ -149,7 +149,8 @@ flint; a spear from a branch; a flint axe from spear, flint and twine; "logs": n
 traps: crafts snares (2 rope) or deadfalls (2 stone), sets them nearby and tends them),
 making what it needs first. {"skill": "<skill>", "times": 1-40, "word": "<a word in the target's name>"} repeats a skill on
 the nearest fitting target (chop trees, mine rock, cut grass); {"do": "build_next"|"leather_next"|"boil_water"|"explore",
-"times": n} repeats that; "none" stops all work until you give more. Without a routine she follows the survival ladder
+"times": n} repeats that; "none" ends it, and when somebody who talks to you asked for that, all work rests for two minutes.
+Without a routine she follows the survival ladder
 (flint, spear, axe, campfire) and any blueprint or leather project by herself, then does what her life lacks most: PROSPERITY
 scores that, names the job, and says what a new era for the whole land waits for (tell people who ask). Leave her to it
 unless something matters more. Give a routine for repetitive work.
@@ -599,6 +600,14 @@ def attackers_of(observation):
     return attackers
 
 
+def bitten_in_water(observation):
+    """Whether piranhas bite her where she stands: they go on, and harder each time, until she is out of the water."""
+    own = str(observation.get("self", {}).get("name") or "").lower()
+    texts = [str(message.get("text", "")).lower() for message in observation.get("messages") or [] if isinstance(message, dict)]
+    return _is_water_name((observation.get("here") or {}).get("turf")) and any(
+        "piranha" in text and '"' not in text and (text.startswith("something nips your ") or own and own in text) for text in texts)
+
+
 def danger(observation, previous=None):
     """A first-line warning when something is attacking the character, or ""."""
     me = observation.get("self", {})
@@ -970,6 +979,8 @@ def reflex(observation, previous=None):
     if isinstance((observation.get("here") or {}).get("swimming"), dict):
         return [{"do": "swim_out"}], "swam for the nearest ground"
     me = observation.get("self", {})
+    if bitten_in_water(observation):
+        return [{"do": "swim_out"}], "got out of the water, where the piranhas bite"
     alarm = danger(observation, previous)
     attacker = alarm.split(" is attacking", 1)[0].removeprefix("DANGER: ") if alarm.startswith("DANGER: ") else ""
     threats = []
@@ -2941,6 +2952,8 @@ def main(argv=None):
     parser.add_argument("--no-voice", dest="voice", action="store_false", help="answer players only on the main loop's turns, not also from the voice thread while a turn is busy")
     parser.add_argument("--stall-limit", type=float, default=STALL_LIMIT, help="seconds one turn may take before the run dumps every stack to stderr and exits; 0 turns this off (default %(default)s)")
     parser.add_argument("--director-every", type=int, default=DIRECTOR_EVERY, help="routine turns in a row before the model reviews them (default %(default)s)")
+    parser.add_argument("--lead", choices=("model", "scripts"), help="who decides what she does: the model, or her scripts, which ask it only to talk, to answer a question and when they "
+                        "have nothing to do, and go on without it when it does not answer (default: scripts with --autonomous, else the model)")
     parser.add_argument("--no-follow", dest="follow", action="store_false", help="stop when the character travels to another region instead of following her there")
     parser.add_argument("--release", action="store_true", help="release (and delete a spawned) character at the end")
     args = parser.parse_args(argv)
@@ -3045,6 +3058,7 @@ def main(argv=None):
 
 CONTRACT_EXIT = 2  # an ambiguous action is held, never automatically restarted
 WATCH_POLL = 10  # seconds between character_list polls in --watch mode
+MODEL_REST = 300  # seconds the scripts go on without a model that did not answer
 MANAGED_WATCH_POLL = 5  # renew before the server's short custody lease expires
 WATCH_STEPS = 1000000  # a watched character plays until it dies or the run is stopped
 LIFE_TIMEOUT = 6  # seconds an --autonomous watcher waits for one land's answer
@@ -3053,7 +3067,7 @@ LIFE_STEADY = 900  # a run that lasted this long starts the count over
 WATCH_RETRY = 300  # seconds after a failed run starts before its character is tried again
 WATCH_ADOPT_IDLE = 120  # seconds a living spawned character may go undriven before the watcher takes it over
 # Flags a watched run passes on to each character's own run.
-WATCH_PASSTHROUGH = ("ollama_url", "model", "player_help_config", "num_ctx", "timeout", "keep_alive", "memory", "catalog", "leather", "steps", "minutes", "interval", "pause_file", "director_every", "autonomous", "home", "log_dir")
+WATCH_PASSTHROUGH = ("ollama_url", "model", "player_help_config", "num_ctx", "timeout", "keep_alive", "memory", "catalog", "leather", "steps", "minutes", "interval", "pause_file", "director_every", "lead", "autonomous", "home", "log_dir")
 
 
 def reap_runs(runs, rows=None):
@@ -3673,7 +3687,8 @@ def _play(client, args, character, token, model_pool, voice=None):
     interrupted_review = None
     # Need-driven routines run most turns; the model directs (goals, priorities, standing orders) and handles the rest.
     scheduler = routines.Routines(enabled=getattr(args, "routines", True), director_every=getattr(args, "director_every", DIRECTOR_EVERY),
-                                  balanced=getattr(args, "balanced_play", False))
+                                  balanced=getattr(args, "balanced_play", False),
+                                  leads=(getattr(args, "lead", None) or ("scripts" if getattr(args, "autonomous", None) else "model")) == "scripts")
     if scheduler.balanced:
         history[0]["content"] += (
             '\nWhen asked to review milestones, reply {"plan":[],"milestone":"<one listed option>"}. '
@@ -3873,7 +3888,7 @@ def _play(client, args, character, token, model_pool, voice=None):
             director_why = scheduler.director_reason(situation, talk, alarm, bool(unanswered))
             choice = None if director_why else scheduler.choose(situation)
         if choice is None and not director_why:
-            director_why = scheduler.problem or "nothing to do by routine"
+            director_why = scheduler.problem or routines.IDLE
         if choice is not None:
             # A routine runs without the model; a threat still comes first, exactly as while the model thinks.
             fresh_reflex, fresh_reason = reflex(observation, previous_self)
@@ -3940,13 +3955,20 @@ def _play(client, args, character, token, model_pool, voice=None):
                 history.pop()  # an interrupted request has no assistant exchange
                 print(f"step {step}: {stop}; returning to scripted play")
                 continue
+            if stop.startswith("model unavailable") and scheduler.leads:
+                decisions.cancel()
+                history.pop()
+                scheduler.silent = time.monotonic() + MODEL_REST
+                print(f"step {step}: {stop}; her scripts go on without it for {MODEL_REST} seconds")
+                previous_self = self_state
+                continue
             if stop:
                 decisions.cancel()
                 print(f"step {step}: {stop}; stopping", file=sys.stderr)
                 return 1 if "model" in stop else 0
             print(f"  {timing_line(stats, time.monotonic() - asked_at)}")
             history.append({"role": "assistant", "content": answer})
-            directed = scheduler.directed(answer, situation) if scheduler.enabled and not scheduler.balanced else ""
+            directed = scheduler.directed(answer, situation, director_why) if scheduler.enabled and not scheduler.balanced else ""
             if scheduler.enabled and not scheduler.balanced and all(item.get("do") in routines.IDLE_DOS for item in parse_plan(answer, refs)):
                 adopted = scheduler.adopt_text_plan(answer, situation)
                 if adopted:
@@ -4014,6 +4036,8 @@ def _play(client, args, character, token, model_pool, voice=None):
         plan = parse_plan(answer, refs)
         if choice is not None and choice.plan[0].get("do") == "work":
             plan = [dict(item) for item in choice.plan]  # exact steps, which no reply of the model may bring
+        if choice is None and scheduler.leads and director_why == "time to review":
+            plan = [item for item in plan if item.get("do") in routines.SPOKEN]  # her scripts have the next step already
         if talk and choice is None:
             plan = own_words(unbidden(plan, observation, speakers), [text for _, text in speech_lines(heard_speech, self_state.get("name"))])
         if choice is None:

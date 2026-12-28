@@ -193,6 +193,7 @@ var/global/list/limb_work_words = null
 		mode = LIMBS_SEAT
 		arms_free()
 	else
+		lowered = world.time + 2
 		rest(2)
 
 /// Works away until something else moves the limbs. Returns the run number.
@@ -228,7 +229,8 @@ var/global/list/limb_work_words = null
 				seen = seen[i]
 				var/list/P = seen[3]
 				if (left_handed)
-					P = limb_pose_other_hand(P)
+					// Side on only the arms change places; from the front the whole body does.
+					P = (R.facing & (EAST | WEST)) ? limb_pose_other_hand(P) : limb_pose_mirrored(P)
 				if (seated)
 					if (!left_handed)
 						P = P.Copy()
