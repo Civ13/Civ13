@@ -174,7 +174,7 @@ other map). It is written down with the person.
   materials of one trade: metal, joinery, pottery, glass or weaving (`workshop_trade()` in `buildings.dm`).
 - `outbreak_work_on()` is the one hook in `resolve_attackby()` for sewing and salvage.
 - **Rules** (`settings.dm`, `settings_presets.dm`). The host sets them under Admin > Outbreak Settings, one by one or from
-  one of six presets. Players read them on the "This world's rules" page of the survivor sheet.
+  one of six presets. Players read them on the "World rules" page of the survivor sheet.
 - **Fights over a safehouse** (`home_wars.dm`) are off unless the host turns them on. The keeper of one safehouse declares
   the fight on the Safehouse display inside the other. After 30 minutes' notice the people of both may hurt each other
   around the place for an hour, and holding it for five minutes ends the claim on it.

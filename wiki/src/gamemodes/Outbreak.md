@@ -6,7 +6,7 @@ Outbreak runs on a server of its own. While it is up, BYOND and the [launcher](.
 
 ## Your survivor
 
-The first time you join, the **Survivor Sheet** asks who you were before. Pick an occupation and traits. Each occupation has skills and a few things of its own, and gives or costs points. Good traits cost points and bad ones give some back.
+The first time you join, the **Survivor Sheet** asks who you were before. Pick an occupation and traits. Each occupation has skills and a few things of its own, and gives or costs points. Good traits cost points and bad ones give some back. All three lists are side by side: click a line to take it or leave it out, and point at it to read what it does. A crossed-out trait clashes with one you have. **Begin** works once you are not short of points.
 
 | If you want to | Try |
 | --- | --- |
@@ -18,7 +18,7 @@ The first time you join, the **Survivor Sheet** asks who you were before. Pick a
 | Fight | **Police officer**, **Soldier on leave** |
 | Live off the land | **Park ranger**, **Farmer**, **Fishing guide** |
 
-You start in a house in one of the towns. Open **IC > Survivor Sheet** at any time to see your skills, your condition and **This world's rules**, which say how the dead behave here and whether survivors can hurt each other.
+You start in a house in one of the towns. Open **IC > Survivor Sheet** at any time to see your skills, your condition and **World rules**, which say how the dead behave here and whether survivors can hurt each other.
 
 When you log out, your character stays for a minute and then leaves the world with everything they carry. Join again and you are back where you left. If your character dies, your next one starts from the sheet again.
 

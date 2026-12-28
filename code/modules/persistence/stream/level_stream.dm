@@ -93,6 +93,19 @@
 /datum/save_stream/level/disk_wait()
 	storage.save_disk_wait()
 
+// Told of each part of a level as it is saved, while a handover's new world follows the save
+// (live_handoff.dm).
+/datum/level_part_sender
+	should_save = FALSE
+
+/datum/level_part_sender/proc/begin(datum/save_stream/stream, generation)
+	return
+
+/datum/level_part_sender/proc/part_finished(datum/save_stream/stream)
+	return
+
+/map_storage/var/tmp/datum/level_part_sender/live_sender
+
 /datum/level_segment_writer/stream
 	var/datum/save_stream/level/stream
 	var/stream_path
@@ -121,6 +134,7 @@
 		stream.native_writes = TRUE
 		storage.saving_native = text2num(stream.id)
 	..()
+	if(storage.live_sender) storage.live_sender.begin(stream, generation_id)
 
 /datum/level_segment_writer/stream/open_next()
 	close_current()
@@ -143,6 +157,7 @@
 	drain(current, owner.saving_stream_native_paths)
 	owner.saving_stream_native_paths = null
 	current = null
+	if(owner.live_sender) owner.live_sender.part_finished(stream)
 
 // What the open segment starts with: a segment only rotates between tiles
 // and roster members, so one far past the budget is a single connected group.
@@ -223,7 +238,9 @@
 
 /datum/level_segment_writer/stream/finish()
 	close_current()
-	if(late_file) drain(late_file, list()) // Late writes rewrite content lists: no text.
+	if(late_file)
+		drain(late_file, list()) // Late writes rewrite content lists: no text.
+		if(owner.live_sender) owner.live_sender.part_finished(stream)
 	late_file = null
 	late_loaded = list()
 	stream.waits = TRUE

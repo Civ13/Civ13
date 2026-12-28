@@ -32,6 +32,7 @@ import { PeopleRemembered } from './PeopleRemembered';
 import { BodyStatus } from './BodyStatus';
 import { WeaponInspect } from './WeaponInspect';
 import { MtgArena } from './MtgArena';
+import { SurvivorChoice, SurvivorSheet } from './Survivor';
 import { DesignPlanner } from './DesignPlanner';
 import { ToolWorkbench } from './ToolWorkbench';
 import { GunsmithBench } from './GunsmithBench';
@@ -74,6 +75,8 @@ export const interfaces: Record<string, ComponentType<ScreenProps>> = {
   'character_setup.tmpl': CharacterSetup,
   'storage_window.tmpl': StorageWindow,
   'spawn_menu.tmpl': SpawnMenu,
+  'survivor_choice.tmpl': SurvivorChoice,
+  'survivor_sheet.tmpl': SurvivorSheet,
   'people_remembered.tmpl': PeopleRemembered,
   'wiremod_circuit.tmpl': WiremodCircuit,
   'haircut.tmpl': Haircut,

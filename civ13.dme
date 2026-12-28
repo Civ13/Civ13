@@ -2552,6 +2552,7 @@
 #include "code\modules\persistence\standby_prepare.dm"
 #include "code\modules\persistence\visited_areas.dm"
 #include "code\modules\persistence\stream\level_stream.dm"
+#include "code\modules\persistence\stream\live_handoff.dm"
 #include "code\modules\persistence\stream\native_fields.dm"
 #include "code\modules\persistence\transfer_bridge.dm"
 #include "code\modules\persistence\transfer_trade_post.dm"

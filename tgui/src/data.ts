@@ -311,3 +311,15 @@ export type GunsmithBenchData = {
   blueprints?: Array<{ ref?: string; name?: string }>;
   bench_items?: Array<{ ref?: string; name?: string }>;
 };
+// Outbreak: choosing a survivor, and that survivor's sheet in play. points below 0 are a cost.
+export type SurvivorWork = { id?: string; name?: string; points?: number; text?: string };
+// fixed comes with the occupation; refused is the reason it cannot be taken now.
+export type SurvivorTrait = SurvivorWork & { taken?: number; fixed?: number; refused?: string };
+export type SurvivorRules = { title?: string; notes?: string[]; rows?: PanelSection['rows'] };
+export type SurvivorChoiceData = { occupation?: string; points?: number; problem?: string | null; works?: SurvivorWork[]; traits?: SurvivorTrait[]; rules?: SurvivorRules };
+export type SurvivorSkill = { name?: string; level?: number; pace?: string };
+export type SurvivorClothes = { part?: string; nails?: number; teeth?: number; holes?: string };
+export type SurvivorSheetData = {
+  occupation?: string; traits?: { name?: string; text?: string }[]; kills?: number; days?: number; load?: number;
+  conditions?: { text?: string; bad?: number }[]; clothes?: SurvivorClothes[]; skills?: { name?: string; skills?: SurvivorSkill[] }[]; rules?: SurvivorRules;
+};
