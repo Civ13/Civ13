@@ -17,6 +17,22 @@
 /atom/proc/view_overhead()
 	return FALSE
 
+/// Returns the colour of the light on A, which is over turf at: what flies over a roof is in the daylight up there, not in the light of the room below.
+/datum/free_view/proc/light_over(atom/A, turf/at)
+	if (!at || !A.view_overhead() || at.get_window_coeff() >= 1)
+		return tile_light(at)
+	var/day = daylight_lum()
+	var/list/sun = sun_daylight_tint()
+	return rgb(round(clamp(sun ? day * sun[1] : day, 0, 1) * 255, 5), round(clamp(sun ? day * sun[2] : day, 0, 1) * 255, 5), round(clamp(sun ? day * sun[3] : day, 0, 1) * 255, 5))
+
+/datum/free_view/civ13/relight(atom/A, list/pic, turf/at)
+	if (!A.view_overhead())
+		return ..()
+	var/image/I = pic[FREE_PIC_IMAGE]
+	var/lit = tilt_lit(tilt_colour(A), light_over(A, at))
+	if (I.color != lit)
+		I.color = lit
+
 /obj/item/projectile/view_flies()
 	return PASS_HEIGHT
 
