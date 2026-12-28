@@ -40,7 +40,7 @@ cancellation and operator pause.
   | `moderation` | `kick` |
   | `server` | `start_round`, `restart` |
   | `spawn` | `spawn_atom`, `delete_atom` |
-  | `characters` | `character_spawn`, `character_list`, `character_observe`, `character_act`, `character_queue`, `character_release` |
+  | `characters` | `character_spawn`, `character_list`, `character_observe`, `character_act`, `character_queue`, `character_route`, `gear_sheet`, `character_release` |
   | `visits` | `visit_status`, `visit_order`, `visit_start` |
   | `ooc` | the `ooc` character action (with `characters`) |
   | `bug_report` | the `bug_report` character action (with `characters`) |
@@ -424,8 +424,8 @@ heard (after normal language scrambling) since the `since` id.
 its state; it wakes after 30 seconds), `click` (`target` ref the character can see, optional `modifier`),
 `use` (the held item), `craft` (`recipe` from the held stack, optional
 `amount`), `equip` (the held item, as the quick-equip key does; `no_slot`
-when nothing can take it), `take` (`item`: a stowed item's name, into the
-empty active hand), `examine`
+when nothing can take it), `take` (`item`: the name or type path of a stowed or
+worn item, or the `ref` of a worn one, into the empty active hand), `examine`
 (`target`), `drop`, `swap_hand`, `intent` (`help`, `disarm`, `grab`, `harm`)
 and `resist`. Crafting goes through the stack's own recipe handler, so costs,
 tools and research gates apply. Click, use and craft can start timed work; a
@@ -612,6 +612,44 @@ blanks), or blanked for their client (an override image with `mouse_opacity`
 0). It works for players, ghosts and agent characters, so a headless world can
 be checked. It models the game's rules, not the Dream Seeker menu itself.
 
+### Clothes, armor and bags
+
+What a character wears, and what a kind of garment does
+(`code/modules/agent_control/agent_gear.dm`):
+
+- `self.worn_slots` lists each worn thing by slot: `ref`, `type`, `name`,
+  `condition`, what a look at it tells (`dirt` 0-100, `fleas`) and `accessories`,
+  the things that hang from it. Each of those has its `ref`, the accessory `slot`
+  it takes, and for a pouch, sheath, loop or harness its `contents` and how much
+  still goes in (`room`, `places`).
+- `self.dress` tells how the weather feels: `feel` is the word a player reads
+  (bitter, freezing, cold, cool, mild, warm, hot), `degrees` is there only while a
+  thermometer is carried. `skin` says how wet the character is, `suits` whether the
+  clothes suit the weather, as the mood judges it, and `fleas` that it has them.
+- An `items` row names in `in` the bag, pouch or harness the thing is in; one
+  without `in` is in a hand or a pocket.
+- `gear_sheet` (`types`: 1 to 64 type paths) tells what each kind does when worn:
+  the `slots` it fits, by the names `equip` takes, its `size`, how much it slows
+  (`slow`), what it holds (`holds`: `places`, `size`, `space`, `only`), the body
+  parts it `covers` and `warms`, the coldest air in degrees C it still warms in
+  (`warm_to`), `armor` (`melee`, `arrow`, `gun`), the percent of `wind`, `sun` and
+  `rain` it keeps off, its `health`, whether rags and cloth mend it (`patched`),
+  which accessories it `takes` (`takes_one`: only one of that slot), and the slot it
+  hangs in itself (`hangs`). Kinds that cannot be worn are left out. It is the same
+  for every garment of a kind, so ask once.
+
+They are changed with a player's own actions:
+
+- `equip` puts the held thing on, `take` takes a worn one off into the empty hand.
+  What is in the pockets falls to the ground with the uniform.
+- `click` a garment with an accessory in the hand to hang it on. The verb "Remove
+  Accessory" on the garment takes it off, with its contents still in it; when
+  several hang there, `choose` names the one.
+- A held thing goes into a pouch, loop, sheath or harness that takes it before it
+  goes into the bag.
+- `use` with `alternate` tears a garment in the hand into rags. A click on a worn
+  garment with rags or cloth in the hand patches it.
+
 ### Boats
 
 Characters use the same boats players do (`code/modules/agent_control/agent_boats.dm`):
@@ -643,8 +681,9 @@ which is `blocked` for a walker without a lifejacket and open for a driver.
 water: the four sides in `surroundings` do not show the corners, and a corner
 step past a shoreline ends in the lake. While the character swims,
 `here.swimming` gives the way to the nearest ground (`dx`, `dy`). `here.forage`
-is set where a ground search can find food now, and a wild food plant shows
-`ripe` when it is in season and not picked bare. The autopilot swims out before
+is set where a ground search can find food now, `here.seeds` names the seeds it
+can find there, as the foraging panel lists them, and a wild food plant shows
+`ripe` when it is in season and not picked bare. `here.season` is the season. The autopilot swims out before
 any other need, gathers wild food before it hunts, attacks only living things
 and lets an animal go when a fight costs it 40 health.
 

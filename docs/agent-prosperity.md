@@ -16,7 +16,11 @@ actions and under a player's rules.
 | `prosperity.py` | the score, the list of jobs, and whether a new era may begin |
 | `progress.py` | the job in hand, a step each turn: house, furniture, food, practice |
 | `goods.py` | what to make, and how one person gathers for it |
-| `study.py` | chapters at the research bench |
+| `ways.py`, `lands.py` | every way to come by a thing, with its cost in logs, and where a land has rock and springs |
+| `maker.py`, `workshop.py` | makes anything `ways.py` knows a way to: tools and stations first, then the parts; the jobs at the rock, the fire, the anvil and the field |
+| `gear.py` | clothes, armor, bags, belts and harnesses: what to wear, make, mend and wash |
+| `homestead.py` | a shut, barred and locked door, a chest, a well, repairs |
+| `study.py`, `engines.py` | chapters at the research bench, and the machines some of them have to be shown with |
 
 ## The score
 
@@ -26,10 +30,10 @@ what it counts.
 
 | Side | What it counts |
 | --- | --- |
-| Living | food, varied diet, stored food, drink, clean water, health, mood; averaged over the last 90 minutes of play, one season |
-| Home | how much of the best building Ada could have stands, its comforts, a fire |
+| Living | food, varied diet, stored food, drink, clean water, health, cleanliness, clothes that suit the weather, mood; averaged over the last 90 minutes of play, one season |
+| Home | how much of the best building Ada could have stands, its comforts, a door that keeps people out, walls without gaps, a fire |
 | Craft | a research bench near home, cooking, each kind of work done once (joinery, weaving, clay), Crafting skill up to the 110 a log wall takes |
-| Equipment | one good thing for each use: cut, dig, carry, haul, hold water, hunt, wear, travel |
+| Equipment | one good thing for each use: cut, dig, haul, hold water, hunt, travel; and clothes (which count double), armor and room to carry, each against the best to be had here |
 | Achievements | chapters learned out of those that can be learned here, a home, and up to four seasons lived |
 
 - Each kind of thing counts once, so making more of one adds nothing.
@@ -52,6 +56,32 @@ near home: most rivers and pools carry cholera, and a mug is what water is boile
 Things that stand in the yard are made within 12 tiles of home, and never against
 a door. Upkeep (food, the bench, a look at the house, putting the book back and
 opening it) comes back after half an hour when it fails.
+
+## Clothes, armor and bags
+
+`gear.py` weighs whole outfits, not single things, with what the game tells about
+each kind of garment, armor, bag and holder ([`gear_sheet`](agent-control.md#clothes-armor-and-bags)):
+
+- **Clothes** count for how well they dress her (a loincloth hardly does), sound
+  shoes, warmth in the coldest air of the last game day and never less than frost,
+  and the rain, wind and sun they keep off. Warmth goes by the game's own rule: each
+  part of the body has its share, and a second layer on the same part adds little.
+- **Armor** counts for the blows, arrows and shots it holds off, part by part. From
+  the Imperial Age on, shots count for more. What slows her counts against it.
+- **Carrying** counts for the room on her back, tools hung at hand in a harness, a
+  sheath or a loop, small things in pouches, and places left to hang more.
+
+From this come four jobs. `dress` puts on the best of what she has, one piece at a
+time: a suit comes off before the uniform under it, and what hung from the old
+garment or lay in the old bag goes over to the new one. `wear:<kind>` makes the
+piece that helps most for its cost, first of all a bag. `mend` patches what is torn
+with rags or cloth, and tears an old garment into rags when there is neither.
+Washing is a need, not a job: beside fresh water she undresses, washes each garment
+and herself, and dresses again.
+
+A chapter that teaches better gear counts as opening something for Equipment. Cloth
+comes from cotton she sows, which grows only in spring and summer in most lands, so
+a life that starts in autumn waits for it while other work goes on.
 
 ## A new era
 

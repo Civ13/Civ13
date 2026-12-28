@@ -1061,7 +1061,7 @@
 		if (HA && HA.location == AREA_INSIDE)
 			here_row["cave_supported"] = U.mine_supported() ? TRUE : FALSE
 	if (here_row)
-		here_row["season"] = season // as in the status panel
+		here_row["season"] = season // as in the Context Display
 		// What the foraging panel tells a player: whether food can be found in this ground now, and which seeds.
 		if (map?.foraging_active() && foraging_site(here) && foraging_available(here))
 			if (foraging_offers(here, FORAGE_FOOD))
