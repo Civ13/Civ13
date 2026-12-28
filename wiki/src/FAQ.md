@@ -40,6 +40,14 @@ Open **Settings > Controls and HUD** and choose the key bindings. The default ke
 
 Press **Esc** and choose **Leave practice room**, or use **Leave Practice Room** in the Practice group at the top of the IC tab. See [How to Play](New_Player_Guide.md).
 
+### Can I still play when BYOND's login is down?
+
+Yes, on a computer you had remembered beforehand. While you are signed in to BYOND, use **Remembered Computers** in the OOC tab and choose **Remember this computer**.
+
+If BYOND later fails to sign you in and you join as a guest, a window offers **Continue as** with your key, and you get your own character back. It works for 30 days after your last BYOND sign-in on that computer.
+
+Anyone who uses a remembered computer could play as you, so leave a shared one out. **Forget this computer** and **Forget every computer** are in the same window. Staff accounts always need BYOND's own login.
+
 ## Help and bug reports
 
 ### Where do I see the answers from Ask for help?

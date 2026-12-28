@@ -180,7 +180,7 @@ class CartographersRoom(unittest.TestCase):
         go = proc(GATE, "/proc/region_gateway_lobby_return(")
         for guard in ("usr != lobby", "C.mob != lobby", "lobby.spawning",
                       "lobby.lobby_join_active", "lobby.region_home_checking", "C.next_region_go > world.time"):
-            self.assertLess(go.index(guard), go.index("C << link(civ13_voice_link(C, launcher_presence_link(C, url, shard_group.gate)))"))
+            self.assertLess(go.index(guard), go.index("C << link(device_login_link(C, civ13_voice_link(C, launcher_presence_link(C, url, shard_group.gate))))"))
         for unwanted in ("send_player(", "region_home_admit(", "region_home_ask(", "region_gateway_choose_character("):
             self.assertNotIn(unwanted, go)
         url = proc(GATE, "/proc/region_gateway_lobby_room_url()")
