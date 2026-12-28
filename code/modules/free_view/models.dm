@@ -59,6 +59,7 @@
 		/obj/structure/oven/stove = list("=", null, 'icons/effects/tilt_town.dmi'),
 		/obj/structure/props/stove = list("=", null, 'icons/effects/tilt_town.dmi'),
 		/obj/structure/props/barrel = list("=", null, 'icons/effects/tilt_town.dmi'),
+		/obj/structure/props/junk = list("*", null, 'icons/effects/tilt_junk.dmi'),
 		/obj/structure/telecom/tv = list("=", null, 'icons/effects/tilt_town.dmi'),
 		/obj/structure/TV = list("=", null, 'icons/effects/tilt_town.dmi'),
 		/obj/machinery/washing_machine = list("=", null, 'icons/effects/tilt_town.dmi'),
@@ -212,6 +213,17 @@ var/global/list/tilt_names_round = null // lazy: icon = list(name = TRUE) for th
 
 /obj/structure/TV
 	tilt_one_sided = TRUE
+
+// Some of the 14 pictures of junk are the same, and those share a heap.
+/obj/structure/props/junk/tilt_look()
+	switch (icon_state)
+		if ("Junk_6", "Junk_13")
+			return "Junk_2"
+		if ("Junk_12")
+			return "Junk_4"
+		if ("Junk_14")
+			return "Junk_1"
+	return tilt_drawn_round('icons/effects/tilt_junk.dmi', icon_state) ? icon_state : null
 
 // A car's seats stand up with the car (vehicles_raised.dm). Under any other roof, and out in the open, their flat pictures do.
 /obj/structure/bed/chair/carseat/tilt_look()
