@@ -440,6 +440,9 @@ var/global/list/agent_characters = list()
 		"logs" = list("scope" = "observe"),
 		"job" = list("scope" = "observe"),
 		"get_vars" = list("scope" = "vars_read"),
+		"extract" = list("scope" = "vars_read"),
+		"extract_read" = list("scope" = "vars_read"),
+		"save_record" = list("scope" = "observe"),
 		"set_var" = list("scope" = "vars_write"),
 		"call_proc" = list("scope" = "call_proc"),
 		"list_verbs" = list("scope" = "admin_verbs"),
@@ -501,6 +504,9 @@ var/global/list/agent_characters = list()
 		if ("logs") return act_logs(A, req)
 		if ("job") return act_job(A, req)
 		if ("get_vars") return act_get_vars(A, req)
+		if ("extract") return act_extract(A, req)
+		if ("extract_read") return act_extract_read(A, req)
+		if ("save_record") return act_save_record(A, req)
 		if ("set_var") return act_set_var(A, req)
 		if ("call_proc") return act_call_proc(A, req)
 		if ("list_verbs") return act_list_verbs(A, req)

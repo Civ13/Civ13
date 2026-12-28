@@ -15,6 +15,7 @@ serverdata.txt
 
 .DS_Store
 config/host.txt
+config/snapshot-custody.txt
 config/lifecycle-token.txt
 config/lifecycle-revision.txt
 config/server-build.json

@@ -937,13 +937,17 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 /map_storage/proc/current_build_identity()
 	return save_build_identity ? save_build_identity : persistence_boot_build_identity
 
-/map_storage/proc/validation_record_checksums(maxz)
+// The names of every file of the generation in directory that a load reads.
+/map_storage/proc/saved_generation_files(directory, maxz)
 	var/list/names = list("map.txt", "round.json")
 	for(var/z = 1, z <= maxz, z++)
 		names += "[z].sav"
-		names += level_segment_files("map_saves/", z)
+		names += level_segment_files(directory, z)
+	return names
+
+/map_storage/proc/validation_record_checksums(maxz)
 	var/list/sums = list()
-	for(var/name in names)
+	for(var/name in saved_generation_files("map_saves/", maxz))
 		if(!fexists("map_saves/[name]")) return null
 		var/digest = md5(file("map_saves/[name]"))
 		if(!digest) return null

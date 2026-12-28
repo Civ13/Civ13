@@ -1626,6 +1626,11 @@ var/global/world_save_notice_started = null
 	var/ready_round
 	var/ready_generation
 	operation.restart_transaction = transaction
+	// Checks the save's files against their record and prepares this restore's own
+	// (snapshot_custody.dm; fixtures omit it).
+	var/custody_hook = text2path("/proc/snapshot_custody_restore_starting")
+	var/custody_refusal = custody_hook ? call(custody_hook)(storage) : null
+	var/custody_end_hook = text2path("/proc/snapshot_custody_restore_ended")
 	var/datum/persistence_restore_policy/policy = storage.restore_policy
 	operation.restore_policy = policy
 	var/datum/persistence_restore_attempt/attempt
@@ -1636,6 +1641,7 @@ var/global/world_save_notice_started = null
 	storage.restore_cleanup_error = null
 	var/load_phase_started = world.timeofday
 	try
+		if(custody_refusal) throw EXCEPTION(custody_refusal)
 		if(policy)
 			attempt = policy.begin_attempt(storage)
 			if(!istype(attempt) || attempt.storage != storage || attempt.policy != policy)
@@ -1728,14 +1734,17 @@ var/global/world_save_notice_started = null
 		storage.last_error = primary_failure
 		if(game_ready_hook && ready_ticket) call(game_ready_hook)("load_failed", ready_ticket, operation)
 		operation.finish(FALSE)
+		if(custody_end_hook) call(custody_end_hook)(storage, attempt, FALSE)
 		world.log << "World-save import failed: [storage.last_error]"
 		message_admins("Import failed during restoration; restart from the original map before retrying: [e]")
 		return FALSE
 	if(operation.finish(TRUE) != TRUE)
+		if(custody_end_hook) call(custody_end_hook)(storage, attempt, FALSE)
 		if(game_ready_hook && ready_ticket) call(game_ready_hook)("load_failed", ready_ticket, operation)
 		storage.last_error = "World-save operation release was not confirmed."
 		persistence_startup_recovery_status = "unresolved"
 		return FALSE
+	if(custody_end_hook) call(custody_end_hook)(storage, attempt, TRUE)
 	persistence_startup_recovery_status = null
 	if(game_ready_hook && ready_ticket) call(game_ready_hook)("loaded", ready_ticket, operation, storage, transaction, ready_round, ready_generation)
 	// Restart recovery reclaims waiting clients after consuming its intent.

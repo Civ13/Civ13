@@ -21,7 +21,7 @@ def project(tail, observer=None):
     # Map this one global observation field to an injected state object.
     mapped = tail.replace('persistence_startup_recovery_status', 'state.startup_status')
     return A.project('/proc/complete_load()\n'+mapped+'\n', '/proc/complete_load',
-                     'operation,storage,state,game_ready_hook=None,ready_ticket=None,transaction=None,ready_round=None,ready_generation=None', {'call':lambda path:observer})
+                     'operation,storage,state,game_ready_hook=None,ready_ticket=None,transaction=None,ready_round=None,ready_generation=None,custody_end_hook=None', {'call':lambda path:observer})
 
 
 class Release:
