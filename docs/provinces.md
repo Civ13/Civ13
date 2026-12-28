@@ -349,7 +349,7 @@ Code: `code/modules/provinces/province_rich.dm`.
 | --- | --- |
 | nomads_gaia | West Riverlands (copper); North Coast (copper) |
 | nomads_jungle | North Jungle (tin); North-east Jungle (tin) |
-| nomads_americas_north | Central Riverlands (iron); Central Sands (lead); South Jungle (iron) |
+| nomads_americas_north | East Riverlands (iron); East Lowlands (lead); South-east Jungle (iron) |
 | nomads_europe | North-west Hills (coal); North-east Hills (zinc); East Hills (coal) |
 | nomads_asia | North-west Jungle (saltpeter); Central Sands (silver) |
 | nomads_desert | North-east Sands (sulphur); South-west Sands (sulphur) |
@@ -357,8 +357,8 @@ Code: `code/modules/provinces/province_rich.dm`.
 | nomads_earth_europe | North Lowlands (coal); East Riverlands (zinc); South-east Plains (coal) |
 | nomads_earth_mediterranean | East Riverlands (copper); North-west Riverlands (silver); South-west Sands (lead) |
 | nomads_earth_africa | North-east Sands (sulphur); East Jungle (tin); Central Jungle (sulphur) |
-| nomads_earth_asia | Central Riverlands (saltpeter); North-west Lowlands (silver); South Riverlands (gems) |
-| nomads_earth_oceania | Central Plains (bauxite); Central Lowlands (uranium); North-west Jungle (gems) |
+| nomads_earth_asia | West Sands (saltpeter); North-west Lowlands (silver); South-west Riverlands (gems) |
+| nomads_earth_oceania | Central Plains (bauxite); Central Sands (uranium); North-west Jungle (gems) |
 | nomads_earth_greenland | South-west Lowlands (zinc); North-east Coast (lead); North-west Coast (gold) |
 | nomads_earth_antarctica | East Coast (coal); South-east Lowlands (coal); North Lowlands (coal) |
 

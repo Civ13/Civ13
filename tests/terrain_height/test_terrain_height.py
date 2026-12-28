@@ -231,7 +231,7 @@ class Shading(unittest.TestCase):
 
     def test_every_height_file_matches_its_map(self):
         """Each map metadata naming a height file has that file and the sizes match; designed maps keep
-        their design spec (generated lands, docs/americas-regions.md, get heights from their generator)."""
+        their design spec (generated lands, docs/americas-regions.md and docs/earth-continents.md, get heights from their generator)."""
         generated = {'nomads_americas_north', 'nomads_americas_south'}
         named = {}
         for path in (ROOT / 'code/game/objects/map_metadata').rglob('*.dm'):
@@ -240,7 +240,7 @@ class Shading(unittest.TestCase):
         self.assertGreaterEqual(len(named), 5)
         for name, heights in named.items():
             with self.subTest(map=name):
-                if name not in generated:
+                if name not in generated and not name.startswith('nomads_earth_'):
                     self.assertTrue((ROOT / f'maps/heights/{name}.design.json').exists(), f'{name} needs a design spec')
                 tool.main(['check', '--heights', str(ROOT / heights), '--map', str(ROOT / f'maps/nomads/{name}.dmm')])
                 maxx, maxy, levels = tool.read_heights(ROOT / heights)

@@ -30,6 +30,7 @@ Europe is a land of the persistent worlds drawn after the real continent, from t
 - **The middle** is temperate forest and open ground, crossed by long rivers. It has the mildest weather and the best soil.
 - **The south-east** turns to dry steppe and a little desert towards the Caspian.
 - **Bogs and marshes** lie along the rivers and the low coasts.
+- **Fjords** cut into the north-west coast. They are wide enough for small ships and lie between steep slopes.
 - **Mountains** stand in the south and along the northern peninsula. Mined-out mountain floor keeps giving stone and regrowing ore seams (see [Old mountain floor and ore seams](../guides/Guide_to_Resource_Extraction.md#old-mountain-floor-and-ore-seams)).
 - **Diving.** The sea goes down storey by storey to its bottom, and divers and submarines go down through the water itself (see [Diving down through the sea](../guides/Guide_to_Boats.md#diving-down-through-the-sea)).
 

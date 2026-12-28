@@ -13,6 +13,12 @@ OCEANIA = {
     'lon': (94.0, 180.0),
     'lat': (0.0, -48.0),
     'ice': (90.0, -90.0),
+    'coast_detail': 0.32,   # coves and points along the drawn shore
+    # Arms of the sea, mouth first: (points, width at the mouth, at the head).
+    'fjords': [
+        # The south-west of the southern island.
+        ([(166.4, -45.9), (167.4, -45.5)], 4, 2.5), ([(167, -44.9), (168, -44.7)], 4, 2.5),
+    ],
     'dry_biomes': ('desert',),
     'pond_depth': 36.0,
     'land': [
