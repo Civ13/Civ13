@@ -22,6 +22,7 @@ EXPECTED = {
     'skill_gate/exercise': (20, True, True),
     'skill_gate/cast_steel_anvil': (35, True, True),
     'skill_gate/civ_telecom': (30, True, True),
+    'must_be_cast': (30, False, True),
     'car_workshop': (50, True, False),
     'waterwheel': (60, True, False),
     'offshore_rig': (70, True, False),

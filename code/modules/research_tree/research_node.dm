@@ -1476,6 +1476,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/melee/classic_baton/whip" = "bronze_weapons",
 		// --- bronze_working (8) ---
 		"/obj/structure/bell" = "bronze_working",
+		"/obj/structure/molding_box" = "bronze_working",
+		"/obj/item/weapon/casting_pattern/bell" = "bronze_working",
 		"/obj/item/weapon/clay/mold" = "bronze_working",
 		"/obj/item/weapon/storage/ore_collector" = "bronze_working",
 		"/obj/structure/furnace/kiln" = "bronze_working",
@@ -1486,6 +1488,7 @@ var/global/list/node_grid_col_cache = null
 		// --- cannon (2) ---
 		"/obj/item/cannon_ball" = "cannon",
 		"/obj/structure/cannon" = "cannon",
+		"/obj/item/weapon/casting_pattern/cannon" = "cannon",
 		"/obj/structure/cannon/hooped" = "cannon",
 		"/obj/structure/cannon/rocket/war_frame" = "cannon",
 		"/obj/item/cannon_ball/rocket/war" = "cannon",
