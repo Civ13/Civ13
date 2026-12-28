@@ -401,6 +401,8 @@ listing was retained. These limits are not waived by a green workflow.
 
 `create_glowsticks_held.py` owns `icons/mob/items/lefthand_glowstick.dmi` and `righthand_glowstick.dmi`: the glowsticks of `cmss13_gear.dm` in the hand, dark and lit, in four colours, named as their inventory pictures are. It draws by the rules of `create_chemistry_held.py`. `--check` runs in `tests/rave_venue/test_rave_venue.py`; `--preview <png>` shows them on a body.
 
+`create_map_held.py` redraws the held "map" state (folding, sketched and treasure maps) in `lefthand_weapons.dmi` and `righthand_weapons.dmi`: an opened sheet with a wood, a river and a red mark, by the rules of `create_chemistry_held.py`. `--check` compares the committed sheets; `--preview <png>` shows it on a body.
+
 `fix_held_grenade_side.py` rebuilds the west view of the held "grenade" state in `lefthand_weapons.dmi` and `righthand_weapons.dmi` from its east view, mirrored about the body. The old west frames were two-pixel slivers off the front and back of the figure. `--check` compares the committed sheets.
 
 `create_fire_haze.py` owns `icons/effects/fire_haze.dmi` ("haze", 64x64, four frames): the round feathered wisp fire smoke uses under the open sky, where the square indoor smoke state showed its edges. `--check` compares the committed sheet; `--preview` shows a lone wisp and a row of three.
