@@ -229,14 +229,14 @@ class GoodsTests(unittest.TestCase):
         self.assertEqual(progress.building(situation(look(me(known=known)), box)), [{"do": "blueprint", "name": "hut"}])
 
     def test_a_building_goes_on_dry_ground_and_its_roof_is_laid_from_beside_the_support(self):
-        water = {"ref": "turf:12,10,1", "name": "shallow water", "type": "/turf/floor/beach/water", "dx": 2, "dy": 0}
         near = look(me(), [])
-        near["terrain"] = [water]
-        self.assertIsNone(blueprints.choose_site("hut", near))
-        near["terrain"] = [dict(water, dx=5)]
-        near["here"] = {"level": 1}  # a hillside: whoever comes from above would walk onto the roof
-        self.assertIsNone(blueprints.choose_site("hut", near))
-        near["here"] = {"level": 4}
+        ground = lambda level: {"ground": [[level(dx, dy) for dx in range(-4, 5)] for dy in range(-4, 5)]}  # noqa: E731
+        near["here"] = ground(lambda dx, dy: None if dx < 2 else 0)
+        self.assertIsNone(blueprints.choose_site("hut", near))  # three dry columns are too narrow
+        near["here"] = ground(lambda dx, dy: 3 * dx)
+        self.assertIsNone(blueprints.choose_site("hut", near))  # whoever comes from above would walk onto the roof
+        near["here"] = ground(lambda dx, dy: None if dx < 1 else 5)
+        self.assertEqual(blueprints.choose_site("hut", near)[0], 51)
         project = blueprints.start("hut", near)
         self.assertIsNotNone(project)
         pieces = blueprints.pieces(project)

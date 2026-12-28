@@ -724,15 +724,16 @@
 		wounds += list(row)
 	return wounds
 
-/// Returns how many tiles around here, up to 4, the ground stays within one unit of its height: room for a building.
-/proc/agent_level_ground(turf/here)
-	. = 0
-	var/height = terrain_height_at(here)
-	for (var/reach in 1 to 4)
-		for (var/turf/T in range(reach, here))
-			if (get_dist(here, T) == reach && abs(terrain_height_at(T) - height) > 1)
-				return
-		. = reach
+/// Returns the terrain height of the ground within 4 tiles of here, a list per row from south to north, west to east. Null: water, rock or no land.
+/proc/agent_ground_heights(turf/here)
+	. = list()
+	for (var/dy in -4 to 4)
+		var/list/row = list()
+		for (var/dx in -4 to 4)
+			var/turf/T = locate(here.x + dx, here.y + dy, here.z)
+			var/unfit = !T || T.density || istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/dirt/underground)
+			row += list(unfit ? null : terrain_height_at(T))
+		. += list(row)
 
 /// Agent action that reports what a character sees nearby, within a radius, plus new messages and sounds.
 /datum/agent_control/proc/act_character_observe(datum/agent_identity/A, list/req)
@@ -944,8 +945,8 @@
 			here_row["forage"] = TRUE
 		if (deep_sides.len)
 			here_row["deep_sides"] = deep_sides
-		if (radius >= 4)
-			here_row["level"] = agent_level_ground(here)
+		if (radius >= 4 && C.lasting())
+			here_row["ground"] = agent_ground_heights(here) // for choosing where to build
 		if (ishuman(M))
 			var/mob/living/human/HM = M
 			if (istype(HM.loft_floor, /obj/structure/loft/built/roof_top))

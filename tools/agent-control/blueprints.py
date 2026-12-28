@@ -65,6 +65,7 @@ COST = {"stone wall": 8, "log wall": 6, "straw wall": 4, "rustic door": 4, "prim
         "roman door": 5, "roof support": 2, "bed": 4, "table": 4, "thatch roofing": 2}
 MAX_TRIES = 3
 DIRS = {"north": (0, 1), "south": (0, -1), "east": (1, 0), "west": (-1, 0)}
+STEEP = 2.5  # a storey stands three units high (STOREY_HEIGHT_LEVELS), less half a unit's slack
 BLOCKING_TERRAIN = ("water", "river", "lake", "sea", "ocean", "rock", "mountain", "wall", "cliff", "lava")
 
 
@@ -154,6 +155,27 @@ def progress(project, observation, ledger=()):
     return done, remaining
 
 
+def ground_heights(observation, here):
+    """(x, y) -> height of the ground around one who lives in the world, None for water and rock ({} when the game sends none).
+
+    The terrain rows name only the nearest tile of each kind, which is too little to build by."""
+    rows = (observation.get("here") or {}).get("ground")
+    if not isinstance(rows, list):
+        return {}
+    middle = len(rows) // 2
+    return {(here[0] + column - middle, here[1] + row - middle): level for row, levels in enumerate(rows) for column, level in enumerate(levels)}
+
+
+def steep(tiles, ground):
+    """True when ground beside one of these tiles is so much higher that whoever comes from there walks onto the roof."""
+    for x, y in tiles:
+        level = ground.get((x, y))
+        beside = [ground.get((x + dx, y + dy)) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+        if level is not None and any(other is not None and other - level >= STEEP for other in beside):
+            return True
+    return False
+
+
 def choose_site(name, observation, radius=4):
     """The north-west corner of a clear spot for the blueprint near the character, or None.
 
@@ -166,22 +188,18 @@ def choose_site(name, observation, radius=4):
     grid = BLUEPRINTS[name]["grid"]
     height, width = len(grid), len(grid[0])
     at = _rows_at(observation, here)
-    taken, buildings, blocked_from = set(), set(), None
+    ground = ground_heights(observation, here)
+    taken, buildings = {tile for tile, level in ground.items() if level is None}, set()
     for tile, rows in at.items():
         for row in rows:
             text = (str(row.get("name", "")) + " " + str(row.get("type", ""))).lower()
             if row.get("ref", "").startswith("turf:"):
                 if any(word in text for word in BLOCKING_TERRAIN):
-                    # Only the nearest tile of each kind of ground is listed, so from this distance on there may be more of it.
-                    away = max(abs(tile[0] - here[0]), abs(tile[1] - here[1]))
-                    blocked_from = away if blocked_from is None else min(blocked_from, away)
+                    taken.add(tile)
             elif not row.get("item") and not row.get("mob"):
                 taken.add(tile)
                 if any(word in text for word in ("wall", "door", "fence", "palisade")):
                     buildings.add(tile)
-    level = (observation.get("here") or {}).get("level")
-    if isinstance(level, int):
-        radius = min(radius, level)  # on a hillside the uphill neighbour walks straight onto the roof
     best = None
     for dx in range(-radius, radius + 1):
         for dy in range(-radius, radius + 1):
@@ -189,9 +207,7 @@ def choose_site(name, observation, radius=4):
             tiles = {(corner[0] + col, corner[1] - row) for row in range(height) for col in range(width)}
             if any(max(abs(t[0] - here[0]), abs(t[1] - here[1])) > radius for t in tiles):
                 continue  # keep the whole site in view
-            if blocked_from is not None and any(max(abs(t[0] - here[0]), abs(t[1] - here[1])) >= blocked_from for t in tiles):
-                continue
-            if tiles & taken:
+            if tiles & taken or steep(tiles, ground):
                 continue
             if any(abs(t[0] - b[0]) <= 1 and abs(t[1] - b[1]) <= 1 for t in tiles for b in buildings):
                 continue

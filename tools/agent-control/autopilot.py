@@ -1432,6 +1432,8 @@ def parse_decision(text, refs):
         material = str(data.get("material", "")).strip()
         if material:
             args["material"] = material[:64]
+    elif action == "drop" and str(data.get("material", "")).strip():
+        args["material"] = str(data["material"]).strip()[:64]  # that thing, whichever hand holds it
     elif action == "equip" and str(data.get("slot", "")).strip().lower() in EQUIP_SLOTS:
         args["slot"] = str(data["slot"]).strip().lower()
     elif action == "intent":
