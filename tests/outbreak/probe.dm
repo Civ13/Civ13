@@ -2422,6 +2422,11 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	while (!fexists("got_[name]") && REALTIMEOFDAY < until)
 		sleep(2)
 
+/// Asks for a picture or film while the caller goes on.
+/datum/outbreak_probe/proc/picture_meanwhile(name)
+	set waitfor = FALSE
+	picture(name)
+
 /// Waits for a client, for the parts that need one. Returns it, or null.
 /datum/outbreak_probe/proc/viewer()
 	text2file("ready", "ready.txt")
@@ -4987,6 +4992,36 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	for (var/bearing in list(0, 45))
 		turn_view(H, bearing)
 		picture("roads[bearing]")
+
+/// For a real client to look at: one of the dead going zigzag in the turned view, which slides without a jump at its diagonals, and one going straight.
+/datum/outbreak_probe/proc/look_zigzag()
+	var/client/player = viewer()
+	if (!player)
+		return
+	season = SEASON_SUMMER
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	clear_around(open, 9)
+	var/mob/living/human/H = survivor("probelook", locate(open.x, open.y - 5, 1))
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	sleep(50)
+	H.client.tilt_view(TRUE)
+	turn_view(H, 225)
+	var/list/walkers = list()
+	for (var/line in 0 to 1)
+		var/mob/living/simple_animal/hostile/human/zombie/walker/Z = new(locate(open.x - 6, open.y + line * 4 - 2, 1))
+		Z.next_act = world.time + 1000
+		walkers += Z
+	picture_meanwhile("film_zigzag")
+	sleep(20)
+	for (var/i in 1 to 12)
+		for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z as anything in walkers)
+			Z.move_to_delay = 6
+			Z.tread(Z == walkers[1] ? EAST : (i % 2 ? NORTHEAST : SOUTHEAST))
+		sleep(6)
+	sleep(50)
 
 /// For a real client to look at: boxes of earth with crops, and kilns and furnaces cold and lit, turned every way.
 /datum/outbreak_probe/proc/look_kilns()
