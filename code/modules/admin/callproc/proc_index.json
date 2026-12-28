@@ -3506,6 +3506,7 @@
 "/datum/free_view:let_stay": ["atom/A", "Reverses any in-progress fade-out on A when its storey returns."],
 "/datum/free_view:lift_of": ["atom/A", "Returns how far up the screen atom A stands off the ground in pixels."],
 "/datum/free_view:lift_pieces": ["obj/structure/A, seen, lift, storey", "Returns the pieces of A, which is a lift or the floor of its car: that floor, and the edges that face the viewer. On the ground it lies in its pit, and shows no edges until it rides."],
+"/datum/free_view:light_over": ["atom/A, turf/at", "Returns the colour of the light on A, which is over turf at: what flies over a roof is in the daylight up there, not in the light of the room below."],
 "/datum/free_view:light_pieces": ["list/pieces, list/changed", "Updates lighting on raised pieces whose light turf is in changed."],
 "/datum/free_view:look_cut": ["list/tiles, bearing", "Computes storey cutaways before look_over() scans tile contents. Returns TRUE if draw() ran."],
 "/datum/free_view:look_day": ["", "Takes up the colour of full daylight now."],
