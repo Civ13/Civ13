@@ -413,7 +413,9 @@ class InventoryHoverName(unittest.TestCase):
             world=AdvancingClock(),HOVER_NAME_RECHECK=2,
             # Round worlds show the visible name; per-viewer names on persistent
             # worlds (recognition.dm) are covered by tests/recognition/probe.dm.
-            names_masked=lambda:False)
+            names_masked=lambda:False,
+            # How solid a thing is without the limbs that stand in for a body (the core's limb_breath.dm).
+            limbs_own_alpha=lambda thing:thing.alpha)
         W.hover_checked_at=-1
         helper_source=core_source or CORE.read_text()
         helper_source=re.sub(r'(, )(/obj/[\w/]+)(?=\))', lambda m:m[1]+repr(m[2]), helper_source)
