@@ -82,6 +82,8 @@ added stopped and set up, on the ports below. By hand:
    `map_rollback` and a cold record to `<root>/expeditions/archive/far1-<time>/`
    with the slot record, and frees the slot. Update it again before starting it,
    so it compiles the placeholder.
+   A freed slot always keeps an empty `map_saves`: a start refuses a region
+   without that folder.
 
 `expedition-status` lists every slot's state, land, phase and any land waiting
 for it. Each
