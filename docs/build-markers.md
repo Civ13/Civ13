@@ -38,8 +38,9 @@ and one player's pegs must not limit anyone else.
 - The peg object is invisible (`invisibility = 101`, `mouse_opacity = 0`):
   other clients are sent nothing, so pegs cannot clutter the world or its
   rendering for them. Clicks go to the tile.
-- Its tag is `tag_image`, an image on the tile shown to the `owner` (the ckey
-  in the set_id, saved with the peg) and, when shared, to living members of
+- Its tag is `tag_image`, an image on the tile shown to the `owner` (the
+  `build_marker_key()` in the set_id, saved with the peg: a ckey, or the owner
+  key of someone who plays from Discord with no client) and, when shared, to living members of
   `share_civ`. The sheet's menu offers **Show the pegs to my faction** /
   **Hide the pegs from my faction** to the owner (`peg_share_toggle`).
 - Shared pegs on the ground storey are also work for the faction's away workers
@@ -53,6 +54,36 @@ and one player's pegs must not limit anyone else.
   (`build_markers_full(owner)`); there is no world-wide limit.
 - Pegs cannot be examined or pulled up one by one any more; the owner pulls a
   plan's pegs from its sheet.
+
+- A wall, door, window or pillar still to build shows its own art under the
+  string, at `BUILD_MARKER_PICTURE_ALPHA` (`build_marker_picture()`).
+- Pointing at the tile (`hover_name.dm`), examining it, and the hover name on the
+  Discord page all give `build_marker_label()`: the piece and its next step, such
+  as "timber wall: craft a log wall (1 log)". `build_marker_next_step()` follows a
+  half-built wall through its stages.
+- The Discord page has no client to hang images on, so `look()` in
+  `agent_discord_watch.dm` adds the tags of the pegs that
+  `build_marker_shown_to()` allows.
+
+## Marks without a sheet
+
+Val (2026-12-28): walls can be marked straight on the ground, but Civ13 "tends
+to favor modular building and deconstructing", so a mark only guides. Nothing is
+built by clicking it: each piece is crafted and raised by hand in its usual
+stages. `code/game/objects/wall_marks.dm`:
+
+- **IC > Mark Out Walls** picks a piece and starts marking. `/datum/wall_marking`
+  holds the piece and the first corner, keyed by owner in `wall_markings()` and
+  never on the mob, so it is not saved. It ends on a click on yourself, or after
+  `WALL_MARK_IDLE`.
+- `wall_marking_click()` takes clicks before the usual click code in `ClickOn()`,
+  and `wall_marking_drag()` takes drags in `/atom/MouseDrop()`. Clicks on people
+  and on carried things pass through.
+- Two tiles in a row make a wall, two opposite corners a room's outline. Doors and
+  windows take one click each and replace the wall mark there.
+- The marks are ordinary pegs of one set per player (`marks-<owner>-...`), so
+  sharing, away workers, saving and clearing work as for a plan. They can't be
+  posted on the work board, which takes sheets.
 
 ## Using it from a plan
 
@@ -85,7 +116,9 @@ Rails are the second kind: `rail_plan_peg_out()` in
 `tests/house_plans/probe.dm` pegs a two-storey house out in the real game,
 builds it as its pegs ask and checks each peg's tag and that every peg goes;
 `tests/house_plans/test_sources.py` checks the tables, the art and the
-includes.
+includes. `tests/house_plans/wall_marks_probe.dm` marks walls by click and drag in
+the real game, checks each piece's picture and next step and what the Discord page
+shows, and has an away worker build to shared marks.
 
 ## Not done
 

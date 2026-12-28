@@ -89,7 +89,7 @@ A saved plan can be marked out on the ground, so that you build from pegs and no
 <img src="../images/house_plan_pegs.png" alt="The ground floor of a two-storey house pegged out on grass: string round every tile, with tags for walls, windows, a door, stairs, a roof support and floors">
 
 1. Stand where the **south-west corner** of the drawing should go. North on the sheet is north on the ground.
-2. Use the house plan and choose **Peg it out on the ground**. After a few seconds every tile of the ground floor with something drawn on it has a peg, with string round the tile and a tag showing what to build there.
+2. Use the house plan and choose **Peg it out on the ground**. After a few seconds every tile of the ground floor with something drawn on it has a peg, with string round the tile and a tag showing what to build there. Walls, doors, windows and roof supports also show a faint picture of the piece.
 3. Build. A tile's tag shows the piece first, then the floor, then the roof, then the furniture. A peg comes out by itself once everything it asks for stands on its tile. Any wall counts as the wall, any roofing as the roof and any table as the table, so you can build with what you have.
 4. For the next storey, lay the roof below it, climb up, stand on that storey and choose **Peg out the storey I stand on**. It lands exactly over the ground floor. Tiles with no floor under them yet get no peg, so peg the storey again as more of the roof below is laid.
 
@@ -102,6 +102,21 @@ A saved plan can be marked out on the ground, so that you build from pegs and no
 - You can have up to 3,000 pegs in the ground at once, across all your plans. Pull up an old plan to peg out more.
 - A plan that would run off the edge of the land is not pegged. Pegs on rock or water are counted in the message so you know to clear or move.
 - **Loft storeys:** climb up onto the loft and choose **Peg out the storey I stand on**. Its pegs stand up on the loft and only come out for what is built on that loft.
+
+### Marking walls without a sheet
+
+For a simple hut or a fence line you need no drawing. Use **IC > Mark Out Walls** and pick a piece: a timber, stone or concrete wall, a door, or a timber or stone window.
+
+1. **Walls:** click two tiles in a row for a straight wall, or two opposite corners for the outline of a room. You can also drag from one to the other. A side can be up to 20 tiles long.
+2. **Doors and windows:** click each tile that should have one. It takes the place of the wall marked there.
+3. Click yourself to stop. Marking also stops after a minute without a click.
+
+Each mark shows a faint picture of the piece. Point at the tile to read the next step and what it takes, for example **timber wall: craft a log wall (1 log)**. You build every piece by hand as usual, and its mark goes when the piece is finished.
+
+- Use **Mark Out Walls** again to rub out marks, pull them all up, or show them to your faction. Members who [work while they are away](Guide_to_Factions.md#building-while-away) build to shared marks too.
+- Only you can see your marks until you show them to your faction. They count towards the same 3,000 as pegs.
+- Marks can go on the ground or on a loft you stand on, not underground.
+- The same command works when you play from Discord.
 
 ### The building plan display
 

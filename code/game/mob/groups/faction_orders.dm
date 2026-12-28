@@ -252,7 +252,7 @@
 	var/datum/house_plan/D = room_plan(kind, size, 0, "S", stone, wooden)
 	if (!D)
 		return "Choose a size for the room."
-	var/list/row = map.add_faction_plan(work_order_faction, "house-[H.ckey]-[world.realtime]-[rand(1000, 9999)]", D.name, D.to_code(), 0, 0, 0, 1, map.can_manage_plans(H, work_order_faction), H.real_name, H.persistence_owner_ckey)
+	var/list/row = map.add_faction_plan(work_order_faction, "house-[build_marker_key(H)]-[world.realtime]-[rand(1000, 9999)]", D.name, D.to_code(), 0, 0, 0, 1, map.can_manage_plans(H, work_order_faction), H.real_name, H.persistence_owner_ckey)
 	qdel(D)
 	if (!islist(row))
 		return row

@@ -2302,6 +2302,7 @@ SUITES = {
             'code/game/objects/house_plan.dm', 'code/game/objects/house_plan_checks.dm',
             'code/game/objects/house_designer.dm', 'code/__defines/house_plans.dm',
             'code/game/objects/house_plan_pegs.dm', 'code/game/objects/build_markers.dm',
+            'code/game/objects/wall_marks.dm',
             'code/__defines/build_markers.dm', 'icons/obj/build_markers.dmi',
             'code/modules/naval/draught_kinds.dm', 'code/modules/naval/ship_draught.dm',
             'code/modules/paintings/design_codes.dm', 'code/game/objects/room_plans.json',

@@ -17,6 +17,8 @@
 
 /atom/MouseDrop(atom/over)
 	if (!usr || !over) return
+	if (wall_marking_drag(usr, src, over)) // marking walls out (wall_marks.dm)
+		return
 	if (!Adjacent(usr) || !over.Adjacent(usr)) return // should stop you from dragging through windows
 
 	spawn(0)
