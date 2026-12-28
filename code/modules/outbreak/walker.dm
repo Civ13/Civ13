@@ -226,16 +226,16 @@
 		. *= 0.35
 	. *= H.outbreak_notice()
 
-/// Looks around for the living. The nearest one it notices becomes its prey.
+/// Looks around for the living, also those near a window of another floor. The nearest one it notices becomes its prey.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/look()
 	var/mob/living/human/best = null
 	var/best_at = 100
 	var/storey = storey_of(src)
 	for (var/mob/living/human/H as anything in outbreak().dead.people)
 		var/far = get_dist(src, H)
-		if (far > 21 || far >= best_at || H.stat == DEAD || H.z != z || storey_of(H) != storey)
+		if (far > 21 || far >= best_at || H.stat == DEAD || H.z != z)
 			continue
-		if (far > 1 && (far > sees_to(H) || !outbreak_sees_on(loc, get_turf(H), storey)))
+		if ((far > 1 || storey_of(H) != storey) && (far > sees_to(H) || !outbreak_sees_who(src, H)))
 			continue
 		best = H
 		best_at = far
@@ -369,7 +369,7 @@
 	if (storey != theirs && npc_storey_chase_wanted() && npc_storey_chase())
 		next_act = world.time + 10
 		return
-	var/turf/T = storey == theirs && outbreak_sees_on(loc, get_turf(H), storey) ? get_turf(H) : locate(goal_x, goal_y, z)
+	var/turf/T = outbreak_sees_who(src, H) ? get_turf(H) : locate(goal_x, goal_y, z)
 	if (get_dist(src, T) < 1)
 		// Not where it thought.
 		lose()
@@ -400,7 +400,7 @@
 	if (++stuck > 12)
 		stuck = 0
 		goal_until = 0
-		if (!prey || !outbreak_sees_on(loc, get_turf(prey), storey_of(src)))
+		if (!prey || !outbreak_sees_who(src, prey))
 			lose()
 
 /// Nothing to go for: it stands, turns, takes a step, or finds a body to feed on.

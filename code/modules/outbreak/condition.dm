@@ -64,7 +64,7 @@
 	S.seen_dead = 0
 	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z as anything in O.dead.walkers)
 		var/far = get_dist(src, Z)
-		if (far > 10 || Z.stat == DEAD || !outbreak_sees(T, Z.loc))
+		if (far > 10 || Z.stat == DEAD || !outbreak_sees_who(src, Z))
 			continue
 		S.seen_dead++
 		fear += far <= 2 ? 26 : (far <= 5 ? 15 : 8)

@@ -4394,10 +4394,9 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(up > 5, "they can be made upstairs ([up])")
 	check(!length(H.loft_walls_hidden_turfs(12, 12)) && !QDELETED(H), "sight on the ground is not cut by walls upstairs")
 
-/// Glass: the dead see through it and break it, a drawn curtain hides who is behind it, and upstairs it stands in the way like a wall.
+/// Glass: the dead see through it and break it, and a drawn curtain hides who is behind it, also over a broken window and a door with panes.
 /datum/outbreak_probe/proc/windows()
 	var/datum/outbreak/O = outbreak()
-	var/datum/ground_source/outbreak/county = streamed_ground.source
 	O.dead.still = TRUE
 	var/turf/T = open_ground()
 	streamed_ground.extra_visitors = list(T)
@@ -4430,11 +4429,67 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	qdel(Z)
 	qdel(H)
 
-	// Upstairs in a house.
+	// A curtain over the broken window, made by somebody who stands before it.
+	H = survivor("probecurtain", locate(T.x + 1, T.y, 1))
+	O.dead.work() // counts them among the people
+	H.dir = EAST
+	for (var/obj/structure/curtain/old in opening) // any storey: open country
+		qdel(old)
+	check(hang_one(H) && opening.has_opaque_atom, "a curtain made before a broken window covers it")
+	curtain = locate() in opening // any storey: open country
+	check(curtain?.dir == WEST && curtain.is_drawn(), "drawn, on the side they stand on")
+	hang_one(H)
+	check(!(locate(/obj/structure/curtain) in H.loc), "no second one goes up there")
+	Z = walker(locate(T.x + 5, T.y, 1), WEST)
+	Z.look()
+	check(!Z.prey, "one outside sees nobody behind a curtain over a broken window")
+	curtain.draw_curtain()
+	Z.look()
+	check(Z.prey == H, "and sees them once it is open")
+
+	// And over a door with panes. Without the curtain daylight falls into the room.
+	qdel(curtain)
+	var/turf/doorway = locate(T.x, T.y + 2, 1)
+	for (var/kind in list(/obj/structure/simple_door/key_door/anyone/singledoor/housedoor, /obj/structure/simple_door/key_door/anyone/doubledoor/steel/store_door, /obj/structure/simple_door/wood2))
+		doorway.ChangeTurf(/turf/floor/plating)
+		var/obj/structure/simple_door/door = new kind(doorway)
+		Z.forceMove(locate(T.x, T.y + 5, 1))
+		Z.dir = SOUTH
+		Z.prey = null
+		H.forceMove(locate(T.x, T.y + 1, 1))
+		H.dir = NORTH
+		sleep(2)
+		Z.look()
+		check(Z.prey == H, "one outside sees somebody through the panes of \the [door]")
+		check(hang_one(H), "a curtain can hang on \the [door]")
+		curtain = locate() in doorway // any storey: open country
+		check(curtain?.icon_state == "[door.pane_kind()]_closed" && doorway.has_opaque_atom, "it covers the panes and nothing else ([curtain?.icon_state])")
+		Z.prey = null
+		Z.look()
+		check(!Z.prey, "and hides who is behind it")
+		door.Open()
+		sleep(15)
+		check(curtain.icon_state == "away_closed" && !doorway.has_opaque_atom, "it hides nothing while the door stands open ([curtain.icon_state])")
+		door.Close()
+		sleep(15)
+		check(curtain.icon_state == "[door.pane_kind()]_closed" && doorway.has_opaque_atom, "and hides them again behind the shut door")
+		curtain.draw_curtain()
+		check(!curtain.is_drawn() && !doorway.has_opaque_atom, "open, it lets one look through the panes")
+		qdel(door)
+		check(QDELETED(curtain), "it goes when the door does")
+	qdel(Z)
+	qdel(H)
+
+/// Windows upstairs in a house: whole glass stops people, and one of the dead in the street sees who stands near it.
+/datum/outbreak_probe/proc/high_windows()
+	var/datum/outbreak/O = outbreak()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	O.dead.still = TRUE
+	daylight(1)
 	var/list/found = find_high(county.middle_towns(1)[1], "house")
 	var/obj/structure/loft_stairs/built/S = go_to_stairs(found)
 	var/datum/zombie_city_building/D = found["D"]
-	pane = null
+	var/obj/structure/window/classic/metal/pane = null
 	var/turf/inside = null
 	for (var/turf/at in block(locate(found["x0"] + D.x1 - 1, found["y0"] + D.y1 - 1, 1), locate(found["x0"] + D.x2 - 1, found["y0"] + D.y2 - 1, 1)))
 		for (var/obj/structure/window/classic/metal/W in at) // any storey: the storey is checked below
@@ -4447,17 +4502,18 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(S && pane, "there is a window upstairs")
 	if (!pane)
 		return
-	opening = get_turf(pane)
+	var/turf/opening = get_turf(pane)
 	var/below = 0
 	for (var/obj/structure/window_frame/F in opening) // any storey
 		below++
 	check(!loft_walkable(opening, null, 1), "nobody walks into a whole window up there")
-	H = survivor("probesill", inside)
+	var/mob/living/human/H = survivor("probesill", inside)
 	H.loft_board(loft_at(inside, 1))
 	sleep(10)
 	step(H, get_dir(inside, opening))
 	sleep(10)
 	check(storey_of(H) == 1 && H.loc == inside, "and somebody who tries stays in the room")
+	seen_upstairs(H, pane, inside, get_dir(inside, opening))
 	pane.shatter()
 	var/up = 0
 	for (var/obj/structure/window_frame/F in opening) // any storey
@@ -4469,6 +4525,116 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	for (var/obj/item/weapon/material/shard/shard in opening) // any storey
 		check(storey_of(shard) == 1, "and its glass lies up there")
 	check(loft_walkable(opening, null, 1), "the empty frame can be stepped into")
+
+/// Draws which of the tiles before a house see H upstairs, and returns how many do. Its rows run away from the house.
+/datum/outbreak_probe/proc/seen_from(mob/living/human/H, turf/opening, way)
+	var/seen = 0
+	var/picture = ""
+	for (var/far in 1 to 14)
+		var/row = ""
+		for (var/aside in -8 to 8)
+			var/turf/at = locate(opening.x + (way & (EAST|WEST) ? (way == EAST ? far : -far) : aside), opening.y + (way & (NORTH|SOUTH) ? (way == NORTH ? far : -far) : aside), 1)
+			var/sees = los_between_storeys(at, H)
+			seen += sees
+			if (sees)
+				row += "#"
+			else
+				row += at.density || at.has_opaque_atom ? "x" : "-"
+		picture += "\n[row]"
+	. = seen
+	say("[seen] tiles before the house see somebody [get_dist(H, opening)] from the window[picture]")
+
+/// Somebody upstairs shows in the window to one in the street, unless they stand further in, lie down or draw the curtain.
+/datum/outbreak_probe/proc/seen_upstairs(mob/living/human/H, obj/structure/window/pane, turf/inside, way)
+	var/turf/opening = get_turf(pane)
+	for (var/obj/structure/curtain/C in opening) // any storey: a bare window
+		qdel(C)
+	for (var/turf/at in block(locate(opening.x - 14, opening.y - 14, 1), locate(opening.x + 14, opening.y + 14, 1)))
+		var/area/around = at.loc
+		if (get_dir(opening, at) & way && around.location == AREA_OUTSIDE)
+			for (var/atom/movable/thing in at) // any storey: the open street
+				if (thing.density || thing.opacity)
+					qdel(thing)
+	sleep(10)
+	var/turf/under = get_step(opening, way)
+	say("light at them [inside.get_lumcount()], in the street [under.get_lumcount()]")
+	check(seen_from(H, opening, way) > 10, "the street sees somebody by an upstairs window")
+	H.forceMove(inside)
+	var/turf/deeper = get_step(inside, turn(way, 180))
+	if (loft_walkable(deeper, null, 1))
+		H.forceMove(deeper)
+		H.loft_board(loft_at(deeper, 1))
+		seen_from(H, opening, way)
+	H.forceMove(inside)
+	H.loft_board(loft_at(inside, 1))
+	check(storey_of(H) == 1, "they stand upstairs")
+	var/turf/street = opening
+	for (var/n in 1 to 6)
+		street = get_step(street, way)
+	var/datum/outbreak/O = outbreak()
+	O.dead.work() // counts them among the people
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(street, turn(way, 180))
+	Z.look()
+	check(Z.prey == H, "one of the dead in the street sees them ([round(Z.sees_to(H), 0.1)] tiles)")
+	check(Z.goal_storey == 1, "and knows on which floor they are")
+	Z.lose()
+	Z.forceMove(under)
+	Z.look()
+	check(!Z.prey, "one right under the window does not")
+	Z.forceMove(street)
+	H.resting = TRUE
+	Z.look()
+	check(!Z.prey, "nor does one in the street once they lie down")
+	H.resting = FALSE
+	var/obj/structure/curtain/C = new(opening)
+	C.storey_fitting_put(1)
+	sleep(2)
+	Z.look()
+	check(!Z.prey && C.is_drawn(), "or once the curtain is drawn")
+	C.draw_curtain()
+	Z.look()
+	check(Z.prey == H, "it does again when the curtain is open")
+	Z.lose()
+	qdel(C)
+	// The other way round, and one floor right over another.
+	var/mob/living/human/W = survivor("probestreet", street)
+	O.dead.work()
+	H.forceMove(get_step(street, way))
+	H.loft_leave(null, "moved")
+	Z.forceMove(inside)
+	Z.npc_loft_wake_on(1)
+	Z.dir = way
+	check(storey_of(Z) == 1 && !storey_of(H), "they change places ([storey_of(Z)], [storey_of(H)])")
+	Z.look()
+	check(Z.prey == W || Z.prey == H, "one of the dead upstairs sees people in the street")
+	Z.lose()
+	H.forceMove(inside)
+	qdel(W)
+	Z.look()
+	check(!Z.prey, "nobody sees through a floor")
+	qdel(Z)
+	H.forceMove(inside)
+	H.loft_board(loft_at(inside, 1))
+	// And comes up to them. The doors up there stand open: each would hold it for longer than it remembers them.
+	for (var/obj/structure/simple_door/door in range(12, inside)) // any storey: the storey is checked below
+		if (door.storey_fitting)
+			qdel(door)
+	Z = walker(street, turn(way, 180))
+	var/started = world.time
+	Z.look()
+	check(Z.prey == H && run_dead(600, CALLBACK(src, PROC_REF(bitten), H)), "one that saw them in the window gets in and comes upstairs to them")
+	say("from the street to them in [round((world.time - started) / 10)] s, on storey [storey_of(Z)]")
+	qdel(Z)
+
+/// Lets H make a cloth curtain where they stand. Returns TRUE when one hangs before them.
+/datum/outbreak_probe/proc/hang_one(mob/living/human/H)
+	var/obj/item/stack/material/cloth/cloth = new(H, 5)
+	H.put_in_active_hand(cloth)
+	check(crafting_recipe_allowed(H, "[/obj/structure/curtain]"), "a survivor knows how to make a curtain")
+	var/datum/stack_recipe/R = new("cloth curtain", /obj/structure/curtain, 1, 1, 1, 0, TRUE, TRUE)
+	cloth.produce_recipe(R, 1, H)
+	. = !!(locate(/obj/structure/curtain) in get_step(H, H.dir)) // any storey: open country
+	qdel(cloth)
 
 /// The client that looks is not asked what a new player is.
 /client/first_choices_due(mob/living/human/H)
@@ -4509,6 +4675,53 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		shots(H, "[kind]_out")
 		turn_view(H, 45)
 		picture("[kind]_out45")
+
+/// For a real client to look at: curtains on the windows, a broken window and the doors of a house, from the street and from its rooms.
+/datum/outbreak_probe/proc/look_curtains()
+	var/client/player = viewer()
+	if (!player)
+		return
+	var/list/found = find_high(streamed_ground.source:middle_towns(1)[1], "house")
+	var/obj/structure/loft_stairs/built/S = go_to_stairs(found)
+	var/datum/zombie_city_building/D = found["D"]
+	var/mob/living/human/H = survivor("probelook", get_step(S, turn(S.dir, 180)))
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	settle(1500)
+	var/list/hung = list()
+	for (var/turf/T in block(locate(found["x0"] + D.x1 - 1, found["y0"] + D.y1 - 1, 1), locate(found["x0"] + D.x2 - 1, found["y0"] + D.y2 - 1, 1)))
+		var/obj/structure/over = curtain_opening(T, 0)
+		if (!over)
+			continue
+		for (var/obj/structure/curtain/old in T) // any storey: those upstairs stay
+			if (!old.storey_fitting)
+				qdel(old)
+		var/obj/structure/window/pane = over
+		if (istype(pane) && hung.len == 1)
+			pane.shatter()
+		var/obj/structure/curtain/new_one = hung.len % 4 == 3 ? new /obj/structure/curtain/open(T) : new /obj/structure/curtain(T)
+		new_one.color = list(null, "#8a3b34", "#4a6a8c")[hung.len % 3 + 1]
+		hung += new_one
+	check(hung.len > 3, "[hung.len] curtains hang in the house")
+	sleep(20)
+	H.client.tilt_view(TRUE)
+	for (var/bearing in list(0, 45, 225))
+		turn_view(H, bearing)
+		picture("curtains_room[bearing]")
+	var/datum/free_view/civ13/V = H.client.free_view_get()
+	for (var/obj/structure/curtain/one in hung)
+		var/list/hangs = V.curtain_hangs(one)
+		check(!hangs || V.fv_is_inside_area(get_area(get_step(one, hangs[1]))), "a curtain hangs on the room side")
+	var/turf/street = locate(S.x, found["y0"] + (D.facing == NORTH ? D.y2 + 2 : D.y1 - 4), 1)
+	H.forceMove(street)
+	settle(1500)
+	shots(H, "curtains_street")
+	turn_view(H, 45)
+	picture("curtains_street45")
+	H.forceMove(locate(S.x, found["y0"] + (D.facing == NORTH ? D.y1 - 4 : D.y2 + 2), 1))
+	settle(1500)
+	turn_view(H, 225)
+	picture("curtains_back225")
 
 /datum/outbreak_probe/proc/up_there(mob/living/M)
 	return storey_of(M) == 1

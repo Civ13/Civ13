@@ -111,6 +111,7 @@ Paint does not go over paper or tiles. A crowbar, not on Harm intent, strips pap
 
 - When you pad a bed, chair, sofa or stool with **cloth**, you choose a dye for it. Leather padding keeps its own colour.
 - To change the colour later, use another sheet of cloth on the padding and pick a new dye.
+- To hang a curtain, face a window, an empty window frame or a door with panes, and make it from cloth or leather. Click it to draw it or open it. On a door it moves with the door.
 - Use a sheet of cloth on a cloth curtain to dye it.
 
 The dyes are the same ones you know for tailoring. Weaving gives the natural dyes. Classical Dress and Fine Garments add more, and Textile Mills lets you mix any colour.
