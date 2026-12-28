@@ -177,6 +177,8 @@ var/global/persistence_scratch_sweep_pending
 	var/records = 0
 	var/value_files = 0
 	var/savefile/scratch
+	// The library holds records of its own for the next write (put with its byond: exports).
+	var/native_writes = FALSE
 
 /datum/save_stream/New(lib_path, helper_path)
 	..()
@@ -398,7 +400,7 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 // Hands the batch to the helper. Writes are pipelined: an error in one batch
 // is reported by the next flush or by finish().
 /datum/save_stream/proc/flush()
-	if(!batch.len && !segments.len) return TRUE
+	if(!batch.len && !segments.len && !native_writes) return TRUE
 	// The shim joins its arguments into one batch.
 	if(batch.len)
 		segments += jointext(batch, "")

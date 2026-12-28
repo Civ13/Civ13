@@ -117,6 +117,9 @@
 			stream.seed_blobs(backup_stream)
 	stream.put("/generation", generation_id)
 	stream.put("/level", level)
+	if(storage.start_native_fields(stream))
+		stream.native_writes = TRUE
+		storage.saving_native = text2num(stream.id)
 	..()
 
 /datum/level_segment_writer/stream/open_next()
@@ -224,6 +227,7 @@
 	late_file = null
 	late_loaded = list()
 	stream.waits = TRUE
+	owner.saving_native = null
 	var/list/summary = stream.finish()
 	var/error = stream.last_error
 	stream = null
@@ -240,6 +244,7 @@
 	persistence_game_log(report)
 
 /datum/level_segment_writer/stream/abort()
+	owner.saving_native = null
 	if(stream) stream.abort()
 	stream = null
 	current = null
