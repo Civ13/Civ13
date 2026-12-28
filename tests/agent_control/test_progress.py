@@ -220,6 +220,12 @@ class GoodsTests(unittest.TestCase):
         self.assertIsNone(progress.building(situation(look(me(known=known)), box)))
         self.assertEqual(progress.building(situation(look(me(known=known + ["stone_masonry"])), box)), [{"do": "blueprint", "name": "house"}])
 
+    def test_a_building_waits_for_the_skill_its_walls_need(self):
+        unskilled = me(right=AXE, known=["primitive_construction", "basic_furniture"], log_wall_skill={"need": 110, "have": 108, "ok": 0})
+        self.assertIsNone(progress.building(situation(look(unskilled), {})))
+        planned = {"project": blueprints.start("hut", look(me()))}
+        self.assertEqual(routines.Routines().choose(situation(look(unskilled, [FIRE, BENCH]), planned)).name, "work: get on")
+
     def test_open_ground_is_looked_for_before_a_building_is_planned(self):
         box, known = {"project": None}, ["primitive_construction", "basic_furniture"]
         forest = [{"ref": f"[0xt{dx}{dy}]", "name": "tree", "type": "/obj/structure/wild/tree", "dx": dx, "dy": dy} for dx in range(-4, 5) for dy in range(-4, 5)]

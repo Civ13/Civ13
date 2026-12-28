@@ -613,7 +613,7 @@ class Routines:
                 return "", None
             if sit.box.get("leather"):
                 order = {"do": "leather_next", "make": sit.box["leather"]}
-            elif sit.box.get("project"):
+            elif sit.box.get("project") and not progress.walls_beyond(sit):
                 order = {"do": "build_next"}
             elif rung and not (rung == "campfire" and self._home_fire(sit)):
                 order = {"script": rung}

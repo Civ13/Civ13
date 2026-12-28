@@ -381,9 +381,14 @@ def goods(sit):
     return None
 
 
+def walls_beyond(sit):
+    """True while she lacks the Crafting for a log wall. What she makes and studies meanwhile teaches it."""
+    return prerequisites.flag(prerequisites.fields(sit.me, "log_wall_skill").get("ok")) is False
+
+
 def building(sit):
     """Start the best building her chapters allow, once; the blueprint routine then builds it piece by piece."""
-    if scholar(sit) is None or sit.box.get("project"):
+    if scholar(sit) is None or sit.box.get("project") or walls_beyond(sit):
         return None
     learned = known(sit)
     allowed = [name for name, chapters in BUILDINGS if name in blueprints.BLUEPRINTS and all(learned(chapter) for chapter in chapters)]
