@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/nomads-lifecycle"))
@@ -54,6 +55,24 @@ class VariableObservabilityQATests(unittest.TestCase):
             (root / "config/variable-observability.txt").write_text("enabled" + (" " * 20), encoding="utf-8")
             report2 = preflight.check_root(root)
             self.assertEqual(report2["checks"]["opt_in_flag"], "too_large")
+
+    def test_preflight_reports_unreadable_files_and_a_blocked_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "config/variable-observability.txt").write_text("enabled", encoding="utf-8")
+            (root / "config/lifecycle-token.txt").write_bytes(b"\xff" * 32)
+            (root / "config/lifecycle-revision.txt").write_text("B" * 40, encoding="utf-8")
+            output = root / "data/desktop-supervisor/variable-observability"
+            (output / "last-failure.json").mkdir(parents=True)
+            report = preflight.check_root(root)
+            self.assertFalse(report["ready"])
+            self.assertEqual(report["checks"]["lifecycle_token"], "unreadable")
+            self.assertEqual(report["checks"]["lifecycle_revision"], "ok")
+            self.assertEqual(report["checks"]["output_directory"], "blocked")
+            (output / "last-failure.json").rmdir()
+            with mock.patch.object(preflight.os, "access", return_value=False):
+                self.assertEqual(preflight.check_root(root)["checks"]["output_directory"], "not_writable")
 
 
 if __name__ == "__main__":

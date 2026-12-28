@@ -1,11 +1,13 @@
 """Read-only preflight check for private variable observability activation.
 
-Verifies that a deployment root satisfies every condition required by
-variable_observability_enabled() and variable_observability_publish() without
-creating directories, writing config files, or printing secret token contents.
+Checks the files and folder that variable_observability_enabled() and
+variable_observability_publish() need, without creating or writing anything or
+printing the token. Write access is judged for the account running this check,
+so run it as the game's account. It does not judge whether permissions are private.
 """
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -19,10 +21,13 @@ HEX40 = re.compile(r"^[0-9a-fA-F]{40}$")
 def _read_bounded(path: Path, max_bytes: int):
     if not path.is_file():
         return None, "missing"
-    size = path.stat().st_size
-    if size > max_bytes:
-        return None, "too_large"
-    return path.read_text(encoding="utf-8", errors="strict").strip(), None
+    try:
+        if path.stat().st_size > max_bytes:
+            return None, "too_large"
+        return path.read_text(encoding="utf-8").strip(), None
+    except (OSError, UnicodeDecodeError):
+        # Not the exception text: it can quote the file's own bytes.
+        return None, "unreadable"
 
 
 def check_root(root: Path) -> dict:
@@ -64,6 +69,12 @@ def check_root(root: Path) -> dict:
     if not out_dir.is_dir():
         checks["output_directory"] = "missing"
         problems.append("data/desktop-supervisor/variable-observability/ does not exist")
+    elif not os.access(out_dir, os.W_OK | os.X_OK):
+        checks["output_directory"] = "not_writable"
+        problems.append("data/desktop-supervisor/variable-observability/ is not writable by this account")
+    elif (out_dir / "last-failure.json").is_dir():
+        checks["output_directory"] = "blocked"
+        problems.append("last-failure.json is a folder, so the game cannot replace it")
     else:
         checks["output_directory"] = "ok"
 
