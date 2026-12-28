@@ -20,6 +20,11 @@ export function StateBadge({ node, long = false }: { node: Data; long?: boolean 
   const state = nodeState(node);
   return <Pill tone={stateTone(state)}>{long ? str(node.state_label ?? node.status_text ?? shortLabels[state]) : shortLabels[state]}</Pill>;
 }
+// A chapter's place in the run of studies under way: the first is being read.
+export function queueLabel(row: Data): string {
+  const place = Number(row.queued) || 0;
+  return place === 1 ? 'Studying now' : place > 1 ? `Queued #${place - 1}` : '';
+}
 export function minutes(value: unknown): string {
   const n = Number(value) || 0;
   if (n >= 90) return `${Math.round(n / 6) / 10} hours`;

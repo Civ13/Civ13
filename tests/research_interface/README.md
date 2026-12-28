@@ -13,7 +13,7 @@ a temporary world with no listening port, maps or saves. It replaces only the
 action waits in the three book research files, client presence, bench light and
 inventory transfers, then runs the production procs: bench and book window
 data for a new, working, dark and finished bench, studying, the queue, copying
-one chapter and all of them, the blank sheet helper and writing from memory.
+one chapter and all of them, studying a whole book, the blank sheet helper and writing from memory.
 `--fixtures <dir>` keeps the screen data it produced (`bench.json`,
 `book.json`) for browser previews of the interfaces.
 

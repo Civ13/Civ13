@@ -361,7 +361,7 @@ var/global/list/research_benches = list()
 // clickable Assign links wherever the viewer's role + node status allow it.
 // ------------------------------------------------------------
 /obj/structure/research_bench/ui_actions(ui_key)
-	return list("assign", "queue", "clear_queue", "write_book", "write_notes", "claim", "appoint_director", "dismiss_director", "set_director_title", "appoint_researcher", "dismiss_researcher", "take_book", "swap_books", "copy_chapter", "study_shelf", "study", "copy", "copy_all", "write", "unqueue", "stop_research", "toggle_rush", "log_findings", "inspect_structure", "run_experiment")
+	return list("assign", "queue", "clear_queue", "write_book", "write_notes", "claim", "appoint_director", "dismiss_director", "set_director_title", "appoint_researcher", "dismiss_researcher", "take_book", "swap_books", "copy_chapter", "study_shelf", "study", "study_all", "copy", "copy_all", "write", "unqueue", "stop_research", "toggle_rush", "log_findings", "inspect_structure", "run_experiment")
 
 /obj/structure/research_bench/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
 	if (!ishuman(user))
@@ -605,6 +605,8 @@ var/global/list/research_benches = list()
 			book_study_shelf(H)
 		else if (href_list["study"])
 			book_study_node(H, href_list["study"])
+		else if (href_list["study_all"])
+			book_study_all(H, text2num(href_list["study_all"]))
 		else if (href_list["copy"])
 			book_copy_node(H, href_list["copy"])
 		else if (href_list["copy_all"])

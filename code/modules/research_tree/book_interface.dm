@@ -367,7 +367,7 @@
 		var/other_lacks = other && !other.has_research_chapter(node_id)
 		if (other_lacks)
 			missing++
-		chapters += list(list("id" = node_id, "name" = name, "state" = chapter_reader_state(H, node_id), "can_copy" = other_lacks ? 1 : 0))
+		chapters += list(list("id" = node_id, "name" = name, "state" = chapter_reader_state(H, node_id), "can_copy" = other_lacks ? 1 : 0, "queued" = H.study_queue_place(B, node_id)))
 	var/list/unfinished = list()
 	var/list/progress = B.research_progress_map()
 	for (var/node_id in progress)
@@ -377,7 +377,7 @@
 			continue
 		var/needed = chapter_points_needed(node_id)
 		unfinished += list(list("id" = node_id, "name" = N.name, "percent" = chapter_percent(entry[1], needed), "ticks" = round(min(entry[1], needed), 0.1), "cost" = needed))
-	return list("name" = "[B.name]", "idx" = index, "is_target" = index == 1 ? 1 : 0, "chapters" = chapters, "unfinished" = unfinished, "copy_missing" = missing, "other_name" = other ? "[other.name]" : null)
+	return list("name" = "[B.name]", "idx" = index, "is_target" = index == 1 ? 1 : 0, "chapters" = chapters, "unfinished" = unfinished, "copy_missing" = missing, "study_all" = B.study_all_ui(H), "other_name" = other ? "[other.name]" : null)
 
 // What the viewer brings to the bench.
 /// Returns the data for the book viewer window for H, including skills and tools.
@@ -483,6 +483,15 @@
 			return study_research_source(H, B, node_id)
 	to_chat(H, SPAN_WARNING("No book on the bench holds that chapter."))
 	return FALSE
+
+/// Has H study every chapter they can follow in the book at source_index on the bench. Returns the number learned.
+/obj/structure/research_bench/proc/book_study_all(mob/living/human/H, source_index)
+	var/list/books = placed_books()
+	if (!(source_index in 1 to books.len))
+		to_chat(H, SPAN_WARNING("That book is no longer on the bench."))
+		return 0
+	var/obj/item/weapon/book/B = books[source_index]
+	return B.study_all_chapters(H)
 
 // The pair of books to copy node_id between: list(source, dest), or null.
 /// Returns the pair of source and destination books for copying node_id, or null.
@@ -638,6 +647,7 @@
 			"groundwork" = node_groundwork_rows(H, N),
 			"read_problem" = read_problem,
 			"read_percent" = state == "study" ? H.study_percent(node_id) : 0,
+			"queued" = H.study_queue_place(src, node_id),
 			"recipe_names" = get_node_recipe_names(node_id),
 			"effect" = research_node_effect_text(node_id))
 		if (state == "study")
@@ -648,6 +658,8 @@
 				row["tutor"] = "[tutor.name]"
 		chapters += list(row)
 	data["chapters"] = chapters
+	data["study_all"] = study_all_ui(H)
+	data["studying"] = length(H.study_queue) ? 1 : 0
 	var/list/unfinished = list()
 	var/list/progress = research_progress_map()
 	for (var/node_id in progress)
@@ -685,7 +697,7 @@
 
 /obj/item/weapon/book/ui_actions(ui_key)
 	if (ui_key == "research_book")
-		return list("study", "write", "write_all", "rip", "read", "aloud")
+		return list("study", "study_all", "write", "write_all", "rip", "read", "aloud")
 	return ..()
 
 /obj/item/weapon/book/ui_interact(mob/user, ui_key = "research_book", var/datum/nanoui/ui = null, var/force_open = TRUE, var/datum/nanoui/master_ui = null, var/datum/topic_state/state = default_state)
@@ -697,7 +709,7 @@
 	open_tgui(user, ui_key, "research_book.tmpl", "Book", 620, 660, data, ui, force_open, research_book_state, keep_interaction = TRUE)
 
 /obj/item/weapon/book/Topic(href, href_list, var/datum/topic_state/state = default_state)
-	if (!href_list["study"] && !href_list["write"] && !href_list["write_all"] && !href_list["rip"] && !href_list["read"] && !href_list["aloud"])
+	if (!href_list["study"] && !href_list["study_all"] && !href_list["write"] && !href_list["write_all"] && !href_list["rip"] && !href_list["read"] && !href_list["aloud"])
 		return ..()
 	var/mob/living/human/H = usr
 	if (!istype(H) || research_book_state.can_use_topic(src, H) != STATUS_INTERACTIVE)
@@ -710,6 +722,8 @@
 		read_chapter_aloud(H, href_list["aloud"])
 	else if (href_list["study"])
 		study_research_source(H, src, href_list["study"])
+	else if (href_list["study_all"])
+		study_all_chapters(H)
 	else if (href_list["write"])
 		var/obj/item/weapon/pen/pen = H.held_writing_pen()
 		var/hands_problem = research_book_write_hands_problem(H)
