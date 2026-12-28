@@ -19,6 +19,7 @@ import prerequisites
 import prosperity
 import scripts
 import study
+import workshop  # noqa: F401 - its jobs enter themselves in maker.JOBS
 
 DONE = scripts.DONE
 STATE = ("study", "work", "prosperity")  # what the modules named above keep in her memory

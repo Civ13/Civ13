@@ -128,11 +128,11 @@ def chapters(sit):
 
 
 def writing(sit):
-    """The chapter begun on her bench, by what the bench last said, or ""."""
+    """The chapter begun on her bench, by what the bench last said, or "". One whose groundwork she lacks teaches her nothing."""
     state = notes(sit)
     row = state.get("row") or {}
     subject = row.get("subject") or ""
-    return subject if "points" in row and subject not in state["set_aside"] and subject not in known(sit) else ""
+    return subject if "points" in row and subject not in state["set_aside"] and subject in (prerequisites.fields(sit.me, "research").get("open") or ()) else ""
 
 
 # The bench ------------------------------------------------------------------------------------------------------

@@ -28,10 +28,15 @@ CLEAR = 2  # tiles she keeps from an engine that may burst
 WIRES = 3  # lengths of cable: one under the engine, one under the lamp, and one to spare
 
 
+def _seen(work, key):
+    """What her machine of this kind looks like from here: its row, or {} when it is out of view."""
+    found = work.standing(key)
+    return (work.row_at(found[1], key) if found else None) or {}
+
+
 def _logs(work):
     """Logs the furnace still wants, as far as she can see it."""
-    found = work.standing(ways.FURNACE)
-    fuel = ((work.row_at(found[1], ways.FURNACE) if found else None) or {}).get("fuel") or 0
+    fuel = _seen(work, ways.FURNACE).get("fuel") or 0
     return 0 if fuel >= LOW else math.ceil((HOT - fuel) / LOG_BURNS)
 
 
@@ -54,11 +59,10 @@ def _built(work, key):
 
 def _heat(work):
     """The furnace burns, with fuel for the whole demonstration: DONE then."""
-    if not (found := work.standing(ways.FURNACE)):
+    if not work.standing(ways.FURNACE):
         return work.get(ways.FURNACE, 1, 1)
     logs = _logs(work)
-    row = work.row_at(found[1], ways.FURNACE)
-    if row and flag(row, "lit") and not logs:
+    if flag(_seen(work, ways.FURNACE), "lit") and not logs:
         return DONE
     if logs and (step := work.get(ways.LOG, logs, 1)) != DONE:
         return step
@@ -77,11 +81,11 @@ def _heat(work):
 
 def _start(work):
     """The steam engine runs: DONE then."""
+    if flag(_seen(work, ways.STEAM_ENGINE), "lit"):
+        return DONE
     row, step = _built(work, ways.STEAM_ENGINE)
     if not row:
         return step
-    if flag(row, "lit"):
-        return DONE
     return work.work(work.open_draft(Hands(work)).empty().do(click(row["ref"])), "start the steam engine")
 
 
@@ -98,11 +102,11 @@ def _side(work, place):
 
 def _wire(work, key):
     """A machine is bolted down and has its cable: DONE then."""
+    if flag(_seen(work, key), "wired"):
+        return DONE
     row, step = _built(work, key)
     if not row:
         return step
-    if flag(row, "wired"):
-        return DONE
     if (step := _side(work, work.place(row))) != DONE:
         return step
     hands = work.open_draft(Hands(work))
@@ -130,11 +134,9 @@ def _lamp(work):
             return step
     if (step := _steam(work)) != DONE:
         return step
-    found = work.standing(ways.LAMP)
-    row = work.row_at(found[1], ways.LAMP) if found else None
-    if not row:
-        return work.walk(found[1], CLEAR) if found else None
-    return DONE if flag(row, "lit") else LATER
+    if row := _seen(work, ways.LAMP):
+        return DONE if flag(row, "lit") else LATER
+    return work.walk(work.standing(ways.LAMP)[1], CLEAR)
 
 
 # Chapter -> (what it takes, the steps that set the machine going, the machine she watches).
@@ -162,12 +164,13 @@ def show(work, subject, memo):
     _, going, machine = SHOWS[subject]
     if (step := going(work)) != DONE:
         return step
-    place = work.standing(machine)[1]
-    if (step := _stand_off(work, place)) not in (DONE, None):
+    if not work.on_her(ways.PENCIL):
+        return work.load([(ways.PENCIL, 1)])
+    if (step := _stand_off(work, work.standing(machine)[1])) not in (DONE, None):
         return step
     hands = work.open_draft(Hands(work))
     if not _pencil(work, hands):
-        return work.load([(ways.PENCIL, 1)]) if work.stock(ways.PENCIL) and not work.at_shop else None
+        return None
     memo["written"] = True
     return work.work(hands.do({"do": "verb", "name": VERB}), f"write down how the {maker.short(machine)} works", patience=WATCH)
 

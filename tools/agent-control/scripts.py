@@ -325,7 +325,9 @@ def gather(sit, problem):
 
 
 def is_fire(sit, row):
-    return not row.get("item") and any(word in _lower(row.get("name")) for word in sit.kit.fire_words)
+    """A hearth, which warms, gives light and cooks. The furnaces that work metal or drive an engine are none."""
+    return not row.get("item") and any(word in _lower(row.get("name")) for word in sit.kit.fire_words) \
+        and not str(row.get("type", "")).startswith(("/obj/structure/steel_works", "/obj/structure/furnace", "/obj/structure/heatsource"))
 
 
 def _fire(sit):

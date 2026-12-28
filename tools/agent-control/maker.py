@@ -212,7 +212,7 @@ class Works:
         self.at_shop = bool(self.shop) and scripts.away(self.here, self.shop) == 0
         everything = len(self.sit.observation.get("nearby") or []) < 64  # nothing was left out of the list
         if self.shop and (self.at_shop or scripts.away(self.here, self.shop) < SEEN and not self.dark):
-            lying = [[row.get("type"), row.get("name"), much(row), row.get("condition")] for row in self.loose if self.off(row, self.shop) <= 1]
+            lying = [[row.get("type"), row.get("name"), much(row), row.get("condition")] for row in self.loose if self.reaches(self.shop, self.place(row))]
             if everything or lying:
                 self.memo["stock"] = lying
         standing = self.memo.setdefault("stands", {})
@@ -274,12 +274,13 @@ class Works:
     def lying(self, key, place=None, reach=1):
         """Loose things of this kind within reach of a place (where she stands), nearest first."""
         place = place or self.here
-        return [row for row in self.loose if fits(row.get("type"), key, row.get("name") or "") and self.off(row, place) <= reach]
+        near = (lambda row: self.off(row, place) <= reach) if reach > 1 else (lambda row: self.reaches(place, self.place(row)))
+        return [row for row in self.loose if fits(row.get("type"), key, row.get("name") or "") and near(row)]
 
     def stray(self, key):
         """A loose thing of this kind in view that lies neither at the shop nor set out for the job she is at, or None."""
         kept = [place for place in (self.shop or self.here, self.here if self.set_out_here() else None) if place]
-        return next((row for row in self.lying(key, reach=SEEN + 1) if all(self.off(row, place) > 1 for place in kept)), None)
+        return next((row for row in self.lying(key, reach=SEEN + 1) if not any(self.reaches(place, self.place(row)) for place in kept)), None)
 
     def stock(self, key):
         """How many lie at the shop, as she saw it last, or beside her before she has one."""
@@ -347,7 +348,7 @@ class Works:
             return self.walk(self.shop)
         room = self.room()
         for row in self.loose if self.at_shop else ():
-            if junk(row) and self.off(row, self.here) <= 1 and (row.get("size") or 4) <= room and (step := self.pick_up(row)):
+            if junk(row) and self.reaches(self.here, self.place(row)) and (row.get("size") or 4) <= room and (step := self.pick_up(row)):
                 return step
         if not carried:
             return DONE
@@ -366,7 +367,7 @@ class Works:
         poured = 0
         if key.startswith(ways.ORE):  # what lies in a melting pot already
             poured = sum(prerequisites.fields(row, "raw").get(short(key)) or 0 for row in self.vessels())
-        beside = sum(much(row) for row in self.lying(key) if self.shop and self.off(row, self.shop) > 1) if self.set_out_here() else 0
+        beside = sum(much(row) for row in self.lying(key) if self.shop and not self.reaches(self.shop, self.place(row))) if self.set_out_here() else 0
         return self.on_her(key) + self.stock(key) + beside + math.floor(poured)
 
     def set_out_here(self):
@@ -634,7 +635,7 @@ class Works:
         return self.ground().get((x, y), 0) is not None
 
     def reaches(self, tile, place):
-        """True when a station can be worked from a tile: a click over a corner fails when both sides of it are taken."""
+        """True when a thing can be clicked from a tile: a click over a corner fails when both sides of it are taken."""
         dx, dy = tile[0] - place[0], tile[1] - place[1]
         return max(abs(dx), abs(dy)) == 0 or abs(dx) + abs(dy) == 1 \
             or abs(dx) == abs(dy) == 1 and (self.is_open(place[0] + dx, place[1]) or self.is_open(place[0], place[1] + dy))
@@ -655,8 +656,8 @@ class Works:
         hands = Hands(self)
         size = self.takes_up(row)
         full = hands.active and hands.other and min(size, *(held.get("size") or 4 for held in (hands.active, hands.other))) > hands.room
-        if self.off(row, self.here) > 1:
-            step = self.walk(self.place(row), 1)
+        if not self.reaches(self.here, self.place(row)):
+            step = self.walk(self.place(row), min(1, self.off(row, self.here) - 1))
         elif full and self.shop and not self.at_shop:
             return self.go_home()
         else:
@@ -849,7 +850,7 @@ class Works:
 
     def load(self, needs):
         """Take these along, from beside her or from the shop: the step for it, None when they are not there."""
-        if row := next((row for key, _ in needs for row in self.lying(key) if not self.shop or self.off(row, self.shop) > 1), None):
+        if row := next((row for key, _ in needs for row in self.lying(key) if not self.shop or not self.reaches(self.shop, self.place(row))), None):
             return self.pick_up(row)
         if not self.shop:
             return None
