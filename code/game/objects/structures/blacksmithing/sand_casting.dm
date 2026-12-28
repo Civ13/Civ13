@@ -1,10 +1,10 @@
 // Sand casting (docs/agent-guides/crafting-resources/README.md, "Sand casting"): big pieces poured in one go.
 //
 // A wooden pattern gives the shape. It is laid in a molding box, sand is shovelled round it and rammed hard, and
-// the pattern comes out again for the next mold. Molten metal from fired blacksmith pots and jugs fills the
-// hollow, cools, and is broken out with a hammer. The box and its sand stay for the next casting.
+// the pattern comes out again for the next mold. Molten metal from fired blacksmith pots and jugs, or pig iron
+// that a blast furnace beside the box taps into it, fills the hollow, cools, and is broken out with a hammer. The box and its sand stay for the next casting.
 // A mold that waits too long half full sets as scrap, and a casting can come out flawed. Both give the metal back
-// as broken pieces that melt in a pot again.
+// as broken pieces that melt again: bronze in a pot, iron in a blast furnace.
 
 #define MOLD_STEP 5 SECONDS
 #define MOLD_POUR_GAP 60 SECONDS // the longest wait between two pours
@@ -15,20 +15,46 @@
 #define FLAW_MASTER 2 // and of the best crafters'
 #define FLAW_MASTER_AT 1.8 // the crafting coefficient that takes
 
+#define CASTING_IRON "pig iron" // the metal of an iron casting
+
 #define MOLD_OPEN 0 // empty, or a pattern and sand lie in it loose
 #define MOLD_READY 1 // rammed, the pattern is out
 #define MOLD_POURING 2 // some metal is in, and more is needed
 #define MOLD_COOLING 3
 #define MOLD_SET 4 // cold, a hammer breaks it open
 
-/// Returns what can be cast in sand: key -> its result, metal, units of metal, units of sand and cooling time. "recipe" is the material the plain bar recipe for the same thing supplies.
+/// Returns what can be cast in sand: key -> its pattern, result, metal, units of metal, units of sand and cooling time.
+/// Rows that share a pattern share their sand and result. "recipe" is the material the plain bar recipe
+/// for the same thing supplies, which a lasting world refuses, or "kept" when that recipe stays.
 /proc/sand_castings()
 	var/static/list/castings
 	if (!castings)
 		castings = list(
-			"bell" = list("result" = /obj/structure/bell, "metal" = "bronze", "units" = 8, "sand" = 5, "cool" = 1200, "recipe" = null),
-			"cannon" = list("result" = /obj/structure/cannon, "metal" = "bronze", "units" = 35, "sand" = 15, "cool" = 3000, "recipe" = "bronze"))
+			"bell" = list("pattern" = "bell", "result" = /obj/structure/bell, "metal" = "bronze", "units" = 8, "sand" = 5, "cool" = 1200, "recipe" = null),
+			"cannon" = list("pattern" = "cannon", "result" = /obj/structure/cannon, "metal" = "bronze", "units" = 35, "sand" = 15, "cool" = 3000, "recipe" = "bronze"),
+			"iron cannon" = list("pattern" = "cannon", "result" = /obj/structure/cannon, "metal" = "pig iron", "units" = 40, "sand" = 15, "cool" = 3000, "recipe" = "iron"),
+			"anvil" = list("pattern" = "anvil", "result" = /obj/structure/anvil/cast, "metal" = "pig iron", "units" = 24, "sand" = 8, "cool" = 1800, "recipe" = null),
+			"machine frame" = list("pattern" = "machine frame", "result" = /obj/item/machine_frame, "metal" = "pig iron", "units" = 12, "sand" = 6, "cool" = 1200, "recipe" = "kept"))
 	return castings
+
+/// Returns the sand_castings() keys that this pattern can shape, one for each metal.
+/proc/castings_from(pattern)
+	. = list()
+	for (var/key in sand_castings())
+		if (sand_castings()[key]["pattern"] == pattern)
+			. += key
+
+/// Returns the words with "a" or "an" before them.
+/proc/article_for(words)
+	return "[findtext("aeiou", copytext(words, 1, 2)) ? "an" : "a"] [words]"
+
+/// Returns how many units of metal casting one of path takes, or 0 when it is not cast in that metal.
+/proc/casting_units(path, metal)
+	for (var/key in sand_castings())
+		var/list/row = sand_castings()[key]
+		if (row["result"] == path && row["metal"] == metal)
+			return row["units"]
+	return 0
 
 /// Returns the chance in percent that a mold rammed with this crafting coefficient spoils its casting.
 /proc/casting_flaw_chance(coeff)
@@ -46,7 +72,7 @@
 	for (var/key in sand_castings())
 		var/list/row = sand_castings()[key]
 		if (row["result"] == R.result_type && row["recipe"] == R.use_material)
-			return SPAN_WARNING("Cast this in sand: carve a [key] pattern from wood, and pack it in a molding box.")
+			return SPAN_WARNING("Cast this in sand: carve a [row["pattern"]] pattern from wood, and pack it in a molding box.")
 	return null
 
 //////////////////////////////////////////////////////////////////////////////
@@ -59,14 +85,19 @@
 	icon_state = "pattern_bell"
 	w_class = ITEM_SIZE_LARGE
 	flammable = TRUE
-	/// Its key in sand_castings().
+	/// The "pattern" of its rows in sand_castings().
 	var/casting = "bell"
 
 /obj/item/weapon/casting_pattern/examine(mob/user)
 	..()
-	var/list/row = sand_castings()[casting]
-	if (row)
-		to_chat(user, SPAN_NOTICE("Casting from it takes [row["sand"]] sand and [row["units"]] molten [row["metal"]]. The pattern can be used again."))
+	var/list/ways = list()
+	var/sand = 0
+	for (var/key in castings_from(casting))
+		var/list/row = sand_castings()[key]
+		ways += "[row["units"]] molten [row["metal"]]"
+		sand = row["sand"]
+	if (ways.len)
+		to_chat(user, SPAN_NOTICE("Casting from it takes [sand] sand and [english_list(ways, and_text = " or ")]. The pattern can be used again."))
 
 /obj/item/weapon/casting_pattern/bell
 	name = "bell pattern"
@@ -78,6 +109,47 @@
 	icon_state = "pattern_cannon"
 	w_class = ITEM_SIZE_HUGE
 	casting = "cannon"
+
+/obj/item/weapon/casting_pattern/anvil
+	name = "anvil pattern"
+	desc = "An anvil carved from wood, full size. Lay it in a molding box to cast an iron anvil."
+	icon_state = "pattern_anvil"
+	casting = "anvil"
+
+/obj/item/weapon/casting_pattern/machine_frame
+	name = "machine frame pattern"
+	desc = "The bed and uprights of a machine, carved from wood. Lay it in a molding box to cast an iron machine frame."
+	icon_state = "pattern_machine_frame"
+	casting = "machine frame"
+
+//////////////////////////////////////////////////////////////////////////////
+// Cast iron things
+
+// The heavy bed that engines, mills, hammers, lathes and presses are bolted to (config/craft_needs.json).
+/obj/item/machine_frame
+	name = "machine frame"
+	desc = "A heavy iron bed with uprights. Steam engines, rolling mills, steam hammers, lathes and presses are built on one."
+	icon = 'icons/obj/casting.dmi'
+	icon_state = "machine_frame"
+	w_class = ITEM_SIZE_HUGE
+	force = 8
+	throwforce = 8
+	flags = CONDUCT
+
+/obj/structure/anvil/cast
+	name = "cast iron anvil"
+	desc = "An anvil cast in one piece. It does the work of a forged iron anvil, but a steel face will not weld to it."
+	color = "#a4a4ac"
+
+/obj/structure/anvil/cast/melts_into()
+	return list(CASTING_IRON = melted_share(casting_units(type, CASTING_IRON)))
+
+/obj/structure/cannon
+	/// TRUE when it was cast from pig iron, so it melts back into pig iron and not into wrought bars.
+	var/cast_iron = FALSE
+
+/obj/structure/cannon/proc/cast_iron_melts_into()
+	return list(CASTING_IRON = melted_share(casting_units(type, CASTING_IRON)))
 
 //////////////////////////////////////////////////////////////////////////////
 // Broken castings
@@ -92,6 +164,12 @@
 	flags = CONDUCT
 	/// The metal it melts into.
 	var/scrap_metal = "bronze"
+
+/obj/item/stack/ore/casting_scrap/iron
+	name = "broken iron casting"
+	desc = "Pieces of an iron casting that went wrong. A blast furnace melts them into pig iron again."
+	icon_state = "scrap_iron"
+	scrap_metal = CASTING_IRON
 
 /// Returns the type of scrap that a casting in this metal breaks into.
 /proc/casting_scrap_type(metal)
@@ -114,7 +192,7 @@
 	not_movable = FALSE
 	not_disassemblable = FALSE
 	var/stage = MOLD_OPEN
-	/// The key in sand_castings() of the hollow in the sand, or null.
+	/// The key in sand_castings() of the hollow in the sand, or null. The first pour settles it when a pattern serves two metals.
 	var/casting = null
 	var/sand = 0
 	/// Units of metal poured in.
@@ -156,7 +234,10 @@
 /// Returns the sand_castings() row of the mold, or of the pattern that lies in it, or null.
 /obj/structure/molding_box/proc/casting_row()
 	var/obj/item/weapon/casting_pattern/P = pattern()
-	var/key = casting || P?.casting
+	var/key = casting
+	if (!key && P)
+		var/list/keys = castings_from(P.casting)
+		key = keys.len ? keys[1] : null
 	return key ? sand_castings()[key] : null
 
 /// Returns the name of what the mold is for, such as "bell".
@@ -174,12 +255,13 @@
 		if (MOLD_COOLING)
 			icon_state = "molding_box_cooling"
 		if (MOLD_SET)
-			icon_state = "molding_box_set"
+			var/list/row = casting_row()
+			icon_state = row && row["metal"] == CASTING_IRON ? "molding_box_set_iron" : "molding_box_set"
 		else
 			icon_state = sand > 0 ? "molding_box_sand" : "molding_box"
 			var/obj/item/weapon/casting_pattern/P = pattern()
 			if (P)
-				overlays += image(icon, "laid_[P.casting]")
+				overlays += image(icon, "laid_[replacetext(P.casting, " ", "_")]")
 	set_light(stage == MOLD_POURING ? 2 : 0)
 
 /// Returns what the box needs next, in words for a player.
@@ -187,7 +269,11 @@
 	var/list/row = casting_row()
 	switch (stage)
 		if (MOLD_READY)
-			return "The sand is rammed round the shape of a [casting]. Pour in [row["units"]] molten [row["metal"]] from a blacksmith pot or jug."
+			var/list/ways = list()
+			for (var/key in castings_from(row["pattern"]))
+				var/list/way = sand_castings()[key]
+				ways += way["metal"] == CASTING_IRON ? "[way["units"]] pig iron from a blast furnace beside it" : "[way["units"]] molten [way["metal"]] from a blacksmith pot or jug"
+			return "The sand is rammed round the shape of [article_for(row["pattern"])]. Pour in [english_list(ways, and_text = " or ")]."
 		if (MOLD_POURING)
 			return "It holds [poured] of [row["units"]] [row["metal"]]. Pour in the rest before it sets."
 		if (MOLD_COOLING)
@@ -197,7 +283,7 @@
 	if (!row)
 		return "Lay a pattern in it.[sand > 0 ? " It still holds [sand] sand." : ""]"
 	if (sand < row["sand"])
-		return "It holds a [casting_name()] pattern and [sand] of [row["sand"]] sand. Add more sand."
+		return "It holds [article_for(casting_name())] pattern and [sand] of [row["sand"]] sand. Add more sand."
 	return "The pattern is covered. Ram the sand down with an empty hand."
 
 /obj/structure/molding_box/examine(mob/user, distance)
@@ -244,7 +330,7 @@
 	if (stage != MOLD_OPEN || pattern())
 		to_chat(H, SPAN_WARNING("[stage == MOLD_OPEN ? "There is already a pattern in \the [src]." : next_step()]"))
 		return
-	if (!sand_castings()[P.casting] || !H.transfer_held_item_to(P, src))
+	if (!length(castings_from(P.casting)) || !H.transfer_held_item_to(P, src))
 		return
 	to_chat(H, SPAN_NOTICE("You lay \the [P] in \the [src]. [next_step()]"))
 	update_icon()
@@ -297,7 +383,7 @@
 	if (!done || !can_ram(H))
 		return FALSE
 	var/obj/item/weapon/casting_pattern/P = pattern()
-	casting = P.casting
+	casting = castings_from(P.casting)[1]
 	stage = MOLD_READY
 	packer_skill = crafting_skill_coeff(H)
 	P.forceMove(get_turf(src))
@@ -317,17 +403,36 @@
 	if (!M.fired || M.capacity <= 0 || !M.current_material || M.pouring)
 		to_chat(H, SPAN_WARNING("There is no molten metal in \the [M]."))
 		return FALSE
-	var/list/row = casting_row()
-	if (M.current_material != row["metal"])
-		to_chat(H, SPAN_WARNING("The [casting] is cast in [row["metal"]], and \the [M] holds [M.current_material]."))
+	var/metal = M.current_material
+	var/amount = take_metal(metal, M.capacity)
+	if (!amount)
+		to_chat(H, SPAN_WARNING("[next_step()] \The [M] holds [metal]."))
 		return FALSE
-	var/amount = min(M.capacity, row["units"] - poured)
 	M.capacity -= amount
 	if (M.capacity <= 0)
 		M.capacity = 0
 		M.current_material = null
 	M.update_icon()
-	poured += amount
+	H.visible_message(SPAN_NOTICE("[H] pours [amount] molten [metal] into \the [src]."), SPAN_NOTICE("You pour in [amount] molten [metal]. [next_step()]"))
+	return TRUE
+
+/// Fills the mold with up to this many units of the metal. Returns how many it took, 0 when it can't take any.
+/obj/structure/molding_box/proc/take_metal(metal, units)
+	if (stage != MOLD_READY && stage != MOLD_POURING)
+		return 0
+	var/key = casting
+	if (!poured)
+		for (var/way in castings_from(casting_row()["pattern"]))
+			if (sand_castings()[way]["metal"] == metal)
+				key = way
+	var/list/row = sand_castings()[key]
+	if (!row || row["metal"] != metal)
+		return 0
+	. = min(units, row["units"] - poured)
+	if (. <= 0)
+		return 0
+	casting = key
+	poured += .
 	playsound(loc, 'sound/effects/extinguish.ogg', 50, TRUE)
 	if (poured >= row["units"])
 		stage = MOLD_COOLING
@@ -335,10 +440,18 @@
 	else
 		stage = MOLD_POURING
 		wait_left = MOLD_POUR_GAP
-	H.visible_message(SPAN_NOTICE("[H] pours [amount] molten [row["metal"]] into \the [src]."), SPAN_NOTICE("You pour in [amount] molten [row["metal"]]. [next_step()]"))
 	start_steps()
 	update_icon()
-	return TRUE
+
+/// Taps pig iron from the furnace into the rammed molds beside it. Returns how many units they took.
+/obj/structure/furnace/blast_furnace/proc/tap_into_molds(units)
+	. = 0
+	for (var/turf/T in range(1, src))
+		for (var/obj/structure/molding_box/B in storey_contents(T, src))
+			var/took = B.take_metal(CASTING_IRON, units - .)
+			if (took)
+				. += took
+				visible_message(SPAN_NOTICE("[took] molten pig iron runs from \the [src] into \the [B]."))
 
 /// Starts the timer loop that cools the metal.
 /obj/structure/molding_box/proc/start_steps()
@@ -378,13 +491,18 @@
 	var/flawed = spoiled || prob(casting_flaw_chance(packer_skill)) || trial_craft_ruined(H, "[result]")
 	if (flawed)
 		give_scrap()
-		to_chat(H, SPAN_WARNING(spoiled ? "You break up the half-filled casting." : "The [called] is cracked right through and falls to pieces. Melt them in a pot to cast it again."))
+		to_chat(H, SPAN_WARNING(spoiled ? "You break up the half-filled casting." : "The [called] is cracked right through and falls to pieces. The metal can be melted again."))
 	else
-		var/obj/structure/made = new result(casting_place(), row["metal"])
+		var/atom/movable/made = new result(casting_place(), row["metal"] == CASTING_IRON ? "iron" : row["metal"])
 		if (storey_of(src))
 			storey_load_set(made, storey_of(src))
-		made.anchored = FALSE
-		made.anchor_toggled()
+		var/obj/structure/S = made
+		if (istype(S))
+			S.anchored = FALSE
+			S.anchor_toggled()
+		var/obj/structure/cannon/gun = made
+		if (istype(gun))
+			gun.cast_iron = row["metal"] == CASTING_IRON
 		note_craft_practice(H, "[result]")
 		H.need_note_crafting() // needs_focus.dm
 		to_chat(H, SPAN_NOTICE("You break \the [made] out of the sand. The sand stays in the box for the next mold."))
@@ -469,6 +587,7 @@
 #undef FLAW_NOVICE
 #undef FLAW_MASTER
 #undef FLAW_MASTER_AT
+#undef CASTING_IRON
 #undef MOLD_OPEN
 #undef MOLD_READY
 #undef MOLD_POURING

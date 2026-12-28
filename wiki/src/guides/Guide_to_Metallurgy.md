@@ -96,25 +96,33 @@ Molds are made with **[Clay](../Full_Crafting_List.md#clay)** (to make clay, fil
 
 ### Sand casting
 
-<img src="../images/molding_box.png"> <img src="../images/bell_pattern.png"> <img src="../images/cannon_pattern.png">
+<img src="../images/molding_box.png"> <img src="../images/bell_pattern.png"> <img src="../images/cannon_pattern.png"> <img src="../images/anvil_pattern.png"> <img src="../images/machine_frame_pattern.png"> <img src="../images/machine_frame.png">
 
-Things too big for a clay mold are cast in a **molding box** packed with sand. In persistent worlds this is the only way to make a **bell** or a **bronze cannon**. In rounds you can still build both straight from bronze.
+Things too big for a clay mold are cast in a **molding box** packed with sand. In persistent worlds this is the only way to make a **bell** or a **bronze or iron cannon**. In rounds you can still build them straight from bars.
 
-| Casting | Pattern | Sand | Molten bronze | Cools for | Research |
+| Casting | Pattern | Sand | Metal | Cools for | Research |
 | --- | --- | --- | --- | --- | --- |
-| Bell | 3 wood planks | 5 | 8 | 2 minutes | Bronze Working |
-| Bronze cannon | 6 wood planks | 15 | 35 | 5 minutes | Cannon |
+| Bell | 3 wood planks | 5 | 8 bronze | 2 minutes | Bronze Working |
+| Bronze cannon | 6 wood planks | 15 | 35 bronze | 5 minutes | Cannon |
+| Iron cannon | the same cannon pattern | 15 | 40 pig iron | 5 minutes | Cannon, Blast Furnaces & Coke |
+| Cast iron anvil | 3 wood planks | 8 | 24 pig iron | 3 minutes | Blast Furnaces & Coke |
+| Machine frame | 5 wood planks | 6 | 12 pig iron | 2 minutes | Blast Furnaces & Coke |
 
 1. **Build a molding box** from 6 wood planks (Bronze Working).
 2. **Carve the pattern** with a hatchet and a chisel in reach. A pattern lasts for any number of castings. The cannon pattern takes a Crafting skill of 1.80x.
 3. **Lay the pattern** in the box and add the sand.
 4. **Ram the sand** by clicking the box with an empty hand. You get the pattern back.
-5. **Pour in the bronze** from fired blacksmith pots or jugs. A cannon takes more than one, so melt it all before you start: if a minute passes between two pours, the metal sets and the casting is lost.
+5. **Pour in the metal.** Bronze comes from fired blacksmith pots or jugs. A cannon takes more than one, so melt it all before you start: if a minute passes between two pours, the metal sets and the casting is lost.
+   - Pig iron comes straight from a **blast furnace** that stands right beside the box, diagonals too. Ram the sand first, load the furnace and light it: when the firing ends, the iron runs into the mold and the rest drops as pig iron. Load as much ore as the mold needs.
 6. **Break it out** with a hammer once it has cooled. The piece stands loose beside the box. Drag it where you want it and right-click it to set it in place.
 
 The sand stays in the box for the next casting. **Empty** takes out the sand and the pattern, and a box with metal in it can't be moved.
 
-A casting can crack. About 15 in 100 do when a beginner rams the sand, and 2 in 100 when the smith has a Crafting skill of 1.80x or more. A lost casting gives all its bronze back as a **broken bronze casting**, which melts in a pot like ore.
+A casting can crack. About 15 in 100 do when a beginner rams the sand, and 2 in 100 when the smith has a Crafting skill of 1.80x or more. A lost casting gives all its metal back in pieces. A **broken bronze casting** melts in a pot like ore, and a **broken iron casting** goes into a blast furnace.
+
+- **Machine frame:** the bed that a rolling mill, a stationary steam engine, a steam engine, a steam hammer, an engine lathe, a drill press, a hydraulic press or a hot press is built on. Without a blast furnace, forge one from 8 iron (Iron Smithing).
+- **Cast iron anvil:** works the same metals as a forged iron anvil, but no steel face can be welded to it.
+- Cast iron anvils and cannons melt down into pig iron, not into iron bars.
 
 ## Furnaces
 
@@ -148,7 +156,7 @@ Bloomeries and blast furnaces burn **charcoal**, **coke** or **wood**. Raw miner
 A **bloomery** melts metal things back into bars and gives back three quarters of the metal they cost, rounded down, and always at least one bar.
 
 - **Tools, weapons and armor:** use the item on a bloomery that has fuel in it. An iron longsword costs 18 iron and gives back 13.
-- **Anvils, great bells and all-metal cannons:** drag the thing onto the bloomery, add fuel and light it. The bars come out when the firing ends. An iron anvil gives 15 iron, a steel anvil 18 steel, and a steel-faced anvil 15 iron and 3 steel.
+- **Anvils, great bells and all-metal cannons:** drag the thing onto the bloomery, add fuel and light it. The bars come out when the firing ends. An iron anvil gives 15 iron, a cast iron anvil 18 pig iron, a steel anvil 18 steel, and a steel-faced anvil 15 iron and 3 steel.
 - Free the thing first if it is bolted down, and unload a cannon. One big thing fits at a time, and **Empty** takes it out again.
 - Examine the bloomery to see what its load will melt into. When you load it, it tells you how much fuel the firing needs.
 
@@ -334,9 +342,9 @@ Three later machines also stand next to an anvil and take work off the smith. Fa
 
 | | Machine | Made from | Research | Works when | At the anvil |
 | --- | --- | --- | --- | --- | --- |
-| <img src="../images/Steam_hammer.png"> | **Steam hammer** | 16 iron, 1 shaft, 1 spring | Steam Power | it has fuel in its firebox | everything takes about a third of the time |
-| <img src="../images/Drill_press.png"> | **Drill press** | 10 iron, 1 gear set, 1 shaft, 1 drive belt | Machined Tools | a treadwheel, horse gin, mill wheel or windmill turns next to it | guns, gun parts and machine parts take two fifths less time |
-| <img src="../images/Hydraulic_press.png"> | **Hydraulic press** | 14 iron, 1 shaft, 2 bearings | Factories | always; it is pumped by hand | helmets, armour and shields take two fifths less time |
+| <img src="../images/Steam_hammer.png"> | **Steam hammer** | 6 iron, 1 [machine frame](#sand-casting), 1 shaft, 1 spring | Steam Power | it has fuel in its firebox | everything takes about a third of the time |
+| <img src="../images/Drill_press.png"> | **Drill press** | 2 iron, 1 [machine frame](#sand-casting), 1 gear set, 1 shaft, 1 drive belt | Machined Tools | a treadwheel, horse gin, mill wheel or windmill turns next to it | guns, gun parts and machine parts take two fifths less time |
+| <img src="../images/Hydraulic_press.png"> | **Hydraulic press** | 6 iron, 1 [machine frame](#sand-casting), 1 shaft, 2 bearings | Factories | always; it is pumped by hand | helmets, armour and shields take two fifths less time |
 
 - The parts are [machine parts](Guide_to_Tool_Materials.md) of any material, held or at your feet when you build.
 - Stoke the steam hammer by using coal, charcoal, wood, planks or bamboo on it. One coal pays for 4 forging jobs, one charcoal for 3 and one piece of wood for 1. The firebox holds fuel for 60 jobs.
@@ -350,7 +358,7 @@ Three later machines also stand next to an anvil and take work off the smith. Fa
 
 A **rolling mill** squeezes hot metal between two heavy rolls, and makes long stock from less metal than forging it.
 
-- Build it from **16 iron**, with **2 gear sets**, **2 shafts** and **2 bearings** held or at your feet. You need to know **Railways and Steam Locomotion**.
+- Build it from **6 iron**, with a **[machine frame](#sand-casting)**, **2 gear sets**, **2 shafts** and **2 bearings** held or at your feet. You need to know **Railways and Steam Locomotion**.
 - Fasten it with a wrench next to a treadwheel, horse gin, mill wheel or windmill. It only rolls while that machine is turning, and a faster one rolls faster. See [Mechanical power](Guide_to_Pottery_and_Lime.md#mechanical-power).
 - Use iron or steel on it. It keeps rolling until the metal in your hand runs out or you step away, and the stock lands on the mill's tile.
 

@@ -20,6 +20,7 @@ TRANSMISSION = (ROOT / 'code/modules/1713/transmission.dm').read_text(encoding='
 RECIPES = (ROOT / 'config/crafting/material_recipes_global.txt').read_text(encoding='utf-8')
 NODES = (ROOT / 'code/modules/research_tree/research_node.dm').read_text(encoding='utf-8')
 NEEDS = json.loads((ROOT / 'config/craft_needs.json').read_text(encoding='utf-8'))
+CASTING = (ROOT / 'code/game/objects/structures/blacksmithing/sand_casting.dm').read_text(encoding='utf-8')
 PARTS = (ROOT / 'code/modules/materials/machine_parts.dm').read_text(encoding='utf-8')
 DME = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
 DMI = ROOT / 'icons/obj/mechanical_power.dmi'
@@ -32,9 +33,9 @@ ANVIL_RECIPES = (ROOT / 'code/game/objects/structures/blacksmithing/blacksmithin
 PART = '/obj/item/machine_part/'
 # path -> (iron, research node, part inputs)
 SHOP = {
-    '/obj/structure/workshop_machine/trip_hammer/steam': (16, 'steam_power', {PART + 'shaft': 1, PART + 'spring': 1}),
-    '/obj/structure/workshop_machine/fitting/drill_press': (10, 'machined_tools', {PART + 'gear': 1, PART + 'shaft': 1, PART + 'belt': 1}),
-    '/obj/structure/workshop_machine/fitting/hydraulic_press': (14, 'factories', {PART + 'shaft': 1, PART + 'bearing': 2}),
+    '/obj/structure/workshop_machine/trip_hammer/steam': (6, 'steam_power', {PART + 'shaft': 1, PART + 'spring': 1, '/obj/item/machine_frame': 1}),
+    '/obj/structure/workshop_machine/fitting/drill_press': (2, 'machined_tools', {PART + 'gear': 1, PART + 'shaft': 1, PART + 'belt': 1, '/obj/item/machine_frame': 1}),
+    '/obj/structure/workshop_machine/fitting/hydraulic_press': (6, 'factories', {PART + 'shaft': 1, PART + 'bearing': 2, '/obj/item/machine_frame': 1}),
 }
 # path: (wood, node, part inputs, share of hand time)
 MOVERS = {
@@ -192,7 +193,7 @@ class MechanicalPower(unittest.TestCase):
             self.assertIn('"%s" = "%s"' % (path, node), NODES)
             self.assertEqual(NEEDS[path], {'tools': [], 'inputs': inputs}, path)
             for part in inputs:
-                self.assertIn('\n%s\n' % part, PARTS)
+                self.assertIn('\n%s\n' % part, CASTING if part.endswith('machine_frame') else PARTS)
         self.assertIn('#include "code\\modules\\1713\\machine_shop.dm"', DME)
 
     def test_steam_hammer_burns_one_job_of_fuel_a_job(self):
@@ -314,7 +315,7 @@ class MechanicalPower(unittest.TestCase):
         want = {
             BASE + '/counterweight': ('/material/wood/', 10, 'watermills', {GEAR: 1, SHAFT: 1, '/obj/item/stack/material/rope': 2}),
             '/obj/structure/mechanism/cam_drum': ('/material/wood/', 6, 'watermills', {GEAR: 1, SHAFT: 1}),
-            BASE + '/steam_engine': ('/material/iron/', 16, 'steam_power', {GEAR: 1, SHAFT: 1, BEARING: 2}),
+            BASE + '/steam_engine': ('/material/iron/', 6, 'steam_power', {GEAR: 1, SHAFT: 1, BEARING: 2, '/obj/item/machine_frame': 1}),
         }
         for path, (material, count, node, parts) in want.items():
             self.assertEqual(len(rows.get(path, [])), 1, path)

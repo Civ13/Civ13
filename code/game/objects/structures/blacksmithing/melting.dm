@@ -66,6 +66,10 @@
 			return 8
 	return 0
 
+/// Returns the share of these units of metal that melting gives back.
+/proc/melted_share(units)
+	return round(units * MELT_RETURN)
+
 /// Returns how many bars melting a hand-sized thing of this type gives back.
 /proc/melted_bars(path)
 	return max(1, round(metal_cost(path) * MELT_RETURN))
@@ -103,6 +107,8 @@
 
 // The wooden hooped cannon and pieces no recipe makes have no price in their barrel's metal.
 /obj/structure/cannon/melts_into()
+	if (cast_iron)
+		return cast_iron_melts_into() // sand_casting.dm
 	return list("[barrel_material]" = round(metal_cost(type, barrel_material) * MELT_RETURN))
 
 /obj/structure/cannon/melting_refusal()

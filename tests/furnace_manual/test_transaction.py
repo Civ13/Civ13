@@ -28,6 +28,7 @@ class Furnace(projection.Record):
         super().__init__(fuel=0, iron=0, recorded=[])
         self.fuel_rates = self._fuel_rates
         self.fuel_refusal = self._fuel_refusal
+        self.remelts = lambda item: False  # only a blast furnace takes iron scrap back
 
     def record_wood_fuel(self, item, amount):
         self.recorded.append((item, amount))
@@ -106,8 +107,8 @@ class FurnaceManual(unittest.TestCase):
         self.assertNotEqual(no_delete, SOURCE)
         _, _, item = transact('/obj/item/stack/material/wood', source=no_delete)
         self.assertFalse(item.gcDestroyed)
-        broken_chain = SOURCE.replace('else if (istype(I, /obj/item/stack/ore/iron))',
-                                      'if (istype(I, /obj/item/stack/ore/iron))', 1)
+        broken_chain = SOURCE.replace('else if (istype(I, /obj/item/stack/ore/iron) || remelts(I))',
+                                      'if (istype(I, /obj/item/stack/ore/iron) || remelts(I))', 1)
         self.assertNotEqual(broken_chain, SOURCE)
         furnace, actor, item = transact('/obj/item/stack/material/wood', source=broken_chain)
         self.assertEqual(furnace.fuel, 2)

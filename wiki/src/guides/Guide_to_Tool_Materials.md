@@ -139,7 +139,7 @@ A part you carve, forge or cast is **rough**. A lathe makes **precise** parts; e
 | Lathe | Research | Built from | Cuts | You also need |
 | --- | --- | --- | --- | --- |
 | Pole lathe | Workshops | 8 wood and 2 rope | Wood, bone and brass | A chisel held, worn or at your feet |
-| Engine lathe | Machined Tools | 12 iron, plus a gear set, a shaft and 2 bearings of any material, with a wrench | Copper, bronze, brass, iron and steel | Nothing; it works twice as fast |
+| Engine lathe | Machined Tools | 4 iron and a [machine frame](Guide_to_Metallurgy.md#sand-casting), plus a gear set, a shaft and 2 bearings of any material, with a wrench | Copper, bronze, brass, iron and steel | Nothing; it works twice as fast |
 
 Both are in the **Economy & production** crafting menu of their main material and are fastened down with a wrench like other workshop machines. The parts that go into an engine lathe can be rough, so you never need a lathe to build your first one.
 
@@ -190,7 +190,7 @@ With the **Cannon** research you can make the cannon from more than steel. Hold 
 | Cannon | Made from | Barrel lasts | How it ends |
 | --- | --- | --- | --- |
 | Cannon (steel) | 35 steel | No limit | It does not wear. |
-| Iron cannon | 35 iron | About 204 shots | No warning. Once it has fired about half of that, any shot has a small chance to burst it. |
+| Iron cannon | 35 iron, or 40 pig iron [cast in sand](Guide_to_Metallurgy.md#sand-casting) in persistent worlds | About 204 shots | No warning. Once it has fired about half of that, any shot has a small chance to burst it. |
 | Bronze cannon | 35 bronze, [cast in sand](Guide_to_Metallurgy.md#sand-casting) in persistent worlds | About 101 shots | The barrel starts to bulge at three quarters, splits when spent, and bursts on the shot after. |
 | Iron-hooped wooden cannon | 12 wood, 4 iron and a hammer | About 5 shots | The same warnings as bronze. |
 

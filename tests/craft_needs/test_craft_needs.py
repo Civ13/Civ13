@@ -39,6 +39,7 @@ OTHER_STACKS = {
     '/obj/item/stack/cable_coil': 'code/modules/1713/machinery/cables_types.dm',
 }
 LOOSE_INPUTS = {
+    '/obj/item/machine_frame': 'code/game/objects/structures/blacksmithing/sand_casting.dm',
     '/obj/item/dentures/porcelain': 'code/modules/1713/dentistry.dm',
     '/obj/item/armor_part/lames/leather': 'code/game/objects/structures/blacksmithing/armour_parts.dm',
     '/obj/item/armor_part/lames/metal': 'code/game/objects/structures/blacksmithing/armour_parts.dm',

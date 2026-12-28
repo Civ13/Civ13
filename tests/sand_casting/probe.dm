@@ -122,7 +122,7 @@ var/cast_probe_runtime_error = FALSE
 			if (findtext(line, "RECIPE: ") == 1)
 				rows += list(splittext(copytext(line, 9), ","))
 		craftlist_lists = list("global" = rows)
-		basic_crafting_recipes |= list("/obj/structure/bell", "/obj/structure/cannon") // research is tested elsewhere
+		basic_crafting_recipes |= list("/obj/structure/bell", "/obj/structure/cannon", "/obj/structure/anvil/cast", "/obj/item/machine_frame") // research is tested elsewhere
 		var/turf/spot = locate(8, 8, 1)
 		var/turf/beside = locate(8, 9, 1)
 		var/turf/front = locate(8, 7, 1)
@@ -136,11 +136,18 @@ var/cast_probe_runtime_error = FALSE
 		var/datum/craft_guard/must_be_cast/G = new
 		cast_probe_check(istext(G.refusal(P, bell, CRAFT_GUARD_START)) && istext(G.refusal(P, bronze, CRAFT_GUARD_MENU)), "in a lasting world bells and bronze cannons must be cast")
 		cast_probe_check(isnull(G.refusal(P, steel, CRAFT_GUARD_START)), "steel cannons are still built")
+		var/datum/stack_recipe/iron = new("iron cannon", /obj/structure/cannon, 35, _supplied_material = "iron")
+		var/datum/stack_recipe/forged = new("iron anvil", /obj/structure/anvil, 20)
+		var/datum/stack_recipe/bed = new("machine frame", /obj/item/machine_frame, 8)
+		cast_probe_check(istext(G.refusal(P, iron, CRAFT_GUARD_START)), "in a lasting world iron cannons must be cast")
+		cast_probe_check(isnull(G.refusal(P, forged, CRAFT_GUARD_START)) && isnull(G.refusal(P, bed, CRAFT_GUARD_START)), "forged anvils and machine frames stay")
 		map.persistence = FALSE
 		cast_probe_check(isnull(G.refusal(P, bell, CRAFT_GUARD_START)) && isnull(G.refusal(P, bronze, CRAFT_GUARD_START)), "rounds keep the bar recipes")
 		map.persistence = TRUE
 		for (var/key in sand_castings())
 			var/list/row = sand_castings()[key]
+			if (row["metal"] != "bronze")
+				continue
 			var/cost = metal_cost(row["result"], row["metal"])
 			cast_probe_check(cost > 0 && cost <= row["units"], "a [key] melts for less than it takes to cast ([cost] of [row["units"]])")
 
@@ -224,6 +231,59 @@ var/cast_probe_runtime_error = FALSE
 				break
 		cast_probe_check(gun && gun.barrel_material == "bronze" && !gun.anchored, "a cast cannon has a bronze barrel")
 		cast_probe_check(casting_flaw_chance(1) == 15 && casting_flaw_chance(0.5) == 15 && casting_flaw_chance(1.8) == 2 && casting_flaw_chance(2.5) == 2, "15 percent flawed for a beginner, 2 for a master")
+
+		// Iron from a blast furnace beside the box.
+		for (var/turf/T in list(front, spot, beside))
+			cast_probe_clear(T)
+		var/obj/structure/furnace/blast_furnace/BF = new(locate(9, 8, 1))
+		var/list/iron_made = list("anvil" = /obj/item/weapon/casting_pattern/anvil, "machine frame" = /obj/item/weapon/casting_pattern/machine_frame, "iron cannon" = /obj/item/weapon/casting_pattern/cannon)
+		for (var/key in iron_made)
+			var/list/row = sand_castings()[key]
+			var/atom/movable/piece
+			for (var/i in 1 to 9)
+				cast_probe_clear(spot)
+				cast_probe_clear(beside)
+				cast_probe_mold(B, P, iron_made[key], 0, null)
+				BF.iron = row["units"] + 3
+				BF.process()
+				if (B.poured != row["units"] || B.casting != key || cast_probe_metal(BF.loc, /obj/item/stack/ore/iron_pig) != 3)
+					cast_probe_check(FALSE, "[key]: [B.poured] units of [B.casting], [cast_probe_metal(BF.loc, /obj/item/stack/ore/iron_pig)] left")
+				for (var/obj/item/stack/ore/iron_pig/left in BF.loc)
+					qdel(left)
+				cast_probe_pass(B, row["cool"])
+				B.packer_skill = 1.8
+				cast_probe_use(B, P, new /obj/item/weapon/hammer(beside))
+				piece = locate(row["result"]) in front
+				if (piece)
+					break
+			cast_probe_check(piece && !piece.anchored, "the blast furnace fills a mold for the [key] and keeps the rest")
+			if (istype(piece, /obj/structure))
+				var/obj/structure/solid = piece
+				var/list/bars = solid.melts_into()
+				cast_probe_check(bars.len == 1 && bars["pig iron"] == round(row["units"] * 0.75), "it melts into [bars["pig iron"]] pig iron, never wrought iron")
+			qdel(piece)
+		cast_probe_clear(spot)
+		cast_probe_clear(beside)
+		cast_probe_mold(B, P, /obj/item/weapon/casting_pattern/anvil, 20, "bronze")
+		cast_probe_check(!B.poured, "an anvil mold refuses bronze")
+		BF.iron = 10
+		BF.process()
+		cast_probe_check(B.poured == 10, "too little iron half fills it")
+		cast_probe_pass(B, 600)
+		cast_probe_use(B, P, new /obj/item/weapon/hammer(beside))
+		var/obj/item/stack/ore/casting_scrap/iron/broken = locate() in spot
+		cast_probe_check(broken && broken.amount == 10 && isnull(jug.vessel_metal_key(broken)), "broken iron does not melt in a jug")
+		P.drop_from_inventory(P.l_hand)
+		cast_probe_use(BF, P, broken)
+		cast_probe_check(BF.iron == 10, "a blast furnace takes it back ([BF.iron])")
+		qdel(BF)
+		var/obj/structure/anvil/cast/block = new(locate(9, 8, 1))
+		var/obj/item/stack/material/steel/face = new(beside, 10, FALSE)
+		cast_probe_use(block, P, face)
+		cast_probe_check(!QDELETED(block) && face.amount == 10 && ("iron" in block.accepted_materials) && !("steel" in block.accepted_materials), "a cast anvil works iron and takes no steel face")
+		qdel(block)
+		for (var/path in list("/obj/structure/workshop_machine/rolling_mill", "/obj/structure/workshop_machine/lathe/engine", "/obj/structure/hot_press", "/obj/structure/engine/external/steam"))
+			cast_probe_check(craft_needs_for(path)["inputs"]["/obj/item/machine_frame"] == 1, "[path] is built on a machine frame")
 
 		// Broken with metal in it.
 		cast_probe_clear(spot)

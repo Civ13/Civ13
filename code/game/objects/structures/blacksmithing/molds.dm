@@ -130,7 +130,7 @@
 /obj/item/weapon/clay/mold/proc/vessel_metal_key(obj/item/stack/O)
 	var/obj/item/stack/ore/casting_scrap/pieces = O
 	if (istype(pieces)) // sand_casting.dm
-		return pieces.scrap_metal
+		return istype(pieces, /obj/item/stack/ore/casting_scrap/iron) ? null : pieces.scrap_metal // iron needs a blast furnace
 	if (istype(O, /obj/item/stack/ore))
 		for (var/metal in list("gold", "silver", "copper", "tin", "lead", "zinc"))
 			if (istype(O, text2path("/obj/item/stack/ore/[metal]")))

@@ -60,13 +60,13 @@ class Lathes(unittest.TestCase):
 
     def test_recipes_research_and_needs(self):
         self.assertIn('RECIPE: /material/wood/,pole lathe,%s,8,150,1,1,' % POLE, CATALOG)
-        self.assertIn('RECIPE: /material/iron/,engine lathe,%s,12,200,1,1,' % ENGINE, CATALOG)
+        self.assertIn('RECIPE: /material/iron/,engine lathe,%s,4,200,1,1,' % ENGINE, CATALOG)
         self.assertIn('"%s" = "workshops"' % POLE, RESEARCH)
         self.assertIn('"%s" = "machined_tools"' % ENGINE, RESEARCH)
         self.assertEqual(NEEDS[POLE], {'tools': [], 'inputs': {'/obj/item/stack/material/rope': 2}})
         self.assertEqual(NEEDS[ENGINE]['tools'], ['wrench'])
         self.assertEqual(NEEDS[ENGINE]['inputs'], {'/obj/item/machine_part/gear': 1, '/obj/item/machine_part/shaft': 1,
-                                                   '/obj/item/machine_part/bearing': 2})
+                                                   '/obj/item/machine_part/bearing': 2, '/obj/item/machine_frame': 1})
         self.assertIn('lathes.dm', DME)
 
     def test_first_lathe_needs_no_precise_part(self):

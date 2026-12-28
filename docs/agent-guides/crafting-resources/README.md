@@ -430,13 +430,18 @@ something from less metal lowers what it melts into. A new big metal thing needs
 
 `code/game/objects/structures/blacksmithing/sand_casting.dm` casts big things: a pattern in a molding box, rammed sand,
 molten metal from fired pots and jugs, a wait, and a hammer. `sand_castings()` is the only table: a new row needs a
-`/obj/item/weapon/casting_pattern/<key>` with a wood recipe, a `laid_<key>` and `pattern_<key>` state from
+`/obj/item/weapon/casting_pattern/<pattern>` with a wood recipe, a `laid_<pattern>` and `pattern_<pattern>` state from
 `tests/sprites/create_sand_casting.py`, and a tool row in `config/craft_needs.json`. The Atlas reads the table too.
 
 - `/datum/craft_guard/must_be_cast` refuses the bar recipe for a table row's result in persistent worlds; "recipe" is
-  the material that bar recipe supplies. Rounds keep it. `metal_cost()` still reads the bar recipe, so a cast thing
+  the material that bar recipe supplies, or "kept" where it stays. Rounds keep it. `metal_cost()` still reads the bar recipe, so a cast thing
   melts down for the same as before: keep "units" at or above that cost.
 - The wait is counted in `wait_left`, not as a `world.time` stamp, so a mold goes on where it was after a save.
-- A spoiled casting gives all its metal back as `/obj/item/stack/ore/casting_scrap`, which pots and jugs melt.
+- A spoiled casting gives all its metal back as `/obj/item/stack/ore/casting_scrap`, which pots and jugs melt, or its
+  `/iron` kind, which a blast furnace takes.
+- Two metals can share a pattern (the cannon). `take_metal()` settles the row at the first pour.
+- A blast furnace taps its pig iron into the rammed boxes beside it (`tap_into_molds()`) before it drops the rest.
+- Two pig iron refine into one wrought iron, so cast iron things melt into pig iron: `cast_iron` on a cannon and
+  `/obj/structure/anvil/cast`. A machine frame has a bar recipe too (8 iron), so a frame can always be made.
 
 `python3 tests/ecology_spawning/run_linux.py . tests/sand_casting/probe.dm 180` checks it.

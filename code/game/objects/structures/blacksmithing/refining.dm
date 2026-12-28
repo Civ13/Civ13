@@ -48,7 +48,7 @@
 		fuel += furnace_fuel
 		to_chat(H, "You place \the [I] in \the [src], refueling it.")
 
-	else if (istype(I, /obj/item/stack/ore/iron))
+	else if (istype(I, /obj/item/stack/ore/iron) || remelts(I))
 		iron += I.amount
 		to_chat(H, "You place \the [I] in \the [src].")
 
@@ -104,6 +104,8 @@
 			return /obj/item/stack/material/iron
 		if ("steel")
 			return /obj/item/stack/material/steel
+		if ("pig iron")
+			return /obj/item/stack/ore/iron_pig
 	return null
 
 /obj/structure/furnace/attackby(var/obj/item/I, var/mob/living/human/H)
@@ -242,7 +244,16 @@
 	else
 		..()
 
+/// Returns TRUE when the furnace melts this back into the pig iron it was cast from.
+/obj/structure/furnace/proc/remelts(obj/item/I)
+	return FALSE
+
+/obj/structure/furnace/blast_furnace/remelts(obj/item/I)
+	return istype(I, /obj/item/stack/ore/casting_scrap/iron)
+
 /obj/structure/furnace/blast_furnace/process()
+	if (iron > 0)
+		iron -= tap_into_molds(iron) // sand_casting.dm
 	if (iron > 0)
 		spawn_stack(/obj/item/stack/ore/iron_pig, src.loc, iron)
 		iron = 0
