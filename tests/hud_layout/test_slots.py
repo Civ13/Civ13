@@ -20,7 +20,7 @@ SHARED = [
     {'help', 'disarm', 'intent', 'harm', 'grab'},
     {'equip', 'swap hand', 'drop', 'throw', 'pull', 'resist'},
 ]
-SIZES = {'needs': (64, 32), 'swap hand': (64, 32), 'damage zone': (32, 64)}
+SIZES = {'needs': (64, 32), 'swap hand': (64, 32), 'damage zone': (32, 64), 'hud lock': (16, 16)}
 # Drawn smaller than their tile; measured from the sheet.
 MEASURED = {'fixeye': 'fixeye', 'random damage zone': 'random'}
 COLUMN = ('damage zone', 'random damage zone', 'fixeye', 'go down', 'go up', 'nutrition', 'health', 'mood',
@@ -252,6 +252,42 @@ class ContextDisplayButton(unittest.TestCase):
         self.assertIn('action="context_display_login"', read('tgui/src/interfaces/CharacterSetup.tsx'))
         self.assertIn('action:"context_display_login"', read('UI/tgui/civ13-tgui.js'))
         self.assertIn('"hover_text_bottom", "context_display_login"', read('code/modules/client/preferencesSQLite/preferences_saving&loading&del.dm'))
+
+
+class PadlockButton(unittest.TestCase):
+    """The quarter-tile key that unlocks the HUD to be dragged about, in every style."""
+
+    def test_every_sheet_has_both_states_at_intent_button_size(self):
+        for sheet in ('1713Style.dmi', 'ConsoleStyle.dmi', 'litewebStyle.dmi', 'FoFStyle.dmi'):
+            for state in ('hud_locked', 'hud_unlocked'):
+                self.assertEqual(art_box(SCREEN / sheet, state), (0, 0, 16, 16), (sheet, state))
+            self.assertNotEqual(state_frame(SCREEN / sheet, 'hud_locked'), state_frame(SCREEN / sheet, 'hud_unlocked'), sheet)
+
+    def test_every_style_gives_it_a_free_spot_on_both_views(self):
+        found = styles()
+        self.assertEqual(len(found), 5)
+        for style in found:
+            self.assertIn('hud lock', style[3], style[0])
+            for columns in (21, 15):
+                tiles = placed(style, columns)
+                for other, box in tiles.items():
+                    if other != 'hud lock':
+                        self.assertFalse(overlap(tiles['hud lock'], box), (style[0], columns, other))
+
+    def test_it_switches_the_editing_and_never_locks_itself(self):
+        source = read('code/_onclick/hud/hud_layout.dm')
+        self.assertIn('usr.client.edit_hud_layout()', source)
+        # While editing, a click on any other tile locks that tile; this key must still answer.
+        self.assertIn('if (S && !istype(S, /obj/screen/hud_lock))\n\t\t\tH.hud_toggle_lock(S)', source)
+        for body in ('/mob/living/human/proc/apply_hud_layout()', '/mob/living/human/proc/end_hud_edit()'):
+            part = source[source.index(body):]
+            self.assertIn('hud_lock_refresh()', part[:part.index('\n/')], body)
+
+    def test_a_dropped_tile_is_saved_and_placed_from_the_shown_view(self):
+        source = read('code/_onclick/hud/hud_layout.dm')
+        self.assertIn('H.hud_move_tile(S, mouse)\n\t\t\t\t// A player may leave the game with the HUD still unlocked.\n\t\t\t\tprefs.save_preferences()', source)
+        self.assertNotIn('getviewsize(view)', source)
+        self.assertEqual(source.count('= hud_shown_mouse(params)'), 2)
 
 
 if __name__ == '__main__':
