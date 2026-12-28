@@ -239,10 +239,10 @@ def main():
                 raise RuntimeError('Input encoder exclusion anchor changed')
             source = source.replace(marker, 'if(!(v in list("next_click", "next_move", "may_do_after", "may_do_mob")) && A.persistence_runtime_var(v))', 1)
         if args.input_runtime_negative_control == 'import' and original.name == 'loading.dm':
-            marker = 'if(object.persistence_runtime_var(v))'
+            marker = 'if(persistence_runtime_field(object, v))'
             if source.count(marker) != 1:
                 raise RuntimeError('Input import exclusion anchor changed')
-            source = source.replace(marker, 'if(!(v in list("next_click", "next_move", "may_do_after", "may_do_mob")) && object.persistence_runtime_var(v))', 1)
+            source = source.replace(marker, 'if(!(v in list("next_click", "next_move", "may_do_after", "may_do_mob")) && persistence_runtime_field(object, v))', 1)
         if original.name == 'loading.dm' and round_state:
             marker = '/map_storage/proc/load_world_contents(datum/persistence_world_operation/operation)\n\tif(!operation || !operation.enter_contents(src, "load")) return FALSE\n'
             if source.count(marker) != 1:
@@ -305,10 +305,10 @@ def main():
                 raise RuntimeError('HUD export mutation target changed')
             source = source.replace(before, '', 1)
         if original.name == 'loading.dm' and args.hud_negative_control == 'import':
-            before = 'if(object.persistence_runtime_var(v))'
+            before = 'if(persistence_runtime_field(object, v))'
             if source.count(before) != 1:
                 raise RuntimeError('HUD import mutation target changed')
-            source = source.replace(before, 'if(object.persistence_runtime_var(v) && v != "HUDneed" && v != "hud_used")', 1)
+            source = source.replace(before, 'if(persistence_runtime_field(object, v) && v != "HUDneed" && v != "hud_used")', 1)
         if original.name == 'loading.dm' and args.hud_negative_control == 'constructor':
             before = '\t\tif(ispath(type, /obj/screen) || ispath(type, /datum/hud))\n\t\t\treturn null\n'
             if source.count(before) != 1:

@@ -123,7 +123,7 @@ class CageRestoreTests(unittest.TestCase):
         self.assertFalse(policy(None, 'found'))
         loading = (ROOT / 'code/modules/persistence/loading.dm').read_text(encoding='utf-8')
         body = adapter.extract(loading, '/map_storage/proc/load_entry_fields')
-        self.assertLess(body.index('if(object.persistence_runtime_var(v))'), body.index('object.vars[v] ='))
+        self.assertLess(body.index('if(persistence_runtime_field(object, v))'), body.index('object.vars[v] ='))
         # Negative control: removing the exclusion saves and imports the old TRUE.
         old = self.source.replace('key == "generating" || ', '', 1)
         self.assertFalse(project_policy(old)(None, 'generating'))

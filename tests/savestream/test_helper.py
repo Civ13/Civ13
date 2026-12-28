@@ -239,6 +239,37 @@ class HelperTest(unittest.TestCase):
                 self.assertEqual(len(lines), 1)
                 self.assertTrue(lines[0].startswith(f"B\t{why}"), lines[0])
 
+    def test_shelf_gives_entries_as_the_library_reads_them(self):
+        extra = [
+            record("/entries/0/2/items", {"kind": "list", "ref": 2}),
+            record("/entries/0/2/more", {"kind": "list", "ref": 3}),
+            record("/entries/0/2/owner", {"kind": "entry", "ref": 1}),
+            record("/entries/0/2/name", "chest;5:"),
+            record("/entries/0/2/size", -0.125),
+            record("/entries/0/2/gone", None),
+            record("/entries/0/2/odd", Raw("matrix(1,0,0,0,1,0)")),
+            record("/entries/0/2/kept", {"kind": "value", "value": 1}),
+            record("/entries/1/513/type", Path_("/obj/coin")),
+            record("/lists/3", {"kind": "scalars", "length": 1, "keys": ["a", 1], "values": [None]}),
+        ]
+        out, _ = self.write("shelf.stream", ["".join([*self.LEVEL, *extra])], force=True)
+        h = Helper(self.exe, "read", out)
+        shelf = h.request("P", "shelf=0").decode()
+        # Each entry with its fields in path order; what the library can't put
+        # into a thing itself is a "?".
+        chest = ("E2;7:contentC1;S1:44:goneN4:home?5:itemsG2;2;S1:aNF1;S1:b4:kept?4:moreK3;"
+                 "4:nameS8:chest;5:3:odd?5:ownerH1;4:sizeF-0.125;4:typeP10:/obj/chest")
+        self.assertTrue(shelf.startswith("E1;7:contentC1;S3:2;34:typeP11:/turf/grass" + chest + "E3;"), shelf)
+        self.assertIn("5:itemsK1;", shelf)  # a list with more than plain values
+        self.assertEqual(h.request("P", "shelf=1").decode(), "E513;4:typeP9:/obj/coin")
+        self.assertEqual(h.request("P", "shelf=2").decode(), "")
+        self.assertEqual(h.request("P", "shelf=x").decode(), "ERR:bad shelf")
+        h.close()
+        out, _ = self.write("deep-shelf.stream", ["".join([*self.LEVEL, record("/entries/0/4/kept/deeper", 1)])], force=True)
+        h = Helper(self.exe, "read", out)
+        self.assertEqual(h.request("P", "shelf=0").decode(), "ERR:unexpected node on the shelf")
+        h.close()
+
     def test_savefile_subtree_text(self):
         text = (
             "\ntype = /obj/item\nname = list(\"kind\" = \"value\",\"value\" = \"knife\")\n"

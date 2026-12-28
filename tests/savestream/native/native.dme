@@ -51,10 +51,96 @@ var/global/failures = 0
 	var/text = "[value]"
 	return "P[length(text)]:[text]"
 
+// Asked by the library for each saved type.
+/proc/savestream_type(name)
+	return text2path(name)
+
+// Things put back from a level.
+/proc/check_restore()
+	var/id = classic("open", "write", "native_restore.stream", HELPER)
+	var/session = text2num(id)
+	var/fn = native("put_value")
+	var/list/saved = list("type" = /obj/thing/sub, "content" = list("7;8"), "asked" = 3, "bag" = list("kind" = "list", "ref" = 4), "big" = -0.1, "count" = 7, "empty" = list("kind" = "list", "ref" = 4), "gone" = 1, "hidden" = 5, "kind" = /mob/m, "label" = "caf\u00e9\n\"x\"", "needless" = null, "zero" = list("kind" = "entry", "ref" = 2))
+	for(var/key in saved)
+		call_ext(fn)(session, "/entries/0/1/[key]", saved[key])
+	call_ext(fn)(session, "/entries/0/2/type", /datum/d)
+	call_ext(fn)(session, "/entries/0/3/type", /mob/m)
+	call_ext(fn)(session, "/entries/0/3/name", list("kind" = "value", "value" = 5))
+	call_ext(native("put_scalars"))(session, "/lists/4", list("a", "b" = 2, 7, null, "a", /mob/m = "path"))
+	check("write", classic("write", id) == "OK")
+	check("published", json_decode(classic("finish", id, "1"))["published"])
+	classic("close", id)
+	id = classic("open", "read", "native_restore.stream", HELPER)
+	session = text2num(id)
+	var/entry = native("entry")
+	var/restore = native("restore")
+	var/list/names = call_ext(entry)(session, 1)
+	check("entry [json_encode(names)]", islist(names) && names[1] == /obj/thing/sub && names.len == saved.len + 1 && !length(saved - names))
+	check("an entry that isn't there", isnull(call_ext(entry)(session, 9)) && isnull(call_ext(entry)(session, 600)) && isnull(call_ext(entry)(session, 0)))
+	check("an entry of another session", isnull(call_ext(entry)(7, 1)))
+	var/list/fields = list("count", "label", "bag", "kind", "big", "empty", "zero", "asked", "hidden", "needless")
+	var/list/defaults = list()
+	var/obj/thing/sub/T = new
+	for(var/key in fields) defaults += list(initial(T.vars[key]))
+	var/table = call_ext(native("table"))(fields, defaults, list(0, 0, 0, 16, 0, 0, 0, 2, 1, 0))
+	var/list/lists = alist()
+	var/datum/d/linked = new
+	var/obj/thing/near = new
+	var/list/things = alist("2" = linked)
+	var/list/stops = list()
+	var/place = 0
+	while(stops.len < 20)
+		var/list/left = call_ext(restore)(session, T, table, 1, place, lists, things)
+		if(!islist(left))
+			check("the end is null, not [left]", isnull(left))
+			break
+		place = left[1]
+		left.Cut(1, 2)
+		stops += list(left)
+	check("what is left to the game: [json_encode(stops)]", json_encode(stops) == json_encode(list(list("asked", "value", 3, 0), list("content", "content", list("7;8"), 0), list("gone", "value", 1, 0), list("kind", "value", /mob/m, 1), list("zero", "entry", 2, 0))))
+	check("plain fields", T.big == -0.1 && T.count == 7 && T.label == saved["label"] && isnull(T.needless))
+	check("fields left alone", T.hidden == 0 && T.asked == 0 && isnull(T.kind) && isnull(T.zero))
+	var/list/bag = T.bag
+	check("list [json_encode(bag)]", islist(bag) && bag ~= list("a", "b" = 2, 7, null, "a", /mob/m = "path") && bag["b"] == 2 && bag[/mob/m] == "path")
+	check("one list for all that refer to it", T.empty == bag && lists["4"] == bag)
+	// An object already there is put in at once.
+	things["2"] = near
+	place = 0
+	stops = list()
+	while(TRUE)
+		var/list/left = call_ext(restore)(session, T, table, 1, place, lists, things)
+		if(!islist(left)) break
+		place = left[1]
+		stops += left[2]
+	check("a link to an object", T.zero == near && !("zero" in stops))
+	var/list_held = refcount(bag)
+	var/near_held = refcount(near)
+	var/thing_held = refcount(T)
+	for(var/i in 1 to 5000)
+		place = 0
+		call_ext(entry)(session, 1)
+		while(TRUE)
+			var/list/left = call_ext(restore)(session, T, table, 1, place, lists, things)
+			if(!islist(left)) break
+			place = left[1]
+	check("references are given back ([list_held], [near_held], [thing_held] to [refcount(bag)], [refcount(near)], [refcount(T)])", refcount(bag) == list_held && refcount(near) == near_held && refcount(T) == thing_held)
+	// Lists nobody holds go once what they were put into goes.
+	T.bag = null
+	T.empty = null
+	lists = alist()
+	check("a list only its thing holds ([refcount(bag)])", refcount(bag) == 1)
+	check("a wrong table", call_ext(restore)(session, T, 99, 1, 0, lists, things) == 0)
+	check("a wrong place", call_ext(restore)(session, T, table, 1, 100000, lists, things) == 0)
+	var/list/envelope = call_ext(restore)(session, new /mob/m, call_ext(native("table"))(list("name"), list("m"), list(0)), 3, 0, lists, things)
+	check("a value in an envelope is asked for [json_encode(envelope)]", islist(envelope) && envelope[3] == "ask")
+	classic("close", id)
+	check("a closed session", isnull(call_ext(entry)(session, 1)))
+
 /world/New()
 	fdel("result.txt")
 	try
 		run_checks()
+		check_restore()
 	catch(var/exception/error)
 		check("runtime error [error] at [error.file]:[error.line]", FALSE)
 	text2file(failures ? "FAILED" : "PASS", "result.txt")
@@ -92,8 +178,21 @@ var/global/failures = 0
 	var/list/changed = call_ext(native("changed"))(T, table)
 	var/list/expected = list("name")
 	for(var/key in names)
-		if(key != "name" && key != "hidden" && T.vars[key] != initial(T.vars[key])) expected += key
+		// The engine may make an unmoved thing's transform anew: the library goes by its numbers.
+		if(key != "name" && key != "hidden" && key != "transform" && T.vars[key] != initial(T.vars[key])) expected += key
 	check("changed [json_encode(changed)] is [json_encode(expected)]", changed ~= expected)
+	// An unmoved thing's transform stays its default whatever was made since.
+	var/list/moved = list()
+	for(var/i in 1 to 50)
+		var/obj/O = new /obj/thing/sub
+		O.transform = matrix(i, 0, 0, 0, 1, 0)
+		moved += O
+	check("a transform that moved", "transform" in call_ext(native("changed"))(moved[7], table))
+	for(var/obj/O in moved) O.transform = null
+	moved = null
+	check("a transform that did not move", call_ext(native("changed"))(T, table) ~= expected)
+	T.transform = matrix()
+	check("an identity transform", call_ext(native("changed"))(T, table) ~= expected)
 	var/list/left = call_ext(native("put_fields"))(session, T, table, "/entries/0/1", changed + "needless" + "hidden" + "unheard")
 	var/list/plain = list()
 	for(var/key in changed)

@@ -72,7 +72,7 @@ class Sources(unittest.TestCase):
         for field in ('pickaxe_mining_action', 'pickaxe_mining_owner', 'mining_in_progress'):
             self.assertIn('key == "' + field + '"', functions)
         self.assertIn('if(A.persistence_runtime_var(v))', (ROOT / 'code/modules/persistence/saving.dm').read_text())
-        self.assertIn('if(object.persistence_runtime_var(v))', (ROOT / 'code/modules/persistence/loading.dm').read_text())
+        self.assertIn('if(persistence_runtime_field(object, v))', (ROOT / 'code/modules/persistence/loading.dm').read_text())
         self.assertIn('catch (var/exception/mining_error)\n\t\trelease()', generated)
 
     def test_mutations_change_actual_production_and_name_specific_oracles(self):
