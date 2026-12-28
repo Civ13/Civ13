@@ -18,7 +18,7 @@
 		// Sitting, riding, rowing, carrying.
 		"seat bop", "seat wave", "saddle bop", "row", "carry bop",
 		// Two people.
-		"tango", "swing", "high five") + dance_scene_names() + dance_easy_names() + dance_rave_names()
+		"tango", "swing", "high five") + dance_scene_names() + dance_easy_names() + dance_rave_names() + dance_hit_names()
 
 /// Returns these steps, then the same again with left and right swapped.
 /proc/dance_sides(list/steps)
@@ -420,6 +420,8 @@
 		else
 			if (dance in dance_rave_names())
 				return dance_rave_steps(dance, R)
+			if (dance in dance_hit_names())
+				return dance_hit_steps(dance, R)
 			return (dance in dance_easy_names()) ? dance_easy_steps(dance, R) : dance_scene_steps(dance, R)
 
 /// Returns two beats of walking on, dancing, one tile the way given.
