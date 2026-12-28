@@ -757,10 +757,10 @@
 .mtg-rarity-rare { border-color: #d6a244; }
 .mtg-rarity-mythic { border-color: #e0703a; }
 
-// The picture has a dark edge of its own, see backs.ts.
+// Plain where there is no picture of the back.
 .mtg-card-back,
 .mtg-card-facedown {
-  background: #17120e center / 100% 100% no-repeat;
+  background: #2e2116 center / cover no-repeat;
 }
 
 .mtg-card-back {
@@ -791,7 +791,7 @@
 .mtg-backs > span {
   width: 22px;
   height: 31px;
-  background: center / 100% 100% no-repeat;
+  background: #2e2116 center / cover no-repeat;
   border-radius: 2px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
@@ -854,14 +854,13 @@
 .mtg-look-back,
 .mtg-look-large {
   width: 92px;
-  aspect-ratio: 126 / 176;
-  background: center / 100% 100% no-repeat;
-  border-radius: 5px;
+  aspect-ratio: 61 / 85;
+  background: #2e2116 center / cover no-repeat;
+  border-radius: 4.8% / 3.4%;
 }
 
 .mtg-look-large {
   width: 100%;
-  border-radius: 10px;
 }
 
 .mtg-look-lands {
@@ -883,7 +882,7 @@
 
 .mtg-look-locked > .mtg-look-back,
 .mtg-look-locked > .mtg-look-lands {
-  opacity: 0.45;
+  opacity: 0.6;
 }
 
 .mtg-look-new {

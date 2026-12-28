@@ -1,5 +1,5 @@
 import { Component, type ReactNode, createRef } from 'react';
-import { backImage } from './backs';
+import { backImage } from './art';
 import { CardTile } from './cards';
 import { type Beat, ends, plan } from './motion';
 import type { CardView, GameView, RecentEvent } from './types';
@@ -169,7 +169,7 @@ export class Stage extends Component<Props, { shown: Shown[] }, Snapshot | null>
     this.later(delay, () => {
       const card = document.createElement('div');
       card.className = 'mtg-card mtg-card-back';
-      card.style.backgroundImage = backImage(this.props.view.players?.find(player => player.seat === seat)?.back);
+      card.style.backgroundImage = backImage(this.props.assetBaseUrl, this.props.view.players?.find(player => player.seat === seat)?.back) ?? '';
       this.fly(this.flyer(card, base), base, from, to, 0, time, vanish);
     });
   }

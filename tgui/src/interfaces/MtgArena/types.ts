@@ -75,7 +75,7 @@ export type PlayerView = {
   speed?: number;
   lost?: Flag;
   autoPass?: Flag;
-  /** The id of the back of their cards, see backs.ts. */
+  /** The Scryfall id of the back of their cards, see backImage. */
   back?: string | null;
   manaPool?: ManaPoolView;
   counts?: ZoneCountsView;
@@ -179,6 +179,8 @@ export type LookView = UnlockedView & {
   goal?: number;
   /** What it costs, when it is bought. */
   price?: number;
+  /** The Scryfall id of a back. */
+  picture?: string | null;
   /** The five lands with these pictures. */
   cards?: OwnedCardView[];
 };
@@ -242,7 +244,7 @@ export type HomeView = {
   missions?: { daily?: MissionView[]; weekly?: MissionView[]; dailyEndsIn?: number; weeklyEndsIn?: number };
   goals?: MissionView[];
   chapters?: ChapterView[];
-  /** The back of the player's cards. */
+  /** The Scryfall id of the back of the player's cards. */
   back?: string | null;
   /** How many backs and lands they unlocked and have not seen yet. Not there on a game server that has none. */
   newLooks?: number;

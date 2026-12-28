@@ -2,7 +2,6 @@ import { act as settle, cleanup, fireEvent, screen, within } from '@testing-libr
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screens } from '../../fixtures.mjs';
 import { render } from '../../testing';
-import { backImage } from './backs';
 import { MtgArena } from './index';
 import { cardMarks } from './marks';
 import { LONGEST, ends, plan } from './motion';
@@ -27,9 +26,6 @@ const without = (view: GameView, id: number) => {
   view.battlefield = view.battlefield!.filter(card => card.id !== id);
 };
 const token: BattlefieldCardView = { id: 95, name: 'Goblin', types: ['Creature'], controller: 0, power: 1, toughness: 1, token: 1 };
-
-/** A back as an element's style says it. */
-const backOf = (id: string) => Object.assign(document.createElement('i').style, { backgroundImage: backImage(id) }).backgroundImage;
 
 describe('what the table plays', () => {
   const data = fixture('mtg-arena');
@@ -178,7 +174,7 @@ describe('moving cards', () => {
   });
 
   it('shows a new token where it is made, and only the back of a card that is drawn', () => {
-    const data = fixture('mtg-arena');
+    const data = { ...fixture('mtg-arena'), assetBaseUrl: 'https://cards.scryfall.io' };
     const update = table(data);
     update(next(data, [
       { type: 'move', id: 95, seat: 0, to: 'battlefield', token: 1 },
@@ -188,7 +184,7 @@ describe('moving cards', () => {
     settle(() => { vi.advanceTimersByTime(1000); });
     const back = layer().querySelector<HTMLElement>('.mtg-card-back')!;
     expect(back.textContent).toBe('');
-    expect(back.style.backgroundImage).toBe(backOf('tide')); // Bram drew it
+    expect(back.style.backgroundImage).toContain('https://backs.scryfall.io/small/0/4/049a6229-'); // Bram drew it
     finish();
     expect(layer().children).toHaveLength(0);
   });

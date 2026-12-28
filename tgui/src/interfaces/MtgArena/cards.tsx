@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Button } from 'tgui-core/components';
-import { cardImageUrl, useCardArt } from './art';
-import { backImage } from './backs';
+import { backImage, cardImageUrl, useCardArt } from './art';
 import { CardMarks, cardNotes, useChanges } from './marks';
 import type { BattlefieldCardView, CardView, PlayerView } from './types';
 
@@ -82,7 +81,7 @@ export function CardTile({
       ref={art.ref}
       type="button"
       className={classes}
-      style={hidden ? { ...style, backgroundImage: backImage(back) } : style}
+      style={hidden ? { ...style, backgroundImage: backImage(assetBaseUrl, back) } : style}
       onClick={onClick}
       onMouseEnter={() => onHover(card)}
       onFocus={() => onHover(card)}
@@ -106,16 +105,17 @@ export function CardTile({
 }
 
 /** The cards a player holds or draws from, face down: a few of them stand for all. */
-function Backs({ count, back, fanned }: { count: number; back?: string | null; fanned?: boolean }) {
+function Backs({ count, back, assetBaseUrl, fanned }: { count: number; back?: string | null; assetBaseUrl?: string | null; fanned?: boolean }) {
   return (
     <span className={fanned ? 'mtg-backs mtg-backs-fanned' : 'mtg-backs'} aria-hidden="true">
-      {Array.from({ length: Math.min(count, fanned ? 3 : 2) }, (_, at) => <span key={at} style={{ backgroundImage: backImage(back) }} />)}
+      {Array.from({ length: Math.min(count, fanned ? 3 : 2) }, (_, at) => <span key={at} style={{ backgroundImage: backImage(assetBaseUrl, back) }} />)}
     </span>
   );
 }
 
 export function PlayerHud({
   player,
+  assetBaseUrl,
   isActive,
   own,
   hasPriority,
@@ -124,6 +124,7 @@ export function PlayerHud({
   onGraveyard,
 }: {
   player: PlayerView;
+  assetBaseUrl?: string | null;
   isActive: boolean;
   /** Whether this is the player who looks at the window. */
   own: boolean;
@@ -156,8 +157,8 @@ export function PlayerHud({
           : null)}
       </div>
       <div className="mtg-zone-counts">
-        <span className="mtg-badge mtg-badge-backs" data-spot={spot('library')}><Backs count={counts.library ?? 0} back={player.back} />Library: {counts.library ?? 0}</span>
-        <span className="mtg-badge mtg-badge-backs" data-spot={spot('hand')}>{!own && <Backs count={counts.hand ?? 0} back={player.back} fanned />}Hand: {counts.hand ?? 0}</span>
+        <span className="mtg-badge mtg-badge-backs" data-spot={spot('library')}><Backs count={counts.library ?? 0} back={player.back} assetBaseUrl={assetBaseUrl} />Library: {counts.library ?? 0}</span>
+        <span className="mtg-badge mtg-badge-backs" data-spot={spot('hand')}>{!own && <Backs count={counts.hand ?? 0} back={player.back} assetBaseUrl={assetBaseUrl} fanned />}Hand: {counts.hand ?? 0}</span>
         <span data-spot={spot('graveyard')}><Button disabled={!(player.graveyard?.length)} onClick={onGraveyard}>Graveyard: {counts.graveyard ?? 0}</Button></span>
         <span className="mtg-badge" data-spot={spot('exile')}>Exile: {counts.exile ?? 0}</span>
       </div>

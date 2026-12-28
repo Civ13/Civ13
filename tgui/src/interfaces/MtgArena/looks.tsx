@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from 'tgui-core/components';
-import { cardImageUrl, useCardArt } from './art';
-import { backImage } from './backs';
+import { backImage, cardImageUrl, useCardArt } from './art';
 import { type Ask, BASICS, CardDetails, several } from './parts';
 import type { HomeView, LookView, LooksView, OwnedCardView, UnlockedView } from './types';
 
@@ -76,7 +75,7 @@ export function Looks({ home, looks, ask, assetBaseUrl, disabled }: { home: Home
             <button key={one.id} type="button" className={`mtg-look ${one.owned ? '' : 'mtg-look-locked'} ${inUse(one) ? 'mtg-look-used' : ''}`} aria-pressed={one === look} aria-label={`${one.name}, ${status(one)}`}
               onClick={() => setPicked(keyOf(one)!)}>
               {kind === 'back'
-                ? <span className="mtg-look-back" style={{ backgroundImage: backImage(one.id) }} />
+                ? <span className="mtg-look-back" style={{ backgroundImage: backImage(assetBaseUrl, one.picture) }} />
                 : <span className="mtg-look-lands">{one.cards?.map(each => <LandPicture key={each.name} card={each} assetBaseUrl={assetBaseUrl} />)}</span>}
               <strong>{one.name}</strong>
               <span className="mtg-dim">{status(one)}</span>
@@ -87,7 +86,7 @@ export function Looks({ home, looks, ask, assetBaseUrl, disabled }: { home: Home
       </section>
       {look && (
         <CardDetails card={kind === 'lands' ? card : null} src={kind === 'lands' ? card && cardImageUrl(assetBaseUrl, card.scryfallId, 'normal') : null}
-          instead={kind === 'back' ? <div className="mtg-look-large" style={{ backgroundImage: backImage(look.id) }} /> : undefined}>
+          instead={kind === 'back' ? <div className="mtg-look-large" style={{ backgroundImage: backImage(assetBaseUrl, look.picture, 'normal') }} /> : undefined}>
           {kind === 'lands' && (
             <div className="mtg-controls" role="group" aria-label="Look at">
               {Object.entries(BASICS).map(([color, name]) => <button key={name} type="button" title={name} aria-label={name} aria-pressed={card?.name === name} className={`mtg-color mtg-mana-${color} ${card?.name === name ? 'mtg-color-picked' : ''}`} onClick={() => setLand(name)}>{color}</button>)}

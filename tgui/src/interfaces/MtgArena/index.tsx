@@ -206,6 +206,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
     return (
       <PlayerHud
         player={player}
+        assetBaseUrl={data.assetBaseUrl}
         isActive={view.activeSeat === player.seat}
         own={!watching && player === self}
         hasPriority={Boolean(view.waitingOn?.includes(player.seat ?? -1))}

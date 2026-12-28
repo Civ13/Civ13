@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from 'tgui-core/components';
-import { cardImageUrl } from './art';
-import { backImage } from './backs';
+import { backImage, cardImageUrl } from './art';
 import { CardTile } from './cards';
 import { type Ask, COLORS, CardDetails, ColorPicker, DoneList, timeLeft, useKeys } from './parts';
 import type { HomeView, OwnedCardView, PackView } from './types';
@@ -34,7 +33,7 @@ export function OpenedPack({ pack, back, assetBaseUrl, onClose, again }: { pack:
           {cards.map((card, at) => turned.includes(at) ? (
             <CardTile key={at} card={card} assetBaseUrl={assetBaseUrl} className={`mtg-card-large mtg-rarity-${card.rarity}`} badge={card.isNew ? 'New' : undefined} onHover={setShown} onClick={() => setShown(card)} />
           ) : (
-            <button key={at} type="button" className="mtg-card mtg-card-large mtg-card-back" style={{ backgroundImage: backImage(back) }} aria-label={`Turn over card ${at + 1}`} onClick={() => turn(at)} />
+            <button key={at} type="button" className="mtg-card mtg-card-large mtg-card-back" style={{ backgroundImage: backImage(assetBaseUrl, back, 'normal') }} aria-label={`Turn over card ${at + 1}`} onClick={() => turn(at)} />
           ))}
         </div>
         <div className="mtg-controls">

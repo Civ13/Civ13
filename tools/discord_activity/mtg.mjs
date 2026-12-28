@@ -5,7 +5,7 @@
  * - GET /mtg                                         (browser + Discord Activity launcher shell)
  * - GET /mtg/client.js                               (CSP-safe browser window.Civ13Tgui bridge)
  * - GET /mtg/civ13-tgui.js, /mtg/civ13-tgui.css      (React 19 TGUI bundle served directly)
- * - GET /mtg/cards/{size}/{face}/{scryfallId}.webp   (same-origin card pictures, fetched when first asked for)
+ * - GET /mtg/cards/{size}/{face}/{scryfallId}.webp   (same-origin pictures of cards and their backs, fetched when first asked for)
  * - GET /api/v1/matches                              (authenticated proxy to mtgpocket-server)
  * - POST /api/v1/matches/create                      (authenticated proxy to mtgpocket-server)
  * - POST /api/v1/pocket                             (authenticated proxy: packs, cards, decks, shop, missions)
@@ -28,14 +28,14 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_REPO_ROOT = path.resolve(HERE, '..', '..');
 
 const ALLOWED_SIZES = new Set(['small', 'normal', 'large', 'art_crop', 'border_crop']);
-const ALLOWED_FACES = new Set(['front', 'back']);
+const ALLOWED_FACES = new Set(['front', 'back', 'cardback']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MATCH_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const TICKET_RE = /^[A-Za-z0-9._-]{16,256}$/;
 const MAX_CARD_BYTES = 5 * 1024 * 1024;
 const MAX_CACHE_BYTES = 256 * 1024 * 1024;
 const MAX_API_BODY = 64 * 1024;
-const CARD_ROUTE_RE = /^\/mtg\/cards\/([a-z_]{4,12})\/(front|back)\/([0-9a-f-]{36})\.webp$/i;
+const CARD_ROUTE_RE = /^\/mtg\/cards\/([a-z_]{4,12})\/(front|back|cardback)\/([0-9a-f-]{36})\.webp$/i;
 const API_VIEW_RE = /^\/api\/v1\/matches\/([A-Za-z0-9_-]{1,64})\/view$/;
 const API_CMD_RE = /^\/api\/v1\/matches\/([A-Za-z0-9_-]{1,64})\/command$/;
 const API_JOIN_RE = /^\/api\/v1\/matches\/([A-Za-z0-9_-]{1,64})\/join$/;
@@ -47,7 +47,8 @@ const STATIC_TGUI_FILES = {
 };
 
 /**
- * Strictly validates `/mtg/cards/{size}/{face}/{scryfallId}.webp`.
+ * Strictly validates `/mtg/cards/{size}/{face}/{scryfallId}.webp`. The face `cardback` is the back that
+ * cards of a kind were printed with, which has an id of its own; `back` is the other side of one card.
  * Returns normalized `{ size, face, id }` or `null` on any invalid/traversal attempt.
  */
 export function parseCardImageRequest(pathname) {
@@ -74,11 +75,12 @@ export function isValidMatchId(id) {
  * Uses strict allowlists + resolved-path containment to prevent SSRF and path traversal.
  */
 export class ScryfallImageCache {
-  constructor({ cacheDir, fetchImpl = globalThis.fetch, upstreamBaseUrl = 'https://cards.scryfall.io', userAgent = 'Civ13-MTGPocket-Proxy/1.0', maxCacheBytes = MAX_CACHE_BYTES } = {}) {
+  constructor({ cacheDir, fetchImpl = globalThis.fetch, upstreamBaseUrl = 'https://cards.scryfall.io', upstreamBacksUrl = 'https://backs.scryfall.io', userAgent = 'Civ13-MTGPocket-Proxy/1.0', maxCacheBytes = MAX_CACHE_BYTES } = {}) {
     if (!cacheDir || typeof cacheDir !== 'string') throw new Error('cacheDir is required');
     this.cacheDir = path.resolve(cacheDir);
     this.fetchImpl = fetchImpl;
     this.upstreamBaseUrl = upstreamBaseUrl.replace(/\/+$/, '');
+    this.upstreamBacksUrl = upstreamBacksUrl.replace(/\/+$/, '');
     this.userAgent = userAgent;
     this.maxCacheBytes = maxCacheBytes;
     /** Path = the fetch that is under way for it, so that a picture two pages want is fetched once. */
@@ -101,7 +103,8 @@ export class ScryfallImageCache {
   }
 
   upstreamUrl({ size, face, id }) {
-    return `${this.upstreamBaseUrl}/${size}/${face}/${id[0]}/${id[1]}/${id}.jpg`;
+    const folder = face === 'cardback' ? `${this.upstreamBacksUrl}/${size}` : `${this.upstreamBaseUrl}/${size}/${face}`;
+    return `${folder}/${id[0]}/${id[1]}/${id}.jpg`;
   }
 
   async get(spec) {

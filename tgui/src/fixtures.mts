@@ -636,14 +636,14 @@ const mtgSample: MtgArenaData = {
   view: {
     matchId: 'demo1', seq: 18, stage: 'playing', winner: null, turn: 4, activeSeat: 0, step: 'main1', prioritySeat: 0, viewerSeat: 0, waitingOn: [0],
     players: [
-      { seat: 0, id: 'ada', name: 'Ada', back: 'goblin', life: 19, energy: 2, autoPass: 1, manaPool: { R: 1, G: 2 }, counts: { library: 47, hand: 3, graveyard: 1, exile: 0 },
+      { seat: 0, id: 'ada', name: 'Ada', back: '774519d7-8b63-46cd-98fc-7944b50d762c', life: 19, energy: 2, autoPass: 1, manaPool: { R: 1, G: 2 }, counts: { library: 47, hand: 3, graveyard: 1, exile: 0 },
         hand: [
           mtgCard(21, 'Mountain', null, 'Basic Land - Mountain'),
           mtgCard(22, 'Lightning Bolt', '{R}', 'Instant', 'Lightning Bolt deals 3 damage to any target.'),
           mtgCard(23, 'Craw Wurm', '{4}{G}{G}', 'Creature - Wurm', '', 6, 4),
         ],
         graveyard: [mtgCard(10, 'Llanowar Elves', '{G}', 'Creature - Elf Druid', '{T}: Add {G}.', 1, 1)] },
-      { seat: 1, id: 'bram', name: 'Bram', back: 'tide', life: 14, poison: 1, autoPass: 1, counts: { library: 48, hand: 3, graveyard: 0, exile: 1 }, graveyard: [] },
+      { seat: 1, id: 'bram', name: 'Bram', back: '049a6229-ace9-4363-816a-60cb8773e95d', life: 14, poison: 1, autoPass: 1, counts: { library: 48, hand: 3, graveyard: 0, exile: 1 }, graveyard: [] },
     ],
     battlefield: [
       { ...mtgCard(17, 'Grizzly Bears', '{1}{G}', 'Creature - Bear', '', 3, 3), controller: 0, counters: { '+1/+1': 1 } },

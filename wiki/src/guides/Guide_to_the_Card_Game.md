@@ -109,19 +109,20 @@ Under **Backs and lands** you choose how your cards look: the back of all of the
 the pictures of your plains, islands, swamps, mountains and forests. Everyone at the
 table sees what you chose. It changes nothing about how the cards play.
 
-You start with the back Five Gems and the lands of the Foundations set. The others are
-unlocked as you play, and what you did before counts too:
+The pictures are those of printed Magic cards. You start with the classic back and the lands
+of the Foundations set. The others are unlocked as you play, and what you did before
+counts too:
 
 | Card back | How to unlock it |
 | --- | --- |
-| Goblin Grin | Win every battle of First Steps |
-| Crossed Swords | Win every battle of The Five Rivals |
-| Sleeping Dragon | Win every battle of Masters of the Arena |
-| Sunrise, High Tide, Nightfall, Embers, Old Grove | Collect 30 different white, blue, black, red or green cards |
-| Open Book | Collect 150 different cards |
-| Laurel Crown | Play 10 games with other players |
-| Compass | 400 points |
-| Angel Wings | 800 points |
+| New York 1996 | Win every battle of First Steps |
+| Archenemy | Win every battle of The Five Rivals |
+| Defeat a God | Win every battle of Masters of the Arena |
+| Planechase, 30th Anniversary, Vintage Championship, Battle the Horde, Face the Hydra | Collect 30 different white, blue, black, red or green cards |
+| Collectors' Edition | Collect 150 different cards |
+| Seattle 1997 | Play 10 games with other players |
+| Berlin 2003 | 400 points |
+| Heroes of the Realm | 800 points |
 
 | Lands | How to unlock them |
 | --- | --- |
