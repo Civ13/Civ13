@@ -1553,6 +1553,34 @@ var/tilt_runtime_error = FALSE
 	tilt_check(!D.raised[doorway] && isnull(D.raised_from) && length(wall_gone) == wall_then.len, "a shut door that comes into sight has its wall drawn after its blank ([length(wall_gone)] of [wall_then.len])")
 	door.density = FALSE
 	D.read_site(doorway)
+	// Whoever stands in a broken window: at the side of the wall that the viewer sees, not in the middle of it.
+	for (var/obj/structure/window/unbroken in window_at)
+		qdel(unbroken)
+	new /obj/structure/window_frame(window_at)
+	D.read_site(window_at)
+	D.depth_bearing = 45
+	D.cuts[window_at] = 99
+	var/mob/living/human/tilt_probe/climbs_in = new(window_at)
+	var/list/sill = D.sill_of(climbs_in)
+	tilt_check(sill && sill[1] == 0 && sill[2] == -16 && sill[3] == 11 && sill[4] > 0.6 && sill[4] < 0.71, "somebody in a broken window stands on its sill, over the wall beside it ([json_encode(sill)])")
+	D.depth_bearing = 225
+	sill = D.sill_of(climbs_in)
+	tilt_check(sill && sill[2] == 16, "at the other side of the wall from there ([json_encode(sill)])")
+	D.depth_bearing = 45
+	climbs_in.straight_slide = list(0, 32, world.time, 50)
+	sill = D.sill_of(climbs_in)
+	tilt_check(sill && !sill[2] && sill[4] < 0, "nothing shows of them on their way from behind the wall ([json_encode(sill)])")
+	climbs_in.straight_slide = null
+	D.cuts[window_at] = 0
+	sill = D.sill_of(climbs_in)
+	tilt_check(sill && !sill[2] && sill[3] == 8 && !sill[4], "in a wall that is cut low they stand on it ([json_encode(sill)])")
+	climbs_in.loc = locate(5, 25, 1)
+	tilt_check(!D.sill_of(climbs_in), "elsewhere no window has to do with them")
+	// Furniture that slides from a nearer tile keeps that tile's order, or its floor would hide the foot.
+	D.glides = list("\ref[climbs_in]" = list(0, 0, world.time, 50, 0, -32))
+	tilt_check(abs(D.glide_rows(climbs_in) - cos(45)) < 0.01, "a thing that slides away is as near as the tile it leaves")
+	D.glides = null
+	qdel(climbs_in)
 	D.solids = door_kept
 	D.owner = null
 	var/list/open = D.door_pieces(door, SOUTH, 0, 0)

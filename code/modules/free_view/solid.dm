@@ -301,9 +301,6 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 /datum/free_view/civ13/fv_solid_on_seat(atom/A)
 	return tilt_on_seat(A)
 
-/datum/free_view/civ13/fv_seat_offset(mob/M)
-	return tilt_seat_offset(M)
-
 /datum/free_view/civ13/fv_seat_pixel_y(mob/M)
 	return tilt_seat_pixel_y(M)
 
