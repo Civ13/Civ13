@@ -12,7 +12,7 @@
 
 /datum/zombie_city_building
 	/// Tile its stairs stand on, or 0.
-	var/flight = 0
+	var/stairs_tile = 0
 
 /datum/zombie_city_generator/block
 	/// Tile number as text -> what is over it, as list(cell code, prop, way it faces, light, loot table, tier). Null when no building has an upper floor.
@@ -59,7 +59,7 @@
 		if (!floor)
 			continue
 		D.floors = 2
-		D.flight = i
+		D.stairs_tile = i
 		props[i] = /obj/structure/loft_stairs/built
 		facing[i] = flight[2]
 		upstairs += floor
