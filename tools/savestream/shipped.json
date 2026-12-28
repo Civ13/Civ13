@@ -4,11 +4,11 @@
   "toolchain": "i686-w64-mingw32-gcc (GCC) 13-win32 / x86_64-w64-mingw32-gcc (GCC) 13-win32, Ubuntu mingw-w64 11.0.1-3build1",
   "files": {
     "savestream.dll": "70aa39b07d570dc0d4edc266bdc9f219a95499ab27fbc3e7d4e9c30b1f6d5862",
-    "savestream_helper.exe": "ff417d8b74446af6a8d91589540b0f52eb4f283a01adf55ec6133033e24d84c8"
+    "savestream_helper.exe": "661f9563aa40790de46c966fdd4798ed8156a1d91eaef6f9dc3e815eda7fd5cc"
   },
   "sources": {
-    "savestream_format.h": "f12b96052f2431e387fa9778bbc74f85340d34085e66a72709a1e5cd75505edf",
-    "savestream_helper.c": "be60eaf1cfe82108fcc60a1346712a58719041000339a37f4eae0618ca06f9f6",
+    "savestream_format.h": "241cd55dd97fd3fc8227f5f9446e9d05bad310b8f11d7d3f539b9fe4fe36791b",
+    "savestream_helper.c": "cc5361e0fd18c1e4ad33660fa9bc0a2e97346b778c9ea3cdc1d7547a543255f6",
     "savestream_shim.c": "896b97aca5a04b1a7edc70df0922f1e8f18a23afdc838c447738a5aee1c84468"
   }
 }
