@@ -187,7 +187,7 @@
 		to_chat(H, SPAN_WARNING("Wait until \the [src] has finished its firing."))
 		return FALSE
 	if (melting_bars())
-		to_chat(H, SPAN_WARNING("\The [src] is full. Fire it, or use Empty to take the load out."))
+		to_chat(H, SPAN_WARNING("\The [src] is full. Light it, or use Empty to take the load out."))
 		return FALSE
 	var/refusal = S.melting_refusal()
 	if (refusal)
