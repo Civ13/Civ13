@@ -417,3 +417,11 @@ either file, take one side and regenerate on the merged tree; never hand-merge.
 
 <!-- 2026-11-04: balanced diet -->
 - Diet (`code/modules/diet/diet.dm`, `docs/balanced-diet.md`) credits only metabolized nutrition after hunger; keep `nutriment`/drink `affect_ingest` hunger lines first. New edible flavours need a `diet_descriptor_profiles` entry, and taste-category flavours must stay reachable (`tests/balanced_diet`). Stamina refill goes through `diet_recover_stamina()`; penalties stay off until per-map availability is shown.
+
+## Melting
+
+A bloomery melts made things back into bars (`code/game/objects/structures/blacksmithing/melting.dm`).
+`melted_bars(path)` gives a hand-sized thing's bars, `/obj/structure/proc/melts_into()` a big thing's.
+Both take three quarters of `metal_cost()`, the cheapest way to make the thing, so a new recipe that makes
+something from less metal lowers what it melts into. A new big metal thing needs only its own `melts_into()`.
+`tests/bloomery_melting/probe.dm` checks that nothing melts for a profit.

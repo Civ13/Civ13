@@ -1129,6 +1129,7 @@
 #include "code\game\objects\structures\blacksmithing\armourer.dm"
 #include "code\game\objects\structures\blacksmithing\bowyer.dm"
 #include "code\game\objects\structures\blacksmithing\joiner.dm"
+#include "code\game\objects\structures\blacksmithing\melting.dm"
 #include "code\game\objects\structures\blacksmithing\molds.dm"
 #include "code\game\objects\structures\blacksmithing\parts.dm"
 #include "code\game\objects\structures\blacksmithing\component_workbench.dm"
