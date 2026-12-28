@@ -22258,7 +22258,7 @@
 ":click_route_deck_anchor": ["mob/M, turf/T", "Returns a deck piece on T that moves with the vessel M stands on, when T is a tile of that same vessel; null otherwise."],
 ":click_route_goal_storey": ["mob/M, atom/A", "Returns the storey a click route to A ends on: A's own storey, and for a tile the clicker's storey when it has a floor there, else the ground."],
 ":click_route_ground_cost": ["mob/living/M, turf/T", "Returns the extra step cost of the ground on turf T for mob M."],
-":click_route_hazard_turf": ["turf/T", "Returns TRUE when turf T is a hazard that click routing must avoid, such as lava, deep water or open air."],
+":click_route_hazard_turf": ["turf/T", "Returns TRUE when turf T is a hazard that click routing must avoid, such as lava, deep water, open air or a burning campfire."],
 ":click_route_heap_pop": ["list/heap, list/keys", "Pops and returns the lowest-priority turf from the planning heap."],
 ":click_route_heap_push": ["list/heap, list/keys, turf/T, f", "Pushes turf T with priority f onto the planning heap."],
 ":click_route_heuristic": ["turf/A, turf/B, base", "Returns the estimated remaining cost between turfs A and B for route planning."],
