@@ -67,6 +67,9 @@
 	if(IsGuestKey(key))
 		to_chat(src, "<span class='warning'>Guest accounts cannot be verified. Sign in to BYOND first.</span>")
 		return
+	if(device_session) // only BYOND's own login may tie the key to a Discord account (device_login.dm)
+		to_chat(src, "<span class='warning'>This computer signed you in. Sign in to BYOND to verify Discord.</span>")
+		return
 	if(discord_link().linked_id(ckey))
 		to_chat(src, "<span class='notice'>This BYOND account is already linked to Discord.</span>")
 		return

@@ -444,4 +444,17 @@ molten metal from fired pots and jugs, a wait, and a hammer. `sand_castings()` i
 - Two pig iron refine into one wrought iron, so cast iron things melt into pig iron: `cast_iron` on a cannon and
   `/obj/structure/anvil/cast`. A machine frame has a bar recipe too (8 iron), so a frame can always be made.
 
-`python3 tests/ecology_spawning/run_linux.py . tests/sand_casting/probe.dm 180` checks it.
+- "count" is how many pieces one mold gives. Machine parts come out in the "cast iron" material.
+
+## Cupola and cast iron
+
+`code/game/objects/structures/blacksmithing/cupola.dm` melts pig iron in bulk. The cupola is a `/obj/structure/steel_works`
+with coke only, a blast check in `start_problem()` and no solid output: `molten` waits to be tapped with
+`/obj/item/weapon/foundry_ladle`, and the ladle fills a mold through `take_metal()`.
+
+- Both count the time the iron stays molten in `hold_left`, saved, and drop pig iron when it runs out. No iron is lost.
+- `cast_iron_units()` is what a loose thing melts into. Keep it under what casting the thing takes ("units" / "count").
+- `/material/cast_iron` has no stack: only castings are made of it. Pipes are `/obj/item/stack/pipe_lengths`, which lays
+  `pipe_type` in `pipe_material`.
+
+`python3 tests/ecology_spawning/run_linux.py . tests/sand_casting/probe.dm 300` checks both parts.

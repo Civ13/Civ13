@@ -838,6 +838,16 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/key/soviet/guard" = "law_order",
 		// machined_tools
 		"/obj/structure/component_workbench/toolsmith/foundry" = "machined_tools",
+		"/obj/structure/steel_works/cupola" = "machined_tools",
+		"/obj/item/weapon/foundry_ladle" = "machined_tools",
+		"/obj/structure/oven/woodstove/cast" = "machined_tools",
+		"/obj/item/stack/pipe_lengths" = "machined_tools",
+		"/obj/item/weapon/casting_pattern/stove" = "machined_tools",
+		"/obj/item/weapon/casting_pattern/lamp_post" = "machined_tools",
+		"/obj/item/weapon/casting_pattern/pipe" = "machined_tools",
+		"/obj/item/weapon/casting_pattern/cannon_ball" = "machined_tools",
+		"/obj/item/weapon/casting_pattern/gear" = "machined_tools",
+		"/obj/item/weapon/casting_pattern/wheel" = "machined_tools",
 		// mail_plate armor (steel_blades)
 		"/obj/item/clothing/gloves/gauntlets" = "mail_plate",
 		"/obj/structure/component_workbench/armourer" = "mail_plate",

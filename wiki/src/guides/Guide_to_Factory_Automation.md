@@ -203,6 +203,7 @@ Pipe does not have to be steel. From **Basic Toolmaking** you can make pipe by h
 | Lead pipe | 1 lead | 45% of a pump's flow |
 | Bamboo pipe | 1 bamboo | 55% |
 | Bored log pipe | 2 wood | 65% |
+| Cast iron pipe | 10 from 8 pig iron, [cast in sand](Guide_to_Metallurgy.md#cupola-and-cast-iron) | 65% |
 | Copper pipe | 1 copper | 75% |
 | Iron pipe | 1 iron | 90% |
 | Fluid pipe (steel) | 1 steel | 100% |

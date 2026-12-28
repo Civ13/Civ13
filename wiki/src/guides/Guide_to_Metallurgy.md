@@ -107,22 +107,46 @@ Things too big for a clay mold are cast in a **molding box** packed with sand. I
 | Iron cannon | the same cannon pattern | 15 | 40 pig iron | 5 minutes | Cannon, Blast Furnaces & Coke |
 | Cast iron anvil | 3 wood planks | 8 | 24 pig iron | 3 minutes | Blast Furnaces & Coke |
 | Machine frame | 5 wood planks | 6 | 12 pig iron | 2 minutes | Blast Furnaces & Coke |
+| Cast iron stove | 4 wood planks | 8 | 12 pig iron | 2 minutes | Machined Tools |
+| Gas lamp post | 4 wood planks | 6 | 6 pig iron | 1.5 minutes | Machined Tools, and Factories for the lamp |
+| 10 cast iron pipes | 3 wood planks | 5 | 8 pig iron | 1.5 minutes | Machined Tools |
+| 4 cannon balls | 2 wood planks | 5 | 16 pig iron | 1.5 minutes | Machined Tools |
+| 4 cast iron gear sets | 3 wood planks | 4 | 8 pig iron | 1 minute | Machined Tools |
+| 4 cast iron wheels | 3 wood planks | 5 | 8 pig iron | 1 minute | Machined Tools |
 
 1. **Build a molding box** from 6 wood planks (Bronze Working).
 2. **Carve the pattern** with a hatchet and a chisel in reach. A pattern lasts for any number of castings. The cannon pattern takes a Crafting skill of 1.80x.
 3. **Lay the pattern** in the box and add the sand.
 4. **Ram the sand** by clicking the box with an empty hand. You get the pattern back.
 5. **Pour in the metal.** Bronze comes from fired blacksmith pots or jugs. A cannon takes more than one, so melt it all before you start: if a minute passes between two pours, the metal sets and the casting is lost.
-   - Pig iron comes straight from a **blast furnace** that stands right beside the box, diagonals too. Ram the sand first, load the furnace and light it: when the firing ends, the iron runs into the mold and the rest drops as pig iron. Load as much ore as the mold needs.
+   - Pig iron comes from a [cupola](#cupola-and-cast-iron) in a ladle, or straight from a **blast furnace** that stands right beside the box, diagonals too. Ram the sand first, load the furnace and light it: when the firing ends, the iron runs into the mold and the rest drops as pig iron. Load as much ore as the mold needs.
 6. **Break it out** with a hammer once it has cooled. The piece stands loose beside the box. Drag it where you want it and right-click it to set it in place.
 
 The sand stays in the box for the next casting. **Empty** takes out the sand and the pattern, and a box with metal in it can't be moved.
 
-A casting can crack. About 15 in 100 do when a beginner rams the sand, and 2 in 100 when the smith has a Crafting skill of 1.80x or more. A lost casting gives all its metal back in pieces. A **broken bronze casting** melts in a pot like ore, and a **broken iron casting** goes into a blast furnace.
+A casting can crack. About 15 in 100 do when a beginner rams the sand, and 2 in 100 when the smith has a Crafting skill of 1.80x or more. A lost casting gives all its metal back in pieces. A **broken bronze casting** melts in a pot like ore, and a **broken iron casting** goes into a blast furnace or a cupola.
 
 - **Machine frame:** the bed that a rolling mill, a stationary steam engine, a steam engine, a steam hammer, an engine lathe, a drill press, a hydraulic press or a hot press is built on. Without a blast furnace, forge one from 8 iron (Iron Smithing).
 - **Cast iron anvil:** works the same metals as a forged iron anvil, but no steel face can be welded to it.
-- Cast iron anvils and cannons melt down into pig iron, not into iron bars.
+- Cast iron anvils, cannons and stoves melt down into pig iron, not into iron bars.
+
+### Cupola and cast iron
+
+<img src="../images/cupola.png"> <img src="../images/foundry_ladle.png"> <img src="../images/cast_iron_pipes.png">
+
+A **cupola furnace** melts pig iron in bulk, enough for several castings from one firing. It costs 30 stone and 8 iron, with a hammer in reach (Machined Tools). A **foundry ladle** costs 4 iron and carries the molten iron to the molds.
+
+1. **Load it** with 10 to 60 pig iron. Broken iron castings, cast iron gear sets, wheels and pipes, and cannon balls melt in it too.
+2. **Add coke:** 4, plus 1 for every 4 iron. 40 iron take 14 coke. It burns nothing else.
+3. **Give it air.** Pump **bellows** beside it, or set it where a water wheel, a windmill or an engine can drive it. Bellows pumped by hand blow for a minute and a half, so light it in that time.
+4. **Light it.** After three minutes the iron is molten. 95 in 100 parts of it are left; the rest is slag.
+5. **Tap it** by clicking it with the ladle, which holds 20, and click a rammed mold to pour. Iron stays molten for ten minutes in the cupola and two in the ladle. After that it sets as pig iron, and you can melt it again.
+
+Cast iron is hard but brittle. It can't be forged.
+
+- **Gear sets and wheels** work in any machine that takes metal ones, but wear out sooner than iron or steel ones.
+- **Pipes** come as a stack. Click the ground beside you to lay one. A cast iron pipe carries less than a wrought iron one.
+- **The stove** works like the steel wood stove.
 
 ## Furnaces
 
@@ -156,7 +180,7 @@ Bloomeries and blast furnaces burn **charcoal**, **coke** or **wood**. Raw miner
 A **bloomery** melts metal things back into bars and gives back three quarters of the metal they cost, rounded down, and always at least one bar.
 
 - **Tools, weapons and armor:** use the item on a bloomery that has fuel in it. An iron longsword costs 18 iron and gives back 13.
-- **Anvils, great bells and all-metal cannons:** drag the thing onto the bloomery, add fuel and light it. The bars come out when the firing ends. An iron anvil gives 15 iron, a cast iron anvil 18 pig iron, a steel anvil 18 steel, and a steel-faced anvil 15 iron and 3 steel.
+- **Anvils, great bells and all-metal cannons:** drag the thing onto the bloomery, add fuel and light it. The bars come out when the firing ends. An iron anvil gives 15 iron, a cast iron anvil 18 pig iron, a cast iron stove 9 pig iron, a steel anvil 18 steel, and a steel-faced anvil 15 iron and 3 steel.
 - Free the thing first if it is bolted down, and unload a cannon. One big thing fits at a time, and **Empty** takes it out again.
 - Examine the bloomery to see what its load will melt into. When you load it, it tells you how much fuel the firing needs.
 
