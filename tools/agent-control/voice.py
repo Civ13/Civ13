@@ -73,8 +73,8 @@ def spoken(line, instructions, said=()):
     return DEFLECTION if parrots(line, said) else line
 
 
-def about(me, nearby=(), wary=()):
-    """What she may say about herself: health, wounds, needs, hands, bags and who she distrusts, from character_observe."""
+def about(me, nearby=(), wary=(), doing=""):
+    """What she may say about herself: health, wounds, needs, hands, bags, her work and who she distrusts, from character_observe."""
     name = lambda item: str(item.get("name") if isinstance(item, dict) else item or "empty")  # noqa: E731
     held = [name(me.get(hand)) for hand in ("left_hand", "right_hand") if name(me.get(hand)) != "empty"]
     bags = [name(item) for item in me.get("carried") or [] if name(item) not in held]
@@ -92,6 +92,8 @@ def about(me, nearby=(), wary=()):
     people = [str(row.get("name")) for row in nearby if isinstance(row, dict) and str(row.get("type", "")).startswith("/mob/living/human")]
     if people:
         lines.append("Beside you: " + ", ".join(people[:4]) + ".")
+    if doing:
+        lines.append(doing)
     if wary:
         lines.append(f"You do not trust {' or '.join(list(wary)[:3])}, who hurt you before: say no to what they ask.")
     return "\n".join(lines)
@@ -119,12 +121,13 @@ class Voice:
         self.handled = set()  # message ids the voice answered
         self.name = ""
         self.wary = ()  # people her memory distrusts, handed over by the main loop
+        self.doing = ""  # what she is working on and why, likewise
         self.stopped = threading.Event()
         self.thread = None
 
     # Main loop side -----------------------------------------------------------------------------------------
 
-    def beat(self, since=None, name=None, wary=None):
+    def beat(self, since=None, name=None, wary=None, doing=None):
         """A main-loop turn finished (or the loop is alive in a wait): the main loop handles speech itself."""
         with self.lock:
             self.heartbeat = self.clock()
@@ -134,6 +137,8 @@ class Voice:
                 self.name = name
             if wary is not None:
                 self.wary = tuple(wary)
+            if doing is not None:
+                self.doing = doing
 
     def unanswered(self, messages):
         """Messages the voice has not already answered."""
@@ -178,7 +183,7 @@ class Voice:
         with self.lock:
             quiet = self.clock() - self.heartbeat >= self.lag
             since = self.since
-            wary = {who.lower() for who in self.wary}
+            wary, doing = {who.lower() for who in self.wary}, self.doing
         if not quiet:
             return ""
         reply = self._request("character_observe", {"character": self.character, "radius": 1, "since": since})
@@ -206,7 +211,7 @@ class Voice:
         if not lines:
             return ""
         said = [text for _, text in lines]
-        prompt = voice_messages(name, self.goal, said, about(me, result.get("nearby") or [], sorted({who for who, _ in lines if who.lower() in wary})))
+        prompt = voice_messages(name, self.goal, said, about(me, result.get("nearby") or [], sorted({who for who, _ in lines if who.lower() in wary}), doing))
         try:
             raw = self.ask(prompt)
             line = spoken(json.loads(raw).get("say", ""), VOICE_RULES, said[-4:])

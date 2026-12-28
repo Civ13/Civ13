@@ -43,6 +43,7 @@ BLUEPRINTS = {
 LISTING_CAP = 64  # character_observe lists at most this many nearby things
 MATERIALS = {
     "wood": ("wood logs", ("wood log", "wooden plank")),
+    "planks": ("finished planks", ("woodplank plank", "finished plank")),
     "stone": ("stone blocks", ("stone block",)),
     "leaves": ("leaf bundles", ("leaf bundle", "leaves")),
 }
@@ -52,19 +53,20 @@ PIECES = {
     "#": ("wall", ("wall",), (("log wall", "wood"), ("straw wall", "wood"), ("stone wall", "stone"))),
     "D": ("door", ("door",), (("rustic door", "wood"), ("primitive wood fence door", "wood"), ("roman door", "stone"))),
     "s": ("roof support", ("roof support",), (("roof support", "wood"),)),
-    "b": ("bed", ("bed",), (("bed", "wood"),)),
+    "b": ("bed", ("bed",), (("bed", "planks"),)),
     "t": ("table", ("table",), (("table", "wood"),)),
 }
 ROOF = ("roof", ("roof",), (("thatch roofing", "leaves"),))
 ROOFING = "roofing"  # the roofbuilder item: "thatch roofing"
 INTERIOR = "sbt."
-DENSE_ROLES = ("wall", "door", "table")  # what a character cannot step onto once built
+DENSE_ROLES = ("wall", "door", "table", "roof support")  # what a character cannot step onto once built
 # Build order: walls, the support, the roof, furniture, and the door last so the room stays open.
 ORDER = {"wall": 0, "roof support": 1, "roof": 2, "bed": 3, "table": 4, "door": 5}
-COST = {"stone wall": 8, "log wall": 6, "straw wall": 4, "rustic door": 4, "primitive wood fence door": 3,
+COST = {"stone wall": 8, "log wall": 1, "straw wall": 1, "rustic door": 4, "primitive wood fence door": 3,
         "roman door": 5, "roof support": 2, "bed": 4, "table": 4, "thatch roofing": 2}
 MAX_TRIES = 3
 DIRS = {"north": (0, 1), "south": (0, -1), "east": (1, 0), "west": (-1, 0)}
+STEEP = 2.5  # a storey stands three units high (STOREY_HEIGHT_LEVELS), less half a unit's slack
 BLOCKING_TERRAIN = ("water", "river", "lake", "sea", "ocean", "rock", "mountain", "wall", "cliff", "lava")
 
 
@@ -154,6 +156,27 @@ def progress(project, observation, ledger=()):
     return done, remaining
 
 
+def ground_heights(observation, here):
+    """(x, y) -> height of the ground around one who lives in the world, None for water and rock ({} when the game sends none).
+
+    The terrain rows name only the nearest tile of each kind, which is too little to build by."""
+    rows = (observation.get("here") or {}).get("ground")
+    if not isinstance(rows, list):
+        return {}
+    middle = len(rows) // 2
+    return {(here[0] + column - middle, here[1] + row - middle): level for row, levels in enumerate(rows) for column, level in enumerate(levels)}
+
+
+def steep(tiles, ground):
+    """True when ground beside one of these tiles is so much higher that whoever comes from there walks onto the roof."""
+    for x, y in tiles:
+        level = ground.get((x, y))
+        beside = [ground.get((x + dx, y + dy)) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+        if level is not None and any(other is not None and other - level >= STEEP for other in beside):
+            return True
+    return False
+
+
 def choose_site(name, observation, radius=4):
     """The north-west corner of a clear spot for the blueprint near the character, or None.
 
@@ -166,7 +189,8 @@ def choose_site(name, observation, radius=4):
     grid = BLUEPRINTS[name]["grid"]
     height, width = len(grid), len(grid[0])
     at = _rows_at(observation, here)
-    taken, buildings = set(), set()
+    ground = ground_heights(observation, here)
+    taken, buildings = {tile for tile, level in ground.items() if level is None}, set()
     for tile, rows in at.items():
         for row in rows:
             text = (str(row.get("name", "")) + " " + str(row.get("type", ""))).lower()
@@ -184,7 +208,7 @@ def choose_site(name, observation, radius=4):
             tiles = {(corner[0] + col, corner[1] - row) for row in range(height) for col in range(width)}
             if any(max(abs(t[0] - here[0]), abs(t[1] - here[1])) > radius for t in tiles):
                 continue  # keep the whole site in view
-            if tiles & taken:
+            if tiles & taken or steep(tiles, ground):
                 continue
             if any(abs(t[0] - b[0]) <= 1 and abs(t[1] - b[1]) <= 1 for t in tiles for b in buildings):
                 continue
@@ -263,13 +287,20 @@ def _holding(self_state, words):
     return ""
 
 
+def _enough(self_state, words, count):
+    """False when the stacks she has of a material are all known to be smaller than a recipe takes (it is made from one stack)."""
+    amounts = [item.get("amount") for item in self_state.get("items") or []
+               if isinstance(item, dict) and any(_stack_name(item.get("name")).endswith(_stack_name(word)) for word in words)]
+    return not amounts or any(not isinstance(amount, int) or amount >= count for amount in amounts)
+
+
 def recipe_for(piece, project, self_state):
     """(recipe, material name she carries) for a piece, (None, what to gather) when she lacks it,
     or (None, None) when the game offers none of its recipes."""
     choices = [c for c in piece["choices"] if c[0] not in project.get("unavailable", [])]
     for recipe, material in choices:
         held = _holding(self_state, MATERIALS[material][1])
-        if held:
+        if held and _enough(self_state, MATERIALS[material][1], COST.get(recipe, 1)):
             return recipe, held
     if not choices:
         return None, None
