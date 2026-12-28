@@ -84,6 +84,14 @@
 	return list("lit" = active ? 1 : 0, "fastened" = anchored ? 1 : 0, "wired" = powersource ? 1 : 0, "setting" = setting,
 		"petroleum" = round(volume), "ready" = synthetic_rubber)
 
+// The axis a land vehicle or a boat is joined on: whether its frames and parts are bound together yet, as clicking it tells (vehicle_assembly.dm).
+/obj/structure/vehicleparts/axis/agent_work_row()
+	return list("joined" = components.len ? 1 : 0)
+
+// A crate or closet: its lid is up or down.
+/obj/structure/closet/agent_work_row()
+	return list("open" = opened ? 1 : 0)
+
 // A petroleum spring gives a bucket's worth now and then, and stands dry until it has filled again.
 /obj/structure/oil_spring/agent_work_row()
 	return counter > 0 ? null : list("dry" = 1)

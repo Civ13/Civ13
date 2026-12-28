@@ -433,7 +433,7 @@ active hand holds a material stack), the nearest tile of each kind of terrain
 (`terrain`, clickable as `turf:x,y,z`), the four neighbouring turfs, up to 64 visible
 objects with `dx`/`dy` offsets and refs (trees and plants add `branches`, the
 branches harm intent can break off now; fallen branches add `branch` as
-`leafy` or `cleared`; loose items that can be picked up add `item`), and the messages the character saw or
+`leafy` or `cleared`; loose items that can be picked up add `item`, and `size`, the room they take in a bag), and the messages the character saw or
 heard (after normal language scrambling) since the `since` id.
 `character_act` takes `do`: `move` and `face` (`dir`), `say` and `emote`
 (`text`), `wake` (the Wake Up verb for a character in deep sleep, `asleep` in
@@ -521,11 +521,12 @@ everything changed), with `nearby_removed` refs and a `nearby_unchanged`
 count. When the baseline is gone (another observe ran in between) the full
 list comes back without `changes_since`.
 
-`brief` is for asking often while the character works or walks. It returns
-`self` with health and `busy`, `here`, `surroundings`, the queue, and only the
-mobs, walls and fires of `nearby`: a full observe also reads every item, recipe
-and verb, which costs the server far more. A brief observe has no `rev`, so it
-leaves the baseline alone.
+`brief` is for asking often while the character works, walks or drives. It
+returns `self` with health, `busy` and the vehicle it drives (`driving`),
+`here`, `surroundings`, the queue, and only the mobs, walls and fires of
+`nearby`: a full observe also reads every item, recipe and verb, which costs
+the server far more. A brief observe has no `rev`, so it leaves the baseline
+alone.
 
 <a id="prompts"></a>Game prompts reach agent characters through `WWinput` and through
 `player_input`/`player_alert`, which gameplay code uses instead of raw `input()`
@@ -713,7 +714,9 @@ crossings as it can, and returns `needs_boat`, `legs` (`walk` and `boat` legs
 as strings of `n`/`s`/`e`/`w` moves), the `launch` tile (last dry tile), the
 `landing` tile, up to five free `boats` near the launch with a `board_from`
 tile each, and the raft recipe. A shut door on the way opens when the character
-walks into it; one that is barred or locked against them is no way through. A
+walks into it; one that is barred or locked against them is no way through. The
+route goes round a burning campfire, which singes whoever walks over it, and up
+onto the floor of a cart or lorry where no wall stands on it. A
 boat leg starts on the launch tile and includes the shallows on either side, so
 a raft built there can take it.
 `shun` takes the refs of living creatures to keep away from: the route stays 5
@@ -745,6 +748,11 @@ seat to sit in it; the steering wheel goes into the active hand.
 engine, fuel, `key_ok`, and `flight`, `altitude` and `target_altitude` for
 aircraft) and `remote_controls` for held turret and drone controls. Trains and
 locomotives are clicked like any other machine.
+
+A row of `nearby` says of an axis whether its frames and parts are `joined` into
+a vehicle (one click on the axis with an empty hand joins them; answer it with
+`choose`: `["Assemble it", "North", "<name>", "<colour>"]`), and of a crate or
+closet whether it is `open`.
 
 <a id="screens"></a>
 

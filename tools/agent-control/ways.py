@@ -45,6 +45,7 @@ WOOD_SPADE, SIEVE = "/obj/item/weapon/material/shovel/spade/wood", "/obj/item/we
 HANDLE, SPEAR = "/obj/item/weapon/material/handle", "/obj/item/weapon/material/spear"
 BUCKET, PENCIL, CABLE = "/obj/item/weapon/reagent_containers/glass/bucket", "/obj/item/weapon/pen/pencil", "/obj/item/stack/cable_coil"
 PLOUGH = "/obj/item/weapon/plough"
+SOLID = ("/obj/structure", "/obj/item/weapon/reagent_containers/glass/barrel")  # nobody walks over these where they stand; fuel tanks are barrels
 SPLINT = "/obj/item/stack/medical/splint/wooden"
 BANDAGE, TRAUMA_KIT, YARROW = ("/obj/item/stack/medical/" + dressing for dressing in ("bruise_pack", "advanced/bruise_pack", "wild_herb/yarrow"))
 HEAD = "/obj/item/weapon/material/part/"
@@ -61,6 +62,11 @@ TOOLSMITH, MILL, LOOM = "/obj/structure/component_workbench/toolsmith", "/obj/st
 FURNACE, STEAM_ENGINE, LAMP = "/obj/structure/heatsource", "/obj/structure/engine/external/steam", "/obj/structure/lamp/lamp_small"
 BAKELIZER = "/obj/structure/bakelizer"
 FRAME = "/obj/item/machine_frame"  # what heavy machines are built on
+PART = "/obj/item/machine_part/"  # shafts, gears, bearings
+# The lorry (lorry.py).
+CAR_FRAME, WHEEL, AXIS = ("/obj/structure/vehicleparts/" + part for part in ("frame/wood", "movement", "axis/car"))
+SEAT, TANK = "/obj/structure/bed/chair/drivers", "/obj/item/weapon/reagent_containers/glass/barrel/fueltank/small"
+TRAVOIS, HOT_BULB, ENGINE_MAKER = "/obj/structure/closet/crate/travois", "/obj/structure/engine/internal/hotbulb", "/obj/item/weapon/enginemaker"
 
 # Any of these will do.
 GROUPS = {
@@ -74,10 +80,13 @@ GROUPS = {
     "dressing": (BANDAGE, TRAUMA_KIT, YARROW),
     # Tools of the first metals, by either of them.
     **{f"soft {name}": (tool + "#copper", tool + "#bronze") for name, tool in (("pickaxe", PICKAXE), ("hatchet", HATCHET), ("shovel", SHOVEL), ("spear", SPEAR))},
+    # Machine parts an engine can be built with: wood and bone will not do.
+    **{f"metal {name}": tuple(f"{PART}{name}#{metal}" for metal in ("bronze", "iron", "steel")) for name in ("shaft", "gear", "bearing")},
 }
 LASHED = {"stone", "sandstone", "bone"}  # heads of these are tied to their handle
-# Another kind of thing lies under the same path: split wood under logs, palm and fern under leaves, every furnace under the bloomery.
-EXACT = {LOG, LEAF, BLOOMERY, IRON_ANVIL, FURNACE}
+# Another kind of thing lies under the same path: split wood under logs, palm and fern under leaves, every furnace under the bloomery,
+# sails and tracks under the wheel, a pilot's seat under the driver's.
+EXACT = {LOG, LEAF, BLOOMERY, IRON_ANVIL, FURNACE, WHEEL, SEAT}
 # The seasons a crop grows in, by the game's names for them. The others grow in all of them.
 GROWS = {COTTON: ("SPRING", "SUMMER", "Wet Season", "Dry Season")}
 # Stacks that do not go by the name of their material.
@@ -154,7 +163,7 @@ def fits(kind, key, name=""):
     if key in GROUPS:
         return any(fits(kind, option, name) for option in GROUPS[key])
     wanted, _, of = path(key).partition("#")
-    kind, made_of = str(kind or ""), name.lower().split(" ")[0]
+    kind, made_of = str(kind or ""), name.lower().removeprefix("precise ").split(" ")[0]  # as one that was cut on a lathe is called
     if of and of != made_of or not of and made_of in LASHED and wanted.startswith(HEAD):
         return False
     return kind == wanted or (key not in EXACT and not key.startswith((WARE, CLOTHING, STORAGE)) and kind.startswith(wanted + "/"))
@@ -294,8 +303,9 @@ def _forged(recipe):
     if not category or category.group(1) in MOLD_ONLY or len(takes) != 1 or takes[0][0] not in (IRON, STEEL, BRONZE):
         return None
     metal, units = takes[0]
-    name = re.sub(r" \[[a-z]+\]$", "", recipe["name"])
-    return Way(techtree._key(recipe["outputs"][0]["id"]), ((metal, units),), stations=(ANVILS[metal],), chapter=(recipe.get("research_nodes") or [""])[0],
+    name, makes = re.sub(r" \[[a-z]+\]$", "", recipe["name"]), techtree._key(recipe["outputs"][0]["id"])
+    makes += "#" + metal.rsplit("/", 1)[-1] if makes.startswith(PART) else ""  # an engine takes no wooden ones
+    return Way(makes, ((metal, units),), stations=(ANVILS[metal],), chapter=(recipe.get("research_nodes") or [""])[0],
                era=int(eras.group(1)) if eras else 0, last=int(eras.group(2)) if eras else 99, since=_since(recipe), how="forge",
                recipe=f"{category.group(1)}|{name} - {int(units)} {metal.rsplit('/', 1)[-1]}", work=0.2 + units / 30, skill=SMITH)
 
@@ -359,7 +369,7 @@ class Ways:
                 self.by_chapter.setdefault(way.chapter, []).append(way)
         self.standing = {used for way in self.ways for used in way.stations + way.tools}  # paid for once
         self.used = self.standing | {used for way in self.ways for used, _ in way.takes}
-        self.lessons = [way for way in self.ways if way.how == "craft" and way.takes[0][1] >= 2 and not way.makes.startswith("/obj/structure")]
+        self.lessons = [way for way in self.ways if way.how == "craft" and way.takes[0][1] >= 2 and not way.makes.startswith(SOLID)]
         self._options, self._prices, self._reach = {}, {}, {}
 
     def options(self, used):

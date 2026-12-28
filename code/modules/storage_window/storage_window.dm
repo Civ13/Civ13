@@ -883,7 +883,7 @@
 		var/obj/item/weapon/storage/S = A
 		return S.remove_from_storage(I, get_turf(H))
 	if (istype(A, /obj/structure/closet))
-		I.forceMove(get_turf(H))
+		I.forceMove(get_turf(H), MOVED_DROP)
 		return TRUE
 	return isturf(A)
 

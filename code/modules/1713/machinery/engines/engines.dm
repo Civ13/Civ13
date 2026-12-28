@@ -582,7 +582,7 @@
 			enginesize = player_input(H, "Choose the engine size, in cc: (minimum 200, maximum 45000)", null, null, "num", null, FALSE)
 			enginesize = Clamp(enginesize, 200, 45000)
 			if ((enginesize/1000)*33 > steelamt)
-				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*66] and you have [steelamt]. Try building a smaller engine.")
+				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*33] and you have [steelamt]. Try building a smaller engine.")
 				return
 			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/hotbulb, enginesize))
 				return
@@ -613,7 +613,7 @@
 			enginesize = player_input(H, "Choose the engine size, in cc: (minimum 250, maximum 18000)", null, null, "num", null, FALSE)
 			enginesize = Clamp(enginesize, 250, 18000)
 			if ((enginesize/1000)*73 > steelamt)
-				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*136] and you have [steelamt]. Try building a smaller engine.")
+				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*73] and you have [steelamt]. Try building a smaller engine.")
 				return
 			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/turbine, enginesize))
 				return
@@ -644,7 +644,7 @@
 			enginesize = player_input(H, "Choose the engine size, in cc: (minimum 49, maximum 1000)", null, null, "num", null, FALSE)
 			enginesize = Clamp(enginesize, 49, 1000)
 			if ((enginesize/1000)*40 > steelamt)
-				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*90] and you have [steelamt]. Try building a smaller engine.")
+				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*40] and you have [steelamt]. Try building a smaller engine.")
 				return
 			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/gasoline/twostroke, enginesize))
 				return
@@ -675,7 +675,7 @@
 			enginesize = player_input(H, "Choose the engine size, in cc: (minimum 80, maximum 30000)", null, null, "num", null, FALSE)
 			enginesize = Clamp(enginesize, 80, 30000)
 			if ((enginesize/1000)*50 > steelamt)
-				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*100] and you have [steelamt]. Try building a smaller engine.")
+				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*50] and you have [steelamt]. Try building a smaller engine.")
 				return
 			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/gasoline, enginesize))
 				return
@@ -737,7 +737,7 @@
 			enginesize = player_input(H, "Choose the engine size, in cc: (minimum 80, maximum 30000)", null, null, "num", null, FALSE)
 			enginesize = Clamp(enginesize, 80, 30000)
 			if ((enginesize/1000)*60 > steelamt)
-				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*120] and you have [steelamt]. Try building a smaller engine.")
+				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*60] and you have [steelamt]. Try building a smaller engine.")
 				return
 			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/gasoline/ethanol, enginesize))
 				return
@@ -768,7 +768,7 @@
 			enginesize = player_input(H, "Choose the engine size, in cc: (minimum 300, maximum 45000)", null, null, "num", null, FALSE)
 			enginesize = Clamp(enginesize, 300, 45000)
 			if ((enginesize/1000)*40 > steelamt)
-				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*80] and you have [steelamt]. Try building a smaller engine.")
+				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*40] and you have [steelamt]. Try building a smaller engine.")
 				return
 			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/diesel, enginesize))
 				return
@@ -799,7 +799,7 @@
 			enginesize = player_input(H, "Choose the engine size, in cc: (minimum 300, maximum 45000)", null, null, "num", null, FALSE)
 			enginesize = Clamp(enginesize, 300, 45000)
 			if ((enginesize/1000)*45 > steelamt)
-				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*90] and you have [steelamt]. Try building a smaller engine.")
+				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*45] and you have [steelamt]. Try building a smaller engine.")
 				return
 			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/diesel/biodiesel, enginesize))
 				return
@@ -832,7 +832,7 @@
 			enginesize = player_input(H, "Choose the engine size, in cc: (minimum 200, maximum 55000)", null, null, "num", null, FALSE)
 			enginesize = Clamp(enginesize, 200, 55000)
 			if ((enginesize/1000)*43 > steelamt)
-				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*86] and you have [steelamt]. Try building a smaller engine.")
+				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*43] and you have [steelamt]. Try building a smaller engine.")
 				return
 			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/hesselman, enginesize))
 				return
