@@ -47,8 +47,19 @@
 /proc/ash_count(turf/site)
 	var/count = 0
 	for (var/obj/item/wood_ash/A in site)
+		count += A.ash_units
+	return count
+
+/proc/ash_heaps(turf/site)
+	var/count = 0
+	for (var/obj/item/wood_ash/A in site)
 		count++
 	return count
+
+/proc/saltpeter_count(turf/site)
+	. = 0
+	for (var/obj/item/stack/ore/saltpeter/S in site)
+		. += S.amount
 
 /proc/nitrary_load(datum/D, turf/site, filename)
 	map_storage.clear_bookkeeping()
@@ -123,6 +134,13 @@
 		F.attackby(W,H)
 		F.attack_hand(H)
 		check_nitrary(F.fuel == 1 && F.wood_residue.wood_remaining == 1 && ash_count(get_turf(F)) == 2, "bloomery production ignition debits wood")
+		F.on = FALSE
+		F.iron = 40
+		W = new(H, 1, FALSE)
+		W.amount = 50
+		F.attackby(W,H)
+		F.start_smelt()
+		check_nitrary(F.fuel == 9 && ash_count(get_turf(F)) == 44 && ash_heaps(get_turf(F)) == 1, "a big bloomery firing adds its ash to the one heap there")
 		var/turf/blast_site = locate(6,4,1)
 		var/obj/structure/furnace/blast_furnace/B = new(blast_site)
 		B.iron = 20
@@ -131,7 +149,7 @@
 		B.attackby(W,H)
 		B.start_smelt()
 		var/obj/item/wood_ash/blast_ash = locate() in blast_site
-		check_nitrary(B.fuel == 2 && ash_count(blast_site) == 1 && blast_ash.ash_units == 22, "blast furnace packs paid wood residue into one ash pile")
+		check_nitrary(B.fuel == 2 && ash_heaps(blast_site) == 1 && blast_ash.ash_units == 22, "blast furnace packs paid wood residue into one ash pile")
 		var/obj/item/wood_ash/restored_blast_ash = nitrary_load(blast_ash, locate(6,5,1), "blast_ash.sav")
 		check_nitrary(restored_blast_ash.ash_units == 22, "native ash pile retains all units after load")
 		var/obj/structure/machinery/factory/M = new(locate(7,3,1))
@@ -160,6 +178,7 @@
 		check_nitrary(A.loc && !P.reagents.get_reagent_amount("ash"), "full ash collector preserves residue")
 		A.attackby(W,H)
 		check_nitrary(A.loc, "non glass collector preserves residue")
+		A.ash_units = 1
 		P.reagents.clear_reagents()
 		A.attackby(P,H)
 		A.attackby(P,H)
@@ -262,14 +281,14 @@
 			sleep(1)
 		check_nitrary(!P.on_stove, "first actual boiling callback completed before deadline")
 		world.log << "NITRARY stove fuel=[stove.fuel] on=[stove.on] pot_on=[P.on_stove] leachate=[P.reagents.get_reagent_amount("nitrate_leachate")] potassium=[P.reagents.get_reagent_amount("potassium")] nitrogen=[P.reagents.get_reagent_amount("nitrogen")]"
-		check_nitrary(!P.reagents.get_reagent_amount("nitrate_leachate") && P.reagents.get_reagent_amount("potassium") == 1 && P.reagents.get_reagent_amount("nitrogen") == 1, "actual small pot callback recovers legacy mineral IDs")
+		check_nitrary(!P.reagents.get_reagent_amount("nitrate_leachate") && saltpeter_count(H.loc) == 1 && !P.reagents.get_reagent_amount("potassium") && !P.reagents.get_reagent_amount("nitrogen"), "actual small pot callback leaves one saltpeter beside the stove")
 		stove.attackby(P,H)
 		stove.attack_hand(H)
 		deadline = world.time + 20
 		while (P.on_stove && world.time < deadline)
 			sleep(1)
 		check_nitrary(!P.on_stove, "second actual boiling callback completed before deadline")
-		check_nitrary(P.reagents.get_reagent_amount("potassium") == 1 && P.reagents.get_reagent_amount("nitrogen") == 1, "reboiling spent extract cannot mint minerals")
+		check_nitrary(saltpeter_count(H.loc) == 1 && !P.reagents.get_reagent_amount("potassium") && !P.reagents.get_reagent_amount("nitrogen"), "reboiling spent extract cannot mint minerals")
 		text2file("PASS: wood residue and nitrary native disk round trips", "result.txt")
 	catch (var/exception/E)
 		world.log << "NITRARY exception: [E] at [E.file]:[E.line]"

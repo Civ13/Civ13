@@ -628,8 +628,7 @@
 	if (onfire)
 		var/obj/effect/fire/NF = new/obj/effect/fire(src.loc, storey_of(src))
 		spawn(burn_time)
-			for(var/i = 0, i < old_amount, i++)
-				new/obj/item/wood_ash(src.loc)
+			heap_wood_ash(get_turf(src), old_amount)
 			qdel(NF)
 			qdel(src)
 
@@ -713,8 +712,7 @@
 	if (onfire)
 		var/obj/effect/fire/NF = new/obj/effect/fire(src.loc, storey_of(src))
 		spawn(burn_time)
-			for(var/i = 0, i < old_amount, i++)
-				new/obj/item/wood_ash(src.loc)
+			heap_wood_ash(get_turf(src), old_amount)
 			qdel(NF)
 			qdel(src)
 
