@@ -188,12 +188,19 @@ def _press(screen, act, value="1"):
     return [{"do": "screen", "screen": screen["screen"], "act": act, "value": value}]
 
 
-def _empty_hand(sit):
-    """Steps that leave the active hand empty."""
+def _empty_hand(sit, keep=""):
+    """Steps that leave the active hand empty; keep names the material to hold on to in the other one."""
     active, other = _hands(sit.me)
     if not isinstance(active, dict):
         return []
+    if keep and isinstance(other, dict) and _holds(active, keep) and not _holds(other, keep):
+        return [{"do": "swap_hand"}, {"do": "drop"}]
     return [{"do": "swap_hand"}] if not isinstance(other, dict) else [{"do": "drop"}]
+
+
+def _holds(item, stack):
+    """True when a held thing is that material ("plank" is "woodplank planks" to the game)."""
+    return stack in scripts._lower(item.get("name"))
 
 
 def _hold(sit, item):
@@ -290,7 +297,7 @@ def study(sit):
     if row.get("inspect"):
         return _press(screen, "inspect_structure")
     state["proof"] = dict(zip(("name", "stack", "count", "kind"), proof), subject=subject)
-    return _empty_hand(sit) + _press(screen, "take_book")
+    return _empty_hand(sit, keep=proof[1]) + _press(screen, "take_book")
 
 
 def _with_book(sit, state, book, row):

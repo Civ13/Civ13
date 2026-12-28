@@ -132,6 +132,9 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(progress.study(situation(look(me(right=AXE), [BENCH, tree], done), box)), [{"do": "chop", "target": tree["ref"]}])
         logs = item("wood logs", "/obj/item/stack/material/wood", 3)
         self.assertEqual(progress.study(situation(look(me(left=logs), [BENCH], done), box)), press("take_book"))
+        both = me(left=logs, right=AXE)
+        both["active_hand"] = "left"  # the wood stays in hand while the axe goes
+        self.assertEqual(progress.study(situation(look(both, [BENCH], done), {})), [{"do": "swap_hand"}, {"do": "drop"}] + press("take_book"))
         self.assertEqual(box["study"]["proof"]["name"], "crude wooden handle")
 
     def test_the_prototype_is_made_with_the_draft_in_hand_and_laid_by_the_bench(self):
