@@ -136,7 +136,7 @@
 			if (!on)
 				burn_structure_fuel(1)
 			to_chat(H, "You smelt \the [MT] into [mat_name] [mat_name == "steel" ? "sheets" : "ingots"].")
-			new stack_path(src.loc)
+			spawn_stack(stack_path, src.loc, melted_bars(I.type)) // melting.dm
 			qdel(I)
 		else if (istype(I, /obj/item) && I.basematerials && I.basematerials.len)
 			var/base_mat = I.basematerials[1]
@@ -151,7 +151,7 @@
 				burn_structure_fuel(1)
 			var/unit_word = base_mat == "steel" ? "sheets" : "ingots"
 			to_chat(H, "You recycle \the [I] into [base_mat] [unit_word].")
-			new stack_path(src.loc)
+			spawn_stack(stack_path, src.loc, melted_bars(I.type))
 			qdel(I)
 		else
 			..()
@@ -193,6 +193,7 @@
 	blown_firing = FALSE
 
 /obj/structure/furnace/process()
+	melt_load() // melting.dm
 	if (iron > 0)
 		// A hard blast lets the bloom soak up carbon: some comes out steely.
 		var/steely = blown_firing ? steely_bloom_count(iron) : 0
@@ -206,6 +207,7 @@
 	set category = null
 	set name = "Empty"
 	set src in range(1)
+	unload_melting() // melting.dm
 	if (iron > 0)
 		spawn_stack(/obj/item/stack/ore/iron, src.loc, iron)
 		iron = 0

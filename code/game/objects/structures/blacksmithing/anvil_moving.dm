@@ -1,40 +1,45 @@
-// Moving an anvil, bolting it down and breaking up a stone one.
-// An anvil stands by its own weight: nobody bolted it down when it was made, so bare hands can drag it off.
-// Only a wrench that fastened it makes a wrench necessary to free it.
+// Moving an anvil or a great bell, bolting it down, and breaking up a stone anvil.
 
 #define ANVIL_BREAK_TIME 8 SECONDS
 #define ANVIL_BREAK_RETURN 0.5 // part of the stone that is still in usable blocks
 
-/obj/structure/anvil
-	/// TRUE once a wrench fastened it to the floor. Saved.
-	var/bolted = FALSE
+// Heavy things that stand by their own weight: an anvil, a great bell.
+// Nobody bolted them down when they were made, so bare hands can drag them off.
+// Only a wrench that fastened one makes a wrench necessary to free it.
+
+/obj/structure
+	/// TRUE when it stands by its own weight until a wrench bolts it down.
+	var/stands_by_weight = FALSE
+	/// TRUE once a wrench fastened such a thing to the floor. Saved.
+	var/wrenched_down = FALSE
 
 /// Whether pulling this frees it from where it stands. It is still anchored until then.
 /atom/movable/proc/pulls_free()
 	return FALSE
 
-/obj/structure/anvil/pulls_free()
-	return !bolted && !in_use
+/obj/structure/pulls_free()
+	return stands_by_weight && !wrenched_down && !in_use
 
 /// Called when user starts to pull this and pulls_free() allowed it. Returns FALSE (after telling them) when it stays.
 /atom/movable/proc/pulled_free(mob/user)
 	return FALSE
 
-/obj/structure/anvil/pulled_free(mob/user)
-	if (magic_repo_id && (magic_repo_move_refused(user) || magic_repo_unfasten_refused(user))) // repository_wards.dm
-		return FALSE
-	if (barracks_safe_room_take_refused(user, src)) // barracks_safe_rooms.dm
+/obj/structure/pulled_free(mob/user)
+	if (!may_shift(user))
 		return FALSE
 	anchored = FALSE
 	anchor_toggled()
 	to_chat(user, SPAN_NOTICE("You drag \the [src] off its spot."))
 	return TRUE
 
-/obj/structure/anvil/verb/set_in_place()
-	set name = "Set Anvil in Place"
-	set category = null
-	set src in oview(1)
-	var/mob/living/human/H = usr
+/// Whether user may drag this off or destroy it. Tells them why not.
+/obj/structure/proc/may_shift(mob/user)
+	if (magic_repo_id && (magic_repo_move_refused(user) || magic_repo_unfasten_refused(user))) // repository_wards.dm
+		return FALSE
+	return !barracks_safe_room_take_refused(user, src) // barracks_safe_rooms.dm
+
+/// Lets H make a loose heavy thing stand firmly again without a tool.
+/obj/structure/proc/settle_in_place(mob/living/human/H)
 	if (!istype(H) || H.incapacitated() || !isturf(loc) || !within_reach(H, src))
 		return
 	if (anchored)
@@ -46,26 +51,62 @@
 	anchor_toggled()
 	H.visible_message(SPAN_NOTICE("[H] sets \the [src] in place."), SPAN_NOTICE("You set \the [src] in place."))
 
-/obj/structure/anvil/examine(mob/user, distance)
-	..(user, distance)
-	if (bolted && anchored)
+/// Bolts a heavy thing down, or frees it when it is bolted or loose, for user holding a wrench.
+/obj/structure/proc/wrench_down(mob/user)
+	if (in_use)
+		to_chat(user, SPAN_WARNING("Someone is working at \the [src]."))
+	else if (anchored && !wrenched_down)
+		wrenched_down = TRUE
+		playsound(loc, 'sound/items/Ratchet.ogg', 100, TRUE)
+		to_chat(user, SPAN_NOTICE("You bolt \the [src] to the floor."))
+	else if (toggle_anchor(user))
+		wrenched_down = anchored
+
+/// Tells user how this heavy thing stands and how to move it.
+/obj/structure/proc/examine_standing(mob/user)
+	if (wrenched_down && anchored)
 		to_chat(user, SPAN_NOTICE("It is bolted to the floor. A wrench frees it."))
 	else if (anchored)
 		to_chat(user, SPAN_NOTICE("It stands by its own weight. Pull it to move it, or bolt it down with a wrench."))
 	else
-		to_chat(user, SPAN_NOTICE("It is loose. Right-click it and choose Set Anvil in Place, or bolt it down with a wrench."))
+		to_chat(user, SPAN_NOTICE("It is loose. Right-click it to set it in place, or bolt it down with a wrench."))
+
+/obj/structure/anvil
+	stands_by_weight = TRUE
+
+/obj/structure/anvil/verb/set_in_place()
+	set name = "Set Anvil in Place"
+	set category = null
+	set src in oview(1)
+	settle_in_place(usr)
+
+/obj/structure/anvil/examine(mob/user, distance)
+	..(user, distance)
+	examine_standing(user)
+
+/obj/structure/bell
+	stands_by_weight = TRUE
+
+/obj/structure/bell/verb/set_in_place()
+	set name = "Set Bell in Place"
+	set category = null
+	set src in oview(1)
+	settle_in_place(usr)
+
+/obj/structure/bell/examine(mob/user, distance)
+	..(user, distance)
+	examine_standing(user)
+
+/obj/structure/bell/attackby(obj/item/P, mob/user, icon_x, icon_y)
+	if (is_tool(P, TOOL_WRENCH))
+		wrench_down(user)
+		return
+	return ..()
 
 /// Handles a wrench or hammer used on the anvil by user. Returns TRUE when P was one of them.
 /obj/structure/anvil/proc/handle_anvil_tool(obj/item/P, mob/user)
 	if (is_tool(P, TOOL_WRENCH))
-		if (in_use)
-			to_chat(user, SPAN_WARNING("Someone is working at \the [src]."))
-		else if (anchored && !bolted)
-			bolted = TRUE
-			playsound(loc, 'sound/items/Ratchet.ogg', 100, TRUE)
-			to_chat(user, SPAN_NOTICE("You bolt \the [src] to the floor."))
-		else if (toggle_anchor(user))
-			bolted = anchored
+		wrench_down(user)
 		return TRUE
 	if (is_tool(P, TOOL_HAMMER))
 		break_up(P, user)
@@ -101,9 +142,7 @@
 	if (in_use)
 		to_chat(user, SPAN_WARNING("Someone is working at \the [src]."))
 		return FALSE
-	if (magic_repo_id && magic_repo_unfasten_refused(user)) // repository_wards.dm
-		return FALSE
-	return !barracks_safe_room_take_refused(user, src) // barracks_safe_rooms.dm
+	return may_shift(user)
 
 #undef ANVIL_BREAK_TIME
 #undef ANVIL_BREAK_RETURN
