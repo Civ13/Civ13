@@ -482,9 +482,8 @@ _loaded = {}
 
 def load(catalog=None):
     """The ways of the game's own catalog, read once."""
-    source = str(catalog or techtree.DEFAULT_CACHE)
+    source = str(catalog or techtree.CATALOG)
     if source not in _loaded:
-        techtree.load(catalog)  # makes the catalog when it is missing or older than the recipes
         recipes = json.loads(pathlib.Path(source).read_text(encoding="utf-8"))["recipes"]
         _loaded[source] = Ways([recipe for recipe in recipes if techtree._is_global(recipe)], json.loads(NEEDS.read_text(encoding="utf-8")))
     return _loaded[source]

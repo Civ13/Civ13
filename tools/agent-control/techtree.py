@@ -1,18 +1,16 @@
 """Tech tree for agent characters, built from the game's own recipe catalog.
 
-The catalog comes from `scripts/build-crafting-atlas.py --catalog-only --game-catalog PATH`,
-which reads config/crafting/*.txt and the DM sources. Nothing here talks to the game: given
+The catalog is the one the game's Crafting Atlas shows, `UI/crafting-atlas.json`. `scripts/build-crafting-atlas.py`
+makes it from config/crafting/*.txt and the DM sources, and CI keeps it up to date. Nothing here talks to the game: given
 a goal ("iron pickaxe", "furnace") and what the character carries, it answers what the goal
 needs and which part to get first, so the model does not rediscover recipes by trial and error.
 """
 import json
 import re
-import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CACHE = ROOT / "data" / "agent-control" / "game-catalog.json"
+CATALOG = ROOT / "UI" / "crafting-atlas.json"
 
 # How a raw resource (one nothing crafts) is gathered, in the words the autopilot's skills use.
 # An entry may name the tool its way needs and a way without it, for when that tool is the very
@@ -452,18 +450,9 @@ class TechTree:
         return "; then ".join(lines) + (f"; then {more} more step(s)" if more > 0 else "")
 
 
-def load(path=None, regenerate=False):
-    """Load the catalog, generating it with the atlas script when the cache is missing."""
-    path = Path(path) if path else DEFAULT_CACHE
-    if not regenerate and path == DEFAULT_CACHE and path.exists():
-        sources = list((ROOT / "config" / "crafting").glob("*"))
-        regenerate = any(source.stat().st_mtime > path.stat().st_mtime for source in sources)  # recipes changed since
-    if regenerate or not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        script = ROOT / "scripts" / "build-crafting-atlas.py"
-        subprocess.run([sys.executable, str(script), "--catalog-only", "--output", str(path.parent / "atlas"),
-                        "--game-catalog", str(path)], check=True, cwd=ROOT, stdout=subprocess.DEVNULL)
-    return TechTree(json.loads(path.read_text(encoding="utf-8")))
+def load(path=None):
+    """The tree of the game's own recipes, or of those in another catalog."""
+    return TechTree(json.loads(Path(path or CATALOG).read_text(encoding="utf-8")))
 
 
 if __name__ == "__main__":

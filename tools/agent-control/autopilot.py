@@ -3033,7 +3033,7 @@ def main(argv=None):
     parser.add_argument("--timeout", type=float, default=max(120.0, _float(defaults.get("timeout_seconds"), 0.0)), help="seconds to wait for each model reply")
     parser.add_argument("--keep-alive", default=str(defaults.get("keep_alive", DEFAULT_KEEP_ALIVE)), help="how long Ollama keeps the model loaded after a reply (e.g. 30m, 1h, -1 for always)")
     parser.add_argument("--memory", default="", help='folder for the character\'s long-term memory (default data/agent-control/memory; "none" turns it off)')
-    parser.add_argument("--catalog", default="", help='game recipe catalog for the recipe book (built on first use; "none" turns it off)')
+    parser.add_argument("--catalog", default="", help='game recipe catalog for the recipe book (the Crafting Atlas unless another is named; "none" turns it off)')
     parser.add_argument("--leather", default="", help='pin a leather project from the start: belt, backpack or leather')
     parser.add_argument("--stay", action="store_true", help="with --job: start at the --spawn target rather than the job's spawn point")
     parser.add_argument("--pause-file", default="", help="stop safely when this operator-controlled file exists; remove it and restart to resume")
@@ -3623,10 +3623,10 @@ def recipe_request(text):
 
 
 def load_tree(path):
-    """The recipe planner, or None when the catalog cannot be read or built."""
+    """The recipe planner, or None when the catalog cannot be read."""
     try:
         return techtree.load(path)
-    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"recipe book unavailable: {exc}", file=sys.stderr)
         return None
 
