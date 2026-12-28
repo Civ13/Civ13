@@ -139,7 +139,7 @@
 
 /obj/structure/anvil/attackby(obj/item/P as obj, mob/user as mob)
 	var/mob/living/human/H = user
-	if (handle_anvil_tool(P, user)) // anvil_moving.dm
+	if (handle_anvil_tool(P, user)) // anvil_breaking.dm
 		return
 	var/crafting_coefficient = H.getStatCoeff("crafting")
 	if (crafting_coefficient < 1.2)

@@ -16,6 +16,8 @@
 		return FALSE
 	if (wall_mount_holds(user)) // wall_mount.dm
 		return FALSE
+	if (bolts_down(user)) // firm_hold.dm
+		return TRUE
 	playsound(loc, 'sound/items/Ratchet.ogg', 100, TRUE)
 	to_chat(user, anchored ? SPAN_NOTICE("You unfasten \the [src] from the floor.") : SPAN_NOTICE("You secure \the [src] to the floor."))
 	anchored = !anchored
@@ -34,19 +36,27 @@
 	if (!label)
 		label = "\the [src]"
 	var/was_anchored = anchored
-	visible_message("<span class='warning'>[user] starts to [anchored ? "unsecure" : "secure"] [label] [anchored ? "from" : "to"] the ground.</span>")
+	var/unfastens = anchored && !bolts_next()
+	visible_message("<span class='warning'>[user] starts to [unfastens ? "unsecure" : "secure"] [label] [unfastens ? "from" : "to"] the ground.</span>")
 	playsound(src, 'sound/items/Ratchet.ogg', 100, TRUE)
 	// A wrench in a better or worse metal changes the wait (tool_materials.dm).
 	delay = tool_work_time(user.get_active_hand(), delay)
 	if (!do_after(user, delay, src) || QDELETED(src) || anchored != was_anchored)
 		return FALSE
+	if (bolts_down(user)) // firm_hold.dm
+		return TRUE
 	visible_message("<span class='warning'>[user] [anchored ? "unsecures" : "secures"] [label] [anchored ? "from" : "to"] the ground.</span>")
 	anchored = !anchored
 	anchor_toggled()
 	return TRUE
 
+/// Whether a wrench used on this now would bolt it down although it is anchored (firm_hold.dm).
+/obj/proc/bolts_next()
+	return FALSE
+
 /// Notifies a structure that its anchored state changed.
 /obj/proc/anchor_toggled()
 	if (istype(src, /obj/structure))
 		var/obj/structure/S = src
+		S.offer_set_in_place() // firm_hold.dm
 		S.anchor_changed()

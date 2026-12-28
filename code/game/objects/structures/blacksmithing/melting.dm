@@ -79,7 +79,7 @@
 
 /// Returns why this can't go into a bloomery now, or null.
 /obj/structure/proc/melting_refusal()
-	if (stands_by_weight ? wrenched_down : anchored)
+	if (firm_hold_time ? wrenched_down : anchored)
 		return "Unfasten \the [src] with a wrench first."
 	if (in_use)
 		return "Someone is working at \the [src]."
