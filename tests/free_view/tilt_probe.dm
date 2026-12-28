@@ -1556,8 +1556,19 @@ var/tilt_runtime_error = FALSE
 	// Whoever stands in a broken window: at the side of the wall that the viewer sees, not in the middle of it.
 	for (var/obj/structure/window/unbroken in window_at)
 		qdel(unbroken)
-	new /obj/structure/window_frame(window_at)
+	var/obj/structure/window_frame/broken_one = new(window_at)
+	broken_one.jagged = TRUE
 	D.read_site(window_at)
+	var/glass_mark = D.marks[window_at]
+	var/list/glass_low = D.low_window_pieces(window_at, broken_one, 0)
+	var/image/glass_edge = glass_low[2][1]
+	broken_one.jagged = FALSE
+	D.read_site(window_at)
+	var/list/clear_low = D.low_window_pieces(window_at, broken_one, 0)
+	var/image/clear_edge = clear_low[2][1]
+	tilt_check(glass_edge.icon_state == "broken_edge" && clear_edge.icon_state == "empty_edge", "glass knocked out of a frame is gone from the picture ([glass_edge.icon_state], [clear_edge.icon_state])")
+	tilt_check(D.marks[window_at] != glass_mark, "and its wall is drawn anew then")
+	tilt_check(!work_gives(broken_one) && work_gives(new /obj/structure/closet), "a window that is worked on stays where it is, or its wall would jump along")
 	D.depth_bearing = 45
 	D.cuts[window_at] = 99
 	var/mob/living/human/tilt_probe/climbs_in = new(window_at)
