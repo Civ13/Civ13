@@ -97,25 +97,35 @@
 		// The first chapter was in reach when it was clicked; check the rest.
 		if (learned && (QDELETED(H) || QDELETED(src) || loc != book_rest || !H.Adjacent(anchor) || H.incapacitated()))
 			break
-		study_queue_refresh(anchor)
+		study_queue_refresh(H)
 		var/node_id = H.study_queue[1]
 		// A chapter learned some other way meanwhile needs no reading.
 		if (!H.knows_recipe_node(node_id))
-			if (!study_research_source(H, src, node_id))
+			if (!study_research_source(H, src, node_id, CALLBACK(src, PROC_REF(study_book_stays), book_rest)))
 				break
 			learned++
 		H.study_queue.Cut(1, 2)
 	var/left = length(H.study_queue)
 	H.study_queue = null
 	SET_WEAK_ON(H, study_queue_book, null)
-	study_queue_refresh(anchor)
+	study_queue_refresh(H)
 	if (total > 1)
 		to_chat(H, SPAN_NOTICE("You studied [learned] chapter\s of [src][left ? ", with [left] still to study" : ""]."))
 	return learned
 
-/// Shows the queue as it stands in the book's window and in the window of the bench it lies on.
-/obj/item/weapon/book/proc/study_queue_refresh(atom/anchor)
-	refresh_research_window()
-	var/obj/structure/research_bench/bench = anchor
-	if (istype(bench))
-		bench.book_refresh_ui()
+// Asked while a chapter is read, so taking the book off the bench stops the
+// run at once. finished is TRUE when the wait is over: that answer decides only
+// whether the part already read counts, and it always does.
+/// Returns TRUE while this book still lies where the run began.
+/obj/item/weapon/book/proc/study_book_stays(atom/book_rest, finished)
+	return finished || (!QDELETED(src) && loc == book_rest)
+
+// The run belongs to the reader, so every research window they have open holds
+// its Study buttons, not only the window of the book being read.
+/// Shows the queue as it stands in all of H's book and bench windows.
+/obj/item/weapon/book/proc/study_queue_refresh(mob/living/human/H)
+	if (!GLOB.nanomanager || QDELETED(H))
+		return
+	for (var/datum/nanoui/ui in H.open_uis)
+		if (istype(ui.src_object, /obj/item/weapon/book) || istype(ui.src_object, /obj/structure/research_bench))
+			GLOB.nanomanager.update_user_uis(H, ui.src_object, ui.ui_key)

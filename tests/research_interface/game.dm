@@ -547,6 +547,7 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		interface_check(course.len == 2 && course[1] == root && course[2] == child, "a whole book is read groundwork first, without the chapter that lacks its groundwork ([jointext(course, ", ")])")
 		var/list/course_ui = coursebook.study_all_ui(reader)
 		interface_check(course_ui["count"] == 2 && course_ui["minutes"] > 0, "the window offers both chapters and their time")
+		interface_check(coursebook.study_book_stays(bench, FALSE) && !coursebook.study_book_stays(reader, FALSE) && coursebook.study_book_stays(reader, TRUE), "taking the book away stops the reading and keeps the part read")
 		reader.study_queue = list(root)
 		interface_check(coursebook.study_all_chapters(reader) == 0 && length(reader.study_queue) == 1, "a run under way refuses a second one")
 		reader.study_queue = null
