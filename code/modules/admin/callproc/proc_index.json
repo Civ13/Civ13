@@ -27397,6 +27397,7 @@
 ":relationships_clean": ["list/L", "A cleaned copy of a relationships map, dropping anything malformed, or null."],
 ":relay_panel_sensors": ["", "Returns sensor = description for every sensor a relay panel reads."],
 ":release_cable_autolink": ["", "Releases one pause on cable automatic linking and links queued cables when none remain. Returns the number linked."],
+":release_wall_joins": ["", "Joins every wall that waited while the map was placed, once each, and ends the wait. Returns how many."],
 ":religion_membership_allowed": ["", "////////////////////RELIGION/////////////////////////"],
 ":relink_world_wiring": ["level = 0", "Relinks all wiring in the world, optionally on one z level, and rebuilds the grids. Returns the number of cables linked."],
 ":reload_gateway_verified_access": ["force = FALSE, read_text = null", "The host's protected gateway directory is the trust boundary. Publishing an atomic bundle is also a reload notice: worlds poll only this one authority, not one another. There is no Topic endpoint, credential, or public output. The watcher passes in the text it has read; an empty one is an unreadable file."],
