@@ -29,7 +29,7 @@ export const LAYERS = Object.fromEntries(Object.entries(ORDER).map(([way, pieces
   return [piece, piece === (Number(way) === EAST ? 'l_skirt' : Number(way) === WEST ? 'r_skirt' : '') ? 0xdc / 255 : 1];
 })]));
 /** The numbers of a pose that the upper half of the body goes by (half_pose()). */
-const UPPER = new Set(['lean', 'head', 'nod', 'tip', 'r_arm', 'r_elbow', 'l_arm', 'l_elbow', 'r_ashort', 'l_ashort', 'r_aim', 'l_aim', 'r_angle', 'l_angle']);
+const UPPER = new Set(['lean', 'head', 'nod', 'tip', 'twist', 'r_arm', 'r_elbow', 'l_arm', 'l_elbow', 'r_ashort', 'l_ashort', 'r_aim', 'l_aim', 'r_angle', 'l_angle', 'r_slide', 'l_slide', 'r_ahead', 'l_ahead', 'r_bend', 'l_bend']);
 
 const RAD = Math.PI / 180, cos = d => Math.cos(d * RAD), sin = d => Math.sin(d * RAD), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const turned = (x, y, d) => [x * cos(d) + y * sin(d), y * cos(d) - x * sin(d)];
@@ -42,6 +42,15 @@ function joint(x, y, at, d, sx = 1, sy = 1) {
 export function both(m, n) {
   return [n[0] * m[0] + n[1] * m[3], n[0] * m[1] + n[1] * m[4], n[0] * m[2] + n[1] * m[5] + n[2],
     n[3] * m[0] + n[4] * m[3], n[3] * m[1] + n[4] * m[4], n[3] * m[2] + n[4] * m[5] + n[5]];
+}
+
+/** How an arm raised ahead or bent forwards looks from the front or from behind: [how far the upper arm and the forearm show from the body, how long each is drawn] (limb_arm_seen()). */
+function armSeen(out, bent, ahead, bend, front) {
+  const down = front ? -0.35 : 0.35, along = cos(ahead) - down * sin(ahead), across = -0.42 * sin(bend);
+  const ux = sin(out), uy = -cos(out) * along;
+  const fx = across * cos(out + bent) + cos(bend) * sin(out + bent);
+  const fy = (across * sin(out + bent) - cos(bend) * cos(out + bent)) * along + 0.91 * sin(bend) * (sin(ahead) + down * cos(ahead));
+  return [Math.atan2(ux, -uy) / RAD, Math.atan2(fx, -fy) / RAD, Math.max(0.45, Math.hypot(ux, uy)), Math.max(0.6, Math.hypot(fx, fy))];
 }
 
 /** Where every piece goes for a pose, and the whole body ("body"). worn: {hem, wide, holds, over, grip, wrist, level}. */
@@ -88,26 +97,44 @@ export function work(pose, facing, worn = {}) {
     ends.push([neck[0] + waist[0] + crown[0], neck[1] + waist[1] + crown[1]]);
   }
   out.head = out.gear = joint(mid, NECK, [neck[0] + waist[0], neck[1] + waist[1] - P('nod')], lean + P('head'));
+  // Shoulders turned against the hips: side on one goes forward and the other back, from the front they come nearer to each other.
+  const twist = P('twist'), shoulderAhead = side ? SHOULDER_OUT * sin(twist) * mirror : 0, shoulderWide = side ? 1 : cos(twist);
   for (const s of ['r', 'l']) {
     const at = side ? -SHOULDER_BACK * mirror : mid + (s === 'r' ? -SHOULDER_OUT : SHOULDER_OUT) * mirror;
     const below = side ? -SHOULDER_BACK * mirror : MIDDLE + (s === 'r' ? -ELBOW_OUT : ELBOW_OUT) * mirror;
-    const length = 1 - P(`${s}_ashort`) / (SHOULDER - HAND), upper = lean + sign[s] * P(`${s}_arm`), fore = upper + sign[s] * P(`${s}_elbow`);
-    const shoulder = turned(at - mid, SHOULDER - WAIST, lean);
+    let length = 1 - P(`${s}_ashort`) / (SHOULDER - HAND), reach = length, upper = lean + sign[s] * P(`${s}_arm`), fore = upper + sign[s] * P(`${s}_elbow`);
+    const raised = side ? 0 : Math.abs(P(`${s}_ahead`)) + Math.abs(P(`${s}_bend`));
+    if (raised) {
+      let seen = armSeen(P(`${s}_arm`), P(`${s}_elbow`), P(`${s}_ahead`), P(`${s}_bend`), facing === SOUTH);
+      if (facing === NORTH && cos(seen[1]) < 0 && P(`${s}_elbow`) < 20 && !P('r_aim') && !P('l_aim') && !P('x') && !P('y')) {
+        // From behind a hand held before the chest would show as a scrap over the shoulder. It is drawn level with the elbow, unless it is on a handle or a thing.
+        const upperArm = (ELBOW - SHOULDER) * seen[2], hand = ((FIST + HAND) / 2 - ELBOW) * seen[3], up = upperArm * cos(seen[0]) + hand * cos(seen[1]);
+        if (up > -2.2 && up < 1.5 && -upperArm * sin(seen[0]) - hand * sin(seen[1]) < 2.5) {
+          const ahead = Math.min(P(`${s}_ahead`), 45);
+          seen = armSeen(P(`${s}_arm`), P(`${s}_elbow`), ahead, Math.min(P(`${s}_bend`), 72 - ahead), false);
+        }
+      }
+      upper = lean + sign[s] * seen[0];
+      fore = lean + sign[s] * seen[1];
+      length *= seen[2];
+      reach *= seen[3];
+    }
+    const shoulder = turned((at - mid) * shoulderWide + (s === 'l' ? shoulderAhead : -shoulderAhead), SHOULDER - WAIST, lean);
     shoulder[0] += waist[0];
     shoulder[1] += waist[1];
     out[`${s}_upper`] = joint(at, SHOULDER, shoulder, upper, 1, length);
     const elbow = turned(below - at, (ELBOW - SHOULDER) * length, upper);
     elbow[0] += shoulder[0];
     elbow[1] += shoulder[1];
-    out[`${s}_fore`] = joint(below, ELBOW, elbow, fore, 1, length);
-    const fist = turned(0, (FIST - ELBOW) * length, fore);
+    out[`${s}_fore`] = joint(below, ELBOW, elbow, fore, 1, reach);
+    const fist = turned(0, (FIST - ELBOW) * reach, fore);
     fist[0] += elbow[0];
     fist[1] += elbow[1];
     if (spins) {
-      const hand = turned(0, (HAND - ELBOW) * length, fore);
+      const hand = turned(0, (HAND - ELBOW) * reach, fore);
       ends.push(shoulder, [hand[0] + elbow[0], hand[1] + elbow[1]]);
     }
-    const hold = holds[s] ?? [below, FIST], apart = Math.max(0, 1 - (Math.abs(P(`${s}_arm`)) + Math.abs(P(`${s}_elbow`))) / 40);
+    const hold = holds[s] ?? [below, FIST], apart = Math.max(0, 1 - (Math.abs(P(`${s}_arm`)) + Math.abs(P(`${s}_elbow`)) + raised) / 40);
     let turn = fore * grip;
     if (worn.level === s) turn = P('tip') * (side ? (facing === WEST ? 1 : -1) : -sign[s]);
     else if (!side && wrist !== null) turn = -wrist * sign[s] * Math.max(0, sign[s] * fore);
@@ -127,8 +154,8 @@ export function work(pose, facing, worn = {}) {
 
 /** How far along a movement is, 0 to 1. */
 export function ease(t, kind) {
-  if (kind === 'in') return t * t;
-  if (kind === 'out') return 1 - (1 - t) * (1 - t);
+  if (kind === 'in' || kind === 'whip') return t * t;
+  if (kind === 'out' || kind === 'follow') return 1 - (1 - t) * (1 - t);
   return kind === 'line' ? t : (1 - Math.cos(t * Math.PI)) / 2;
 }
 

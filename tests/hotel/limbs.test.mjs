@@ -13,7 +13,7 @@ test('every piece of a body goes where the game puts it', () => {
   assert.equal(new Set(rows.map(row => row.facing)).size, 4);
   for (const { name, facing, hem, wide, pose, placed } of rows) {
     const got = work(pose, facing, { hem, wide: Boolean(wide) });
-    assert.ok(Object.keys(placed).length > 12);
+    assert.ok(Object.keys(placed).length >= (hem ? 14 : 12)); // the skirts only go anywhere under a hem
     for (const [piece, want] of Object.entries(placed)) {
       want.forEach((v, i) => assert.ok(Math.abs(got[piece][i] - v) < 0.02, `${name} facing ${facing}: ${piece} ${got[piece].map(n => n.toFixed(3))} is not ${want}`));
     }

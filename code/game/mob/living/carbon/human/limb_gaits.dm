@@ -10,6 +10,9 @@
 /datum/core_hooks/civ13/limb_gaits()
 	return limb_way_sizes() + limb_dead_gaits() // people, and the dead of Outbreak
 
+/datum/core_hooks/civ13/limb_steps()
+	return limb_dead_steps()
+
 /// Returns the name of the way this person is moving now.
 /mob/living/human/proc/limb_gait()
 	if (lying)
@@ -116,7 +119,7 @@
 		R.loop_all(R.gait_track(gait), phase, gait_round / LIMB_KEYS, "upper")
 
 /obj/effect/dance_rig/gait_pose(which, angle)
-	. = step_pose(which, angle) || limb_way_pose(which, angle, facing, level_hand())
+	. = limb_way_pose(which, angle, facing, level_hand(), step_pose(which, angle))
 	if (playing_music())
 		. = gait_with_music(., angle)
 

@@ -256,6 +256,14 @@
 // leaves its place in a cockpit, and the bent legs hang from the hips.
 /// Returns the pose of a person at a control. The angle runs 0 to 360 through a looping movement.
 /proc/limb_seat_pose(kind, angle, way, going, turn_now, lift, shot, armed)
+	. = limb_seat_written(kind, angle, way, going, turn_now, lift, shot, armed)
+	if (way & (EAST | WEST))
+		return
+	// The hands are as high and as far ahead as they are side on, and the elbows hang below them.
+	return limb_arms_rounded(., limb_seat_written(kind, angle, EAST, going, turn_now, lift, shot, armed), TRUE, FALSE, inward = (kind == "sit" || kind == "passenger") ? 2 : 0)
+
+/// Returns that pose as it is written.
+/proc/limb_seat_written(kind, angle, way, going, turn_now, lift, shot, armed)
 	var/s = sin(angle)
 	var/c = cos(angle)
 	var/side = way & (EAST | WEST)
