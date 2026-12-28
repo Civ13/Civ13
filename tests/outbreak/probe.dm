@@ -4045,11 +4045,11 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 					if (D.floors < 2)
 						continue
 					high[D.kind]++
-					var/way = G.facing[D.flight]
-					if (G.props[D.flight] != /obj/structure/loft_stairs/built || G.blocked[D.flight] || !way)
+					var/way = G.facing[D.stairs_tile]
+					if (G.props[D.stairs_tile] != /obj/structure/loft_stairs/built || G.blocked[D.stairs_tile] || !way)
 						beside++
 					var/list/reached = list()
-					var/top = D.flight + (way == EAST) - (way == WEST) + G.w * ((way == NORTH) - (way == SOUTH))
+					var/top = D.stairs_tile + (way == EAST) - (way == WEST) + G.w * ((way == NORTH) - (way == SOUTH))
 					reached["[top]"] = TRUE
 					for (var/n = 1, n <= reached.len, n++)
 						var/at = text2num(reached[n])
@@ -4115,7 +4115,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 				if (D.kind == kind && D.floors > 1 && !skip--)
 					var/x0 = C.columns[column][1] + C.columns[column][2]
 					var/y0 = C.rows[row][1] + C.rows[row][2]
-					return list("D" = D, "G" = G, "x0" = x0, "y0" = y0, "stairs" = list(x0 + (D.flight - 1) % G.w, y0 + round((D.flight - 1) / G.w)))
+					return list("D" = D, "G" = G, "x0" = x0, "y0" = y0, "stairs" = list(x0 + (D.stairs_tile - 1) % G.w, y0 + round((D.stairs_tile - 1) / G.w)))
 	return null
 
 /// Loads the ground round building found and returns its stairs.

@@ -763,7 +763,7 @@
 			var/index = (y - bottom - 1) * GROUND_SQUARE + x - left
 			if (up)
 				here.upstairs[idx_keys[index]] = G.upstairs["[i]"]
-			else if (i == D.flight)
+			else if (i == D.stairs_tile)
 				here.props[index] = null
 				here.facing -= idx_keys[index]
 
