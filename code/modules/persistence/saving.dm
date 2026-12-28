@@ -646,6 +646,11 @@
 					value = raw
 				else if(level_link_target(A, v, raw))
 					value = encode_level_link(A.vars[v])
+				else if(v == "filters")
+					// The live filter list is no /list to istype() and refuses a lookup by member,
+					// which stops the stream encoder ("bad index"): save a plain copy of it.
+					var/list/live_filters = raw
+					value = encode_saved_value(savefile, live_filters.Copy())
 				else
 					value = encode_saved_value(savefile, A.vars[v])
 				// Value format 2: a scalar field is written raw, not enveloped.
