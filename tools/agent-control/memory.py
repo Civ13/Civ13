@@ -111,7 +111,9 @@ class CharacterMemory:
         self.path = Path(path) if path is not None else None
         self.data = {"version": VERSION, "character": name, "home": None, "places": {}, "people": {},
                      "events": [], "facts": [], "steps": 0, "structures": [], "made": {},
-                     "project": None, "progression": {}, "sites": {}, "belongings": {}, "region": ""}
+                     "project": None, "progression": {}, "sites": {}, "belongings": {}, "region": "",
+                     # Her place in learning and making (progress.py): the bench and what was tried, goods, buildings.
+                     "study": {}, "goods": {}, "buildings": {}}
         self.current_sites = set()
         self.dirty = False
 

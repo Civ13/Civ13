@@ -51,6 +51,7 @@ GOODS = (
 )
 # Parts a recipe takes beside its material: (name in the game, how many, recipe, material, amount for one).
 PARTS = {"raft": (("rope", 2, None, None, 0),), "wooden cart": (("wheel", 2, "wooden wheel", LOG, 3),)}
+SITE_LOOKS = 8  # walks in search of open ground for a building before she goes back to her book
 # Buildings by the chapters they need, best last.
 BUILDINGS = (("hut", ("primitive_construction", "basic_furniture")), ("house", ("primitive_construction", "basic_furniture", "stone_masonry")))
 
@@ -366,11 +367,19 @@ def building(sit):
     if scholar(sit) is None or sit.box.get("project"):
         return None
     learned = known(sit)
-    built = sit.box.setdefault("buildings", [])
     allowed = [name for name, chapters in BUILDINGS if name in blueprints.BLUEPRINTS and all(learned(chapter) for chapter in chapters)]
-    if not allowed or allowed[-1] in built:
+    state = sit.box.setdefault("buildings", {})
+    if not allowed or allowed[-1] in state.setdefault("begun", []):
         return None
-    built.append(allowed[-1])
+    chapters = len(prerequisites.fields(sit.me, "research").get("known") or [])
+    if state.get("chapters") != chapters:
+        state.update(chapters=chapters, looks=0)  # look again after each chapter
+    if blueprints.choose_site(allowed[-1], sit.observation) is None:
+        if state["looks"] >= SITE_LOOKS:
+            return None
+        state["looks"] += 1
+        return scripts.explore(sit)
+    state["begun"].append(allowed[-1])
     return [{"do": "blueprint", "name": allowed[-1]}]
 
 

@@ -1,6 +1,7 @@
 """Learning from research books and using what was learned (tools/agent-control/progress.py), without the game."""
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -8,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "agent-control"))
 
 import autopilot  # noqa: E402
+import memory  # noqa: E402
 import progress  # noqa: E402
 import routines  # noqa: E402
 import scripts  # noqa: E402
@@ -206,6 +208,27 @@ class GoodsTests(unittest.TestCase):
         self.assertEqual(progress.building(situation(look(me(known=known)), box)), [{"do": "blueprint", "name": "hut"}])
         self.assertIsNone(progress.building(situation(look(me(known=known)), box)))
         self.assertEqual(progress.building(situation(look(me(known=known + ["stone_masonry"])), box)), [{"do": "blueprint", "name": "house"}])
+
+    def test_open_ground_is_looked_for_before_a_building_is_planned(self):
+        box, known = {"project": None}, ["primitive_construction", "basic_furniture"]
+        forest = [{"ref": f"[0xt{dx}{dy}]", "name": "tree", "type": "/obj/structure/wild/tree", "dx": dx, "dy": dy} for dx in range(-4, 5) for dy in range(-4, 5)]
+        for _ in range(progress.SITE_LOOKS):
+            self.assertEqual(progress.building(situation(look(me(known=known), forest), box))[0]["do"], "explore")
+        self.assertIsNone(progress.building(situation(look(me(known=known), forest), box)))  # back to the book
+        self.assertEqual(progress.building(situation(look(me(known=known)), box)), [{"do": "blueprint", "name": "hut"}])
+
+    def test_her_place_is_kept_over_a_restart(self):
+        with tempfile.TemporaryDirectory() as folder:
+            kept = memory.CharacterMemory.load("Ada", folder)
+            progress.study(situation(look(me(), [BENCH], study_row()), kept.data))
+            progress.goods(situation(look(me(left=item("wood logs", "/obj/item/stack/material/wood", 10)), []), kept.data))
+            progress.building(situation(look(me(known=["primitive_construction", "basic_furniture"])), kept.data))
+            kept.dirty = True
+            kept.save()
+            again = memory.CharacterMemory.load("Ada", folder)
+            for part in ("study", "goods", "buildings"):
+                self.assertTrue(kept.data[part])
+                self.assertEqual(again.data[part], kept.data[part])
 
 
 class RoutineTests(unittest.TestCase):
