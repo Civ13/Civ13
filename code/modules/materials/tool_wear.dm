@@ -45,10 +45,14 @@
 			amount += TOOL_WEAR_JOB * usual[2] / now[2]
 	if (amount <= 0)
 		return FALSE
-	if (isnull(I.health))
-		I.health = TOOL_WEAR_LIFE
-		I.maxhealth = TOOL_WEAR_LIFE
 	return I.apply_wear(amount, WEAR_WORK)
+
+// Asked by apply_wear(), so every kind of work that wears a tool finds it with health.
+/// Gives a plain tool that has never worn its full health.
+/obj/item/proc/start_tool_wear()
+	if (tool_noun && isnull(health))
+		health = TOOL_WEAR_LIFE
+		maxhealth = TOOL_WEAR_LIFE
 
 // A worn-out plain tool breaks. Material items, shields and clothing break
 // their own way and never reach this.

@@ -197,6 +197,12 @@ def move_world(source, target):
     return moved
 
 
+def fresh_saves(host):
+    """An empty map_saves for a slot without one: a start refuses a region whose save
+    folder is missing, and setting a save aside or deleting it takes the folder too."""
+    (Path(host.repo) / 'map_saves').mkdir(exist_ok=True)
+
+
 def free_slot(group, host, record):
     for field in ('key', 'mine', 'land_dir', 'map', 'world', 'given_at', 'seconds', 'phase', 'voyage', 'refusal', 'building_since',
                   'restored', 'releasing', 'mine_empty'):
@@ -206,6 +212,7 @@ def free_slot(group, host, record):
     forget_build(host)
     # A slot that slept on disk keeps its running mark; without the land the watchdog must not start it.
     host.running_file.unlink(missing_ok=True)
+    fresh_saves(host)
 
 
 def park(group, host, region_id, now=None):
@@ -601,6 +608,7 @@ def open_land(group, host, region_id, update, build=None, now=None, mine_build=N
             else:
                 give_land(group, host, region_id, wish['template'], key=key, build=build, now=now)
         given = True
+        fresh_saves(host)  # a slot freed before free_slot kept the folder
         record = read_slot(group, region_id)
         record.update(phase='building', voyage=wish.get('voyage'), building_since=int(time.time() if now is None else now))
         write_slot(group, record)
