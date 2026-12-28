@@ -212,6 +212,14 @@ var/global/list/persistence_freeze_notified = list()
 		I["lifecycle_session"] = lifecycle_session
 	return I
 
+// The intent this load answers to, with the operation that published it.
+/datum/persistence_restart_transaction/proc/adopt_intent()
+	var/list/I = read_intent()
+	lifecycle_operation = I["lifecycle_operation"]
+	lifecycle_session = I["lifecycle_session"]
+	expected_generation = I["generation"]
+	return I
+
 /datum/persistence_restart_transaction/proc/matches(list/A, list/B)
 	for(var/key in list("version", "generation", "metadata", "round", "lifecycle_operation", "lifecycle_session"))
 		if(A[key] != B[key]) return FALSE
@@ -326,9 +334,10 @@ var/global/list/persistence_freeze_notified = list()
 // caller (nomads_lifecycle) later calls handover_release() or handover_cancel().
 // stay_down: an admin's in-game save and shut down. The world leaves a stop marker for the
 // host (see stop_marker_path) so its watchdog leaves the world down instead of restarting it.
+// live: a handover whose standby loads while this world saves (stream/live_handoff.dm).
 // warn_seconds: how long players are warned first (shutdown_notice.dm); null is a minute,
 // or no warning for a handover from a host that predates the setting.
-/datum/persistence_restart_transaction/proc/execute(shutdown = FALSE, operation, session, prewarned = FALSE, expected_persistence = null, handover = FALSE, stay_down = FALSE, stopped_by = null, warn_seconds = null, skip_unplayed_save = FALSE)
+/datum/persistence_restart_transaction/proc/execute(shutdown = FALSE, operation, session, prewarned = FALSE, expected_persistence = null, handover = FALSE, stay_down = FALSE, stopped_by = null, warn_seconds = null, live = FALSE, skip_unplayed_save = FALSE)
 	if((shutdown || handover) && (!persistence_lifecycle_hex(operation) || !persistence_lifecycle_hex(session)))
 		report("Save/shutdown refused: invalid lifecycle binding")
 		return FALSE
@@ -392,9 +401,11 @@ var/global/list/persistence_freeze_notified = list()
 		// completed save already holds everything; the handover moves that save as it is.
 		// Read through vars: persistence fixtures compile without unplayed_since_load.dm.
 		var/unplayed = handover && skip_unplayed_save && ("persistence_played_since_load" in global.vars) && !global.vars["persistence_played_since_load"] && fexists("map_saves/save_complete.txt")
+		if(live && !unplayed) call(map_storage, "start_live_sender")(operation)
 		if(unplayed)
 			notify("Nobody has played since this world started; the handover moves its last save without saving again")
 		else if(!save_generation_settled()) throw EXCEPTION("World save failed; server remains running")
+		if(live) call(map_storage, "stop_live_sender")()
 		// Gaia, 2026-12-04: a level reader left over from this world's load kept
 		// map_saves/2.sav open, so the host refused the unsaved handover ("the save
 		// still has BYOND lock files"). A save drops it as it starts; let it go here
@@ -445,6 +456,9 @@ var/global/list/persistence_freeze_notified = list()
 		if(clear_notice && !called_off) call(clear_notice)() // a newer notice may have replaced ours
 		if(handover)
 			handover_state = null
+			if(live)
+				call(map_storage, "stop_live_sender")()
+				call(map_storage, "drop_live_file")()
 			map_storage.handover_candidate = FALSE
 			set_world_moving(FALSE)
 			to_chat(world, "<font color='yellow' size=4><b>The move to the updated server was called off. Play on; nothing was lost.</b></font>")
@@ -513,7 +527,9 @@ var/global/list/persistence_freeze_notified = list()
 	handover_state = "cancelled"
 	return TRUE
 
-/datum/persistence_restart_transaction/proc/resume_startup()
+// live: the operation whose save this standby follows while it is written
+// (stream/live_handoff.dm); its intent does not exist yet and is read once the save is done.
+/datum/persistence_restart_transaction/proc/resume_startup(live = null)
 	if(!startup_hold || busy) return FALSE
 	busy = TRUE
 	diagnostic_phase = "restore_preflight"
@@ -521,18 +537,19 @@ var/global/list/persistence_freeze_notified = list()
 	// world's candidate record (validation_record_matches), for this load only.
 	map_storage.handover_candidate = standby
 	try
-		var/list/I = read_intent()
-		lifecycle_operation = I["lifecycle_operation"]
-		lifecycle_session = I["lifecycle_session"]
+		var/list/I = live ? null : adopt_intent()
+		if(live) call(map_storage, "start_live_load")(live)
 		// Allocation is inside loadmap admission/custody, not before it. A
 		// consumption-only retry must still verify its completed generation.
 		if(import_complete && !matches(I, current_identity())) throw EXCEPTION("Restart intent does not match the completed generation")
-		expected_generation = I["generation"]
 		if(import_started && !import_complete)
 			throw EXCEPTION("An import already failed after it began; restart from the original map before retrying")
 		if(!import_complete)
 			diagnostic_phase = "restore"
 			if(!load_generation(I)) throw EXCEPTION("Intended generation import failed: [map_storage.last_error]")
+			if(live)
+				call(map_storage, "stop_live_load")()
+				I = read_intent()
 			import_complete = TRUE
 		map_storage.handover_candidate = FALSE
 		diagnostic_phase = "consume_intent"
