@@ -136,7 +136,7 @@ class AnvilFeedback(unittest.TestCase):
     def test_wrench_order_and_following_species_guards_remain(self):
         source=ANVIL.read_text(encoding='utf-8-sig')
         # A wrench or hammer is dealt with, and ends the click, before the Crafting gate can refuse it.
-        self.assertLess(source.index('if (handle_anvil_tool(P, user)) // anvil_moving.dm\n\t\treturn\n'),source.index('var/crafting_coefficient'))
+        self.assertLess(source.index('if (handle_anvil_tool(P, user)) // anvil_breaking.dm\n\t\treturn\n'),source.index('var/crafting_coefficient'))
         self.assertIn('if (crafting_coefficient < 1.2)',source)
         self.assertIn('(H.gorillaman || H.ant || H.wolfman || H.lizard || H.crab)',source)
         self.assertEqual(source_prefix().count('getStatCoeff("crafting")'),1)

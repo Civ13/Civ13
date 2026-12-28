@@ -57,15 +57,11 @@
 			if (!isemptylist(EN.connections))
 				to_chat(user, SPAN_NOTICE("Remove the cables first."))
 				return
-		if (istype(src, /obj/structure/table)) // Convoluted way of not allowing to pull flipped tables onto other flipped tables to bypass barrier stacking checks during same turf flipping.
-			for (var/obj/structure/table/T in storey_contents(get_turf(src), src))
-				if (T != src && T.anchored)
-					to_chat(user, SPAN_WARNING("You can't anchor \the [src] here, there's already \a [T] anchored here."))
-					return
+		if (!can_stand_here(user)) // firm_hold.dm
+			return
 		if (do_ship_fixture_after(user, 15, src) && !QDELETED(src))
-			if (toggle_anchor(user) && anchored && istype(src, /obj/structure/bed))
-				var/obj/structure/bed/bed = src
-				bed.note_persistence_bed_placement(user)
+			if (toggle_anchor(user) && anchored)
+				placed_by(user)
 			return
 	else if (istype(O, /obj/item/weapon/hammer) && !not_disassemblable)
 		if (!can_dismantle_with_hammer(user))

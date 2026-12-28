@@ -1115,7 +1115,7 @@ default behaviour is:
 		if (pulling_old == AM)
 			return
 
-	if (AM.anchored && !AM.pulled_free(src)) // anvil_moving.dm
+	if (AM.anchored && !AM.pulled_free(src)) // firm_hold.dm
 		return
 
 	SET_LAZY(pulling, AM)

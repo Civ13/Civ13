@@ -278,8 +278,7 @@ Using iron, steel, bronze or kevlar sheets on an anvil opens the **Crafting wind
 
 ### Moving or removing an anvil
 
-- **Move it** by pulling it. An anvil stands by its own weight, so you need no tool.
-- **Set it down** by right-clicking it and choosing **Set Anvil in Place**. Until then it slides when somebody walks into it.
+- **Move it** with a firm hold: choose grab intent, empty your hand and pull it. An anvil takes five seconds to get hold of, and you need no tool. [Moving furniture](Guide_to_Construction.md#moving-furniture) has the details.
 - **Bolt it down** with a wrench if you don't want others to drag it off. It then takes a wrench to free it.
 - **Break up a stone anvil** by using any hammer on it with harm intent. It takes eight seconds and gives back 12 stone.
 - **Melt down a metal anvil** in a [bloomery](#melting-things-down).

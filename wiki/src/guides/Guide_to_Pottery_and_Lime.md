@@ -11,7 +11,7 @@ Six workshop stations make clay, glass, stone and furnace work faster. Everythin
 | <img src="../images/Glassblowing_bench.png"> | **Glassblowing bench** | 6 wood | Glassworking |
 | <img src="../images/Masons_saw.png"> | **Mason's saw** | 8 wood | Stone Masonry |
 
-Fasten or unfasten a station with a wrench. To take a wheel, bench, bellows or saw apart, hit it with a hammer on **Harm intent**.
+Fasten or unfasten a station with a wrench. A potter's wheel needs no wrench: [take a firm hold of it](Guide_to_Construction.md#moving-furniture) and drag it. To take a wheel, bench, bellows or saw apart, hit it with a hammer on **Harm intent**.
 
 ## Making your first clay pot
 

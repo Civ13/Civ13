@@ -578,6 +578,8 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		hidden_run_loaded() // hidden_runs.dm
 	if (storey_fitting)
 		storey_fitting_loaded() // storey_fittings.dm
+	if (firm_hold_time)
+		offer_set_in_place() // firm_hold.dm
 	if (experimental_node)
 		schedule_experimental_decay()
 
