@@ -60,6 +60,8 @@
 // Members are plain datums that callers keep, so the journal and each
 // selection hold their own copies.
 /proc/snapshot_broker_members_copy(list/members)
+	if(!snapshot_broker_members_signature(members))
+		return list() // A bad manifest is refused whole, never tidied into a good one.
 	var/list/copies = list()
 	for(var/datum/snapshot_broker_member/M in members)
 		copies += new /datum/snapshot_broker_member(M.kind, M.id, M.backing_path, M.byte_length, M.sha256)
@@ -121,12 +123,13 @@
 			return FALSE
 		return operation_id == expected_op && generation == expected_gen && process_id == expected_proc && world_id == expected_world
 
+	// Hands out a copy, so a reader cannot change what the next read returns.
 	proc/find_member(member_kind, member_id)
 		if(closed)
 			return null
 		for(var/datum/snapshot_broker_member/M in members)
 			if(istype(M) && M.kind == member_kind && M.id == member_id && M.valid())
-				return M
+				return new /datum/snapshot_broker_member(M.kind, M.id, M.backing_path, M.byte_length, M.sha256)
 		return null
 
 	proc/read_level(member_id)
@@ -191,12 +194,14 @@
 		if(existing)
 			if(existing["generation"] != generation || existing["world_id"] != world_id || existing["signature"] != sig)
 				return null
+			existing["process_id"] = process_id // The selection held before this one can no longer act.
 			return new /datum/snapshot_broker_selection(operation_id, generation, process_id, world_id, existing["recovery_id"], published["members"], sig)
 		var/rec_id = "rec-[++recovery_sequence]"
 		operations[operation_id] = list(
 			"operation_id" = operation_id,
 			"generation" = generation,
 			"world_id" = world_id,
+			"process_id" = process_id,
 			"signature" = sig,
 			"recovery_id" = rec_id,
 			"state" = SNAPSHOT_BROKER_STATE_RESERVED,
@@ -204,11 +209,18 @@
 		)
 		return new /datum/snapshot_broker_selection(operation_id, generation, process_id, world_id, rec_id, published["members"], sig)
 
+	// The operation, when this caller is the one that holds it now.
+	proc/held_operation(operation_id, recovery_id, process_id)
+		var/list/entry = operations[operation_id]
+		if(!entry || entry["recovery_id"] != recovery_id || entry["process_id"] != process_id)
+			return null
+		return entry
+
 	// One step at a time; repeating the current step is a retry. Only
 	// finalize_restore() may finalize, because it records the decision.
-	proc/advance_state(operation_id, recovery_id, target_state)
-		var/list/entry = operations[operation_id]
-		if(!entry || entry["recovery_id"] != recovery_id)
+	proc/advance_state(operation_id, recovery_id, process_id, target_state)
+		var/list/entry = held_operation(operation_id, recovery_id, process_id)
+		if(!entry)
 			return FALSE
 		var/cur_rank = snapshot_broker_state_rank(entry["state"])
 		var/next_rank = snapshot_broker_state_rank(target_state)
@@ -219,17 +231,17 @@
 		entry["state"] = target_state
 		return TRUE
 
-	proc/mark_mutation_started(operation_id, recovery_id)
-		return advance_state(operation_id, recovery_id, SNAPSHOT_BROKER_STATE_MUTATION_STARTED)
+	proc/mark_mutation_started(operation_id, recovery_id, process_id)
+		return advance_state(operation_id, recovery_id, process_id, SNAPSHOT_BROKER_STATE_MUTATION_STARTED)
 
-	proc/mark_restore_verified(operation_id, recovery_id)
-		return advance_state(operation_id, recovery_id, SNAPSHOT_BROKER_STATE_RESTORE_VERIFIED)
+	proc/mark_restore_verified(operation_id, recovery_id, process_id)
+		return advance_state(operation_id, recovery_id, process_id, SNAPSHOT_BROKER_STATE_RESTORE_VERIFIED)
 
-	proc/finalize_restore(operation_id, recovery_id, decision)
+	proc/finalize_restore(operation_id, recovery_id, process_id, decision)
 		if(!snapshot_broker_id_valid(decision))
 			return null
-		var/list/entry = operations[operation_id]
-		if(!entry || entry["recovery_id"] != recovery_id)
+		var/list/entry = held_operation(operation_id, recovery_id, process_id)
+		if(!entry)
 			return null
 		if(entry["state"] == SNAPSHOT_BROKER_STATE_FINALIZED)
 			return entry["decision"] == decision ? entry.Copy() : null
@@ -302,7 +314,7 @@
 	before_mutation()
 		if(!istype(journal) || !istype(selection) || selection.closed)
 			return FALSE
-		return journal.mark_mutation_started(selection.operation_id, selection.recovery_id)
+		return journal.mark_mutation_started(selection.operation_id, selection.recovery_id, selection.process_id)
 
 	fail(phase, original_failure, mutation_started)
 		var/datum/persistence_restore_failure/F = new
@@ -321,12 +333,12 @@
 	proc/verify_restored()
 		if(!istype(journal) || !istype(selection))
 			return FALSE
-		return journal.mark_restore_verified(selection.operation_id, selection.recovery_id)
+		return journal.mark_restore_verified(selection.operation_id, selection.recovery_id, selection.process_id)
 
 	proc/finalize(decision)
 		if(!istype(journal) || !istype(selection))
 			return null
-		return journal.finalize_restore(selection.operation_id, selection.recovery_id, decision)
+		return journal.finalize_restore(selection.operation_id, selection.recovery_id, selection.process_id, decision)
 
 	persistence_runtime_var(key)
 		return (key in list("journal", "selection")) || ..()

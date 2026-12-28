@@ -53,6 +53,11 @@ class SnapshotBrokerSourceTests(unittest.TestCase):
         self.assertIn("target_state == SNAPSHOT_BROKER_STATE_FINALIZED", body)
         self.assertIn("next_rank != cur_rank && next_rank != cur_rank + 1", body)
 
+    def test_every_change_checks_who_holds_the_operation(self):
+        for proc in ("advance_state", "finalize_restore"):
+            body = self.src.split(f"proc/{proc}(", 1)[1].split("\n\tproc/", 1)[0]
+            self.assertIn("held_operation(operation_id, recovery_id, process_id)", body, proc)
+
     def test_failure_receipt_reads_the_journal(self):
         body = self.src.split("\tfail(phase", 1)[1].split("\n\n", 1)[0]
         self.assertIn("journal.recovery_recorded(", body)

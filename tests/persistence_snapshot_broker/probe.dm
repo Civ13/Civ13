@@ -57,18 +57,27 @@ var/global/list/broker_probe_failures
 	seen = S2.read_level("z1")
 	broker_check(seen && seen.backing_path == "a", "one reader changed another reader's member")
 
+	// Nor can a reader change what its own next read returns.
+	if(seen) seen.backing_path = "tampered"
+	seen = S2.read_level("z1")
+	broker_check(seen && seen.backing_path == "a", "a reader changed its own selection")
+	seen = S2.read_metadata()
+	if(seen) seen.backing_path = "tampered"
+	seen = S2.read_metadata()
+	broker_check(seen && seen.backing_path == "meta", "a reader changed its own metadata")
+
 	// Each state follows the one before it, and only finalize_restore() ends it.
-	broker_check(!J.mark_restore_verified("o1", S.recovery_id), "verified before any mutation")
-	broker_check(!J.advance_state("o1", S.recovery_id, "finalized"), "finalized without a decision")
-	broker_check(!J.finalize_restore("o1", S.recovery_id, "accept"), "finalized unverified")
-	broker_check(!J.mark_mutation_started("o1", "rec-99"), "wrong recovery accepted")
-	broker_check(J.mark_mutation_started("o1", S.recovery_id) && J.mark_mutation_started("o1", S.recovery_id), "mutation start retry")
+	broker_check(!J.mark_restore_verified("o1", S.recovery_id, "p2"), "verified before any mutation")
+	broker_check(!J.advance_state("o1", S.recovery_id, "p2", "finalized"), "finalized without a decision")
+	broker_check(!J.finalize_restore("o1", S.recovery_id, "p2", "accept"), "finalized unverified")
+	broker_check(!J.mark_mutation_started("o1", "rec-99", "p2"), "wrong recovery accepted")
+	broker_check(J.mark_mutation_started("o1", S.recovery_id, "p2") && J.mark_mutation_started("o1", S.recovery_id, "p2"), "mutation start retry")
 	broker_check(length(J.recover_pending()) == 1, "pending restore listed")
-	broker_check(J.mark_restore_verified("o1", S.recovery_id), "verify refused")
-	broker_check(!J.mark_mutation_started("o1", S.recovery_id), "state went back")
+	broker_check(J.mark_restore_verified("o1", S.recovery_id, "p2"), "verify refused")
+	broker_check(!J.mark_mutation_started("o1", S.recovery_id, "p2"), "state went back")
 	broker_check(S.close_once() && !S.close_once() && !S.read_level("z1") && S2.read_level("z1"), "selection closes once, alone")
-	broker_check(J.finalize_restore("o1", S.recovery_id, "accept") && J.finalize_restore("o1", S.recovery_id, "accept"), "finalize retry")
-	broker_check(!J.finalize_restore("o1", S.recovery_id, "reject"), "decision overwritten")
+	broker_check(J.finalize_restore("o1", S.recovery_id, "p2", "accept") && J.finalize_restore("o1", S.recovery_id, "p2", "accept"), "finalize retry")
+	broker_check(!J.finalize_restore("o1", S.recovery_id, "p2", "reject"), "decision overwritten")
 	broker_check(!length(J.recover_pending()), "finalized restore still pending")
 
 	// The policy, as gameticker.loadmap() calls it.
@@ -84,6 +93,17 @@ var/global/list/broker_probe_failures
 	broker_check(A.release_transients() == TRUE && !A.before_mutation(), "closed attempt may still mutate")
 	broker_check(length(J.recover_pending()) == 1, "release dropped recovery")
 	broker_check(!A.finalize("accept") && A.verify_restored() && A.finalize("accept"), "attempt finalize order")
+	// A second process takes the restore over: the first one can no longer act.
+	P = new(J, "o3", "g1", "w", "p", broker_members())
+	var/datum/persistence_restore_attempt/snapshot_broker/old = P.begin_attempt(map_storage)
+	broker_check(old && old.before_mutation(), "first holder refused")
+	P = new(J, "o3", "g1", "w", "p2", broker_members())
+	var/datum/persistence_restore_attempt/snapshot_broker/taken = P.begin_attempt(map_storage)
+	broker_check(!old.before_mutation() && !old.verify_restored() && !old.finalize("reject"), "replaced holder can still act")
+	broker_check(taken && taken.before_mutation() && taken.verify_restored() && !old.finalize("reject") && taken.finalize("accept"), "new holder refused")
+	// A manifest with junk in it is refused, not tidied into a good one.
+	P = new(J, "o4", "g1", "w", "p", broker_members() + "junk")
+	broker_check(!P.begin_attempt(map_storage), "malformed manifest reserved")
 	A.journal = new
 	F = A.fail("world", "x", TRUE)
 	broker_check(!F.recovery_retained, "recovery claimed with no journal record")
