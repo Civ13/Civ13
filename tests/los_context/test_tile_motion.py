@@ -678,7 +678,7 @@ class DistanceCamera(unittest.TestCase):
             S.index_blockers=lambda:None  # Derived acceleration; flat cells remain authoritative.
             S.blocks_target=lambda tx,ty,tile_x,tile_y,opacity:any(env['los_target_blocked'](tx,ty,b.cell_x,b.cell_y,tile_x,tile_y,b.tile_x,b.tile_y,opacity) for b in S.blockers)
             return S
-        env.update(locate=locate,new_snapshot=snapshot,new_cell=lambda:N(),los_open_doorway=lambda A:getattr(A,'doorway',False))
+        env.update(locate=locate,new_snapshot=snapshot,new_cell=lambda:N(),los_open_doorway=lambda A,storey=0:getattr(A,'doorway',False))
         capture=method('capture','presentation=False, focus=None',['body','revision','policy_key','viewport_radii'])
         decision=method('decision_snapshot','target, S, operation="visual"',['body','revision','policy_key','verified_snapshot_time','verified_snapshot'])
         def target(x,y):

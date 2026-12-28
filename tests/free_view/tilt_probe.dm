@@ -1633,6 +1633,23 @@ var/tilt_runtime_error = FALSE
 	D.read_site(doorway)
 	tilt_check(!D.roof_piece(doorway), "in one that has no roof the wall's top goes on over the open door")
 
+	// A shut door upstairs, in a wall that is cut away for the viewer: it stands alone, on its floor.
+	var/turf/landing = locate(9, 27, 1)
+	var/list/up_there = list(new /obj/structure/loft/wall/built(locate(8, 27, 1)), new /obj/structure/loft/wall/built(locate(10, 27, 1)), new /obj/structure/loft/built(landing))
+	var/obj/structure/simple_door/key_door/anyone/wood/upper_door = new(landing)
+	upper_door.storey_fitting_put(1)
+	up_there += upper_door
+	for (var/turf/T in block(locate(8, 27, 1), locate(10, 27, 1)))
+		D.read_site(T)
+		D.cuts[T] = 1
+	var/laid_there = 0
+	for (var/list/piece in D.raised_pieces(landing, 1))
+		laid_there += piece[2] == "laid"
+	tilt_check(!D.door_in_wall(upper_door) && laid_there == 1, "the floor shows under a shut door upstairs whose wall is cut away ([laid_there])")
+	tilt_check(los_open_doorway(upper_door, 1) && !los_open_doorway(upper_door), "and from upstairs it stays in sight along its wall")
+	for (var/piece_there in up_there)
+		qdel(piece_there)
+
 	// ---- Backs to the wall ----
 	// What is drawn from the front only stands with its back to its wall, here the one from 2,27 to 6,27, and shows a plain back from behind.
 	var/list/stood = list("3,26" = SOUTH, "3,28" = NORTH, "7,27" = EAST, "1,27" = WEST, "9,30" = SOUTH)
