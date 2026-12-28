@@ -575,6 +575,35 @@ var/body_motion_probe_checks = 0
 	if (!text2file(json_encode(keys), "keys.json"))
 		throw EXCEPTION("render export failed: keys.json")
 
+// Whether a leg and a shirt seen at an angle have the colours of one picture only: the front's or back's at 45 degrees,
+// and otherwise the nearer one's. With half of them from each, people seemed to have three legs and two collars.
+/proc/body_motion_probe_one_picture(datum/limb_outfit/outfit)
+	. = TRUE
+	var/list/kept = outfit.pixels
+	outfit.pixels = list()
+	var/list/shown_at = list("22.5" = "#cc0000", "45" = "#cc0000", "67.5" = "#0000cc")
+	for (var/part in list("r_thigh", "torso"))
+		var/list/front = list()
+		var/list/side = list()
+		for (var/y = 1 to outfit.joints.icon_size)
+			front += list(y == 9 ? list(12, 19, "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000") : null)
+			side += list(y == 9 ? list(13, 18, "#0000cc", "#0000cc", "#0000cc", "#0000cc", "#0000cc", "#0000cc") : null)
+		outfit.pixels["[part] [SOUTH]"] = front
+		outfit.pixels["[part] [EAST]"] = side
+		for (var/degrees in list(22.5, 45, 67.5))
+			var/icon/turned = outfit.between_picture(part, SOUTH, EAST, degrees)
+			var/seen = 0
+			for (var/x = 1 to outfit.joints.icon_size)
+				var/colour = turned.GetPixel(x, 9)
+				if (!colour)
+					continue
+				seen++
+				if (colour != shown_at["[degrees]"])
+					. = FALSE
+			if (seen < 6 || seen > 9)
+				. = FALSE
+	outfit.pixels = kept
+
 // Somebody seen from between two quarters (free_view/angled.dm). The pictures are made at once here. It runs last: making
 // them takes a few ticks, in which the people above would get icons and limbs of their own.
 /proc/body_motion_probe_angled()
@@ -592,6 +621,7 @@ var/body_motion_probe_checks = 0
 	body_motion_probe_assert(outfit && (outfit.icon || outfit.cut()), "outfit_is_cut")
 	outfit.cut_between(22.5)
 	outfit.between["22.5"][2] = 0
+	body_motion_probe_assert(body_motion_probe_one_picture(outfit), "turned_limbs_take_their_colours_from_one_picture")
 	V.set_dir(SOUTH)
 	var/seen_as = V.creature_depth_between(22.5, 0, "probe")
 	var/obj/effect/limb_still/still = length(V.limb_stills) ? V.limb_stills[1] : null
