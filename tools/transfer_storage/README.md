@@ -366,6 +366,12 @@ On Linux it needs the i686 `librust_g.so` from rust-g 7.1.0 (SHA-256 checked).
 On Windows it uses the repository's `rust_g.dll`. The "Transfer storage"
 workflow runs it when dispatched by hand. `--workdir` keeps the run directory.
 
+`tests/transfer_storage/pilot/lost_reply.py` (same arguments) sends characters
+from one region to the other while a proxy loses a share of the agents'
+answers, and fails unless every character ends up in exactly one region. It
+prints how long each departure took; `--source-root` runs another checkout of
+the game for comparison.
+
 Not here yet: envelope signing for agents on different hosts.
 
 ## Tests

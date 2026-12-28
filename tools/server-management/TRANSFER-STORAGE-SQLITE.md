@@ -142,6 +142,14 @@ account owns at most one durable body in a region.
   without sleeping: a replayed `remove` deletes the account's body and what it
   carries; a replayed `credit` or `return` builds the character. It then lists
   them in its next save.
+- The answer to a fast request can be lost (the world waits five seconds). By
+  then the trip may be journaled and on its way, so the world may not treat
+  silence as a refusal. `/load` answers `settles`, and the world then names
+  each fast request with a `request` id. After a lost answer it asks
+  `/effect/settle`, which returns the journaled effect, or withdraws the id so
+  that the request is refused if it arrives later. While the agent stays
+  silent, no other trip starts; the poll loop asks again and applies what was
+  recorded.
 - Rollback detection is unchanged: an older backup still puts the region on
   hold, and nothing is replayed.
 
