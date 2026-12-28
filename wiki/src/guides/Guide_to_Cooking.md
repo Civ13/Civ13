@@ -90,7 +90,7 @@ See the **[Full Crafting List](../Full_Crafting_List.md)** for more details abou
 <tr>
 <td><img src="../images/meat_grinder.png"></td>
 <td><b>Meat grinder</b></td>
-<td>Made with 8 iron. Used to mince fish and various meats. More efficient than the cutting board. The minceable items: <b>steaks</b>, <b>cutlets</b>, <b>fish</b>, <b>ham leg</b>, <b>chicken (carcass, thigh, wing, breast)</b>.</td>
+<td>Made with 8 iron. Used to mince fish and various meats. More efficient than the cutting board. The minceable items: <b>steaks</b>, <b>cutlets</b>, <b>fish</b>, <b>ham leg</b>, <b>chicken (carcass, thigh, wing, breast)</b>. Rotten meat cannot be ground, and mince from old meat rots sooner.</td>
 </tr>
 <tr>
 <td><img src="../images/pot_clay.png"><img src="../images/pot_tin.png"><img src="../images/pot_copper.png"><img src="../images/pot_copper_large.png"></td>
@@ -481,7 +481,7 @@ Delicious Iberian ham.
 <tbody>
 <tr>
 <td><img src="../images/jamon_container_full.png"></td>
-<td>Take a ham leg and beat it with a hammer to remove the excess blood. Put up to 3 legs in a salting container.</td>
+<td>Take a ham leg and beat it with a hammer to remove the excess blood. Put up to 3 legs in a salting container. Raw ham rots like other raw meat, so salt it soon or keep it cold.</td>
 </tr>
 <tr>
 <td><img src="../images/salting_container_salting.png"></td>
