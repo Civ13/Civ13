@@ -225,6 +225,10 @@ var/global/list/tilt_side_counts = null // lazy: "\ref[icon]" = list(name = how 
 		tilt_side_counts[key] = counts
 	return counts[name] || 1
 
+/// Returns the pixel_x and pixel_y that its pictures from every side already hold.
+/atom/proc/tilt_model_place()
+	return list(pixel_x, pixel_y)
+
 /// Returns the record of a picture of A from every side.
 /datum/free_view/proc/model_picture(atom/A, list/model)
 	var/image/free_view_picture/I = new(model[1], A, "[model[2]]-0")
@@ -239,8 +243,9 @@ var/global/list/tilt_side_counts = null // lazy: "\ref[icon]" = list(name = how 
 	I.pixel_z = 16 - model[4] - hung[2]
 	if (ismovable(A))
 		// Where it stands in its tile is in the pictures.
-		I.pixel_x = -A.pixel_x
-		I.pixel_y = -A.pixel_y
+		var/list/stands = A.tilt_model_place()
+		I.pixel_x = -stands[1]
+		I.pixel_y = -stands[2]
 	I.plane = TILT_PLANE
 	I.layer = standing_layer(A)
 	var/over = A.tilt_over()

@@ -186,9 +186,9 @@ class Solid:
         reach = np.hypot(np.abs(x + self.x + 0.5 - TILE / 2) + 0.5, np.abs(y + self.y + 0.5 - TILE / 2) + 0.5).max()
         return next((n for n in SIDES if 2 * math.pi * reach / n <= MOST), SIDES[-1])
 
-    def views(self, size, foot):
+    def views(self, size, foot, sides=None):
         """-> its pictures from every side, size = (width, height), the middle of the tile's floor at width / 2 across and foot up."""
-        faces, sides = self.faces(), self.sides()
+        faces, sides = self.faces(), sides or self.sides()
         return [self.view(faces, step * 2 * math.pi / sides, size, foot) for step in range(sides)]
 
     def view(self, faces, angle, size, foot):

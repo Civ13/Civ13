@@ -256,7 +256,9 @@ are in an `/obj/effect/outbreak_cabin` where the rope was, so their view stays a
 
 The helicopter draws its own steps (`glide_to()`): each slide starts where the last one has got to. In a tilted view the picture's
 matrix has to run along with the slide, or the picture is thrown back at every step: `straight_glide()` in `free_view/straight.dm`
-does that for anything that isn't a mob and slides for longer than a tick.
+does that for anything that isn't a mob and slides for longer than a tick. It also tells the view that the picture is up to date,
+since one made anew at a step ends the slide, and the helicopter bounces. To check a film of it, compare its body with its shadow,
+picture by picture: how far apart they are changes only as it goes up or down.
 
 For a film, `outbreak_rope_rescue(T, people, looks, holds)` does the same with named people in that order, anywhere in the county.
 In `looks` a person may have something to look back at before they go up, and in `holds` how many deciseconds they stay on the
