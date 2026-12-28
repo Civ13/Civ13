@@ -697,6 +697,7 @@
 #include "code\modules\multiz\world_z_budget.dm"
 #include "code\game\objects\dismantle_refund.dm"
 #include "code\game\objects\structures.dm"
+#include "code\game\objects\wall_marks.dm"
 #include "code\game\objects\weapons.dm"
 #include "code\game\objects\covers_types\cover_floortypes.dm"
 #include "code\game\objects\covers_types\cover_jail.dm"

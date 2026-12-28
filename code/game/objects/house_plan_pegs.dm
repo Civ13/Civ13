@@ -207,7 +207,7 @@
 		return
 	// A copy of a posted plan with no site yet gives the plan its site.
 	var/planned = fresh && faction_plan_awaits_pegs(H, peg_set, draught_code)
-	var/set_id = fresh && !planned ? "house-[H.ckey]-[world.realtime]-[rand(1000, 9999)]" : peg_set
+	var/set_id = fresh && !planned ? "house-[build_marker_key(H)]-[world.realtime]-[rand(1000, 9999)]" : peg_set
 	var/list/result = house_plan_peg_out(D, s, origin_x, origin_y, here.z, set_id, storey)
 	if (!result)
 		to_chat(H, "<span class='warning'>The plan does not fit here: it would run off the edge of the land.</span>")
@@ -246,7 +246,7 @@
 /// The menu line that shares a marking-out's pegs with the holder's faction or
 /// hides them again, or null when the holder has no faction or did not peg it.
 /obj/item/ship_draught/proc/peg_share_label(mob/living/human/H, set_id)
-	if (!length(set_id) || !istype(H) || build_marker_set_owner(set_id) != H.ckey)
+	if (!length(set_id) || !istype(H) || build_marker_set_owner(set_id) != build_marker_key(H))
 		return null
 	if (length(build_markers_shared_with(set_id)))
 		return "Hide the pegs from my faction"
@@ -256,7 +256,7 @@
 
 /// Toggles whether the peg set set_id is shared with others, if H owns it.
 /obj/item/ship_draught/proc/peg_share_toggle(mob/living/human/H, set_id)
-	if (!istype(H) || build_marker_set_owner(set_id) != H.ckey || faction_plan_site_locked(H, set_id))
+	if (!istype(H) || build_marker_set_owner(set_id) != build_marker_key(H) || faction_plan_site_locked(H, set_id))
 		return
 	if (length(build_markers_shared_with(set_id)))
 		build_markers_share(set_id, "")

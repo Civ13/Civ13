@@ -392,6 +392,10 @@
 		if (names_masked())
 			label = parentmob.known_title_of(H, FALSE)
 			parentmob.refresh_sighting(H)
+	if (length(label) && (isturf(target) || istype(target, /obj/covers)))
+		var/marked = build_marker_label(parentmob, get_turf(target)) // build_markers.dm
+		if (marked)
+			label = "[label] - [marked]"
 	if (!length(label))
 		clear_target()
 		return

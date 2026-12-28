@@ -31,5 +31,12 @@ Last it pegs the two-storey house out (`house_plan_peg_out()`), builds it as
 its pegs ask and checks the tags, that an unfloored storey takes no pegs, that
 each peg goes when its tile is built and that a note's peg stays.
 
+`wall_marks_probe.dm` covers marking without a sheet
+(`code/game/objects/wall_marks.dm`):
+
+```
+python3 tests/ecology_spawning/run_linux.py . tests/house_plans/wall_marks_probe.dm 100
+```
+
 The probe closes the native port in `world.New()`; that is not OS network
 isolation. It does not open the window in a BYOND client.
