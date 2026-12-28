@@ -1,6 +1,6 @@
 // The survivor sheet: a window in which someone new picks what they did before
-// and what kind of person they are, and later sees how they are doing. It is
-// the shared panel (nano/tgui_panel.dm).
+// and what kind of person they are, and later sees how they are doing. Both
+// are drawn by tgui/src/interfaces/Survivor.tsx.
 
 /datum/outbreak
 	/// Owner key -> what someone in the lobby is choosing or has chosen.
@@ -11,8 +11,6 @@
 	should_save = FALSE
 	var/occupation = "Out of work"
 	var/list/traits = list()
-	/// The page shown: "work", "good", "bad" or "rules".
-	var/page = "work"
 
 /// Returns the choice of key, a new one when they have none.
 /datum/outbreak/proc/choice_of(key)
@@ -21,52 +19,42 @@
 	return choices[key]
 
 /datum/outbreak_choice/ui_actions(ui_key)
-	return list("page", "work", "trait", "clear", "begin")
+	return list("work", "trait", "clear", "begin")
 
-/// The points as the sheet puts them.
-/datum/outbreak_choice/proc/points_text()
-	var/left = outbreak_points(occupation, traits)
-	return left < 0 ? "[-left] short" : "[left] left"
-
-/datum/outbreak_choice/proc/sections()
-	var/left = outbreak_points(occupation, traits)
-	var/problem = outbreak_choice_problem(occupation, traits)
-	. = list()
-	var/list/names = list()
-	for (var/name in traits)
-		names += name
-	. += list(panel_section("Your survivor", rows = list(
-		panel_row("Occupation", occupation),
-		panel_row("Traits", names.len ? jointext(names, ", ") : "None"),
-		panel_row("Points", points_text(), left < 0 ? "warn" : "good")),
-		notes = problem ? list(problem) : null,
-		buttons = list(panel_button("Begin", "begin", 1, !!problem), panel_button("Start over", "clear"))))
-	. += list(panel_section(null, buttons = list(
-		panel_button("Occupation", "page", "work", FALSE, page == "work"),
-		panel_button("Good traits", "page", "good", FALSE, page == "good"),
-		panel_button("Bad traits", "page", "bad", FALSE, page == "bad"),
-		panel_button("This world's rules", "page", "rules", FALSE, page == "rules"))))
-	if (page == "rules")
-		. += outbreak().rules_page()
-		return
-	var/list/items = list()
-	if (page == "work")
-		for (var/name in outbreak_occupations())
-			var/list/work = outbreak_occupations()[name]
-			items += list(panel_item(name, outbreak_work_text(work), list(panel_button(occupation == name ? "Chosen" : "Choose", "work", name, FALSE, occupation == name))))
-		. += list(panel_section("What did you do before?", items = items))
-		return
+/// Returns what the window shows: every occupation and trait, what is chosen and the points left.
+/datum/outbreak_choice/proc/sheet_data()
+	var/list/chosen_work = outbreak_occupations()[occupation]
+	var/list/works = list()
+	for (var/name in outbreak_occupations())
+		var/list/work = outbreak_occupations()[name]
+		works += list(list("id" = name, "name" = name, "points" = work["points"], "text" = outbreak_work_text(work)))
+	var/list/people = list()
 	for (var/name in outbreak_traits())
 		var/list/trait = outbreak_traits()[name]
-		if (page == "good" ? trait[1] >= 0 : trait[1] <= 0)
+		var/fixed = (name in chosen_work["traits"])
+		// A trait worth no points is only earned, or comes with an occupation.
+		if (!trait[1])
 			continue
-		var/taken = traits.Find(name)
-		var/refused = taken ? null : outbreak_trait_problem(name, occupation, traits)
-		var/text = "[trait[2]] [trait[1] < 0 ? "Costs [-trait[1]]" : "Gives [trait[1]]"] point\s."
-		items += list(panel_item(name, refused ? "[text] [refused]" : text, list(panel_button(taken ? "Leave out" : "Take", "trait", name, !!refused, taken > 0))))
-	. += list(panel_section(page == "good" ? "Good traits cost points" : "Bad traits give points", items = items))
+		var/taken = (name in traits)
+		var/list/entry = list("id" = name, "name" = name, "points" = trait[1], "text" = trait[2])
+		if (taken)
+			entry["taken"] = 1
+		if (fixed)
+			entry["fixed"] = 1
+		else if (!taken)
+			var/refused = outbreak_trait_problem(name, occupation, traits)
+			if (refused)
+				entry["refused"] = refused
+		people += list(entry)
+	return list(
+		"occupation" = occupation,
+		"points" = outbreak_points(occupation, traits),
+		"problem" = outbreak_choice_problem(occupation, traits),
+		"works" = works,
+		"traits" = people,
+		"rules" = outbreak().rules_page()[1])
 
-/// Returns what an occupation is, in one line.
+/// Returns what an occupation is, in one line. Its points have a column of their own.
 /proc/outbreak_work_text(list/work)
 	var/list/parts = list(work["about"])
 	var/list/skills = list()
@@ -76,19 +64,14 @@
 		parts += "[capitalize(jointext(skills, ", "))]."
 	if (length(work["traits"]))
 		parts += "Comes with [lowertext(jointext(work["traits"], ", "))]."
-	var/points = work["points"]
-	parts += points > 0 ? "Gives [points] points." : (points < 0 ? "Costs [-points] points." : "Costs nothing.")
 	return jointext(parts, " ")
 
 /datum/outbreak_choice/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
-	open_panel(user, "New survivor", 560, 720, sections(), ui = ui, force_open = force_open, state = /datum/topic_state/outbreak_choice)
+	open_tgui(user, ui_key, "survivor_choice.tmpl", "New survivor", 1000, 660, sheet_data(), ui, force_open, /datum/topic_state/outbreak_choice)
 
 /datum/outbreak_choice/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	var/value = params["value"]
 	switch (action)
-		if ("page")
-			if (value in list("work", "good", "bad", "rules"))
-				page = value
 		if ("work")
 			if (value in outbreak_occupations())
 				occupation = value
@@ -146,52 +129,44 @@
 		return
 	survivor.ui_interact(src)
 
-/datum/outbreak_survivor/ui_actions(ui_key)
-	return list("refresh", "rules")
-
-/datum/outbreak_survivor
-	var/tmp/rules_shown = FALSE
-
-/datum/outbreak_survivor/ui_act(action, list/params, mob/user, datum/nanoui/ui)
-	if (action == "rules")
-		rules_shown = !rules_shown
-	ui_interact(user, "main", ui, FALSE)
-
 /datum/outbreak_survivor/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	var/mob/living/human/H = user
 	if (!istype(H) || H.survivor != src)
 		return
-	open_panel(H, H.real_name, 480, 700, sheet(H), ui = ui, force_open = force_open, state = /datum/topic_state/outbreak_survivor, auto_update = TRUE)
+	open_tgui(user, ui_key, "survivor_sheet.tmpl", H.real_name, 680, 470, sheet(H), ui, force_open, /datum/topic_state/outbreak_survivor, auto_update = TRUE)
 
 /// Returns the sheet of H, whose survivor this is.
 /datum/outbreak_survivor/proc/sheet(mob/living/human/H)
-	. = list()
-	var/list/rows = list(panel_row("Occupation", occupation))
-	var/list/names = list()
+	var/list/known = list()
 	for (var/name in traits)
-		names += name
-	rows += list(panel_row("Traits", names.len ? jointext(names, ", ") : "None"))
-	rows += list(panel_row("The dead put down", "[kills]"))
-	rows += list(panel_row("Days here", "[round(outbreak().days())]"))
-	. += list(panel_section("Who you are", rows = rows))
-	rows = list()
+		known += list(list("name" = name, "text" = outbreak_traits()[name][2]))
+	var/list/conditions = list()
 	for (var/list/one in H.outbreak_conditions())
-		rows += list(panel_row(one[1], list("a little", "bad", "very bad")[one[2]], one[2] == 3 ? "warn" : (one[2] == 2 ? "progress" : "muted")))
-	. += list(panel_section("How you are", rows = rows, empty = "You are doing well.", buttons = list(panel_button("Look again", "refresh"), panel_button(rules_shown ? "Hide the rules" : "This world's rules", "rules"))))
-	if (rules_shown)
-		. += outbreak().rules_page()
-	rows = list(panel_row("Carrying", "[round(load * 100)]% of what you can carry before it slows you", load > 1 ? "warn" : null))
-	. += list(panel_section("What you wear", list("What your clothes stop at each part of the body. Armour comes on top."), rows, table = panel_table(list("Part", "Nails", "Teeth", "Holes in"), H.outbreak_clothes_rows())))
+		conditions += list(list("text" = one[1], "bad" = one[2]))
 	var/list/groups = list()
 	for (var/skill in outbreak_skills())
 		var/list/entry = outbreak_skills()[skill]
-		var/level = H.outbreak_level(skill)
 		var/learning = H.outbreak_learning(skill)
+		var/list/line = list("name" = entry[1], "level" = H.outbreak_level(skill))
+		var/pace = learning >= 1.95 ? "learns very fast" : (learning > 1.05 ? "learns fast" : (learning < 0.95 ? "learns slowly" : null))
+		if (pace)
+			line["pace"] = pace
 		if (!groups[entry[2]])
 			groups[entry[2]] = list()
-		groups[entry[2]] += list(list(entry[1], "[level] of 10", learning >= 1.95 ? "Very fast" : (learning > 1.05 ? "Fast" : (learning < 0.95 ? "Slow" : "Usual"))))
+		groups[entry[2]] += list(line)
+	var/list/skills = list()
 	for (var/group in groups)
-		. += list(panel_section(group, table = panel_table(list("Skill", "Level", "Learning"), groups[group])))
+		skills += list(list("name" = group, "skills" = groups[group]))
+	return list(
+		"occupation" = occupation,
+		"traits" = known,
+		"kills" = kills,
+		"days" = round(outbreak().days()),
+		"load" = round(load * 100),
+		"conditions" = conditions,
+		"clothes" = H.outbreak_clothes_rows(),
+		"skills" = skills,
+		"rules" = outbreak().rules_page()[1])
 
 /datum/topic_state/outbreak_survivor/can_use_topic(src_object, mob/user)
 	var/mob/living/human/H = user
