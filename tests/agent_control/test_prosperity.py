@@ -13,6 +13,7 @@ import blueprints  # noqa: E402
 import goods  # noqa: E402
 import progress  # noqa: E402
 import prosperity  # noqa: E402
+import scripts  # noqa: E402
 import study  # noqa: E402
 
 LEARNED = sorted({thing.chapter for thing in goods.THINGS if thing.chapter} | {"basic_furniture"})
@@ -28,12 +29,12 @@ def settled(items=KIT, study_row=None, near=(), box=None, played=2 * prosperity.
     """Someone who has learned and made all there is in the Stone Age, standing by her fire."""
     state = dict({"known": LEARNED, "opened": ["bronze_working"], "advances": ["bronze_working"], "worn_slots": {"back": BASKET, "shoes": SANDALS}}, **kw)
     if box is None:
-        box = standing_house()
+        box = standing_house("cabin", door={"brackets": True, "bar": True, "lock": "wooden pin lock"})
         door = box["prosperity"]["home"]
         box["prosperity"].update(played=played, chapters=len(LEARNED), did=[thing.key for thing in goods.THINGS],
                                  things={"campfire": door, "travois": door, "cart": door, "raft": [door[0] + 60, door[1], 1]},
-                                 room={"in": "hut", "have": ROOM, "at": played})
-        box.update(study={"bench": door}, made={"roasted meat": 1})
+                                 room={"in": "cabin", "have": ROOM, "at": played})
+        box.update(study={"bench": door}, made={"roasted meat": 1}, places={"clean water": [{"name": "timber-lined well", "x": door[0] + 4, "y": door[1], "z": 1}]})
     return situation(look(me(items=list(items), **state), near, study_row), box)
 
 
@@ -153,7 +154,7 @@ class LookTests(unittest.TestCase):
         sit = self.turn(box, me(), [lay(chisel)])
         self.assertEqual(box["prosperity"]["things"]["chisel"], [50, 50, 1])
         sit = self.turn(box, me(x=70))
-        self.assertEqual(goods.fetch(sit, "chisel"), [{"do": "travel", "x": 50, "y": 50}])
+        self.assertEqual(scripts.back_to(sit, "chisel"), [{"do": "travel", "x": 50, "y": 50}])
         old = dict(SPADE, condition=30)
         self.turn(box, me(right=old))
         box["work"]["dropping"] = "spade"
@@ -175,6 +176,23 @@ class LookTests(unittest.TestCase):
             x, y = sorted(blueprints.interior(prosperity.site_of(situation(look(me()), box), "hut")))[0]
             self.turn(box, me(x=x, y=y))
         self.assertEqual((owned(), box["prosperity"]["buildings"]["hut"]["share"]), ("hut", 0.6))
+
+    def test_a_house_with_a_wall_gone_is_built_again(self):
+        """What she sees of a whole house does not change its share, as its own walls hide the rest, but a gap does."""
+        box = standing_house()
+        box["project"] = None
+        site = prosperity.site_of(situation(look(me()), box), "hut")
+        box["structures"] = [{"name": {"wall": "log wall", "roof support": "roof support", "door": "rustic door", "bed": "bed", "roof": "roof"}[piece["role"]],
+                              "x": piece["x"], "y": piece["y"], "z": site["z"]} for piece in blueprints.pieces(site)]
+        door = next(piece for piece in blueprints.pieces(site) if piece["role"] == "door")
+        gap, rows = (door["x"] - 1, door["y"]), []
+        for item in box["structures"]:
+            if item["name"] != "roof" and (item["x"], item["y"]) != gap:
+                rows.append({"ref": f"[0x{len(rows) + 16:x}]", "name": item["name"], "type": "/obj/covers/wood_wall/log" if "wall" in item["name"] else "", "dx": item["x"] - door["x"], "dy": item["y"] - door["y"] + 1})
+        self.turn(box, me(x=door["x"], y=door["y"] - 1), rows)
+        self.assertNotIn(gap, [(item["x"], item["y"]) for item in box["structures"]])
+        self.assertLess(box["prosperity"]["buildings"]["hut"]["share"], 0.999)
+        self.assertEqual(prosperity.next_building(situation(look(me()), box)), "hut")
 
     def test_the_games_judgement_of_the_room_is_taken_inside_only(self):
         box = standing_house()
@@ -247,7 +265,7 @@ class NewEraTests(unittest.TestCase):
         hungry.box["prosperity"]["living"] = [[0, 600.0, 600.0 * 40]]
         cases["Living is only 40"] = hungry
         homeless = settled()
-        homeless.box["prosperity"]["buildings"]["hut"]["share"] = 0.1
+        homeless.box["prosperity"]["buildings"]["cabin"]["share"] = 0.1
         cases["Home is only"] = homeless
         moved = settled()
         moved.box["study"]["bench"] = [400, 50, 1]

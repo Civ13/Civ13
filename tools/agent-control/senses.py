@@ -46,8 +46,8 @@ class SensesClient:
         self.seen = {}
 
     def request(self, action, args=None):
-        if action != "character_observe" or not isinstance(args, dict) or not args.get("character"):
-            return self.client.request(action, args)
+        if action != "character_observe" or not isinstance(args, dict) or not args.get("character") or args.get("brief"):
+            return self.client.request(action, args)  # a brief look leaves most things out: nothing to compare with
         state = self.seen.setdefault(str(args["character"]), _Seen())
         sent = dict(args)
         if state.rev:

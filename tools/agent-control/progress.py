@@ -11,18 +11,24 @@ Plain steps from an observation: no sockets, no model. Her place in a job is kep
 box["prosperity"], which are in the character's memory file.
 """
 import time
+import traceback
 
 import blueprints
 import goods
+import homestead
+import maker
 import prerequisites
 import prosperity
 import scripts
 import study
+import ways
+import workshop  # noqa: F401 - its jobs enter themselves in maker.JOBS
 
 DONE = scripts.DONE
 STATE = ("study", "work", "prosperity")  # what the modules named above keep in her memory
 # Walks in search of open ground for a building, round the place where she lives.
 SITE_WALK = ("north", "east", "south", "south", "west", "west", "north", "north")
+SPLINTS = "herbalism"  # the chapter that teaches splints and bandages
 COOKING_LOOKS = 18  # waits of 5 seconds beside a fire: food laid on a burning one can take 90
 
 
@@ -44,13 +50,14 @@ def house(sit):
     memo, here = goods.memo(sit), scripts.position(sit.me)
     site = (prosperity.notes(sit).get("buildings") or {}).get(name)
     if site:
-        tries = memo.setdefault("tries", {})
-        if tries.get(name, 0) >= goods.GIVE_UP:
+        times, share = memo.setdefault("back", {}).get(name, (0, None))
+        times = times if share == site["share"] else 0  # it has grown since, or she has found another piece missing
+        if times >= goods.GIVE_UP:
             return None
         door = prosperity.front(name, site)
         if scripts.away(here, door) > 1:
             return [{"do": "travel", "x": door[0], "y": door[1]}]
-        tries[name] = tries.get(name, 0) + 1
+        memo["back"][name] = [times + 1, site["share"]]
         sit.box["project"] = {"name": name, "x": site["x"], "y": site["y"], "z": site["z"], "tries": {}, "skipped": [], "unavailable": [], "started": int(time.time())}
         return [{"do": "wait", "ticks": 1}]
     looks, home = memo.get("looks", 0), scripts.base(sit)
@@ -66,16 +73,9 @@ def house(sit):
 
 def practice(sit):
     """A small thing she has never made: each new kind teaches her crafting, which a log wall takes."""
-    done = goods.memo(sit).setdefault("practised", [])
-    kinds = [row for chapter in study.known(sit) for row in study.proofs(sit.kit.tree, chapter) if row[3].startswith("/obj/item/") and row[0] not in done]
-    for recipe, stack, amount, _ in sorted(kinds, key=lambda row: (goods.EFFORT[row[1]] * row[2], row[0])):
-        step = goods.material(sit, stack, amount)
-        if step == DONE:
-            done.append(recipe)
-            return [{"do": "craft", "recipe": recipe, "material": stack}]
-        if step:
-            return step
-    return None
+    works = maker.works(sit)
+    step = works.settle()
+    return works.practise() if step == DONE else step
 
 
 # What goes into it ----------------------------------------------------------------------------------------------
@@ -154,7 +154,9 @@ def larder(sit):
         note_fire(sit.box, step)
         return step
     goods.memo(sit).pop("cooking", None)
-    return DONE if prosperity.meal(sit) else scripts.hunt(sit)
+    if prosperity.meal(sit):
+        return DONE
+    return scripts.from_chest(sit, lambda name: sit.kit.is_food(name) and scripts.is_ready(name)) or scripts.hunt(sit)
 
 
 def cooking(sit):
@@ -164,12 +166,12 @@ def cooking(sit):
     if step := scripts.cook(sit, laid=looks > 0):
         return step
     if sit.carrying(sit.kit.is_food):
-        return _to_fire(sit) or scripts.campfire(sit)
+        return scripts.to_fire(sit, prosperity.HOME_RANGE) or scripts.campfire(sit)
     if not 0 < looks <= COOKING_LOOKS:
         return None
     if sit.nearest(lambda row: scripts.is_fire(sit, row)):
         return [{"do": "wait", "ticks": 50}]
-    if not (step := _to_fire(sit)):
+    if not (step := scripts.to_fire(sit, prosperity.HOME_RANGE)):
         goods.memo(sit).pop("cooking")  # a campfire burns up in the end, and the food is gone with it
     return step
 
@@ -183,10 +185,27 @@ def note_fire(box, plan):
         memo.pop("cooking", None)
 
 
-def _to_fire(sit):
-    """The way back to the campfire she remembers, so near that she would see it in the dark too, or None."""
-    place, here = (prosperity.notes(sit).get("things") or {}).get("campfire"), scripts.position(sit.me)
-    return scripts.towards(here, place, 1) if place and prosperity.NIGHT_SIGHT < scripts.away(here, place) <= prosperity.HOME_RANGE else None
+# A broken limb --------------------------------------------------------------------------------------------------
+
+
+def mend(sit):
+    """The next step towards a splint on a broken limb of hers, or None. Only a splinted bone heals, and a hand on a loose arm holds nothing."""
+    limb = sit.kit.loose_limb(sit.me)
+    if not limb:
+        return None
+    if limb.get("dislocated"):
+        return [{"do": "verb", "name": "Undislocate Joint", "choose": limb["zone"]}]
+    if sit.carrying(lambda name: "splint" in scripts._lower(name)):
+        return [{"skill": "treat", "target": 0}]
+    if study.scholar(sit) is None or getattr(sit.kit, "tree", None) is None:
+        return None
+    works = maker.works(sit)
+    if SPLINTS in works.known:
+        step = works.get(ways.SPLINT)
+        step = works.take_up(ways.SPLINT) if step == DONE else step
+    else:
+        step = study.study(sit, SPLINTS)
+    return [{"do": "wait", "ticks": 50}] if step == study.LATER else None if step == DONE else step
 
 
 # The job in hand ------------------------------------------------------------------------------------------------
@@ -204,9 +223,18 @@ def do(sit, job):
     if job == "bench":
         row, step = study.bench(sit)
         return DONE if row else step
+    if job in ("door", "repair"):
+        owned = prosperity.house(sit)
+        return {"door": homestead.secure, "repair": homestead.repair}[job](sit, prosperity.site_of(sit, owned)) if owned else DONE
+    if job == "store":
+        return homestead.store(sit)
+    if job == "well":
+        return homestead.well(sit)
     if job in ("shelve", "book"):
         return {"shelve": study.shelve, "book": study.open_book}[job](sit)
     thing = goods.BY_KEY[job]
+    if thing.makes:
+        return maker.works(sit).renew(thing)
     if thing.place == "room":
         return furnish(sit, thing)
     if thing.place == "yard":
@@ -229,7 +257,7 @@ def step(sit, stuck=False):
     if study.scholar(sit) is None or getattr(sit.kit, "tree", None) is None:
         return None
     memo = goods.memo(sit)
-    steps, now = memo.setdefault("steps", {}), memo.get("now")
+    steps, now, waiting = memo.setdefault("steps", {}), memo.get("now"), memo.get("waiting")
     if stuck and now:
         give_up(sit, now)
     left = prosperity.jobs(sit)
@@ -238,15 +266,24 @@ def step(sit, stuck=False):
         names.insert(0, "advance:" + subject)
     if now not in names:
         steps.pop(now, None)  # it is done
-    for name in (now, "larder" if prosperity.hungry(sit) else now):  # one job at a time, but a meal before she is starving
+    # One job at a time, then the one that waited for a fire, but a meal before she is starving.
+    for name in (waiting, now, "larder" if prosperity.hungry(sit) else now):
         if name in names:
             names.remove(name)
             names.insert(0, name)
     for name in names:
-        plan = do(sit, name)
+        try:
+            plan = do(sit, name)
+        except Exception:  # a fault in one job must not end her life: it is noted, and the job set aside
+            print(f"fault in the job {name}:\n{traceback.format_exc()}")
+            plan = None
+        if plan == study.LATER:
+            memo["waiting"] = name
+            if maker.works(sit).soon():
+                plan = [{"do": "wait", "ticks": 50}]
         if plan in (DONE, study.LATER):
             continue
-        if plan and steps.get(name, 0) < (prosperity.CHAPTER_LIMIT if ":" in name else prosperity.WORK_LIMIT):
+        if plan and steps.get(name, 0) < (prosperity.LONG_LIMIT if ":" in name or goods.BY_KEY.get(name, goods.SPADE).makes else prosperity.WORK_LIMIT):
             memo["now"], steps[name] = name, steps.get(name, 0) + 1
             return plan
         give_up(sit, name)

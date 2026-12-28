@@ -80,6 +80,7 @@ ACTIONS = {
         "window_since": {"type": "integer", "description": "menu windows shown or refreshed after this id (last_window)"},
         "sound_since": {"type": "integer", "description": "sounds after this id (last_sound)"},
         "footsteps": {"type": "boolean", "description": "include footstep sounds (default false)"},
+        "brief": {"type": "boolean", "description": "for asking often while it works or walks: health, queue results, mobs, walls and fires only"},
         "wait_s": {"type": "number", "minimum": 0, "maximum": 60, "description": "wait up to this many seconds for a new message, queue result (queue_since), prompt (prompt_since), sound (sound_since) or nearby change (since_rev)"},
     }, ["character"])),
     "character_view": ("characters", "A picture of what a character sees: its view (radius 1-7, default 7) as an appearance dump with overlays, colours, planes and lighting (and the HUD when a player is in the body), the byond-devtools ingame format. The server sends it in parts (part, view); the client and MCP tool fetch them all and, with BYOND_DEVTOOLS set to a byond-devtools checkout, return it rendered as a PNG, animated with frames > 1. The render report lists undrawn: things in view a player could click that drew nothing.", _schema({

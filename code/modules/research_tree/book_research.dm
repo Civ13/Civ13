@@ -184,8 +184,8 @@
 		return FALSE
 	if (N.mode == RESEARCH_MODE_PROTOTYPE && !entry[2])
 		return FALSE
-	// Late capstones also need their bill of materials (era_bills.dm).
-	if (!bill_complete(node_id))
+	// Late capstones also need their bill of materials (era_bills.dm), as large as the one that contributor was asked for.
+	if (!bill_complete(node_id, contributor))
 		return FALSE
 	if (!writer && ishuman(contributor) && map?.book_research_enabled() && !contributor.knows_recipe_node(node_id))
 		if (contributor.learn_recipe_node(node_id))
@@ -528,7 +528,7 @@
 			to_chat(user, SPAN_WARNING("<b>[N.name]</b> needs a working demonstration: [demonstration_text(assigned_node)]. Record it with Record a Demonstration on paper or in a book."))
 			return
 		if (capstone_bill_replaces_prototype(assigned_node))
-			to_chat(user, SPAN_WARNING("<b>[N.name]</b> needs its bill of materials delivered to the bench instead: [bill_left_text(B.bill_left(assigned_node))]."))
+			to_chat(user, SPAN_WARNING("<b>[N.name]</b> needs its bill of materials delivered to the bench instead: [bill_left_text(B.bill_left(assigned_node, user))]."))
 			return
 		if (bench_tier() < N.min_bench_tier)
 			to_chat(user, SPAN_WARNING("This prototype belongs to a later era than your civilization has reached."))
@@ -748,7 +748,7 @@
 	for (var/node_id in progress)
 		var/datum/research_node/N = get_research_node(node_id)
 		var/list/entry = progress[node_id]
-		to_chat(user, "An unfinished chapter on [N.name] ([chapter_points_text(entry[1], chapter_points_needed(node_id))] discovery points).[bill_status_text(src, node_id)]")
+		to_chat(user, "An unfinished chapter on [N.name] ([chapter_points_text(entry[1], chapter_points_needed(node_id))] discovery points).[bill_status_text(src, node_id, user)]")
 
 /// Fills data with the book-mode bench state for H's research interface.
 /obj/structure/research_bench/proc/book_ui_data(mob/living/human/H, list/data)
@@ -790,7 +790,7 @@
 	var/text = "Written into the book: [chapter_points_text(ticks, chapter_points_needed(assigned_node))] discovery points. Work only goes on while someone who knows the groundwork stays within [BOOK_RESEARCH_NEAR] tiles and in sight of the bench, with a pencil, pen or writing slate in hand or resting on the bench."
 	if (AN.mode == RESEARCH_MODE_PROTOTYPE)
 		text += " It also needs [lowertext(copytext(prototype_need_label(AN), 1, 2))][copytext(prototype_need_label(AN), 2)][B && B.research_prototype_installed(assigned_node) ? " (recorded)" : ""]."
-	text += bill_status_text(B, assigned_node)
+	text += bill_status_text(B, assigned_node, H)
 	if (!H.knows_research_prereqs(assigned_node))
 		text += " You don't know its groundwork yet."
 	if (!H.meets_scholar_requirement(assigned_node))

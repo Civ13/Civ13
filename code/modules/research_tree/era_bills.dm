@@ -153,6 +153,11 @@
 	var/list/got = research_bill_map()[node_id]
 	return islist(got) ? (got[key] || 0) : 0
 
+// All of the bill, or less of it for someone whose knowledge has already spread here or is only being recalled.
+/// Returns the share of node_id's bill that H has to pay into this book.
+/obj/item/weapon/book/proc/bill_share(node_id, mob/living/human/H = null)
+	return has_research_recollected(node_id) ? 0.35 : milestone_bill_scale(node_id, H)
+
 // key => amount still to deliver for node_id (empty when paid or no bill).
 /// Returns a list of the materials still owed on node_id's bill and their amounts.
 /obj/item/weapon/book/proc/bill_left(node_id, mob/living/human/H = null)
@@ -161,11 +166,11 @@
 	if (!bill || has_research_chapter(node_id))
 		return left
 	var/list/got = research_bill_map()[node_id]
-	var/reproof_scale = has_research_recollected(node_id) ? 0.35 : milestone_bill_scale(node_id, H)
-	if (reproof_scale <= 0)
+	var/share = bill_share(node_id, H)
+	if (share <= 0)
 		return left
 	for (var/key in bill)
-		var/target_amt = max(1, round(bill[key] * reproof_scale))
+		var/target_amt = max(1, round(bill[key] * share))
 		var/need = target_amt - (islist(got) ? (got[key] || 0) : 0)
 		if (need > 0)
 			left[key] = need
@@ -241,24 +246,26 @@
 	return english_list(parts)
 
 // Rows for the research windows: one per material, ticked when delivered.
-/// Returns the display rows of the bill of node_id as paid into book B.
-/proc/bill_rows(obj/item/weapon/book/B, node_id)
+/// Returns the display rows of the bill of node_id that H has to pay into book B.
+/proc/bill_rows(obj/item/weapon/book/B, node_id, mob/living/human/H = null)
 	var/list/rows = list()
 	var/list/bill = node_bill(node_id)
-	if (!bill)
+	var/share = B ? B.bill_share(node_id, H) : milestone_bill_scale(node_id, H)
+	if (!bill || share <= 0)
 		return rows
 	for (var/key in bill)
+		var/due = max(1, round(bill[key] * share))
 		var/got = B ? B.bill_delivered(node_id, key) : 0
-		rows += list(list("label" = "Bill: [bill[key]] [bill_material_name(key)] delivered to the bench ([got]/[bill[key]])", "ok" = got >= bill[key] ? 1 : 0))
+		rows += list(list("label" = "Bill: [due] [bill_material_name(key)] delivered to the bench ([got]/[due])", "ok" = got >= due ? 1 : 0))
 	return rows
 
 // One line for the bench's plain text status.
-/// Returns the text describing how much of the bill of node_id is still owed on book B.
-/proc/bill_status_text(obj/item/weapon/book/B, node_id)
+/// Returns the text describing how much of the bill of node_id H still owes on book B.
+/proc/bill_status_text(obj/item/weapon/book/B, node_id, mob/living/human/H = null)
 	var/list/bill = node_bill(node_id)
 	if (!bill)
 		return ""
-	var/list/left = B ? B.bill_left(node_id) : bill.Copy()
+	var/list/left = B ? B.bill_left(node_id, H) : bill.Copy()
 	if (!left.len)
 		return " Its bill of materials is paid."
 	return " It also needs a bill of materials delivered to the bench with its book: [bill_left_text(left)] still to go."

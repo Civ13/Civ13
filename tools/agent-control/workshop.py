@@ -1,0 +1,729 @@
+"""The jobs behind the ways of ways.py that are no hand recipe: at the rock face, the fire, the kiln, the furnace and the anvil.
+
+Each takes this turn's Works (maker.py), the way and how many goes of it, and answers the next step. What a job needs is
+on her or at the shop by then; the job carries it to where it is worked.
+"""
+import math
+import time
+
+import engines
+import goods
+import lands
+import leatherwork
+import maker
+import prerequisites
+import scripts
+import ways
+from maker import DONE, JOBS, LATER, PILE, SEEN, UNDERWAY, Hands, click, flag, short
+from ways import fits
+
+UNDERGROUND = "/turf/floor/dirt/underground"
+SPOILS = ("/obj/item/stack/ore/", "/obj/item/stack/material/stone")  # what a pickaxe brings down
+STROKE = 240  # seconds one stroke of work at the rock may take with a poor pickaxe
+LOADS, REST = 6, 1200  # loads a seam gives, and the seconds until it gives one again
+STUBBORN = 3  # times a rock or a tree is worked in vain before she lets it be
+
+
+def job(name):
+    def register(function):
+        JOBS[name] = function
+        return function
+    return register
+
+
+# Gathering ------------------------------------------------------------------------------------------------------
+
+
+def _trip(work, way, also=()):
+    """Set out to gather: what she needs not carry stays at the shop, and the tools come along. DONE once she is ready."""
+    tools = way.tools + tuple(tool for tool in also if work.have(tool))
+    if (work.memo.get("trip") or [""])[0] != way.makes:
+        if work.shop and work.needless(tools) and (step := work.walk(work.shop)) not in (DONE, None):
+            return step
+        # Sifting is far too slow to bring home more than is wanted.
+        work.memo["trip"] = [way.makes, 0 if way.how == "sift" else maker.BATCH.get(way.makes, 0)]
+    if (step := work.lay_down(tools)) != DONE:
+        return step
+    lacking = [(tool, 1) for tool in tools if not work.on_her(tool)]
+    return work.load(lacking) if lacking else DONE
+
+
+@job("wood")
+def wood(work, way, runs):
+    if (step := _trip(work, way)) != DONE:
+        return step
+    tried, is_tree = work.memo.setdefault("trees", {}), work.sit.kit.skill_targets["chop"][0]
+    tree = work.sit.nearest(lambda row: is_tree(row) and tried.get(row["ref"], 0) < STUBBORN)
+    if not tree:
+        return scripts.explore(work.sit)
+    work.memo["trees"] = dict(list(tried.items())[-20:], **{tree["ref"]: tried.get(tree["ref"], 0) + 1})  # a current carries her off from some
+    return [{"do": "chop", "target": tree["ref"]}]
+
+
+@job("leaves")
+def leaves(work, way, runs):
+    """Bundles off a leafy branch, or a branch off a tree."""
+    if (step := _trip(work, way)) != DONE:
+        return step
+    leafy = work.sit.nearest(lambda row: row.get("branch") == "leafy")
+    if leafy:
+        return [{"do": "pick_leaves", "target": leafy["ref"]}]
+    tree = work.sit.nearest(lambda row: row.get("branches") not in (None, 0, False))
+    return [{"do": "break_branch", "target": tree["ref"]}] if tree else scripts.explore(work.sit)
+
+
+@job("clay")
+def clay(work, way, runs):
+    step = _trip(work, way)
+    return goods.clay(work.sit, goods.count(work.me, goods.CLAY) + runs) if step == DONE else step
+
+
+@job("planks")
+def planks(work, way, runs):
+    if work.shop and not work.at_shop:
+        return work.walk(work.shop)
+    return goods.planks(work.sit, runs * 2)
+
+
+@job("axe")
+def axe(work, way, runs):
+    return scripts.axe(work.sit, another=True)
+
+
+@job("twine")
+def twine(work, way, runs):
+    if scripts.amount(work.me, "grass cutting") >= 2:
+        return [{"do": "twist_twine", "target": 0}]
+    grass = work.sit.nearest(work.sit.kit.skill_targets["cut_grass"][0])
+    return [{"do": "cut_grass", "target": grass["ref"]}] if grass else scripts.explore(work.sit)
+
+
+@job("twist")
+def twist(work, way, runs):
+    return goods.rope(work.sit, runs)
+
+
+@job("hunt")
+def hunt(work, way, runs):
+    return scripts.big_game(work.sit)
+
+
+@job("sift")
+def sift(work, way, runs):
+    """One unit in three minutes from bare earth, in two with a sieve in the hand."""
+    if (step := _trip(work, way)) != DONE:
+        return step
+    if not scripts._siftable(work.sit.observation.get("here")):
+        earth = work.memo.get("earth")
+        if earth and scripts.away(work.here, earth) and (step := work.walk(tuple(earth))) not in (None, DONE):
+            return step
+        work.memo.pop("earth", None)
+        return goods.stone(work.sit, runs)  # the way to bare earth
+    work.memo["earth"] = list(work.here)
+    if not way.tools:
+        return [dict(scripts.SIFT_STONE, choose=way.recipe)]
+    hands = Hands(work)
+    if work.grip(hands, way.tools[0]):
+        hands.do({"do": "use", "choose": way.recipe})
+    return work.work(hands, f"sift {way.recipe}", patience=270)
+
+
+# Mining ----------------------------------------------------------------------------------------------------------
+
+
+def _faces(work):
+    """Rock and mined-out floor in view, nearest first: (tiles away, row, place). Rock that would cave in is left out."""
+    faces, given_up = [], work.memo.setdefault("rock", {})
+    for row in work.sit.observation.get("terrain") or []:
+        if not isinstance(row, dict) or scripts._distance(row) >= 99 or row.get("ref") in work.sit.ignored:
+            continue
+        place, kind = work.place(row), str(row.get("type", ""))
+        opened = row.get("bedrock") or row.get("seam")
+        solid = not opened and kind.startswith(UNDERGROUND) and not kind.startswith(UNDERGROUND + "/empty")
+        if opened or solid and flag(row, "safe_to_mine"):
+            if given_up.get(_name(place), 0) < STUBBORN:
+                faces.append((scripts._distance(row), dict(row, solid=solid), place))
+    return sorted(faces, key=lambda face: (face[0], not work.reaches(work.here, face[2])))
+
+
+def _name(place):
+    return f"{place[0]},{place[1]}"
+
+
+def _spent(work, place):
+    """True for a seam she has emptied lately."""
+    loads, last = work.memo.setdefault("seams", {}).get(_name(place), (0, 0))
+    return loads >= LOADS and time.time() - last < REST
+
+
+def _strike(work, row, place):
+    """Pick up what the last stroke brought down, then the next stroke, in one go."""
+    hands = Hands(work)
+    pick = next((item for item in (hands.active, hands.other) if isinstance(item, dict) and fits(item.get("type"), ways.PICKAXE)), None)
+    carried = set()
+    for loose in [loose for loose in work.loose if str(loose.get("type", "")).startswith(SPOILS) and work.off(loose, work.here) <= 1][:8]:
+        size = 0 if loose["type"] in carried else work.takes_up(loose)
+        if size > hands.room:
+            continue
+        if pick and hands.active is pick:
+            hands.swap()
+        hands.put_away().do(click(loose["ref"], soft=True)).use_up({"do": "equip", "soft": True})
+        hands.room -= size
+        carried.add(loose["type"])
+    if not work.grip(hands, ways.PICKAXE):
+        return None
+    hands.do(click(row["ref"]))
+    name = _name(place)
+    if row.get("seam"):
+        loads, last = work.memo.setdefault("seams", {}).get(name, (0, 0))
+        work.memo["seams"][name] = (1 if time.time() - last > REST else loads + 1, time.time())
+    elif not row.get("bedrock"):
+        worked = work.memo.setdefault("rock", {})
+        worked[name] = worked.get(name, 0) + 1
+    return work.work(hands, f"mine at {name}", patience=STROKE)
+
+
+def _full(work):
+    """True when the bag takes no more of what the rock gives."""
+    return work.room() < 2 and any(str(row.get("type", "")).startswith(SPOILS) for row in work.bag)
+
+
+def _region(work):
+    return prerequisites.fields(work.sit.observation, "memory_identity").get("region")
+
+
+def _to_nearest(work, tiles, gone):
+    """The way to the nearest of these tiles of the land's map, or None when there is none left. gone names her list of those that were no use."""
+    left_out = {tuple(tile) for tile in work.memo.get(gone) or []}
+    while tile := lands.nearest(tiles, work.here, left_out):
+        place = (*tile, work.here[2])
+        step = work.walk(place, 1) if scripts.away(work.here, place) > 2 else None
+        if step is not None:
+            return step
+        left_out.add(tile)  # it is not there any more, or there is no way to it
+        work.memo[gone] = ([list(place) for place in work.memo.get(gone) or []] + [list(tile)])[-300:]
+    return None
+
+
+def _to_rock(work):
+    """The way to the nearest rock face on the land's map, or a look round where there is no map."""
+    return _to_nearest(work, lands.rock(_region(work)), "no_rock") or scripts.explore(work.sit)
+
+
+def _at_rock(work, way, faces):
+    """Work the first of these faces, or go where there is one."""
+    if _full(work):
+        return work.go_home() if work.shop else None
+    # A look lists one rock of each kind, so the one she walked up to may not be on the list now.
+    goal = work.memo.pop("face", None)
+    if goal and work.reaches(work.here, tuple(goal["at"])) and scripts.away(work.here, goal["at"]) == 1:
+        return _strike(work, goal["row"], tuple(goal["at"]))
+    if not faces:
+        return _to_rock(work)
+    _, row, place = faces[0]
+    if (step := work.beside(place)) not in (DONE, None):
+        work.memo["face"] = {"at": list(place), "row": {key: row[key] for key in ("ref", "seam", "bedrock") if row.get(key)}}
+        return step
+    if step is None or not work.reaches(work.here, place):  # walled in on every side
+        work.memo["rock"][_name(place)] = STUBBORN
+        return _at_rock(work, way, faces[1:])
+    return _strike(work, row, place)
+
+
+@job("mine")
+def mine(work, way, runs):
+    """Ore out of the rock. A seam that shows it is worked first; what else comes down is taken along."""
+    if (step := _trip(work, way)) != DONE:
+        return step
+    faces = _faces(work)
+    seams = [face for face in faces if way.recipe in str(face[1].get("seam") or "").lower() and not _spent(work, face[2])]
+    return _at_rock(work, way, seams or [face for face in faces if face[1]["solid"]])
+
+
+@job("quarry")
+def quarry(work, way, runs):
+    """Stone out of the mined-out floor, which never runs out, or out of the rock."""
+    if (step := _trip(work, way)) != DONE:
+        return step
+    faces = _faces(work)
+    return _at_rock(work, way, [face for face in faces if face[1].get("bedrock") and not face[1].get("seam")] or [face for face in faces if face[1]["solid"]])
+
+
+# Fires -----------------------------------------------------------------------------------------------------------
+
+
+@job("fire")
+def fire(work, way, runs):
+    """Clay ware and sand go into a campfire and come out fired within a minute or two."""
+    ware = way.takes[0][0]
+    count = 1 if ware.startswith(ways.WARE) else min(runs, PILE)
+    row, step = work.at_station(ways.CAMPFIRE, [(ware, count), (ways.LOG, 1)])
+    if not row:
+        return step
+    low = (row.get("fuel") or 0) < 1
+    needs = [(ware, count)] + [(ways.LOG, 1)] * low
+    if (step := work.set_out(needs)) != DONE:
+        return step
+    hands = Hands(work)
+    for key, amount in reversed(needs):
+        if not work.grip(hands, key, amount, exactly=True):
+            return work.work(hands, f"take {short(key)}")
+        hands.use_up(click(row["ref"]))
+    if not flag(row, "lit"):
+        hands.empty().do(click(row["ref"]))
+    work.lit(row, way, way.makes, count, 100)
+    return work.work(hands, f"fire {short(ware)}")
+
+
+# What each burning job loads: the station, the least and the most of the load, the fuel, what one unit of it is worth,
+# the fuel a load wants, and the seconds it burns.
+BURNS = {
+    "clamp": (ways.CLAMP, 2, 20, None, 0, lambda load: 0, 300),
+    "bloomery": (ways.BLOOMERY, 1, 40, ways.LOG, 1, lambda load: 2 + load, 60),
+    "carburizing pot": (ways.CARBURIZING_POT, 1, 10, ways.CHARCOAL, 1, lambda load: load + 4, 600),
+    "cementation": (ways.CEMENTATION, 5, 30, ways.CHARCOAL, 2, lambda load: 6 + 2 * load, 900),
+}
+
+
+@job("burn")
+def burn(work, way, runs):
+    """Load a clamp, a furnace or a pot, give it fuel and light it. It works alone from then on."""
+    station, least, most, fuel, worth, wants, seconds = BURNS[way.recipe]
+    stuff, each = way.takes[0]
+    found = work.standing(station)
+    row = work.row_at(found[1], station) if found else None  # what is in it already shows only from near
+    charge = math.floor((row or {}).get("charge") or 0)
+    load = max(least, charge, min(most, math.ceil(runs * each)))
+    if flag(row, "lit"):
+        work.lit(row, way, way.makes, max(1, math.floor(charge / each)), 60 * (row.get("minutes_left") or 1))
+        return LATER
+    logs = max(0, math.ceil((wants(load) - ((row or {}).get("fuel") or 0)) / worth)) if fuel else 0
+    needs = [(stuff, load - charge)] * (load > charge) + [(fuel, logs)] * bool(logs)
+    if (step := work.get_all(needs)) != DONE:
+        return step
+    row, step = work.at_station(station, needs)
+    if not row:
+        return step
+    if (step := work.set_out(needs)) != DONE:
+        return step
+    hands = Hands(work)
+    for key, count in needs:
+        if not work.grip(hands, key, count, exactly=True):
+            return work.work(hands, f"take {short(key)}")
+        hands.use_up(click(row["ref"]))
+    hands.empty().do(click(row["ref"]))
+    work.lit(row, way, way.makes, max(1, math.floor(load / each)), seconds)
+    return work.work(hands, f"light the {way.recipe}", patience=60)
+
+
+maker.ROUNDS.update({name: max(1, math.floor(most / each)) for name, most, each in (("clamp", 20, 2), ("bloomery", 40, 1), ("carburizing pot", 10, 1.25), ("cementation", 30, 1.25))})
+
+
+# The anvil -------------------------------------------------------------------------------------------------------
+
+BLOWS = 6  # pieces she forges at one go
+
+
+@job("hammer")
+def hammer(work, way, runs):
+    """Sponge iron beaten into bars, the whole pile at one go."""
+    sponge = way.takes[0][0]
+    row, step = work.at_station(way.stations[0], [(sponge, 1)])
+    if not row:
+        return step
+    hands = Hands(work)
+    if not work.grip(hands, sponge):
+        return None
+    hands.do(click(row["ref"]))
+    work.attempt(way)
+    return work.work(hands, "hammer sponge iron", patience=180)
+
+
+@job("face")
+def face(work, way, runs):
+    """A steel face welded onto the iron anvil."""
+    steel, count = way.takes[0]
+    row, step = work.at_station(way.stations[0], [(steel, count)])
+    if not row:
+        return step
+    hands = Hands(work)
+    if not work.grip(hands, steel, count):
+        return work.work(hands, "gather the steel in one pile")
+    work.attempt(way)
+    return work.work(hands.do(click(row["ref"])), "weld a steel face onto the anvil", patience=60)
+
+
+@job("forge")
+def forge(work, way, runs):
+    """Pieces from bars: the anvil asks for the kind of thing, then for the thing."""
+    metal, units = way.takes[0]
+    units, runs = math.ceil(units), min(runs, BLOWS)
+    row, step = work.at_station(way.stations[0], [(metal, units * runs)])
+    if not row:
+        return step
+    hands = Hands(work)
+    if not work.grip(hands, metal, units * runs):
+        return work.work(hands, "gather the bars in one pile")
+    for _ in range(runs):
+        hands.do(click(row["ref"], choose=way.recipe.split("|")))
+    work.attempt(way)
+    return work.work(hands, f"forge {way.recipe.split('|')[1]}", patience=180)
+
+
+@job("toolsmith")
+def toolsmith(work, way, runs):
+    """A tool from bars and a log at the toolsmith's bench, which wants an anvil at its side."""
+    needs = [(key, math.ceil(each)) for key, each in way.takes]
+    row, step = work.at_station(ways.TOOLSMITH, needs)
+    if not row:
+        return step
+    if (step := work.set_out(needs)) != DONE:
+        return step
+    hands = Hands(work)
+    hands.empty().do(click(row["ref"], choose=["Select recipe", way.recipe]))  # it hands back what was loaded for another one
+    for key, count in needs:
+        if not work.grip(hands, key, count, exactly=True):
+            return work.work(hands, f"take {short(key)}")
+        hands.use_up(click(row["ref"]))
+    hands.empty().do(click(row["ref"], choose="Make tools"))
+    work.attempt(way)
+    return work.work(hands, f"make a {way.recipe.lower()} at the toolsmith's bench", patience=120)
+
+
+@job("fit")
+def fit(work, way, runs):
+    """A handle fitted to a tool's head: the head in one hand, the handle in the other. A stone or bone head is lashed as well."""
+    needs = [(key, 1) for key, _ in way.takes]
+    if not all(work.at_hand(key) for key, _ in needs):
+        return work.walk(work.shop) if work.shop and not work.at_shop else None
+    if (step := work.set_out(needs)) != DONE:
+        return step
+    hands = Hands(work)
+    if not work.grip(hands, needs[0][0]):
+        return None
+    head = hands.active
+    if not head.get("ref"):  # worn or still in the bag: it can be pointed at once it is in a hand
+        return work.work(hands, f"take the {short(needs[0][0])}")
+    hands.swap()
+    if not work.grip(hands, needs[1][0]):
+        return None
+    hands.use_up(click(head["ref"]))
+    work.attempt(way)
+    return work.work(hands, f"fit a handle to the {short(needs[0][0])}", patience=60)
+
+
+# Casting ---------------------------------------------------------------------------------------------------------
+
+METALS = {"copper": ("copper",), "tin": ("tin",), "zinc": ("zinc",), "lead": ("lead",), "silver": ("silver",), "gold": ("gold",),
+          "bronze": ("copper", "tin"), "brass": ("copper", "zinc")}
+# What a head takes, and the menu the anvil opens for a mold that gives several things.
+HEADS = {ways.HEAD + "pickaxe": (3, None), ways.HEAD + "shovel": (2, None), ways.HEAD + "axehead/hatchet": (3, ["axes", "Hatchet Head"])}
+FIRING = 30  # seconds a kiln takes to melt what is in a pot
+KILN_FUEL = 5  # logs that are enough for any firing
+maker.ROUNDS.update({metal: 20 // len(ores) for metal, ores in METALS.items()})
+
+
+def _molten(row):
+    return prerequisites.fields(row, "molten")
+
+
+def _begun(work, way):
+    """Metal that is melted already goes into its mold, and a full mold to the anvil."""
+    needed, menu = HEADS.get(way.makes.partition("#")[0], (1, None))
+    mold = way.tools[1]
+    for row in work.vessels(mold):
+        if (_molten(row).get("units") or 0) >= needed and (_molten(row)["metal"] == way.recipe or mold == ways.INGOT_MOLD):
+            return _work_out(work, way, row, menu)
+    pot = next((row for row in work.vessels() if _molten(row)), None)
+    if not pot:
+        return None
+    metal = _molten(pot)["metal"]
+    into = next((row for row in work.vessels(mold if metal == way.recipe else ways.INGOT_MOLD)
+                 if not _molten(row) or _molten(row)["metal"] == metal and (row.get("room") or 0) > 0), None)
+    return _pour(work, pot, into) if into else None
+
+
+UNDERWAY["cast"] = _begun
+
+
+def _pour(work, pot, into):
+    """The melt goes from the pot into the mold: the pot in the working hand, the mold in the other."""
+    if away := next((row for row in (pot, into) if "dx" in row and work.off(row, work.here) > 1), None):
+        return work.pick_up(away)
+    if (step := work.set_out([(pot["type"], 1), (into["type"], 1)])) != DONE:
+        return step
+    hands = Hands(work)
+    hands.take(into)
+    hands.swap().take(pot)
+    hands.do(click(into["ref"]))
+    return work.work(hands, "pour the metal", patience=40)
+
+
+def _work_out(work, way, filled, menu):
+    """The piece comes out of its mold on the anvil."""
+    metal = _molten(filled)["metal"]
+    row, step = work.at_station(ways.ANVILS["/material/" + metal], [(filled["type"], 1)])
+    if not row:
+        return step
+    hands = Hands(work)
+    hands.take(filled)
+    hands.do(click(row["ref"], **({"choose": menu} if menu and metal == way.recipe else {})))
+    if metal == way.recipe:
+        work.attempt(way)
+    return work.work(hands, f"work the {metal} out of the mold", patience=120)
+
+
+@job("cast")
+def cast(work, way, runs):
+    """Ore melted in a pot in the kiln, poured into a mold, and the piece worked out of the mold on the anvil."""
+    ores = METALS[way.recipe]
+    pots = [row for row in work.vessels() if not _molten(row) and set(row.get("raw") or ()) <= set(ores)]
+    if not pots:
+        return work.walk(work.shop) if work.shop and not work.at_shop else None
+    pot = max(pots, key=lambda row: (len(row.get("raw") or ()), row.get("room") or 0))
+    found = work.standing(way.stations[0])
+    kiln = work.row_at(found[1], way.stations[0]) if found else None
+    if flag(kiln, "lit"):
+        return LATER
+    raw = pot.get("raw") or {}
+    share = min(HEADS.get(way.makes.partition("#")[0], (runs,))[0], math.floor(((pot.get("room") or 0) + sum(raw.values())) / len(ores)))
+    needs = [(ways.ORE + ore, share - math.floor(raw.get(ore) or 0)) for ore in ores if share > math.floor(raw.get(ore) or 0)]
+    if (logs := math.ceil(KILN_FUEL - ((kiln or {}).get("fuel") or 0))) > 0:
+        needs.append((ways.LOG, logs))
+    if (step := work.get_all(needs)) != DONE:
+        return step
+    row, step = work.at_station(way.stations[0], needs + [(pot["type"], 1)])
+    if not row:
+        return step
+    if "dx" in pot and work.off(pot, work.here) > 1:
+        return work.pick_up(pot)
+    if (step := work.set_out(needs + [(pot["type"], 1)])) != DONE:
+        return step
+    hands = Hands(work)
+    hands.take(pot)
+    hands.swap()
+    for key, count in needs:
+        if not work.grip(hands, key, count, exactly=True):
+            return work.work(hands, f"take {short(key)}")
+        hands.use_up(click(row["ref"] if key == ways.LOG else pot["ref"]))
+    hands.swap().use_up(click(row["ref"]))
+    hands.empty().do(click(row["ref"]))
+    work.lit(row, way, pot["type"], 1, FIRING, had=0)
+    return work.work(hands, f"melt {way.recipe}", patience=60)
+
+
+# Grain -----------------------------------------------------------------------------------------------------------
+
+CROPS = ("wheat", "oat", "barley")
+PLANT, SEEDS = "/obj/structure/farming/plant/", "/obj/item/stack/farming/seeds/"
+PLOUGHED, SOIL = "/turf/floor/dirt/ploughed", ("/turf/floor/dirt", "/turf/floor/grass")
+RIPENS = 420  # seconds from the seed to the first look at a crop
+PATCHES = 12  # places she searches for seed
+SEARCHES = 4  # finds one patch holds
+
+
+def _is_crop(row, root):
+    return str(row.get("type", "")) in [root + crop for crop in CROPS]
+
+
+@job("farm")
+def farm(work, way, runs):
+    """A crop of grain: reaped where one grows wild or stands ripe, or sown in a plot beside fresh water from seed found in the grass."""
+    memo = work.memo.setdefault("farm", {})
+    crops = [row for row in work.rows if _is_crop(row, PLANT)]
+    if ripe := next((row for row in crops if str(row.get("name", "")).startswith(("ready", "wild"))), None):
+        return _reap(work, way, ripe)
+    if field := memo.get("field"):
+        if time.time() < field["until"]:
+            return LATER
+        if work.off({"dx": 0, "dy": 0}, field["at"]) > 1:
+            return work.walk(tuple(field["at"]), 1)
+        young = next((row for row in crops if work.off(row, field["at"]) == 0 and not str(row.get("name", "")).startswith("dead")), None)
+        field.update(until=time.time() + 60, looks=field["looks"] + 1)
+        if young and field["looks"] < 20:
+            return LATER
+        memo.pop("field")
+    if (step := _trip(work, way, also=tuple(SEEDS + crop for crop in CROPS))) != DONE:
+        return step
+    seeds = next((row for row in work.mine + work.loose if _is_crop(row, SEEDS)), None)
+    if not seeds:
+        return _seek_seed(work, memo)
+    if "dx" in seeds and work.off(seeds, work.here) <= SEEN:
+        return work.pick_up(seeds)
+    return _sow(work, way, memo, seeds)
+
+
+def _reap(work, way, plant):
+    lacking = [("blade", 1)] if not work.at_hand("blade") else []
+    if lacking:
+        return work.load(lacking)
+    if work.off(plant, work.here) > 1:
+        return work.walk(work.place(plant), 1)
+    hands = Hands(work)
+    if not work.grip(hands, "blade"):
+        return None
+    work.memo["farm"].pop("field", None)
+    work.attempt(way)
+    return work.work(hands.do(click(plant["ref"])), "reap the grain", patience=40)
+
+
+def _seek_seed(work, memo):
+    """Search the grass for the seed of each grain in turn: the game says at once when one does not grow here."""
+    spot = memo.setdefault("spot", {"at": None, "tries": 0, "patches": 0})
+    if spot["at"] != list(work.here):
+        spot.update(at=list(work.here), tries=0, patches=spot["patches"] + 1)
+    if spot["patches"] > PATCHES:
+        memo.pop("spot")
+        return None
+    open_ground = str((work.sit.observation.get("here") or {}).get("type", "")).startswith(SOIL)
+    if not open_ground or spot["tries"] >= SEARCHES + len(CROPS) or work.shop and scripts.away(work.here, work.shop) < SEEN:
+        return scripts.explore(work.sit)
+    spot["tries"] += 1
+    return work.work([{"do": "verb", "name": "Forage For", "text": f"{CROPS[spot['tries'] % len(CROPS)]} seeds"}], "look for grain seed", patience=60)
+
+
+def _sow(work, way, memo, seeds):
+    """Break ground beside fresh water and put the seed in it."""
+    terrain = [row for row in work.sit.observation.get("terrain") or [] if isinstance(row, dict) and scripts._distance(row) < 99]
+    water = [row for row in terrain if str(row.get("type", "")).startswith(goods.OPEN_WATER) and not row.get("salty")]
+    if not water:
+        known = memo.get("water")
+        step = work.walk(tuple(known), 1) if known and scripts.away(work.here, known) > SEEN else None
+        if step is None:
+            memo.pop("water", None)
+        return step or scripts.to_water(work.sit) or scripts.explore(work.sit)
+    memo["water"] = list(work.place(min(water, key=scripts._distance)))
+    near = lambda row: any(max(abs(row["dx"] - wet["dx"]), abs(row["dy"] - wet["dy"])) <= 2 for wet in water)  # noqa: E731
+    plots = [row for row in terrain if str(row.get("type", "")).startswith(PLOUGHED) and near(row)]
+    soil = plots or [row for row in terrain if str(row.get("type", "")).startswith(SOIL) and near(row) and scripts._distance(row) > 0]
+    if not soil:
+        return work.walk(work.place(min(water, key=scripts._distance)), 1)
+    spot = min(soil, key=scripts._distance)
+    if scripts._distance(spot) > 1:
+        return work.walk(work.place(spot), 1)
+    hands = Hands(work)
+    if not plots:
+        if not work.grip(hands, ways.PLOUGH):
+            return None
+        return work.work(hands.do(click(spot["ref"])), "plough a plot", patience=60)
+    hands.take(seeds)
+    memo["field"] = {"at": list(work.place(spot)), "until": time.time() + RIPENS, "looks": 0}
+    return work.work(hands.do(click(spot["ref"])), "sow the grain", patience=30)
+
+
+@job("mill")
+def mill(work, way, runs):
+    """Grain ground to flour, which falls beside the mill."""
+    grain = way.takes[0][0]
+    row, step = work.at_station(ways.MILL, [(grain, 1)])
+    if not row:
+        return step
+    hands = Hands(work)
+    if not work.grip(hands, grain):
+        return None
+    work.attempt(way)
+    return work.work(hands.do(click(row["ref"])), "grind the grain", patience=60)
+
+
+# Petroleum and rubber ------------------------------------------------------------------------------------------
+
+BATCH_OIL = 10  # units of petroleum in a sheet of rubber, and what a spring gives at a time
+SHEET = 60  # seconds a sheet takes
+SPENT = 300  # seconds a spring stays dry before she takes it for spent: it should give again within a minute
+PAIL = 120  # units a bucket holds
+RUBBER_SETTING = ("synthetic_rubber", "synthetic rubber")  # as the game keeps it, and as its menu shows it
+maker.ROUNDS["rubber"] = PAIL // BATCH_OIL  # one bucket a go
+
+
+@job("draw")
+def draw(work, way, runs):
+    """Petroleum into a bucket from the nearest spring, which fills again within a minute."""
+    if (step := _trip(work, way)) != DONE:
+        return step
+    tried = work.memo.setdefault("springs", {})
+    spring = work.sit.nearest(lambda row: fits(row.get("type"), lands.SPRING) and tried.get(_name(work.place(row)), [0])[0] < STUBBORN)
+    if not spring:
+        return _to_nearest(work, lands.springs(_region(work)), "no_spring")
+    if (step := work.walk(work.place(spring), 1)) != DONE:
+        return step
+    pail = max((row for row in work.mine if fits(row.get("type"), ways.BUCKET)), key=maker.oil)
+    name = _name(work.place(spring))
+    tries, had, since = tried.get(name) or [0, 0, 0]
+    if flag(spring, "dry"):
+        since = since or time.time()
+        tried[name] = [tries if time.time() - since < SPENT else STUBBORN, had, since]
+        return [{"do": "wait", "ticks": 50}]
+    tried[name] = [0 if maker.oil(pail) > had else tries + 1, maker.oil(pail), 0]
+    hands = Hands(work)
+    hands.take(pail)
+    return work.work(hands.do(click(spring["ref"])), "draw petroleum", patience=20)
+
+
+def _rubber_out(work, way):
+    """The sheets that lie ready in the bakelizer come out of it once it stands still."""
+    found = work.standing(ways.BAKELIZER)
+    row = work.row_at(found[1], ways.BAKELIZER) if found else None
+    if not row or not row.get("ready") or flag(row, "lit"):
+        return None
+    if (step := work.beside(found[1])) != DONE:
+        return step
+    return work.work([{"do": "verb", "name": "Remove Plastic", "target": row["ref"]}], "take the rubber out")
+
+
+UNDERWAY["bake"] = _rubber_out
+
+
+@job("bake")
+def bake(work, way, runs):
+    """Rubber out of petroleum in the bakelizer, a sheet a minute, on the current of the steam engine. It works alone from then on."""
+    if (step := engines.wire(work, ways.BAKELIZER)) != DONE:
+        return step
+    if pail := next((row for row in work.mine + work.lying(ways.BUCKET, reach=SEEN) if maker.oil(row) >= 1), None):
+        if "dx" in pail and work.off(pail, work.here) > 1:
+            return work.pick_up(pail)
+        row, step = work.at_station(ways.BAKELIZER)
+        if not row:
+            return step
+        hands = Hands(work)
+        hands.take(pail)
+        if hands.steps and pail.get("ref") is None:  # out of the bag into the hand first
+            return work.work(hands, "take the bucket")
+        return work.work(hands.do(click(row["ref"])), "pour the petroleum into the bakelizer")
+    if not (row := engines.seen(work, ways.BAKELIZER)):
+        row, step = work.at_station(ways.BAKELIZER)
+        if not row:
+            return step
+    sheets = math.floor(maker.oil(row) / BATCH_OIL)
+    if flag(row, "lit"):
+        work.lit(row, way, way.makes, sheets + (row.get("ready") or 0), SHEET * max(1, sheets))
+        return LATER
+    if not sheets:
+        return work.walk(work.shop) if work.shop and not work.at_shop else None
+    if row.get("setting") != RUBBER_SETTING[0]:
+        if (step := work.beside(work.place(row))) != DONE:
+            return step
+        return work.work([{"do": "verb", "name": "Change Setting", "target": row["ref"], "choose": RUBBER_SETTING[1]}], "set the bakelizer to rubber")
+    if (step := engines.steam(work, SHEET * (sheets + 1))) != DONE:  # which may lead her to the shop for wood first
+        return step
+    if (step := work.beside(work.place(row))) != DONE:
+        return step
+    hands = Hands(work)
+    work.lit(row, way, way.makes, sheets, SHEET * sheets)
+    work.memo["oil"] = 0
+    return work.work(hands.empty().do(click(row["ref"])), "start the bakelizer")
+
+
+# Hides -----------------------------------------------------------------------------------------------------------
+
+
+@job("tan")
+def tan(work, way, runs):
+    """Hide to leather, a stage a turn (leatherwork.py), or a large animal for its hide."""
+    steps, note = leatherwork.next_steps(work.sit.observation, "leather")
+    if steps:
+        return steps[:3]
+    for word, help_out in (("hunt", scripts.big_game), ("river", lambda sit: scripts.to_water(sit) or scripts.explore(sit)), ("flint", scripts.flint),
+                           ("mug", lambda sit: goods.get(sit, goods.BY_KEY["mug"])), ("logs", lambda sit: scripts.wood(sit, leatherwork.RACK_LOGS))):
+        if word in note:
+            return help_out(work.sit)
+    return None

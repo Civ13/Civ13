@@ -54,6 +54,10 @@
 	..()
 	update_stage()
 
+/// Returns how many logs the wall still lacks to its full height.
+/obj/covers/wood_wall/log_build/proc/logs_missing()
+	return LOG_WALL_LOGS - stage
+
 // One sprite for each log laid: the sill, two courses, the upper courses.
 /// Sets the icon from the current build stage.
 /obj/covers/wood_wall/log_build/proc/update_stage()

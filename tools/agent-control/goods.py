@@ -6,12 +6,14 @@ progress.py where a thing that stands is put.
 
 Plain steps from an observation, as in scripts.py: DONE when the thing is there, None when she cannot get it now.
 """
+import math
 import re
 from typing import NamedTuple
 
 import blueprints
 import prerequisites
 import scripts
+import ways
 
 DONE = scripts.DONE
 LOG, PLANK, STONE, LEAF, CLAY, BONE, ROPE = "wood log", "plank", "stone block", "leaf bundle", "clay", "bone", "rope"
@@ -26,9 +28,9 @@ OPEN_WATER = "/turf/floor/beach/water"
 DIRT_PILE = "/obj/item/weapon/barrier"  # what a spade brings up
 WET = 10  # units of water that turn a pile of dirt into clay
 DIGS = 4  # the first cut lifts the grass; three loads of dirt lie under it
+CLICKS = 3  # steps of one plan
 GIVE_UP = 2  # times one recipe is tried before she lets it be
 WORN = 0.5  # a thing in worse shape than this is replaced, and not sooner
-REMEMBERED = 60  # tiles she walks back for a thing of hers she remembers
 # Pieces and molds are not the finished thing ("spade head", "axehead mold").
 PIECES = ("head", "blade", "mold", "handle", "unfinished", "unfired")
 
@@ -56,6 +58,7 @@ class Thing(NamedTuple):
     level: int = 1
     parts: tuple = ()
     tools: tuple = ()  # must be at hand, and out of the bag, while she makes it
+    makes: str = ""  # its key in ways.py: maker.py makes it, whatever that takes
 
 
 FLINT = "sharpened flint"
@@ -64,6 +67,18 @@ CHISEL = Part("chisel", 1, "chisel", STONE, 8)
 MALLET = Part("mallet", 1, "wooden mallet", LOG, 5)
 WHEELS = Part("wheel", 2, "wooden wheel", LOG, 3, "chisel")
 LASHING = Part("rope", 2, stack=ROPE)
+
+
+def _metal(name, use, tool, level=2):
+    """The same tool in better and better metal."""
+    return tuple(Thing(f"{of[-1]} {name}", use, "equipment", "", "", "", 0, tuple(f"{metal} {name}" for metal in of), level=level + step, makes=key)
+                 for step, (of, key) in enumerate(((("copper", "bronze"), f"soft {name}"), (("iron",), f"{tool}#iron"), (("steel",), f"{tool}#steel"))))
+
+
+def _station(key, use, makes, level=1):
+    """A place to work that she sets up at her workshop."""
+    return Thing(key, use, "craft", "", "", "", 0, (key,), "yard", level, makes=makes)
+
 
 THINGS = (
     # What she carries and wears: one good item for each job.
@@ -77,7 +92,10 @@ THINGS = (
     Thing("travois", "haul", "equipment", "primitive_construction", "travois", LOG, 8, ("travois",), "yard"),
     Thing("cart", "haul", "equipment", "carts", "wooden cart", PLANK, 40, ("wooden cart",), "yard", 2, (CHISEL, WHEELS)),
     Thing("raft", "travel", "equipment", "carts", "raft", LOG, 10, ("raft",), "shore", 1, (LASHING,)),
+    Thing("pickaxe", "mine", "equipment", "", "", "", 0, ("pickaxe",), makes=ways.PICKAXE),
+    *_metal("hatchet", "cut", ways.HATCHET), *_metal("pickaxe", "mine", ways.PICKAXE), *_metal("shovel", "dig", ways.SHOVEL), *_metal("spear", "hunt", ways.SPEAR, 3),
     Thing("mug", "clean water", "living", "pottery_storage", "wood mug", LOG, 1, ("wood mug",)),
+    Thing("well", "well", "living", "primitive_construction", "timber well lining", LOG, 4, ("timber-lined well", "well"), "yard"),
     Thing("campfire", "fire", "home", "", "campfire", LOG, 4, ("campfire",), "yard"),
     # What makes a room a home, by the comforts the game counts (home_comfort.dm).
     Thing("mat", "floor", "home", "primitive_construction", "rush matting", LEAF, 1, ("rush matting",), "room"),
@@ -89,6 +107,11 @@ THINGS = (
           (DOWELS, CHISEL, MALLET), ("chisel", "mallet")),
     # A first try at a craft that the rest does not cover.
     Thing("clay jug", "clay work", "craft", "pottery_storage", "unfired clay jug", CLAY, 2, ("unfired clay jug",), "yard"),
+    # Her workshop.
+    _station("charcoal clamp", "charcoal", ways.CLAMP), _station("kiln", "melting", "kiln"), _station("bloomery", "smelting", ways.BLOOMERY),
+    _station("stone anvil", "smithing", ways.STONE_ANVIL), _station("iron anvil", "smithing", ways.IRON_ANVIL, 2),
+    _station("steel-faced anvil", "smithing", ways.FACED_ANVIL, 3), _station("toolsmith's bench", "tool making", ways.TOOLSMITH),
+    _station("grain mill", "milling", ways.MILL), _station("carburizing pot", "steel", ways.CARBURIZING_POT), _station("cementation furnace", "steel", ways.CEMENTATION, 2),
 )
 BY_KEY = {thing.key: thing for thing in THINGS}
 SPADE, BUCKET = BY_KEY["spade"], BY_KEY["bucket"]
@@ -168,6 +191,11 @@ def holds(item, name):
     return isinstance(item, dict) and scripts._lower(name) in scripts._lower(item.get("name"))
 
 
+def calm(me):
+    """The step before a plain click: on harm intent a spade digs a trench and a tool strikes what it should work."""
+    return [] if me.get("intent") in (None, "help") else [{"do": "intent", "intent": "help"}]
+
+
 def free_hand(me, keep=""):
     """Steps that leave the working hand empty; keep names what the other hand should go on holding."""
     active, other = hands(me)
@@ -236,25 +264,33 @@ def _turf(row, kinds):
     return kind.startswith(kinds) and not kind.startswith("/turf/floor/dirt/underground")
 
 
-def dig(sit):
-    """A load of dirt from beside her: the spade lifts the grass first, then brings the dirt up."""
+def _diggable(sit):
+    """The ground in view that a spade has not emptied yet, nearest first."""
+    dug, here = memo(sit).setdefault("dug", {}), scripts.position(sit.me)
+    rows = [row for row in sit.observation.get("terrain") or [] if isinstance(row, dict) and _turf(row, ("/turf/floor/dirt", "/turf/floor/grass"))
+            and row.get("ref") in sit.refs and row.get("ref") not in sit.ignored]
+    spot = lambda row: "{},{}".format(*scripts.place(here, row))  # noqa: E731
+    return sorted(((row, spot(row)) for row in rows if dug.get(spot(row), 0) < DIGS), key=lambda pair: scripts._distance(pair[0]))
+
+
+def dig(sit, loads=1):
+    """So many loads of dirt from beside her: the spade lifts the grass first, then brings the dirt up."""
     spade = carried(sit.me, SPADE.words)
     if not spade:
         return get(sit, SPADE)
-    dug = memo(sit).setdefault("dug", {})
-    x, y = sit.me.get("x"), sit.me.get("y")
-    place = lambda row: f"{x + row['dx']},{y + row['dy']}"  # noqa: E731
-    ground = [row for row in sit.observation.get("terrain") or [] if isinstance(row, dict) and _turf(row, ("/turf/floor/dirt", "/turf/floor/grass"))
-              and row.get("ref") in sit.refs and row.get("ref") not in sit.ignored and dug.get(place(row), 0) < DIGS]
-    if not ground:
+    row, spot = next(iter(_diggable(sit)), (None, None))
+    if not row:
         return scripts.explore(sit)
-    row = min(ground, key=scripts._distance)
+    dug = memo(sit)["dug"]
     if scripts._distance(row) > 1:
+        dug[spot] = dug.get(spot, 0) + 1  # a tree or a rock may bar every way to it
         return [{"do": "go", "target": row["ref"]}]
     if steps := hold(sit.me, spade["name"]):
         return steps
-    dug[place(row)] = dug.get(place(row), 0) + 1
-    return [{"do": "click", "target": row["ref"]}]
+    steps, cut = calm(sit.me), dug.get(spot, 0)
+    cuts = max(1, min(loads + (not cut and _turf(row, ("/turf/floor/grass",))), DIGS - cut, CLICKS - len(steps)))
+    dug[spot] = cut + cuts
+    return steps + [{"do": "click", "target": row["ref"]}] * cuts
 
 
 def stone(sit, wanted):
@@ -278,12 +314,20 @@ def clay(sit, wanted):
         if not source:
             return scripts.open_ice(sit) or scripts.to_water(sit) or scripts.explore(sit)
         return hold(sit.me, bucket["name"]) or [{"do": "fill_vessel", "target": source["ref"]}]
-    dirt = sit.nearest(lambda row: row.get("item") and scripts.item_type(row, DIRT_PILE) and "dirt" in scripts._lower(row.get("name")) and scripts._distance(row) <= 4)
-    if not dirt:
-        return dig(sit)
-    if scripts._distance(dirt) > 1:
-        return [{"do": "go", "target": dirt["ref"]}]
-    return hold(sit.me, bucket["name"]) or [{"do": "click", "target": dirt["ref"]}]
+    piles = sorted((row for row in sit.rows() if row.get("item") and scripts.item_type(row, DIRT_PILE) and "dirt" in scripts._lower(row.get("name"))
+                    and scripts._distance(row) <= 4), key=scripts._distance)
+    # All the dirt she needs first, as far as it lies at her feet, then the water on all of it.
+    lacking, state = math.ceil((wanted - count(sit.me, CLAY)) / 2) - len(piles), memo(sit)
+    if not piles or lacking > 0 and not state.get("wetting") and any(scripts._distance(row) <= 2 for row, _ in _diggable(sit)):
+        state["wetting"] = False
+        return dig(sit, lacking)
+    state["wetting"] = True
+    if scripts._distance(piles[0]) > 1:
+        return [{"do": "go", "target": piles[0]["ref"]}]
+    if steps := hold(sit.me, bucket["name"]):
+        return steps
+    steps = calm(sit.me)
+    return steps + [{"do": "click", "target": row["ref"]} for row in piles if scripts._distance(row) <= 1][:min(CLICKS - len(steps), int(liquids["water"] // WET))]
 
 
 def rope(sit, wanted):
@@ -340,7 +384,7 @@ def part(sit, need, carry=False):
         return DONE
     if away := [row for row in near if row not in beside]:
         return [{"do": "pick_up", "target": min(away, key=scripts._distance)["ref"]}]
-    if back := fetch(sit, need.name):
+    if back := scripts.back_to(sit, need.name):
         return back
     if need.name == "chisel" and count(sit.me, BONE) >= 4:
         return craft(sit, "bone chisel", BONE)
@@ -349,15 +393,6 @@ def part(sit, need, carry=False):
         step = scripts.flint(sit) if need.tool == FLINT else DONE
         step = at_hand(sit, need.tool) if step == DONE else step
     return craft(sit, need.recipe, need.stack) if step == DONE else step
-
-
-def fetch(sit, key):
-    """The way back to a thing of hers she remembers lying somewhere, or None."""
-    place = (sit.box.get("prosperity") or {}).get("things", {}).get(key)
-    here = scripts.position(sit.me)
-    if not place or scripts.away(here, place) > REMEMBERED or scripts.away(here, place) <= 3:
-        return None
-    return [{"do": "travel", "x": place[0], "y": place[1]}]
 
 
 def make(sit, thing, spot=None, **extra):
@@ -399,7 +434,7 @@ def get(sit, thing):
         return DONE if in_place(sit, thing) else _wear(sit, row["name"], thing.place, prerequisites.fields(sit.me, "worn_slots").get(thing.place))
     if loose := lying(sit, thing.words):
         return [{"do": "pick_up", "target": loose["ref"]}]
-    if back := fetch(sit, thing.key):
+    if back := scripts.back_to(sit, thing.key) or scripts.from_chest(sit, lambda name: named(name, thing.words)):
         return back
     if not thing.recipe:
         return scripts.axe(sit, another=True) if thing.key == "axe" else scripts.spear(sit, another=True)
@@ -425,21 +460,27 @@ def _wear(sit, name, slot, sits):
 YARD = 12  # tiles from home within which she sets things up
 
 
-def yard(sit, margin=1, beside=None):
-    """Open ground near home to make something large on: the step that gets her onto it, DONE once she stands there.
-
-    margin is how many tiles stay free round her buildings, so nothing blocks a door. beside is a place it has to be next to."""
-    here, home = scripts.position(sit.me), scripts.base(sit)
-    if home and not beside and scripts.away(here, home) > YARD:
-        return scripts.go_home(sit)
+def open_ground(sit, margin=1, keep=()):
+    """{(x, y): height} of the ground in view that nothing stands on, margin tiles away from her buildings and without the tiles in keep."""
+    here = scripts.position(sit.me)
     ground = blueprints.ground_heights(sit.observation, here) or {(here[0] + dx, here[1] + dy): 0 for dx in range(-3, 4) for dy in range(-3, 4)}
     taken = {scripts.place(here, row)[:2] for row in sit.observation.get("nearby") or []
              if isinstance(row, dict) and scripts._distance(row) < 99 and not row.get("item") and not row.get("mob")}
-    for name, site in (sit.box.get("prosperity") or {}).get("buildings", {}).items():
+    for name, site in ((sit.box.get("prosperity") or {}).get("buildings") or {}).items():
         taken |= {(x + dx, y + dy) for x, y in blueprints.footprint(dict(site, name=name))
                   for dx in range(-margin, margin + 1) for dy in range(-margin, margin + 1)}
-    free = [tile for tile, level in ground.items() if level is not None and tile not in taken
-            and (not beside or scripts.away((*tile, beside[2]), beside) == 1)]
+    return {tile: level for tile, level in ground.items() if level is not None and tile not in taken and tile not in keep}
+
+
+def yard(sit, margin=1, beside=None, keep=()):
+    """Open ground near home to make something large on: the step that gets her onto it, DONE once she stands there.
+
+    margin is how many tiles stay free round her buildings, so nothing blocks a door. beside is a place it has to be next to,
+    keep names tiles that have to stay free."""
+    here, home = scripts.position(sit.me), scripts.base(sit)
+    if home and not beside and scripts.away(here, home) > YARD:
+        return scripts.go_home(sit)
+    free = [tile for tile in open_ground(sit, margin, keep) if not beside or scripts.away((*tile, beside[2]), beside) == 1]
     if not free:
         return None if beside else scripts.explore(sit)
     spot = min(free, key=lambda tile: (max(abs(tile[0] - here[0]), abs(tile[1] - here[1])), tile))

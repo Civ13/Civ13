@@ -22,6 +22,8 @@ def route(moves, mode="walk", **fields):
 
 
 class Replay:
+    nearby = ()  # what she sees when she looks at what stopped her
+
     def __init__(self, replies, summaries):
         self.replies = list(replies)
         self.summaries = list(summaries)
@@ -29,6 +31,8 @@ class Replay:
         self.actions = []
 
     def request(self, action, args):
+        if action == "character_observe":
+            return {"ok": True, "result": {"self": {}, "nearby": list(self.nearby)}}
         if action != "character_route":
             raise AssertionError(f"unexpected request: {action}")
         self.queries.append(dict(args))
@@ -223,6 +227,38 @@ class NavigationReplayTests(unittest.TestCase):
         self.assertTrue(ok, detail)
         self.assertIn("travelled 2 tiles", detail)
         self.assertEqual([chunk[0]["dir"] for chunk in replay.actions], ["east", "north"])
+
+    def test_she_goes_round_an_animal_in_her_way(self):
+        ram = {"ref": "[0xram]", "name": "goat ram", "mob": True, "stat": 0, "dx": 1, "dy": 0}
+        stopped = "move ok (blocked); move failed (skipped: an earlier move was blocked)"
+        around = Replay([route("ee"), route("nee"), route("")], [stopped, "; ".join(["move ok (done)"] * 3)])
+        around.nearby = [dict(ram, ref="[0xdead]", stat=2), dict(ram, dx=0, dy=1, ref="[0xbeside]"), ram]
+        ok, detail, _ = around.travel()
+        self.assertTrue(ok, detail)
+        self.assertEqual([query.get("shun") for query in around.queries], [None, ["[0xram]"], None])
+        # In a passage she waits for it to leave, and says at last what stands there.
+        tight = [route("ee"), route("ee", past_shunned=1)]
+        waited = Replay([*tight, route("ee"), route("")], [stopped, "wait ok (waited 50 ticks)", "move ok (done); move ok (done)"])
+        waited.nearby = [ram]
+        self.assertTrue(waited.travel()[0])
+        self.assertEqual(waited.actions[1], [{"do": "wait", "ticks": boats.WAIT_TICKS}])
+        stays = Replay(tight * (boats.WAITS + 1), [stopped, "wait ok (waited 50 ticks)"] * (boats.WAITS + 1))
+        stays.nearby = [ram]
+        self.assertEqual(stays.travel()[:2], (False, "the goat ram stands in the only way"))
+
+    def test_a_door_opens_when_she_walks_into_it(self):
+        door = {"ref": "[0xdoor]", "name": "rustic door", "dx": 1, "dy": 0, "dense": True, "door": {"passable": 1}}
+        walk = Replay([route("ee"), route("ee"), route("")],
+                      ["move ok (blocked); move failed (skipped: an earlier move was blocked)", "wait ok (waited 13 ticks)", "move ok (done); move ok (done)"])
+        walk.nearby = [door]
+        ok, detail, _ = walk.travel()
+        self.assertTrue(ok, detail)
+        self.assertEqual(walk.actions[1], [{"do": "wait", "ticks": boats.DOOR_TICKS}])
+        self.assertEqual([query.get("shun") for query in walk.queries], [None, None, None])
+        # The game plans no way through one that is barred or locked against her.
+        source = (Path(__file__).resolve().parents[2] / "code/modules/agent_control/agent_boats.dm").read_text(encoding="utf-8")
+        self.assertIn("!walker || D.door_route_passable(walker)", source)
+        self.assertEqual(source.count("walker = M)"), 3)
 
     def test_only_confirmed_blocked_receipts_allow_a_replan(self):
         self.assertTrue(boats._can_replan("move ok (blocked)", 0))

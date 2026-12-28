@@ -396,8 +396,8 @@
 			continue
 		. |= J.title
 
-// A stowed item by name: pockets, then bags and belts, then other worn things (not clothing in hands).
-/// Returns the carried item of H whose name matches wanted, or null.
+// A stowed item by name or type path: pockets, then bags and belts, then other worn things (not clothing in hands).
+/// Returns the carried item of H whose name or type matches wanted, or null.
 /proc/agent_find_carried(mob/living/human/H, wanted)
 	wanted = lowertext(trim("[wanted]"))
 	if (!length(wanted))
@@ -411,6 +411,16 @@
 	for (var/obj/item/I in H.get_equipped_items())
 		if (I != H.l_hand && I != H.r_hand)
 			candidates += I
+	for (var/slot_name in agent_equip_slot_names()) // what hangs over the shoulder is not among those
+		var/obj/item/I = H.get_equipped_item(region_travel_slots[slot_name])
+		if (I)
+			candidates |= I
+	if (findtext(wanted, "/obj/item/") == 1) // its type, as character_observe lists it
+		var/kind = text2path(wanted)
+		for (var/obj/item/I in candidates)
+			if (kind && I.type == kind)
+				return I
+		return null
 	for (var/obj/item/I in candidates)
 		if (lowertext(I.name) == wanted)
 			return I
@@ -581,16 +591,18 @@
 	return result
 
 /// Returns a list describing the character's state: health, hands, stance and status.
-/datum/agent_control/proc/character_state(datum/agent_character/C)
+/datum/agent_control/proc/character_state(datum/agent_character/C, brief = FALSE)
 	var/mob/living/M = C.body
 	var/list/out = agent_encode(M)
 	out["stat"] = M.stat
 	out["health"] = M.health
 	out["max_health"] = M.maxHealth
+	out["busy"] = M.may_do_after ? FALSE : TRUE
+	if (brief)
+		return out
 	out["dir"] = dir2text(M.dir)
 	out["intent"] = M.a_intent
 	out["stance"] = agent_stance_row(M) // HUD toggles: movement mode, defense, tactic, secondary attack, aim
-	out["busy"] = M.may_do_after ? FALSE : TRUE
 	out["active_hand"] = M.hand ? "left" : "right"
 	out["left_hand"] = agent_encode(M.l_hand)
 	out["right_hand"] = agent_encode(M.r_hand)
@@ -750,7 +762,8 @@
 		var/bleeding = (E.status & ORGAN_BLEEDING) ? TRUE : FALSE
 		var/broken = (E.status & ORGAN_BROKEN) ? TRUE : FALSE
 		var/artery = (E.status & ORGAN_ARTERY_CUT) ? TRUE : FALSE
-		if (!bleeding && !broken && !artery && !E.tourniquet && E.get_damage() < 5)
+		var/out_of_joint = E.dislocated == 2 // the limb itself, not one below it
+		if (!bleeding && !broken && !artery && !out_of_joint && !E.tourniquet && E.get_damage() < 5)
 			continue
 		var/list/row = list("zone" = E.limb_name || E.organ_tag, "name" = E.name, "damage" = round(E.get_damage()), "bleeding" = bleeding, "bandaged" = E.is_bandaged() ? TRUE : FALSE, "broken" = broken)
 		// Field-care state: a cut artery wants a bandage tied as a tourniquet
@@ -761,10 +774,19 @@
 			row["tourniquet"] = TRUE
 		if (E.status & ORGAN_SPLINTED)
 			row["splinted"] = TRUE
+		if (out_of_joint)
+			row["dislocated"] = TRUE
 		if (E.has_infected_wound() || E.germ_level >= INFECTION_LEVEL_ONE)
 			row["infected"] = TRUE
 		wounds += list(row)
 	return wounds
+
+/// Returns TRUE when somebody or something solid stands on T, on M's own storey, so that M can't step there now.
+/proc/agent_tile_taken(turf/T, mob/M)
+	for (var/atom/movable/A in storey_contents(T, M))
+		if (A.density && A != M)
+			return TRUE
+	return FALSE
 
 /// Returns the terrain height of the ground within 4 tiles of here, a list per row from south to north, west to east. Null: water, rock or no land.
 /proc/agent_ground_heights(turf/here)
@@ -786,6 +808,7 @@
 	var/mob/living/M = C.body
 	var/radius = clamp(round(text2num("[req["radius"]]") || 5), 1, 7)
 	var/since = text2num("[req["since"]]") || 0
+	var/brief = req["brief"] == TRUE || req["brief"] == 1 // asked over and over while it works or walks
 	var/list/signatures = list()
 	C.awaiting_driver = FALSE // an autopilot is driving it now
 	audit_read(A, "character_observe", "[M] ([agent_ref(M)])")
@@ -804,6 +827,19 @@
 			var/list/row = list("ref" = agent_ref(AM), "name" = AM.name, "type" = "[AM.type]", "dx" = T.x - here.x, "dy" = T.y - here.y)
 			if (AM.density)
 				row["dense"] = TRUE
+			if (brief)
+				// Only what can end the work or bar the way: animals and people, walls and fires.
+				if (ismob(AM))
+					var/mob/beast = AM
+					row["mob"] = TRUE
+					row["stat"] = beast.stat
+				else if (istype(AM, /obj/structure/oven))
+					var/obj/structure/oven/O = AM
+					row["lit"] = O.on ? TRUE : FALSE
+				else if (!AM.density)
+					continue
+				nearby += list(row)
+				continue
 			if (istype(AM, /obj/item) && !AM.anchored)
 				row["item"] = TRUE
 			if (istype(AM, /obj/structure/branch))
@@ -864,6 +900,13 @@
 				// Puddles and dirty wells carry cholera; a clean well does not.
 				var/obj/structure/sink/SK = AM
 				row["sickness"] = (istype(SK, /obj/structure/sink/puddle) || SK.dirty) ? 1 : 0
+				var/list/well = SK.agent_well_row(M) // brings its water up to date too
+				for (var/key in well)
+					row[key] = well[key]
+				if (SK.heat_dried() || SK.volume <= 0)
+					row["dry"] = TRUE
+			if (AM.reagents && istype(AM, /obj/item) && AM.is_open_container() && within_reach(M, AM, 2))
+				agent_tell_liquids(AM, row) // a mug or a bucket that stands beside it
 			if (!ismob(AM) && within_reach(M, AM))
 				var/list/near_verbs = agent_verb_names(AM, 8)
 				if (near_verbs.len)
@@ -878,6 +921,9 @@
 					var/list/known = agent_known_contents(M, kept_in)
 					if (known.len)
 						row["contents"] = known
+			var/list/at_work = AM.agent_work_row() // furnaces, anvils, mills, engines, molds (agent_stations.dm)
+			for (var/key in at_work)
+				row[key] = at_work[key]
 			if (istype(AM, /obj/structure/simple_door))
 				// Open or shut, which side is inside, locks, bars, bolt and who holds it.
 				row["door"] = agent_door_row(AM, M)
@@ -936,7 +982,7 @@
 			shore = list("dx" = land ? land.x - here.x : null, "dy" = land ? land.y - here.y : null)
 	// The nearest tile of each kind of terrain, so water and the like can be clicked.
 	var/list/terrain = list()
-	if (here)
+	if (here && !brief)
 		var/list/nearest = list()
 		for (var/turf/T in view(radius, M))
 			if (T == here || !T.name)
@@ -951,16 +997,40 @@
 			// Snow-covered ground looks like the bare kind but cannot be cut or gathered; list the nearest of each.
 			else if (T.has_snow_cover())
 				kind = "[T.name] (snow)"
+			var/seam = agent_seam_at(T)
+			if (seam)
+				kind = "[T.name] ([seam] seam)"
+			else if (agent_bedrock_at(T))
+				kind = "[T.name] (bedrock)"
+			else if (istype(T, /turf/floor/dirt/underground) && !istype(T, /turf/floor/dirt/underground/empty))
+				// Rock whose opened tile would cave in is a kind of its own, so the nearest that stays up is listed too.
+				var/turf/floor/dirt/underground/U = T
+				var/list/firm = nearest[kind]
+				if (firm && d >= firm["d"])
+					continue
+				if (!U.mine_supported())
+					kind = "[T.name] (unstable)"
+			// A tile somebody stands on, or something solid, is listed only when there is no free one of its kind.
 			var/list/best = nearest[kind]
-			if (!best || d < best["d"])
-				nearest[kind] = list("d" = d, "turf" = T)
+			if (best && !best["taken"] && d >= best["d"])
+				continue
+			var/taken = agent_tile_taken(T, M)
+			if (!best || taken < best["taken"] || (taken == best["taken"] && d < best["d"]))
+				nearest[kind] = list("d" = d, "turf" = T, "taken" = taken)
 		for (var/turf_name in nearest)
 			if (terrain.len >= 16)
 				break
 			var/turf/T = nearest[turf_name]["turf"]
 			var/list/row = list("ref" = "turf:[T.x],[T.y],[T.z]", "name" = T.name, "type" = "[T.type]", "dx" = T.x - here.x, "dy" = T.y - here.y)
+			if (nearest[turf_name]["taken"])
+				row["taken"] = TRUE
 			if (T.has_snow_cover())
 				row["snow"] = TRUE
+			var/seam = agent_seam_at(T)
+			if (seam)
+				row["seam"] = seam // the ore a pickaxe brings up here
+			else if (agent_bedrock_at(T))
+				row["bedrock"] = TRUE // and here only stone
 			if (istype(T, /turf/floor/beach/water))
 				var/turf/floor/beach/water/W = T
 				row["sickness"] = W.water_germ_level()
@@ -1003,6 +1073,8 @@
 			here_row["flood"] = flood_band_name(here_flood)
 			here_row["flood_band"] = here_flood
 	C.issue_queue_guard(A)
+	if (brief)
+		return list("brief" = TRUE, "self" = character_state(C, TRUE), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
 	var/list/out = list("self" = character_state(C), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "terrain" = terrain, "messages" = heard, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
 	if (istype(C, /datum/agent_character/disconnect))
 		var/datum/agent_character/disconnect/D = C
@@ -1070,8 +1142,8 @@
 	var/ready = world.time
 	if (action in list("move", "walk_to", "click", "use", "craft", "equip", "take", "drop", "board", "disembark", "drag", "verb", "throw", "topic", "drive", "screen"))
 		ready = max(ready, next_action)
-		// Timed work (do_after) in progress: acting now would cancel it.
-		if (!body.may_do_after && !(break_off && action == "move"))
+		// Timed work (do_after) in progress: acting now would cancel it. A driver's buttons do not: a log is kept on the road.
+		if (!body.may_do_after && action != "drive" && !(break_off && action == "move"))
 			ready = max(ready, world.time + 2)
 	if (action in list("click", "use", "craft", "verb", "throw", "topic", "screen"))
 		ready = max(ready, body.next_move, body.next_click + 1)
@@ -1113,8 +1185,9 @@
 		var/actual = isatom(expected) ? expected.name : "[expected]"
 		if (!findtext(actual, req["expect_name"]))
 			agent_fail("target_changed", "the target is now [actual], not [req["expect_name"]]")
-	// A step may carry the answer to a prompt it raises (a shovel asks what to dig).
-	C.pending_choice = req["choose"] ? copytext(agent_text_arg(req, "choose", 64), 1, 65) : null
+	// A step may carry the answers to the prompts it raises (a shovel asks what to dig).
+	C.pending_answers = agent_choose_arg(req)
+	C.next_answer()
 	C.pending_choice_until = world.time + AGENT_CHOICE_WINDOW
 	switch (action)
 		if ("move")
@@ -1373,9 +1446,14 @@
 /// Finds the recipe of stack S matching the wanted name. Returns the recipe position, or null.
 /proc/agent_find_recipe(obj/item/stack/S, wanted)
 	wanted = lowertext(trim(wanted))
-	var/paren = findtext(wanted, " (")
-	if (paren)
-		wanted = copytext(wanted, 1, paren)
+	var/list/found = agent_find_titled_recipe(S, wanted) // some titles end in brackets of their own, as "musket ball (x2)" does
+	if (found)
+		return found
+	var/paren = findlasttext(wanted, " (")
+	return paren ? agent_find_titled_recipe(S, copytext(wanted, 1, paren)) : null
+
+/// Finds the recipe of stack S with this lowercase title, "group/title" for one in a group. Returns its position, or null.
+/proc/agent_find_titled_recipe(obj/item/stack/S, wanted)
 	var/group = null
 	var/slash = findtext(wanted, "/")
 	if (slash)
@@ -1540,7 +1618,7 @@
 	if (action == "craft")
 		agent_text_arg(step, "recipe", 128)
 	if (action == "take")
-		agent_text_arg(step, "item", 64)
+		agent_text_arg(step, "item", 128)
 	if (action in list("topic", "close_window"))
 		agent_text_arg(step, "window", 64)
 	if (action == "stance" && isnull(step["move"]) && isnull(step["defense"]) && isnull(step["tactic"]) && isnull(step["secondary"]) && isnull(step["face_lock"]) && isnull(step["aim"]))
@@ -1573,8 +1651,7 @@
 		agent_fail("bad_args", "topic needs link (a number) or label")
 	if (action == "intent" && !(step["intent"] in list(I_HELP, I_DISARM, I_GRAB, I_HARM)))
 		agent_fail("bad_args", "intent must be help, disarm, grab or harm")
-	if (!isnull(step["choose"]))
-		agent_text_arg(step, "choose", 64)
+	agent_choose_arg(step)
 	if (!isnull(step["expect_name"]))
 		agent_text_arg(step, "expect_name", 64)
 	if (!isnull(step["repeat"]))
@@ -1634,7 +1711,7 @@
 /datum/agent_character/proc/cancel_queue(detail, request_id)
 	if (!request_id || (queue_active && queue_active["request_id"] == request_id))
 		queue_generation++
-		pending_choice = null
+		drop_answers()
 		pending_choice_until = 0
 	queue_guard = null
 	var/list/kept = list()
@@ -1939,7 +2016,7 @@
 /proc/agent_item_detail(obj/item/I)
 	if (!istype(I))
 		return list()
-	var/list/row = list("name" = I.name, "type" = "[I.type]")
+	var/list/row = list("name" = I.name, "type" = "[I.type]", "size" = I.get_storage_cost() + 0) // the room it takes in a bag
 	if (istype(I, /obj/item/stack))
 		var/obj/item/stack/ST = I
 		row["amount"] = ST.amount
@@ -1947,10 +2024,17 @@
 		var/condition = I.mfd_condition()
 		if (!isnull(condition))
 			row["condition"] = round(100 * condition) // percent, as the GEAR page tells a player
+	var/list/at_work = I.agent_work_row() // a mold or smelting pot: fired, and the metal in it
+	for (var/key in at_work)
+		row[key] = at_work[key]
 	if (I.reagents && I.is_open_container())
-		var/list/liquids = list()
-		for (var/datum/reagent/R in I.reagents.reagent_list)
-			liquids[R.id] = round(R.volume, 0.1)
-		row["liquids"] = liquids
-		row["volume"] = I.reagents.maximum_volume
+		agent_tell_liquids(I, row)
 	return list(row)
+
+/// Notes in row what open vessel A holds, and how much it takes.
+/proc/agent_tell_liquids(atom/A, list/row)
+	var/list/liquids = list()
+	for (var/datum/reagent/R in A.reagents.reagent_list)
+		liquids[R.id] = round(R.volume, 0.1)
+	row["liquids"] = liquids
+	row["volume"] = A.reagents.maximum_volume

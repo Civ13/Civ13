@@ -14,9 +14,12 @@ through the same parsing, expansion and execution as the model's plans: the same
 import copy
 import json
 import time
+import traceback
 
 import blueprints
 import goods
+import homestead
+import leatherwork
 import needs
 import prerequisites
 import progress
@@ -36,6 +39,7 @@ MAX_TIMES = 40  # most repeats a director may order at once
 SCRIPT_BUDGET = 30  # steps a script order may take before the director reviews it
 FAIL_LIMIT = 2  # failed runs in a row before a routine is dropped and the director asked
 NEED_REST = 60  # seconds a need's routine is left alone when it fails like that again right after the director's turn
+BLOCKED = "move ok (blocked)"  # what a turn says whose one step was a step against something: it came to nothing
 STUCK_LIMIT = 6  # turns in a row that came to nothing at all before the job in hand is given up (progress.py)
 LOG_KEEP = 8
 WORK_DOS = ("build_next", "leather_next", "explore", "boil_water", "journey")
@@ -114,6 +118,10 @@ class Situation:
             self.levels["safety"] = min(self.levels["safety"], FLOOD_SAFETY.get(band, 0.0))
         if on_roof(observation) and "safety" in self.levels:
             self.levels["safety"] = min(self.levels["safety"], ROOF_SAFETY)
+        if self.box and homestead.staying(self):
+            self.levels["safety"] = min(self.levels.get("safety", 100.0), HIDING_SAFETY)
+        if getattr(kit, "loose_limb", None) and kit.loose_limb(self.me):
+            self.levels["health"] = min(self.levels.get("health", 100.0), BROKEN_HEALTH)
 
     def rows(self):
         """What she can turn to: nothing that lies beside a strong predator."""
@@ -134,6 +142,8 @@ class Situation:
 # steps (targets as refs or 0) or None when the routine cannot run here.
 
 ROOF_SAFETY = 30.0  # stranded on a rooftop: nothing else can be reached from there
+BROKEN_HEALTH = 20.0  # a bone that nothing holds still: that arm drops things, that leg limps, and it never heals so
+HIDING_SAFETY = 45.0  # indoors with a beast about, or too weak to meet one: only what cannot wait comes first
 FLOOD_LEAVE = 3  # waist-deep: slow, and one step from swimming
 FLOOD_SAFETY = {3: 25.0, 4: 0.0}  # safety level while standing in that much floodwater
 
@@ -180,23 +190,32 @@ def plan_leave_flood(sit):
 def plan_relieve(sit):
     bladder, bowels = sit.me.get("bladder") or 0, sit.me.get("bowels") or 0
     if isinstance(bowels, (int, float)) and bowels >= 250:
-        return [{"do": "verb", "name": "poop"}]
+        return homestead.aside(sit) or [{"do": "verb", "name": "poop"}]
     if isinstance(bladder, (int, float)) and bladder >= 100:
         return [{"do": "verb", "name": "pee"}]
     return None
 
 
+CLEAN_NEAR = 60  # tiles: water that needs no boiling is worth that walk
+
+
 def plan_drink(sit):
     step = sit.kit.thirst_plan(sit.observation, sit.explore_dir, sit.ignored, threshold=float("inf"))
+    clean = scripts.known_water(sit, ("clean water",))
+    drink = next((row for row in sit.rows() if row.get("ref") == step.get("target")), {}) if step and step.get("skill") == "drink" else {}
+    mug = water_steps.mug(sit.observation)
+    boiling = water_steps.boiled(mug) or water_steps.filled(mug) and water_steps.fire(sit.observation)
+    if clean and step and (not drink or water_steps.is_unclean(drink)) and not boiling \
+            and scripts.away(scripts.position(sit.me), clean) <= CLEAN_NEAR:
+        return scripts.to_water(sit, ("clean water",))  # nothing to boil there
     if step and step.get("do") == "explore":
-        known = scripts.known_water(sit)
-        if known and water_steps.better_dry(sit.observation):
-            known = scripts.known_water(sit, ("clean water",))
-            if not known:
-                return None  # she knows where to go once she has to
-        if known:
-            sit.water_place, direction = known
-            return [{"do": "explore", "dir": direction}]  # back to water she has seen, not on into the unknown
+        if water_steps.better_dry(sit.observation) and scripts.known_water(sit):
+            return scripts.to_water(sit, ("clean water",))  # when she knows none she knows at least where to go once she has to
+        if water_steps.dying(sit.me) or not water_steps.can_boil(sit.observation):
+            if there := scripts.to_water(sit):
+                return there  # back to water she has seen, not on into the unknown
+        else:
+            step = {"do": "boil_water"}  # the mug comes first: at the water she would only leave again to look for a log
     if step and step.get("skill") == "break_ice":
         return scripts.open_ice(sit)  # with an axe, which she makes first if she has none
     if step and step.get("do") == "boil_water":
@@ -241,6 +260,10 @@ def plan_treat(sit):
         return None
     steps, error = sit.kit.treat_plan(sit.me)
     return [{"skill": "treat", "target": 0}] if steps and not error else None
+
+
+def plan_splint(sit):
+    return progress.mend(sit)
 
 
 def plan_cure(sit):
@@ -298,7 +321,7 @@ def milestone_step(sit, goal):
            for row in sit.observation.get("nearby") or []):
         return 17, scripts.DONE
     logs = min(4, scripts.amount(sit.me, "wood log"))
-    axe = sit.carrying(lambda name: ("axe" in name and "pickaxe" not in name) or "hatchet" in name)
+    axe = sit.carrying(leatherwork.is_axe)
     spear = sit.carrying(lambda name: "sharpened stick" in name or "spear" in name)
     binding = sit.carrying(lambda name: any(word in name for word in sit.kit.binding_words))
     toolkit = 2 * int(sharpened) + int(raw)
@@ -342,7 +365,7 @@ def plan_home_firewood(sit):
         return None
     if max(abs(home["x"] - x), abs(home["y"] - y)) > 3 or scripts.amount(sit.me, "wood log"):
         return None
-    if not sit.carrying(lambda name: "hatchet" in name or ("axe" in name and "pickaxe" not in name)):
+    if not sit.carrying(leatherwork.is_axe):
         return None
     for row in sit.rows():
         if campfire(row) and (row.get("dx"), row.get("dy")) == (home["x"] - x, home["y"] - y):
@@ -362,6 +385,7 @@ NEED_ROUTINES = (
     ("climb down", "safety", 90, plan_climb_down),
     ("cure", "health", 90, plan_cure),
     ("treat", "health", 60, plan_treat),
+    ("splint", "health", 55, plan_splint),
     ("drink", "thirst", 70, plan_drink),
     ("warm up", "warmth", 70, plan_warm),
     ("eat", "hunger", 130, plan_eat),  # a moment's work, so an empty stomach is enough for it
@@ -369,6 +393,7 @@ NEED_ROUTINES = (
     ("hunt", "hunger", 30, plan_hunt),
     ("relieve", "relief", 85, plan_relieve),
     ("rest", "energy", 40, plan_rest),
+    ("stay in", "safety", 10, homestead.shelter),
 )
 
 # Needs no routine can meet safely by itself: the director gets a hint instead.
@@ -688,14 +713,25 @@ class Routines:
                 # A plan from another level, land or life cannot be walked to: drop it rather than walk at it forever.
                 sit.box["project"] = None
                 return name, None
-            # A piece short of material gathers it (leaves for the roof, logs, stone) instead of failing every turn.
+            # A piece short of material gathers it (leaves for the roof, logs, stone) instead of failing every turn,
+            # and logs and leaves by the load: a house takes sixty logs, and a tree gives seven.
+            ledger, load = sit.box.get("structures", []), project.get("load")
+            if load and scripts.amount(sit.me, load[0]) < load[1] and (fetch := scripts.gather(sit, load[0])):
+                return name, fetch
+            project.pop("load", None)
             try:
-                steps, piece, problem = blueprints.next_steps(json.loads(json.dumps(project)), sit.observation, sit.box.get("structures", []))
+                tree = blueprints.to_fell(project, sit.observation)
+                steps, piece, problem = blueprints.next_steps(json.loads(json.dumps(project)), sit.observation, ledger)
             except (KeyError, TypeError, ValueError):
-                steps, piece, problem = [], None, ""  # a project the planner cannot read: build_next reports it
+                tree, steps, piece, problem = None, [], None, ""  # a project the planner cannot read: build_next reports it
+            if tree:
+                return name, scripts.fell(sit, tree)
             if not steps and piece is not None and problem.startswith("gather"):
-                fetch = goods.material(sit, goods.PLANK, blueprints.COST["bed"]) if "finished plank" in problem else scripts.gather(sit, problem)
+                planks = "finished plank" in problem
+                fetch = goods.material(sit, goods.PLANK, blueprints.COST["bed"]) if planks else scripts.gather(sit, problem)
                 if fetch and fetch != scripts.DONE:
+                    if not planks:
+                        project["load"] = blueprints.load(project, sit.observation, ledger, problem)
                     return name, fetch
             return name, [{"do": "build_next"}]
         if action == "leather_next":
@@ -728,7 +764,11 @@ class Routines:
             pull = pulls.get(need, 0.0)
             if pull < MIN_NEED or self.failures.get(name, 0) >= FAIL_LIMIT or self.resting.get(name, 0) > time.monotonic():
                 continue
-            plan = plan_for(sit)
+            try:
+                plan = plan_for(sit)
+            except Exception:  # a fault in one routine must not end her life: it is noted, and the routine rests
+                print(f"fault in the routine {name}:\n{traceback.format_exc()}")
+                self.resting[name], plan = time.monotonic() + NEED_REST, None
             plan = numbered(plan, sit.refs) if plan else None
             if not plan:
                 continue
@@ -929,11 +969,11 @@ class Routines:
             self.record_balanced(choice, summary)
             return
         self.since_director += 1
-        failed = "failed" in summary or "not possible" in summary or "refused" in summary
+        failed = "failed" in summary or "not possible" in summary or "refused" in summary or summary == BLOCKED
         if failed and choice.name == "drink" and self.water_place:
             self.unreached.add(self.water_place)
         self.before = choice, self.failures.get(_key(choice), 0), self.rounds.get(_key(choice), 0), self.fruitless
-        self._count(choice, failed, failed and " ok" not in summary, summary)
+        self._count(choice, failed, failed and (" ok" not in summary or summary == BLOCKED), summary)
         if choice.need == "work" and self.order and not failed:
             self.order["times"] = self.order.get("times", 1) - 1
             if self.order["times"] <= 0:

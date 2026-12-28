@@ -623,8 +623,11 @@ class EraBills(unittest.TestCase):
         self.assertLess(self.book.index("take_bill_delivery(W, user, B, N)"), self.book.index("if (!user.knows_research_prereqs(assigned_node))"))
     def test_the_chapter_waits_for_the_bill_and_clears_it(self):
         work = proc(self.book, "/obj/item/weapon/book/proc/add_research_work")
-        self.assertLess(work.index("bill_complete(node_id)"), work.index("add_research_chapter("))
+        self.assertLess(work.index("bill_complete(node_id, contributor)"), work.index("add_research_chapter("))  # the bill that contributor was asked for
         self.assertIn("clear_research_bill(node_id)", proc(self.book, "/obj/item/weapon/book/proc/add_research_chapter"))
+    def test_the_bill_shown_is_the_bill_asked_for(self):
+        for where in ("/obj/item/weapon/book/proc/bill_left", "/proc/bill_rows"):
+            self.assertIn("bill_share(node_id, H)", proc(self.src, where), where)
     def test_both_windows_list_the_bill(self):
         ui = read("code/modules/research_tree/book_interface.dm")
         self.assertEqual(ui.count("bill_rows("), 2)

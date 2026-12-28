@@ -10,10 +10,12 @@ import re
 import time
 
 import leatherwork
+import memory
 import water as water_steps
 import prerequisites
 
 DONE = "done"
+LAME = "broken arm"  # what a hand that cannot hold anything is shown to hold (autopilot.favour)
 
 PREY_RANGE = 8  # tiles: animals farther away are left to exploring or the director
 PICKAXE = "/obj/item/weapon/material/pickaxe"
@@ -68,6 +70,42 @@ def towards(here, there, short=2):
 def go_home(sit):
     """The way home."""
     return towards(position(sit.me), base(sit))
+
+
+REMEMBERED = 60  # tiles she walks back for a thing of hers she remembers
+NIGHT_SIGHT = 2  # tiles she sees in any light
+
+
+def back_to(sit, key, near=3, short=0):
+    """The way back to a thing of hers she remembers standing or lying somewhere, or None. nearer than `near` she would see it."""
+    place = ((sit.box.get("prosperity") or {}).get("things") or {}).get(key)
+    here = position(sit.me)
+    return towards(here, place, short) if place and near < away(here, place) <= REMEMBERED else None
+
+
+def from_chest(sit, test):
+    """What the chest in her house keeps: the way to it, then the click that takes it out. None when it has nothing whose name passes the test."""
+    kept, here = (sit.box.get("prosperity") or {}).get("stores") or {}, position(sit.me)
+    if not any(test(_lower(name)) for name in kept.get("names") or []) or away(here, kept["stand"]) > REMEMBERED:
+        return None
+    if away(here, kept["stand"]):
+        return [{"do": "travel", "x": kept["stand"][0], "y": kept["stand"][1]}]
+    chest = sit.nearest(lambda row: isinstance(row.get("contents"), list) and place(here, row) == tuple(kept["at"])) or {}
+    thing = next((row for row in chest.get("contents") or [] if isinstance(row, dict) and row.get("ref") and test(_lower(row.get("name")))), None)
+    if not thing:
+        return None
+    active, other = (sit.me.get(f"{side}_hand") for side in (("left", "right") if sit.me.get("active_hand") == "left" else ("right", "left")))
+    spare = [] if not isinstance(active, dict) else [{"do": "swap_hand"}] if not isinstance(other, dict) else [{"do": "drop"}]
+    return [{"do": "work", "steps": spare + [{"do": "click", "target": thing["ref"]}], "patience": 10, "why": f"take the {thing.get('name')} out of the chest"}]
+
+
+def to_fire(sit, most=REMEMBERED):
+    """The way back to the campfire she remembers, as near as she would see it in the dark too, or None. A fire that must have burnt out by now is gone."""
+    place, here = ((sit.box.get("prosperity") or {}).get("things") or {}).get("campfire"), position(sit.me)
+    if not place or not NIGHT_SIGHT < away(here, place) <= most:
+        return None
+    burns = ((sit.box.get("sites") or {}).get(memory.fire_site(place)) or {}).get("estimate_until")
+    return towards(here, place, 1) if burns is None or burns > time.time() else None
 
 
 def item_type(row, path):
@@ -254,6 +292,10 @@ def axe(sit, another=False):
     kit = sit.kit
     if has_axe(sit) and not another:
         return DONE
+    if not has_axe(sit):  # the one she laid down is nearer than a new one
+        lost = sit.nearest(lambda row: row.get("item") and leatherwork.is_axe(_lower(row.get("name"))) and _distance(row) <= 4)
+        if lost or (there := back_to(sit, "axe") or from_chest(sit, leatherwork.is_axe)):
+            return [{"do": "pick_up", "target": lost["ref"]}] if lost else there
     handle = _at_feet(sit, ("sharpened stick",))
     need = DONE if handle else spear(sit, another=True)
     if need != DONE:
@@ -278,7 +320,7 @@ def axe(sit, another=False):
 
 
 def has_axe(sit):
-    return sit.carrying(lambda n: ("axe" in n and "pickaxe" not in n) or "hatchet" in n)
+    return sit.carrying(leatherwork.is_axe)
 
 
 def wood(sit, logs=4):
@@ -292,9 +334,13 @@ def wood(sit, logs=4):
     if need != DONE:
         return need
     tree = sit.nearest(sit.kit.skill_targets["chop"][0])
-    if tree:
-        return [{"do": "chop", "target": tree["ref"]}]
-    return explore(sit)
+    return [{"do": "chop", "target": tree["ref"]}] if tree else explore(sit)
+
+
+def fell(sit, tree):
+    """Fell this one tree, which stands in the way."""
+    need = axe(sit)
+    return [{"do": "chop", "target": tree["ref"]}] if need == DONE else need
 
 
 def leaves(sit, bundles=2):
@@ -321,12 +367,14 @@ def gather(sit, problem):
     if "log" in text or "plank" in text or "wood" in text:
         return wood(sit, 99)
     if "stone" in text:
-        return sift_stone(sit)
+        return stone(sit)
     return None
 
 
 def is_fire(sit, row):
-    return not row.get("item") and any(word in _lower(row.get("name")) for word in sit.kit.fire_words)
+    """A hearth, which warms, gives light and cooks. The furnaces that work metal or drive an engine are none."""
+    return not row.get("item") and any(word in _lower(row.get("name")) for word in sit.kit.fire_words) \
+        and not str(row.get("type", "")).startswith(("/obj/structure/steel_works", "/obj/structure/furnace", "/obj/structure/heatsource"))
 
 
 def _fire(sit):
@@ -348,13 +396,14 @@ SIFT_STONE = {"do": "verb", "name": "Sift soil for resources", "choose": "Stone"
 
 
 SIFT_TURFS = ("/turf/floor/dirt", "/turf/floor/beach/sand")  # the game sifts only uncovered dirt or sand
+LYING_NEAR = 6  # tiles she walks for a stone or a stick that lies about: sifting for one stone takes three minutes
 STEP_DIRS = {(0, 1): "north", (0, -1): "south", (1, 0): "east", (-1, 0): "west",
              (1, 1): "northeast", (-1, 1): "northwest", (1, -1): "southeast", (-1, -1): "southwest"}
 
 
 def _siftable(row):
     kind = str((row or {}).get("type", ""))
-    return kind.startswith(SIFT_TURFS) and not kind.startswith("/turf/floor/dirt/underground") and not row.get("snow")
+    return kind.startswith(SIFT_TURFS) and not kind.startswith("/turf/floor/dirt/underground") and not row.get("snow") and not row.get("taken")
 
 
 def _sign(value):
@@ -377,29 +426,60 @@ def sift_stone(sit):
     return [{"do": "go", "target": row["ref"], "reach": 0}]
 
 
+def _lying(sit, wanted):
+    """The step that picks up what lies near, or None. wanted takes its name in small letters."""
+    loose = sit.nearest(lambda row: row.get("item") and wanted(_lower(row.get("name"))) and _distance(row) <= LYING_NEAR)
+    return [{"do": "pick_up", "target": loose["ref"]}] if loose else None
+
+
+def stone(sit):
+    """A stone block: one that lies near, as what she sifts falls at her feet, else she sifts for one."""
+    return _lying(sit, lambda name: water_steps.STONE in name) or sift_stone(sit)
+
+
 def water(sit):
     """A drink of boiled water: the boil_water steps while they can run, else the chain that supplies what they lack
-    (wood for a mug or fuel, a campfire, a stone block, a stick, or water in view), so thirst never waits on the model."""
+    (wood for a mug or fuel, a campfire, a stone block, a stick, or water in view), so thirst never waits on the model.
+
+    With water in her mug she goes back to the fire she has, and only without one builds another. When her hands are too
+    full for the mug it waits on the ground: she fetches what the boiling still lacks, and then goes back to it."""
     if sit.levels.get("thirst", 0) >= QUENCHED:
         return DONE
+    memo = sit.box.setdefault("work", {})
     steps, _, missing = water_steps.next_need(sit.observation)
     if steps:
+        memo.pop("fetching", None)
         return [{"do": "boil_water"}]
-    if missing in ("mug", "fuel"):
+    if missing == "mug" and (there := back_to(sit, "mug")):
+        need = _lacking(sit, memo.get("fetching"))
+        if need == DONE:
+            memo.pop("fetching", None)
+            return there
+        return need
+    if missing == "fire" and (there := to_fire(sit)):
+        mug = water_steps.beside(sit.observation)
+        return [{"do": "pick_up", "target": mug["ref"]}] if mug else there
+    if missing in ("fire", "fuel", "stone", "stick"):
+        memo["fetching"] = missing
+        need = campfire(sit) if missing == "fire" else _lacking(sit, missing)
+    elif missing == "mug":
         need = wood(sit, 1)
-    elif missing == "fire":
-        need = campfire(sit)
-    elif missing == "stick":
-        need = stick(sit)
-    elif missing == "stone":
-        return sift_stone(sit)
     elif missing == "ice":
         return open_ice(sit)
     elif missing == "chapter":
         return None  # her prosperity sees to it that she learns it (prosperity.jobs)
     else:
-        return explore(sit)
+        return to_water(sit) or explore(sit)
     return [{"do": "boil_water"}] if need == DONE else need
+
+
+def _lacking(sit, what):
+    """The next step towards what boiling lacks, DONE once she carries it."""
+    if what == "stone":
+        return DONE if sit.carrying(lambda name: water_steps.STONE in name) else stone(sit)
+    if what == "stick":
+        return DONE if water_steps.stick(sit.me) else _lying(sit, water_steps.is_stick) or stick(sit)
+    return wood(sit, 4 if what == "fire" else 1) if what in ("fire", "fuel") else DONE
 
 
 def _prey(sit, wanted=lambda row: True):
@@ -434,11 +514,12 @@ def cook(sit, laid=False):
 
 
 KNOWN_WATER = 150  # tiles: farther than this she looks for new water instead
+WATER_SEEN = 4  # tiles from which she would see it
 SEA_WORDS = ("sea", "ocean", "salt")
 
 
 def known_water(sit, kinds=("clean water", "unclean water")):
-    """The nearest remembered water she cannot see from here, clean before unclean, as (place, direction), or None."""
+    """The place of the nearest water she remembers and cannot see from here, clean before unclean, or None."""
     x, y, z = position(sit.me)
     if type(x) is not int or type(y) is not int:
         return None
@@ -448,12 +529,11 @@ def known_water(sit, kinds=("clean water", "unclean water")):
         for spot in places.get(kind) or []:
             dx, dy = spot["x"] - x, spot["y"] - y
             far = max(abs(dx), abs(dy))
-            if spot.get("z") == z and 4 < far <= KNOWN_WATER and (spot["x"], spot["y"], z) not in sit.unreached \
+            if spot.get("z") == z and WATER_SEEN < far <= KNOWN_WATER and (spot["x"], spot["y"], z) not in sit.unreached \
                     and not any(word in str(spot.get("name", "")).lower() for word in SEA_WORDS):
-                known.append((far, dx, dy, (spot["x"], spot["y"], z)))
+                known.append((far, (spot["x"], spot["y"], z)))
         if known:
-            _, dx, dy, spot = min(known)
-            return spot, ("east" if dx > 0 else "west") if abs(dx) > abs(dy) else ("north" if dy > 0 else "south")
+            return min(known)[1]
     return None
 
 
@@ -466,10 +546,10 @@ def open_ice(sit):
     return [{"do": "break_ice", "target": frozen["ref"]}] if need == DONE else need
 
 
-def to_water(sit):
-    """The way back to water she remembers, or None."""
-    known = known_water(sit)
-    return [{"do": "explore", "dir": known[1]}] if known else None
+def to_water(sit, kinds=("clean water", "unclean water")):
+    """The way back to water she remembers, up to where she sees it, or None."""
+    sit.water_place = known_water(sit, kinds)  # a walk there that fails takes it off the list (routines.py)
+    return towards(position(sit.me), sit.water_place) if sit.water_place else None
 
 
 TRAP_TARGET = 2  # traps of hers in view before the traps script counts its work as done

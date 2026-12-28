@@ -6,10 +6,14 @@ fill a wood mug, put a stone block on a lit campfire's tile, hold the mug and a 
 "Boil water with a hot stone" verb. Then drink from the mug. Where recipes come from books the mug is one she has to
 learn first; until then she drinks raw water, and only when she would die of thirst otherwise.
 
+A mug that stands beside her counts as hers: it stays there while she sees to the fire, and only filling, boiling and
+drinking take it up. Otherwise the wood for the fire and the mug would push each other out of her hands.
+
 next_steps(observation) returns (steps, note) for the next stage; steps use the autopilot's own skills and the
 queue's actions, and an empty list comes with a note that says what is missing.
 """
 
+import math
 import re
 
 import needs
@@ -20,7 +24,11 @@ NOT_WATER_WORDS = ("oil", "petroleum", "tar", "fuel", "acid")
 FIRE_WORDS = ("campfire",)
 BOIL_VERB = "Boil water with a hot stone"
 STONE = "stone block"  # the stone stack's name; a stone pickaxe or wall is not one
-EMERGENCY = 100  # below this much water, drinking unboiled water beats dying of thirst
+EMERGENCY = 15  # below this much water, drinking unboiled water beats dying of thirst: harm only begins a little under 0, minutes later
+DRINK = 75  # what one drink from the hands gives
+QUENCHED = 0.9  # share of all she can hold at which she has drunk enough
+DRINKS = 5  # drinks in a row at most, five seconds each
+ARM = 2  # spits down to the water of a well that her hands still reach
 MUG_CHAPTER = "pottery_storage"  # the chapter that teaches her to make a mug
 
 
@@ -59,7 +67,21 @@ def _distance(row):
 
 
 def _listed(observation):
-    return [row for row in observation.get("terrain", []) + observation.get("nearby", []) if isinstance(row, dict) and is_water(row)]
+    return [row for row in observation.get("terrain", []) + observation.get("nearby", []) if isinstance(row, dict) and is_water(row) and not row.get("dry")]
+
+
+def too_deep(row):
+    """True for a well whose water is out of her hands' reach: a mug on a line brings it up."""
+    down = row.get("water_down")
+    return prerequisites.number(down) and down > ARM
+
+
+def drinks(me):
+    """How many drinks from the hands quench her thirst."""
+    level, most = me.get("water"), me.get("max_water")
+    if not prerequisites.number(level) or not prerequisites.number(most):
+        return 1
+    return max(1, min(DRINKS, math.ceil((QUENCHED * most - level) / DRINK)))
 
 
 def sources(observation):
@@ -86,6 +108,21 @@ def _mug(me):
 def _loose_mug(observation):
     """A mug that lies within a few steps, or None."""
     return next((row for row in observation.get("nearby", []) if row.get("item") and "mug" in str(row.get("name", "")).lower() and _distance(row) <= 3), None)
+
+
+def mug(observation):
+    """Her mug, on her or beside her, or None."""
+    return _mug(observation.get("self", {})) or _loose_mug(observation)
+
+
+def beside(observation):
+    """Her mug while it stands beside her and not one she carries, or None."""
+    return None if _mug(observation.get("self", {})) else _loose_mug(observation)
+
+
+def filled(vessel):
+    """True when a vessel holds water, boiled or not."""
+    return vessel is not None and _liquid(vessel, "water") > 0
 
 
 def can_boil(observation):
@@ -125,12 +162,18 @@ def _log(me):
     return any(not prerequisites.number(row.get("amount")) or row["amount"] >= 1 for row in rows) if rows else _has(me, "log")
 
 
-def _stick(me):
+def is_stick(name):
+    """True for what moves a hot stone: a plain stick or a tool's bare handle."""
+    return bool(re.search(r"\b(stick|handle)\b", str(name).lower())) and "sharpened" not in str(name).lower()
+
+
+def stick(me):
+    """The stick or handle she carries to move a hot stone with, or None."""
     names = [_name(me.get("left_hand")), _name(me.get("right_hand"))] + [str(n) for n in me.get("carried") or []]
-    return next((n.split(" (", 1)[0] for n in names if re.search(r"\bstick\b", n.lower()) and "sharpened" not in n.lower()), None)
+    return next((n.split(" (", 1)[0] for n in names if is_stick(n)), None)
 
 
-def _fire(observation):
+def fire(observation):
     """The nearest campfire, lit ones with fuel first."""
     fires = [row for row in observation.get("nearby", []) if any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS) and not row.get("item")]
     return min(fires, key=lambda row: (not _burning(row), _distance(row))) if fires else None
@@ -161,10 +204,12 @@ def next_need(observation):
     """next_steps plus what is missing when there is no step: "mug", "chapter", "source", "ice" (it is frozen), "fire", "fuel",
     "stone", "stick" or ""."""
     me = observation.get("self", {})
-    mug = _mug(me)
+    mug, take = _mug(me), []
+    if mug is None and (mug := _loose_mug(observation)):
+        take = [{"skill": "pick_up", "target": mug.get("ref")}]
+        if mug.get("liquids") is None:
+            return take, "", ""  # what is in it shows only from close by
     if mug is None:
-        if loose := _loose_mug(observation):
-            return [{"skill": "pick_up", "target": loose.get("ref")}], "", ""
         if not prerequisites.knows(me, MUG_CHAPTER):
             return [], "you have not learned to make a mug to boil water in yet: write the chapter Pottery & Cookware at your research bench", "chapter"
         if _log(me):
@@ -173,30 +218,33 @@ def next_need(observation):
     name = str(mug.get("name", "wood mug"))
     water = _liquid(mug, "water")
     if water > 0 and _liquid(mug, "cholera") <= 0 and mug.get("liquids") is not None:
-        return [{"do": "drink_mug", "item": name}], "", ""
+        return take or [{"do": "drink_mug", "item": name}], "", ""
+    listed = sources(observation)
+    if water > 0 and listed and not is_unclean(listed[0]) and "/sink" in str(listed[0].get("type", "")):
+        # Raw water in the mug, and a clean well here: she tips it out and fills the mug there, which saves the fire.
+        return take or [{"skill": "empty_vessel", "target": listed[0].get("ref"), "item": name}], "", ""
     if water <= 0:
-        listed = sources(observation)
         if not listed and ice(observation):
             return [], "your mug is empty and the water here is frozen: break_ice it with an axe", "ice"
         if not listed:
             return [], "your mug is empty and no water is listed: explore to find a river, lake or well", "source"
-        return [{"skill": "fill_vessel", "target": listed[0].get("ref"), "item": name}], "", ""
-    fire = _fire(observation)
-    if fire is None:
+        return take or [{"skill": "fill_vessel", "target": listed[0].get("ref"), "item": name}], "", ""
+    blaze = fire(observation)
+    if blaze is None:
         return [], "boiling needs a lit campfire next to you: build one from 4 wood logs, fuel_fire it and light_fire it", "fire"
-    if float(fire.get("fuel", 1) or 0) < 1:
+    if float(blaze.get("fuel", 1) or 0) < 1:
         if _has(me, "log") or _has(me, "plank") or _has(me, "branch"):
-            return [{"skill": "fuel_fire", "target": fire.get("ref")}], "", ""
+            return [{"skill": "fuel_fire", "target": blaze.get("ref")}], "", ""
         return [], "the campfire is out of fuel: bring wood logs and fuel_fire it", "fuel"
-    if not fire.get("lit", True):
-        return [{"skill": "light_fire", "target": fire.get("ref")}], "", ""
-    if not _stone_on(observation, fire):
+    if not blaze.get("lit", True):
+        return [{"skill": "light_fire", "target": blaze.get("ref")}], "", ""
+    if not _stone_on(observation, blaze):
         if _has(me, STONE):
-            return [{"do": "place_stone", "target": fire.get("ref")}], "", ""
+            return [{"do": "place_stone", "target": blaze.get("ref")}], "", ""
         return [], ("boiling needs a stone block on the campfire's tile: sift soil for one "
                     '({"do": "verb", "name": "Sift soil for resources", "choose": "Stone"} while standing on dirt or sand, 3 minutes), '
                     "or mine underground rock"), "stone"
-    stick = _stick(me)
-    if stick is None:
+    handle = stick(me)
+    if handle is None:
         return [], "boiling needs a plain stick in your other hand to move the hot stone: break_branch a tree and make_stick", "stick"
-    return [{"do": "boil_mug", "item": name, "stick": stick, "fire": fire.get("ref")}], "", ""
+    return take or [{"do": "boil_mug", "item": name, "stick": handle, "fire": blaze.get("ref")}], "", ""

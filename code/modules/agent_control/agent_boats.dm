@@ -103,9 +103,9 @@
 		row["stalled"] = stalled
 	return row
 
-// Terrain class of a tile for route planning.
-/// Returns the route kind of turf T: blocked, dry, shallow water or deep water.
-/proc/agent_route_kind(turf/T)
+// Terrain class of a tile for route planning. A shut door opens when walked into, unless it is barred or locked against the walker.
+/// Returns the route kind of turf T: blocked, dry, shallow water or deep water. With a walker, a door that will not open for them blocks it.
+/proc/agent_route_kind(turf/T, mob/living/walker = null)
 	if (!T || T.density || istype(T, /turf/floor/lava))
 		return AGENT_ROUTE_BLOCKED
 	var/kind = AGENT_ROUTE_DRY
@@ -118,8 +118,9 @@
 	for (var/atom/movable/AM in storey_contents_at(T, 0))
 		if (!AM.density || ismob(AM) || istype(AM, /obj/structure/vehicle))
 			continue
-		if (istype(AM, /obj/structure/simple_door))
-			continue // doors open for whoever has the key; the walk finds out
+		var/obj/structure/simple_door/D = AM
+		if (istype(D) && (!walker || D.door_route_passable(walker)))
+			continue
 		return AGENT_ROUTE_BLOCKED
 	return kind
 
@@ -145,8 +146,8 @@
 // Cheapest route from start to within reach of goal (same z level): dry and
 // shallow tiles always, deep water too when water is TRUE. Returns the turfs
 // in order, or null.
-/// Searches for a route from start to goal, optionally allowing water, within a node limit and never over the turfs in avoid. Returns the path or null.
-/proc/agent_route_search(turf/start, turf/goal, reach = 0, water = FALSE, max_nodes = AGENT_ROUTE_NODES, list/avoid = null)
+/// Searches for a route from start to goal, optionally allowing water, within a node limit, never over the turfs in avoid and through no door that is shut to the walker. Returns the path or null.
+/proc/agent_route_search(turf/start, turf/goal, reach = 0, water = FALSE, max_nodes = AGENT_ROUTE_NODES, list/avoid = null, mob/living/walker = null)
 	if (!start || !goal || start.z != goal.z)
 		return null
 	var/x1 = max(1, min(start.x, goal.x) - AGENT_ROUTE_MARGIN)
@@ -180,7 +181,7 @@
 					continue
 				var/kind = kinds[N]
 				if (isnull(kind))
-					kind = avoid && (N in avoid) ? AGENT_ROUTE_BLOCKED : agent_route_kind(N)
+					kind = avoid && (N in avoid) ? AGENT_ROUTE_BLOCKED : agent_route_kind(N, walker)
 					kinds[N] = kind
 				if (kind == AGENT_ROUTE_BLOCKED || (kind == AGENT_ROUTE_DEEP && !water))
 					continue
@@ -345,16 +346,16 @@
 	if (agent_route_kind(start) != AGENT_ROUTE_DEEP)
 		var/list/shunned = agent_shunned_ground(start, req["shun"])
 		if (shunned.len)
-			path = agent_route_search(start, goal, reach, FALSE, avoid = shunned)
+			path = agent_route_search(start, goal, reach, FALSE, avoid = shunned, walker = M)
 		if (!path)
-			path = agent_route_search(start, goal, reach, FALSE)
+			path = agent_route_search(start, goal, reach, FALSE, walker = M)
 			if (path && length(path & shunned))
 				out["past_shunned"] = TRUE // the only way by land leads close by one of them
 	if (path)
 		out["reachable"] = TRUE
 		out["needs_boat"] = FALSE
 	else
-		path = agent_route_search(start, goal, reach, TRUE)
+		path = agent_route_search(start, goal, reach, TRUE, walker = M)
 		if (!path)
 			out["reachable"] = FALSE
 			out["needs_boat"] = FALSE

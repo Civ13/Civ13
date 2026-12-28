@@ -503,6 +503,12 @@ everything changed), with `nearby_removed` refs and a `nearby_unchanged`
 count. When the baseline is gone (another observe ran in between) the full
 list comes back without `changes_since`.
 
+`brief` is for asking often while the character works or walks. It returns
+`self` with health and `busy`, `here`, `surroundings`, the queue, and only the
+mobs, walls and fires of `nearby`: a full observe also reads every item, recipe
+and verb, which costs the server far more. A brief observe has no `rev`, so it
+leaves the baseline alone.
+
 <a id="prompts"></a>Game prompts reach agent characters through `WWinput` and through
 `player_input`/`player_alert`, which gameplay code uses instead of raw `input()`
 and `alert()` (amounts, names, text, colours and picks from a list). A player
@@ -648,8 +654,10 @@ When only deep water connects the two, it plans across it, with as few
 crossings as it can, and returns `needs_boat`, `legs` (`walk` and `boat` legs
 as strings of `n`/`s`/`e`/`w` moves), the `launch` tile (last dry tile), the
 `landing` tile, up to five free `boats` near the launch with a `board_from`
-tile each, and the raft recipe. A boat leg starts on the launch tile and
-includes the shallows on either side, so a raft built there can take it.
+tile each, and the raft recipe. A shut door on the way opens when the character
+walks into it; one that is barred or locked against them is no way through. A
+boat leg starts on the launch tile and includes the shallows on either side, so
+a raft built there can take it.
 `shun` takes the refs of living creatures to keep away from: the route stays 5
 tiles off each of them when there is such a way, and as far off as the
 character already is when they start closer. When the only way leads past one,

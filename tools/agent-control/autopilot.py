@@ -23,6 +23,7 @@ import re
 import subprocess
 import sys
 import time
+import traceback
 import urllib.parse
 import urllib.request
 import uuid
@@ -35,6 +36,7 @@ import leatherwork  # noqa: E402
 import boats  # noqa: E402
 import water  # noqa: E402
 import fetch  # noqa: E402
+import homestead  # noqa: E402
 import lifecycle  # noqa: E402
 import senses  # noqa: E402
 import needs  # noqa: E402
@@ -76,6 +78,7 @@ SKILLS = {
     # Leatherwork (see leatherwork.py): hides and bark are worked where they lie, the tool or vessel in hand.
     "scrape_hide": ("blade", "help", 1),
     "fill_vessel": ("vessel", "help", 8),
+    "empty_vessel": ("vessel", "help", 1),
     "wash_hide": ("vessel", "help", 1),
     "soak_bark": ("vessel", "help", 1),
     "tan_hide": ("vessel", "help", 1),
@@ -96,7 +99,7 @@ ACTIONS = ("go", "flee", "explore", "move", "face", "say", "emote", "click", "us
            "topic", "close_window", "stance", "drive", "screen", "fetch", "swim_out")
 DRIVE_CONTROLS = ("forward", "reverse", "turn_left", "turn_right", "gear_up", "gear_down", "climb", "descend")
 # Plan-only keys the autopilot uses itself; the game's action queue never sees them.
-PLAN_KEYS = ("soft", "blueprint", "at", "reach", "leather", "water", "wary")
+PLAN_KEYS = ("soft", "blueprint", "at", "reach", "leather", "water", "wary", "patience")
 DIRS = ("north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest")
 INTENTS = ("help", "disarm", "grab", "harm")
 EQUIP_SLOTS = ("back", "mask", "belt", "id", "l_ear", "r_ear", "eyes", "gloves", "head", "shoes", "suit", "uniform", "l_store", "r_store", "shoulder")
@@ -480,6 +483,12 @@ def summarize(observation, note="", ignored=(), muted=()):
     return "\n".join(lines), refs
 
 
+def all_refs(observation, refs, ignored=()):
+    """refs with what the list for the model leaves out for its length: routines may turn to anything in view."""
+    rest = [row.get("ref") for row in (observation.get("nearby") or []) + (observation.get("terrain") or []) if isinstance(row, dict)]
+    return refs + [ref for ref in dict.fromkeys(rest) if ref and ref not in refs and ref not in ignored]
+
+
 def window_lines(observation):
     """Menu windows the game showed the character (research, trade, suppliers, books), newest last."""
     windows = [w for w in observation.get("windows") or [] if isinstance(w, dict)][-MAX_WINDOWS:]
@@ -859,7 +868,7 @@ def current_goal(observation):
         return "find flint at a rock and sharpen it", "then make a spear"
     if not _has(me, lambda n: "sharpened flint" in n or "axe" in n or "hatchet" in n or "knife" in n):
         return "sharpen your flint on a rock", "then make a spear"
-    has_axe = _has(me, lambda n: ("axe" in n or "hatchet" in n) and "pickaxe" not in n)
+    has_axe = _has(me, leatherwork.is_axe)
     if not has_axe and not _has(me, lambda n: "sharpened stick" in n or "spear" in n):
         if _has(me, _is_plain_stick):
             return "make a spear: you carry a stick, so sharpen_stick it now with your sharpened flint", "then make an axe"
@@ -1078,6 +1087,23 @@ def worst_wound(self_state):
     return max(hurt, key=lambda w: w.get("damage") or 0) if hurt else None
 
 
+def loose_limb(self_state):
+    """The worst break or dislocation of hers that nothing holds still: it keeps from healing, and that arm lets go of things. Or None."""
+    loose = [w for w in self_state.get("wounds") or [] if isinstance(w, dict) and w.get("zone") and (w.get("broken") or w.get("dislocated")) and not w.get("splinted")]
+    return max(loose, key=lambda w: (str(w["zone"])[2:] in ("hand", "arm"), w.get("damage") or 0), default=None)
+
+
+def favour(self_state):
+    """Show a lame hand as taken, so that nothing is put into it. Returns the hand to turn to when the lame one is the active one, or ""."""
+    loose = {str(w["zone"]) for w in self_state.get("wounds") or [] if isinstance(w, dict) and w.get("zone") and (w.get("broken") or w.get("dislocated")) and not w.get("splinted")}
+    lame = [side for side, zones in (("left", {"l_hand", "l_arm"}), ("right", {"r_hand", "r_arm"})) if zones & loose]
+    if len(lame) != 1:
+        return ""
+    if not isinstance(self_state.get(lame[0] + "_hand"), dict):
+        self_state[lame[0] + "_hand"] = {"ref": None, "type": "", "name": scripted_tasks.LAME}
+    return {"left": "right", "right": "left"}[lame[0]] if self_state.get("active_hand") == lame[0] else ""
+
+
 def _medicine_for(wound, names):
     """The best carried item for a wound: bandages for bleeding, herbs or kits otherwise."""
     wanted = BANDAGE_WORDS if wound.get("bleeding") and not wound.get("bandaged") else HEAL_WORDS
@@ -1163,13 +1189,19 @@ def aid_plan(self_state, row):
 
 
 def treat_plan(self_state):
-    """Steps that treat the worst wound with carried medicine: (steps, error)."""
-    wound = worst_wound(self_state)
-    if not wound:
+    """Steps that treat the worst wound with carried medicine: (steps, error). A splint goes on a break once nothing bleeds."""
+    wound, limb = worst_wound(self_state), loose_limb(self_state)
+    if not wound and not limb:
         return [], "you have no wound that needs treating"
     left, right = _name(self_state.get("left_hand")), _name(self_state.get("right_hand"))
     active, other = (left, right) if self_state.get("active_hand") == "left" else (right, left)
-    item = _medicine_for(wound, [active, other] + _stowed(self_state))
+    names = [active, other] + _stowed(self_state)
+    splint = next((name for name in names if any(word in str(name).lower() for word in SPLINT_WORDS)), None)
+    if limb and splint and not (wound and wound.get("bleeding") and not wound.get("bandaged")):
+        return _medicine_steps(splint, active, other, self_state, self_state.get("ref"), limb["zone"]), ""
+    if not wound:
+        return [], "a broken limb needs a splint: a wooden one takes 2 wood logs and the chapter Herbalism"
+    item = _medicine_for(wound, names)
     if not item:
         need = "bandages (cloth, rags or leather) or healing herbs" if wound.get("bleeding") else "healing herbs or bandages"
         return [], f"treat needs {need}; craft bandages from cloth, rags or leather, or cut healing herbs from jungle bushes with a knife"
@@ -1656,7 +1688,7 @@ def _holds(name, need):
     if need == "flint":
         return scripted_tasks.is_raw_flint(name)  # a flint hatchet struck on a rock breaks
     if need == "axe":
-        return "axe" in name or "hatchet" in name
+        return leatherwork.is_axe(name)  # a pickaxe fells no tree
     if need == "food":
         return _is_food(name)
     if need == "raw food":
@@ -1707,7 +1739,9 @@ def _free_active(active, other):
     tool, loose leaves and grass go straight to the ground, and of two tools the weaker weapon is put away
     (a sharpened stick fits a belt; a flint hatchet does not).
     """
-    if _is_tool(active) and _is_tool(other):
+    if other == scripted_tasks.LAME:
+        spare_is_other = False
+    elif _is_tool(active) and _is_tool(other):
         spare_is_other = (weapon_rank(other), other) < (weapon_rank(active), active)
     else:
         spare_is_other = (_is_tool(active) and not _is_tool(other)) or (_is_junk(other) and not _is_junk(active))
@@ -1742,16 +1776,18 @@ def thirst_plan(observation, explore_dir="north", ignored=(), threshold=200):
         return None
     # Clean water first. Unclean water (cholera) is boiled in a mug first, and drunk raw only when dying of thirst.
     rows = [row for row in water.sources(observation) if row.get("ref") not in ignored and _is_drinkable(row)]
-    clean = [row for row in rows if not water.is_unclean(row)]
+    clean = [row for row in rows if not water.is_unclean(row) and (not water.too_deep(row) or water.can_boil(observation))]
     if clean:
-        return {"skill": "drink", "target": clean[0].get("ref")}
+        return {"do": "boil_water"} if water.too_deep(clean[0]) else {"skill": "drink", "target": clean[0].get("ref")}
+    if water.boiled(water.mug(observation)):
+        return {"do": "boil_water"}  # which only drinks it
     frozen = water.ice(observation)
     if water.dying(me) and (rows or frozen):
         return {"skill": "drink", "target": min(rows, key=lambda row: (row.get("sickness", 1), _distance(row))).get("ref")} if rows \
             else {"skill": "break_ice", "target": frozen.get("ref")}
     if (rows or frozen) and water.better_dry(observation):
         return None
-    if rows or frozen or water.boiled(water._mug(me)):
+    if rows or frozen or water.filled(water.mug(observation)):
         return {"do": "boil_water"}
     return {"do": "explore", "dir": explore_dir}
 
@@ -1813,7 +1849,7 @@ def cold_plan(observation, ignored=(), threshold=COLD_DANGER):
     if _has(me, lambda n: "log" in n):
         return {"do": "craft", "recipe": "campfire", "material": "wood log"}
     trees = [row for row in observation.get("nearby", []) if row.get("ref") not in ignored and "branches" in row]
-    if trees and _has(me, lambda n: ("axe" in n or "hatchet" in n) and "pickaxe" not in n):
+    if trees and _has(me, leatherwork.is_axe):
         return {"skill": "chop", "target": min(trees, key=lambda row: max(abs(_offset(row.get("dx"))), abs(_offset(row.get("dy"))))).get("ref")}
     return None
 
@@ -1878,6 +1914,7 @@ SKILL_TARGETS = {
     "attack": (lambda row: row.get("mob"), "a living thing (chop is for trees)"),
     "check_trap": (trap_ready, "one of your traps that has caught something or was sprung, or your weir with fish"),
     "fill_vessel": (lambda row: not row.get("item") and not row.get("mob") and _is_water_name(row.get("name")) and not water.is_ice(row), "open water"),
+    "empty_vessel": (lambda row: str(row.get("type", "")).startswith("/obj/structure/sink"), "a well or a puddle"),
     "butcher": (lambda row: row.get("mob") and row.get("stat") == 2 and str(row.get("type", "")).startswith("/mob/living/simple_animal"), "a dead animal"),
 }
 BINDING_WORDS = ("crude twine", "sinew", "rope")
@@ -1909,6 +1946,12 @@ def adjacent(row):
         return max(abs(int(row.get("dx"))), abs(int(row.get("dy")))) <= 1
     except (TypeError, ValueError):
         return False
+
+
+def shut_off(row, rows):
+    """True for a thing at her corner with something solid on both sides of it: her hands do not reach round that."""
+    solid = {(other.get("dx"), other.get("dy")) for other in rows if other.get("dense")}
+    return adjacent(row) and bool(row["dx"] and row["dy"]) and {(row["dx"], 0), (0, row["dy"])} <= solid
 
 
 def _knap(me, active, other):
@@ -2037,7 +2080,7 @@ def expand_skill(step, self_state, rows=None):
     if row is not None:
         if step["skill"] in ("break_branch", "pick_leaves") and "branches" in row and not _int(row.get("branches"), 0):
             return [], f"the {row.get('name')} has no branches; pick a tree marked (has branches)"
-        if not adjacent(row):
+        if not adjacent(row) or shut_off(row, (rows or {}).values()):
             steps.append({"do": "go", "target": step["target"]})
     if step["skill"] == "pick_up" and row is not None and row.get("item"):
         # The same stack already in a hand: click the pile with it and the piles merge, no free hand needed.
@@ -2078,7 +2121,13 @@ def expand_skill(step, self_state, rows=None):
     if step["skill"] == "attack" and str((row or {}).get("type", "")).startswith("/mob/living/simple_animal"):
         # Animals run: follow and strike until it falls (chase).
         return [item for item in steps if item.get("do") != "go"] + [{"do": "strike", "target": step["target"]}], ""
-    steps.extend({"do": "click", "target": step["target"]} for _ in range(clicks))
+    long = {}
+    if step["skill"] == "drink" and row is not None and not water.is_unclean(row):
+        clicks = water.drinks(self_state)  # safe water: she drinks her fill while she is there
+        long = {"patience": 10 + 6 * clicks} if clicks > 1 else {}
+    if step["skill"] == "empty_vessel":
+        long = {"modifier": "alt"}
+    steps.extend(dict({"do": "click", "target": step["target"]}, **long) for _ in range(clicks))
     return steps, ""
 
 
@@ -2201,12 +2250,17 @@ def expand_plan(plan, self_state, rows=None):
             if error:
                 return steps, error
             steps.extend(expanded)
+        elif step.get("do") == "work":  # exact game steps of a job at the workshop (maker.py)
+            steps.extend(dict(item, patience=step.get("patience") or 0) for item in step["steps"])
         elif step.get("do") == "build":
             held = _expand_craft({key: step[key] for key in ("recipe", "material", "choose") if step.get(key)} | {"do": "craft"}, self_state)
             steps.extend(held[:-1] + [{"do": "face", "dir": step["dir"]}, held[-1]])
         elif step.get("do") == "roof":
             held = _expand_craft({"do": "use", "material": step.get("material") or "roof"}, self_state)
             steps.extend(held[:-1] + [{"do": "face", "dir": step["dir"]}, held[-1]])
+        elif step.get("do") == "raise":  # logs laid on a log wall that is not at full height, one a click
+            held = _expand_craft({"do": "click", "target": step["target"], "material": step["material"]}, self_state)
+            steps.extend(held[:-1] + [dict(held[-1]) for _ in range(step["logs"])])
         elif step.get("do") == "click" and _axe_on_rock(step, steps, self_state, rows):
             return steps, ("an axe does nothing to rock: chop trees with it, use find_flint (empty hand) on a rock, "
                            "or mine underground rock with a pickaxe")
@@ -2248,7 +2302,7 @@ def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=Fa
     known = None  # the strong predators in sight when a wary walk began
     while True:
         radius = boats.SIGHT if wary else TOO_CLOSE if busy else 1
-        reply = client.request("character_observe", {"character": character, "radius": radius, "queue_since": queue_since})
+        reply = client.request("character_observe", {"character": character, "radius": radius, "queue_since": queue_since, "brief": True})
         if not reply.get("ok"):
             raise ContractError("could not confirm queued action completion")
         if reply.get("operator_paused"):
@@ -2372,7 +2426,17 @@ def step_to(client, character, ref, queue_since, limit=MAX_APPROACH, reach=1):
         if offset is None:
             return False, "lost sight of the target", queue_since
         if max(abs(offset[0]), abs(offset[1])) <= reach:
-            return True, "there" if reach == 0 else "next to it", queue_since
+            near = observation.get("nearby") or []
+            if not reach or not shut_off({"dx": offset[0], "dy": offset[1]}, near):
+                return True, "there" if reach == 0 else "next to it", queue_since
+            ground = blueprints.ground_heights(observation, (0, 0))
+            taken = {(row.get("dx"), row.get("dy")) for row in near if row.get("dense")}
+            sides = [side for side in ((offset[0] + x, offset[1] + y) for x, y in ROUTE_STEPS.values()) if side not in taken and ground.get(side, 0) is not None]
+            if not sides:
+                return False, "something stands in the way on every side", queue_since
+            side = min(sides, key=lambda tile: max(map(abs, tile)))
+            status, detail, queue_since = route(client, character, queue_since, {"do": "walk_to", "x": here[0] + side[0], "y": here[1] + side[1]})
+            return status == "arrived", detail, queue_since
         if me.get("can_move") is False:
             return False, "you cannot move right now (hurt, stunned or held)", queue_since
         stuck = closed_sides(observation) | blocked.get(here, set())
@@ -2530,8 +2594,8 @@ def ways_from(observation, row):
     return sorted((d for d in DIR_STEPS if d not in stuck and lead[d] >= 0), key=lambda d: (d in wet, -lead[d]))
 
 
-def flee(client, character, ref, queue_since):
-    """Run from ref, far enough for it to give up the chase. Returns (ok, detail, queue_since)."""
+def flee(client, character, ref, queue_since, box=None):
+    """Run from ref: into her own house when that is near, else far enough for it to give up the chase. Returns (ok, detail, queue_since)."""
     pace, shut = "", set()
     try:
         for _ in range(FLIGHTS):
@@ -2544,6 +2608,17 @@ def flee(client, character, ref, queue_since):
                 pace = "run" if (me.get("stance") or {}).get("move") == "run" else "walk"
                 client.request("character_act", {"character": character, "do": "stance", "move": "run"})
                 continue  # the queue wants a look that is newer than her last action
+            house = homestead.refuge(seen, box, row) if box and "home" not in shut else None
+            if house:
+                _, within, _ = homestead.doorway(house)
+                status, detail, queue_since = route(client, character, queue_since, {"do": "walk_to", "x": within[0], "y": within[1]})
+                if status == "arrived":
+                    homestead.hide(box)
+                    ok, _, queue_since = pass_door(client, character, house, "in", queue_since)
+                    return True, "ran into her house" + (" and shut the door" if ok else ""), queue_since
+                if "hurt" not in detail:
+                    shut.add("home")
+                continue
             ways = [direction for direction in ways_from(seen, row) if direction not in shut]
             if not ways:
                 break
@@ -2706,8 +2781,45 @@ def collect(client, character, queue_since, word="", *, new_part=None, before=()
     return f"picked up the {found[0].get('name')}", queue_since
 
 
-def execute(client, character, steps, queue_since):
-    """Run expanded steps: "go" walks in the autopilot, runs of other steps go to the queue. Returns (summary, queue_since)."""
+DOOR_ROUNDS = 14  # looks one way through her door may take
+DOOR_REST = 300  # seconds she lets her door be after it would not open or shut
+
+
+def pass_door(client, character, site, side, queue_since):
+    """Through the door of her own house, "in" or "out", and shut behind her. Returns (ok, detail, queue_since)."""
+    summary = ""
+    for _ in range(DOOR_ROUNDS):
+        look = client.request("character_observe", {"character": character, "radius": 5, "queue_since": queue_since})
+        steps = homestead.passing(look["result"], site, side) if look.get("ok") else None
+        if steps == homestead.DONE:
+            return True, "the door is shut", queue_since
+        if not steps:
+            return False, "the door did not open", queue_since
+        summary, queue_since = execute(client, character, steps, queue_since)
+        if "travel failed" in summary:
+            break
+    return False, summary or "the door did not shut", queue_since
+
+
+def keep_door(client, character, box, step, queue_since):
+    """Before a walk that leads into or out of her house: through its door, which she shuts behind her. Returns (what she did, queue_since)."""
+    if not homestead.houses(box) or homestead.door_rests(box):
+        return "", queue_since
+    look = client.request("character_observe", {"character": character, "radius": 7, "queue_since": queue_since})
+    seen = look.get("result", {}) if look.get("ok") else {}
+    way = homestead.crossing(box, scripted_tasks.position(seen.get("self") or {}), homestead.goal_of(step, seen))
+    if not way:
+        return "", queue_since
+    ok, detail, queue_since = pass_door(client, character, *way, queue_since)
+    if not ok:
+        homestead.leave_door(box, DOOR_REST)
+    return f"door {way[1]} {'ok' if ok else 'not shut'} ({detail})", queue_since
+
+
+def execute(client, character, steps, queue_since, box=None):
+    """Run expanded steps: "go" walks in the autopilot, runs of other steps go to the queue. Returns (summary, queue_since).
+
+    box is what she remembers: with it she minds the door of her house on her walks."""
     parts = []
     chunk = []
     failed = False
@@ -2717,6 +2829,7 @@ def execute(client, character, steps, queue_since):
         if not chunk:
             return queue_since
         soft, wary = any(item.get("soft") for item in chunk), any(item.get("wary") for item in chunk)
+        patience = max(item.get("patience") or 0 for item in chunk)
         actions = [{k: v for k, v in item.items() if k not in PLAN_KEYS} for item in chunk]
         request = {"character": character, "actions": actions}
         if soft:
@@ -2727,7 +2840,9 @@ def execute(client, character, steps, queue_since):
             parts.append(f"refused ({queued.get('error')} {queued.get('detail', '')})")
             failed = True
             return queue_since
-        if len(actions) == 1 and (action := actions[0]).get("do") == "screen" and action.get("act") == "study" and action.get("value") == "basic_tools":
+        if patience > 30:
+            results = wait_for_queue(client, character, queue_since, limit=patience)
+        elif len(actions) == 1 and (action := actions[0]).get("do") == "screen" and action.get("act") == "study" and action.get("value") == "basic_tools":
             # The ordinary first chapter takes about a minute before reading modifiers.
             results = wait_for_queue(client, character, queue_since, limit=180.0, poll=1.5)
         elif any(action.get("do") == "verb" and action.get("name") == scripted_tasks.SIFT_STONE["name"] for action in actions):
@@ -2748,6 +2863,12 @@ def execute(client, character, steps, queue_since):
         return queue_since
 
     for step in steps:
+        if box and step.get("do") in ("travel", "go", "explore", "strike"):
+            queue_since = flush(queue_since)
+            if failed:
+                return "; ".join(parts) + "; stopped there", queue_since
+            minded, queue_since = keep_door(client, character, box, step, queue_since)
+            parts.extend([minded] if minded else [])
         if step.get("do") == "travel":
             queue_since = flush(queue_since)
             if failed:
@@ -2776,7 +2897,7 @@ def execute(client, character, steps, queue_since):
         elif step["do"] == "swim_out":
             ok, detail, queue_since = swim_out(client, character, queue_since)
         elif step["do"] == "flee":
-            ok, detail, queue_since = flee(client, character, step["target"], queue_since)
+            ok, detail, queue_since = flee(client, character, step["target"], queue_since, box)
         else:
             ok, detail, queue_since = explore_route(client, character, queue_since, step["dir"])
         parts.append(f"{step['do']} {'ok' if ok else 'failed'} ({detail})")
@@ -3502,6 +3623,27 @@ def arm_watchdog(args):
             pass  # stderr without a file descriptor (tests): no watchdog
 
 
+FAULTS, FAULT_TURNS = 5, 40  # so many faults of the program itself within so many turns end the run
+
+
+class Turn:
+    """Where a run stands, so that a fault in the program costs her a turn and not her life.
+
+    What she was about to do counts as failed, by which her routines leave it alone for a while (routines.py). Without that
+    she met the same fault in every run the watcher started, and stood helpless meanwhile."""
+
+    def __init__(self):
+        self.step, self.choice, self.scheduler, self.faults = 0, None, None, []
+
+    def go_on(self):
+        """Note a fault. True while the run may go on."""
+        self.faults = [step for step in self.faults if self.step - step < FAULT_TURNS] + [self.step]
+        if self.scheduler is not None and self.choice is not None:
+            self.scheduler.record(self.choice, "failed: a fault in the program")
+        self.choice = None
+        return len(self.faults) < FAULTS
+
+
 def _run(client, args, character, token, model_pool):
     voice = None
     if getattr(args, "voice", False):
@@ -3511,8 +3653,18 @@ def _run(client, args, character, token, model_pool):
                                                   num_ctx=args.num_ctx, think=args.think,
                                                   keep_alive=getattr(args, "keep_alive", DEFAULT_KEEP_ALIVE)),
                       args.goal, speech_lines, {}, SPEECH_GAP, ears=Ears()).start()
+    turn = Turn()
     try:
-        return _play(client, args, character, token, model_pool, voice)
+        while True:
+            try:
+                return _play(client, args, character, token, model_pool, voice, turn)
+            except (AgentError, OSError):
+                raise  # the game or the network: main() ends the run and says why
+            except Exception:
+                print(f"fault in turn {turn.step}{f', {turn.choice.name}' if turn.choice else ''}:\n{traceback.format_exc()}")
+                if not turn.go_on():
+                    raise
+                time.sleep(args.interval)
     finally:
         if voice is not None:
             voice.stop()
@@ -3599,7 +3751,8 @@ def director_prompt(view, alarm="", talk="", feedback="", report="", why=""):
             + "OBSERVATION\n" + view + "\nEND OBSERVATION\nWhat do you do next?")
 
 
-def _play(client, args, character, token, model_pool, voice=None):
+def _play(client, args, character, token, model_pool, voice=None, turn=None):
+    turn = turn or Turn()
     history = [{"role": "system", "content": director_system(args.goal)}]
     since = 0
     queue_since = 0
@@ -3634,9 +3787,9 @@ def _play(client, args, character, token, model_pool, voice=None):
     decisions = DecisionSlot()
     interrupted_review = None
     # Need-driven routines run most turns; the model directs (goals, priorities, standing orders) and handles the rest.
-    scheduler = routines.Routines(enabled=getattr(args, "routines", True), director_every=getattr(args, "director_every", DIRECTOR_EVERY),
-                                  balanced=getattr(args, "balanced_play", False),
-                                  leads=(getattr(args, "lead", None) or ("scripts" if getattr(args, "autonomous", None) else "model")) == "scripts")
+    scheduler = turn.scheduler = turn.scheduler or routines.Routines(enabled=getattr(args, "routines", True), director_every=getattr(args, "director_every", DIRECTOR_EVERY),
+                                                                     balanced=getattr(args, "balanced_play", False),
+                                                                     leads=(getattr(args, "lead", None) or ("scripts" if getattr(args, "autonomous", None) else "model")) == "scripts")
     if scheduler.balanced:
         history[0]["content"] += (
             '\nWhen asked to review milestones, reply {"plan":[],"milestone":"<one listed option>"}. '
@@ -3653,7 +3806,8 @@ def _play(client, args, character, token, model_pool, voice=None):
             decisions.cancel()
             raise ContractError("character memory identity changed; stopping this run")
 
-    for step in range(1, args.steps + 1):
+    for step in range(turn.step + 1, args.steps + 1):
+        turn.step, turn.choice = step, None
         arm_watchdog(args)
         step_started = time.monotonic()
         if voice is not None:
@@ -3689,6 +3843,10 @@ def _play(client, args, character, token, model_pool, voice=None):
             continue
         since = observation.get("last_message", since)
         self_state = observation.get("self", {})
+        if sound := favour(self_state):
+            # Whatever she takes with a lame hand falls again: work with the other one.
+            _, queue_since = execute(client, character, [{"do": "swap_hand"}], queue_since)
+            self_state["active_hand"] = sound
         if getattr(args, "memory", "") != "none":
             if memory is None:
                 name = self_state.get("name", "")
@@ -3809,6 +3967,7 @@ def _play(client, args, character, token, model_pool, voice=None):
         ledger = memory.data.get("structures", []) if memory is not None else []
         avoid = shunned(observation, memory)
         aid = help_line(observation, refs, avoid)
+        listed, refs = len(refs), all_refs(observation, refs, ignored)
         building = project_line(box, observation, ledger)
         if box.get("leather"):
             building = (building + "\n" if building else "") + leatherwork.describe(observation, box["leather"])
@@ -3830,13 +3989,14 @@ def _play(client, args, character, token, model_pool, voice=None):
                 voice.beat(doing=prosperity.saying(situation))
             director_why = scheduler.director_reason(situation, talk, alarm, bool(unanswered))
             choice = None if director_why else scheduler.choose(situation)
+        turn.choice = choice
         if choice is None and not director_why:
             director_why = scheduler.problem or routines.IDLE
         if choice is not None:
             # A routine runs without the model; a threat still comes first, exactly as while the model thinks.
             fresh_reflex, fresh_reason = reflex(observation, previous_self)
             if fresh_reflex:
-                summary, queue_since = execute(client, character, fresh_reflex, queue_since)
+                summary, queue_since = execute(client, character, fresh_reflex, queue_since, box)
                 print(f"step {step}: reflex {fresh_reason} -> {summary}")
                 feedback = f"\nBy reflex, {fresh_reason}: {summary}."
                 previous_self = self_state
@@ -3853,6 +4013,7 @@ def _play(client, args, character, token, model_pool, voice=None):
             if scheduler.balanced:
                 scheduler.last_review = scheduler.turn
                 scheduler.director_calls += 1
+            refs = refs[:listed]  # the model points only at what it was shown
             prompt = director_prompt(text, alarm, talk, feedback, routine_report, director_why)
             history.append({"role": "user", "content": prompt})
             forget_old(history, signatures, target_turns, seen_lines, getattr(args, "num_ctx", None))
@@ -3868,7 +4029,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                 """One reflex poll while the model thinks: act on a threat, or say why the run should stop."""
                 nonlocal queue_since
                 if pending["steps"]:
-                    summary, queue_since = execute(client, character, pending["steps"], queue_since)
+                    summary, queue_since = execute(client, character, pending["steps"], queue_since, box)
                     print(f"  reflex: {pending['what']} -> {summary}")
                     reacted.append(pending["what"])
                     pending["steps"] = None
@@ -3882,7 +4043,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                     return "the character is dead"
                 pending["steps"], pending["what"] = reflex(seen, self_state) if seen and stat in (None, 0) else (None, "")
                 if scheduler.balanced and seen and stat in (None, 0) and not pending["steps"]:
-                    _, seen_refs = summarize(seen, note, ignored, muted)
+                    seen_refs = all_refs(seen, summarize(seen, note, ignored, muted)[1], ignored)
                     seen_situation = routines.Situation(seen, seen_refs, kit, ignored, explore_dir, box)
                     if scheduler.balanced_needs(seen_situation)[1]:
                         return SURVIVAL_INTERRUPT
@@ -3930,6 +4091,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                 decisions.cancel()
                 raise ContractError("cannot revalidate the model decision")
             current = checked["result"]
+            favour(current.get("self", {}))
             require_memory_scope(current)
             candidate = [] if director_why == "review milestones" else parse_plan(answer, refs)
             if not decisions.complete(decision_id, current) or not targets_current(candidate, observation, current):
@@ -3938,13 +4100,13 @@ def _play(client, args, character, token, model_pool, voice=None):
                 continue
             fresh_reflex, fresh_reason = reflex(current, self_state) if current.get("self", {}).get("stat") in (None, 0) else (None, "")
             if fresh_reflex:
-                summary, queue_since = execute(client, character, fresh_reflex, queue_since)
+                summary, queue_since = execute(client, character, fresh_reflex, queue_since, box)
                 feedback = f"\nWhile you were deciding, {fresh_reason} required a reflex: {summary}. Plan again."
                 previous_self = self_state
                 continue
             scheduler.dropped = ()  # this reply stands; a discarded one keeps the failed routine barred
             if scheduler.balanced:
-                _, current_refs = summarize(current, note, ignored, muted)
+                current_refs = all_refs(current, summarize(current, note, ignored, muted)[1], ignored)
                 fresh_situation = routines.Situation(current, current_refs, kit, ignored, explore_dir, box,
                                                      threatened=bool(danger(current, self_state)))
                 critical, emergency, _ = scheduler.balanced_needs(fresh_situation)
@@ -3975,6 +4137,8 @@ def _play(client, args, character, token, model_pool, voice=None):
             feedback = f"\nRecipe book, {asked}: {answer_text}"
             continue
         plan = parse_plan(answer, refs)
+        if choice is not None and choice.plan[0].get("do") == "work":
+            plan = [dict(item) for item in choice.plan]  # exact steps, which no reply of the model may bring
         if choice is None and scheduler.leads and director_why == "time to review":
             plan = [item for item in plan if item.get("do") in routines.SPOKEN]  # her scripts have the next step already
         if talk and choice is None:
@@ -4101,7 +4265,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                     ears.said(item.get("text", ""))
             wander = next((item.get("dir") for item in steps if item.get("do") == "explore"), None)
             paced = bool(wander) and pacing(trail, wander, self_state)
-            summary, queue_since = execute(client, character, steps, queue_since)
+            summary, queue_since = execute(client, character, steps, queue_since, box)
             if "go failed" in summary and not STOPPED_SHORT.search(summary):
                 # A target she cannot walk to (behind water, walls or cliffs) is hidden for a while instead of retried.
                 for item in steps:
@@ -4185,7 +4349,7 @@ def routine_kit():
     return types.SimpleNamespace(
         target_rows=target_rows, has=_has, is_food=_is_food, fire_words=FIRE_WORDS,
         is_fuel=lambda name: any(word in str(name).lower() for word in FUEL_WORDS),
-        thirst_plan=thirst_plan, cold_plan=cold_plan, worst_wound=worst_wound, treat_plan=treat_plan,
+        thirst_plan=thirst_plan, cold_plan=cold_plan, worst_wound=worst_wound, treat_plan=treat_plan, loose_limb=loose_limb,
         illness_plan=illness_plan, skills=SKILLS, skill_targets=SKILL_TARGETS,
         tree=None, is_plain_stick=_is_plain_stick, binding_words=BINDING_WORDS, is_predator=is_predator, is_strong_predator=is_strong_predator,
         is_trap_kit=is_trap_kit, is_trap_ground=is_trap_ground, trap_ready=trap_ready)
@@ -4434,8 +4598,8 @@ def _hold_pair(self_state, first, second=None):
 
 def _expand_water(step, self_state, rows=None):
     """Steps for water.py's drink_mug, place_stone and boil_mug. Returns (steps, error)."""
-    me = self_state.get("ref")
-    row = (rows or {}).get(step.get("fire"))
+    me, fire = self_state.get("ref"), step.get("fire") or step.get("target")
+    row = (rows or {}).get(fire)
     if step["do"] == "drink_mug":
         steps, error = _hold_pair(self_state, step["item"])
         if error:
@@ -4448,12 +4612,12 @@ def _expand_water(step, self_state, rows=None):
         steps, error = _hold_pair(self_state, water.STONE)
         if error:
             return [], f"putting a stone on the campfire: {error}"
-        return steps + [{"do": "throw", "target": step["fire"]}], ""
+        return steps + [{"do": "throw", "target": fire}], ""
     steps, error = _hold_pair(self_state, step["item"], step["stick"])
     if error:
         return [], f"boiling the mug: {error}"
     if row is None or not adjacent(row):
-        steps.insert(0, {"do": "go", "target": step["fire"]})
+        steps.insert(0, {"do": "go", "target": fire})
     return steps + [{"do": "verb", "name": water.BOIL_VERB}], ""
 
 
