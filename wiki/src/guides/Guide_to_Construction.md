@@ -987,7 +987,7 @@ How far each support reaches, counted in tiles from the support to the roof tile
 
 - **A wall or a window** (a window frame or glazed window) holds the roof on its own tile and every tile touching it.
 - **A door** holds only the roof on its own tile.
-- **A stone, marble, sandstone or concrete pillar** holds the roof up to 2 tiles away.
+- **A stone, marble, sandstone, concrete or metal pillar** holds the roof up to 2 tiles away.
 - **A wooden or bamboo roof support** holds the roof up to 3 tiles away.
 
 Fences, palisades, sandbags, snow walls, empty wall frames and walls that are still being built do not hold a roof. In a room more than two tiles across, the middle of the room is too far from the walls: put a roof support or pillar in the middle first. If the game refuses a roof, it tells you how far away the nearest support is and how far that support reaches.
@@ -1031,7 +1031,8 @@ A worn building gives fair warning before anything falls:
 <b>Thick Solomonic column</b></td>
 <td><img src="../images/roof_support_aztec.png">
 <b>Aztec column</b></td>
-<td></td>
+<td><img src="../images/metal_pillar.png">
+<b>Metal pillar</b></td>
 <td></td>
 </tr>
 </tbody>
@@ -1055,11 +1056,13 @@ if there is a suitable support nearby.
 outside the roof, so you can see it, or hold Alt and click the tile with
 the roof. An additional "Turf" tab will appear in the upper right corner - click the roof there with the hammer in the active hand.
 
+A **metal pillar** (6 iron, or 1 [metal beam](Guide_to_Metallurgy.md#rolling-mill)) and **sheet metal roofing** need Rail & Steam. Neither burns or wears out in the weather.
+
 **If roof supports are removed with the roof still present, the roof
 will collapse! Collapsing roof may severely injure and even kill those
 in the roofed area, or even standing next to it.**
 
-**To take down a roof support, pillar or column, click it with a hammer** (not on harm intent, which strikes it instead). A wooden or bamboo support takes a few seconds, a stone one longer, and you get back the 2 wood, bamboo, stone, marble, sandstone or obsidian it cost; a concrete pillar gives nothing back. The game will not let you take down a support while a roof near it, or a storey above it, stands on it alone: put up another support or a wall nearby first, or take the roof down.
+**To take down a roof support, pillar or column, click it with a hammer** (not on harm intent, which strikes it instead). A wooden or bamboo support takes a few seconds, a stone one longer, and you get back the 2 wood, bamboo, stone, marble, sandstone or obsidian it cost; a concrete pillar gives nothing back, and a metal one 2 iron. The game will not let you take down a support while a roof near it, or a storey above it, stands on it alone: put up another support or a wall nearby first, or take the roof down.
 
 **To take down a wall, click it with a hammer** the same way. A wooden wall takes a few seconds, a stone, brick, clay or concrete wall longer and a metal wall longest; you get back what a broken wall would give, never more than it cost. A wall that a roof, or a storey above, still rests on will not come down: the game tells you how much roof would fall, so put up a pillar or another wall nearby first. Walls that hold nothing up, such as garden walls or an inner wall under a roof that other walls already carry, come down freely.
 
@@ -1102,6 +1105,7 @@ How high a building may go depends on its weakest support:
 | Clay brick walls | 6 storeys |
 | Stone, brick, sandstone and marble walls, stone pillars, columns | 10 storeys |
 | Concrete walls (cement bricks) and concrete pillars | 20 storeys |
+| Metal walls and metal pillars | 36 storeys |
 
 - **Foundations:** a third storey or higher needs ground-floor supports that stand on rock or on a stone, brick, marble, sandstone, slate, concrete or steel floor. Lay that floor first, then build the wall or pillar on it. Supports on soil, sand, grass or a wood floor carry two storeys at most, whatever they are made of: a fortress brick wall built straight on grass still stops at two.
 - **Supports above supports:** a wall or pillar on an upper floor only counts when a support strong enough for that storey stands on the floor below it, on the same tile or right next to it, all the way down to the ground. A stone wall above a wooden one is only as strong as the wood.
@@ -1378,6 +1382,11 @@ A wooden pier or trestle bridge can cross shallow water once you have a **pile d
 <td><b>Concrete roof builder</b></td>
 <td><img src="../images/roof_cement.png"></td>
 <td><b>Concrete roof</b></td>
+</tr><tr>
+<td>1.5 iron, or 2 <a href="Guide_to_Metallurgy.md#rolling-mill">metal sheets</a></td><td><img src="../images/roof_builder_sheet_metal.png"></td>
+<td><b>Sheet metal roofing</b></td>
+<td><img src="../images/roof_sheet_metal.png"></td>
+<td><b>Sheet metal roof</b></td>
 </tr>
 </tbody>
 </table>

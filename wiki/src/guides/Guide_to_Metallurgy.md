@@ -393,5 +393,34 @@ A **rolling mill** squeezes hot metal between two heavy rolls, and makes long st
 | 1 iron | 2 pairs of [rails](Guide_to_Trains.md) | 1 pair |
 | 1 steel | 3 pairs of rails | - |
 | 10 steel | 1 [hull armour plate](Guide_to_Space_Stations.md) | 15 steel |
+| 4 iron or steel | 1 metal beam | - |
+| 1 iron or steel | 2 metal sheets | - |
+| 1 steel | 3 steel pipes | 1 pipe |
 
-You still need the research for what you roll, as you would to forge it.
+You still need the research for what you roll, as you would to forge it. Steel pipes need Factories.
+
+<img src="../images/metal_beams.png"> <img src="../images/metal_sheets.png"> <img src="../images/steel_pipes.png">
+
+**Beams and sheets** are building materials: use a stack in your hand to see what it makes. Everything on the list can also be made by hand from bars, so you don't need a mill to build it, but the rolled piece takes about a third less metal. The research and the other parts are the same.
+
+| Made from beams | Beams | By hand |
+| --- | --- | --- |
+| [Metal pillar](Guide_to_Construction.md#roofs) | 1 | 6 iron |
+| Fire escape stairs | 1 | 6 iron |
+| Transmission pylon | 2 | 12 steel |
+| Offshore platform kit | 4 | 24 steel |
+| Tower crane | 5 | 30 steel |
+| Bailey bridge section, set | 1, 6 | 6, 36 steel |
+
+| Made from sheets | Sheets | By hand |
+| --- | --- | --- |
+| Sheet metal roofing | 2 | 1.5 iron |
+| Air duct section or riser | 3 | 2 iron |
+| Crawlway duct section, riser | 5, 7 | 4, 5 iron |
+| Metal sheet fence | 4 | 3 iron |
+| Locker, bin | 5 | 4 iron |
+| Footlocker | 2 | 1.5 steel |
+| Metal crate | 4 | 3 steel |
+| Parts bin | 8 | 6 steel |
+
+**Steel pipes** come as a stack, like cast iron ones: click the ground beside you to lay one. A rolled pipe joins and carries as much as any other steel pipe, and a hammer takes it up again whole.

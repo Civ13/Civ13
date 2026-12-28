@@ -27708,6 +27708,7 @@
 ":rodent_food_item": ["obj/item/I", "Returns TRUE when I is food that mice would eat."],
 ":rodent_food_units": ["list/scan", "Returns how much food the scanned entries give mice, counting hard to reach food less."],
 ":rodent_foul_neighbour": ["holder, atom/movable/eaten, list/scan", "Fouls a neighbouring food item in the same holder as the eaten one. Returns it, or null."],
+":rolling_mill_output": ["product_type, count", "Returns what count pieces of product_type are called."],
 ":rolling_mill_products_table": ["", "Returns the table of rolling mill products with their input and output materials."],
 ":rolling_mill_stock_type": ["obj/item/I", "Returns the base stack type for item I used as rolling mill stock."],
 ":roman_numeral": ["n", "The level as the book writes it: I, II or III."],

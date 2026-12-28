@@ -97,6 +97,25 @@ var/cast_probe_runtime_error = FALSE
 	qdel(M)
 	cast_probe_free(P)
 
+/obj/structure/workshop_machine/mover/cast_probe
+	drive_factor = 0.5
+	drive_capacity = 4
+	drive_torque = 5000
+
+/obj/structure/workshop_machine/mover/cast_probe/idle_reason()
+	return null
+
+/// Rolls units of stock into the product label. Returns the units of stock left over.
+/proc/cast_probe_roll(obj/structure/workshop_machine/rolling_mill/M, mob/living/human/P, stock, units, label)
+	var/obj/item/stack/material/S = new stock(P.loc, units, FALSE)
+	cast_probe_free(P)
+	P.l_hand = S
+	S.loc = P
+	M.roll_stock(P, S, label)
+	. = QDELETED(S) ? 0 : S.amount
+	qdel(S)
+	cast_probe_free(P)
+
 /world/New()
 	OpenPort("none")
 	sleep(1)
@@ -418,6 +437,74 @@ var/cast_probe_runtime_error = FALSE
 		qdel(F)
 		qdel(feeder)
 		qdel(wheel)
+
+		// Beams, sheets and pipes from the rolling mill (rolled_metal.dm).
+		basic_crafting_recipes |= list("/obj/item/stack/material/metal_beam", "/obj/item/stack/material/sheet_metal", "/obj/item/stack/pipe_lengths/steel")
+		var/turf/rolls = locate(5, 9, 1)
+		P.loc = locate(5, 10, 1)
+		var/obj/structure/workshop_machine/rolling_mill/mill = new(rolls)
+		mill.anchored = TRUE
+		cast_probe_check(length(mill.roll_choices(P, new /obj/item/stack/material/iron(P.loc, 5, FALSE))) >= 2, "iron can be rolled into beams and sheets")
+		for (var/label in rolling_mill_products)
+			rolling_mill_products[label][5] = 1
+		cast_probe_check(cast_probe_roll(mill, P, /obj/item/stack/material/iron, 8, "beam from iron") == 8, "a mill that nothing turns rolls nothing")
+		var/obj/structure/workshop_machine/mover/cast_probe/engine = new(locate(4, 9, 1))
+		engine.anchored = TRUE
+		cast_probe_check(cast_probe_roll(mill, P, /obj/item/stack/material/iron, 11, "beam from iron") == 3 && cast_probe_metal(rolls, /obj/item/stack/material/metal_beam) == 2, "8 iron are 2 beams, and 3 stay in the hand")
+		cast_probe_check(!cast_probe_roll(mill, P, /obj/item/stack/material/steel, 3, "sheets from steel") && cast_probe_metal(rolls, /obj/item/stack/material/sheet_metal) == 6, "3 steel are 6 sheets")
+		cast_probe_check(!cast_probe_roll(mill, P, /obj/item/stack/material/steel, 2, "pipes from steel") && cast_probe_metal(rolls, /obj/item/stack/pipe_lengths/steel) == 6, "2 steel are 6 pipes")
+		cast_probe_check(!cast_probe_roll(mill, P, /obj/item/stack/material/iron, 2, "sheets from iron") && cast_probe_metal(rolls, /obj/item/stack/material/sheet_metal) == 10, "more sheets join the pile, and none are lost ([cast_probe_metal(rolls, /obj/item/stack/material/sheet_metal)])")
+		var/obj/item/stack/material/metal_beam/beams = locate() in rolls
+		var/obj/item/stack/material/sheet_metal/plates = locate() in rolls
+		cast_probe_check(beams.name == "metal beams" && plates.name == "metal sheets" && beams.stack_compatible(new /obj/item/stack/material/metal_beam(rolls, 1)), "they pile up under their own names ([beams.name], [plates.name])")
+
+		// Whatever a beam or a sheet makes can be made by hand too, from more metal,
+		// and gives back no more than was rolled into it.
+		var/list/hand = list()
+		for (var/list/row in rows)
+			if (row[1] == "/material/iron/" || row[1] == "/material/steel/")
+				hand[row[3]] = text2num(row[4])
+		var/rolled_rows = 0
+		for (var/list/row in rows)
+			var/holds = row[1] == "/material/metal_beam/" ? 4 : row[1] == "/material/sheet_metal/" ? 0.5 : 0
+			if (!holds)
+				continue
+			rolled_rows++
+			var/metal = holds * text2num(row[4])
+			var/share = metal / hand[row[3]]
+			cast_probe_check(ispath(text2path(row[3])) && share >= 0.6 && share <= 0.75, "[row[2]] takes [metal] rolled metal for [hand[row[3]]] by hand")
+			var/back = crafted_refund_stack(row[3])
+			cast_probe_check((back == /obj/item/stack/material/iron || back == /obj/item/stack/material/steel) && crafted_refund_units(row[3]) <= metal, "[row[2]] gives back at most [crafted_refund_units(row[3])] of [metal]")
+		cast_probe_check(rolled_rows >= 18, "[rolled_rows] things are made from beams and sheets")
+		map.ordinal_age = 8
+		var/material/beam_material = get_material_by_name("metal_beam")
+		beam_material.generate_recipes_civs(user = P)
+		cast_probe_check(length(beam_material.recipes), "a beam in the hand has things to build")
+		map.ordinal_age = 1
+
+		// Rolled pipe comes up as a pipe, a hand-made one as its bar.
+		var/turf/run = locate(6, 11, 1)
+		var/obj/item/stack/pipe_lengths/steel/piping = locate() in rolls
+		piping.loc = P
+		piping.lay_pipe(run, P)
+		var/obj/structure/fluid_pipe/piped = locate() in run
+		cast_probe_check(istype(piped, /obj/structure/fluid_pipe/rolled) && piped.pipe_material == "steel" && piping.amount == 5, "a rolled pipe is laid as steel pipe")
+		piped = cast_probe_reload(piped, run)
+		cast_probe_check(istype(piped, /obj/structure/fluid_pipe/rolled) && piped.pipe_material == "steel", "it outlasts a save")
+		var/obj/item/weapon/hammer/mallet = new(P.loc)
+		cast_probe_use(piped, P, mallet)
+		cast_probe_check(cast_probe_metal(run, /obj/item/stack/pipe_lengths/steel) == 1 && !cast_probe_metal(run, /obj/item/stack/material/steel), "a hammer takes it up as one pipe")
+		cast_probe_check(crafted_refund_stack(/obj/structure/fluid_pipe) == /obj/item/stack/material/steel, "a hand-made pipe still gives its bar back")
+
+		// The pillar and the roof.
+		var/obj/structure/mine_support/stone/metal/pillar = new(locate(3, 4, 1))
+		cast_probe_check(pillar.building_support_tier() == BUILDING_TIER_STEEL && building_support_reach(pillar) == 2, "a metal pillar carries as many storeys as a metal wall")
+		var/list/pillar_back = pillar_refund(pillar)
+		cast_probe_check(pillar_back[1] == /obj/item/stack/material/iron && pillar_back[2] <= 4, "taken down it gives back less than its beam")
+		qdel(pillar)
+		var/obj/roof/sheet_metal/top = new(locate(3, 4, 1))
+		cast_probe_check(top.roof_overlay.icon == 'icons/obj/rolled_metal.dmi' && top.roof_overlay.icon_state == "roof_0" && !top.flammable, "a sheet metal roof is drawn as one and doesn't burn")
+		qdel(top)
 		qdel(walker)
 		P.forceMove(beside)
 		C.hold_left = 50

@@ -259,7 +259,7 @@ research checks at the anvil are unchanged.
 2 bearings, Railways and Steam Locomotion. It works only while fastened next
 to a turning prime mover (`rolling()`), and the wait goes through
 `driven_time()`, so a faster mover rolls faster. Stock used on it is rolled
-into products that already exist (`rolling_mill_products`), for someone who
+into a product of `rolling_mill_products`, for someone who
 may craft that product:
 
 | Stock | Product | By hand |
@@ -267,9 +267,20 @@ may craft that product:
 | 1 iron | 2 pairs of rails, 5 s | 1 pair, 5 s |
 | 1 steel | 3 pairs of rails, 5 s | - |
 | 10 steel | 1 hull armour plate, 20 s | 15 steel |
+| 4 iron or steel | 1 metal beam, 10 s | - |
+| 1 iron or steel | 2 metal sheets, 4 s | - |
+| 1 steel | 3 steel pipes, 5 s | 1 pipe |
 
 It keeps rolling until the stack runs out or the worker steps away; metal is
 taken only after each wait succeeds. Suite `tests/rolling_mill`.
+
+Beams and sheets (`rolled_metal.dm`) are materials with their own recipe rows.
+Every such row has a hand row in iron or steel for the same product with the
+same gates, and takes 0.6 to 0.75 of its metal: `rolled_units` on the material
+is the bars in one piece. `crafted_refund_stack()` values rolled rows by it and
+gives back the bars of the hand row, never more than was rolled in. Rolled pipe
+lays `/obj/structure/fluid_pipe/rolled`, which comes up as one pipe, because the
+hand-made pipe gives its whole bar back. Behaviour: `tests/sand_casting/probe.dm`.
 
 ## Machine shop
 

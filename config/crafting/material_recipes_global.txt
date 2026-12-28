@@ -3176,6 +3176,25 @@ RECIPE: /material/wood/soft/,shell rack,/obj/structure/shellrack,6,90,1,1,furnit
 RECIPE: /material/wood/soft/,large crate,/obj/structure/closet/crate/empty/large,8,80,1,1,furniture,95,0,0,8,null
 RECIPE: /material/wood/soft/,military crate,/obj/structure/closet/crate/ww2,5,50,1,1,furniture,105,0,0,8,null
 RECIPE: /material/wood/soft/,standing clock,/obj/structure/wallclock,6,150,1,1,furniture,110,0,0,8,null
+//**| ROLLED METAL |** (code/modules/1713/rolled_metal.dm: a beam holds 4 bars and a sheet half a bar)
+RECIPE: /material/metal_beam/,metal pillar,/obj/structure/mine_support/stone/metal,1,130,1,1,construction,0,0,0,8,null
+RECIPE: /material/metal_beam/,fire escape stairs,/obj/structure/loft_stairs/built/fire_escape,1,80,0,1,construction,0,0,0,8,null
+RECIPE: /material/metal_beam/,Bailey bridge section,/obj/item/weapon/bridge_span/bailey,1,100,0,1,vehicle parts,0,0,0,8,null
+RECIPE: /material/metal_beam/,Bailey bridge set,/obj/item/weapon/bridge_span/bailey_set,6,300,0,1,vehicle parts,0,0,0,8,null
+RECIPE: /material/metal_beam/,offshore platform kit,/obj/item/weapon/bridge_span/offshore,4,220,0,1,production,110,0,0,8,null
+RECIPE: /material/metal_beam/,tower crane,/obj/structure/workshop_machine/shear_legs/crane/steam/tower,5,300,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/metal_beam/,transmission pylon,/obj/structure/power_point/pole/pylon,2,200,1,1,none,105,0,0,8,null
+RECIPE: /material/sheet_metal/,sheet metal roofing,/obj/item/weapon/roofbuilder/sheet_metal,2,40,0,1,construction,0,0,0,8,null
+RECIPE: /material/sheet_metal/,metal sheet fence,/obj/structure/grille/metalsheetfence,4,80,1,1,construction,145,0,0,8,null
+RECIPE: /material/sheet_metal/,locker,/obj/structure/closet,5,80,1,1,furniture,105,0,0,8,null
+RECIPE: /material/sheet_metal/,bin,/obj/structure/closet/crate/bin,5,80,1,1,furniture,105,0,0,8,null
+RECIPE: /material/sheet_metal/,metal crate,/obj/structure/closet/crate,4,80,1,1,storage,115,0,0,8,null
+RECIPE: /material/sheet_metal/,footlocker,/obj/structure/closet/crate/footlocker,2,50,0,1,storage,95,0,0,8,null
+RECIPE: /material/sheet_metal/,parts bin,/obj/structure/closet/crate/factory_bin,8,150,1,1,production,95,0,0,8,null
+RECIPE: /material/sheet_metal/,air duct section,/obj/item/hvac_duct_section,3,40,0,1,construction,0,0,0,8,null
+RECIPE: /material/sheet_metal/,air duct riser,/obj/item/hvac_duct_section/riser,3,50,0,1,construction,0,0,0,8,null
+RECIPE: /material/sheet_metal/,crawlway duct section,/obj/item/hvac_duct_section/crawlway,5,60,0,1,construction,0,0,0,8,null
+RECIPE: /material/sheet_metal/,crawlway riser,/obj/item/hvac_duct_section/crawlway/riser,7,80,0,1,construction,0,0,0,8,null
 //**| PARTICLE BOARD |** (code/modules/1713/particle_board.dm: indoor builds only)
 RECIPE: /material/particle_board/,particle board shelf,/obj/structure/table/rack/shelf/wooden/particle_board,4,60,1,1,furniture,0,0,0,8,null
 RECIPE: /material/particle_board/,particle board table,/obj/structure/table/modern/table/particle_board,4,35,1,1,furniture,0,0,0,8,null
@@ -3657,6 +3676,8 @@ RECIPE: /material/iron/,key,/obj/item/weapon/key,2,35,0,1,none,28,0,0,8,null
 
 RECIPE: /material/iron/,iron plate floor,/obj/covers/iron_plate,1,40,1,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,iron grating,/obj/covers/iron_grating,1,40,1,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,metal pillar,/obj/structure/mine_support/stone/metal,6,130,1,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,sheet metal roofing,/obj/item/weapon/roofbuilder/sheet_metal,1.5,40,0,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,fire escape landing,/obj/structure/loft/built/fire_escape,4,60,0,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,fire escape stairs,/obj/structure/loft_stairs/built/fire_escape,6,80,0,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,drop ladder,/obj/structure/loft_stairs/built/fire_escape/drop_ladder,4,80,0,1,construction,0,0,0,8,null

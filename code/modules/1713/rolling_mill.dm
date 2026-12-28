@@ -1,7 +1,8 @@
 // Rolling mill: hot metal squeezed between two iron rolls into long stock.
 //
 // The mill makes the same rails and armour plate a smith makes by hand, from
-// less metal and in less time. Its rolls are far too heavy to turn by hand:
+// less metal and in less time, and the beams, sheets and pipes of
+// rolled_metal.dm. Its rolls are far too heavy to turn by hand:
 // it only works while a prime mover turns next to it (mechanical_power.dm),
 // and a faster mover rolls faster. Nothing is stored and nothing ticks.
 
@@ -15,7 +16,25 @@ var/global/list/rolling_mill_products = rolling_mill_products_table()
 	"rails from iron" = list(/obj/item/stack/material/iron, 1, /obj/item/stack/rail_lengths, 2, 50),
 	"rails from steel" = list(/obj/item/stack/material/steel, 1, /obj/item/stack/rail_lengths, 3, 50),
 	"hull armour plate" = list(/obj/item/stack/material/steel, 10, /obj/item/hull_plate, 1, 200),
+	"beam from iron" = list(/obj/item/stack/material/iron, 4, /obj/item/stack/material/metal_beam, 1, 100),
+	"beam from steel" = list(/obj/item/stack/material/steel, 4, /obj/item/stack/material/metal_beam, 1, 100),
+	"sheets from iron" = list(/obj/item/stack/material/iron, 1, /obj/item/stack/material/sheet_metal, 2, 40),
+	"sheets from steel" = list(/obj/item/stack/material/steel, 1, /obj/item/stack/material/sheet_metal, 2, 40),
+	"pipes from steel" = list(/obj/item/stack/material/steel, 1, /obj/item/stack/pipe_lengths/steel, 3, 50),
 )
+
+/// Returns what count pieces of product_type are called.
+/proc/rolling_mill_output(product_type, count)
+	switch (product_type)
+		if (/obj/item/stack/rail_lengths)
+			return "[count] pair\s of rails"
+		if (/obj/item/stack/material/metal_beam)
+			return "[count] metal beam\s"
+		if (/obj/item/stack/material/sheet_metal)
+			return "[count] metal sheet\s"
+		if (/obj/item/stack/pipe_lengths/steel)
+			return "[count] steel pipe\s"
+	return "[count] armour plate\s"
 
 // The stock a stack counts as at the mill. Preset-count stacks (mapped or
 // job-issued) are ordinary iron and steel; special steel grades stay distinct.
@@ -32,7 +51,7 @@ var/global/list/rolling_mill_products = rolling_mill_products_table()
 
 /obj/structure/workshop_machine/rolling_mill
 	name = "rolling mill"
-	desc = "Two heavy iron rolls in a pair of housings. Fasten it next to a turning treadwheel, horse gin, mill wheel or windmill, then use iron or steel on it to roll rails, or steel to roll hull armour plate, from less metal than forging them takes. It keeps rolling until the metal runs out or you step away."
+	desc = "Two heavy iron rolls in a pair of housings. Fasten it next to a turning treadwheel, horse gin, mill wheel or windmill, then use iron or steel on it to roll rails, beams and sheets, or steel to roll pipes and hull armour plate. It keeps rolling until the metal runs out or you step away."
 	icon = 'icons/obj/rolling_mill.dmi'
 	icon_state = "rolling_mill"
 
@@ -99,8 +118,7 @@ var/global/list/rolling_mill_products = rolling_mill_products_table()
 		var/list/options = list()
 		for (var/label in choices)
 			var/list/row = rolling_mill_products[label]
-			var/output = row[3] == /obj/item/stack/rail_lengths ? "[row[4]] pair\s of rails" : "[row[4]] armour plate\s"
-			var/list/details = list("Uses [row[2]] [material_name]", "Makes [output]")
+			var/list/details = list("Uses [row[2]] [material_name]", "Makes [rolling_mill_output(row[3], row[4])]")
 			options += list(picker_option(label, "", row[3], details, stock.amount < row[2] ? "You need [row[2]] [material_name]" : null))
 		var/client/session = H.client
 		var/turf/site = loc
@@ -138,12 +156,20 @@ var/global/list/rolling_mill_products = rolling_mill_products_table()
 			var/left = row[4]
 			while (left > 0)
 				if (QDELETED(pile) || pile.loc != get_turf(src) || pile.amount >= pile.max_amount)
-					pile = new product_type(get_turf(src))
-					pile.amount = 0
+					// A new stack would fold itself into one already lying here.
+					pile = null
+					for (var/obj/item/stack/lying in storey_contents(get_turf(src), src))
+						if (lying.type == product_type && !QDELETED(lying) && lying.amount < lying.max_amount)
+							pile = lying
+							break
+					if (!pile)
+						pile = new product_type(get_turf(src), 1, FALSE)
+						pile.amount = 0
 				var/put = min(left, pile.max_amount - pile.amount)
 				pile.amount += put
 				left -= put
 				pile.update_icon()
+				pile.update_strings()
 		else
 			for (var/i = 1 to row[4])
 				new product_type(get_turf(src))
@@ -154,5 +180,5 @@ var/global/list/rolling_mill_products = rolling_mill_products_table()
 	if (!QDELETED(src))
 		icon_state = "rolling_mill"
 	if (made)
-		to_chat(H, SPAN_NOTICE("You roll [made] [label == "hull armour plate" ? "armour plates" : "pairs of rails"]."))
+		to_chat(H, SPAN_NOTICE("You roll [rolling_mill_output(product_type, made)]."))
 	return made

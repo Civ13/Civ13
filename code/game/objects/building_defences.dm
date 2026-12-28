@@ -156,6 +156,8 @@
 /proc/pillar_refund(obj/structure/S)
 	if (istype(S, /obj/structure/mine_support/stone/concrete))
 		return null
+	if (istype(S, /obj/structure/mine_support/stone/metal))
+		return list(/obj/item/stack/material/iron, 2)
 	if (istype(S, /obj/structure/roof_support/bamboo))
 		return list(/obj/item/stack/material/bamboo, 2)
 	if (!istype(S, /obj/structure/mine_support/stone))

@@ -2002,6 +2002,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/storage/food_carrier/paper_bag" = "factories",
 		"/obj/item/weapon/storage/food_carrier/lunch_pail" = "factories",
 		"/obj/structure/closet" = "factories",
+		"/obj/item/stack/pipe_lengths/steel" = "factories",
 		"/obj/structure/closet/crate" = "factories",
 		"/obj/structure/closet/crate/bin" = "factories",
 		"/obj/structure/radio" = "electricity",
@@ -3053,6 +3054,11 @@ var/global/list/node_grid_col_cache = null
 		// --- rail_steam (23) ---
 		"/obj/structure/culvert/iron" = "rail_steam",
 		"/obj/structure/workshop_machine/rolling_mill" = "rail_steam",
+		// beams, sheets and what only they make (rolled_metal.dm)
+		"/obj/item/stack/material/metal_beam" = "rail_steam",
+		"/obj/item/stack/material/sheet_metal" = "rail_steam",
+		"/obj/structure/mine_support/stone/metal" = "rail_steam",
+		"/obj/item/weapon/roofbuilder/sheet_metal" = "rail_steam",
 		"/obj/structure/workshop_machine/steam_site/road_roller" = "rail_steam",
 		"/obj/structure/rail_warehouse" = "rail_steam",
 		"/obj/item/train_coupling" = "rail_steam",
