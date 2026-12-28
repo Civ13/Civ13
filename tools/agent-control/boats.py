@@ -3,7 +3,8 @@
 The game plans the route (character_route, code/modules/agent_control/agent_boats.dm): walking legs, and boat legs
 where deep water is in the way, with the launch tile (the last dry tile), the landing tile, boats near the launch and
 the raft recipe (10 wood logs and 2 rope, crafted where she stands). A travel step then:
-  walk legs        queue a few moves at a time; a blocked move plans the route again
+  walk legs        queue a few moves at a time; a blocked move plans the route again, and so does a beast that comes
+                   into sight: the way then goes round it, and the trip ends when there is none or trouble is upon her
   boat leg, aboard steer one tile per move (a raft is paddled; a motor boat needs fuel and its engine running)
   boat leg, ashore board a boat near the launch, or craft a raft on the launch tile and board it
   landing          disembark onto the raft's tile, then walk on; the boat stays moored and is remembered
@@ -11,8 +12,9 @@ Maintenance: a motor boat with an empty tank is refuelled from a carried fuel co
 with the rudder; a boat that cannot move is reported instead of being steered into the bank.
 
 travel(client, character, step, queue_since, hooks) returns (ok, detail, queue_since). hooks gives the autopilot's
-own helpers so this module stays independent of it: run(steps, queue_since) -> (summary, queue_since) and
-craft_steps(step, self_state) -> steps that hold the right stack and craft.
+own helpers so this module stays independent of it: run(steps, queue_since) -> (summary, queue_since),
+craft_steps(step, self_state) -> steps that hold the right stack and craft, and, where she looks out for herself,
+beasts(observation) -> the rows of beasts to go round and trouble(observation, health) -> why to stop, or "".
 """
 
 import re
@@ -24,6 +26,8 @@ MOVES = {"n": "north", "s": "south", "e": "east", "w": "west"}
 DIRS = {"north": (0, 1), "south": (0, -1), "east": (1, 0), "west": (-1, 0)}
 FUEL_WORDS = ("diesel", "gasoline", "petrol", "fuel", "ethanol", "biodiesel", "kerosene")
 WALK_CHUNK = 10  # moves queued at once; a blocked one re-plans
+SIGHT = 7  # tiles she looks round before each stretch of a trip
+BROKEN_OFF = "cancelled: queue cleared"  # what the game says of the steps left when a walk is broken off
 SAIL_CHUNK = 8
 MAX_ROUNDS = 12  # route requests per travel step
 MAX_TILES = 150  # the game plans at most this far ahead
@@ -130,15 +134,15 @@ def _observe(client, character, queue_since, radius=1):
     return reply.get("result", {}) if reply.get("ok") else {}
 
 
-def _route(client, character, x, y):
-    reply = client.request("character_route", {"character": character, "x": x, "y": y})
+def _route(client, character, x, y, shun=()):
+    reply = client.request("character_route", {"character": character, "x": x, "y": y, **({"shun": list(shun)} if shun else {})})
     if not reply.get("ok"):
         return None, f"{reply.get('error')} {reply.get('detail', '')}".strip()
     return reply["result"], ""
 
 
-def _moves(letters):
-    return [{"do": "move", "dir": MOVES[ch]} for ch in letters if ch in MOVES]
+def _moves(letters, **marks):
+    return [{"do": "move", "dir": MOVES[ch], **marks} for ch in letters if ch in MOVES]
 
 
 def _ran(summary, word="move"):
@@ -177,12 +181,21 @@ def travel(client, character, step, queue_since, hooks, budget=60):
     travelled = 0
     blocked_replans = 0
     notes = []
+    beasts, health = [], None  # health: what she set out with
     for _ in range(MAX_ROUNDS):
         if travelled >= budget:
             break
-        route, error = _route(client, character, x, y)
+        if "beasts" in hooks:
+            seen = _observe(client, character, queue_since, SIGHT)
+            health = seen.get("self", {}).get("health") if health is None else health
+            if trouble := hooks["trouble"](seen, health):
+                return False, trouble, queue_since
+            beasts = hooks["beasts"](seen)
+        route, error = _route(client, character, x, y, [row["ref"] for row in beasts])
         if route is None:
             return travelled > 0, f"could not plan the way: {error}", queue_since
+        if route.get("past_shunned"):
+            return False, f"the only way leads past the {beasts[0].get('name')}", queue_since
         if not route.get("reachable"):
             return travelled > 0, route.get("reason") or "there is no way there", queue_since
         legs = route.get("legs") or []
@@ -200,9 +213,11 @@ def travel(client, character, step, queue_since, hooks, budget=60):
                 if "disembark ok" not in summary:
                     return travelled > 0, f"could not get off the {aboard.get('name')} ({summary})", queue_since
                 notes.append(f"left the {aboard.get('name')} moored at ({aboard.get('x')},{aboard.get('y')},{aboard.get('z')})")
-            summary, queue_since = run(_moves(leg["moves"][:WALK_CHUNK]), queue_since)
+            summary, queue_since = run(_moves(leg["moves"][:WALK_CHUNK], wary=True), queue_since)
             went, stopped = _ran(summary)
             travelled += went
+            if BROKEN_OFF in summary and "beasts" in hooks:
+                continue  # look again, and plan from here
             if stopped and not _confirmed_blockage(summary):
                 return False, f"movement stopped ({summary[-120:] or 'no movement receipt'})", queue_since
             if stopped and not went:

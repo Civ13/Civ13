@@ -265,6 +265,28 @@ class ReceiptTests(unittest.TestCase):
             autopilot.wait_for_queue(world, "[0x1]", 0, poll=0)
         self.assertEqual(world.moves, [])
 
+    def test_a_wary_walk_ends_when_a_beast_comes_into_sight_or_she_is_hurt(self):
+        class Walking:
+            """A walk of six moves: a beast that is in sight from a given look on, and what she loses with each look."""
+            def __init__(self, name="alligator", dx=6, since=2, loss=0):
+                self.beast = {"ref": "[0xa]", "name": name, "type": "/mob/living/simple_animal/hostile/" + name, "mob": True, "stat": 0, "dx": dx, "dy": 0}
+                self.since, self.loss, self.looks, self.left, self.cleared = since, loss, 0, 6, False
+
+            def request(self, action, args=None):
+                if action == "character_queue":
+                    self.left, self.cleared = 0, args == {"character": "[0x1]", "clear": True}
+                    return {"ok": True}
+                self.looks += 1
+                self.left = max(0, self.left - 1)
+                near = [self.beast] if self.looks >= self.since and self.beast["dx"] <= args["radius"] else []
+                return {"ok": True, "result": {"self": {"health": 100 - self.loss * self.looks}, "nearby": near,
+                                               "queue": {"pending": [1] * self.left, "running": self.left > 0}}}
+
+        for world, stopped in ((Walking(), True), (Walking(since=1), False), (Walking(dx=4, since=1), True), (Walking("wolf"), False),
+                               (Walking("wolf", dx=1), True), (Walking(since=99, loss=6), True), (Walking(since=99, loss=1), False)):
+            autopilot.wait_for_queue(world, "[0x1]", 0, poll=0, wary=True)
+            self.assertEqual(world.cleared, stopped, vars(world))
+
     def test_hard_failed_chunk_does_not_execute_later_high_level_step(self):
         class Failed:
             def request(self, action, args=None):

@@ -276,7 +276,7 @@ def clay(sit, wanted):
     if (liquids.get("water", 0) if isinstance(liquids, dict) else 0) < WET:
         source = sit.nearest(sit.kit.skill_targets["drink"][0])
         if not source:
-            return scripts.to_water(sit) or scripts.explore(sit)
+            return scripts.open_ice(sit) or scripts.to_water(sit) or scripts.explore(sit)
         return hold(sit.me, bucket["name"]) or [{"do": "fill_vessel", "target": source["ref"]}]
     dirt = sit.nearest(lambda row: row.get("item") and scripts.item_type(row, DIRT_PILE) and "dirt" in scripts._lower(row.get("name")) and scripts._distance(row) <= 4)
     if not dirt:

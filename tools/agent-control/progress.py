@@ -179,6 +179,8 @@ def note_fire(box, plan):
     memo, did = box.setdefault("work", {}), plan[0].get("do") if plan else ""
     if did in ("cook", "wait"):
         memo["cooking"] = 1 if did == "cook" else memo.get("cooking", 0) + 1
+    elif did == "pick_up":  # what is off the fire needs no waiting for
+        memo.pop("cooking", None)
 
 
 def _to_fire(sit):

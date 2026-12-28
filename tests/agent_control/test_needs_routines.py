@@ -181,6 +181,19 @@ class RoutineTests(unittest.TestCase):
         self.assertEqual(waits, [("cook", "wait")] * progress.COOKING_LOOKS)
         self.assertEqual(turn(me(nutrition=150))[0], "hunt")  # it is gone or never cooks
 
+    def test_the_waiting_ends_once_she_takes_the_food_off(self):
+        scheduler, box, burning = quiet(), {"work": {"cooking": 3}}, dict(FIRE, lit=1)
+        roasted = {"ref": "[0xr]", "name": "roasted meat", "item": True, "dx": 1, "dy": 1}
+        choice = scheduler.choose(situation(observe(me(nutrition=150), nearby=[burning, roasted]), box=box)[0])
+        self.assertEqual(choice.plan, [{"do": "pick_up", "target": 2}])
+        scheduler.record(choice, "ok")
+        self.assertEqual(scheduler.choose(situation(observe(me(nutrition=150), nearby=[burning]), box=box)[0]).name, "hunt")
+
+    def test_food_goes_on_the_fire_that_burns(self):
+        nearer = dict(FIRE, ref="[0xf1]", dx=0, dy=1, lit=0)
+        choice = quiet().choose(situation(observe(me(nutrition=150, left_hand={"ref": "[0xm]", "name": "raw meat"}), nearby=[nearer, dict(FIRE, lit=1)]))[0])
+        self.assertEqual(choice.plan, [{"do": "cook", "target": 2}])
+
     def test_she_goes_back_once_to_a_fire_that_burned_up(self):
         scheduler, box = quiet(), {"work": {"cooking": 2}, "prosperity": {"things": {"campfire": [30, 10, 1]}}}
 
@@ -422,10 +435,10 @@ class ScriptTests(unittest.TestCase):
         cave = {"ref": "turf:11,10,2", "name": "dirt", "type": "/turf/floor/dirt/underground", "dx": 1, "dy": 0}
         sit = lambda here, terrain: situation(dict(observe(me(), terrain=terrain), here=here))[0]
         self.assertEqual(scripts.sift_stone(sit({"type": "/turf/floor/beach/sand"}, [])), [scripts.SIFT_STONE])
-        self.assertEqual(scripts.sift_stone(sit(grass, [far, snowy, cave])), [{"do": "go", "target": "turf:14,10,2"}])
+        self.assertEqual(scripts.sift_stone(sit(grass, [far, snowy, cave])), [{"do": "go", "target": "turf:14,10,2", "reach": 0}])
         self.assertEqual(scripts.sift_stone(sit(grass, [far, next_to])), [{"do": "move", "dir": "northwest"}])
         self.assertEqual(scripts.sift_stone(sit(grass, [snowy, cave])), [{"do": "explore", "dir": "north"}])
-        self.assertEqual(scripts.gather(sit(grass, [far]), "gather stone blocks"), [{"do": "go", "target": "turf:14,10,2"}])
+        self.assertEqual(scripts.gather(sit(grass, [far]), "gather stone blocks"), [{"do": "go", "target": "turf:14,10,2", "reach": 0}])
 
     def test_drink_routine_uses_the_water_script(self):
         sit, _ = situation(observe(dict(holding(), water=140), nearby=[ROCK], terrain=[RIVER]))
@@ -1200,6 +1213,18 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(client.steps[0], {"do": "walk_to", "target": "[0xt]"})
         self.assertEqual(client.moves, 0)
 
+    def test_she_stops_beside_a_tile_and_not_on_it(self):
+        def walked(receipt, reach=1):
+            client = RouteClient(receipt)
+            autopilot.approach(client, "[0xme]", "turf:53,46,1", 0, limit=1, reach=reach)
+            return [step for step in client.steps if step["do"] == "walk_to"]
+
+        beside, onto = {"do": "walk_to", "x": 52, "y": 47}, {"do": "walk_to", "target": "turf:53,46,1"}
+        self.assertEqual(walked((True, "arrived")), [beside])
+        self.assertEqual(walked((True, "arrived"), reach=0), [onto])
+        self.assertEqual(walked((False, "stopped: there is no way to get there")), [beside, onto])
+        self.assertEqual(walked((False, "stopped: the wolf is close")), [beside])
+
     def test_a_stopped_route_is_not_retried_tile_by_tile(self):
         client = RouteClient((False, "stopped: the wolf is close"), target_offset=(6, 0))
         ok, detail, _ = autopilot.approach(client, "[0xme]", "[0xt]", 0)
@@ -1240,12 +1265,12 @@ class RouteTests(unittest.TestCase):
 
 
 class StarvingTests(unittest.TestCase):
-    def choose(self, row, nearby=(), priorities=None, box=None, unreached=()):
+    def choose(self, row, nearby=(), priorities=None, box=None, unreached=(), terrain=()):
         scheduler = quiet()
         scheduler.priorities = priorities or {}
         scheduler.last = "drink"
         scheduler.unreached = set(unreached)
-        return scheduler, scheduler.choose(situation(observe(row, nearby=nearby), box=box)[0])
+        return scheduler, scheduler.choose(situation(observe(row, nearby=nearby, terrain=terrain), box=box)[0])
 
     def test_an_empty_stomach_comes_before_mild_thirst(self):
         hungry = dict(holding("flint hatchet", "sharpened stick"), nutrition=0, max_nutrition=600, water=265, max_water=500)
@@ -1278,6 +1303,13 @@ class StarvingTests(unittest.TestCase):
         south = [{"do": "explore", "dir": "south"}]
         self.assertEqual(self.choose(dict(row, water=100), box=box)[1].plan, south)
         self.assertEqual(self.choose(row, box={"places": {"unclean water": [raw], "clean water": [dict(raw, name="water well")]}})[1].plan, south)
+
+    def test_dying_of_thirst_by_a_frozen_river_she_makes_an_axe_for_the_ice(self):
+        row = dict(holding(), nutrition=500, max_nutrition=600, water=60, max_water=500)
+        ice = {"ref": "turf:12,10,1", "name": "frozen water", "type": "/turf/floor/beach/water/ice/deep", "dx": 2, "dy": 0, "sickness": 1}
+        self.assertEqual(self.choose(row, nearby=[ROCK], terrain=[ice])[1].plan, [{"do": "find_flint", "target": 2}])
+        armed = dict(row, right_hand={"ref": "[0xaxe]", "name": "flint hatchet"})
+        self.assertEqual(self.choose(armed, nearby=[ROCK], terrain=[ice])[1].plan, [{"do": "break_ice", "target": 1}])
 
     def test_thirst_goes_back_to_water_she_has_seen(self):
         row = dict(holding(), nutrition=500, max_nutrition=600, water=150, max_water=500, z=2)

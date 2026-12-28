@@ -1151,6 +1151,8 @@ class AutopilotTests(unittest.TestCase):
         self.assertIn("wood mug", water.next_steps(obs)[1])
         me["carried"] = ["wood log (pocket)"]
         self.assertEqual(water.next_steps(obs)[0], [{"do": "craft", "recipe": "wood mug", "material": "wood log"}])
+        for logs, missing in ((0.5, "mug"), (1.5, "")):  # a half log is none
+            self.assertEqual(water.next_need({"self": dict(me, items=[{"name": "wood log", "amount": logs}]), "terrain": [river]})[2], missing)
         # Close to dying of thirst, raw unclean water is still better than nothing; a clean well always wins.
         self.assertEqual(autopilot.thirst_plan({"self": dict(me, water=50), "nearby": [puddle], "terrain": [river]}), {"skill": "drink", "target": "[0x40]"})
         self.assertEqual(autopilot.thirst_plan({"self": me, "nearby": [puddle, clean], "terrain": [river]}), {"skill": "drink", "target": "[0x41]"})
@@ -1158,7 +1160,7 @@ class AutopilotTests(unittest.TestCase):
         self.assertIn("boil_water", autopilot.expand_skill({"skill": "drink", "target": "[0x40]"}, me, rows)[1])
         # Mug of river water with cholera: fill, then put a stone on the fire, then boil with a stick.
         me.update(left_hand=None, right_hand={"name": "wood mug"}, items=[{"name": "wood mug", "liquids": {}}], carried=["stone block (pocket)", "stick (pocket)"])
-        self.assertEqual(water.next_steps(obs)[0], [{"skill": "fill_vessel", "target": "[0x40]"}])
+        self.assertEqual(water.next_steps(obs)[0], [{"skill": "fill_vessel", "target": "[0x40]", "item": "wood mug"}])
         me["items"] = [{"name": "wood mug", "liquids": {"water": 9.5, "cholera": 0.5}}]
         self.assertIn("campfire", water.next_steps(obs)[1])
         obs["nearby"] = [puddle, fire]
@@ -1190,6 +1192,25 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(autopilot.parse_decision('{"do": "boil_water"}', ["[0x9]"]), {"do": "boil_water"})
         self.assertEqual(autopilot.parse_decision('{"do": "verb", "name": "Sift soil for resources", "choose": "Stone"}', ["[0x9]"]),
                          {"do": "verb", "name": "Sift soil for resources", "choose": "Stone"})
+
+    def test_frozen_water_is_broken_open_first(self):
+        import water
+        ice = {"ref": "turf:5,5,1", "name": "frozen water", "type": "/turf/floor/beach/water/ice/shallow", "dx": 2, "dy": 0, "sickness": 1}
+        sea = dict(ice, ref="turf:9,5,1", type="/turf/floor/beach/water/ice/salty/shallow", dx=1)
+        me = {"ref": "[0x9]", "name": "Ada", "water": 150, "left_hand": None, "right_hand": {"name": "wood mug"}, "active_hand": "right", "intent": "help",
+              "items": [{"name": "wood mug", "liquids": {}}], "carried": ["flint hatchet (pocket)"]}
+        obs = {"self": me, "nearby": [], "terrain": [sea, ice]}
+        self.assertEqual((water.sources(obs), water.ice(obs)), ([], ice))
+        self.assertIsNone(water.ice(dict(obs, terrain=[sea, dict(ice, dx=0)])))  # nobody breaks the ice they stand on
+        self.assertEqual(water.next_need(obs)[2], "ice")
+        self.assertEqual(autopilot.thirst_plan(obs), {"do": "boil_water"})
+        self.assertEqual(autopilot.thirst_plan(dict(obs, self=dict(me, water=50))), {"skill": "break_ice", "target": ice["ref"]})
+        self.assertEqual(autopilot.thirst_plan(dict(obs, terrain=[sea])), {"do": "explore", "dir": "north"})  # the frozen sea is no water to drink
+        rows = {row["ref"]: row for row in (ice, sea)}
+        steps, error = autopilot.expand_plan([{"skill": "break_ice", "target": ice["ref"]}], me, rows)
+        self.assertEqual((error, steps[0], steps[-2:]), ("", {"do": "go", "target": ice["ref"]}, [{"do": "intent", "intent": "harm"}, {"do": "click", "target": ice["ref"]}]))
+        for skill in ("drink", "fill_vessel"):
+            self.assertIn("water", autopilot.expand_plan([{"skill": skill, "target": ice["ref"]}], dict(me, water=50), rows)[1])
 
     def test_serious_illness_comes_first(self):
         sick = {"type": "cholera", "severe": True, "stage": "worsening", "progression": 300, "course": 0, "treated": False, "remedy": 0}
@@ -2578,7 +2599,7 @@ class LeatherworkTest(unittest.TestCase):
         self.assertIn("recipe is not available yet", note)
         empty_mug = {"name": "wood mug", "liquids": {}, "volume": 40}
         steps, _ = self.lw.next_steps(self.obs(items=[empty_mug], nearby=[bare], terrain=[water]), "belt")
-        self.assertEqual(steps, [{"skill": "fill_vessel", "target": "turf:5,5,1"}])
+        self.assertEqual(steps, [{"skill": "fill_vessel", "target": "turf:5,5,1", "item": "wood mug"}])
         full = dict(empty_mug, liquids={"water": 40})
         steps, _ = self.lw.next_steps(self.obs(items=[full], nearby=[bare]), "belt")
         self.assertEqual(steps, [{"skill": "wash_hide", "target": "[0xb]"}])
@@ -2640,6 +2661,10 @@ class LeatherworkTest(unittest.TestCase):
         steps, _ = autopilot.expand_skill({"skill": "fill_vessel", "target": "turf:5,5,1"}, me, rows)
         self.assertEqual(steps[0], {"do": "go", "target": "turf:5,5,1"})
         self.assertEqual(sum(1 for item in steps if item.get("do") == "click"), 8)
+        both = dict(me, right_hand={"name": "bucket"})
+        self.assertNotIn("take", [item["do"] for item in autopilot.expand_skill({"skill": "fill_vessel", "target": "turf:5,5,1"}, both, rows)[0]])
+        steps, _ = autopilot.expand_skill({"skill": "fill_vessel", "target": "turf:5,5,1", "item": "wood mug"}, both, rows)
+        self.assertIn({"do": "take", "item": "wood mug"}, steps)  # the bucket in her hand is not the one meant
         self.assertIn("a raw hide or pelt", autopilot.expand_skill({"skill": "scrape_hide", "target": "turf:5,5,1"}, me, rows)[1])
         held = dict(me, right_hand={"name": "raw hide"})
         steps, _ = autopilot.expand_plan([{"do": "drop", "material": "raw hide"}], held)
@@ -2957,6 +2982,41 @@ class BoatTravelTests(unittest.TestCase):
         self.assertEqual([step["do"] for step in ran], ["take", "click", "board"])
         self.assertEqual(ran[0]["item"], "jerrycan")
         self.assertIn("refuelled", detail)
+
+    def _trip(self, sights, routes, runs):
+        """A trip past beasts: what she sees before each stretch, what the game plans and how each stretch goes."""
+        asked, steps = [], []
+
+        class Client:
+            def request(self, action, args=None):
+                if action == "character_route":
+                    asked.append(args.get("shun"))
+                    return {"ok": True, "result": routes.pop(0)}
+                return {"ok": True, "result": sights.pop(0)}
+
+        def run(more, since):
+            steps.append(more)
+            return runs.pop(0), since
+
+        hooks = {"run": run, "craft_steps": autopilot._expand_craft, "beasts": autopilot.strong_beasts, "trouble": autopilot.trouble}
+        ok, detail, _ = boats.travel(Client(), "[0xada]", {"x": 24, "y": 20}, 0, hooks)
+        return ok, detail, asked, steps
+
+    def test_travel_goes_round_beasts_and_stops_in_trouble(self):
+        bear = {"ref": "[0xbear]", "name": "brown bear", "type": "/mob/living/simple_animal/hostile/bear", "mob": True, "stat": 0, "dx": 6, "dy": 0}
+        calm, seen = {"self": {"health": 90}, "nearby": []}, {"self": {"health": 90}, "nearby": [bear, dict(bear, ref="[0xdead]", stat=2)]}
+        plan, there = {"reachable": True, "legs": [self.WALK]}, {"reachable": True, "legs": []}
+        ok, detail, asked, steps = self._trip([calm, seen, calm], [dict(plan), dict(plan), there],
+                                              [f"move ok (done); move failed ({boats.BROKEN_OFF}); stopped there", "; ".join(["move ok (done)"] * 7)])
+        self.assertEqual((ok, asked), (True, [None, ["[0xbear]"], None]), detail)
+        self.assertTrue(all(step["wary"] for more in steps for step in more))
+        self.assertEqual(self._trip([seen], [dict(plan, past_shunned=1)], [])[:2], (False, "the only way leads past the brown bear"))
+        self.assertEqual(self._trip([{"self": {}, "nearby": [dict(bear, dx=4)]}], [], [])[:2], (False, "the brown bear is close"))
+        hurt = {"self": {"health": 70}, "nearby": []}
+        self.assertEqual(self._trip([calm, hurt], [dict(plan)], ["; ".join(["move ok (done)"] * 7)])[:2], (False, "you are hurt"))
+        source = dm_source("agent_characters.dm")
+        self.assertIn(f'C.cancel_queue("{boats.BROKEN_OFF}"', source)
+        self.assertIn('req["shun"]', dm_source("agent_boats.dm"))
 
     def test_memory_keeps_one_boat_per_mooring(self):
         import tempfile

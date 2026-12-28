@@ -193,6 +193,8 @@ def plan_drink(sit):
         if known:
             sit.water_place, direction = known
             return [{"do": "explore", "dir": direction}]  # back to water she has seen, not on into the unknown
+    if step and step.get("skill") == "break_ice":
+        return scripts.open_ice(sit)  # with an axe, which she makes first if she has none
     if step and step.get("do") == "boil_water":
         plan = scripts.water(sit)  # boiling, or fetching the mug, fire, stone or stick it still lacks
         return None if plan == scripts.DONE else plan

@@ -359,7 +359,7 @@ def sift_stone(sit):
     row = min(rows, key=_distance)
     if _distance(row) <= 1:
         return [{"do": "move", "dir": STEP_DIRS[(_sign(int(row["dx"])), _sign(int(row["dy"])))]}]
-    return [{"do": "go", "target": row["ref"]}]
+    return [{"do": "go", "target": row["ref"], "reach": 0}]
 
 
 def water(sit):
@@ -378,6 +378,8 @@ def water(sit):
         need = stick(sit)
     elif missing == "stone":
         return sift_stone(sit)
+    elif missing == "ice":
+        return open_ice(sit)
     elif missing == "chapter":
         return None  # her prosperity sees to it that she learns it (prosperity.jobs)
     else:
@@ -405,7 +407,7 @@ def cook(sit, laid=False):
     cooked = sit.nearest(lambda row: row.get("item") and kit.is_food(row.get("name")) and is_ready(row.get("name")) and _distance(row) <= 3)
     if cooked:
         return [{"do": "pick_up", "target": cooked["ref"]}]
-    fire = _fire(sit)
+    fire = sit.nearest(lambda row: is_fire(sit, row) and prerequisites.flag(row.get("lit")) is not False) or _fire(sit)  # one that burns first
     if not fire:
         return None
     lit, fuel = fire.get("lit"), fire.get("fuel")
@@ -438,6 +440,15 @@ def known_water(sit, kinds=("clean water", "unclean water")):
             _, dx, dy, spot = min(known)
             return spot, ("east" if dx > 0 else "west") if abs(dx) > abs(dy) else ("north" if dy > 0 else "south")
     return None
+
+
+def open_ice(sit):
+    """Frozen fresh water in view broken open with an axe, or None when there is none."""
+    frozen = water_steps.ice(sit.observation)
+    if not frozen:
+        return None
+    need = axe(sit)
+    return [{"do": "break_ice", "target": frozen["ref"]}] if need == DONE else need
 
 
 def to_water(sit):

@@ -650,6 +650,10 @@ as strings of `n`/`s`/`e`/`w` moves), the `launch` tile (last dry tile), the
 `landing` tile, up to five free `boats` near the launch with a `board_from`
 tile each, and the raft recipe. A boat leg starts on the launch tile and
 includes the shallows on either side, so a raft built there can take it.
+`shun` takes the refs of living creatures to keep away from: the route stays 5
+tiles off each of them when there is such a way, and as far off as the
+character already is when they start closer. When the only way leads past one,
+the route comes back with `past_shunned`.
 
 ### Cars, tanks, aircraft, turrets and drones
 
@@ -1101,7 +1105,8 @@ step (see [Walk to](#walk-to); `explore` routes about 10 tiles that way, fails w
 it ends where it began, and turns when it keeps starting from the same place),
 stepping tile by tile only for the last stretch or when the server has no
 `walk_to`, and does not retry a route the game stopped (hurt, a predator close,
-no way there); it then swaps to the right hand and intent before the click, stows (or drops) a
+no way there). At a tile it stops beside it, since a held item does not work on
+the tile under the character's feet. It then swaps to the right hand and intent before the click, stows (or drops) a
 spare item rather than a tool when it needs a free hand, works a fallen
 branch where it lies (leaves, then stick) instead of trying to pick it up, and refuses a skill whose
 tool is not in either hand or a branch skill on a tree with no branches. The
@@ -1157,7 +1162,10 @@ the hot stone (mug in the active hand, a stick in the other) and drinks it; the
 thirst override uses it unless the character is close to dying of thirst. A mug takes
 the chapter Pottery & Cookware where recipes come from books. Until it is learned the
 character stays thirsty while there is only unclean water, and drinks the least
-unclean in sight once it would die otherwise. A
+unclean in sight once it would die otherwise. Frozen water gives nothing until
+`break_ice` opens it with an axe, which the autopilot does before it fills a mug
+or when the character is dying of thirst. Only the tile's type tells a frozen
+river from the frozen sea. A
 serious illness (the `illness` field of `self`) comes before the plan: the
 character chews a healing herb whenever the herb remedy runs low. The autopilot runs the
 steps through `character_queue` and shows the next
@@ -1176,7 +1184,11 @@ follows `character_route`. On a boat leg it boards a free boat near the
 launch, or crafts a raft there from 10 carried wood logs, refuels a motor
 boat from a carried fuel container and starts its engine, paddles across,
 disembarks and walks on. The boat it leaves moored is remembered as the
-`boat` place, so the way back takes it again. A `BOAT` line in the prompt
+`boat` place, so the way back takes it again. Before each stretch on foot it
+looks round and plans round the strong animals in sight (`shun`), and it ends
+the trip when the only way leads past one. A walk under way is broken off when a
+strong animal comes into sight, a beast is at hand or she is losing health; the
+rest of the way is then planned afresh. A `BOAT` line in the prompt
 says what boat she is on or sees and what it needs. `--minutes` caps the run time. It shows the
 model only names and offsets (refs stay local), marks game text as untrusted,
 and validates every reply before acting.

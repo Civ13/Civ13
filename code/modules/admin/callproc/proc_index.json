@@ -21090,6 +21090,7 @@
 ":agent_screen_value": ["value", "Converts value to a number when it is a plain number string, otherwise returns it unchanged."],
 ":agent_screen_viewer": ["mob/M", "Returns the agent character of M when it is a clientless agent-controlled mob, otherwise a false value."],
 ":agent_set_move_mode": ["mob/living/human/H, mode", "Switches human H to the movement mode (run, walk, stealth or proning), failing if legcuffed runs are asked."],
+":agent_shunned_ground": ["turf/start, list/shun", "Returns the turfs a route from start goes round because of the living creatures whose refs are in shun."],
 ":agent_sound_kind": ["requested, soundin", "Returns the kind of a sound (footsteps, gunshot, explosion, animal, voice and so on) from its path."],
 ":agent_sound_label": ["requested, soundin", "Returns a short label for a sound taken from its file name."],
 ":agent_stack_recipes": ["obj/item/stack/S, buildable_only = FALSE", "Returns the recipe names of stack S with amounts, only buildable ones if buildable_only is set."],

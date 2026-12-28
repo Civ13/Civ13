@@ -99,7 +99,7 @@ def _vessel(me):
 
 def _water(observation):
     rows = [row for row in observation.get("terrain", []) + observation.get("nearby", [])
-            if isinstance(row, dict) and not row.get("item") and not row.get("mob")
+            if isinstance(row, dict) and not row.get("item") and not row.get("mob") and not water_steps.is_ice(row)
             and any(word in str(row.get("name", "")).lower() for word in WATER_WORDS)
             and not any(re.search(rf"\b{word}\b", str(row.get("name", "")).lower()) for word in ("oil", "petroleum", "tar", "fuel", "acid"))]
     return min(rows, key=_distance) if rows else None
@@ -153,7 +153,7 @@ def _fill(observation, vessel):
     water = _water(observation)
     if water is None:
         return [], f"your {vessel} needs water: go to a river, lake or well"
-    return [{"skill": "fill_vessel", "target": water.get("ref")}], ""
+    return [{"skill": "fill_vessel", "target": water.get("ref"), "item": vessel}], ""
 
 
 def _vessel_or_make(me, observation):
