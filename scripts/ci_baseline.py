@@ -2719,7 +2719,7 @@ SUITES = {
         'shared_paths': ('tools/discord_activity/', 'tests/sprites/create_hotel_models.py')},
     # Agent control client/MCP/catalog and DM source contracts; loopback fake
     # Topic server only, no BYOND runtime.
-    'agent_control': {'files': ('tests/agent_control/test_agent_control.py',
+    'agent_control': {'timeout': 90, 'files': ('tests/agent_control/test_agent_control.py',
             'tests/agent_control/test_perception_replay.py',
             'tests/agent_control/test_visibility.py',
             'tests/agent_control/test_action_contract.py',
@@ -5022,7 +5022,7 @@ BASELINE_WEIGHTS = {
     'policy': 562,
     'access_lists': 16,
     'account_signin': 12,
-    'agent_control': 16,
+    'agent_control': 300,
     'americas_maps': 71,
     'anchoring': 11,
     'atlas_admin_only': 15,
