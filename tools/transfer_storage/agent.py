@@ -62,7 +62,8 @@ def _load(store, body):
         # reconcile_load just put the region on hold; say so like other refusals.
         raise RegionHeld(store.status().get('hold_reason') or 'rollback')
     # Journaled effects the loaded save lacks; the world applies them again.
-    return {'ledger_seq': seq, 'replay': store.replay()}
+    # settles: a world may name its fast requests and ask /effect/settle about a lost answer.
+    return {'ledger_seq': seq, 'replay': store.replay(), 'settles': True}
 
 
 def _save(store, body):
@@ -100,7 +101,7 @@ def _routes(store, radio, lobby=None, travel_refusal=None, vehicle_lock_root=Non
                 raise TransferError(problem)
         return dict(zip(('transfer_id', 'effect_id'), store.begin_escrow(
             body['peer'], body['payloads'], fast, body.get('train_lease'), body.get('return_scholars'),
-            body.get('vehicle_lock_trip'))))
+            body.get('vehicle_lock_trip'), body.get('request'))))
 
     def status(body):
         snapshot = store.status()
@@ -123,7 +124,8 @@ def _routes(store, radio, lobby=None, travel_refusal=None, vehicle_lock_root=Non
             expected = {field: proof[field] for field in ('vehicle', 'generation', 'issued_key')}
             if active_lock != expected:
                 raise TransferError('destination has not installed the committed vehicle ignition lock')
-        return dict(zip(('effect_id', 'payloads'), store.begin_import(body['transfer_id'], _fast(body))))
+        return dict(zip(('effect_id', 'payloads'), store.begin_import(
+            body['transfer_id'], _fast(body), body.get('request'))))
 
     orbital = OrbitalActions(store)
     inbox = DurableInbox(store.db)
@@ -209,7 +211,8 @@ def _routes(store, radio, lobby=None, travel_refusal=None, vehicle_lock_root=Non
         '/ship/import-release': lambda body: {'released': store.release_ship_import(
             body['transfer_id'], body['manifest_hash'], body['attempt'], body['nonce'])},
         '/import': receive_import,
-        '/return': lambda body: store.return_effect(body['transfer_id'], _fast(body)),
+        '/return': lambda body: store.return_effect(body['transfer_id'], _fast(body), body.get('request')),
+        '/effect/settle': lambda body: {'effect': store.settle_request(body['request'])},
         '/abort': lambda body: store.abort(body['transfer_id']) or {},
         '/save': lambda body: _save(store, body),
         '/load': lambda body: _load(store, body),
