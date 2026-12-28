@@ -1139,6 +1139,7 @@
 #include "code\game\objects\structures\blacksmithing\parts.dm"
 #include "code\game\objects\structures\blacksmithing\component_workbench.dm"
 #include "code\game\objects\structures\blacksmithing\armor_workbench.dm"
+#include "code\game\objects\structures\blacksmithing\casting_foundry.dm"
 #include "code\game\objects\structures\blacksmithing\cupola.dm"
 #include "code\game\objects\structures\blacksmithing\dedicated_workbenches.dm"
 #include "code\game\objects\structures\blacksmithing\refining.dm"

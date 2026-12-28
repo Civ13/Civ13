@@ -122,7 +122,7 @@ var/cast_probe_runtime_error = FALSE
 			if (findtext(line, "RECIPE: ") == 1)
 				rows += list(splittext(copytext(line, 9), ","))
 		craftlist_lists = list("global" = rows)
-		basic_crafting_recipes |= list("/obj/structure/oven/woodstove/cast", "/obj/structure/gas_lamp", "/obj/item/stack/pipe_lengths", "/obj/item/cannon_ball", "/obj/item/machine_part/gear", "/obj/item/machine_part/wheel", "/obj/structure/bell", "/obj/structure/cannon", "/obj/structure/anvil/cast", "/obj/item/machine_frame") // research is tested elsewhere
+		basic_crafting_recipes |= list("/obj/item/weapon/material/hatchet", "/obj/structure/oven/woodstove/cast", "/obj/structure/gas_lamp", "/obj/item/stack/pipe_lengths", "/obj/item/cannon_ball", "/obj/item/machine_part/gear", "/obj/item/machine_part/wheel", "/obj/structure/bell", "/obj/structure/cannon", "/obj/structure/anvil/cast", "/obj/item/machine_frame") // research is tested elsewhere
 		var/turf/spot = locate(8, 8, 1)
 		var/turf/beside = locate(8, 9, 1)
 		var/turf/front = locate(8, 7, 1)
@@ -357,6 +357,69 @@ var/cast_probe_runtime_error = FALSE
 		cast_probe_check(isnull(tubes.lay_problem(locate(6, 6, 1), P)), "a pipe can be laid on open ground")
 		var/obj/structure/fluid_pipe/plain/laid = new(locate(6, 6, 1), "cast iron")
 		cast_probe_check(laid.name == "cast iron pipe" && istext(tubes.lay_problem(laid.loc, P)) && pipe_pressure("cast iron") < pipe_pressure("iron"), "one pipe to a tile, and it holds less than wrought iron")
+		// The casting foundry: a ladle, a cupola beside it, and working by itself.
+		var/turf/works = locate(12, 9, 1)
+		var/obj/structure/component_workbench/toolsmith/foundry/F = new(works)
+		cast_probe_free(P)
+		P.forceMove(locate(12, 8, 1))
+		P.known_recipe_nodes = (P.known_recipe_nodes || list()) + "machined_tools"
+		L = new(works)
+		L.fill(20)
+		cast_probe_use(F, P, L)
+		cast_probe_check(F.iron == 20 && !L.held, "a ladle pours into the foundry")
+		cast_probe_free(P)
+		cast_probe_check(F.select_recipe(P, "Cast iron gear set") && F.ready_count(F.selected_tool) == 10, "20 iron are ten gear sets")
+		F.assembly_time = 1
+		var/made_gears = F.assemble(P)
+		var/gear_count = 0
+		for (var/obj/item/machine_part/gear/cog in works)
+			if (cog.part_material == "cast iron")
+				gear_count++
+			qdel(cog)
+		cast_probe_check(made_gears == 10 && gear_count == 10 && !F.iron, "it casts them by hand ([made_gears], [gear_count], [F.iron])")
+		F.select_recipe(P, "Cast iron pipes")
+		F.take_iron(17)
+		cast_probe_check(F.start_line(P) && findtext(F.line_problem(), "no engine"), "it can be set to cast by itself, and waits for an engine or a wheel")
+		var/obj/structure/workshop_machine/mover/treadwheel/wheel = new(locate(13, 9, 1))
+		wheel.anchored = TRUE
+		var/mob/living/human/walker = new(wheel.loc)
+		cast_probe_check(walker && isnull(F.line_problem()), "a turning wheel beside it lets it work ([F.line_problem()])")
+		F = cast_probe_reload(F, works)
+		cast_probe_check(F.iron == 17 && F.by_itself && F.selected_tool == "Cast iron pipes" && F.iron_left > 0, "its iron and its setting outlast a save")
+		F.line_step(F.line_epoch, TRUE)
+		F.line_step(F.line_epoch, TRUE)
+		F.line_step(F.line_epoch, TRUE)
+		var/obj/item/stack/pipe_lengths/lengths = locate() in works
+		cast_probe_check(lengths && lengths.amount == 20 && F.iron == 1, "16 iron are 20 pipes ([lengths?.amount], [F.iron] left)")
+		cast_probe_check(F.factory_offer() == lengths && F.factory_take(lengths, beside) && lengths.loc == beside, "an arm takes them away")
+		var/obj/structure/steel_works/cupola/feeder = new(locate(11, 9, 1))
+		feeder.charge = 40
+		feeder.produce(feeder.loc)
+		cast_probe_check(F.iron == 39 && !feeder.molten, "a cupola beside it runs its iron in ([F.iron], [feeder.molten])")
+		cast_probe_check(!F.factory_accepts(new /obj/item/stack/material/wood(beside, 5, FALSE)), "iron castings take no wood")
+		F.select_recipe(P, "Hatchet")
+		cast_probe_check(!F.by_itself && F.iron == 39, "another choice stops it and keeps the iron")
+		var/obj/item/stack/material/wood/handles = new(beside, 30, FALSE)
+		var/obj/item/weapon/clay/mold/clayjug/fired/vessel = cast_probe_pot(7, "iron", beside)
+		cast_probe_check(F.factory_insert(handles) == 30 && F.factory_insert(vessel) == 1 && vessel.loc == F, "arms load wood and a pot of metal")
+		cast_probe_check(F.start_line(P) && isnull(F.line_problem()), "hatchets can be cast by itself too ([F.line_problem()])")
+		for (var/i in 1 to 4)
+			F.line_step(F.line_epoch, TRUE)
+		var/hatchets = 0
+		for (var/obj/item/weapon/material/hatchet/axe in works)
+			hatchets++
+		cast_probe_check(hatchets == 2 && vessel.capacity == 1, "7 iron are two hatchets ([hatchets], [vessel.capacity] left)")
+		vessel.capacity = 0
+		vessel.current_material = null
+		cast_probe_check(F.factory_offer() == vessel && F.factory_take(vessel, beside) && vessel.loc == beside, "an arm takes the empty pot back")
+		F.iron_left = 50
+		F.iron_step(F.iron_epoch)
+		cast_probe_check(!F.iron && cast_probe_metal(works, /obj/item/stack/ore/iron_pig) == 39, "iron left in it sets as pig iron")
+		qdel(F)
+		qdel(feeder)
+		qdel(wheel)
+		qdel(walker)
+		P.forceMove(beside)
 		C.hold_left = 50
 		C.hold_step(C.hold_epoch)
 		cast_probe_check(!C.molten && cast_probe_metal(shaft, /obj/item/stack/ore/iron_pig) == 18, "untapped iron sets as pig iron")

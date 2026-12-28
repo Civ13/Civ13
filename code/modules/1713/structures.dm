@@ -391,7 +391,7 @@
 	density = FALSE
 	opacity = FALSE // it reaches to the knee, and people walk over it
 	anchored = TRUE
-/obj/structure/props/junk/New()
+/obj/structure/props/junk/on_runtime_spawn()
 	..()
 	icon_state = "Junk_[rand(1,14)]"
 	dir = pick(cardinal) // only the 2.5D view shows which way it lies

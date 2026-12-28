@@ -234,7 +234,7 @@
 
 /obj/structure/component_workbench/toolsmith/after_load()
 	..()
-	if (!(selected_tool in toolsmith_recipes())) selected_tool = "Hatchet"
+	if (!(selected_tool in tool_recipes())) selected_tool = "Hatchet"
 
 /obj/structure/component_workbench/toolsmith/can_use(mob/living/human/H)
 	return !QDELETED(src) && ..() && !QDELETED(H) && anchored && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
@@ -281,17 +281,17 @@
 	return null
 
 /obj/structure/component_workbench/toolsmith/proc/recipe_research_allowed(mob/living/human/H, choice)
-	var/list/R = toolsmith_recipes()[choice]
+	var/list/R = tool_recipes()[choice]
 	return R && crafting_recipe_allowed(H, "[R["result"]]")
 
 /obj/structure/component_workbench/toolsmith/proc/recipe_available(choice)
-	var/list/R = toolsmith_recipes()[choice]
+	var/list/R = tool_recipes()[choice]
 	return R && recipe_age_allowed(R["max_age"])
 
 // Tools the current stock covers for choice, up to one batch. Zero without an
 // anvil that accepts the loaded metal.
 /obj/structure/component_workbench/toolsmith/proc/ready_count(choice)
-	var/list/R = toolsmith_recipes()[choice]
+	var/list/R = tool_recipes()[choice]
 	var/obj/item/stack/material/metal = stored_metal()
 	var/obj/item/stack/material/wood = stored_wood()
 	var/obj/structure/anvil/A = find_anvil()
@@ -317,7 +317,7 @@
 /obj/structure/component_workbench/toolsmith/proc/commit_tool(mob/living/human/H, choice, turf/site, datum/epoch, metal_kind)
 	if (!busy || cancelled || assembler != H || !can_use(H) || loc != site || selected_tool != choice || epoch != persistence_admission_identity || !recipe_available(choice) || !recipe_research_allowed(H, choice) || smith_refusal(H)) return null
 	if (ready_count(choice) < 1) return null
-	var/list/R = toolsmith_recipes()[choice]
+	var/list/R = tool_recipes()[choice]
 	var/obj/item/stack/material/metal = stored_metal()
 	var/obj/item/stack/material/wood = stored_wood()
 	if (metal_name(metal) != metal_kind) return null
@@ -345,7 +345,7 @@
 	var/turf/site = loc
 	var/datum/epoch = persistence_admission_identity
 	var/metal_kind = metal_name(stored_metal())
-	var/list/R = toolsmith_recipes()[choice]
+	var/list/R = tool_recipes()[choice]
 	busy = TRUE
 	cancelled = FALSE
 	assembler = H
@@ -358,11 +358,11 @@
 	busy = FALSE
 	assembler = null
 	cancelled = FALSE
-	if (made) to_chat(H, "You make [made] [metal_kind] [lowertext(choice)][made > 1 ? "s" : ""]. They are beside [src].")
+	if (made) to_chat(H, batch_text(made, metal_kind, choice))
 	return made
 
 /obj/structure/component_workbench/toolsmith/proc/recipe_status()
-	var/list/R = toolsmith_recipes()[selected_tool]
+	var/list/R = tool_recipes()[selected_tool]
 	var/obj/item/stack/material/metal = stored_metal()
 	var/obj/item/stack/material/wood = stored_wood()
 	var/obj/structure/anvil/A = find_anvil()
@@ -373,6 +373,7 @@
 	var/list/options = list("Status", "Retrieve / cancel")
 	if (!busy) options += "Select recipe"
 	if (!busy && recipe_available(selected_tool) && ready_count(selected_tool)) options += "Make tools"
+	options += extra_actions(H)
 	var/action = bench_action(H, recipe_status(), options)
 	if (QDELETED(src) || QDELETED(H) || !can_use(H)) return
 	switch (action)
@@ -380,6 +381,19 @@
 		if ("Status") to_chat(H, recipe_status())
 		if ("Select recipe") recipe_prompt(H)
 		if ("Make tools") assemble(H)
+		else take_extra_action(H, action)
+
+/// Returns the names of this bench's own actions that H can take now.
+/obj/structure/component_workbench/toolsmith/proc/extra_actions(mob/living/human/H)
+	return list()
+
+/// Does one of the actions that extra_actions() offered.
+/obj/structure/component_workbench/toolsmith/proc/take_extra_action(mob/living/human/H, action)
+	return FALSE
+
+/// Tells what a finished batch made.
+/obj/structure/component_workbench/toolsmith/proc/batch_text(made, metal_kind, choice)
+	return "You make [made] [metal_kind] [lowertext(choice)][made > 1 ? "s" : ""]. They are beside [src]."
 
 #undef TOOLSMITH_MAX_BATCH
 
@@ -390,10 +404,11 @@
 // blacksmith pot or jug (melted in a kiln) into the selected tool cast, fit a
 // wooden handle and repeat. Same metal and wood per tool as the toolsmith's
 // bench, but faster and in bigger batches, with no anvil and no smithing skill.
-// Needs the industrial age and Machined Tools research.
+// Needs the industrial age and Machined Tools research. Its iron castings and
+// how it works by itself are in casting_foundry.dm.
 /obj/structure/component_workbench/toolsmith/foundry
 	name = "casting foundry"
-	desc = "Select a tool, set down a pot or jug of molten metal and load soft wood, then cast finished tools in batches. Finished tools are left beside the foundry."
+	desc = "It casts tools from a pot or jug of molten metal and soft wood, and gear sets, wheels and pipes from molten iron out of a foundry ladle. What it makes is left beside it."
 	icon = 'icons/obj/metallurgy.dmi'
 	icon_state = "blast_furnace"
 	assembly_time = 30 // per tool, plus 15 per unit of metal
@@ -425,7 +440,9 @@
 	return null
 
 /obj/structure/component_workbench/toolsmith/foundry/ready_count(choice)
-	var/list/R = toolsmith_recipes()[choice]
+	var/list/R = tool_recipes()[choice]
+	if (R && R["iron"])
+		return min(FOUNDRY_MAX_BATCH, round(iron / R["metal"]))
 	var/obj/item/weapon/clay/mold/pot = stored_metal()
 	var/obj/item/stack/material/wood = stored_wood()
 	if (!R || !pot || !wood) return 0
@@ -442,35 +459,48 @@
 	return H.transfer_held_item_to(I, src) && I.loc == src
 
 /obj/structure/component_workbench/toolsmith/foundry/attackby(obj/item/I, mob/living/human/H)
+	if (istype(I, /obj/item/weapon/foundry_ladle))
+		pour_in(I, H) // casting_foundry.dm
+		return
 	if (insert(I, H)) to_chat(H, "You set [I] in [src].")
-	else to_chat(H, "Hold a pot or jug of molten copper, bronze, iron or steel from a kiln, or soft wood planks. The foundry takes one vessel and one stack of wood.")
+	else to_chat(H, "Hold a pot or jug of molten copper, bronze, iron or steel from a kiln, soft wood planks, or a foundry ladle of molten iron. The foundry takes one vessel and one stack of wood.")
 
 // Pours and makes one tool. No sleeps from validation to output.
 /obj/structure/component_workbench/toolsmith/foundry/commit_tool(mob/living/human/H, choice, turf/site, datum/epoch, metal_kind)
 	if (!busy || cancelled || assembler != H || !can_use(H) || loc != site || selected_tool != choice || epoch != persistence_admission_identity || !recipe_available(choice) || !recipe_research_allowed(H, choice) || smith_refusal(H)) return null
-	if (ready_count(choice) < 1) return null
-	var/list/R = toolsmith_recipes()[choice]
+	var/result_type = tool_recipes()[choice]["result"]
+	if (!pay_for_cast(choice, metal_kind)) return null
+	// A failed early attempt (subject_prototypes.dm) spends the materials and ends the batch.
+	if (trial_craft_ruined(H, "[result_type]")) return null
+	H.need_note_crafting() // needs_focus.dm
+	note_craft_practice(H, "[result_type]")
+	return make_cast(choice, metal_kind)
+
+/// Takes the metal and wood for one piece out of the foundry. Returns TRUE when it had them.
+/obj/structure/component_workbench/toolsmith/foundry/proc/pay_for_cast(choice, metal_kind)
+	if (ready_count(choice) < 1) return FALSE
+	var/list/R = tool_recipes()[choice]
+	if (R["iron"])
+		use_iron(R["metal"])
+		return TRUE
 	var/obj/item/weapon/clay/mold/pot = stored_metal()
 	var/obj/item/stack/material/wood = stored_wood()
-	if (metal_name(pot) != metal_kind || pot.capacity < R["metal"] || !wood.can_use(1)) return null
+	if (metal_name(pot) != metal_kind || pot.capacity < R["metal"] || !wood.can_use(1)) return FALSE
 	pot.capacity -= R["metal"]
 	if (pot.capacity <= 0)
 		pot.capacity = 0
 		pot.current_material = null
 	pot.update_icon()
 	wood.use(1)
-	var/result_type = R["result"]
-	// A failed early attempt (subject_prototypes.dm) spends the materials and ends the batch.
-	if (trial_craft_ruined(H, "[result_type]")) return null
-	H.need_note_crafting() // needs_focus.dm
-	note_craft_practice(H, "[result_type]")
-	return new result_type(get_turf(src), metal_kind)
+	return TRUE
 
 /obj/structure/component_workbench/toolsmith/foundry/recipe_status()
-	var/list/R = toolsmith_recipes()[selected_tool]
+	var/list/R = tool_recipes()[selected_tool]
+	if (R["iron"])
+		return "[selected_tool]: [R["metal"]] molten iron each. [iron_status()]"
 	var/obj/item/weapon/clay/mold/pot = stored_pot()
 	var/obj/item/stack/material/wood = stored_wood()
-	return "[selected_tool]: [R["metal"]] units of molten metal and 1 wood each. Loaded: [pot ? "[pot.name] with [pot.capacity] [pot.current_material ? pot.current_material : "empty"]" : "no metal vessel"], [wood ? wood.amount : 0] wood. Needs Machined Tools[map && map.persistence ? "" : " and the industrial age"]. [ready_count(selected_tool)] ready. [busy ? "Working" : "Idle"]. Retrieve returns stored items and cancels work."
+	return "[selected_tool]: [R["metal"]] units of molten metal and 1 wood each. Loaded: [pot ? "[pot.name] with [pot.capacity] [pot.current_material ? pot.current_material : "empty"]" : "no metal vessel"], [wood ? wood.amount : 0] wood. Needs Machined Tools[map && map.persistence ? "" : " and the industrial age"]. [ready_count(selected_tool)] ready. [work_status()] Retrieve returns stored items and cancels work."
 
 #undef FOUNDRY_MAX_BATCH
 #undef FOUNDRY_MIN_AGE
@@ -488,4 +518,6 @@
 	return list("[recipe["metal"]] metal", "1 soft wood plank", "Anchored anvil nearby")
 
 /obj/structure/component_workbench/toolsmith/foundry/recipe_picker_details(choice, product, list/recipe)
+	if (recipe["iron"])
+		return list("[recipe["metal"]] molten iron from a cupola", "Makes [recipe["count"]]")
 	return list("[recipe["metal"]] molten metal", "1 soft wood plank")

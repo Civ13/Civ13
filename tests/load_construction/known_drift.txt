@@ -282,7 +282,6 @@
 /obj/structure/computer/nopower mainbody
 /obj/structure/grille/broken health
 /obj/structure/props/barrel icon_state
-/obj/structure/props/junk icon_state
 /obj/structure/props/marketstall icon_state
 /obj/structure/religious/animal_statue icon_state
 /obj/structure/safe tumbler_1_open

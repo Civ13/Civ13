@@ -93,6 +93,17 @@
 		straight_shift(I, x, y, slide, angles, leg_each(angles))
 		LAZYSET(straight_raised_at, I, at)
 		LAZYSET(straight_since, A, at)
+	if (pic)
+		model_faces(A, pic, angles)
+	var/shape = solids[A] && centre && raised_for == order_key() ? fv_solid_shape(A) : 0
+	if (!shape)
+		return
+	// It turns its back to the wall beside its new tile as it sets off, not at some later look.
+	var/list/fresh = list()
+	var/list/gone = list()
+	solid_look(A, shape, sides_seen(), solids, angles, leg_each(angles), raised_sets_for(angles), fresh, gone, FALSE)
+	owner.images -= gone
+	owner.images += fresh
 
 /// "\ref" of furniture that slides now = list(lag across, lag up the screen, start, time, lag east, lag north). Lazy.
 /datum/free_view/var/list/glides = null
@@ -110,22 +121,49 @@
 		var/image/P = piece[1]
 		P.layer = tilt_layer(A, piece[6], piece[5])
 
-/// Returns how many rows nearer than its own tile A is, which slides there from a nearer one: that tile's floor, on an upper storey, would hide its foot.
+/// Returns how many rows nearer than its own tile A is, which slides there from a nearer one or, cornerwise, past one: that tile's floor, on an upper storey, would hide its foot.
 /datum/free_view/proc/glide_rows(atom/A)
 	var/list/glide = glides?["\ref[A]"]
 	if (!glide || world.time >= glide[3] + glide[4])
 		return 0
-	return order_rows_left(list(glide[5], glide[6]), sin(depth_bearing), cos(depth_bearing))
+	var/s = sin(depth_bearing)
+	var/c = cos(depth_bearing)
+	. = order_rows_left(list(glide[5], glide[6]), s, c)
+	if (glide[5] && glide[6])
+		. = max(., order_rows_left(list(glide[5], 0), s, c), order_rows_left(list(0, glide[6]), s, c))
 
-// What is drawn as a solid, such as a cupboard, gets new pictures for each tile it comes to, so its slide is given to those.
+// What is drawn as a solid, such as a cupboard, gets new pictures for each tile it comes to, so its slide is given to those. A box stands at
+// the front of its tile. When it turns to face another way it slides from the one place to the other as well.
 /datum/free_view/civ13/solid_look(atom/A, shape, seen, list/kept, list/angles, each, list/sets, list/fresh, list/gone, reorder)
 	var/list/glide = glides?["\ref[A]"]
 	var/list/had = glide ? solids[A] : null
+	var/list/was = had ? lid_place(had[3]) : null
 	. = ..()
 	if (!glide || !straight || angles.len > 1 || !kept[A] || kept[A] == had || world.time >= glide[3] + glide[4])
 		return
+	var/list/now = was ? lid_place(kept[A][3]) : null
+	var/matrix/G = straight_grounds(angles)[1]
+	var/list/off = straight_slide_off(glide.Copy(1, 5)) // a fifth would be a climb
+	var/right = (G.a - 1) * off[1] + G.b * off[2] + (now ? was[1] - now[1] : 0)
+	var/up = G.d * off[1] + (G.e - 1) * off[2] + (now ? was[2] - now[2] : 0)
 	for (var/list/piece as anything in kept[A][3])
-		straight_shift(piece[1], 0, 0, glide, angles, each)
+		var/image/I = piece[1]
+		var/matrix/end = matrix(I.transform)
+		var/matrix/start = matrix(end)
+		start.Translate(right, up)
+		I.transform = start
+		animate(I, transform = end, time = glide[3] + glide[4] - world.time)
+		if (fades[I])
+			fade_run(I)
+
+/// Returns where the middle of the first flat piece of pieces is drawn, as list(right, up), or null when there is none.
+/datum/free_view/proc/lid_place(list/pieces)
+	for (var/list/piece as anything in pieces)
+		if (piece[4]) // it stands
+			continue
+		var/image/I = piece[1]
+		var/matrix/M = matrix(I.transform)
+		return list(M.c, M.f)
 
 /// Does that for the seats and loads of vehicles, which stand here in pictures of their own. A vehicle rolls by pixels between her tile steps: without this her load ran ahead of her bed, by a third of a tile for each one she went up the screen.
 /datum/free_view/proc/straight_loads(list/seen, list/angles, each)
