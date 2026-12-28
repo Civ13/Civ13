@@ -78,4 +78,5 @@ keep their own eruptions (`natural_disasters.dm`).
 
     python3 tests/loose_liquids/test_source.py
     python3 tests/ecology_spawning/run_linux.py . tests/loose_liquids/probe.dm 90
+    python3 tests/ecology_spawning/run_linux.py . tests/loose_liquids/save_probe.dm
     python3 tests/sprites/create_loose_liquid.py --check
