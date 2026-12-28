@@ -1095,7 +1095,8 @@ BRIEFS_S = rows((19, 21, (11, 19)), (22, 22, (12, 18)), (23, 23, (14, 16)))
 BRIEFS_N = rows((19, 21, (11, 19)), (22, 22, (11, 19)), (23, 23, (12, 18)))
 BRIEFS_E = rows((19, 20, (16, 19)), (21, 21, (15, 18)), (22, 22, (13, 18)), (23, 23, (13, 15)))
 BOXERS_S = rows((19, 21, (11, 19)), (22, 23, (10, 20)), (24, 25, (10, 14), (16, 20)))
-BOXERS_E = rows((19, 20, (16, 19)), (21, 21, (15, 18)), (22, 25, (12, 18)))
+# Side on no wider than the leg, or a stride turns the corners of the hem down between the legs.
+BOXERS_E = rows((19, 20, (16, 19)), (21, 22, (13, 18)), (23, 25, (13, 17)))
 
 
 def briefs(d):
@@ -1114,7 +1115,7 @@ def boxers(d):
     if d < 2:
         dots(f, FOLD, (15, 21), (12, 23), (18, 22), (12, 24), (17, 24)); dots(f, CREASE, (15, 22)); dots(f, DEEP, (15, 23))
     else:
-        dots(f, FOLD, (15, 23), (15, 24), (17, 22))
+        dots(f, FOLD, (15, 23), (15, 24), (16, 21))
     return f
 
 
