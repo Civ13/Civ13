@@ -186,7 +186,7 @@ test("a game window comes ready for its frame, with the pictures it was given an
 
 test('an animated icon state sends each of its frames once, with their times', () => {
   const state = { frames: 3, dirs: 1, delay: [1, 2], rewind: true, loop: 0 };
-  const icon = { width: 1, height: 1, findState: () => state, frameIndex: (_, dir, f) => dir === 2 ? f - 1 : -1, frame: (_, dir, f) => new Uint8Array([f, 0, 0, 255]) };
+  const icon = { width: 1, height: 1, findState: (_, how) => how?.movement ? null : state, frameIndex: (_, dir, f) => dir === 2 ? f - 1 : -1, frame: (_, dir, f) => new Uint8Array([f, 0, 0, 255]) };
   const sprite = spriteOf(icon, 1, 'x');
   assert.deepEqual([sprite.dirs, sprite.delays, sprite.pictures.length], [{ 2: [0, 1, 2, 1] }, [100, 200, 100, 200], 3]);
   assert.equal(pngOf(icon, 'x').readUInt32BE(16), 1);
@@ -199,7 +199,7 @@ test('the page knows what lies under a pointer, and walks slide', async () => {
   await mkdir(path.join(root, 'page'));
   await writeFile(path.join(root, 'page', 'package.json'), '{"type":"module"}');
   await writeFile(path.join(root, 'page', 'ingame-render.js'), RENDER);
-  for (const name of ['scene.js', 'limbs.js', 'tilt.js']) await copyFile(new URL(`../../core/tools/discord_activity/public/${name}`, import.meta.url), path.join(root, 'page', name));
+  for (const name of ['scene.js', 'limbs.js', 'particles.js', 'tilt.js']) await copyFile(new URL(`../../core/tools/discord_activity/public/${name}`, import.meta.url), path.join(root, 'page', name));
   const { Scene } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href), s = new Scene();
   const solid = (icon, alpha = 255) => ({ icon, state: '', width: 32, height: 32, dirs: { 2: [0] }, delays: [100], loop: 0, pixels: [new Uint8Array(4096).fill(alpha)] });
   const look = (icon, layer, extra = {}) => ({ icon, icon_state: '', dir: 2, layer, plane: 0, alpha: 255, overlays: [], underlays: [], mouse_opacity: 1, ...extra });
@@ -630,16 +630,22 @@ test('a tilted view raises walls, stands people up and cuts away what hides them
   assert.deepEqual(s.spot(s.list(10).at(-1), s.corner(10), 10), [224, 224]); // and flat again
 });
 
-test('the land is asked for the tilted view only by who chose it', async () => {
-  const { view } = await open(signed(), { slot: 1, tilt: true });
+test('the land hears of the tilted view only from who chose it, on or off', async () => {
+  const { view } = await open(signed(), { slot: 1 });
   await frame(view);
-  assert.equal(asked[0].args.tilt, 1);
+  assert.equal(asked[0].args.tilt, undefined); // the map decides
   const post = body => fetch(`${base}/api/tilt`, { method: 'POST', headers: { ...signed(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   assert.equal((await post({ view: 'other', tilt: false })).status, 410);
-  assert.equal((await post({ view, tilt: false })).status, 200);
+  let got = 1;
+  for (const tilt of [true, false]) {
+    assert.equal((await post({ view, tilt })).status, 200);
+    asked = [];
+    await frame(view, got++);
+    assert.equal(asked[0].args.tilt, tilt ? 1 : 0);
+  }
   asked = [];
-  await frame(view, 1);
-  assert.equal(asked[0].args.tilt, undefined);
+  await frame((await open(signed(), { slot: 1, tilt: true })).view);
+  assert.equal(asked[0].args.tilt, 1);
 });
 
 test('player records and their assets are passed through from civ13.com under the same paths', async () => {
@@ -1205,6 +1211,8 @@ test('game-page.js exposes window.Byond bridge shim alongside cef_to_byond', asy
     parent,
     document: { getElementById: () => null },
     scrollY: 0,
+    innerWidth: 400,
+    innerHeight: 300,
     scrollTo: () => {},
     setTimeout,
     clearTimeout,
@@ -1226,7 +1234,7 @@ test('game-page.js exposes window.Byond bridge shim alongside cef_to_byond', asy
     { op: 'link', href: 'byond://?src=42' },
   ]);
   assert.equal(sandbox.Byond.parseJson('{"n":{"__number__":"3.5"}}').n, 3.5);
-  assert.deepEqual(JSON.parse(JSON.stringify(await sandbox.Byond.winget('w1', '*'))), {});
+  assert.deepEqual(JSON.parse(JSON.stringify(await sandbox.Byond.winget('w1', '*'))), { pos: { x: 0, y: 0 }, size: { x: 400, y: 300 } });
 
   const got = [], gotTyped = [];
   sandbox.Byond.subscribe((type, payload) => got.push([type, payload]));

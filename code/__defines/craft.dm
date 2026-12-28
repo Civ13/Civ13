@@ -75,3 +75,6 @@
 #define CRAFT_GUARD_START 1
 #define CRAFT_GUARD_FINISH 2
 #define CRAFT_GUARD_MENU 3
+
+/// Steel sheets an iron anvil needs to have a steel face forge-welded on (blacksmithing.dm, melting.dm).
+#define ANVIL_STEEL_FACE_COST 5

@@ -114,6 +114,9 @@
 
 ///Smoothwall code. update_self for relativewall(), not for relativewall_neighbors()
 /turf/wall/check_relatives(var/update_self = FALSE, var/update_others = FALSE)
+	if (wall_joins_deferred)
+		LAZYSET(wall_joins_waiting, src, TRUE)
+		return
 	var/material/M = effective_material()
 	if (!M)
 		return

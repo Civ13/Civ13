@@ -9,12 +9,19 @@ icons/effects/weather_storm.dmi, 128 px (four tiles):
                           field once round in the direction the named wind
                           carries it (n, e, s or w), so neighbouring pieces
                           join and the loop has no jump
+icons/effects/weather_storm_tiles.dmi, 32 px:
+  shadow_<wind>_<x><y>    the same field cut in single tiles (x, y = 0 to 7),
+                          for the pieces of the 2.5D view that are cut to fit
+                          round a roof
 icons/effects/weather_edge.dmi, 128 px:
   m<sw><se><nw><ne>       the fade of a piece on the storm's edge: white, with
                           an opacity that runs evenly between the levels (0 to
                           3) at its four corners. The game lays it over the
                           piece as an alpha mask. A corner is shared by the
                           pieces round it, so the fade has no step
+  clear                   nothing at all. In the 2.5D view a piece that is cut
+                          round a roof is drawn in single tiles, and this keeps
+                          the piece as big as its fade
 icons/effects/weather_bolt.dmi, 64 x 160 px:
   bolt1 .. bolt4          forked lightning standing on its tile; the game
                           flickers and fades it
@@ -42,8 +49,10 @@ ROOT = Path(__file__).resolve().parents[2]
 STORM = ROOT / "icons/effects/weather_storm.dmi"
 BOLT = ROOT / "icons/effects/weather_bolt.dmi"
 EDGE = ROOT / "icons/effects/weather_edge.dmi"
+STORM_TILES = ROOT / "icons/effects/weather_storm_tiles.dmi"
 EDGE_LEVELS = 3
 SIZE = 128
+TILE = 32
 FIELD = SIZE * 2
 FRAMES = 32
 # name, pixels moved per frame (x right, y up). The wind has four quarters.
@@ -124,18 +133,21 @@ def shifted_field(base, dx, dy, frame):
     return alpha
 
 
-def shadow_frames():
+def shadow_frames(size=SIZE):
+    """The field cut in squares of the given size, counted from the south-west."""
     base = shadow_field()
     states = []
+    cuts = FIELD // size
     for name, dx, dy in DRIFT:
         moved = [shifted_field(base, dx, dy, frame) for frame in range(FRAMES)]
-        for qx in (0, 1):
-            for qy in (0, 1):
+        for qx in range(cuts):
+            for qy in range(cuts):
                 frames = []
-                # qy 0 is the south half: the lower rows of the image.
-                box = (qx * SIZE, (1 - qy) * SIZE, qx * SIZE + SIZE, (1 - qy) * SIZE + SIZE)
+                # qy 0 is the southmost cut: the lowest rows of the image.
+                low = (cuts - 1 - qy) * size
+                box = (qx * size, low, qx * size + size, low + size)
                 for alpha in moved:
-                    image = Image.new("RGBA", (SIZE, SIZE), (14, 18, 30, 0))
+                    image = Image.new("RGBA", (size, size), (14, 18, 30, 0))
                     image.putalpha(alpha.crop(box))
                     frames.append(image)
                 states.append((f"shadow_{name}_{qx}{qy}", frames, [4] * FRAMES))
@@ -169,6 +181,7 @@ def edge_states():
                     if sw == se == nw == ne and sw in (0, EDGE_LEVELS):
                         continue
                     states.append((f"m{sw}{se}{nw}{ne}", [edge_mask(sw, se, nw, ne)], []))
+    states.append(("clear", [Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))], []))
     return states
 
 
@@ -237,6 +250,10 @@ def build():
     return storm, bolt
 
 
+def build_tiles():
+    return dmi_bytes(TILE, TILE, shadow_frames(TILE))
+
+
 def build_edge():
     return dmi_bytes(SIZE, SIZE, edge_states())
 
@@ -275,7 +292,7 @@ def main():
         return 0
     storm, bolt = build()
     if "--check" in sys.argv:
-        stale = [str(p.relative_to(ROOT)) for p, data in ((STORM, storm), (BOLT, bolt), (EDGE, build_edge())) if not same_icon(p, data)]
+        stale = [str(p.relative_to(ROOT)) for p, data in ((STORM, storm), (BOLT, bolt), (EDGE, build_edge()), (STORM_TILES, build_tiles())) if not same_icon(p, data)]
         if stale:
             print("stale:", ", ".join(stale))
             return 1
@@ -284,6 +301,7 @@ def main():
     STORM.write_bytes(storm)
     BOLT.write_bytes(bolt)
     EDGE.write_bytes(build_edge())
+    STORM_TILES.write_bytes(build_tiles())
     print(f"wrote {STORM.relative_to(ROOT)} ({len(storm)} bytes), {BOLT.relative_to(ROOT)} ({len(bolt)} bytes)")
     return 0
 

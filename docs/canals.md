@@ -37,3 +37,7 @@ the other level. A flight of locks climbs several levels.
 An aqueduct channel beside a dry trench floods it if its water reaches the
 trench bed, so a summit pound can be fed from higher ground. Lock chambers do
 not flood adjoining new cuts.
+
+A shut sluice gate in a trench stops the water there, and opening it lets the canal run on. A canal dug to
+the head of cellar or rock steps pours down them, and a trench dug beside a crater fills with lava
+(docs/loose-liquids.md).

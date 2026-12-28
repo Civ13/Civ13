@@ -46,10 +46,15 @@
 			lag_y = npc_smooth_from_y * left
 	lag_x -= dx
 	lag_y -= dy
-	if (abs(lag_x) > NPC_SMOOTH_MAX || abs(lag_y) > NPC_SMOOTH_MAX)
+	if (abs(lag_x) > NPC_SMOOTH_MAX + 32 || abs(lag_y) > NPC_SMOOTH_MAX + 32)
 		// Not a walk (a jump or a missed step): slide only this move.
 		lag_x = -dx
 		lag_y = -dy
+	else
+		// Steps that came early, one after another, went a little past the limit, and dropping all the lag drew a
+		// jump of a whole tile: capped, as for people (human_tile_step_slide).
+		lag_x = clamp(lag_x, -NPC_SMOOTH_MAX, NPC_SMOOTH_MAX)
+		lag_y = clamp(lag_y, -NPC_SMOOTH_MAX, NPC_SMOOTH_MAX)
 	npc_smooth_start = world.time
 	npc_smooth_start_tod = world.timeofday
 	npc_smooth_time = time

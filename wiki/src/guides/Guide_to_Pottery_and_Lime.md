@@ -11,7 +11,7 @@ Six workshop stations make clay, glass, stone and furnace work faster. Everythin
 | <img src="../images/Glassblowing_bench.png"> | **Glassblowing bench** | 6 wood | Glassworking |
 | <img src="../images/Masons_saw.png"> | **Mason's saw** | 8 wood | Stone Masonry |
 
-Fasten or unfasten a station with a wrench. To take a wheel, bench, bellows or saw apart, hit it with a hammer on **Harm intent**.
+Fasten or unfasten a station with a wrench. A potter's wheel needs no wrench: [take a firm hold of it](Guide_to_Construction.md#moving-furniture) and drag it. To take a wheel, bench, bellows or saw apart, hit it with a hammer on **Harm intent**.
 
 ## Making your first clay pot
 
@@ -119,7 +119,7 @@ Two more movers drive machines the same way as the four above.
 | | Mover | Made from | Research | Turns when | Work takes | Strength |
 | --- | --- | --- | --- | --- | --- | --- |
 | <img src="../images/Counterweight_drum.png"> | **Counterweight drum** | 10 wood, 1 gear set, 1 shaft, 2 rope | Watermills | its stone weight is falling | 60% | 1 |
-| <img src="../images/Stationary_steam_engine.png"> | **Stationary steam engine** | 16 iron, 1 gear set, 1 shaft, 2 bearings | Steam Power | it has fuel in its firebox | 35% | 6 |
+| <img src="../images/Stationary_steam_engine.png"> | **Stationary steam engine** | 6 iron, 1 [machine frame](Guide_to_Metallurgy.md#sand-casting), 1 gear set, 1 shaft, 2 bearings | Steam Power | it has fuel in its firebox | 35% | 6 |
 
 - **Counterweight drum:** click it with an empty hand on Help intent to crank the weight up. Each 10 seconds of cranking stores about 5 minutes of fall, up to 15 minutes. Click it on any other intent to set or let off its brake. A [lever's cord](Guide_to_Levers_and_Mechanisms.md) can also work the brake: thrown over, it lets the weight fall; thrown back, it holds it.
 - **Stationary steam engine:** stoke it with coal, charcoal or logs. It burns a minute of fuel every minute whether or not anything is working, and holds up to an hour. Coal lasts 4 minutes a piece, charcoal 3, wood 1.

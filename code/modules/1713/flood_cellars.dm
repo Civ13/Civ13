@@ -121,7 +121,7 @@ var/global/list/cellar_pumps = list()
 	if (gap > 0)
 		. = min(SEEP_MAX, gap * 0.25)
 	if (stage[r] > bank && flood_way_down(S))
-		. = max(., min(POUR_MAX, flood_depth_at(S)))
+		. = max(., min(POUR_MAX, river_flood_depth_at(S)))
 	if (. > 0 && !ignore_pumps && cellar_kept_dry(T))
 		. = 0
 	// Floodwater run along a tunnel. Bailing cannot keep that back; a pump can.
@@ -182,7 +182,7 @@ var/global/list/cellar_pumps = list()
 	if (!r || stage[r] <= 0)
 		return FALSE
 	var/bank = effective_threshold(S)
-	return !isnull(bank) && stage[r] > bank && flood_depth_at(S) > 0
+	return !isnull(bank) && stage[r] > bank && river_flood_depth_at(S) > 0
 
 // Grows the water under pouring mouths and soaks it away under the rest, then
 // works out which tunnel tiles stand flooded. At most once a minute.
@@ -263,7 +263,7 @@ var/global/list/cellar_pumps = list()
 	if (!T || !map)
 		return FALSE
 	var/datum/river_flood/F = map.river_flood()
-	return F && T.z == F.cellar_z() && flood_depth_at(T) > 1
+	return F && T.z == F.cellar_z() && river_flood_depth_at(T) > 1
 
 // A life tick under roof-high tunnel water. Returns TRUE while the held breath lasts.
 /// Makes the human hold their breath in a flooded tunnel. Returns TRUE when the breath state was set.

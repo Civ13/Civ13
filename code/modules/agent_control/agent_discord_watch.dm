@@ -52,9 +52,10 @@
 	if (!center || world.time >= next_whole || center != stood || see != saw || !cells.len)
 		return null
 	. = mob_tiles.Copy()
-	for (var/mob/OM in view(sight, M))
+	for (var/mob/OM in view(sight_from(M), M))
 		if (isturf(OM.loc) && cells[OM.loc])
 			.[OM.loc] = TRUE
+	follow_things(.)
 
 /// Returns the atom H is currently viewing through for Discord Activity (a live TV or overwatch camera eye, else H).
 /proc/discord_watch_eye(mob/living/human/H)
@@ -110,8 +111,9 @@
 	var/now = frame_seq
 	rigs = list()
 	var/list/wading = list()
-	for (var/turf/T in tiles || view(sight, view_source))
-		if (T.z != here_z)
+	var/peg_key = build_marker_key(H)
+	for (var/turf/T in tiles || view(sight_from(view_source), view_source))
+		if (T.z != here_z || abs(T.x - here.x) > DISCORD_WATCH_RADIUS || abs(T.y - here.y) > rows)
 			continue
 		var/area/place = T.loc
 		var/area_app = areas[place]
@@ -121,12 +123,20 @@
 		var/key = T.appearance
 		var/tkey = "[T.x],[T.y]"
 		var/tname = "[T.name]"
-		if (turf_names_told[tkey] != tname)
-			turf_names_told[tkey] = tname
-			new_turf_names[tkey] = tname
 		var/list/cell = list(T.x, T.y, area_app, apps[key] || dump.app_index(T, key))
 		for (var/atom/movable/A as anything in T) // any storey: hidden leaves out what they cannot see
 			if (A.invisibility > see || (hidden && hidden[A]))
+				// A builder's peg is seen by its tag, an image a game client is sent (build_markers.dm).
+				var/obj/effect/build_marker/peg = A
+				if (istype(peg) && peg.tag_image && build_marker_shown_to(peg, H, peg_key))
+					var/peg_look = peg.tag_image.appearance
+					var/peg_id = numbers[peg] || register_thing(peg)
+					next[peg] = peg_id
+					seen_at[peg_id] = now
+					cell += list(apps[peg_look] || dump.app_index(peg.tag_image, peg_look), 0, 0, peg_id, 0)
+					var/marked = build_marker_label(H, T)
+					if (marked)
+						tname = "[T.name] - [marked]"
 				continue
 			key = A.appearance
 			var/mob/living/human/walker = ishuman(A) ? A : null
@@ -147,14 +157,17 @@
 			var/glide = 0
 			if (ismob(A))
 				mob_tiles[T] = TRUE
+			if (stepper?.limb_rig?.kept_alpha)
+				rigs["[id]"] = stepper.limb_rig
 			if (walker)
 				if (!walker.client)
 					glide = walker.human_tile_walk_time
-				if (walker.dance_rig?.kept_alpha)
-					rigs["[id]"] = walker.dance_rig
 				if ((walker.water_overlay || walker.drowning) && !walker.lying)
 					wading["[id]"] = walker.water_click_line()
 			cell += list(app, A.step_x, A.step_y, id, glide)
+		if (turf_names_told[tkey] != tname)
+			turf_names_told[tkey] = tname
+			new_turf_names[tkey] = tname
 		.[T] = cell
 	wet = wading
 	near = next
@@ -313,7 +326,8 @@
 
 /datum/discord_activity/civ13/on_before_frame(datum/discord_watch/civ13/W, mob/M, list/req)
 	sync_play_watch(W, M)
-	W.tilt(req["tilt"] ? TRUE : FALSE)
+	var/tilt = req["tilt"] // null while they have not chosen: then the map decides, as in a game client
+	W.tilt(isnull(tilt) ? !!map?.tilted_view : !!tilt)
 
 /datum/discord_activity/civ13/build_lobby_frame(datum/discord_watch/civ13/W)
 	var/datum/agent_character/discord/lobby/L = discord_lobby_of(W.discord_id)

@@ -294,7 +294,7 @@ var/global/list/ore_sheet_states
 
 /// Returns TRUE when P is a steel-tier or stronger mining pickaxe or jackhammer.
 /proc/is_steel_or_better_pickaxe(obj/item/P)
-	if (!istype(P, /obj/item/weapon/material/pickaxe))
+	if (!is_tool(P, TOOL_PICKAXE))
 		return FALSE
 	if (istype(P, /obj/item/weapon/material/pickaxe/jackhammer) || istype(P, /obj/item/weapon/material/pickaxe/steel))
 		return TRUE

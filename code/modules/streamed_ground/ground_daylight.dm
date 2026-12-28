@@ -39,7 +39,8 @@
 		return
 	// Under the tiles' own overlays, layer 13. By far: Dream Seeker draws an area's pictures
 	// higher the further from the map's corner they are, by 2 to 3 layers at 19,800 x 16,000.
-	var/image/I = image('icons/effects/icon.png', layer = 2)
+	// In a plain colour: a colour matrix would have each run of tiles drawn on its own, 195 of them on a street.
+	var/image/I = image('icons/effects/effects.dmi', icon_state = "white", layer = 2)
 	I.plane = LIGHTING_COMPOSITION_V2 ? LIGHTING_MASK_PLANE : LIGHTING_PLANE
 	I.blend_mode = LIGHTING_COMPOSITION_V2 ? BLEND_OVERLAY : BLEND_MULTIPLY
 	I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_APART
@@ -55,21 +56,25 @@
 	T.lighting_overlay?.update_overlay()
 	return TRUE
 
+/// Returns the light area A draws on its tiles, as list(red, green, blue, alpha) from 0 to 1.
+/proc/area_daylight(area/A)
+	if (!A.dynamic_lighting)
+		return list(1, 1, 1, 1)
+	if (daylight_on_client())
+		// The plane master adds the daylight by this alpha (lighting_overlay.dm).
+		return list(0, 0, 0, area_window_coeff(A))
+	return daylight_colour(area_window_coeff(A)) + 1
+
 /// Draws area A's light as it is now.
 /datum/streamed_ground/proc/draw_daylight(area/A)
 	var/image/I = daylit[A]
+	var/list/day = area_daylight(A)
 	A.overlays -= I
-	if (!A.dynamic_lighting)
-		I.color = list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 1,1,1,1)
-	else if (daylight_on_client())
-		// The plane master adds the daylight by this alpha (lighting_overlay.dm).
-		I.color = list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,area_window_coeff(A))
-	else
-		var/list/day = daylight_colour(area_window_coeff(A))
-		I.color = list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, day[1],day[2],day[3],1)
+	I.color = rgb(day[1] * 255, day[2] * 255, day[3] * 255)
+	I.alpha = day[4] * 255
 	A.overlays += I
 
-/// Redraws every area's light when the daylight has changed.
+/// Redraws every area's light, and every tile's own, when the daylight has changed.
 /datum/streamed_ground/proc/follow_daylight()
 	var/list/tint = sun_daylight_tint()
 	var/key = "[daylight_level()],[daylight_on_client()],[tint ? tint.Join(",") : ""]"
@@ -78,6 +83,12 @@
 	daylight_key = key
 	for (var/area/A as anything in daylit)
 		draw_daylight(A)
+	// So do the tiles near a lamp, which have a light of their own over their area's.
+	if (!daylight_on_client())
+		for (var/atom/movable/lighting_overlay/O as anything in lighting_overlay_list)
+			var/turf/T = O.loc
+			if (isturf(T) && T.z == z)
+				O.queue_update()
 	// Trees are drawn for each viewer in the light of their tile.
 	for (var/datum/root_tree_presenter/P in root_tree_presenters)
 		if (!P.retired && P.owner)
@@ -107,9 +118,8 @@
 		T.set_corner(i, C)
 	// It starts as its area draws it and waits its turn with the tiles round it: a lamp reaches a tile's
 	// corners one after the other, and drawn half way each tile would show them differently from its neighbours.
-	var/image/day = daylit[T.loc]
-	if (day)
-		O.color = day.color
+	if (daylit[T.loc])
+		O.color = list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0) + area_daylight(T.loc)
 		O.luminosity = initial(T.luminosity)
 		O.last_luminosity = O.luminosity
 		O.queue_update()

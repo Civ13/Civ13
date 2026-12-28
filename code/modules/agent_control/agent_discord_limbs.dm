@@ -26,7 +26,7 @@
 /datum/agent_control/proc/discord_watched()
 	discord_watched_until = world.time + DISCORD_LIMB_WATCHED
 
-/obj/effect/dance_rig
+/obj/effect/limb_rig
 	/// Piece = the last movement it was sent on: list(serial, world.time, what, time, easing, key). Kept only while a page is read.
 	var/tmp/list/page_moves = null
 	/// The serial of the last movement, and of the last change of how the pieces look.
@@ -34,7 +34,7 @@
 	var/tmp/page_looked = 0
 
 /// Returns a new serial, or 0 while no page is read, which forgets what was noted.
-/obj/effect/dance_rig/proc/page_note()
+/obj/effect/limb_rig/proc/page_note()
 	if (by || !agent_control || world.time >= agent_control.discord_watched_until)
 		page_moves = null
 		page_serial = 0
@@ -43,7 +43,7 @@
 	return page_serial = ++agent_control.discord_limb_serial
 
 /// Notes that the pieces look different.
-/obj/effect/dance_rig/proc/page_look()
+/obj/effect/limb_rig/proc/page_look()
 	page_looked = page_note()
 
 /obj/effect/dance_rig/on_track_played(part, list/track, time, kind)
@@ -59,7 +59,7 @@
 		page_moves[part] = list(page_serial, world.time, tracks, time, joint, phase)
 
 /// Notes where the pieces are now, for the first page that sees limbs which began to move while none was read.
-/obj/effect/dance_rig/proc/page_begin()
+/obj/effect/limb_rig/proc/page_begin()
 	page_look()
 	if (!page_serial)
 		return
@@ -68,6 +68,8 @@
 			page_moves[part] = list(page_serial, world.time, struck[part])
 	if (mode == LIMBS_GAIT && gait && loop_running)
 		gait_loop(gait_phase(), gait_round, arms_busy())
+	else
+		breath_resend()
 
 /datum/discord_watch/civ13
 	var/list/limb_tracks // ref of a movement and its joint -> its number
@@ -117,7 +119,7 @@
 			limbs_told -= id
 			.[id] = 0
 	for (var/id in rigs)
-		var/obj/effect/dance_rig/R = rigs[id]
+		var/obj/effect/limb_rig/R = rigs[id]
 		if (!R.page_serial)
 			R.page_begin()
 		var/since = limbs_told[id] || 0
@@ -127,7 +129,7 @@
 		.[id] = limb_row(R, since)
 
 /// Returns what changed about one rig after a serial.
-/datum/discord_watch/civ13/proc/limb_row(obj/effect/dance_rig/R, since)
+/datum/discord_watch/civ13/proc/limb_row(obj/effect/limb_rig/R, since)
 	. = list("spot" = list(R.pose?["x"] || 0, R.pose?["y"] || 0, R.pose?["hop"] || 0), "layer" = R.layer)
 	var/list/moves = list()
 	for (var/part in R.page_moves)

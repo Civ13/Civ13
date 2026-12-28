@@ -754,6 +754,14 @@
       "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
     },
     {
+      "path": "code/modules/1713/liquids/loose_liquid.dm",
+      "scope": "/obj/structure/loose_liquid/proc/harden",
+      "source": "T.ChangeTurf(/turf/floor/dirt/dry_lava)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Lava on the ground itself cools into rock; lava on another storey returns before this line."
+    },
+    {
       "path": "code/modules/1713/road_tamping.dm",
       "scope": "/obj/item/weapon/stone_rammer/proc/tamp",
       "source": "T.ChangeTurf(/turf/floor/tamped_earth)",
@@ -1224,6 +1232,14 @@
       "count": 1,
       "class": "legacy-unreviewed",
       "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+    },
+    {
+      "path": "code/modules/persistence/stream/live_handoff.dm",
+      "scope": "/datum/live_handoff_load/proc/prepare",
+      "source": "if(T.type != type) T.ChangeTurf(type, FALSE, FALSE)",
+      "count": 1,
+      "class": "save-reconstruction",
+      "why": "Restores backing turfs from the world save, not a player-selected floor finish."
     },
     {
       "path": "code/modules/space/habitat_modules.dm",

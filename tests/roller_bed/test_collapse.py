@@ -21,6 +21,7 @@ class RollerBedCollapseTests(unittest.TestCase):
         bed = SimpleNamespace(loc=floor, Adjacent=lambda other: distance <= 1 and open_reach)
         env = {
             'usr': actor, 'Adjacent': bed.Adjacent,
+            'wall_marking_drag': lambda user, obj, over: False,
             'deferred': lambda delay: events.append(('deferred', delay)) or True,
             'buckled_mob': occupied, 'ishuman': lambda obj: obj is actor,
             'in_range': lambda obj, user: distance <= 1,

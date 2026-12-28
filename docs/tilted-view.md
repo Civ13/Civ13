@@ -3,7 +3,8 @@
 `code/modules/free_view/tilt.dm` and `solid.dm` tilt the freely turned view (`free_view.dm`), so the player sees the land from
 above at an angle and still plays on the real map. **Tilted View** (OOC tab) turns it on and off. It is off by default, and
 sends nothing while it is off. A map with `tilted_view = TRUE` gives it to everybody who comes in (`tilt_first.dm`), and remembers for
-the round who turned it off. The small 2.5D window of the side view ([side-view.md](side-view.md)) is separate.
+the round who turned it off. `tilted_bearing` is what it starts with at the top of the screen: 45 on Outbreak, so streets run to
+the corners. The small 2.5D window of the side view ([side-view.md](side-view.md)) is separate.
 
 ## The picture
 
@@ -18,8 +19,10 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   outside and from a room, as Outbreak's towns do.
   That picture brightens whatever is behind a half see-through wall (the client adds it to what is there), so a covered piece keeps
   its light on a face of its own (`tilt_cover()`) and is drawn as one picture while it fades (`tilt_gather()`).
-- A door that is open, or in a wall that is cut away for the player, stands by itself in the middle of its wall
-  (`door_pieces()`). Over an open one the wall goes on.
+- A door that is open, or in a wall that is cut away for the player, stands by itself (`door_pieces()`). In a whole wall its
+  frame is at the wall's outer face (`door_framed()`), beside a cut one in the middle of it. Over an open one the wall goes on.
+  Its frame takes the place of the wall that was drawn round it, so whoever calls `solid_look()` takes the pictures in its
+  list `gone` from the player's screen, or they stay there for good.
   A door that swings shut is drawn shut from the start (`door_looks_shut()`), and one that opens is drawn open in the tick that
   one can pass it (`door_show()`), not with the view's next look.
 - Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Walls, upper floors and
@@ -72,6 +75,23 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   `icons/effects/tilt_models.dmi`), and the one that suits the bearing is shown. A structure defined elsewhere sets `tilt_icon`
   and `tilt_state`. `tests/sprites/create_solid_models.py` draws them from solid models coloured by the 2D pictures. A thing
   with neither faces the viewer.
+- Kilns, furnaces and boxes of earth have theirs in `icons/effects/tilt_furnaces.dmi` (`tests/sprites/create_furnace_models.py`).
+  `tilt_one_sided` is for a thing with a front whose `dir` says nothing: it turns its back to the wall it stands at.
+  `tilt_grown()` returns pictures that stand in it and face the viewer, such as a crop.
+- Assembly benches, anvils, cookers, televisions, washing machines, filing cabinets, crates and steel barrels have theirs in
+  `icons/effects/tilt_town.dmi` (`tests/sprites/create_town_models.py`), under the names of their 2D pictures. The name "=" in
+  `tilt_models()` stands for the `icon_state` it shows, and one without such pictures faces the viewer. A new state of one of
+  these goes in `THINGS` there.
+- Junk heaps have theirs in `icons/effects/tilt_junk.dmi` (`tests/sprites/create_junk_models.py`), one for each of the ten
+  different pictures. Their `dir` turns them, and each new one gets one at random. The flat view doesn't show it.
+- Built railings and the boards over a window or door are put together from posts, rails and planks (`fittings.dm`). The
+  boards lie on both sides of the wall, and on the door itself where that stands alone.
+- What is put down is drawn on its table in the same tick (`passing.dm`), and not with the view's next look, or it would lie
+  under the table for a moment.
+- What isn't a structure returns such pictures from `tilt_own_model()`, a part of it that moves by itself, such as a rotor, from
+  `tilt_over()`, and how high it is from `view_flies()`. With `view_overhead()` it is drawn over every roof and tree, and only a
+  roof over the viewer hides it. Whatever turns it calls `turn_model()`. The helicopter of Outbreak does all of this
+  (`tests/sprites/create_helicopter_sides.py`).
 - Each model has 16, 32 or 64 such pictures, so that no part of it moves over 3 pixels from one to the next. The game counts
   them (`tilt_model_sides()`). A step of a turn is up to 15 degrees, so `run_model()` cuts it in parts and shows each picture.
 - Chairs have such pictures too, named after the state of their 2D one. `tilt_look()` says which suits a chair as it is now, and
@@ -90,6 +110,12 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   shows its front, too, `deck_top` names the state of its boards alone and `deck_front` the front's highest row: that part hangs
   down the south side, and its line of trim runs along the edge at every angle. Who and what is on any of these is lifted with it
   (`on_climb()`).
+- A step's slide of a body without a player starts at the end of the tick (`turned_slide_pending`), so a diagonal, which is two moves
+  in one tick, is drawn as one slide.
+- Whoever climbs steps rises from the edge of their tile on (`climb_share()` in the core's `straight.dm`), not from the start of
+  the step.
+- A step on an upper storey goes through `loft_storeys.dm` and not through `Move()`'s own path. It turns the body and calls the
+  same hooks for the legs and the slide as a step on the ground, also for the dead, animals and whoever is dragged.
 - Somebody who goes from one storey to another is on the other one at once on the server. What players see is a `/datum/storey_climb`
   (`multiz/storey_climbing.dm`; by hand, `multiz/hand_climbs.dm`): where along the way the body is at each moment. The tilted view
   raises the body by it and brings it from the row it leaves to the one it reaches (`rising.dm`), without a fade as long as the
@@ -138,6 +164,11 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   from their own by `tests/sprites/create_car_wrecks.py`.
 - Any other vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
   crew under such a vehicle's roof lie with it, since `TILT_PLANE` would show them through the roof.
+- A ship's wheel, her masts and her bowsprit have pictures from every side (`rigging.dm`), in icons of their own that
+  `tests/sprites/create_ship_rig.py` draws. An entry of `tilt_models()` can name such an icon third. The `pixel_w` and `pixel_z`
+  that centre a mast's flat picture are taken off again (`tilt_model_hung()`). Whoever has climbed a mast stands on its yard, or in
+  its crow's nest (`tilt_aloft()`). A set sail that hides the player is seen through (`hiding_sails()`, `model_alpha()`).
+  The Voyage ships' big sails, and all masts on the Discord page, still lie flat.
 - A vehicle rolls by pixels between its tile steps. What it carries follows it every tick (`straight_loads()`), and takes its new
   place in the order as it comes to another tile (`rows_look()`).
 - While a vehicle's turn is drawn (`craft/turn_swing.dm`), the solid things that turn with it are turned about their tile's
@@ -164,6 +195,10 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
 
 - A hull made of structures (the Kettle lander) is cut down to its foot on the player's side for whoever is inside
   (`lowered.dm`): its floor names the pieces round it with `tilt_walls()`, and each has pictures for that in `tilt_low`.
+- A window or empty window frame in a wall cut low shows on top of the low wall: its sill, and the foot of the glass, the broken edge or nothing
+  (`low_window_pieces()`, `icons/effects/tilt_low_windows.dmi`, drawn by `tests/sprites/create_low_windows.py`). A wall's pieces hang on
+  the window in it, so whatever puts in, breaks or removes one calls `free_views_window_changed()`, or the wall has a gap until the next
+  scan.
 - `tilt_cut()` decides for whole straight walls, not tile by tile, so nothing ends in steps. In a building, a wall goes down when
   a room lies behind it. Outside, the building or wall that would hide the player goes down. What hangs on such a wall goes
   with it (`wall_gone()`).
@@ -186,6 +221,10 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
 - What hangs in its own picture, such as a ceiling lamp and its beam, can't be ordered against each floor over it. It is
   left out when a floor or roof lies across the line from the viewer to it (`floor_hides()`).
 - Windows and doors beside each other in a row are one wall: no side is drawn between two openings.
+- A curtain over a window or on a door hangs on the room side of that wall, and from outside only what the panes show of it is
+  drawn (`curtains.dm`). It goes away with a wall that is cut low, but stays on a door that stands there alone. Its pictures are in
+  `icons/effects/tilt_curtains.dmi` (`tests/sprites/create_curtains.py`). A new kind of door with panes needs its own there, and a
+  name for it in `pane_kind()`.
 - What the line of sight hides stays hidden. A building partly in sight shows its whole roof, and never what is inside.
 
 ## Filming
@@ -194,7 +233,27 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   when another quarter comes to the top. Use both even or both odd.
 - A view larger than the map one way shows the whole map that way and doesn't follow the player.
 
+## Water
+
+Water mirrors what stands beside it (`core/core/modules/free_view/mirrors.dm`; Civ13's part is
+`code/modules/free_view/mirrors.dm`). Each wall, window, car, plant or person near water gets a second image: its own
+picture stood on its head from the ground down. A car shows its far side there. The mirrors lie on the plane of the ground
+between `WATER_LAYER` and all other ground, so banks, decks and bridges cover them without a mask. New water needs that
+layer. Ripples are moving pictures, made once for each look; people and plain walls have none. Players can turn the
+reflections off in Settings.
+
 ## Cost
+
+What the client draws, measured on a PC without a graphics card (516.1694, a busy Outbreak street in a full HD window):
+
+- Every plane that is turned is a hidden picture larger than the screen, 8 to 10 ms each, also when it is empty. The planes of
+  the weather and of overhead text rest until they have something to show (`rest()`, `text_plane.dm`).
+- The client computes every hidden `render_target` in view, also one that nothing shows. An `override` image on the mob
+  stops that for the mob's own picture, so people are drawn once (`person_replaced()`).
+- Each filter on a thing costs up to three small hidden pictures. Somebody in water has one for all they wear, not one each.
+- A colour matrix on an area's image has every run of tiles drawn on its own. A plain colour and alpha don't.
+
+What the server does:
 
 Measured in the whole game with one player: 4 ms a look outdoors on a small map with a few houses, three looks a second. In the rave venue
 candidate with 437 people it is about 40 ms. `tiles_round()` and `free_view_never()` keep it down: `range()` alone took 34 ms there.

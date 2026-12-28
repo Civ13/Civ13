@@ -76,7 +76,17 @@ python scripts/shard-group/shard_group.py --config GROUP.json group-fresh-world 
 
 All characters (their saved bodies), buildings, factions, travellers in flight
 and account home worlds are reset, and so are vehicle keys and extraction or
-safehouse stashes. Accounts in `data/player_saves`, bans and settings remain. If it is interrupted, both journals stay in place; recover by hand as
+safehouse stashes. Accounts in `data/player_saves`, bans and settings remain.
+
+Accolades, bought character slots, bans, notes, warnings, watch flags, memos and
+karma are account records in `coordinator.sqlite`, which is archived. The new
+coordinator takes them back from `<root>/shared-records/players/` when its own
+store has no records yet (`records.reseed`), for the players the last
+`index.json` lists, so keep that folder, also when
+clearing a group by hand. Records about characters and their work (`character_*`
+except `character_slot`, `away_*`, `offering*`) end with the old world.
+
+If it is interrupted, both journals stay in place; recover by hand as
 for one region, for every region in the manifest plus the coordinator store,
 then remove the group journal.
 

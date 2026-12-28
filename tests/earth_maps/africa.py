@@ -12,6 +12,7 @@ AFRICA = {
     'lon': (-19.0, 52.0),
     'lat': (31.0, -36.0),
     'ice': (90.0, -90.0),
+    'coast_detail': 0.32,   # coves and points along the drawn shore
     'dry_biomes': ('desert',),
     'pond_depth': 40.0,
     'land': [

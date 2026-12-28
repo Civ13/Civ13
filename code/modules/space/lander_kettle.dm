@@ -70,6 +70,7 @@
 	icon = 'icons/obj/lander_gear.dmi'
 	icon_state = "core"
 	pixel_x = -16
+	pixel_y = 0
 	tilt_icon = 'icons/obj/lander_gear_tilt.dmi'
 	tilt_state = "core"
 	tilt_foot = 40

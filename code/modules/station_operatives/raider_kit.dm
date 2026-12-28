@@ -17,6 +17,7 @@
 	channels = list(freq)
 	freq = raider_channel()
 	multifreqlist = list(freq)
+	multifreqlist_selectable = list(freq, 150)
 	civ_radio_register(src)
 
 /// Dresses H as a raider in whatever slots are free: work clothes, boots, headset and a key to the boat.

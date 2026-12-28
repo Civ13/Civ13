@@ -11,6 +11,7 @@
 //   Bessemer converter  pig iron to steel, tipped on time       Steelmaking
 //   open hearth         pig iron and scrap steel to fine steel  Open Hearth Steel
 //   electric arc furnace scrap iron and steel to fine steel     Alloys
+//   cupola              pig iron to molten iron for castings    Machined Tools (blacksmithing/cupola.dm)
 
 #define STEEL_WORKS_FEED_LIMIT 50 // fuel units automation loads
 

@@ -301,6 +301,53 @@ var/observe_runtime_error = FALSE
 	agent_characters -= C.body
 	qdel(C.body)
 
+// A rig that only hides its owner's own picture, as one with moving pieces does.
+/obj/effect/limb_rig/view_probe/New(loc, mob/M)
+	owner = M
+	take_over()
+
+/// Returns the alpha a one-tile view shows C's body with, or null when the body is not in it.
+/proc/observe_view_body_alpha(datum/agent_character/C)
+	var/list/dump = agent_view_dump(C.body, 1)
+	for (var/list/cell in dump["cells"])
+		for (var/list/movable in cell[5])
+			if (movable[4] == "[C.body.type]" && cell[1] == C.body.x && cell[2] == C.body.y)
+				var/list/look = dump["appearances"][movable[1]]
+				return look["alpha"]
+	return null
+
+/// Returns how many tiles of a one-tile view of C's body are missing or outside its region with the body at this offset.
+/proc/observe_view_off(datum/agent_character/C, step_x, step_y)
+	C.body.step_x = step_x
+	C.body.step_y = step_y
+	var/list/dump = agent_view_dump(C.body, 1)
+	var/list/region = dump["region"]
+	. = 9
+	for (var/list/cell in dump["cells"])
+		if (cell[1] >= region[1] && cell[1] <= region[3] && cell[2] >= region[2] && cell[2] <= region[4])
+			.--
+		else
+			.++
+	C.body.step_x = 0
+	C.body.step_y = 0
+
+/// Checks that the play-in-Discord page is sent exactly the tiles it shows, with the body at any offset.
+/proc/observe_watch_checks(datum/agent_character/C)
+	for (var/tilted in list(FALSE, TRUE))
+		var/datum/discord_watch/civ13/W = new
+		W.start_over()
+		W.tilt(tilted)
+		for (var/list/at in list(list(0, 0), list(-4, -14), list(4, 14), list(16, 16)))
+			C.body.step_x = at[1]
+			C.body.step_y = at[2]
+			W.next_whole = 0
+			var/list/want = block(locate(max(1, C.body.x - 7), max(1, C.body.y - W.rows), 1), locate(min(world.maxx, C.body.x + 7), min(world.maxy, C.body.y + W.rows), 1))
+			var/list/got = W.look(C.body)
+			observe_check(got.len == want.len && !length(want - got), "the Discord page ([tilted ? "tilted" : "flat"]) from [at[1]], [at[2]] gets every tile it shows and no other ([got.len] of [want.len])")
+		qdel(W)
+	C.body.step_x = 0
+	C.body.step_y = 0
+
 /proc/observe_view_checks()
 	var/datum/agent_character/C = observe_character(15, 15, "Looker")
 	var/obj/item/weapon/material/spear/spear = new(locate(16, 15, 1))
@@ -335,6 +382,20 @@ var/observe_runtime_error = FALSE
 			if (movable[4] == "[C.body.type]")
 				found = TRUE
 	observe_check(found, "the character is in its own view")
+	for (var/list/at in list(list(-4, -14), list(4, 14), list(-16, 0), list(16, 16)))
+		observe_check(observe_view_off(C, at[1], at[2]) == 0, "a view from between tiles ([at[1]], [at[2]]) holds every tile of its region and no other")
+	observe_watch_checks(C)
+	var/at_rest = observe_view_body_alpha(C)
+	var/obj/effect/limb_rig/view_probe/rig = new(null, C.body)
+	observe_check(C.body.alpha == 0 && at_rest == 255 && observe_view_body_alpha(C) == 255, "somebody whose limbs move is still seen in a still view ([observe_view_body_alpha(C)])")
+	rig.give_back()
+	C.body.alpha = 90
+	rig.take_over()
+	observe_check(observe_view_body_alpha(C) == 90, "somebody half hidden stays so while their limbs move ([observe_view_body_alpha(C)])")
+	rig.give_back()
+	C.body.alpha = 255
+	rig.owner = null
+	qdel(rig)
 	var/list/first_app = dump["appearances"][1]
 	observe_check(islist(first_app) && !isnull(first_app["mouse_opacity"]), "appearances carry mouse_opacity for the undrawn check")
 	observe_check(islist(dump["screen"]) && !length(dump["screen"]) && !dump["hud"], "a body without a player has no HUD in its view")

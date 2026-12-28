@@ -407,6 +407,7 @@
 			door_announce_auto_closed(automatic_closer)
 /obj/structure/simple_door/Destroy()
 	var/turf/site = loc
+	curtain_follows(TRUE)
 	door_fittings_destroyed()
 	if (door_list_index)
 		var/last_idx = door_list.len
@@ -440,6 +441,7 @@
 		icon_state = "[basic_icon]open"
 	else
 		icon_state = basic_icon
+	curtain_follows() // curtains.dm
 
 /obj/structure/simple_door/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (door_fitting_attackby(W, user))
@@ -737,14 +739,14 @@
 	icon = 'icons/obj/doors/material_doors_leonister.dmi'
 	basic_icon = "wood2"
 	icon_state = "wood2"
+	override_opacity = TRUE // from the start, so that its tile is never marked as blocking light and sight
+	opacity = FALSE
 /obj/structure/simple_door/wood2/New(var/newloc,var/material_name)
 	..(newloc, "wood")
 	icon = 'icons/obj/doors/material_doors_leonister.dmi'
 	basic_icon = "wood2"
 	icon_state = "wood2"
 	name = "Windowed"
-	opacity = 0
-	override_opacity = 1
 
 ///obj/structure/simple_door/resin/New(var/newloc,var/material_name)
 //	..(newloc, "resin")

@@ -20,6 +20,7 @@ raw foods into their own dish. A campfire or fireplace still roasts them.
 | Fryer | Crumbed chicken wing | Fried chicken wing |
 | Fryer | Crumbed chicken drumstick | Fried drumstick |
 | Oven | Potato | Baked potato |
+| Oven | Raw pretzel (dough slice dipped in lye water) | Pretzel |
 
 - Inputs match by exact type, so a meat subtype (human or poison frog meat)
   roasts under its own name and never hides inside a dish.

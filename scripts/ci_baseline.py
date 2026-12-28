@@ -1842,7 +1842,7 @@ SUITES = {
                   'code/modules/materials/tool_wear.dm', 'code/modules/materials/farm_tools.dm',
                   'tests/sprites/create_farm_tools.py', 'icons/obj/farm_tools.dmi',
                   'config/recipe_variants.json', 'scripts/recipe_variants.py'),
-        'shared_paths': ('code/modules/materials/part_roles.dm', 'code/modules/materials/material_properties.dm',
+        'shared_paths': ('code/_helpers/item_wear.dm', 'code/modules/materials/part_roles.dm', 'code/modules/materials/material_properties.dm',
                          'code/modules/1713/tools.dm', 'code/game/objects/items/weapons/tools.dm',
                          'code/game/objects/weapons.dm', 'code/_helpers/tools.dm',
                          'code/modules/reagents/reagent_containers/glass.dm', 'code/_onclick/item_attack.dm',
@@ -2188,6 +2188,8 @@ SUITES = {
     # Research bench screen and book window wiring; offline only.
     'research_interface': {'files': ('tests/research_interface/test_contract.py',),
         'paths': ('tests/research_interface/',), 'shared_paths': (
+            'code/modules/research_tree/field_research_kit.dm',
+            'code/modules/research_tree/research_trials.dm',
             'code/modules/research_tree/book_interface.dm',
             'code/modules/research_tree/book_research.dm',
             'code/modules/research_tree/book_pages.dm',
@@ -2300,6 +2302,7 @@ SUITES = {
             'code/game/objects/house_plan.dm', 'code/game/objects/house_plan_checks.dm',
             'code/game/objects/house_designer.dm', 'code/__defines/house_plans.dm',
             'code/game/objects/house_plan_pegs.dm', 'code/game/objects/build_markers.dm',
+            'code/game/objects/wall_marks.dm',
             'code/__defines/build_markers.dm', 'icons/obj/build_markers.dmi',
             'code/modules/naval/draught_kinds.dm', 'code/modules/naval/ship_draught.dm',
             'code/modules/paintings/design_codes.dm', 'code/game/objects/room_plans.json',
@@ -2602,6 +2605,14 @@ SUITES = {
         'paths': ('tests/canals/',), 'shared_paths': (
             'code/modules/1713/canals.dm', 'code/modules/1713/trench.dm', 'icons/obj/canal_lock.dmi',
             'tests/sprites/create_canal_lock.py')},
+    # Loose water and lava, erupting craters: source contracts and sprite check (native probe tests/loose_liquids/probe.dm).
+    'loose_liquids': {'files': ('tests/loose_liquids/test_source.py',),
+        'paths': ('tests/loose_liquids/', 'code/modules/1713/liquids/'), 'shared_paths': (
+            'code/__defines/liquids.dm', 'code/processes/liquids.dm', 'code/modules/1713/trench.dm',
+            'code/modules/1713/river_flood.dm', 'code/modules/1713/flood_storey_cellars.dm',
+            'code/modules/1713/flood_effects.dm', 'code/modules/multiz/storey_rock_caverns.dm',
+            'icons/effects/loose_liquid.dmi', 'icons/effects/floodwater.dmi', 'icons/turf/floors.dmi',
+            'tests/sprites/create_loose_liquid.py')},
     # Lifts between storeys: source contracts and sprite check (native probe tests/lifts/probe.dm).
     'lifts': {'files': ('tests/lifts/test_source.py',),
         'paths': ('tests/lifts/',), 'shared_paths': (
@@ -2622,6 +2633,10 @@ SUITES = {
     # Temperature-driven food keeping: source contracts (native probe tests/food_temperature/probe.dm).
     'food_temperature': {'files': ('tests/food_temperature/test_source.py',),
         'paths': ('tests/food_temperature/', 'code/modules/1713/food_temperature.dm')},
+    # Raw ham ageing, salting and grinding: source contracts (native probe tests/ham_rot/probe.dm).
+    'ham_rot': {'files': ('tests/ham_rot/test_source.py',),
+        'paths': ('tests/ham_rot/',), 'shared_paths': (
+            'code/modules/1713/complex_production.dm', 'icons/obj/complex_foods.dmi', 'tests/sprites/create_rotten_ham.py')},
     # Animal fat as light fuel, the grease horn and the stone fat lamp: source contracts (native probe tests/fat_lights/probe.dm).
     'fat_lights': {'files': ('tests/fat_lights/test_source.py',),
         'paths': ('tests/fat_lights/',), 'shared_paths': (
@@ -2704,12 +2719,20 @@ SUITES = {
         'shared_paths': ('tools/discord_activity/', 'tests/sprites/create_hotel_models.py')},
     # Agent control client/MCP/catalog and DM source contracts; loopback fake
     # Topic server only, no BYOND runtime.
-    'agent_control': {'files': ('tests/agent_control/test_agent_control.py',
+    'agent_control': {'timeout': 90, 'files': ('tests/agent_control/test_agent_control.py',
             'tests/agent_control/test_perception_replay.py',
             'tests/agent_control/test_visibility.py',
             'tests/agent_control/test_action_contract.py',
             'tests/agent_control/test_navigation_replay.py',
+            'tests/agent_control/test_lifecycle.py',
             'tests/agent_control/test_needs_routines.py',
+            'tests/agent_control/test_progress.py',
+            'tests/agent_control/test_prosperity.py',
+            'tests/agent_control/test_homestead.py',
+            'tests/agent_control/test_lorry.py',
+            'tests/agent_control/test_maker.py',
+            'tests/agent_control/test_gear.py',
+            'tests/agent_control/test_care.py',
             'tests/agent_control/test_voice.py',
             'tests/agent_control/test_inactive_jobs.py',
             'tests/agent_control/test_discord_view.py',
@@ -2718,7 +2741,8 @@ SUITES = {
             'tools/agent-control/benchmarks/test_gateway_benchmark.py'),
         'paths': ('tests/agent_control/', 'tools/agent-control/', 'code/modules/agent_control/',
             'tools/discord_activity/', 'tests/discord_activity/'), 'shared_paths': (
-            'code/_helpers/admin.dm', 'code/world.dm', '.gitignore')},
+            'code/_helpers/admin.dm', 'code/world.dm', '.gitignore',
+            'UI/crafting-atlas.json', 'config/craft_needs.json')},
     # Map and sprite review git/summary logic on a temporary repository; the
     # byond-devtools parts skip here and run in the map-review workflow.
     'map_review': {'files': ('tests/map_review/test_map_review.py',),
@@ -2965,9 +2989,13 @@ SUITES = {
     # against a fake Discord; the HTTP test binds an ephemeral loopback port.
     'account_signin': {'files': ('tests/account_signin/test_signin.py',
                                  'tests/account_signin/test_account_keys.py',
-                                 'tests/account_signin/test_discord_verify.py'),
+                                 'tests/account_signin/test_discord_verify.py',
+                                 'tests/account_signin/test_device_login.py'),
         'paths': ('tests/account_signin/', 'tools/account_signin/'),
         'shared_paths': ('code/modules/accounts/discord_accounts.dm', 'code/modules/client/discord_verify.dm', 'code/modules/client/client_procs.dm',
+                         'code/modules/accounts/device_login.dm', 'interface/device_login/device_login.html',
+                         'code/modules/persistence/region_relay.dm', 'code/modules/persistence/region_gateway.dm',
+                         'code/game/mob/observer/ghost/spirit_wait.dm',
                          'code/modules/persistence/player_reclaim.dm', 'code/modules/persistence/region_travel.dm',
                          'code/modules/agent_control/agent_discord_link.dm', 'code/modules/agent_control/agent_discord_entry.dm',
                          'tests/save_movement/source_adapter.py')},
@@ -3198,7 +3226,8 @@ SUITES = {
     # test_wiki_answers reads the wiki guides under wiki/src and the question
     # set; both belong to this suite alone (wiki.yml also runs it).
     'help_wiki_guides': {'files': ('tests/player_help/test_wiki_guides.py', 'tests/player_help/test_wiki_answers.py',
-                                   'tests/player_help/test_hillclimb_eval.py', 'tests/player_help/test_reviewed_notes.py'),
+                                   'tests/player_help/test_hillclimb_eval.py', 'tests/player_help/test_reviewed_notes.py',
+                                   'tests/player_help/test_game_wikis.py', 'tests/player_help/test_card_help.py'),
         'paths': ('wiki/src/', 'tests/player_help/wiki_eval/'), 'shared_paths': (
             'code/game/mob/living/carbon/human/shit_piss.dm',
             'code/game/mob/living/carbon/human/emotes/emote.dm',
@@ -3864,6 +3893,7 @@ SUITES = {
         'shared_paths': ('interface/skin.dmf', 'code/modules/client/client_procs.dm')},
     # Customizable HUD wiring; tests/hud_layout/run.py is the manual native fixture.
     'hud_layout': {'files': ('tests/hud_layout/test_layout.py', 'tests/hud_layout/test_console_style.py', 'tests/hud_layout/test_tap_step.py', 'tests/hud_layout/test_slots.py', 'tests/hud_layout/test_toilet_tile.py'),
+        'timeout': 120,  # hit the 30 s default twice on slow runners on 2026-12-28
         'paths': ('tests/hud_layout/', 'code/_onclick/hud/hud_layout.dm', 'tools/hud-skin/',
             'icons/mob/screen/ConsoleStyle.dmi', 'icons/mob/screen/needs.dmi',
             'icons/mob/screen/healthdoll_console.dmi', 'icons/mob/screen/zone_sel_console.dmi'),
@@ -3902,6 +3932,18 @@ SUITES = {
         'shared_paths': ('code/processes/time_of_day.dm', 'code/__defines/time_of_day.dm',
             'code/processes/_process.dm', 'code/game/mob/mob.dm', 'civ13.dme')},
     # Current-world Persistence census and complete largest-faction tally; offline only.
+    # The record of saves and restores: rules, journal on disk and its hooks.
+    'persistence_snapshot_broker': {'files': ('tests/persistence_snapshot_broker/test_snapshot_broker.py',
+            'tests/snapshot_custody/test_snapshot_custody.py'),
+        'paths': ('tests/persistence_snapshot_broker/', 'tests/snapshot_custody/',
+            'code/modules/persistence/snapshot_broker.dm', 'code/modules/persistence/snapshot_custody.dm'), 'shared_paths': (
+            'code/modules/1713/extraction/instances.dm', 'code/modules/persistence/functions.dm',
+            'code/modules/persistence/loading.dm', 'code/modules/persistence/saving.dm', 'civ13.dme')},
+    # Copies of live objects taken out over the operator API.
+    'memory_extraction': {'files': ('tests/memory_extraction/test_memory_extraction.py',),
+        'paths': ('tests/memory_extraction/', 'code/modules/agent_control/agent_extract.dm', 'tools/agent-control/extract.py'),
+        'shared_paths': ('code/modules/agent_control/agent_control.dm', 'tools/agent-control/catalog.py',
+            'tools/agent-control/civ13_agent.py', 'civ13.dme')},
     'persistence_status': {'files': ('tests/persistence_status/test_status.py',),
         'paths': ('tests/persistence_status/',), 'shared_paths': (
             'code/modules/1713/battlereport_variables.dm', 'code/modules/admin/verbs/1713.dm',
@@ -4123,6 +4165,10 @@ SUITES = {
         'paths': ('tests/butter/', 'code/modules/1713/butter.dm', 'tests/sprites/create_butter.py')},
     'syrups': {'files': ('tests/syrups/test_syrups.py',),
         'paths': ('tests/syrups/', 'code/modules/1713/syrups.dm')},
+    # Lye for hides, food, paper and cloth: source contracts (native probe tests/lye_work/probe.dm).
+    'lye_work': {'files': ('tests/lye_work/test_lye_work.py',),
+        'paths': ('tests/lye_work/', 'code/modules/1713/lye_work.dm',
+                  'icons/obj/food/lye_food.dmi', 'tools/sprites/create_lye_food.py')},
     'sealed_food': {'files': ('tests/sealed_food/test_sealed_food.py',),
         'paths': ('tests/sealed_food/', 'code/modules/1713/sealed_food.dm',
                   'icons/obj/sealed_food.dmi', 'tests/sprites/create_sealed_food.py')},
@@ -4869,6 +4915,23 @@ SUITES = {
             'code/modules/1713/pepelsibirsk_traders.dm',
             'code/modules/persistence/world_time_stamps.dm',
         )},
+    'people_playing': {'files': ('tests/agent_control/test_people_playing.py',),
+        'paths': ('tests/agent_control/test_people_playing.py', 'code/modules/agent_control/agent_discord_play.dm'),
+        'shared_paths': (
+            'code/game/mob/living/simple_animal/simple_ai.dm',
+            'code/game/mob/living/simple_animal/hostile/humans/human.dm',
+            'code/game/objects/map_metadata/nomads/newcomer_start.dm',
+            'code/modules/1713/immigration_fires.dm',
+            'code/modules/1713/radio_relay.dm',
+            'code/modules/1713/weather_systems.dm',
+            'code/modules/compartments/air_alarms.dm',
+            'code/modules/ecology/on_demand_spawning.dm',
+            'code/modules/multiz/storey_cave_fauna.dm',
+            'code/modules/multiz/storey_sea_life.dm',
+            'code/modules/space/',
+            'code/modules/streamed_ground/streamed_ground.dm',
+            'code/modules/submarine/flooding_controller.dm',
+        )},
     'npc_lod_phase1': {'files': ('tests/npc_lod_phase1/test_phase1.py',),
         'paths': (
             'tests/npc_lod_phase1/',
@@ -4878,6 +4941,9 @@ SUITES = {
         ),
         'shared_paths': (
             'civ13.dme',
+            'code/game/mob/living/simple_animal/friendly/',
+            'code/game/mob/living/simple_animal/hostile/',
+            'code/modules/1713/livestock_genetics.dm',
             'code/game/objects/map_metadata/nomads/nomads.dm',
             'code/modules/persistence/functions.dm',
             'code/game/mob/living/living.dm',
@@ -4958,7 +5024,7 @@ BASELINE_WEIGHTS = {
     'policy': 562,
     'access_lists': 16,
     'account_signin': 12,
-    'agent_control': 16,
+    'agent_control': 300,
     'americas_maps': 71,
     'anchoring': 11,
     'atlas_admin_only': 15,

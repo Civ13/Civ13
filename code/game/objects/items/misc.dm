@@ -14,6 +14,11 @@
 		spawn(decay_timer)
 			qdel(src)
 
+/obj/item/wood_ash/examine(mob/user)
+	. = ..()
+	if (ash_units > 1)
+		to_chat(user, SPAN_NOTICE("There are [ash_units] scoops of ash here."))
+
 /obj/item/wood_ash/attackby(obj/item/weapon/reagent_containers/glass/C as obj, mob/user as  mob )
 	if (!istype(C) || !C.reagents || !loc || C.reagents.maximum_volume - C.reagents.total_volume < 1)
 		return TRUE

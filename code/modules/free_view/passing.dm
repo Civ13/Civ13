@@ -13,6 +13,26 @@
 /atom/proc/view_flies()
 	return 0
 
+/// Returns TRUE for what flies over roofs and trees: it goes over everything on a tilted screen, and no wall or floor there hides it.
+/atom/proc/view_overhead()
+	return FALSE
+
+/// Returns the colour of the light on A, which is over turf at: what flies over a roof is in the daylight up there, not in the light of the room below.
+/datum/free_view/proc/light_over(atom/A, turf/at)
+	if (!at || !A.view_overhead() || at.get_window_coeff() >= 1)
+		return tile_light(at)
+	var/day = daylight_lum()
+	var/list/sun = sun_daylight_tint()
+	return rgb(round(clamp(sun ? day * sun[1] : day, 0, 1) * 255, 5), round(clamp(sun ? day * sun[2] : day, 0, 1) * 255, 5), round(clamp(sun ? day * sun[3] : day, 0, 1) * 255, 5))
+
+/datum/free_view/civ13/relight(atom/A, list/pic, turf/at)
+	if (!A.view_overhead())
+		return ..()
+	var/image/I = pic[FREE_PIC_IMAGE]
+	var/lit = tilt_lit(tilt_colour(A), light_over(A, at))
+	if (I.color != lit)
+		I.color = lit
+
 /obj/item/projectile/view_flies()
 	return PASS_HEIGHT
 
@@ -72,6 +92,27 @@
 	shown[A] = pic
 	straight_at[A] = free_view_place(A)
 
+// ---- Things put down ----
+
+#define FREE_VIEW_PUT_MOST 12 // things drawn at once in a tick; a crate tipped out waits for the next look
+
+var/global/list/free_view_put = null // lazy: what was put down in this tick, to be drawn at its end
+
+/// Has A, which was just put down or made, drawn at the end of this tick in the turned views near it. Until the next look round the client would show it lying flat on the floor, under the table it was put on.
+/proc/free_view_put_down(atom/movable/A)
+	if (free_view_straights && LAZYLEN(free_view_put) < FREE_VIEW_PUT_MOST)
+		LAZYDISTINCTADD(free_view_put, A)
+
+/// Draws what was put down in this tick, where it lies now.
+/proc/free_view_put_flush()
+	var/list/things = free_view_put
+	free_view_put = null
+	for (var/atom/movable/A as anything in things)
+		if (!QDELETED(A) && isturf(A.loc))
+			free_views_show(A)
+
+#undef FREE_VIEW_PUT_MOST
+
 /// Returns the record of a picture of A that fades as A does and, on a tilted screen, is raised to where A flies.
 /datum/free_view/proc/passing_picture(atom/A, stands, list/angles, each, list/sets)
 	var/tilted = owner.view_squash != 1
@@ -107,6 +148,16 @@
 /// Returns the plane for a mark over something on the map, for this player alone: the one that is turned with the world, when theirs is.
 /client/proc/map_mark_plane()
 	return free_view ? CHAT_PLANE : HUD_PLANE
+
+/// Tells every turned view that may come to show mark A within time deciseconds. Needed for a mark that is no overhead text (stand_text()).
+/proc/free_view_mark_shown(atom/A, time)
+	var/turf/T = get_turf(A)
+	if (!T)
+		return
+	for (var/client/C in clients)
+		var/datum/free_view/V = C.free_view
+		if (V && V.centre && V.centre.z == T.z && get_dist(V.centre, T) <= V.reach * 2)
+			V.text_plane_use(time)
 
 /// Returns the faction badges in want as this player's screen can show them. Everyone shares the same image of a badge, so one on a turned view is a copy.
 /datum/free_view/proc/badges(list/want)

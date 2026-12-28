@@ -460,6 +460,7 @@
 "ir" = (/turf/floor/wood,/area/caribbean/barracks/safe_room)
 "is" = (/obj/effect/barracks_safe_room{room_id = 14; width = 6; height = 5},/turf/floor/wood,/area/caribbean/barracks/safe_room)
 "it" = (/obj/effect/barracks_safe_room{room_id = 1; width = 6; height = 5},/turf/floor/wood,/area/caribbean/barracks/safe_room)
+"iu" = (/obj/structure/mtg_table,/turf/floor/wood,/area/caribbean/barracks)
 "iv" = (/obj/structure/barracks/safe_room_panel{room_id = 14},/turf/floor/plating/tiled,/area/caribbean/barracks/safe_room/corridor)
 "iw" = (/obj/structure/barracks/safe_room_panel{room_id = 1},/turf/floor/plating/tiled,/area/caribbean/barracks/safe_room/corridor)
 "ix" = (/obj/structure/table/modern,/turf/floor/wood,/area/caribbean/barracks/safe_room)
@@ -5329,7 +5330,7 @@ co
 ab
 ab
 ab
-co
+iu
 ab
 ab
 ab

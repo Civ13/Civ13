@@ -37,7 +37,9 @@ replace levels the stand stacks up the storeys of its own tile: an upper
 section is mounted from a floor of its storey beside the stand, a floor over
 the stand stops it, the body stands on storeys 1 and 2, the top section
 comes down onto its storey's floor and goes back up, and a launched rocket
-takes its body storeys with it.
+takes its body storeys with it. The rocket and its body storeys are drawn from
+the sections mounted (`rocket_looks.dm`), one saved with the nuclear missile's
+picture gets its own back, and every ship has a flat and a tilted picture.
 
     python3 tests/ecology_spawning/run_linux.py . tests/rocket_plans/works_probe.dm 300
 

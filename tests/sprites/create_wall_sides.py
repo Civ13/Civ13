@@ -8,6 +8,10 @@ them, so they are light greys without a hue, save for the paint on printed walls
 screen, and fine lines of high contrast on it tire the eyes.
 
   python3 tests/sprites/create_wall_sides.py icons/effects/tilt_walls.dmi
+  python3 tests/sprites/create_wall_sides.py --empty icons/effects/tilt_empty_window.dmi
+
+The second holds the window whose broken glass was knocked out, under the name "broken": the shared core asks for that
+state for every window frame, and the game hands it this icon instead (free_view/tilt.dm).
 """
 from __future__ import annotations
 
@@ -151,8 +155,8 @@ def rock():
     return img
 
 
-def window(broken=False):
-    """A window, 38 pixels tall over a row of nothing: frame, sill and two panes."""
+def window(broken=False, shards=True):
+    """A window, 38 pixels tall over a row of nothing: frame, sill and two panes. A broken one has shards left in it."""
     img = Image.new("RGBA", (WIDE, HIGH))
     d = ImageDraw.Draw(img)
     top, low = HIGH - 38, HIGH - 1
@@ -163,7 +167,7 @@ def window(broken=False):
         for n in range(9):                                 # the sky in it
             d.rectangle((9 + n, top + 14 - n, 11 + n, top + 14 - n), fill=(128, 156, 170, 255))
             d.rectangle((9 + n, top + 30 - n, 11 + n, top + 30 - n), fill=(116, 144, 158, 255))
-    else:
+    elif shards:
         for x, y, w, h in ((6, low - 9, 3, 6), (22, low - 11, 4, 8), (6, top + 2, 4, 5), (19, top + 2, 7, 4), (14, low - 7, 3, 4)):
             d.rectangle((x, y, x + w - 1, y + h - 1), fill=(96, 124, 140, 255))
     if not broken:
@@ -235,4 +239,6 @@ def dmi_bytes(found):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("icon", type=Path)
-    parser.parse_args().icon.write_bytes(dmi_bytes(pictures()))
+    parser.add_argument("--empty", action="store_true", help="the window without any glass, instead of the walls")
+    args = parser.parse_args()
+    args.icon.write_bytes(dmi_bytes({"broken": window(True, shards=False)} if args.empty else pictures()))

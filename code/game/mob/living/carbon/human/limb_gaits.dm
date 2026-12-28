@@ -8,7 +8,10 @@
 // level: nobody bobs as they walk.
 
 /datum/core_hooks/civ13/limb_gaits()
-	return limb_way_sizes()
+	return limb_way_sizes() + limb_dead_gaits() // people, and the dead of Outbreak
+
+/datum/core_hooks/civ13/limb_steps()
+	return limb_dead_steps()
 
 /// Returns the name of the way this person is moving now.
 /mob/living/human/proc/limb_gait()
@@ -50,6 +53,13 @@
 			return copytext(part, 1, 2)
 	return null
 
+/// Ends what Dream Seeker keeps of a finished fall or lunge on the body, once its limbs are gone.
+// It keeps that for a while with the look the body had then: see-through, behind its limbs. A slide that starts now would
+// go on from that look, and whoever is dragged was out of sight until it ended.
+/mob/living/human/proc/limb_body_shows()
+	if (world.time >= body_motion_until && (!isnum(human_tile_slide_start) || slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod) >= human_tile_slide_time))
+		animate(src, flags = ANIMATION_END_NOW)
+
 /// Swings the limbs for a move of dx, dy pixels drawn over time. Called for every step and part of a step.
 /mob/living/human/proc/limb_moved(dx, dy, time)
 	if ((!dx && !dy) || time <= 0)
@@ -63,6 +73,7 @@
 	if (buckled || riding || pulledby || !body_motion_watched() || !limbs_can())
 		if (dance_rig && dance_rig.mode != LIMBS_ONCE && dance_rig.mode != LIMBS_SEAT)
 			qdel(dance_rig)
+			limb_body_shows()
 		return
 	// The legs walk on under a blow, a wave or a rifle at the shoulder (limb_acts.dm), not through a fall.
 	if (dance_rig && dance_rig.mode == LIMBS_ONCE && !dance_rig.acting && !dance_rig.holding)
@@ -116,7 +127,7 @@
 		R.loop_all(R.gait_track(gait), phase, gait_round / LIMB_KEYS, "upper")
 
 /obj/effect/dance_rig/gait_pose(which, angle)
-	. = limb_way_pose(which, angle, facing, level_hand())
+	. = limb_way_pose(which, angle, facing, level_hand(), step_pose(which, angle))
 	if (playing_music())
 		. = gait_with_music(., angle)
 
@@ -136,17 +147,9 @@
 	if (!R)
 		return
 	if (!turned)
-		// Up: knees under, hands off the ground, then straight.
-		R.once(list(
-			list(3, "ease", dance_pose(ra = 36, re = -20, la = 36, le = -20, rl = 56, rk = -92, ll = 40, lk = -74, nod = 1)),
-			list(3, "out", dance_pose(ra = 20, re = 20, la = 20, le = 20, rl = 24, rk = -42, ll = 16, lk = -30))))
+		R.once(limb_rise_moves())
 	else if (lying && !body_motion_lying_by_choice())
-		// Down hard: arms flung out, legs gone from under, a bounce, then limp.
-		R.once(list(
-			list(2, "out", dance_pose(ra = 132, re = -20, la = 104, le = 40, rl = 44, rk = -70, ll = 16, lk = -40, head = -14) + list("steady" = 2)),
-			list(2, "in", dance_pose(ra = 150, re = 20, la = 118, le = 24, rl = 26, rk = -14, ll = 34, lk = -30, head = 12) + list("steady" = 2)),
-			list(2, "out", dance_pose(ra = 122, re = 30, la = 96, le = 34, rl = 18, rk = -8, ll = 28, lk = -34, head = 4) + list("steady" = 2)),
-			list(6, "ease", dance_pose(ra = 40, re = 8, la = 30, le = 6, rl = 10, ll = 8) + list("steady" = 2))))
+		R.once(limb_fall_moves())
 	else if (prone)
 		// Down on purpose: hands go out ahead, a knee, then flat.
 		R.once(list(
@@ -156,3 +159,17 @@
 		R.once(list(
 			list(3, "ease", dance_pose(ra = 50, re = -20, la = 50, le = -20, rl = 58, rk = -90, ll = 58, lk = -90) + list("steady" = 2)),
 			list(4, "ease", dance_pose(ra = 20, la = 20, rl = 14, rk = -20, ll = 10) + list("steady" = 2))))
+
+/// Returns the movement of getting up: knees under, hands off the ground, then straight.
+/proc/limb_rise_moves()
+	return list(
+		list(3, "ease", dance_pose(ra = 36, re = -20, la = 36, le = -20, rl = 56, rk = -92, ll = 40, lk = -74, nod = 1)),
+		list(3, "out", dance_pose(ra = 20, re = 20, la = 20, le = 20, rl = 24, rk = -42, ll = 16, lk = -30)))
+
+/// Returns the movement of going down hard: arms flung out, legs gone from under, a bounce, then limp.
+/proc/limb_fall_moves()
+	return list(
+		list(2, "out", dance_pose(ra = 132, re = -20, la = 104, le = 40, rl = 44, rk = -70, ll = 16, lk = -40, head = -14) + list("steady" = 2)),
+		list(2, "in", dance_pose(ra = 150, re = 20, la = 118, le = 24, rl = 26, rk = -14, ll = 34, lk = -30, head = 12) + list("steady" = 2)),
+		list(2, "out", dance_pose(ra = 122, re = 30, la = 96, le = 34, rl = 18, rk = -8, ll = 28, lk = -34, head = 4) + list("steady" = 2)),
+		list(6, "ease", dance_pose(ra = 40, re = 8, la = 30, le = 6, rl = 10, ll = 8) + list("steady" = 2)))

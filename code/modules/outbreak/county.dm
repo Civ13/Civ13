@@ -75,6 +75,8 @@
 	var/list/tents = list()
 	/// Tile of the square as text -> list(building, plan_x0, plan_y0) for marked buildings' outer openings.
 	var/list/door_buildings = list()
+	/// Tile of the square as text -> what is on the floor over it (upper_floors.dm).
+	var/list/upstairs = list()
 
 /datum/outbreak_square/New()
 	codes = new /list(GROUND_SQUARE * GROUND_SQUARE)
@@ -482,6 +484,7 @@
 	here.tables[index] = null
 	here.cars -= key
 	here.tents -= key
+	here.upstairs -= key
 
 /// Draws the part of a highway that crosses the square, with a gravel edge.
 /datum/ground_source/outbreak/proc/draw_road(list/road)
@@ -497,7 +500,7 @@
 		for (var/x in first_x to last_x)
 			var/index = (y - 1) * GROUND_SQUARE + x
 			var/code = codes[index]
-			if (code == ZC_ROAD || code == ZC_ROAD_CENTER)
+			if (code == ZC_ROAD || code == ZC_ROAD_CENTER || code == ZC_ROAD_CENTER_UP)
 				// A junction has no lines and no wrecks.
 				if (x + left >= road[1] && x + left <= road[3] && y + bottom >= road[2] && y + bottom <= road[4])
 					lay(index, ZC_ROAD)
@@ -506,7 +509,7 @@
 			if (x + left < road[1] || x + left > road[3] || y + bottom < road[2] || y + bottom > road[4])
 				lay(index, ZC_GRAVEL)
 				continue
-			lay(index, lane == (COUNTY_HIGHWAY - 1) / 2 ? ZC_ROAD_CENTER : ZC_ROAD)
+			lay(index, lane == (COUNTY_HIGHWAY - 1) / 2 ? (along ? ZC_ROAD_CENTER : ZC_ROAD_CENTER_UP) : ZC_ROAD)
 
 /// Leaves cars and wrecks along road, a stretch of highway of C outside its town. Most stand half on the verge, which leaves the middle of the road open. Here and there a pile-up blocks it.
 /datum/ground_source/outbreak/proc/leave_cars(datum/outbreak_cell/C, list/road)
@@ -631,7 +634,7 @@
 			if (!(row < 0 && column < 0))
 				var/list/line = row < 0 ? C.rows[-row] : C.columns[-column]
 				if (line[2] != 2 && (row < 0 ? y + bottom : x + left) - line[1] == (line[2] - 1) / 2)
-					code = ZC_ROAD_CENTER
+					code = row < 0 ? ZC_ROAD_CENTER : ZC_ROAD_CENTER_UP
 			var/index = (y - 1) * GROUND_SQUARE + x
 			lay(index, code)
 	leave_street_cars(C)
@@ -725,6 +728,8 @@
 				var/list/part = G.cars[key]
 				here.cars[idx_keys[(my - bottom - 1) * GROUND_SQUARE + mx - left]] = list(part[1], part[2], part[3], part[4], part[5] + x0 - 1, part[6] + y0 - 1)
 	for (var/datum/zombie_city_building/D in G.layout.buildings)
+		if (D.floors > 1)
+			draw_upstairs(G, D, x0, y0)
 		if (!D.marks)
 			continue
 		var/cx1 = max(x0 + D.x1 - 1, first_x)
@@ -741,6 +746,26 @@
 				switch (codes[index])
 					if (ZC_DOOR_HOUSE, ZC_DOOR_STORE, ZC_WINDOW, ZC_WINDOW_BROKEN)
 						here.door_buildings[idx_keys[index]] = entry
+
+/// Draws the upper floor of building D that lies on the square, or takes its stairs away when it has none in this map.
+/datum/ground_source/outbreak/proc/draw_upstairs(datum/zombie_city_generator/block/G, datum/zombie_city_building/D, x0, y0)
+	var/first_x = max(x0 + D.x1 - 1, left + 1)
+	var/last_x = min(x0 + D.x2 - 1, left + GROUND_SQUARE)
+	var/first_y = max(y0 + D.y1 - 1, bottom + 1)
+	var/last_y = min(y0 + D.y2 - 1, bottom + GROUND_SQUARE)
+	if (first_x > last_x || first_y > last_y)
+		return
+	var/up = has_upstairs(D, x0, y0)
+	var/list/idx_keys = ground_index_keys()
+	for (var/y in first_y to last_y)
+		for (var/x in first_x to last_x)
+			var/i = (y - y0) * G.w + x - x0 + 1
+			var/index = (y - bottom - 1) * GROUND_SQUARE + x - left
+			if (up)
+				here.upstairs[idx_keys[index]] = G.upstairs["[i]"]
+			else if (i == D.stairs_tile)
+				here.props[index] = null
+				here.facing -= idx_keys[index]
 
 // ---------------------------------------------------------------- what the loader asks
 
@@ -818,6 +843,9 @@
 	var/list/lying = here.loose.len ? here.loose[key] : null
 	if (lying)
 		outbreak_roll_loot(T, lying[1], lying[2])
+	var/list/over = here.upstairs.len ? here.upstairs[key] : null
+	if (over)
+		raise(T, over)
 
 /// Fills O by what kind of building it stands in, when it was placed and when it fills again.
 /datum/ground_source/outbreak/stock(obj/O)
@@ -836,13 +864,14 @@
 	if (istype(O, /obj/structure/closet/fridge))
 		spoil_stock(O)
 
-/// Hangs a curtain in half of the windows of homes, some of them drawn.
-/datum/ground_source/outbreak/proc/hang_curtain(turf/T)
-	var/roll = ground_hash(seed, T.x, T.y, 92) % 100
+/// Hangs a curtain in half of the windows of homes, some of them drawn. Returns it, or null.
+/datum/ground_source/outbreak/proc/hang_curtain(turf/T, salt = 92)
+	var/roll = ground_hash(seed, T.x, T.y, salt) % 100
 	if (roll < 20)
-		new /obj/structure/curtain(T)
-	else if (roll < 50)
-		new /obj/structure/curtain/open(T)
+		return new /obj/structure/curtain(T)
+	if (roll < 50)
+		return new /obj/structure/curtain/open(T)
+	return null
 
 // ---------------------------------------------------------------- places
 

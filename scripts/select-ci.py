@@ -34,7 +34,9 @@ AXE_ACTIVE_HAND_OFFLINE_TESTS = frozenset({'tests/axe_active_hand/test_axe_activ
 PLAYER_HELP_OFFLINE_TESTS = frozenset({'tests/player_help/test_help_links.py',
                                       'tests/player_help/test_wiki_guides.py',
                                       'tests/player_help/test_toxin_context.py',
-                                      'tests/player_help/test_reviewed_notes.py'})
+                                      'tests/player_help/test_reviewed_notes.py',
+                                      'tests/player_help/test_game_wikis.py',
+                                      'tests/player_help/test_card_help.py'})
 
 # Exact stdlib-only production projections, registered in the offline baseline.
 RESOURCE_WORK_OFFLINE_TESTS = frozenset({'tests/test_resource_work_animation.py'})
@@ -69,7 +71,7 @@ NOMADS_ADOPTION_OFFLINE_TESTS = frozenset({'tests/nomads_adoption/test_nomads_ad
 SAVESTREAM_OFFLINE_TESTS = frozenset({'tests/savestream/test_helper.py', 'tests/savestream/helper_client.py',
     'tests/savestream/test_shim.py', 'tests/savestream/slow_helper.py'})
 # The native round trip and slow-disk probe need gcc-multilib and BYOND; they are run by hand, not admitted to CI.
-SAVESTREAM_MANUAL_NATIVE = frozenset({'tests/savestream/run_native.py', 'tests/savestream/roundtrip/fixture.dm',
+SAVESTREAM_MANUAL_NATIVE = frozenset({'tests/savestream/run_native.py', 'tests/savestream/run_native_fields.py', 'tests/savestream/roundtrip/fixture.dm',
     'tests/async_files/run.py', 'tests/async_files/probe.dm'})
 AGENT_CONTROL_OFFLINE_TESTS = frozenset({
     'tests/agent_control/test_agent_control.py',
@@ -77,11 +79,20 @@ AGENT_CONTROL_OFFLINE_TESTS = frozenset({
     'tests/agent_control/test_visibility.py',
     'tests/agent_control/test_action_contract.py',
     'tests/agent_control/test_navigation_replay.py',
+    'tests/agent_control/test_lifecycle.py',
     'tests/agent_control/test_needs_routines.py',
+    'tests/agent_control/test_progress.py',
+    'tests/agent_control/test_prosperity.py',
+    'tests/agent_control/test_homestead.py',
+    'tests/agent_control/test_lorry.py',
+    'tests/agent_control/test_maker.py',
+    'tests/agent_control/test_gear.py',
+    'tests/agent_control/test_care.py',
     'tests/agent_control/test_voice.py',
     'tests/agent_control/test_inactive_jobs.py',
     'tests/agent_control/test_discord_view.py',
     'tests/agent_control/test_discord_watch.py',
+    'tests/agent_control/test_people_playing.py',
     'tests/agent_control/test_decision_eval.py',
     'tests/agent_control/decision_eval/run.py',
 })

@@ -139,6 +139,9 @@ in a metal that cannot do its job (no lead or tin gears) or a shape that
 cannot be cast (springs, chains). Brass joined `anvil_mold_costs`, so brass
 pours into every mould at the bronze cost.
 
+Sand casting makes gear sets and wheels in "cast iron" (`cupola.dm`), a material
+with no stack: it rates as metal and wears out before iron and steel.
+
 ## Lathes
 
 `code/modules/materials/lathes.dm` adds two `/obj/structure/workshop_machine/lathe`
@@ -149,7 +152,7 @@ to cut it true. Springs and belts are never turned.
 | Lathe | Research | Built from | Cuts | Needs |
 | --- | --- | --- | --- | --- |
 | `lathe/pole` | Workshops | 8 wood, 2 rope | wood, bone, brass | a chisel held, worn or at your feet |
-| `lathe/engine` | Machined Tools | 12 iron, a gear set, a shaft and 2 bearings of any material, a wrench | copper, bronze, brass, iron, steel | nothing; twice as fast |
+| `lathe/engine` | Machined Tools | 4 iron, a machine frame, a gear set, a shaft and 2 bearings of any material, a wrench | copper, bronze, brass, iron, steel | nothing; twice as fast |
 
 Both are built from rough parts, so the first lathe never needs a lathe.
 `precise` matters in machines that need precision (see Machine slots).
@@ -381,7 +384,8 @@ barrel_fails_early(name) // toughness <= firmness: it cracks without bulging
 
 Bronze and iron cannons are the cannon recipe on another stack (field 13 names
 the material). The hooped cannon is `/obj/structure/cannon/hooped` because its
-iron hoops are a second input and those are keyed by result type. Artillery
+iron hoops are a second input and those are keyed by result type. In persistent
+worlds both are cast in sand instead (`sand_casting.dm`). Artillery
 and tank guns keep steel barrels.
 
 ## Soft tools
@@ -403,8 +407,9 @@ barbed wire and chain-link fence answer to wirecutters (a cable by its metal).
 A new target needs only a `work_material_name()` override.
 
 Wear is item health through `apply_wear()`. A plain tool has no health until
-`tool_job_wear()` first charges it, so tools that never meet the rule store
-nothing. A tool in its usual material wears only on harder work; a tool in a
+it first wears, when `start_tool_wear()` gives it its full life, so tools that
+never wear store nothing. Sawing logs and butchering wear plain tools too, at
+the rates in `tool_apply_work_wear()`. A tool in its usual material wears only on harder work; a tool in a
 material with a shorter lifetime rating in its role also wears a little each
 job. At 0 it breaks. Pickaxes, shovels and hatchets are left out: their speed
 table already carries what a bone or stone head costs.

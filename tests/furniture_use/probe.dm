@@ -277,6 +277,7 @@
 	furniture_use_probe_check(H.shown == "lift lid" && H.dir == NORTH && hold.opened, "an away worker opens a crate as a player does: [H.shown]")
 
 	ground_rest_probe_run(H)
+	held_work_probe_run(H)
 
 /// Sits, lounges and lies about on bare ground.
 /proc/ground_rest_probe_run(mob/living/human/furniture_use_probe/H)
@@ -380,3 +381,55 @@
 	world.log << "[probe_guard_checks] checks"
 	text2file(why ? "FAIL [why]" : "PASS", "result.txt")
 	del(world)
+
+/// Returns TRUE when the pose of these limbs is a stroke of this work, mirrored or not.
+/proc/held_work_probe_stroke(obj/effect/dance_rig/R, kind, mirrored)
+	for (var/list/stroke in limb_work_strokes(kind, R.facing))
+		var/list/P = mirrored ? limb_pose_mirrored(stroke[3]) : stroke[3]
+		var/same = TRUE
+		for (var/k in list("r_arm", "l_arm", "r_leg", "l_leg", "lean", "hip"))
+			if (R.pose[k] != P[k])
+				same = FALSE
+		if (same)
+			return TRUE
+	return FALSE
+
+/// Swings an axe facing every way: seen from behind it is whole and behind the body, and a left-hander is the mirror of a right-hander.
+/proc/held_work_probe_run(mob/living/human/furniture_use_probe/H)
+	H.rise_from_ground(TRUE)
+	H.at(locate(4, 9, 1), NORTH)
+	var/obj/item/weapon/material/hatchet/battleaxe/axe = new(H)
+	for (var/hand in list("r", "l"))
+		if (hand == "r")
+			H.put_in_r_hand(axe)
+		else
+			H.drop_from_inventory(axe)
+			H.put_in_l_hand(axe)
+		H.hand = hand == "l" // the hand in use
+		H.regenerate_icons()
+		for (var/way in list(NORTH, SOUTH, EAST, WEST))
+			H.set_dir(way)
+			qdel(H.dance_rig)
+			sleep(1)
+			H.limb_work_as("chop")
+			var/felling = H.limb_work_start(get_step(H, way), 50)
+			var/obj/effect/dance_rig/R = H.dance_rig
+			var/obj/effect/limb_piece/held = R?.pieces["[hand]_held"]
+			if (!felling || !held || !length(held.overlays))
+				furniture_use_probe_check(FALSE, "somebody facing [way] swings the axe in their [hand] hand")
+				continue
+			var/far = way == NORTH || way == (hand == "r" ? WEST : EAST)
+			var/image/drawn = held.overlays[1]
+			furniture_use_probe_check(held.dir == (far ? turn(way, 180) : way), "facing [way], the axe in the [hand] hand shows its picture from [held.dir]")
+			furniture_use_probe_check((drawn.layer == FLOAT_LAYER) == far, "facing [way], the axe in the [hand] hand is [far ? "behind" : "before"] the body: layer [drawn.layer]")
+			if (way == NORTH || way == SOUTH)
+				furniture_use_probe_check(held_work_probe_stroke(R, "chop", hand == "l"), "facing [way], the [hand] hand leads the swing")
+			H.limb_work_stop(felling)
+			sleep(6)
+			if (!R || QDELETED(R) || !length(held.overlays))
+				continue
+			drawn = held.overlays[1]
+			furniture_use_probe_check(held.dir == way && drawn.layer != FLOAT_LAYER, "facing [way], the axe in the [hand] hand hangs as it did once the work is over")
+	H.hand = 0
+	qdel(axe)
+	furniture_use_probe_check(!("scratch" in limb_idle_moves("on the back")) && ("scratch" in limb_idle_moves()), "whoever lies down only breathes and looks round")

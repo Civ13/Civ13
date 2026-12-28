@@ -589,7 +589,7 @@
 	state["areas"] = area_rows
 	return state
 
-// 7. Durable map schema v9 ocean_state & weather_state roundtrip + SSenv_ocean hydration.
+// 7. Durable map schema ocean_state & weather_state roundtrip + SSenv_ocean hydration.
 /proc/pb_test_durable_ocean_state_roundtrip(obj/map_metadata/M, list/areas)
 	M.world_region = "southern"
 	pb_set_uniform_air(14, 2, 975)
@@ -604,11 +604,11 @@
 	var/saved_steps = G.steps
 	pb_check(saved_wh > 0.2 && saved_surge > 0.1, "live ocean grid has non-trivial state prior to save (wh=[saved_wh], surge=[saved_surge])")
 
-	// Also verify weather_state scalar list passes through v9 roundtrip cleanly.
+	// Also verify weather_state scalar list passes through a save round trip cleanly.
 	M.weather_state = list("phase_c_ready" = 1, "version" = 9)
 
 	var/list/captured = pb_capture_durable_state(areas)
-	pb_check(captured["map_fields_version"] == 9, "capture_durable_world() declares map_fields_version == 9 ([captured["map_fields_version"]])")
+	pb_check(captured["map_fields_version"] == 10, "capture_durable_world() declares map_fields_version == 10 ([captured["map_fields_version"]])")
 	var/json_text = json_encode(captured)
 	var/list/decoded = json_decode(json_text)
 
@@ -619,13 +619,13 @@
 	M.weather_state = list()
 	pb_check(isnull(env_ocean_grid_for(2, FALSE)), "SSenv_ocean grid cleared prior to restore")
 
-	pb_check(map_storage.validate_durable_world(decoded, "round-v2:phase_b_probe"), "durable v9 payload with ocean_state validates cleanly")
+	pb_check(map_storage.validate_durable_world(decoded, "round-v2:phase_b_probe"), "durable payload with ocean_state validates cleanly")
 	map_storage.restore_durable_world()
 
 	var/datum/env_ocean_grid/GR = env_ocean_grid_for(2, FALSE)
 	pb_check(istype(GR) && GR.wrap_x == TRUE && GR.steps == saved_steps, "restore_durable_world() hydrates SSenv_ocean grid with wrap_x and steps ([GR?.steps] vs [saved_steps])")
 	pb_check(abs(GR.wave_h[idx] - saved_wh) < 0.001 && abs(GR.cur_x[idx] - saved_cx) < 0.001 && abs(GR.surge_m[idx] - saved_surge) < 0.001, "hydrated ocean grid preserves exact wave_h, cur_x, and surge_m")
-	pb_check(islist(M.weather_state) && M.weather_state["phase_c_ready"] == 1, "weather_state pure-scalar list survives v9 save/restore intact")
+	pb_check(islist(M.weather_state) && M.weather_state["phase_c_ready"] == 1, "weather_state pure-scalar list survives save/restore intact")
 
 	// Synthetic preservation check: when SSenv_ocean has no live grids, capture must NOT clobber map.ocean_state.
 	SSo.clear_grids()

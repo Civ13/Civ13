@@ -32,6 +32,8 @@ SHELL = 'code/modules/1713/herb_garden.dm'
 FISH = 'code/modules/reagents/reagent_containers/food/snacks/meat.dm'
 HANDLOAD = 'code/modules/projectiles/handloading.dm'
 TILES = 'code/modules/1713/terracotta_floors.dm'
+SNACKS = 'code/modules/reagents/reagent_containers/food/snacks.dm'
+LYE = 'code/modules/1713/lye_work.dm'
 DENTISTRY = 'code/modules/1713/dentistry.dm'
 DENTISTRY_MODERN = 'code/modules/1713/dentistry_modern.dm'
 ORGANS = 'code/modules/organs/organ_external.dm'
@@ -120,7 +122,8 @@ def add_interactions(files, add, records, covered):
     routes = []
     seen = set()
 
-    def route(name, kind, inputs, outputs, path, line, steps, conditions, tools=(), station=None, era=NO_ERA):
+    def route(name, kind, inputs, outputs, path, line, steps, conditions, tools=(), station=None, era=NO_ERA, extra=False):
+        # An extra route is kept beside the curated one for the same output.
         # The atlas check (scripts/atlas/check.mjs) rejects a recipe with no inputs.
         if not inputs or not outputs:
             raise ValueError(f'atlas route {name!r} needs inputs and outputs')
@@ -131,7 +134,7 @@ def add_interactions(files, add, records, covered):
         add(name, kind, inputs, outputs, path, line, conditions)
         record = records[-1]
         made = [x['id'] for x in record['outputs']]
-        if made and all(x in covered for x in made):
+        if made and not extra and all(x in covered for x in made):
             records.pop()
             return
         record['interaction'] = True
@@ -246,6 +249,50 @@ def add_interactions(files, add, records, covered):
               ('Hold the beans and use them on a coffee mill. Pour the grounds out like any other container.',),
               'Half the time of a mortar and pestle. The mill holds 20 units; empty it when full. One handful is used up per grind.',
               ('/obj/item/weapon/reagent_containers/glass/mortar/coffee_mill',))
+
+    # Lye water: hides, food and paper fibre, plus the pot and the pressing that turn fibre into paper (lye_work.dm).
+    lye = files.get(LYE)
+    if lye is not None:
+        require(lye, LYE, '#define LYE_PIECE_LYE 0.5\n', '#define LYE_PIECE_WATER 2\n', '#define LYE_FIBRE_PER_PIECE 4 ',
+                '#define LYE_PULP_PER_SHEET 2\n', 'proc/lye_soak(', 'proc/boil_paper_pulp()', 'proc/press_paper(')
+        vessel = ('Open container such as a bucket or barrel',)
+        for row in registry_rows(registry, 'lye water'):
+            item = own_name(types, row['input']) or row['input'].rsplit('/', 1)[1]
+            made = own_name(types, row['output']) or row['output'].rsplit('/', 1)[1]
+            hide = row['input'].startswith('/obj/item/stack/')
+            # Two pieces at a time keep the amounts whole.
+            route(f'Soak {item} in lye water into {made}', 'Hide preparation' if hide else 'Food preparation',
+                  [(row['input'], 2), ('reagent:lye', 1), ('reagent:water', 4)], [(row['output'], 2)], REGISTRY,
+                  line_of(registry, row['line']),
+                  (f'Hold it and use it on an open container of lye and water ({row["delay"] // 10} seconds).',),
+                  'Each piece uses half a unit of lye and 2 units of water. '
+                  + ('Up to 5 pieces soak at once.' if hide else 'Food goes in one piece at a time and must be fresh and uncooked.'),
+                  vessel, era='Basic Toolmaking research rules apply.' if hide else NO_ERA, extra=hide)
+        for row in registry_rows(registry, 'paper pulp'):
+            item = own_name(types, row['input']) or row['input'].rsplit('/', 1)[1]
+            route(f'Put {item} into lye water for paper', 'Paper making', [(row['input'], 1)],
+                  [('reagent:' + row['output'], row['amount'])], REGISTRY, line_of(registry, row['line']),
+                  ('Hold it and use it on an open container that has some lye and water in it.',),
+                  'Needs the same knowledge as making paper. Up to 5 pieces go in at once. The lye and water stay in the container for boiling.', vessel)
+        route('Boil paper pulp', 'Paper making', [('reagent:paper_fibre', 8), ('reagent:lye', 1), ('reagent:water', 4)],
+              [('reagent:paper_pulp', 8)], LYE, line_of(lye, '/datum/reagents/proc/boil_paper_pulp()'),
+              ('Boil the fibre, lye and water in a small pot on a lit campfire, oven or stove.',),
+              'Fibre without enough lye or water stays in the pot.', ('/obj/item/weapon/reagent_containers/glass/small_pot',))
+        route('Press paper from pulp', 'Paper making', [('reagent:paper_pulp', 2)], [('/obj/item/weapon/paper', 1)], LYE,
+              line_of(lye, '/obj/item/weapon/reagent_containers/glass/proc/press_paper('),
+              ('Hold cloth and use it on the container of pulp (5 seconds for up to 5 sheets).',),
+              'The cloth is not used up.', ('/obj/item/stack/material/cloth',), extra=True)
+
+    # Dough slices, the start of a pretzel.
+    snacks = files.get(SNACKS)
+    if snacks is not None:
+        require(snacks, SNACKS, 'slice_path = /obj/item/weapon/reagent_containers/food/snacks/doughslice\n\tslices_num = 3\n')
+        route('Cut flat dough into slices', 'Food preparation',
+              [('/obj/item/weapon/reagent_containers/food/snacks/sliceable/flatdough', 1)],
+              [('/obj/item/weapon/reagent_containers/food/snacks/doughslice', 3)], SNACKS,
+              line_of(snacks, '/obj/item/weapon/reagent_containers/food/snacks/sliceable/flatdough\n'),
+              ('Put the flat dough on a table and cut it with a knife.',), 'Uses the whole flat dough.',
+              ('/obj/item/weapon/material/kitchen/utensil/knife',))
 
     # Knapping: flint plus a hammerstone; each registry row names a menu choice and its product.
     knap = files[KNAP]

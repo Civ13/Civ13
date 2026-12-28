@@ -92,7 +92,7 @@
 /proc/persistence_character_floor_usable(turf/T)
 	// An upper storey is open air under a floor cover (tile_occupancy.dm).
 	if(!tile_has_floor(T) || T.density || is_protected_sleep_location(T)) return FALSE
-	if(istype(T, /turf/floor/lava)) return FALSE
+	if(istype(T, /turf/floor/lava) || liquid_lava_at(T)) return FALSE
 	// Water only under a deck: a bed aboard a boat or ship is slept in (floating_homes.dm).
 	if(istype(T, /turf/floor/beach/water) && !persistence_deck_over_water(T)) return FALSE
 	return TRUE

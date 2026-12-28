@@ -74,6 +74,9 @@
 	for (var/direction in cardinal)
 		var/turf/floor/water = get_step(src, direction)
 		var/level = canal_flood_source_level(water)
+		// A shut sluice gate holds the water back (flood_defences.dm).
+		if (sluice_gate_shut(water))
+			continue
 		if (isnull(level) || (require_reach && !canal_can_flood(water, src)))
 			continue
 		if (!istype(water, /turf/floor/trench/flooded) && (!map || !(map.civilizations || map.nomads || map.ID == MAP_COLONY || map.ID == MAP_FOUR_COLONIES || map.ID == MAP_PIONEERS || map.ID == MAP_BOHEMIA)))
@@ -89,7 +92,7 @@
 
 /// Tries to flood the trench from a neighbouring water source. Returns TRUE when it flooded.
 /turf/floor/trench/proc/trench_try_flood()
-	if (flooded || !map)
+	if (flooded || !map || sluice_gate_shut(src))
 		return FALSE
 	var/turf/floor/water = trench_best_inlet()
 	if (!water)
@@ -117,6 +120,7 @@
 	next.trench_lining = lining
 	next.previous_turf = base
 	next.trench_water_level = level
+	liquid_ground_changed(next)
 	return next
 
 /turf/floor/trench/make_grass()
@@ -213,6 +217,8 @@
 	to_chat(H, SPAN_NOTICE("You dig out a pile of dirt and lower the trench bed."))
 	if (trench_try_flood())
 		to_chat(H, SPAN_NOTICE("Water flows into the deepened trench."))
+	else
+		liquid_ground_changed(src)
 
 /// Lines the trench with the given lining using material stack S, if H can work on it.
 /turf/floor/trench/proc/trench_line(mob/living/human/H, obj/item/stack/S, lining)
@@ -590,6 +596,7 @@
 					var/previous_turf_type = src.type
 					ChangeTurf(/turf/floor/trench)
 					previous_turf = previous_turf_type
+					liquid_ground_changed(src)
 		return
 	..()
 
@@ -615,6 +622,7 @@
 					var/previous_turf_type = src.type
 					ChangeTurf(/turf/floor/trench)
 					previous_turf = previous_turf_type
+					liquid_ground_changed(src)
 		return
 	..()
 

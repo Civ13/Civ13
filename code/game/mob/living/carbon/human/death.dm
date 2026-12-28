@@ -531,6 +531,8 @@
 
 
 	. = ..(gibbed)//,species.death_message)
+	if (stat == DEAD)
+		note_agent_death(normal_respawn_delay)
 	if (stat == DEAD && managed_owner)
 		note_managed_death(normal_respawn_delay, home_retained_by_bed)
 		if (defer_managed_release)

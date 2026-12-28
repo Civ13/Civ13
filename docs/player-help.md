@@ -228,6 +228,28 @@ not cancel a pending model call; the game retains its account lock until a
 response or timeout. After changing worker configuration, restart the worker
 through the normal authorized service procedure.
 
+## The new modes and the other games
+
+Every mode's guide under `wiki/src` that `WIKI_GUIDES` lists is searched for every question. When a question names a
+mode (`MODE_GUIDES`: Sol Zero, Outbreak, Deep Crew, Station Crew and others), or is asked in a world that runs it, that
+mode's guide leads the evidence, the Nomads first-day advice (`nomads_start`) is left out, and the model is told
+to answer from the mode's guide. Add a new mode's page to both. A build too old to have a mode's page gets it from the
+worker's own checkout.
+
+Pocket Stronghold 13 with its Fortress Mode, and Kepler Station, are games of their own with wikis in their own
+repositories (`OTHER_GAMES`). The worker reads every page of `wiki/src` from the checkout on this host. A question that
+names such a game, or follows up on one that did, is answered from its wiki alone. Words that could mean either game
+("dwarf", "stockpile") search both. Any other question never sees the other game's pages.
+
+`scripts/shard-group` writes where those checkouts are to `games.json` beside `regions.json`: the front world's folder
+when this host runs the game, else its checkout beside Civ13's, which is only as new as its last pull. To name one, put
+`"games": {"ps13": "<absolute path>"}` in the group's `player_help`. A game with no checkout on the host is left out, and
+Civ13's own page about it answers. The wikis are read when the worker starts, so restart Help after updating one; a
+game switched on later reaches Discord at once and the worlds at the next restart.
+
+The shared worker also answers in the Civ13 servers beside the group (Sol Zero, Outbreak, Deep Crew, Station Crew),
+which have no worker of their own.
+
 ## Asking from Discord
 
 The shared group worker (`--group-manifest`) also serves one spool for the
@@ -252,7 +274,9 @@ Ollama tool calling. The tools are read-only and run inside the worker:
 `search_recipes` (Crafting Atlas recipes and where materials come from). A
 request with `"staff": true` (the bot's `/civstaff code`, Admin rank and up)
 also gets `search_source`, which reads lines of the region's deployed master
-checkout under `code/` (`.dm`) or `wiki/src` (`.md`) only, and lifts the
+checkout under `code/` (`.dm`) or `wiki/src` (`.md`) only, or with `game`
+the same of another game on this host (Pocket Stronghold's `dwarfs/code` too).
+A question that names that game searches it from the start. The tool lifts the
 hidden-systems rule for that answer. The source search drops general code words
 ("file", "proc", "handle"), also tries each word without a trailing "s" or
 "ing" at half weight, and weights each
@@ -269,6 +293,21 @@ Discord answers may also run longer than in-game ones: the Discord spool asks
 for up to `discord_num_predict` tokens (default 1500, 100 to 2000; the game
 uses 450) and keeps answers of up to 8,000 characters, which the bot splits
 over several messages.
+
+### Decks for the card game
+
+The Magic card game (DiscordPHP-MTGPocket) asks this service about decks. Its server writes
+`<card game root>/player-help/N.request.json`, then `N.ready`, and the answer comes back as
+`N.response.json`, like the questions of a region. `shard_group.py` starts that server with
+`--help-spool` and names the folder in `player-help/cards.json`, beside `regions.json`; the service
+reads that file every second and serves the folder as `_cards`.
+
+A request has a `card_help` object: `messages` (the first is the system message), `schema`,
+which the answer is held to, and optionally `num_predict`. `card_help()` in
+`scripts/player_help_bridge.py` checks its sizes, and only the `_cards` folder may use it. No wiki or
+game knowledge is added. The card game picks every card and words every answer itself; the model only
+reads what the player wants, or what a question is about. `health.json` says `card_help: 1`, so a
+card game server never waits for a service that is too old for it.
 
 ### Designs for Discord
 

@@ -413,7 +413,9 @@ class InventoryHoverName(unittest.TestCase):
             world=AdvancingClock(),HOVER_NAME_RECHECK=2,
             # Round worlds show the visible name; per-viewer names on persistent
             # worlds (recognition.dm) are covered by tests/recognition/probe.dm.
-            names_masked=lambda:False)
+            names_masked=lambda:False,
+            # How solid a thing is without the limbs that stand in for a body (the core's limb_breath.dm).
+            limbs_own_alpha=lambda thing:thing.alpha)
         W.hover_checked_at=-1
         helper_source=core_source or CORE.read_text()
         helper_source=re.sub(r'(, )(/obj/[\w/]+)(?=\))', lambda m:m[1]+repr(m[2]), helper_source)
@@ -1090,7 +1092,7 @@ class BlockingTreeSurface(unittest.TestCase):
         env['los_under_own_floor']=lambda M,T:False
         env['los_up_tree']=lambda M:getattr(M,'up_tree',False)
         env['los_dancing']=lambda M:getattr(M,'dancing',False)
-        env['los_open_doorway']=lambda A:getattr(A,'doorway',False)
+        env['los_open_doorway']=lambda A,storey=0:getattr(A,'doorway',False)
         env['los_on_vehicle_deck']=lambda M:getattr(M,'on_deck',False)
         snapshot.blocks_target=lambda tx,ty,tile_x,tile_y,opaque:any(env['los_target_blocked'](tx,ty,b.cell_x,b.cell_y,tile_x,tile_y,b.tile_x,b.tile_y,opaque) for b in snapshot.blockers)
         own_turf=Atom(type='/turf/floor',x=10,y=10,z=1,contents=[])
@@ -1544,7 +1546,8 @@ def atom(x,y,*,tree=False,opaque=False,turf=False):
 
 def model(source=None):
     source=source or SOURCE.read_text()
-    body=atom(10,10);owner=N(images=List(),creature_depth_sight=lambda A,seen:None,item_pile_images=List(),free_view=None,root_tree_presenter=None,los_held_at=-1)
+    body=atom(10,10);owner=N(images=List(),creature_depth_sight=lambda A,seen:None,item_pile_images=List(),free_view=None,root_tree_presenter=None,los_held_at=-1,view_squash=1,
+                                    weather_on_ground=lambda:False)
     context=N(body=body,revision=1,policy_key=lambda:'fresh',eligible=lambda:True,
               verified_snapshot=None,verified_snapshot_time=-1,clear_audit_scene=lambda:None)
     presenter=N(owner=owner,context=context,retired=False,dirty=True,deck=None,
@@ -1561,14 +1564,15 @@ def model(source=None):
         ismovable=lambda a:not a.type.startswith('/turf/'),ishuman=lambda a:False,
         isturf=lambda a:a.type.startswith('/turf/'),istype=lambda a,t:a.type.startswith(t),
         TILE_BOUND=16,RESET_COLOR=1,RESET_ALPHA=2,RESET_TRANSFORM=4,LOS_DENY=0,
+        GAME_PLANE=1,GROUND_UNSEEN_LAYER=10.6,matrix=lambda *a:a,
         world=N(maxx=25,maxy=25,time=1),locate=lambda x,y,z:grid.get((x,y,z)),
         inclusive_range=lambda lo,hi:range(int(lo),int(hi)+1),
         los_weather_cut=lambda:None,los_eye_x=lambda m:0,los_eye_y=lambda m:0,
         alldirs=[(x,y) for x in (-1,0,1) for y in (-1,0,1) if x or y],
         get_step=lambda a,way:grid.get((a.x+way[0],a.y+way[1],a.z)),
         los_turf_blocks_sight=lambda t:t.opacity or any(a.opacity for a in t.contents),
-        los_open_doorway=lambda A:getattr(A,'doorway',False))
-    fields=list(vars(presenter))+['owns_atom','hidden_image','native_tree_image','withdraw_tree_image','clear_images','invalidate','still_seen_past']
+        los_upstairs_storey=lambda M:0,los_open_doorway=lambda A,storey=0:getattr(A,'doorway',False))
+    fields=list(vars(presenter))+['owns_atom','hidden_image','lay_black','native_tree_image','withdraw_tree_image','clear_images','invalidate','still_seen_past']
     def project(name,args):
         declaration='/datum/los_presenter/proc/'+name
         text=declaration+'('+args+')\n'+adapter.extract(source,declaration)+'\n'
@@ -1584,7 +1588,7 @@ def model(source=None):
         text=re.sub(r'for\(var/(c[xy]) = (.*), \1 <= (.*), \1\+\+\)',
                     r'for(var/\1 in inclusive_range(\2, \3))',text)
         return adapter.project(text,declaration,'self'+(', '+args if args else ''),env)
-    for name,args in [('withdraw_tree_image','A'),('hidden_image','A'),('native_tree_image','A'),
+    for name,args in [('withdraw_tree_image','A'),('hidden_image','A'),('lay_black','I, A'),('native_tree_image','A'),
                       ('owns_atom','A'),('invalidate','changed=None, possible_opacity=False, viewer_refresh=False'),
                       ('still_seen_past','A, tx, ty, cell'),('refresh','S=None'),('clear_images',''),('retire','')]:
         f=project(name,args);setattr(presenter,name,lambda *a,_f=f:_f(presenter,*a))
@@ -1678,6 +1682,21 @@ class FallbackTreeSource(unittest.TestCase):
         self.assertIn(ground, decided)
         self.assertIsNotNone(m.P.images[ground])
 
+    def test_thing_above_the_roofs_is_masked_only_in_the_flat_view(self):
+        for squash, masked in ((1, True), (0.5, False)):
+            m = model()
+            m.C.view_squash = squash
+            flying = atom(12, 10)
+            flying.view_overhead = lambda: 1
+            ground = atom(13, 10)
+            ground.view_overhead = lambda: 0
+            for target in (flying, ground):
+                m.include(target)
+            m.V.decision_snapshot = lambda target, snapshot, operation: 0 if target in (flying, ground) else 1
+            self.assertTrue(m.P.refresh(m.S))
+            self.assertEqual(m.P.images[flying] is not None, masked)
+            self.assertIsNotNone(m.P.images[ground])
+
     def test_hull_moving_her_parts_leaves_masks_until_all_have_moved(self):
         m = model()
         door = atom(12, 10, opaque=True)
@@ -1742,6 +1761,24 @@ class FallbackTreeSource(unittest.TestCase):
         reconcile = life.split('/client/proc/reconcile_geometric_los()', 1)[1]
         self.assertTrue(reconcile.startswith(
             '\n\tif(los_held_at == world.time)\n\t\tlos_dirty = TRUE\n\t\treturn TRUE\n'))
+
+    def test_black_ground_covers_weather_drawn_on_the_ground(self):
+        m = model()
+        shore = atom(13, 10)
+        m.include(shore)
+        shore.loc.plane, shore.loc.layer = 0, 2
+        m.env['los_deck_floor'] = lambda deck, T: None
+        m.outcomes[shore.loc] = 0
+        self.assertTrue(m.P.refresh(m.S))
+        black = m.P.images[shore.loc]
+        self.assertEqual((black.plane, black.layer, black.transform), (0, 2, None))
+        m.C.weather_on_ground = lambda: True
+        m.P.lay_black(black, shore.loc)
+        self.assertEqual((black.plane, black.layer), (1, 10.6))
+        self.assertGreater(black.transform[0], 1)
+        m.C.weather_on_ground = lambda: False
+        m.P.lay_black(black, shore.loc)
+        self.assertEqual((black.plane, black.layer, black.transform), (0, 2, None))
 
     def test_hidden_deck_under_way_is_black_itself_not_its_tile(self):
         m = model()

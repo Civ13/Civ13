@@ -87,6 +87,21 @@ var/list/storey_pull_probe_log = list()
 	up.loft_step(EAST)
 	storey_pull_probe_check(up.loc == locate(7, 5, 1), "puller_stepped")
 	storey_pull_probe_check(up2.loc == locate(6, 5, 1) && up2.loft_floor == loft_at(locate(6, 5, 1), 1) && up.pulling == up2, "pulled_follows_on_loft")
+	// A cupboard comes along on a slide of its own: forceMove alone drew it a whole tile on at once.
+	var/obj/structure/closet/cupboard = new(locate(6, 5, 1))
+	up2.forceMove(locate(15, 15, 1))
+	up2.loft_floor = null
+	cupboard.storey_fitting_put(1)
+	up.pulling = cupboard
+	cupboard.pulledby = up
+	up.loft_step(EAST)
+	storey_pull_probe_check(up.loc == locate(8, 5, 1) && cupboard.loc == locate(7, 5, 1) && up.human_tile_drag_ref == "\ref[cupboard]" && up.human_tile_drag_dx == 32 && !cupboard.pixel_w, "cupboard_slides_along_upstairs")
+	up.stop_pulling()
+	qdel(cupboard)
+	up.forceMove(locate(7, 5, 1))
+	up.loft_floor = loft_at(locate(7, 5, 1), 1)
+	up2.forceMove(locate(6, 5, 1))
+	up2.loft_floor = loft_at(locate(6, 5, 1), 1)
 	// Something pulled that is not on this storey is let go.
 	up.pulling = below
 	below.pulledby = up

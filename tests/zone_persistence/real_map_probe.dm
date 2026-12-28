@@ -205,6 +205,9 @@ var/global/datum/zone_real_probe/zone_real_probe = new
 	for(var/obj/roof/R in world) standing++
 	result["roofs_standing"] = standing
 	check(built.len > 0 && standing >= built.len, "write: every built roof is still standing ([standing] of [built.len])")
+	// A picture filter, as people standing in water have, must not stop a stream save.
+	var/obj/item/weapon/reagent_containers/food/drinks/clay/designed/masked = new(kept)
+	masked.filters += filter(type = "alpha", icon = icon('icons/turf/beach.dmi', "water"), flags = MASK_INVERSE)
 	inventory("before-save")
 	if(!save("save")) return
 	mark("inventory")
@@ -260,6 +263,10 @@ var/global/datum/zone_real_probe/zone_real_probe = new
 	profile_dump("startup-load")
 	result["startup_status"] = persistence_startup_recovery_status
 	if(!check(isnull(persistence_startup_recovery_status) && persistence_spawns_authoritative, "read: startup restored the save with authoritative spawns ([map_storage.last_error])")) return
+	var/masked = 0
+	for(var/obj/item/weapon/reagent_containers/food/drinks/clay/designed/D in world)
+		if(length(D.filters) == 1) masked++
+	check(masked == 1, "read: the thing with a picture filter came back with it")
 	start_round()
 	mark("startup-load-inventory")
 	inventory("load-1")

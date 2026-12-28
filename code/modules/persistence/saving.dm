@@ -377,6 +377,12 @@
 			catch(var/exception/candidate_record_error)
 				world.log << "Handover candidate record failed: [candidate_record_error]"
 	if(transfer_capture) transfer_saved(transfer_capture)
+	// Record the finished save's files (snapshot_custody.dm; fixtures omit it).
+	var/custody_hook = text2path("/proc/snapshot_custody_saved")
+	if(custody_hook)
+		save_phase_started = world.timeofday
+		call(custody_hook)(generation, world.maxz)
+		persistence_save_phase_log("save record", save_phase_started)
 	if(debug_policy)
 		try
 			world.log << "Debug lossy save committed: [json_encode(round_state["debug_recovery"])]"
@@ -523,9 +529,12 @@
 				throw EXCEPTION("Save hook left a prepared transfer uncommitted")
 		capture_zone_turf(savefile, frame)
 		var/entry_dir = entry_path(savefile, ref)
-		savefile.cd = entry_dir
-		record_save_capture_path(savefile, "type")
-		savefile["type"] << A.type
+		// The stream library writes this entry's type and plain fields below.
+		var/native = native_entry_allowed(savefile)
+		if(!native)
+			savefile.cd = entry_dir
+			record_save_capture_path(savefile, "type")
+			savefile["type"] << A.type
 		if(frame.accepts_children)
 			var/atom/parent = A
 			// Keep obj-before-mob order; only declared transfers extend discovery.
@@ -558,6 +567,7 @@
 				add_export_content(frame, child_ref)
 				save_work_check()
 				require_export_frame(frame)
+		var/list/native_managed = null
 		var/list/changing_vars = A.get_saved_vars()
 #ifdef CIV13_HUMAN_SPATIAL_EXPERIMENTAL
 		// Keep actual parent and durable references; movement offsets are transient.
@@ -594,6 +604,19 @@
 		// Spatial candidate checks read saved turf and object density directly.
 		default_fields = null
 #endif
+		var/rebuilt_fields = saving_base && saving_base.keeps_map
+		if(native)
+			require_export_frame(frame)
+			if(rebuilt_fields)
+				for(var/v in changing_vars & persistence_map_rebuilt_fields())
+					if(A.persistence_map_rebuilt_var(v)) changing_vars -= v
+			var/list/left = put_native_fields(A, entry_dir, changing_vars)
+			if(left)
+				// A person's fields that decide who may return to the body.
+				if(ishuman(A)) native_managed = changing_vars & list("managed_destination_receipt", "managed_source_death", "persistence_owner_ckey", "agent_memory_incarnation", "stat")
+				changing_vars = left
+			else
+				put_saved_node(savefile, "[entry_dir]/type", A.type)
 		// The runtime-field filter answers from the type and field alone, except
 		// for persistence_runtime_var_instance_keys (functions.dm): ask it once
 		// per type and field, and every time for those.
@@ -601,15 +624,16 @@
 		// Scalars need no envelope or encoder; moving chunks and debug
 		// recovery still count every value through encode_saved_value.
 		var/datum/persistence_world_operation/field_operation = persistence_active_operation
-		var/rebuilt_fields = saving_base && saving_base.keeps_map
 		var/plain_scalars = !moving_save_chunk && !(field_operation && field_operation.debug_recovery)
 		var/list/managed_fields
 		if(field_operation && ishuman(A))
 			if((("managed_destination_receipt" in A.vars) && A.vars["managed_destination_receipt"]) || (!field_operation.debug_recovery && ("managed_source_death" in A.vars) && A.vars["managed_source_death"]))
 				managed_fields = list()
+				for(var/v in native_managed)
+					if(!A.persistence_runtime_var(v)) managed_fields[v] = A.vars[v]
 		save_work_check()
 		require_export_frame(frame)
-		savefile.cd = entry_dir
+		if(!native) savefile.cd = entry_dir
 		var/plain_written = 0
 		for(var/v in changing_vars)
 			if(!plain_scalars)
@@ -646,12 +670,23 @@
 					value = raw
 				else if(level_link_target(A, v, raw))
 					value = encode_level_link(A.vars[v])
+				else if(v == "filters")
+					// The live filter list is no /list to istype() and refuses a lookup by member,
+					// which stops the stream encoder ("bad index"): save a plain copy of it.
+					var/list/live_filters = raw
+					value = encode_saved_value(savefile, live_filters.Copy())
 				else
 					value = encode_saved_value(savefile, A.vars[v])
 				// Value format 2: a scalar field is written raw, not enveloped.
 				if(!fast_scalar && islist(value) && value["kind"] == "value" && persistence_default_scalar(value["value"]))
 					value = value["value"]
 				frame.current_field = null
+				if(native)
+					require_export_frame(frame)
+					save_work_check()
+					put_saved_node(savefile, "[entry_dir]/[v]", value)
+					if(managed_fields && (v in native_managed)) managed_fields[v] = raw
+					continue
 				if(!fast_scalar)
 					require_export_frame(frame)
 					savefile.cd = entry_dir
@@ -675,9 +710,12 @@
 			// Chunk encoding can yield after the first transfer drain. Recheck
 			// paid children at publication, not only before that last yield.
 			drain_save_transfers(frame)
-			savefile.cd = entry_dir
-			record_save_capture_path(savefile, "content")
-			savefile["content"] << content_value
+			if(native)
+				put_saved_node(savefile, "[entry_dir]/content", content_value)
+			else
+				savefile.cd = entry_dir
+				record_save_capture_path(savefile, "content")
+				savefile["content"] << content_value
 		if(managed_fields)
 			var/claim = managed_fields["managed_destination_receipt"]
 			var/owner = managed_fields["persistence_owner_ckey"]
@@ -693,7 +731,7 @@
 				// A 65th matching corpse closes publication for this generation.
 				if(field_operation.managed_saved_deaths.len <= 64)
 					field_operation.managed_saved_deaths += list(list("body" = A, "record" = death))
-		savefile.cd = ".."
+		if(!native) savefile.cd = ".."
 	catch(var/exception/e)
 		release_export_frame(frame)
 		throw e
@@ -705,6 +743,31 @@
 		completed_request.serialized = TRUE
 #endif
 	return ref
+
+// Number of the open level stream the stream save library may write to, or null.
+/map_storage/var/tmp/saving_native = null
+
+// Hooks of that library (stream/native_fields.dm): FALSE or null where DM has
+// to write the node, the list or the fields itself.
+/map_storage/proc/start_native_fields(datum/save_stream/library)
+	return FALSE
+/map_storage/proc/put_native_node(path, value)
+	return FALSE
+/map_storage/proc/put_native_scalars(path, list/values)
+	return FALSE
+/map_storage/proc/put_native_fields(datum/A, entry_dir, list/fields)
+	return null
+// TRUE when an entry of this file may go through them. Bounded captures and
+// debug recovery count every value they write, so they stay in DM.
+/map_storage/proc/native_entry_allowed(savefile/F)
+	return FALSE
+
+// One node of the open segment, by its absolute path.
+/map_storage/proc/put_saved_node(savefile/F, path, value)
+	if(put_native_node(path, value)) return
+	record_save_capture_path(F, path)
+	if(saving_stream_native_paths) value = note_stream_native_value(F, path, value)
+	F[path] << value
 
 // Exports the entries deferred by BuildVarDirectory, newest first. Each runs
 // from an empty export stack; the ones it defers in turn join the queue.
@@ -768,6 +831,8 @@
 			if(moving_save_chunk)
 				moving_save_chunk.reserve_node()
 				moving_save_chunk.reserve_edges(L.len)
+			var/native = native_entry_allowed(F)
+			if(native && put_native_scalars("/lists/[id]", L)) return list("kind" = "list", "ref" = id)
 			var/list/snapshot = L.Copy()
 			// Value format 2: a list of only scalar keys and values is one node
 			// instead of a length node plus a key and value envelope per edge.
@@ -786,8 +851,11 @@
 				if(saving_stream_native_paths) scalars = note_stream_native_value(F, "/lists/[id]", scalars)
 				F["/lists/[id]"] << scalars
 				return list("kind" = "list", "ref" = id)
-			record_save_capture_path(F, "/lists/[id]/length")
-			F["/lists/[id]/length"] << snapshot.len
+			if(native)
+				put_saved_node(F, "/lists/[id]/length", snapshot.len)
+			else
+				record_save_capture_path(F, "/lists/[id]/length")
+				F["/lists/[id]/length"] << snapshot.len
 			for(var/i = 1, i <= snapshot.len, i++)
 				save_work_check()
 				// Atomic exporters (train bodies) must not yield mid-capture.
@@ -804,6 +872,10 @@
 				else
 					encoded_key = encode_saved_value(F, key)
 					encoded_value = encode_saved_value(F, (isnum(key) || isnull(key)) ? null : snapshot[key])
+				if(native)
+					put_saved_node(F, "/lists/[id]/[i]/key", encoded_key)
+					put_saved_node(F, "/lists/[id]/[i]/value", encoded_value)
+					continue
 				record_save_capture_path(F, "/lists/[id]/[i]/key")
 				if(saving_stream_native_paths) encoded_key = note_stream_native_value(F, "/lists/[id]/[i]/key", encoded_key)
 				F["/lists/[id]/[i]/key"] << encoded_key

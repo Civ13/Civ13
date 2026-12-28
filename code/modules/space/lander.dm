@@ -175,8 +175,13 @@
 /obj/structure/crewed_lander
 	name = "crewed lander"
 	desc = "A squat craft with seats for four and a small sealed cabin. Fill it with rocket propellant beside a launch pad that is set for its destination, strap in on its tile and launch."
-	icon = 'icons/obj/decals_wider.dmi'
-	icon_state = "rocket"
+	icon = 'icons/obj/rocket_ships.dmi' // tests/sprites/create_rocket_ships.py
+	icon_state = "lander"
+	pixel_x = -32
+	pixel_y = -26
+	tilt_icon = 'icons/obj/rocket_ships_tilt.dmi'
+	tilt_state = "lander"
+	tilt_foot = 42
 	anchored = TRUE
 	density = FALSE
 	not_movable = TRUE
@@ -833,8 +838,13 @@ var/global/list/landed_landers = list()
 /obj/structure/landed_lander
 	name = "landed lander"
 	desc = "A crewed lander resting on its legs. Its core keeps the cabin around it sealed, warm and breathable for a few hours."
-	icon = 'icons/obj/decals_wider.dmi'
-	icon_state = "rocket"
+	icon = 'icons/obj/rocket_ships.dmi' // tests/sprites/create_rocket_ships.py
+	icon_state = "lander"
+	pixel_x = -32
+	pixel_y = -26
+	tilt_icon = 'icons/obj/rocket_ships_tilt.dmi'
+	tilt_state = "lander"
+	tilt_foot = 42
 	anchored = TRUE
 	density = FALSE
 	not_movable = TRUE
@@ -864,6 +874,10 @@ var/global/list/landed_landers = list()
 	..()
 	landed_landers |= src
 	barren_hazards_clock()
+
+/obj/structure/landed_lander/after_load()
+	..()
+	rocket_ship_look(src)
 
 /obj/structure/landed_lander/Destroy()
 	landed_landers -= src

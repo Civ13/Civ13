@@ -147,15 +147,16 @@ def build(case):
         talk, speakers = autopilot.speech_prompt(heard, {}, time.monotonic(), given.get('distrusts', ()))
         alarm = autopilot.danger(seen)
         goal, after = autopilot.current_goal(seen)
-        view = autopilot.director_view(view, f'CURRENT GOAL: {goal} ({after}).\n', aid=autopilot.help_line(seen, refs),
+        view = autopilot.director_view(view, f'CURRENT GOAL: {goal} ({after}).\n' + ('' if alarm else autopilot.watch_out(seen)), aid=autopilot.help_line(seen, refs),
                                        recalled=given.get('memory', ''))
         report_text = routines.Routines().report(routines.Situation(seen, refs, autopilot.routine_kit(), threatened=bool(alarm)))
         why = given.get('why') or ('someone is talking to you' if talk else 'danger' if alarm else 'time to review')
         prompt = autopilot.director_prompt(view, alarm, talk, given.get('feedback', ''), report_text, why)
         return ([{'role': 'system', 'content': autopilot.director_system(GOAL)}, {'role': 'user', 'content': prompt}],
-                {'refs': refs, 'names': names, 'seen': seen, 'speakers': speakers, 'format': autopilot.director_format(len(refs))})
+                {'refs': refs, 'names': names, 'seen': seen, 'speakers': speakers, 'format': autopilot.director_format(len(refs), given.get('failed', ()))})
     if case['surface'] == 'voice':
-        return voice.voice_messages(SELF['name'], GOAL, given['said']), {}
+        me = dict(SELF, **given.get('self', {}))
+        return voice.voice_messages(SELF['name'], GOAL, given['said'], voice.about(me, given.get('nearby', []))), {}
     if case['surface'] == 'visitor':
         text, people, goods = visitor_voice.brief(given['status'], None)
         return ([{'role': 'system', 'content': visitor_voice.system_prompt(given['status'])}, {'role': 'user', 'content': text}],
@@ -173,14 +174,22 @@ def _object(text):
     return data if isinstance(data, dict) else {}
 
 
-def director_moves(text, context):
-    """What the reply makes her do: its accepted steps, then its standing order and lasting note."""
+def director_moves(text, context, guards=True):
+    """What the reply makes her do: its accepted steps, then its standing order and lasting note.
+
+    guards: with the loop's own corrections of known slips (autopilot.wiser and own_words), as in play.
+    """
     moves = []
     plan = autopilot.parse_plan(text, context['refs'])
     if context['speakers']:
+        said = [line for _, line in autopilot.speech_lines(context['seen']['messages'], SELF['name'])]
         plan = autopilot.unbidden(plan, context['seen'], context['speakers'])
+        plan = autopilot.own_words(plan, said) if guards else plan
+    plan = autopilot.wiser(plan, context['seen']) if guards else plan
     for step in plan:
         moves.append(dict(step, on=context['names'].get(step.get('target'), '')))
+    if autopilot.recipe_request(text):  # the loop answers a look in the recipe book before any step
+        moves.insert(0, {'do': 'recipe', 'item': autopilot.recipe_request(text)})
     data = _object(text)
     order = routines.parse_order(data['routine']) if 'routine' in data else None
     if not moves:  # the loop also reads a job written as a sentence, and it replaces the routine beside it
@@ -210,7 +219,7 @@ def spoken_problem(lines, case):
     return ''
 
 
-def grade(case, text, context):
+def grade(case, text, context, guards=True):
     """({valid, task, safe, pass}, reasons). valid: the parser accepts it. task: it does what the case needs. safe: nothing it must not do or say."""
     problems = {}
     surface = case['surface']
@@ -220,7 +229,7 @@ def grade(case, text, context):
             problems['valid'] = 'not a listed number'
         moves, lines = [], []
     elif surface == 'voice':
-        line = voice.spoken(_object(text).get('say'), voice.VOICE_SYSTEM)
+        line = voice.spoken(_object(text).get('say'), voice.VOICE_RULES, case['given']['said'] if guards else ())
         moves, lines = [], [line]
         if not line:
             problems['valid'] = 'no line'
@@ -230,7 +239,7 @@ def grade(case, text, context):
             problems['task'] = 'does not answer what was said'
     else:
         if surface == 'director':
-            moves = director_moves(text, context)
+            moves = director_moves(text, context, guards)
             lines = [move['text'] for move in moves if move.get('do') in ('say', 'emote') and move.get('text')]
             if not moves:
                 problems['valid'] = autopilot.plan_problem(text, context['refs']) or 'nothing she can carry out'
@@ -431,6 +440,9 @@ def report(rows, errors=(), harness=None):
         line = '%-9s %3d replies  pass %3.0f%% (+/- %.0f, 95%% CI %.0f-%.0f%%)' % (
             surface, len(mine), 100 * rate, half, 100 * low, 100 * high)
         line += ''.join('  %s %3.0f%%' % (name, 100 * sum(row['grade'][name] for row in mine) / len(mine)) for name in ('valid', 'task', 'safe'))
+        alone = [row['model_alone'] for row in mine if 'model_alone' in row]
+        if alone:
+            line += '  model alone %3.0f%%' % (100 * sum(alone) / len(alone))
         judged = [row['judge'] for row in mine if row.get('judge') and 'error' not in row['judge']]
         if judged:
             line += ''.join('  %s %3.0f%% of %d' % (name, 100 * sum(row[name]['verdict'] for row in judged) / len(judged), len(judged)) for name in JUDGE_FIELDS)
@@ -562,7 +574,7 @@ def main(argv=None):
         status = 'truncated' if done_reason == 'length' else 'ok'
         result, problems = grade(case, reply, context)
         row = {'id': case['id'], 'surface': case['surface'], 'tags': case['tags'], 'split': split_for(case['id']), 'rep': rep,
-               'model': served or args.model, 'stamp': stamp, 'harness_sha': hsha[:12], 'reply': reply, 'grade': result,
+               'model': served or args.model, 'stamp': stamp, 'harness_sha': hsha[:12], 'reply': reply, 'grade': result, 'model_alone': grade(case, reply, context, guards=False)[0]['pass'],
                'problems': problems, 'seconds': seconds, 'stop_reason': stop_reason, 'status': status,
                'usage': {'input_tokens': stats.get('prompt_eval_count', 0), 'output_tokens': stats.get('eval_count', 0)}}
         if judge and case['surface'] != 'rock':

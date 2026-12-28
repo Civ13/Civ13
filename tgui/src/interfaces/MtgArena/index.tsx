@@ -1,876 +1,390 @@
-import { useMemo, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Button, NoticeBox } from 'tgui-core/components';
 import type { ScreenProps } from '../../types';
+import { Arrows, arrowsOf } from './arrows';
+import { cardImageUrl } from './art';
+import { CardTile, PlayerHud, cardName, isLand } from './cards';
+import { MtgLobby } from './lobby';
+import { type Draft, PromptBar, draftKey, newDraft, pick, toggleBlock } from './prompt';
+import { cardNotes } from './marks';
+import { useMotion } from './motion';
+import { unlockedText } from './looks';
+import { DoneList, prize } from './parts';
+import { pileLands, pileStep } from './piles';
+import { Stage } from './stage';
 import { useMtgTransport } from './transport';
-import type {
-  BattlefieldCardView,
-  CardView,
-  GameEvent,
-  GameView,
-  LegalAbilityAction,
-  LegalPlayAction,
-  MtgArenaData,
-  PlayerView,
-} from './types';
+import type { BattlefieldCardView, CardView, GameMove, GameView, MtgArenaData, PromptOption } from './types';
 import './MtgArena.scss';
+import './motion.scss';
 
-const PHASES = [
-  { key: 'untap', label: 'Untap' },
-  { key: 'upkeep', label: 'Upkeep' },
-  { key: 'draw', label: 'Draw' },
-  { key: 'main1', label: 'Main 1' },
-  { key: 'combat_begin', label: 'Combat' },
-  { key: 'declare_attackers', label: 'Attack' },
-  { key: 'declare_blockers', label: 'Block' },
-  { key: 'combat_damage', label: 'Damage' },
-  { key: 'main2', label: 'Main 2' },
-  { key: 'end', label: 'End' },
-] as const;
+/** The steps of a turn, as the server names them. */
+const STEPS: { label: string; steps: string[] }[] = [
+  { label: 'Untap', steps: ['untap'] },
+  { label: 'Upkeep', steps: ['upkeep'] },
+  { label: 'Draw', steps: ['draw'] },
+  { label: 'Main 1', steps: ['main1'] },
+  { label: 'Combat', steps: ['combat'] },
+  { label: 'Attack', steps: ['attackers'] },
+  { label: 'Block', steps: ['blockers'] },
+  { label: 'Damage', steps: ['first_strike', 'damage', 'end_combat'] },
+  { label: 'Main 2', steps: ['main2'] },
+  { label: 'End', steps: ['end', 'cleanup'] },
+];
 
-const MANA_KEYS = ['W', 'U', 'B', 'R', 'G', 'C', 'S'] as const;
-const SAFE_SCRYFALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type CardAction = { id: number; label: string; move: GameMove };
 
-export function cardImageUrl(assetBaseUrl: string, scryfallId: string | undefined, size: 'small' | 'normal' = 'small', face: 'front' | 'back' = 'front'): string | null {
-  if (!scryfallId || !SAFE_SCRYFALL_ID.test(scryfallId)) return null;
-  const base = (assetBaseUrl || '/mtg/cards').replace(/\/+$/, '');
-  return `${base}/${size}/${face}/${scryfallId.toLowerCase()}.webp`;
-}
-
-function isLand(card: CardView): boolean {
-  return Boolean(card.types?.some(t => t.toLowerCase() === 'land'));
-}
-
-function formatCounters(counters: Record<string, number> | undefined): [string, number][] {
-  if (!counters) return [];
-  return Object.entries(counters).filter(([, count]) => typeof count === 'number' && count !== 0);
-}
-
-function CardTile({
-  card,
-  assetBaseUrl,
-  playable,
-  attacking,
-  blocking,
-  selected,
-  className = '',
-  style,
-  onClick,
-  onHover,
-}: {
-  card: BattlefieldCardView;
-  assetBaseUrl: string;
-  playable?: boolean;
-  attacking?: boolean;
-  blocking?: boolean;
-  selected?: boolean;
-  className?: string;
-  style?: React.CSSProperties;
-  onClick?: () => void;
-  onHover?: (card: CardView) => void;
-}) {
-  const [imgFailed, setImgFailed] = useState(false);
-  const src = imgFailed ? null : cardImageUrl(assetBaseUrl, card.scryfallId, 'small', card.transformed ? 'back' : 'front');
-  const counters = formatCounters(card.counters);
-  const hasPt = typeof card.power === 'number' && typeof card.toughness === 'number';
-  const classes = [
-    'mtg-card',
-    card.tapped ? 'mtg-card-tapped' : '',
-    playable ? 'mtg-card-playable' : '',
-    attacking ? 'mtg-card-attacking' : '',
-    blocking ? 'mtg-card-blocking' : '',
-    selected ? 'mtg-card-selected' : '',
-    className,
-  ].filter(Boolean).join(' ');
-
-  return (
-    <button
-      type="button"
-      className={classes}
-      style={style}
-      onClick={onClick}
-      onMouseEnter={() => onHover?.(card)}
-      onFocus={() => onHover?.(card)}
-      aria-label={card.name || 'Card'}
-    >
-      {src ? (
-        <img
-          className="mtg-card-art"
-          src={src}
-          alt={card.name || 'Card'}
-          draggable={false}
-          onError={() => setImgFailed(true)}
-        />
-      ) : (
-        <div className="mtg-card-fallback">
-          <div className="mtg-card-name">{card.faceDown ? 'Face-Down Card' : (card.name || 'Unknown Card')}</div>
-          <div>{card.manaCost || ''}</div>
-          <div>{(card.types ?? []).join(' ')}</div>
-        </div>
-      )}
-      <div className="mtg-card-chips">
-        {card.sick && <span className="mtg-chip mtg-chip-sick">Sick</span>}
-        {card.attachedTo ? <span className="mtg-chip">Att #{card.attachedTo}</span> : null}
-        {counters.slice(0, 2).map(([kind, count]) => (
-          <span key={kind} className="mtg-chip mtg-chip-counter">{count} {kind}</span>
-        ))}
-        {(card.keywords ?? []).slice(0, 1).map(kw => (
-          <span key={kw} className="mtg-chip">{kw}</span>
-        ))}
-      </div>
-      {hasPt && (
-        <span className={`mtg-card-pt ${(card.damage ?? 0) > 0 ? 'mtg-card-pt-damaged' : ''}`}>
-          {card.power}/{card.toughness}{(card.damage ?? 0) > 0 ? ` (-${card.damage})` : ''}
-        </span>
-      )}
-    </button>
-  );
-}
-
-function PlayerHud({
-  player,
-  isActive,
-  hasPriority,
-  onInspectZone,
-}: {
-  player: PlayerView;
-  isActive: boolean;
-  hasPriority: boolean;
-  onInspectZone: (zone: 'graveyard', player: PlayerView) => void;
-}) {
-  const life = player.life ?? 20;
-  const mana = player.manaPool ?? {};
-  const counts = player.counts ?? {};
-  return (
-    <div className={`mtg-hud ${isActive ? 'mtg-hud-active' : ''}`}>
-      <div className="mtg-hud-identity">
-        <span className={`mtg-life ${life <= 5 ? 'mtg-life-low' : ''}`} title="Life total">{life}</span>
-        <div>
-          <strong>{player.name || `Seat ${player.seat ?? 0}`}</strong>
-          <div>
-            {isActive && <span className="mtg-badge">Active Turn</span>}{' '}
-            {hasPriority && <span className="mtg-badge">Priority</span>}
-            {player.lost && <span className="mtg-badge">Eliminated</span>}
-          </div>
-        </div>
-      </div>
-
-      <div className="mtg-counters">
-        {(player.poison ?? 0) > 0 && <span className="mtg-badge">Poison: {player.poison}</span>}
-        {(player.energy ?? 0) > 0 && <span className="mtg-badge">Energy: {player.energy}</span>}
-        {(player.speed ?? 0) > 0 && <span className="mtg-badge">Speed: {player.speed}</span>}
-      </div>
-
-      <div className="mtg-mana-pool" aria-label="Mana pool">
-        {MANA_KEYS.map(symbol => {
-          const amount = mana[symbol] ?? 0;
-          if (!amount) return null;
-          return <span key={symbol} className={`mtg-mana-pip mtg-mana-${symbol}`}>{symbol}:{amount}</span>;
-        })}
-      </div>
-
-      <div className="mtg-zone-counts">
-        <span className="mtg-badge">Lib: {counts.library ?? 0}</span>
-        <span className="mtg-badge">Hand: {counts.hand ?? (player.hand?.length ?? 0)}</span>
-        <Button onClick={() => onInspectZone('graveyard', player)}>
-          GY: {counts.graveyard ?? (player.graveyard?.length ?? 0)}
-        </Button>
-        <span className="mtg-badge">Exile: {counts.exile ?? 0}</span>
-      </div>
-    </div>
-  );
+/** Everything the player may do with a card now, by its id. */
+function cardActions(view: GameView): Map<number, CardAction[]> {
+  const actions = new Map<number, CardAction[]>();
+  if (view.prompt?.kind !== 'priority') return actions;
+  const add = (action: CardAction) => actions.set(action.id, [...(actions.get(action.id) ?? []), action]);
+  for (const play of view.legalActions?.plays ?? []) {
+    if (typeof play.id !== 'number') continue;
+    const label = `Play ${play.label || 'this card'}${play.castCost ? ` for ${play.castCost}` : ''}`;
+    add({ id: play.id, label, move: { type: 'play', cardId: play.id, how: play.how ?? '' } });
+  }
+  for (const ability of view.legalActions?.abilities ?? []) {
+    if (typeof ability.objectId !== 'number' || typeof ability.index !== 'number') continue;
+    add({ id: ability.objectId, label: ability.label || 'Use its ability', move: { type: 'use', objectId: ability.objectId, index: ability.index } });
+  }
+  return actions;
 }
 
 export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) {
-  const [liveView, setLiveView] = useState<GameView | null>(null);
-  const [liveEvents, setLiveEvents] = useState<GameEvent[]>([]);
-  const [transportError, setTransportError] = useState<string | null>(null);
+  const [view, setView] = useState<GameView | null>(data.view ?? null);
+  const [error, setError] = useState<string | null>(null);
   const [hovered, setHovered] = useState<CardView | null>(null);
-  const [selectedAttackers, setSelectedAttackers] = useState<number[]>([]);
-  const [selectedBlockers, setSelectedBlockers] = useState<Record<number, number>>({});
-  const [activeBlockerId, setActiveBlockerId] = useState<number | null>(null);
-  const [choicePicks, setChoicePicks] = useState<string[]>([]);
-  const [focusedOppSeat, setFocusedOppSeat] = useState<number | null>(null);
-  const [damageAlloc, setDamageAlloc] = useState<Record<string, number>>({});
-  const [orderList, setOrderList] = useState<string[] | null>(null);
-  const [confirmConcede, setConfirmConcede] = useState(false);
-  const [graveyardViewer, setGraveyardViewer] = useState<PlayerView | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [opponentSeat, setOpponentSeat] = useState<number | null>(null);
+  const [conceding, setConceding] = useState(false);
+  const [graveyardSeat, setGraveyardSeat] = useState<number | null>(null);
+  // The snapshot whose message is out of date because the game went on over the WebSocket.
+  const [outdated, setOutdated] = useState<MtgArenaData | null>(null);
+  const [moving, setMoving] = useMotion();
+  // A finger can't point at a card to read it, so its first touch does that and its second one acts.
+  const touched = useRef(false);
 
-  const view = liveView ?? data.view ?? null;
-  const events = liveEvents.length ? liveEvents : (data.events ?? []);
-  const assetBaseUrl = data.assetBaseUrl || '/mtg/cards';
+  // A game reaches this window two ways. An older state never replaces a newer
+  // one, and a snapshot that says the same as the last one changes nothing.
+  const accept = (next: GameView) => {
+    setError(null);
+    setView(now => now && now.matchId === next.matchId && (now.seq ?? 0) > (next.seq ?? 0) && next.stage !== 'closed' ? now : next);
+  };
+  const received = useRef(JSON.stringify(data.view ?? null));
+  useEffect(() => {
+    const text = JSON.stringify(data.view ?? null);
+    if (text === received.current) return;
+    received.current = text;
+    if (data.view) accept(data.view);
+    else setView(null);
+  }, [data.view]);
 
   const transport = useMtgTransport(act, interactive, {
-    wsUrl: data.wsUrl,
-    matchId: data.matchId ?? view?.matchId ?? null,
-    sessionTicket: data.sessionTicket,
-    onView: nextView => {
-      setLiveView(nextView);
-      setTransportError(null);
+    wsUrl: view ? data.wsUrl : null,
+    onView: next => {
+      setOutdated(data);
+      accept(next);
     },
-    onEvents: batch => {
-      setLiveEvents(prev => [...prev, ...batch].slice(-40));
-    },
-    onError: msg => setTransportError(msg),
+    onError: setError,
+    onClosed: () => act('leave'),
   });
 
-  const players = view?.players ?? [];
-  const viewerSeat = view?.viewerSeat ?? 0;
-  const selfPlayer = players.find(p => p.seat === viewerSeat) ?? players[0] ?? null;
-  const opponents = useMemo(
-    () => players.filter(p => p.seat !== (selfPlayer?.seat ?? 0)),
-    [players, selfPlayer?.seat],
-  );
-  const opponentPlayer = useMemo(() => {
-    if (opponents.length === 0) return null;
-    if (focusedOppSeat !== null) {
-      const found = opponents.find(p => p.seat === focusedOppSeat);
-      if (found) return found;
-    }
-    return opponents.find(p => p.seat === view?.activeSeat) ?? opponents[0];
-  }, [opponents, focusedOppSeat, view?.activeSeat]);
+  if (!view || view.stage === 'closed') return <MtgLobby data={data} interactive={interactive} act={act} />;
 
-  const battlefield = view?.battlefield ?? [];
-  const opponentBoard = useMemo(
-    () => battlefield.filter(c => c.controller === opponentPlayer?.seat),
-    [battlefield, opponentPlayer?.seat],
-  );
-  const selfBoard = useMemo(
-    () => battlefield.filter(c => c.controller === selfPlayer?.seat),
-    [battlefield, selfPlayer?.seat],
-  );
+  const send = (move: GameMove) => transport.sendCommand({ ...move, expectedSeq: view.seq ?? 0 });
+  const message = error ?? (outdated === data ? null : data.statusMessage);
 
-  const playableById = useMemo(() => {
-    const map = new Map<number, LegalPlayAction>();
-    for (const p of view?.legalActions?.plays ?? []) {
-      if (typeof p.id === 'number') map.set(p.id, p);
-    }
-    return map;
-  }, [view?.legalActions?.plays]);
-
-  const abilitiesById = useMemo(() => {
-    const map = new Map<number, LegalAbilityAction[]>();
-    for (const ab of view?.legalActions?.abilities ?? []) {
-      if (typeof ab.id !== 'number') continue;
-      const arr = map.get(ab.id) ?? [];
-      arr.push(ab);
-      map.set(ab.id, arr);
-    }
-    return map;
-  }, [view?.legalActions?.abilities]);
-
-  if (data.offline || !view) {
+  if (view.stage === 'waiting') {
     return (
       <div className="mtg-lobby">
         <h2>{data.tableName || 'MTGPocket Arena'}</h2>
-        {data.offline ? (
-          <NoticeBox>{data.statusMessage || 'MTGPocket sidecar is currently offline. Try again shortly.'}</NoticeBox>
-        ) : (
-          <NoticeBox>{data.statusMessage || 'No active match at this table yet.'}</NoticeBox>
-        )}
-        {data.isGuest ? (
-          <NoticeBox>Guest accounts may play practice matches only. Verify your BYOND account for ranked and persistent collections.</NoticeBox>
-        ) : null}
+        {message ? <NoticeBox>{message}</NoticeBox> : null}
+        <p>Your table is open. The game starts as soon as another player joins it from the list of tables.</p>
         <div className="mtg-controls">
-          <Button disabled={!interactive || Boolean(data.offline)} onClick={() => transport.createMatch('practice')}>
-            Start Practice Match
-          </Button>
-          <Button disabled={!interactive || Boolean(data.offline) || Boolean(data.isGuest)} onClick={() => transport.createMatch('table')}>
-            Host Table Match
-          </Button>
-          <Button disabled={!interactive || Boolean(data.offline)} onClick={() => transport.joinMatch()}>
-            Join Match
-          </Button>
-          <Button disabled={!interactive || Boolean(data.offline)} onClick={() => transport.spectateMatch()}>
-            Spectate
-          </Button>
-          <Button disabled={!interactive} onClick={() => transport.refresh()}>
-            Refresh
-          </Button>
+          <Button disabled={!interactive} onClick={() => send({ type: 'concede' })}>Close the table</Button>
+          <Button onClick={() => act('leave')}>Back to the tables</Button>
         </div>
       </div>
     );
   }
 
-  const seq = view.seq ?? 0;
-  const attackCandidates = new Set(view.legalActions?.attackCandidates ?? []);
-  const blockCandidates = view.legalActions?.blockCandidates ?? {};
-  const attackingIds = new Set((view.combat?.attackers ?? []).map(a => a.id).filter((id): id is number => typeof id === 'number'));
-  const blockingIds = new Set((view.combat?.blockers ?? []).map(b => b.blockerId).filter((id): id is number => typeof id === 'number'));
-  const pendingChoice = view.pendingChoice ?? null;
-  const viewerOwnsChoice = Boolean(pendingChoice && pendingChoice.seat === view.viewerSeat);
+  const players = view.players ?? [];
+  const watching = typeof view.viewerSeat !== 'number';
+  const self = players.find(player => player.seat === view.viewerSeat) ?? players[0];
+  const opponents = players.filter(player => player !== self);
+  const opponent = opponents.find(player => player.seat === opponentSeat) ?? opponents.find(player => player.seat === view.activeSeat) ?? opponents[0];
+  const battlefield = view.battlefield ?? [];
+  const hand = self?.hand ?? [];
+  const over = view.stage === 'over';
+  const result = over ? view.result : null;
+  const prompt = over ? null : view.prompt ?? null;
+  const current = draft?.key === draftKey(view) ? draft : newDraft(view);
+  const options = prompt?.options ?? [];
+  const actions = cardActions(view);
+  const optionOf = (id: number | undefined) => id === undefined ? undefined : options.find(option => option.objectId === id);
+  const inSight = new Set([...battlefield, ...hand].map(card => card.id));
+  const cardOf = (id: number | null | undefined) => [...battlefield, ...hand].find(card => card.id !== undefined && card.id === id);
+  const nameOf = (id: number) => cardName(battlefield.find(card => card.id === id) ?? { name: optionOf(id)?.label ?? 'a creature' });
+  const seatName = (seat: number | null | undefined) => players.find(player => player.seat === seat)?.name || 'The other player';
+  const aimedAt = (target: string) => {
+    const [kind, id] = target.split(':');
+    if (kind === 'p') return seatName(Number(id));
+    if (kind === 's') return view.stack?.find(item => item.stackId === Number(id))?.label || 'something on the stack';
+    const card = cardOf(Number(id)) ?? players.flatMap(player => player.graveyard ?? []).find(one => one.id === Number(id));
+    return card ? cardName(card) : 'something that is gone';
+  };
+  const graveyard = players.find(player => player.seat === graveyardSeat);
 
-  const handleHandClick = (card: CardView) => {
-    if (!interactive || typeof card.id !== 'number') return;
-    const play = playableById.get(card.id);
-    if (!play) return;
-    if (play.how === 'land' || isLand(card)) {
-      transport.sendCommand({ type: 'play_land', expectedSeq: seq, objectId: card.id });
-    } else {
-      transport.sendCommand({ type: 'cast', expectedSeq: seq, objectId: card.id, how: play.how });
-    }
+  const choose = (option: PromptOption) => {
+    if (!interactive || !prompt) return;
+    const next = pick(prompt, option, current);
+    const card = touched.current ? option.card ?? cardOf(option.objectId) ?? null : null;
+    if (!('type' in next)) setDraft({ ...next, read: card });
+    else if (card && current.look !== option.value) setDraft({ ...current, read: card, look: option.value });
+    else send(next);
   };
 
-  const handleSelfPermanentClick = (card: BattlefieldCardView) => {
-    if (!interactive || typeof card.id !== 'number') return;
-    if (view.decision === 'attack' && attackCandidates.has(card.id)) {
-      setSelectedAttackers(prev => prev.includes(card.id!) ? prev.filter(id => id !== card.id) : [...prev, card.id!]);
-      return;
-    }
-    if (view.decision === 'block' && Object.prototype.hasOwnProperty.call(blockCandidates, String(card.id))) {
-      setActiveBlockerId(prev => prev === card.id ? null : card.id!);
-      return;
-    }
-    const abilities = abilitiesById.get(card.id);
-    if (abilities && abilities.length > 0) {
-      transport.sendCommand({
-        type: 'activate',
-        expectedSeq: seq,
-        objectId: card.id,
-        abilityIndex: abilities[0].index ?? 0,
-      });
-    }
-  };
-
-  const handleOpponentPermanentClick = (card: BattlefieldCardView) => {
-    if (!interactive || typeof card.id !== 'number') return;
-    if (view.decision === 'block' && activeBlockerId !== null) {
-      const legalTargets = blockCandidates[String(activeBlockerId)] ?? [];
-      if (legalTargets.includes(card.id)) {
-        setSelectedBlockers(prev => ({ ...prev, [activeBlockerId]: card.id! }));
-        setActiveBlockerId(null);
+  const clickCard = (card: CardView) => {
+    if (!interactive || typeof card.id !== 'number' || !prompt) return;
+    if (prompt.kind === 'block') {
+      const blocker = options.find(option => option.objectId === current.blocker);
+      if (blocker?.canBlock?.includes(card.id)) {
+        setDraft(toggleBlock(blocker, card.id, current));
+        return;
       }
     }
+    const target = prompt.attackTargets?.find(one => one.value === `o:${card.id}`);
+    if (target) {
+      setDraft({ ...current, target: target.value });
+      return;
+    }
+    const option = optionOf(card.id);
+    if (option) {
+      choose(option);
+      return;
+    }
+    const able = actions.get(card.id);
+    // The first click only picks a card, so that nothing is cast by a slip or unread. The second one plays it.
+    if (able?.length === 1 && able[0].move.type === 'play' && current.menu === card.id) send(able[0].move);
+    else if (able) setDraft({ ...current, menu: current.menu === card.id ? null : card.id, read: null });
+    else if (touched.current) setDraft({ ...current, menu: null, read: card });
   };
 
-  const handleConfirmAttackers = () => {
-    const oppTarget = `p:${opponentPlayer?.seat ?? 1}`;
-    transport.sendCommand({
-      type: 'declare_attackers',
-      expectedSeq: seq,
-      attackers: selectedAttackers.map(id => ({ id, target: oppTarget })),
-    });
-    setSelectedAttackers([]);
+  const attackers = new Map((view.combat?.attackers ?? []).map(attacker => [attacker.id, attacker]));
+  const blocking = new Set((view.combat?.blockers ?? []).map(blocker => blocker.blockerId));
+  const clickable = (card: CardView) => {
+    if (optionOf(card.id) || (typeof card.id === 'number' && prompt?.attackTargets?.some(target => target.value === `o:${card.id}`))) return true;
+    if (prompt?.kind === 'block' && options.some(option => option.objectId === current.blocker && option.canBlock?.includes(card.id ?? -1))) return true;
+    const able = actions.get(card.id ?? -1);
+    return Boolean(able?.some(action => action.move.type === 'play' || !view.legalActions?.abilities?.some(ability =>
+      ability.isMana && ability.objectId === action.id && action.move.type === 'use' && ability.index === action.move.index)));
   };
-
-  const handleConfirmBlockers = () => {
-    const blockers = Object.entries(selectedBlockers).map(([blockerId, attackerId]) => ({
-      blockerId: Number(blockerId),
-      attackerIds: [attackerId],
+  const picked = (card: CardView) => {
+    const option = optionOf(card.id);
+    return Boolean(option && (current.picks.includes(option.value) || current.attacks[option.value] !== undefined || current.blocks[option.value] || current.blocker === card.id));
+  };
+  const tile = (card: BattlefieldCardView, extra: { onTable?: boolean; className?: string; style?: CSSProperties; pile?: number } = {}) => (
+    <CardTile
+      key={card.id}
+      card={card}
+      assetBaseUrl={data.assetBaseUrl}
+      usable={clickable(card)}
+      attacking={attackers.has(card.id)}
+      blocking={blocking.has(card.id)}
+      selected={picked(card) || (current.menu !== null && current.menu === card.id)}
+      badge={card.attachedTo ? `On ${nameOf(card.attachedTo)}` : undefined}
+      back={players.find(player => player.seat === card.owner)?.back}
+      onClick={() => clickCard(card)}
+      onHover={setHovered}
+      tracked
+      {...extra}
+    />
+  );
+  const holds = new Set(battlefield.flatMap(card => typeof card.attachedTo === 'number' ? [card.attachedTo] : []));
+  const board = (seat: number | undefined, landsFirst: boolean) => {
+    const cards = battlefield.filter(card => card.controller === seat);
+    const others = cards.filter(card => !isLand(card)).map(card => tile(card, { onTable: true }));
+    // The cards of a pile stay beside each other in the row, so that each one can still be clicked and followed.
+    const lands = pileLands(cards.filter(isLand), holds, card => ({ picked: picked(card), usable: clickable(card) })).map(({ card, at, of }) => tile(card, of < 2 ? { onTable: true } : {
+      onTable: true,
+      pile: at === of - 1 ? of : undefined,
+      className: ['mtg-card-piled', at ? 'mtg-card-atop' : '', at < of - 1 ? 'mtg-card-under' : ''].join(' '),
+      style: at ? { left: (at - of + 1) * pileStep(of) } : { marginRight: (of - 1) * pileStep(of) },
     }));
-    transport.sendCommand({ type: 'declare_blockers', expectedSeq: seq, blockers });
-    setSelectedBlockers({});
-    setActiveBlockerId(null);
+    return (landsFirst ? [lands, others] : [others, lands]).map((row, at) => <div key={at} className="mtg-board-row">{row}</div>);
+  };
+  const hud = (player: typeof self) => {
+    if (!player) return null;
+    const option = options.find(one => one.seat !== undefined && one.seat === player.seat);
+    return (
+      <PlayerHud
+        player={player}
+        assetBaseUrl={data.assetBaseUrl}
+        isActive={view.activeSeat === player.seat}
+        own={!watching && player === self}
+        hasPriority={Boolean(view.waitingOn?.includes(player.seat ?? -1))}
+        onPick={option && interactive ? () => choose(option) : undefined}
+        picked={option && current.picks.includes(option.value)}
+        onGraveyard={() => setGraveyardSeat(graveyardSeat === player.seat ? null : player.seat ?? null)}
+      />
+    );
   };
 
-  const handleSubmitChoice = (selection: string[] | string) => {
-    transport.sendCommand({
-      type: 'choose',
-      expectedSeq: seq,
-      choiceId: pendingChoice?.id,
-      selection,
-    });
-    setChoicePicks([]);
-  };
-
-  const previewCard = hovered ?? selfPlayer?.hand?.[0] ?? selfBoard[0] ?? opponentBoard[0] ?? null;
-  const previewSrc = previewCard ? cardImageUrl(assetBaseUrl, previewCard.scryfallId, 'normal', previewCard.transformed ? 'back' : 'front') : null;
-  const selfHand = selfPlayer?.hand ?? [];
+  // What can be done with the clicked card, or with cards that are nowhere to be clicked (in a graveyard, in exile).
+  const menu = current.menu !== null
+    ? actions.get(current.menu) ?? []
+    : [...actions.values()].flat().filter(action => !inSight.has(action.id));
+  const preview: BattlefieldCardView | null = battlefield.find(card => card.id !== undefined && card.id === hovered?.id) ?? hovered ?? hand[0] ?? null;
+  const previewSrc = preview && cardImageUrl(data.assetBaseUrl, preview.scryfallId, 'normal', preview.transformed ? 'back' : 'front');
 
   return (
-    <div className="mtg-arena" data-transport={transport.mode}>
+    <Stage view={view} onPointerDown={event => { touched.current = event.pointerType === 'touch'; }} moving={moving} picks={current.picks.join()} assetBaseUrl={data.assetBaseUrl}>
+      <Arrows arrows={over ? [] : arrowsOf(view, current)} />
       <div className="mtg-arena-main">
-        {transportError && <NoticeBox>{transportError}</NoticeBox>}
-        {view.stage === 'over' && (
-          <NoticeBox>
-            Match complete. Winner: {view.winner === selfPlayer?.seat ? (selfPlayer?.name || 'You') : (opponentPlayer?.name || `Seat ${view.winner}`)}.
-          </NoticeBox>
+        {message ? <NoticeBox>{message}</NoticeBox> : null}
+        {transport.wsStatus === 'reconnecting' && <NoticeBox>The connection was lost. Trying to get back to the game.</NoticeBox>}
+        {over && (
+          <div className="mtg-panel mtg-result" role="status">
+            <strong>{typeof view.winner !== 'number' ? 'The game is a draw.' : !watching && view.winner === view.viewerSeat ? 'You won the game.' : `${seatName(view.winner)} won the game.`}</strong>
+            {result && prize(result) && <span>{result.first ? `You beat ${view.battle?.name ?? 'your opponent'} for the first time and get` : 'You get'} {prize(result)}.</span>}
+            <DoneList done={result?.done} />
+            {result?.unlocked?.length ? <span>{unlockedText(result.unlocked)}</span> : null}
+            <div className="mtg-controls">
+              <Button color="good" onClick={() => act('leave')}>{view.battle ? 'Back to the battles' : 'Back to the tables'}</Button>
+              {!watching && view.practice ? <Button disabled={!interactive} onClick={() => act('create_match', { value: view.battle?.id ? `battle:${view.battle.id}` : 'practice' })}>Play it again</Button> : null}
+            </div>
+          </div>
         )}
 
         {opponents.length > 1 && (
-          <div className="mtg-opponents-strip" aria-label="Commander opponents">
-            {opponents.map(opp => {
-              const isFocused = opp.seat === opponentPlayer?.seat;
-              return (
-                <button
-                  key={opp.seat}
-                  type="button"
-                  className={`mtg-opponent-tab ${isFocused ? 'mtg-opponent-tab-active' : ''} ${opp.lost ? 'mtg-opponent-tab-lost' : ''}`}
-                  onClick={() => setFocusedOppSeat(opp.seat ?? null)}
-                >
-                  <strong>{opp.name || `Seat ${opp.seat}`}</strong>
-                  <span> · {opp.life ?? 40} HP</span>
-                  {view.activeSeat === opp.seat && <span> ★</span>}
-                  {opp.lost && <span> (Out)</span>}
-                </button>
-              );
-            })}
+          <div className="mtg-opponents-strip" aria-label="Opponents">
+            {opponents.map(player => (
+              <button key={player.seat} type="button" onClick={() => setOpponentSeat(player.seat ?? null)}
+                className={`mtg-opponent-tab ${player === opponent ? 'mtg-opponent-tab-active' : ''} ${player.lost ? 'mtg-opponent-tab-lost' : ''}`}>
+                <strong>{player.name}</strong>: {player.life} life{player.lost ? ' (out)' : ''}
+              </button>
+            ))}
           </div>
         )}
-
-        {opponentPlayer && (
-          <PlayerHud
-            player={opponentPlayer}
-            isActive={view.activeSeat === opponentPlayer.seat}
-            hasPriority={view.prioritySeat === opponentPlayer.seat}
-            onInspectZone={(_, p) => setGraveyardViewer(p)}
-          />
-        )}
+        {hud(opponent)}
 
         <div className="mtg-battlefield" aria-label="Battlefield">
-          <div className="mtg-board-half" aria-label="Opponent battlefield">
-            <div className="mtg-board-row">
-              {opponentBoard.filter(isLand).map(card => (
-                <CardTile key={card.id} card={card} assetBaseUrl={assetBaseUrl} onHover={setHovered} />
-              ))}
-            </div>
-            <div className="mtg-board-row">
-              {opponentBoard.filter(c => !isLand(c)).map(card => (
-                <CardTile
-                  key={card.id}
-                  card={card}
-                  assetBaseUrl={assetBaseUrl}
-                  attacking={typeof card.id === 'number' && attackingIds.has(card.id)}
-                  onClick={() => handleOpponentPermanentClick(card)}
-                  onHover={setHovered}
-                />
-              ))}
-            </div>
-          </div>
-
-          {((view.combat?.attackers?.length ?? 0) > 0 || (view.combat?.blockers?.length ?? 0) > 0) && (
-            <div className="mtg-combat-strip" aria-label="Combat assignments">
-              <svg className="mtg-combat-svg" viewBox="0 0 320 34" role="img" aria-label="Combat arrows">
-                <defs>
-                  <marker id="mtg-arrow-atk" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-                    <path d="M0,0 L6,3 L0,6 Z" fill="#e06c75" />
-                  </marker>
-                  <marker id="mtg-arrow-blk" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-                    <path d="M0,0 L6,3 L0,6 Z" fill="#61afef" />
-                  </marker>
-                </defs>
-                {(view.combat?.attackers ?? []).slice(0, 6).map((atk, idx) => (
-                  <line
-                    key={`svg-atk-${atk.id ?? idx}`}
-                    x1={20 + idx * 48}
-                    y1="28"
-                    x2={36 + idx * 48}
-                    y2="6"
-                    stroke="#e06c75"
-                    strokeWidth="2"
-                    markerEnd="url(#mtg-arrow-atk)"
-                  />
-                ))}
-                {(view.combat?.blockers ?? []).slice(0, 6).map((blk, idx) => (
-                  <line
-                    key={`svg-blk-${blk.blockerId ?? idx}`}
-                    x1={28 + idx * 48}
-                    y1="6"
-                    x2={20 + idx * 48}
-                    y2="28"
-                    stroke="#61afef"
-                    strokeWidth="2"
-                    strokeDasharray="3 2"
-                    markerEnd="url(#mtg-arrow-blk)"
-                  />
-                ))}
-              </svg>
-              {(view.combat?.attackers ?? []).map(atk => (
-                <span key={`atk-${atk.id}`}>
-                  Attacker #{atk.id} -&gt; {atk.target}{atk.blocked ? ' (blocked)' : ''}
-                </span>
-              ))}
-              {(view.combat?.blockers ?? []).map(blk => (
-                <span key={`blk-${blk.blockerId}`}>
-                  Blocker #{blk.blockerId} blocks {(blk.attackerIds ?? []).map(id => `#${id}`).join(', ')}
-                </span>
-              ))}
+          <div className="mtg-board-half mtg-board-far" data-spot={`board:${opponent?.seat}`} aria-label={`${opponent?.name ?? 'Opponent'}'s side`}>{board(opponent?.seat, true)}</div>
+          {attackers.size > 0 && (
+            <div className="mtg-combat-strip" aria-label="Combat">
+              {[...attackers.values()].map(({ id, target }) => {
+                const blockers = (view.combat?.blockers ?? []).filter(blocker => blocker.attackerIds?.includes(id ?? -1)).map(blocker => nameOf(blocker.blockerId ?? -1));
+                const [kind, at] = (target ?? '').split(':');
+                return (
+                  <span key={id}>
+                    {nameOf(id ?? -1)} attacks {kind === 'o' ? nameOf(Number(at)) : seatName(Number(at))}{blockers.length ? `, blocked by ${blockers.join(' and ')}` : ''}.
+                  </span>
+                );
+              })}
             </div>
           )}
-
           <hr className="mtg-board-divider" />
-
-          <div className="mtg-board-half" aria-label="Your battlefield">
-            <div className="mtg-board-row">
-              {selfBoard.filter(c => !isLand(c)).map(card => {
-                const id = card.id ?? -1;
-                const isSelectableAtk = view.decision === 'attack' && attackCandidates.has(id);
-                const isSelectableBlk = view.decision === 'block' && Object.prototype.hasOwnProperty.call(blockCandidates, String(id));
-                const hasAbility = (abilitiesById.get(id)?.length ?? 0) > 0;
-                return (
-                  <CardTile
-                    key={id}
-                    card={card}
-                    assetBaseUrl={assetBaseUrl}
-                    playable={hasAbility || isSelectableAtk || isSelectableBlk}
-                    attacking={attackingIds.has(id) || selectedAttackers.includes(id)}
-                    blocking={blockingIds.has(id) || Boolean(selectedBlockers[id])}
-                    selected={activeBlockerId === id || selectedAttackers.includes(id)}
-                    onClick={() => handleSelfPermanentClick(card)}
-                    onHover={setHovered}
-                  />
-                );
-              })}
-            </div>
-            <div className="mtg-board-row">
-              {selfBoard.filter(isLand).map(card => {
-                const id = card.id ?? -1;
-                const hasAbility = (abilitiesById.get(id)?.length ?? 0) > 0;
-                return (
-                  <CardTile
-                    key={id}
-                    card={card}
-                    assetBaseUrl={assetBaseUrl}
-                    playable={hasAbility}
-                    onClick={() => handleSelfPermanentClick(card)}
-                    onHover={setHovered}
-                  />
-                );
-              })}
-            </div>
-          </div>
+          <div className="mtg-board-half" data-spot={`board:${self?.seat}`} aria-label={watching ? `${self?.name ?? 'Player'}'s side` : 'Your side'}>{board(self?.seat, false)}</div>
         </div>
 
         <div className="mtg-phase-bar">
-          <div className="mtg-steps" aria-label="Turn steps">
+          <div className="mtg-steps" aria-label="Steps of the turn">
             <span className="mtg-badge">Turn {view.turn ?? 1}</span>
-            {PHASES.map(phase => (
-              <span key={phase.key} className={`mtg-step ${view.step === phase.key ? 'mtg-step-active' : ''}`}>
-                {phase.label}
-              </span>
+            {STEPS.map(({ label, steps }) => (
+              <span key={label} className={`mtg-step ${steps.includes(view.step ?? '') && view.stage === 'playing' ? 'mtg-step-active' : ''}`}>{label}</span>
             ))}
           </div>
-
           <div className="mtg-controls">
-            <Button
-              disabled={!interactive}
-              selected={selfPlayer?.autoPass === false}
-              onClick={() => transport.sendCommand({ type: 'set_auto_pass', expectedSeq: seq, enabled: selfPlayer?.autoPass === false })}
-            >
-              {selfPlayer?.autoPass === false ? 'Full Control: ON' : 'Auto-Pass'}
+            {watching && <span className="mtg-badge">You are watching</span>}
+            <Button selected={moving} tooltip="Whether cards move over the table when they are drawn, played or destroyed." onClick={() => setMoving(!moving)}>
+              Moving cards: {moving ? 'on' : 'off'}
             </Button>
-
-            {view.decision === 'attack' && (
-              <Button disabled={!interactive} onClick={handleConfirmAttackers}>
-                Confirm Attackers ({selectedAttackers.length})
-              </Button>
+            {!watching && !over && (
+              <>
+                <Button disabled={!interactive} selected={Boolean(self?.autoPass)} tooltip="Passes for you whenever you have nothing to play or use."
+                  onClick={() => send({ type: 'set_auto_pass', autoPass: !self?.autoPass })}>
+                  Skip steps with nothing to do: {self?.autoPass ? 'on' : 'off'}
+                </Button>
+                {conceding ? (
+                  <>
+                    <Button disabled={!interactive} onClick={() => { setConceding(false); send({ type: 'concede' }); }}>Yes, give up</Button>
+                    <Button onClick={() => setConceding(false)}>Keep playing</Button>
+                  </>
+                ) : <Button disabled={!interactive} onClick={() => setConceding(true)}>Give up</Button>}
+              </>
             )}
-
-            {view.decision === 'block' && (
-              <Button disabled={!interactive} onClick={handleConfirmBlockers}>
-                Confirm Blockers ({Object.keys(selectedBlockers).length})
-              </Button>
-            )}
-
-            <Button
-              disabled={!interactive || !view.legalActions?.canPass}
-              onClick={() => transport.sendCommand({ type: 'pass', expectedSeq: seq })}
-            >
-              Pass Priority
-            </Button>
-
-            <Button
-              disabled={!interactive || !view.legalActions?.canPass}
-              onClick={() => transport.sendCommand({ type: 'set_auto_pass', expectedSeq: seq, enabled: true })}
-            >
-              Pass Turn
-            </Button>
-
-            {!confirmConcede ? (
-              <Button disabled={!interactive || view.stage === 'over'} onClick={() => setConfirmConcede(true)}>
-                Concede
-              </Button>
-            ) : (
-              <Button
-                disabled={!interactive}
-                onClick={() => {
-                  setConfirmConcede(false);
-                  transport.sendCommand({ type: 'concede', expectedSeq: seq });
-                }}
-              >
-                Confirm Concede
-              </Button>
-            )}
+            {!over && <Button onClick={() => act('leave')}>Back to the tables</Button>}
           </div>
         </div>
 
-        {selfPlayer && (
-          <PlayerHud
-            player={selfPlayer}
-            isActive={view.activeSeat === selfPlayer.seat}
-            hasPriority={view.prioritySeat === selfPlayer.seat}
-            onInspectZone={(_, p) => setGraveyardViewer(p)}
-          />
+        {prompt && (
+          <PromptBar view={view} prompt={prompt} draft={current} reading={cardOf(current.menu) ?? current.read} setDraft={setDraft} send={send} act={choose} nameOf={nameOf} onBoard={id => inSight.has(id)}
+            menu={menu} passing={!watching && Boolean(self?.passing)} interactive={interactive} assetBaseUrl={data.assetBaseUrl} onHover={setHovered} />
         )}
+        {hud(self)}
 
-        <div className="mtg-hand" aria-label="Your hand">
-          {selfHand.length === 0 ? (
-            <span className="mtg-badge">Hand is empty</span>
-          ) : (
-            selfHand.map((card, index) => {
-              const mid = (selfHand.length - 1) / 2;
-              const angle = (index - mid) * 3.5;
-              const lift = Math.abs(index - mid) * 3;
-              const playable = typeof card.id === 'number' && playableById.has(card.id);
-              return (
-                <CardTile
-                  key={card.id ?? index}
-                  card={card}
-                  assetBaseUrl={assetBaseUrl}
-                  playable={playable}
-                  className="mtg-hand-card"
-                  style={{ transform: `rotate(${angle}deg) translateY(${lift}px)` }}
-                  onClick={() => handleHandClick(card)}
-                  onHover={setHovered}
-                />
-              );
-            })
-          )}
-        </div>
+        {!watching && (
+          <div className="mtg-hand" aria-label="Your hand">
+            {hand.length === 0 ? <span className="mtg-badge">Your hand is empty</span> : hand.map((card, index) => {
+              const off = index - (hand.length - 1) / 2;
+              return tile(card, { className: 'mtg-hand-card', style: { transform: `rotate(${off * 1.5}deg) translateY(${Math.abs(off) * 1.5}px)` } });
+            })}
+          </div>
+        )}
       </div>
 
       <aside className="mtg-sidebar">
         <div className="mtg-panel">
-          <h3>Card Preview</h3>
-          {previewCard ? (
+          <h3>Card</h3>
+          {preview ? (
             <>
-              {previewSrc && (
-                <img className="mtg-preview-img" src={previewSrc} alt={previewCard.name || 'Card preview'} draggable={false} />
-              )}
+              {previewSrc && <img key={previewSrc} className="mtg-preview-img" src={previewSrc} alt="" draggable={false} onError={event => { event.currentTarget.style.display = 'none'; }} />}
               <div className="mtg-preview-meta">
-                <strong>{previewCard.faceDown ? 'Face-Down Card' : (previewCard.name || 'Unknown')}</strong>{' '}
-                <span>{previewCard.manaCost || ''}</span>
-                <div>{previewCard.typeLine || (previewCard.types ?? []).join(' ')}</div>
-                {previewCard.oracleText && <div>{previewCard.oracleText}</div>}
+                <strong>{cardName(preview)}</strong> <span>{preview.manaCost || ''}</span>
+                <div>{preview.typeLine || (preview.types ?? []).join(' ')}</div>
+                {preview.text && <div className="mtg-preview-text">{preview.text}</div>}
+                {preview.keywords?.length ? <div>Has {preview.keywords.join(', ')}</div> : null}
+                {cardNotes(preview).map(({ label, note }) => <div key={label} className="mtg-preview-note"><strong>{label}.</strong> {note}</div>)}
               </div>
             </>
-          ) : (
-            <div className="mtg-preview-meta">Hover any card to inspect it.</div>
-          )}
+          ) : <div className="mtg-preview-meta">Point at a card to read it.</div>}
         </div>
+
+        {graveyard && (
+          <div className="mtg-panel">
+            <h3>{graveyard.name}'s graveyard</h3>
+            <div className="mtg-log-list">
+              {(graveyard.graveyard ?? []).map((card, index) => <div key={card.id ?? index} className="mtg-log-line" onMouseEnter={() => setHovered(card)}>{cardName(card)}</div>)}
+            </div>
+            <Button onClick={() => setGraveyardSeat(null)}>Close</Button>
+          </div>
+        )}
 
         <div className="mtg-panel">
           <h3>Stack ({view.stack?.length ?? 0})</h3>
           <div className="mtg-stack-list">
-            {(view.stack ?? []).length === 0 ? (
-              <span className="mtg-badge">Stack is empty</span>
-            ) : (
-              [...(view.stack ?? [])].reverse().map(item => (
-                <div key={item.stackId ?? item.objectId} className="mtg-stack-item">
-                  <strong>{item.label || 'Ability'}</strong>
-                  {item.kicked && <span className="mtg-badge">Kicked</span>}
-                  {item.copy && <span className="mtg-badge">Copy</span>}
-                  {item.targets?.length ? <div>Targets: {item.targets.join(', ')}</div> : null}
+            {[...(view.stack ?? [])].reverse().map(item => {
+              const option = options.find(one => one.stackId !== undefined && one.stackId === item.stackId);
+              return (
+                <div key={item.stackId ?? item.objectId} className="mtg-stack-item" data-stack={item.objectId} data-stack-item={item.stackId}>
+                  <strong>{item.label || 'Ability'}</strong>{item.kicked ? ' (kicked)' : ''}{item.copy ? ' (copy)' : ''}
                   {item.text && <div>{item.text}</div>}
+                  {item.targets?.length ? <div>Aimed at {item.targets.map(aimedAt).join(', ')}</div> : null}
+                  {option && <Button disabled={!interactive} onClick={() => choose(option)}>Choose this</Button>}
                 </div>
-              ))
-            )}
+              );
+            })}
+            {!view.stack?.length && <span>Nothing waits to resolve.</span>}
           </div>
         </div>
 
         <div className="mtg-panel">
-          <h3>Match Feed ({transport.mode === 'ws' ? 'Live WS' : 'TGUI'})</h3>
+          <h3>What happened</h3>
           <div className="mtg-log-list">
-            {events.map((ev, i) => (
-              <div key={`ev-${ev.seq ?? i}`} className="mtg-log-line">
-                [{ev.type}] {ev.summary || ''}
-              </div>
-            ))}
-            {(view.recentLog ?? []).map((line, i) => (
-              <div key={`log-${i}`} className="mtg-log-line">{line}</div>
-            ))}
+            {[...(view.recentLog ?? [])].reverse().map((line, index) => <div key={index} className="mtg-log-line">{line}</div>)}
           </div>
         </div>
       </aside>
-
-      {pendingChoice && (
-        viewerOwnsChoice ? (
-          <div className="mtg-modal-backdrop" role="dialog" aria-modal="true" aria-label={pendingChoice.prompt || 'Decision required'}>
-            <div className="mtg-modal">
-              <h3>{pendingChoice.prompt || `Decision: ${pendingChoice.type}`}</h3>
-
-              {pendingChoice.type === 'combat_damage' ? (() => {
-                const totalPower = pendingChoice.attackerPower ?? 0;
-                const blockers = pendingChoice.blockers ?? [];
-                const targets = [
-                  ...blockers.map(b => ({ key: `o:${b.id}`, label: `${b.name || `Blocker #${b.id}`} (${b.toughness ?? '?'} T, ${b.damage ?? 0} dmg)` })),
-                  ...(pendingChoice.trample && pendingChoice.defenderTarget
-                    ? [{ key: pendingChoice.defenderTarget, label: `Trample -> ${pendingChoice.defenderTarget}` }]
-                    : []),
-                ];
-                const assignedSum = targets.reduce((sum, t) => sum + (damageAlloc[t.key] ?? 0), 0);
-                const remaining = totalPower - assignedSum;
-                return (
-                  <div className="mtg-damage-allocator">
-                    <div className="mtg-badge">
-                      {pendingChoice.attackerName || `Attacker #${pendingChoice.attackerId}`}: assign {totalPower} damage ({remaining} remaining)
-                    </div>
-                    {targets.map(t => {
-                      const val = damageAlloc[t.key] ?? 0;
-                      return (
-                        <div key={t.key} className="mtg-damage-row">
-                          <span>{t.label}</span>
-                          <div className="mtg-controls">
-                            <Button disabled={!interactive || val <= 0} onClick={() => setDamageAlloc(prev => ({ ...prev, [t.key]: Math.max(0, (prev[t.key] ?? 0) - 1) }))}>-</Button>
-                            <span className="mtg-badge">{val}</span>
-                            <Button disabled={!interactive || remaining <= 0} onClick={() => setDamageAlloc(prev => ({ ...prev, [t.key]: (prev[t.key] ?? 0) + 1 }))}>+</Button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                    <Button
-                      disabled={!interactive || remaining !== 0}
-                      onClick={() => {
-                        const assignments: Record<string, number> = {};
-                        for (const t of targets) {
-                          assignments[t.key] = damageAlloc[t.key] ?? 0;
-                        }
-                        transport.sendCommand({
-                          type: 'assign_combat_damage',
-                          expectedSeq: seq,
-                          choiceId: pendingChoice.id,
-                          assignments,
-                        });
-                        setDamageAlloc({});
-                      }}
-                    >
-                      Confirm Damage Division
-                    </Button>
-                  </div>
-                );
-              })() : (pendingChoice.type === 'trigger_order' || pendingChoice.type === 'replacement_order') ? (() => {
-                const rawItems = pendingChoice.items ?? pendingChoice.options ?? [];
-                const defaultOrder = rawItems.map((it, idx) => it.id ?? String(idx));
-                const currentOrder = orderList && orderList.length === defaultOrder.length ? orderList : defaultOrder;
-                const byId = new Map(rawItems.map((it, idx) => [it.id ?? String(idx), it.label ?? it.id ?? String(idx)]));
-                const move = (from: number, to: number) => {
-                  if (to < 0 || to >= currentOrder.length) return;
-                  const next = [...currentOrder];
-                  const [moved] = next.splice(from, 1);
-                  next.splice(to, 0, moved);
-                  setOrderList(next);
-                };
-                return (
-                  <div className="mtg-order-list">
-                    {currentOrder.map((id, idx) => (
-                      <div key={id} className="mtg-order-row">
-                        <span>{idx + 1}. {byId.get(id) ?? id}</span>
-                        <div className="mtg-controls">
-                          <Button disabled={!interactive || idx === 0} onClick={() => move(idx, idx - 1)}>Up</Button>
-                          <Button disabled={!interactive || idx === currentOrder.length - 1} onClick={() => move(idx, idx + 1)}>Down</Button>
-                        </div>
-                      </div>
-                    ))}
-                    <Button
-                      disabled={!interactive}
-                      onClick={() => {
-                        handleSubmitChoice(currentOrder);
-                        setOrderList(null);
-                      }}
-                    >
-                      Confirm Order
-                    </Button>
-                  </div>
-                );
-              })() : pendingChoice.type === 'commander_return' ? (
-                <div className="mtg-choice-options">
-                  <Button disabled={!interactive} onClick={() => handleSubmitChoice('command')}>
-                    Return {pendingChoice.commanderName || 'Commander'} to Command Zone
-                  </Button>
-                  <Button disabled={!interactive} onClick={() => handleSubmitChoice('stay')}>
-                    Leave in {pendingChoice.destination || 'zone'}
-                  </Button>
-                </div>
-              ) : pendingChoice.type === 'soulbond_pair' ? (
-                <div className="mtg-choice-options">
-                  {(pendingChoice.options ?? []).map((opt, idx) => (
-                    <Button key={opt.id ?? idx} disabled={!interactive} onClick={() => handleSubmitChoice(opt.id ?? String(idx))}>
-                      Pair with {opt.label || opt.id}
-                    </Button>
-                  ))}
-                  <Button disabled={!interactive} onClick={() => handleSubmitChoice('decline')}>
-                    Decline Soulbond
-                  </Button>
-                </div>
-              ) : (
-                <>
-                  <div className="mtg-choice-options">
-                    {(pendingChoice.options ?? []).map((opt, idx) => {
-                      const id = opt.id ?? String(idx);
-                      const picked = choicePicks.includes(id);
-                      return (
-                        <Button
-                          key={id}
-                          selected={picked}
-                          disabled={!interactive}
-                          onClick={() => {
-                            if ((pendingChoice.max ?? 1) <= 1) {
-                              handleSubmitChoice(id);
-                              return;
-                            }
-                            setChoicePicks(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
-                          }}
-                        >
-                          {opt.label || id}
-                        </Button>
-                      );
-                    })}
-                    {(pendingChoice.cards ?? []).map(card => {
-                      const id = String(card.id ?? card.name ?? '');
-                      const picked = choicePicks.includes(id);
-                      return (
-                        <CardTile
-                          key={id}
-                          card={card}
-                          assetBaseUrl={assetBaseUrl}
-                          selected={picked}
-                          onHover={setHovered}
-                          onClick={() => {
-                            if ((pendingChoice.max ?? 1) <= 1) {
-                              handleSubmitChoice(id);
-                              return;
-                            }
-                            setChoicePicks(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
-                          }}
-                        />
-                      );
-                    })}
-                  </div>
-                  {(pendingChoice.max ?? 1) > 1 && (
-                    <Button
-                      disabled={!interactive || choicePicks.length < (pendingChoice.min ?? 0)}
-                      onClick={() => handleSubmitChoice(choicePicks)}
-                    >
-                      Confirm Selection ({choicePicks.length})
-                    </Button>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        ) : (
-          <div className="mtg-badge" style={{ position: 'absolute', top: 14, right: 290 }}>
-            Waiting on opponent ({pendingChoice.type})...
-          </div>
-        )
-      )}
-
-      {graveyardViewer && (
-        <div className="mtg-modal-backdrop" role="dialog" aria-modal="true" aria-label="Graveyard">
-          <div className="mtg-modal">
-            <h3>{graveyardViewer.name || `Seat ${graveyardViewer.seat}`} Graveyard</h3>
-            <div className="mtg-choice-options">
-              {(graveyardViewer.graveyard ?? []).length === 0 ? (
-                <span className="mtg-badge">Graveyard is empty</span>
-              ) : (
-                (graveyardViewer.graveyard ?? []).map((card, i) => (
-                  <CardTile key={card.id ?? i} card={card} assetBaseUrl={assetBaseUrl} onHover={setHovered} />
-                ))
-              )}
-            </div>
-            <Button onClick={() => setGraveyardViewer(null)}>Close</Button>
-          </div>
-        </div>
-      )}
-    </div>
+    </Stage>
   );
 }

@@ -289,6 +289,9 @@ var/global/list/rock_faces_loaded = null
 	// The sign of a flooded passage behind it (storey_rock_floods.dm).
 	if (!bedrock && rock_flood_seeps(get_turf(src), storey_fitting))
 		to_chat(user, SPAN_WARNING("Water weeps from cracks in this rock: there is standing water behind it."))
+	// The sign of molten rock behind it (1713/liquids/liquid_feeds.dm).
+	if (!bedrock && liquid_lava_behind(get_turf(src), storey_fitting))
+		to_chat(user, SPAN_WARNING("This rock is too hot to lean on: there is molten rock behind it."))
 	// A soft bed warns of roof falls (storey_rock_props.dm).
 	var/roof_warning = bedrock || rubble ? null : rock_roof_warning(get_turf(src), storey_fitting)
 	if (roof_warning)
@@ -538,6 +541,8 @@ var/global/list/rock_faces_loaded = null
 	rock_faces_around(T, storey)
 	// New faces round the gallery: sight near it is worked out again.
 	rock_sight_bump(T)
+	// Cave water and molten rock beside it run in (1713/liquids/liquid_feeds.dm).
+	liquid_ground_changed(T, storey)
 	return R
 
 /// Puts a new stack of path, amount, on storey at T (never merged into what lies on another storey).

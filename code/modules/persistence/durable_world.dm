@@ -267,6 +267,9 @@
 /map_storage/proc/suspend_durable_world()
 	if(!durable_state) return
 	require_durable_world_idle()
+	stop_durable_timers()
+
+/map_storage/proc/stop_durable_timers()
 	map.durable_timer_queue().cancel_all()
 	map.season_epoch++
 	map.season_loop_scheduled = FALSE

@@ -31,7 +31,7 @@
 	var/list/R = faction_runway_sizes()[size]
 	if (!R)
 		return "Choose a size for the runway."
-	var/list/row = map.add_faction_plan(work_order_faction, "runway-[H.ckey]-[world.realtime]-[rand(1000, 9999)]", "runway, [R[1]] by [R[2]]", "C13RUNWAY/[R[1]]x[R[2]]", 0, 0, 0, 1, map.can_manage_plans(H, work_order_faction), H.real_name, H.persistence_owner_ckey)
+	var/list/row = map.add_faction_plan(work_order_faction, "runway-[build_marker_key(H)]-[world.realtime]-[rand(1000, 9999)]", "runway, [R[1]] by [R[2]]", "C13RUNWAY/[R[1]]x[R[2]]", 0, 0, 0, 1, map.can_manage_plans(H, work_order_faction), H.real_name, H.persistence_owner_ckey)
 	if (!islist(row))
 		return row
 	row["seek"] = TRUE

@@ -19,6 +19,8 @@ SOURCE = ROOT / 'code/modules/1713/mountain_seams.dm'
 METADATA = ROOT / 'code/game/objects/map_metadata/nomads/nomads_americas.dm'
 ASIA_METADATA = ROOT / 'code/game/objects/map_metadata/nomads/nomads_asia.dm'
 ASIA_MAP = ROOT / 'maps/nomads/nomads_asia.dmm'
+GAIA_METADATA = ROOT / 'code/game/objects/map_metadata/nomads/nomads_gaia.dm'
+GAIA_MAP = ROOT / 'maps/nomads/nomads_gaia.dmm'
 EARTH_METADATA = ROOT / 'code/game/objects/map_metadata/nomads/nomads_earth.dm'
 DME = ROOT / 'civ13.dme'
 MAPS = {
@@ -125,6 +127,28 @@ class MapFacts(unittest.TestCase):
             self.assertGreater(ores[name], 50, dict(ores))
 
 
+    def test_gaia_mountains_give_seams(self):
+        # Gaia is hand-drawn: nearly all its rock lies in the caves area, and
+        # the open cave floor there is seam ground from the first day.
+        rock = outside = seams = 0
+        ores = collections.Counter()
+        for x, y, turf, area in read_map(GAIA_MAP):
+            if not turf.startswith(ROCK[0]):
+                continue
+            if not (area == CAVES or area.startswith(CAVES + '/')):
+                outside += 1
+                continue
+            rock += 1
+            if hash16('%d,%d,NOMADS_GAIA' % (x, y)) % define('MOUNTAIN_SEAM_SHARE') == 0:
+                seams += 1
+                ores[district_ore(x, y, 'NOMADS_GAIA')] += 1
+        self.assertGreater(rock, 13000)
+        self.assertLess(outside / (rock + outside), 0.05)
+        self.assertAlmostEqual(seams / rock, 1 / define('MOUNTAIN_SEAM_SHARE'), delta=0.01)
+        for name in ('copper', 'tin', 'iron', 'coal'):
+            self.assertGreater(ores[name], 50, dict(ores))
+
+
 class SourceContract(unittest.TestCase):
     def test_weights_and_gates(self):
         rows = ore_weights()
@@ -152,9 +176,10 @@ class SourceContract(unittest.TestCase):
         self.assertEqual(ASIA_METADATA.read_text(encoding='utf-8').count('\tmountain_seams = TRUE\n'), 1)
         # The seven Earth-shaped lands are one-level mountain maps too.
         self.assertEqual(EARTH_METADATA.read_text(encoding='utf-8').count('\tmountain_seams = TRUE\n'), 7)
+        self.assertEqual(GAIA_METADATA.read_text(encoding='utf-8').count('\tmountain_seams = TRUE\n'), 1)
         self.assertIn('/obj/map_metadata/var/mountain_seams = FALSE', source())
         others = [p for p in (ROOT / 'code').rglob('*.dm')
-                  if p not in (SOURCE, METADATA, ASIA_METADATA, EARTH_METADATA) and 'mountain_seams = TRUE' in p.read_text(encoding='utf-8', errors='replace')]
+                  if p not in (SOURCE, METADATA, ASIA_METADATA, GAIA_METADATA, EARTH_METADATA) and 'mountain_seams = TRUE' in p.read_text(encoding='utf-8', errors='replace')]
         self.assertEqual(others, [])
 
     def test_ground_rule(self):
@@ -175,6 +200,8 @@ class SourceContract(unittest.TestCase):
         attack = re.search(r'/turf/floor/dirt/attackby\(obj/item/C, mob/user\)\n(.*?)\n(?=\S)', text, re.S).group(1)
         self.assertIn('return ..()', attack)
         self.assertIn('mountain_seam_ground(src)', attack)
+        # Harm intent still reaches open_cave_roof_attempt() in floor_attackby.dm.
+        self.assertIn('user.a_intent != I_HARM', attack)
         change = re.search(r'/turf/change_the_turf\(\)\n(.*?)\n(?=\S)', text, re.S).group(1)
         self.assertIn('..()', change)
         self.assertIn('if (map && map.mountain_seams)', change)

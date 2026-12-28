@@ -70,7 +70,7 @@ P = {
     # tables and counters
     "table": S + "table/modern", "wtable": S + "table/wood", "gtable": S + "table/glass",
     "mtable": S + "table/marble", "rtable": S + "table/modern/retable", "ptable": S + "table/modern/table",
-    "poker": S + "table/wood/poker", "billiard": S + "table/modern/billiard", "nightstand": S + "table/nightstand/alt",
+    "poker": S + "table/wood/poker", "mtg": S + "mtg_table", "billiard": S + "table/modern/billiard", "nightstand": S + "table/nightstand/alt",
     "wnight": S + "table/nightstand", "rack": S + "table/rack", "shelf": S + "table/rack/shelf",
     "wshelf": S + "table/rack/shelf/wooden", "store": S + "table/rack/shelf/store", "coat": S + "table/rack/coatrack",
     # seating

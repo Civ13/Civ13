@@ -575,6 +575,35 @@ var/body_motion_probe_checks = 0
 	if (!text2file(json_encode(keys), "keys.json"))
 		throw EXCEPTION("render export failed: keys.json")
 
+// Whether a leg and a shirt seen at an angle have the colours of one picture only: the front's or back's at 45 degrees,
+// and otherwise the nearer one's. With half of them from each, people seemed to have three legs and two collars.
+/proc/body_motion_probe_one_picture(datum/limb_outfit/outfit)
+	. = TRUE
+	var/list/kept = outfit.pixels
+	outfit.pixels = list()
+	var/list/shown_at = list("22.5" = "#cc0000", "45" = "#cc0000", "67.5" = "#0000cc")
+	for (var/part in list("r_thigh", "torso"))
+		var/list/front = list()
+		var/list/side = list()
+		for (var/y = 1 to outfit.joints.icon_size)
+			front += list(y == 9 ? list(12, 19, "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000", "#cc0000") : null)
+			side += list(y == 9 ? list(13, 18, "#0000cc", "#0000cc", "#0000cc", "#0000cc", "#0000cc", "#0000cc") : null)
+		outfit.pixels["[part] [SOUTH]"] = front
+		outfit.pixels["[part] [EAST]"] = side
+		for (var/degrees in list(22.5, 45, 67.5))
+			var/icon/turned = outfit.between_picture(part, SOUTH, EAST, degrees)
+			var/seen = 0
+			for (var/x = 1 to outfit.joints.icon_size)
+				var/colour = turned.GetPixel(x, 9)
+				if (!colour)
+					continue
+				seen++
+				if (colour != shown_at["[degrees]"])
+					. = FALSE
+			if (seen < 6 || seen > 9)
+				. = FALSE
+	outfit.pixels = kept
+
 // Somebody seen from between two quarters (free_view/angled.dm). The pictures are made at once here. It runs last: making
 // them takes a few ticks, in which the people above would get icons and limbs of their own.
 /proc/body_motion_probe_angled()
@@ -592,6 +621,7 @@ var/body_motion_probe_checks = 0
 	body_motion_probe_assert(outfit && (outfit.icon || outfit.cut()), "outfit_is_cut")
 	outfit.cut_between(22.5)
 	outfit.between["22.5"][2] = 0
+	body_motion_probe_assert(body_motion_probe_one_picture(outfit), "turned_limbs_take_their_colours_from_one_picture")
 	V.set_dir(SOUTH)
 	var/seen_as = V.creature_depth_between(22.5, 0, "probe")
 	var/obj/effect/limb_still/still = length(V.limb_stills) ? V.limb_stills[1] : null
@@ -663,12 +693,42 @@ var/body_motion_probe_checks = 0
 	qdel(probe_guitar)
 	qdel(V)
 
+/// Returns the steps of a dance for somebody who faces way.
+/proc/body_motion_probe_dance(mob/living/human/H, dance, way)
+	H.set_dir(way)
+	var/obj/effect/dance_rig/R = H.limbs()
+	R.home = way
+	return dance_steps(dance, R)
+
+/// Dances written twice, side on and from the front: every way round has the same moves in the same time, and a step aside goes the way the dancer faces.
+/proc/body_motion_probe_dances()
+	var/mob/living/human/body_motion_probe/D = new(locate(9, 5, 1))
+	for (var/dance in dance_hit_names())
+		body_motion_probe_assert((dance in dance_names()) && (dance in dance_free_hands()) && (dance in dance_own_way()), "[dance]_is_listed")
+		var/list/south = body_motion_probe_dance(D, dance, SOUTH)
+		for (var/way in list(SOUTH, NORTH, EAST, WEST))
+			var/list/steps = body_motion_probe_dance(D, dance, way)
+			var/beats = 0
+			var/facing = 0
+			for (var/list/move in steps)
+				beats += move[1]
+				facing = move[3] || facing
+			body_motion_probe_assert(steps.len == south.len && steps[1][3] == way && facing == way, "[dance]_[way]_same_moves_and_faces_its_own_way")
+			body_motion_probe_assert(abs(beats - (dance == "dougie" ? 16 : 32)) < 0.01, "[dance]_[way]_whole_bars")
+	// To the right first: left on the screen facing the viewer, right facing away, down facing east and up facing west.
+	body_motion_probe_assert(body_motion_probe_dance(D, "dougie", SOUTH)[1][4]["x"] < 0 && body_motion_probe_dance(D, "dougie", NORTH)[1][4]["x"] > 0, "dougie_goes_right_from_front_and_back")
+	body_motion_probe_assert(body_motion_probe_dance(D, "dougie", EAST)[1][4]["y"] < 0 && body_motion_probe_dance(D, "dougie", WEST)[1][4]["y"] > 0, "dougie_goes_right_side_on")
+	// Up to the rail, whichever side it is on.
+	body_motion_probe_assert(body_motion_probe_dance(D, "rail bounce", EAST)[1][4]["x"] > 0 && body_motion_probe_dance(D, "rail bounce", WEST)[1][4]["x"] < 0, "rail_bounce_leans_to_the_rail")
+	qdel(D)
+
 /world/New()
 	OpenPort("none")
 	var/error = null
 	try
 		body_motion_probe_run()
 		body_motion_probe_angled()
+		body_motion_probe_dances()
 		if (fexists("render.flag"))
 			body_motion_probe_render()
 	catch (var/exception/probe_error)

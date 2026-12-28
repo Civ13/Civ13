@@ -107,6 +107,8 @@
 		to_chat(user, SPAN_WARNING("Face \the [src] squarely to climb through it."))
 		return FALSE
 	var/turf/landing = get_step(src, turn(side, 180))
+	if (storey_ends_at(user, landing))
+		return user.window_drop_step(landing) // multiz/window_drop.dm
 	if (!window_landing_clear(landing, user))
 		to_chat(user, SPAN_WARNING("Something on the other side is in the way."))
 		return FALSE
@@ -118,7 +120,10 @@
 	climbers -= user
 	if (!ok || QDELETED(src) || !state || get_turf(user) != from || !window_landing_clear(landing, user))
 		return FALSE
+	var/obj/structure/loft/floor = user.loft_floor ? loft_at(landing, user.loft_floor.storey) : null
 	user.forceMove(landing)
+	if (floor)
+		user.loft_land_on(floor)
 	user.visible_message(SPAN_NOTICE("[user] climbs through \the [src]."), SPAN_NOTICE("You climb through the window."))
 	return TRUE
 

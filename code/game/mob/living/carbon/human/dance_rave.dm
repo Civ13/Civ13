@@ -87,10 +87,8 @@
 			// Side on, the near arm is always the first one written, so that both ways look alike.
 			var/list/P = limb_faced(move[3], move[4], null, way, cup ? cup == "l" : way == WEST)
 			if (way == WEST)
-				P["x"] = -P["x"]
 				P["hip"] = -P["hip"]
 			else if (way == NORTH)
-				P["x"] = -P["x"]
 				P["y"] = -P["y"]
 			if (cup)
 				limb_keep_level(P, cup, R.home & (EAST | WEST))

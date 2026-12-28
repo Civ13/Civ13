@@ -230,9 +230,13 @@
 	else if (!l_hand || !r_hand)
 		limb_hold("shade eyes", null)
 
-/// Shows somebody standing about as they do: a breath, a look round, the weight moved over. Called from Life().
+/// Returns TRUE while this person stands about where somebody can see it, and so is seen to breathe.
+/mob/living/human/proc/limb_stands_about()
+	return !lying && !prone && !buckled && !riding && !pulledby && !ground_rest && limbs_own_alpha(src) == 255 && !limb_afloat() && limbs_can() && limbs_seen()
+
+/// Shows somebody standing about as they do: a look round, a scratch, the weight moved over. Called from Life().
 /mob/living/human/proc/limb_idle()
-	if ((dance_rig && (dance_rig.mode != LIMBS_SEAT || dance_rig.acting || dance_rig.holding)) || stat || a_intent == I_HARM || looking || (aiming && aiming.active) || world.time - l_move_time < (water_overlay ? 10 : 100))
+	if ((dance_rig && !dance_rig.breathing && (dance_rig.mode != LIMBS_SEAT || dance_rig.acting || dance_rig.holding)) || stat || a_intent == I_HARM || looking || (aiming && aiming.active) || world.time - l_move_time < (water_overlay ? 10 : 100))
 		return
 	if (limb_afloat())
 		limb_act("tread")
@@ -244,4 +248,4 @@
 	if (bodytemperature < 283 && prob(50))
 		limb_act("shiver")
 		return
-	limb_act(pick("breathe", "breathe", "shift weight", "shift weight", "look round", "look round", "scratch", "roll shoulders"), limb_free_hand())
+	limb_act(pick(limb_idle_moves(dance_rig?.low, dance_rig?.breathing)), limb_free_hand())

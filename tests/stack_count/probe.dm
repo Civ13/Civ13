@@ -45,6 +45,7 @@ var/stackcount_runtime_error = FALSE
 		stackcount_badge_checks()
 		stackcount_sweep_checks()
 		stackcount_rope_pickup_checks()
+		stackcount_passing_checks()
 	catch(var/exception/e)
 		stackcount_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "checks" = stackcount_assertions, "failures" = stackcount_failures, "runtime_error" = stackcount_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -191,3 +192,37 @@ var/stackcount_runtime_error = FALSE
 	picker.UnarmedAttack(last, TRUE)
 	var/obj/item/stack/material/rope/last_taken = picker.get_active_hand()
 	stackcount_check(QDELETED(last) && istype(last_taken) && last_taken.amount == 1, "taking the last coil from the ground removes its empty pile")
+
+/// Part of a pile that goes from a hand into a bag, a crate or onto another tile leaves the rest where it lies. Dropped, it joins the rest.
+/proc/stackcount_passing_checks()
+	start_timers()
+	var/turf/here = locate(2, 5, 1)
+	var/mob/living/human/user = new(here)
+	user.hand = 0
+	usr = user
+	var/obj/item/stack/material/stone/pile = new(here, 40, FALSE)
+	var/obj/item/weapon/storage/backpack/bag = new(user)
+	var/turf/beside = locate(2, 4, 1)
+	for (var/round in 1 to 2) // into the empty bag, then on top of what is in there
+		var/obj/item/stack/material/stone/part = new(null, 5, FALSE)
+		stackcount_check(user.put_in_r_hand(part) && bag.handle_item_insertion(part, TRUE), "part of a pile goes into the bag ([round])")
+		var/obj/item/stack/material/stone/packed = locate() in bag
+		stackcount_check(packed && packed.amount == 5 * round && pile.amount == 40 && pile.loc == here, "the rest of the pile stays on the floor ([round])")
+	var/obj/structure/closet/crate/box = new(beside)
+	box.open()
+	var/obj/item/stack/material/stone/load = new(null, 5, FALSE)
+	user.put_in_r_hand(load)
+	box.attackby(load, user)
+	sleep(3)
+	stackcount_check(box.opened && load.loc == beside && load.amount == 5 && pile.amount == 40, "laid into an open crate it leaves the rest as well")
+	var/obj/item/stack/material/stone/dropped = new(null, 5, FALSE)
+	user.put_in_r_hand(dropped)
+	user.drop_item()
+	stackcount_check(dropped.loc == here && dropped.amount == 5 && pile.amount == 40, "dropped, it first lies beside the pile")
+	sleep(3)
+	var/lying = 0
+	var/heaps = 0
+	for (var/obj/item/stack/material/stone/S in here)
+		heaps++
+		lying += S.amount
+	stackcount_check(heaps == 1 && lying == 45, "a moment later they are one pile")

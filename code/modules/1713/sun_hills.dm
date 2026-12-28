@@ -175,6 +175,9 @@ var/global/sun_terrace_pending = FALSE
 			if (h > top)
 				top = h
 		CHECK_TICK
+		// A save has the processor to itself: the hills can wait those seconds.
+		while (persistence_save_active())
+			sleep(5)
 	var/el = angles[2]
 	var/east = sin(angles[1])
 	var/south = -cos(angles[1])
@@ -356,7 +359,9 @@ var/global/sun_terrace_pending = FALSE
 				.++
 			if (serial && ++work >= SUN_HILL_BATCH)
 				work = 0
-				sleep(world.tick_lag)
+				do
+					sleep(world.tick_lag)
+				while (persistence_save_active())
 
 // The hills follow a new sun: work out its lights if they are not ready, show
 // them around players at once, then across the rest of the map in batches, and

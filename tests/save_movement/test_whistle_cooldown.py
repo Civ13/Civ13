@@ -31,7 +31,7 @@ class WhistleCooldownPersistence(unittest.TestCase):
     def test_legacy_cooldown_is_filtered_before_import(self):
         loading = extract(read('code/modules/persistence/loading.dm'),
                           '/map_storage/proc/load_entry_fields')
-        self.assertIn('if(object.persistence_runtime_var(v))', loading)
+        self.assertIn('if(persistence_runtime_field(object, v))', loading)
         self.assertTrue(policy()(self.whistle(), 'cooldown'))
         self.assertFalse(self.whistle().defaults['cooldown'])
 

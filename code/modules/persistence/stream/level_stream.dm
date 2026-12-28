@@ -93,6 +93,19 @@
 /datum/save_stream/level/disk_wait()
 	storage.save_disk_wait()
 
+// Told of each part of a level as it is saved, while a handover's new world follows the save
+// (live_handoff.dm).
+/datum/level_part_sender
+	should_save = FALSE
+
+/datum/level_part_sender/proc/begin(datum/save_stream/stream, generation)
+	return
+
+/datum/level_part_sender/proc/part_finished(datum/save_stream/stream)
+	return
+
+/map_storage/var/tmp/datum/level_part_sender/live_sender
+
 /datum/level_segment_writer/stream
 	var/datum/save_stream/level/stream
 	var/stream_path
@@ -117,7 +130,11 @@
 			stream.seed_blobs(backup_stream)
 	stream.put("/generation", generation_id)
 	stream.put("/level", level)
+	if(storage.start_native_fields(stream))
+		stream.native_writes = TRUE
+		storage.saving_native = text2num(stream.id)
 	..()
+	if(storage.live_sender) storage.live_sender.begin(stream, generation_id)
 
 /datum/level_segment_writer/stream/open_next()
 	close_current()
@@ -140,6 +157,7 @@
 	drain(current, owner.saving_stream_native_paths)
 	owner.saving_stream_native_paths = null
 	current = null
+	if(owner.live_sender) owner.live_sender.part_finished(stream)
 
 // What the open segment starts with: a segment only rotates between tiles
 // and roster members, so one far past the budget is a single connected group.
@@ -220,10 +238,13 @@
 
 /datum/level_segment_writer/stream/finish()
 	close_current()
-	if(late_file) drain(late_file, list()) // Late writes rewrite content lists: no text.
+	if(late_file)
+		drain(late_file, list()) // Late writes rewrite content lists: no text.
+		if(owner.live_sender) owner.live_sender.part_finished(stream)
 	late_file = null
 	late_loaded = list()
 	stream.waits = TRUE
+	owner.saving_native = null
 	var/list/summary = stream.finish()
 	var/error = stream.last_error
 	stream = null
@@ -240,6 +261,7 @@
 	persistence_game_log(report)
 
 /datum/level_segment_writer/stream/abort()
+	owner.saving_native = null
 	if(stream) stream.abort()
 	stream = null
 	current = null
@@ -254,6 +276,9 @@
 	var/shards_per_file = 1
 	var/tmp/part_needs_import = FALSE // Set by part_file(): the part is not in its file yet.
 	var/list/file_parts = list() // Cache key -> shards/blocks already imported into that file.
+	// TRUE while the library restores entries itself: the few left to DM are
+	// read on their own instead of with the 512 around them.
+	var/tmp/one_by_one = FALSE
 	var/tmp/last_entry_shard = -1
 	var/tmp/savefile/last_entry_file
 
@@ -348,10 +373,22 @@
 		S[nodes[i]] << nodes[i + 1]
 	return nodes.len / 2
 
+// A scratch file that holds child number of base and all below it.
+/datum/level_segment_reader/stream/proc/one_node(base, number)
+	var/savefile/S = scratch("n")
+	var/path = "[base]/[num2text(number, 12)]"
+	if(list_filled[path] != "[S.name]")
+		list_filled[path] = "[S.name]"
+		if(isnull(stream.import_text(S, base, number, number)))
+			fill(S, path, 8)
+	return S
+
 /datum/level_segment_reader/stream/entry_file(ref)
 	if(!isnum(ref)) ref = text2num("[ref]")
 	if(!isnum(ref) || ref < 1 || ref != round(ref)) throw EXCEPTION("Invalid saved entry [ref]")
 	var/shard = round((ref - 1) / 512)
+	if(one_by_one)
+		return one_node("/entries/[shard]", ref)
 	if(shard == last_entry_shard && last_entry_file)
 		return last_entry_file
 	var/savefile/S = part_file("e", shard)
@@ -368,6 +405,8 @@
 /datum/level_segment_reader/stream/list_file(id)
 	if(!isnum(id)) id = text2num("[id]")
 	if(!isnum(id) || id < 1 || id != round(id)) throw EXCEPTION("Invalid saved list [id]")
+	if(one_by_one)
+		return one_node("/lists", id)
 	var/block = round((id - 1) / 512)
 	if(stream && stream.text_supported)
 		var/savefile/B = part_file("l", block)

@@ -1,0 +1,398 @@
+"""How Ada makes a thing with all it needs (tools/agent-control/maker.py, workshop.py), without the game."""
+import re
+import sys
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from test_progress import AXE, boards, item, lay, logs, look, me, recipe, situation  # noqa: E402
+
+import engines  # noqa: E402
+import maker  # noqa: E402
+import ways  # noqa: E402
+import workshop  # noqa: E402
+
+ROBE, HARNESS = "/obj/item/clothing/under/customtribalrobe", "/obj/item/clothing/accessory/storage/harness"
+WAYS = ways.Ways([
+    recipe("tribal robe", ROBE, "weaving", (ways.CLOTH, 3)),
+    recipe("loom", ways.LOOM, "weaving", (ways.PLANK, 8)),
+    recipe("digging stick", ways.PLOUGH + "/digging_stick", "", (ways.LOG, 2)),
+    recipe("campfire", ways.CAMPFIRE, "", (ways.LOG, 4)),
+    recipe("wooden club", "/obj/item/club", "", (ways.LOG, 3)),
+    recipe("wooden club again", "/obj/item/club", "", (ways.PLANK, 5)),
+], {})
+SHOP = [50, 50, 1]
+PLOUGH = item("digging stick", ways.PLOUGH + "/digging_stick", size=4)
+AXE = dict(AXE, size=2)
+GRASS, EARTH, PLOUGHED, RIVER = "/turf/floor/grass", "/turf/floor/dirt", "/turf/floor/dirt/ploughed", "/turf/floor/beach/water/deep/river"
+FARM = next(way for way in WAYS.by_key[ways.COTTON] if way.how == "farm")
+HEIGHTS = [[0] * 9 for _ in range(9)]
+
+
+def tile(kind, dx, dy):
+    return {"ref": f"turf:{50 + dx},{50 + dy},1", "name": kind.rsplit("/", 1)[-1], "type": kind, "dx": dx, "dy": dy}
+
+
+def plant(name, dx, dy, ref="[0xplant]"):
+    return {"ref": ref, "name": name, "type": workshop.PLANT + "cotton", "dx": dx, "dy": dy}
+
+
+def seeds(count=1, **kw):
+    return item("cotton seeds", workshop.SEEDS + "cotton", count, size=1, **kw)
+
+
+def works(near=(), terrain=(), shop=SHOP, box=None, here=None, at=(50, 50), ways_=WAYS, **kw):
+    """Her Works, at her shop unless told otherwise."""
+    box = box if box is not None else {}
+    kw["items"] = [{name: value for name, value in row.items() if name != "ref"} for row in kw.get("items", ())]  # only what a hand holds has one
+    if shop:
+        box.setdefault("work", {}).setdefault("maker", {}).setdefault("shop", {"at": list(shop), "dir": [0, 1]})
+    state = me(**dict({"known": ["weaving"], "x": at[0], "y": at[1], "worn_slots": {"back": {"name": "pack basket", "type": "/obj/item/weapon/storage/backpack", "room": 18}}}, **kw))
+    sit = situation(look(state, near, terrain=terrain, **dict({"light": 1, "type": GRASS, "ground": HEIGHTS, "season": "SPRING"}, **(here or {}))), box)
+    sit.kit.ways = ways_
+    return maker.works(sit)
+
+
+def steps(plan):
+    """What a plan step does, in short."""
+    return [" ".join(str(step[key]) for key in ("do", "target", "item", "text", "modifier", "choose") if key in step) for step in plan[0]["steps"]]
+
+
+class HandsTests(unittest.TestCase):
+    def test_a_thing_comes_from_the_other_hand_the_bag_or_the_ground(self):
+        work = works(left=item("wood mug", "/obj/item/mug", size=2), items=[PLOUGH], shop=None)
+        hands = maker.Hands(work)
+        hands.take(work.hands[1])
+        self.assertEqual((hands.steps, hands.active["name"]), ([{"do": "swap_hand"}], "wood mug"))
+        hands = maker.Hands(work)
+        self.assertTrue(hands.take(work.bag[0]))
+        self.assertEqual(hands.steps, [{"do": "take", "item": PLOUGH["type"]}])
+
+    def test_a_part_of_a_pile_is_split_off_once_it_can_be_pointed_at(self):
+        heap = lay(logs(20))
+        hands = maker.Hands(works([heap]))
+        self.assertTrue(hands.take(heap, 3))
+        self.assertEqual((hands.steps, hands.active["amount"]), ([dict(maker.click(heap["ref"]), modifier="alt", choose="3")], 3))
+        work = works(items=[logs(20)])
+        self.assertFalse(maker.Hands(work).take(work.bag[0], 3))  # it is still in the bag: the next look has a ref for it
+
+    def test_a_tool_goes_back_into_the_harness_and_is_in_nobodys_way_there(self):
+        class Sheet:
+            rows = {HARNESS: {"holds": {"places": 4, "size": 3, "space": 12, "only": ["/obj/item/weapon/material/hatchet"]}}}
+
+        worn = {"uniform": {"name": "tribal robe", "type": ROBE, "accessories": [{"name": "leather harness", "type": HARNESS, "places": 3, "room": 10}]},
+                "l_store": item("flint", "/obj/item/weapon/flint"), "r_store": item("flint", "/obj/item/weapon/flint")}
+        work = works(right=AXE, items=[dict(PLOUGH, **{"in": "leather harness"})], worn_slots=worn)
+        self.assertEqual(work.racks, [])  # before the game has told what a harness takes
+        work.sit.kit.sheet = Sheet
+        work = maker.Works(work.sit)
+        hands = maker.Hands(work).put_away()
+        self.assertEqual((hands.steps, hands.racks[0]["places"], work.racks[0]["places"]), ([{"do": "equip"}], 2, 3))
+        self.assertNotIn("digging stick", [row["name"] for row in work.needless()])
+
+    def test_small_things_go_into_her_pockets_when_she_has_no_bag(self):
+        flint, dressed = item("flint", "/obj/item/weapon/flint", size=2), {"uniform": {"name": "tribal robe", "type": ROBE}}
+        for worn, size, free in ((dressed, 2, 1), (dict(dressed, l_store=flint), 2, 0), (dict(dressed, l_store=flint, r_store=flint), 2, None), (dressed, 4, None), ({}, 2, None)):
+            with self.subTest(worn=list(worn), size=size):
+                hands = maker.Hands(works(right=dict(flint, size=size), worn_slots=worn, at=(60, 50))).put_away()
+                self.assertEqual(hands.steps, [{"do": "drop" if free is None else "equip"}])
+                self.assertEqual(hands.pockets, sum(pocket not in worn for pocket in ("l_store", "r_store")) if free is None and worn else free or 0)
+
+    def test_with_full_hands_and_no_bag_she_brings_home_what_she_has_before_she_takes_more(self):
+        near, both = lay(item("flint", "/obj/item/weapon/flint", ref="[0xflint]", size=2), 1), dict(left=logs(3), right=boards(4), at=(60, 50))
+        self.assertEqual(works([near], worn_slots={}, **both).pick_up(near), [{"do": "travel", "x": 50, "y": 50}])
+        step = works([near], worn_slots={"uniform": {"name": "tribal robe", "type": ROBE}}, **both).pick_up(near)[0]
+        self.assertEqual([one["do"] for one in step["steps"]][-2:], ["click", "equip"])  # it goes into a pocket
+
+
+    def test_with_a_full_bag_she_carries_one_more_thing_in_each_hand(self):
+        """She laid down the gear for the bearing and the bearing for the gear, for ever."""
+        gear, bearing = (lay(item(name, "/obj/item/machine_part/" + name, None, size=2)) for name in ("gear", "bearing"))
+        worn = {"back": {"name": "pack basket", "type": "/obj/item/weapon/storage/backpack", "room": 2}}
+        kw = dict(worn_slots=worn, left=AXE, items=[boards(20), logs(9)])
+        needs, keep = [(bearing["type"], 2), (gear["type"], 1)], [ways.PLANK, ways.LOG]
+        first = works([gear, bearing], right=dict(bearing, ref="[0xfirst]"), **kw).load(needs, keep)
+        self.assertEqual(steps(first), ["equip", "click [0xbearing]", "swap_hand", "drop", "click [0xgear]"])
+        full = dict(kw, worn_slots={"back": dict(worn["back"], room=0)}, left=gear)
+        self.assertIsNone(works([gear], right=bearing, **full).load([(gear["type"], 2)], keep + [bearing["type"]]))  # the rest is for another trip
+        self.assertEqual(steps(works([gear], right=AXE, **dict(full, left=None)).load([(gear["type"], 1)], keep)), ["swap_hand", "click [0xgear]"])
+
+    def test_she_knows_whether_all_of_it_finds_room_on_her(self):
+        parts = [lay(item(f"part {n}", "/obj/item/machine_part/gear", None, size=2)) for n in range(5)]
+        for room, held, lame, count in ((4, None, False, 4), (4, AXE, False, 4), (4, logs(5), False, 3), (0, None, False, 2), (0, None, True, 1)):
+            with self.subTest(room=room, held=held, lame=lame):
+                work = works(right=held, worn_slots={"back": {"name": "pack basket", "type": "/obj/item/weapon/storage/backpack", "room": room}}, left={"name": "broken arm"} if lame else None)
+                self.assertEqual([work.carries(parts[:many], [ways.LOG]) for many in (count, count + 1)], [True, False])
+
+
+class SecondMaterialTests(unittest.TestCase):
+    def setUp(self):
+        kind = "/obj/item/clothing/suit/woodarmor"
+        self.ways = ways.Ways([recipe("primitive wood armor", kind, "", (ways.PLANK, 15))], {kind: {"tools": [], "inputs": {}, "lacing": 1}})
+        self.way = self.ways.by_key[kind][0]
+
+    def make(self, **kw):
+        return maker.craft(works(ways_=self.ways, **kw), self.way, 1)
+
+    def test_the_lacing_comes_from_the_rope_in_her_other_hand(self):
+        self.assertEqual((self.way.both, self.way.takes), (True, ((ways.PLANK, 15), (ways.ROPE, 4))))
+
+    def test_both_materials_are_in_her_hands_and_nothing_else(self):
+        rope, planks = lay(item("rope", "/obj/item/stack/material/rope", 6, size=2), 0, 0), lay(boards(20), 0, 0)
+        self.assertEqual(steps(self.make(near=[rope, planks], right=AXE)), ["swap_hand", "click " + rope["ref"], "swap_hand", "equip", "click " + planks["ref"], "craft"])
+        self.assertEqual(steps(self.make(near=[rope], right=boards(15))), ["swap_hand", "click " + rope["ref"], "swap_hand", "craft"])  # the hand with the other one keeps it
+
+    def test_two_small_piles_are_put_together_first(self):
+        ropes = [lay(item("rope", "/obj/item/stack/material/rope", 2, size=2, ref=f"[0xrope{n}]"), 0, 0) for n in range(2)]
+        self.assertEqual(self.make(near=ropes + [lay(boards(20), 0, 0)])[0]["why"], "gather rope in one pile")
+
+    def test_it_cannot_be_done_with_one_arm(self):
+        self.assertIsNone(self.make(near=[lay(boards(20), 0, 0)], left={"name": "broken arm"}))
+
+    def test_she_knows_every_recipe_of_the_game_that_wants_one(self):
+        """The game tells only in produce_recipe(), so the table is read against it."""
+        source = (Path(__file__).resolve().parents[2] / "code/game/objects/items/stacks/stack.dm").read_text(encoding="utf-8")
+        source = re.sub(r"/\*.*?\*/", "", source[source.index('if (findtext(recipe.title, "gravestone")'):source.index("var/sewer_stack_piece =")], flags=re.S)
+        told = []
+        for block in re.split(r"\n\t(?:else )?if \(", source):
+            kind = re.search(r"var/obj/item/stack/(\S+?)/NB|select_secondary\(/obj/item/stack/(\S+?),", block)
+            count = re.search(r"needed = \(?(\d+) \* quantity\)?(?: / (\d+))?|select_secondary\(\S+ (\d+)|NB\.amount >= (\d+)", block)
+            for title in re.findall(r'findtext\(recipe\.title, "([^"]+)"\)', block.split("\n", 1)[0]) if kind else ():
+                first, share, *others = count.groups()
+                told.append((title, (kind[1] or kind[2]).rsplit("/", 1)[-1], int(first or next(filter(None, others))) / int(share or 1)))
+        self.assertGreater(len(told), 30)
+        found = 0
+        for way in ways.load().by_id.values():
+            if way.how == "craft" and (match := next((row for row in told if row[0] in way.recipe.lower()), None)):
+                found += 1
+                with self.subTest(way.recipe):
+                    self.assertTrue(way.both)
+                    self.assertEqual(way.takes[1][0].rsplit("/", 1)[-1], match[1])
+                    self.assertGreaterEqual(way.takes[1][1], match[2])
+        self.assertGreater(found, 20)
+
+
+class SearchTests(unittest.TestCase):
+    def test_a_place_no_way_leads_to_is_left_out_by_every_search(self):
+        box = {}
+        first = works(box=box).roam("leather")
+        second = works(box=box).roam("leather")  # she has not moved a step towards it
+        self.assertNotEqual(first, second)
+        self.assertEqual(works(box=box).roam("cotton"), second)
+        self.assertEqual(len(works(box=box).memo["cut off"]), 1)
+
+    def test_a_place_she_never_gets_to_is_passed_over_after_a_few_tries(self):
+        box, goals = {}, []
+        for x in range(56, 62):  # a beast in the way turns her back each time, to another place
+            goals.append(works(box=box, at=(x, 56)).roam("game")[0])
+        self.assertEqual([goals.count(goal) for goal in goals], [maker.VISITS] * 6)
+        self.assertEqual(works(box=box).memo["sought"]["game"][0], 2)  # two places, however often she set out
+
+    def test_she_looks_for_nothing_near_a_strong_beast_she_saw(self):
+        first = works(box={}).roam("game")[0]
+        beast = {"ref": "[0xcroc]", "name": "alligator", "type": "/mob/living/simple_animal/hostile/alligator", "mob": True, "dx": first["x"] - 50, "dy": first["y"] - 50}
+        box = {}
+        works([beast], box=box)
+        later = works(box=box)  # out of sight, not out of mind
+        goal = later.roam("game")[0]
+        self.assertGreater(max(abs(goal["x"] - first["x"]), abs(goal["y"] - first["y"])), 4)
+        self.assertTrue(later.in_lair((first["x"], first["y"])))
+        with patch.object(maker.time, "time", return_value=time.time() + maker.PAUSE + 60):
+            works([dict(beast, dx=-60, dy=-60)], box=box)
+            self.assertFalse(works(box=box).in_lair((first["x"], first["y"])))
+
+    def test_what_she_looks_for_in_vain_becomes_dearer_until_she_finds_some(self):
+        now = time.time()
+        sought = lambda **legs: {"work": {"maker": {"sought": {search: [count, now] for search, count in legs.items()}}}}  # noqa: E731
+        plain = works(box=sought(game=3)).price("/material/leather")
+        self.assertEqual(works(box=sought(game=9)).price("/material/leather"), plain + 8 * maker.LEG)
+        self.assertEqual(works(box=sought(wood=9)).price(ways.LOG), works().price(ways.LOG))  # wood is everywhere
+        old = sought(game=9)
+        old["work"]["maker"]["sought"]["game"][1] = now - maker.RESTED - 1
+        self.assertEqual(works(box=old).price("/material/leather"), plain)
+        goat = {"ref": "[0xgoat]", "name": "goat", "type": "/mob/living/simple_animal/goat", "mob": True, "stat": 0, "dx": 2, "dy": 0}
+        tan, box = next(way for way in WAYS.by_key["/material/leather"] if way.how == "tan"), sought(game=9)
+        with patch.dict(maker.JOBS, {"tan": lambda work, way, runs: [{"do": "attack", "target": goat["ref"]}]}):
+            works([goat], box=box).follow(tan, 1)
+        self.assertNotIn("game", box["work"]["maker"]["sought"])
+
+    def test_a_flint_is_made_before_grass_is_cut_for_cord(self):
+        grass = {"ref": "[0xgrass]", "name": "tall grass", "type": "/obj/structure/wild/tallgrass", "dx": 1, "dy": 0}
+        flint = item("sharpened flint", "/obj/item/weapon/flint/sharpened", size=1)
+        way = next(way for way in WAYS.by_key[ways.TWINE])
+        self.assertEqual(maker.JOBS[way.how](works([grass], right=flint), way, 1), [{"do": "cut_grass", "target": "[0xgrass]"}])
+        self.assertNotIn("cut_grass", str(maker.JOBS[way.how](works([grass]), way, 1)))
+
+
+class ShopTests(unittest.TestCase):
+    def test_what_lies_at_the_shop_is_counted_from_beside_it_by_night(self):
+        for light, away, seen in ((1, 3, True), (0.1, 1, True), (0.1, 2, False)):
+            work = works([lay(boards(8), -away, 0)], at=(50 + away, 50), here={"light": light})
+            self.assertEqual(work.have(ways.PLANK), 8 if seen else 0, (light, away))
+
+    def test_she_picks_up_what_lies_about_before_she_makes_more(self):
+        work = works([lay(boards(8), 3, 0)])
+        self.assertEqual(work.get(ways.PLANK, 8), [{"do": "travel", "x": 52, "y": 50}])
+        self.assertEqual(works([lay(boards(8), 0, 0)]).get(ways.PLANK, 8), maker.DONE)
+
+    def test_several_of_a_thing_are_made_one_at_a_time(self):
+        """The game refuses a bigger number of most recipes without a word."""
+        club = next(way for way in WAYS.by_key["/obj/item/club"] if way.recipe == "wooden club")
+        plan = maker.craft(works(right=logs(40)), club, 3)
+        self.assertEqual([step for step in plan[0]["steps"] if step["do"] == "craft"], [{"do": "craft", "recipe": "wooden club"}] * 3)
+        plan = maker.craft(works(right=logs(40)), club, 30)
+        self.assertEqual(sum(step["do"] == "craft" for step in plan[0]["steps"]), maker.GOES)
+
+    def test_a_way_once_chosen_is_kept_until_another_is_far_cheaper(self):
+        club = "/obj/item/club"
+        work = works([lay(logs(20))], right=AXE)
+        self.assertEqual(work.choose(club, 1).recipe, "wooden club")
+        dear = works([lay(logs(3)), lay(boards(4))], right=AXE, box={"work": {"maker": {"chosen": {club: "craft wooden club again > " + club}}}})
+        self.assertEqual(dear.choose(club, 1).recipe, "wooden club")  # that one costs nothing now
+        dear.spoil(dear.choose(club, 1), "no step")
+        self.assertEqual(dear.choose(club, 1).recipe, "wooden club again")
+
+    def test_a_way_that_brings_nothing_twice_is_left_alone_for_a_while(self):
+        box = {}
+        made = [works([lay(logs(3))], box=box).get("/obj/item/club")[0]["why"] for _ in range(maker.TRIES)]
+        self.assertEqual(made, ["make wooden club"] * maker.TRIES)
+        work = works([lay(logs(3))], box=box)
+        self.assertNotEqual((work.get("/obj/item/club") or [{}])[0].get("why"), "make wooden club")
+        self.assertEqual(list(work.memo["bad"]), ["craft wooden club > /obj/item/club"])
+
+    def test_the_same_steps_over_and_over_come_to_an_end(self):
+        work = works()
+        plans = [work.work([{"do": "use"}], "try") for _ in range(maker.SAME)]
+        self.assertTrue(all(plans[:-1]))
+        self.assertIsNone(plans[-1])
+
+    def test_she_leaves_the_water_before_she_works(self):
+        ground = [[None] * 9 for _ in range(9)]
+        ground[4][6] = 0
+        river = {"type": RIVER, "ground": ground}
+        self.assertEqual(works(here=river).work([{"do": "use"}], "try"), [{"do": "travel", "x": 52, "y": 50}])
+        bridge = {"ref": "[0xbridge]", "name": "wood bridge", "type": "/obj/covers/wood", "dx": 0, "dy": 0}
+        self.assertEqual(works([bridge], here=river).work([{"do": "use"}], "try")[0]["do"], "work")
+
+
+class SolidTests(unittest.TestCase):
+    """Barrels and fuel tanks are loose things, and yet nobody walks over them where they stand."""
+    BARREL = "/obj/item/weapon/reagent_containers/glass/barrel/modern"
+
+    def setUp(self):
+        self.ways = ways.Ways([recipe("wood barrel", self.BARREL, "", (ways.PLANK, 4)), recipe("wood mug", "/obj/item/mug", "", (ways.PLANK, 4))], {})
+
+    def test_one_is_made_where_it_may_stand_and_not_in_the_shop(self):
+        """She laid the fuel tank of her lorry down in the middle of her shop and could not get back in."""
+        make = lambda kind: maker.craft(works(right=boards(20), ways_=self.ways), self.ways.by_key[kind][0], 1)[0]  # noqa: E731
+        self.assertEqual((make("/obj/item/mug")["do"], make(self.BARREL)["do"]), ("work", "travel"))
+        self.assertEqual([way.makes for way in self.ways.lessons], ["/obj/item/mug"])  # nor is one made for practice
+
+    def test_the_tile_of_one_is_no_ground_to_walk_on(self):
+        work = works([lay(item("barrel", self.BARREL, None, dense=1), 1, 0), lay(item("bucket", ways.BUCKET, None), 0, 1)])
+        self.assertEqual((work.is_open(51, 50), work.is_open(50, 51)), (False, True))
+
+
+class FittingTests(unittest.TestCase):
+    def test_a_head_in_the_bag_is_laid_out_before_the_handle_goes_on(self):
+        head, handle = item("flint hatchet head", ways.HEAD + "axehead/hatchet", size=2), item("wood handle", ways.HANDLE, size=4)
+        way = ways.Way(ways.HATCHET, ((head["type"], 1), (ways.HANDLE, 1)), how="fit")
+        self.assertEqual(workshop.fit(works(items=[head, handle]), way, 1)[0]["why"], "set out what she needs")
+        plan = workshop.fit(works([lay(dict(head, ref="[0xhead]")), lay(dict(handle, ref="[0xhandle]"))]), way, 1)
+        self.assertEqual(steps(plan), ["click [0xhead]", "swap_hand", "click [0xhandle]", "click [0xhead]"])
+
+
+class FarmTests(unittest.TestCase):
+    def farm(self, work, runs=2):
+        return workshop.farm(work, FARM, runs)
+
+    def test_only_seed_that_grows_there_is_looked_for(self):
+        away = dict(at=(60, 50), right=PLOUGH, items=[AXE])
+        plan = self.farm(works(here={"seeds": ["flax seeds", "cotton seeds"]}, **away))
+        self.assertEqual((plan[0]["why"], steps(plan)), ("look for cotton seed", ["verb cotton seeds"]))
+        self.assertEqual(self.farm(works(**away))[0]["do"], "explore")  # picked clean, or too close to a house
+        box, places = {}, 0
+        while (plan := self.farm(works(here={"seeds": ["flax seeds"]}, box=box, **dict(away, at=(60 + places, 50))))) and places < 20:
+            self.assertEqual(plan[0]["do"], "explore")
+            places += 1
+        self.assertEqual((plan, places), (None, 3))  # it does not grow in this land
+
+    def test_turf_is_broken_twice_and_the_seed_goes_in_beside_the_water(self):
+        near = dict(right=PLOUGH, items=[AXE, seeds(2)], at=(60, 50))
+        ground = lambda *rows: [dict(row, ref=row["ref"].replace("turf:5", "turf:6")) for row in rows]  # noqa: E731
+        for kind, breaks in ((GRASS, 2), (EARTH, 1), (PLOUGHED, 0)):
+            work = works(terrain=ground(tile(kind, 1, 0), tile(RIVER, 2, 0)), **near)
+            plan = self.farm(work)
+            self.assertEqual(plan[0]["why"], "sow cotton seeds")
+            self.assertEqual(steps(plan).count("click turf:61,50,1"), breaks + 1, kind)
+            self.assertEqual((work.memo["farm"]["cotton"]["bank"], work.memo["farm"]["cotton"]["fields"][0]["at"]), ([60, 50, 1], [61, 50, 1]))
+
+    def test_poor_soil_dry_ground_and_the_lanes_of_the_shop_are_no_field(self):
+        near = dict(right=PLOUGH, items=[AXE, seeds(2)], at=(60, 50))
+        for rows in ([tile("/turf/floor/grass/jungle", 1, 0), tile(RIVER, 2, 0)], [tile(GRASS, 1, 0), tile(RIVER, 5, 0)]):
+            self.assertNotEqual((self.farm(works(terrain=rows, **near))[0].get("why") or "")[:3], "sow")
+        home = works(terrain=[tile(GRASS, 0, 1), tile(RIVER, 1, 1)], right=PLOUGH, items=[AXE, seeds(2)])
+        self.assertNotEqual((self.farm(home)[0].get("why") or "")[:3], "sow")
+
+    def test_the_salt_sea_waters_nothing(self):
+        near = dict(right=PLOUGH, items=[AXE, seeds(2)], at=(60, 50))
+        sea = dict(tile("/turf/floor/beach/water", 2, 0), salty=1)
+        self.assertNotEqual((self.farm(works(terrain=[tile(GRASS, 1, 0), sea], **near))[0].get("why") or "")[:3], "sow")
+
+    def test_she_goes_back_to_the_dry_bank_with_new_seed(self):
+        box = {"work": {"maker": {"farm": {"cotton": {"bank": [70, 50, 1]}}}}}
+        work = works(right=PLOUGH, items=[AXE, seeds(2)], at=(60, 50), box=box)
+        self.assertEqual(self.farm(work), [{"do": "travel", "x": 70, "y": 50}])
+
+    def test_a_crop_is_left_to_grow_and_looked_at_when_it_should_be_ripe(self):
+        field = {"at": [70, 50, 1], "until": time.time() + 300, "looks": 0}
+        box = lambda field: {"work": {"maker": {"farm": {"cotton": {"fields": [dict(field)]}}}}}  # noqa: E731
+        self.assertEqual(self.farm(works(box=box(field)), 1), maker.LATER)
+        self.assertEqual(self.farm(works(box=box(dict(field, until=0))), 1), [{"do": "travel", "x": 69, "y": 50}])
+        beside = works([plant("young cotton plant", 1, 0)], box=box(dict(field, until=0)), at=(69, 50))
+        self.assertEqual(self.farm(beside, 1), maker.LATER)
+        self.assertEqual(beside.memo["farm"]["cotton"]["fields"][0]["looks"], 1)
+        gone = works(box=box(field), at=(69, 50), right=PLOUGH, items=[AXE])  # something has eaten it
+        self.assertNotEqual(self.farm(gone, 1), maker.LATER)
+
+    def test_ripe_and_wild_plants_are_reaped_with_a_blade_all_within_reach_at_once(self):
+        ripe = [plant("ready cotton plant", 1, 0, "[0xa]"), plant("wild cotton plant", 0, 1, "[0xb]"), plant("young cotton plant", -1, 0, "[0xc]")]
+        plan = self.farm(works(ripe, right=AXE, at=(60, 50)))
+        self.assertEqual(steps(plan), ["click [0xa]", "click [0xb]"])
+        self.assertEqual(self.farm(works([plant("ready cotton plant", 4, 0)], right=AXE, at=(60, 50))), [{"do": "travel", "x": 63, "y": 50}])
+
+    def test_cotton_counts_only_in_its_season(self):
+        self.assertIsNotNone(works().price(ways.CLOTH))
+        self.assertIsNone(works(here={"season": "WINTER"}).price(ways.CLOTH))
+        self.assertIsNotNone(works(here={"season": "WINTER"}, items=[item("cotton", "/obj/item/stack/material/cotton", 3)]).price(ways.CLOTH))
+
+    def test_the_whole_pile_goes_onto_the_loom(self):
+        loom = {"ref": "[0xloom]", "name": "loom", "type": ways.LOOM, "dx": 1, "dy": 0, "dense": 1}
+        way = next(way for way in WAYS.by_key[ways.CLOTH] if way.how == "weave" and way.takes[0][0] == ways.COTTON)
+        plan = workshop.weave(works([loom], right=item("cotton", "/obj/item/stack/material/cotton", 3)), way, 3)
+        self.assertEqual((plan[0]["why"], steps(plan)), ("weave cloth", ["click [0xloom]"]))
+
+
+class RecipeBookTests(unittest.TestCase):
+    """What she reads out of the game's own recipe catalog (ways.py), and what her machines take by it (engines.py)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.book = ways.load()
+
+    def test_what_a_lasting_land_wants_cast_is_not_built_from_bars(self):
+        self.assertNotIn("/obj/structure/bell", self.book.by_key)
+        self.assertEqual({way.takes[0][0] for way in self.book.by_key["/obj/structure/cannon"]}, {ways.STEEL})
+
+    def test_a_steam_engine_takes_what_its_recipe_says(self):
+        recipe_ = self.book.by_key[ways.STEAM_ENGINE][0]
+        needs = engines.SHOWS["steam_power"][0](works(ways_=self.book))
+        self.assertEqual([need for need in needs if need in recipe_.takes], list(recipe_.takes))
+        self.assertIn(ways.FRAME, dict(recipe_.takes))
+
+
+if __name__ == "__main__":
+    unittest.main()

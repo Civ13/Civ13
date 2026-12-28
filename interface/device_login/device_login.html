@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<title>Remembered computers</title>
+<style>
+	* { box-sizing: border-box; }
+	body { margin: 0; padding: 16px; background: #1e1a16; color: #e9dfcf; font: 14px/1.45 Verdana, Segoe UI, sans-serif; }
+	h1 { margin: 0 0 8px; font-size: 18px; color: #f2d9a0; }
+	p { margin: 0 0 12px; }
+	button { display: block; width: 100%; margin: 0 0 8px; padding: 9px 12px; font: inherit; text-align: left; color: #f5ecdc; background: #3a3027; border: 1px solid #6b563f; border-radius: 4px; cursor: pointer; }
+	button:hover, button:focus { background: #4c3f32; border-color: #d9b36c; outline: none; }
+	button.main { background: #5a4322; border-color: #d9b36c; }
+	button:disabled { opacity: .55; cursor: default; }
+	.row { display: flex; gap: 8px; }
+	.row button:first-child { flex: 1; }
+	.row button:last-child { width: auto; }
+</style>
+</head>
+<body>
+<h1 id="title">Checking this computer...</h1>
+<p id="text"></p>
+<div id="buttons"></div>
+<script>
+// The page of code/modules/accounts/device_login.dm. It keeps one secret for each
+// remembered account in BYOND's domainStorage, which only pages from this same server
+// address can read. The secret never leaves the page: the server is given the end of a
+// chain of SHA-256 hashes made from it, and each sign-in shows the link before the last.
+(function () {
+	'use strict';
+	var KEY = 'civ13-remembered';
+
+	function store() {
+		try {
+			if (window.domainStorage && typeof window.domainStorage.getItem === 'function') return window.domainStorage;
+		} catch (e) { }
+		return null;
+	}
+	function load() {
+		try {
+			var kept = JSON.parse(store().getItem(KEY));
+			return kept && typeof kept === 'object' && !Array.isArray(kept) ? kept : {};
+		} catch (e) { return {}; }
+	}
+	function save(kept) {
+		try {
+			store().setItem(KEY, JSON.stringify(kept));
+			return store().getItem(KEY) === JSON.stringify(kept);
+		} catch (e) { return false; }
+	}
+
+	// SHA-256 of ASCII text, as lower-case hex. crypto.subtle is missing on pages BYOND serves.
+	var K = [], H0 = [];
+	(function () {
+		function part(x) { return ((x - Math.floor(x)) * 4294967296) | 0; }
+		for (var n = 2; K.length < 64; n++) {
+			var prime = true;
+			for (var d = 2; d * d <= n; d++) if (n % d === 0) { prime = false; break; }
+			if (!prime) continue;
+			if (H0.length < 8) H0.push(part(Math.sqrt(n)));
+			K.push(part(Math.cbrt(n)));
+		}
+	})();
+	function sha256(text) {
+		var i, t, bits = text.length * 8, words = [], w = new Int32Array(64), h = H0.slice();
+		for (i = 0; i < text.length; i++) words[i >> 2] |= text.charCodeAt(i) << (24 - (i % 4) * 8);
+		words[text.length >> 2] |= 0x80 << (24 - (text.length % 4) * 8);
+		words[(((text.length + 8) >> 6) << 4) + 15] = bits;
+		function r(x, n) { return (x >>> n) | (x << (32 - n)); }
+		for (i = 0; i < words.length; i += 16) {
+			var a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], j = h[7];
+			for (t = 0; t < 64; t++) {
+				if (t < 16) w[t] = words[i + t] | 0;
+				else w[t] = (w[t - 16] + (r(w[t - 15], 7) ^ r(w[t - 15], 18) ^ (w[t - 15] >>> 3)) + w[t - 7] + (r(w[t - 2], 17) ^ r(w[t - 2], 19) ^ (w[t - 2] >>> 10))) | 0;
+				var x = (j + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[t] + w[t]) | 0;
+				var y = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+				j = g; g = f; f = e; e = (d + x) | 0; d = c; c = b; b = a; a = (x + y) | 0;
+			}
+			h = [h[0] + a | 0, h[1] + b | 0, h[2] + c | 0, h[3] + d | 0, h[4] + e | 0, h[5] + f | 0, h[6] + g | 0, h[7] + j | 0];
+		}
+		return h.map(function (v) { return ('0000000' + (v >>> 0).toString(16)).slice(-8); }).join('');
+	}
+	function chain(secret, times) {
+		for (var i = 0; i < times; i++) secret = sha256(secret);
+		return secret;
+	}
+	function random(bytes) {
+		var out = '', got = crypto.getRandomValues(new Uint8Array(bytes));
+		for (var i = 0; i < bytes; i++) out += ('0' + got[i].toString(16)).slice(-2);
+		return out;
+	}
+
+	function send(what, more) {
+		var url = 'byond://?device_login=' + what;
+		for (var k in more || {}) url += '&' + k + '=' + encodeURIComponent(more[k]);
+		window.location = url;
+	}
+	function show(title, text) {
+		document.getElementById('title').textContent = title;
+		document.getElementById('text').textContent = text || '';
+		document.getElementById('buttons').textContent = '';
+	}
+	function button(label, act, parent, main) {
+		var b = document.createElement('button');
+		b.textContent = label;
+		if (main) b.className = 'main';
+		b.addEventListener('click', function () {
+			var all = document.querySelectorAll('button');
+			for (var i = 0; i < all.length; i++) all[i].disabled = true;
+			act();
+		});
+		(parent || document.getElementById('buttons')).appendChild(b);
+		return b;
+	}
+	function prove(account, what) {
+		var kept = load(), mine = kept[account.ckey];
+		if (!mine || mine.id !== account.id) return send('guest');
+		var proof = chain(mine.secret, account.left);
+		if (what === 'forget') { delete kept[account.ckey]; save(kept); }
+		send(what, { ckey: account.ckey, id: account.id, proof: proof });
+	}
+
+	// The server's side of the talk, called through output().
+	window.deviceAsk = function (json) {
+		var ask = JSON.parse(json), i;
+		for (i = 0; i < ask.accounts.length; i++)
+			if (ask.accounts[i].ckey === ask.go_on) return prove(ask.accounts[i], 'continue');
+		show('Continue without BYOND?', 'BYOND has not signed you in. You asked this computer to remember:');
+		ask.accounts.forEach(function (account) {
+			var row = document.createElement('div');
+			row.className = 'row';
+			document.getElementById('buttons').appendChild(row);
+			button('Continue as ' + account.name, function () { prove(account, 'continue'); }, row, true);
+			button('Forget', function () { prove(account, 'forget'); }, row);
+		});
+		button('Continue as a guest', function () { send('guest'); });
+	};
+	window.deviceMake = function (json) {
+		var make = JSON.parse(json), kept = load(), id, secret;
+		try { id = random(16); secret = random(32); } catch (e) { return send('failed'); }
+		kept[make.ckey] = { id: id, secret: secret };
+		if (!save(kept)) return send('failed');
+		send('made', { id: id, top: chain(secret, make.links) });
+	};
+	window.deviceDrop = function (json) {
+		var kept = load();
+		delete kept[JSON.parse(json).ckey];
+		save(kept);
+	};
+	window.deviceManage = function (json) {
+		var state = JSON.parse(json);
+		show('Remembered computers', state.text);
+		if (state.can_remember) button('Remember this computer', function () { send('remember'); }, null, true);
+		if (state.here) button('Forget this computer', function () { send('forget_here'); });
+		if (state.count) button('Forget every computer (' + state.count + ')', function () { send('forget_all'); });
+		button('Close', function () { send('close'); });
+	};
+
+	// BYOND adds the storage to the page a moment after it loads.
+	var tries = 0;
+	(function hello() {
+		if (!store() && ++tries < 30) return void setTimeout(hello, 100);
+		var kept = load(), known = [];
+		for (var name in kept)
+			if (kept[name] && kept[name].id) known.push(name + '.' + kept[name].id);
+		send('hello', { store: store() ? 1 : 0, known: known.slice(0, 8).join(',') });
+	})();
+})();
+</script>
+</body>
+</html>

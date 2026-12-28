@@ -946,7 +946,8 @@ def copy_save(saves, destination):
     destination.mkdir(parents=True)
     receipt = {}
     for item in sorted(saves.iterdir()):
-        if item.is_file():
+        # A standby loading the save drops its checkpoints and value files while this copies.
+        if item.is_file() and not item.name.endswith('.live') and not STREAM_VALUE_SCRATCH.match(item.name):
             copy_shared(item, destination / item.name)
             receipt[item.name] = sha256(item)
             if sha256(destination / item.name) != receipt[item.name]:

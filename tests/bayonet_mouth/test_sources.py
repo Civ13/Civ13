@@ -1,8 +1,8 @@
-"""Mounted bayonets aimed at the mouth (issue #6742).
+"""Mounted bayonets: what turns them, how often they miss and what they do.
 
-Only hard masks turn the blade; any other mask takes the same 95% miss / 5%
-hit roll as an uncovered mouth. Behaviour of bayonet_mouth_guard() is covered
-natively by tests/bayonet_mouth/probe.dm:
+Only hard masks turn the blade at the mouth (issue #6742); any other mask leaves
+the mouth as open as a bare face. Behaviour of bayonet_guard() and
+bayonet_miss_chance() is covered natively by tests/bayonet_mouth/probe.dm:
 
     python3 tests/ecology_spawning/run_linux.py . tests/bayonet_mouth/probe.dm
 """
@@ -13,27 +13,25 @@ ROOT = Path(__file__).resolve().parents[2]
 GUN = (ROOT / 'code/modules/projectiles/gun.dm').read_text(encoding='utf-8')
 
 
-def mouth_branch():
-    start = GUN.index('if (user.targeted_organ == "mouth")')
-    end = GUN.index('//your limbs are still only a 25% chance to hit', start)
-    return GUN[start:end]
+def bayonet_thrust():
+    start = GUN.index('var/zone = def_zone ? def_zone : "chest"')
+    return GUN[start:GUN.index('//Pistolwhipping', start)]
 
 
 class BayonetMouth(unittest.TestCase):
-    def test_roll_is_not_nested_under_any_mask(self):
-        branch = mouth_branch()
-        self.assertNotIn('if (H.wear_mask)', branch)
-        guard = branch.index('if (hard_mask)')
-        roll = branch.index('if (prob(95))')
-        self.assertLess(guard, roll)
-        # The roll sits at the guard's own depth, not inside it or an else.
-        depth = lambda i: len(branch[:i].rsplit('\n', 1)[1]) - len(branch[:i].rsplit('\n', 1)[1].lstrip('\t'))
-        self.assertEqual(depth(guard), depth(roll))
+    def test_armour_and_a_miss_end_a_thrust_before_it_wounds(self):
+        thrust = bayonet_thrust()
+        guard = thrust.index('var/obj/item/guard = bayonet_guard(L, zone)')
+        miss = thrust.index('if (prob(bayonet_miss_chance(zone)))')
+        wound = thrust.index('L.apply_damage(dmg, BRUTE, zone')
+        self.assertLess(guard, miss)
+        self.assertLess(miss, wound)
+        self.assertEqual(thrust[guard:wound].count('return\n'), 2)
+        self.assertNotIn('wear_mask', thrust)
+        self.assertNotIn('wear_suit', thrust)
 
-    def test_bounce_names_the_mask(self):
-        branch = mouth_branch()
-        self.assertIn("bounces off [H]'s [hard_mask]", branch)
-        self.assertNotIn('wear_suit', branch)
+    def test_a_thrust_does_the_bayonets_own_damage(self):
+        self.assertIn('martial_bayonet_damage(user, src, L, a.mounted_dmg)', bayonet_thrust())
 
     def test_guard_lists_only_hard_masks(self):
         proc = GUN.split('/obj/item/weapon/gun/proc/bayonet_mouth_guard(', 1)[1].split('\n/', 1)[0]

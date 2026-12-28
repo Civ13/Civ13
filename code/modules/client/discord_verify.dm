@@ -1,6 +1,6 @@
 // Verify Discord from inside the game.
 //
-// In Discord, /approveme without a ckey gives the player a private single-use
+// In Discord, Get in-game code in /civ verify gives the player a private single-use
 // code (CivilizationBot docs/ingame-verification.md). They type it here; BYOND
 // has already signed them in, so the game vouches for the ckey and the code
 // vouches for the Discord account. The game POSTs both to its own bot's
@@ -63,17 +63,20 @@
 /client/verb/verify_discord()
 	set name = "Verify Discord"
 	set category = "OOC"
-	set desc = "Link this BYOND account to your Discord account with a code from /approveme."
+	set desc = "Link this BYOND account to your Discord account with a code from /civ verify."
 	if(IsGuestKey(key))
 		to_chat(src, "<span class='warning'>Guest accounts cannot be verified. Sign in to BYOND first.</span>")
+		return
+	if(device_session) // only BYOND's own login may tie the key to a Discord account (device_login.dm)
+		to_chat(src, "<span class='warning'>This computer signed you in. Sign in to BYOND to verify Discord.</span>")
 		return
 	if(discord_link().linked_id(ckey))
 		to_chat(src, "<span class='notice'>This BYOND account is already linked to Discord.</span>")
 		return
 	if(!discord_link().enabled())
-		to_chat(src, "<span class='warning'>You cannot verify from this server. Use /approveme with your ckey in Discord instead.</span>")
+		to_chat(src, "<span class='warning'>You cannot verify from this server. Use /civ verify with your ckey in Discord instead.</span>")
 		return
-	var/code = input(src, "In the Civ13 Discord, run /approveme and leave the ckey empty. CivilizationBot sends you a private code like ABCD-EFGH. Type it here.\n\nNever type a code someone else gave you: it would link your BYOND account to their Discord.", "Verify Discord") as text|null
+	var/code = input(src, "In the Civ13 Discord, run /civ verify and click Get in-game code. CivilizationBot sends you a private code like ABCD-EFGH. Type it here.\n\nNever type a code someone else gave you: it would link your BYOND account to their Discord.", "Verify Discord") as text|null
 	if(!code)
 		return
 	to_chat(src, "<span class='notice'>Checking your code with the Discord bot...</span>")

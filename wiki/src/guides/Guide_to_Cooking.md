@@ -90,7 +90,7 @@ See the **[Full Crafting List](../Full_Crafting_List.md)** for more details abou
 <tr>
 <td><img src="../images/meat_grinder.png"></td>
 <td><b>Meat grinder</b></td>
-<td>Made with 8 iron. Used to mince fish and various meats. More efficient than the cutting board. The minceable items: <b>steaks</b>, <b>cutlets</b>, <b>fish</b>, <b>ham leg</b>, <b>chicken (carcass, thigh, wing, breast)</b>.</td>
+<td>Made with 8 iron. Used to mince fish and various meats. More efficient than the cutting board. The minceable items: <b>steaks</b>, <b>cutlets</b>, <b>fish</b>, <b>ham leg</b>, <b>chicken (carcass, thigh, wing, breast)</b>. Rotten meat cannot be ground, and mince from old meat rots sooner.</td>
 </tr>
 <tr>
 <td><img src="../images/pot_clay.png"><img src="../images/pot_tin.png"><img src="../images/pot_copper.png"><img src="../images/pot_copper_large.png"></td>
@@ -204,6 +204,7 @@ The **electric stove** (8 steel), **griddle** (6 steel) and **fryer** (6 steel) 
 | Fryer | Crumbed chicken drumstick | Fried drumstick |
 | Fryer | Crumbed chicken breast (flattened, then crumbed) | Chicken katsu |
 | Oven or stove | Potato | Baked potato |
+| Oven or stove | Raw pretzel ([dipped in lye](#food-made-with-lye)) | Pretzel |
 
 - A dish is as filling as the roasted food would be, but it tastes better.
 - Rotten food only roasts, and putting a dish back in the fire burns it.
@@ -481,7 +482,7 @@ Delicious Iberian ham.
 <tbody>
 <tr>
 <td><img src="../images/jamon_container_full.png"></td>
-<td>Take a ham leg and beat it with a hammer to remove the excess blood. Put up to 3 legs in a salting container.</td>
+<td>Take a ham leg and beat it with a hammer to remove the excess blood. Put up to 3 legs in a salting container. Raw ham rots like other raw meat, so salt it soon or keep it cold.</td>
 </tr>
 <tr>
 <td><img src="../images/salting_container_salting.png"></td>
@@ -606,6 +607,19 @@ Once your group knows **Pottery & Cookware**, you can make a **butter churn** fr
 - **Buttered bread**: click a slice of bread with a pat of butter. Each pat spreads two slices.
 - **Potted food**: butter or lard seals cooked meat and fish in a clay crock so it keeps. See [Preserves](Guide_to_Farming.md#preserves).
 - Butter counts as fat in a [balanced diet](#balanced-diet).
+
+## Food made with lye
+
+<img src="../images/food/hominy.png"> <img src="../images/food/cured_olives.png"> <img src="../images/food/lutefisk.png"> <img src="../images/food/pretzel.png">
+
+Hold the food and use it on an open container of [lye](Guide_to_Crafting.md#lye) and water. Each piece uses half a unit of lye and 2 units of water. Food has to be fresh and uncooked, and the lye is rinsed off for you.
+
+| Put in | You get |
+|---|---|
+| Corn | Hominy, twice as filling as raw corn |
+| Olives | Cured olives, which taste better and keep for 3 hours instead of 12 minutes |
+| Dried fish | Lutefisk, which tastes better than dried fish but keeps for only 15 minutes |
+| Dough slice | Raw pretzel; bake it in an oven or stove to get a pretzel |
 
 ## Canning
 

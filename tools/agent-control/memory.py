@@ -17,6 +17,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import water
+
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DIR = ROOT / "data" / "agent-control" / "memory"
 VERSION = 1
@@ -37,9 +39,10 @@ VISIBLE_STRUCTURES = ("door", "roof support", "mine support", "fence", "campfire
 TRUST_MIN, TRUST_MAX = -5, 5
 
 # What a nearby or terrain row is, for the places worth finding again.
+WATERS = {"clean water", "unclean water"}
 PLACE_KINDS = (
-    ("clean water", lambda row: _is_water(row) and not row.get("sickness") and not row.get("salty")),
-    ("unclean water", lambda row: _is_water(row) and (row.get("sickness") or row.get("salty"))),
+    ("clean water", lambda row: water.is_water(row) and not row.get("sickness") and not row.get("dry")),
+    ("unclean water", lambda row: water.is_water(row) and row.get("sickness") and not row.get("dry")),
     ("ore", lambda row: re.search(r"\bore\b|deposit", _lower(row)) is not None),
     ("rock", lambda row: "rock" in _lower(row) and not row.get("mob")),
     ("clay", lambda row: "clay" in _lower(row) and not row.get("mob")),
@@ -49,13 +52,6 @@ PLACE_KINDS = (
 
 def _lower(row):
     return str(row.get("name", "")).lower()
-
-
-def _is_water(row):
-    name = _lower(row)
-    if any(re.search(rf"\b{word}\b", name) for word in ("oil", "petroleum", "tar", "fuel", "acid")):
-        return False  # an oil well is not water
-    return any(word in name for word in ("river", "lake", "water", "pond", "sea", "ocean", "well"))
 
 
 def _safe(name):
@@ -111,7 +107,10 @@ class CharacterMemory:
         self.path = Path(path) if path is not None else None
         self.data = {"version": VERSION, "character": name, "home": None, "places": {}, "people": {},
                      "events": [], "facts": [], "steps": 0, "structures": [], "made": {},
-                     "project": None, "progression": {}, "sites": {}, "belongings": {}, "region": ""}
+                     "project": None, "progression": {}, "sites": {}, "belongings": {}, "region": "",
+                     # Her place in getting on: the bench and its chapter (study.py), the job in hand (goods.py, progress.py),
+                     # and what the prosperity score knows of her home and things (prosperity.py).
+                     "study": {}, "work": {}, "prosperity": {}}
         self.current_sites = set()
         self.dirty = False
 
@@ -142,6 +141,9 @@ class CharacterMemory:
             for key in memory.data:
                 if key in saved and isinstance(saved[key], type(memory.data[key]) if memory.data[key] is not None else (dict, type(None))):
                     memory.data[key] = saved[key]
+            for kind in ("clean water", "unclean water"):  # older files kept the sea, seagulls and research benches as water
+                if isinstance(memory.data["places"].get(kind), list):
+                    memory.data["places"][kind] = [place for place in memory.data["places"][kind] if water.is_water(place)]
         return memory
 
     def save(self):
@@ -300,6 +302,10 @@ class CharacterMemory:
 
     def _place(self, kind, name, x, y, z):
         places = self.data["places"].setdefault(kind, [])
+        if kind in WATERS:  # a waterhole she lined, or a well that was fouled since
+            for other in WATERS - {kind}:
+                known = self.data["places"].get(other) or []
+                known[:] = [place for place in known if (place["x"], place["y"], place.get("z")) != (x, y, z)]
         for place in places:
             if abs(place["x"] - x) <= 3 and abs(place["y"] - y) <= 3 and place.get("z") == z:
                 place["seen"] = int(time.time())

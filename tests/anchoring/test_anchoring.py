@@ -16,7 +16,7 @@ TOGGLE_CEILING = 21
 
 INSTANT_MESSAGES = ('SPAN_NOTICE("You unfasten \\the [src] from the floor.")',
                     'SPAN_NOTICE("You secure \\the [src] to the floor.")')
-TIMED_MESSAGES = ('"<span class=\'warning\'>[user] starts to [anchored ? "unsecure" : "secure"] [label] [anchored ? "from" : "to"] the ground.</span>"',
+TIMED_MESSAGES = ('"<span class=\'warning\'>[user] starts to [unfastens ? "unsecure" : "secure"] [label] [unfastens ? "from" : "to"] the ground.</span>"',
                   '"<span class=\'warning\'>[user] [anchored ? "unsecures" : "secures"] [label] [anchored ? "from" : "to"] the ground.</span>"')
 
 

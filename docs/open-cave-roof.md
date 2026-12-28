@@ -6,7 +6,9 @@ cave-in rule needs supports. `code/modules/1713/open_cave_roof.dm` lets a
 player with a pickaxe click a mined tile that touches open sky orthogonally;
 after 12 s (divided by strength and pickaxe speed) the tile joins that
 neighbour's outdoor area with `ChangeArea`. The roof clears from an open edge
-inward, one tile at a time.
+inward, one tile at a time. On lands with
+[mountain seams](mountain-seams.md) the click needs harm intent; any other
+intent quarries the floor.
 
 Balance (Fable review, 2026-11-18, `/mnt/project-files/open-cave-roof/`):
 no drops and no strength xp (mining already paid for the tile), no cave-in

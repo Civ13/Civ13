@@ -152,7 +152,7 @@ ARCADE = Tmpl("Arcade", """
 #m.B..wi#
 #########
 """, floor="tdarker", sign="poster1", chair="rchair", rugs=[("purple", 2, 2, 6, 5)],
-    L={"x": "arcade", "z": "slots", "P": "poker", "B": "billiard"})
+    L={"x": "arcade", "z": "slots", "P": "mtg", "B": "billiard"})
 
 BARBER = Tmpl("Barber", """
 ##+=S##

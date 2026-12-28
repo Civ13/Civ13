@@ -283,8 +283,15 @@ export type WeaponInspectData = {
   // view: optional; the view a newly opened window starts on (attachments or internals). The game does not send it; previews do.
   view?: string;
 };
+import type { FishInfo } from './interfaces/Fishing/pond.ts';
 export type { MtgArenaData } from './interfaces/MtgArena/types';
 export type { DesignPlannerData } from './interfaces/DesignPlanner/types.ts';
+// Fishing: the water a line is in, the fish that show there now, and what the last catch was.
+export type FishingData = {
+  water?: string; stand?: string; night?: Flag; hair?: string; skin?: string; reel?: Flag;
+  fish?: FishInfo[]; skill?: number; hunger?: number; bait?: number; waiting?: Flag;
+  reading?: string | null; conditions?: string | null; news?: { number?: number; text?: string } | null;
+};
 export type ToolWorkbenchData = {
   name?: string;
   domain?: string;
@@ -303,4 +310,16 @@ export type GunsmithBenchData = {
   patterns?: Array<{ id?: string; name?: string; allowed?: Flag }>;
   blueprints?: Array<{ ref?: string; name?: string }>;
   bench_items?: Array<{ ref?: string; name?: string }>;
+};
+// Outbreak: choosing a survivor, and that survivor's sheet in play. points below 0 are a cost.
+export type SurvivorWork = { id?: string; name?: string; points?: number; text?: string };
+// fixed comes with the occupation; refused is the reason it cannot be taken now.
+export type SurvivorTrait = SurvivorWork & { taken?: number; fixed?: number; refused?: string };
+export type SurvivorRules = { title?: string; notes?: string[]; rows?: PanelSection['rows'] };
+export type SurvivorChoiceData = { occupation?: string; points?: number; problem?: string | null; works?: SurvivorWork[]; traits?: SurvivorTrait[]; rules?: SurvivorRules };
+export type SurvivorSkill = { name?: string; level?: number; pace?: string };
+export type SurvivorClothes = { part?: string; nails?: number; teeth?: number; holes?: string };
+export type SurvivorSheetData = {
+  occupation?: string; traits?: { name?: string; text?: string }[]; kills?: number; days?: number; load?: number;
+  conditions?: { text?: string; bad?: number }[]; clothes?: SurvivorClothes[]; skills?: { name?: string; skills?: SurvivorSkill[] }[]; rules?: SurvivorRules;
 };

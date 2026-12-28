@@ -153,14 +153,15 @@ class BodyMotionSources(unittest.TestCase):
         self.assertIn('body_motion_claim(BODY_MOTION_PRIORITY_POSTURE, (turned && !choice) ? 4 : 6, rest)', change)
         self.assertIn('body_motion_posture_from = matrix(transform)', change)
         fall = proc_body(MOTION, '/mob/living/human/proc/body_motion_posture_draw(')
-        self.assertIn('time = 2, easing = QUAD_EASING | EASE_IN', fall)
-        self.assertEqual(fall.count('? 45 : -45'), 3)  # topple, lie down, rise
-        self.assertIn('animate(src, transform = body_motion_matrix(from, 0, 0, lean), time = 3, easing = SINE_EASING', fall)
-        self.assertIn('SINE_EASING | EASE_OUT', fall)
+        topple = proc_body(MOTION, '/proc/body_motion_topple(')  # shared with Outbreak's dead
+        self.assertIn('time = 2, easing = QUAD_EASING | EASE_IN', topple)
+        self.assertEqual(topple.count('? 45 : -45'), 3)  # topple, lie down, rise
+        self.assertIn('animate(A, transform = body_motion_matrix(from, 0, 0, lean), time = 3, easing = SINE_EASING', topple)
+        self.assertIn('SINE_EASING | EASE_OUT', topple)
         flush = read('code/game/mob/living/carbon/human/subtile_movement.dm')
         self.assertIn('H.body_motion_posture_draw(H.body_motion_posture_from, H.body_motion_posture_to, kind)', flush)
         # A finished animation still on the body doubled the fall's turn: end it first, unless a slide still runs.
-        self.assertLess(fall.index('animate(src, flags = ANIMATION_END_NOW)'), fall.index('if (kind == 2)'))
+        self.assertLess(fall.index('animate(src, flags = ANIMATION_END_NOW)'), fall.index('body_motion_topple(src, from, rest, kind)'))
         self.assertLess(flush.index('H.body_motion_posture_draw('), flush.index('H.attack_lunge_draw('))
         recoil = proc_body(MOTION, '/mob/living/human/proc/body_motion_recoil(')
         self.assertIn('BODY_MOTION_PRIORITY_COMBAT, 3 + delay, rest', recoil)

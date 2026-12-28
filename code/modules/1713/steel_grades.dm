@@ -183,7 +183,7 @@
 
 /// Returns the fuel cost of firing the furnace with its current iron and iron sand.
 /obj/structure/furnace/proc/firing_fuel_cost()
-	return firing_fuel_cost_for(iron, iron_sand)
+	return firing_fuel_cost_for(iron + melting_bars(), iron_sand) // melting.dm: a bar takes the fuel of an ore
 
 // What a firing of this much ore and iron sand would cost.
 /// Returns the fuel cost of firing the bloomery with the given amounts of ore and sand.
@@ -243,6 +243,11 @@
 		return
 	var/list/rates = fuel_rates()
 	to_chat(user, SPAN_NOTICE("It holds [round(fuel, 0.1)] fuel. Its next firing needs [firing_fuel_cost()]. Each log adds [rates["wood"]] fuel; each charcoal adds [rates["charcoal"]]."))
+	var/list/bars = melting_load()
+	if (bars.len)
+		to_chat(user, SPAN_NOTICE("What lies in it will melt into [melting_text(bars)]."))
+	else if (type == /obj/structure/furnace)
+		to_chat(user, SPAN_NOTICE("Drag an anvil, a bell or an all-metal cannon onto it to melt it down."))
 
 #undef STEELY_BLOOM_CHANCE
 #undef BLOOMERY_FIRING_BASE

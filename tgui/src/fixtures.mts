@@ -2,12 +2,14 @@
 // script and the unit tests read these, so a window's sample data lives in one
 // place. Names and text are invented for previews. Node runs this file as it is,
 // so it uses only type syntax that can be erased.
-import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, DesignPlannerData, HaircutData, ChemistryData, CrewLogData, FarmersAlmanacData, KnownLanguagesData, MtgArenaData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, SpellworkComposerData, StorageWindowData, VendingData, WarehouseData, WeaponInspectData } from './data.ts';
+import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, DesignPlannerData, HaircutData, ChemistryData, CrewLogData, FarmersAlmanacData, FishingData, KnownLanguagesData, MtgArenaData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, SpellworkComposerData, StorageWindowData, SurvivorChoiceData, SurvivorSheetData, VendingData, WarehouseData, WeaponInspectData } from './data.ts';
+import { mtgPocket } from './interfaces/MtgArena/fixture.mts';
+import type { HomeView } from './interfaces/MtgArena/types.ts';
 import type { Data } from './types.ts';
 // Windows with a declared snapshot type; their fixtures are checked against it.
 type Typed = {
   'appearance_changer.tmpl': AppearanceData; 'body_status.tmpl': BodyStatusData; 'character_setup.tmpl': CharacterSetupData; 'chem_disp.tmpl': ChemistryData; 'computer.tmpl': ComputerData; 'design_planner.tmpl': DesignPlannerData; 'haircut.tmpl': HaircutData; 'crew_log.tmpl': CrewLogData; 'known_languages.tmpl': KnownLanguagesData;
-  'farmers_almanac.tmpl': FarmersAlmanacData; 'mtg_arena.tmpl': MtgArenaData; 'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'picker.tmpl': PickerData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'spellwork_composer.tmpl': SpellworkComposerData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData; 'weapon_inspect.tmpl': WeaponInspectData;
+  'farmers_almanac.tmpl': FarmersAlmanacData; 'fishing.tmpl': FishingData; 'mtg_arena.tmpl': MtgArenaData; 'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'picker.tmpl': PickerData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'spellwork_composer.tmpl': SpellworkComposerData; 'storage_window.tmpl': StorageWindowData; 'survivor_choice.tmpl': SurvivorChoiceData; 'survivor_sheet.tmpl': SurvivorSheetData; 'warehouse_book.tmpl': WarehouseData; 'weapon_inspect.tmpl': WeaponInspectData;
   'vending_machine.tmpl': VendingData; 'vending_machine2.tmpl': VendingData; 'vending_machine_gulag.tmpl': VendingData; 'vending_machine_taotd.tmpl': VendingData;
 };
 // status: the window's usual server status when it is not 2 (interactive).
@@ -17,9 +19,9 @@ export const screens: Fixture[] = [];
 const sizes = {
   'appearance_changer.tmpl': [800, 450], 'body_status.tmpl': [520, 720], 'book_reader.tmpl': [625, 650], 'character_flavor.tmpl': [500, 200], 'character_notes.tmpl': [625, 650], 'character_setup.tmpl': [860, 720],
   'chem_disp.tmpl': [390, 655], 'computer.tmpl': [640, 480], 'crafting_atlas.tmpl': [1000, 700], 'crafting_window.tmpl': [940, 680], 'crew_log.tmpl': [500, 520], 'design_planner.tmpl': [1180, 760],
-  'farmers_almanac.tmpl': [620, 640], 'faction_creation.tmpl': [620, 900], 'god_console.tmpl': [720, 560], 'gunsmith_bench.tmpl': [760, 620], 'haircut.tmpl': [800, 660], 'faction_list.tmpl': [420, 520], 'faction_symbol.tmpl': [620, 760], 'known_languages.tmpl': [600, 480],
+  'farmers_almanac.tmpl': [620, 640], 'faction_creation.tmpl': [620, 900], 'fishing.tmpl': [664, 540], 'god_console.tmpl': [720, 560], 'gunsmith_bench.tmpl': [760, 620], 'haircut.tmpl': [800, 660], 'faction_list.tmpl': [420, 520], 'faction_symbol.tmpl': [620, 760], 'known_languages.tmpl': [600, 480],
   'paper_editor.tmpl': [625, 650], 'panel.tmpl': [380, 420], 'people_remembered.tmpl': [620, 640], 'photo_viewer.tmpl': [360, 400], 'picker.tmpl': [470, 550], 'prompt.tmpl': [420, 240], 'recruitment_station.tmpl': [520, 640],
-  'religion_list.tmpl': [450, 450], 'research_bench.tmpl': [900, 680], 'research_book.tmpl': [620, 660], 'ship_stocks.tmpl': [500, 520], 'spawn_menu.tmpl': [640, 640], 'spellwork_composer.tmpl': [720, 480], 'storage_window.tmpl': [760, 600], 'tech_tree.tmpl': [900, 680], 'tool_workbench.tmpl': [640, 560],
+  'religion_list.tmpl': [450, 450], 'research_bench.tmpl': [900, 680], 'research_book.tmpl': [620, 660], 'ship_stocks.tmpl': [500, 520], 'spawn_menu.tmpl': [640, 640], 'spellwork_composer.tmpl': [720, 480], 'storage_window.tmpl': [760, 600], 'survivor_choice.tmpl': [1152, 675], 'survivor_sheet.tmpl': [820, 500], 'tech_tree.tmpl': [900, 680], 'tool_workbench.tmpl': [640, 560],
   'vending_machine.tmpl': [540, 600], 'vending_machine2.tmpl': [540, 600], 'vending_machine_gulag.tmpl': [540, 600], 'vending_machine_taotd.tmpl': [540, 600],
   'warehouse_book.tmpl': [400, 500], 'weapon_inspect.tmpl': [720, 760], 'wiremod_circuit.tmpl': [760, 700], 'mtg_arena.tmpl': [1120, 720],
 } satisfies Record<string, [number, number]>;
@@ -278,6 +280,16 @@ const haircut: HaircutData = {
   hair_styles: cuts(['Bald', 'Skinhead', 'Buzzcut', 'Short Hair', 'Cut Hair', 'Crewcut', 'Quiff', 'Bowl', 'Parted', 'Mohawk', 'Bedhead', 'Combover', 'Fade', 'Undercut', 'Half-banged Hair', 'Spiky', 'Dreadlocks', 'Shoulder-length Hair'], [0, 0, 1, 1, 1, 1, 1, 1, 2, 1, 2, 1, 1, 1, 2, 2, 3, 3], 0),
   beard_styles: cuts(['Shaved', '3 O\'clock Shadow', 'Goatee', 'Chinstrap', 'Mutton Chops', 'Medium Beard', 'Full Beard'], [0, 1, 1, 1, 2, 2, 3], 40),
 };
+// Fishing: a river bank with a baited rod, a pier over the sea at dusk, and a hole in the ice.
+const swims = (id: string, kind: string, size: number, depth: number, strength: number, wary: number) => ({ id, kind, name: kind, size, depth, strength, wary, fight: 1.2 + 2 * strength });
+const fishing: FishingData = {
+  water: 'river', stand: 'bank', night: 0, hair: '#603818', skin: '#dba982', reel: 1, skill: 0.4, hunger: 1.2, bait: 3, waiting: 0,
+  reading: 'The water is alive with fish.', conditions: 'The salmon are running.', news: { number: 1, text: 'You land a trout.' },
+  fish: [swims('1', 'salmon', 0.65, 0.45, 0.7, 0.45), swims('2', 'trout', 0.45, 0.5, 0.55, 0.5), swims('3', 'catfish', 0.9, 0.92, 0.85, 0.3), swims('4', 'fish', 0.35, 0.35, 0.35, 0.2)],
+};
+add('fishing', 'fishing.tmpl', fishing, 'Fishing');
+add('fishing-pier', 'fishing.tmpl', { ...fishing, water: 'sea', stand: 'deck', night: 1, reel: 0, bait: 0, conditions: null, news: null, fish: [swims('1', 'cod', 0.6, 0.75, 0.55, 0.25), swims('2', 'herring', 0.2, 0.3, 0.2, 0.2), swims('3', 'tuna', 1, 0.5, 1, 0.45), swims('4', 'squid', 0.4, 0.6, 0.35, 0.5)] }, 'Fishing');
+add('fishing-ice', 'fishing.tmpl', { ...fishing, stand: 'ice', conditions: null, news: null }, 'Fishing');
 add('haircut', 'haircut.tmpl', haircut, 'Haircut');
 add('haircut-barber', 'haircut.tmpl', { ...haircut, self: 0, beard_styles: [] }, 'Haircut');
 // Storage window: your things on the left, a basket, a chest and the floor on the right, one move running.
@@ -615,106 +627,99 @@ add('weapon-inspect-readonly', 'weapon_inspect.tmpl', { ...inspect, readonly: 1,
   internals: { ...inspect.internals, carried: [], slots: inspect.internals!.slots!.map(slot => ({ ...slot, ready: 0,
     part: slot.part ? { name: slot.part.name, condition: slot.part.condition } : undefined })) },
 }, 'Inspect: Harrow carbine');
-// MTGPocket Arena tabletop fixtures.
+// MTGPocket Arena tabletop fixtures, in the shape the game server sends.
+const mtgCard = (id: number, name: string, manaCost: string | null, typeLine: string, text = '', power: number | null = null, toughness: number | null = null) =>
+  ({ id, name, manaCost, typeLine, text, types: [typeLine.replace(/^Basic /, '').split(' ')[0]], power, toughness, scryfallId: null });
 const mtgSample: MtgArenaData = {
   tableName: 'Tavern MTGPocket Table',
-  matchId: 'match-demo-1',
-  assetBaseUrl: '/mtg/cards',
+  assetBaseUrl: '',
   view: {
-    protocolVersion: 1,
-    matchId: 'match-demo-1',
-    seq: 18,
-    stage: 'playing',
-    winner: null,
-    turn: 4,
-    activeSeat: 0,
-    step: 'main1',
-    prioritySeat: 0,
-    viewerSeat: 0,
-    waitingOn: [0],
-    decision: 'priority',
+    matchId: 'demo1', seq: 18, stage: 'playing', winner: null, turn: 4, activeSeat: 0, step: 'main1', prioritySeat: 0, viewerSeat: 0, waitingOn: [0],
     players: [
-      {
-        seat: 0, id: 'ada', name: 'Ada', life: 19, energy: 2, autoPass: true,
-        manaPool: { R: 1, G: 2 },
-        counts: { library: 47, hand: 2, graveyard: 1, exile: 0, outside: 15 },
+      { seat: 0, id: 'ada', name: 'Ada', back: '774519d7-8b63-46cd-98fc-7944b50d762c', life: 19, energy: 2, autoPass: 1, manaPool: { R: 1, G: 2 }, counts: { library: 47, hand: 3, graveyard: 1, exile: 0 },
         hand: [
-          { id: 21, name: 'Mountain', types: ['Land'], subtypes: ['Mountain'] },
-          { id: 22, name: 'Lightning Bolt', manaCost: '{R}', types: ['Instant'], oracleText: 'Lightning Bolt deals 3 damage to any target.' },
+          mtgCard(21, 'Mountain', null, 'Basic Land - Mountain'),
+          mtgCard(22, 'Lightning Bolt', '{R}', 'Instant', 'Lightning Bolt deals 3 damage to any target.'),
+          mtgCard(23, 'Craw Wurm', '{4}{G}{G}', 'Creature - Wurm', '', 6, 4),
         ],
-        graveyard: [{ id: 10, name: 'Llanowar Elves', types: ['Creature'], power: 1, toughness: 1 }],
-      },
-      {
-        seat: 1, id: 'bram', name: 'Bram', life: 14, poison: 1,
-        counts: { library: 48, hand: 3, graveyard: 0, exile: 1, outside: 0 },
-      },
+        graveyard: [mtgCard(10, 'Llanowar Elves', '{G}', 'Creature - Elf Druid', '{T}: Add {G}.', 1, 1)] },
+      { seat: 1, id: 'bram', name: 'Bram', back: '049a6229-ace9-4363-816a-60cb8773e95d', life: 14, poison: 1, autoPass: 1, counts: { library: 48, hand: 3, graveyard: 0, exile: 1 }, graveyard: [] },
     ],
     battlefield: [
-      { id: 17, owner: 0, controller: 0, name: 'Grizzly Bears', types: ['Creature'], power: 2, toughness: 2, counters: { '+1/+1': 1 }, keywords: ['trample'] },
-      { id: 18, owner: 0, controller: 0, name: 'Forest', types: ['Land'], tapped: true },
-      { id: 31, owner: 1, controller: 1, name: 'Air Elemental', types: ['Creature'], power: 4, toughness: 4, keywords: ['flying'], sick: true },
+      { ...mtgCard(17, 'Grizzly Bears', '{1}{G}', 'Creature - Bear', '', 3, 3), controller: 0, counters: { '+1/+1': 1 } },
+      { ...mtgCard(18, 'Forest', null, 'Basic Land - Forest'), controller: 0, tapped: 1 },
+      { ...mtgCard(19, 'Prodigal Pyromancer', '{2}{R}', 'Creature - Human Wizard', '{T}: Prodigal Pyromancer deals 1 damage to any target.', 1, 1), controller: 0 },
+      { ...mtgCard(31, 'Air Elemental', '{3}{U}{U}', 'Creature - Elemental', 'Flying', 4, 4), controller: 1, sick: 1 },
+      { ...mtgCard(32, 'Island', null, 'Basic Land - Island'), controller: 1 },
     ],
-    stack: [{ stackId: 5, objectId: 90, controller: 1, kind: 'spell', label: 'Opt', text: 'Scry 1. Draw a card.' }],
+    stack: [{ stackId: 5, objectId: 90, label: 'Opt', text: 'Scry 1. Draw a card.' }],
     combat: { attackers: [], blockers: [] },
-    pendingChoice: null,
     legalActions: {
-      canPass: true,
-      plays: [{ id: 21, how: 'land' }, { id: 22, how: 'cast', castCost: '{R}' }],
-      abilities: [{ id: 18, index: 0, label: 'Tap: Add {G}', isMana: true }],
+      canPass: 1,
+      plays: [{ id: 21, how: '', label: 'Mountain' }, { id: 22, how: '', label: 'Lightning Bolt', castCost: '{R}' }, { id: 22, how: 'kicked', label: 'Lightning Bolt, kicked', castCost: '{4}{R}' }],
+      abilities: [{ objectId: 19, index: 0, label: '{T}: 1 damage to any target' }, { objectId: 10, index: 1, label: 'Return Llanowar Elves to your hand' }],
     },
-    recentLog: ['Turn 4: Ada drew a card.'],
+    prompt: { id: 'priority.0.0.0', kind: 'priority', decision: 'priority', text: 'You have priority (Main phase 1).' },
+    recentLog: ['Turn 4: Ada.', 'Bram casts Opt.'],
   },
-  events: [{ seq: 18, turn: 4, step: 'main1', type: 'spell_cast', visibility: 'public', summary: 'Bram cast Opt.' }],
 };
+// What the game server answers between games, for a player with a starter deck and two battles won.
+const mtgHome = (change: Partial<HomeView> = {}): MtgArenaData => ({ tableName: 'MTGPocket Arena', assetBaseUrl: '', tables: [{ matchId: 'open1', stage: 'waiting', joinable: 1, players: [{ name: 'Bram' }] }], pocket: { nr: 1, home: { ...mtgPocket.home, deckHelp: true, ...change } } });
+add('mtg-arena-home', 'mtg_arena.tmpl', mtgHome(), 'MTGPocket Arena - Home');
+add('mtg-arena-new-player', 'mtg_arena.tmpl', mtgHome({ starter: null, starters: mtgPocket.starters, decks: [], points: 0, wins: 0 }), 'MTGPocket Arena - New player');
+add('mtg-arena-won', 'mtg_arena.tmpl', { ...mtgSample, view: { ...mtgSample.view, stage: 'over', winner: 0, practice: 1, prompt: null, battle: { id: 'graves', name: 'The Restless Graves' },
+  result: { points: 100, packs: 1, first: 1, done: [{ label: 'Win a game', points: 40 }], unlocked: [{ kind: 'lands', id: 'owls', name: 'Where the Owls Fly' }] } } }, 'MTGPocket Arena - Battle won');
+const mtgAsked = (prompt: NonNullable<NonNullable<MtgArenaData['view']>['prompt']>, change: MtgArenaData['view'] = {}): MtgArenaData => ({ ...mtgSample, view: { ...mtgSample.view, ...change, prompt } });
 add('mtg-arena', 'mtg_arena.tmpl', mtgSample, 'MTGPocket Arena');
-add('mtg-arena-choice', 'mtg_arena.tmpl', {
-  ...mtgSample,
-  view: {
-    ...mtgSample.view,
-    pendingChoice: {
-      id: 'mull-1', type: 'mulligan', seat: 0, prompt: 'Keep this 7-card hand?', min: 1, max: 1,
-      options: [{ id: 'keep', label: 'Keep Hand' }, { id: 'mulligan', label: 'Mulligan' }],
-    },
-  },
-}, 'MTGPocket Arena - Mulligan');
+// One card for each thing a card on the table can show about itself.
+add('mtg-arena-marks', 'mtg_arena.tmpl', { ...mtgSample, view: { ...mtgSample.view, stack: [], battlefield: [
+  { ...mtgCard(17, 'Grizzly Bears', '{1}{G}', 'Creature - Bear', '', 3, 3), controller: 0, counters: { '+1/+1': 1 }, printedPower: 2, printedToughness: 2 },
+  { ...mtgCard(18, 'Forest', null, 'Basic Land - Forest'), controller: 0, tapped: 1 },
+  { ...mtgCard(19, 'Prodigal Pyromancer', '{2}{R}', 'Creature - Human Wizard', '{T}: Prodigal Pyromancer deals 1 damage to any target.', 1, 1), controller: 0, tapped: 1, printedPower: 1, printedToughness: 1 },
+  { ...mtgCard(41, 'Goblin', null, 'Token Creature - Goblin', '', 1, 1), controller: 0, token: 1, sick: 1, printedPower: 1, printedToughness: 1 },
+  { ...mtgCard(31, 'Air Elemental', '{3}{U}{U}', 'Creature - Elemental', 'Flying', 4, 4), controller: 1, tapped: 1, keywords: ['Flying'], counters: { stun: 2 }, damage: 1, printedPower: 4, printedToughness: 4 },
+  { ...mtgCard(33, 'Hill Giant', '{3}{R}', 'Creature - Giant', '', 2, 2), controller: 1, tapped: 1, frozen: 1, counters: { '-1/-1': 1 }, printedPower: 3, printedToughness: 3 },
+  { ...mtgCard(34, 'Wall of Runes', '{U}', 'Creature - Wall', '', 0, 4), controller: 1, counters: { shield: 1, charge: 2 }, shields: 1, suspected: 1, goadedBy: 0, printedPower: 0, printedToughness: 4 },
+  { ...mtgCard(32, 'Island', null, 'Basic Land - Island'), controller: 1 },
+] } }, 'MTGPocket Arena - Marks');
+add('mtg-arena-choice', 'mtg_arena.tmpl', mtgAsked({
+  id: 'mulligan.0.0.0', kind: 'mulligan', decision: 'mulligan', text: 'Keep this hand, or shuffle it away and draw a new seven?',
+  buttons: [{ value: '#keep', label: 'Keep this hand' }, { value: '#mulligan', label: 'Draw a new hand' }],
+}, { stage: 'mulligan' }), 'MTGPocket Arena - Mulligan');
+add('mtg-arena-targets', 'mtg_arena.tmpl', mtgAsked({
+  id: 'priority.0.0.ab', kind: 'choose', decision: 'priority', text: 'Choose a target for Lightning Bolt.', min: 1, max: 1, cancel: 1,
+  options: [{ value: 'o:31', label: 'Air Elemental', objectId: 31 }, { value: 'p:0', label: 'Ada', seat: 0 }, { value: 'p:1', label: 'Bram', seat: 1 }],
+}), 'MTGPocket Arena - Targets');
+add('mtg-arena-block', 'mtg_arena.tmpl', mtgAsked({
+  id: 'block.0.0.0', kind: 'block', decision: 'block', text: 'Choose who blocks which attacker.', min: 0, max: 2,
+  options: [{ value: '17', label: 'Grizzly Bears', objectId: 17, detail: '3/3', canBlock: [31, 33], most: 1 }, { value: '19', label: 'Prodigal Pyromancer', objectId: 19, detail: '1/1', canBlock: [33], most: 1 }],
+}, {
+  activeSeat: 1, step: 'blockers', stack: [], combat: { attackers: [{ id: 31, target: 'p:0' }, { id: 33, target: 'p:0' }], blockers: [] },
+  battlefield: [...(mtgSample.view?.battlefield ?? []), { ...mtgCard(33, 'Merfolk Looter', '{1}{U}', 'Creature - Merfolk Rogue', '', 1, 1), controller: 1, tapped: 1 }],
+}), 'MTGPocket Arena - Blocking');
+add('mtg-arena-combat-damage', 'mtg_arena.tmpl', mtgAsked({
+  id: 'combat_damage.0.4.0', kind: 'damage', decision: 'combat_damage', text: 'Divide the 4 combat damage of Charging Rhino.', total: 4,
+  options: [{ value: 'o:31', label: 'Air Elemental', detail: '2 is enough to destroy it', lethal: 2 }, { value: 'p:1', label: 'Bram', seat: 1 }],
+}, { step: 'damage', stack: [] }), 'MTGPocket Arena - Combat Damage');
+add('mtg-arena-commander-4p', 'mtg_arena.tmpl', mtgAsked({ id: 'none.0.0.0', kind: 'wait', text: '' }, {
+  activeSeat: 2, waitingOn: [2],
+  players: [
+    ...(mtgSample.view?.players ?? []),
+    { seat: 2, id: 'cleo', name: 'Cleo', life: 34, counts: { library: 80, hand: 5, graveyard: 0, exile: 0 } },
+    { seat: 3, id: 'dov', name: 'Dov', life: 0, lost: 1, counts: { library: 79, hand: 0, graveyard: 0, exile: 0 } },
+  ],
+}), 'MTGPocket Arena - Commander 4P');
+add('mtg-arena-tables', 'mtg_arena.tmpl', {
+  tableName: 'MTGPocket Arena', view: null,
+  tables: [
+    { matchId: 'open1', stage: 'waiting', players: [{ name: 'Bram' }], yourSeat: null, joinable: 1 },
+    { matchId: 'mine1', stage: 'playing', players: [{ name: 'Ada' }, { name: 'Practice Bot' }], yourSeat: 0 },
+    { matchId: 'busy1', stage: 'playing', players: [{ name: 'Cleo' }, { name: 'Dov' }], yourSeat: null },
+  ],
+}, 'MTGPocket Arena - Tables');
 add('mtg-arena-offline', 'mtg_arena.tmpl', {
-  tableName: 'MTGPocket Arena', offline: 1, isGuest: 1, statusMessage: 'MTGPocket sidecar is currently offline.',
+  tableName: 'MTGPocket Arena', offline: 1, isGuest: 1, statusMessage: 'The card game is not available on this server right now.',
 }, 'MTGPocket Arena - Offline');
-add('mtg-arena-combat-damage', 'mtg_arena.tmpl', {
-  ...mtgSample,
-  view: {
-    ...mtgSample.view,
-    step: 'combat_damage',
-    pendingChoice: {
-      id: 'dmg-1',
-      type: 'combat_damage',
-      seat: 0,
-      prompt: 'Divide combat damage for Charging Rhino',
-      attackerId: 17,
-      attackerName: 'Charging Rhino',
-      attackerPower: 4,
-      trample: true,
-      defenderTarget: 'p:1',
-      blockers: [
-        { id: 31, name: 'Grizzly Bears', toughness: 2, damage: 0 },
-        { id: 32, name: 'Llanowar Elves', toughness: 1, damage: 0 },
-      ],
-    },
-  },
-}, 'MTGPocket Arena - Combat Damage');
-add('mtg-arena-commander-4p', 'mtg_arena.tmpl', {
-  ...mtgSample,
-  seatedCount: 4,
-  maxSeats: 4,
-  view: {
-    ...mtgSample.view,
-    players: [
-      ...(mtgSample.view?.players ?? []),
-      { seat: 2, id: 'carol', name: 'Carol', life: 38, counts: { library: 88, hand: 6, graveyard: 2, exile: 0 } },
-      { seat: 3, id: 'dave', name: 'Dave', life: 35, counts: { library: 87, hand: 5, graveyard: 3, exile: 1 } },
-    ],
-  },
-}, 'MTGPocket Arena - Commander 4P');
 
 // Unified DesignPlanner: one fixture per reusable viewport plugin.
 add('design-planner-grid', 'design_planner.tmpl', {
@@ -861,3 +866,130 @@ add('god-console', 'god_console.tmpl', {
   actions: [],
   notes: [],
 }, 'Divine Console');
+const outbreakRules = {
+  title: 'The usual', notes: ['Slow and fast dead, scarce goods, and mains that fail within weeks.', 'Survivors can hurt each other here.', 'The world goes on while you are away. Your character leaves a minute after you log out and comes back where you left them.'],
+  rows: [
+    { label: 'Speed of the dead', value: 'mixed' },
+    { label: 'Strength of the dead', value: 'normal' },
+    { label: 'Toughness of the dead', value: 'normal' },
+    { label: 'How long the dead remember', value: 'normal' },
+    { label: 'Sight of the dead', value: 'normal' },
+    { label: 'Hearing of the dead', value: 'normal' },
+    { label: 'What infects', value: 'bites and wounds' },
+    { label: 'Game days an infection takes to kill (0 for never)', value: '3' },
+    { label: 'How many dead (1 is the usual)', value: '1' },
+    { label: 'How many times as many dead after 28 game days', value: '1.5' },
+    { label: 'Share of the killed who are replaced each game day where nobody goes (0 for never)', value: '0.1' },
+    { label: 'When power and water stop', value: 'usual' },
+    { label: 'Aircraft and far noises stir up the dead', value: 'yes' },
+    { label: 'How much is left to find (1 is the usual)', value: '1' },
+    { label: 'People need sleep', value: 'yes' },
+    { label: 'Survivors can hurt each other', value: 'yes' },
+    { label: 'Safehouses can be fought over', value: 'no' },
+    { label: 'Music follows the danger', value: 'yes' },
+  ],
+};
+add('survivor-choice', 'survivor_choice.tmpl', {
+  occupation: 'Carpenter', points: -6, problem: 'You are 6 points short. Take a bad trait, or leave out a good one.', rules: outbreakRules,
+  works: [
+    { id: 'Out of work', name: 'Out of work', points: 8, text: 'No trade, and the most points to spend on traits.' },
+    { id: 'Police officer', name: 'Police officer', points: -4, text: 'Used to handguns and to trouble. Pistols +3, hand weapons +1, fitness +1.' },
+    { id: 'Firefighter', name: 'Firefighter', points: -2, text: 'Strong, fit and good with an axe. Strength +1, fitness +2, hand weapons +1.' },
+    { id: 'Soldier on leave', name: 'Soldier on leave', points: -8, text: 'Good with rifles, and does not panic. Rifles +3, automatic guns +2, fitness +1. Comes with steady nerves.' },
+    { id: 'Security guard', name: 'Security guard', points: -2, text: 'Long nights have taught them to go with little sleep. Fitness +1, hand weapons +1. Comes with light sleeper.' },
+    { id: 'Doctor', name: 'Doctor', points: 0, text: 'Knows wounds, stitches and medicines. First aid +5.' },
+    { id: 'Nurse', name: 'Nurse', points: 2, text: 'First aid, and quiet on their feet. First aid +3, quiet movement +1.' },
+    { id: 'Carpenter', name: 'Carpenter', points: -2, text: 'Boards up a house faster, and the boards hold longer. Carpentry +4, making things +1, weapon care +1.' },
+    { id: 'Builder', name: 'Builder', points: -2, text: 'Strong, and handy with wood, stone and heavy tools. Carpentry +1, making things +1, strength +1, hand weapons +1.' },
+    { id: 'Handyman', name: 'Handyman', points: -4, text: 'A little of every trade, and looks after tools. Carpentry +1, mechanics +1, electrical work +1, making things +1, weapon care +2.' },
+    { id: 'Electrician', name: 'Electrician', points: -2, text: 'Gets more parts out of appliances, and knows generators. Electrical work +5.' },
+    { id: 'Engineer', name: 'Engineer', points: -4, text: 'Good at making things, from traps to machines. Making things +3, electrical work +1, mechanics +1.' },
+    { id: 'Mechanic', name: 'Mechanic', points: -2, text: 'Gets more metal out of a wreck, and keeps cars running. Mechanics +5, making things +1.' },
+    { id: 'Metalworker', name: 'Metalworker', points: -6, text: 'Cuts and welds, and knows how plate armour is made. Mechanics +2, making things +2, strength +1.' },
+    { id: 'Gunsmith', name: 'Gunsmith', points: -6, text: 'Keeps guns in order, and makes them. Making things +3, weapon care +2, pistols +1.' },
+    { id: 'Tailor', name: 'Tailor', points: 0, text: 'Mends clothes so that they stop teeth, and makes new ones. Tailoring +5.' },
+    { id: 'Farmer', name: 'Farmer', points: 0, text: 'Knows crops and hard work. Farming +4, strength +1.' },
+    { id: 'Rancher', name: 'Rancher', points: -2, text: 'Lives with animals and a rifle. Farming +1, hunting and tracking +1, rifles +1, strength +1.' },
+    { id: 'Fishing guide', name: 'Fishing guide', points: 0, text: 'Feeds themselves from any water. Hunting and tracking +3, swimming +2.' },
+    { id: 'Lumberjack', name: 'Lumberjack', points: 0, text: 'Strong, and at home with an axe. Hand weapons +2, strength +2, weapon care +1.' },
+    { id: 'Park ranger', name: 'Park ranger', points: -4, text: 'Reads tracks, moves quietly and lives outdoors. Hunting and tracking +3, quiet movement +1, hand weapons +1, first aid +1.' },
+    { id: 'Cook', name: 'Cook', points: 2, text: 'Good with knives, and sure of what is fit to eat. Making things +1, hand weapons +1. Comes with iron stomach.' },
+    { id: 'Burglar', name: 'Burglar', points: -6, text: 'Quiet, quick, and not easily noticed. Quiet movement +3, dexterity +2.' },
+    { id: 'Fitness coach', name: 'Fitness coach', points: -6, text: 'Runs far, and tires late. Fitness +4, strength +1, dexterity +1.' },
+  ],
+  traits: [
+    { id: 'Brave', name: 'Brave', points: -4, text: 'Panics a third as much.' },
+    { id: 'Thrill seeker', name: 'Thrill seeker', points: -4, text: 'Runs faster while in a panic.' },
+    { id: 'Light on their feet', name: 'Light on their feet', points: -4, text: 'The dead hear their steps from half as far.', taken: 1 },
+    { id: 'Easily overlooked', name: 'Easily overlooked', points: -4, text: 'The dead notice them from less far.' },
+    { id: 'Keen ears', name: 'Keen ears', points: -5, text: 'Hears the dead come, and from where.' },
+    { id: 'Athletic', name: 'Athletic', points: -9, text: 'Fitness +4.' },
+    { id: 'Fit', name: 'Fit', points: -5, text: 'Fitness +2.' },
+    { id: 'Strong', name: 'Strong', points: -9, text: 'Strength +4.' },
+    { id: 'Sturdy', name: 'Sturdy', points: -5, text: 'Strength +2.' },
+    { id: 'Pack mule', name: 'Pack mule', points: -4, text: 'Carries a third more before it slows them.' },
+    { id: 'Fast reader', name: 'Fast reader', points: -2, text: 'Reads skill books a third faster.' },
+    { id: 'Crafty', name: 'Crafty', points: -3, text: 'Learns every trade a third faster.' },
+    { id: 'Handy', name: 'Handy', points: -6, text: 'Carpentry +1, making things +1, weapon care +1.' },
+    { id: 'Weekend mechanic', name: 'Weekend mechanic', points: -3, text: 'Mechanics +2.' },
+    { id: 'Tinkers with radios', name: 'Tinkers with radios', points: -3, text: 'Electrical work +2.' },
+    { id: 'Sews', name: 'Sews', points: -3, text: 'Tailoring +2.' },
+    { id: 'First aid course', name: 'First aid course', points: -2, text: 'First aid +1.' },
+    { id: 'Keeps a garden', name: 'Keeps a garden', points: -2, text: 'Farming +1.' },
+    { id: 'Hunter', name: 'Hunter', points: -7, text: 'Hunting +1, rifles +1, quiet movement +1, hand weapons +1.' },
+    { id: 'Ball player', name: 'Ball player', points: -4, text: 'Hand weapons +1, throwing +1.' },
+    { id: 'Brawler', name: 'Brawler', points: -6, text: 'Hand weapons +1, bare hands +2.' },
+    { id: 'Gymnast', name: 'Gymnast', points: -5, text: 'Quiet movement +1, dexterity +2.' },
+    { id: 'Tough hide', name: 'Tough hide', points: -7, text: 'One in three scratches, cuts and bites does not break the skin.' },
+    { id: 'Fast healer', name: 'Fast healer', points: -5, text: 'Wounds close on their own.' },
+    { id: 'Iron stomach', name: 'Iron stomach', points: -2, text: 'Rarely sick from bad food.' },
+    { id: 'Light sleeper', name: 'Light sleeper', points: -3, text: 'Needs a third less sleep, and wakes at a noise.' },
+    { id: 'Cowardly', name: 'Cowardly', points: 3, text: 'Panics twice as much. Goes after putting down 60 of the dead.' },
+    { id: 'Clumsy', name: 'Clumsy', points: 3, text: 'The dead hear their steps from half as far again.', refused: 'It does not go with light on their feet.' },
+    { id: 'Hard to miss', name: 'Hard to miss', points: 4, text: 'The dead notice them from further away.' },
+    { id: 'Fear of blood', name: 'Fear of blood', points: 4, text: 'Panics near bodies and when bleeding.' },
+    { id: 'Fear of open places', name: 'Fear of open places', points: 4, text: 'Panics outdoors, away from walls.' },
+    { id: 'Fear of small rooms', name: 'Fear of small rooms', points: 4, text: 'Panics indoors.' },
+    { id: 'Restless sleeper', name: 'Restless sleeper', points: 5, text: 'Sleep does them half as much good.' },
+    { id: 'Sleepyhead', name: 'Sleepyhead', points: 4, text: 'Tires a third faster.' },
+    { id: 'Bad dreams', name: 'Bad dreams', points: 2, text: 'Often wakes in a panic.' },
+    { id: 'Slow reader', name: 'Slow reader', points: 2, text: 'Reads skill books a third slower.' },
+    { id: 'Cannot read', name: 'Cannot read', points: 7, text: 'Skill books are of no use to them.' },
+    { id: 'Out of shape', name: 'Out of shape', points: 6, text: 'Fitness -2. Goes with exercise.' },
+    { id: 'Weak', name: 'Weak', points: 6, text: 'Strength -2. Goes with hard work.' },
+    { id: 'Heavy', name: 'Heavy', points: 4, text: 'A little slower, but lives long on what they ate before.' },
+    { id: 'Thin', name: 'Thin', points: 4, text: 'Starts underfed, and hits less hard.' },
+    { id: 'Badly packed', name: 'Badly packed', points: 4, text: 'Carries a third less before it slows them.' },
+    { id: 'Thin-skinned', name: 'Thin-skinned', points: 7, text: 'Scratches more often go deep.' },
+    { id: 'Slow healer', name: 'Slow healer', points: 4, text: 'Is sore for twice as long.' },
+    { id: 'Smoker', name: 'Smoker', points: 3, text: 'Without cigarettes, stress builds up. Goes after 20 game days without one.' },
+    { id: 'Easily bored', name: 'Easily bored', points: 2, text: 'Gets bored twice as fast.' },
+    { id: 'Gentle', name: 'Gentle', points: 3, text: 'Learns to fight and shoot a quarter slower.' },
+    { id: 'All thumbs', name: 'All thumbs', points: 4, text: 'Dexterity -2.' },
+  ],
+}, 'New survivor');
+add('survivor-sheet', 'survivor_sheet.tmpl', {
+  occupation: 'Carpenter', kills: 17, days: 9, load: 118, rules: outbreakRules,
+  traits: [{ name: 'Light on their feet', text: 'The dead hear their steps from half as far.' }, { name: 'Smoker', text: 'Without cigarettes, stress builds up.' }],
+  conditions: [{ text: 'Bleeding', bad: 3 }, { text: 'Very tired', bad: 2 }, { text: 'Hungry', bad: 1 }, { text: 'Heavy load', bad: 1 }],
+  clothes: [
+    { part: 'Head', nails: 0, teeth: 0 },
+    { part: 'Chest', nails: 20, teeth: 10 },
+    { part: 'Groin', nails: 20, teeth: 10 },
+    { part: 'Left arm', nails: 20, teeth: 10 },
+    { part: 'Right arm', nails: 20, teeth: 10 },
+    { part: 'Left hand', nails: 0, teeth: 0 },
+    { part: 'Right hand', nails: 0, teeth: 0 },
+    { part: 'Left leg', nails: 15, teeth: 5 },
+    { part: 'Right leg', nails: 0, teeth: 0, holes: 'jeans' },
+    { part: 'Left foot', nails: 30, teeth: 20 },
+    { part: 'Right foot', nails: 30, teeth: 20 },
+  ],
+  skills: [
+    { name: 'Body', skills: [{ name: 'Strength', level: 0 }, { name: 'Fitness', level: 0 }, { name: 'Dexterity', level: 0 }, { name: 'Swimming', level: 0 }, { name: 'Quiet movement', level: 2 }] },
+    { name: 'Fighting', skills: [{ name: 'Hand weapons', level: 0 }, { name: 'Bare hands', level: 0 }, { name: 'Throwing', level: 0 }, { name: 'Weapon care', level: 1 }] },
+    { name: 'Shooting', skills: [{ name: 'Pistols', level: 0 }, { name: 'Rifles', level: 0 }, { name: 'Automatic guns', level: 0 }, { name: 'Bows', level: 0 }] },
+    { name: 'Trades', skills: [{ name: 'Making things', level: 1 }, { name: 'Carpentry', level: 5, pace: 'learns fast' }, { name: 'Mechanics', level: 0 }, { name: 'Electrical work', level: 0 }, { name: 'Tailoring', level: 0 }] },
+    { name: 'Survival', skills: [{ name: 'First aid', level: 0 }, { name: 'Farming', level: 0 }, { name: 'Hunting and tracking', level: 0 }] },
+  ],
+}, 'Nora Harrow');

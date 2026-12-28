@@ -158,21 +158,6 @@
 	progress -= node_id
 	set_research_progress_map(progress)
 
-/// Returns the discovery-point target for node_id in book mode, or its legacy cost_ticks otherwise.
-/proc/book_research_target(node_id, mob/living/human/H = null)
-	var/datum/research_node/N = get_research_node(node_id)
-	if (!N)
-		return 0
-	if (map?.book_research_enabled())
-		return milestone_dp_target(node_id, H)
-	return N.cost_ticks
-
-/// Returns clamped 0..100 progress percent for ticks against target_cost.
-/proc/research_progress_percent(ticks, target_cost)
-	if (!isnum(target_cost) || target_cost <= 0)
-		return ticks > 0 ? 100 : 0
-	return clamp(round((ticks / target_cost) * 100), 0, 100)
-
 // Adds ticks (and optionally marks the prototype installed). Finishes the
 // chapter when both the study and, for prototype nodes, the prototype are in.
 // Returns TRUE when the chapter was finished by this call. Field reports can
@@ -186,7 +171,7 @@
 	var/list/entry = progress[node_id]
 	if (!entry)
 		entry = list(0, 0)
-	var/target_cost = book_research_target(node_id, contributor)
+	var/target_cost = map?.book_research_enabled() ? milestone_dp_target(node_id, contributor) : N.cost_ticks
 	var/total = min(target_cost, entry[1] + max(0, amount))
 	if (amount > 0 && total < target_cost && contributor)
 		total += contributor.use_rested_research_bonus(target_cost - total)
@@ -199,8 +184,8 @@
 		return FALSE
 	if (N.mode == RESEARCH_MODE_PROTOTYPE && !entry[2])
 		return FALSE
-	// Late capstones also need their bill of materials (era_bills.dm).
-	if (!bill_complete(node_id))
+	// Late capstones also need their bill of materials (era_bills.dm), as large as the one that contributor was asked for.
+	if (!bill_complete(node_id, contributor))
 		return FALSE
 	if (!writer && ishuman(contributor) && map?.book_research_enabled() && !contributor.knows_recipe_node(node_id))
 		if (contributor.learn_recipe_node(node_id))
@@ -354,10 +339,6 @@
 /// Returns TRUE when the bench's map uses book research.
 /obj/structure/research_bench/proc/book_mode()
 	return map && map.book_research_enabled()
-
-// Up to two books sit on a bench (Val, 2026-11-10). The first one is where
-// research is written; Swap books changes which.
-#define BENCH_MAX_BOOKS 2
 
 /// Returns a list of the books currently placed on the bench.
 /obj/structure/research_bench/proc/placed_books()
@@ -544,7 +525,7 @@
 			to_chat(user, SPAN_WARNING("<b>[N.name]</b> needs a working demonstration: [demonstration_text(assigned_node)]. Record it with Record a Demonstration on paper or in a book."))
 			return
 		if (capstone_bill_replaces_prototype(assigned_node))
-			to_chat(user, SPAN_WARNING("<b>[N.name]</b> needs its bill of materials delivered to the bench instead: [bill_left_text(B.bill_left(assigned_node))]."))
+			to_chat(user, SPAN_WARNING("<b>[N.name]</b> needs its bill of materials delivered to the bench instead: [bill_left_text(B.bill_left(assigned_node, user))]."))
 			return
 		if (bench_tier() < N.min_bench_tier)
 			to_chat(user, SPAN_WARNING("This prototype belongs to a later era than your civilization has reached."))
@@ -761,12 +742,10 @@
 				names += get_research_node(node_id).name
 			to_chat(user, "It holds research chapters on: [jointext(names, ", ")].")
 	var/list/progress = research_progress_map()
-	var/mob/living/human/viewer = ishuman(user) ? user : null
 	for (var/node_id in progress)
 		var/datum/research_node/N = get_research_node(node_id)
 		var/list/entry = progress[node_id]
-		var/target_cost = book_research_target(node_id, viewer)
-		to_chat(user, "An unfinished chapter on [N.name] ([research_progress_percent(entry[1], target_cost)]%).[bill_status_text(src, node_id)]")
+		to_chat(user, "An unfinished chapter on [N.name] ([chapter_points_text(entry[1], chapter_points_needed(node_id))] discovery points).[bill_status_text(src, node_id, user)]")
 
 /// Fills data with the book-mode bench state for H's research interface.
 /obj/structure/research_bench/proc/book_ui_data(mob/living/human/H, list/data)
@@ -788,6 +767,7 @@
 	data["can_swap"] = books.len >= 2
 	data["can_copy"] = any_copy
 	data["can_study"] = any_chapter
+	data["studying"] = length(H.study_queue) ? 1 : 0
 	data["viewer"] = book_viewer_ui(H)
 	data["lit"] = research_lit() ? 1 : 0
 	data["assigned"] = book_assigned_ui(H)
@@ -805,11 +785,10 @@
 		data["assigned_done"] = TRUE
 		return
 	var/ticks = B ? B.research_ticks(assigned_node) : 0
-	var/target_cost = book_research_target(assigned_node, H)
-	var/text = "Written into the book: [research_progress_percent(ticks, target_cost)]% ([ticks]/[target_cost]). Work only goes on while someone who knows the groundwork stays within [BOOK_RESEARCH_NEAR] tiles and in sight of the bench, with a pencil, pen or writing slate in hand or resting on the bench."
+	var/text = "Written into the book: [chapter_points_text(ticks, chapter_points_needed(assigned_node))] discovery points. Work only goes on while someone who knows the groundwork stays within [BOOK_RESEARCH_NEAR] tiles and in sight of the bench, with a pencil, pen or writing slate in hand or resting on the bench."
 	if (AN.mode == RESEARCH_MODE_PROTOTYPE)
 		text += " It also needs [lowertext(copytext(prototype_need_label(AN), 1, 2))][copytext(prototype_need_label(AN), 2)][B && B.research_prototype_installed(assigned_node) ? " (recorded)" : ""]."
-	text += bill_status_text(B, assigned_node)
+	text += bill_status_text(B, assigned_node, H)
 	if (!H.knows_research_prereqs(assigned_node))
 		text += " You don't know its groundwork yet."
 	if (!H.meets_scholar_requirement(assigned_node))
@@ -851,8 +830,7 @@
 	to_chat(user, "[B] lies open on it.")
 	var/datum/research_node/N = assigned_node ? get_research_node(assigned_node) : null
 	if (N && !B.has_research_chapter(assigned_node))
-		var/target_cost = book_research_target(assigned_node, ishuman(user) ? user : null)
-		to_chat(user, "It is set to research <b>[N.name]</b> ([research_progress_percent(B.research_ticks(assigned_node), target_cost)]%).")
+		to_chat(user, "It is set to research <b>[N.name]</b> ([chapter_points_text(B.research_ticks(assigned_node), chapter_points_needed(assigned_node))] discovery points).")
 
 /obj/structure/research_bench/AltClick(mob/user)
 	if (book_mode() && ishuman(user) && placed_book() && in_range(src, user))

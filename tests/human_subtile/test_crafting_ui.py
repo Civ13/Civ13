@@ -99,6 +99,8 @@ def restore_crafting_projection(path, source):
             ('actor.set_action_intent(', 'actor.a_intent_change('),
             ('actor_client.cycle_movement_intent()', 'actor_client.m_intent_change()'),
             ('actor_client.Move(destination, direction, human_input = FALSE)', 'actor_client.Move(destination, direction)'),
+            # Idle breathing (PR #10798): a breathing body is see-through behind its limbs, so ask how solid the person is.
+            (' || limbs_own_alpha(A) < 255 || ', ' || A.alpha < 255 || '),
             # #3233: agent observations share the geometric line-of-sight gate.
             ('\t// Same geometric line-of-sight authority as hover and examine: an entity\n'
              '\t// masked on the actor\'s screen is not reported to the agent either.\n'

@@ -91,6 +91,85 @@ class SharedRecords(unittest.TestCase):
         self.assertEqual(1, self.coordinator.db.execute('SELECT COUNT(*) FROM player_record').fetchone()[0])
         self.assertEqual(1, self.index()['players']['bob']['notes'])
 
+    def restart_on_an_empty_store(self):
+        """What a fresh world leaves: the coordinator's store gone, shared-records kept."""
+        self.coordinator.close()
+        for name in os.listdir(self.root):
+            if name.startswith('coordinator.sqlite'):
+                os.remove(os.path.join(self.root, name))
+        self.coordinator = Coordinator(os.path.join(self.root, 'coordinator.sqlite'), 'g')
+        for name, token in TOKENS.items():
+            self.coordinator.enroll(name, self.urls[name], token)
+
+    def kinds(self, ckey):
+        path = os.path.join(self.shared, 'players', ckey[0], ckey + '.json')
+        return sorted(r['kind'] for r in read(path)['records'])
+
+    def test_accolades_and_bans_outlive_a_fresh_world_and_characters_do_not(self):
+        claim = record(2, kind='accolade', body={'accolade': 'settled', 'points': 5})
+        self.send('alpha', record(1, kind='accolade_met', body={'accolade': 'settled', 'land': 'alpha'}), claim,
+                  record(3, kind='character_slot', body={'slot': 2, 'points': 100}),
+                  record(4, kind='character_named', body={'slot': 1, 'name': 'Ada'}),
+                  record(5, kind='ban', body={'scope': 'game', 'until': '0'}),
+                  record(6, kind='ban', body={'scope': 'ooc', 'until': '0'}),
+                  record(7, kind='revoke', body={'target': rid(6), 'target_kind': 'ban'}),
+                  record(8, ckey='cy', kind='away_work', body={'job': 'dig'}))
+        self.coordinator.records_once(NOW)
+        self.restart_on_an_empty_store()
+        self.coordinator.records_once(NOW + 50)
+        self.assertEqual(['accolade', 'accolade_met', 'ban', 'ban', 'character_slot', 'revoke'], self.kinds('bob'))
+        self.assertEqual([], self.kinds('cy'))  # its old file is written again without the old world
+        self.assertEqual([rid(5)], [b['id'] for b in read(os.path.join(self.shared, 'bans.json'))['bans']])
+        kept = {r['id']: r for r in read(os.path.join(self.shared, 'players', 'b', 'bob.json'))['records']}
+        self.assertEqual((str(NOW - 100), str(NOW), 'alpha'),
+                         tuple(kept[rid(2)][k] for k in ('at', 'received', 'region')))
+        # Earned again in the new world: the same id, so it still pays once.
+        self.send('beta', claim)
+        self.coordinator.records_once(NOW + 51)
+        self.assertEqual(1, self.kinds('bob').count('accolade'))
+
+    def test_a_removed_claim_stays_removed_in_the_next_world(self):
+        self.send('alpha', record(1, kind='accolade', body={'accolade': 'settled', 'points': 5}),
+                  record(2, kind='revoke', body={'target': rid(1), 'target_kind': 'accolade'}))
+        self.coordinator.records_once(NOW)
+        self.restart_on_an_empty_store()
+        self.coordinator.records_once(NOW + 1)
+        kept = read(os.path.join(self.shared, 'players', 'b', 'bob.json'))['records']
+        self.assertEqual(rid(2), next(r for r in kept if r['id'] == rid(1))['revoked']['id'])
+
+    def test_records_given_up_in_an_earlier_reset_do_not_come_back(self):
+        """A file the last index does not list belongs to a store before that one."""
+        for keep_list in (True, False):  # an index from before the list, too
+            with self.subTest(keep_list=keep_list):
+                self.send('alpha', record(1, ckey='cy', kind='accolade', body={'accolade': 'settled', 'points': 5}))
+                self.coordinator.records_once(NOW)
+                index = self.index()
+                index['players'], index['files'] = {}, []
+                if not keep_list:
+                    del index['files']
+                with open(os.path.join(self.shared, 'index.json'), 'w', encoding='utf-8') as f:
+                    json.dump(index, f)
+                self.restart_on_an_empty_store()
+                self.coordinator.records_once(NOW + 1)
+                self.assertEqual([], self.kinds('cy'))
+
+    def test_a_store_with_records_never_reads_the_files_back(self):
+        self.send('alpha', record(1))
+        self.coordinator.records_once(NOW)
+        self.coordinator.db.execute('DELETE FROM player_record WHERE id = ?', (rid(1),))
+        self.send('alpha', record(2, ckey='cy'))
+        self.coordinator.records_once(NOW + 1)
+        self.assertEqual((0, set()), records.reseed(self.coordinator.db, self.shared))
+
+    def test_a_broken_player_file_does_not_stop_the_others(self):
+        self.send('alpha', record(1), record(2, ckey='cy'))
+        self.coordinator.records_once(NOW)
+        with open(os.path.join(self.shared, 'players', 'b', 'bob.json'), 'w', encoding='utf-8') as f:
+            f.write('{"records": [')
+        self.restart_on_an_empty_store()
+        self.coordinator.records_once(NOW + 1)
+        self.assertEqual(['note'], self.kinds('cy'))
+
     def test_a_discord_character_without_a_ckey_is_published_and_adopted(self):
         key = 'd:123456789012345678'
         self.assertTrue(self.send('alpha', record(1, ckey=key, kind='character_named', body={'slot': 1, 'name': 'Ada'}),

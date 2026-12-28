@@ -7,6 +7,9 @@ credentials are stored by the server. The full design, with phases and the
 review that shaped it, is in the project's design doc ("Civ13 accounts:
 Discord login design").
 
+[Remembered computers](device-login.md) bring a player back to their own key when BYOND's login is
+down.
+
 ## Account keys
 
 An account key is `d:` followed by the Discord user ID, for example
@@ -29,7 +32,7 @@ store (home ledger, save owner, preferences, reputation) still uses ckeys. Movin
 
 ## Where a Discord ID comes from
 
-1. **The verified list.** Civilizationbot's `/approveme` links a BYOND key to a
+1. **The verified list.** Civilizationbot's `/civ verify` links a BYOND key to a
    Discord account (the player puts a token in their BYOND profile). The game
    reads that list from `SQL/approved.txt` (`ckey=DiscordID` rows) and now
    keeps the IDs: `verified_discord_id(ckey)` in `code/_helpers/access_lists.dm`.

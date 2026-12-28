@@ -15,6 +15,7 @@
 #define AGENT_WATCH_WINDOW 600 // ticks since an agent last listed its characters for it to count as watching
 #define AGENT_CHARACTER_PROMPTS 16
 #define AGENT_CHARACTER_SOUNDS 32
+#define AGENT_ITEM_ROWS 40 // held and carried things told with their amounts
 #define AGENT_CHARACTER_REPEAT_MAX 30
 #define AGENT_SCREEN_VALUE 2000 // characters one screen press may carry: a paragraph on paper
 #define AGENT_QUEUE_GUARD_TTL 300 // one observed queue ticket is valid for at most 30 seconds
@@ -60,6 +61,9 @@
 	var/sound_serial = 0
 	var/list/seen // ref -> signature of the last observe's nearby rows, for change lists
 	var/seen_rev = 0
+	var/turf/room_judged_at // where room_judged() last looked round
+	var/room_judged_until = 0
+	var/list/room_row
 
 /// Records a text message the character saw, keeping only the most recent ones.
 /datum/agent_character/proc/capture(message)
@@ -182,6 +186,33 @@
 			return FALSE
 		return handover_current(queue_generation)
 	return owner_agent == A.name && !agent_control.autospawns[A.name]
+
+/// Whether this is the agent's own saved character, the one that lives on through restarts.
+/datum/agent_character/proc/lasting()
+	var/mob/living/human/own = body
+	return owner_agent && istype(own) && own.persistence_owner_ckey && own.persistence_owner_ckey == agent_account_for(owner_agent) ? TRUE : FALSE
+
+// What Judge This Room tells a player about the room they stand in: which comforts it has and which it lacks.
+/// Returns the judgement of the room the body stands in, or null outside one. It looks again after 5 seconds or a step.
+/datum/agent_character/proc/room_judged()
+	var/turf/here = get_turf(body)
+	if (here == room_judged_at && world.time < room_judged_until)
+		return room_row
+	room_judged_at = here
+	room_judged_until = world.time + 5 SECONDS
+	room_row = null
+	var/list/judged = home_comfort_judge(here, body)
+	if (judged["tiles"])
+		var/list/found = judged["have"]
+		var/list/have = list()
+		var/list/missing = list()
+		for (var/comfort in home_comfort_categories)
+			if (found[comfort])
+				have += comfort
+			else
+				missing += comfort
+		room_row = list("tier" = home_tier_name(judged["tier"]), "points" = judged["points"], "tiles" = judged["tiles"], "have" = have, "missing" = missing)
+	return room_row
 
 /// Whether this record is still the body's current controller.
 /datum/agent_character/proc/still_registered()
@@ -328,6 +359,9 @@
 	if (!C || !C.can_drive(A))
 		agent_fail("forbidden", "that character is not under this agent's control")
 	C.last_driven = world.time
+	if (C.lasting())
+		var/mob/living/human/own = C.body
+		own.note_played_now() // it lives here as a player does, so what it knows counts for the land's era (era_loss.dm)
 	return C
 
 /datum/agent_character/proc/issue_queue_guard(datum/agent_identity/A)
@@ -363,8 +397,8 @@
 			continue
 		. |= J.title
 
-// A stowed item by name: pockets, then bags and belts, then other worn things (not clothing in hands).
-/// Returns the carried item of H whose name matches wanted, or null.
+// A stowed item by name or type path: pockets, then bags, pouches and harnesses, then other worn things (not clothing in hands). A worn thing also by its ref.
+/// Returns the carried item of H whose name or type matches wanted, or null.
 /proc/agent_find_carried(mob/living/human/H, wanted)
 	wanted = lowertext(trim("[wanted]"))
 	if (!length(wanted))
@@ -372,12 +406,33 @@
 	var/list/candidates = list()
 	for (var/obj/item/I in list(H.l_store, H.r_store))
 		candidates += I
-	for (var/obj/item/weapon/storage/S in H.get_equipped_items())
+	for (var/obj/item/weapon/storage/S in agent_worn_holds(H))
 		for (var/obj/item/I in S.contents)
 			candidates += I
 	for (var/obj/item/I in H.get_equipped_items())
 		if (I != H.l_hand && I != H.r_hand)
 			candidates += I
+	for (var/slot_name in agent_equip_slot_names()) // what hangs over the shoulder is not among those
+		var/obj/item/I = H.get_equipped_item(region_travel_slots[slot_name])
+		if (I)
+			candidates |= I
+	if (findtext(wanted, "\[0x") == 1) // the ref of what is worn, as character_observe lists it
+		for (var/obj/item/I in candidates)
+			if (lowertext(agent_ref(I)) == wanted)
+				return I
+		return null
+	if (findtext(wanted, "/obj/item/") == 1) // its type, as character_observe lists it: the biggest of several piles
+		var/kind = text2path(wanted)
+		var/obj/item/stack/pile
+		for (var/obj/item/I in candidates)
+			if (!kind || I.type != kind)
+				continue
+			if (!istype(I, /obj/item/stack))
+				return I
+			var/obj/item/stack/S = I
+			if (!pile || S.amount > pile.amount)
+				pile = S
+		return pile
 	for (var/obj/item/I in candidates)
 		if (lowertext(I.name) == wanted)
 			return I
@@ -395,21 +450,34 @@
 	if (autospawns[A.name] || ("managed_character" in A.scopes))
 		agent_fail("normal_player_setup", "This agent uses a persistent character. Create or continue it through the ordinary player setup.")
 	prune_characters()
+	// "start": a new life where the map would start a new player (agent_lifecycle.dm).
+	var/new_life = req["start"] ? TRUE : FALSE
+	if (new_life)
+		adopt_travellers(A)
+		var/mob/living/human/alive = agent_living_body(A)
+		if (alive)
+			var/datum/agent_character/mine = agent_character_for(alive)
+			if (!mine)
+				agent_fail("limit", "this agent's character is here but cannot be taken up yet")
+			agent_claim_body(A, alive)
+			return character_state(mine)
+		if (req["type"])
+			agent_fail("bad_args", "a new life is always a human")
 	var/owned = 0
-	for (var/mob/M in agent_characters)
+	for (var/mob/living/M in agent_characters)
 		var/datum/agent_character/C = agent_characters[M]
-		if (C.owner_agent == A.name)
+		if (C.owner_agent == A.name && M.stat != DEAD)
 			owned++
 	if (owned >= max_characters)
 		agent_fail("limit", "this agent already controls [owned] of [max_characters] allowed characters")
 	var/path = req["type"] ? text2path("[req["type"]]") : /mob/living/human
 	if (!ispath(path, /mob/living))
 		agent_fail("bad_type", "type must be a /mob/living path")
-	var/turf/T = get_turf(agent_resolve_target(req["target"]))
+	var/turf/T = new_life ? agent_life_start(A) : get_turf(agent_resolve_target(req["target"]))
 	if (!T)
 		agent_fail("bad_target", "target has no turf")
 	// A job gives the character a late joiner's kit, name and spawn point.
-	var/job_title = istext(req["job"]) ? trim(req["job"]) : null
+	var/job_title = istext(req["job"]) ? trim(req["job"]) : (new_life ? "Nomad" : null)
 	if (job_title)
 		if (!ispath(path, /mob/living/human))
 			agent_fail("bad_type", "a job needs a human character")
@@ -451,7 +519,7 @@
 		if (job_title && !job_master.EquipRank(M, job_title, TRUE))
 			agent_fail("bad_job", "[job_title] could not be equipped")
 		// "stay": keep the job's kit but start at the target rather than the job's spawn point.
-		if (job_title && req["stay"] && get_turf(M) != T)
+		if (job_title && (req["stay"] || new_life) && get_turf(M) != T)
 			M.forceMove(T)
 		if (istext(req["name"]) && length(trim(req["name"])))
 			var/new_name = sanitize(copytext(req["name"], 1, 33))
@@ -476,6 +544,9 @@
 	if (ishuman(M))
 		var/mob/living/human/HB = M
 		HB.human_tile_slide_claim()
+	if (new_life)
+		C.awaiting_driver = TRUE // the watcher plays a new life at once
+		agent_begin_life(A, M)
 	var/turf/at = get_turf(M)
 	audit(A, "character_spawn", "[M] ([agent_ref(M)], [M.type][job_title ? ", [job_title]" : ""]) at [at.x],[at.y],[at.z]")
 	return character_state(C)
@@ -499,6 +570,8 @@
 		if (C.sea_crossing_order?.sleep_ready && !C.sea_crossing_order.started)
 			row["sea_crossing"] = C.sea_crossing_order.route[1]
 		row["stat"] = M.stat
+		if (C.lasting())
+			row["lasting"] = TRUE // saved as the agent's own character, so a restart keeps it
 		if (C.awaiting_driver)
 			row["waiting"] = TRUE
 			row["goal"] = C.requested_goal
@@ -530,16 +603,21 @@
 	return result
 
 /// Returns a list describing the character's state: health, hands, stance and status.
-/datum/agent_control/proc/character_state(datum/agent_character/C)
+/datum/agent_control/proc/character_state(datum/agent_character/C, brief = FALSE)
 	var/mob/living/M = C.body
 	var/list/out = agent_encode(M)
 	out["stat"] = M.stat
 	out["health"] = M.health
 	out["max_health"] = M.maxHealth
+	out["busy"] = M.may_do_after ? FALSE : TRUE
+	var/list/driving = agent_driving_row(M) // the driver's seat HUD: gear, direction, engine, height
+	if (driving)
+		out["driving"] = driving
+	if (brief)
+		return out
 	out["dir"] = dir2text(M.dir)
 	out["intent"] = M.a_intent
 	out["stance"] = agent_stance_row(M) // HUD toggles: movement mode, defense, tactic, secondary attack, aim
-	out["busy"] = M.may_do_after ? FALSE : TRUE
 	out["active_hand"] = M.hand ? "left" : "right"
 	out["left_hand"] = agent_encode(M.l_hand)
 	out["right_hand"] = agent_encode(M.r_hand)
@@ -557,9 +635,6 @@
 		out["route_last"] = M.click_route_last
 	if (C.sea_crossing_order?.sleep_ready && !C.sea_crossing_order.started)
 		out["sea_crossing"] = list("destination" = C.sea_crossing_order.route[1], "action" = "sail_crossing")
-	var/list/driving = agent_driving_row(M) // the driver's seat HUD: gear, direction, engine, height
-	if (driving)
-		out["driving"] = driving
 	var/list/remotes = agent_remote_rows(M)
 	if (remotes.len)
 		out["remote_controls"] = remotes
@@ -579,6 +654,13 @@
 		for (var/obj/item/I in H.get_equipped_items())
 			worn += I.name
 		out["worn"] = worn
+		var/list/slots = list() // what sits in which slot
+		for (var/slot_name in agent_equip_slot_names())
+			var/obj/item/I = H.get_equipped_item(region_travel_slots[slot_name])
+			if (I)
+				slots[slot_name] = agent_worn_row(I)
+		out["worn_slots"] = slots
+		out["dress"] = agent_dress_row(H)
 		// The rest of a player's needs bars, for need-driven routines (tools/agent-control/needs.py).
 		out["max_nutrition"] = H.max_nutrition
 		out["max_water"] = H.max_water
@@ -586,15 +668,20 @@
 		out["bowels"] = H.bowels
 		out["stamina"] = H.stats["stamina"][1]
 		out["max_stamina"] = H.stats["stamina"][2]
+		// Where the mood settles when left alone, and what moves that: a click on the mood icon tells a player.
+		out["mood_rest"] = round(H.mood_resting_level())
+		if (islist(H.mood_rest_parts) && H.mood_rest_parts.len)
+			out["mood_rest_parts"] = H.mood_rest_parts.Copy()
 		agent_character_prerequisites(H, out)
 		out["resting"] = H.resting ? TRUE : FALSE
 		out["asleep"] = H.inducedSSD ? TRUE : FALSE // deep sleep: only Wake Up (do "wake") ends it
 		out["nude"] = H.is_nude() ? TRUE : FALSE
 		var/list/carried = list()
-		for (var/obj/item/weapon/storage/S in H.get_equipped_items())
+		var/list/holds = agent_worn_holds(H)
+		for (var/obj/item/weapon/storage/S in holds)
 			for (var/obj/item/I in S.contents)
 				if (carried.len < 24)
-					carried += "[I.name] (in [S.name])"
+					carried += "[I.name] (in [holds[S]])"
 		for (var/obj/item/I in list(H.l_store, H.r_store))
 			if (carried.len < 24)
 				carried += "[I.name] (pocket)"
@@ -603,13 +690,19 @@
 		var/list/details = list()
 		for (var/obj/item/I in list(H.l_hand, H.r_hand, H.l_store, H.r_store))
 			details += agent_item_detail(I)
-		for (var/obj/item/weapon/storage/S in H.get_equipped_items())
+		for (var/obj/item/weapon/storage/S in holds)
 			for (var/obj/item/I in S.contents)
-				if (details.len < 24)
-					details += agent_item_detail(I)
+				if (details.len < AGENT_ITEM_ROWS)
+					var/list/detail = agent_item_detail(I)
+					detail[1]["in"] = holds[S]
+					details += detail
 		out["items"] = details
 		if (H.original_job_title)
 			out["job"] = H.original_job_title
+		if (C.owner_agent && !C.handover_ckey)
+			var/list/ways = agent_land_ways(H)
+			if (ways.len)
+				out["ways"] = ways
 		// What the Known Languages window and the Origin note tell a player.
 		var/origin = H.origin_summary()
 		if (origin)
@@ -662,9 +755,13 @@
 	if (!map.recipe_knowledge_enabled())
 		return
 	var/list/known = clean_recipe_node_ids(H.known_recipe_nodes)
-	var/list/learning = list("book_mode" = map.book_research_enabled() ? TRUE : FALSE, "exempt" = H.recipe_knowledge_exempt() ? TRUE : FALSE, "known" = known.Copy(1, min(13, known.len + 1)), "known_total" = known.len, "basic_tools_known" = ("basic_tools" in known) ? TRUE : FALSE, "basic_tools_studied" = H.study_percent("basic_tools"))
+	var/list/learning = list("book_mode" = map.book_research_enabled() ? TRUE : FALSE, "exempt" = H.recipe_knowledge_exempt() ? TRUE : FALSE, "known" = known.Copy(), "known_total" = known.len, "basic_tools_known" = ("basic_tools" in known) ? TRUE : FALSE, "basic_tools_studied" = H.study_percent("basic_tools"))
 	out["research"] = learning
 	if (learning["book_mode"])
+		var/list/open = agent_open_subjects(H)
+		learning["open"] = open
+		learning["advances"] = agent_advancing_subjects(open)
+		learning["era"] = map.ordinal_age
 		var/list/scholarship = list()
 		for (var/discipline in scholar_disciplines)
 			scholarship[discipline] = round(H.scholar_level(discipline))
@@ -680,7 +777,8 @@
 		var/bleeding = (E.status & ORGAN_BLEEDING) ? TRUE : FALSE
 		var/broken = (E.status & ORGAN_BROKEN) ? TRUE : FALSE
 		var/artery = (E.status & ORGAN_ARTERY_CUT) ? TRUE : FALSE
-		if (!bleeding && !broken && !artery && !E.tourniquet && E.get_damage() < 5)
+		var/out_of_joint = E.dislocated == 2 // the limb itself, not one below it
+		if (!bleeding && !broken && !artery && !out_of_joint && !E.tourniquet && E.get_damage() < 5)
 			continue
 		var/list/row = list("zone" = E.limb_name || E.organ_tag, "name" = E.name, "damage" = round(E.get_damage()), "bleeding" = bleeding, "bandaged" = E.is_bandaged() ? TRUE : FALSE, "broken" = broken)
 		// Field-care state: a cut artery wants a bandage tied as a tourniquet
@@ -691,10 +789,36 @@
 			row["tourniquet"] = TRUE
 		if (E.status & ORGAN_SPLINTED)
 			row["splinted"] = TRUE
+		if (out_of_joint)
+			row["dislocated"] = TRUE
 		if (E.has_infected_wound() || E.germ_level >= INFECTION_LEVEL_ONE)
 			row["infected"] = TRUE
+		if (E.wounds.len && E.is_salved())
+			row["salved"] = TRUE
+		// The hand of their own that is held on it: it bleeds slower while that hand stays empty.
+		for (var/hand in list("l_hand", "r_hand"))
+			if (H.self_pressure_hand_limb(hand) == E)
+				row["pressed"] = hand == "l_hand" ? "left" : "right"
 		wounds += list(row)
 	return wounds
+
+/// Returns TRUE when somebody or something solid stands on T, on M's own storey, so that M can't step there now.
+/proc/agent_tile_taken(turf/T, mob/M)
+	for (var/atom/movable/A in storey_contents(T, M))
+		if (A.density && A != M)
+			return TRUE
+	return FALSE
+
+/// Returns the terrain height of the ground within 4 tiles of here, a list per row from south to north, west to east. Null: water, rock or no land.
+/proc/agent_ground_heights(turf/here)
+	. = list()
+	for (var/dy in -4 to 4)
+		var/list/row = list()
+		for (var/dx in -4 to 4)
+			var/turf/T = locate(here.x + dx, here.y + dy, here.z)
+			var/unfit = !T || T.density || istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/dirt/underground)
+			row += list(unfit ? null : terrain_height_at(T))
+		. += list(row)
 
 /// Agent action that reports what a character sees nearby, within a radius, plus new messages and sounds.
 /datum/agent_control/proc/act_character_observe(datum/agent_identity/A, list/req)
@@ -705,6 +829,7 @@
 	var/mob/living/M = C.body
 	var/radius = clamp(round(text2num("[req["radius"]]") || 5), 1, 7)
 	var/since = text2num("[req["since"]]") || 0
+	var/brief = req["brief"] == TRUE || req["brief"] == 1 // asked over and over while it works or walks
 	var/list/signatures = list()
 	C.awaiting_driver = FALSE // an autopilot is driving it now
 	audit_read(A, "character_observe", "[M] ([agent_ref(M)])")
@@ -723,12 +848,30 @@
 			var/list/row = list("ref" = agent_ref(AM), "name" = AM.name, "type" = "[AM.type]", "dx" = T.x - here.x, "dy" = T.y - here.y)
 			if (AM.density)
 				row["dense"] = TRUE
+			if (brief)
+				// Only what can end the work or bar the way: animals and people, walls and fires.
+				if (ismob(AM))
+					var/mob/beast = AM
+					row["mob"] = TRUE
+					row["stat"] = beast.stat
+				else if (istype(AM, /obj/structure/oven))
+					var/obj/structure/oven/O = AM
+					row["lit"] = O.on ? TRUE : FALSE
+				else if (!AM.density)
+					continue
+				nearby += list(row)
+				continue
 			if (istype(AM, /obj/item) && !AM.anchored)
+				var/obj/item/loose = AM
 				row["item"] = TRUE
+				row["size"] = loose.get_storage_cost() + 0 // the room it takes in a bag
 			if (istype(AM, /obj/structure/branch))
 				var/obj/structure/branch/B = AM
 				// A fallen branch is not an item: grab intent takes its leaves, harm intent strips a cleared one into a stick.
 				row["branch"] = B.leaves ? "leafy" : (B.branched ? "cleared" : "bare")
+			if (istype(AM, /obj/structure/wild/forage))
+				var/obj/structure/wild/forage/plant = AM
+				row["ripe"] = (plant.portions > 0 && !plant.forage_dormant()) ? TRUE : FALSE
 			if (istype(AM, /obj/structure/wild) && !istype(AM, /obj/structure/wild/rock))
 				var/obj/structure/wild/W = AM
 				// Trees and plants say whether harm intent can break a branch off them right now.
@@ -780,6 +923,13 @@
 				// Puddles and dirty wells carry cholera; a clean well does not.
 				var/obj/structure/sink/SK = AM
 				row["sickness"] = (istype(SK, /obj/structure/sink/puddle) || SK.dirty) ? 1 : 0
+				var/list/well = SK.agent_well_row(M) // brings its water up to date too
+				for (var/key in well)
+					row[key] = well[key]
+				if (SK.heat_dried() || SK.volume <= 0)
+					row["dry"] = TRUE
+			if (AM.reagents && istype(AM, /obj/item) && AM.is_open_container() && within_reach(M, AM, 2))
+				agent_tell_liquids(AM, row) // a mug or a bucket that stands beside it
 			if (!ismob(AM) && within_reach(M, AM))
 				var/list/near_verbs = agent_verb_names(AM, 8)
 				if (near_verbs.len)
@@ -794,6 +944,9 @@
 					var/list/known = agent_known_contents(M, kept_in)
 					if (known.len)
 						row["contents"] = known
+			var/list/at_work = AM.agent_work_row() // furnaces, anvils, mills, engines, molds (agent_stations.dm)
+			for (var/key in at_work)
+				row[key] = at_work[key]
 			if (istype(AM, /obj/structure/simple_door))
 				// Open or shut, which side is inside, locks, bars, bolt and who holds it.
 				row["door"] = agent_door_row(AM, M)
@@ -840,9 +993,19 @@
 				side["flood"] = flood_band_name(side_flood)
 				side["flood_band"] = side_flood
 			surroundings[dir2text(d)] = side
+	// Deep water beside the character, corners included, and the way out of it for one who swims.
+	var/list/deep_sides = list()
+	var/list/shore = null
+	if (here && !steering && !lifejacket)
+		for (var/d in alldirs)
+			if (agent_deep_water(get_step(here, d)))
+				deep_sides += dir2text(d)
+		if (agent_deep_water(here) && !M.buckled)
+			var/turf/land = agent_nearest_shore(here)
+			shore = list("dx" = land ? land.x - here.x : null, "dy" = land ? land.y - here.y : null)
 	// The nearest tile of each kind of terrain, so water and the like can be clicked.
 	var/list/terrain = list()
-	if (here)
+	if (here && !brief)
 		var/list/nearest = list()
 		for (var/turf/T in view(radius, M))
 			if (T == here || !T.name)
@@ -857,16 +1020,40 @@
 			// Snow-covered ground looks like the bare kind but cannot be cut or gathered; list the nearest of each.
 			else if (T.has_snow_cover())
 				kind = "[T.name] (snow)"
+			var/seam = agent_seam_at(T)
+			if (seam)
+				kind = "[T.name] ([seam] seam)"
+			else if (agent_bedrock_at(T))
+				kind = "[T.name] (bedrock)"
+			else if (istype(T, /turf/floor/dirt/underground) && !istype(T, /turf/floor/dirt/underground/empty))
+				// Rock whose opened tile would cave in is a kind of its own, so the nearest that stays up is listed too.
+				var/turf/floor/dirt/underground/U = T
+				var/list/firm = nearest[kind]
+				if (firm && d >= firm["d"])
+					continue
+				if (!U.mine_supported())
+					kind = "[T.name] (unstable)"
+			// A tile somebody stands on, or something solid, is listed only when there is no free one of its kind.
 			var/list/best = nearest[kind]
-			if (!best || d < best["d"])
-				nearest[kind] = list("d" = d, "turf" = T)
+			if (best && !best["taken"] && d >= best["d"])
+				continue
+			var/taken = agent_tile_taken(T, M)
+			if (!best || taken < best["taken"] || (taken == best["taken"] && d < best["d"]))
+				nearest[kind] = list("d" = d, "turf" = T, "taken" = taken)
 		for (var/turf_name in nearest)
 			if (terrain.len >= 16)
 				break
 			var/turf/T = nearest[turf_name]["turf"]
 			var/list/row = list("ref" = "turf:[T.x],[T.y],[T.z]", "name" = T.name, "type" = "[T.type]", "dx" = T.x - here.x, "dy" = T.y - here.y)
+			if (nearest[turf_name]["taken"])
+				row["taken"] = TRUE
 			if (T.has_snow_cover())
 				row["snow"] = TRUE
+			var/seam = agent_seam_at(T)
+			if (seam)
+				row["seam"] = seam // the ore a pickaxe brings up here
+			else if (agent_bedrock_at(T))
+				row["bedrock"] = TRUE // and here only stone
 			if (istype(T, /turf/floor/beach/water))
 				var/turf/floor/beach/water/W = T
 				row["sickness"] = W.water_germ_level()
@@ -888,11 +1075,37 @@
 		if (HA && HA.location == AREA_INSIDE)
 			here_row["cave_supported"] = U.mine_supported() ? TRUE : FALSE
 	if (here_row)
+		here_row["season"] = season // as in the Context Display
+		// What the foraging panel tells a player: whether food can be found in this ground now, and which seeds.
+		if (map?.foraging_active() && foraging_site(here) && foraging_available(here))
+			if (foraging_offers(here, FORAGE_FOOD))
+				here_row["forage"] = TRUE
+			if (radius >= 4)
+				var/list/seeds = list()
+				for (var/obj/item/stack/farming/seeds/kind as anything in foraging_finds(here, FORAGE_SEEDS))
+					seeds += lowertext(initial(kind.name))
+				if (seeds.len)
+					here_row["seeds"] = seeds
+		if (deep_sides.len)
+			here_row["deep_sides"] = deep_sides
+		if (radius >= 4 && C.lasting())
+			here_row["ground"] = agent_ground_heights(here) // for choosing where to build
+			var/list/room = C.room_judged()
+			if (room)
+				here_row["home"] = room
+		if (ishuman(M))
+			var/mob/living/human/HM = M
+			if (istype(HM.loft_floor, /obj/structure/loft/built/roof_top))
+				here_row["on_roof"] = TRUE // it ends at the edge: Climb Down is the way off
+		if (shore)
+			here_row["swimming"] = shore // dx, dy to the nearest ground that holds a walker, null when none is near
 		var/here_flood = flood_band_at(here)
 		if (here_flood != FLOOD_BAND_NONE)
 			here_row["flood"] = flood_band_name(here_flood)
 			here_row["flood_band"] = here_flood
 	C.issue_queue_guard(A)
+	if (brief)
+		return list("brief" = TRUE, "self" = character_state(C, TRUE), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
 	var/list/out = list("self" = character_state(C), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "terrain" = terrain, "messages" = heard, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
 	if (istype(C, /datum/agent_character/disconnect))
 		var/datum/agent_character/disconnect/D = C
@@ -955,13 +1168,13 @@
 
 // Ticks until the character may take this action: the agent pacing plus the
 // mob's own click cooldown (next_move/next_click) and a speech spacing.
-/// Returns how many ticks the character must still wait before it can perform action.
-/datum/agent_character/proc/wait_for(action)
+/// Returns how many ticks the character must still wait before it can perform action. break_off steps away from timed work.
+/datum/agent_character/proc/wait_for(action, break_off = FALSE)
 	var/ready = world.time
 	if (action in list("move", "walk_to", "click", "use", "craft", "equip", "take", "drop", "board", "disembark", "drag", "verb", "throw", "topic", "drive", "screen"))
 		ready = max(ready, next_action)
-		// Timed work (do_after) in progress: acting now would cancel it.
-		if (!body.may_do_after)
+		// Timed work (do_after) in progress: acting now would cancel it. A driver's buttons do not: a log is kept on the road.
+		if (!body.may_do_after && action != "drive" && !(break_off && action == "move"))
 			ready = max(ready, world.time + 2)
 	if (action in list("click", "use", "craft", "verb", "throw", "topic", "screen"))
 		ready = max(ready, body.next_move, body.next_click + 1)
@@ -973,7 +1186,7 @@
 /datum/agent_control/proc/act_character_act(datum/agent_identity/A, list/req)
 	var/datum/agent_character/C = character_arg(A, req)
 	var/action = lowertext("[req["do"]]")
-	var/wait = (action in agent_character_actions()) ? C.wait_for(action) : 0
+	var/wait = (action in agent_character_actions()) ? C.wait_for(action, req["break_off"] == TRUE || req["break_off"] == 1) : 0
 	if (wait)
 		agent_fail("cooldown", "wait [wait] ticks")
 	if (action != "say") // speech changes nothing an observation guards, and the voice thread speaks between turns
@@ -1003,8 +1216,9 @@
 		var/actual = isatom(expected) ? expected.name : "[expected]"
 		if (!findtext(actual, req["expect_name"]))
 			agent_fail("target_changed", "the target is now [actual], not [req["expect_name"]]")
-	// A step may carry the answer to a prompt it raises (a shovel asks what to dig).
-	C.pending_choice = req["choose"] ? copytext(agent_text_arg(req, "choose", 64), 1, 65) : null
+	// A step may carry the answers to the prompts it raises (a shovel asks what to dig).
+	C.pending_answers = agent_choose_arg(req)
+	C.next_answer()
 	C.pending_choice_until = world.time + AGENT_CHOICE_WINDOW
 	switch (action)
 		if ("move")
@@ -1130,7 +1344,9 @@
 			if (!found)
 				agent_fail("not_found", "no recipe [wanted] for [S]; see craftable in character_observe")
 			var/datum/stack_recipe/R = found["recipe"]
-			var/amount = clamp(round(text2num("[req["amount"]]") || 1), 1, max(1, round(S.amount / max(1, R.req_amount))))
+			// Most recipes make one at a time, and Topic() refuses a bigger number without a word.
+			var/most = R.max_res_amount > 1 ? max(1, round(R.max_res_amount / max(1, R.res_amount))) : 1
+			var/amount = clamp(round(text2num("[req["amount"]]") || 1), 1, min(most, max(1, round(S.amount / max(1, R.req_amount)))))
 			var/list/href = list("make" = "[found["index"]]", "multiplier" = "[amount]")
 			if (found["sublist"])
 				href["sublist"] = "[found["sublist"]]"
@@ -1158,7 +1374,7 @@
 				return list("done" = action, "self" = character_state(C))
 			H.equip_active_item()
 			C.next_action = world.time + 2
-			if (I.loc == M && (I == M.l_hand || I == M.r_hand))
+			if (I.loc == M && (I == M.l_hand || I == M.r_hand) && !agent_stow_in_bag(H, I))
 				agent_fail("no_slot", "there is nowhere free to put [I]")
 			detail = "[I]"
 		if ("examine")
@@ -1263,9 +1479,14 @@
 /// Finds the recipe of stack S matching the wanted name. Returns the recipe position, or null.
 /proc/agent_find_recipe(obj/item/stack/S, wanted)
 	wanted = lowertext(trim(wanted))
-	var/paren = findtext(wanted, " (")
-	if (paren)
-		wanted = copytext(wanted, 1, paren)
+	var/list/found = agent_find_titled_recipe(S, wanted) // some titles end in brackets of their own, as "musket ball (x2)" does
+	if (found)
+		return found
+	var/paren = findlasttext(wanted, " (")
+	return paren ? agent_find_titled_recipe(S, copytext(wanted, 1, paren)) : null
+
+/// Finds the recipe of stack S with this lowercase title, "group/title" for one in a group. Returns its position, or null.
+/proc/agent_find_titled_recipe(obj/item/stack/S, wanted)
 	var/group = null
 	var/slash = findtext(wanted, "/")
 	if (slash)
@@ -1430,7 +1651,7 @@
 	if (action == "craft")
 		agent_text_arg(step, "recipe", 128)
 	if (action == "take")
-		agent_text_arg(step, "item", 64)
+		agent_text_arg(step, "item", 128)
 	if (action in list("topic", "close_window"))
 		agent_text_arg(step, "window", 64)
 	if (action == "stance" && isnull(step["move"]) && isnull(step["defense"]) && isnull(step["tactic"]) && isnull(step["secondary"]) && isnull(step["face_lock"]) && isnull(step["aim"]))
@@ -1463,8 +1684,7 @@
 		agent_fail("bad_args", "topic needs link (a number) or label")
 	if (action == "intent" && !(step["intent"] in list(I_HELP, I_DISARM, I_GRAB, I_HARM)))
 		agent_fail("bad_args", "intent must be help, disarm, grab or harm")
-	if (!isnull(step["choose"]))
-		agent_text_arg(step, "choose", 64)
+	agent_choose_arg(step)
 	if (!isnull(step["expect_name"]))
 		agent_text_arg(step, "expect_name", 64)
 	if (!isnull(step["repeat"]))
@@ -1488,7 +1708,7 @@
 			else
 				agent_fail("bad_args", "until takes message, holding or amount")
 		out["until"] = kept_until
-	for (var/key in list("x", "y", "dir", "text", "target", "onto", "modifier", "intent", "recipe", "amount", "item", "choose", "zone", "name", "expect_name", "window", "link", "label", "move", "defense", "tactic", "secondary", "face_lock", "aim", "slot", "control"))
+	for (var/key in list("x", "y", "dir", "text", "target", "onto", "modifier", "intent", "recipe", "amount", "item", "choose", "zone", "name", "expect_name", "window", "link", "label", "move", "defense", "tactic", "secondary", "face_lock", "aim", "slot", "control", "alternate"))
 		if (!isnull(step[key]))
 			out[key] = step[key]
 	return out
@@ -1524,7 +1744,7 @@
 /datum/agent_character/proc/cancel_queue(detail, request_id)
 	if (!request_id || (queue_active && queue_active["request_id"] == request_id))
 		queue_generation++
-		pending_choice = null
+		drop_answers()
 		pending_choice_until = 0
 	queue_guard = null
 	var/list/kept = list()
@@ -1822,21 +2042,33 @@
 		to_chat(src, SPAN_NOTICE("[M] is in play. The autopilot watching agent [agent_name] will take over within a few seconds."))
 
 #undef AGENT_CHARACTER_MESSAGES
+#undef AGENT_ITEM_ROWS
 #undef AGENT_SCREEN_VALUE
 #undef AGENT_WATCH_WINDOW
 
-/// Returns a list describing item I for agents: name, stack amount and open container contents.
+/// Returns a list describing item I for agents: name, stack amount, condition and open container contents.
 /proc/agent_item_detail(obj/item/I)
 	if (!istype(I))
 		return list()
-	var/list/row = list("name" = I.name, "type" = "[I.type]")
+	var/list/row = list("name" = I.name, "type" = "[I.type]", "size" = I.get_storage_cost() + 0) // the room it takes in a bag
 	if (istype(I, /obj/item/stack))
 		var/obj/item/stack/ST = I
 		row["amount"] = ST.amount
+	else
+		var/condition = I.mfd_condition()
+		if (!isnull(condition))
+			row["condition"] = round(100 * condition) // percent, as the GEAR page tells a player
+	var/list/at_work = I.agent_work_row() // a mold or smelting pot: fired, and the metal in it
+	for (var/key in at_work)
+		row[key] = at_work[key]
 	if (I.reagents && I.is_open_container())
-		var/list/liquids = list()
-		for (var/datum/reagent/R in I.reagents.reagent_list)
-			liquids[R.id] = round(R.volume, 0.1)
-		row["liquids"] = liquids
-		row["volume"] = I.reagents.maximum_volume
+		agent_tell_liquids(I, row)
 	return list(row)
+
+/// Notes in row what open vessel A holds, and how much it takes.
+/proc/agent_tell_liquids(atom/A, list/row)
+	var/list/liquids = list()
+	for (var/datum/reagent/R in A.reagents.reagent_list)
+		liquids[R.id] = round(R.volume, 0.1)
+	row["liquids"] = liquids
+	row["volume"] = A.reagents.maximum_volume

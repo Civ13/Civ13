@@ -131,7 +131,18 @@
 		return FALSE
 	open = state
 	sluice_update()
+	// In a trench it lets the canal run on past it.
+	var/turf/floor/trench/cut = loc
+	if (open && istype(cut))
+		cut.trench_refresh()
 	return TRUE
+
+/// Returns TRUE when a shut sluice gate stands on T.
+/proc/sluice_gate_shut(turf/T)
+	for (var/obj/structure/sluice_gate/G in T) // any storey: a gate stands on the ground
+		if (!G.open && !QDELETED(G))
+			return TRUE
+	return FALSE
 
 /obj/structure/sluice_gate/attack_hand(mob/living/user)
 	if (!istype(user))
@@ -147,6 +158,8 @@
 	. = ..()
 	if (. && within_reach(src, user, 2))
 		to_chat(user, SPAN_NOTICE(open ? "It is open: floodwater passes through." : "It is shut: it holds the river back as high as an earth bank."))
+		if (istype(loc, /turf/floor/trench))
+			to_chat(user, SPAN_NOTICE("In this trench it also stops canal water from running on into a dry stretch."))
 
 // ---- water lifts --------------------------------------------------------------
 

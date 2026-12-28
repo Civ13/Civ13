@@ -38,6 +38,12 @@ The land follows the map. Beaches and marshes are low and flat, and the coastal 
 
 Walking speed on slopes, tripping, sight lines, bullet drop, tamping paths, grading hills and the **Check Movement** verb work the same way here as on the Americas: see [Hills](The_Americas.md#hills).
 
+## Mountains
+
+Gaia's mountains do not run out. Once the rock is mined away, the floor left behind keeps giving stone, and ore seams in it grow back (see [Old mountain floor and ore seams](../guides/Guide_to_Resource_Extraction.md#old-mountain-floor-and-ore-seams)).
+
+Some of them are volcanoes. They erupt rarely, and the ground trembles about ten minutes before. See [Volcanoes & Lava](../guides/Guide_to_Volcanoes_Lava.md).
+
 ## Rivers and floods
 
 Gaia's rivers rise after long rain and in the spring thaw, and spill onto the low ground beside them, as on the Americas. Floodwater standing over a cellar fills it. See [Rivers & Floods](../guides/Guide_to_Floods.md).

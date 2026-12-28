@@ -59,6 +59,21 @@ class PersistenceResearchPhase2Tests(unittest.TestCase):
         self.assertIn('/obj/structure/research_bench/proc/inspect_nearby_structure(', trials)
         self.assertIn('/mob/living/human/proc/note_reference_craft(', trials)
 
+    def test_drafts_are_measured_against_their_point_target(self):
+        # A chapter finishes on milestone_dp_target(); a share of the old tick
+        # cost read 161% and put late prototypes and demonstrations out of reach.
+        tasks = read('code/modules/research_tree/research_tasks.dm')
+        self.assertIn('/proc/chapter_points_needed(', tasks)
+        self.assertIn('var/needed = milestone_dp_target(node_id)', tasks)
+        self.assertNotIn('cost_ticks', read('code/modules/research_tree/book_interface.dm'))
+        book = read('code/modules/research_tree/book_research.dm')
+        self.assertNotIn('/ N.cost_ticks', book)
+        self.assertNotIn('AN.cost_ticks', book)
+        self.assertIn('max(1, chapter_points_needed(node_id)) * DEMO_KIT_SHARE', read('code/modules/research_tree/demonstrations.dm'))
+        protos = read('code/modules/research_tree/subject_prototypes.dm')
+        self.assertNotIn('N.cost_ticks * SUBJECT_PROTO_SHARE', protos)
+        self.assertEqual(protos.count('max(1, chapter_points_needed(node_id)) * SUBJECT_PROTO_SHARE'), 2)
+
     def test_inspired_charges_and_rebalanced_bills(self):
         mood = read('code/game/mob/living/carbon/human/mood_living.dm')
         bills = read('code/modules/research_tree/era_bills.dm')
@@ -102,23 +117,13 @@ class PersistenceResearchPhase2Tests(unittest.TestCase):
         self.assertIn('"run_experiment"', bench)
         self.assertLess(trials.index('if (room <= 0)\n\t\t\tcontinue'), trials.index('H.field_findings -= ev'))
 
-    def test_dp_progress_percent_and_stone_age_completion_paths(self):
-        book_research = read('code/modules/research_tree/book_research.dm')
-        iface = read('code/modules/research_tree/book_interface.dm')
-        bench = read('code/modules/research_tree/research_bench.dm')
+    def test_stone_age_fieldwork_and_trial_limit_warning(self):
         tasks = read('code/modules/research_tree/research_tasks.dm')
         trials = read('code/modules/research_tree/research_trials.dm')
-        self.assertIn('/proc/book_research_target(', book_research)
-        self.assertIn('/proc/research_progress_percent(', book_research)
-        self.assertIn('clamp(round((ticks / target_cost) * 100), 0, 100)', book_research)
-        self.assertIn('research_progress_percent(ticks, target_cost)', iface)
-        self.assertIn('research_progress_percent(ticks, target_cost)', bench)
-        self.assertNotIn('round((ticks / N.cost_ticks) * 100)', bench)
-        self.assertNotIn('round(ticks / N.cost_ticks * 100)', iface)
         self.assertIn('"basic_furniture"', tasks)
         self.assertIn('"stone_arms"', tasks)
         self.assertNotIn('"stone_age_arms"', tasks)
-        self.assertIn('saw_inspected', trials)
+        self.assertIn('research_inspectable(H, O, assigned_node)', trials)
         self.assertIn('trial limit', trials)
 
 

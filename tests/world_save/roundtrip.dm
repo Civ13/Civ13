@@ -640,6 +640,7 @@ var/global/roundtrip_capture_failure = FALSE
 	check(escaped.items["big"] == 16777216 && escaped.items["small"] == 1e-07 && escaped.items["inf"] == 1.#INF && escaped.items[/obj/item/test] == "path key" && escaped.items["empty"] == "" && escaped.items["nested"][1][1] == "x", "stream changed list values")
 	check(isfile(escaped.items["file"]) && md5(escaped.items["file"]) == md5('icons/turf/floors.dmi'), "stream changed a stored file")
 	call(text2path("/proc/check_stream_text_matches_wire"))()
+	call(text2path("/proc/check_stream_facts_match_walk"))()
 	for(var/z = 1, z <= 2, z++)
 		var/savefile/index = new("map_saves/[z].sav")
 		check(index["/format_version"] == 5 && index["/stream/file"] == "[z].stream.sav" && fexists("map_saves/[z].stream.sav"), "level [z] was not saved as a stream")
@@ -685,6 +686,7 @@ var/global/roundtrip_capture_failure = FALSE
 	check(map_storage.Load_World(), "stream reload failed")
 	A = locate(/obj/item/test) in locate(1,1,1)
 	check(A && A.number == 17 && A.reference && A.reference.backlink == A && A.alias == A.complex, "stream reload lost objects or identity")
+	call(text2path("/proc/check_stream_restore_matches_dm"))()
 	// Without the helper the save falls back to /savefile levels and drops the stream.
 	map_storage.vars["stream_level_saves_override"] = FALSE
 	check(map_storage.Save_World() && map_storage.validate_world_save(), "savefile export after stream export failed")

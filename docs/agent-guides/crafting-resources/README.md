@@ -417,3 +417,55 @@ either file, take one side and regenerate on the merged tree; never hand-merge.
 
 <!-- 2026-11-04: balanced diet -->
 - Diet (`code/modules/diet/diet.dm`, `docs/balanced-diet.md`) credits only metabolized nutrition after hunger; keep `nutriment`/drink `affect_ingest` hunger lines first. New edible flavours need a `diet_descriptor_profiles` entry, and taste-category flavours must stay reachable (`tests/balanced_diet`). Stamina refill goes through `diet_recover_stamina()`; penalties stay off until per-map availability is shown.
+
+## Melting
+
+A bloomery melts made things back into bars (`code/game/objects/structures/blacksmithing/melting.dm`).
+`melted_bars(path)` gives a hand-sized thing's bars, `/obj/structure/proc/melts_into()` a big thing's.
+Both take three quarters of `metal_cost()`, the cheapest way to make the thing, so a new recipe that makes
+something from less metal lowers what it melts into. A new big metal thing needs only its own `melts_into()`.
+`tests/bloomery_melting/probe.dm` checks that nothing melts for a profit.
+
+## Sand casting
+
+`code/game/objects/structures/blacksmithing/sand_casting.dm` casts big things: a pattern in a molding box, rammed sand,
+molten metal from fired pots and jugs, a wait, and a hammer. `sand_castings()` is the only table: a new row needs a
+`/obj/item/weapon/casting_pattern/<pattern>` with a wood recipe, a `laid_<pattern>` and `pattern_<pattern>` state from
+`tests/sprites/create_sand_casting.py`, and a tool row in `config/craft_needs.json`. The Atlas reads the table too.
+
+- `/datum/craft_guard/must_be_cast` refuses the bar recipe for a table row's result in persistent worlds; "recipe" is
+  the material that bar recipe supplies, or "kept" where it stays. Rounds keep it. `metal_cost()` still reads the bar recipe, so a cast thing
+  melts down for the same as before: keep "units" at or above that cost.
+- The wait is counted in `wait_left`, not as a `world.time` stamp, so a mold goes on where it was after a save.
+- A spoiled casting gives all its metal back as `/obj/item/stack/ore/casting_scrap`, which pots and jugs melt, or its
+  `/iron` kind, which a blast furnace takes.
+- Two metals can share a pattern (the cannon). `take_metal()` settles the row at the first pour.
+- A blast furnace taps its pig iron into the rammed boxes beside it (`tap_into_molds()`) before it drops the rest.
+- Two pig iron refine into one wrought iron, so cast iron things melt into pig iron: `cast_iron` on a cannon and
+  `/obj/structure/anvil/cast`. A machine frame has a bar recipe too (8 iron), so a frame can always be made.
+
+- "count" is how many pieces one mold gives. Machine parts come out in the "cast iron" material.
+
+## Cupola and cast iron
+
+`code/game/objects/structures/blacksmithing/cupola.dm` melts pig iron in bulk. The cupola is a `/obj/structure/steel_works`
+with coke only, a blast check in `start_problem()` and no solid output: `molten` waits to be tapped with
+`/obj/item/weapon/foundry_ladle`, and the ladle fills a mold through `take_metal()`.
+
+- Both count the time the iron stays molten in `hold_left`, saved, and drop pig iron when it runs out. No iron is lost.
+- `cast_iron_units()` is what a loose thing melts into. Keep it under what casting the thing takes ("units" / "count").
+- `/material/cast_iron` has no stack: only castings are made of it. Pipes are `/obj/item/stack/pipe_lengths`, which lays
+  `pipe_type` in `pipe_material`.
+
+## Casting foundry
+
+The tools are in `dedicated_workbenches.dm`; `casting_foundry.dm` adds iron castings and working by itself.
+
+- `iron_castings()` is the table: result, "metal" per pour, "count" per pour. The foundry's `tool_recipes()` is the toolsmith's
+  table plus this one, so the bench's own procs read `tool_recipes()`, never `toolsmith_recipes()`.
+- `draw_iron()` takes molten iron from a cupola right beside it, only while an iron casting is selected.
+- `start_line()` checks what the player knows once; the saved `by_itself` then stands for that until the choice changes.
+  Each piece is one `addtimer` step, and `line_problem()` says why it waits.
+- `pay_for_cast()` and `make_cast()` serve both the worker and the line.
+
+`python3 tests/ecology_spawning/run_linux.py . tests/sand_casting/probe.dm 300` checks all three parts.

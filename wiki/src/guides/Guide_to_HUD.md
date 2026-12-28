@@ -19,12 +19,18 @@ the **Swap** bar. The upper row shows how you are doing:
 - The **thermometer** shows whether you are too hot or too cold.
 
 **Bottom right: actions.** Your intent (Help, Disarm, Grab, Harm) with a
-small button for each, walk or run, your fighting stance, dodge or parry,
-kick, and the body figure you click to choose where you aim. **Random** and
-the eye button sit above the body figure.
+small button for each, your fighting stance, dodge or parry, kick, and the
+body figure you click to choose where you aim. The row above dodge and kick
+holds **stand** (stand, crouch or lie prone) and **walk** (walk, run or
+sprint), beside the key that switches a gun between firing and aiming.
+**Random** and the eye button sit above the body figure. Going up from the
+eye, the right edge has the small monitor key for the
+[context display](#the-context-display), the footprint key for one-tile
+steps, and the arrows that take you down or up a storey.
 
 **Bottom left: clothing.** Hat, ears, eyes, mask, hip, clothing, suit,
-gloves and shoes. The hip slot holds one hanging item, such as a lantern,
+gloves and shoes, and beside them the [craft](Guide_to_Crafting.md) key and a small padlock that
+[unlocks the HUD](#moving-resizing-and-locking-tiles). The hip slot holds one hanging item, such as a lantern,
 canteen, keys or a belt pouch. The bag button in the corner folds the clothing away and
 brings it back.
 
@@ -113,8 +119,11 @@ moved or resized yourself stay where you put them.
 
 ## Moving, resizing and locking tiles
 
-1. Use **Edit HUD Layout**. While you are editing, unlocked tiles turn
-   green and locked tiles turn red.
+1. Click the small **padlock** on the HUD to unlock it. It sits beside the
+   craft key at the bottom left, or beside **Random** at the bottom right in
+   the older styles. **Edit HUD Layout** in the **OOC** tab does the same.
+   While the HUD is unlocked the padlock is open, unlocked tiles turn green
+   and locked tiles turn red.
 2. **Drag** a tile to move it. Anything you are wearing in an inventory
    slot moves along with its slot. The action buttons along the top move
    together as one bar, and the vehicle controls can be moved while you are
@@ -123,8 +132,9 @@ moved or resized yourself stay where you put them.
    smaller, from half size up to three times its size.
 4. **Click** a tile to lock or unlock it. A locked tile cannot be dragged or
    resized until you unlock it again.
-5. Use **Edit HUD Layout** again when you are done. Your layout is saved and
-   the HUD goes back to working normally.
+5. Click the **padlock** again when you are done. Your layout is saved and
+   the HUD goes back to working normally. You can drag the padlock somewhere
+   else too.
 
 Bags open in the storage strip, a row of slots over the HUD (see
 [Storing things](Guide_to_Your_First_Day.md#the-storage-strip)). Click the bag

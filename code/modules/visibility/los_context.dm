@@ -1026,7 +1026,7 @@ var/global/list/los_active_contexts
 		footprint_key += "|tree-surface-\ref[target]"
 	var/cached = S.clear_footprints[footprint_key]
 	if (!isnull(cached))
-		if (!cached && !target.opacity && !outside_view && los_open_doorway(target) && S.opaque_borders_visible(target_tile_x, target_tile_y))
+		if (!cached && !target.opacity && !outside_view && los_open_doorway(target, los_upstairs_storey(body)) && S.opaque_borders_visible(target_tile_x, target_tile_y))
 			return LOS_SURFACE
 		return cached
 	S.query_top = query_top
@@ -1050,19 +1050,19 @@ var/global/list/los_active_contexts
 		// Seen along the wall, a door that opens stays as much in sight as it was
 		// shut, and so does whoever stands in it. The answer is not kept: things
 		// on the storeys over the doorway share the key.
-		if (!target.opacity && !outside_view && los_open_doorway(target) && S.opaque_borders_visible(target_tile_x, target_tile_y))
+		if (!target.opacity && !outside_view && los_open_doorway(target, los_upstairs_storey(body)) && S.opaque_borders_visible(target_tile_x, target_tile_y))
 			return LOS_SURFACE
 		return LOS_DENY
 	S.clear_footprints[footprint_key] = result
 	return result
 
-/// Returns whether target is the ground of an open doorway, or stands on it: the door, someone walking through, a thing left there. A glazed door counts as open.
-/proc/los_open_doorway(atom/target)
+/// Returns whether target is the tile of an open doorway or a window on the viewer's storey, or stands on it: the door, the glass and its curtain, someone walking through, a thing left there. A glazed door counts as open, and so does a shut one upstairs, where nothing is opaque.
+/proc/los_open_doorway(atom/target, storey = 0)
 	var/turf/T = isturf(target) ? target : target.loc
-	if (!isturf(T) || (T != target && storey_of(target)))
+	if (!isturf(T) || (T != target && storey_of(target) != storey))
 		return FALSE
-	for (var/obj/structure/simple_door/D in T) // any storey: the next line asks for the ground's own
-		if (!D.opacity && !storey_of(D))
+	for (var/obj/structure/S in T) // any storey: the next line asks for the viewer's own
+		if (!S.opacity && (istype(S, /obj/structure/simple_door) || istype(S, /obj/structure/window) || istype(S, /obj/structure/window_frame)) && storey_of(S) == storey)
 			return TRUE
 	return FALSE
 
@@ -1105,10 +1105,10 @@ var/global/list/los_active_contexts
 /// Returns whether target is someone drawn with moving limbs (dancing.dm): their own picture is see-through, but they are in
 /// plain sight.
 /proc/los_dancing(atom/target)
-	if (!ishuman(target))
+	if (!isliving(target))
 		return FALSE
-	var/mob/living/human/dancer = target
-	return dancer.dance_rig && dancer.dance_rig.kept_alpha > 0
+	var/mob/living/dancer = target
+	return dancer.limb_rig && dancer.limb_rig.kept_alpha > 0
 
 // A tree on the viewer's own tile: since trees block only at their trunk
 // (wild.dm fit_trunk_bounds) a human can stand beside it. BYOND's own view

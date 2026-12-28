@@ -56,6 +56,7 @@
       "wrench"
     ],
     "inputs": {
+      "/obj/item/machine_frame": 1,
       "/obj/item/machine_part/gear": 1,
       "/obj/item/machine_part/shaft": 1,
       "/obj/item/machine_part/bearing": 2
@@ -110,6 +111,7 @@
   "/obj/structure/workshop_machine/trip_hammer/steam": {
     "tools": [],
     "inputs": {
+      "/obj/item/machine_frame": 1,
       "/obj/item/machine_part/shaft": 1,
       "/obj/item/machine_part/spring": 1
     }
@@ -117,6 +119,7 @@
   "/obj/structure/workshop_machine/fitting/drill_press": {
     "tools": [],
     "inputs": {
+      "/obj/item/machine_frame": 1,
       "/obj/item/machine_part/gear": 1,
       "/obj/item/machine_part/shaft": 1,
       "/obj/item/machine_part/belt": 1
@@ -125,6 +128,7 @@
   "/obj/structure/workshop_machine/fitting/hydraulic_press": {
     "tools": [],
     "inputs": {
+      "/obj/item/machine_frame": 1,
       "/obj/item/machine_part/shaft": 1,
       "/obj/item/machine_part/bearing": 2
     }
@@ -177,6 +181,7 @@
   "/obj/structure/workshop_machine/rolling_mill": {
     "tools": [],
     "inputs": {
+      "/obj/item/machine_frame": 1,
       "/obj/item/machine_part/gear": 2,
       "/obj/item/machine_part/shaft": 2,
       "/obj/item/machine_part/bearing": 2
@@ -188,6 +193,84 @@
     ],
     "inputs": {
       "/obj/item/stack/material/iron": 4
+    }
+  },
+  "/obj/item/weapon/casting_pattern/bell": {
+    "tools": [
+      "hatchet",
+      "chisel"
+    ],
+    "inputs": {}
+  },
+  "/obj/item/weapon/casting_pattern/cannon": {
+    "tools": [
+      "hatchet",
+      "chisel"
+    ],
+    "inputs": {}
+  },
+  "/obj/item/weapon/casting_pattern/anvil": {
+    "tools": [
+      "hatchet",
+      "chisel"
+    ],
+    "inputs": {}
+  },
+  "/obj/item/weapon/casting_pattern/machine_frame": {
+    "tools": [
+      "hatchet",
+      "chisel"
+    ],
+    "inputs": {}
+  },
+  "/obj/item/weapon/casting_pattern/stove": {
+    "tools": [
+      "hatchet",
+      "chisel"
+    ],
+    "inputs": {}
+  },
+  "/obj/item/weapon/casting_pattern/lamp_post": {
+    "tools": [
+      "hatchet",
+      "chisel"
+    ],
+    "inputs": {}
+  },
+  "/obj/item/weapon/casting_pattern/pipe": {
+    "tools": [
+      "hatchet",
+      "chisel"
+    ],
+    "inputs": {}
+  },
+  "/obj/item/weapon/casting_pattern/cannon_ball": {
+    "tools": [
+      "hatchet",
+      "chisel"
+    ],
+    "inputs": {}
+  },
+  "/obj/item/weapon/casting_pattern/gear": {
+    "tools": [
+      "hatchet",
+      "chisel"
+    ],
+    "inputs": {}
+  },
+  "/obj/item/weapon/casting_pattern/wheel": {
+    "tools": [
+      "hatchet",
+      "chisel"
+    ],
+    "inputs": {}
+  },
+  "/obj/structure/steel_works/cupola": {
+    "tools": [
+      "hammer"
+    ],
+    "inputs": {
+      "/obj/item/stack/material/iron": 8
     }
   },
   "/obj/item/machine_part/wheel": {
@@ -507,6 +590,7 @@
   "/obj/structure/workshop_machine/mover/steam_engine": {
     "tools": [],
     "inputs": {
+      "/obj/item/machine_frame": 1,
       "/obj/item/machine_part/gear": 1,
       "/obj/item/machine_part/shaft": 1,
       "/obj/item/machine_part/bearing": 2
@@ -1542,6 +1626,18 @@
     ],
     "inputs": {
       "/obj/item/stack/cable_coil": 2
+    }
+  },
+  "/obj/structure/engine/external/steam": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_frame": 1
+    }
+  },
+  "/obj/structure/hot_press": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/machine_frame": 1
     }
   }
 }

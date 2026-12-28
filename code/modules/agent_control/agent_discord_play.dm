@@ -43,6 +43,20 @@
 	if (hotel)
 		. += hotel.guests.len
 
+/// How many people play in this world, in the game or from Discord. Use it instead of clients.len where the world works only while someone plays.
+/proc/people_playing()
+	return length(clients) + discord_players()
+
+/// The mob of everyone who plays in this world, in the game or from Discord. Use it instead of a walk over clients to find or tell the people near something.
+/proc/people_mobs()
+	. = list()
+	for (var/client/C in clients)
+		if (C.mob)
+			. += C.mob
+	for (var/mob/M in agent_characters)
+		if (discord_play_session(M))
+			. |= M
+
 /// Shows the people playing from Discord what every client in the game is told.
 /proc/discord_players_hear(message)
 	for (var/mob/M in agent_characters)
@@ -304,7 +318,7 @@
 	. += H.HUDfrippery
 	. += H.HUDinventory
 	for (var/name in H.HUDneed)
-		if (name != "hover name" && name != "context display")
+		if (name != "hover name" && name != "context display" && name != "hud lock")
 			. += H.HUDneed[name]
 	for (var/obj/item/I in H.contents)
 		if (I.screen_loc)
@@ -574,7 +588,7 @@
 			if (isturf(A.loc))
 				commands["pointed"] = "Point To"
 			var/atom/movable/AM = A
-			if (A != H && isturf(A.loc) && !AM.anchored && A.Adjacent(H))
+			if (A != H && isturf(A.loc) && (!AM.anchored || AM.pulls_free()) && A.Adjacent(H))
 				commands["pulled"] = "Pull"
 			if (isobj(A) && isturf(A.loc) && A.Adjacent(H) && nudge_allowed(A))
 				commands["nudge_object"] = "Nudge Object"

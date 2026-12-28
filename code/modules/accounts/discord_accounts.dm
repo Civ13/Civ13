@@ -4,7 +4,7 @@
 // BYOND ckey, which holds only a-z and 0-9, so legacy ckey-keyed rows and
 // account rows never collide. A client gets a Discord ID in one of two ways:
 // - its ckey has a row in the verified list (SQL/approved.txt, written from
-//   Civilizationbot's /approveme verifier), or
+//   Civilizationbot's /civ verify command), or
 // - it joined with a launcher ticket (byond://host:port?civ13_ticket=...),
 //   which the sign-in service (tools/account_signin) redeems once.
 // A ticket binds only this connection: guest keys change every connect.

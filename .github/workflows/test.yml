@@ -111,6 +111,10 @@ concurrency:
 env:
   BYOND_MAJOR: "516"
   BYOND_MINOR: "1694"
+  # A download from GitHub sometimes goes silent. Give up on it after 30 seconds
+  # without a byte, so the checkout step's own retry fits inside its time limit.
+  GIT_HTTP_LOW_SPEED_LIMIT: "1"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
 
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
@@ -1534,6 +1538,7 @@ jobs:
           python3 tests/wall_appearance/run.py --byond-bin "$PWD/BYOND/byond/bin" --negative-control smoothing --output "$RUNNER_TEMP/wall-smoothing.json"
           python3 tests/wall_appearance/run.py --byond-bin "$PWD/BYOND/byond/bin" --negative-control duplicate --output "$RUNNER_TEMP/wall-duplicate.json"
           python3 tests/wall_appearance/run.py --byond-bin "$PWD/BYOND/byond/bin" --negative-control overlay --output "$RUNNER_TEMP/wall-overlay.json"
+          python3 tests/wall_appearance/run.py --byond-bin "$PWD/BYOND/byond/bin" --negative-control deferred --output "$RUNNER_TEMP/wall-deferred.json"
       - name: Retain wall appearance comparison evidence
         if: always() && needs.changes.result == 'success' && steps.wall_appearance.outcome != 'skipped' && (needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/wall_appearance'))
         uses: actions/upload-artifact@v4

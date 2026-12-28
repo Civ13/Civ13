@@ -435,13 +435,13 @@ function startTeam(uniform_type) {
 	if (user.ckey in pending)
 		var/list/T = pending[user.ckey]
 		dat += "<h2>Team Creator</h2>"
-		dat += "<p>Creating team: <b>[html_encode(T["name"])]</b></p>"
+		dat += "<p>Creating team: <b>[html_encode(T[1])]</b></p>"
 		dat += "<p>Select which uniform this kit will be:</p>"
-		if (!T["main_uniform"])
+		if (!T["main uniform"])
 			dat += "<button class='btn' onclick='submitAction(\"main\")' style='display:block;width:100%;margin:4px 0;'>Main Uniform</button>"
-		if (!T["secondary_uniform"])
+		if (!T["secondary uniform"])
 			dat += "<button class='btn' onclick='submitAction(\"secondary\")' style='display:block;width:100%;margin:4px 0;'>Secondary Uniform</button>"
-		if (!T["goalkeeper_uniform"])
+		if (!T["goalkeeper uniform"])
 			dat += "<button class='btn' onclick='submitAction(\"goalkeeper\")' style='display:block;width:100%;margin:4px 0;'>Goalkeeper Uniform</button>"
 		dat += "<button class='btn' onclick='submitAction(\"cancel\")' style='display:block;width:100%;margin:8px 0;'>Cancel</button>"
 	else
@@ -455,6 +455,21 @@ function startTeam(uniform_type) {
 <button class="btn" onclick='submitAction("cancel")' style="display:block;width:100%;margin:8px 0;">Cancel</button>"}
 	dat += "</body></html>"
 	show_browse(user, dat, "window=team_creator;size=400x400")
+
+/// The colours of this jersey as a team keeps them, without the parts that have none of their own.
+/obj/item/clothing/under/football/custom/proc/kit_colors()
+	var/list/colors = list(
+		"shorts_color" = shorts_color,
+		"shirt_color" = shirt_color,
+		"shorts_sides_color" = shorts_sides_color,
+		"shirt_sleeves_color" = shirt_sleeves_color,
+		"shirt_sides_color" = shirt_sides_color,
+		"shirt_vstripes_color" = shirt_vstripes_color,
+		"shirt_hstripes_color" = shirt_hstripes_color)
+	. = list()
+	for (var/part in colors)
+		if (colors[part])
+			.[part] = colors[part]
 
 /obj/structure/submitter/Topic(href, href_list)
 	if (!usr || !usr.client)
@@ -483,23 +498,19 @@ function startTeam(uniform_type) {
 		if (!name || name == "")
 			return
 		name = sanitizeSafe(name, 21, encode = FALSE)
+		name = trim(replacetext(name, "|", "")) // parts the fields of the save file
 		if (!name)
 			return
+		var/obj/map_metadata/football/teams_map = map
+		if (istype(teams_map) && teams_map.team_name_taken(name))
+			to_chat(mob, "<span class='warning'>There is already a team called [html_encode(name)]. Choose another name.</span>")
+			return
 		var/uniform_type = href_list["uniform_type"]
-		var/list/T = list()
-		T["name"] = name
+		// Laid out like the map's own teams: name, score, then the three kits.
+		var/list/T = list(name, 0)
 		pending[mob.ckey] = T
 		if (uniform_type in list("main", "secondary", "goalkeeper"))
-			var/key = "[uniform_type]_uniform"
-			if (!T[key])
-				T[key] = list()
-				T[key]["shorts_color"] = CU.shorts_color
-				T[key]["shirt_color"] = CU.shirt_color
-				T[key]["shorts_sides_color"] = CU.shorts_sides_color
-				T[key]["shirt_sleeves_color"] = CU.shirt_sleeves_color
-				T[key]["shirt_sides_color"] = CU.shirt_sides_color
-				T[key]["shirt_vstripes_color"] = CU.shirt_vstripes_color
-				T[key]["shirt_hstripes_color"] = CU.shirt_hstripes_color
+			T["[uniform_type] uniform"] = CU.kit_colors()
 			var/dat2 = {"<html><head>[common_browser_style]</head><body><h2>Kit Submitted</h2><p>You can now continue editing this team by submitting the remaining kits.</p><button class='btn' onclick=\"window.location='byond://?src=\ref[src];action=continue_edit'\">OK</button></body></html>"}
 			show_browse(mob, dat2, "window=team_creator;size=400x200")
 		else
@@ -508,40 +519,21 @@ function startTeam(uniform_type) {
 		return
 	if (mob.ckey in pending)
 		var/list/T = pending[mob.ckey]
-		if (action == "main" && !T["main_uniform"])
-			T["main_uniform"] = list()
-			T["main_uniform"]["shorts_color"] = CU.shorts_color
-			T["main_uniform"]["shirt_color"] = CU.shirt_color
-			T["main_uniform"]["shorts_sides_color"] = CU.shorts_sides_color
-			T["main_uniform"]["shirt_sleeves_color"] = CU.shirt_sleeves_color
-			T["main_uniform"]["shirt_sides_color"] = CU.shirt_sides_color
-			T["main_uniform"]["shirt_vstripes_color"] = CU.shirt_vstripes_color
-			T["main_uniform"]["shirt_hstripes_color"] = CU.shirt_hstripes_color
-		else if (action == "secondary" && !T["secondary_uniform"])
-			T["secondary_uniform"] = list()
-			T["secondary_uniform"]["shorts_color"] = CU.shorts_color
-			T["secondary_uniform"]["shirt_color"] = CU.shirt_color
-			T["secondary_uniform"]["shorts_sides_color"] = CU.shorts_sides_color
-			T["secondary_uniform"]["shirt_sleeves_color"] = CU.shirt_sleeves_color
-			T["secondary_uniform"]["shirt_sides_color"] = CU.shirt_sides_color
-			T["secondary_uniform"]["shirt_vstripes_color"] = CU.shirt_vstripes_color
-			T["secondary_uniform"]["shirt_hstripes_color"] = CU.shirt_hstripes_color
-		else if (action == "goalkeeper" && !T["goalkeeper_uniform"])
-			T["goalkeeper_uniform"] = list()
-			T["goalkeeper_uniform"]["shorts_color"] = CU.shorts_color
-			T["goalkeeper_uniform"]["shirt_color"] = CU.shirt_color
-			T["goalkeeper_uniform"]["shorts_sides_color"] = CU.shorts_sides_color
-			T["goalkeeper_uniform"]["shirt_sleeves_color"] = CU.shirt_sleeves_color
-			T["goalkeeper_uniform"]["shirt_sides_color"] = CU.shirt_sides_color
-			T["goalkeeper_uniform"]["shirt_vstripes_color"] = CU.shirt_vstripes_color
-			T["goalkeeper_uniform"]["shirt_hstripes_color"] = CU.shirt_hstripes_color
+		if ((action in list("main", "secondary", "goalkeeper")) && !T["[action] uniform"])
+			T["[action] uniform"] = CU.kit_colors()
 		else
 			show_team_ui(mob, CU)
 			return
-		if (T["goalkeeper_uniform"] && T["secondary_uniform"] && T["main_uniform"])
+		if (T["goalkeeper uniform"] && T["secondary uniform"] && T["main uniform"])
 			var/obj/map_metadata/football/FM = map
-			FM.teams += list("[T["name"]]" = T)
-			var/dat2 = {"<html><head>[common_browser_style]</head><body><h2>Success!</h2><p>You successfully added the team <b>[html_encode(T["name"])]</b>! It is now selectable.</p><button class='btn' onclick=\"window.location='byond://?src=\ref[src];action=close_success'\">OK</button></body></html>"}
+			// Somebody else may have finished a team of that name in the meantime.
+			if (FM.team_name_taken(T[1]))
+				pending -= mob.ckey
+				to_chat(mob, "<span class='warning'>There is now a team called [html_encode(T[1])]. Start again with another name.</span>")
+				show_team_ui(mob, CU)
+				return
+			FM.teams[T[1]] = T
+			var/dat2 = {"<html><head>[common_browser_style]</head><body><h2>Success!</h2><p>You successfully added the team <b>[html_encode(T[1])]</b>! It is now selectable.</p><button class='btn' onclick=\"window.location='byond://?src=\ref[src];action=close_success'\">OK</button></body></html>"}
 			show_browse(mob, dat2, "window=team_creator;size=400x200")
 			FM.save_teams()
 			pending -= mob.ckey

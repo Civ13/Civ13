@@ -120,12 +120,16 @@ class ScannerTest(unittest.TestCase):
             '/c': [('global', 'c', {'stone': 3.0})],
             '/d': [('global', 'd', {'stone': 3.0}), ('carib', 'd', {'iron': 3.0})],
             '/e': [('global', 'e', {'woodplank': 0.5})],
+            '/f': [('global', 'f', {'iron': 4.0}), ('global', 'f', {'sheet_metal': 5.0})],
+            '/g': [('global', 'g', {'iron': 1.5}), ('global', 'g', {'sheet_metal': 1.0})],
         })
         self.assertEqual(rule('/a', 'x'), scan.STACK + 'woodplank')
         self.assertEqual(rule('/b', 'x'), scan.STACK + 'wood')
         self.assertEqual(rule('/c', 'x'), scan.STACK + 'stone')
         self.assertIsNone(rule('/d', 'x'))
         self.assertIsNone(rule('/e', 'x'))
+        self.assertEqual(rule('/f', 'x'), scan.STACK + 'iron')
+        self.assertIsNone(rule('/g', 'x'))
         self.assertEqual(rule('/none', 'x'), 'x')
 
     def test_generic_dismantle_uses_the_recipe(self):

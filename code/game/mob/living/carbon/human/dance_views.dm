@@ -25,20 +25,6 @@ var/global/dance_viewed_at = -1
 	dance_viewed_dirs = mask
 	return mask
 
-/// Drops the unused *creature render target on the mob itself while a cut-up depth-hidden rig draws its own *limb-rig target or direct vis_contents.
-/obj/effect/dance_rig/proc/release_mob_target()
-	if (by || !dancer || !cut_up || (!render_target && !direct_vis) || !dancer.creature_depth_hidden)
-		return
-	dancer.render_target = null
-	dancer.appearance_flags &= ~KEEP_TOGETHER
-
-/// Restores the mob's *creature render target if it is still depth-hidden.
-/obj/effect/dance_rig/proc/restore_mob_target()
-	if (by || !dancer || !dancer.creature_depth_hidden || dancer.render_target)
-		return
-	dancer.render_target = "*creature-\ref[dancer]"
-	dancer.appearance_flags |= KEEP_TOGETHER
-
 /obj/effect/dance_rig/on_cut_state_changed(is_cut)
 	if (is_cut)
 		release_mob_target()
@@ -50,14 +36,32 @@ var/global/dance_viewed_at = -1
 	page_look()
 
 /obj/effect/dance_rig/note_holds()
+	for (var/s in list("r", "l"))
+		held_layer(s)
 	..()
 	page_look()
+
+// In-hand pictures have a layer over the body they were drawn for. In the limbs the pieces say what lies in front
+// (held_rests() in limb_acts.dm), and a client that draws them directly has people at other layers.
+/// Leaves the picture of what a hand holds where its piece is.
+/obj/effect/dance_rig/proc/held_layer(s)
+	var/obj/effect/limb_piece/held = pieces["[s]_held"]
+	var/image/I = held_images?[s]
+	if (!istype(I) || !length(held.overlays))
+		return
+	var/image/shown = held.overlays[1]
+	if (shown.layer == FLOAT_LAYER)
+		return
+	var/mutable_appearance/look = new(I)
+	look.layer = FLOAT_LAYER
+	held.overlays = list(look)
 
 /obj/effect/dance_rig/follow(obj/effect/dance_rig/main)
 	..()
 	dance = main.dance
 	acting = main.acting
 	holding = main.holding
+	work_over = main.work_over
 	lowered = main.lowered
 	seated_at = main.seated_at
 	home = turn(main.home, by)

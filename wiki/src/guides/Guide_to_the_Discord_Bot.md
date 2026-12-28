@@ -12,11 +12,13 @@ These commands read the persistent worlds. They do nothing on
 
 ## Getting started
 
-Link your Discord account to your in-game account first. You can do it either way
-round:
+Link your Discord account to your in-game account first. Type
+**`/civ verify`** in the Civ13 Discord, then pick one of two ways:
 
-- In game, use the **Verify Discord** verb and follow the code it gives you.
-- In Discord, use **`/approveme`** and give your BYOND username.
+- Click **Get in-game code**, then use the **Verify Discord** verb in the game's
+  OOC tab and type the code.
+- Give your BYOND username as the `ckey` instead, and follow the steps to prove
+  it on your BYOND profile.
 
 Once you are linked, type **`/civ`** in Discord. Everything the bot shows you is a
 private card that only you can see, with buttons for whatever comes next.

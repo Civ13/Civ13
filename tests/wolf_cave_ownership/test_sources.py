@@ -110,7 +110,7 @@ class SourceTests(unittest.TestCase):
     def test_custom_save_checks_exclusion_on_both_export_and_import(self):
         self.assertIn('if (persistence_runtime_var(key))', prepare.read('code/modules/persistence/functions.dm'))
         self.assertIn('if(A.persistence_runtime_var(v))', prepare.read('code/modules/persistence/saving.dm'))
-        self.assertIn('if(object.persistence_runtime_var(v))', prepare.read('code/modules/persistence/loading.dm'))
+        self.assertIn('if(persistence_runtime_field(object, v))', prepare.read('code/modules/persistence/loading.dm'))
 
     def test_generated_mutants_each_break_their_named_source_contract(self):
         targets = {'world-scan': 'global scan', 'duplicate-start': 'duplicate start',

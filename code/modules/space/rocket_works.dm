@@ -145,8 +145,11 @@
 /obj/structure/rocket_storey
 	name = "rocket"
 	desc = "The upper storeys of a rocket on its launch stand. Drag the next section here to mount it."
-	icon = 'icons/obj/decals_wider.dmi'
-	icon_state = "rocket"
+	icon = 'icons/obj/rocket_stack.dmi' // looks like the whole rocket (rocket_looks.dm)
+	icon_state = "stack_e"
+	pixel_x = -16
+	tilt_icon = 'icons/obj/rocket_stack.dmi'
+	tilt_state = "stack_none"
 	anchored = TRUE
 	density = TRUE
 	not_movable = TRUE
@@ -682,6 +685,7 @@
 		return null
 	var/obj/structure/rocket_section/S = strapped[strapped.len]
 	S.forceMove(drop)
+	R.refresh()
 	if (H)
 		to_chat(H, SPAN_NOTICE("You take \the [S] off the rocket."))
 	return S
@@ -740,6 +744,12 @@
 /obj/structure/crewed_lander/modular_rocket
 	name = "rocket"
 	desc = "A rocket stacked on its launch stand from a rocket sheet. Load propellant, strap in on its tile and check the launch planner before you launch."
+	icon = 'icons/obj/rocket_stack.dmi' // tests/sprites/create_rocket_ships.py
+	icon_state = "stack_e"
+	pixel_x = -16
+	pixel_y = 0
+	tilt_icon = null // round, so it shows every view the same side (rocket_looks.dm)
+	tilt_state = null
 	ascent_propellant = 0
 	propellant_needed = 0
 	seats = 0
@@ -802,6 +812,7 @@
 			bays++
 	seats = capsules * 3
 	cargo_max = min(LANDER_CARGO_MAX, bays * ROCKET_BAY_ITEMS + capsules * 5)
+	show_stack(D)
 	qdel(D)
 
 // The hold's mass on the planner, in tonnes.

@@ -110,6 +110,8 @@ class Fixture:
                         get_turf=get_turf, isturf=lambda a: isinstance(a, Atom) and a.turf,
                         isnull=lambda value: value is None,
                         ishuman=lambda a: a.human, ADMIN_AREA='admin',
+                        # The animals' index of who is near (npc_lod/spatial_index.dm) holds no saved state.
+                        isliving=lambda a: a.human, npc_spatial_index_mob=lambda mob: None, npc_spatial_unindex_mob=lambda mob: None,
                         istype=lambda a, kind: isinstance(a, Area) and a.admin,
                         list=lambda *args: args, EXCEPTION=RuntimeError,
                         typed_iter=lambda values, kind: [a for a in values if kind == '/atom/movable' or

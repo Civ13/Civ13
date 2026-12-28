@@ -6,7 +6,9 @@
 // A log saws into four planks, so wood is valued in planks. A type whose
 // recipes charge unrelated materials (for example stone on one map and iron
 // on another) gives nothing back, because no single refund is safe on all of
-// them. tests/dismantle_refunds mirrors these rules.
+// them. A recipe that charges rolled beams or sheets (rolled_metal.dm) is
+// valued by the bars rolled into them, and what comes back is what the other
+// recipes charge. tests/dismantle_refunds mirrors these rules.
 
 var/global/list/crafted_refund_stack_cache = list()
 // path -> how many units of that refund stack the cheapest recipe cost.
@@ -36,6 +38,7 @@ var/global/list/crafted_refund_units_cache = list()
 	var/any_planks = FALSE
 	var/cheapest = null
 	var/cheapest_stack = null
+	var/cheapest_rolled = null
 	for (var/list_name in craftlist_lists)
 		for (var/list/row in craftlist_lists[list_name])
 			if (row.len < 6 || row[3] != key)
@@ -54,6 +57,12 @@ var/global/list/crafted_refund_units_cache = list()
 			if (!stack || !isnum(amount))
 				mixed = TRUE
 				continue
+			var/rolled = initial(M.rolled_units)
+			if (rolled)
+				rolled = rolled * amount / made
+				if (isnull(cheapest_rolled) || rolled < cheapest_rolled)
+					cheapest_rolled = rolled
+				continue
 			found = TRUE
 			var/row_family = "[stack]"
 			var/value = amount / made
@@ -69,6 +78,8 @@ var/global/list/crafted_refund_units_cache = list()
 			if (isnull(cheapest) || value < cheapest)
 				cheapest = value
 				cheapest_stack = stack
+	if (!isnull(cheapest_rolled) && cheapest_rolled < cheapest)
+		cheapest = cheapest_rolled
 	var/result = "none"
 	if (found && !mixed)
 		if (family == "wood")

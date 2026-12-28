@@ -832,6 +832,9 @@ var/global/list/ground_index_keys_cache = null
 				break
 	if (!changed)
 		return TRUE
+	if (!write_raised()) // upper_floors.dm
+		S.held = "disk"
+		return FALSE
 	var/list/file = list("v" = GROUND_RECORD_VERSION, "tiles" = tiles)
 	if (parked.len)
 		file["cars"] = parked
@@ -980,7 +983,7 @@ var/global/list/ground_index_keys_cache = null
 	if (!fexists(path))
 		if (!seed)
 			seed = rand(1, 16777215)
-		return text2file(json_encode(list("v" = GROUND_RECORD_VERSION, "map" = "[map.type]", "source" = "[source_path]", "width" = width, "height" = height, "seed" = num2text(seed, 9))), path)
+		return text2file(json_encode(list("v" = GROUND_RECORD_VERSION, "map" = "[map.type]", "source" = "[source_path]", "width" = width, "height" = height, "seed" = num2text(seed, 9), "floors" = 1)), path)
 	var/list/data
 	try
 		data = json_decode(file2text(path))
@@ -990,6 +993,7 @@ var/global/list/ground_index_keys_cache = null
 		world.log << "Streamed ground: [path] is not the record of a [width] x [height] [map.type] made by [source_path]. Nothing was started or changed."
 		return FALSE
 	seed = text2num(data["seed"])
+	begun_low = !data["floors"]
 	return TRUE
 
 #undef GROUND_RECORD_VERSION

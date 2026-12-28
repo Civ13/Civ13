@@ -273,7 +273,7 @@ There are two main ways to obtain
 <td width="5%"><img src="../images/sheet_wood.png"></td>
 <td><b>Wood log</b></td>
 <td>A visual representation of a wood log placed herein to avoid any ambiguities. This is a guide, after all.<br>
-Wood is also used to produce <b>lye</b>. Put a stack of wood on the ground (make sure there is no grass on it, or it will start a fire). Click the wood with a lit torch or a flashlight on Harm intent. Scoop the ash (1 ash per 1 wood) with a vessel like a barrel, a bucket, or a cooking pot. Put the ash into a cooking pot and cook it on an oven or a campfire (like boiling water). Every 5u of ash will produce 1u of lye.</td>
+Wood is also used to produce <b>lye</b>. Put a stack of wood on the ground (make sure there is no grass on it, or it will start a fire). Click the wood with a lit torch or a flashlight on Harm intent. The ash gathers in one heap, 1 ash per 1 wood, and furnaces and campfires burning wood leave the same. Click the heap with a vessel like a barrel, a bucket, or a cooking pot to scoop up 1 ash at a time. Put the ash into a cooking pot and cook it on an oven or a campfire (like boiling water). Every 5u of ash will produce 1u of lye. See <a href="#lye">Lye</a> for what it does.</td>
 </tr>
 
 <tr>
@@ -295,6 +295,27 @@ Planks are used for the majority of more complex wooden items and can be made fr
 </tr>
 </tbody>
 </table>
+
+### Lye
+
+Lye is boiled from [wood ash](#wood). **Lye water** is an open container, such as a bucket, a barrel or a pot, with both lye and water in it. Hold the thing you want to treat and use it on the container.
+
+| Hold | Uses | You get |
+|---|---|---|
+| Raw hides or pelts, up to 5 at once | 0.5 lye and 2 water each | Hairless hides, without a knife, ready to [wash and tan](../Miscellaneous_Crafting.md#leather-tanning) |
+| Corn, olives, dried fish or a dough slice | 0.5 lye and 2 water each | Hominy, cured olives, lutefisk or a raw pretzel; see [Cooking](Guide_to_Cooking.md#food-made-with-lye) |
+| Rags, hay, flax tow or wood chips | Nothing until it is boiled | Fibre for [paper](#paper-from-pulp) |
+| Clothes made by a tailor | 2 lye and 10 water each | [Bleached or blue clothes](../Miscellaneous_Crafting.md#bleaching-and-dyeing-with-lye) |
+
+Lye also makes [soap](Guide_to_Hygiene.md#soap), [washes clothes](Guide_to_Hygiene.md#washing-clothes) and speeds up the [retting trough](#retting-trough). To press corn or olives into oil, use a container without water in it.
+
+#### Paper from pulp
+
+This needs the same knowledge as making paper from wood, and gives more sheets from each log.
+
+1. Put some lye and water in a small pot, then use rags, hay, flax tow or wood chips on it. Each rag, hay or tow gives 4 fibre, and each batch of wood chips gives 20.
+2. Boil the pot on a lit campfire, oven or stove. Every 8 fibre needs 1 lye and 4 water, and turns into 8 paper pulp. Ash in the same pot becomes lye first. Fibre without enough lye or water stays in the pot.
+3. Hold cloth and use it on the pot. Every 2 pulp gives a sheet of paper, up to 5 sheets at a time. The cloth is not used up.
 
 ### Animals
 
@@ -523,6 +544,7 @@ Each of these stations is set to one recipe at a time. Click it with an empty ha
 | Joiner's bench | 10 soft wood (Basic Furniture research) | Hewn table or bed, pegged stool, chair from a stool, wooden document drawers or parts cabinet | Logs (planks for the drawers and the cabinet), wooden dowel sets, and a chisel and hammer or mallet |
 | Toolsmith's bench | 10 iron (iron-anvil research) | Hatchet, pickaxe, shovel, spear, throwing axe or battle axe | Smelted metal (2 for a shovel, 8 for a battle axe, 3 otherwise) and 1 soft wood |
 | Casting foundry | 20 steel (steel-anvil research) | Hatchet, pickaxe, shovel, spear or throwing axe | The same metal, as molten metal from a blacksmith pot or jug, and 1 soft wood |
+| Casting foundry | | Cast iron gear set, wheel or pipes | 2 molten iron for a gear set or a wheel, 8 for ten pipes |
 
 **Weapon assembly workbench.** Works like the tool assembly workbench, but for weapon heads from the anvil or a mold. Insert one matching head and one handle, then **Assemble** (10 seconds). The weapon keeps the head's material, quality and condition.
 
@@ -543,6 +565,10 @@ What the bow is made of sets its **draw**. Hardwood pulls hardest, then bamboo, 
 **Toolsmith's bench.** A shortcut past the separate head and handle steps. Ore is not accepted, so smelt it first. Place the bench next to an anchored anvil: the anvil decides which metals you can work, so a stone anvil can't take iron and steel needs a steel-faced or steel anvil. You need the same Crafting skill (1.20x) and, on faction maps, the same blacksmith job as the anvil. Load one stack of copper, bronze, iron or steel and one stack of soft wood, then **Make tools**. Each tool takes 10 seconds plus 1.5 seconds per metal sheet, and one action makes up to five. Cancelling keeps the tools already made and the unused stock. Battle axes follow the anvil head's era limit.
 
 **Casting foundry.** Available from the 1873 era with Machined Tools. Melt copper, bronze, iron or steel in a fired blacksmith pot or jug in a kiln as usual, set the vessel in the foundry and load soft wood. **Make tools** pours and casts up to ten tools per action, 3 seconds plus 1.5 seconds per unit of metal each. No anvil or smithing skill is needed. Pouring empties the vessel as it goes, and **Retrieve / cancel** gives back the vessel with what is left in it.
+
+It also casts gear sets, wheels and pipes from [cast iron](Guide_to_Metallurgy.md#cupola-and-cast-iron), with no patterns or sand. Pour in molten iron from a **foundry ladle**, up to 40, or build a **cupola** right beside the foundry and the iron runs in when a firing ends. Iron stays molten in it for ten minutes, then sets as pig iron.
+
+**Cast by itself** sets the foundry to keep casting what you selected, tools included, without anyone at it. It needs an engine, water wheel, windmill or treadwheel turning beside it, and it stops when the metal runs out or twelve things lie beside it. Picking another recipe or **Retrieve / cancel** ends it. [Belts and arms](Guide_to_Factory_Automation.md) can load it and carry the pieces away.
 
 #### Mining
 
@@ -788,7 +814,7 @@ to keep it to yourself.
 <tr>
 <td width="5%"><img src="../images/retting_trough.png"></td>
 <td width="10%"><b>Retting trough</b></td>
-<td>Made with 8 wood logs. Used to soak fibrous plants into retted fabric. Two units of hemp or two units of flax produce one bundle of retted fabric, which can be woven into <b><a href="../Full_Crafting_List.md#cloth">Cloth</a></b> at the <b><a href="Guide_to_Crafting.md#loom">loom</a></b>. Each batch soaks in 30 units of water; the trough holds 90. Pour water in with a bucket, pipe it in, or build the trough beside running water (a river with a current, an aqueduct channel, a fountain, a tap or a sink).</td>
+<td>Made with 8 wood logs. Used to soak fibrous plants into retted fabric. Two units of hemp or two units of flax produce one bundle of retted fabric, which can be woven into <b><a href="../Full_Crafting_List.md#cloth">Cloth</a></b> at the <b><a href="Guide_to_Crafting.md#loom">loom</a></b>. Each batch soaks in 30 units of water; the trough holds 90. Pour water in with a bucket, pipe it in, or build the trough beside running water (a river with a current, an aqueduct channel, a fountain, a tap or a sink). A batch normally soaks for 25 seconds. Pour in <a href="#lye">lye</a> as well, up to 10 units, and each batch uses half a unit and soaks in 10 seconds.</td>
 </tr>
 </tbody>
 </table>
@@ -1018,7 +1044,7 @@ ingots).
 <td><b>Power:</b> 45</td>
 
 <td><b>Fuel (iron furnace):</b> wood, branches, coal, charcoal, flammable cloth and wooden items</td>
-<td>Available at 95 Industrial research. Made with 15 steel sheets (engine), plus 15 iron ingots (furnace). This engine requires an external combustion source, and that is the function of the iron furnace.
+<td>Available at 95 Industrial research. Made with 7 steel sheets and a <a href="Guide_to_Metallurgy.md#sand-casting">machine frame</a> (engine), plus 15 iron ingots (furnace). This engine requires an external combustion source, and that is the function of the iron furnace.
 
 Build both the furnace and the engine, and place them next to each other, in neighbouring tiles. Add fuel to the furnace and click the furnace to light the fire. Now click the steam engine to start it. As long as the furnace has fire burning and remains next to the engine, the engine will keep working.</td>
 </tr>

@@ -102,6 +102,9 @@ def translate_book_restore(source):
         'gamemode = "Persistent (Auto-Research)"': 'ctx.gamemode = "Persistent (Auto-Research)"',
         'autoresearch = TRUE': 'ctx.autoresearch = True',
         'autoresearch_proc()': 'ctx.scheduled += 1',
+        # The dates of old milestones (era_loss.dm) schedule nothing.
+        'if (hascall(src, "milestone_history_backfill"))': 'if False:',
+        'call(src, "milestone_history_backfill")()': 'pass',
     }
     lines = ['def execute(ctx):']
     for raw in proc(source, '/obj/map_metadata/proc/reconcile_book_research_restore()').splitlines():

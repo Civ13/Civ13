@@ -526,7 +526,7 @@
 	state["areas"] = area_rows
 	return state
 
-// 7. Durable map schema v9 weather_state roundtrip + SSenv_weather hydration + synthetic non-clobber.
+// 7. Durable map schema weather_state roundtrip + SSenv_weather hydration + synthetic non-clobber.
 /proc/pc_test_durable_weather_state_roundtrip(obj/map_metadata/M, list/areas)
 	M.world_region = "southern"
 	var/datum/env_field_grid/G = pc_reset_weather_grid(2)
@@ -540,14 +540,14 @@
 	var/saved_steps = G.steps
 
 	var/list/captured = pc_capture_durable_state(areas)
-	pc_check(captured["map_fields_version"] == 9, "capture_durable_world() declares map_fields_version == 9")
+	pc_check(captured["map_fields_version"] == 10, "capture_durable_world() declares map_fields_version == 10")
 	var/list/decoded = json_decode(json_encode(captured))
 
 	pc_clear_weather_grids()
 	M.weather_state = list()
 	pc_check(isnull(env_weather_grid_for(2, FALSE)), "SSenv_weather grid cleared prior to restore")
 
-	pc_check(map_storage.validate_durable_world(decoded, "round-v2:phase_c_probe"), "durable v9 payload with weather_state validates cleanly")
+	pc_check(map_storage.validate_durable_world(decoded, "round-v2:phase_c_probe"), "durable payload with weather_state validates cleanly")
 	map_storage.restore_durable_world()
 
 	var/datum/env_field_grid/GR = env_weather_grid_for(2, FALSE)

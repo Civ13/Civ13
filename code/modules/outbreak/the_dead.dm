@@ -22,8 +22,6 @@
 #define DEAD_MOST_EACH 45
 /// The most made in one pass.
 #define DEAD_A_PASS 6
-/// How often hordes drift.
-#define DEAD_ROAM (40 SECONDS)
 
 /datum/outbreak_dead
 	should_save = FALSE
@@ -33,7 +31,7 @@
 	var/list/moved = list()
 	/// Every walker that stands for real.
 	var/list/walkers = list()
-	/// Records of people who rose, while they are not in the world: list("x", "y", "name", "outfit", "things").
+	/// Records of people who rose, while they are not in the world: list("x", "y", "name", "outfit", "build", "face", "parts", "things").
 	var/list/risen = list()
 	/// Living people the dead may notice, as of the last pass.
 	var/list/people = list()
@@ -41,7 +39,6 @@
 	var/list/stood = list()
 	/// Set to keep new ones from appearing (tests).
 	var/still = FALSE
-	var/next_roam = 0
 	var/killed = 0
 	/// Where the last pass over the walkers stopped.
 	var/turn = 0
@@ -121,8 +118,8 @@
 	if (!still)
 		bring_out()
 	if (world.time > next_roam)
-		next_roam = world.time + DEAD_ROAM
-		roam()
+		next_roam = world.time + 40 SECONDS
+		roam() // hordes.dm
 	come_back()
 
 /// Notes the living, and lets the dead hear those who walk.
@@ -133,7 +130,7 @@
 		if (H.stat == DEAD || QDELETED(H) || !(H.client || H.zombie_horde_anchor || world_state.present[station_owner_key(H)] == H))
 			continue
 		var/turf/T = get_turf(H)
-		if (!T || T.z != streamed_ground.z)
+		if (!T || T.z != streamed_ground.z || H.taken_by_rope())
 			continue
 		people += H
 		standing[H] = list(T.x, T.y)
@@ -215,8 +212,7 @@
 			squares -= key
 			var/comma = findtext(key, ",")
 			add_delta(text2num(copytext(key, 1, comma)), text2num(copytext(key, comma + 1)), -1)
-			make(spot)
-			made++
+			made += 1 + bring_horde(make(spot, prob(40)), key) // hordes.dm
 	bring_risen()
 
 /// Returns a free tile of square key near H that nobody can see, or null.
@@ -228,21 +224,23 @@
 			return T
 	return null
 
-/// Returns TRUE when nobody is close enough to T to see something appear on it.
+/// Returns TRUE when nobody is close enough to T to see somebody appear on it, also from a window upstairs.
 /datum/outbreak_dead/proc/unseen(turf/T)
 	for (var/mob/living/human/H as anything in people)
 		var/far = get_dist(T, H)
-		if (far < DEAD_HIDDEN || (far < DEAD_UNSEEN && outbreak_sees(get_turf(H), T)))
+		if (far < DEAD_HIDDEN || (far < DEAD_UNSEEN && (storey_of(H) ? los_between_storeys(H, T, 1.5) : outbreak_sees(get_turf(H), T))))
 			return FALSE
 	return TRUE
 
-/// Makes one of the dead on T, dressed for the place.
-/datum/outbreak_dead/proc/make(turf/T)
+/// Makes one of the dead on T, dressed for the place, on the upper floor there when it is asked for and has room.
+/datum/outbreak_dead/proc/make(turf/T, upstairs = FALSE)
 	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = new(T)
-	Z.dress(county.outfit_at(T.x, T.y))
+	Z.dress(county.outfit_at(T.x, T.y, Z.look))
 	if (prob(2))
 		var/path = pick(/obj/item/weapon/material/kitchen/utensil/knife, /obj/item/weapon/material/kitchen/utensil/knife/butcher, /obj/item/weapon/screwdriver, /obj/item/weapon/material/hatchet)
 		new path(Z)
+	if (upstairs)
+		Z.start_upstairs()
 	return Z
 
 /// Lets one of the dead who was shut in O fall out as it is first opened, now and then.
@@ -255,7 +253,7 @@
 	if (count(cx, cy) < 1)
 		return
 	add_delta(cx, cy, -1)
-	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = make(T)
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = make(T, O.storey_fitting == 1)
 	Z.set_pose(WALKER_DOWN, 15)
 	Z.visible_message(SPAN_DANGER("[Z] falls out of \the [O]!"))
 
@@ -296,9 +294,10 @@
 		if ("pinpoint")
 			ears = 1.6
 	reach *= ears * outbreak_hush(T)
+	var/storey = by ? storey_of(by) : 0
 	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z as anything in walkers)
 		if (get_dist(Z, T) <= reach)
-			Z.hear(T, reach)
+			Z.hear(T, reach, storey)
 	if (reach > DEAD_NEAR)
 		call_from_afar(T, reach)
 
@@ -351,23 +350,6 @@
 		add_delta(cx + dx, cy + dy, many)
 	return many
 
-/// Lets a horde near each person drift a square, mostly to where people have been.
-/datum/outbreak_dead/proc/roam()
-	for (var/mob/living/human/H as anything in people)
-		var/turf/T = get_turf(H)
-		var/cx = round((T.x - 1) / GROUND_SQUARE) + rand(-6, 6)
-		var/cy = round((T.y - 1) / GROUND_SQUARE) + rand(-6, 6)
-		if (cx < 0 || cy < 0 || count(cx, cy) < 3)
-			continue
-		var/dx = rand(-1, 1)
-		var/dy = rand(-1, 1)
-		var/list/busy = prob(50) ? streamed_ground.hottest_near((cx + 0.5) * GROUND_SQUARE, (cy + 0.5) * GROUND_SQUARE, 160) : null
-		if (busy)
-			dx = sign(round((busy[1] - 1) / GROUND_SQUARE) - cx)
-			dy = sign(round((busy[2] - 1) / GROUND_SQUARE) - cy)
-		if (dx || dy)
-			shift(cx, cy, dx, dy, 0.6)
-
 // ---------------------------------------------------------------- those who rose
 
 /// Returns Z, someone who died and rose, as a record.
@@ -377,7 +359,7 @@
 		var/list/thing = region_travel_generic_capture(I, 0, null, null, REGION_TRAVEL_ROOT_GROUND)
 		if (thing)
 			things += list(thing)
-	return list("x" = Z.x, "y" = Z.y, "name" = Z.name, "outfit" = Z.outfit, "things" = things)
+	return list("x" = Z.x, "y" = Z.y, "storey" = storey_of(Z), "name" = Z.name, "outfit" = Z.outfit, "build" = Z.build, "face" = Z.face, "parts" = Z.bodyparts, "things" = things)
 
 /// Puts those who rose back where they were left, once somebody comes near.
 /datum/outbreak_dead/proc/bring_risen()
@@ -392,9 +374,16 @@
 			var/mob/living/simple_animal/hostile/human/zombie/walker/Z = new(T)
 			Z.once = TRUE
 			Z.name = record["name"]
+			if (record["face"])
+				Z.build = record["build"]
+				Z.face = record["face"]
+				var/list/parts = record["parts"]
+				Z.bodyparts = parts.Copy()
 			Z.dress(record["outfit"])
 			for (var/list/thing in record["things"])
 				region_travel_generic_build(thing, Z)
+			if (record["storey"] && Z.npc_loft_wake_on(record["storey"]))
+				Z.draw_pose()
 			break
 
 // ---------------------------------------------------------------- what others call
@@ -450,4 +439,3 @@
 #undef DEAD_MOST
 #undef DEAD_MOST_EACH
 #undef DEAD_A_PASS
-#undef DEAD_ROAM

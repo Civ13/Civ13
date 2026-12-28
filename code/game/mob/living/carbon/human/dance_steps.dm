@@ -24,7 +24,7 @@
 	var/static/list/cached = null
 	if (!cached)
 		cached = list("swim", "clap", "stomp clap", "crab walk", "lantern", "panic run", "letter i", "letter d", "letter g", "letter a", "letter f", "hand jive", "floss", "raise the roof", "sprinkler", "air guitar", "air drums", "conductor", "high five", "chicken",
-			"backflip", "cartwheel", "worm", "windmill", "headspin", "handstand", "six step", "star jump", "superman", "row", "tango", "swing", "waltz") + dance_rave_free_hands()
+			"backflip", "cartwheel", "worm", "windmill", "headspin", "handstand", "six step", "star jump", "superman", "row", "tango", "swing", "waltz") + dance_rave_free_hands() + dance_hit_names()
 	return cached
 
 /// Returns one round of a dance as a list of steps for this dancer, as written for someone facing south (dance_turned.dm).

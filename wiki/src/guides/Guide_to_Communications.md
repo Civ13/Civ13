@@ -318,7 +318,7 @@ Before radios, people told the time and raised alarms with these. Each can be cr
 | Hourglass | 1 glass | Glassworking | Turn it in your hand and it tells you when a minute has passed. |
 | Tower clock | 15 iron, 2 gear sets and a shaft | Optics & Instruments | Wind it by hand (5 seconds) for two hours of running. It strikes each hour on a bell within two tiles. |
 | Clock face | 3 wood | Optics & Instruments | Hang it on a wall like a sign. It shows the time to the half hour while a running tower clock is within 7 tiles. |
-| Bell | 8 bronze | Bronze Working | Ring it by hand as an alarm. Everyone within 60 tiles who is more than 7 tiles away hears it and is told which way it lies. |
+| Bell | 8 bronze, [cast in sand](Guide_to_Metallurgy.md#sand-casting) in persistent worlds | Bronze Working | Ring it by hand as an alarm. Everyone within 60 tiles who is more than 7 tiles away hears it and is told which way it lies. |
 
 ## Pigeon post
 

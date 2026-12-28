@@ -5,6 +5,7 @@
 // as those of an act are, and each player whose map is turned sees them from their own side.
 
 #define CLIMB_BEAT 2 // deciseconds a step or a pull takes, about
+#define ROPE_BEAT 5 // and a swing of the legs of somebody who hangs on a rope
 
 /mob/living/human/storey_climb_limbs(datum/storey_climb/C)
 	if (lying || prone || buckled || riding || !body_motion_watched() || !limbs_can())
@@ -25,10 +26,10 @@
 	act_began = world.time
 	face_all(limb_facing(dancer.dir))
 	var/once = (which == "over the edge" || which == "off the wall") // two moves, one after the other, and then they stand
-	var/beats = once ? 3 : max(2, round(time / CLIMB_BEAT, 1))
+	var/beats = once ? 3 : max(2, round(time / (which == "on a rope" ? ROPE_BEAT : CLIMB_BEAT), 1))
 	for (var/i = 1 to beats)
 		for (var/obj/effect/dance_rig/R in rigs())
-			R.strike(once && i == 3 ? limb_climb_stand() : limb_climb_pose(which, R.facing, i % 2), time / beats, once || which == "rungs" ? null : "line")
+			R.strike(once && i == 3 ? limb_climb_stand() : limb_climb_pose(which, R.facing, i % 2), time / beats, once || which == "rungs" || which == "on a rope" ? null : "line")
 		sleep(time / beats)
 		if (me != run || act != act_run || !dancer)
 			if (act == act_run)
@@ -110,6 +111,17 @@ var/global/list/limb_climb_cache = null
 				front["r_lift"] = 3
 				front["l_lift"] = 2
 			behind = front.Copy()
+		if ("on a rope")
+			// Both hands on it over the head, one above the other, the elbows out beside it, and the legs left to hang and swing a little.
+			side = dance_pose(ra = 160, re = 4, la = 152, le = 12, rl = 16, rk = -30, ll = -6, lk = -14, lean = -2, head = -4)
+			front = dance_pose(ra = 170, re = 55, la = 170, le = 62)
+			for (var/list/P in list(side, front))
+				P["r_ashort"] = -5 // at full stretch
+				P["l_ashort"] = -4
+			front["r_lift"] = 2
+			front["r_leg"] = 3
+			front["r_knee"] = -4
+			behind = front.Copy()
 		else
 			// Hand over hand: the arm on the side of the raised knee pulls down as the other reaches for the next rung.
 			side = dance_pose(ra = 84, re = 46, la = 142, le = 10, rl = 74, rk = -86, ll = 22, lk = -34, lean = 3, head = -5)
@@ -123,7 +135,11 @@ var/global/list/limb_climb_cache = null
 		P["steady"] = 2
 		P["x"] = 0 // not null: strike() would take the change to 0 for a move of the whole body, and stop its fade
 		P["y"] = 0
-	. = limb_faced(side, front, behind, way, FALSE)
+	if (which == "rungs") // a hand on each side of the ladder
+		limb_hands_apart(front, side, 7, 7)
+		limb_hands_apart(behind, side, 7, 7)
+	// Arms straight up on a rope are in the picture as they are written.
+	. = which == "on a rope" ? limb_faced(side, front, behind, way, FALSE) : limb_faced_round(side, front, behind, way, FALSE)
 	if (!right && which != "over the edge" && which != "off the wall")
 		. = way & (EAST | WEST) ? limb_climb_other_side(.) : limb_pose_mirrored(.)
 	limb_climb_cache[key] = .
@@ -136,3 +152,4 @@ var/global/list/limb_climb_cache = null
 		.["l_[k]"] = P["r_[k]"]
 
 #undef CLIMB_BEAT
+#undef ROPE_BEAT

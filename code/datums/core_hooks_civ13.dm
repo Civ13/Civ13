@@ -154,6 +154,9 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 /datum/core_hooks/civ13/free_view_chat_plane()
 	return CHAT_PLANE
 
+/datum/core_hooks/civ13/free_view_edge_plane()
+	return VIEW_COVER_PLANE
+
 /datum/core_hooks/civ13/free_view_tiles_icon()
 	return 'core/core/icons/free_view_tiles.dmi'
 
@@ -168,6 +171,10 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 		var/obj/structure/bed/B = A
 		return B.base_icon
 	return A.icon_state
+
+/datum/core_hooks/civ13/free_view_on_tilt_changed(client/C, on)
+	C.weather_ground_changed()
+	C.refresh_ambient_occlusion()
 
 /datum/core_hooks/civ13/free_view_new_view(client/C)
 	if (C && !free_view_allowed(C))
@@ -445,7 +452,7 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 			shield = max(shield, 0.8)
 		else if (istype(R, /obj/roof/printed))
 			shield = max(shield, 0.7)
-		else if (istype(R, /obj/roof/sandstone) || istype(R, /obj/roof/mayan) || istype(R, /obj/roof/clay))
+		else if (istype(R, /obj/roof/sandstone) || istype(R, /obj/roof/mayan) || istype(R, /obj/roof/clay) || istype(R, /obj/roof/sheet_metal))
 			shield = max(shield, 0.6)
 		else if (istype(R, /obj/roof/wood))
 			shield = max(shield, 0.35)

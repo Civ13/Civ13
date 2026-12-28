@@ -919,8 +919,9 @@ var/global/list/terrain_terrace_images = list()
 
 // Called by the ticker every 2 seconds; places the shading once per round.
 /// Starts terrain shading once, if the map has height data and it has not been applied.
+/// A world that restores a save is shaded after the load, which replaces most of its ground.
 /proc/terrain_shading_check()
-	if (terrain_shading_applied || !map || !map.terrain_height_file)
+	if (terrain_shading_applied || !map || !map.terrain_height_file || persistence_load_expected())
 		return
 	terrain_shading_applied = TRUE
 	terrain_shading_place()

@@ -82,6 +82,8 @@ added stopped and set up, on the ports below. By hand:
    `map_rollback` and a cold record to `<root>/expeditions/archive/far1-<time>/`
    with the slot record, and frees the slot. Update it again before starting it,
    so it compiles the placeholder.
+   A freed slot always keeps an empty `map_saves`: a start refuses a region
+   without that folder.
 
 `expedition-status` lists every slot's state, land, phase and any land waiting
 for it. Each
@@ -97,7 +99,11 @@ names it, its record is `FREE`, nothing waits or failed in it), marks the tile
 tile and its template. The host service's half-minute pass (`supervise`) does
 the rest by itself:
 
-1. A free slot running its placeholder is stopped first.
+1. A free slot running its placeholder is stopped first. Any save a free slot
+   has (stopping the placeholder writes one) goes to the archive before the
+   slot is given its land or mine (`clear_leftover`), to be deleted after 7
+   days. If the slot still has a land's `config/expedition_land.json`, the
+   archive is marked `keep` in its `slot.json` and is never deleted by itself.
 2. A detached worker (`expedition-open --region <slot>`, log in
    `<root>/expeditions/open-<slot>.log`) gives the slot the land, records phase
    `building` and starts `update-offline` for it. Giving a land (and archiving)

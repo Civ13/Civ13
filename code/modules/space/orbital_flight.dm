@@ -48,6 +48,8 @@
 /obj/structure/crewed_lander/orbital_rocket
 	name = "two-stage rocket"
 	desc = "A tall two-stage rocket with a three-seat capsule on top. Fill it with rocket propellant beside a launch pad that is set for its destination to orbit, strap in on its tile and launch."
+	icon_state = "orbital_rocket"
+	tilt_state = "orbital_rocket"
 	propellant_needed = ORBIT_ROCKET_PROPELLANT
 	seats = ORBIT_ROCKET_SEATS
 	cargo_max = ORBIT_ROCKET_CARGO_MAX
@@ -67,6 +69,8 @@
 /obj/structure/landed_lander/capsule
 	name = "orbital capsule"
 	desc = "A three-seat capsule in orbit. Its core keeps the small cabin around it sealed, warm and breathable for a few hours. Strap in on its tile and deorbit to fly home; the capsule is spent."
+	icon_state = "capsule"
+	tilt_state = "capsule"
 	lift_seats = ORBIT_ROCKET_SEATS
 	lift_word = "deorbit"
 	// The registry owner of the lot this capsule claimed, or null in the

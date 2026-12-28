@@ -201,7 +201,7 @@
 	return TRUE
 
 /obj/structure/reagent_dispensers/propellant_plant/process()
-	if (!clients.len)
+	if (!people_playing())
 		release_power()
 		return
 	crack()

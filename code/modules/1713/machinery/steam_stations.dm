@@ -198,8 +198,10 @@
 	// Hot or scalding ground on the continents (geothermal_ground.dm).
 	if (geothermal_heat_at(T) >= 2)
 		return TRUE
-	for (var/turf/floor/lava/L in range(GEOTHERMAL_LAVA_REACH, T))
-		return TRUE
+	for (var/turf/N in range(GEOTHERMAL_LAVA_REACH, T))
+		// Lava led here in a trench does as well as a crater's (liquids/loose_liquid.dm).
+		if (istype(N, /turf/floor/lava) || liquid_lava_at(N))
+			return TRUE
 	return FALSE
 
 /obj/structure/geothermal_well/boiler_heat_output()

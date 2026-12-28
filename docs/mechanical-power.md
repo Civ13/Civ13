@@ -219,7 +219,7 @@ Taking it apart gives the feed back.
 | --- | --- | --- | --- | --- |
 | Counterweight drum (mover) | 10 wood, gear, shaft, 2 rope | Watermills | 0.6 / 1 | crank (help intent, 10 s) stores 5 minutes of fall, up to 15; other intents or a cord brake and release it (`set_released`); the fall is worked out from `released_at` when asked |
 | Cam drum (`/obj/structure/mechanism`) | 6 wood, gear, shaft | Watermills | draw 1 | click to set running; on the object loop, pulls its next cord every `20 s * share` while driven, rechecks every 10 s otherwise |
-| Stationary steam engine (mover) | 16 iron, gear, shaft, 2 bearings | Steam Power | 0.35 / 6 | fuel in minutes (`steam_hammer_fuel_rates`, up to 60), burned lazily by `burn()` when asked |
+| Stationary steam engine (mover) | 6 iron, machine frame, gear, shaft, 2 bearings | Steam Power | 0.35 / 6 | fuel in minutes (`steam_hammer_fuel_rates`, up to 60), burned lazily by `burn()` when asked |
 
 A run that is too long binds: only the movers right beside the machine still
 drive it, and the parts' examine says why.
@@ -255,11 +255,11 @@ research checks at the anvil are unchanged.
 
 ## Rolling mill
 
-`code/modules/1713/rolling_mill.dm`: 16 iron plus 2 gear sets, 2 shafts and
+`code/modules/1713/rolling_mill.dm`: 6 iron and a machine frame plus 2 gear sets, 2 shafts and
 2 bearings, Railways and Steam Locomotion. It works only while fastened next
 to a turning prime mover (`rolling()`), and the wait goes through
 `driven_time()`, so a faster mover rolls faster. Stock used on it is rolled
-into products that already exist (`rolling_mill_products`), for someone who
+into a product of `rolling_mill_products`, for someone who
 may craft that product:
 
 | Stock | Product | By hand |
@@ -267,9 +267,20 @@ may craft that product:
 | 1 iron | 2 pairs of rails, 5 s | 1 pair, 5 s |
 | 1 steel | 3 pairs of rails, 5 s | - |
 | 10 steel | 1 hull armour plate, 20 s | 15 steel |
+| 4 iron or steel | 1 metal beam, 10 s | - |
+| 1 iron or steel | 2 metal sheets, 4 s | - |
+| 1 steel | 3 steel pipes, 5 s | 1 pipe |
 
 It keeps rolling until the stack runs out or the worker steps away; metal is
 taken only after each wait succeeds. Suite `tests/rolling_mill`.
+
+Beams and sheets (`rolled_metal.dm`) are materials with their own recipe rows.
+Every such row has a hand row in iron or steel for the same product with the
+same gates, and takes 0.6 to 0.75 of its metal: `rolled_units` on the material
+is the bars in one piece. `crafted_refund_stack()` values rolled rows by it and
+gives back the bars of the hand row, never more than was rolled in. Rolled pipe
+lays `/obj/structure/fluid_pipe/rolled`, which comes up as one pipe, because the
+hand-made pipe gives its whole bar back. Behaviour: `tests/sand_casting/probe.dm`.
 
 ## Machine shop
 
@@ -283,9 +294,9 @@ job takes less than a second. Each machine used plays its working loop once
 | Machine | Role | Built from | Research | Works when | Share left |
 | --- | --- | --- | --- | --- | --- |
 | Trip hammer | hammer | 10 wood, 6 iron, shaft | Watermills | a prime mover turns next to it | 0.5 |
-| Steam hammer | hammer | 16 iron, shaft, spring | Steam Power | it has fuel; one job burns one | 0.35 |
-| Drill press | fitting | 10 iron, gear set, shaft, drive belt | Machined Tools | a prime mover turns next to it | 0.6 for guns, gun parts and machine parts |
-| Hydraulic press | fitting | 14 iron, shaft, 2 bearings | Factories | always (hand pumped) | 0.6 for helmets, armour and shields |
+| Steam hammer | hammer | 6 iron, machine frame, shaft, spring | Steam Power | it has fuel; one job burns one | 0.35 |
+| Drill press | fitting | 2 iron, machine frame, gear set, shaft, drive belt | Machined Tools | a prime mover turns next to it | 0.6 for guns, gun parts and machine parts |
+| Hydraulic press | fitting | 6 iron, machine frame, shaft, 2 bearings | Factories | always (hand pumped) | 0.6 for helmets, armour and shields |
 
 Steam hammer fuel is counted in jobs (`steam_hammer_fuel_rates`): coal 4,
 charcoal 3, wood, planks or bamboo 1 a unit, up to 60. The drill press list is

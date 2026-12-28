@@ -1,18 +1,16 @@
 """Tech tree for agent characters, built from the game's own recipe catalog.
 
-The catalog comes from `scripts/build-crafting-atlas.py --catalog-only --game-catalog PATH`,
-which reads config/crafting/*.txt and the DM sources. Nothing here talks to the game: given
+The catalog is the one the game's Crafting Atlas shows, `UI/crafting-atlas.json`. `scripts/build-crafting-atlas.py`
+makes it from config/crafting/*.txt and the DM sources, and CI keeps it up to date. Nothing here talks to the game: given
 a goal ("iron pickaxe", "furnace") and what the character carries, it answers what the goal
 needs and which part to get first, so the model does not rediscover recipes by trial and error.
 """
 import json
 import re
-import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CACHE = ROOT / "data" / "agent-control" / "game-catalog.json"
+CATALOG = ROOT / "UI" / "crafting-atlas.json"
 
 # How a raw resource (one nothing crafts) is gathered, in the words the autopilot's skills use.
 # An entry may name the tool its way needs and a way without it, for when that tool is the very
@@ -29,7 +27,7 @@ GATHER_HINTS = (
     (re.compile(r"^/obj/item/stack/ore/(?!charcoal$|glass$)[a-z]+$"), "mine underground rock with a pickaxe, or sift dirt and sand", "pickaxe",
      "sift dirt or sand for it, or make a bone pickaxe (bone pickaxe head, wood handle, sinew or twine) and mine underground rock"),  # charcoal and glass are made
     (re.compile(r"^/material/(copper|tin|gold|silver|lead)$"), "mine or sift the ore, then smelt it in a kiln or furnace"),
-    ("/material/clay", "dig clay with a shovel at a riverbank or clay ground"),
+    ("/material/clay", "dig up dirt with a spade or shovel, then click the pile with a container that holds 10 units of water"),
     ("/material/sandstone", "mine sandstone with a pickaxe", "pickaxe",
      "mining needs a pickaxe, so make a bone pickaxe (bone pickaxe head, wood handle, sinew or twine) first, then mine sandstone underground in desert"),
     ("/obj/item/stack/grass_cuttings", "cut_grass on grass"),
@@ -43,6 +41,7 @@ DISPLAY_NAMES = {"/material/wood": "wood logs", "/material/wood/soft": "finished
                  "/obj/item/weapon/flint/sharpened": "sharpened flint", "/obj/item/weapon/branch": "stick",
                  "/obj/item/weapon/branch/sharpened": "sharpened stick", "/obj/item/weapon/material/hatchet/tribal/flint": "flint hatchet"}
 MAX_DEPTH = 6
+CYCLE_COST = 50  # something only its own product (or nothing reachable) can make
 # Tools that any suitable held item satisfies; they are named, never planned as things to build.
 HAND_TOOLS = {
     "held sharp tool": "a sharpened flint or a knife",
@@ -73,10 +72,10 @@ SUPPLEMENT = [
                                                         "inputs": [("/obj/item/weapon/branch/sharpened", "sharpened stick", "1"), ("/obj/item/weapon/flint/sharpened", "sharpened flint", "1"),
                                                                    ("/obj/item/stack/crude_twine", "crude twine", "1")], "tools": [],
                                                         "how": "bind_axe: hold the sharpened flint, keep the sharpened stick in your other hand or under you and the twine (sinew or rope also bind) in a pocket or under you"}),
+    ("/obj/item/weapon/material/hatchet/tribal/hand_axe", {"name": "hand axe", "era": 0, "research": "basic_tools", "inputs": [("/obj/item/weapon/flint", "flint", "2")], "tools": [],
+                                                           "how": "knap_axe: carry two raw flints, one is worked with the other (needs Basic Toolmaking; it outlasts a flint hatchet)"}),
     ("/material/iron", {"name": "wrought iron", "inputs": [("/obj/item/stack/ore/iron_sponge", "sponge iron", "")], "tools": ["anvil"],
                         "how": "click the anvil while holding the sponge iron to hammer it into wrought iron"}),
-    ("/material/steel", {"name": "steel", "inputs": [("/obj/item/stack/ore/iron_pig", "pig iron", "")], "tools": ["anvil"],
-                         "how": "click the anvil while holding the pig iron to hammer it into steel"}),
 ] + [
     (f"/obj/item/weapon/clay/mold/{shape}/fired", {"name": f"fired {shape} mold", "inputs": [(f"/obj/item/weapon/clay/mold/{shape}", f"unfired {shape} mold", "1")],
                                                     "tools": ["clay kiln"], "how": "fire the unfired clay mold in a lit kiln"})
@@ -124,7 +123,8 @@ class TechTree:
         self.routes = {}  # key -> list of {"name", "inputs": [(key, name, qty)], "tools": [...], "how", "era", "research"}
         self.names = {}  # key -> display name
         self.labels = {}  # key -> every name it goes by (recipe names and output names)
-        self._costs = {}
+        self._costs = {}  # max_era -> {key: steps to get it from nothing}
+        self._ranks = {}  # words of a name -> _ranked() for them
         self._found = {}
         for recipe in catalog.get("recipes", []):
             if not _is_global(recipe):
@@ -239,6 +239,12 @@ class TechTree:
         """(score, key) for every output whose name holds all the wanted words, best first."""
         if not want:
             return []
+        want = tuple(want)
+        if want not in self._ranks:
+            self._ranks[want] = self._rank(want)
+        return self._ranks[want]
+
+    def _rank(self, want):
         scores = {}
         # Raw materials nothing crafts (clay, copper ore) are answers too: the plan says how to gather them.
         candidates = dict(self.routes)
@@ -298,20 +304,45 @@ class TechTree:
 
     def _cost(self, key, max_era, visiting):
         """Rough number of steps to get `key` from nothing; gathered materials cost 1, cycles a lot."""
-        cache = self._costs.setdefault(max_era, {})
-        if key in cache:
-            return cache[key]
-        if key in visiting or len(visiting) > MAX_DEPTH:
-            return 50
-        if self.gather_hint(key):
-            return 1
-        routes = self._routes(key, max_era)
-        if not routes:
-            return 3  # find or trade
-        best = min(self._route_cost(route, max_era, visiting | {key}) for route in routes)
-        if not visiting:
-            cache[key] = best
-        return best
+        if key in visiting:
+            return CYCLE_COST
+        if max_era not in self._costs:
+            self._costs[max_era] = self._all_costs(max_era)
+        return self._costs[max_era].get(key, 3)
+
+    def _all_costs(self, max_era):
+        """Every key's cost at once: start from what is gathered, then lower the rest until nothing changes.
+
+        Following each recipe down on its own instead grows with every way to make every part, and one lookup
+        ("campfire") never finished on the full catalog.
+        """
+        costs, ways = {}, {}
+        for key in set(self.names) | set(self.routes):
+            routes = self._routes(key, max_era)
+            if self.gather_hint(key):
+                costs[key] = 1
+            elif not routes:
+                costs[key] = 3  # find or trade
+            else:
+                ways[key] = [(route["kind"] in LAST_RESORT_KINDS, [part for part, _, _ in route["inputs"]],
+                              [[option for _, option in self._ranked(_words(tool))] for tool in route["tools"] if tool.lower() not in HAND_TOOLS])
+                             for route in routes]
+        unknown = float("inf")
+
+        def way_cost(last_resort, parts, tools):
+            if last_resort:
+                return 100
+            return 1 + sum(costs.get(part, unknown if part in ways else 3) for part in parts) + sum(
+                min(costs.get(option, unknown) for option in options) if options else 3 for options in tools)
+
+        changed = True
+        while changed:
+            changed = False
+            for key, routes in ways.items():
+                best = min(way_cost(*way) for way in routes)
+                if best < costs.get(key, unknown):
+                    costs[key], changed = best, True
+        return {**dict.fromkeys(ways, CYCLE_COST), **costs}
 
     def _route_cost(self, route, max_era, visiting):
         if route["kind"] in LAST_RESORT_KINDS:
@@ -419,18 +450,9 @@ class TechTree:
         return "; then ".join(lines) + (f"; then {more} more step(s)" if more > 0 else "")
 
 
-def load(path=None, regenerate=False):
-    """Load the catalog, generating it with the atlas script when the cache is missing."""
-    path = Path(path) if path else DEFAULT_CACHE
-    if not regenerate and path == DEFAULT_CACHE and path.exists():
-        sources = list((ROOT / "config" / "crafting").glob("*"))
-        regenerate = any(source.stat().st_mtime > path.stat().st_mtime for source in sources)  # recipes changed since
-    if regenerate or not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        script = ROOT / "scripts" / "build-crafting-atlas.py"
-        subprocess.run([sys.executable, str(script), "--catalog-only", "--output", str(path.parent / "atlas"),
-                        "--game-catalog", str(path)], check=True, cwd=ROOT, stdout=subprocess.DEVNULL)
-    return TechTree(json.loads(path.read_text(encoding="utf-8")))
+def load(path=None):
+    """The tree of the game's own recipes, or of those in another catalog."""
+    return TechTree(json.loads(Path(path or CATALOG).read_text(encoding="utf-8")))
 
 
 if __name__ == "__main__":

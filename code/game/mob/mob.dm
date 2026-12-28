@@ -260,6 +260,8 @@
 /// Makes this mob examine A and offers a crafting reference link for it.
 /mob/proc/examine_details(atom/A)
 	A.examine(src)
+	if (isturf(A) || istype(A, /obj/covers))
+		build_marker_examine(src, get_turf(A)) // what is marked out there (build_markers.dm)
 	if (A && !QDELETED(A))
 		crafting_atlas_reference.examine_link(src, A)
 
@@ -712,6 +714,9 @@
 
 	SET_LAZY(pulling, AM)
 	SET_LAZY_ON(AM, pulledby, src)
+	// It is about to be drawn on slides (human_tile_drag_slide). Set with its first step, this comes a tick late and it hops back.
+	if (isobj(AM) && (!client || storey_of(src)))
+		AM.animate_movement = NO_STEPS
 
 	/*if (pullin)
 		pullin.icon_state = "pull1"*/
