@@ -29,7 +29,7 @@ store (home ledger, save owner, preferences, reputation) still uses ckeys. Movin
 
 ## Where a Discord ID comes from
 
-1. **The verified list.** Civilizationbot's `/approveme` links a BYOND key to a
+1. **The verified list.** Civilizationbot's `/civ verify` links a BYOND key to a
    Discord account (the player puts a token in their BYOND profile). The game
    reads that list from `SQL/approved.txt` (`ckey=DiscordID` rows) and now
    keeps the IDs: `verified_discord_id(ckey)` in `code/_helpers/access_lists.dm`.
