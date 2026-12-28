@@ -425,9 +425,9 @@ def give_land(group, host, region_id, template, key=None, build=None, now=None):
             'next': 'update-offline --region %s compiles the land; then start the slot' % region_id}
 
 
-def archive(group, host, region_id, now=None):
+def archive(group, host, region_id, now=None, keep=False):
     """Move a stopped slot's saved world aside and free the slot. The land folder
-    and the archived save are kept."""
+    and the archived save are kept. keep: prune_archives never deletes this one."""
     expedition_region(group, region_id)
     check_stopped(host)
     record = read_slot(group, region_id)
@@ -440,12 +440,25 @@ def archive(group, host, region_id, now=None):
         shutil.move(str(host.cold_file), str(target / host.cold_file.name))
         moved.append(host.cold_file.name)
     if moved:
-        (target / 'slot.json').write_text(json.dumps(record, indent=1) + '\n', encoding='utf-8')
+        (target / 'slot.json').write_text(json.dumps(dict(record, keep=True) if keep else record, indent=1) + '\n',
+                                          encoding='utf-8')
     record['history'].append({'at': stamp(now), 'event': 'archive', 'key': record.get('key'),
                               'archive': str(target) if moved else None})
     free_slot(group, host, record)
     return {'region': region_id, 'state': 'FREE', 'archived': moved, 'archive': str(target) if moved else None,
             'next': 'update-offline --region %s compiles the placeholder map again' % region_id}
+
+
+def clear_leftover(group, host, region_id, now=None):
+    """Set aside the save a FREE slot still has, so the slot can be given a world.
+    A free slot that was started saves its placeholder map when it is stopped, and a
+    collapse may fail to delete a file; neither save is anybody's. A save beside a
+    land's WORLD_FILE could be a land whose slot record was lost, so that archive is
+    kept until an operator deletes it. Returns the archive folder, or None."""
+    expedition_region(group, region_id)
+    if read_slot(group, region_id)['state'] != 'FREE' or not saved_world(host.repo):
+        return None
+    return archive(group, host, region_id, now=now, keep=(Path(host.repo) / WORLD_FILE).exists())['archive']
 
 
 def status(group):
@@ -574,6 +587,8 @@ def open_land(group, host, region_id, update, build=None, now=None, mine_build=N
     wish = read_wish(group, WANTED, region_id)
     given = False
     try:
+        if wish:
+            clear_leftover(group, host, region_id, now=now)
         if wish and wish.get('mine'):
             key = wish['mine']
             give_mine(group, host, region_id, key, build=mine_build, now=now)
@@ -621,7 +636,7 @@ def opening(group, region_id, now):
 def prune_archives(group, now=None):
     """Deletes archived saves older than ARCHIVE_KEEP_SECONDS, with the land
     folder each was built from when no slot holds that land now. Returns the
-    archive folder names deleted."""
+    archive folder names deleted. An archive marked keep (clear_leftover) stays."""
     now = time.time() if now is None else now
     folder = slots_dir(group) / 'archive'
     if not folder.is_dir():
@@ -639,7 +654,10 @@ def prune_archives(group, now=None):
             continue
         land = None
         try:
-            land = json.loads((entry / 'slot.json').read_text(encoding='utf-8')).get('land_dir')
+            record = json.loads((entry / 'slot.json').read_text(encoding='utf-8'))
+            if record.get('keep'):
+                continue
+            land = record.get('land_dir')
         except (OSError, ValueError, AttributeError):
             land = None
         shutil.rmtree(entry, ignore_errors=True)
