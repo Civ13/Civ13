@@ -189,12 +189,16 @@
 		return
 	I.loft_item_put_up(K.storey_fitting)
 
+/// Returns TRUE when nobody can stand on the tile with this. A whole pane of glass is not dense, so its type says so itself.
+/obj/proc/fills_tile()
+	return density && !(flags & ON_BORDER)
+
 /// Returns TRUE when a fitting that is solid to its storey stands on T on that storey.
 /proc/storey_fitting_blocks(turf/T, storey)
 	if (!T)
 		return FALSE
 	for (var/obj/S in T) // any storey: the storey is checked below
-		if (S.storey_fitting && S.storey_fitting == storey && S.density && !(S.flags & ON_BORDER))
+		if (S.storey_fitting && S.storey_fitting == storey && S.fills_tile())
 			return TRUE
 	return FALSE
 

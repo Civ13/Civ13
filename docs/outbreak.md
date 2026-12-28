@@ -126,6 +126,7 @@ few houses, boarded them up and died there with what they had gathered.
   the life of the world, for 75 seconds, and is heard 55 tiles away. A claimed safehouse has none.
 - **Boards** (`code/game/objects/structures/boards.dm`) work on every map. The dead have to break them first.
 - **Glass** stays in a broken window's frame and cuts whoever climbs through, until a tool knocks it out.
+  The dead see through a whole pane and break it (`in_the_way()`); a drawn curtain hides who is behind it.
 - **Town maps** (`town_maps.dm`) are printed from the plan of the county when somebody first looks at one. Some have a
   survivor house marked on them.
 

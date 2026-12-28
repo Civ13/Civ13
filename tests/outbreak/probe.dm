@@ -4305,6 +4305,82 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(up > 5, "they can be made upstairs ([up])")
 	check(!length(H.loft_walls_hidden_turfs(12, 12)) && !QDELETED(H), "sight on the ground is not cut by walls upstairs")
 
+/// Glass: the dead see through it and break it, a drawn curtain hides who is behind it, and upstairs it stands in the way like a wall.
+/datum/outbreak_probe/proc/windows()
+	var/datum/outbreak/O = outbreak()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	O.dead.still = TRUE
+	var/turf/T = open_ground()
+	streamed_ground.extra_visitors = list(T)
+	settle()
+	clear_around(T, 14)
+	daylight(1)
+	var/mob/living/human/H = survivor("probeglass", T)
+	for (var/x in T.x - 2 to T.x + 2)
+		for (var/y in T.y - 2 to T.y + 2)
+			if (max(abs(x - T.x), abs(y - T.y)) == 2 && !(x == T.x + 2 && y == T.y))
+				new /turf/wall/wood(locate(x, y, 1))
+	var/turf/opening = locate(T.x + 2, T.y, 1)
+	var/obj/structure/window/classic/metal/pane = new(opening)
+	var/obj/structure/curtain/curtain = new(opening)
+	if (!curtain.opacity)
+		curtain.toggle()
+	O.dead.work()
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(locate(T.x + 5, T.y, 1), WEST)
+	Z.look()
+	check(!Z.prey, "one outside does not see somebody behind a drawn curtain")
+	curtain.toggle()
+	Z.look()
+	check(Z.prey == H, "and sees them through the glass once it is open")
+	check(Z.in_the_way(opening) == pane, "the glass is in its way")
+	var/started = world.time
+	check(run_dead(900, CALLBACK(src, PROC_REF(bitten), H)), "it gets in to them")
+	say("through the window in [round((world.time - started) / 10)] s")
+	var/obj/structure/window_frame/frame = locate() in opening // any storey: open country
+	check(QDELETED(pane) && frame?.jagged, "and has broken the window")
+	qdel(Z)
+	qdel(H)
+
+	// Upstairs in a house.
+	var/list/found = find_high(county.middle_towns(1)[1], "house")
+	var/obj/structure/loft_stairs/built/S = go_to_stairs(found)
+	var/datum/zombie_city_building/D = found["D"]
+	pane = null
+	var/turf/inside = null
+	for (var/turf/at in block(locate(found["x0"] + D.x1 - 1, found["y0"] + D.y1 - 1, 1), locate(found["x0"] + D.x2 - 1, found["y0"] + D.y2 - 1, 1)))
+		for (var/obj/structure/window/classic/metal/W in at) // any storey: the storey is checked below
+			if (W.storey_fitting != 1)
+				continue
+			for (var/way in cardinal)
+				if (loft_walkable(get_step(at, way), null, 1))
+					pane = W
+					inside = get_step(at, way)
+	check(S && pane, "there is a window upstairs")
+	if (!pane)
+		return
+	opening = get_turf(pane)
+	var/below = 0
+	for (var/obj/structure/window_frame/F in opening) // any storey
+		below++
+	check(!loft_walkable(opening, null, 1), "nobody walks into a whole window up there")
+	H = survivor("probesill", inside)
+	H.loft_board(loft_at(inside, 1))
+	sleep(10)
+	step(H, get_dir(inside, opening))
+	sleep(10)
+	check(storey_of(H) == 1 && H.loc == inside, "and somebody who tries stays in the room")
+	pane.shatter()
+	var/up = 0
+	for (var/obj/structure/window_frame/F in opening) // any storey
+		if (F.storey_fitting == 1)
+			up++
+		else
+			below--
+	check(up == 1 && !below, "broken, it leaves its frame up there and none on the ground")
+	for (var/obj/item/weapon/material/shard/shard in opening) // any storey
+		check(storey_of(shard) == 1, "and its glass lies up there")
+	check(loft_walkable(opening, null, 1), "the empty frame can be stepped into")
+
 /// The client that looks is not asked what a new player is.
 /client/first_choices_due(mob/living/human/H)
 	return FALSE

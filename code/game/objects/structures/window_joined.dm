@@ -477,6 +477,7 @@
 	if (site)
 		var/obj/structure/window_frame/joined/F = new frame(site, window_height)
 		F.set_sill(keep_sill)
+		leave_behind(F)
 
 /obj/structure/window/classic/joined/attackby(obj/item/W as obj, mob/user as mob)
 	if (is_tool(W, TOOL_CROWBAR))
