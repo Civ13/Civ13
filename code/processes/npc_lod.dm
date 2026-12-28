@@ -11,7 +11,7 @@
 	processes.npc_lod = src
 
 /process/npc_lod/fire()
-	if (!length(npc_lod_actors) && (!npc_lod_tier1_queue || !npc_lod_tier1_queue.count))
-		return
-	npc_lod_process_queues(NPC_LOD_MAX_QUEUE_BATCH)
+	if (length(npc_lod_actors) || (npc_lod_tier1_queue && npc_lod_tier1_queue.count))
+		npc_lod_process_queues(NPC_LOD_MAX_QUEUE_BATCH)
+	npc_society_tick()
 	PROCESS_TICK_CHECK

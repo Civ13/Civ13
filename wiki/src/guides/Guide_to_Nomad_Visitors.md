@@ -55,6 +55,14 @@ Killing raiders who attacked you is self-defence and costs nothing. Your standin
 | Distrusted | -4 to -7 | Goods cost 25% more. |
 | Wanted | -8 or less | Traders refuse your payment, and raiders who see you attack you on sight, before anyone else. |
 
+## Waystone caravans, muster posts and road travellers
+
+On persistent worlds, settlements can also draw regular road traffic without waiting for a staff event:
+
+- **Trade waystones.** Carve a built stone cairn with a chisel, hammer, flint or knife (**Carve Trade Waystone**) to mark a roadside trading stop. Passing guild merchants and armed caravan guards visit active waystones, sell scarce imports for the current era, buy local goods up to their purse limit (or issue a **carrier bill of exchange** payable once that caravan returns safely), and grant **trade writs** on larger purchases. Posting trade writs or depositing coins in escrow on a waystone unlocks contract cargo. Killing a caravan merchant or guard triggers a district boycott and voids that caravan's bills; forcing a **caravan strongbox** breaks half its fragile cargo and marks the rest stolen.
+- **Muster posts and watchmen.** Fortify a wooden signpost with 10 wood (**Establish Muster Post**, spaced at least 64 tiles apart) and fund its pay chest with coins or metal bars. Funded posts maintain a patrol of hired watchmen who guard the road against predators, raiders and thieves carrying stolen caravan goods, and desert after two unpaid pay cycles. Use an empty hand on a funded post to draw a **muster tabard** (so watchmen recognize your people on sight), issue a thirty-minute **escort writ** for up to two watchmen, or hire a **contract laborer** to clear brush and gather loose timber and stone.
+- **Shrine pilgrims and frontier patrols.** Up to three times a day, peaceful **pilgrims** walk in to bow at ground-level altars, share road news and leave a small coin offering. Frontier **raider patrols** occasionally scout settled districts and retreat once half their party falls.
+
 ## When the server restarts
 
 Visitors are not saved. A restart ends a visit; anything a band was carrying is gone, and goods still laid out by a trader disappear.
