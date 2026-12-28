@@ -179,7 +179,7 @@
 	density = !flat
 	// Near enough to the layer of who stands that turned and tilted views go on drawing it as a creature
 	// (visibility/creature_depth.dm). Further down it would lie in the ground until their next look.
-	creature_depth_set_layer(flat ? MOB_LAYER - 0.02 : MOB_LAYER)
+	creature_depth_set_layer((loft_floor ? LOFT_WALKER_LAYER : MOB_LAYER) - (flat ? 0.02 : 0))
 	if (!from || !limb_topple(from))
 		transform = pose_transform()
 
@@ -228,11 +228,12 @@
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/look()
 	var/mob/living/human/best = null
 	var/best_at = 100
+	var/storey = storey_of(src)
 	for (var/mob/living/human/H as anything in outbreak().dead.people)
 		var/far = get_dist(src, H)
-		if (far > 21 || far >= best_at || H.stat == DEAD || H.z != z)
+		if (far > 21 || far >= best_at || H.stat == DEAD || H.z != z || storey_of(H) != storey)
 			continue
-		if (far > 1 && (far > sees_to(H) || !outbreak_sees(loc, get_turf(H))))
+		if (far > 1 && (far > sees_to(H) || !outbreak_sees_on(loc, get_turf(H), storey)))
 			continue
 		best = H
 		best_at = far
@@ -251,6 +252,7 @@
 	var/turf/ahead = get_step(get_step(T, H.dir), H.dir)
 	goal_x = ahead ? ahead.x : T.x
 	goal_y = ahead ? ahead.y : T.y
+	goal_storey = storey_of(H)
 	goal_until = chase_until
 	if (known)
 		return
@@ -263,7 +265,7 @@
 	moan()
 	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z in range(6, src))
 		if (Z != src && !Z.prey)
-			Z.hear(T, 100)
+			Z.hear(T, 100, goal_storey)
 
 /// Returns how long it goes on for someone it cannot see any more.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/memory_time()
@@ -276,15 +278,16 @@
 			return 120 SECONDS
 	return 45 SECONDS
 
-/// Hears something at T that carries reach tiles, and goes to see unless it is after someone.
-/mob/living/simple_animal/hostile/human/zombie/walker/proc/hear(turf/T, reach)
-	if (prey || !T)
+/// Hears something at T, on storey, that carries reach tiles, and goes to see unless it is after someone.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/hear(turf/T, reach, storey = 0)
+	if (prey || deaf || !T)
 		return
 	var/far = get_dist(src, T)
 	// The further away, the less it knows where from.
 	var/off = min(4, round(far / 8))
 	goal_x = clamp(T.x + rand(-off, off), 1, world.maxx)
 	goal_y = clamp(T.y + rand(-off, off), 1, world.maxy)
+	goal_storey = storey
 	goal_until = world.time + 30 SECONDS + far * 10
 	if (pose == WALKER_LYING && far < 8)
 		set_pose(WALKER_DOWN, 12)
@@ -325,6 +328,8 @@
 		return
 	if (goal_until > world.time)
 		var/turf/T = locate(goal_x, goal_y, z)
+		if (T && storey_of(src) != goal_storey && change_floor(goal_storey))
+			return
 		if (T && get_dist(src, T) > 1)
 			go(T, horde_pace || pace + 3)
 			return
@@ -342,7 +347,9 @@
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/chase()
 	var/mob/living/human/H = prey
 	target_mob = H
-	if (Adjacent(H))
+	var/storey = storey_of(src)
+	var/theirs = storey_of(H)
+	if (storey == theirs && (storey ? within_reach(src, H) : Adjacent(H)))
 		stuck = 0
 		if (world.time >= next_hit)
 			next_hit = world.time + 14
@@ -354,11 +361,13 @@
 				maul(H)
 		next_act = world.time + 4
 		return
-	// People on another floor: the storeys' own chase takes the stairs.
-	if (npc_storey_chase_wanted() && npc_storey_chase())
+	if (storey != theirs && change_floor(theirs))
+		return
+	// People somewhere no stairs near lead to: the storeys' own chase may know a way.
+	if (storey != theirs && npc_storey_chase_wanted() && npc_storey_chase())
 		next_act = world.time + 10
 		return
-	var/turf/T = outbreak_sees(loc, get_turf(H)) ? get_turf(H) : locate(goal_x, goal_y, z)
+	var/turf/T = storey == theirs && outbreak_sees_on(loc, get_turf(H), storey) ? get_turf(H) : locate(goal_x, goal_y, z)
 	if (get_dist(src, T) < 1)
 		// Not where it thought.
 		lose()
@@ -374,14 +383,14 @@
 	move_to_delay = delay
 	var/turf/was = loc
 	var/way = get_dir(src, T)
-	var/turf/next = get_dist(src, T) <= 14 ? get_step_to(src, T, 0) : null
+	var/turf/next = loft_floor ? floor_way(T) : (get_dist(src, T) <= 14 ? get_step_to(src, T, 0) : null)
 	var/step_dir = next ? get_dir(src, next) : way
 	if (step_dir && step(src, step_dir) && loc != was)
 		stuck = 0
 		trample_plants()
 		return
 	// No open way: straight on, through whatever is there.
-	if (!next && force_way(way))
+	if ((!next || loft_floor) && force_way(step_dir))
 		return
 	for (var/turning in shuffle(list(45, -45)))
 		if (step(src, turn(way, turning)) && loc != was)
@@ -389,7 +398,7 @@
 	if (++stuck > 12)
 		stuck = 0
 		goal_until = 0
-		if (!prey || !outbreak_sees(loc, get_turf(prey)))
+		if (!prey || !outbreak_sees_on(loc, get_turf(prey), storey_of(src)))
 			lose()
 
 /// Nothing to go for: it stands, turns, takes a step, or finds a body to feed on.
@@ -399,13 +408,14 @@
 		playsound(src, pick('sound/animals/zombie/zombie_idle1.ogg', 'sound/animals/zombie/zombie_idle2.ogg', 'sound/animals/zombie/zombie_idle3.ogg', 'sound/animals/zombie/zombie_idle4.ogg'), 35, TRUE)
 	if (prob(20))
 		for (var/mob/living/human/H in range(7, src))
-			if (H.stat != DEAD)
+			if (H.stat != DEAD || !same_storey(src, H))
 				continue
 			if (get_dist(src, H) <= 1)
 				feed_on(H)
 			else
 				goal_x = H.x
 				goal_y = H.y
+				goal_storey = storey_of(H)
 				goal_until = world.time + 20 SECONDS
 			return
 	if (prob(25))
@@ -424,4 +434,4 @@
 	playsound(src, 'sound/weapons/bite.ogg', 50, TRUE)
 	if (prob(30))
 		visible_message(SPAN_DANGER("[src] tears at [H]'s body."))
-		new /obj/effect/decal/cleanable/blood(get_turf(H))
+		storey_put_new(new /obj/effect/decal/cleanable/blood(get_turf(H)), storey_of(H))

@@ -159,7 +159,9 @@ var/global/loft_wall_epoch = 0
 
 /// Lists this piece among the world's loft pieces (and walls).
 /obj/structure/loft/proc/loft_register()
-	LAZYDISTINCTADD(loft_pieces, src)
+	// Kept by key: a town's upper floors are thousands of pieces, and adding one must not look through them all.
+	LAZYINITLIST(loft_pieces)
+	loft_pieces[src] = TRUE
 	// An old cellar dug into the rock before there was rock there counts as dug for sight too.
 	if (earth_bound && isturf(loc))
 		rock_index_dug(loc, storey, TRUE)
@@ -168,7 +170,8 @@ var/global/loft_wall_epoch = 0
 	if (storey > 0 && isturf(loc))
 		storey_shadow_refresh(loc)
 	if (blocks)
-		LAZYDISTINCTADD(loft_wall_pieces, src)
+		LAZYINITLIST(loft_wall_pieces)
+		loft_wall_pieces[src] = TRUE
 		loft_wall_epoch++
 	compartment_barrier_changed(loc) // compartments.dm: a storey's floor or wall changes its rooms
 
@@ -675,6 +678,8 @@ var/global/list/loft_treads = null
 // solid. The blanks are worked out again after each step and each Life tick.
 
 /mob/living/human/var/tmp/list/loft_wall_blanks = null
+// Loft walls over opaque ground, shown by an image: turf = image.
+/mob/living/human/var/tmp/list/loft_wall_faces = null
 // Where, on which storey and with which walls the blanks were last worked out.
 /mob/living/human/var/tmp/loft_wall_key = null
 /mob/living/human/var/tmp/loft_wall_keyed_at = 0
@@ -725,7 +730,15 @@ var/global/list/loft_treads = null
 	var/list/walls = null
 	// The world's loft walls, not every tile's contents in view.
 	var/nearest = INFINITY
-	for (var/obj/structure/loft/P in loft_wall_pieces)
+	// Unless there are more of them than tiles: a town with upper floors.
+	if (length(loft_wall_pieces) > (half_x * 2 + 1) * (half_y * 2 + 1))
+		for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
+			if (!loft_wall_on(T, loft_floor.storey))
+				continue
+			LAZYINITLIST(walls)
+			walls[T] = TRUE
+			nearest = min(nearest, get_dist(here, T))
+	else for (var/obj/structure/loft/P in loft_wall_pieces)
 		if (P.z != here.z || P.storey != loft_floor.storey || QDELETED(P) || !isturf(P.loc))
 			continue
 		if (abs(P.x - here.x) > half_x || abs(P.y - here.y) > half_y)
@@ -766,13 +779,22 @@ var/global/list/loft_treads = null
 		// In the rock, digs near count instead of the world's walls (storey_rock_index.dm).
 		if (seer_floor.earth_bound && rock_storey(seer_floor.storey))
 			key += ",[rock_sight_epochs_text(here.z, here.x - half[1], here.x + half[1], here.y - half[2], here.y + half[2])]"
+		// A turned or tilted view draws the walls by itself.
+		var/by_itself = client.free_view && !client.free_view.flat()
+		key += by_itself ? ",turned" : ""
 		if (key == loft_wall_key && world.time < loft_wall_keyed_at + LOFT_WALL_SIGHT_REFRESH)
 			return
 		loft_wall_key = key
 		loft_wall_keyed_at = world.time
 		hidden = seer.loft_walls_hidden_turfs(half[1], half[2])
+		if (by_itself)
+			loft_wall_faces_clear()
+		else
+			loft_wall_faces_show(here, seer_floor.storey, half, hidden)
 	if (!hidden || !hidden.len)
-		loft_wall_sight_clear()
+		loft_wall_blanks_clear()
+		if (!hidden)
+			loft_wall_faces_clear()
 		return
 	if (!loft_wall_blanks)
 		loft_wall_blanks = list()
@@ -797,8 +819,51 @@ var/global/list/loft_treads = null
 		loft_wall_blanks[T] = blank
 		client.images += blank
 
-/// Takes away this human's loft wall blanks.
+/// Shows the loft walls round here that stand over walls of the ground floor by images of them.
+/// Past the nearest ones a client draws no object on an opaque tile, only the tile: the wall of the ground floor.
+/mob/living/human/proc/loft_wall_faces_show(turf/here, storey, list/half, list/hidden)
+	if (storey <= 0)
+		loft_wall_faces_clear()
+		return
+	var/list/hidden_set = list()
+	for (var/turf/T in hidden)
+		hidden_set[T] = TRUE
+	var/list/faces = list()
+	for (var/turf/T in view("[half[1] * 2 + 1]x[half[2] * 2 + 1]", here))
+		if (!T.opacity || hidden_set[T])
+			continue
+		for (var/obj/structure/loft/L in T)
+			if (L.blocks && L.storey == storey && !QDELETED(L))
+				var/image/face = loft_wall_faces ? loft_wall_faces[T] : null
+				if (!face || face.icon_state != L.icon_state || face.icon != L.icon)
+					if (face)
+						client.images -= face
+					face = image(L.icon, T, L.icon_state, LOFT_WALL_LAYER, L.dir)
+					face.color = L.color
+					client.images += face
+				faces[T] = face
+				break
+	for (var/turf/T in loft_wall_faces)
+		if (!faces[T])
+			client.images -= loft_wall_faces[T]
+	loft_wall_faces = faces.len ? faces : null
+
+/// Takes away this human's images of loft walls.
+/mob/living/human/proc/loft_wall_faces_clear()
+	if (!loft_wall_faces)
+		return
+	if (client)
+		for (var/turf/T in loft_wall_faces)
+			client.images -= loft_wall_faces[T]
+	loft_wall_faces = null
+
+/// Takes away this human's loft wall blanks and images.
 /mob/living/human/proc/loft_wall_sight_clear()
+	loft_wall_faces_clear()
+	loft_wall_blanks_clear()
+
+/// Takes away this human's loft wall blanks.
+/mob/living/human/proc/loft_wall_blanks_clear()
 	loft_wall_key = null
 	if (!loft_wall_blanks)
 		return
@@ -1416,7 +1481,7 @@ var/global/list/loft_treads = null
 	L.storey_stepped(src)
 
 /mob/living/human/persistence_runtime_var(key)
-	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "loft_under_blanks" || key == "loft_under_seen" || key == "aim_into_floor" || ..()
+	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "loft_wall_faces" || key == "loft_under_blanks" || key == "loft_under_seen" || key == "aim_into_floor" || ..()
 
 // A tile can hold a loft over the room and a crawlspace under it: give the
 // storey to ask about one of them (null: whichever piece comes first).

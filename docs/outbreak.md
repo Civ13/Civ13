@@ -80,6 +80,9 @@ where nobody can see and are a number again once nobody is within 44 tiles.
   those who stand about near a person off together: one heading, one pace, everybody in their place. A crowded square
   brings several out side by side, still going the way it drifted.
 
+- **Floors** (`walker_storeys.dm`). They see people on their own storey only, but hear on which one a noise was. Then they
+  take the nearest stairs (`change_floor()`), find a way across the upper floor (`floor_way()`), and pull down whoever
+  holds the top of the stairs. In a building with an upper floor some stand up there from the start.
 - **Senses.** They see about 10 tiles by day and a third of that in the dark. Crouching, crawling and staying behind
   them help. They hear steps, doors, voices and guns: `outbreak_noise(source, reach)` is what new noises call, and
   `playsound()` calls it for everything loud. A noise that carries past 28 tiles also draws the ones that are only a number
@@ -107,6 +110,12 @@ Measured on Windows x64 (`dd.exe` 516.1694) at full 19,968 x 16,128 with 20 peop
 decides what happened to each building: about a third are locked, some have an alarm, and in every town survivors held a
 few houses, boarded them up and died there with what they had gathered.
 
+- **Upper floors** (`upper_floors.dm`). Hospitals, police stations, most flats and offices and about a third of houses
+  have one (`upper_chance()`). It is planned after the ground floor with a generator of its own, over the same inner walls,
+  so the ground floor comes out as in older worlds. `find_flight()` puts the stairs where they shut nothing off. In the
+  world it is storey 1 (`code/modules/multiz/loft_storeys.dm`): loft pieces and fittings on the same tiles, written down with them. A world begun
+  before there were any (no `floors` in `map.json`) decides once for each building: one that somebody changed or claimed
+  keeps its one floor (`has_upstairs()`, kept in `floors.json`).
 - **Loot** (`loot.dm`). `outbreak_loot_table(name)` is a list of type to weight. A container's table follows what it is
   and the building around it (`outbreak_loot_for()`); it fills when somebody first opens it (`docs/streamed-ground.md`).
 - **Which building.** `building_at(x, y)` on the ground source returns the planned building over a tile with its marks,
@@ -280,5 +289,5 @@ details):
     python3 tests/outbreak/run.py --byond-bin ~/byond-516.1694/byond/bin --output /fresh/dir
 
 `county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
-returning, death and the world's record; `dead` checks what the dead do; `limbs` checks their looks, movements and hordes; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `lessons` checks the tutorial's lessons, `survivors` checks trades, condition, sleep, books, clothes and salvage; `ways_out` checks that furniture shuts off no part of a building (`open_ways()`); `pumps` checks petrol pumps; `making` checks that common crafts are open to anybody; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `rules` checks engines, exhausts, manuals, presets, music and fights over a safehouse; `seasons` checks the year; `scenarios` checks all eight scenarios and `one_day` plays one as a round on its own map (run it alone); `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_cars`, `look_boarding` (people getting in, all four headings), `look_doors`, `look_walls`, `look_country`, `look_yard`, `look_scenarios` and `look_trades` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
+returning, death and the world's record; `dead` checks what the dead do; `limbs` checks their looks, movements and hordes; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `lessons` checks the tutorial's lessons, `survivors` checks trades, condition, sleep, books, clothes and salvage; `ways_out` checks that furniture shuts off no part of a building (`open_ways()`); `upstairs` checks upper floors on paper, `floors` in the world, with the dead on the stairs, and `old_county` a world from before them; `pumps` checks petrol pumps; `making` checks that common crafts are open to anybody; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `rules` checks engines, exhausts, manuals, presets, music and fights over a safehouse; `seasons` checks the year; `scenarios` checks all eight scenarios and `one_day` plays one as a round on its own map (run it alone); `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_cars`, `look_boarding` (people getting in, all four headings), `look_doors`, `look_floors`, `look_walls`, `look_country`, `look_yard`, `look_scenarios` and `look_trades` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
 --params draw=1` also writes the middle town as letters.

@@ -154,6 +154,8 @@
 /datum/zombie_city_generator/block/room_furniture(kind)
 	if (kind == "laundry")
 		return list(list(/obj/machinery/washing_machine, TRUE), list(/obj/structure/closet/crate/bin, TRUE), list(/obj/machinery/washing_machine, TRUE))
+	if (kind == "landing")
+		return list(list(/obj/structure/bookcase, TRUE), list(/obj/structure/table/wood, TRUE), list(/obj/structure/closet, TRUE))
 	return ..()
 
 /// Decides what happened to every building before anybody came.
