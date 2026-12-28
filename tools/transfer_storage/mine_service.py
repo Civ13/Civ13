@@ -19,7 +19,8 @@ A trip is the coordinator's word on one mine's world, for the worlds to read:
     CLOSING   nobody is inside and the host is collapsing it
     REFUSED   it could not form (reason); asking again tries afresh
 
-A mine with no trip has no world: opening it forms its next generation.
+A mine with no trip has no world: opening it forms its next generation. The
+game never asks to open a pit mine that has fallen in: its head goes instead.
 """
 import json
 from pathlib import Path
@@ -159,6 +160,8 @@ class MineService:
             for other in records.every(self.folder).values():
                 if 'error' in other or other['parent'] != parent or (parent is None and other['origin'] != origin):
                     continue
+                if self._spent(other):
+                    continue
                 spacing = max(HEAD_SPACING.get(flavor, 30), HEAD_SPACING[other['flavor']])
                 if other['head']['depth'] == head.get('depth') and max(
                         abs(other['head']['x'] - head.get('x', 0)), abs(other['head']['y'] - head.get('y', 0))) < spacing:
@@ -170,6 +173,13 @@ class MineService:
         self.db.execute('INSERT OR REPLACE INTO mine_dug(mine, actor, at) VALUES (?, ?, ?)', (record['id'], actor, now))
         self._bump()
         return record['id'], self._open(records, record, now)
+
+    def _spent(self, record):
+        """True for a pit mine that has formed and fallen in with nothing left
+        in its store: its head goes from the land (mine_heads.dm), so its place
+        is free. One whose head still stands is kept apart by the game itself."""
+        return (record['flavor'] == 'pit' and record['generation'] > 0 and record['store'] is None
+                and self.trip(record['id']) is None and self.held(record['id'])[0] is None)
 
     def _open(self, records, record, now):
         """Gives the mine of record a world, unless it has one. Returns why not, or None."""
