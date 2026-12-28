@@ -187,11 +187,9 @@
 	var/list/one = poses[1]
 	var/list/other = poses[min(2, poses.len)]
 	var/t = (1 + sin(angle * 2)) / 2
-	for (var/k in list("r_arm", "r_elbow", "l_arm", "l_elbow"))
-		P[k] = one[k] + (other[k] - one[k]) * t
-	for (var/k in list("ashort", "ahead", "bend"))
-		P["r_[k]"] = 0
-		P["l_[k]"] = 0
+	for (var/k in list("arm", "elbow", "ashort", "ahead", "bend"))
+		for (var/s in list("r", "l"))
+			P["[s]_[k]"] = one["[s]_[k]"] + (other["[s]_[k]"] - one["[s]_[k]"]) * t
 	return P
 
 /// Shows the instrument, bow and drumsticks while they are played and takes them away after. Held things are out of sight meanwhile.
