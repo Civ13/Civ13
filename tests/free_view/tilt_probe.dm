@@ -1352,6 +1352,17 @@ var/tilt_runtime_error = FALSE
 	var/list/walking = V.order_layers(walks, leg, 6)
 	walker.straight_slide = null
 	var/list/standing = V.order_layers(walks, leg, 6)
+	// A diagonal is two moves in one tick. A turned view draws one slide for both, at the end of the tick.
+	var/list/turned_before = sun_shadow_turned_clients
+	sun_shadow_turned_clients = list("a turned view")
+	walker.step_lag_drawn(-32, 0, 6)
+	walker.step_lag_drawn(-32, -32, 6)
+	var/list/waits = walker.turned_slide_pending
+	var/last_waits = waits && waits[1] == -32 && waits[2] == -32
+	human_tile_slides_flush()
+	tilt_check(last_waits && !walker.turned_slide_pending && !walker.pixel_x && !walker.pixel_y, "a diagonal step in a turned view is one slide, from the tile they left ([json_encode(waits)])")
+	sun_shadow_turned_clients = turned_before
+	walker.straight_slide = null
 	tilt_check(walking[1] - standing[1] > TILT_ROW * 0.9 && walking[2] > standing[2] + TILT_ROW / 2 && walking[4] == standing[4], "in a turn too, and by their own once they are ([json_encode(walking)], [json_encode(standing)])")
 	V.leg_nodes = null
 	V.order_leg = null

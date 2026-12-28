@@ -98,6 +98,8 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
   shows its front, too, `deck_top` names the state of its boards alone and `deck_front` the front's highest row: that part hangs
   down the south side, and its line of trim runs along the edge at every angle. Who and what is on any of these is lifted with it
   (`on_climb()`).
+- A step's slide of a body without a player starts at the end of the tick (`turned_slide_pending`), so a diagonal, which is two moves
+  in one tick, is drawn as one slide.
 - Somebody who goes from one storey to another is on the other one at once on the server. What players see is a `/datum/storey_climb`
   (`multiz/storey_climbing.dm`; by hand, `multiz/hand_climbs.dm`): where along the way the body is at each moment. The tilted view
   raises the body by it and brings it from the row it leaves to the one it reaches (`rising.dm`), without a fade as long as the

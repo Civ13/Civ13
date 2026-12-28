@@ -395,6 +395,11 @@ var/global/list/human_tile_slides_pending = null
 	for (var/mob/living/M as anything in pending)
 		if (QDELETED(M))
 			continue
+		var/list/turned = M.turned_slide_pending
+		if (turned)
+			M.turned_slide_pending = null
+			if (!M.client)
+				M.step_lag_drawn(turned[1], turned[2], turned[3], TRUE)
 		var/mob/living/simple_animal/animal = M
 		if (istype(animal))
 			if (animal.npc_smooth_pending_time > 0)
