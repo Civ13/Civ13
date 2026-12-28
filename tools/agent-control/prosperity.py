@@ -59,9 +59,9 @@ FAR = 100.0  # the same for a thing nobody can tell the work of yet
 GEAR_EFFORT, GEAR_GAIN = 20, 3  # the same for the best clothes a chapter teaches to make, and how much being better dressed counts for in choosing it
 WEIGHED = ("carry", "wear")  # what gear.py weighs by itself, where the game tells what clothes and bags do
 LEVELS = {name: level for level, (name, _) in enumerate(BUILDINGS, 1)}
-# What keeps a lone settler alive goes before a house: something to carry and to wear, tools, bandages and armor. Each is a short
-# chapter with nothing before it.
-SURVIVAL = ("weaving", "basic_tools", "herbalism", "padded_armor")
+# What keeps a lone settler alive goes before a house: something to carry and to wear, tools and bandages, and once she is dressed
+# armor. Each is a short chapter with nothing before it.
+SURVIVAL, ARMOR = ("weaving", "basic_tools", "herbalism"), ("padded_armor",)
 QUICK = 12  # logs, those for an axe included, up to which clothes and bandages she lacks are made before the next of these chapters
 AID_EFFORT = 5  # what a first dressing takes in work, as far as nobody can tell yet
 # Chapters in the order that helps a lone settler most, for when the score does not tell two apart.
@@ -530,8 +530,8 @@ def jobs(sit):
         out.append(Job("chapter:" + (begun or MUG.chapter), "living", 40))
     lacks = ("wear:" + wear.next if wear and wear.pressing else "pack basket", "bandages")  # all else is carried in the bag, and a loincloth is no dress
     first = [job for side in ("equipment", "living") for job in found[side] if job.name in lacks]
-    out += [job for job in first if job.effort <= QUICK]
-    out += [Job("chapter:" + (begun or chapter), "living", 40) for chapter in SURVIVAL if chapter in able] + first
+    learn = lambda chapters: [Job("chapter:" + (begun or chapter), "living", 40) for chapter in chapters if chapter in able]  # noqa: E731
+    out += [job for job in first if job.effort <= QUICK] + learn(SURVIVAL) + first + learn(ARMOR)
     for side in sorted(SIDES, key=lambda side: sides[side]):
         out += sorted(found[side], key=lambda job: job.effort)
         wanted = [chapter for chapter in able if side == "achievements" or opens[chapter].get(side)]

@@ -18,6 +18,7 @@ import goods
 import maker
 import prerequisites
 import scripts
+import study
 import ways
 from maker import click
 
@@ -278,7 +279,7 @@ def _wearable(kind):
 def _pieces(sit, works, sheet):
     """([what she wears and has], True when the game has told about all of it)."""
     found, whole = [], True
-    left_out = {kind for kind, until in memo(sit).get("no", {}).items() if until > time.time()}
+    left_out = {kind for kind, until in memo(sit).get("no", {}).items() if until > time.time()} | study.shown(sit)
 
     def add(thing, at="", hung=False):
         nonlocal whole
@@ -288,7 +289,7 @@ def _pieces(sit, works, sheet):
         row = sheet.get(kind)
         if row is None:
             whole = False
-        elif row and (at or kind not in left_out):  # what she failed to put on is no choice for now
+        elif row and (at or kind not in left_out):  # what she failed to put on is no choice for now, nor what the bench has yet to look at
             found.append(Piece(kind, row, goods.shape(thing), at, hung, thing, _since(works, kind)))
 
     for slot, thing in _worn_rows(sit).items():

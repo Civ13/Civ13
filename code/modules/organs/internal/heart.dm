@@ -117,7 +117,6 @@
 				continue // nothing bleeds below a tourniquet
 			if(tourniquet_grade == TOURNIQUET_MAKESHIFT && temp.applied_pressure)
 				continue // a makeshift tourniquet plus a hand on the wound holds it shut
-			var/limb_bleed_start = blood_max
 
 			var/open_wound
 			if(temp.status & ORGAN_BLEEDING)
@@ -128,19 +127,10 @@
 						open_wound = TRUE
 
 					if(W.bleeding())
-						if(temp.applied_pressure)
-							if(ishuman(temp.applied_pressure))
-								var/mob/living/human/H = temp.applied_pressure
-								H.bloody_hands(src, 0)
-							//somehow you can apply pressure to every wound on the organ at the same time
-							//you're basically forced to do nothing at all, so let's make it pretty effective
-							var/min_eff_damage = max(0, W.damage - 10) / 6 //still want a little bit to drip out, for effect
-							blood_max += max(min_eff_damage, W.damage - 30) / 40
-						else
-							blood_max += W.damage / 40
-
-			if(tourniquet_grade == TOURNIQUET_MAKESHIFT)
-				blood_max = limb_bleed_start + (blood_max - limb_bleed_start) / 2 // a makeshift tourniquet halves it
+						if(ishuman(temp.applied_pressure))
+							var/mob/living/human/H = temp.applied_pressure
+							H.bloody_hands(src, 0)
+						blood_max += temp.bleeding_damage(W) / 40
 
 			if(temp.status & ORGAN_ARTERY_CUT)
 				var/bleed_amount = Floor((owner.vessel.total_volume / (temp.applied_pressure ? 500 : 250))*temp.arterial_bleed_severity)

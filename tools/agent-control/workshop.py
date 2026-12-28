@@ -94,6 +94,8 @@ def axe(work, way, runs):
 def twine(work, way, runs):
     if scripts.amount(work.me, "grass cutting") >= 2:
         return [{"do": "twist_twine", "target": 0}]
+    if (step := scripts.flint(work.sit)) != DONE:
+        return step
     grass = work.sit.nearest(work.sit.kit.skill_targets["cut_grass"][0])
     return [{"do": "cut_grass", "target": grass["ref"]}] if grass else scripts.explore(work.sit)
 

@@ -39,6 +39,7 @@ import fetch  # noqa: E402
 import gear  # noqa: E402
 import homestead  # noqa: E402
 import lifecycle  # noqa: E402
+import maker  # noqa: E402
 import senses  # noqa: E402
 import needs  # noqa: E402
 import prosperity  # noqa: E402
@@ -90,6 +91,7 @@ SKILLS = {
     "check_trap": ("empty", "help", 1),
     "forage": ("empty", "help", 1),
 }
+LONG_WORK = {"chop": 90, "cut_logs": 60, "mine": 120}  # seconds these may take somebody tired, hurt or with a poor tool
 ATTACK_WORDS = ("bites", "attacks", "hits", "claws", "slashes", "punches", "kicks", "stabs", "mauls", "gores", "scratches")
 # Items worth keeping when a skill needs a free hand; anything else is dropped first.
 TOOL_WORDS = ("sharpened", "axe", "hatchet", "knife", "spear", "pickaxe", "sword", "shovel", "hammer")
@@ -1103,11 +1105,12 @@ def loose_limb(self_state):
 def favour(self_state):
     """Show a hand that must not take anything as taken: a lame one, or one she holds on a wound of hers.
 
+    With a draft in the other hand she works with both, and presses the wound again when the book is out of her hands.
     Returns the hand to turn to when that one is the active one, or ""."""
     wounds = [w for w in self_state.get("wounds") or [] if isinstance(w, dict) and w.get("zone")]
     loose = {str(w["zone"]) for w in wounds if (w.get("broken") or w.get("dislocated")) and not w.get("splinted")}
     lame, holds = [side for side, zones in (("left", {"l_hand", "l_arm"}), ("right", {"r_hand", "r_arm"})) if zones & loose], scripted_tasks.LAME
-    if not lame:  # with one arm lame she needs the other for everything
+    if not lame and not any(scripted_tasks.item_type(self_state.get(hand) or {}, maker.BOOK) for hand in ("left_hand", "right_hand")):
         lame, holds = [w["pressed"] for w in wounds if w.get("pressed") in ("left", "right")], scripted_tasks.PRESSING
     if len(lame) != 1:
         return ""
@@ -2136,7 +2139,7 @@ def expand_skill(step, self_state, rows=None):
     if step["skill"] == "attack" and str((row or {}).get("type", "")).startswith("/mob/living/simple_animal"):
         # Animals run: follow and strike until it falls (chase).
         return [item for item in steps if item.get("do") != "go"] + [{"do": "strike", "target": step["target"]}], ""
-    long = {}
+    long = {"patience": LONG_WORK[step["skill"]]} if step["skill"] in LONG_WORK else {}
     if step["skill"] == "drink" and row is not None and not water.is_unclean(row):
         clicks = water.drinks(self_state)  # safe water: she drinks her fill while she is there
         long = {"patience": 10 + 6 * clicks} if clicks > 1 else {}

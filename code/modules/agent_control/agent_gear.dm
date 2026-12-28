@@ -40,6 +40,9 @@
 	if (istype(I, /obj/item/weapon/storage/backpack))
 		var/obj/item/weapon/storage/backpack/B = I
 		slowdown += B.carry_slowdown
+	else if (istype(I, /obj/item/clothing/shoes))
+		var/obj/item/clothing/shoes/S = I
+		slowdown += S.offsnow_slowdown + S.land_slowdown // on bare ground, where most walking is done
 	if (slowdown)
 		row["slow"] = slowdown
 	var/obj/item/weapon/storage/hold = agent_gear_hold(I)

@@ -103,6 +103,8 @@ def proofs(sit, subject):
         for way in works.ways.by_chapter.get(subject, ()):
             if way.how != "craft" or not way.makes.startswith("/obj/") or way.skill > works.skill or any(word in way.recipe.lower() for word in UNWANTED):
                 continue
+            if way.both:  # one hand holds the draft
+                continue
             cost = works.ways.cost(way, 1, prices, works.have) if works.ways.open(way, works.known, works.era, bad, subject) else None
             if cost is not None:
                 cost += STANDING_COST if works.is_station(way.makes) else 0
@@ -243,9 +245,27 @@ def _written(row):
     return (row.get("points") or 0) >= (row.get("target") or 0) > 0
 
 
+def drafting(sit):
+    """True while she makes something with the draft on her."""
+    return bool(notes(sit).get("proof")) and _book(sit) is not None
+
+
+def shown(sit):
+    """The kinds of thing she has made for the bench to look at and that it has not seen yet: they stay beside it."""
+    state, works = notes(sit), maker.works(sit)
+    row, kinds = state.get("row") or {}, set()
+    for subject, made in state["tried"].items():
+        if subject in works.begun and subject not in state["set_aside"]:
+            seen = row.get("inspected") or [] if row.get("subject") == subject else []
+            kinds |= {_kind(works.ways.by_id[way]) for way in made if way in works.ways.by_id} - set(seen)
+    if way := works.ways.by_id.get((state.get("proof") or {}).get("way")):
+        kinds.add(_kind(way))
+    return kinds
+
+
 def _proof(sit, state, row):
     """The next thing to make for the chapter: a kind the bench has not seen, else another prototype of the easiest."""
-    if maker.works(sit).lame:
+    if any(isinstance(hand, dict) and hand.get("name") == scripts.LAME for hand in goods.hands(sit.me)):
         return None  # the draft takes one hand and the work the other
     subject, seen = row["subject"], row.get("inspected") or []
     tried, beyond = state["tried"].get(subject, []), state["beyond"].get(subject, [])

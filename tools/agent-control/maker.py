@@ -710,13 +710,17 @@ class Works:
         Each kind of search goes on where it found something last. None once she has looked everywhere."""
         x, y = (self.shop or self.here)[:2]
         leg, stood = self.memo.setdefault("roam", {}).get(search) or [1, None]
+        now, cut_off = time.time(), self.memo.setdefault("cut off", {})  # the places no way led to, until when
         while leg < ROAMS:
             goal = tuple(at + ROAM * off for at, off in zip((x, y), spiral(leg)))
-            if self._steps_to(goal) > 2 and stood != list(self.here):
+            if stood == list(self.here):
+                cut_off[f"{goal[0]},{goal[1]}"] = now + PAUSE
+            elif self._steps_to(goal) > 2 and cut_off.get(f"{goal[0]},{goal[1]}", 0) < now:
                 self.memo["roam"][search] = [leg, list(self.here)]
                 return [{"do": "travel", "x": goal[0], "y": goal[1]}]
-            leg, stood = leg + 1, None  # seen, or no way leads there
+            leg, stood = leg + 1, None
         self.memo["roam"].pop(search, None)
+        self.memo["cut off"] = {place: until for place, until in cut_off.items() if until > now}
         return None
 
     def _steps_to(self, tile):
@@ -1036,6 +1040,8 @@ def works(sit):
 def craft(work, way, runs):
     """A hand recipe. A thing that stands is made on the tile where it is to stand, everything else at the shop."""
     stands = way.makes.startswith("/obj/structure")
+    if way.both and work.lame:
+        return None
     main, each = way.takes[0]
     each = math.ceil(each)
     runs = 1 if stands else min(runs, max(1, PILE // each))
@@ -1054,6 +1060,12 @@ def craft(work, way, runs):
     elif not all(work.at_hand(key, count) for key, count in needs):
         return work.walk(work.shop) if work.shop and not work.at_shop else None
     hands = work.open_draft(Hands(work))
+    if way.both:  # the second material first, then the hand for the other one is made free
+        held, many = needs[1]
+        if not work.grip(hands, held, many):
+            return work.work(hands, f"gather {short(held)} in one pile")
+        if (row := hands.other) and not (fits(row.get("type"), main, row.get("name") or "") and much(row) >= each * runs):
+            hands.swap().put_away()
     if not work.grip(hands, main, each * runs):
         return work.work(hands, f"gather {short(main)} in one pile")
     hands.do(dict({"do": "craft", "recipe": way.recipe}, **({"amount": runs} if runs > 1 else {})))

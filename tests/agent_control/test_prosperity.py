@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_progress import AXE, FIRE, item, lay, logs, look, me, situation, standing_house  # noqa: E402
 
 import blueprints  # noqa: E402
+import gear  # noqa: E402
 import goods  # noqa: E402
 import progress  # noqa: E402
 import prosperity  # noqa: E402
@@ -218,8 +219,16 @@ class JobTests(unittest.TestCase):
         opened = ["basic_furniture", "padded_armor", "herbalism", "primitive_construction", "weaving", "basic_tools"]
         with patch.object(study, "within_her", return_value=True):
             chapters = [name for name in self.names(situation(look(me(right=AXE, opened=opened), [FIRE]))) if name.startswith("chapter:")]
-        self.assertEqual(chapters[:4], ["chapter:" + chapter for chapter in prosperity.SURVIVAL])
+        self.assertEqual(chapters[:4], ["chapter:" + chapter for chapter in prosperity.SURVIVAL + prosperity.ARMOR])
         self.assertEqual(set(chapters[4:]), {"chapter:primitive_construction", "chapter:basic_furniture"})
+
+    def test_she_dresses_before_she_learns_about_armor(self):
+        robe, chapters = "wear:/obj/item/clothing/under/customtribalrobe", ["chapter:weaving", "chapter:herbalism"]
+        for price, order in ((27, chapters + [robe]), (5, [robe] + chapters)):  # what takes little work even before the short chapters
+            plan = gear.Plan(gear.Outfit({}), gear.Outfit({}), [], True, {}, robe[5:], price, True, dict.fromkeys(("clothes", "armor", "carry"), 0))
+            with self.subTest(price=price), patch.object(study, "within_her", return_value=True), patch.multiple(gear, look=lambda sit: plan, promise=lambda *_: 0):
+                names = self.names(situation(look(me(right=AXE, opened=["padded_armor", "herbalism", "weaving"]), [FIRE])))
+                self.assertEqual(names[:4], order + ["chapter:padded_armor"])
 
     def test_bandages_are_made_once_she_knows_how_and_before_a_house_when_they_are_cheap(self):
         cheap = lambda price: patch.object(prosperity.care, "cost", return_value=price)  # noqa: E731

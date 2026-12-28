@@ -207,6 +207,14 @@ class DressTests(unittest.TestCase):
         self.assertEqual(gear.dress(sit), gear.DONE)
         self.assertIn(ROBE, gear.memo(sit)["no"])
 
+    def test_what_the_bench_has_yet_to_look_at_stays_beside_it(self):
+        made = "craft sandals > " + SANDALS
+        for seen, slot in (([], None), ([SANDALS], "shoes")):
+            box = {"study": {"tried": {"padded_armor": [made]}, "row": {"subject": "padded_armor", "inspected": seen}}}
+            with self.subTest(seen=seen):
+                changes = gear.changes(sit := dressed([on_ground(SANDALS)], box, opened=["padded_armor"]), gear.look(sit))
+                self.assertEqual([where for _, where, _ in changes], [slot] if slot else [])
+
     def test_she_goes_back_for_clothes_she_left_lying(self):
         box = {"work": {"gear": {"left": [57, 50, 1]}}}
         sit = dressed(box=box)

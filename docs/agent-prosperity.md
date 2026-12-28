@@ -59,10 +59,10 @@ What keeps one person alive goes before all that, whatever side is weakest:
    carry cholera, and a mug is what water is boiled in.
 2. A bag, and then the other pieces of a first outfit and the bandages that take
    little work.
-3. The chapters for clothes, tools, bandages and armor (Weaving, Basic Toolmaking,
-   Herbalism, Primitive Armor), which are short and need nothing before them.
-4. The rest of that first outfit and of the bandages. Then the house, which takes
-   some sixty logs.
+3. The chapters for clothes, tools and bandages (Weaving, Basic Toolmaking,
+   Herbalism), which are short and need nothing before them.
+4. The rest of that first outfit and of the bandages, and while cotton grows for it
+   the chapter for armor (Primitive Armor). Then the house, which takes some sixty logs.
 
 Things that stand in the yard are made within 12 tiles of home, and never against
 a door. Upkeep (food, the bench, a look at the house, putting the book back and

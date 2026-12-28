@@ -65,24 +65,27 @@ var/const/BLOOD_VOLUME_SURVIVE = 20
 
 	//Bleeding out
 	var/bloodloss = 0
+	var/unclosed = FALSE // a wound held shut loses nothing, but blood only builds back once it has closed
 	for (var/obj/item/organ/external/temp in organs)
 		if (!(temp.status & ORGAN_BLEEDING))
 			continue
 		for (var/datum/wound/W in temp.wounds)
 			if (W.bleeding())
+				unclosed = TRUE
+				var/bleeds = temp.bleeding_damage(W) // less with a hand or a tourniquet on it
 				if (W.damage_type == PIERCE)
-					bloodloss += W.damage / 200
+					bloodloss += bleeds / 200
 				else if (W.damage_type == CUT)
-					bloodloss += W.damage / 70
+					bloodloss += bleeds / 70
 				else
-					bloodloss += W.damage / 1000
+					bloodloss += bleeds / 1000
 		if (temp.open)
 			++bloodloss  //Yer stomach is cut open
 	if(istype(buckled, /obj/structure/cross))
 		bloodloss = max(1.5,bloodloss*1.2)
 	bloodloss = min(bloodloss, 4)
 
-	if (bloodloss) // we're bleeding
+	if (bloodloss || unclosed) // we're bleeding
 		drip(bloodloss)
 		bleeding_hint()
 	else // we're not bleeding, regenerate some blood (experimental) - Kachnov

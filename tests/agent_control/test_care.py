@@ -30,7 +30,7 @@ WAYS = ways.Ways([
     recipe("loom", ways.LOOM, "weaving", (ways.PLANK, 8)),
 ], {})
 BANDAGE, SPLINT = item("cloth bandages", ways.BANDAGE, 2, size=1), item("wooden splint", ways.SPLINT, size=2)
-FLINT = item("sharpened flint", "/obj/item/weapon/flint/sharpened", size=1)
+FLINT, DRAFT = item("sharpened flint", "/obj/item/weapon/flint/sharpened", size=1), item("research book", "/obj/item/weapon/book/research", size=4)
 SELF = "[0xme]"
 
 
@@ -104,6 +104,8 @@ class WoundTests(unittest.TestCase):
         lame = me(wounds=[wound(pressed="left"), wound("r_arm", 20, 0, broken=1)])
         autopilot.favour(lame)
         self.assertEqual((lame["left_hand"], lame["right_hand"]["name"]), ("empty", scripts.LAME))
+        writing = me(wounds=[wound(pressed="left")], right=DRAFT)
+        self.assertEqual((autopilot.favour(writing), writing["left_hand"]), ("", "empty"))  # what she makes with the draft wants both hands
 
 
 class TendTests(unittest.TestCase):
@@ -155,6 +157,18 @@ class TendTests(unittest.TestCase):
         self.assertEqual((learned.call_args.args[1], learned.call_args.kwargs), ("herbalism", {"first": True}))
         with patch.object(study, "study", return_value=study.LATER):
             self.assertEqual(care.tend(hurt(wound(pressed="left"), known=[], opened=["herbalism"]))[0]["do"], "wait")
+
+    def test_with_the_draft_out_she_makes_the_thing_first_and_holds_the_wound_again_after_it(self):
+        new, box = dict(known=[], opened=["herbalism"]), {"study": {"proof": {"way": "craft wooden splint > " + ways.SPLINT, "subject": "herbalism", "had": 0}}}
+        for draft, first in ((DRAFT, "book"), (AXE, "intent grab")):
+            with self.subTest(draft=draft["name"]), patch.object(study, "study", return_value=[{"do": "book"}]):
+                self.assertIn(first, said(care.tend(hurt(wound(), right=draft, box=box, **new))))
+
+    def test_the_bench_has_her_make_things_while_a_hand_holds_a_wound_but_not_with_a_broken_arm(self):
+        row = {"subject": "herbalism", "inspected": [], "trials_left": 0, "points": 50, "target": 100}
+        make = lambda *rows: study._proof((sit := hurt(*rows, known=[], opened=["herbalism"])), study.notes(sit), row)  # noqa: E731
+        self.assertEqual(make(wound(pressed="left")).recipe, "wooden splint")
+        self.assertIsNone(make(wound("l_arm", 20, 0, broken=1)))
 
     def test_a_wound_that_only_does_not_close_waits_for_something_cheap(self):
         slow = wound(damage=20, bleeding=0)

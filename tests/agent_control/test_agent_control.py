@@ -809,7 +809,7 @@ class AutopilotTests(unittest.TestCase):
         stick = dict(leaves, left_hand={"name": "stick"})
         self.assertEqual(autopilot.expand_plan([{"skill": "drink", "target": "[0x1]"}], stick)[0][:2], [{"do": "equip", "soft": True}, {"do": "drop", "soft": True}])  # a made item is stowed if there is room
         steps, _ = autopilot.expand_plan([{"skill": "chop", "target": "[0x1]"}], {"active_hand": "left", "left_hand": None, "right_hand": {"name": "flint hatchet"}, "intent": "harm"})
-        self.assertEqual(steps, [{"do": "swap_hand"}, {"do": "click", "target": "[0x1]"}])
+        self.assertEqual(steps, [{"do": "swap_hand"}, {"do": "click", "target": "[0x1]", "patience": autopilot.LONG_WORK["chop"]}])
 
     def test_skills_walk_there_and_skip_bare_trees(self):
         empty = {"active_hand": "right", "left_hand": None, "right_hand": None, "intent": "harm"}
@@ -1024,7 +1024,7 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(autopilot.expand_plan(roof, me)[0], [{"do": "swap_hand"}, {"do": "face", "dir": "east"}, {"do": "use"}])
         rows = {"turf:1,2,1": {"ref": "turf:1,2,1", "name": "underground rock", "type": "/turf/floor/dirt/underground", "dx": 1, "dy": 0}}
         empty = dict(me, right_hand=None, left_hand=None)
-        self.assertEqual(autopilot.expand_plan([{"skill": "mine", "target": "turf:1,2,1"}], empty, rows), ([{"do": "take", "item": "bone pickaxe"}, {"do": "click", "target": "turf:1,2,1"}], ""))
+        self.assertEqual(autopilot.expand_plan([{"skill": "mine", "target": "turf:1,2,1"}], empty, rows), ([{"do": "take", "item": "bone pickaxe"}, {"do": "click", "target": "turf:1,2,1", "patience": autopilot.LONG_WORK["mine"]}], ""))
         self.assertEqual(autopilot.COLLECT_AFTER["mine"], "stone")
 
     def test_agent_characters_answer_prompts_with_the_default(self):

@@ -74,8 +74,8 @@ GROUPS = {
     **{f"soft {name}": (tool + "#copper", tool + "#bronze") for name, tool in (("pickaxe", PICKAXE), ("hatchet", HATCHET), ("shovel", SHOVEL), ("spear", SPEAR))},
 }
 LASHED = {"stone", "sandstone", "bone"}  # heads of these are tied to their handle
-# Another kind of thing lies under the same path: split wood under logs, every furnace under the bloomery.
-EXACT = {LOG, BLOOMERY, IRON_ANVIL, FURNACE}
+# Another kind of thing lies under the same path: split wood under logs, palm and fern under leaves, every furnace under the bloomery.
+EXACT = {LOG, LEAF, BLOOMERY, IRON_ANVIL, FURNACE}
 # The seasons a crop grows in, by the game's names for them. The others grow in all of them.
 GROWS = {COTTON: ("SPRING", "SUMMER", "Wet Season", "Dry Season")}
 # Stacks that do not go by the name of their material.
@@ -90,6 +90,16 @@ KITS = {LAMP: "electricity"}
 # colors only when it is used in the hand, so it can be worn as it comes.
 CLOTHING, STORAGE = "/obj/item/clothing/", "/obj/item/weapon/storage/"  # each kind of these is a thing of its own
 AWKWARD = re.compile(r"custom|signpost|gravestone|market stall|tin can|passport|locked|faction|^joinery|motorcycle|boat frame|seal", re.I)
+# Recipes that want a second material held in the other hand, by a part of their title and in the game's order (produce_recipe()
+# in stack.dm). The catalog does not tell about these.
+HELD = (("bell stand", COPPER, 3), ("chimalli", LEATHER, 2), ("aztec harness", LEATHER, 0.2), ("primitive wood armor", ROPE, 3),
+        ("primitive bone hair-pipe armor", ROPE, 3), ("doge hat", GOLD, 1), ("doge outfit", GOLD, 1), ("gold laurel crown", GOLD, 1), ("leaf crown", LEATHER, 2),
+        ("fiendish headdress", BONE, 2), ("black african mask", "/material/cowpelt", 2), ("fortress wall", "/material/stonebrick", 8),
+        ("arabic turban helmet", IRON, 3), ("emirate turban", IRON, 3), ("grandfather clock", GLASS, 2), ("standing clock", GLASS, 2),
+        ("wooden house door", GLASS, 2), ("plague doctor mask", "/obj/item/stack/medical/advanced/herbs", 2), ("khepresh war crown", GOLD, 1),
+        ("steppe leather helmet", IRON, 2), ("leather skullcap helmet", IRON, 2), ("television", IRON, 4), ("napoleonic bearskin hat", BRONZE, 2),
+        ("fire lance", SPEAR, 1), ("electronic circuits", IRON, 1), *((drill, STEEL, 20) for drill in ("industrial drill", "hydraulic fracturing rig",
+        "powered soil sifter", "powered river concentrator", "powered stamp mill")))
 CAST = ("copper", "bronze")  # metals whose tool heads come out of a mold
 # What an anvil makes only out of a filled mold, never from bars.
 MOLD_ONLY = {"axes", "knives", "swords", "machetes", "keys"}
@@ -113,6 +123,7 @@ class Way(NamedTuple):
     recipe: str = ""  # its title, or what the job needs to know
     work: float = 0.3  # the time it takes itself, in logs
     skill: float = 0.0  # the Crafting it asks for
+    both: bool = False  # the second of what it takes is held in the other hand, so no draft can be
 
     @property
     def id(self):
@@ -252,13 +263,16 @@ def _crafted(recipe, needs):
     need = needs.get(path(key), {})
     if AWKWARD.search(recipe["name"].replace("custom", "") if key.startswith(CLOTHING) else recipe["name"]) or need.get("water") or need.get("metal_parts") or need.get("hold_inputs"):
         return None
-    takes = _inputs(recipe)
-    takes += [("lacing", need["lacing"])] if need.get("lacing") else []
+    takes, lacing = _inputs(recipe), need.get("lacing") or 0
+    held = next(((stuff, each) for title, stuff, each in HELD if title in recipe["name"].lower()), None)
+    if held and lacing and held[0] in GROUPS["lacing"]:  # laced from the same pile
+        held, lacing = (held[0], held[1] + lacing), 0
+    takes += ([held] if held else []) + ([("lacing", lacing)] if lacing else [])
     stuff = takes[0][0].rsplit("/", 1)[-1]
     key += "#" + stuff if key.startswith(HEAD) and stuff in LASHED else ""
     return Way(key, tuple(takes), tools=tuple(TOOLS[tool] for tool in need.get("tools", ()) if tool in TOOLS), chapter=(recipe.get("research_nodes") or [""])[0],
                last=recipe.get("maximum_era") or 99, since=_since(recipe), recipe=recipe["name"], work=_time(recipe),
-               skill=next((level for word, level in SKILLS if word in recipe["name"].lower()), 0.0))
+               skill=next((level for word, level in SKILLS if word in recipe["name"].lower()), 0.0), both=bool(held))
 
 
 def _forged(recipe):

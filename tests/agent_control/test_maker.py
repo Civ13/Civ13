@@ -1,4 +1,5 @@
 """How Ada makes a thing with all it needs (tools/agent-control/maker.py, workshop.py), without the game."""
+import re
 import sys
 import time
 import unittest
@@ -103,6 +104,70 @@ class HandsTests(unittest.TestCase):
         self.assertEqual(works([near], worn_slots={}, **both).pick_up(near), [{"do": "travel", "x": 50, "y": 50}])
         step = works([near], worn_slots={"uniform": {"name": "tribal robe", "type": ROBE}}, **both).pick_up(near)[0]
         self.assertEqual([one["do"] for one in step["steps"]][-2:], ["click", "equip"])  # it goes into a pocket
+
+
+class SecondMaterialTests(unittest.TestCase):
+    def setUp(self):
+        kind = "/obj/item/clothing/suit/woodarmor"
+        self.ways = ways.Ways([recipe("primitive wood armor", kind, "", (ways.PLANK, 15))], {kind: {"tools": [], "inputs": {}, "lacing": 1}})
+        self.way = self.ways.by_key[kind][0]
+
+    def make(self, **kw):
+        return maker.craft(works(ways_=self.ways, **kw), self.way, 1)
+
+    def test_the_lacing_comes_from_the_rope_in_her_other_hand(self):
+        self.assertEqual((self.way.both, self.way.takes), (True, ((ways.PLANK, 15), (ways.ROPE, 4))))
+
+    def test_both_materials_are_in_her_hands_and_nothing_else(self):
+        rope, planks = lay(item("rope", "/obj/item/stack/material/rope", 6, size=2), 0, 0), lay(boards(20), 0, 0)
+        self.assertEqual(steps(self.make(near=[rope, planks], right=AXE)), ["swap_hand", "click " + rope["ref"], "swap_hand", "equip", "click " + planks["ref"], "craft"])
+        self.assertEqual(steps(self.make(near=[rope], right=boards(15))), ["swap_hand", "click " + rope["ref"], "swap_hand", "craft"])  # the hand with the other one keeps it
+
+    def test_two_small_piles_are_put_together_first(self):
+        ropes = [lay(item("rope", "/obj/item/stack/material/rope", 2, size=2, ref=f"[0xrope{n}]"), 0, 0) for n in range(2)]
+        self.assertEqual(self.make(near=ropes + [lay(boards(20), 0, 0)])[0]["why"], "gather rope in one pile")
+
+    def test_it_cannot_be_done_with_one_arm(self):
+        self.assertIsNone(self.make(near=[lay(boards(20), 0, 0)], left={"name": "broken arm"}))
+
+    def test_she_knows_every_recipe_of_the_game_that_wants_one(self):
+        """The game tells only in produce_recipe(), so the table is read against it."""
+        source = (Path(__file__).resolve().parents[2] / "code/game/objects/items/stacks/stack.dm").read_text(encoding="utf-8")
+        source = re.sub(r"/\*.*?\*/", "", source[source.index('if (findtext(recipe.title, "gravestone")'):source.index("var/sewer_stack_piece =")], flags=re.S)
+        told = []
+        for block in re.split(r"\n\t(?:else )?if \(", source):
+            kind = re.search(r"var/obj/item/stack/(\S+?)/NB|select_secondary\(/obj/item/stack/(\S+?),", block)
+            count = re.search(r"needed = \(?(\d+) \* quantity\)?(?: / (\d+))?|select_secondary\(\S+ (\d+)|NB\.amount >= (\d+)", block)
+            for title in re.findall(r'findtext\(recipe\.title, "([^"]+)"\)', block.split("\n", 1)[0]) if kind else ():
+                first, share, *others = count.groups()
+                told.append((title, (kind[1] or kind[2]).rsplit("/", 1)[-1], int(first or next(filter(None, others))) / int(share or 1)))
+        self.assertGreater(len(told), 30)
+        found = 0
+        for way in ways.load().by_id.values():
+            if way.how == "craft" and (match := next((row for row in told if row[0] in way.recipe.lower()), None)):
+                found += 1
+                with self.subTest(way.recipe):
+                    self.assertTrue(way.both)
+                    self.assertEqual(way.takes[1][0].rsplit("/", 1)[-1], match[1])
+                    self.assertGreaterEqual(way.takes[1][1], match[2])
+        self.assertGreater(found, 20)
+
+
+class SearchTests(unittest.TestCase):
+    def test_a_place_no_way_leads_to_is_left_out_by_every_search(self):
+        box = {}
+        first = works(box=box).roam("leather")
+        second = works(box=box).roam("leather")  # she has not moved a step towards it
+        self.assertNotEqual(first, second)
+        self.assertEqual(works(box=box).roam("cotton"), second)
+        self.assertEqual(len(works(box=box).memo["cut off"]), 1)
+
+    def test_a_flint_is_made_before_grass_is_cut_for_cord(self):
+        grass = {"ref": "[0xgrass]", "name": "tall grass", "type": "/obj/structure/wild/tallgrass", "dx": 1, "dy": 0}
+        flint = item("sharpened flint", "/obj/item/weapon/flint/sharpened", size=1)
+        way = next(way for way in WAYS.by_key[ways.TWINE])
+        self.assertEqual(maker.JOBS[way.how](works([grass], right=flint), way, 1), [{"do": "cut_grass", "target": "[0xgrass]"}])
+        self.assertNotIn("cut_grass", str(maker.JOBS[way.how](works([grass]), way, 1)))
 
 
 class ShopTests(unittest.TestCase):

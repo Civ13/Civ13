@@ -69,12 +69,13 @@ def tend(sit):
     worst = max(filter(needs.unclosed, hurt), key=lambda row: (grave(row), _damage(row)), default=None)
     if not worst:
         return None
-    flows, urgent = grave(worst) and bool(worst.get("bleeding")), grave(worst) or homestead.weak(sit)
-    if flows and not works.lame and (step := press(sit, worst)):
+    urgent = grave(worst) or homestead.weak(sit)
+    holds = grave(worst) and bool(worst.get("bleeding")) and not study.drafting(sit)  # what she makes with the draft wants both hands, and is soon made
+    if holds and not works.lame and (step := press(sit, worst)):
         return step
     if step := quick(sit, strip=urgent):
         return step
-    if flows and (step := tie(sit, worst)):
+    if holds and (step := tie(sit, worst)):
         return step
     if urgent and TEACHES not in works.known:
         return _or_wait(study.study(sit, TEACHES, first=True))
