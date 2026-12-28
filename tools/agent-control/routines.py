@@ -705,14 +705,22 @@ class Routines:
                 # A plan from another level, land or life cannot be walked to: drop it rather than walk at it forever.
                 sit.box["project"] = None
                 return name, None
-            # A piece short of material gathers it (leaves for the roof, logs, stone) instead of failing every turn.
+            # A piece short of material gathers it (leaves for the roof, logs, stone) instead of failing every turn,
+            # and logs and leaves by the load: a house takes sixty logs, and a tree gives seven.
+            ledger, load = sit.box.get("structures", []), project.get("load")
+            if load and scripts.amount(sit.me, load[0]) < load[1] and (fetch := scripts.gather(sit, load[0])):
+                return name, fetch
+            project.pop("load", None)
             try:
-                steps, piece, problem = blueprints.next_steps(json.loads(json.dumps(project)), sit.observation, sit.box.get("structures", []))
+                steps, piece, problem = blueprints.next_steps(json.loads(json.dumps(project)), sit.observation, ledger)
             except (KeyError, TypeError, ValueError):
                 steps, piece, problem = [], None, ""  # a project the planner cannot read: build_next reports it
             if not steps and piece is not None and problem.startswith("gather"):
-                fetch = goods.material(sit, goods.PLANK, blueprints.COST["bed"]) if "finished plank" in problem else scripts.gather(sit, problem)
+                planks = "finished plank" in problem
+                fetch = goods.material(sit, goods.PLANK, blueprints.COST["bed"]) if planks else scripts.gather(sit, problem)
                 if fetch and fetch != scripts.DONE:
+                    if not planks:
+                        project["load"] = blueprints.load(project, sit.observation, ledger, problem)
                     return name, fetch
             return name, [{"do": "build_next"}]
         if action == "leather_next":

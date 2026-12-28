@@ -51,8 +51,8 @@ LONG_LIMIT = 1200  # the same for a chapter, and for what maker.py makes from th
 AS_EASY = 1.5  # how much more work a better thing may be to be made at once
 # Buildings by the chapters they need, best last.
 BUILDINGS = (("hut", ("primitive_construction", "basic_furniture")), ("cabin", ("primitive_construction", "basic_furniture")), ("house", ("primitive_construction", "basic_furniture", "stone_masonry")))
-HOUSE_EFFORT = 30  # in logs, like goods.effort()
-DOOR_EFFORT = 13  # the same for brackets, bar, lock and the mallet that fits them
+HOUSE_EFFORT = 30  # half the sixty logs it takes (goods.effort() counts in logs): nothing else keeps her safe
+DOOR_EFFORT, TIGHT_EFFORT = 13, 10  # the same for brackets, bar, lock and the mallet that fits them
 FAR = 100.0  # the same for a thing nobody can tell the work of yet
 LEVELS = {name: level for level, (name, _) in enumerate(BUILDINGS, 1)}
 # Chapters in the order that helps a lone settler most, for when the score does not tell two apart.
@@ -141,6 +141,7 @@ def _share(sit, name, site):
 def _see_buildings(sit, state, here):
     sites = state.setdefault("buildings", {})
     plan = sit.box.get("project")
+    blueprints.note_walls(sit.observation, sit.box.get("structures") or [], plan if isinstance(plan, dict) else None)
     name = plan.get("name") if isinstance(plan, dict) else ""
     if name in blueprints.BLUEPRINTS and all(type(plan.get(axis)) is int for axis in ("x", "y", "z")):
         place = {axis: plan[axis] for axis in ("x", "y", "z")}
@@ -162,7 +163,9 @@ def _see_buildings(sit, state, here):
     if inside and isinstance(judged, dict):
         state["room"] = {"in": inside, "have": list(judged.get("have") or []), "at": state["played"]}
     if (owned := house(sit)) and _lit(sit) and scripts.away(here, front(owned, sites[owned])) <= 4:
-        state["worn"] = len(homestead.worn(sit, site_of(sit, owned)))
+        rows = homestead.worn(sit, site_of(sit, owned))
+        state["open"] = sum(bool(row.get("gaps") or row.get("unnotched")) for row in rows)  # log walls the wind blows through
+        state["worn"] = len(rows) - state["open"]
     if best := house(sit) or name:
         state["home"] = front(best, sites[best]) if best in sites else state.get("home")
 
@@ -347,6 +350,8 @@ def parts(sit):
     add("home", "comfort", 3, len(comforts & have) / len(comforts))
     if owned and not given_up(sit, "door"):
         add("home", "safe door", 1, homestead.safe(state["buildings"][owned]))
+    if owned and not given_up(sit, "repair"):
+        add("home", "tight walls", 1, 1 - state.get("open", 0) / sum(line.count("#") for line in blueprints.BLUEPRINTS[owned]["grid"]))
     add("home", "fire", 1, has(sit, goods.BY_KEY["campfire"]))
     # Craft
     add("craft", "research bench", 1, study.bench_near_home(sit))
@@ -468,8 +473,8 @@ def jobs(sit):
         add("house", "home", HOUSE_EFFORT, building == owned)
     if owned and 0 < homestead.safe(state["buildings"][owned]) < 1:
         add("door", "home", DOOR_EFFORT)
-    if owned and state.get("worn"):
-        add("repair", "home", 2, True)
+    if owned and (state.get("worn") or state.get("open")):
+        add("repair", "home", 2 if state.get("worn") else TIGHT_EFFORT, True)
     if owned and homestead.spare(sit):
         add("store", "home", 1, True)
     seen = state.get("room") or {}

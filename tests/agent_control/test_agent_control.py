@@ -2493,12 +2493,53 @@ class BlueprintReviewTest(unittest.TestCase):
 
     def test_ledger_support_is_not_the_roof_and_a_full_listing_trusts_the_ledger(self):
         roof = next(p for p in blueprints.pieces(self.project) if p["role"] == "roof" and (p["x"], p["y"]) == (100, 100))
-        here = (100, 100, 2)
-        support = [{"name": "roof support", "x": 100, "y": 100, "z": 2}]
-        self.assertFalse(blueprints.is_built(roof, {}, support, (120, 120, 2)))  # out of view, but a support is not a roof
-        roofed = [{"name": "roof", "x": 100, "y": 100, "z": 2}]
-        self.assertFalse(blueprints.is_built(roof, {}, roofed, here))  # in view and not listed: missing
-        self.assertTrue(blueprints.is_built(roof, {}, roofed, here, listing_full=True))  # the listing was cut off
+        support, roofed = ([{"name": name, "x": 100, "y": 100, "z": 2}] for name in ("roof support", "roof"))
+        hidden, seen = (lambda tile: False), (lambda tile: True)
+        self.assertFalse(blueprints.is_built(roof, {}, support, hidden))  # out of view, but a support is not a roof
+        self.assertTrue(blueprints.is_built(roof, {}, roofed, hidden))
+        self.assertFalse(blueprints.is_built(roof, {}, roofed, seen))  # in view and not listed: missing
+        # What she could not see from where she stands: too far off, a listing cut short, the dark, or a wall in between.
+        me = {"self": {"x": 100, "y": 103, "z": 2}, "nearby": [], "terrain": []}
+        roof_done = lambda observation: roof["key"] in [p["key"] for p in blueprints.progress(self.project, observation, roofed)[0]]  # noqa: E731
+        self.assertFalse(roof_done(me))
+        self.assertTrue(roof_done(dict(me, self={"x": 120, "y": 120, "z": 2})))
+        self.assertTrue(roof_done(dict(me, nearby=[{"name": "grass", "dx": 5, "dy": 5}] * blueprints.LISTING_CAP)))
+        self.assertTrue(roof_done(dict(me, here={"light": 0.05})))
+        wall = {"name": "log wall", "type": "/obj/covers/wood_wall/log", "dx": 0, "dy": -1}
+        self.assertTrue(roof_done(dict(me, nearby=[wall])))
+        self.assertFalse(roof_done(dict(me, nearby=[dict(wall, name="log wall sill", logs_missing=3)])))  # she looks over that one
+
+    def test_a_log_wall_is_raised_to_its_full_height(self):
+        """The recipe lays the bottom log only: until three more lie on it the wall keeps nobody out."""
+        logs = lambda amount: {"name": "wood logs", "type": "/obj/item/stack/material/wood", "amount": amount}  # noqa: E731
+        me = {"x": 99, "y": 102, "z": 2, "ref": "[0x9]", "active_hand": "right", "right_hand": logs(3), "left_hand": None, "carried": [], "items": [logs(3)]}
+        sill = {"ref": "[0x51]", "name": "log wall sill", "type": "/obj/covers/wood_wall/log_build", "dx": 0, "dy": 0, "logs_missing": 3}
+        seen = lambda *rows, **mine: {"self": dict(me, **mine), "nearby": list(rows), "terrain": []}  # noqa: E731
+        steps, piece, problem = blueprints.next_steps(self.project, seen(sill))
+        self.assertEqual((piece["key"], problem), ("99,102", ""))
+        self.assertEqual(steps, [{"do": "raise", "target": "[0x51]", "material": "wood logs", "logs": 3, "blueprint": "99,102", "at": [99, 102, 2]}])
+        self.assertEqual(autopilot.expand_plan(steps, me), ([{"do": "click", "target": "[0x51]"}] * 3, ""))
+        # Only as many logs as she has, from beside it when she is farther off, and never from a tile with a wall on it.
+        steps = blueprints.next_steps(self.project, seen(dict(sill, dx=2, dy=-1), items=[logs(2)], x=97, y=103))[0]
+        self.assertEqual([(step["do"], step.get("target"), step.get("logs")) for step in steps], [("go", "turf:98,102,2", None), ("raise", "[0x51]", 2)])
+        self.assertEqual(blueprints.next_steps(self.project, seen(sill, right_hand=None, items=[]))[2], "gather wood logs for a log wall")
+        # Out of view she remembers how far it got.
+        ledger = [{"name": "log wall", "x": 99, "y": 102, "z": 2}]
+        blueprints.note_walls(seen(sill), ledger)
+        self.assertEqual(ledger[0]["low"], 3)
+        far = seen(x=140, y=140)
+        self.assertEqual(blueprints.next_steps(self.project, far, ledger)[0][0]["do"], "go")
+        self.assertEqual(blueprints.bill([piece], self.project, ledger), {"wood logs": 3})
+        project = dict(self.project, tries={"99,102": 2})
+        blueprints.note_walls(seen(dict(sill, name="log wall", logs_missing=0)), ledger, project)
+        self.assertEqual((ledger[0].get("low"), project["tries"]), (None, {}))  # it has grown, so nothing is wrong with it
+        self.assertNotIn("99,102", [p["key"] for p in blueprints.progress(self.project, far, ledger)[1]])
+
+    def test_logs_and_leaves_are_fetched_by_the_load(self):
+        me = {"self": {"x": 100, "y": 100, "z": 2}, "nearby": [], "terrain": []}
+        self.assertEqual(blueprints.load(self.project, me, [], "gather wood logs for a log wall"), ["wood log", blueprints.LOAD])
+        self.assertEqual(blueprints.load(self.project, me, [], "gather leaf bundles for a thatch roofing"), ["leaf bundle", 8])
+        self.assertIsNone(blueprints.load(self.project, me, [], "no free tile to stand on"))
 
     def test_material_is_matched_by_stack_name_not_a_word_inside_a_tool(self):
         me = {"right_hand": {"name": "stone axe"}, "left_hand": {"name": "leather armor"}, "carried": ["stone blocks (pocket)"]}

@@ -123,6 +123,18 @@
 /obj/covers/agent_work_row()
 	return wall ? agent_wear_row(src, max(cracked, moldy)) : null
 
+// A log wall being raised, and one whose corners and gaps are not done yet: looking at it closely says so (log_wall_building.dm).
+/obj/covers/wood_wall/log_build/agent_work_row()
+	return list("logs_missing" = logs_missing())
+
+/obj/covers/wood_wall/log/agent_work_row()
+	var/list/row = ..() || list()
+	if (!notched)
+		row["unnotched"] = 1
+	if (!chinked)
+		row["gaps"] = 1
+	return row.len ? row : null
+
 /obj/roof/agent_work_row()
 	return agent_wear_row(src)
 

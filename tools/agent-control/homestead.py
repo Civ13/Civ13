@@ -5,7 +5,7 @@
   shelter()  the bar across the shut door while a beast is about or she is weak
   store()    what she has to spare, into the chest
   well()     a waterhole dug near the house and lined with timber
-  repair()   a wall or a roof that has not long to stand
+  repair()   a wall or a roof that has not long to stand, and log walls whose corners and gaps are not done
 
 A beast cannot open a door, so a shut one keeps it out; the lock and the bar are for people. A door stays open until somebody clicks it.
 Plain steps from an observation, as in goods.py: no sockets, no model. What her door has is kept with her buildings (prosperity.py).
@@ -14,6 +14,7 @@ import time
 
 import blueprints
 import goods
+import leatherwork
 import maker
 import prerequisites
 import scripts
@@ -23,7 +24,6 @@ DONE = scripts.DONE
 BRACKETS, BAR, LOCK, KEY = "/obj/item/door_brackets", "/obj/item/door_bar", "/obj/item/fitted_lock", "/obj/item/weapon/key"
 PIN_LOCK = LOCK + "/pin"
 HAMMER = ways.TOOLS["hammer"]
-WEAPON = "/obj/item/weapon"  # a click with one of these strikes a door, with anything else it opens or shuts it
 SWING = 13  # ticks a door takes to open or shut, and a little
 NEAR_DOOR = 2  # tiles from which she sees in any light what a door has
 AXE_BLOWS = 5  # at her own locked door, when the key is lost
@@ -182,17 +182,17 @@ def _opened(me, row, hers):
 
 
 def click(me, ref, tool=None, lift=False):
-    """The steps of one click on a door, with a bare hand or with a thing of hers. Hands and intent are as before when it is done, for the walk
-    goes on with what she meant to do there. lift: the click brings the bar into her hand, and she lays it down where she stands."""
+    """The steps of one click on a door, with an empty hand (anything heavy, a bundle of logs too, strikes the door) or with a thing of hers.
+    Hands and intent are as before when it is done, for the walk goes on with what she meant to do there. lift: the click brings the bar into
+    her hand, and she lays it down where she stands."""
     active, other = goods.hands(me)
     full = lambda held: isinstance(held, dict)  # noqa: E731
-    bare = (lambda held: not full(held)) if lift or tool else (lambda held: not full(held) or not str(held.get("type", "")).startswith(WEAPON))
     held = lambda hand: tool and full(hand) and hand.get("type") == tool.get("type")  # noqa: E731
     steps, after = goods.calm(me), []
     intent = [{"do": "intent", "intent": me["intent"]}] if steps else []
-    if held(active) or not tool and bare(active):
+    if held(active) or not tool and not full(active):
         pass
-    elif held(other) or bare(other):
+    elif held(other) or not full(other):
         steps, after = steps + [{"do": "swap_hand"}], [{"do": "swap_hand"}]
     else:
         steps, after = steps + [{"do": "drop"}], [{"do": "click", "target": active.get("ref")}]
@@ -478,35 +478,57 @@ def aside(sit, apart=PRIVY):
 # Repairs --------------------------------------------------------------------------------------------------------
 
 
+def _bad(row):
+    return bool(row.get("ruin")) or row.get("seasons_left", 99) <= SEASONS_LEFT or (row.get("cracks") or 0) >= CRACKS
+
+
 def worn(sit, site):
-    """The walls and roofs of a building in view that have not long to stand, the worst first."""
-    here, tiles = scripts.position(sit.me), blueprints.footprint(site)
-    rows = [row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and str(row.get("type", "")).startswith(("/obj/covers", "/obj/roof"))
-            and scripts.place(here, row)[:2] in tiles]
-    left = lambda row: 0 if row.get("ruin") else row.get("seasons_left", 99)  # noqa: E731
-    return sorted((row for row in rows if left(row) <= SEASONS_LEFT or (row.get("cracks") or 0) >= CRACKS), key=lambda row: (left(row), scripts._distance(row)))
+    """The walls and roofs of a building that need work, as [{at, name, ref when it is in view, signs of wear}], the worst first: those with
+    not long to stand, the cracked, and log walls whose corners are not notched or whose gaps are open. Those out of view as she last saw them."""
+    here, tiles, found = scripts.position(sit.me), blueprints.footprint(site), {}
+    for item in sit.box.get("structures") or []:
+        if item.get("wear") and item.get("z") == site["z"] and (item["x"], item["y"]) in tiles:
+            found[item["x"], item["y"], "roof" in item["name"]] = dict(item["wear"], name=item["name"], at=(item["x"], item["y"]))
+    for row in sit.observation.get("nearby") or []:
+        kind = str(row.get("type", "")) if isinstance(row, dict) else ""
+        if kind.startswith(("/obj/covers", "/obj/roof")) and (tile := scripts.place(here, row)[:2]) in tiles:
+            found[(*tile, kind.startswith("/obj/roof"))] = dict(blueprints.wear(row), name=scripts._lower(row.get("name")), ref=row.get("ref"), at=tile)
+    near = lambda row: max(abs(row["at"][0] - here[0]), abs(row["at"][1] - here[1]))  # noqa: E731
+    return sorted((row for row in found.values() if _bad(row) or row.get("unnotched") or row.get("gaps")),
+                  key=lambda row: (not _bad(row), row.get("seasons_left", 99) * (not row.get("ruin")), not row.get("unnotched"), near(row)))
 
 
 def repair(sit, site):
-    """The next step to mend a wall or roof of a building with what it is made of: DONE when nothing in view needs it."""
-    here, door = scripts.position(sit.me), doorway(site)
-    if scripts.away(here, (*door[0], site["z"])) > 4:
-        return [{"do": "travel", "x": door[2][0], "y": door[2][1]}]
+    """The next step to mend a wall or roof of a building with what it is made of, or to finish a log wall: its corners are notched
+    with an axe and its gaps stopped with clay, which keeps the wind out. DONE when nothing she knows of needs it."""
     rows = worn(sit, site)
     if not rows:
         return DONE
-    row = rows[0]
-    name = scripts._lower(row.get("name"))
-    if str(row.get("type", "")).startswith("/obj/roof"):
+    here, works, row, name = scripts.position(sit.me), maker.works(sit), rows[0], rows[0]["name"]
+    # What it takes first, for the wood, the clay and the workshop are not at the house.
+    if _bad(row) and "roof" in name:
+        why, stack = f"mend the {name}", ROOFING
         if not sit.carrying(lambda held: ROOFING in held):
-            if (step := goods.material(sit, goods.LEAF, 2)) != DONE:
-                return step
-            return goods.craft(sit, ROOFING, goods.LEAF)
-        stack = ROOFING
-    else:
-        stack = goods.STONE if "stone" in name else goods.LOG
+            step = goods.material(sit, goods.LEAF, 2)
+            return goods.craft(sit, ROOFING, goods.LEAF) if step == DONE else step
+    elif _bad(row):
+        why, stack = f"mend the {name}", goods.STONE if "stone" in name else goods.LOG
         if (step := goods.material(sit, stack, 1)) != DONE:
             return step
-    if scripts._distance(row) > 1:
-        return [{"do": "go", "target": row["ref"]}]
-    return goods.hold(sit.me, stack) or maker.works(sit).work([{"do": "click", "target": row["ref"]}], f"mend the {name}", patience=20)
+    elif row.get("unnotched"):
+        why, stack = "notch the corners of a wall", next((thing["name"] for thing in goods.belongings(sit.me) if leatherwork.is_axe(thing.get("name"))), None)
+        if not stack:
+            return scripts.axe(sit)
+    else:
+        why, stack = "stop the gaps of a wall", goods.CLAY
+        if not works.on_her(ways.CLAY) and (step := works.get(ways.CLAY, sum(bool(row.get("gaps")) for row in rows))) != DONE:
+            return step
+        if not works.on_her(ways.CLAY):
+            return works.take_up(ways.CLAY)
+    # Beside it: a click past two walls that meet does nothing.
+    if abs(row["at"][0] - here[0]) + abs(row["at"][1] - here[1]) > 1 or here[2] != site["z"]:
+        dense = {scripts.place(here, thing)[:2] for thing in sit.observation.get("nearby") or [] if isinstance(thing, dict) and thing.get("dense")}
+        walls = {(item["x"], item["y"]) for item in sit.box.get("structures") or [] if "wall" in item["name"]}
+        side = blueprints.beside(row["at"], sit.observation, dense | walls, rooms=blueprints.interior(site))
+        return [{"do": "travel", "x": side[0], "y": side[1]}] if side else None
+    return goods.hold(sit.me, stack) or works.work([{"do": "click", "target": row["ref"]}], why, patience=20) if row.get("ref") else None

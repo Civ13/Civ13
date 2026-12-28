@@ -2251,6 +2251,9 @@ def expand_plan(plan, self_state, rows=None):
         elif step.get("do") == "roof":
             held = _expand_craft({"do": "use", "material": step.get("material") or "roof"}, self_state)
             steps.extend(held[:-1] + [{"do": "face", "dir": step["dir"]}, held[-1]])
+        elif step.get("do") == "raise":  # logs laid on a log wall that is not at full height, one a click
+            held = _expand_craft({"do": "click", "target": step["target"], "material": step["material"]}, self_state)
+            steps.extend(held[:-1] + [dict(held[-1]) for _ in range(step["logs"])])
         elif step.get("do") == "click" and _axe_on_rock(step, steps, self_state, rows):
             return steps, ("an axe does nothing to rock: chop trees with it, use find_flint (empty hand) on a rock, "
                            "or mine underground rock with a pickaxe")
