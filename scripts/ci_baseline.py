@@ -1842,7 +1842,7 @@ SUITES = {
                   'code/modules/materials/tool_wear.dm', 'code/modules/materials/farm_tools.dm',
                   'tests/sprites/create_farm_tools.py', 'icons/obj/farm_tools.dmi',
                   'config/recipe_variants.json', 'scripts/recipe_variants.py'),
-        'shared_paths': ('code/modules/materials/part_roles.dm', 'code/modules/materials/material_properties.dm',
+        'shared_paths': ('code/_helpers/item_wear.dm', 'code/modules/materials/part_roles.dm', 'code/modules/materials/material_properties.dm',
                          'code/modules/1713/tools.dm', 'code/game/objects/items/weapons/tools.dm',
                          'code/game/objects/weapons.dm', 'code/_helpers/tools.dm',
                          'code/modules/reagents/reagent_containers/glass.dm', 'code/_onclick/item_attack.dm',
