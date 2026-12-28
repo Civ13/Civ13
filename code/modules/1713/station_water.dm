@@ -211,16 +211,19 @@
 	water_per_use = 30
 
 /obj/structure/converter/retting_trough/attackby(obj/item/M, mob/user)
-	if (station_water_pour(M, user))
+	var/lye_poured = pour_lye(M, user) // lye_work.dm
+	if (station_water_pour(M, user) || lye_poured)
 		return
 	if (!filled && (istype(M, input) || istype(M, input1)) && M.amount >= inputamount && crafting_recipe_allowed(user, "[output]"))
 		if (!persistence_admission_blocked() && station_take_water(user))
 			load_retting_batch(M, user)
+			quicken_with_lye()
 		return
 	return ..()
 
 /obj/structure/converter/retting_trough/examine(mob/user, distance = -1)
 	. = ..()
 	station_water_examine(user)
+	examine_lye(user)
 
 #undef STATION_WATER_LOW_STAGE

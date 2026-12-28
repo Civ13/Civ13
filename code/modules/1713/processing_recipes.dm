@@ -70,6 +70,18 @@ var/global/list/processing_recipes = null
 			new /datum/processing_recipe("obsidian knapping", "Spearhead", /obj/item/weapon/obsidian_nodule, /obj/item/weapon/obsidian_spearhead, 1, 80, 25),
 			new /datum/processing_recipe("obsidian knapping", "Scraper", /obj/item/weapon/obsidian_nodule, /obj/item/weapon/material/hide_scraper/obsidian, 1, 50, 10, TRUE),
 			new /datum/processing_recipe("obsidian knapping", "Blade core", /obj/item/weapon/obsidian_nodule, /obj/item/weapon/obsidian_core, 1, 100, 25, TRUE),
+
+			// Lye work (lye_work.dm). The paper pulp amount is fibre for each piece; a batch of chips is five logs.
+			new /datum/processing_recipe("lye water", null, /obj/item/weapon/reagent_containers/food/snacks/grown/corn, /obj/item/weapon/reagent_containers/food/snacks/hominy, 1, 30),
+			new /datum/processing_recipe("lye water", null, /obj/item/weapon/reagent_containers/food/snacks/grown/olives, /obj/item/weapon/reagent_containers/food/snacks/cured_olives, 1, 30),
+			new /datum/processing_recipe("lye water", null, /obj/item/weapon/reagent_containers/food/snacks/driedfish, /obj/item/weapon/reagent_containers/food/snacks/lutefisk, 1, 30),
+			new /datum/processing_recipe("lye water", null, /obj/item/weapon/reagent_containers/food/snacks/doughslice, /obj/item/weapon/reagent_containers/food/snacks/rawpretzel, 1, 30),
+			new /datum/processing_recipe("lye water", null, /obj/item/stack/material/pelt, /obj/item/stack/material/hairlesshide, 1, 50),
+			new /datum/processing_recipe("lye water", null, /obj/item/stack/material/rawhide, /obj/item/stack/material/hairlesshide, 1, 50),
+			new /datum/processing_recipe("paper pulp", null, /obj/item/stack/material/rags, "paper_fibre", 4),
+			new /datum/processing_recipe("paper pulp", null, /obj/item/stack/hay, "paper_fibre", 4),
+			new /datum/processing_recipe("paper pulp", null, /obj/item/stack/flax_tow, "paper_fibre", 4),
+			new /datum/processing_recipe("paper pulp", null, /obj/item/stack/wood_chips, "paper_fibre", 20),
 		)
 	return processing_recipes
 
