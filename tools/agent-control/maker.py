@@ -496,8 +496,8 @@ class Works:
         return not fits(row.get("type"), ways.LAMP) or list(self.place(row)) not in self.memo.get("burnt", [])
 
     def is_kit(self, row):
-        """True for what stays on her: food and the everyday things, the best one of each."""
-        if self.sit.kit.is_food(row.get("name")):
+        """True for what stays on her: food, the everyday things, the best one of each, and a shard, which she throws away by day (care.sweep)."""
+        if self.sit.kit.is_food(row.get("name")) or fits(row.get("type"), ways.SHARD):
             return True
         words = next((words for words in KIT if goods.named(row.get("name"), words)), None)
         if not words:

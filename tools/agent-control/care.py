@@ -5,6 +5,7 @@
   rest()    a routine too: she keeps out of harm's way while she is weak, and sees to her wounds first
   splint()  the same for a broken limb
   stock()   a job of hers (progress.py): a few bandages on her before she needs them
+  sweep()   before any job: sharp shards at her bare feet are thrown out of the way
 
 What the game does with a wound (code/modules/organs/wound.dm, organs/internal/heart.dm): it bleeds a second for each point of its
 damage, but one of more than 30 points bleeds until it is bandaged, and a big bite so drains a body within minutes. An empty hand held
@@ -12,10 +13,14 @@ on it slows that, a cord tied above it halves it, and both together stop it unti
 never closes without a bandage (needs.unclosed()), and each bandage covers one wound.
 Plain steps from an observation, as in goods.py: no sockets, no model.
 """
+import time
+
 import gear
+import goods
 import homestead
 import maker
 import needs
+import prerequisites
 import scripts
 import study
 import ways
@@ -31,6 +36,8 @@ CLOSE = 7  # tiles she goes for yarrow, or for grass to twist into a cord
 CORDS = (ways.ROPE, ways.TWINE)
 PATCH = "/obj/structure/wild/flowers/wild_herb/yarrow"  # its leaves staunch a wound as a bandage does, and nobody has to learn that
 KNOT = 30  # seconds she gives a cord
+THROW = 6  # tiles each way that a shard flies
+SWEEPS, SWEPT = 3, 600  # goes at the shards about her, within so many seconds
 
 
 def _damage(wound):
@@ -213,3 +220,38 @@ def splint(sit):
         return _or_wait(study.study(sit, TEACHES))
     step = works.get(ways.SPLINT)
     return _or_wait(works.take_up(ways.SPLINT) if step == DONE else step)
+
+
+# Sharp shards ---------------------------------------------------------------------------------------------------
+
+
+def sweep(sit):
+    """The step that keeps shards from her bare feet: one within reach is picked up, and by day all she has are thrown away. DONE when there is nothing to do.
+
+    A step onto one costs five health and a fall (shards.dm). Failed knapping leaves them, and by night she can't see far enough to throw."""
+    memo, works, sharp = goods.memo(sit), maker.works(sit), lambda row: maker.fits(row.get("type"), ways.SHARD)
+    tries, since = memo.get("swept") or (0, 0)
+    if time.time() - since >= SWEPT:
+        tries = 0
+    if None in works.here or tries >= SWEEPS or prerequisites.fields(sit.me, "worn_slots").get("shoes"):
+        return DONE
+    lies, (dx, dy) = [row for row in works.loose if sharp(row) and scripts._distance(row) <= 1], _past_the_shop(works)
+    in_the_way = any(row.get("mob") and (row.get("dx") or 0) * dx > 0 and (row.get("dy") or 0) * dy > 0 for row in sit.observation.get("nearby") or [] if isinstance(row, dict))
+    throws = not works.dark and not in_the_way
+    rows = [row for row in works.mine if sharp(row)] if throws else []
+    if not lies and not rows:
+        return DONE
+    memo["swept"] = [tries + 1, time.time()]
+    hands = maker.Hands(works)
+    for row in (rows + lies)[:4]:
+        hands.take(row)
+        if throws:
+            hands.do({"do": "throw", "target": f"turf:{works.here[0] + dx},{works.here[1] + dy},{works.here[2]}", "soft": True})
+        hands.use_up({"do": "equip", "soft": True})  # where it can't fly it goes into a pocket
+    return works.work(hands, "get the sharp shards out of her way") or DONE
+
+
+def _past_the_shop(works):
+    """Where she throws them, from where she stands: past the back of her shop, away from its lanes."""
+    dx, dy = (works.memo.get("shop") or {}).get("dir") or (0, 1)
+    return -(dx + dy) * THROW, (dx - dy) * THROW

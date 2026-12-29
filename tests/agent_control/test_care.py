@@ -13,6 +13,7 @@ import autopilot  # noqa: E402
 import care  # noqa: E402
 import gear  # noqa: E402
 import homestead  # noqa: E402
+import maker  # noqa: E402
 import needs  # noqa: E402
 import progress  # noqa: E402
 import routines  # noqa: E402
@@ -218,6 +219,49 @@ class DressingTests(unittest.TestCase):
         self.assertEqual(care.cost(hurt(right=BANDAGE)), 1)
         with patch.object(gear, "spare", return_value=object()):
             self.assertEqual(care.cost(hurt()), 1)
+
+
+class ShardTests(unittest.TestCase):
+    """A step onto a sharp shard costs five health and a fall, and each knapping that goes wrong leaves one: she walked onto her own some eighteen times."""
+    CHIP = item("flint shard", ways.SHARD + "/flint", size=1)
+
+    def sight(self, *near, box=None, light=1, **kw):
+        box = {} if box is None else box
+        box.setdefault("work", {}).setdefault("maker", {}).setdefault("shop", {"at": [50, 50, 1], "dir": [0, 1]})
+        sit = situation(look(me(**kw), near, light=light), box)
+        sit.kit.ways = WAYS
+        return sit
+
+    def test_by_day_she_throws_them_far_from_her_shop(self):
+        for sit in (self.sight(lay(self.CHIP, 1, 0)), self.sight(right=self.CHIP), self.sight(items=[self.CHIP])):
+            plan = care.sweep(sit)[0]
+            throw = next(step for step in plan["steps"] if step["do"] == "throw")
+            x, y = (int(number) for number in throw["target"][5:].split(",")[:2])
+            self.assertEqual((min(abs(x - 50), abs(y - 50)), y < 50, throw["soft"]), (care.THROW, True, True))  # her lanes lead north from there
+            self.assertEqual(plan["steps"][-1], {"do": "equip", "soft": True})  # what could not fly goes into a pocket
+
+    def test_by_night_and_past_a_creature_it_is_only_picked_up(self):
+        cow = {"ref": "[0xcow]", "name": "cow", "type": "/mob/living/simple_animal/cow", "mob": True, "stat": 0, "dx": -3, "dy": -3}
+        for sit in (self.sight(lay(self.CHIP, 1, 0), light=0.1), self.sight(lay(self.CHIP, 1, 0), cow)):
+            self.assertEqual([step["do"] for step in care.sweep(sit)[0]["steps"]][-2:], ["click", "equip"])
+        self.assertEqual(care.sweep(self.sight(cow, right=self.CHIP)), "done")  # it is out of her way already
+
+    def test_what_does_not_cut_her_is_let_be(self):
+        shoes = {"worn_slots": {"shoes": {"name": "sandals", "type": "/obj/item/clothing/shoes/sandal"}}}
+        for sit in (self.sight(), self.sight(lay(self.CHIP, 2, 0)), self.sight(lay(self.CHIP, 1, 0), **shoes), self.sight(lay(FLINT, 1, 0))):
+            self.assertEqual(care.sweep(sit), "done")
+
+    def test_she_stops_when_it_does_not_help(self):
+        box = {}
+        plans = [care.sweep(self.sight(lay(self.CHIP, 1, 0), box=box)) for _ in range(care.SWEEPS + 1)]
+        self.assertEqual([plan == "done" for plan in plans], [False] * care.SWEEPS + [True])
+        box["work"]["swept"][1] -= care.SWEPT
+        self.assertNotEqual(care.sweep(self.sight(lay(self.CHIP, 1, 0), box=box)), "done")
+
+    def test_she_never_lays_one_down_at_her_shop(self):
+        sit = self.sight(items=[self.CHIP])
+        self.assertTrue(maker.works(sit).is_kit(self.CHIP))
+        self.assertNotIn(self.CHIP["name"], [row["name"] for row in maker.works(sit).needless()])
 
 
 class SplintTests(unittest.TestCase):

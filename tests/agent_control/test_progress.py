@@ -235,6 +235,21 @@ class StudyTests(unittest.TestCase):
             self.assertEqual(turn(me(right=slate), box=box, writing_tool="")[-1]["steps"][-1], {"do": "click", "target": BENCH["ref"]})
         self.assertEqual(turn(me(right=slate), box=box, writing_tool=""), trial)  # the bench doesn't take it
 
+    def test_she_comes_back_to_the_bench_only_with_the_tool_that_is_to_rest_on_it(self):
+        slate = item("writing slate", "/obj/item/weapon/writing_slate")
+        kinds = ways.Ways([recipe("writing slate", slate["type"], "basic_tools", (ways.LOG, 2)), recipe("wooden club", "/obj/item/club", "stone_arms", (ways.LOG, 3))], {})
+        box = {"work": {"maker": {"shop": {"at": [50, 50, 1], "dir": [0, -1]}}}}
+
+        def turn(actor, near=(), **row):
+            sit = situation(look(dict(actor, research=me(known=("basic_tools",), opened=["stone_arms"])["research"]), near, study_row(subject="stone_arms", **row) if row else None), box)
+            sit.kit.ways = kinds
+            return study.study(sit)
+
+        tree = {"ref": "[0x77]", "name": "tree", "type": "/obj/structure/wild/tree/live_tree/pine", "branches": 2, "dx": 1, "dy": 0}
+        turn(me(right=AXE), [BENCH], writing_tool="")  # the bench says that nothing rests on it
+        self.assertEqual(turn(me(right=AXE, x=75), [tree]), [{"do": "chop", "target": tree["ref"]}])  # among the trees, the bench out of sight
+        self.assertEqual(turn(me(right=slate, x=75))[0]["do"], "travel")
+
     def test_the_last_few_points_come_from_the_easiest_thing_made_again(self):
         sit = situation(look(me(right=AXE), [BENCH]), {})
         for points, chosen in ((96, HANDLE), (84, DRILL)):  # one more handle for the last four, but not four of them when a new kind takes less

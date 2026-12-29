@@ -1825,16 +1825,16 @@ def thirst_plan(observation, explore_dir="north", ignored=(), threshold=200):
     clean = [row for row in rows if not water.is_unclean(row) and (not water.too_deep(row) or water.can_boil(observation))]
     if clean:
         return {"do": "boil_water"} if water.too_deep(clean[0]) else {"skill": "drink", "target": clean[0].get("ref")}
-    mug = water.mug(observation)
-    if water.boiled(mug) or water.dying(me) and water.boils_here(observation):
+    mug, open_ = water.mug(observation), [row for row in rows if not water.too_deep(row)]
+    if water.boiled(mug) or water.dying(me) and (water.boils_here(observation) or water.soon(observation) and not open_):
         return {"do": "boil_water"}  # she only has to drink it, or to go on with what is all there
     frozen = water.ice(observation)
-    if water.dying(me) and (rows or frozen):
-        return {"skill": "drink", "target": min(rows, key=lambda row: (row.get("sickness", 1), _distance(row))).get("ref")} if rows \
+    if water.dying(me) and (open_ or frozen):
+        return {"skill": "drink", "target": min(open_, key=lambda row: (row.get("sickness", 1), _distance(row))).get("ref")} if open_ \
             else {"skill": "break_ice", "target": frozen.get("ref")}
     if (rows or frozen) and water.better_dry(observation):
         return None
-    if rows or frozen or water.filled(mug) and (water.can_boil(observation) or water.parched(me)):
+    if (rows or frozen or water.filled(mug)) and water.can_boil(observation) or water.filled(mug) and water.parched(me):
         return {"do": "boil_water"}
     return {"do": "explore", "dir": explore_dir}
 
@@ -2109,9 +2109,6 @@ def expand_skill(step, self_state, rows=None):
             row = None
         else:
             return [], f"{step['skill']} needs a target number from the lists, not yourself (0). If nothing suitable is listed, explore in some direction to find it"
-    if row is not None and step["skill"] == "drink" and water.is_unclean(row) and _float(self_state.get("water"), 0) >= needs.scaled(self_state, "water", water.EMERGENCY):
-        return [], (f"the {row.get('name')} is unclean and gives cholera: use " + '{"do": "boil_water"}' + " to boil it in a mug first, "
-                    "or find a clean well")
     if row is not None and step["skill"] == "mine" and row.get("safe_to_mine") is False:
         return [], "mining that rock would cave the tunnel in on you: build a mine support (2 wooden planks) within 2 tiles of it first"
     if row is not None and step["skill"] == "sharpen_stick" and not _is_plain_stick(row.get("name")):
@@ -2121,6 +2118,11 @@ def expand_skill(step, self_state, rows=None):
         fits, wanted = SKILL_TARGETS[step["skill"]]
         if not fits(row):
             return [], f"{step['skill']} needs {wanted}, not the {row.get('name')}"
+    if row is not None and step["skill"] == "drink" and water.too_deep(row):
+        return [], (f"the water in the {row.get('name')} is too far down for your hands: use " + '{"do": "boil_water"}' + " to bring it up in a mug")
+    if row is not None and step["skill"] == "drink" and water.is_unclean(row) and not water.dying(self_state):
+        return [], (f"the {row.get('name')} is unclean and gives cholera: use " + '{"do": "boil_water"}' + " to boil it in a mug first, "
+                    "or find a clean well")
     if row is not None and row.get("branch") in ("leafy", "cleared") and step["skill"] in ("pick_up", "pick_leaves", "make_stick"):
         # A fallen branch cannot be picked up; work it where it lies.
         skill = "pick_leaves" if row["branch"] == "leafy" else "make_stick"
@@ -2173,8 +2175,8 @@ def expand_skill(step, self_state, rows=None):
         # Animals run: follow and strike until it falls (chase).
         return [item for item in steps if item.get("do") != "go"] + [{"do": "strike", "target": step["target"]}], ""
     long = {"patience": LONG_WORK[step["skill"]]} if step["skill"] in LONG_WORK else {}
-    if step["skill"] == "drink" and row is not None and not water.is_unclean(row):
-        clicks = water.drinks(self_state)  # safe water: she drinks her fill while she is there
+    if step["skill"] == "drink" and row is not None and (not water.is_unclean(row) or water.immune(self_state)):
+        clicks = water.drinks(self_state)  # safe for her: she drinks her fill while she is there
         long = {"patience": 10 + 6 * clicks} if clicks > 1 else {}
     if step["skill"] == "empty_vessel":
         long = {"modifier": "alt"}
@@ -2999,6 +3001,8 @@ def execute(client, character, steps, queue_since, box=None):
                 return "; ".join(parts) + "; stopped there", queue_since
             hooks = {"run": lambda more, since: execute(client, character, more, since), "craft_steps": _expand_craft,
                      "beasts": strong_beasts, "trouble": trouble}
+            if box is not None:
+                hooks["barred"] = lambda name, goal=(step["x"], step["y"]): beasts.bar(box, name, *goal)
             ok, detail, queue_since = boats.travel(client, character, step, queue_since, hooks)
             parts.append(f"travel {'ok' if ok else 'failed'} ({detail})")
             if not ok:

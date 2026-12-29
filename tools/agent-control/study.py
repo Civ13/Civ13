@@ -231,24 +231,26 @@ def _light(sit, state, table):
     return (goods.craft(sit, "campfire", goods.LOG) if step == DONE else step) or _pause(state)
 
 
-def _rest_tool(sit, state, row, table):
-    """With a writing tool resting on it the bench goes on with the chapter while she works within 3 tiles. The next step towards that, or DONE."""
-    works, tries = maker.works(sit), state.get("rested", 0)
-    if row.get("writing_tool") != "" or tries >= maker.TRIES:
-        return DONE
+def _tool_to_rest(sit, state, row):
+    """With a writing tool resting on it the bench goes on with the chapter while she works within 3 tiles. (the tool for that, the next step towards it):
+    (None, DONE) when one lies there, or she can get none for little work."""
+    works = maker.works(sit)
+    if row.get("writing_tool") != "" or state.get("rested", 0) >= maker.TRIES:
+        return None, DONE
     own = {way.makes for way in works.ways.by_chapter.get(row.get("subject"), ())}  # one of the chapter's own things would be taken apart and studied
     prices = {key: 0 if works.have(key) else works.price(key) for key in WRITING if key not in own}
     key = next((key for key, price in prices.items() if price is not None and price <= WRITING_COST), None)
-    if key and (step := works.get(key)) not in (DONE, LATER, None):
-        return step
-    if not key or step != DONE:
-        return DONE
-    hands = maker.Hands(works)
+    step = works.get(key) if key else None
+    return (None, DONE) if step in (LATER, None) else (key, step)
+
+
+def _rest_tool(sit, state, key, table):
+    works, hands = maker.works(sit), maker.Hands(maker.works(sit))
     if works.grip(hands, key):
         hands.do(maker.click(table["ref"]))
-        state["rested"] = tries + 1
+        state["rested"] = state.get("rested", 0) + 1
         state.pop("row", None)  # read the bench again
-    return works.work(hands, f"rest a {maker.short(key)} on the bench") or DONE
+    return works.work(hands, f"rest a {maker.short(key)} on the bench")
 
 
 def _book(sit):
@@ -412,6 +414,9 @@ def study(sit, subject="", first=False):
         return step
     if not begun and not first and (step := works.clear_out()) != DONE:
         return step
+    pen, step = _tool_to_rest(sit, state, row) if begun else (None, DONE)
+    if step != DONE:
+        return step  # it may lead her far from the bench, and she only goes back with the tool
     table, step = bench(sit)
     if not table:
         return step
@@ -421,7 +426,7 @@ def study(sit, subject="", first=False):
     if not begun:
         state.pop("rested", None)
         return _press(screen, "assign", subject)
-    if (step := _rest_tool(sit, state, row, table)) != DONE:
+    if pen and (step := _rest_tool(sit, state, pen, table)):
         return step
     state["opened"] = int(time.time())
     if work:

@@ -74,6 +74,16 @@ class MemoryTests(unittest.TestCase):
         self.assertFalse(beasts.awaits(box, [{"do": "travel", "x": 45, "y": 50}], seen(at=(55, 53))))  # away from it is no risk
 
 
+    def test_a_place_with_a_beast_on_the_only_way_waits(self):
+        box, home = {}, [{"do": "travel", "x": 90, "y": 50}]
+        beasts.bar(box, "jaguar", 90, 50)
+        self.assertEqual(beasts.awaits(box, home, seen()), "jaguar")
+        self.assertEqual(beasts.awaits(box, [{"do": "work", "steps": [{"do": "walk_to", "x": 91, "y": 51}]}], seen()), "jaguar")  # nor beside it
+        self.assertEqual(beasts.awaits(box, [{"do": "travel", "x": 70, "y": 50}], seen()), "")
+        self.assertEqual(beasts.awaits(box, home, seen(at=(90, 51))), "")  # she is there already
+        with patch.object(beasts.time, "time", return_value=time.time() + beasts.BARRED + 1):
+            self.assertEqual(beasts.awaits(box, home, seen()), "")
+
     def test_a_slow_one_is_left_less_ground(self):
         for name, ground in (("alligator", beasts.EASY_NEAR), ("brown bear", beasts.NEAR)):
             box = {}

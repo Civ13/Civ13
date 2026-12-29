@@ -120,6 +120,8 @@
 		break
 	if (piranha_shallows(T))
 		. += 30 // they bite the legs: round it, or over a bridge, where that takes some three seconds more a tile
+	if (shard_cuts(M, T))
+		. += 40 // it cuts a bare foot and brings her down
 	for (var/obj/structure/simple_door/D in storey_contents_at(T, 0))
 		if (D.density)
 			. += 6 // opening it takes a moment

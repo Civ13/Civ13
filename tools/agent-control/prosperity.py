@@ -26,6 +26,7 @@ import homestead
 import maker
 import prerequisites
 import scripts
+import settling
 import study
 
 SIDES = ("living", "home", "craft", "equipment", "achievements")
@@ -543,7 +544,8 @@ def jobs(sit):
     rank = lambda chapter: ORDER.index(chapter) if chapter in ORDER else len(ORDER) + able.index(chapter)  # noqa: E731
     opens = _promises(sit)
     sides, _ = score(sit)
-    out = [Job("dress", "equipment", 0, True)] if wear and gear.due(sit, wear) else []
+    out = [Job("settle", "home", 0, True)] if settling.due(sit) else []  # whatever she builds stands where she settles
+    out += [Job("dress", "equipment", 0, True)] if wear and gear.due(sit, wear) else []
     out += [Job(name, "achievements", 0, True) for name, due in (("shelve", study.finished(sit)), ("book", study.book_due(sit))) if due]
     learn = lambda chapters: [Job("chapter:" + (begun or chapter), "living", 40) for chapter in chapters if chapter in able]  # noqa: E731
     # Raw water can kill, and what she has drunk lasts her an hour: a well at her door comes before all else, and a mug to boil water in
@@ -627,7 +629,7 @@ def hold_back(sit, plan):
 
 # In words -------------------------------------------------------------------------------------------------------
 
-WORDS = {"sandals": "make sandals", "well": "dig a well by the house", "door": "fit a bar and a lock to the door", "repair": "mend the house", "store": "put what she has to spare into the chest", "house": "build and mend the house", "visit": "see how the house is", "larder": "put cooked food by", "bench": "build a research bench",
+WORDS = {"settle": "walk to a good place to live", "sandals": "make sandals", "well": "dig a well by the house", "door": "fit a bar and a lock to the door", "repair": "mend the house", "store": "put what she has to spare into the chest", "house": "build and mend the house", "visit": "see how the house is", "larder": "put cooked food by", "bench": "build a research bench",
          "shelve": "put the finished book back on the bench", "book": "open the old book again, so it is not forgotten", "dress": "change clothes", "mend": "mend torn clothes",
          "bandages": "make bandages to carry"}
 

@@ -475,6 +475,13 @@ class ScriptTests(unittest.TestCase):
         ground = observe(armed)
         ground["here"] = {"type": "/turf/floor/grass", "forage": True}
         self.assertEqual(scripts.hunt(situation(ground)[0]), [{"do": "verb", "name": "Forage For", "text": "food"}])
+        # Meat brings no vitamins: without greens she got scurvy on Gaia.
+        for vitamins, plan in (("adequate", {"do": "attack", "target": "[0xdeer]"}), ("depleted", {"do": "verb", "name": "Forage For", "text": "food"})):
+            sight = observe(dict(armed, diet={"vitamins": vitamins}), nearby=[DEER])
+            sight["here"] = {"type": "/turf/floor/grass", "forage": True}
+            self.assertEqual(scripts.hunt(situation(sight)[0]), [plan])
+            sight["here"].pop("forage")
+            self.assertEqual(scripts.hunt(situation(sight)[0]), [{"do": "attack", "target": "[0xdeer]"}])
         self.assertEqual(next_step(scripts.hunt, holding("wild garlic")), scripts.DONE)
 
     def test_water_fetches_what_boiling_lacks(self):

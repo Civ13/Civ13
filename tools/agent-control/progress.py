@@ -25,6 +25,7 @@ import maker
 import prerequisites
 import prosperity
 import scripts
+import settling
 import study
 import workshop  # noqa: F401 - its jobs enter themselves in maker.JOBS
 
@@ -205,6 +206,8 @@ def do(sit, job):
         return {"dress": gear.dress, "mend": gear.mend, "bandages": care.stock}[job](sit)
     if job in ("house", "visit", "larder"):
         return {"house": house, "visit": visit, "larder": larder}[job](sit)
+    if job == "settle":
+        return settling.step(sit)
     if job == "bench":
         row, step = study.bench(sit)
         return DONE if row else step
@@ -241,6 +244,8 @@ def step(sit, stuck=False):
     """What to do next to get on, or None when there is nothing left to do. stuck: the job in hand keeps coming to nothing."""
     if study.scholar(sit) is None or getattr(sit.kit, "tree", None) is None:
         return None
+    if (step := care.sweep(sit)) != DONE:
+        return step
     memo = goods.memo(sit)
     steps, now, waiting = memo.setdefault("steps", {}), memo.get("now"), memo.get("waiting")
     if stuck and now:
