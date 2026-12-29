@@ -330,7 +330,7 @@
 	var/arrived = FALSE
 	var/result = ""
 	// A flight (agent_movement.dm): the walker runs on when bitten and past whatever comes near, as somebody holding a movement key does.
-	var/flight = FALSE
+	var/fleeing = FALSE
 
 /datum/click_route/New(mob/living/M, turf/T, list/route, is_agent = FALSE, to_storey = 0, list/route_storeys = null, list/route_stairs = null)
 	..()
@@ -429,7 +429,7 @@
 		return "you can't walk right now"
 	if (M.restrained() || M.buckled && !istype(M.buckled, /obj/structure/bed/chair/wheelchair))
 		return "you can't walk right now"
-	if (flight)
+	if (fleeing)
 		return null
 	if (M.health < last_health - 0.5)
 		return "you are hurt"
