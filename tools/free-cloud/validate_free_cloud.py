@@ -214,6 +214,8 @@ class FreeCloudValidationTests(unittest.TestCase):
         bsm_host = json.loads((CONFIGS_DIR / "bsm-host.json").read_text(encoding="utf-8"))
         self.assertEqual(1, bsm_host["schema"])
         self.assertEqual(9, len(bsm_host["games"]))
+        self.assertIn("config", bsm_host["control"], "bsm-host.json control must supply control.config for LocalHosting.Load")
+        self.assertTrue(bsm_host["control"]["config"].startswith("/srv/civ13/"))
 
         cf_yml = (CONFIGS_DIR / "cloudflared-config.yml").read_text(encoding="utf-8")
         self.assertIn("http://127.0.0.1:47302", cf_yml)
@@ -245,8 +247,10 @@ class FreeCloudValidationTests(unittest.TestCase):
             "--token-file /etc/civ13/bsm-operator.token",
             "--status-push-url",
             "--status-token-file /etc/civ13/bsm-status.token",
+            '"$${extra[@]}"',
         ):
             self.assertIn(expected_flag, bsm_unit)
+        self.assertNotRegex(bsm_unit, r"(?<!\$)\$\{extra\[@\]\}", "systemd ExecStart must escape Bash array expansion as $${extra[@]}")
 
         cf_unit = (SYSTEMD_DIR / "cloudflared-civ13.service").read_text(encoding="utf-8")
         self.assertIn("cloudflared tunnel --no-autoupdate --config /etc/civ13/cloudflared/config.yml run", cf_unit)
@@ -267,6 +271,15 @@ class FreeCloudValidationTests(unittest.TestCase):
             ports = {int(tok.strip()) for tok in list_match.group(1).split(",") if tok.strip()}
             self.assertFalse(ports & FORBIDDEN_PUBLIC_PORTS, f"forbidden public port in Terraform default: {ports}")
 
+        # Verify gitignore protects local terraform.tfvars and tfstate files.
+        gitignore = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("tools/free-cloud/oci/terraform.tfvars", gitignore)
+        self.assertIn("tools/free-cloud/oci/*.tfstate", gitignore)
+
+        # Verify bootstrap never uses eval on external repository files.
+        bootstrap_text = (OCI_DIR / "bootstrap-oci-ubuntu.sh").read_text(encoding="utf-8")
+        self.assertNotRegex(bootstrap_text, r"(?m)^\s*eval\b", "bootstrap-oci-ubuntu.sh must not eval dynamic data")
+
     def test_bootstrap_shell_syntax_and_dry_run_both_architectures(self):
         script = OCI_DIR / "bootstrap-oci-ubuntu.sh"
         self.assertTrue(script.is_file())
@@ -277,14 +290,19 @@ class FreeCloudValidationTests(unittest.TestCase):
         syntax = subprocess.run([bash, "-n", str(script)], capture_output=True, text=True, check=False)
         self.assertEqual(0, syntax.returncode, syntax.stderr)
 
-        for arch in ("aarch64", "x86_64"):
+        for arch, extra_args in (
+            ("aarch64", []),
+            ("aarch64", ["--x86-runtime", "fex"]),
+            ("aarch64", ["--x86-runtime", "box86"]),
+            ("x86_64", []),
+        ):
             dry = subprocess.run(
-                [bash, str(script), "--dry-run", "--arch-override", arch, "--enable-all-games"],
+                [bash, str(script), "--dry-run", "--arch-override", arch, "--enable-all-games", *extra_args],
                 capture_output=True,
                 text=True,
                 check=False,
             )
-            self.assertEqual(0, dry.returncode, f"--dry-run failed for {arch}: {dry.stderr}\n{dry.stdout}")
+            self.assertEqual(0, dry.returncode, f"--dry-run failed for {arch} {extra_args}: {dry.stderr}\n{dry.stdout}")
             self.assertIn(f"[civ13-bootstrap][{arch}]", dry.stdout)
 
 

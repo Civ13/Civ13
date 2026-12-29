@@ -155,9 +155,9 @@ variable "micro_boot_volume_gbs" {
 }
 
 variable "micro_assign_public_ip" {
-  description = "Whether optional x86_64 Micro workers get ephemeral public IPv4s (false keeps them private on 10.13.1.0/24 behind the primary host)."
+  description = "Whether optional x86_64 Micro workers get free ephemeral public IPv4s so cloud-init can reach Ubuntu/GitHub/BYOND repositories over the Internet Gateway without a paid NAT Gateway (VCN Security List and host iptables still restrict inbound traffic)."
   type        = bool
-  default     = false
+  default     = true
 }
 
 # -- Network & Port Security Hard Guards --------------------------------------

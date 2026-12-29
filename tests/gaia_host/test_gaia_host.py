@@ -2657,3 +2657,44 @@ class LinuxParityAndAutoUpdateHostTests(unittest.TestCase):
             self.assertFalse(machine.up)
             self.assertEqual(host.status()['state'], 'cold')
             self.assertFalse(host.cold()['saved'])
+
+    def test_park_cold_unsaved_rechecks_occupancy_and_preserves_cold_marker_if_backup_fails(self):
+        with tempfile.TemporaryDirectory(prefix='civ13-gh-cold-safe-') as tmp:
+            repo = Path(tmp) / 'repo'
+            (repo / 'config').mkdir(parents=True)
+            (repo / 'config/lifecycle-token.txt').write_text(TOKEN + '\n', encoding='utf-8')
+            (repo / 'map_saves').mkdir()
+            machine = FakeMachine()
+            machine.up = True
+            machine.clients = 1
+            machine.persistence_mode = 0
+            cfg = {
+                'repository': str(repo),
+                'port': 1714,
+                'task': 'none',
+                'compiler': 'DreamMaker',
+                'git': 'git',
+                'state_dir': str(Path(tmp) / 'state'),
+                'freeze_idle_minutes': 5,
+                'freeze_cold': True,
+                'freeze_requires_save': False,
+                'start_requires_byond_pager': False,
+                '_path': str(Path(tmp) / 'host.json'),
+            }
+            host = gaia_host.Host(cfg, machine, script=Path('gaia_host.py'))
+            host.log = lambda _v: None
+            # Stale empty world snapshot passed in, but fresh self.world() now sees 1 client -> refused!
+            with self.assertRaises(gaia_host.Refused):
+                host.park_cold_unsaved({'clients': 0, 'persistence_mode': 0})
+            self.assertTrue(machine.up)
+
+            # own_records world where backup_own_records raises PermissionError still writes cold.json!
+            machine.clients = 0
+            with mock.patch.object(host, 'world_expect', return_value=None), \
+                    mock.patch.object(host, 'finish_own_records'), \
+                    mock.patch.object(host, 'backup_own_records', side_effect=PermissionError('backup locked')), \
+                    mock.patch.object(host, 'world', return_value={'clients': 0, 'persistence_mode': 0, 'own_records': 'ready', 'session': 'a' * 32}):
+                with self.assertRaises(PermissionError):
+                    host.park_cold_unsaved({'clients': 0, 'persistence_mode': 0, 'own_records': 'ready', 'session': 'a' * 32})
+            self.assertIsNotNone(host.read_json(host.cold_file))
+            self.assertTrue(host.read_json(host.cold_file)['saved'])

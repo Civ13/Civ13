@@ -27,6 +27,8 @@ public sealed class HostRunner(IReadOnlyDictionary<string, string> scriptPaths, 
             // records a timeout as an escalation, since the action may be half done.
             try { p.Kill(entireProcessTree: false); }
             catch (Exception e) when (e is InvalidOperationException or Win32Exception or NotSupportedException) { }
+            try { await p.WaitForExitAsync(CancellationToken.None).WaitAsync(DrainLimit, CancellationToken.None); }
+            catch (Exception) { }
             if (!timedOut) throw;
         }
         // Keep any completed stream even when a detached child still holds stdout or stderr open.

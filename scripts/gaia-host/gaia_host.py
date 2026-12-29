@@ -119,7 +119,7 @@ def popen_detached(argv, relay=True, log=None, **options):
 SKIP_WARNING_ACTIONS = ('handover',)
 ACTIONS = ('status', 'start', 'stop', 'restart', 'update', 'freeze', 'thaw', 'watch', 'serve', 'check-update',
            'kill', 'force-restart', 'stage', 'unlock', 'force-unlock', 'handover', 'auto-handover', 'start-current', 'update-unsaved', 'update-handover',
-           'diagnose', 'heal')
+           'install-staged', 'restart-staged', 'diagnose', 'heal')
 # quick or long-running; no detached worker (stage starts its own, beside the action lock)
 DIRECT = ('freeze', 'thaw', 'watch', 'serve', 'check-update', 'kill', 'force-restart', 'stage', 'unlock', 'force-unlock',
           'diagnose', 'heal')
@@ -402,6 +402,17 @@ def sync_auto_update_source(repo_path, git='git', remote='origin', branch=None, 
     if st_code != 0 or st_out.strip():
         return {'ok': True, 'updated': False, 'dirty': True, 'before': before, 'target': target, 'upstream': upstream_ref}
 
+    prev_submodules: list[tuple[str, str]] = []
+    if (repo / '.gitmodules').is_file():
+        sub_code, sub_out = plat.run([git, 'submodule', 'status'], cwd=repo, timeout=60)
+        if sub_code == 0 and sub_out:
+            for raw_line in sub_out.splitlines():
+                if not raw_line or raw_line[0] == '-':
+                    continue  # uninitialized before merge; leave untouched on rollback
+                parts = raw_line[1:].strip().split()
+                if len(parts) >= 2 and HEX40.fullmatch(parts[0]):
+                    prev_submodules.append((parts[1], parts[0]))
+
     ff_code, ff_out = plat.run([git, 'merge', '--ff-only', target], cwd=repo, timeout=600)
     if ff_code != 0:
         return {'ok': False, 'updated': False, 'phase': 'merge', 'error': (ff_out or '').strip()[-300:]}
@@ -411,6 +422,16 @@ def sync_auto_update_source(repo_path, git='git', remote='origin', branch=None, 
             source_modules.populate(repo, plat.run, git, force=False, sleep=getattr(plat, 'sleep', time.sleep))
         except Exception as exc:
             plat.run([git, 'reset', '--hard', before], cwd=repo, timeout=120)
+            for sub_rel, sub_sha in prev_submodules:
+                sub_dir = repo / sub_rel
+                if (sub_dir / '.git').exists():
+                    sub_st_code, sub_st_out = plat.run(
+                        [git, 'status', '--porcelain', '--untracked-files=no'],
+                        cwd=sub_dir,
+                        timeout=60,
+                    )
+                    if sub_st_code == 0 and not (sub_st_out or '').strip():
+                        plat.run([git, 'checkout', '--force', '--detach', sub_sha], cwd=sub_dir, timeout=60)
             return {'ok': False, 'updated': False, 'phase': 'submodules', 'error': str(exc)[:300]}
 
     return {'ok': True, 'updated': True, 'before': before, 'revision': target, 'upstream': upstream_ref}
@@ -1329,6 +1350,8 @@ class Host:
         self.next_update_check = 0.0
         self._standalone_failed_rev = None
         self._standalone_next_cutover = 0.0
+        self._standalone_stage_lock = threading.Lock()
+        self._standalone_stage_inflight = None
 
     # -- state -------------------------------------------------------------
     def record(self, **values):
@@ -1690,7 +1713,7 @@ class Host:
         if skip_warning and action not in SKIP_WARNING_ACTIONS:
             raise Refused('only %s can skip the players\' countdown' % ', '.join(SKIP_WARNING_ACTIONS))
         self.state_dir.mkdir(parents=True, exist_ok=True)
-        if action in ('stop', 'restart') and self.frozen():
+        if action in ('stop', 'restart', 'restart-staged') and self.frozen():
             self.thaw('before ' + action)
         self.busy()  # releases a lock whose worker is gone
         operation = secrets.token_hex(16)
@@ -1759,6 +1782,15 @@ class Host:
         elif action == 'update':
             if listening:
                 raise Refused('stop the server before updating')
+        elif action == 'install-staged':
+            if listening:
+                raise Refused('stop the server before installing the staged build')
+            if not self.standalone_staged_record():
+                raise Refused('no verified staged build is ready to install')
+        elif action == 'restart-staged':
+            if not self.standalone_staged_record():
+                raise Refused('no verified staged build is ready to install')
+            self.precheck('restart')
         elif action == 'update-unsaved':
             self.precheck_update_unsaved(listening)
         elif action == 'update-handover':
@@ -2279,36 +2311,43 @@ class Host:
         if self.lock.exists():
             raise Refused('another action is still running: %s' % self.read_state().get('action'))
         port = self.config['port']
+        if self.token():
+            fresh = self.world()
+            if not fresh:
+                raise Refused('the world does not answer lifecycle status')
+            if fresh.get('busy'):
+                raise Refused('the world is busy')
+            if fresh.get('clients'):
+                raise Refused('%s client(s) are connected' % fresh['clients'])
+            if fresh.get('away_travellers'):
+                raise Refused('a character carrying freight is on the way through')
+            world = fresh
         pid = self.platform.server_pid(port)
         if not pid:
             raise Refused('could not find the process listening on the port')
         own = (world or {}).get('own_records') is not None
-        backup = None
+        operation = None
         if own:
             session = (world or {}).get('session', '')
             if not HEX32.match(session or ''):
                 raise Refused('the world gave no valid session')
             operation = 'cold-' + secrets.token_hex(8)
             self.finish_own_records(operation, dict(world, clients=0), session)
-            remove_file(self.running_file)
-            try:
-                self.platform.kill_tree(pid, expect=self.world_expect())
-            except Unverified as error:
-                raise Refused('the idle world was not stopped: %s' % error)
-            self.release_save_locks(pid)
-            backup = self.backup_own_records(operation)
-        else:
-            remove_file(self.running_file)
-            try:
-                self.platform.kill_tree(pid, expect=self.world_expect())
-            except Unverified as error:
-                raise Refused('the idle world was not stopped: %s' % error)
-            self.release_save_locks(pid)
+        remove_file(self.running_file)
+        try:
+            self.platform.kill_tree(pid, expect=self.world_expect())
+        except Unverified as error:
+            raise Refused('the idle world was not stopped: %s' % error)
+        self.release_save_locks(pid)
+        # Write cold.json recovery marker immediately after termination so a backup error
+        # never strands the world stopped without either running.json or cold.json.
         cold = {'pid': pid, 'detected_at': int(self.platform.now()), 'evicted': reason, 'saved': bool(own)}
-        if backup:
-            cold['backup'] = backup
         self.write_json(self.cold_file, cold)
         remove_file(self.freeze_file)
+        if own and operation:
+            backup = self.backup_own_records(operation)
+            cold['backup'] = backup
+            self.write_json(self.cold_file, cold)
         return {'evicted': True, 'pid': pid, 'cold': True, 'saved': bool(own), 'reason': reason}
 
     def standalone_staged_file(self):
@@ -2316,6 +2355,16 @@ class Host:
 
     def standalone_stage_dir(self):
         return self.state_dir / 'staging'
+
+    def _standalone_pack_sig(self):
+        return asset_packs.publication_signature(
+            self.config.get('asset_pack_out_dir'),
+            base_url=self.config.get('asset_pack_base_url'),
+            config_path=self.config.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
+            manifest_dest=self.config.get('asset_pack_manifest_dest', asset_packs.DEFAULT_MANIFEST_DEST_REL),
+            r2_config=self.config.get('asset_pack_r2'),
+            default_game=self.config.get('game', 'civ13'),
+        )
 
     def standalone_staged_record(self):
         record = self.read_json(self.standalone_staged_file())
@@ -2327,6 +2376,9 @@ class Host:
         except OSError:
             return None
         if record.get('dmb') != [stat.st_size, stat.st_mtime_ns]:
+            return None
+        expected_sig = self._standalone_pack_sig()
+        if expected_sig is not None and record.get('asset_pack_sig') != expected_sig:
             return None
         return record
 
@@ -2373,18 +2425,46 @@ class Host:
                 raise RuntimeError('asset packing failed: %s' % error) from error
         stat = (stage_dir / 'civ13.dmb').stat()
         record = {'revision': latest, 'staged_at': int(self.platform.now()), 'dmb': [stat.st_size, stat.st_mtime_ns]}
+        pack_sig = self._standalone_pack_sig()
+        if pack_sig is not None:
+            record['asset_pack_sig'] = pack_sig
         if out_dir and staged_manifest.is_file():
             record['assets_manifest'] = staged_manifest.name
         self.write_json(self.standalone_staged_file(), record)
         return record
 
-    def maybe_auto_update_standalone(self, world=None):
+    def _start_standalone_stage_background(self, latest):
+        with self._standalone_stage_lock:
+            if self._standalone_stage_inflight is not None:
+                return False
+            self._standalone_stage_inflight = latest
+
+        def _worker():
+            try:
+                self.stage_standalone_update(latest)
+                self._standalone_failed_rev = None
+                self.log({'auto_update_staged': latest})
+            except Exception as error:
+                self._standalone_failed_rev = latest
+                self.log({'auto_update_stage_failed': str(error)[:300], 'revision': latest})
+            finally:
+                with self._standalone_stage_lock:
+                    self._standalone_stage_inflight = None
+
+        threading.Thread(target=_worker, name='standalone-auto-update-stage', daemon=True).start()
+        return True
+
+    def maybe_auto_update_standalone(self, world=None, async_stage=False):
         """Unattended auto-update loop for standalone Host configs (RegionHost uses shard_group)."""
         if not self.config.get('auto_update') or 'group_config' in self.config or self.lock.exists():
             return False
+        with self._standalone_stage_lock:
+            if self._standalone_stage_inflight is not None:
+                return False
         now = self.platform.now()
         interval_s = max(1, int(self.config.get('auto_update_interval_minutes', 5))) * 60
         record = self.standalone_staged_record()
+        staged_synchronously = False
         if now >= self.next_update_check:
             self.next_update_check = now + interval_s
             try:
@@ -2395,14 +2475,22 @@ class Host:
             if (latest and HEX40.fullmatch(latest) and latest != self.built_revision()
                     and (not record or record.get('revision') != latest)
                     and self._standalone_failed_rev != latest):
+                if async_stage:
+                    self._start_standalone_stage_background(latest)
+                    return False
                 try:
                     record = self.stage_standalone_update(latest)
                     self._standalone_failed_rev = None
+                    staged_synchronously = True
                     self.log({'auto_update_staged': latest})
                 except Exception as error:
                     self._standalone_failed_rev = latest
                     self.log({'auto_update_stage_failed': str(error)[:300], 'revision': latest})
                     return False
+        if staged_synchronously:
+            now = self.platform.now()
+            if self.platform.listening(self.config['port']) and not self.frozen():
+                world = self.world()
         if not record or record.get('revision') == self.built_revision() or now < self._standalone_next_cutover:
             return False
         asleep = self.frozen() is not None
@@ -2413,7 +2501,7 @@ class Host:
             try:
                 if asleep:
                     self.log(self.evict('installing the staged auto-update'))
-                self.log(dict(self.request('update'), reason='auto_update while world is down',
+                self.log(dict(self.request('install-staged'), reason='auto_update while world is down',
                               revision=record['revision']))
                 return True
             except Refused as refusal:
@@ -2434,7 +2522,7 @@ class Host:
             reason = 'auto_update after max defer (%d min)' % max_defer
         self._standalone_next_cutover = now + interval_s
         try:
-            self.log(dict(self.request('restart'), reason=reason, revision=record['revision']))
+            self.log(dict(self.request('restart-staged'), reason=reason, revision=record['revision']))
             return True
         except Refused as refusal:
             self.log({'auto_update_refused': str(refusal)})
@@ -2445,7 +2533,7 @@ class Host:
         self.maybe_stage()
         if self.frozen():
             self.forget_answers()  # a thawed world gets a fresh hang allowance
-            if self.maybe_auto_update_standalone():
+            if self.maybe_auto_update_standalone(async_stage=True):
                 return None, 30
             # With update_when_empty the build waits for the next empty, saved spell awake, when a
             # handover loads the save on it before the old world lets go (RegionHost.update_while_empty).
@@ -2463,7 +2551,7 @@ class Host:
             return None, 30
         if not self.platform.listening(self.config['port']):
             self.forget_answers()
-            if self.maybe_auto_update_standalone():
+            if self.maybe_auto_update_standalone(async_stage=True):
                 return None, 30
             if self.cold():
                 if self.install_check_due() and self.install_staged_while_down():
@@ -2478,7 +2566,7 @@ class Host:
             return None, hung
         if world and world.get('clients'):
             self.write_json(self.activity_file, {'last_client': int(self.platform.now())})
-        if self.maybe_auto_update_standalone(world):
+        if self.maybe_auto_update_standalone(world, async_stage=True):
             return None, 30
         if (world and world.get('clients') and not world.get('busy') and self.update_when_empty()
                 and not world_saves(world)):
@@ -2958,6 +3046,8 @@ class Host:
             # already of the fetched revision.
             steps = {'start': [self.do_refresh, self.do_start], 'start-current': [self.do_start_current],
                      'stop': [self.do_stop], 'update': [self.do_update],
+                     'install-staged': [self.do_install_staged],
+                     'restart-staged': [self.do_stop, self.do_install_staged, self.do_start],
                      'restart': [self.do_stop, self.do_refresh, self.do_start], 'handover': [self.do_handover],
                      'auto-handover': [self.do_auto_handover]}.get(action) \
                 or self.extra_steps(action)
@@ -3248,6 +3338,27 @@ class Host:
             self.pack_assets()
         self.record_build(revision)
         self.record(phase='compiled', revision=revision, **({'staged': True} if used_staged else {}))
+
+    def do_install_staged(self, operation):
+        """Install the exact pre-verified standalone stage without fetching upstream again after stopping."""
+        staged = self.standalone_staged_record()
+        if not staged:
+            raise RuntimeError('no verified staged build is ready to install')
+        revision = staged['revision']
+        git, repo = self.config['git'], self.repo
+        if self.platform.listening(self.config['port']):
+            raise RuntimeError('the server started during the staged install; aborting')
+        self.record(phase='checking out staged revision', revision=revision)
+        code, head_out = self.platform.run([git, 'rev-parse', 'HEAD'], cwd=repo, timeout=60)
+        current_head = head_out.strip()[-40:] if code == 0 and head_out.strip() else ''
+        if current_head != revision:
+            code, out = self.platform.run([git, 'merge', '--ff-only', revision], cwd=repo, timeout=600)
+            if code != 0:
+                raise RuntimeError('fast-forward to staged revision %s failed: %s' % (revision[:12], (out or '').strip()[-300:]))
+        source_modules.populate(repo, self.platform.run, git, sleep=self.platform.sleep)
+        self.install_standalone_staged(revision)
+        self.record_build(revision)
+        self.record(phase='compiled', revision=revision, staged=True)
 
     def pack_assets(self):
         """Opt-in asset pack build + optional R2 publish + manifest sync when asset_pack_out_dir is configured."""

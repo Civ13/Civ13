@@ -608,6 +608,43 @@ internal static class HeadlessCliTests {
         check(pushTransport.Calls.Count >= 2, "daemon pushed edge status on each reconcile pass");
         foreach (var stateDir in fleet.StateDirs.Values)
             check(!MultiGroupCoordinator.IsLockHeld(stateDir), "daemon released manager.lock on shutdown for " + Path.GetFileName(stateDir));
+
+        // Regression: PayloadSanitizer.ProjectJournal retains the newest rows when older rows exceed 8192 chars.
+        var fleetRoot = Path.GetDirectoryName(fleet.MainConfig)!;
+        var bigJournalDir = Path.Combine(fleetRoot, "big-journal-state");
+        Directory.CreateDirectory(ManagerFiles.Dir(bigJournalDir));
+        var bigLines = new List<string>();
+        for (var i = 1; i <= 25; i++) {
+            var detail = $"row-{i:00}-" + new string('x', 500);
+            bigLines.Add(System.Text.Json.JsonSerializer.Serialize(new { t = "2026-12-29T00:00:00Z", ev = "tick", detail }));
+        }
+        File.WriteAllLines(ManagerFiles.Journal(bigJournalDir), bigLines);
+        var projected = PayloadSanitizer.ProjectJournal("earth", bigJournalDir, 20, out _);
+        check(projected.Status == Civ13.ServerManagement.LogViewStatus.Available && projected.Lines.Count > 0,
+            "ProjectJournal available on large journal rows");
+        check(projected.Lines[^1].Contains("row-25-", StringComparison.Ordinal) && projected.HasEarlier,
+            "ProjectJournal preserves newest journal row under character budget and marks HasEarlier");
+
+        // Regression: GroupDiscovery derives remote transfer-agent endpoints from multi-host topology.
+        var hybridCfgPath = Path.Combine(fleetRoot, "hybrid-earth.json");
+        File.WriteAllText(hybridCfgPath, $$"""
+        {
+          "group": "earth",
+          "root": {{System.Text.Json.JsonSerializer.Serialize(Path.Combine(fleetRoot, "hybrid-root"))}},
+          "hosts": {
+            "oci-arm-primary": { "primary": true, "doorman_port": 1713 },
+            "oci-x86-micro-1": { "doorman_port": 1813 }
+          },
+          "regions": [
+            { "id": "gaia", "host": "oci-arm-primary", "port": 1716, "transfer_port": 1726 },
+            { "id": "tutorial", "host": "oci-x86-micro-1", "port": 1723, "transfer_port": 1733 }
+          ]
+        }
+        """);
+        var hybridTarget = GroupDiscovery.LoadGroup(hybridCfgPath, isMain: true);
+        var transferArgv = hybridTarget.Paths.Argv(Scripts.Transfer, "gaia", ["abort-stale", "--transfer", "tx-1", "--peer", "tutorial"]);
+        check(transferArgv != null && transferArgv.Contains("--peer-url") && transferArgv.Contains("http://127.0.0.1:1733"),
+            "GroupDiscovery derives --peer-url http://127.0.0.1:1733 for remote topology regions");
     }
 
     private sealed class CallbackClock(DateTimeOffset now, Action onDelay) : IClock {

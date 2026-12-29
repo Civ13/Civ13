@@ -96,6 +96,16 @@ CIV13_USER="${CIV13_USER:-civ13}"
 CIV13_BASE="${CIV13_BASE:-/srv/civ13}"
 CIV13_OPT="${CIV13_OPT:-/opt/civ13}"
 CIV13_ETC="${CIV13_ETC:-/etc/civ13}"
+if [[ ! "$CIV13_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then
+	echo "ERROR: invalid CIV13_USER '${CIV13_USER}'" >&2
+	exit 1
+fi
+for _dir_var in "$CIV13_BASE" "$CIV13_OPT" "$CIV13_ETC"; do
+	if [[ ! "$_dir_var" =~ ^/[A-Za-z0-9._/-]+$ ]] || [[ "$_dir_var" == *".."* ]]; then
+		echo "ERROR: invalid path override '${_dir_var}' (must be a clean absolute POSIX path)" >&2
+		exit 1
+	fi
+done
 CIV13_HOST_ROLE="${CIV13_HOST_ROLE:-primary}"
 CIV13_HOST_ID="${CIV13_HOST_ID:-oci-arm-primary}"
 CIV13_PUBLIC_HOST="${CIV13_PUBLIC_HOST:-127.0.0.1}"
@@ -326,7 +336,12 @@ install_i386_runtime_and_translator() {
 			ACTIVE_X86_INTERPRETER="$(command -v FEXInterpreter)"
 		elif [[ "$requested" == "fex" && "$PAGE_SIZE" == "4096" ]]; then
 			run_cmd apt-get install -y -qq software-properties-common
-			if run_cmd add-apt-repository -y ppa:fex-emu/fex && retry run_cmd apt-get update -qq && run_cmd apt-get install -y -qq fex-emu-armv8.2; then
+			if ((DRY_RUN)); then
+				run_cmd add-apt-repository -y ppa:fex-emu/fex
+				run_cmd apt-get update -qq
+				run_cmd apt-get install -y -qq fex-emu-armv8.2
+				ACTIVE_X86_INTERPRETER="/usr/bin/FEXInterpreter"
+			elif run_cmd add-apt-repository -y ppa:fex-emu/fex && retry run_cmd apt-get update -qq && run_cmd apt-get install -y -qq fex-emu-armv8.2; then
 				ACTIVE_X86_INTERPRETER="$(command -v FEXInterpreter)"
 			fi
 		fi
@@ -345,6 +360,7 @@ install_i386_runtime_and_translator() {
 				fi
 			else
 				log "[dry-run] install box86-generic-arm from ryanfortner box86-debs"
+				ACTIVE_X86_INTERPRETER="/usr/local/bin/box86"
 			fi
 		fi
 	fi
@@ -474,8 +490,12 @@ PY
 
 	log "Installing pinned BYOND ${byond_ver} (sha256=${byond_sha:0:16}...) into ${CIV13_OPT}/byond"
 	if ((!DRY_RUN)); then
-		local stamp="${CIV13_OPT}/byond/.installed-${byond_ver}"
-		if [[ ! -f "$stamp" ]]; then
+		local stamp="${CIV13_OPT}/byond/.installed-version"
+		local current_ver=""
+		if [[ -f "$stamp" ]]; then
+			current_ver="$(cat "$stamp" 2>/dev/null || true)"
+		fi
+		if [[ "$current_ver" != "$byond_ver" || ! -x "${CIV13_OPT}/byond/bin/DreamDaemon" ]]; then
 			local tmpdir
 			tmpdir="$(mktemp -d)"
 			if ! retry curl -fsSL --connect-timeout 15 --max-time 90 "$byond_mirror" -o "${tmpdir}/byond.zip"; then
@@ -487,7 +507,8 @@ PY
 			unzip -q "${tmpdir}/byond.zip" -d "${CIV13_OPT}/byond/raw"
 			(cd "${CIV13_OPT}/byond/raw/byond" && make here >/dev/null)
 			ln -sfn "${CIV13_OPT}/byond/raw/byond/bin" "${CIV13_OPT}/byond/bin"
-			touch "$stamp"
+			rm -f "${CIV13_OPT}/byond"/.installed-*
+			printf '%s\n' "$byond_ver" >"$stamp"
 			rm -rf "$tmpdir"
 		fi
 	fi
@@ -515,15 +536,46 @@ PY
 		chown "${CIV13_USER}:${CIV13_USER}" "/home/${CIV13_USER}/.byond/bin/librust_g.so"
 	fi
 
-	# Install pinned 32-bit i386 libdflib.so for Pocket Stronghold 13
+	# Install pinned 32-bit i386 libdflib.so for Pocket Stronghold 13 (parsed purely as data, never eval'd)
 	local ps13_deps="${CIV13_BASE}/src/Pocket-Stronghold-13/dependencies.sh"
 	local dflib_ver="0.1"
 	local dflib_sha="0c2c1cb4909ebedbf2e19ad967b280d50c110f15233067ee6dfcf54ac71c9de7"
-	if [[ -f "$ps13_deps" ]]; then
-		# shellcheck disable=SC1090
-		eval "$(grep -E '^export DFLIB_(VERSION|SHA256)=' "$ps13_deps")"
-		dflib_ver="${DFLIB_VERSION:-$dflib_ver}"
-		dflib_sha="${DFLIB_SHA256:-$dflib_sha}"
+	if ((!DRY_RUN)) && [[ -f "$ps13_deps" ]]; then
+		local parsed_ver="" parsed_sha="" line raw_val
+		while IFS= read -r line || [[ -n "$line" ]]; do
+			line="${line%%#*}"
+			line="${line#"${line%%[![:space:]]*}"}"
+			line="${line%"${line##*[![:space:]]}"}"
+			if [[ "$line" == "export DFLIB_VERSION="* ]]; then
+				raw_val="${line#export DFLIB_VERSION=}"
+				raw_val="${raw_val%\"}"
+				raw_val="${raw_val#\"}"
+				raw_val="${raw_val%\'}"
+				raw_val="${raw_val#\'}"
+				parsed_ver="$raw_val"
+			elif [[ "$line" == "export DFLIB_SHA256="* ]]; then
+				raw_val="${line#export DFLIB_SHA256=}"
+				raw_val="${raw_val%\"}"
+				raw_val="${raw_val#\"}"
+				raw_val="${raw_val%\'}"
+				raw_val="${raw_val#\'}"
+				parsed_sha="$raw_val"
+			fi
+		done <"$ps13_deps"
+		if [[ -n "$parsed_ver" ]]; then
+			if [[ ! "$parsed_ver" =~ ^[0-9A-Za-z._-]+$ ]] || [[ "$parsed_ver" == *".."* ]]; then
+				echo "ERROR: refusing unsafe DFLIB_VERSION '${parsed_ver}' in ${ps13_deps}" >&2
+				exit 1
+			fi
+			dflib_ver="$parsed_ver"
+		fi
+		if [[ -n "$parsed_sha" ]]; then
+			if [[ ! "$parsed_sha" =~ ^[0-9a-f]{64}$ ]]; then
+				echo "ERROR: refusing invalid DFLIB_SHA256 '${parsed_sha}' in ${ps13_deps}" >&2
+				exit 1
+			fi
+			dflib_sha="$parsed_sha"
+		fi
 	fi
 	local dflib_url="https://github.com/Dwarf-Fortress-13/DFLib/releases/download/${dflib_ver}/libdflib.so"
 	log "Installing pinned 32-bit i386 libdflib.so ${dflib_ver}"
@@ -677,33 +729,67 @@ materialize_configs_and_systemd() {
 	generate_token_if_missing "${CIV13_ETC}/bsm-operator.token"
 	generate_token_if_missing "${CIV13_ETC}/bsm-status.token"
 
+	rewrite_configured_paths() {
+		local target_file="$1"
+		python3 - "$target_file" "$CIV13_USER" "$CIV13_BASE" "$CIV13_OPT" "$CIV13_ETC" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+user, base, opt, etc = sys.argv[2:6]
+text = path.read_text(encoding="utf-8")
+text = (
+    text.replace("/srv/civ13", base)
+        .replace("/opt/civ13", opt)
+        .replace("/etc/civ13", etc)
+        .replace("/home/civ13", f"/home/{user}")
+        .replace("User=civ13", f"User={user}")
+        .replace("Group=civ13", f"Group={user}")
+)
+path.write_text(text, encoding="utf-8")
+PY
+	}
+
 	if [[ ! -f "${CIV13_ETC}/r2.env" && -f "${tpl_dir}/configs/r2.env.example" ]]; then
 		install -m 0640 -o root -g "$CIV13_USER" "${tpl_dir}/configs/r2.env.example" "${CIV13_ETC}/r2.env"
 	fi
 	if [[ ! -f "${CIV13_ETC}/free-cloud.env" && -f "${tpl_dir}/configs/free-cloud.env.example" ]]; then
 		install -m 0640 -o root -g "$CIV13_USER" "${tpl_dir}/configs/free-cloud.env.example" "${CIV13_ETC}/free-cloud.env"
+		rewrite_configured_paths "${CIV13_ETC}/free-cloud.env"
 	fi
 	if [[ ! -f "${CIV13_ETC}/discord-activity.json" && -f "${tpl_dir}/configs/discord-activity.json" ]]; then
 		install -m 0640 -o root -g "$CIV13_USER" "${tpl_dir}/configs/discord-activity.json" "${CIV13_ETC}/discord-activity.json"
+		rewrite_configured_paths "${CIV13_ETC}/discord-activity.json"
 	fi
 	if [[ ! -f "${CIV13_ETC}/cloudflared/config.yml" && -f "${tpl_dir}/configs/cloudflared-config.yml" ]]; then
 		install -m 0640 -o root -g "$CIV13_USER" "${tpl_dir}/configs/cloudflared-config.yml" "${CIV13_ETC}/cloudflared/config.yml"
+		rewrite_configured_paths "${CIV13_ETC}/cloudflared/config.yml"
 	fi
 
-	# Copy group JSON templates if absent, substituting public_host and optional CDN base URL.
+	# Copy group JSON templates if absent, substituting branch, paths, public_host, and optional CDN base URL.
 	local game_json
 	for game_json in earth tdm pocket-stronghold fortress hotel deep-crew sol-zero outbreak station kepler-station; do
 		local src_cfg="${tpl_dir}/configs/${game_json}.json"
 		local dst_cfg="${CIV13_BASE}/groups/${game_json}.json"
 		if [[ -f "$src_cfg" && ! -f "$dst_cfg" ]]; then
-			python3 - "$src_cfg" "$dst_cfg" "$CIV13_PUBLIC_HOST" "$CIV13_ASSET_CDN_BASE_URL" "$CIV13_ENABLE_ALL_GAMES" <<'PY'
+			python3 - "$src_cfg" "$dst_cfg" "$CIV13_PUBLIC_HOST" "$CIV13_ASSET_CDN_BASE_URL" "$CIV13_ENABLE_ALL_GAMES" "$CIV13_REPO_BRANCH" "$CIV13_BASE" "$CIV13_OPT" "$CIV13_ETC" <<'PY'
 import json, sys
 from pathlib import Path
 
-src, dst, pub_host, cdn_base, enable_all = sys.argv[1:6]
-cfg = json.loads(Path(src).read_text(encoding="utf-8"))
+src, dst, pub_host, cdn_base, enable_all, civ13_branch, base_dir, opt_dir, etc_dir = sys.argv[1:10]
+raw_text = (
+    Path(src).read_text(encoding="utf-8")
+    .replace("/srv/civ13", base_dir)
+    .replace("/opt/civ13", opt_dir)
+    .replace("/etc/civ13", etc_dir)
+)
+cfg = json.loads(raw_text)
 if pub_host:
     cfg["public_host"] = pub_host
+clean_branch = civ13_branch.strip()
+if clean_branch and cfg.get("game", "civ13") == "civ13":
+    remote = cfg.get("fetch") or "origin"
+    cfg["revision"] = clean_branch if clean_branch.startswith(f"{remote}/") else f"{remote}/{clean_branch}"
 cdn_base = cdn_base.strip().rstrip("/")
 if cdn_base:
     game = cfg.get("game", "civ13")
@@ -796,11 +882,12 @@ PY
 	done
 	chown -R "${CIV13_USER}:${CIV13_USER}" "${CIV13_BASE}/groups/overlay"
 
-	# Install systemd units
+	# Install systemd units (rendering configured account and path overrides consistently)
 	local unit
 	for unit in civ13-unloaded-store.service civ13-host.service civ13-bsm-manager.service cloudflared-civ13.service; do
 		if [[ -f "${tpl_dir}/systemd/${unit}" ]]; then
 			install -m 0644 "${tpl_dir}/systemd/${unit}" "/etc/systemd/system/${unit}"
+			rewrite_configured_paths "/etc/systemd/system/${unit}"
 		fi
 	done
 	systemctl daemon-reload

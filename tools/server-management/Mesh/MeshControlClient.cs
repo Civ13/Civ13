@@ -425,6 +425,8 @@ public sealed class MeshControlClient(IMeshClient client) {
             reply = await client.Request("bsm.delegate", fields, payload, budget.Token).WaitAsync(budget.Token);
         } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
             return MeshControlResult<MeshDelegationResult>.Fail($"{op} timed out", new JsonObject { ["timed_out"] = true });
+        } catch (TimeoutException) when (!ct.IsCancellationRequested) {
+            return MeshControlResult<MeshDelegationResult>.Fail($"{op} timed out", new JsonObject { ["timed_out"] = true });
         }
         var result = new MeshDelegationResult(
             Op: op,
@@ -525,6 +527,7 @@ public sealed class MeshControlClient(IMeshClient client) {
             ["project"] = project,
             ["target"] = target,
             ["artifacts_scope"] = "builds",
+            ["timeout_ms"] = (int)DefaultBuildTimeout.TotalMilliseconds,
         };
         if (peerId != null) {
             if (string.IsNullOrEmpty(peerId) || peerId.Contains("..", StringComparison.Ordinal) || !MeshActionPolicy.PeerId.IsMatch(peerId))
@@ -537,6 +540,8 @@ public sealed class MeshControlClient(IMeshClient client) {
         try {
             reply = await client.Request("bsm.build.delegate", fields, ct: budget.Token).WaitAsync(budget.Token);
         } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
+            return MeshControlResult<MeshBuildDelegateResult>.Fail("bsm.build.delegate timed out", new JsonObject { ["timed_out"] = true });
+        } catch (TimeoutException) when (!ct.IsCancellationRequested) {
             return MeshControlResult<MeshBuildDelegateResult>.Fail("bsm.build.delegate timed out", new JsonObject { ["timed_out"] = true });
         }
         if (!reply.Ok)

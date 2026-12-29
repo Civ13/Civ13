@@ -229,6 +229,27 @@ public static class GroupDiscovery {
         var groupId = TryGetString(config, "group") is { Length: > 0 } gid ? gid : Path.GetFileNameWithoutExtension(fullConfigPath);
         var regions = new List<GroupRegionSpec>();
         var stores = new Dictionary<string, string>(StringComparer.Ordinal);
+        Dictionary<string, TransferAgentEndpoint>? endpoints = null;
+
+        // Detect multi-host topology so remote regions derive loopback transfer-agent endpoints identically to ManagerWiring.
+        var hostIds = new List<string>();
+        string? primaryHostId = null;
+        if (config.TryGetProperty("hosts", out var hostsObj) && hostsObj.ValueKind == JsonValueKind.Object) {
+            foreach (var hp in hostsObj.EnumerateObject()) {
+                if (string.IsNullOrWhiteSpace(hp.Name) || hp.Value.ValueKind != JsonValueKind.Object) continue;
+                hostIds.Add(hp.Name);
+                if (primaryHostId == null && hp.Value.TryGetProperty("primary", out var prim) && prim.ValueKind == JsonValueKind.True)
+                    primaryHostId = hp.Name;
+            }
+            if (primaryHostId == null && hostIds.Count > 0)
+                primaryHostId = hostIds[0];
+        }
+        var envHostId = Environment.GetEnvironmentVariable("CIV13_HOST_ID");
+        var localHostId = !string.IsNullOrWhiteSpace(envHostId)
+            ? envHostId.Trim()
+            : (TryGetString(config, "host_id") ?? primaryHostId);
+        var hasPerRegionHost = false;
+        var regionHostOwners = new List<(string Id, string? RegionHost, int? TransferPort)>();
 
         if (config.TryGetProperty("regions", out var regionsArr) && regionsArr.ValueKind == JsonValueKind.Array) {
             foreach (var region in regionsArr.EnumerateArray()) {
@@ -238,16 +259,34 @@ public static class GroupDiscovery {
                 var name = TryGetString(region, "name") ?? id;
                 var kind = TryGetString(region, "kind") ?? "SURFACE";
                 int? regionPort = region.TryGetProperty("port", out var p) && p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out var pn) ? pn : null;
+                int? transferPort = region.TryGetProperty("transfer_port", out var tp) && tp.ValueKind == JsonValueKind.Number && tp.TryGetInt32(out var tpn) ? tpn : null;
+                var regHost = TryGetString(region, "host");
+                if (regHost != null) hasPerRegionHost = true;
                 var keepDown = region.TryGetProperty("keep_down", out var kd) && kd.ValueKind == JsonValueKind.True;
                 regions.Add(new GroupRegionSpec(id, name, kind, regionPort, keepDown));
-                if (rootDir != null)
-                    stores[id] = Path.Combine(rootDir, id, "data", "shard-host", "transfers.sqlite");
+                regionHostOwners.Add((id, regHost, transferPort));
             }
         }
 
-        Dictionary<string, TransferAgentEndpoint>? endpoints = null;
+        var isMultiHost = hostIds.Count > 0 || hasPerRegionHost;
+        foreach (var (id, regHost, transferPort) in regionHostOwners) {
+            var effectiveOwner = regHost ?? primaryHostId ?? localHostId;
+            var isRemote = isMultiHost && localHostId != null && effectiveOwner != null &&
+                !string.Equals(effectiveOwner, localHostId, StringComparison.Ordinal);
+            if (isRemote) {
+                if (rootDir != null && transferPort is >= 1024 and <= 65535 and var remoteTransferPort) {
+                    endpoints ??= new Dictionary<string, TransferAgentEndpoint>(StringComparer.Ordinal);
+                    endpoints[id] = new TransferAgentEndpoint(
+                        $"http://127.0.0.1:{remoteTransferPort}",
+                        Path.Combine(rootDir, "remote-tokens", $"{id}-transfer-token.txt"));
+                }
+            } else if (rootDir != null) {
+                stores[id] = Path.Combine(rootDir, id, "data", "shard-host", "transfers.sqlite");
+            }
+        }
+
         if (config.TryGetProperty("transfer_agents", out var agentsObj) && agentsObj.ValueKind == JsonValueKind.Object) {
-            endpoints = new Dictionary<string, TransferAgentEndpoint>(StringComparer.Ordinal);
+            endpoints ??= new Dictionary<string, TransferAgentEndpoint>(StringComparer.Ordinal);
             foreach (var prop in agentsObj.EnumerateObject()) {
                 if (prop.Value.ValueKind != JsonValueKind.Object) continue;
                 var url = TryGetString(prop.Value, "url");

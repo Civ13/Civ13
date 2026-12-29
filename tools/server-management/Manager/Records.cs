@@ -115,7 +115,12 @@ public static class Commands {
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
             try { cmd = JsonSerializer.Deserialize<ManagerCommand>(raw, ManagerFiles.Json); } catch (JsonException) { }
             if (cmd != null && (cmd.Schema != 1 || !Known.Contains(cmd.Cmd))) cmd = null;
-            try { File.Delete(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            try {
+                File.Delete(file);
+            } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+                continue;
+            }
+            if (File.Exists(file)) continue;
             list.Add((Path.GetFileName(file), cmd));
         }
         return list;

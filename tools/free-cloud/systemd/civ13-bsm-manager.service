@@ -17,8 +17,8 @@ Environment=DOTNET_GENERATE_ASPNET_CERTIFICATE=false
 Environment=DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true
 WorkingDirectory=/srv/civ13/groups
 ExecStart=/bin/bash -c 'extra=(); \
-  if [ -n "${CIV13_STATUS_PUSH_URL:-}" ] && [ -f /etc/civ13/bsm-status.token ]; then \
-    extra+=(--status-push-url "$CIV13_STATUS_PUSH_URL" --status-token-file /etc/civ13/bsm-status.token); \
+  if [ -n "$${CIV13_STATUS_PUSH_URL:-}" ] && [ -f /etc/civ13/bsm-status.token ]; then \
+    extra+=(--status-push-url "$$CIV13_STATUS_PUSH_URL" --status-token-file /etc/civ13/bsm-status.token); \
   fi; \
   exec /opt/civ13/bsm/Manager.Cli daemon \
     --config /srv/civ13/groups/earth.json \
@@ -29,7 +29,7 @@ ExecStart=/bin/bash -c 'extra=(); \
     --http-bind 127.0.0.1 \
     --http-port 47310 \
     --token-file /etc/civ13/bsm-operator.token \
-    "${extra[@]}"'
+    "$${extra[@]}"'
 Restart=on-failure
 RestartSec=10
 NoNewPrivileges=yes

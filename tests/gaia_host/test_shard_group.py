@@ -10829,3 +10829,14 @@ class LinuxParityAutoUpdateAndAssetsShardTests(unittest.TestCase):
         self.assertEqual(len(detached), 1)
         self.assertEqual(detached[0][-2], 'restart')
 
+        # Regression: occupied_wait_over uses staged_at (not old installed build age) when auto_update is True.
+        host.write_json(host.build_file(), {'revision': '1' * 40, 'dmb': [7, 1], 'installed': 0})
+        host.write_json(host.staged_file, {
+            'revision': '2' * 40,
+            'staged_at': 9990,
+            'dmb': [(stage_dir / 'region.dmb').stat().st_size, (stage_dir / 'region.dmb').stat().st_mtime_ns],
+        })
+        clock[0] = 10000.0
+        self.assertFalse(host.auto_update_defer_expired(group, now=10000.0))
+        self.assertFalse(host.occupied_wait_over(group))
+

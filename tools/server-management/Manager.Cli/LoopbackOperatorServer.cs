@@ -379,6 +379,8 @@ public sealed class LoopbackOperatorServer : IDisposable {
     private readonly TcpListener listener;
     private readonly OperatorApiHandler handler;
     private readonly SemaphoreSlim connectionSlots = new(MaxConcurrentConnections, MaxConcurrentConnections);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<int, Task> activeClientTasks = new();
+    private int nextClientId;
     private readonly CancellationTokenSource stopCts = new();
     private Task? acceptLoopTask;
     private bool disposed;
@@ -424,14 +426,20 @@ public sealed class LoopbackOperatorServer : IDisposable {
                 continue;
             }
 
-            _ = Task.Run(async () => {
+            var clientId = Interlocked.Increment(ref nextClientId);
+            Task clientTask = null!;
+            clientTask = Task.Run(async () => {
                 try {
                     await ServeClientAsync(client, ct);
                 } finally {
                     client.Dispose();
-                    connectionSlots.Release();
+                    activeClientTasks.TryRemove(clientId, out _);
+                    try { connectionSlots.Release(); } catch (ObjectDisposedException) { }
                 }
             }, CancellationToken.None);
+            activeClientTasks[clientId] = clientTask;
+            if (clientTask.IsCompleted)
+                activeClientTasks.TryRemove(clientId, out _);
         }
     }
 
@@ -598,6 +606,10 @@ public sealed class LoopbackOperatorServer : IDisposable {
         try { listener.Stop(); } catch (Exception) { }
         if (acceptLoopTask != null) {
             try { acceptLoopTask.Wait(TimeSpan.FromSeconds(2)); } catch (Exception) { }
+        }
+        var pending = activeClientTasks.Values.ToArray();
+        if (pending.Length > 0) {
+            try { Task.WaitAll(pending, TimeSpan.FromSeconds(15)); } catch (Exception) { }
         }
         stopCts.Dispose();
         connectionSlots.Dispose();

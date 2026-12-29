@@ -19,12 +19,15 @@ BYOND 516 TLS note:
 from __future__ import annotations
 
 import argparse
+import contextlib
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import threading
 import time
 
 DEFAULT_CONFIG_REL = 'config/assets.json'
@@ -49,6 +52,120 @@ _ALLOWED_R2_KEYS = frozenset({
 _SECRET_REDACT_RE = re.compile(
     r'(?i)((?:r2_|aws_)?(?:secret_access_key|access_key_id|authorization)\s*[:=]\s*)([^\s,"\']+)'
 )
+_OUT_DIR_THREAD_LOCKS_GUARD = threading.Lock()
+_OUT_DIR_THREAD_LOCKS: dict[str, threading.Lock] = {}
+_STALE_LOCK_MAX_AGE_S = 7200
+
+
+def _pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if os.name == 'nt':
+        import ctypes
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        STILL_ACTIVE = 259
+        handle = ctypes.windll.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        if not handle:
+            return ctypes.GetLastError() == 5  # ERROR_ACCESS_DENIED -> alive under another user
+        try:
+            code = ctypes.c_ulong()
+            if ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                return code.value == STILL_ACTIVE
+            return True
+        finally:
+            ctypes.windll.kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+@contextlib.contextmanager
+def _out_dir_lock(out_root: Path, timeout: int = 600):
+    """Serialize concurrent build_packs (--clean) + publish_r2 + manifest copy against one out_dir."""
+    resolved = out_root.resolve()
+    key = str(resolved).lower() if os.name == 'nt' else str(resolved)
+    with _OUT_DIR_THREAD_LOCKS_GUARD:
+        tlock = _OUT_DIR_THREAD_LOCKS.setdefault(key, threading.Lock())
+    lock_parent = resolved.parent
+    lock_parent.mkdir(parents=True, exist_ok=True)
+    lock_file = lock_parent / f'.{resolved.name}.asset-pack.lock'
+    deadline = time.monotonic() + max(5, int(timeout))
+    if not tlock.acquire(timeout=max(5.0, float(timeout))):
+        raise AssetPackError(f'timed out waiting for in-process asset pack lock on {resolved}')
+    fd = None
+    try:
+        while True:
+            try:
+                fd = os.open(str(lock_file), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.write(fd, f'{os.getpid()}\n'.encode('ascii'))
+                os.close(fd)
+                fd = None
+                break
+            except FileExistsError:
+                stale = False
+                try:
+                    raw = lock_file.read_text(encoding='utf-8').strip()
+                    holder = int(raw) if raw.isdigit() else 0
+                    age = time.time() - lock_file.stat().st_mtime
+                    if (holder and not _pid_alive(holder)) or (not holder and age > 30) or age > _STALE_LOCK_MAX_AGE_S:
+                        stale = True
+                except FileNotFoundError:
+                    continue
+                except OSError:
+                    pass
+                if stale:
+                    try:
+                        lock_file.unlink(missing_ok=True)
+                        continue
+                    except OSError:
+                        pass
+                if time.monotonic() >= deadline:
+                    raise AssetPackError(f'timed out waiting for asset pack output lock {lock_file}')
+                time.sleep(0.2)
+        try:
+            yield
+        finally:
+            try:
+                lock_file.unlink(missing_ok=True)
+            except OSError:
+                pass
+    finally:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        tlock.release()
+
+
+def publication_signature(
+    out_dir: str | Path | None,
+    base_url: str | None = None,
+    config_path: str | Path | None = DEFAULT_CONFIG_REL,
+    manifest_dest: str | Path | None = DEFAULT_MANIFEST_DEST_REL,
+    r2_config: dict | bool | None = None,
+    default_game: str | None = None,
+) -> str | None:
+    """Deterministic fingerprint of asset-pack and R2 publication settings for stage cache invalidation."""
+    if not out_dir:
+        return None
+    try:
+        norm_base = normalize_base_url(base_url)
+        validated_r2 = validate_r2_config(r2_config, default_game=default_game)
+    except AssetPackError:
+        return 'invalid'
+    payload = {
+        'out_dir': str(out_dir),
+        'base_url': norm_base,
+        'config_path': str(config_path or DEFAULT_CONFIG_REL),
+        'manifest_dest': str(manifest_dest or DEFAULT_MANIFEST_DEST_REL),
+        'r2': validated_r2,
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode('utf-8')).hexdigest()[:24]
 
 
 class AssetPackError(RuntimeError):
@@ -389,30 +506,31 @@ def build_and_sync_packs(
         argv.append('--clean')
 
     runner = run or _default_run
-    code, output = runner(argv, cwd=repo_root, timeout=timeout)
-    if code != 0:
-        raise AssetPackError(f'build_packs.py failed (exit {code}): {output.strip()[-400:]}')
+    with _out_dir_lock(out_root, timeout=timeout):
+        code, output = runner(argv, cwd=repo_root, timeout=timeout)
+        if code != 0:
+            raise AssetPackError(f'build_packs.py failed (exit {code}): {output.strip()[-400:]}')
 
-    summary = _parse_json_output(output)
+        summary = _parse_json_output(output)
 
-    if not check and not manifest_out.is_file():
-        raise AssetPackError(f'build_packs.py succeeded without writing {manifest_out}')
+        if not check and not manifest_out.is_file():
+            raise AssetPackError(f'build_packs.py succeeded without writing {manifest_out}')
 
-    r2_summary = None
-    if validated_r2 is not None:
-        r2_summary = publish_packs_to_r2(
-            repo_root,
-            out_root,
-            validated_r2,
-            check=check,
-            run=runner,
-            python=python,
-            timeout=timeout,
-            default_game=default_game,
-        )
+        r2_summary = None
+        if validated_r2 is not None:
+            r2_summary = publish_packs_to_r2(
+                repo_root,
+                out_root,
+                validated_r2,
+                check=check,
+                run=runner,
+                python=python,
+                timeout=timeout,
+                default_game=default_game,
+            )
 
-    if not check:
-        sync_manifest_file(manifest_out, dest)
+        if not check:
+            sync_manifest_file(manifest_out, dest)
 
     result = {
         'ok': True,

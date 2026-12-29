@@ -99,7 +99,7 @@ public sealed class EdgeStatusPusher {
         string token;
         try {
             token = PayloadSanitizer.ReadSecretTokenFile(tokenFilePath, "--status-token-file");
-        } catch (Exception e) when (e is IOException or InvalidDataException) {
+        } catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) {
             var fail = new StatusPushResult(false, 0, "token_file_invalid", now);
             Volatile.Write(ref lastResult, fail);
             return fail;

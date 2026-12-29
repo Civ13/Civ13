@@ -32,14 +32,14 @@ configures a split-architecture runtime on Ubuntu 24.04 `aarch64`:
 ## Setup
 
 1. **Deploy the Cloudflare R2 + Worker asset and status edge** (from `civ13-core/tools/cloudflare/asset-edge-worker/`):
-   - Create one free R2 bucket (for example `civ13-assets`) and deploy `worker.mjs` on your domain (for example
-     `https://assets.example.com`) with a `STATUS_PUSH_TOKEN` secret.
+   - Create one free R2 bucket (for example `oci-byond-game-assets`) and deploy `worker.mjs` on an additive subdomain
+     (for example `https://oci-assets.example.com`) with a `STATUS_PUSH_TOKEN` secret.
    - Create an R2 S3 API token scoped to that bucket for unattended pre-cutover asset pack uploads.
-   - Create a Cloudflare Tunnel in Zero Trust pointing `play.example.com` at `http://127.0.0.1:47302` and
-     `ops.example.com` at `http://127.0.0.1:47310`, and place a Cloudflare Access policy in front of `ops.example.com`.
+   - Create a Cloudflare Tunnel in Zero Trust pointing `oci-play.example.com` at `http://127.0.0.1:47302` and
+     `oci-ops.example.com` at `http://127.0.0.1:47310`, and place a Cloudflare Access policy in front of `oci-ops.example.com`.
 2. **Provision the Oracle Cloud Always Free host with Terraform**:
-   - Copy `tools/free-cloud/oci/terraform.tfvars.example` to `tools/free-cloud/oci/terraform.tfvars` (never commit
-     `terraform.tfvars`) and set your OCI home-region tenancy OCIDs, SSH public key, `public_byond_hostname`,
+   - Copy `tools/free-cloud/oci/terraform.tfvars.example` to `tools/free-cloud/oci/terraform.tfvars` (git-ignored; never
+     commit `terraform.tfvars`) and set your OCI home-region tenancy OCIDs, SSH public key, `public_byond_hostname`,
      `asset_cdn_base_url`, and `status_push_url`.
    - Run:
 
@@ -53,13 +53,15 @@ configures a split-architecture runtime on Ubuntu 24.04 `aarch64`:
    - Terraform refuses any non-Always-Free shape, > 4 OCPUs, > 24 GiB RAM, > 2 Micro VMs, > 200 GiB combined block
      storage, or any HTTP/WebSocket port (`80`, `443`, `1731`, `2021`, `8787`, `47302`, `47310`) in the VCN Security
      List.
-   - Point a DNS-only (grey-cloud, unproxied) `A` record for `byond.example.com` at `primary_public_ipv4`.
+   - Point a DNS-only (grey-cloud, unproxied) `A` record for `oci-byond.example.com` at `primary_public_ipv4`.
 3. **Complete secret files and initialize the region groups** (if provisioning an existing Ubuntu 24.04 VM without
    cloud-init, run `sudo bash tools/free-cloud/oci/bootstrap-oci-ubuntu.sh` first):
    - Fill in `/etc/civ13/r2.env` with your R2 S3 credentials (`chmod 0640 root:civ13`), copy `/etc/civ13/bsm-status.token`
-     to match your Worker's `STATUS_PUSH_TOKEN`, place your tunnel credentials at `/etc/civ13/cloudflared/credentials.json`
-     and tunnel UUID in `/etc/civ13/cloudflared/config.yml`, and set your Discord Application ID and public key in
-     `/etc/civ13/discord-activity.json`.
+     to match your Worker's `STATUS_PUSH_TOKEN`, and place your tunnel credentials at `/etc/civ13/cloudflared/credentials.json`.
+   - Edit `/etc/civ13/cloudflared/config.yml` to set your tunnel UUID and replace `oci-play.example.com` and
+     `oci-ops.example.com` with your actual Cloudflare Tunnel hostnames before starting `cloudflared-civ13.service`.
+   - Edit `/etc/civ13/discord-activity.json` to set your Discord Application ID and public key, and replace `public_url`
+     plus `voice_gateway.allowed_origins` with your actual browser hostname (`https://<your-play-hostname>`).
    - Set up the main world and enabled companion games, then start the services:
 
      ```bash
@@ -159,6 +161,15 @@ To pair the 24 GiB ARM64 primary with 1 or 2 Always Free `VM.Standard.E2.1.Micro
 Use `tools/free-cloud/configs/earth-hybrid-x86-micro.example.json` (`hosts` map with `CIV13_HOST_ID`) to pin lightweight
 always-up regions (`tutorial`, `railyard`) onto native x86_64 hardware over the private `10.13.1.0/24` VCN subnet while
 keeping memory-heavy persistent worlds and builds on the 24 GiB ARM64 primary.
+
+Before starting the remote regions, establish loopback port forwards on the primary host for each worker's game,
+transfer, and doorman ports (either via persistent SSH `-L` / `autossh` systemd tunnels over `10.13.1.0/24` or by running
+`bsm-mesh` tunnel sync):
+
+- `oci-x86-micro-1` (`10.13.1.11`): forward `127.0.0.1:1723 -> 10.13.1.11:1723` (game), `127.0.0.1:1733 -> 10.13.1.11:1733` (transfer), and `127.0.0.1:1813 -> 10.13.1.11:1813` (doorman).
+- `oci-x86-micro-2` (`10.13.1.12`): forward `127.0.0.1:1725 -> 10.13.1.12:1725` (game), `127.0.0.1:1735 -> 10.13.1.12:1735` (transfer), and `127.0.0.1:1814 -> 10.13.1.12:1814` (doorman).
+
+Confirm that the primary doorman reports both worker hosts reachable before routing players to those regions.
 
 ## Troubleshooting
 

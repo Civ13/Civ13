@@ -126,7 +126,7 @@ public static class PayloadSanitizer {
         var hasEarlier = rawLines.Count > clampedLines;
         var page = hasEarlier ? rawLines.Skip(rawLines.Count - clampedLines).ToList() : rawLines;
 
-        var sanitizedPage = new List<string>(page.Count);
+        var sanitizedCandidates = new List<string>(page.Count);
         var inputTruncated = false;
         foreach (var raw in page) {
             var sanitized = SanitizeJournalLine(raw);
@@ -134,8 +134,35 @@ public static class PayloadSanitizer {
                 sanitized = ClipOnRuneBoundary(sanitized, LogRequest.InputLineLimit);
                 inputTruncated = true;
             }
-            sanitizedPage.Add(sanitized);
+            sanitizedCandidates.Add(sanitized);
         }
+
+        // Select the newest sanitized rows that fit LogRequest.CharacterLimit in chronological order
+        // so LogProjection never drops the latest journal events when older rows consume the budget.
+        var keptReverse = new List<string>(sanitizedCandidates.Count);
+        var remainingChars = LogRequest.CharacterLimit;
+        var omittedByBudget = false;
+        for (var idx = sanitizedCandidates.Count - 1; idx >= 0; idx--) {
+            var candidate = sanitizedCandidates[idx];
+            var projectedLen = MeasureProjectedDisplayLength(candidate);
+            if (projectedLen <= remainingChars) {
+                keptReverse.Add(candidate);
+                remainingChars -= projectedLen;
+            } else if (keptReverse.Count == 0) {
+                // Single newest row exceeds the total character budget: clip its tail to fit.
+                keptReverse.Add(ClipToProjectedBudget(candidate, remainingChars));
+                inputTruncated = true;
+                if (idx > 0) omittedByBudget = true;
+                break;
+            } else {
+                omittedByBudget = true;
+                break;
+            }
+        }
+        keptReverse.Reverse();
+        var sanitizedPage = keptReverse;
+        if (omittedByBudget)
+            hasEarlier = true;
 
         var nextCursor = new LogCursor(binding, "manager_journal", "gen_1", totalAvailableLines);
         var observation = new LogObservation(
@@ -152,6 +179,42 @@ public static class PayloadSanitizer {
             NextCursor: nextCursor);
 
         return LogProjection.Project(request, observation, clockScope, nowMs, maxAgeMs);
+    }
+
+    private static int MeasureProjectedDisplayLength(string line) {
+        var total = 0;
+        for (var i = 0; i < line.Length;) {
+            if (Rune.DecodeFromUtf16(line.AsSpan(i), out var rune, out var consumed) != System.Buffers.OperationStatus.Done)
+                return LogRequest.CharacterLimit + 1;
+            i += consumed;
+            var category = Rune.GetUnicodeCategory(rune);
+            total += rune.Value == '\\' ? 2
+                : category is System.Globalization.UnicodeCategory.Control or System.Globalization.UnicodeCategory.Format
+                    or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator
+                    ? (rune.Value <= 0xffff ? 6 : 10)
+                    : rune.Utf16SequenceLength;
+        }
+        return total;
+    }
+
+    private static string ClipToProjectedBudget(string line, int maxChars) {
+        var sb = new StringBuilder();
+        var used = 0;
+        for (var i = 0; i < line.Length;) {
+            if (Rune.DecodeFromUtf16(line.AsSpan(i), out var rune, out var consumed) != System.Buffers.OperationStatus.Done)
+                break;
+            var category = Rune.GetUnicodeCategory(rune);
+            var len = rune.Value == '\\' ? 2
+                : category is System.Globalization.UnicodeCategory.Control or System.Globalization.UnicodeCategory.Format
+                    or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator
+                    ? (rune.Value <= 0xffff ? 6 : 10)
+                    : rune.Utf16SequenceLength;
+            if (used + len > maxChars) break;
+            sb.Append(line.AsSpan(i, consumed));
+            used += len;
+            i += consumed;
+        }
+        return sb.ToString();
     }
 
     private static string SanitizeJournalLine(string rawJsonLine) {

@@ -244,6 +244,8 @@ class Doorman:
         self.wakes = {}          # (address, port) -> last wake time
         self.slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
         self.scripts_fingerprint = self._current_scripts_fingerprint()
+        self._auto_update_inflight = False
+        self._auto_update_pending_results = []
 
     def _tracked_script_repos(self):
         repos = []
@@ -302,9 +304,7 @@ class Doorman:
         os.execv(sys.executable, argv)
         return True
 
-    def auto_update_sync(self, now):
-        """Periodically fetch and fast-forward clean source checkouts + submodules across active
-        auto_update groups (including external companion repos such as PS13 and Kepler)."""
+    def _collect_auto_update_targets(self):
         targets = []
         intervals = []
         for watch in self.groups:
@@ -325,12 +325,7 @@ class Doorman:
                 intervals.append(max(1, int(cfg.get('auto_update_interval_minutes', 5))))
                 targets.append((cfg['repository'], cfg.get('git') or 'git', 'origin', cfg.get('branch') or 'master', None))
         if not targets:
-            return None
-        interval_s = min(intervals) * 60
-        if now < self.next_auto_update:
-            return self.next_auto_update - now
-        self.next_auto_update = now + interval_s
-        import gaia_host
+            return None, None
         seen_repos = {}
         for repo, git, remote, branch, watch in targets:
             try:
@@ -338,13 +333,26 @@ class Doorman:
             except OSError:
                 key = repo
             seen_repos.setdefault(key, (repo, git, remote, branch, []))[4].append(watch)
-        any_updated = False
-        for key, (repo, git, remote, branch, watches) in seen_repos.items():
+        return min(intervals) * 60, seen_repos
+
+    def _run_auto_update_repos(self, seen_repos):
+        import gaia_host
+        outcomes = []
+        for _key, (repo, git, remote, branch, watches) in seen_repos.items():
             try:
                 result = gaia_host.sync_auto_update_source(repo, git=git, remote=remote,
                                                            branch=branch, platform=self.platform)
             except Exception as error:
-                print(json.dumps({'auto_update_repo_error': str(error)[:300], 'repository': repo,
+                outcomes.append((repo, watches, {'ok': False, 'error': str(error)[:300], 'exception': True}))
+                continue
+            outcomes.append((repo, watches, result))
+        return outcomes
+
+    def _apply_auto_update_outcomes(self, outcomes):
+        any_updated = False
+        for repo, watches, result in outcomes:
+            if result.get('exception'):
+                print(json.dumps({'auto_update_repo_error': result.get('error'), 'repository': repo,
                                   'time': int(self.wall())}), flush=True)
                 continue
             if not result.get('ok'):
@@ -367,7 +375,50 @@ class Doorman:
         if any_updated:
             # Run supervise immediately so discord_activity (server.mjs) and helpers restart on changed files.
             self.next_supervise = 0.0
+
+    def auto_update_sync(self, now):
+        """Periodically fetch and fast-forward clean source checkouts + submodules across active
+        auto_update groups (including external companion repos such as PS13 and Kepler)."""
+        interval_s, seen_repos = self._collect_auto_update_targets()
+        if seen_repos is None:
+            return None
+        if now < self.next_auto_update:
+            return self.next_auto_update - now
+        self.next_auto_update = now + interval_s
+        self._apply_auto_update_outcomes(self._run_auto_update_repos(seen_repos))
         return interval_s
+
+    def auto_update_sync_background(self, now):
+        """Non-blocking single-flight wrapper used by step() so git fetch never stalls supervision."""
+        pending = None
+        with self.lock:
+            if self._auto_update_pending_results:
+                pending = list(self._auto_update_pending_results)
+                self._auto_update_pending_results.clear()
+        if pending:
+            self._apply_auto_update_outcomes(pending)
+        interval_s, seen_repos = self._collect_auto_update_targets()
+        if seen_repos is None:
+            return None
+        with self.lock:
+            if self._auto_update_inflight:
+                return min(5.0, interval_s)
+            if now < self.next_auto_update:
+                return self.next_auto_update - now
+            self.next_auto_update = now + interval_s
+            self._auto_update_inflight = True
+
+        def _worker():
+            try:
+                outcomes = self._run_auto_update_repos(seen_repos)
+                with self.lock:
+                    self._auto_update_pending_results.extend(outcomes)
+            finally:
+                with self.lock:
+                    self._auto_update_inflight = False
+
+        threading.Thread(target=_worker, name='doorman-auto-update-sync', daemon=True).start()
+        return min(5.0, interval_s)
 
     def remote_peers(self):
         """Deduplicated (host_id, doorman_port) list for peer hosts reachable over loopback tunnels."""
@@ -937,7 +988,7 @@ class Doorman:
         if self.groups:
             self.reload_groups()
             soonest = 5.0  # a port change waits for us to load the new ports
-        sync_wait = self.auto_update_sync(now)
+        sync_wait = self.auto_update_sync_background(now)
         if sync_wait is not None:
             soonest = min(soonest, sync_wait)
         if self.check_self_reload():

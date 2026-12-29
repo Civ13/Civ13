@@ -38,8 +38,9 @@ public sealed class MultiGroupCoordinator : IDisposable {
     private readonly IHostRunner runner;
     private readonly IClock clock;
     private readonly bool alsoCompanions;
-    private readonly GroupManagedSession mainSession;
+    private GroupManagedSession mainSession;
     private readonly Dictionary<string, GroupManagedSession> companionSessions;
+    private readonly Dictionary<string, ReconcileLoop> preservedCompanionLoops;
     private readonly SemaphoreSlim tickGate = new(1, 1);
     private readonly SemaphoreSlim commandGate = new(1, 1);
     private DateTimeOffset? lastTickAt;
@@ -57,8 +58,9 @@ public sealed class MultiGroupCoordinator : IDisposable {
         this.clock = clock;
         this.alsoCompanions = alsoCompanions;
         this.mainSession = mainSession;
-        companionSessions = new Dictionary<string, GroupManagedSession>(
-            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var pathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        companionSessions = new Dictionary<string, GroupManagedSession>(pathComparer);
+        preservedCompanionLoops = new Dictionary<string, ReconcileLoop>(pathComparer);
     }
 
     public DateTimeOffset StartedAt { get; private init; }
@@ -93,12 +95,46 @@ public sealed class MultiGroupCoordinator : IDisposable {
         await tickGate.WaitAsync(ct);
         try {
             ObjectDisposedException.ThrowIf(disposed, this);
-            var (mainTarget, companions, warnings) = GroupDiscovery.DiscoverAll(mainConfigPath, alsoCompanions);
-            mainSession.Target = mainTarget;
+            var (mainTarget, companions, discoveredWarnings) = GroupDiscovery.DiscoverAll(mainConfigPath, alsoCompanions);
+            var warnings = new List<string>(discoveredWarnings);
+            var pathComp = companionSessions.Comparer;
+
+            var mainManaged = true;
+            var mainLockConflict = false;
+            if (!pathComp.Equals(mainSession.Target.StateDir, mainTarget.StateDir)) {
+                var newMainLock = ManagerLock.TryAcquire(mainTarget.StateDir);
+                if (newMainLock == null) {
+                    warnings.Add($"main group state_dir moved to a locked directory; retaining previous lock until available");
+                    mainManaged = false;
+                    mainLockConflict = true;
+                } else {
+                    var oldMain = mainSession;
+                    mainSession = new GroupManagedSession(
+                        mainTarget,
+                        newMainLock,
+                        new ReconcileLoop(runner, clock, mainTarget.StateDir, mainTarget.Paths));
+                    oldMain.Dispose();
+                }
+            } else if (!HostPathsEquivalent(mainSession.Target.Paths, mainTarget.Paths)) {
+                mainSession = new GroupManagedSession(
+                    mainTarget,
+                    mainSession.HeldLock,
+                    new ReconcileLoop(runner, clock, mainTarget.StateDir, mainTarget.Paths));
+            } else {
+                mainSession.Target = mainTarget;
+            }
 
             var summaries = new List<GroupTickSummary>();
-            await mainSession.Loop.Tick(ct);
-            summaries.Add(BuildSummary(mainSession.Target, mainSession.Loop, managed: true, lockConflict: false));
+            if (mainManaged) {
+                try {
+                    await mainSession.Loop.Tick(ct);
+                } catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) {
+                    warnings.Add($"main group '{mainSession.Target.GroupId}' tick failed: {ex.Message}");
+                }
+                summaries.Add(BuildSummary(mainSession.Target, mainSession.Loop, managed: true, lockConflict: false));
+            } else {
+                summaries.Add(BuildUnmanagedSummary(mainTarget, lockConflict: mainLockConflict));
+            }
 
             if (alsoCompanions) {
                 var activeStateDirs = companions
@@ -106,9 +142,12 @@ public sealed class MultiGroupCoordinator : IDisposable {
                     .Select(c => c.StateDir)
                     .ToHashSet(companionSessions.Comparer);
 
-                // Release locks for companions that were switched off (dormant) or removed from also_serve.
+                // Release locks for companions that were switched off (dormant) or removed from also_serve,
+                // while retaining their ReconcileLoop history, timeout holds, and 24-hour action caps.
                 foreach (var key in companionSessions.Keys.Where(k => !activeStateDirs.Contains(k)).ToList()) {
-                    companionSessions[key].Dispose();
+                    var oldSession = companionSessions[key];
+                    preservedCompanionLoops[key] = oldSession.Loop;
+                    oldSession.Dispose();
                     companionSessions.Remove(key);
                 }
 
@@ -123,14 +162,26 @@ public sealed class MultiGroupCoordinator : IDisposable {
                             summaries.Add(BuildUnmanagedSummary(companion, lockConflict: true));
                             continue;
                         }
-                        var compLoop = new ReconcileLoop(runner, clock, companion.StateDir, companion.Paths);
+                        if (!preservedCompanionLoops.Remove(companion.StateDir, out var compLoop)) {
+                            compLoop = new ReconcileLoop(runner, clock, companion.StateDir, companion.Paths);
+                        }
                         compSession = new GroupManagedSession(companion, compLock, compLoop);
+                        companionSessions[companion.StateDir] = compSession;
+                    } else if (!HostPathsEquivalent(compSession.Target.Paths, companion.Paths)) {
+                        compSession = new GroupManagedSession(
+                            companion,
+                            compSession.HeldLock,
+                            new ReconcileLoop(runner, clock, companion.StateDir, companion.Paths));
                         companionSessions[companion.StateDir] = compSession;
                     } else {
                         compSession.Target = companion;
                     }
 
-                    await compSession.Loop.Tick(ct);
+                    try {
+                        await compSession.Loop.Tick(ct);
+                    } catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) {
+                        warnings.Add($"companion '{compSession.Target.GameSlug}' tick failed: {ex.Message}");
+                    }
                     summaries.Add(BuildSummary(compSession.Target, compSession.Loop, managed: true, lockConflict: false));
                 }
             }
@@ -397,23 +448,56 @@ public sealed class MultiGroupCoordinator : IDisposable {
         };
     }
 
+    private static bool HostPathsEquivalent(HostPaths a, HostPaths b) {
+        if (!string.Equals(a.GroupConfig, b.GroupConfig, StringComparison.Ordinal) ||
+            !string.Equals(a.GaiaConfig, b.GaiaConfig, StringComparison.Ordinal))
+            return false;
+        var storesA = a.TransferStores;
+        var storesB = b.TransferStores;
+        if ((storesA?.Count ?? 0) != (storesB?.Count ?? 0)) return false;
+        if (storesA != null && storesB != null) {
+            foreach (var (k, v) in storesA) {
+                if (!storesB.TryGetValue(k, out var vb) || !string.Equals(v, vb, StringComparison.Ordinal))
+                    return false;
+            }
+        }
+        var agentsA = a.TransferAgents;
+        var agentsB = b.TransferAgents;
+        if ((agentsA?.Count ?? 0) != (agentsB?.Count ?? 0)) return false;
+        if (agentsA != null && agentsB != null) {
+            foreach (var (k, v) in agentsA) {
+                if (!agentsB.TryGetValue(k, out var vb) || v != vb)
+                    return false;
+            }
+        }
+        return true;
+    }
+
     private static JsonObject BuildPublicMainGameEntry(JsonObject mainObj) {
         var worldsArr = new JsonArray();
         var anyRunning = false;
         var allAsleep = true;
+        var anyUnknown = false;
         var hasRegions = false;
         var playersSum = 0;
-        var anyPlayersKnown = false;
+        var allRunningPlayersKnown = true;
 
         if (mainObj["regions"] is JsonArray regs) {
             foreach (var r in regs) {
                 if (r is not JsonObject rObj) continue;
                 hasRegions = true;
                 var state = rObj["state"]?.GetValue<string>() ?? "unknown";
-                if (state == "awake" || state == "running") { anyRunning = true; allAsleep = false; }
-                else if (state != "asleep") { allAsleep = false; }
                 int? rPlayers = rObj["players"] is JsonValue rpv && rpv.TryGetValue<int>(out var rp) ? rp : null;
-                if (rPlayers.HasValue) { anyPlayersKnown = true; playersSum += Math.Max(0, rPlayers.Value); }
+                if (state == "awake" || state == "running") {
+                    anyRunning = true;
+                    allAsleep = false;
+                    if (rPlayers.HasValue) playersSum += Math.Max(0, rPlayers.Value);
+                    else allRunningPlayersKnown = false;
+                } else {
+                    if (state != "asleep") allAsleep = false;
+                    if (state == "unknown") anyUnknown = true;
+                    if (rPlayers.HasValue) playersSum += Math.Max(0, rPlayers.Value);
+                }
 
                 worldsArr.Add(new JsonObject {
                     ["id"] = rObj["id"]?.DeepClone(),
@@ -426,7 +510,12 @@ public sealed class MultiGroupCoordinator : IDisposable {
             }
         }
 
-        var overallState = !hasRegions ? "unknown" : anyRunning ? "running" : allAsleep ? "asleep" : "stopped";
+        var overallState = !hasRegions ? "unknown"
+            : anyRunning ? "running"
+            : allAsleep ? "asleep"
+            : anyUnknown ? "unknown"
+            : "stopped";
+        var publishPlayers = hasRegions && (anyRunning ? allRunningPlayersKnown : !anyUnknown);
         var healthy = (mainObj["escalations"] as JsonArray)?.Count is null or 0;
         return new JsonObject {
             ["id"] = mainObj["game"]?.DeepClone() ?? JsonValue.Create(GroupDiscovery.MainGameSlug),
@@ -434,7 +523,7 @@ public sealed class MultiGroupCoordinator : IDisposable {
             ["enabled"] = true,
             ["state"] = overallState,
             ["port"] = mainObj["port"]?.DeepClone(),
-            ["players"] = anyPlayersKnown ? JsonValue.Create(playersSum) : null,
+            ["players"] = publishPlayers ? JsonValue.Create(playersSum) : null,
             ["healthy"] = healthy,
             ["worlds"] = worldsArr,
         };
@@ -799,11 +888,23 @@ public sealed class MultiGroupCoordinator : IDisposable {
     public void Dispose() {
         if (disposed) return;
         disposed = true;
-        foreach (var session in companionSessions.Values)
-            session.Dispose();
-        companionSessions.Clear();
-        mainSession.Dispose();
-        tickGate.Dispose();
-        commandGate.Dispose();
+        // Wait for any in-flight tick or host command (whose child process exits on cancellation)
+        // before releasing manager locks or disposing semaphores.
+        var tickAcquired = false;
+        var cmdAcquired = false;
+        try { tickAcquired = tickGate.Wait(TimeSpan.FromSeconds(15)); } catch (Exception) { }
+        try { cmdAcquired = commandGate.Wait(TimeSpan.FromSeconds(15)); } catch (Exception) { }
+        try {
+            foreach (var session in companionSessions.Values)
+                session.Dispose();
+            companionSessions.Clear();
+            preservedCompanionLoops.Clear();
+            mainSession.Dispose();
+        } finally {
+            if (cmdAcquired) { try { commandGate.Release(); } catch (Exception) { } }
+            if (tickAcquired) { try { tickGate.Release(); } catch (Exception) { } }
+            tickGate.Dispose();
+            commandGate.Dispose();
+        }
     }
 }

@@ -7,6 +7,7 @@
   "control": {
     "python": "/usr/bin/python3",
     "script": "/srv/civ13/src/Civ13/scripts/shard-group/shard_group.py",
+    "config": "/srv/civ13/groups/earth/gateway/data/shard-host/host.json",
     "group": "/srv/civ13/groups/earth.json"
   },
   "games": [

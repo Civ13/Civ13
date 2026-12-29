@@ -1296,7 +1296,7 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     DCheck(!(await badJobReplyClient.BuildCancel("bld-1")).Ok, "BuildCancel rejects invalid state");
 
     var badScopeBuild = new MeshControlClient(new PayloadFakeMeshClient((_, _, _) =>
-        new MeshReply(true, null, new JsonObject { ["ok"] = true, ["job_id"] = "bld-1", ["status"] = "queued", ["artifacts_scope"] = "records" }, [])));
+        new MeshReply(true, null, new JsonObject { ["ok"] = true, ["job_id"] = "bld-1", ["status"] = "queued", ["state"] = "queued", ["artifacts_scope"] = "records" }, [])));
     DCheck(!(await badScopeBuild.DelegateBuild("civ13", "nightly")).Ok, "DelegateBuild rejects unexpected artifacts_scope");
     DCheck(!(await badScopeBuild.BuildStatus("bld-1")).Ok, "BuildStatus rejects unexpected artifacts_scope");
 
@@ -1382,7 +1382,9 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     var paths = new Civ13.ServerManagement.Manager.HostPaths("group.json", null, new Dictionary<string, string>());
     var worker = new MeshActionWorker(mesh, throwingRunner, paths, new HashSet<string> { "observe" }, new HashSet<string> { "gaia" });
     var outcome = await worker.StepOnce();
-    Check(outcome.Kind == MeshWorkKind.Handled && delivered != null && delivered["ok"]?.GetValue<bool>() == false, "MeshActionWorker replies cleanly when runner throws");
+    Check(outcome.Kind == MeshWorkKind.Handled && delivered != null && delivered["ok"]?.GetValue<bool>() == false
+        && delivered["timed_out"]?.GetValue<bool>() == true && delivered["uncertain"]?.GetValue<bool>() == true,
+        "MeshActionWorker preserves uncertain outcome when runner throws");
 }
 var e2eState = Environment.GetEnvironmentVariable("MESH_E2E_STATE");
 if (!string.IsNullOrWhiteSpace(e2eState)) {

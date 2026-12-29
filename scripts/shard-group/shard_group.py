@@ -651,7 +651,7 @@ def prepare_shared_build(group, region, tree):
     return {'overlay': region_maps.overlay_digest(group, region), 'lands': lands, 'own_build': own}
 
 
-def finish_shared_build(group, tree, revision, record, manifest=None):
+def finish_shared_build(group, tree, revision, record, manifest=None, asset_pack_sig=None):
     """Keep a shared build for the group's other regions; its record is written last."""
     folder = shared_build_folder(group)
     gaia_host.remove_file(folder / 'build.json')
@@ -661,7 +661,8 @@ def finish_shared_build(group, tree, revision, record, manifest=None):
         shutil.copy2(manifest, kept)
     else:
         gaia_host.remove_file(kept)
-    write_json_atomic(folder / 'build.json', dict(record, revision=revision, files=region_maps.outputs(folder)))
+    extra = {'asset_pack_sig': asset_pack_sig} if asset_pack_sig is not None else {}
+    write_json_atomic(folder / 'build.json', dict(record, revision=revision, files=region_maps.outputs(folder), **extra))
 
 
 def authority_label(group):
@@ -2751,6 +2752,27 @@ class RegionHost(Host):
         except (OSError, ValueError):
             return 0
 
+    @staticmethod
+    def _group_asset_pack_sig(group):
+        if not group.get('asset_pack_out_dir'):
+            return None
+        import asset_packs
+        return asset_packs.publication_signature(
+            group.get('asset_pack_out_dir'),
+            base_url=group.get('asset_pack_base_url'),
+            config_path=group.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
+            manifest_dest=group.get('asset_pack_manifest_dest', asset_packs.DEFAULT_MANIFEST_DEST_REL),
+            r2_config=group.get('asset_pack_r2'),
+            default_game=default_r2_game_slug(group),
+        )
+
+    def _staged_asset_pack_matches(self, group):
+        expected = self._group_asset_pack_sig(group)
+        if expected is None:
+            return True
+        record = self.read_json(self.staged_file) or {}
+        return record.get('asset_pack_sig') == expected
+
     def stage_work(self, operation):
         try:
             if self.stage_lock.read_text().strip() != operation:
@@ -2767,11 +2789,11 @@ class RegionHost(Host):
             if self.built_revision() == latest:
                 self.stage_record(phase='current', revision=latest)
                 return
-            if self.staged_revision() == latest:
+            group = load_group(self.config['group_config'])
+            if self.staged_revision() == latest and self._staged_asset_pack_matches(group):
                 self.stage_record(phase='ready', revision=latest)
                 ready = True
                 return
-            group = load_group(self.config['group_config'])
             region = next(r for r in group['regions'] if r['id'] == self.config['region'])
             path = self.stage_dir()
             with self.compile_slot():
@@ -2793,7 +2815,7 @@ class RegionHost(Host):
                     if self.built_revision() == latest:
                         self.stage_record(phase='current', revision=latest)
                         return
-                    if self.staged_revision() == latest:
+                    if self.staged_revision() == latest and self._staged_asset_pack_matches(group):
                         self.stage_record(phase='ready', revision=latest)
                         ready = True
                         return
@@ -2848,11 +2870,18 @@ class RegionHost(Host):
                     stat = (path / 'region.dmb').stat()
                     artifact['dmb'] = [stat.st_size, stat.st_mtime_ns]
                 pack_out_dir = group.get('asset_pack_out_dir')
+                pack_sig = self._group_asset_pack_sig(group)
                 staged_manifest = self.staged_output_dir(artifact) / 'assets_manifest.json'
-                if taken and pack_out_dir and (taken / staged_manifest.name).is_file():
+                taken_build = (self.read_json(taken / 'build.json') or {}) if taken else {}
+                if taken and pack_out_dir and (taken / staged_manifest.name).is_file() and taken_build.get('asset_pack_sig') == pack_sig:
                     shutil.copy2(taken / staged_manifest.name, staged_manifest)
                     artifact['assets_manifest'] = staged_manifest.name
-                elif pack_out_dir and not taken:
+                    artifact['asset_pack_sig'] = pack_sig
+                elif pack_out_dir:
+                    pack_tree = path
+                    if taken:
+                        pack_tree = shared_compile_tree(group, latest, self.platform, self.config['git']) if shared else self.stage_dir()
+                        prepare_tree(group, region, pack_tree, latest, self.platform, self.config['git'])
                     self.stage_record(phase='packing assets')
                     import asset_packs
                     out_root = Path(pack_out_dir)
@@ -2860,7 +2889,7 @@ class RegionHost(Host):
                         out_root = (Path(group['repository']).resolve() / out_root).resolve()
                     try:
                         asset_packs.build_and_sync_packs(
-                            path,
+                            pack_tree,
                             out_root,
                             base_url=group.get('asset_pack_base_url'),
                             config_path=group.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
@@ -2870,10 +2899,14 @@ class RegionHost(Host):
                             default_game=default_r2_game_slug(group),
                         )
                     except asset_packs.AssetPackError as error:
-                        raise RuntimeError('asset packing failed: %s' % error)
+                        raise RuntimeError('asset packing failed: %s' % error) from error
                     artifact['assets_manifest'] = staged_manifest.name
+                    artifact['asset_pack_sig'] = pack_sig
+                    if taken and (taken / 'build.json').is_file():
+                        shutil.copy2(staged_manifest, taken / staged_manifest.name)
+                        write_json_atomic(taken / 'build.json', dict(taken_build, asset_pack_sig=pack_sig))
                 if lands:
-                    finish_shared_build(group, path, latest, lands, staged_manifest if pack_out_dir else None)
+                    finish_shared_build(group, path, latest, lands, staged_manifest if pack_out_dir else None, asset_pack_sig=pack_sig)
                 self.write_json(self.staged_file, artifact)
             self.stage_record(phase='ready', revision=latest)
             ready = True
@@ -3433,8 +3466,8 @@ class RegionHost(Host):
         enabled = bool(group.get('auto_update') or group['update_when_empty'])
         if not minutes or not enabled or not self.shutdown_warning():
             return False
-        if group.get('auto_update') and self.auto_update_defer_expired(group):
-            return True
+        if group.get('auto_update'):
+            return self.auto_update_defer_expired(group)
         installed = (self.read_json(self.build_file()) or {}).get('installed')
         return type(installed) is not int or self.platform.now() - installed >= minutes * 60
 
