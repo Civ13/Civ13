@@ -54,6 +54,10 @@ var/global/list/persistence_frozen_levels = list()
 	if(hold_animals) call(hold_animals)(z)
 	for(var/client/C in persistence_clients_on_level(z))
 		persistence_freeze_notice(C)
+	var/everyone = TRUE
+	for(var/client/C in clients)
+		if(!persistence_input_frozen(C)) everyone = FALSE
+	map_storage.saving_everyone_held = everyone
 
 // Ckeys told their level is being saved ("ckey" = TRUE). Each of them, and only
 // they, hear when they can act again, on every way a hold ends.
@@ -62,6 +66,7 @@ var/global/list/persistence_freeze_notified = list()
 // Tells a held player once per hold that their level is being saved: at the
 // freeze, on joining or arriving mid-save (/mob/Login), or on a blocked click.
 /proc/persistence_freeze_notice(client/C)
+	if(C && !persistence_input_frozen(C)) map_storage.saving_everyone_held = FALSE
 	if(!C || !C.ckey || persistence_freeze_notified[C.ckey] || !persistence_input_frozen(C)) return
 	persistence_freeze_notified[C.ckey] = TRUE
 	to_chat(C, "<span class='warning'>[persistence_input_frozen(C)]</span>")
@@ -87,11 +92,13 @@ var/global/list/persistence_freeze_notified = list()
 /proc/persistence_release_level(z)
 	if(!persistence_frozen_levels["[z]"]) return
 	persistence_frozen_levels -= "[z]"
+	map_storage.saving_everyone_held = FALSE
 	persistence_freeze_lifted(FALSE)
 
 // Every hold ends: a finished, failed or abandoned save, or a called-off move.
 /proc/persistence_release_all_levels()
 	persistence_frozen_levels.Cut()
+	map_storage.saving_everyone_held = FALSE
 	persistence_freeze_lifted(TRUE)
 
 // Null when the client may act, else the reason shown to them.

@@ -19,6 +19,10 @@
 /map_storage/proc/export_omits_field(datum/A, field)
 	return FALSE
 
+// TRUE while every connected player is held on the level being saved
+// (restart_transaction.dm).
+/map_storage/var/tmp/saving_everyone_held = FALSE
+
 /map_storage/proc/save_work_check()
 	var/datum/persistence_world_operation/operation = persistence_active_operation
 	// Progress for the stall watchdog (save_watchdog.dm).
@@ -37,9 +41,12 @@
 	// An unattended save (no client connected when its level started) has
 	// nobody to keep responsive either, so it yields the same way.
 	var/shutdown = operation && (operation.shutdown_save || saving_unattended)
-	if(saving_work >= 8192 || (!shutdown && (world.tick_usage - saving_slice_start >= 20 || world.tick_usage >= 80)))
+	// With everybody held still on the level being saved, the last part of a tick
+	// is of no use to anyone, and leaving it idle only makes the hold longer.
+	var/limit = saving_everyone_held ? 95 : 80
+	if(saving_work >= 8192 || (!shutdown && (world.tick_usage - saving_slice_start >= 20 || world.tick_usage >= limit)))
 		saving_work = 0
-		if(!shutdown && world.tick_usage >= 80)
+		if(!shutdown && world.tick_usage >= limit)
 			sleep(world.tick_lag)
 		else
 			sleep(0)
@@ -178,6 +185,7 @@
 		saving_references = alist()
 		existing_references = alist()
 		found_types = list()
+		saving_rows = null
 		if(fexists("map_saves/[A].sav"))
 			if(!fdel("map_saves/[A].sav"))
 				throw EXCEPTION("Could not replace saved level [A]")
@@ -208,6 +216,7 @@
 		var/list/sparse_anchors = sparse_zone && ("zone_export_anchors" in vars) ? vars["zone_export_anchors"] : null
 		if(stream_writer)
 			saving_segments = new stream_writer(src, savefile, "map_saves/[A].sav", A, generation, segment_budget())
+			if(!debug_policy) start_saved_rows()
 		else
 			saving_segments = low_memory ? new /datum/level_segment_writer(src, savefile, "map_saves/[A].sav", A, generation, segment_budget()) : null
 		var/list/turf_grid = handover_turfs ? list() : null
@@ -270,7 +279,7 @@
 					throw EXCEPTION("Turf [x],[y],[A] could not be saved")
 				sparse_cells++
 				var/saved_turf_type = T.type
-				savefile["/map/[A]/[y]/[x]"] << ref
+				put_saved_cell(savefile, x, y, A, ref)
 				save_work_check()
 				if(turf_grid) turf_grid += saved_turf_type
 				if(saving_segments) saving_segments.rotate_if_full()
@@ -307,6 +316,7 @@
 #endif
 		// Nothing reserved on this level may be left unwritten.
 		drain_deferred_save_entries()
+		write_saved_rows(savefile)
 		// A stream level's candidate check reads this summary of the pinned
 		// objects instead of walking the published file back (loading.dm).
 		if(stream_writer && !debug_policy && !candidate_readback_required()) record_candidate_level_structure(A, base && base.keeps_map ? null : sparse_turf, sparse_area)

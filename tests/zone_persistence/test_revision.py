@@ -254,7 +254,7 @@ class RevisionTests(unittest.TestCase):
             source=(ROOT/file).read_text()
             self.assertIn('#ifdef CIV13_ZONE_PERSISTENCE',source)
             self.assertTrue('require_persistence_area_registry' in source or 'persistence_area_registry_blocked' in source or 'startup.initialize_areas()' in source)
-        self.assertIn('"/zone_capture/[frame.entry]"',CODE)
+        self.assertIn('"/zone_capture/[entry]"',CODE)
         self.assertIn('if(!("index" in F.dir)',CODE.replace('F.dir.len != 2 || ',''))
 
 

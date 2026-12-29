@@ -6,7 +6,8 @@
 	var/list/first = stream_facts_nodes(1)
 	// A held thing and its holder, a plain cell, and two more entries to change.
 	var/savefile/index = new("map_saves/1.sav")
-	var/cell = index["/map/1/1/1"]
+	var/list/saved_cells = map_storage.saved_level_cells(index, 1, map_storage.sparse_level_header(index))
+	var/cell = saved_cells["refs"]["1"][1]
 	index = null
 	var/held
 	var/list_id

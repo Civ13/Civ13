@@ -144,3 +144,58 @@
 		found += list(value)
 		numbers[ref] = found.len
 	return "#[numbers[ref]]"
+
+// A save made before cells were named in rows has a node per cell. It loads as
+// the same world, and rows that are out of order or point nowhere are refused.
+/proc/check_stream_rows()
+	check(map_storage.Save_World() && map_storage.validate_world_save(), "rows check could not save: [map_storage.last_error]")
+	var/in_rows = stream_restore_outcome(TRUE)
+	for(var/z = 1, z <= world.maxz, z++)
+		map_storage.drop_segment_reader()
+		var/savefile/F = new("map_saves/[z].sav")
+		var/list/saved = map_storage.saved_level_cells(F, z, map_storage.sparse_level_header(F))
+		for(var/row in saved["columns"])
+			var/list/columns = saved["columns"][row]
+			var/list/ref_row = saved["refs"][row]
+			var/list/zone_row = saved["zones"][row]
+			for(var/i = 1, i <= columns.len, i++)
+				F["/map/[z]/[row]/[columns[i]]"] << ref_row[i]
+				if(!zone_row[i]) continue
+				F["/zone_capture/[ref_row[i]]/index"] << (z - 1) * world.maxx * world.maxy + (text2num(row) - 1) * world.maxx + columns[i]
+				F["/zone_capture/[ref_row[i]]/id"] << zone_row[i]
+		F.cd = "/"
+		F.dir.Remove("rows")
+		F.Flush()
+		var/list/again = map_storage.saved_level_cells(F, z, map_storage.sparse_level_header(F))
+		check(!again["zones"] && json_encode(again["refs"]) == json_encode(saved["refs"]) && json_encode(again["columns"]) == json_encode(saved["columns"]), "level [z] reads differently with a node per cell")
+		F = null
+	check(map_storage.validate_world_save(), "a save with a node per cell is refused: [map_storage.last_error]")
+	check(stream_restore_outcome(TRUE) == in_rows, "a save with a node per cell loads as another world")
+	check(map_storage.Save_World() && map_storage.validate_world_save(), "the next save of an older one failed: [map_storage.last_error]")
+	var/savefile/level = new("map_saves/1.sav")
+	var/list/header = map_storage.sparse_level_header(level)
+	var/list/good = level["/rows/2"]
+	check(good && good.len >= 6, "row 2 is missing")
+	for(var/list/bad in list(list(good[4], good[5], good[6]) + good.Copy(1, 4) + good.Copy(7), list(0, good[2], good[3]) + good.Copy(4), list(good[1], 0, good[3]) + good.Copy(4), list(good[1], good[2], 999) + good.Copy(4), good.Copy(1, good.len)))
+		level["/rows/2"] << bad
+		var/refused = FALSE
+		try
+			map_storage.saved_level_cells(level, 1, header)
+		catch
+			refused = TRUE
+		check(refused, "row [json_encode(bad)] was accepted")
+	level["/rows/2"] << good
+	level = null
+	check(map_storage.validate_world_save(), "the restored row is refused")
+	// Cells saved after the walk passed them come last, and are put in order.
+	fdel("rows_check.sav")
+	var/savefile/late = new("rows_check.sav")
+	map_storage.start_saved_rows()
+	for(var/x in list(2, 4, 1))
+		map_storage.note_saved_zone(x + 10, "zone [x % 2]")
+		map_storage.put_saved_cell(late, x, 1, 1, x + 10)
+	map_storage.write_saved_rows(late)
+	var/list/sorted = map_storage.saved_level_cells(late, 1, null)
+	check(json_encode(sorted["columns"]["1"]) == "\[1,2,4]" && json_encode(sorted["refs"]["1"]) == "\[11,12,14]" && json_encode(sorted["zones"]["1"]) == "\[\"zone 1\",\"zone 0\",\"zone 0\"]" && !map_storage.saving_rows, "late cells were not put in order")
+	late = null
+	fdel("rows_check.sav")
