@@ -1621,7 +1621,7 @@ SUITES = {
                                                          'code/datums/configuration.dm',
                                                          'code/modules/tdm_barracks/battle.dm')},
     # Windows scheduled-task host control with a fake machine; no BYOND runtime.
-    'gaia_host': {'files': ('tests/gaia_host/test_gaia_host.py', 'tests/gaia_host/test_shard_group.py',
+    'gaia_host': {'timeout': 120, 'files': ('tests/gaia_host/test_gaia_host.py', 'tests/gaia_host/test_shard_group.py',
                            'tests/gaia_host/test_fresh_world.py',
                            'tests/gaia_host/test_doorman.py', 'tests/gaia_host/test_wait_group.py',
                            'tests/gaia_host/test_relay.py',
