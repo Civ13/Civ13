@@ -35,7 +35,7 @@ ENDPOINT_ADAPTERS = """var/list/epoch_names = list("Stone Age")
 /obj/map_metadata/proc/mine_empty_report()
 	return null
 /proc/persistence_stop_save_due()
-	return FALSE
+	return TRUE
 /proc/persistence_save_due()
 	return TRUE
 /proc/persistence_note_progress()
