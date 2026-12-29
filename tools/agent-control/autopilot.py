@@ -465,7 +465,7 @@ def summarize(observation, note="", ignored=(), muted=()):
     lines.append("Nearby things (0 = yourself):")
     for row in nearby:
         refs.append(row.get("ref"))
-        kind = " (predator: dangerous)" if is_predator(row) else " (dead)" if row.get("mob") and row.get("stat") == 2 else " (animal)" if str(row.get("type", "")).startswith("/mob/living/simple_animal") else " (person)" if row.get("mob") else ""
+        kind = " (predator: dangerous)" if is_predator(row) else " (dead)" if row.get("mob") and row.get("stat") == 2 else " (somebody's animal)" if prerequisites.flag(row.get("kept")) else " (animal)" if str(row.get("type", "")).startswith("/mob/living/simple_animal") else " (person)" if row.get("mob") else ""
         lines.append(f"  {len(refs) - 1}. {row.get('name')} dx={row.get('dx')} dy={row.get('dy')}{kind}{_hurt_mark(row)}{_branch_mark(row)}{_door_mark(row)}{' (unclean)' if row.get('sickness') else ''}{_fire_mark(row)}{_verb_mark(row)}")
         for inside in [item for item in row.get("contents") or [] if isinstance(item, dict)][:MAX_CONTENTS]:
             refs.append(inside.get("ref"))
@@ -673,7 +673,7 @@ SPEECH_VERBS = (" says", " asks", " exclaims", " yells", " shouts", " whispers",
 
 SPEECH_LANGUAGE = re.compile(r"\s*\([^()]*\)$")  # 'Ada (Latin) says, "..."': the language is not part of the name
 # People that share the animals' base type: they do talk.
-TALKING_KINDS = tuple("/mob/living/simple_animal/" + kind for kind in ("hostile/human", "civilian", "hostage", "npc_vendor", "pepelsibirsk_trader", "wizard"))
+TALKING_KINDS = tuple("/mob/living/simple_animal/" + kind for kind in ("hostile/human", "civilian", "hostage", "npc_vendor", "pepelsibirsk_trader", "society_", "wizard"))
 
 
 def speaker_of(text):
@@ -2031,7 +2031,7 @@ SKILL_TARGETS = {
     "fill_vessel": (lambda row: not row.get("item") and not row.get("mob") and _is_water_name(row.get("name")) and not water.is_ice(row), "open water"),
     "empty_vessel": (lambda row: str(row.get("type", "")).startswith("/obj/structure/sink"), "a well or a puddle"),
     "butcher": (lambda row: row.get("mob") and row.get("stat") == 2 and str(row.get("type", "")).startswith("/mob/living/simple_animal")
-                and "poison" not in str(row.get("name", "")).lower(), "a dead animal"),
+                and not str(row.get("type")).startswith(TALKING_KINDS) and "poison" not in str(row.get("name", "")).lower(), "a dead animal"),
 }
 BINDING_WORDS = ("crude twine", "sinew", "rope")
 # Things that come in stacks the game merges when one is clicked with the other.
@@ -2212,8 +2212,11 @@ def expand_skill(step, self_state, rows=None):
             steps.append({"do": "click", "target": step["target"]})
             return steps, ""
     if step["skill"] == "attack":
-        spare = max(_stowed(self_state), key=arms.power, default="")
-        if arms.power(spare) > max(arms.power(active), arms.power(other)):
+        if row is not None and scripted_tasks.somebodys(row):
+            return [], f"the {row.get('name')} may be somebody's animal"
+        spare, held = max(_stowed(self_state), key=arms.power, default=""), max(arms.power(active), arms.power(other))
+        # What she holds will do when it is a weapon at all: a tool laid down for a slightly better one is only taken up again by the next job.
+        if held < arms.ARMED and arms.power(spare) > held:
             steps += _take_out(active, other, spare)
         elif arms.power(other) > arms.power(active):
             steps.append({"do": "swap_hand"})

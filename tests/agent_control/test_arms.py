@@ -44,11 +44,12 @@ class CostTests(unittest.TestCase):
         self.assertEqual(arms.cost(ada(), [beast("wolf", stat=2), {"name": "wolf pelt", "dx": 1, "dy": 0}, dict(beast("wolf"), name="boar")]), 0)
 
     def test_the_best_weapon_is_the_one_she_can_draw(self):
-        lying = {"ref": "[0x7]", "name": "stone hatchet", "item": True, "dx": 1, "dy": 0}
+        lying = {"ref": "[0x7]", "name": "steel gladius", "item": True, "dx": 1, "dy": 0}
         self.assertEqual(arms.best(ada()), (40, True))
         self.assertEqual(arms.best(ada("wood logs", carried=["hand axe (belt)"])), (40, False))
-        self.assertEqual((arms.best(ada(), [lying]), arms.best(ada(), [dict(lying, dx=-1, dy=-1)])), ((50, False), (50, False)))
+        self.assertEqual((arms.best(ada(), [lying]), arms.best(ada(), [dict(lying, dx=-1, dy=-1)])), ((60, False), (60, False)))
         self.assertEqual(arms.best(ada(), [dict(lying, dx=2)]), (40, True))
+        self.assertEqual(arms.best(ada(), [dict(lying, name="iron hatchet")]), (40, True))  # not worth laying the axe in her hand down for
         self.assertEqual(arms.best(ada("", left_hand={"name": "sharpened flint"})), (24, False))
         self.assertGreater(arms.cost(ada("wood logs", carried=["hand axe (belt)"]), [beast("brown bear")]), arms.cost(ada(), [beast("brown bear")]))  # drawing takes time
 

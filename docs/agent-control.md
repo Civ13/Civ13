@@ -450,7 +450,10 @@ unless that count says otherwise.
 Trees and plants add `branches`, the branches harm intent can break off now, and
 `climbable` when the Climb Tree verb goes up them; fallen branches add `branch` as
 `leafy` or `cleared`; loose items that can be picked up add `item`, and `size`, the room
-they take in a bag. The verbs `Remember This` and `Pick up`, which nearly everything has, are not listed.
+they take in a bag. A living animal adds `kept`: 1 when it may be somebody's (tamed, fed towards
+taming, ridden, led or named, or a chicken, turkey or camel the land did not bring forth itself), 0
+for a wild one. Ada's scripts hunt only wild ones. The verbs `Remember This` and `Pick up`, which
+nearly everything has, are not listed.
 
 `character_act` takes `do`: `move` and `face` (`dir`), `say` and `emote`
 (`text`), `wake` (the Wake Up verb for a character in deep sleep, `asleep` in
@@ -922,22 +925,24 @@ and settles when a new era is due: only when life is sound and nothing worthwhil
 is left in this one. See [How Ada gets on](agent-prosperity.md). The director can
 order it with `"routine": {"script": "progress"}`.
 
-`self.research` in the observation lists every learned chapter (`known`), the
-subjects open to it (`open`, earliest era first), as the Technology Tree shows
-them, those among them that would move the land on (`advances`) and the land's
-`era`. An open bench screen has `study`: the book, subject, points, target, what
-is left to try, what one more prototype is worth (`prototype_points`), what can be
-inspected, whether a prototype is needed (`needs_prototype`), whether there is
-light enough to work (`lit`) and which writing tool rests on the bench (`writing_tool`,
-empty when none does). With one there the chapter goes on by itself while its writer
-works within 3 tiles, so the scripts leave a stylus or a slate on it. `books` counts
-the books on the bench. `readable` names the finished chapters in them that this
-character could learn by reading there, each after its groundwork: `{"do": "screen",
-"screen": n, "act": "study", "value": "basic_tools"}` reads one, which takes from half
-a minute in the first era to three in the last. `barred` names those in a language or
-cipher it can't follow. A bench refuses to research what its first book already holds,
-so the scripts read such chapters, and write a barred one into a second book laid on
-the bench (`swap_books` makes the bench write into the other one).
+`self.research` in the observation lists every learned chapter (`known`), the subjects
+open to it (`open`, earliest era first), as the Technology Tree shows them, those among
+them that would move the land on (`advances`) and the land's `era`. An open bench screen
+has `study`: the book, subject, points, target, what is left to try, what one more
+prototype is worth (`prototype_points`), what can be inspected, whether a prototype is
+needed (`needs_prototype`), whether there is light enough to work (`lit`) and which
+writing tool rests on the bench (`writing_tool`, empty when none does). With one there
+the chapter goes on by itself while its writer works within 3 tiles, so the scripts
+leave a stylus or a slate on it. From the Imperial Age on that also takes the subject's
+instrument on or beside the bench, or in the writer's hand: `instrument` lists the types
+that would do while none is there (a drafting set for engineering, a map for military
+subjects). `books` counts the books on the bench. `readable` names the finished chapters
+in them that this character could learn by reading there, each after its groundwork:
+`{"do": "screen", "screen": n, "act": "study", "value": "basic_tools"}` reads one, which
+takes from half a minute in the first era to three in the last. `barred` names those in
+a language or cipher it can't follow. A bench refuses to research what its first book
+already holds, so the scripts read such chapters, and write a barred one into a second
+book laid on the bench (`swap_books` makes the bench write into the other one).
 
 ## Nomad visits
 

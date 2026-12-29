@@ -448,6 +448,22 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(next_step(scripts.hunt, holding("flint hatchet"), [dead]), [{"do": "butcher", "target": "[0xdeer]"}])  # binding it used the flint up
         self.assertEqual(next_step(scripts.hunt, holding("raw meat")), scripts.DONE)
 
+    def test_only_wild_game_is_hunted(self):
+        armed = holding("sharpened stick", "sharpened flint")
+        animal = lambda kind, **kw: dict(DEER, ref="[0xit]", name=kind, type="/mob/living/simple_animal/" + kind, **kw)  # noqa: E731
+        hunted = lambda row: next_step(scripts.hunt, armed, [row])[0]["do"] == "attack"  # noqa: E731
+        kept = ("horse/black", "goat/female", "sheep", "cattle/cow", "pig_gilt", "camel", "chicken", "turkey_m")
+        for kind in kept:
+            self.assertEqual([hunted(animal(kind, kept=0)), hunted(animal(kind, kept=1)), hunted(animal(kind))], [True, False, False], kind)  # an older game does not say
+        for kind in ("deer/male", "rabbit", "bison", "pigeon", "frog"):
+            self.assertEqual([hunted(animal(kind, kept=0)), hunted(animal(kind, kept=1)), hunted(animal(kind))], [True, False, True], kind)
+        # People, traders and pets are simple animals to the game too.
+        for kind in ("society_pilgrim", "npc_vendor", "civilian", "wizard", "pet/cat", "heteromorph_form"):
+            self.assertFalse(hunted(animal(kind, kept=0)), kind)
+        for kind, game in (("deer", True), ("hostile/wolf", True), ("hostile/human/nomad_raider", False), ("society_pilgrim", False)):
+            self.assertEqual(next_step(scripts.hunt, armed, [animal(kind, stat=2)])[0]["do"] == "butcher", game, kind)
+        self.assertIn("horse dx=3 dy=0 (somebody's animal)", autopilot.summarize(observe(armed, nearby=[dict(animal("horse", kept=1))]))[0])
+
     def test_a_poisonous_frog_is_left_alone_dead_or_alive(self):
         # A trial climb of 2026-12-29: she roasted the meat of one, ate it all and was dead within the hour. Roasting takes no cyanide out of it.
         armed = holding("sharpened stick", "sharpened flint")
