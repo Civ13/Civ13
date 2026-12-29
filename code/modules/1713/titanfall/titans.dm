@@ -32,6 +32,7 @@
 	var/last_damage_time = 0
 	var/move_delay = 3
 	var/next_move_time = 0
+	var/tmp/auto_walking = FALSE
 	var/primary_weapon = "40mm Tracker Cannon"
 	var/ordnance_weapon = "Tracking Rockets"
 	var/tactical_weapon = "Particle Wall"
@@ -92,6 +93,7 @@
 	processing_objects |= src
 
 /obj/structure/titan/Destroy()
+	auto_walking = FALSE
 	processing_objects -= src
 	give_nothing_off()
 	if (pilot)
@@ -164,6 +166,7 @@
 		to_chat(H, "Neural link rejected: this Titan is keyed to another Pilot.")
 		return FALSE
 	SET_WEAK(pilot, H)
+	auto_walking = FALSE
 	H.forceMove(src)
 	dome_shield_until = 0
 	give_nothing_off()
@@ -339,22 +342,66 @@
 	else if (pilot != H)
 		attempt_rodeo(H)
 
+/// Steps the Titan one tile in direction if clear on its storey. Optionally executes Termination on a doomed Titan.
+/obj/structure/titan/proc/titan_step_dir(direction, allow_termination = FALSE)
+	if (QDELETED(src) || !direction)
+		return FALSE
+	var/turf/next_t = get_step(src, direction)
+	if (!next_t)
+		return FALSE
+	var/obj/structure/titan/blocking = storey_locate(/obj/structure/titan, next_t, src)
+	if (blocking)
+		if (allow_termination && blocking.doomed)
+			execute_termination(blocking)
+		return FALSE
+	if (next_t.density)
+		return FALSE
+	for (var/obj/structure/S in storey_contents(next_t, src))
+		if (S != src && S.density)
+			return FALSE
+	var/turf/from = loc
+	dir = direction
+	forceMove(next_t)
+	step_drawn(from)
+	return TRUE
+
+/// Returns TRUE when the unpiloted Auto-Titan should continue walking toward owner_mob.
+/obj/structure/titan/proc/can_auto_follow()
+	if (QDELETED(src) || pilot || ai_mode != "follow")
+		return FALSE
+	if (!owner_mob || QDELETED(owner_mob) || !isturf(loc) || !isturf(owner_mob.loc) || owner_mob.z != z)
+		return FALSE
+	return get_dist(src, owner_mob) > 2
+
+/// Steps the Auto-Titan continuously every move_delay ds until within 2 tiles of owner_mob.
+/obj/structure/titan/proc/auto_follow_tick()
+	auto_walking = FALSE
+	if (!can_auto_follow())
+		return FALSE
+	if (world.time < next_move_time)
+		auto_walking = TRUE
+		addtimer(CALLBACK(src, PROC_REF(auto_follow_tick)), max(1, next_move_time - world.time), TIMER_UNIQUE | TIMER_OVERRIDE)
+		return TRUE
+	var/turf/step_t = get_step_towards(src, owner_mob)
+	if (!step_t || step_t == loc)
+		return FALSE
+	var/step_d = get_dir(src, step_t)
+	var/moved = titan_step_dir(step_d, allow_termination = FALSE)
+	if (!moved && (step_d & (step_d - 1)))
+		moved = titan_step_dir(step_d & (NORTH | SOUTH), allow_termination = FALSE) || titan_step_dir(step_d & (EAST | WEST), allow_termination = FALSE)
+	if (!moved)
+		return FALSE
+	next_move_time = world.time + move_delay
+	if (can_auto_follow())
+		auto_walking = TRUE
+		addtimer(CALLBACK(src, PROC_REF(auto_follow_tick)), move_delay, TIMER_UNIQUE | TIMER_OVERRIDE)
+	return TRUE
+
 /obj/structure/titan/relaymove(mob/user, direction)
 	if (user != pilot || world.time < next_move_time)
 		return
 	next_move_time = world.time + move_delay
-	var/turf/next_t = get_step(src, direction)
-	if (!next_t)
-		return
-	var/obj/structure/titan/blocking = storey_locate(/obj/structure/titan, next_t, src)
-	if (blocking && blocking.doomed)
-		execute_termination(blocking)
-		return
-	if (!next_t.density)
-		var/turf/from = loc
-		dir = direction
-		forceMove(next_t)
-		step_drawn(from)
+	titan_step_dir(direction, allow_termination = TRUE)
 
 /obj/structure/titan/process()
 	if (QDELETED(src))
@@ -371,13 +418,8 @@
 		core_meter = min(100, core_meter + 1)
 	// Auto-Titan AI when unpiloted.
 	if (!pilot)
-		if (ai_mode == "follow" && owner_mob && !QDELETED(owner_mob) && owner_mob.z == z && get_dist(src, owner_mob) > 2)
-			var/turf/step_t = get_step_towards(src, owner_mob)
-			if (step_t && !step_t.density)
-				var/turf/from = loc
-				dir = get_dir(src, step_t)
-				forceMove(step_t)
-				step_drawn(from)
+		if (!auto_walking && can_auto_follow())
+			auto_follow_tick()
 		for (var/mob/living/simple_animal/hostile/target in view(6, src))
 			if (target.stat == DEAD)
 				continue

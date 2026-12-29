@@ -6,6 +6,9 @@
 
 #define PILOT_BOOST_TIME 6
 #define PILOT_BOOST_BOW 15 // pixels high
+#define PILOT_WALLRUN_LEAN 18 // degrees leaned away from the wall face
+#define PILOT_WALLRUN_HUG 7 // world pixels toward the wall face in 2.5D
+#define PILOT_WALLJUMP_BOW 18 // pixels high in flat 2D wall-to-wall arc
 #define PILOT_SLIDE_PACE 12 // pixels a tenth of a second
 #define PILOT_GRAPPLE_PACE 26
 #define PILOT_THROW_PACE 34
@@ -81,12 +84,112 @@
 	if (isturf(loc))
 		new /obj/effect/frontier/small/puff(loc)
 
-/// Draws them kicking off the wall for a wallrun.
-/mob/living/human/proc/wall_kick_drawn()
+/// Returns how many pixels above the ground this Pilot is lifted in 2.5D free_view while wallrunning or wall-jumping.
+/mob/living/human/view_flies()
+	return pilot_wallrun_height
+
+/// Returns the world-pixel horizontal offset list(east, north) pressing a wallrunning Pilot onto the wall face in 2.5D, or null.
+/mob/living/human/proc/pilot_wallrun_offset()
+	RETURN_TYPE(/list)
+	if (!pilot_wallrun_active || !pilot_wallrun_side)
+		return null
+	switch (pilot_wallrun_side)
+		if (EAST)
+			return list(PILOT_WALLRUN_HUG, 0)
+		if (WEST)
+			return list(-PILOT_WALLRUN_HUG, 0)
+		if (NORTH)
+			return list(0, PILOT_WALLRUN_HUG)
+		if (SOUTH)
+			return list(0, -PILOT_WALLRUN_HUG)
+	return null
+
+/// Updates every active 2.5D free_view that currently draws this Pilot so lift and wall-face offset take effect at once.
+/mob/living/human/proc/pilot_wallrun_refresh_views()
+	if (!length(clients))
+		return
+	for (var/client/C as anything in clients)
+		var/datum/free_view/V = C.free_view
+		if (V && V.creatures && V.creatures[src])
+			V.creature_picture(src)
+
+/// Spawns wall-scuff dust/sparks along the wall side while wallrunning.
+/mob/living/human/proc/wallrun_sparks_drawn(side = 0)
 	if (!isturf(loc))
 		return
-	body_motion_jump()
-	new /obj/effect/frontier/small/puff(loc)
+	var/obj/effect/frontier/small/puff/P = new(loc)
+	if (side & EAST)
+		P.pixel_w += 6
+	else if (side & WEST)
+		P.pixel_w -= 6
+	else if (side & NORTH)
+		P.pixel_z += 6
+	else if (side & SOUTH)
+		P.pixel_z -= 4
+
+/// Holds the Pilot's elevated, wall-leaning posture in both flat 2D and 2.5D.
+/mob/living/human/proc/wallrun_pose_drawn(side = 0)
+	if (!isturf(loc) || !side)
+		return
+	var/flat_lift = core_hooks().maps_turned() ? 4 : max(8, pilot_wallrun_height)
+	var/flat_hug = core_hooks().maps_turned() ? 0 : 4
+	body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
+		list(flat_hug, flat_lift, -PILOT_WALLRUN_LEAN, 1, 1.5, QUAD_EASING | EASE_OUT),
+		list(flat_hug, flat_lift, -PILOT_WALLRUN_LEAN, 1, 5, LINEAR_EASING),
+		list(0, 0, 0, 1, 2, SINE_EASING | EASE_IN)), way = side)
+
+/// Draws them kicking off the wall for a wallrun.
+/mob/living/human/proc/wall_kick_drawn(side = 0)
+	if (!isturf(loc))
+		return
+	limb_act("jump")
+	if (side)
+		wallrun_pose_drawn(side)
+		wallrun_sparks_drawn(side)
+	else
+		body_motion_jump()
+		new /obj/effect/frontier/small/puff(loc)
+
+/// Draws a 2.5D parabolic wall-to-wall kick-off arc from tile from toward the new wall (or open ground).
+/mob/living/human/proc/wall_jump_drawn(turf/from, old_side, new_side, time)
+	if (!isturf(from) || !isturf(loc))
+		return
+	var/obj/effect/frontier/small/puff/kick_puff = new(from)
+	if (old_side & EAST)
+		kick_puff.pixel_w += 6
+	else if (old_side & WEST)
+		kick_puff.pixel_w -= 6
+	if (!glide_from(from, time))
+		return
+	limb_act("jump")
+	var/bow = core_hooks().maps_turned() ? 6 : PILOT_WALLJUMP_BOW
+	if (new_side)
+		var/end_lift = core_hooks().maps_turned() ? 4 : max(8, pilot_wallrun_height)
+		body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
+			list(0, bow, 12, 1, time * 0.5, QUAD_EASING | EASE_OUT),
+			list(0, end_lift, 6, 1, time * 0.5, QUAD_EASING | EASE_IN),
+			list(0, 0, 0, 1, 2, SINE_EASING | EASE_OUT)), way = dir)
+	else
+		body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
+			list(0, bow, 12, 1, time * 0.5, QUAD_EASING | EASE_OUT),
+			list(0, 0, 0, 1, time * 0.5, QUAD_EASING | EASE_IN),
+			list(0, -1, 0, 0.9, 1, LINEAR_EASING),
+			list(0, 0, 0, 1, 2, SINE_EASING | EASE_OUT)), way = dir)
+	var/obj/effect/frontier/small/boost/B = new(loc)
+	B.fly_from(from, time, 0, PILOT_BOOST_BOW)
+
+/// Draws the Pilot dropping off the wall back to ground level with landing dust.
+/mob/living/human/proc/wallrun_drop_drawn(show_dust = TRUE)
+	if (QDELETED(src))
+		return
+	if (show_dust && isturf(loc))
+		new /obj/effect/frontier/small/puff(loc)
+	if (isturf(loc) && stat == CONSCIOUS && !lying && !prone)
+		body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
+			list(0, -1, 0, 0.92, 1, LINEAR_EASING),
+			list(0, 0, 0, 1, 2, SINE_EASING | EASE_OUT)))
+	else
+		update_posture_transform()
 
 /// Draws a power slide from tile from, with the dust it leaves.
 /mob/living/human/proc/slide_drawn(turf/from)
@@ -307,6 +410,9 @@
 
 #undef PILOT_BOOST_TIME
 #undef PILOT_BOOST_BOW
+#undef PILOT_WALLRUN_LEAN
+#undef PILOT_WALLRUN_HUG
+#undef PILOT_WALLJUMP_BOW
 #undef PILOT_SLIDE_PACE
 #undef PILOT_GRAPPLE_PACE
 #undef PILOT_THROW_PACE

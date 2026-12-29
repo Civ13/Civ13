@@ -3,6 +3,9 @@
 // of civ13.dme with maps/EFT/train_raid.dmm selected.
 var/global/datum/eft_titanfall_probe/eft_titanfall_probe = new
 
+/mob/living/human/probe_pilot/ssd_check()
+	return FALSE
+
 /datum/eft_titanfall_probe
 	var/list/checks = list()
 	var/phase = "startup"
@@ -42,6 +45,32 @@ var/global/datum/eft_titanfall_probe/eft_titanfall_probe = new
 			if (e1 && !e1.density && e2 && !e2.density)
 				return T
 	return locate(15, 15, 1)
+
+/datum/eft_titanfall_probe/proc/turf_is_open(turf/T)
+	if (!istype(T) || T.density || !checkTurfPassable(T))
+		return FALSE
+	for (var/atom/movable/A in T)
+		if (A.density)
+			return FALSE
+	return TRUE
+
+/// Finds the south-west corner of a clear (width x height) open floor rectangle on z=1.
+/datum/eft_titanfall_probe/proc/find_open_box(width = 8, height = 3)
+	var/max_x = min(world.maxx - width - 2, 70)
+	var/max_y = min(world.maxy - height - 2, 70)
+	for (var/y in 8 to max_y)
+		for (var/x in 8 to max_x)
+			var/clear = TRUE
+			for (var/dy in 0 to (height - 1))
+				for (var/dx in 0 to (width - 1))
+					if (!turf_is_open(locate(x + dx, y + dy, 1)))
+						clear = FALSE
+						break
+				if (!clear)
+					break
+			if (clear)
+				return locate(x, y, 1)
+	return null
 
 /// Returns the types of the Frontier and Extraction modes whose picture isn't in its icon file, each with the file and the state. Those with no icon file at all go into iconless.
 /datum/eft_titanfall_probe/proc/undrawn_things(list/iconless)
@@ -373,6 +402,138 @@ var/global/datum/eft_titanfall_probe/eft_titanfall_probe = new
 		qdel(tc_west)
 		qdel(tc_east)
 		pass("tactical_cover_tarkov_tdm")
+
+		// 14. AI Continuous Movement Pace (Soldier exact-tile cover, Overwatch on step, downed stop, Reaper -step)
+		mark("ai_movement_pace")
+		sleep(1)
+		var/turf/box_sw = find_open_box(10, 3)
+		require(istype(box_sw), "no clear 10x3 open box found for pace/wallrun checks")
+		var/row_y = box_sw.y + 1
+		var/turf/s1 = locate(box_sw.x + 1, row_y, box_sw.z)
+		var/turf/s2 = locate(box_sw.x + 2, row_y, box_sw.z)
+		var/turf/s4 = locate(box_sw.x + 4, row_y, box_sw.z)
+		var/turf/s6 = locate(box_sw.x + 6, row_y, box_sw.z)
+		var/turf/s7 = locate(box_sw.x + 7, row_y, box_sw.z)
+		var/turf/s8 = locate(box_sw.x + 8, row_y, box_sw.z)
+		var/mob/living/simple_animal/hostile/human/frontier/grunt/pace_g = new(s1)
+		require(pace_g.frontier_walk_to(s6, exact = TRUE), "grunt frontier_walk_to failed")
+		require(pace_g.moving, "grunt did not enter continuous moving state")
+		sleep(36)
+		require(pace_g.loc == s6, "grunt did not reach exact cover turf s6 (at [pace_g.x],[pace_g.y], expected [s6.x],[s6.y], moving=[pace_g.moving], path=[pace_g.found_path.len])")
+		// Overwatch reaction shot on step
+		var/mob/living/human/ow_p = new(s7)
+		require(frontier_set_overwatch(ow_p, 10) && ow_p.overwatch_active, "ow_p overwatch failed")
+		var/pace_g_hp = pace_g.health
+		pace_g.frontier_walk_to(s4, exact = TRUE)
+		sleep(16)
+		require(!ow_p.overwatch_active && pace_g.health < pace_g_hp, "overwatch did not trigger during continuous walk")
+		// Immediate stop when downed
+		pace_g.frontier_walk_to(s1, exact = TRUE)
+		pace_g.frontier_downed = TRUE
+		sleep(10)
+		var/turf/downed_loc = pace_g.loc
+		sleep(10)
+		require(!pace_g.moving && pace_g.loc == downed_loc, "downed grunt kept walking")
+		qdel(pace_g)
+		qdel(ow_p)
+		// Reaper -step picture check
+		var/mob/living/simple_animal/hostile/human/frontier/reaper/pace_r = new(s1)
+		require(step(pace_r, EAST) && pace_r.loc == s2, "reaper step failed")
+		require(findtext(pace_r.icon_state, "-step"), "reaper did not enter -step icon_state (got [pace_r.icon_state])")
+		qdel(pace_r)
+		pass("ai_movement_pace")
+
+		// 15. Auto-Titan Continuous Pace, Dense Structure Blocking, Guard/Embark Stop
+		mark("auto_titan_pace")
+		var/mob/living/human/move_pilot = new /mob/living/human/probe_pilot(s8)
+		var/obj/structure/titan/atlas/auto_t = new(s1)
+		auto_t.owner_mob = move_pilot
+		auto_t.ai_mode = "follow"
+		auto_t.next_move_time = 0
+		require(auto_t.auto_follow_tick(), "auto_follow_tick did not start")
+		require(auto_t.auto_walking, "auto_t did not schedule continuous follow timer")
+		sleep(25)
+		require(get_dist(auto_t, move_pilot) <= 2 && !auto_t.auto_walking, "Auto-Titan did not reach within 2 tiles of pilot (dist=[get_dist(auto_t, move_pilot)] walking=[auto_t.auto_walking])")
+		// Dense structure blocking
+		auto_t.forceMove(s1)
+		auto_t.next_move_time = 0
+		var/obj/structure/frontier_barricade/full/t_block = new(s2)
+		require(!auto_t.titan_step_dir(EAST, FALSE) && auto_t.loc == s1, "Auto-Titan walked through dense structure")
+		qdel(t_block)
+		// Guard mode & embark stop
+		auto_t.ai_mode = "guard"
+		require(!auto_t.can_auto_follow() && !auto_t.auto_follow_tick(), "Auto-Titan followed in guard mode")
+		auto_t.ai_mode = "follow"
+		move_pilot.forceMove(s2)
+		move_pilot.sleeping = 0
+		move_pilot.paralysis = 0
+		move_pilot.lying = 0
+		move_pilot.stat = CONSCIOUS
+		require(auto_t.embark_pilot(move_pilot), "pilot embark failed during auto_titan_pace (stat=[move_pilot.stat] hp=[move_pilot.health] sleep=[move_pilot.sleeping] para=[move_pilot.paralysis])")
+		require(!auto_t.can_auto_follow() && !auto_t.auto_walking, "Auto-Titan kept auto-following while piloted")
+		auto_t.disembark_pilot(TRUE)
+		qdel(auto_t)
+		pass("auto_titan_pace")
+
+		// 16. 2.5D Wallrunning & Wall-to-Wall Jump Chaining
+		mark("wallrun_25d_and_walljump")
+		equip_pilot_kit(move_pilot, "grapple")
+		var/turf/w_west = locate(box_sw.x + 4, row_y, box_sw.z)
+		var/turf/w_start = locate(box_sw.x + 5, row_y, box_sw.z)
+		var/turf/w_dest = locate(box_sw.x + 7, row_y, box_sw.z)
+		var/turf/w_east = locate(box_sw.x + 8, row_y, box_sw.z)
+		var/obj/structure/frontier_barricade/full/wall_w = new(w_west)
+		var/obj/structure/frontier_barricade/full/wall_e = new(w_east)
+		move_pilot.forceMove(w_start)
+		move_pilot.dir = EAST
+		move_pilot.sleeping = 0
+		move_pilot.paralysis = 0
+		move_pilot.stunned = 0
+		move_pilot.weakened = 0
+		move_pilot.lying = 0
+		move_pilot.prone = 0
+		move_pilot.stat = CONSCIOUS
+		move_pilot.pilot_wallrun_ready = 0
+		// 16a. Attach & 2.5D elevation/offset
+		require(move_pilot.pilot_wallrun(), "pilot_wallrun attach failed")
+		require(move_pilot.pilot_wallrun_active && move_pilot.pilot_wallrun_side == WEST, "wallrun state/side wrong (active=[move_pilot.pilot_wallrun_active] side=[move_pilot.pilot_wallrun_side])")
+		require(move_pilot.pilot_wallrun_height == 12 && move_pilot.view_flies() == 12, "wallrun height/view_flies not 12")
+		var/list/w_off = move_pilot.pilot_wallrun_offset()
+		require(islist(w_off) && w_off.len >= 2 && w_off[1] < 0, "pilot_wallrun_offset did not point WEST")
+		require(move_pilot.pilot_mobility_delay() <= -1.2, "wallrun speed boost not applied")
+		// 16b. Same-wall guard
+		require(pilot_is_same_wall_surface(w_west.x, w_west.y, w_west.z, WEST, w_west, WEST), "same-wall surface guard returned FALSE")
+		require(pilot_wall_side(w_start, WEST, move_pilot, w_west.x, w_west.y, w_west.z, WEST) == 0, "pilot_wall_side re-latched excluded wall")
+		// 16c. Wall-to-wall jump across open tiles to opposite wall
+		require(move_pilot.pilot_wall_jump(), "pilot_wall_jump across corridor failed")
+		require(move_pilot.loc == w_dest, "wall jump did not land at opposite wall turf (at [move_pilot.x],[move_pilot.y], expected [w_dest.x],[w_dest.y])")
+		require(move_pilot.pilot_wallrun_active && move_pilot.pilot_wallrun_side == EAST && move_pilot.pilot_wallrun_chain == 1, "wall jump did not chain onto EAST wall")
+		require(move_pilot.pilot_wallrun_height == 18 && move_pilot.pilot_mobility_delay() <= -1.4, "wall jump apex or chain speed boost wrong")
+		sleep(8)
+		require(move_pilot.pilot_wallrun_active && move_pilot.pilot_wallrun_height == 12, "chained wallrun did not settle to height 12")
+		// 16d. Kick-off into open space (remove west wall)
+		qdel(wall_w)
+		move_pilot.dir = WEST
+		require(move_pilot.pilot_wall_jump(), "pilot_wall_jump into open space failed")
+		require(!move_pilot.pilot_wallrun_active && move_pilot.pilot_wallrun_side == 0 && move_pilot.pilot_wallrun_chain == 0, "open-space kick-off stayed active")
+		sleep(10)
+		require(move_pilot.pilot_wallrun_height == 0 && move_pilot.view_flies() == 0 && isnull(move_pilot.pilot_wallrun_offset()), "open-space landing did not reset height/offset")
+		// 16e. Clean drop-off on stun
+		move_pilot.forceMove(w_dest)
+		move_pilot.dir = WEST
+		move_pilot.sleeping = 0
+		move_pilot.paralysis = 0
+		move_pilot.lying = 0
+		move_pilot.stat = CONSCIOUS
+		move_pilot.pilot_wallrun_ready = 0
+		require(move_pilot.pilot_wallrun() && move_pilot.pilot_wallrun_active, "re-attach for stun drop test failed")
+		move_pilot.stunned = 2
+		sleep(4)
+		require(!move_pilot.pilot_wallrun_active && move_pilot.pilot_wallrun_side == 0 && move_pilot.pilot_wallrun_height == 0 && move_pilot.pixel_w == 0 && move_pilot.pixel_z == 0, "stun did not cleanly drop wallrun")
+		move_pilot.stunned = 0
+		qdel(wall_e)
+		qdel(move_pilot)
+		pass("wallrun_25d_and_walljump")
 
 		// Every picture that the mode's things are first drawn with exists, flat and from every side.
 		mark("pictures_exist")

@@ -47,7 +47,7 @@ var/global/frontier_next_pod_id = 1
 		if (trigger)
 			var/turf/cov = M.find_best_cover(trigger)
 			if (cov && !cov.density)
-				M.step_frontier_towards(cov)
+				M.frontier_walk_to(cov, exact = TRUE)
 			M.visible_message(SPAN_DANGER("[M] spots [trigger] and scrambles for cover!"))
 	return TRUE
 
@@ -56,6 +56,9 @@ var/global/frontier_next_pod_id = 1
 	desc = "Regular Frontier infantry deployed via orbital drop-pod."
 	health = 90
 	maxHealth = 90
+	stop_automated_movement = TRUE
+	wander = FALSE
+	last_pathfound = -30
 	var/titan_meter_reward = 5
 	var/warzone_faction = "imc"
 	var/hacked_owner_ckey = ""
@@ -64,26 +67,108 @@ var/global/frontier_next_pod_id = 1
 	var/tmp/next_frontier_tick = 0
 	var/tmp/next_frontier_shot = 0
 	var/tmp/reinforcements_called = FALSE
+	var/tmp/frontier_exact_goal = FALSE
+	var/tmp/frontier_exact_cooldown = FALSE
 
 /mob/living/simple_animal/hostile/human/frontier/Destroy()
+	frontier_stop_movement()
 	frontier_clear_overwatch(src)
 	return ..()
 
+/mob/living/simple_animal/hostile/human/frontier/do_behaviour(t_behaviour = null)
+	return behaviour
+
+/mob/living/simple_animal/hostile/human/frontier/do_human_behaviour()
+	return null
+
+/mob/living/simple_animal/hostile/human/frontier/MoveToTarget()
+	return
+
+/mob/living/simple_animal/hostile/human/frontier/proc/frontier_stop_movement()
+	frontier_exact_goal = FALSE
+	moving = FALSE
+	move_gen++
+	target_obj = null
+	found_path = list()
+	walk(src, 0)
+
+/mob/living/simple_animal/hostile/human/frontier/do_movement(atom/tgt = null)
+	if (stat != CONSCIOUS || frontier_downed || inside)
+		frontier_stop_movement()
+		return FALSE
+	return ..()
+
+/mob/living/simple_animal/hostile/human/frontier/Move(atom/newloc, direct = 0, step_x = 0, step_y = 0)
+	if (moving && (stat != CONSCIOUS || frontier_downed || inside))
+		frontier_stop_movement()
+		return FALSE
+	var/atom/from = loc
+	. = ..()
+	if (. && !(direct & (direct - 1)) && loc != from && isturf(loc))
+		frontier_check_overwatch_triggers(src)
+		if (frontier_exact_goal && isturf(target_obj) && loc != target_obj && get_dist(src, target_obj) == 1)
+			addtimer(CALLBACK(src, PROC_REF(frontier_exact_step), target_obj, move_gen), move_to_delay, TIMER_UNIQUE | TIMER_OVERRIDE)
+
+/mob/living/simple_animal/hostile/human/frontier/proc/frontier_exact_cooldown_clear()
+	frontier_exact_cooldown = FALSE
+
+/mob/living/simple_animal/hostile/human/frontier/proc/step_frontier_final(turf/dest)
+	if (!isturf(dest) || dest.density || QDELETED(src) || stat != CONSCIOUS || frontier_downed || inside)
+		return FALSE
+	if (loc == dest)
+		return TRUE
+	if (get_dist(src, dest) != 1 || frontier_exact_cooldown)
+		return FALSE
+	var/d = get_dir(src, dest)
+	if (!d)
+		return FALSE
+	frontier_exact_cooldown = TRUE
+	addtimer(CALLBACK(src, PROC_REF(frontier_exact_cooldown_clear)), move_to_delay, TIMER_UNIQUE | TIMER_OVERRIDE)
+	return step(src, d)
+
+/mob/living/simple_animal/hostile/human/frontier/proc/frontier_exact_step(turf/dest, expected_gen)
+	if (QDELETED(src) || stat != CONSCIOUS || frontier_downed || inside)
+		frontier_stop_movement()
+		return FALSE
+	if (!frontier_exact_goal || move_gen != expected_gen || !isturf(dest))
+		return FALSE
+	frontier_exact_goal = FALSE
+	if (loc == dest)
+		return TRUE
+	return step_frontier_final(dest)
+
+/mob/living/simple_animal/hostile/human/frontier/proc/frontier_walk_to(atom/dest, exact = FALSE)
+	if (!dest || QDELETED(src) || stat != CONSCIOUS || frontier_downed || inside)
+		frontier_stop_movement()
+		return FALSE
+	if (loc == dest)
+		frontier_stop_movement()
+		return TRUE
+	var/dist = get_dist(src, dest)
+	if (dist <= 1)
+		frontier_stop_movement()
+		if (exact && isturf(dest))
+			return step_frontier_final(dest)
+		return TRUE
+	if (moving && target_obj == dest && frontier_exact_goal == exact)
+		return TRUE
+	frontier_exact_goal = exact
+	return do_movement(dest)
+
 /mob/living/simple_animal/hostile/human/frontier/proc/step_frontier_towards(atom/dest)
-	if (!dest || stat != CONSCIOUS || frontier_downed)
+	if (!dest || QDELETED(src) || stat != CONSCIOUS || frontier_downed || inside)
 		return FALSE
 	var/turf/next_t = get_step_towards(src, dest)
 	if (!next_t || next_t.density)
 		return FALSE
-	dir = get_dir(src, next_t)
-	var/turf/from = loc
-	forceMove(next_t)
-	step_drawn(from)
-	frontier_check_overwatch_triggers(src)
-	return TRUE
+	var/d = get_dir(src, next_t)
+	if (!d)
+		return FALSE
+	return step(src, d)
 
 /mob/living/simple_animal/hostile/human/frontier/proc/run_frontier_ai_tick()
 	if (QDELETED(src) || stat != CONSCIOUS || frontier_downed || inside)
+		frontier_stop_movement()
 		return
 	if (istype(src, /mob/living/simple_animal/hostile/human/frontier/commando))
 		return
@@ -114,7 +199,10 @@ var/global/frontier_next_pod_id = 1
 	if (frontier_cover_level(src, target) == FRONTIER_COVER_NONE)
 		var/turf/cov = find_best_cover(target)
 		if (cov && cov != loc)
-			step_frontier_towards(cov)
+			if (!moving || !frontier_exact_goal || !isturf(target_obj) || !is_good_cover(target_obj, target, src))
+				frontier_walk_to(cov, exact = TRUE)
+	else if (moving && frontier_exact_goal && loc == target_obj)
+		frontier_stop_movement()
 	// Officer reinforcement drop-pod call once per engagement.
 	if (role == "officer" && !reinforcements_called && get_dist(src, target) <= 9)
 		reinforcements_called = TRUE
@@ -151,6 +239,7 @@ var/global/frontier_next_pod_id = 1
 	return .
 
 /mob/living/simple_animal/hostile/human/frontier/death()
+	frontier_stop_movement()
 	var/mob/living/human/killer = lastattacker
 	var/turf/death_t = get_turf(src)
 	if (istype(killer) && warzone_faction != "militia")
@@ -208,10 +297,16 @@ var/global/frontier_next_pod_id = 1
 
 /mob/living/simple_animal/hostile/human/frontier/vip/Life()
 	. = ..()
-	if (QDELETED(src) || stat != CONSCIOUS)
+	if (QDELETED(src) || stat != CONSCIOUS || frontier_downed || inside)
+		frontier_stop_movement()
 		return .
-	if (rescued && escort_mob && !QDELETED(escort_mob) && escort_mob.z == z && get_dist(src, escort_mob) > 1)
-		step_frontier_towards(escort_mob)
+	if (rescued && escort_mob && !QDELETED(escort_mob) && escort_mob.z == z)
+		if (get_dist(src, escort_mob) > 1)
+			frontier_walk_to(escort_mob)
+		else
+			frontier_stop_movement()
+	else
+		frontier_stop_movement()
 	return .
 
 /mob/living/simple_animal/hostile/human/frontier/spectre
@@ -251,6 +346,7 @@ var/global/frontier_next_pod_id = 1
 	desc = "Heavy robotic infantry with an unstable power pack that detonates on destruction."
 	health = 190
 	maxHealth = 190
+	move_to_delay = 5
 	titan_meter_reward = 10
 
 /mob/living/simple_animal/hostile/human/frontier/stalker/death()
@@ -267,6 +363,7 @@ var/global/frontier_next_pod_id = 1
 	desc = "Heavy jump-capable autonomous mini-Titan armed with twin plasma cannons."
 	health = 380
 	maxHealth = 380
+	move_to_delay = 5
 	titan_meter_reward = 18
 
 /mob/living/simple_animal/hostile/human/frontier/reaper/death()
@@ -280,6 +377,7 @@ var/global/frontier_next_pod_id = 1
 	desc = "Autonomous mercenary Titan guarding the Frontier sector."
 	health = 650
 	maxHealth = 650
+	move_to_delay = 5
 	titan_meter_reward = 35
 
 /mob/living/simple_animal/hostile/human/frontier/boss_titan/death()

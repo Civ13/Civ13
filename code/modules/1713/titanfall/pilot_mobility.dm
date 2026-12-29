@@ -6,6 +6,10 @@
 #define PILOT_BOOST_RECHARGE (4 SECONDS)
 #define PILOT_WALLRUN_DURATION (3 SECONDS)
 #define PILOT_WALLRUN_COOLDOWN (5 SECONDS)
+#define PILOT_WALLRUN_TICK 2
+#define PILOT_WALLRUN_HEIGHT 12
+#define PILOT_WALLJUMP_RANGE 4
+#define PILOT_WALLJUMP_APEX 18
 #define PILOT_SLIDE_COOLDOWN (4 SECONDS)
 #define PILOT_GRAPPLE_RANGE 7
 #define PILOT_GRAPPLE_COOLDOWN (12 SECONDS)
@@ -17,6 +21,17 @@
 /mob/living/human
 	var/tmp/pilot_wallrun_until = 0
 	var/tmp/pilot_wallrun_ready = 0
+	var/tmp/pilot_wallrun_active = FALSE
+	var/tmp/pilot_wallrun_side = 0
+	var/tmp/pilot_wallrun_height = 0
+	var/tmp/pilot_wallrun_chain = 0
+	var/tmp/pilot_wallrun_token = 0
+	var/tmp/pilot_wallrun_wall_x = 0
+	var/tmp/pilot_wallrun_wall_y = 0
+	var/tmp/pilot_wallrun_wall_z = 0
+	var/tmp/pilot_wallrun_last_x = 0
+	var/tmp/pilot_wallrun_last_y = 0
+	var/tmp/pilot_wallrun_ticks = 0
 	var/tmp/pilot_slide_ready = 0
 	var/tmp/pilot_stim_until = 0
 	var/tmp/pilot_cloak_until = 0
@@ -27,7 +42,7 @@
 /mob/living/human/proc/pilot_mobility_delay()
 	var/delta = 0
 	if (pilot_wallrun_until > world.time)
-		delta -= 1.2
+		delta -= 1.2 + min(3, pilot_wallrun_chain) * 0.2
 	if (pilot_stim_until > world.time)
 		delta -= 1.5
 	return delta
@@ -60,20 +75,52 @@
 /proc/human_has_pilot_jumpkit(mob/living/human/H)
 	return !!human_pilot_jumpkit(H)
 
-/// Returns TRUE when turf T is adjacent to at least one dense wall or structure suitable for wallrunning.
-/proc/pilot_adjacent_wall(turf/T)
-	if (!istype(T))
+/// Returns TRUE when turf near is a solid wall or anchored dense structure suitable for wallrunning on H's storey.
+/proc/pilot_turf_is_wall(turf/near, mob/living/human/H = null)
+	if (!istype(near))
 		return FALSE
-	for (var/d in list(NORTH, SOUTH, EAST, WEST))
-		var/turf/near = get_step(T, d)
-		if (!near)
-			continue
-		if (near.density)
-			return TRUE
-		for (var/obj/structure/S in near) // any storey
-			if (S.density && S.anchored)
+	if (near.density)
+		return TRUE
+	var/h_storey = H ? civ_storey_fast(H) : 0
+	for (var/obj/structure/S in near) // any storey
+		if (S.density && S.anchored && !(S.flags & ON_BORDER))
+			if (!H || civ_storey_fast(S) == h_storey)
 				return TRUE
 	return FALSE
+
+/// Returns TRUE when wall turf wall_b on side_b belongs to the same contiguous wall surface as (wall_x, wall_y, wall_z) on side_a.
+/proc/pilot_is_same_wall_surface(wall_x, wall_y, wall_z, side_a, turf/wall_b, side_b)
+	if (!istype(wall_b) || !side_a || side_a != side_b || wall_b.z != wall_z)
+		return FALSE
+	return abs(wall_b.x - wall_x) <= 1 && abs(wall_b.y - wall_y) <= 1
+
+/// Returns the cardinal direction of an adjacent wall suitable for wallrunning from turf T, or 0 if none.
+/// Prefers preferred_dir, then perpendicular sides to H's facing, then remaining cardinals.
+/// When exclude_side is set, skips any wall turf contiguous with (exclude_x, exclude_y, exclude_z) on exclude_side.
+/proc/pilot_wall_side(turf/T, preferred_dir = 0, mob/living/human/H = null, exclude_x = 0, exclude_y = 0, exclude_z = 0, exclude_side = 0)
+	if (!istype(T))
+		return 0
+	var/list/order = list()
+	if (preferred_dir in cardinal)
+		order += preferred_dir
+	if (istype(H) && (H.dir in cardinal))
+		order |= turn(H.dir, 90)
+		order |= turn(H.dir, -90)
+		order |= H.dir
+		order |= turn(H.dir, 180)
+	order |= list(NORTH, SOUTH, EAST, WEST)
+	for (var/d in order)
+		var/turf/near = get_step(T, d)
+		if (!pilot_turf_is_wall(near, H))
+			continue
+		if (exclude_side && pilot_is_same_wall_surface(exclude_x, exclude_y, exclude_z, exclude_side, near, d))
+			continue
+		return d
+	return 0
+
+/// Returns TRUE when turf T is adjacent to at least one dense wall or structure suitable for wallrunning.
+/proc/pilot_adjacent_wall(turf/T)
+	return !!pilot_wall_side(T)
 
 /// Returns TRUE when a Pilot can move from from_t into to_t. When allow_vault is TRUE,
 /// low cover (tables, railings, barricades) may be vaulted over, but closed doors, airlocks,
@@ -135,14 +182,18 @@
 	H.pilot_tactical_mode = tactical_mode
 	H.verbs |= /mob/living/human/proc/pilot_jump_boost
 	H.verbs |= /mob/living/human/proc/pilot_wallrun
+	H.verbs |= /mob/living/human/proc/pilot_wall_jump
 	H.verbs |= /mob/living/human/proc/pilot_slide
 	H.verbs |= /mob/living/human/proc/pilot_use_tactical
 
 /obj/item/pilot_jumpkit/proc/revoke_verbs(mob/living/human/H)
 	if (!istype(H))
 		return
+	if (H.pilot_wallrun_active || H.pilot_wallrun_height)
+		H.pilot_wallrun_stop(TRUE)
 	H.verbs -= /mob/living/human/proc/pilot_jump_boost
 	H.verbs -= /mob/living/human/proc/pilot_wallrun
+	H.verbs -= /mob/living/human/proc/pilot_wall_jump
 	H.verbs -= /mob/living/human/proc/pilot_slide
 	H.verbs -= /mob/living/human/proc/pilot_use_tactical
 
@@ -228,16 +279,132 @@
 		return FALSE
 	kit.boost_charges--
 	kit.last_charge_time = world.time
+	if (pilot_wallrun_active || pilot_wallrun_height)
+		pilot_wallrun_stop(FALSE)
 	forceMove(landing)
 	boost_drawn(start)
 	visible_message(SPAN_NOTICE("[src] fires their jumpkit thrusters and leaps forward!"), SPAN_NOTICE("Jumpkit boost engaged ([kit.boost_charges]/[PILOT_BOOST_MAX_CHARGES] charges left)."))
 	return TRUE
 
-/// Engages a 3-second high-speed wallrun when adjacent to a dense wall.
+/// Returns TRUE while this Pilot can stay mounted on a wall.
+/mob/living/human/proc/pilot_wallrun_can_continue()
+	if (QDELETED(src) || !isturf(loc))
+		return FALSE
+	if (stat != CONSCIOUS || lying || prone || buckled || stunned > 0 || weakened > 0 || restrained())
+		return FALSE
+	if (!human_has_pilot_jumpkit(src))
+		return FALSE
+	return TRUE
+
+/// Latches this Pilot onto the wall on side (NORTH/SOUTH/EAST/WEST), starting or extending wallrun state.
+/mob/living/human/proc/pilot_wallrun_attach(side, is_chain = FALSE, hold_delay = 0)
+	var/turf/T = get_turf(src)
+	var/turf/wall = T ? get_step(T, side) : null
+	pilot_wallrun_active = TRUE
+	pilot_wallrun_side = side
+	pilot_wallrun_until = world.time + PILOT_WALLRUN_DURATION
+	pilot_wallrun_ready = world.time + PILOT_WALLRUN_COOLDOWN
+	pilot_wallrun_chain = is_chain ? (pilot_wallrun_chain + 1) : 0
+	pilot_wallrun_wall_x = wall ? wall.x : 0
+	pilot_wallrun_wall_y = wall ? wall.y : 0
+	pilot_wallrun_wall_z = wall ? wall.z : 0
+	pilot_wallrun_last_x = T ? T.x : 0
+	pilot_wallrun_last_y = T ? T.y : 0
+	pilot_wallrun_token++
+	next_calculate_tally = 0
+	if (!hold_delay)
+		pilot_wallrun_height = PILOT_WALLRUN_HEIGHT
+		pilot_wallrun_ticks = 0
+		wall_kick_drawn(side)
+		pilot_wallrun_refresh_views()
+		addtimer(CALLBACK(src, PROC_REF(pilot_wallrun_tick), pilot_wallrun_token), PILOT_WALLRUN_TICK)
+	else
+		pilot_wallrun_ticks = 0
+		addtimer(CALLBACK(src, PROC_REF(pilot_wallrun_land_chain), pilot_wallrun_token), hold_delay)
+
+/// Completes the parabolic arc into a chained wallrun after a wall-to-wall jump.
+/mob/living/human/proc/pilot_wallrun_land_chain(token)
+	if (QDELETED(src) || !pilot_wallrun_active || pilot_wallrun_token != token)
+		return
+	if (!pilot_wallrun_can_continue() || !pilot_turf_is_wall(get_step(loc, pilot_wallrun_side), src))
+		pilot_wallrun_stop(TRUE)
+		return
+	pilot_wallrun_height = PILOT_WALLRUN_HEIGHT
+	pilot_wallrun_ticks = 0
+	wallrun_pose_drawn(pilot_wallrun_side)
+	wallrun_sparks_drawn(pilot_wallrun_side)
+	pilot_wallrun_refresh_views()
+	addtimer(CALLBACK(src, PROC_REF(pilot_wallrun_tick), token), PILOT_WALLRUN_TICK)
+
+/// Completes a wall-to-wall kick-off that landed on open ground.
+/mob/living/human/proc/pilot_wallrun_land_ground(token)
+	if (QDELETED(src) || pilot_wallrun_active || pilot_wallrun_token != token)
+		return
+	pilot_wallrun_height = 0
+	pilot_wallrun_refresh_views()
+	touch_down()
+
+/// Periodic maintenance tick while wallrunning: checks wall support, posture, expiry, dust, and lean.
+/mob/living/human/proc/pilot_wallrun_tick(token)
+	if (QDELETED(src) || !pilot_wallrun_active || pilot_wallrun_token != token)
+		return
+	if (!pilot_wallrun_can_continue() || world.time >= pilot_wallrun_until)
+		pilot_wallrun_stop(TRUE)
+		return
+	var/turf/T = loc
+	var/turf/wall = get_step(T, pilot_wallrun_side)
+	if (!pilot_turf_is_wall(wall, src))
+		var/new_side = pilot_wall_side(T, pilot_wallrun_side, src)
+		if (!new_side)
+			pilot_wallrun_stop(TRUE)
+			return
+		pilot_wallrun_side = new_side
+		wall = get_step(T, new_side)
+		pilot_wallrun_wall_x = wall ? wall.x : 0
+		pilot_wallrun_wall_y = wall ? wall.y : 0
+		pilot_wallrun_wall_z = wall ? wall.z : 0
+		wallrun_pose_drawn(new_side)
+		pilot_wallrun_refresh_views()
+	else if (wall)
+		pilot_wallrun_wall_x = wall.x
+		pilot_wallrun_wall_y = wall.y
+		pilot_wallrun_wall_z = wall.z
+	var/moved = (T.x != pilot_wallrun_last_x || T.y != pilot_wallrun_last_y)
+	if (moved)
+		pilot_wallrun_last_x = T.x
+		pilot_wallrun_last_y = T.y
+		wallrun_sparks_drawn(pilot_wallrun_side)
+	pilot_wallrun_ticks++
+	if (pilot_wallrun_ticks % 3 == 0)
+		wallrun_pose_drawn(pilot_wallrun_side)
+	addtimer(CALLBACK(src, PROC_REF(pilot_wallrun_tick), token), PILOT_WALLRUN_TICK)
+
+/// Cleanly ends an active wallrun and restores ground elevation and posture.
+/mob/living/human/proc/pilot_wallrun_stop(show_drop = TRUE)
+	var/was_active = pilot_wallrun_active || pilot_wallrun_height > 0
+	pilot_wallrun_active = FALSE
+	pilot_wallrun_side = 0
+	pilot_wallrun_height = 0
+	pilot_wallrun_until = 0
+	pilot_wallrun_chain = 0
+	pilot_wallrun_wall_x = 0
+	pilot_wallrun_wall_y = 0
+	pilot_wallrun_wall_z = 0
+	pilot_wallrun_token++
+	next_calculate_tally = 0
+	if (was_active)
+		wallrun_drop_drawn(show_drop)
+		pilot_wallrun_refresh_views()
+		if (show_drop && !QDELETED(src))
+			to_chat(src, SPAN_NOTICE("Wallrun ended."))
+
+/// Engages a 3-second high-speed 2.5D wallrun when adjacent to a dense wall, or kicks off into a wall-to-wall jump if already wallrunning.
 /mob/living/human/proc/pilot_wallrun()
 	set name = "Pilot Wallrun"
 	set category = "Pilot"
-	if (stat != CONSCIOUS || buckled || restrained())
+	if (pilot_wallrun_active)
+		return pilot_wall_jump()
+	if (stat != CONSCIOUS || lying || prone || buckled || stunned > 0 || weakened > 0 || restrained())
 		return FALSE
 	if (!human_has_pilot_jumpkit(src))
 		to_chat(src, SPAN_WARNING("You need a Pilot jumpkit to wallrun."))
@@ -245,14 +412,91 @@
 	if (world.time < pilot_wallrun_ready)
 		to_chat(src, SPAN_WARNING("Wallrun thrusters are cooling down."))
 		return FALSE
-	if (!pilot_adjacent_wall(get_turf(src)))
+	var/side = pilot_wall_side(get_turf(src), 0, src)
+	if (!side)
 		to_chat(src, SPAN_WARNING("Stand next to a wall to start a wallrun."))
 		return FALSE
-	pilot_wallrun_until = world.time + PILOT_WALLRUN_DURATION
-	pilot_wallrun_ready = world.time + PILOT_WALLRUN_COOLDOWN
-	next_calculate_tally = 0
-	wall_kick_drawn()
+	pilot_wallrun_attach(side, FALSE, 0)
 	visible_message(SPAN_NOTICE("[src] kicks off the wall into a high-speed wallrun!"), SPAN_NOTICE("Wallrun engaged for 3 seconds."))
+	return TRUE
+
+/// Kicks off the current wall in a 2.5D parabolic arc, chaining onto another wall on landing if one is reached.
+/mob/living/human/proc/pilot_wall_jump()
+	set name = "Wall-to-Wall Jump"
+	set category = "Pilot"
+	if (!pilot_wallrun_active || !pilot_wallrun_side)
+		to_chat(src, SPAN_WARNING("You must be wallrunning to kick off a wall."))
+		return FALSE
+	if (!pilot_wallrun_can_continue())
+		pilot_wallrun_stop(TRUE)
+		return FALSE
+	var/turf/start = get_turf(src)
+	var/old_side = pilot_wallrun_side
+	var/turf/old_wall = get_step(start, old_side)
+	var/old_wx = old_wall ? old_wall.x : pilot_wallrun_wall_x
+	var/old_wy = old_wall ? old_wall.y : pilot_wallrun_wall_y
+	var/old_wz = old_wall ? old_wall.z : pilot_wallrun_wall_z
+	var/away = turn(old_side, 180)
+	var/launch_dir = away
+	if (dir & away)
+		launch_dir = dir
+	else if (dir && dir != old_side && !(dir & old_side))
+		launch_dir = away | dir
+
+	// Trace up to PILOT_WALLJUMP_RANGE tiles along launch_dir (falling back to straight away if diagonal is blocked at step 1).
+	var/turf/landing = null
+	var/catch_side = 0
+	var/list/try_dirs = (launch_dir != away) ? list(launch_dir, away) : list(away)
+	for (var/try_d in try_dirs)
+		var/turf/cur = start
+		var/turf/best = null
+		var/found_catch = 0
+		for (var/i in 1 to PILOT_WALLJUMP_RANGE)
+			var/turf/next_t = get_step(cur, try_d)
+			if (!next_t || !pilot_step_passable(cur, next_t, src, TRUE))
+				break
+			var/standable = pilot_step_passable(cur, next_t, src, FALSE)
+			cur = next_t
+			if (standable)
+				best = cur
+				var/c_side = pilot_wall_side(cur, away, src, old_wx, old_wy, old_wz, old_side)
+				if (c_side)
+					found_catch = c_side
+					break
+		if (best && best != start)
+			launch_dir = try_d
+			landing = best
+			catch_side = found_catch
+			break
+
+	if (!landing)
+		to_chat(src, SPAN_WARNING("No room to kick off the wall."))
+		return FALSE
+
+	var/tiles = max(1, get_dist(start, landing))
+	var/jump_time = max(3, min(8, tiles * 2))
+	forceMove(landing)
+	set_dir(launch_dir)
+	pilot_wallrun_height = PILOT_WALLJUMP_APEX
+	if (catch_side)
+		pilot_wallrun_attach(catch_side, TRUE, jump_time)
+		wall_jump_drawn(start, old_side, catch_side, jump_time)
+		pilot_wallrun_refresh_views()
+		visible_message(SPAN_NOTICE("[src] kicks off the wall and latches onto another wall!"), SPAN_NOTICE("Wall-to-wall jump chained ([pilot_wallrun_chain]x)."))
+	else
+		pilot_wallrun_active = FALSE
+		pilot_wallrun_side = 0
+		pilot_wallrun_until = 0
+		pilot_wallrun_chain = 0
+		pilot_wallrun_wall_x = 0
+		pilot_wallrun_wall_y = 0
+		pilot_wallrun_wall_z = 0
+		pilot_wallrun_token++
+		next_calculate_tally = 0
+		wall_jump_drawn(start, old_side, 0, jump_time)
+		pilot_wallrun_refresh_views()
+		addtimer(CALLBACK(src, PROC_REF(pilot_wallrun_land_ground), pilot_wallrun_token), jump_time)
+		visible_message(SPAN_NOTICE("[src] kicks off the wall in a high arc!"), SPAN_NOTICE("Kicked off the wall."))
 	return TRUE
 
 /// Performs a 3-tile directional power slide.
@@ -278,6 +522,8 @@
 		to_chat(src, SPAN_WARNING("No room to slide ahead."))
 		return FALSE
 	pilot_slide_ready = world.time + PILOT_SLIDE_COOLDOWN
+	if (pilot_wallrun_active || pilot_wallrun_height)
+		pilot_wallrun_stop(FALSE)
 	forceMove(final_turf)
 	slide_drawn(cur)
 	visible_message(SPAN_NOTICE("[src] drops into a low power slide!"), SPAN_NOTICE("Power slide complete."))
@@ -316,6 +562,8 @@
 				to_chat(src, SPAN_WARNING("No grapple anchor within [PILOT_GRAPPLE_RANGE] tiles ahead."))
 				return FALSE
 			pilot_tactical_ready = world.time + PILOT_GRAPPLE_COOLDOWN
+			if (pilot_wallrun_active || pilot_wallrun_height)
+				pilot_wallrun_stop(FALSE)
 			forceMove(last_clear)
 			grapple_drawn(start, get_step(last_clear, dir))
 			visible_message(SPAN_NOTICE("[src] fires a grapple line and zips across the room!"), SPAN_NOTICE("Grapple anchored."))
@@ -403,6 +651,10 @@
 #undef PILOT_BOOST_RECHARGE
 #undef PILOT_WALLRUN_DURATION
 #undef PILOT_WALLRUN_COOLDOWN
+#undef PILOT_WALLRUN_TICK
+#undef PILOT_WALLRUN_HEIGHT
+#undef PILOT_WALLJUMP_RANGE
+#undef PILOT_WALLJUMP_APEX
 #undef PILOT_SLIDE_COOLDOWN
 #undef PILOT_GRAPPLE_RANGE
 #undef PILOT_GRAPPLE_COOLDOWN

@@ -28,6 +28,9 @@ REQUIRED_CHECKS = (
     "eft_loyalty_flea_fence_pouch",
     "eft_field_medical_single_use",
     "eft_weapon_presets",
+    "ai_movement_pace",
+    "auto_titan_pace",
+    "wallrun_25d_and_walljump",
     "pictures_exist",
 )
 

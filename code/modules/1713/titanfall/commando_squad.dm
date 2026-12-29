@@ -98,17 +98,15 @@ var/global/list/frontier_squads
 	return ..()
 
 /mob/living/simple_animal/hostile/human/frontier/commando/proc/step_toward_tactical(atom/dest)
-	if (!dest || stat != CONSCIOUS || frontier_downed)
+	if (!dest || QDELETED(src) || stat != CONSCIOUS || frontier_downed || inside)
 		return FALSE
 	var/turf/next_t = get_step_towards(src, dest)
 	if (!next_t || next_t.density)
 		return FALSE
-	dir = get_dir(src, next_t)
-	var/turf/from = loc
-	forceMove(next_t)
-	step_drawn(from)
-	frontier_check_overwatch_triggers(src)
-	return TRUE
+	var/d = get_dir(src, next_t)
+	if (!d)
+		return FALSE
+	return step(src, d)
 
 /mob/living/simple_animal/hostile/human/frontier/commando/proc/find_nearest_hostile(sight_range = 10)
 	var/mob/living/best = null
@@ -142,7 +140,8 @@ var/global/list/frontier_squads
 	return TRUE
 
 /mob/living/simple_animal/hostile/human/frontier/commando/proc/run_commando_tick()
-	if (QDELETED(src) || stat != CONSCIOUS || frontier_downed)
+	if (QDELETED(src) || stat != CONSCIOUS || frontier_downed || inside)
+		frontier_stop_movement()
 		return
 	if (world.time < next_ai_tick)
 		return
@@ -153,14 +152,16 @@ var/global/list/frontier_squads
 		var/mob/living/downed = order_target
 		if (!downed.frontier_downed || downed.stat == DEAD)
 			SET_WEAK(order_target, null)
+			frontier_stop_movement()
 			current_order = "form_up"
 		else if (get_dist(src, downed) <= 1)
+			frontier_stop_movement()
 			frontier_revive_unit(downed, src, TRUE)
 			SET_WEAK(order_target, null)
 			current_order = "form_up"
 			return
 		else
-			step_toward_tactical(downed)
+			frontier_walk_to(downed)
 			return
 
 	// Priority 2: contextual maneuver spot execution.
@@ -168,14 +169,16 @@ var/global/list/frontier_squads
 		var/obj/effect/frontier_maneuver_spot/spot = order_target
 		if (spot.completed)
 			SET_WEAK(order_target, null)
+			frontier_stop_movement()
 			current_order = "form_up"
 		else if (get_dist(src, spot) <= 1)
+			frontier_stop_movement()
 			spot.execute_maneuver(src)
 			SET_WEAK(order_target, null)
 			current_order = "form_up"
 			return
 		else
-			step_toward_tactical(spot)
+			frontier_walk_to(spot)
 			return
 
 	var/mob/living/hostile = find_nearest_hostile(10)
@@ -183,7 +186,8 @@ var/global/list/frontier_squads
 		if (hostile)
 			var/turf/cov = find_best_cover(hostile)
 			if (cov && cov != loc)
-				step_toward_tactical(cov)
+				if (!moving || !frontier_exact_goal || !isturf(target_obj) || !is_good_cover(target_obj, hostile, src))
+					frontier_walk_to(cov, exact = TRUE)
 		if (!overwatch_active)
 			frontier_set_overwatch(src, 10)
 		return
@@ -194,17 +198,23 @@ var/global/list/frontier_squads
 				fire_at_hostile(hostile)
 				var/turf/cov = find_best_cover(hostile)
 				if (cov && cov != loc)
-					step_toward_tactical(cov)
+					if (!moving || !frontier_exact_goal || !isturf(target_obj) || !is_good_cover(target_obj, hostile, src))
+						frontier_walk_to(cov, exact = TRUE)
 			else
-				step_toward_tactical(hostile)
+				frontier_walk_to(hostile)
 			return
-		if (leader_mob && !QDELETED(leader_mob) && get_dist(src, leader_mob) > 3)
-			step_toward_tactical(leader_mob)
+		if (leader_mob && !QDELETED(leader_mob) && leader_mob.z == z)
+			if (get_dist(src, leader_mob) > 3)
+				frontier_walk_to(leader_mob)
+			else if (moving && target_obj == leader_mob)
+				frontier_stop_movement()
 		return
 
 	// Default: form_up around leader while returning fire on threats.
 	if (leader_mob && !QDELETED(leader_mob) && leader_mob.z == z && get_dist(src, leader_mob) > 2)
-		step_toward_tactical(leader_mob)
+		frontier_walk_to(leader_mob)
+	else if (moving && target_obj == leader_mob)
+		frontier_stop_movement()
 	if (hostile && get_dist(src, hostile) <= 8)
 		fire_at_hostile(hostile)
 
@@ -266,6 +276,7 @@ var/global/list/frontier_squads
 			for (var/mob/living/simple_animal/hostile/human/frontier/commando/C in squad)
 				if (C.stat == DEAD) continue
 				frontier_clear_overwatch(C)
+				C.frontier_stop_movement()
 				C.current_order = "form_up"
 				SET_WEAK_ON(C, order_target, leader)
 			if (leader.client)
@@ -275,6 +286,7 @@ var/global/list/frontier_squads
 			for (var/mob/living/simple_animal/hostile/human/frontier/commando/C in squad)
 				if (C.stat == DEAD) continue
 				frontier_clear_overwatch(C)
+				C.frontier_stop_movement()
 				C.current_order = "search_destroy"
 				SET_WEAK_ON(C, order_target, target)
 			if (leader.client)
@@ -283,6 +295,7 @@ var/global/list/frontier_squads
 		if ("hold_overwatch")
 			for (var/mob/living/simple_animal/hostile/human/frontier/commando/C in squad)
 				if (C.stat == DEAD) continue
+				C.frontier_stop_movement()
 				C.current_order = "hold_overwatch"
 				SET_WEAK_ON(C, order_target, target)
 				frontier_set_overwatch(C, 10)
@@ -315,9 +328,11 @@ var/global/list/frontier_squads
 			for (var/mob/living/simple_animal/hostile/human/frontier/commando/C in squad)
 				if (C == rescuer)
 					frontier_clear_overwatch(C)
+					C.frontier_stop_movement()
 					C.current_order = "revive"
 					SET_WEAK_ON(C, order_target, downed)
 				else if (C.stat == CONSCIOUS && !C.frontier_downed)
+					C.frontier_stop_movement()
 					C.current_order = "hold_overwatch"
 					frontier_set_overwatch(C, 10)
 			if (leader.client)
@@ -338,6 +353,7 @@ var/global/list/frontier_squads
 			if (!best)
 				return FALSE
 			frontier_clear_overwatch(best)
+			best.frontier_stop_movement()
 			best.current_order = "maneuver"
 			SET_WEAK_ON(best, order_target, spot)
 			if (leader.client)
