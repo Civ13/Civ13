@@ -338,6 +338,12 @@ class WellTests(unittest.TestCase):
     def sight(self, box, *near, at=(50, 50), **kw):
         return situation(look(me(**dict({"known": STONE_AGE + ["pottery_storage"], "x": at[0], "y": at[1]}, **kw)), near, light=1), box)
 
+    def test_a_well_is_dug_where_no_tide_comes(self):
+        """The lowest ground has the nearest water, but the sea fouls it."""
+        slope = {"ground": [[dx / 2 + 2 for dx in range(-4, 5)] for _ in range(-4, 5)]}  # from sea level in the west to four levels in the east
+        sit = situation(look(me(known=STONE_AGE, x=50, y=50), light=1, **slope), {})
+        self.assertEqual(homestead._well_site(sit, [])[0][0], 48)  # one level up
+
     def test_dung_beside_a_well_is_carried_off(self):
         box, dung = self.home(), dict(MANURE, dx=3, dy=0)
         plan = homestead.keep_clean(self.sight(box, dung, right=AXE), AT)[0]

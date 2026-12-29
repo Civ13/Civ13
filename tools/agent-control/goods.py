@@ -503,7 +503,7 @@ def yard(sit, margin=1, beside=None, keep=()):
     if not free:
         return None if beside else scripts.explore(sit)
     heights = blueprints.ground_heights(sit.observation, here)
-    spot = min(free, key=lambda tile: ((heights.get(tile) or 0) < blueprints.LOW, max(abs(tile[0] - here[0]), abs(tile[1] - here[1])), tile))
+    spot = min(free, key=lambda tile: ((heights.get(tile) or 0) < blueprints.LOW, *blueprints.apart(tile, here), tile))
     return DONE if spot == here[:2] else [{"do": "travel", "x": spot[0], "y": spot[1]}]
 
 

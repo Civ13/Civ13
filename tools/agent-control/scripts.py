@@ -408,7 +408,7 @@ def out_of_the_water(sit):
     least = max(blueprints.LOW, (mine or 0) + 1 if flooded else 0)
     high = [tile for tile, level in ground.items() if level is not None and level >= least]
     if high:
-        spot = min(high, key=lambda tile: (max(abs(tile[0] - here[0]), abs(tile[1] - here[1])), tile))
+        spot = min(high, key=lambda tile: (*blueprints.apart(tile, here), tile))
         return [{"do": "travel", "x": spot[0], "y": spot[1]}]
     return explore(sit) if flooded else None
 

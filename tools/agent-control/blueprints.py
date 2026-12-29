@@ -263,6 +263,12 @@ def ground_heights(observation, here):
     return {(here[0] + column - middle, here[1] + row - middle): level for row, levels in enumerate(rows) for column, level in enumerate(levels)}
 
 
+def apart(one, other):
+    """How far two tiles lie from each other: (the steps it takes, how crooked the way is), to find the nearest with."""
+    dx, dy = abs(one[0] - other[0]), abs(one[1] - other[1])
+    return max(dx, dy), dx + dy
+
+
 def barred(observation, here):
     """What keeps people off a tile, by tile. A shut door opens, and people, animals and loose things make way."""
     return {tile: row for tile, rows in _rows_at(observation, here).items() for row in rows

@@ -22,6 +22,7 @@ import prosperity  # noqa: E402
 import routines  # noqa: E402
 import scripts  # noqa: E402
 import study  # noqa: E402
+import water  # noqa: E402
 import ways  # noqa: E402
 
 ME = "[0xme]"
@@ -512,6 +513,29 @@ class GoodsTests(unittest.TestCase):
         self.assertEqual(spot(x=53, y=58)[0]["do"], "travel")  # against the wall: a step away
         self.assertEqual(spot(x=100)[0]["do"], "travel")
 
+    def test_things_are_set_up_and_fires_are_lit_above_the_tide(self):
+        shore = lambda level, band=None: {"ground": [[level(dx, dy) for dx in range(-4, 5)] for dy in range(-4, 5)], **({"flood_band": band} if band else {})}  # noqa: E731
+        beach, inland, higher = lambda dx, dy: 0.5 if dx < 3 else 1.5, lambda dx, dy: 1.5, [{"do": "travel", "x": 53, "y": 50}]
+        turn = lambda level, band=None, script=scripts.campfire, near=(): script(situation(look(me(left=logs(4)), near, **shore(level, band)), {}))  # noqa: E731
+        self.assertEqual([turn(level, script=goods.yard) for level in (inland, beach)], ["done", higher])
+        self.assertEqual([turn(level)[0] for level in (inland, beach, lambda dx, dy: 0.5)], [{"do": "craft", "recipe": "campfire", "material": "wood log"}, higher[0],
+                                                                                           {"do": "craft", "recipe": "campfire", "material": "wood log"}])
+        # A river in flood covers what is higher than the tide too: a level more keeps her fire dry, and when there is none she goes to look for it.
+        self.assertEqual(turn(lambda dx, dy: 2 if dx < 3 else 3, 1), higher)
+        self.assertEqual(turn(lambda dx, dy: 2 if dx < 3 else 2.5, 1)[0]["do"], "explore")
+
+    def test_a_fire_that_stands_in_water_is_none(self):
+        drowned = dict(FIRE, flooded=1, lit=0)
+        sit = situation(look(me(left=logs(4)), [drowned]), {})
+        self.assertEqual((scripts.is_fire(sit, drowned), scripts.is_fire(sit, FIRE), water.fire({"nearby": [drowned]})), (False, True, None))
+        self.assertEqual(scripts.campfire(sit)[0]["do"], "craft")  # another one, where it is dry
+        self.assertEqual(scripts.campfire(situation(look(me(left=logs(4)), [dict(drowned, flooded=0)]), {})), "done")
+        box = {"study": {"bench": [51, 50, 1]}}
+        for row, known in ((FIRE, True), (drowned, False), (FIRE, True)):
+            sit = situation(look(me(), [row]), box)
+            prosperity.look(sit)
+            self.assertEqual("campfire" in prosperity.notes(sit)["things"], known)
+
 
 class HouseTests(unittest.TestCase):
     def test_a_better_building_is_planned_once_its_chapters_are_known(self):
@@ -559,6 +583,12 @@ class HouseTests(unittest.TestCase):
         self.assertEqual(turn((62, 50), []), [{"do": "blueprint", "name": "cabin"}])
         self.assertNotIn("ground", box["work"])  # the next building is looked for round the home she has then
         self.assertEqual(progress.house(situation(look(me(known=STONE_AGE), rocks), {"home": {"x": 90, "y": 50, "z": 1}})), [{"do": "travel", "x": 88, "y": 50}])
+
+    def test_no_building_goes_where_the_tide_comes(self):
+        shore = lambda level: dict(look(me(), []), here={"ground": [[level(dx, dy) for dx in range(-4, 5)] for dy in range(-4, 5)]})  # noqa: E731
+        self.assertIsNone(blueprints.choose_site("hut", shore(lambda dx, dy: 0.5 if dx < 2 else 1)))  # three columns above it are too narrow
+        self.assertEqual(blueprints.choose_site("hut", shore(lambda dx, dy: 0.5 if dx < 1 else 1))[0], 51)
+        self.assertIsNotNone(blueprints.choose_site("hut", shore(lambda dx, dy: 0.5)))  # she knows no other ground
 
     def test_a_roof_waits_for_a_stack_large_enough(self):
         project = blueprints.start("hut", look(me()))
