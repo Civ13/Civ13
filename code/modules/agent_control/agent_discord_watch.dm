@@ -22,6 +22,8 @@
 	var/list/wet_told // that, as last sent
 	var/tmp/list/rigs // thing number -> the rig of somebody in view whose limbs move (agent_discord_limbs.dm)
 	var/lobby_shown = FALSE // the setup page was sent (agent_discord_lobby.dm)
+	var/stride_health = 0 // how well they were when a typed walk began, or at its last step
+	var/tmp/list/stride_beasts // hostile animals that were near then
 	var/masks_due = FALSE // the page shows dances before anybody dances, so it needs what a body is cut along (agent_discord_page.dm)
 
 /datum/discord_watch/civ13/set_target(mob/M)

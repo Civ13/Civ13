@@ -41,6 +41,24 @@ You can also play Civ13 directly in a web browser or inside a Discord Activity, 
 - Pick a world or mode, choose a role and finish character setup (or return to an existing character where supported). Once your character spawns, you move straight into live play with keyboard, mouse and touch-friendly controls.
 - Use **All modes** in the top bar to switch back to the hub at any time.
 
+##### Typing what to do
+
+Press **/** and type a command, or choose **Command** beside the line under the chat. While you type, the line shows what is around you and where it is. Pick one with the arrow keys or Tab, and press Enter.
+
+| Type | What happens |
+| --- | --- |
+| `take axe` | You walk to the axe and pick it up, or take it out of your bag. |
+| `chop 2.oak` | You go for the second nearest oak. `chop oak with axe` takes the axe in hand first. |
+| `look man` | You look closer at them. |
+| `give bread to man`, `put rope in crate`, `throw stone at man` | You use what you carry on somebody or something. |
+| `wear boots`, `take off boots`, `drop axe`, `stow axe` | You put on, take off, drop or put away what you carry. |
+| `north 3`, `sw`, `go to well` | You walk. Without a number you go up to 30 tiles, until something is in the way or you get hurt or a hostile animal comes close. |
+| `take stick; take flint` | You do up to five things, one after the other. |
+| `'hello` | You say hello. |
+| `rest` | Every command of your character works by its name. |
+
+`attack`, `use`, `open`, `eat`, `drink` and `climb` work too, and so does anything in a thing's right-click menu, such as `examine`. Any movement key, click or other button breaks off what is left of the line.
+
 ##### The page with side tabs
 
 **New page** in the page's menu (Escape, or the ☰ button on the picture) shows the game with side tabs, on this device only. The picture is 21 tiles wide and 15 high, or 15 by 15, and the chat has channels for speech, radio and OOC. You type speech, emotes and commands in the line under it.

@@ -1055,7 +1055,8 @@ A view card shows the 15x15 tiles around a character
 [agent_discord_play.dm](../code/modules/agent_control/agent_discord_play.dm),
 [agent_discord_plan.dm](../code/modules/agent_control/agent_discord_plan.dm)).
 What the side tabs of the new page show and do is in
-[agent_discord_page.dm](../code/modules/agent_control/agent_discord_page.dm).
+[agent_discord_page.dm](../code/modules/agent_control/agent_discord_page.dm), and so is what the character carries,
+which typed commands such as `take axe` choose from.
 Each has a scope of its own, so that page's token can do nothing else. With the group key `discord_play_agent` set to true (the default with
 `discord_activity` or in a `HOTEL` group), `scripts/shard-group/shard_group.py`
 writes `agent discordplay <token> discord_watch,discord_plan,discord_play` into
