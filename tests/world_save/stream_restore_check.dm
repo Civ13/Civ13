@@ -52,6 +52,47 @@
 	check(map_storage.Load_World(), "reload after the restore check failed")
 	world.log << "The library restores [cases.len] saves as DM does."
 
+// Refuses the library, which hears of it as a failed call, and lets DM save it.
+/obj/item/test/stubborn
+	var/tmp/refused = FALSE
+/obj/item/test/stubborn/before_save_context(map_storage/exporter, datum/save_export_frame/frame)
+	if(!refused)
+		refused = TRUE
+		return FALSE
+	return ..()
+
+// A picture's type is a built-in one, and Gaia's save of 2026-12-28 stopped at it.
+/proc/check_stream_saves_odd_things()
+	var/obj/item/test/holder = new(locate(3, 3, 1))
+	holder.name = "holder of odd things"
+	var/image/picture = image('icons/turf/floors.dmi', holder, "floor")
+	picture.maptext = "hello"
+	picture.pixel_x = 7
+	var/mutable_appearance/look = new
+	look.icon_state = "wood"
+	holder.items = list(picture, look, sound(null, 0, 1, 5, 40), matrix(2, 0, 0, 0, 2, 0))
+	holder.reference = picture
+	var/refusals = map_storage.native_refusals
+	check(map_storage.Save_World() && map_storage.validate_world_save(), "a picture stopped the save: [map_storage.last_error]")
+	check(map_storage.native_refusals == refusals, "the library left a built-in type to the game")
+	var/obj/item/test/stubborn/stubborn = new(holder)
+	stubborn.number = 23
+	check(map_storage.Save_World() && map_storage.validate_world_save(), "a thing the library can't write stopped the save: [map_storage.last_error]")
+	check(map_storage.native_refusals > refusals && stubborn.refused, "the stubborn thing did not refuse the library")
+	map_storage.ClearMap()
+	check(map_storage.Load_World(), "reload of odd things failed: [map_storage.last_error]")
+	holder = locate(/obj/item/test) in locate(3, 3, 1)
+	check(holder && holder.name == "holder of odd things" && length(holder.items) == 4, "the holder of odd things is gone")
+	picture = holder.items[1]
+	check(istype(picture, /image) && picture.maptext == "hello" && picture.pixel_x == 7 && picture.icon_state == "floor" && holder.reference == picture, "the picture came back changed")
+	look = holder.items[2]
+	var/sound/noise = holder.items[3]
+	var/matrix/turned = holder.items[4]
+	check(istype(look, /mutable_appearance) && look.icon_state == "wood" && istype(noise, /sound) && noise.volume == 40 && istype(turned, /matrix) && turned.a == 2, "a built-in thing came back changed")
+	stubborn = locate(/obj/item/test/stubborn) in holder
+	check(stubborn && stubborn.number == 23, "the stubborn thing is gone")
+	qdel(holder)
+
 /proc/stream_restore_outcome(in_library)
 	persistence_native_allowed = in_library
 	map_storage.ClearMap()
