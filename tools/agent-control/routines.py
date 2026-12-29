@@ -23,6 +23,7 @@ import gear
 import goods
 import homestead
 import leatherwork
+import lorry
 import needs
 import prerequisites
 import progress
@@ -781,6 +782,8 @@ class Routines:
         sit.last, sit.unreached, self.box = self.last, self.unreached, sit.box
         self.water_place = None
         self._look_round(sit)
+        if (climb := lorry.leave(sit)) and self.failures.get("climb out", 0) < FAIL_LIMIT:
+            return Choice("climb out", climb, 1.0, "safety")
         pulls = needs.urgencies(sit.levels, self.priorities)
         best, best_rank = None, None
         for name, need, share, plan_for in NEED_ROUTINES:

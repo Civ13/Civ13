@@ -25,7 +25,7 @@ class PersistenceResearchPhase2Tests(unittest.TestCase):
         team = read('code/modules/research_tree/team_research.dm')
         practice = read('code/modules/research_tree/scholar_practice.dm')
         tools = read('code/modules/research_tree/scholar_tools.dm')
-        self.assertIn('if (book_mode())\n\t\treturn', book_research)
+        self.assertNotIn('if (book_mode())\n\t\treturn', book_research)
         self.assertIn('if (PN.mode == RESEARCH_MODE_PROTOTYPE && !(map && map.book_research_enabled()))', node)
         self.assertIn('if (map?.book_research_enabled())\n\t\t\treturn round(1 + helper_bonus(node_id, lead), 0.01)', team)
         self.assertIn('works as a passive desk prop near a research bench', practice)
@@ -116,6 +116,15 @@ class PersistenceResearchPhase2Tests(unittest.TestCase):
         self.assertIn('milestone_bill_scale(node_id, H)', bills)
         self.assertIn('"run_experiment"', bench)
         self.assertLess(trials.index('if (room <= 0)\n\t\t\tcontinue'), trials.index('H.field_findings -= ev'))
+
+    def test_stone_age_fieldwork_and_trial_limit_warning(self):
+        tasks = read('code/modules/research_tree/research_tasks.dm')
+        trials = read('code/modules/research_tree/research_trials.dm')
+        self.assertIn('"basic_furniture"', tasks)
+        self.assertIn('"stone_arms"', tasks)
+        self.assertNotIn('"stone_age_arms"', tasks)
+        self.assertIn('research_inspectable(H, O, assigned_node)', trials)
+        self.assertIn('trial limit', trials)
 
 
 if __name__ == '__main__':

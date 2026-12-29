@@ -225,6 +225,12 @@
 	if (draft_work_refused(H))
 		return FALSE
 	var/started_node = assigned_node
+	var/list/task = research_task_for_node(started_node)
+	var/b_cap = task ? task["pillar_b_cap"] : 50
+	var/b_used = islist(H.exp_pillar_b_dp) ? (H.exp_pillar_b_dp[started_node] || 0) : 0
+	if (b_used >= b_cap)
+		to_chat(H, SPAN_WARNING("You have reached the [b_cap]-point trial limit for <b>[get_research_node(started_node).name]</b>. Use Log Findings, Inspect Nearby Structure, samples or prototypes for the rest."))
+		return FALSE
 	var/rkey = trial_record_key(H, started_node)
 	var/odds = research_trial_odds(H, src, started_node, rkey)
 	to_chat(H, SPAN_NOTICE("You begin an experimental trial for <b>[get_research_node(started_node).name]</b> ([odds]% odds)..."))

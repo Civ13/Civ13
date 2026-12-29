@@ -10,17 +10,19 @@ and then another is built.
 
 The machines stand in her workshop: an iron furnace, the steam engine beside it, and what runs on its current in the
 engine's row, to the east or west, so that one straight line of cable joins them. The bakelizer that makes rubber
-(workshop.py) runs on the same engine. Plain steps for maker.py's Works.
+(workshop.py) runs on the same engine. Mechanized Warfare is shown with a lorry on the move (lorry.py).
+Plain steps for maker.py's Works.
 """
 import math
 
+import lorry
 import maker
 import scripts
 import ways
+from lorry import VERB
 from maker import DONE, LATER, Hands, click, flag
 from ways import fits
 
-VERB = "Record a Demonstration"
 WATCH = 100  # seconds one demonstration may take, with the walk to it
 LOW, HOT = 120, 300  # seconds of fuel below which she feeds the furnace, and what she fills it up to
 LOG_BURNS = 60  # seconds one log keeps the furnace hot
@@ -174,16 +176,21 @@ SHOWS = {
 TAKES = {
     "steam_power": (ways.STEEL, ways.FRAME, ways.FURNACE, ways.PENCIL),
     "electricity": (ways.STEAM_ENGINE, ways.FURNACE, ways.PENCIL, ways.TOOLS["wrench"], ways.CABLE, ways.GLASS),
+    lorry.SUBJECT: (*dict.fromkeys(part for _, part in lorry.PARTS if part != ways.HOT_BULB), *(key for key, _ in lorry.ENGINE_TAKES), ways.PETROLEUM, ways.PENCIL),
 }
 
 
 def ready(work, subject):
     """The next step towards all a demonstration takes: DONE when it is there and the book can be taken up."""
+    if subject == lorry.SUBJECT:
+        return lorry.ready(work)
     return work.get_all(SHOWS[subject][0](work)) if subject in SHOWS else None
 
 
 def show(work, subject, memo):
     """The next step of a demonstration with the book in her hands: DONE once it was tried, None when it cannot be."""
+    if subject == lorry.SUBJECT:
+        return lorry.show(work, memo)
     if memo.get("written"):  # last turn; whether it worked is what the bench says
         return DONE
     work.learning = subject

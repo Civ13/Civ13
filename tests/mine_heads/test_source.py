@@ -188,6 +188,25 @@ class MineHeads(unittest.TestCase):
         self.assertIn('region_travel_worn_valid(item["kind"], item["amount"])', made)
 
 
+    def test_a_fallen_mine_never_opens_again_and_its_head_goes_once_emptied(self):
+        head = '/obj/structure/region_gate/mine_head/'
+        fallen = proc(self.heads, head + 'proc/fallen_in()')
+        self.assertNotIn('flavor', fallen)  # pits, deep shafts and drifts alike
+        # A mine that never formed has no trip either: only one seen up has fallen in.
+        self.assertIn('islist(entry["store"]) || (!islist(entry["trip"]) && !!destination)', fallen)
+        self.assertIn('|| fallen_in())\n\t\treturn FALSE', proc(self.heads, head + 'proc/needs_opening()'))
+        spent = proc(self.heads, head + 'proc/fall_in_if_spent()')
+        self.assertLess(spent.index('mine_heads_read()'), spent.index('qdel(src)'))
+        self.assertLess(spent.index('store_count()'), spent.index('qdel(src)'))
+        # A drift's store is at the surface head, so it does not hold the mouth.
+        self.assertIn('flavor == "drift" ? list() : mine_heads_mines()', spent)
+        self.assertLess(spent.index('store_belongs(id, mines)'), spent.index('qdel(src)'))
+        self.assertIn('fall_in_if_spent()', proc(self.heads, head + 'proc/empty_stores('))
+        touch = proc(self.heads, head + 'attack_hand(')
+        # An emptied store nobody answered for is told again on the next touch.
+        self.assertLess(touch.index('empty_stores(user)'), touch.index('fall_in_if_spent()'))
+        self.assertLess(touch.index('fall_in_if_spent()'), touch.index('open_mine(user)'))
+
     def test_nobody_is_left_in_a_mine_that_falls_in(self):
         character = proc(self.world, '/proc/mine_world_character(')
         # An arrival never taken counts as somebody inside, so it is never spilled or lost;

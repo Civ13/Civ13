@@ -108,6 +108,26 @@ class HandsTests(unittest.TestCase):
         self.assertEqual([one["do"] for one in step["steps"]][-2:], ["click", "equip"])  # it goes into a pocket
 
 
+    def test_with_a_full_bag_she_carries_one_more_thing_in_each_hand(self):
+        """She laid down the gear for the bearing and the bearing for the gear, for ever."""
+        gear, bearing = (lay(item(name, "/obj/item/machine_part/" + name, None, size=2)) for name in ("gear", "bearing"))
+        worn = {"back": {"name": "pack basket", "type": "/obj/item/weapon/storage/backpack", "room": 2}}
+        kw = dict(worn_slots=worn, left=AXE, items=[boards(20), logs(9)])
+        needs, keep = [(bearing["type"], 2), (gear["type"], 1)], [ways.PLANK, ways.LOG]
+        first = works([gear, bearing], right=dict(bearing, ref="[0xfirst]"), **kw).load(needs, keep)
+        self.assertEqual(steps(first), ["equip", "click [0xbearing]", "swap_hand", "drop", "click [0xgear]"])
+        full = dict(kw, worn_slots={"back": dict(worn["back"], room=0)}, left=gear)
+        self.assertIsNone(works([gear], right=bearing, **full).load([(gear["type"], 2)], keep + [bearing["type"]]))  # the rest is for another trip
+        self.assertEqual(steps(works([gear], right=AXE, **dict(full, left=None)).load([(gear["type"], 1)], keep)), ["swap_hand", "click [0xgear]"])
+
+    def test_she_knows_whether_all_of_it_finds_room_on_her(self):
+        parts = [lay(item(f"part {n}", "/obj/item/machine_part/gear", None, size=2)) for n in range(5)]
+        for room, held, lame, count in ((4, None, False, 4), (4, AXE, False, 4), (4, logs(5), False, 3), (0, None, False, 2), (0, None, True, 1)):
+            with self.subTest(room=room, held=held, lame=lame):
+                work = works(right=held, worn_slots={"back": {"name": "pack basket", "type": "/obj/item/weapon/storage/backpack", "room": room}}, left={"name": "broken arm"} if lame else None)
+                self.assertEqual([work.carries(parts[:many], [ways.LOG]) for many in (count, count + 1)], [True, False])
+
+
 class SecondMaterialTests(unittest.TestCase):
     def setUp(self):
         kind = "/obj/item/clothing/suit/woodarmor"
@@ -256,6 +276,24 @@ class ShopTests(unittest.TestCase):
         self.assertEqual(works(here=river).work([{"do": "use"}], "try"), [{"do": "travel", "x": 52, "y": 50}])
         bridge = {"ref": "[0xbridge]", "name": "wood bridge", "type": "/obj/covers/wood", "dx": 0, "dy": 0}
         self.assertEqual(works([bridge], here=river).work([{"do": "use"}], "try")[0]["do"], "work")
+
+
+class SolidTests(unittest.TestCase):
+    """Barrels and fuel tanks are loose things, and yet nobody walks over them where they stand."""
+    BARREL = "/obj/item/weapon/reagent_containers/glass/barrel/modern"
+
+    def setUp(self):
+        self.ways = ways.Ways([recipe("wood barrel", self.BARREL, "", (ways.PLANK, 4)), recipe("wood mug", "/obj/item/mug", "", (ways.PLANK, 4))], {})
+
+    def test_one_is_made_where_it_may_stand_and_not_in_the_shop(self):
+        """She laid the fuel tank of her lorry down in the middle of her shop and could not get back in."""
+        make = lambda kind: maker.craft(works(right=boards(20), ways_=self.ways), self.ways.by_key[kind][0], 1)[0]  # noqa: E731
+        self.assertEqual((make("/obj/item/mug")["do"], make(self.BARREL)["do"]), ("work", "travel"))
+        self.assertEqual([way.makes for way in self.ways.lessons], ["/obj/item/mug"])  # nor is one made for practice
+
+    def test_the_tile_of_one_is_no_ground_to_walk_on(self):
+        work = works([lay(item("barrel", self.BARREL, None, dense=1), 1, 0), lay(item("bucket", ways.BUCKET, None), 0, 1)])
+        self.assertEqual((work.is_open(51, 50), work.is_open(50, 51)), (False, True))
 
 
 class FittingTests(unittest.TestCase):

@@ -25,7 +25,7 @@ python3 tests/mine_trip/native_mine.py --byond-bin ~/byond-516.1694/byond/bin \
   gathers its spill and reports itself empty.
 - Back on the land, both miners must be at the head, the store must hold
   what was left, taking everything out must give back 10 coal and 5 planks,
-  and the mine must ask to be opened again.
+  and the mine's head must be gone.
 
 With `--flavor deep` the land opens a gallery at storey -25 instead and sinks
 a deep shaft from it (docs/rock-storeys.md, "Deep shaft"). The dig names that

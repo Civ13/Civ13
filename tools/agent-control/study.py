@@ -58,6 +58,7 @@ CAPSTONES = {
     "gunpowder": (ways.POUCH,),
     "steam_power": (ways.ORE + "coal", ways.IRON, ways.COPPER) + engines.TAKES["steam_power"],
     "electricity": (ways.COPPER, ways.ZINC, ways.LEAD, ways.RUBBER) + engines.TAKES["electricity"],
+    "mechanized_war": (ways.STEEL, ways.RUBBER, ways.LEAD, ways.ORE + "sulphur", ways.ORE + "saltpeter") + engines.TAKES["mechanized_war"],
 }
 ERAS = tuple(CAPSTONES) + ("gunpowder", "printing_currency", "steam_power", "electricity", "powered_flight", "mechanized_war", "aviation_rocketry")
 
@@ -297,9 +298,9 @@ def _kind(way):
 def _made(sit, way):
     """How many of a thing she has, or how many stand where the bench can look at them."""
     works = maker.works(sit)
-    if not works.is_station(way.makes):
+    if not way.makes.startswith(ways.SOLID):
         return works.have(way.makes)
-    return sum(not row.get("item") and row.get("type") == _kind(way) and works.off(row, notes(sit)["bench"]) <= maker.SKETCHED for row in works.rows)
+    return sum(row.get("type") == _kind(way) and works.off(row, notes(sit)["bench"]) <= maker.SKETCHED for row in works.rows)
 
 
 def _asked(sit, state, row):

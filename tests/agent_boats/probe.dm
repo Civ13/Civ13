@@ -132,6 +132,8 @@ var/boat_runtime_error = FALSE
 	route = boat_route(C, 10, 39)
 	boat_check(islist(route) && route["reachable"], "an open goal on this bank is reachable")
 	boat_shun_checks(C)
+	boat_fire_checks(C)
+	boat_deck_checks(C)
 	route = boat_route(C, 200, 20)
 	boat_check(islist(route) && route["goal"][1] == 40, "a goal off the map is clamped to its edge")
 	agent_characters -= C.body
@@ -156,8 +158,26 @@ var/boat_runtime_error = FALSE
 	boat_check(route["reachable"] && !route["past_shunned"], "a dead one is in nobody's way")
 	qdel(S)
 
+// A campfire singes whoever walks over it while it burns, and only then.
+/proc/boat_fire_checks(datum/agent_character/C)
+	var/obj/structure/oven/fireplace/fire = new(locate(10, 30, 1))
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), fire) == 0, "a walk leads over a cold campfire")
+	fire.on = TRUE
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), fire) == 1, "it goes round a burning one")
+	fire.on = FALSE
+	qdel(fire)
+
+// The floor of a lorry or a cart bars the way only on the sides where a wall stands on it.
+/proc/boat_deck_checks(datum/agent_character/C)
+	var/obj/structure/vehicleparts/frame/wood/deck = new(locate(10, 30, 1))
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 30), deck) == 0, "a walk leads up onto a frame without walls")
+	deck.w_left = list("wood_wall", TRUE, TRUE, 0, 0, FALSE, FALSE, FALSE)
+	var/list/route = boat_route(C, 10, 30)
+	boat_check(route["reachable"] && boat_route_clearance(C, route, deck) == 1, "it ends beside one with a wall")
+	qdel(deck)
+
 /// Returns how near a planned walk of C comes to S.
-/proc/boat_route_clearance(datum/agent_character/C, list/route, mob/S)
+/proc/boat_route_clearance(datum/agent_character/C, list/route, atom/S)
 	. = get_dist(C.body, S)
 	var/turf/T = get_turf(C.body)
 	var/static/list/sides = list("n" = NORTH, "s" = SOUTH, "e" = EAST, "w" = WEST)
