@@ -2536,7 +2536,7 @@ var/global/list/loft_treads = null
 	var/h = world.icon_size / 2
 	client.pixel_x = (dir & EAST) ? -h : ((dir & WEST) ? h : 0)
 	client.pixel_y = (dir & NORTH) ? -h : ((dir & SOUTH) ? h : 0)
-	animate(client, pixel_x = 0, pixel_y = 0, time = LOFT_STAIRS_GLIDE, easing = SINE_EASING | EASE_OUT)
+	client.free_view_pan(0, 0, LOFT_STAIRS_GLIDE, SINE_EASING | EASE_OUT)
 
 //////// Admin demo ////////
 
