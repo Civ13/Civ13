@@ -430,6 +430,8 @@ def toolsmith(work, way, runs):
         return step
     if (step := work.set_out(needs)) != DONE:
         return step
+    if not all(work.at_hand(key, count) for key, count in needs):
+        return None  # it lay here by her memory alone: choosing the tool without the stuff for it would only empty the bench
     hands = Hands(work)
     hands.empty().do(click(row["ref"], choose=["Select recipe", way.recipe]))  # it hands back what was loaded for another one
     for key, count in needs:
@@ -450,6 +452,11 @@ def fit(work, way, runs):
     if (step := work.set_out(needs)) != DONE:
         return step
     hands = Hands(work)
+    for key, _ in needs[2:]:  # the game looks for the lacing on her and under her feet, not on the next tile
+        lying = work.lying(key)
+        if not work.on_her(key) and lying and not any(work.off(row, work.here) == 0 for row in lying):
+            hands.take(lying[0], 1)
+            hands.use_up({"do": "drop"})
     if not work.grip(hands, needs[0][0]):
         return None
     head = hands.active

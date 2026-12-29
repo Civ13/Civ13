@@ -34,6 +34,7 @@ import prosperity
 import scripts
 import shut_in
 import sickbed
+import trees
 import water as water_steps
 from memory import campfire, fire_seconds
 
@@ -62,6 +63,7 @@ MILESTONES = ("flint", "campfire", "basic_toolmaking", "pickaxe")
 SURVIVAL_NEEDS = ("safety", "health", "thirst", "hunger", "warmth", "energy")
 STARVING = 12  # level below which she no longer waits for her food to cook: raw meat makes her ill
 HUNGRY = 50  # level below which a need is seen to without asking: she looks for food and makes the fire to cook it
+RESTING, RESTED, WEARY = 60, 3, 600  # seconds of rest that must give her so much stamina back, and how long she does without one after a rest that did not
 STALL_LIMIT = 3  # attempts without a new milestone checkpoint or effective emergency response
 RETRY_COOLDOWN = 6  # observed turns before trying a stalled routine again
 
@@ -109,6 +111,7 @@ WALKS = ("go", "explore", "travel", "walk_to", "move", "build_next")  # steps th
 LYING = ("intent", "swap_hand", "drop", "equip", "wait", "resist")  # all that somebody on the ground can do, besides holding a hand on their own wound
 RISES, RISEN = 5, 3  # seconds between her tries to get up, twice as many after each vain one, and how often that doubles
 BEAST_GROUND = 5  # tiles round a strong predator she keeps out of: it goes for whoever comes within 3
+ALOFT = ("cure", "treat", "drink", "eat", "relieve")  # needs she can see to up in a tree, with what she has on her
 
 
 def _offset(row):
@@ -143,10 +146,10 @@ class Situation:
             self.levels["health"] = min(self.levels.get("health", 100.0), BROKEN_HEALTH)
 
     def rows(self):
-        """What she can turn to: nothing that lies beside a strong predator, in sight or lately seen there."""
+        """What she can turn to: nothing that lies beside a predator she keeps away from, in sight or lately seen there."""
         rows = [row for row in self.kit.target_rows(self.observation).values()
                 if row.get("ref") not in self.ignored and row.get("ref") in self.refs]
-        strong = [_offset(row) for row in self.observation.get("nearby") or [] if isinstance(row, dict) and self.kit.is_strong_predator(row)]
+        strong = [_offset(row) for row in self.observation.get("nearby") or [] if isinstance(row, dict) and self.kit.dreads(self.observation, row)]
         rows = [row for row in rows if not any(max(abs(at[0] - x), abs(at[1] - y)) <= BEAST_GROUND for at in [_offset(row)] for x, y in strong)]
         return [row for row in rows if not beasts.lies_by(self.box, self.observation, row, BEAST_GROUND)] if self.box.get("beasts") else rows
 
@@ -243,17 +246,19 @@ def plan_drink(sit):
     clean = scripts.known_water(sit, ("clean water",))
     drink = next((row for row in sit.rows() if row.get("ref") == step.get("target")), {}) if step and step.get("skill") == "drink" else {}
     boiling, dying, immune = water_steps.soon(sit.observation), water_steps.dying(sit.me), water_steps.immune(sit.me)
+    # Clean water in view that her hands don't reach, and a mug to draw it with: she empties, fills and drinks here, and walks to no other well.
+    here = water_steps.mug(sit.observation) and any(not water_steps.is_unclean(row) and row.get("ref") not in sit.ignored for row in water_steps.sources(sit.observation))
     well = sit.nearest(homestead.is_well)
     if well and _distance(well) <= 2 and not dying and (sweep := homestead.keep_clean(sit, scripts.place(scripts.position(sit.me), well))) != scripts.DONE:
         return sweep  # dung beside it would foul what she draws
-    if (not drink or water_steps.is_unclean(drink) and not immune) and not boiling:
+    if (not drink or water_steps.is_unclean(drink) and not immune) and not boiling and not here:
         if clean and scripts.away(scripts.position(sit.me), clean) <= CLEAN_NEAR and not (drink and water_steps.parched(sit.me)):
             return scripts.to_water(sit, ("clean water",))  # nothing to boil there
         low = prerequisites.number(sit.me.get("water")) and sit.me["water"] < TO_DIG
         boils = water_steps.can_boil(sit.observation) and _has_stone(sit)
         if (not dying and not (low and boils) or homestead.nearly(sit) and not water_steps.parched(sit.me)) and (well := own_well(sit))[0]:
             return well[1]  # what she has drunk lasts for an hour: long enough to dig one instead of boiling mug by mug
-    if step and (step.get("do") == "explore" or step.get("do") == "boil_water" and dying and not boiling):
+    if step and (step.get("do") == "explore" or step.get("do") == "boil_water" and dying and not boiling and not here):
         if water_steps.better_dry(sit.observation) and scripts.known_water(sit):
             return scripts.to_water(sit, ("clean water",))  # when she knows none she knows at least where to go once she has to
         if dying or not water_steps.can_boil(sit.observation):
@@ -271,10 +276,15 @@ def plan_drink(sit):
 
 def plan_eat(sit):
     kit = sit.kit
+    hunger = sit.levels.get("hunger", 100)
     if sit.carrying(lambda n: kit.is_food(n) and scripts.is_ready(n)):
-        return (gear.clean_hands(sit) if sit.levels.get("hunger", 100) >= STARVING else None) or [{"skill": "eat", "target": 0}]
+        if wash := gear.clean_hands(sit) if hunger >= STARVING else None:
+            return wash
+        if prerequisites.flag(sit.me.get("dirty_hands")) and hunger >= needs.EMPTY_STOMACH - 1:
+            return None  # no water near to wash them in, and she is well fed: the meal can wait until there is
+        return [{"skill": "eat", "target": 0}]
     reserve = sit.me.get("calorie_reserve")  # an empty stomach harms nobody while the body has something stored; raw meat makes her very ill
-    if (reserve == "starving" if reserve else sit.levels.get("hunger", 100) < STARVING) and sit.carrying(kit.is_food):
+    if (reserve == "starving" if reserve else hunger < STARVING) and sit.carrying(kit.is_food):
         return [{"skill": "eat", "target": 0}]  # raw food beats none
     return None
 
@@ -320,9 +330,19 @@ def plan_hunt(sit):
 
 
 def plan_rest(sit):
-    if sit.levels.get("energy", 100) >= 25 or sit.levels.get("safety", 100) < 100:
+    """Stamina comes back while she stands still. Illness can keep it from doing so, and then she goes on with her day instead of waiting for it."""
+    now, stamina, rest = time.time(), sit.me.get("stamina"), sit.box.setdefault("rest", {})
+    if sit.levels.get("energy", 100) >= 25 or sit.levels.get("safety", 100) < 100 or rest.get("vain", 0) > now:
         return None
-    return [{"do": "wait", "ticks": 50}]  # stamina comes back while standing still
+    if prerequisites.number(stamina):
+        gained = stamina - rest.get("from", 0)
+        if now - rest.get("last", 0) > RESTING or gained <= -RESTED or gained >= RESTED:
+            rest.update(since=now, **{"from": stamina})
+        rest["last"] = now
+        if now - rest["since"] >= RESTING:
+            rest["vain"] = now + WEARY
+            return None
+    return [{"do": "wait", "ticks": 50}]
 
 
 def plan_seek_shade(sit):
@@ -884,6 +904,15 @@ class Routines:
         rows.append((False, WORK_DRIVE + (STICKY if self.last.startswith("work: ") else 0.0), "work", "work", None))
         return sorted(rows, key=lambda row: (not row[0], -row[1]))
 
+    def _aloft(self, sit):
+        """Up a tree, where a beast drove her: she sees to herself with what she has on her, and comes down once it has gone (trees.py)."""
+        for _, score, name, need, plan_for in self._ranked(sit):
+            if name in ALOFT and trees.stays(sit, plan := self._need(sit, name, plan_for)[0]):
+                return Choice(name, plan, score, need)
+        if trees.clear(sit):
+            return Choice("climb down the tree", [{"do": "verb", "name": "Climb Down"}], 1.0, "safety")
+        return Choice("stay up the tree", [{"do": "wait", "ticks": 50}], 0.0, "idle")
+
     def _need(self, sit, name, plan_for):
         """(the plan of a need's routine, "") or (None, the beast that it would take her to)."""
         try:
@@ -931,6 +960,9 @@ class Routines:
         self.helpless = needs.is_down(sit.me) or self.helpless and sit.me.get("can_move") is False
         self.falls = self.falls if self.helpless else 0
         self._look_round(sit)
+        if trees.up(sit.observation):
+            return self._aloft(sit)
+        sit.box.pop("tree", None)
         if plan := sickbed.abed(sit):
             return Choice("lie in bed", plan, 1.0, "health")
         if (climb := lorry.leave(sit)) and self.failures.get("climb out", 0) < FAIL_LIMIT:

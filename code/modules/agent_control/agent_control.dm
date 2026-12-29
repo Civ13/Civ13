@@ -298,6 +298,8 @@ var/global/list/agent_characters = list()
 	if (request_id)
 		payload["request_id"] = request_id
 	var/text = json_encode(payload)
+	while (length(text) > AGENT_CONTROL_MAX_RESPONSE && agent_look_shortened(payload["result"]))
+		text = json_encode(payload)
 	if (length(text) > AGENT_CONTROL_MAX_RESPONSE)
 		var/list/short = list("ok" = FALSE, "error" = "response_too_large", "detail" = "Narrow the request (fewer vars, smaller radius or limit).")
 		if (request_id)

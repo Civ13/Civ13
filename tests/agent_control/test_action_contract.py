@@ -308,9 +308,9 @@ class ReceiptTests(unittest.TestCase):
     def test_any_work_is_broken_off_when_a_predator_comes_for_her(self):
         class Chopping:
             """Work that lasts until she steps away from it, and an animal in view."""
-            def __init__(self, name, dx):
+            def __init__(self, name, dx, weapon="sharpened flint"):
                 self.beast = {"ref": "[0xa]", "name": name, "type": "/mob/living/simple_animal/hostile/" + name, "mob": True, "stat": 0, "dx": dx, "dy": 0}
-                self.moves = []
+                self.moves, self.weapon = [], weapon
 
             def request(self, action, args=None):
                 if action == "character_act":
@@ -318,11 +318,12 @@ class ReceiptTests(unittest.TestCase):
                 if action != "character_observe":
                     return {"ok": True}
                 near = [self.beast] if self.beast["dx"] <= args["radius"] else []
-                return {"ok": True, "result": {"self": {"busy": not self.moves, "health": 100}, "queue": {"pending": [], "running": False},
-                                               "nearby": near, "surroundings": {side: {"blocked": 0} for side in ("north", "east", "west")}}}
+                return {"ok": True, "result": {"self": {"busy": not self.moves, "health": 100, "active_hand": "right", "right_hand": self.weapon},
+                                               "queue": {"pending": [], "running": False}, "nearby": near,
+                                               "surroundings": {side: {"blocked": 0} for side in ("north", "east", "west")}}}
 
-        for name, dx in (("alligator", 4), ("wolf", 1)):
-            world = Chopping(name, dx)
+        for name, dx, weapon in (("alligator", 4, "sharpened flint"), ("wolf", 1, "sharpened flint"), ("wolf", 4, "wood log")):
+            world = Chopping(name, dx, weapon)
             self.assertEqual(autopilot.wait_for_queue(world, "[0x1]", 0, poll=0), [])
             self.assertEqual(world.moves, [("west", True)], name)
         world = Chopping("wolf", 4)  # one that is still a way off does not end the work: she fights it when it comes
@@ -333,9 +334,9 @@ class ReceiptTests(unittest.TestCase):
     def test_a_wary_walk_ends_when_a_beast_comes_into_sight_or_she_is_hurt(self):
         class Walking:
             """A walk of six moves: a beast that is in sight from a given look on, and what she loses with each look."""
-            def __init__(self, name="alligator", dx=6, since=2, loss=0):
+            def __init__(self, name="alligator", dx=6, since=2, loss=0, weapon="sharpened flint"):
                 self.beast = {"ref": "[0xa]", "name": name, "type": "/mob/living/simple_animal/hostile/" + name, "mob": True, "stat": 0, "dx": dx, "dy": 0}
-                self.since, self.loss, self.looks, self.left, self.cleared = since, loss, 0, 6, False
+                self.since, self.loss, self.looks, self.left, self.cleared, self.weapon = since, loss, 0, 6, False, weapon
 
             def request(self, action, args=None):
                 if action == "character_queue":
@@ -344,11 +345,11 @@ class ReceiptTests(unittest.TestCase):
                 self.looks += 1
                 self.left = max(0, self.left - 1)
                 near = [self.beast] if self.looks >= self.since and self.beast["dx"] <= args["radius"] else []
-                return {"ok": True, "result": {"self": {"health": 100 - self.loss * self.looks}, "nearby": near,
+                return {"ok": True, "result": {"self": {"health": 100 - self.loss * self.looks, "active_hand": "right", "right_hand": self.weapon}, "nearby": near,
                                                "queue": {"pending": [1] * self.left, "running": self.left > 0}}}
 
         for world, stopped in ((Walking(), True), (Walking(since=1), False), (Walking(dx=4, since=1), True), (Walking("wolf"), False),
-                               (Walking("wolf", dx=1), True), (Walking(since=99, loss=6), True), (Walking(since=99, loss=1), False)):
+                               (Walking("wolf", weapon="wood log"), True), (Walking("wolf", dx=1), True), (Walking(since=99, loss=6), True), (Walking(since=99, loss=1), False)):
             autopilot.wait_for_queue(world, "[0x1]", 0, poll=0, wary=True)
             self.assertEqual(world.cleared, stopped, vars(world))
 

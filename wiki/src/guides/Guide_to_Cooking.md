@@ -40,7 +40,7 @@ If two or more groups stay low for about 15 minutes you get a warning, and the b
 
 ### Scurvy
 
-On Gaia and other Nomads maps, letting your vitamin reserves stay depleted can cause scurvy on land or at sea. It slows stamina recovery, severe scurvy slows it further, and scurvy lowers your resting mood. Use **IC > Check Diet** to see whether you have scurvy and which foods can help. Eat vitamin-rich food such as fruit, vegetables, berries or mushrooms to replenish your reserves. [Citrus juice](#citrus-juice) counts as fruit and keeps far longer than the fruit itself, so it is worth squeezing before a long voyage. Recovery takes time, and traveling to another region does not clear it.
+On Gaia and other Nomads maps, letting your vitamin reserves stay depleted can cause scurvy on land or at sea. It slows stamina recovery, severe scurvy slows it further, and scurvy lowers your resting mood. Use **IC > Check Diet** to see whether you have scurvy and which foods can help. Eat vitamin-rich food such as fruit, vegetables, berries, wild greens or mushrooms to replenish your reserves. [Citrus juice](#citrus-juice) counts as fruit and keeps far longer than the fruit itself, so it is worth squeezing before a long voyage. Recovery takes time, and traveling to another region does not clear it.
 
 #### Pine bark tea
 

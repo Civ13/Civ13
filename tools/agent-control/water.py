@@ -37,7 +37,8 @@ DRINK = 75  # what one drink from the hands gives
 QUENCHED = 0.9  # share of all she can hold at which she has drunk enough
 DRINKS = 5  # drinks in a row at most, five seconds each
 GULP, SLAKES, GULPS = 5, 37, 8  # units of a mug in one gulp, what they give, and gulps in a row at most: a mug full
-TEA = "milk_thistle_tea"  # what a head of milk thistle makes of the water in her mug: it takes poison away (care.py)
+TEA, PINE_TEA = "milk_thistle_tea", "pine_tea"  # what she brews in her mug: the one takes poison away (care.py), the other keeps scurvy off (greens.py)
+NEEDLES = "pine_needles"  # what the second is made of
 ARM = 2  # spits down to the water of a well that her hands still reach
 MUG_CHAPTER = "pottery_storage"  # the chapter that teaches her to make a mug
 STICKS = ("/obj/item/weapon/branch", "/obj/item/weapon/material/handle")  # what the game moves a hot stone with
@@ -257,14 +258,19 @@ def spoilt(mug):
     return isinstance(liquids, dict) and _liquid(mug, "cholera") > 0 and any(kind not in BOILABLE for kind in liquids)
 
 
+def brewing(mug):
+    """True while a pine's needles wait in the mug for hot water."""
+    return _liquid(mug, NEEDLES) > 0
+
+
 def boiled(mug):
-    """True when the mug holds water and no cholera."""
-    return mug is not None and _liquid(mug, "water") > 0 and _liquid(mug, "cholera") <= 0
+    """True when the mug holds water and no cholera, and nothing that is still to be brewed in it."""
+    return mug is not None and _liquid(mug, "water") > 0 and _liquid(mug, "cholera") <= 0 and not brewing(mug)
 
 
-def tea(mug):
-    """True when the mug holds tea against poison, made of water without cholera."""
-    return mug is not None and _liquid(mug, TEA) > 0 and _liquid(mug, "cholera") <= 0
+def tea(mug, kinds=(TEA, PINE_TEA)):
+    """True when the mug holds a tea that does her good, made of water without cholera."""
+    return mug is not None and any(_liquid(mug, kind) > 0 for kind in kinds) and _liquid(mug, "cholera") <= 0
 
 
 def next_steps(observation):
@@ -290,12 +296,12 @@ def next_need(observation):
         return [], "boiling water needs a wood mug: chop a tree for wood logs and craft one (1 wood log)", "mug"
     name = str(mug.get("name", "wood mug"))
     water = _liquid(mug, "water")
-    if water > 0 and mug.get("liquids") is not None and (boiled(mug) or immune(me) and not spoilt(mug)) or tea(mug):
+    if water > 0 and mug.get("liquids") is not None and (boiled(mug) or immune(me) and not spoilt(mug) and not brewing(mug)) or tea(mug):
         return take or [{"do": "drink_mug", "item": name}], "", ""
     if water > 0 and parched(me) and not boils_here(observation):
         return take or [{"do": "drink_mug", "item": name}], "", ""
     listed = sources(observation)
-    if water > 0 and listed and not is_unclean(listed[0]) and "/sink" in str(listed[0].get("type", "")):
+    if water > 0 and not brewing(mug) and listed and not is_unclean(listed[0]) and "/sink" in str(listed[0].get("type", "")):
         # Raw water in the mug, and a clean well here: she tips it out and fills the mug there, which saves the fire.
         return take or [{"skill": "empty_vessel", "target": listed[0].get("ref"), "item": name}], "", ""
     if spoilt(mug):
