@@ -182,10 +182,10 @@ def _from_cloth(sit, works, strip=False, wound=False):
 def rest(sit):
     """What she does while she stays out of harm's way: she sees to her wounds, then waits indoors, or where she is when she has no house.
 
-    A strong beast in sight she runs from first, unless she stands in her house."""
+    A beast in sight that she had better not meet she runs from first, unless she stands in her house."""
     if not homestead.staying(sit):
         return None
-    beast = min((row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and sit.kit.is_strong_predator(row)), key=scripts._distance, default=None)
+    beast = min((row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and sit.kit.dreads(sit.observation, row)), key=scripts._distance, default=None)
     if beast and not homestead.inside(sit.box, scripts.position(sit.me)):
         return [{"do": "flee", "target": beast["ref"]}]
     wet = maker.works(sit).out_of_the_water() if _makes(sit) else None
@@ -249,7 +249,7 @@ def sick(sit):
 
 def remedy(sit):
     """True when she can do something about it: tea in her mug, milk thistle she has or knows of, or charcoal and the kit for it."""
-    if water.tea(water.mug(sit.observation)):
+    if water.tea(water.mug(sit.observation), (water.TEA,)):
         return True
     if not sick(sit):
         return False
@@ -261,7 +261,7 @@ def remedy(sit):
 def antidote(sit):
     """The next step towards a cure for the poison in her: DONE once one is at work, None when she can get none."""
     works = maker.works(sit)
-    if water.tea(water.mug(sit.observation)):
+    if water.tea(water.mug(sit.observation), (water.TEA,)):
         return [{"do": "boil_water"}]  # tea in her mug is drunk before anything else (water.next_need)
     if not sick(sit):
         return DONE

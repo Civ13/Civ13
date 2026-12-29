@@ -18,6 +18,7 @@ BETTER = 1.2  # times as hard a weapon must hit before she takes the time to cha
 DRAW = 1.5  # seconds that takes
 LATE = 0.3  # seconds by which an animal's next bite comes later than its pause
 NEXT = 0.5  # seconds she needs to turn to the next one of several
+WORN, SPENT = 20, 0.3  # percent of a weapon that is left when it may fall apart at the next blow or two, and what it counts for then
 
 # Words in an animal's name: its health, what a bite costs, the seconds between two of them, and whether it is as fast as she is.
 FOES = (("wolf", 80, 9, 3, True), ("jaguar", 45, 18, 3, True), ("panther", 45, 18, 3, True), ("lion", 75, 30, 3, True),
@@ -38,6 +39,15 @@ def power(name):
     return 0 if any(word in name for word in NOT_WEAPONS) else next((hits for word, hits in WEAPONS if word in name), 0)
 
 
+def strength(me, label):
+    """The power of something she has, by the name it is carried under ("hand axe (in pack frame)"). One that is nearly worn out counts for little:
+    chopping loosens the lashing of an axe, and in the next fight it would fall apart at the first blow."""
+    name, _, place = str(label or "").partition(" (")
+    bag = place[3:-1] if place.startswith("in ") else None
+    left = [row["condition"] for row in me.get("items") or [] if isinstance(row, dict) and row.get("name") == name and row.get("in") == bag and prerequisites.number(row.get("condition"))]
+    return power(name) * (SPENT if left and min(left) < WORN else 1)
+
+
 def foe(row):
     """(health, bite, pause, fast) of an animal that goes for people and can be fought by hand, or None."""
     name = _name(row).lower()
@@ -48,8 +58,8 @@ def best(me, nearby=()):
     """(the damage in a second of the best weapon she has or that lies within her reach, whether it is in her working hand)."""
     active, other = ("left_hand", "right_hand") if me.get("active_hand") == "left" else ("right_hand", "left_hand")
     lying = [row for row in nearby if isinstance(row, dict) and row.get("item") and all(type(row.get(axis)) is int and abs(row[axis]) <= 1 for axis in ("dx", "dy"))]
-    held = power(_name(me.get(active)))
-    rest = max((power(_name(row)) for row in [me.get(other), *(me.get("carried") or []), *lying]), default=0)
+    held = strength(me, _name(me.get(active)))
+    rest = max([strength(me, _name(me.get(other))), *(strength(me, item) for item in me.get("carried") or []), *(power(_name(row)) for row in lying)])
     return (held, True) if rest <= held * BETTER else (rest, False)
 
 

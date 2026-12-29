@@ -51,7 +51,7 @@ BLUEPRINTS = {
 
 # Material key -> (what to call it, words that match the stack's in-game name). The game names stacks
 # "wood logs", "stone blocks" and "leaf bundles" (material use_name + sheet name), singular when one is left.
-LISTING_CAP = 64  # character_observe lists at most this many nearby things
+LISTING_CAP = 64  # an older game lists at most this many nearby things. A newer one tells how many it left out: `unlisted`, `unlisted_standing`
 SIGHT = 2  # tiles round her it lists them from for certain: at night no more is made out, and a fire where she stands tells nothing about the dark beyond it
 MATERIALS = {
     "wood": ("wood logs", ("wood log", "wooden plank")),
@@ -209,11 +209,19 @@ def _between(here, tile):
     return {(math.floor(x + dx), math.floor(y + dy)) for x, y in points for dx in (0.49, 0.51) for dy in (0.49, 0.51)} - {tuple(here[:2]), tuple(tile)}
 
 
+def sight_of(observation):
+    """How many tiles round her nothing that stands is left out of her look: SIGHT, less where so much is about that the list is cut short."""
+    listed, left_out = [row for row in observation.get("nearby") or [] if isinstance(row, dict)], (observation.get("here") or {}).get("unlisted_standing")
+    if left_out == 0 or left_out is None and len(listed) < LISTING_CAP:
+        return SIGHT
+    if left_out:
+        listed = [row for row in listed if not row.get("item") and not row.get("mob")]
+    return min(SIGHT, max((max(abs(row.get("dx") or 0), abs(row.get("dy") or 0)) for row in listed), default=0) - 1)  # the nearest come first: only the last ring is cut short
+
+
 def _in_view(observation, here, at, ledger):
     """A test for the tiles whose things the game would list to her now: near enough, and no wall or shut door in between."""
-    listed, sight = [row for row in observation.get("nearby") or [] if isinstance(row, dict)], SIGHT
-    if len(listed) >= LISTING_CAP:  # the nearest come first, so only the last ring is cut short
-        sight = min(sight, max(max(abs(row.get("dx") or 0), abs(row.get("dy") or 0)) for row in listed) - 1)
+    sight = sight_of(observation)
     blocks = lambda name: any(word in str(name or "").lower() for word in ("wall", "door"))  # noqa: E731
     walls = {tile for tile, rows in at.items() if any(blocks(row.get("name")) and not row.get("item") and not logs_missing(row) for row in rows)}
     walls |= {(item.get("x"), item.get("y")) for item in ledger or [] if item.get("z") == here[2] and blocks(item.get("name")) and not item.get("low")}

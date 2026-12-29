@@ -76,6 +76,15 @@ class TasteTaxonomy(unittest.TestCase):
             for flavour in flavours:
                 self.assertIn(flavour, reachable, f'{name}: {flavour} has no reachable food source')
 
+    def test_wild_greens_and_mushrooms_count_as_vitamins(self):
+        # A flavour missing from the table counts as carbohydrate, which leaves a forager with scurvy.
+        profiles = dict(re.findall(r'"([^"]+)" = list\(([^)]*)\)',
+                                   dm_list_block(DIET.read_text(encoding='utf-8'), 'diet_descriptor_profiles')))
+        wild = set(re.findall(r'nutriment_desc = list\("([^"]+)" = ', read('code/modules/ecology/wild_forage.dm')))
+        self.assertGreaterEqual(len(wild), 7)
+        for flavour in wild - {'bitter nut', 'starchy root'}:
+            self.assertIn('"vitamins"', profiles.get(flavour, ''), flavour)
+
     def test_egg_and_honey_have_production_routes(self):
         self.assertIn('snacks/egg/E = new', read('code/game/mob/living/simple_animal/friendly/birds.dm'))
         self.assertRegex(read('code/modules/1713/beekeeping.dm'), r'new /obj/item/weapon/reagent_containers/food/snacks/honeycomb\([^)]+\)')
@@ -103,7 +112,8 @@ class ExistingSystemsUnchanged(unittest.TestCase):
         self.assertNotIn('round(stats["stamina"][2] * 0.02), stats["stamina"][2])', life)
         self.assertIn('#define HUNGER_THIRST_MULTIPLIER 0.32', life)
         diet = DIET.read_text(encoding='utf-8')
-        self.assertIn('round(stats["stamina"][2] * 0.02 * diet_recovery_factor()), diet_stamina_cap())', diet)
+        # Never rounded: with scurvy and a narrow diet a low maximum gets back less than a point a tick.
+        self.assertIn('stats["stamina"][1] + stats["stamina"][2] * 0.02 * diet_recovery_factor(), diet_stamina_cap())', diet)
 
     def test_penalties_gated_per_map_and_bonus_bounded(self):
         diet = DIET.read_text(encoding='utf-8')
