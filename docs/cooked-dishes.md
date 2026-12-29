@@ -39,9 +39,11 @@ placed on maps only.
 
 Use these on cooked food (roasted food, station dishes and fries):
 
-- **Seasonings:** salt, pepper, vinegar or a cooking oil (olive, sunflower or
-  corn), from a container whose main contents are that seasoning (1 unit), or a
-  dried herb (dried mint, used up). Seawater or soup never counts as salt.
+- **Seasonings:** salt, pepper (black pepper, paprika ground from red peppers
+  in a mortar, capsaicin hot sauce, or a fresh red pepper used up for 1 unit of
+  capsaicin), vinegar or a cooking oil (olive, sunflower or corn), from a
+  container whose main contents are that seasoning (1 unit), or a dried herb
+  (dried mint, used up). Seawater or soup never counts as salt.
 - **Garnish:** fresh mint, parsley, a pickle (including crock-pickled produce),
   roasted sunflower seeds (used up) or 2 units of jam.
 

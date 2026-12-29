@@ -214,7 +214,7 @@ The **electric stove** (8 steel), **griddle** (6 steel) and **fryer** (6 steel) 
 
 Use a seasoning or garnish on cooked food: roasted food, the dishes above, or fries.
 
-- **Seasonings**: salt, pepper, vinegar, or olive, sunflower or corn oil (a container of it adds 1 unit), or dried mint (used up). Salty water does not count as salt.
+- **Seasonings**: salt, pepper (from a pepper mill, a fresh red pepper used up, or paprika ground from red peppers in a mortar and pestle), vinegar, or olive, sunflower or corn oil (a container of it adds 1 unit), or dried mint (used up). Salty water does not count as salt.
 - **Garnishes**: fresh mint, parsley, a pickle (crock-pickled vegetables count), roasted sunflower seeds, or 2 units of jam from a jar.
 
 Each seasoning counts once, and a dish takes one garnish. Meat you salted before cooking is already salted. Salting raw meat to keep it works as before.
