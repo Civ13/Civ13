@@ -270,11 +270,13 @@
 /map_storage/proc/Load_Entry(savefile/savefile, var/ind, var/turf/old_turf, var/atom/starting_loc, var/atom/replacement, var/nocontents = 0, var/lag_fix = 0, var/defer_fields = FALSE)
 	try
 		TICK_CHECK
-		if(existing_references["[ind]"])
+		var/number = "[ind]"
+		var/known = existing_references[number]
+		if(known)
 			if(starting_loc)
-				var/atom/movable/A = existing_references["[ind]"]
+				var/atom/movable/A = known
 				A.loc = starting_loc
-			return existing_references["[ind]"]
+			return known
 		var/savefile/level_file = savefile
 		var/entry_dir
 		var/type
@@ -310,7 +312,7 @@
 		if(ispath(type, /datum/light_source) || ispath(type, /datum/lighting_corner) || ispath(type, /atom/movable/lighting_overlay) || ispath(type, /atom/movable/lighting_fullbright))
 			return null
 		if(ispath(type, /obj/map_metadata))
-			existing_references["[ind]"] = map
+			existing_references[number] = map
 			return map
 		var/datum/object
 		if(ispath(type, /turf) && !old_turf)
@@ -349,7 +351,7 @@
 		else if(ispath(type, /atom))
 			// A recursive field can reach a roof before its containing turf.
 			// Only the already validated direct-content location is authoritative.
-			var/list/roof = validated_roof_entries["[loading_z]:[ind]"]
+			var/list/roof = validated_roof_entries.len ? validated_roof_entries["[loading_z]:[number]"] : null
 			if(roof)
 				var/turf/roof_turf = locate(roof["x"], roof["y"], roof["z"])
 				if(starting_loc && starting_loc != roof_turf)
@@ -393,10 +395,10 @@
 			savefile.cd = entry_dir
 			restored_npc.npc_subtile_prepare_import(savefile)
 		all_loaded += object
-		existing_references["[ind]"] = object
+		existing_references[number] = object
 		if(durable_import) durable_import.accept_entry(loading_z, ind, object)
-		if(loading_level_link_targets["[loading_z]:[ind]"])
-			loading_level_link_targets["[loading_z]:[ind]"] = object
+		if(loading_level_link_targets.len && loading_level_link_targets["[loading_z]:[number]"])
+			loading_level_link_targets["[loading_z]:[number]"] = object
 		// A field reached past PERSISTENCE_IMPORT_DEFER_DEPTH is registered now
 		// and its own fields decode once the chain unwinds (decode_saved_value).
 		if(defer_fields && !isturf(object))
@@ -523,26 +525,54 @@ var/global/list/persistence_removed_fields_logged = list()
 
 // What follows an entry's saved fields. linked_fields: those that may hold a
 // lazy reference.
+/map_storage/var/tmp/list/restore_steps = list()
+#define RESTORE_ALLOWLIST 1 // fields left out at their default
+#define RESTORE_LAZY 2 // has fields for lazy references
+#define RESTORE_MOVABLE 4 // may have an id that lazy references know it by
+#define RESTORE_LAZY_REF 8 // is a lazy reference
+
+// Which of the steps below a type needs at all: asked once per type.
+/map_storage/proc/restore_steps_of(datum/object)
+	. = 0
+	if(object.persistence_field_allowlist()) . |= RESTORE_ALLOWLIST
+	if(length(lazy_fields_of(object))) . |= RESTORE_LAZY
+	if(istype(object, /datum/lazy_ref)) . |= RESTORE_LAZY_REF
+	if(istype(object, /atom/movable)) . |= RESTORE_MOVABLE
+	restore_steps[object.type] = .
+
+// Type -> its allowlisted fields with a plain default, and that default.
+/map_storage/var/tmp/list/omitted_defaults = list()
+
+// The saver leaves an allowlisted field out at its compiled default. New() may
+// have changed it since (a floor's random look), so it goes back to that.
+/map_storage/proc/restore_omitted_defaults(datum/object, list/saved_fields)
+	var/list/defaults = omitted_defaults[object.type]
+	if(!defaults)
+		defaults = list()
+		for(var/v in object.persistence_field_allowlist())
+			if(!persistence_type_vars(object)[v]) continue
+			var/default_value = initial(object.vars[v])
+			if(persistence_default_scalar(default_value)) defaults[v] = default_value
+		omitted_defaults[object.type] = defaults
+	for(var/v in defaults)
+		if(object.vars[v] != defaults[v] && !(v in saved_fields) && !persistence_runtime_field(object, v))
+			object.vars[v] = defaults[v]
+
 /map_storage/proc/finish_entry_fields(datum/object, list/saved_fields, list/linked_fields, list/legacy_lazy_fields)
 	try
-		// The saver omits map_storage_saved_vars scalars still at their compiled
-		// default. Constructors may have changed them (random turf states), so
-		// restore the default the save recorded by omission.
-		var/list/default_fields = object.persistence_field_allowlist()
-		if(default_fields)
-			for(var/v in default_fields)
-				if((v in saved_fields) || !persistence_type_vars(object)[v] || persistence_runtime_field(object, v))
-					continue
-				var/default_value = initial(object.vars[v])
-				if(persistence_default_scalar(default_value) && object.vars[v] != default_value)
-					object.vars[v] = default_value
+		var/steps = restore_steps[object.type]
+		if(isnull(steps)) steps = restore_steps_of(object)
+		if(steps & RESTORE_ALLOWLIST)
+			restore_omitted_defaults(object, saved_fields)
 		// Let a type rebuild state its saved fields describe only by presence.
 		object.persistence_reset_omitted_fields(saved_fields)
 		object.persistence_import_fields(saved_fields)
-		lazy_ref_guard_restore_fields(object, linked_fields)
+		if(linked_fields.len)
+			lazy_ref_guard_restore_fields(object, linked_fields)
 		if(legacy_lazy_fields)
 			lazy_fields_adopt(object, legacy_lazy_fields)
-		lazy_ref_note_restored(object)
+		if((steps & RESTORE_LAZY_REF) || ((steps & RESTORE_LAZY) && linked_fields.len) || ((steps & RESTORE_MOVABLE) && object:persistent_id))
+			lazy_ref_note_restored(object)
 		if(istype(object, /datum/wound/lost_limb))
 			var/datum/wound/lost_limb/restored_wound = object
 			restored_wound.validate_restored_state()
@@ -627,7 +657,9 @@ var/global/list/persistence_removed_fields_logged = list()
 			var/id = value["ref"]
 			if(loaded_lists["[id]"])
 				return loaded_lists["[id]"]
-			var/list/L = list()
+			var/list/L = load_native_list(F, id)
+			if(L) return L
+			L = list()
 			loaded_lists["[id]"] = L
 			var/savefile/LF = level_list_file(F, id)
 			var/length = LF["/lists/[id]/length"]
@@ -2245,6 +2277,9 @@ var/global/persistence_memory_probe_error
 /map_storage/proc/native_entry(savefile/F, ref)
 	return null
 
+/map_storage/proc/load_native_list(savefile/F, id)
+	return null
+
 /map_storage/proc/load_native_entry_fields(ind, datum/object, list/saved_fields, nocontents, lag_fix)
 	return object
 
@@ -2512,12 +2547,7 @@ var/global/persistence_memory_probe_error
 				T = restore_plain_cell(T, base.cell_type(x, y), base.cell_fields(x, y) || list())
 				all_loaded += T
 				continue
-			var/list/default_fields = T.persistence_field_allowlist()
-			for(var/v in default_fields)
-				if(!persistence_type_vars(T)[v] || persistence_runtime_field(T, v)) continue
-				var/default_value = initial(T.vars[v])
-				if(persistence_default_scalar(default_value) && T.vars[v] != default_value)
-					T.vars[v] = default_value
+			restore_omitted_defaults(T, null)
 			T.persistence_reset_omitted_fields(list("type"))
 			T.persistence_import_fields(list("type"))
 			all_loaded += T
@@ -2549,17 +2579,12 @@ var/global/persistence_memory_probe_error
 			qdel(ob)
 	var/list/type_vars = persistence_type_vars(T)
 	for(var/v in fields)
-		if(T.persistence_runtime_var(v)) continue
+		if(persistence_runtime_field(T, v)) continue
 		if(!type_vars[v])
 			persistence_note_removed_field(T, v)
 			continue
 		T.vars[v] = fields[v]
-	var/list/default_fields = T.persistence_field_allowlist()
-	for(var/v in default_fields)
-		if((v in fields) || !type_vars[v] || persistence_runtime_field(T, v)) continue
-		var/default_value = initial(T.vars[v])
-		if(persistence_default_scalar(default_value) && T.vars[v] != default_value)
-			T.vars[v] = default_value
+	restore_omitted_defaults(T, fields)
 	var/list/import_fields = list("type", "content") + fields
 	T.persistence_reset_omitted_fields(import_fields)
 	T.persistence_import_fields(import_fields)

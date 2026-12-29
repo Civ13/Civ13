@@ -22,6 +22,7 @@ var/global/list/persistence_native_tables = null
 var/global/persistence_native_asked = FALSE
 var/global/persistence_native_entry = null
 var/global/persistence_native_restore = null
+var/global/persistence_native_list = null
 // FALSE keeps saves and loads in DM, for comparisons and tests.
 var/global/persistence_native_allowed = TRUE
 
@@ -63,6 +64,8 @@ var/global/persistence_native_allowed = TRUE
 		if(findtext(version, "shelf=1"))
 			persistence_native_entry = load_ext(library.lib, "byond:savestream_entry")
 			persistence_native_restore = load_ext(library.lib, "byond:savestream_restore")
+		if(findtext(version, "lists=1"))
+			persistence_native_list = load_ext(library.lib, "byond:savestream_list")
 		if(findtext(version, "things=1"))
 			persistence_native_export = load_ext(library.lib, "byond:savestream_export")
 			persistence_native_ground = load_ext(library.lib, "byond:savestream_ground")
@@ -80,6 +83,7 @@ var/global/persistence_native_allowed = TRUE
 	persistence_native_put_scalars = null
 	persistence_native_entry = null
 	persistence_native_restore = null
+	persistence_native_list = null
 	persistence_native_export = null
 	persistence_native_ground = null
 
@@ -173,6 +177,12 @@ var/global/persistence_native_allowed = TRUE
 /proc/savestream_type(name)
 	return text2path(name)
 
+// The library puts a link to a datum into its field by itself unless this says
+// TRUE for the datum's type: a lazy reference has to learn its owner, which
+// finish_entry_fields() sees to.
+/proc/savestream_look_again(type)
+	return ispath(type, /datum/lazy_ref)
+
 /map_storage/start_native_load(savefile/F)
 	stop_native_load()
 	entries_restored_natively = 0
@@ -197,12 +207,37 @@ var/global/persistence_native_allowed = TRUE
 	. = NATIVE_CALL(persistence_native_entry)(loading_native, isnum(ref) ? ref : text2num(ref))
 	if(. && ispath(.[1], /mob/living)) return null
 
+// Saved list id with its items decoded, or null when it has to be read from a
+// savefile. The list is known by its number before its items are, since they
+// can lead back to it.
+/map_storage/load_native_list(savefile/F, id)
+	if(!loading_native || !persistence_native_list || (F != loading_native_file && !segment_reader.owns_file(F))) return null
+	var/list/rows = NATIVE_CALL(persistence_native_list)(loading_native, isnum(id) ? id : text2num(id), loaded_lists)
+	if(!islist(rows)) return null
+	if(rows.len == 1) return rows[1] // plain values only, and in loaded_lists already
+	. = list()
+	loaded_lists["[id]"] = .
+	var/list/L = .
+	for(var/i = 1, i <= rows.len, i += 4)
+		var/key = native_list_item(F, id, i, "key", rows[i], rows[i + 1])
+		var/associated_value = native_list_item(F, id, i, "value", rows[i + 2], rows[i + 3])
+		L.len++
+		L[L.len] = key
+		if(!isnum(key) && !isnull(associated_value))
+			L[key] = associated_value
+
+/map_storage/proc/native_list_item(savefile/F, id, row, half, kind, value)
+	if(kind == "value") return value
+	if(kind != "ask") return decode_saved_value(F, list("kind" = kind, "ref" = value))
+	var/datum/level_segment_reader/stream/R = segment_reader
+	return decode_saved_value(F, R.stream.get("/lists/[num2text(isnum(id) ? id : text2num(id), 12)]/[(row + 3) / 4]/[half]"))
+
 /map_storage/load_native_entry_fields(ind, datum/object, list/saved_fields, nocontents, lag_fix)
 	var/savefile/level_file = loading_native_file
 	var/datum/level_segment_reader/stream/R = segment_reader
 	var/ref = isnum(ind) ? ind : text2num(ind)
 	var/nextContents = nocontents ? 2 : null
-	var/table = persistence_native_table(object)
+	var/table = persistence_native_tables[object.type] || persistence_native_table(object)
 	if(!table) throw EXCEPTION("No field table for saved entry [ind] ([object.type])")
 	entries_restored_natively++
 	saved_fields.Cut(1, 2) // the type
@@ -218,6 +253,15 @@ var/global/persistence_native_allowed = TRUE
 		var/v = left[2]
 		var/kind = left[3]
 		var/value = left[4]
+		if(v == "content")
+			if(kind == "ask") value = R.stream.get("[entry_path(level_file, ref)]/[v]")
+			else if(kind != "content") throw EXCEPTION("Invalid saved contents of entry [ind] ([object.type])")
+			if(nocontents != 2)
+				var/list/refs = clear_for_saved_contents(object, value, 3)
+				for(var/x in refs)
+					Load_Entry(level_file, x, null, object, nocontents = nextContents, lag_fix = lag_fix)
+			TICK_CHECK
+			continue
 		if(left[5])
 			call_ext(native_library, "byond:savestream_flags")(table, list(v), list(persistence_native_flag(object, v, object.persistence_field_allowlist())))
 		if(lazy_field_saved_raw(object, v, saved_fields))
@@ -228,19 +272,12 @@ var/global/persistence_native_allowed = TRUE
 		switch(v)
 			if("type", "loc", "locs", "pixloc", "contents", "vars", "parent_type", "x", "y", "z", "vis_locs", "client", "key", "ckey")
 				continue
-		if(v != "content" && !persistence_type_vars(object)[v])
+		if(!persistence_type_vars(object)[v])
 			persistence_note_removed_field(object, v)
 			continue
 		if(kind == "ask")
 			value = R.stream.get("[entry_path(level_file, ref)]/[v]")
-			if(v == "content") kind = "content"
-		if(v == "content")
-			if(kind != "content") throw EXCEPTION("Invalid saved contents of entry [ind] ([object.type])")
-			if(nocontents != 2)
-				var/list/refs = clear_for_saved_contents(object, value, 3)
-				for(var/x in refs)
-					Load_Entry(level_file, x, null, object, nocontents = nextContents, lag_fix = lag_fix)
-		else if(kind == "value")
+		if(kind == "value")
 			object.vars[v] = value
 		else if(kind == "ask" && is_level_link_value(value))
 			// The target may be on a later level; assign after all levels load.

@@ -257,7 +257,7 @@ class HelperTest(unittest.TestCase):
         shelf = h.request("P", "shelf=0").decode()
         # Each entry with its fields in path order; what the library can't put
         # into a thing itself is a "?".
-        chest = ("E2;7:contentC1;S1:44:goneN4:home?5:itemsG2;2;S1:aNF1;S1:b4:kept?4:moreK3;"
+        chest = ("E2;7:contentC1;S1:44:goneN4:home?5:itemsG2;2;S1:aNF1;S1:b4:keptF1;4:moreK3;"
                  "4:nameS8:chest;5:3:odd?5:ownerH1;4:sizeF-0.125;4:typeP10:/obj/chest")
         self.assertTrue(shelf.startswith("E1;7:contentC1;S3:2;34:typeP11:/turf/grass" + chest + "E3;"), shelf)
         self.assertIn("5:itemsK1;", shelf)  # a list with more than plain values
@@ -268,6 +268,29 @@ class HelperTest(unittest.TestCase):
         out, _ = self.write("deep-shelf.stream", ["".join([*self.LEVEL, record("/entries/0/4/kept/deeper", 1)])], force=True)
         h = Helper(self.exe, "read", out)
         self.assertEqual(h.request("P", "shelf=0").decode(), "ERR:unexpected node on the shelf")
+        h.close()
+
+    def test_a_list_as_the_library_reads_it(self):
+        records = [
+            record("/entries/0/1/type", Path_("/turf/grass")),
+            record("/lists/4", {"kind": "scalars", "length": 2, "keys": ["a", 1], "values": [Path_("/obj/coin"), None]}),
+            record("/lists/5/length", 4),
+            record("/lists/5/1/key", {"kind": "entry", "ref": 1}),
+            record("/lists/5/1/value", {"kind": "list", "ref": 4}),
+            record("/lists/5/2/key", {"kind": "value", "value": "b;"}),
+            record("/lists/5/2/value", {"kind": "value", "value": Raw("icon('a.dmi')")}),
+            record("/lists/5/3/key", {"kind": "list", "ref": 5}),
+            record("/lists/5/4/key", {"kind": "turf", "x": 1, "y": 2, "z": 3}),
+            record("/lists/6/length", 0),
+        ]
+        out, _ = self.write("lists.stream", ["".join(records)], force=True)
+        h = Helper(self.exe, "read", out)
+        self.assertEqual(h.request("P", "list=4").decode(), "G4;2;S1:aP9:/obj/coinF1;N")
+        self.assertEqual(h.request("P", "list=5").decode(), "L4;H1;G4;2;S1:aP9:/obj/coinF1;NS2:b;?K5;N?N")
+        self.assertEqual(h.request("P", "list=6").decode(), "L0;")
+        self.assertEqual(h.request("P", "list=7").decode(), "?")
+        self.assertEqual(h.request("P", "list=0").decode(), "ERR:bad list")
+        self.assertEqual(h.request("P", "list=x").decode(), "ERR:bad list")
         h.close()
 
     def test_savefile_subtree_text(self):
