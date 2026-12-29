@@ -298,8 +298,9 @@ class StagingContracts(unittest.TestCase):
         self.assertIn('combined_capsule = position.Copy()', result)
         self.assertIn('combined_pulses_after++', result)
         handoff = ('\t\t\texpected = after\n'
-                   '\t\t\tif (HUMAN_SUBTILE_SMOOTH_DRAW)\n'
-                   '\t\t\t\tactor.human_subtile_smooth_pulse(actual_x, actual_y, duration / pulse_count)\n'
+                   '#if HUMAN_SUBTILE_SMOOTH_DRAW\n'
+                   '\t\t\tactor.human_subtile_smooth_pulse(actual_x, actual_y, duration / pulse_count)\n'
+                   '#endif\n'
                    '\t\t\t// On a deck drawn leaning, the lean follows where the step took the body (craft/vehicle_free_steer_frame.dm).\n'
                    '\t\t\tif (actual_x || actual_y)\n'
                    '\t\t\t\tvehicle_tilt_follow(actor)\n'
