@@ -106,7 +106,6 @@ ATTACK_WORDS = ("bites", "attacks", "hits", "claws", "slashes", "punches", "kick
 # Items worth keeping when a skill needs a free hand; anything else is dropped first.
 TOOL_WORDS = ("sharpened", "axe", "hatchet", "knife", "spear", "pickaxe", "sword", "shovel", "hammer")
 MAX_APPROACH = 14
-WATER_WORDS = ("water", "river", "lake", "pond", "puddle", "sea", "ocean", "stream", "well")
 ACTIONS = ("go", "flee", "explore", "move", "face", "say", "emote", "click", "use", "craft", "build", "roof", "equip", "take", "examine", "drop", "swap_hand", "intent", "wait",
            "blueprint", "build_next", "leather_next", "travel", "journey", "board", "disembark", "verb", "throw", "boil_water",
            "topic", "close_window", "stance", "drive", "screen", "fetch", "swim_out")
@@ -465,7 +464,7 @@ def summarize(observation, note="", ignored=(), muted=()):
     lines.append("Nearby things (0 = yourself):")
     for row in nearby:
         refs.append(row.get("ref"))
-        kind = " (predator: dangerous)" if is_predator(row) else " (dead)" if row.get("mob") and row.get("stat") == 2 else " (animal)" if str(row.get("type", "")).startswith("/mob/living/simple_animal") else " (person)" if row.get("mob") else ""
+        kind = " (predator: dangerous)" if is_predator(row) else " (dead)" if row.get("mob") and row.get("stat") == 2 else " (somebody's animal)" if prerequisites.flag(row.get("kept")) else " (animal)" if str(row.get("type", "")).startswith("/mob/living/simple_animal") else " (person)" if row.get("mob") else ""
         lines.append(f"  {len(refs) - 1}. {row.get('name')} dx={row.get('dx')} dy={row.get('dy')}{kind}{_hurt_mark(row)}{_branch_mark(row)}{_door_mark(row)}{' (unclean)' if row.get('sickness') else ''}{_fire_mark(row)}{_verb_mark(row)}")
         for inside in [item for item in row.get("contents") or [] if isinstance(item, dict)][:MAX_CONTENTS]:
             refs.append(inside.get("ref"))
@@ -673,7 +672,7 @@ SPEECH_VERBS = (" says", " asks", " exclaims", " yells", " shouts", " whispers",
 
 SPEECH_LANGUAGE = re.compile(r"\s*\([^()]*\)$")  # 'Ada (Latin) says, "..."': the language is not part of the name
 # People that share the animals' base type: they do talk.
-TALKING_KINDS = tuple("/mob/living/simple_animal/" + kind for kind in ("hostile/human", "civilian", "hostage", "npc_vendor", "pepelsibirsk_trader", "wizard"))
+TALKING_KINDS = tuple("/mob/living/simple_animal/" + kind for kind in ("hostile/human", "civilian", "hostage", "npc_vendor", "pepelsibirsk_trader", "society_", "wizard"))
 
 
 def speaker_of(text):
@@ -1980,18 +1979,13 @@ def _is_junk(name):
     return name == "flint" or any(word in name for word in ("leaf", "leaves", "grass"))
 
 
-# Named like water but holding something else: an oil well, a petroleum spring.
-NOT_WATER_WORDS = ("oil", "petroleum", "tar", "fuel", "acid")
-
-
 def _is_water_name(name):
-    name = str(name or "").lower()
-    return any(word in name for word in WATER_WORDS) and not any(re.search(rf"\b{word}\b", name) for word in NOT_WATER_WORDS)
+    """True for water of any kind, the sea too."""
+    return water.named(name, water.ANY_WATER_WORDS)
 
 
 def _is_drinkable(row):
-    name, kind = str(row.get("name", "")).lower(), str(row.get("type", "")).lower()
-    return _is_water_name(name) and not row.get("salty") and "salt" not in name and "salt" not in kind and "sea" not in name and not water.is_ice(row)
+    return water.is_water(row) and not water.is_ice(row)
 
 
 def loose_rock(row):
@@ -2031,7 +2025,7 @@ SKILL_TARGETS = {
     "fill_vessel": (lambda row: not row.get("item") and not row.get("mob") and _is_water_name(row.get("name")) and not water.is_ice(row), "open water"),
     "empty_vessel": (lambda row: str(row.get("type", "")).startswith("/obj/structure/sink"), "a well or a puddle"),
     "butcher": (lambda row: row.get("mob") and row.get("stat") == 2 and str(row.get("type", "")).startswith("/mob/living/simple_animal")
-                and "poison" not in str(row.get("name", "")).lower(), "a dead animal"),
+                and not str(row.get("type")).startswith(TALKING_KINDS) and "poison" not in str(row.get("name", "")).lower(), "a dead animal"),
 }
 BINDING_WORDS = ("crude twine", "sinew", "rope")
 # Things that come in stacks the game merges when one is clicked with the other.
@@ -2212,8 +2206,11 @@ def expand_skill(step, self_state, rows=None):
             steps.append({"do": "click", "target": step["target"]})
             return steps, ""
     if step["skill"] == "attack":
-        spare = max(_stowed(self_state), key=arms.power, default="")
-        if arms.power(spare) > max(arms.power(active), arms.power(other)):
+        if row is not None and scripted_tasks.somebodys(row):
+            return [], f"the {row.get('name')} may be somebody's animal"
+        spare, held = max(_stowed(self_state), key=arms.power, default=""), max(arms.power(active), arms.power(other))
+        # What she holds will do when it is a weapon at all: a tool laid down for a slightly better one is only taken up again by the next job.
+        if held < arms.ARMED and arms.power(spare) > held:
             steps += _take_out(active, other, spare)
         elif arms.power(other) > arms.power(active):
             steps.append({"do": "swap_hand"})
@@ -2715,16 +2712,28 @@ def climb_tree(client, character, ref, queue_since, box=None):
 
 CHASE_ROUNDS = 14
 CHASE_HURT = 40  # health lost in one chase before she lets the animal go
+WINDED, GASP = 3, 30  # blows in a row she had no breath for before she lets it go, and the tenths of a second she stands still after one
+
+
+def out_of_breath(observation):
+    """Whether her last blow came to nothing: the game answers a click without the stamina for it with a chat line alone."""
+    return any("catch your breath" in str(message.get("text", "")).lower() for message in observation.get("messages") or [] if isinstance(message, dict))
 
 
 def chase(client, character, ref, queue_since):
     """Follow an animal and strike it until it is dead or gone. Returns (ok, detail, queue_since)."""
     struck, began = 0, None
+    swung, vain, heard = False, 0, 0  # whether she struck since the last look, the blows in a row she had no breath for, and the last chat line seen
     for _ in range(CHASE_ROUNDS):
-        reply = client.request("character_observe", {"character": character, "radius": 7, "queue_since": queue_since})
+        reply = client.request("character_observe", {"character": character, "radius": 7, "queue_since": queue_since, "since": heard})
         if not reply.get("ok"):
             return False, "could not look around", queue_since
         observation = reply["result"]
+        heard = observation.get("last_message") or heard
+        if swung:
+            vain = vain + 1 if out_of_breath(observation) else 0
+            struck -= vain > 0
+        gasping, swung = swung and vain > 0, False
         me = observation.get("self", {})
         health = _float(me.get("health"), 100)
         began = health if began is None else began
@@ -2738,6 +2747,12 @@ def chase(client, character, ref, queue_since):
             return False, f"hurt by the {name} (health {health:.0f}); let it go", queue_since
         if needs.is_down(me):
             queue_since = rise(client, character, queue_since)
+            continue
+        if gasping and vain >= WINDED:
+            return False, f"out of breath after {struck} blows; let the {name} go", queue_since
+        if gasping:
+            if client.request("character_queue", {"character": character, "actions": [{"do": "wait", "ticks": GASP}]}).get("ok"):
+                queue_since = max([queue_since] + [r.get("id", 0) for r in wait_for_queue(client, character, queue_since)])
             continue
         if not adjacent(row):
             status, detail, queue_since = route(client, character, queue_since, {"do": "walk_to", "target": ref})
@@ -2754,7 +2769,7 @@ def chase(client, character, ref, queue_since):
         results = wait_for_queue(client, character, queue_since, poll=0.2)
         if results:
             queue_since = max(r.get("id", 0) for r in results)
-        struck += 1
+        struck, swung = struck + 1, True
     return True, f"struck {struck} times; it is still alive", queue_since
 
 

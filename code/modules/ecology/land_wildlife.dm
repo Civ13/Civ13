@@ -92,6 +92,10 @@
 /proc/animal_kept_untamed(path)
 	return ispath(path, /mob/living/simple_animal/chicken) || ispath(path, /mob/living/simple_animal/rooster) || ispath(path, /mob/living/simple_animal/chick) || ispath(path, /mob/living/simple_animal/turkey_m) || ispath(path, /mob/living/simple_animal/turkey_f) || ispath(path, /mob/living/simple_animal/turkeychick) || ispath(path, /mob/living/simple_animal/camel)
 
+/// Returns TRUE when this animal may be somebody's, so that a character that hunts leaves it alone: someone has a stake in it, or it is of a kind people keep without taming and the land did not bring it forth by itself.
+/mob/living/simple_animal/proc/may_be_kept()
+	return someones_animal() || (!on_demand_transient && animal_kept_untamed(type))
+
 /// Returns TRUE when path is a wild kind this land brings forth again by itself, so no save has to keep one.
 /proc/wildlife_returns(path)
 	if (!map || !map.ecology_wildlife || !ecology_spawner || !ecology_spawner.enabled || animal_kept_untamed(path))

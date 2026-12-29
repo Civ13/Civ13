@@ -517,10 +517,29 @@ def _lacking(sit, what):
     return wood(sit, 4 if what == "fire" else 1) if what in ("fire", "fuel") else DONE
 
 
+# What she hunts for food. Traders, pilgrims and pets are simple animals to the game too, so whatever is not named here is left alone.
+GAME = tuple("/mob/living/simple_animal/" + kind for kind in (
+    "deer", "rabbit", "goat", "sheep", "pig_", "boar_", "cattle", "bison", "horse", "camel", "chicken", "rooster", "turkey_", "pigeon", "parrot",
+    "monkey", "frog", "lizard", "crab", "sea_turtle", "seagull", "pelican", "penguin"))
+# The kinds among them that people keep.
+STOCK = tuple("/mob/living/simple_animal/" + kind for kind in ("goat", "sheep", "pig_", "cattle", "horse", "camel", "chicken", "rooster", "turkey_"))
+
+
+def somebodys(row):
+    """True for an animal that is or may be somebody's. As long as the game does not say (`kept`), all of the kinds that people keep are spared."""
+    kept = prerequisites.flag(row.get("kept"))
+    return str(row.get("type", "")).startswith(STOCK) if kept is None else kept
+
+
+def is_game(row):
+    """True for an animal that she hunts for its meat: a wild one."""
+    return str(row.get("type", "")).startswith(GAME) and "poison" not in _lower(row.get("name")) and not somebodys(row)
+
+
 def _prey(sit, wanted=lambda row: True):
     kit = sit.kit
-    return sit.nearest(lambda row: row.get("mob") and row.get("stat") in (None, 0) and _distance(row) <= PREY_RANGE and "poison" not in _lower(row.get("name"))
-                       and str(row.get("type", "")).startswith("/mob/living/simple_animal") and not kit.is_predator(row) and wanted(row))
+    return sit.nearest(lambda row: row.get("mob") and row.get("stat") in (None, 0) and _distance(row) <= PREY_RANGE and is_game(row)
+                       and not kit.is_predator(row) and wanted(row))
 
 
 READY_WORDS = ("roasted", "cooked", "berr", "fruit", "bread", "apple", "wild garlic")

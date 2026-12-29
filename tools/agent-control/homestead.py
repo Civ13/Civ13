@@ -62,6 +62,7 @@ WELL_RANGE = 25  # tiles from home within which a fouled well is worth cleaning
 CLEANINGS = 3  # goes at that
 SINK = "/obj/structure/sink"
 PRIVY = 9  # tiles her dung has to be away from her well and her house
+VESSELS = ("/obj/item/weapon/reagent_containers/food/drinks", "/obj/item/weapon/reagent_containers/glass")  # and what an open one on her tile takes up
 # Repairs.
 SEASONS_LEFT = 8  # a wall or roof with no longer than this to stand is mended
 CRACKS = 2
@@ -602,6 +603,17 @@ def aside(sit, apart=PRIVY):
     ring = [(here[0] + dx * far, here[1] + dy * far, here[2]) for far in range(1, 2 * apart + 1) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
     spot = next((tile for tile in ring if all(scripts.away(tile, place) >= apart for place in kept)), None)
     return [{"do": "travel", "x": spot[0], "y": spot[1]}] if spot else None
+
+
+def off_the_cups(sit):
+    """The step off a tile where an open cup, bucket or kit lies, or None: whoever relieves themselves there fills it."""
+    works = maker.works(sit)
+    lying = {works.place(row)[:2] for row in works.loose if str(row.get("type", "")).startswith(VESSELS)}
+    if works.here[:2] not in lying:
+        return None
+    x, y = works.here[:2]
+    side = next((side for side, (dx, dy) in blueprints.DIRS.items() if works.ground().get((x + dx, y + dy)) is not None and (x + dx, y + dy) not in lying), None)
+    return [{"do": "move", "dir": side}] if side else None
 
 
 # Repairs --------------------------------------------------------------------------------------------------------

@@ -13,8 +13,6 @@ next_steps(observation, product) returns (plan steps, note). Steps use autopilot
 set the hand and intent. One stage per turn: what a step makes appears on the ground and is picked up later.
 """
 
-import re
-
 import prerequisites
 import water as water_steps
 
@@ -23,7 +21,6 @@ ALIASES = {"belt": "leather belt satchel", "leather belt": "leather belt satchel
            "backpack": "leather backpack", "bag": "leather backpack"}
 VESSEL_WORDS = ("mug", "bucket", "cup", "tankard", "bowl", "pot", "glass", "canteen", "flask", "jug", "beaker", "waterskin")
 RAW_WORDS = ("raw hide", "pelt")
-WATER_WORDS = ("water", "river", "lake", "pond", "stream", "well", "sea", "ocean")
 RACK_LOGS = 8
 TO_RACK = "carry the wet hide to your tanning rack"
 STAGES = ("dry hide", "wet hide", "hairless hide", "raw")
@@ -102,8 +99,7 @@ def _vessel(me):
 def _water(observation):
     rows = [row for row in observation.get("terrain", []) + observation.get("nearby", [])
             if isinstance(row, dict) and not row.get("item") and not row.get("mob") and not water_steps.is_ice(row)
-            and any(word in str(row.get("name", "")).lower() for word in WATER_WORDS)
-            and not any(re.search(rf"\b{word}\b", str(row.get("name", "")).lower()) for word in ("oil", "petroleum", "tar", "fuel", "acid"))]
+            and water_steps.named(row.get("name"), water_steps.ANY_WATER_WORDS)]
     return min(rows, key=_distance) if rows else None
 
 

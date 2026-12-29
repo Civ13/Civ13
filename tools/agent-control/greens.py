@@ -6,41 +6,69 @@ half on meat alone uses them up, and an hour later comes scurvy: her strength ha
 pine is green all year, and its needles and bark make a tea that keeps scurvy off (code/modules/1713/pine_tea.dm).
 
   look()   each turn: where she last saw a pine
+  wild()   where mushrooms or pines grow by the map of the land: dry country has neither, and from a home there it is a long walk
   lacks()  how badly she needs them
   step()   a job of hers (progress.py): she eats what she has of them, or picks, searches the ground for or brews some
 
 Plain steps from an observation, as in goods.py: no sockets, no model.
 """
+import re
 import time
 
 import care
 import gear
 import goods
+import lands
 import maker
 import prerequisites
 import scripts
+import settling
 import study
 import water
 import ways
 from maker import click
 
 DONE = scripts.DONE
-LOW, DEPLETED = "low", "depleted"  # the game's words for what a body has left of them
+LOW, DEPLETED, ADEQUATE = "low", "depleted", "adequate"  # the game's words for what a body has left of them
 FOODS = ("mushroom", "chanterelle", "nettle", "wild garlic", "fiddlehead", "berr", "fruit", "apple", "carrot")  # they do her good raw too
 PATCHES = tuple(f"/obj/structure/wild/forage/{kind}" for kind in ("chanterelle", "nettle", "wild_garlic", "fiddlehead"))  # where some of them grow
 BARREN = ("WINTER", "Dry Season")  # nothing of the kind grows then
 SOIL = ("/turf/floor/grass", "/turf/floor/dirt")  # ground worth a search, unless something stands on it
 SOIL_NEAR = 6  # tiles she goes to the next of it before she looks farther away
+# By the map of the land: the ground mushrooms grow on (code/modules/ecology/foraging.dm), the country where none do, and the country of the pines.
+SOILS = re.compile(r"/turf/floor/(grass|dirt(?!/(underground|flooded|ploughed|dry_lava|winter|dust/regolith)))")
+DRY, PINE_LAND = ("semiarid", "desert", "caves"), ("taiga", "/snow")
+AROUND, SIGHT = 2, 6  # tiles round a place that gave nothing, and round one from which she saw no pine
+BARE, SPOTS, LOST = 3600, 40, 3  # seconds until the ground there has some again, so many such places she keeps in mind, and so many ways in a row that led nowhere
+CLOSE, FAR = 40, 250  # tiles she walks for them when she runs low, and when she has none left
 BITES = 3  # to eat what was roasted, one for what is raw
-EATEN, DRUNK = 20, 60  # seconds until a meal, and a mug of tea, show in what her body has
+EATEN, DRUNK = 20, 120  # seconds until a meal, and a mug of tea, show in what her body has
 NEEDLES, PINES = "/obj/item/stack/pine_needles", "/obj/structure/wild/tree/live_tree/pine"  # what a pine gives, and the tree
 STRIP, STRIPS, STRIPPED = "Strip Needles and Bark", 15, 600  # the verb, the seconds she gives it, and those until the same pine has some again
 HANDFULS, FULL = 4, 8  # handfuls that a mug of tea takes, two from a pine, and what they come to in it
 PINE_NEAR = 60  # tiles she goes for one she remembers
 
 
+_wild = {}
+
+
 def notes(sit):
     return goods.memo(sit).setdefault("greens", {})
+
+
+def wild(region, pines=False):
+    """The tiles of a land where mushrooms grow outside winter and the dry season, or where the pines stand: {(x, y)}, empty when it has no map."""
+    path = lands.file_of(region)
+    if not path:
+        return frozenset()
+    if (path, pines) not in _wild:
+        def pick(body):
+            area, turf = ((found.group() if (found := re.search(kind + r"[\w/]+", body)) else "").lower() for kind in ("/area/", "/turf/"))
+            if pines:
+                return any(word in area for word in PINE_LAND) and "/water" not in turf and not turf.startswith(lands.SOLID) and not lands.is_rock(turf)
+            return bool(SOILS.match(turf)) and not any(word in area for word in DRY)
+        _wild[path, pines] = frozenset(tile for tile, good in lands.read(path, pick).items() if good)
+    return _wild[path, pines]
 
 
 def is_green(sit, name):
@@ -64,6 +92,8 @@ def lacks(sit):
     """How badly she needs vitamins: LOW, DEPLETED or "". Once they were used up she goes on until she has enough, and what she has just had gets time to work."""
     memo, word = notes(sit), prerequisites.fields(sit.me, "diet").get("vitamins")
     if word not in (LOW, DEPLETED):
+        if memo.get("short") and word == ADEQUATE and (scripts.search_ground(sit) or sit.carrying(lambda name: is_green(sit, name))):
+            return DEPLETED if memo.get("until", 0) <= time.time() else ""  # she stands where they grow, or has some left: she eats her fill
         memo.pop("short", None)
         return ""
     if word == DEPLETED:
@@ -93,7 +123,9 @@ def step(sit):
         return search
     if (barren and lack == DEPLETED or water.brewing(water.mug(sit.observation) or {})) and (brew := _brew(sit, works)):
         return brew
-    return None if barren else _look_for(sit, works)
+    if barren:
+        return _journey(sit, works, lack, pines=True) if lack == DEPLETED and water.can_boil(sit.observation) and not works.dark else None
+    return _look_for(sit, works, lack)
 
 
 def _eat(sit, works, food, lack):
@@ -114,8 +146,12 @@ def _eat(sit, works, food, lack):
     return works.work(hands, f"eat {row.get('name')} against scurvy")
 
 
-def _look_for(sit, works):
-    """The way to ground where mushrooms may grow: the next grass, then farther and farther about her shop. By night she would only see what lies at her feet."""
+def _look_for(sit, works, lack):
+    """The way to ground where mushrooms grow: by the map of the land, or without one the next grass, then farther and farther about her shop.
+
+    By night she would only see what lies at her feet."""
+    if wild(settling.region_of(sit)):
+        return study.LATER if works.dark else _journey(sit, works, lack)
     here = prerequisites.fields(sit.observation, "here")
     if not str(here.get("type", "")).startswith(SOIL):
         soil = min((row for row in sit.observation.get("terrain") or [] if isinstance(row, dict) and str(row.get("type", "")).startswith(SOIL)
@@ -123,6 +159,40 @@ def _look_for(sit, works):
         if soil and 1 <= scripts._distance(soil) <= SOIL_NEAR:
             return works.travel(*works.place(soil)[:2])
     return study.LATER if works.dark else works.roam("greens")
+
+
+def _journey(sit, works, lack, pines=False):
+    """The next stretch of the way to the nearest ground where mushrooms grow, or to the country of the pines. study.LATER while it is too far for what she lacks, None when no way leads there."""
+    memo, now, here = notes(sit), time.time(), works.here
+    bare = memo["bare"] = [spot for spot in memo.get("bare") or [] if spot[2] > now][-SPOTS:]
+    trip, region = memo.get("trip"), settling.region_of(sit)
+    if trip and trip["pines"] == pines:
+        if step := _onward(works, trip):
+            return step
+        memo.pop("trip")
+        memo["lost"] = 0 if works._steps_to(trip["to"]) <= AROUND else memo.get("lost", 0) + 1
+        bare.append([*trip["to"], now + BARE])  # were she there and something grew on this very spot, she would be picking it
+        if memo["lost"] >= LOST:
+            memo["lost"] = 0
+            return None
+    elif not pines and here[:2] in wild(region):
+        bare.append([*here[:2], now + BARE])
+    apart = SIGHT if pines else AROUND
+    tiles = [tile for tile in wild(region, pines) if all(max(abs(tile[0] - x), abs(tile[1] - y)) > apart for x, y, _ in bare)]
+    if lack != DEPLETED and min(map(works._steps_to, tiles), default=0) > CLOSE:
+        return study.LATER
+    way, _ = settling.way_to(region, here, tiles, FAR if lack == DEPLETED else CLOSE)
+    if not way:
+        return None if lack == DEPLETED else study.LATER
+    memo["trip"] = {"way": way, "to": way[-1], "pines": pines}
+    return _onward(works, memo["trip"])
+
+
+def _onward(works, trip):
+    """The next stretch of a trip, up to the very tile it leads to. None once she is there, or gets no farther."""
+    if step := settling.follow(trip, works.here):
+        return step
+    return works.travel(*trip["to"]) if 0 < works._steps_to(trip["to"]) <= settling.NEAR else None
 
 
 # Tea ------------------------------------------------------------------------------------------------------------

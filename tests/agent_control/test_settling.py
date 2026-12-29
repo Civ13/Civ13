@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_progress import BENCH, look, me, situation  # noqa: E402
 
+import greens  # noqa: E402
 import lands  # noqa: E402
 import progress  # noqa: E402
 import prosperity  # noqa: E402
@@ -121,6 +122,38 @@ class WayTests(unittest.TestCase):
         self.assertFalse(settling.due(situation(observation, {})))
 
 
+class FarTests(unittest.TestCase):
+    """Long walks by the map, for what is not to be had near her home."""
+
+    def way(self, here, tiles, most=settling.LIMIT, **kw):
+        with patch.object(settling, "land", return_value=country(**kw)):
+            return settling.way_to("gaia", here, tiles, most)
+
+    def test_the_nearest_of_them_on_foot(self):
+        wall = lambda x, y: None if x == 80 and y > 5 else 1  # noqa: E731
+        self.assertEqual(self.way((60, 30, 1), [(75, 30), (30, 30)])[1], 15)
+        way, far = self.way((60, 30, 1), [(85, 30), (30, 30)], pace=wall)  # nearer as the crow flies, but round the end of the river
+        self.assertEqual((way[-1], far), ([30, 30], 30))
+        marks = [[60, 30], *way]
+        self.assertLessEqual(max(abs(b[0] - a[0]) + abs(b[1] - a[1]) for a, b in zip(marks, marks[1:])), settling.STRETCH)
+
+    def test_none_when_none_can_be_reached(self):
+        for here, tiles, kw in (((60, 30, 1), [(85, 30)], {"pace": lambda x, y: None if x == 80 else 1}), ((60, 30, 1), [(85, 30)], {"most": 20}),
+                                ((60, 30, 1), [], {}), ((500, 500, 1), [(85, 30)], {})):
+            self.assertEqual(self.way(here, tiles, **kw), ([], None))
+        with patch.object(settling, "land", return_value={}):
+            self.assertEqual(settling.way_to("nowhere", (60, 30, 1), [(85, 30)]), ([], None))
+
+    def test_she_follows_the_marks_and_gives_up_what_no_walk_brings_nearer(self):
+        memo = {"way": [[70, 30], [90, 30], [95, 30]]}
+        self.assertEqual(settling.follow(memo, (60, 30, 1)), [{"do": "travel", "x": 70, "y": 30}])
+        self.assertEqual(settling.follow(memo, (71, 31, 1)), [{"do": "travel", "x": 90, "y": 30}])
+        self.assertIsNone(settling.follow(memo, (95, 30, 1)))
+        lost = {"way": [[70, 30], [90, 30], [110, 30], [130, 30]]}
+        walks = [settling.follow(lost, (60, 30, 1)) for _ in range(settling.TRIES * settling.LOST + 1)]
+        self.assertEqual((walks[-1], None in walks[:-1]), (None, False))
+
+
 class MapTests(unittest.TestCase):
     def test_the_map_of_gaia_is_read(self):
         ground = settling.land("gaia")
@@ -134,6 +167,16 @@ class MapTests(unittest.TestCase):
         low = lands.wet(lands.file_of("gaia"))
         self.assertEqual([place in low for place in ((174, 253), (176, 255), (163, 243))], [True, True, False])
         self.assertEqual(settling.land("gaia")[174, 253][3], "low")
+
+    def test_where_mushrooms_and_pines_grow_on_gaia(self):
+        """Her home of the 29th, in dry country, had no mushroom within ninety tiles: she walked round it for half an hour in vain."""
+        home, forest = (179, 122, 1), (160, 242)
+        soil, pines = greens.wild("gaia"), greens.wild("gaia", pines=True)
+        self.assertEqual((home[:2] in soil, forest in soil, forest in pines), (False, True, False))
+        for tiles in (soil, pines):
+            way, far = settling.way_to("gaia", home, tiles, greens.FAR)
+            self.assertTrue(80 <= far <= 100 and tuple(way[-1]) in tiles, (way[-1:], far))
+        self.assertEqual(greens.wild("a land without a map"), frozenset())
 
     def test_low_ground_is_what_the_tide_and_the_floods_reach(self):
         """North stands first in both files. The rows of numbers of rivers in the flood file come before its heights."""

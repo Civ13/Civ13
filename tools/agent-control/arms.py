@@ -14,7 +14,7 @@ WEAPONS = (("pickaxe", 21), ("battle axe", 30), ("hand axe", 40), ("hatchet", 50
 FISTS = 4
 # Named after a weapon without being one: parts, molds, and the sheaths and helms worn with them.
 NOT_WEAPONS = ("head", "mold", "unfinished", "sheath", "scabbard", "holster", "helm", "training")
-BETTER = 1.2  # times as hard a weapon must hit before she takes the time to change to it
+BETTER = 1.28  # times as hard a weapon must hit before she takes the time to change to it: an iron hatchet is not worth laying a hand axe down for
 DRAW = 1.5  # seconds that takes
 LATE = 0.3  # seconds by which an animal's next bite comes later than its pause
 NEXT = 0.5  # seconds she needs to turn to the next one of several

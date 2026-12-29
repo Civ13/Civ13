@@ -24,8 +24,9 @@ import blueprints
 import needs
 import prerequisites
 
-WATER_WORDS = ("water", "river", "lake", "pond", "puddle", "stream", "well")
-NOT_WATER_WORDS = ("oil", "petroleum", "tar", "fuel", "acid")
+WATER_WORDS = ("water", "river", "lake", "pond", "puddle", "stream", "well", "waterhole", "riverbed")  # whole words: a wild watermelon plant is no water
+ANY_WATER_WORDS = WATER_WORDS + ("sea", "ocean", "saltwater")  # good to swim in and to wash a hide in, not to drink
+NOT_WATER_WORDS = ("oil", "petroleum", "tar", "fuel", "acid", "dry")
 FIRE_WORDS = ("campfire",)
 FIRES = re.compile(r"\b(campfire|fireplace|oven|stove|furnace)\b")  # whole words: a woven basket is no oven
 SINK = "/obj/structure/sink"  # a well, a puddle, a washbasin
@@ -57,13 +58,18 @@ def is_fire(row):
     return not row.get("item") and bool(FIRES.search(_name(row).lower()))
 
 
+def named(name, words=WATER_WORDS):
+    """True when one of these words stands in the name by itself and none that says it holds something else, as an oil well does, or nothing, as a dry riverbed."""
+    found = set(re.findall(r"[a-z]+", str(name or "").lower()))
+    return not found.isdisjoint(words) and found.isdisjoint(NOT_WATER_WORDS)
+
+
 def is_water(row):
-    """True for fresh water, open or frozen."""
-    name = str(row.get("name", "")).lower()
-    if any(re.search(rf"\b{word}\b", name) for word in NOT_WATER_WORDS) or "salt" in name or "sea" in name or row.get("salty") \
-            or "salt" in str(row.get("type", "")).lower():  # the frozen sea is only called "frozen water"
+    """True for fresh water, open or frozen: ground under water, a well or a puddle. A pump, a clock or a plant named after water is none."""
+    name, kind = str(row.get("name", "")).lower(), str(row.get("type", "")).lower()
+    if "salt" in name or "sea" in name or row.get("salty") or "salt" in kind:  # the frozen sea is only called "frozen water"
         return False
-    return any(word in name for word in WATER_WORDS) and not row.get("item") and not row.get("mob")
+    return named(name) and not row.get("item") and not row.get("mob") and (not kind.startswith("/obj/") or kind.startswith(SINK))
 
 
 def is_ice(row):

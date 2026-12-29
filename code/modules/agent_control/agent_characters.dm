@@ -953,6 +953,10 @@
 					var/list/hurt = agent_wound_rows(other)
 					if (hurt.len)
 						row["wounds"] = hurt
+				// Whether an animal may be somebody's: tamed, being fed, ridden, led or named. No game for a hunter.
+				else if (istype(other, /mob/living/simple_animal) && other.stat != DEAD)
+					var/mob/living/simple_animal/animal = other
+					row["kept"] = animal.may_be_kept() ? 1 : 0
 			if (istype(AM, /obj/item/stack))
 				var/obj/item/stack/ST = AM
 				row["amount"] = ST.amount

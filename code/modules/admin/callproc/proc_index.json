@@ -9892,6 +9892,7 @@
 "/mob/living/simple_animal:livestock_yield": ["base", "Returns base scaled by this animal's productivity."],
 "/mob/living/simple_animal:livestock_yield_count": ["base", "Returns the whole number of products from base, rounding the fraction up at random."],
 "/mob/living/simple_animal:make_wild": ["", "Makes a domesticable animal wild again and resets its trust. Returns TRUE on success."],
+"/mob/living/simple_animal:may_be_kept": ["", "Returns TRUE when this animal may be somebody's, so that a character that hunts leaves it alone: someone has a stake in it, or it is of a kind people keep without taming and the land did not bring it forth by itself."],
 "/mob/living/simple_animal:name_pet": ["", "Name this animal.", "Name"],
 "/mob/living/simple_animal:note_harm": ["cause", "Remembers cause as what last hurt this animal, and when."],
 "/mob/living/simple_animal:npc_loft_board": ["obj/structure/loft/L, obj/structure/loft_stairs/via = null, datum/storey_climb/climb = null", "Puts this NPC on storey floor L, gliding onto its tile, climbing there by stairs via, or drawn as climb goes on."],

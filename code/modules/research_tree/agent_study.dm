@@ -76,6 +76,13 @@
 		for (var/key in owed)
 			bill["[bill_materials()[key][2]]"] = owed[key]
 		out["bill"] = bill
+	// From the Imperial Age on the bench writes nothing by itself without the subject's instrument on or beside it, or in H's hand
+	// (book_analysis_tick()): the kinds of thing that would do.
+	if (!B.has_research_instrument(node_id, H))
+		var/list/wanted = list()
+		for (var/kind in scholar_instrument_types(node_discipline(node_id)))
+			wanted += "[kind]"
+		out["instrument"] = wanted
 	// Work done elsewhere that the Log Findings button would write in now.
 	if (task && out["points"] < min(task["pillar_a_cap"], out["target"]))
 		for (var/event in H.field_findings)

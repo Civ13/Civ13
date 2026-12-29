@@ -1157,6 +1157,22 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(leatherwork._water({"nearby": [well, water]})["name"], "water well")
         self.assertFalse(is_water({"name": "wooden oil well"}))
 
+    def test_only_what_holds_water_is_water(self):
+        """Live 2026-12-29: she walked 46 tiles to and fro fourteen times, thirsty, to drink from a wild watermelon plant."""
+        from water import is_water
+        melon = {"name": "wild watermelon plant", "type": "/obj/structure/farming/plant/watermelon"}
+        for row in (melon, {"name": melon["name"]}, {"name": "dry riverbed", "type": "/turf/floor/beach/drywater"}, {"name": "waterwheel generator"}, {"name": "screwdriver"},
+                    {"name": "water pump", "type": "/obj/structure/pump"}, {"name": "water clock", "type": "/obj/structure/water_clock"}):
+            with self.subTest(row=row):
+                self.assertFalse(is_water(row))
+        for name, kind in (("timber-lined well", "/obj/structure/sink/well"), ("waterhole", "/obj/structure/sink/puddle/waterhole"), ("puddle", "/obj/structure/sink/puddle"),
+                           ("jungle river", "/turf/floor/beach/water/jungle"), ("shallow water", "/turf/floor/beach/water/shallow"), ("flooded riverbed", "/turf/floor/beach/water/flooded")):
+            with self.subTest(name=name):
+                self.assertTrue(is_water({"name": name, "type": kind}))
+        for name in ("saltwater", "deep saltwater", "sea"):  # she swims in it, and never drinks it
+            self.assertEqual((is_water({"name": name}), autopilot._is_water_name(name)), (False, True))
+        self.assertFalse(autopilot.SKILL_TARGETS["fill_vessel"][0](melon))
+
     def test_raw_water_waits_until_she_can_boil_it_or_would_die(self):
         import water
         still = {"ref": "turf:4,5,1", "name": "water", "dx": 1, "dy": 0, "sickness": 1}
@@ -2092,7 +2108,7 @@ class CharacterMemoryTest(unittest.TestCase):
         rows = [{"name": name, "dx": dx, "dy": 0} for dx, name in enumerate(("sea", "saltwater", "river", "research bench"))]
         memory.observe(self.observation(nearby=[{"name": "seagull", "mob": True, "dx": 1, "dy": 1}], terrain=rows))
         self.assertEqual(names(memory), {"river"})
-        memory.data["places"]["clean water"].append({"name": "research bench", "x": 90, "y": 90, "z": 2})  # as older files have it
+        memory.data["places"]["clean water"] += [{"name": name, "x": 90, "y": 90, "z": 2} for name in ("research bench", "wild watermelon plant")]  # as older files have it
         memory.dirty = True
         memory.save()
         self.assertEqual(names(self.Memory.load("Ada", self.dir)), {"river"})
