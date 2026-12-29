@@ -38,6 +38,7 @@ import blueprints  # noqa: E402
 import leatherwork  # noqa: E402
 import boats  # noqa: E402
 import beasts  # noqa: E402
+import care  # noqa: E402
 import deep_mine  # noqa: E402
 import water  # noqa: E402
 import fetch  # noqa: E402
@@ -1071,7 +1072,8 @@ def reflex(observation, previous=None, box=None):
         return sickbed.get_up(f"get out of bed, with a {row.get('name')} about"), f"got out of bed because of the {row.get('name')}"
     if first == 0:
         return [{"do": "flee", "target": row["ref"]}], f"ran from the {row.get('name')}" + (", which had bitten you" if named else " before it reached you")
-    draw = arm_steps(me, observation.get("nearby", []))  # a better weapon within reach comes first
+    # Knocked down she can do nothing for herself until she is up again; else a better weapon within reach comes first.
+    draw = ([{"do": "resist"}] if needs.is_down(me) else []) + arm_steps(me, observation.get("nearby", []))
     if arms.foe(row) and not (is_strong(row) or cornered or arms.stands(me, observation["nearby"], row)) and homestead.refuge(observation, box, row):
         return [{"do": "flee", "target": row["ref"]}], f"ran home from the {row.get('name')}, which was too much for you"
     if is_strong(row) and box is not None:
@@ -1127,10 +1129,11 @@ def arm_steps(me, nearby=()):
 
 
 def untreated(self_state):
-    """The wounds first aid still does something for, in the order to treat them: what bleeds without a bandage, then limbs that lack a bandage or a salve."""
+    """The wounds first aid still does something for, in the order to treat them: what she can bleed to death from, then the open ones,
+    the deepest first, since a few of them hurt so much that they fell her within minutes, then limbs that only lack a salve."""
     wounds = [w for w in self_state.get("wounds") or [] if isinstance(w, dict) and w.get("zone")]
     wanting = [w for w in wounds if needs.unclosed(w) or (w.get("damage") or 0) >= 10 and not w.get("salved")]
-    return sorted(wanting, key=lambda w: (not _bleeds(w), not w.get("artery_cut"), -(w.get("damage") or 0)))
+    return sorted(wanting, key=lambda w: (not care.grave(w), not needs.unclosed(w), -(w.get("damage") or 0)))
 
 
 def _bleeds(wound):
@@ -1250,7 +1253,9 @@ def aid_plan(self_state, row):
 
 
 def treat_plan(self_state):
-    """Steps that treat the worst wound she carries medicine for: (steps, error). A splint goes on a break once nothing bleeds."""
+    """Steps that treat the worst wound she carries medicine for: (steps, error).
+
+    Open wounds are bandaged first, a moment's work each. A splint takes her several goes: it follows once nothing she can bleed to death from is open."""
     wounds, limb = untreated(self_state), loose_limb(self_state)
     if not wounds and not limb:
         return [], "you have no wound that needs treating"
@@ -1258,12 +1263,13 @@ def treat_plan(self_state):
     active, other = (left, right) if self_state.get("active_hand") == "left" else (right, left)
     names = [active, other] + _stowed(self_state)
     splint = next((name for name in names if any(word in str(name).lower() for word in SPLINT_WORDS)), None)
-    bleeding = [w for w in wounds if _bleeds(w)]
-    if limb and splint and not bleeding:
-        return _medicine_steps(splint, active, other, self_state, self_state.get("ref"), limb["zone"]), ""
-    for wound in bleeding or wounds:
-        if item := _medicine_for(wound, names):
-            return _medicine_steps(item, active, other, self_state, self_state.get("ref"), wound["zone"]), ""
+    aid = [(_medicine_for(w, names), w["zone"]) for w in wounds if needs.unclosed(w)]
+    if limb and splint and not any(map(care.grave, wounds)):
+        aid.append((splint, limb["zone"]))
+    aid += [(_medicine_for(w, names), w["zone"]) for w in wounds if not needs.unclosed(w)]
+    for item, zone in aid:
+        if item:
+            return _medicine_steps(item, active, other, self_state, self_state.get("ref"), zone), ""
     if not wounds:
         return [], "a broken limb needs a splint: a wooden one takes 2 wood logs and the chapter Herbalism"
     need = "bandages (cloth, rags or leather) or healing herbs" if wounds[0].get("bleeding") else "healing herbs or bandages"
@@ -2614,6 +2620,14 @@ def swim_out(client, character, queue_since):
     return False, "still in deep water", queue_since
 
 
+def rise(client, character, queue_since):
+    """Push herself back up after a knockdown, as a player does with Resist: that takes a few seconds, waiting it out takes far longer. Returns queue_since."""
+    if client.request("character_queue", {"character": character, "actions": [{"do": "resist"}]}).get("ok"):
+        results = wait_for_queue(client, character, queue_since, poll=0.2)
+        queue_since = max([queue_since, *(r.get("id", 0) for r in results)])
+    return queue_since
+
+
 CHASE_ROUNDS = 14
 CHASE_HURT = 40  # health lost in one chase before she lets the animal go
 
@@ -2637,6 +2651,9 @@ def chase(client, character, ref, queue_since):
             return True, f"killed the {name}", queue_since
         if began - health >= CHASE_HURT:
             return False, f"hurt by the {name} (health {health:.0f}); let it go", queue_since
+        if needs.is_down(me):
+            queue_since = rise(client, character, queue_since)
+            continue
         if not adjacent(row):
             status, detail, queue_since = route(client, character, queue_since, {"do": "walk_to", "target": ref})
             if status == "stopped" and f"{name} is close" not in detail:
@@ -2680,6 +2697,7 @@ FLIGHT, SHORT = 18, 7  # tiles she runs before she looks round, and where no way
 FLIGHTS = 4  # such stretches one after another
 LOOKS = 20  # looks round on one flight: a way that leads nowhere costs one
 MAULED = 45  # health lost on one flight, two bites of a bear: she is the slower one, and fights
+FALLS = 3  # times she gets up again on one flight: one that throws her down more often doesn't let her go
 CORNERED = 6  # seconds she fights before she looks for a way out again
 
 
@@ -2700,7 +2718,7 @@ def flee(client, character, ref, queue_since, box=None):
     box["cornered"] says until when she fights."""
     name, pace, began, bitten = "beast", "", None, beasts.has_bitten(box, ref)
     ran, length, way, left, shut = 0, FLIGHT, "", None, set()  # left: where the last stretch began, and whether it went on to its end; shut: ways that lead nowhere
-    before, tasted = None, 0  # her health at the last look, and how far she had run when it bit her last
+    before, tasted, falls = None, 0, 0  # her health at the last look, how far she had run when it bit her last, and how often it threw her down
 
     def run(goal, since):
         return route(client, character, since, dict(goal, do="walk_to", flee=True), [{"do": "stance", "move": "run"}], poll=0.2)
@@ -2740,6 +2758,10 @@ def flee(client, character, ref, queue_since, box=None):
                 length = SHORT
             if bitten:
                 beasts.came_for_her(box, ref)
+            if needs.is_down(me) and falls < FALLS:
+                falls += 1
+                queue_since = rise(client, character, queue_since)
+                continue
             if began - health >= MAULED and _distance(row) <= 1 or home and scripted_tasks.place(here, row)[:2] in (homestead.doorway(home)[0], *blueprints.interior(home)):
                 break  # she is the slower one, or it stands in her doorway, where no door keeps it out
             if prerequisites.underground(seen) and "mine" not in shut and (out := deep_mine.way_out(box)):

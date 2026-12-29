@@ -786,6 +786,8 @@
 		if (!bleeding && !broken && !artery && !out_of_joint && !E.tourniquet && E.get_damage() < 5)
 			continue
 		var/list/row = list("zone" = E.limb_name || E.organ_tag, "name" = E.name, "damage" = round(E.get_damage()), "bleeding" = bleeding, "bandaged" = E.is_bandaged() ? TRUE : FALSE, "broken" = broken)
+		// A deep wound stays open until it is bandaged, a small one closes by itself: "bandaged" alone doesn't tell them apart.
+		row["open"] = E.has_open_wound()
 		// Field-care state: a cut artery wants a bandage tied as a tourniquet
 		// (the first bandage click does it), a break wants a splint.
 		if (artery)

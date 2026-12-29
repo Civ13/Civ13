@@ -10,7 +10,8 @@
 What the game does with a wound (code/modules/organs/wound.dm, organs/internal/heart.dm): it bleeds a second for each point of its
 damage, but one of more than 30 points bleeds until it is bandaged, and a big bite so drains a body within minutes. An empty hand held
 on it slows that, a cord tied above it halves it, and both together stop it until the cord slips. A wound of more than 15 points
-never closes without a bandage (needs.unclosed()), and each bandage covers one wound.
+never closes without a bandage (needs.unclosed()), and each bandage covers one wound. A few such wounds hurt so much that they fell her
+within two minutes, for good while they stay open (needs.pain()), so the deepest are bandaged first and small cuts not at all.
 Plain steps from an observation, as in goods.py: no sockets, no model.
 """
 import time
@@ -46,7 +47,7 @@ def _damage(wound):
 
 def grave(wound):
     """True for a wound she can bleed to death from. A hand or a cord on it only holds it for a while."""
-    return not wound.get("bandaged") and (_damage(wound) > ENDLESS or bool(wound.get("artery_cut")))
+    return needs.unclosed(wound) and (_damage(wound) > ENDLESS or bool(wound.get("artery_cut")))
 
 
 def _or_wait(step):
@@ -71,8 +72,8 @@ def tend(sit):
     treat = [{"skill": "treat", "target": 0}] if steps and not error else None
     if not _makes(sit):
         return treat
-    works = maker.works(sit)
-    if treat:
+    works, down = maker.works(sit), needs.is_down(sit.me)
+    if treat and not down:
         return works.out_of_the_water() or treat
     worst = max(filter(needs.unclosed, hurt), key=lambda row: (grave(row), _damage(row)), default=None)
     if not worst:
@@ -81,6 +82,8 @@ def tend(sit):
     holds = grave(worst) and bool(worst.get("bleeding")) and not study.drafting(sit)  # what she makes with the draft wants both hands, and is soon made
     if holds and not works.lame and (step := press(sit, worst)):
         return step
+    if down:  # nobody on the ground can do more than that
+        return None
     if step := quick(sit, strip=urgent):
         return step
     if holds and (step := tie(sit, worst)):

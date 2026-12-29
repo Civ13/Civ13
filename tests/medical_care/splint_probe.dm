@@ -44,6 +44,7 @@ var/splint_probe_runtime_error = FALSE
 		map = new /obj/map_metadata/splint_probe
 		splint_probe_cases()
 		splint_probe_tourniquet_completion()
+		splint_probe_bandage_order()
 	catch (var/exception/e)
 		splint_probe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = splint_probe_failures, "runtime_error" = splint_probe_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -152,3 +153,31 @@ var/splint_probe_runtime_error = FALSE
 	var/units = binding.amount
 	stack_tourniquet(patient, arm, healer, binding, 10)
 	splint_probe_check(arm.tourniquet && binding.amount == units - 1, "a still-cut artery takes a tourniquet and exactly one unit")
+
+// The first bandage belongs to the wound that can't close without one, wherever it stands in the limb's list, and a closed one takes none.
+/proc/splint_probe_bandage_order()
+	var/mob/living/human/patient = new(locate(5, 8, 1))
+	var/obj/item/organ/external/arm = patient.get_organ("r_arm")
+	var/datum/wound/closed = new /datum/wound/cut/small(6, arm)
+	var/datum/wound/scratch = new /datum/wound/cut/small(6, arm)
+	var/datum/wound/bite = new /datum/wound/cut/flesh(28, arm)
+	closed.damage = 0
+	arm.wounds = list(closed, scratch, bite)
+	arm.update_damages()
+	patient.targeted_organ = "r_arm"
+	patient.hand = TRUE
+	var/obj/item/stack/medical/bruise_pack/binding = new(patient, 1)
+	patient.l_hand = binding
+	var/list/row = agent_wound_rows(patient)
+	row = row.len ? row[1] : list()
+	splint_probe_check(row["zone"] == "r_arm" && row["open"] && !row["bandaged"], "an agent is told that the bite stays open")
+	binding.attack(patient, patient)
+	splint_probe_check(bite.bandaged && !scratch.bandaged && !closed.bandaged && QDELETED(binding), "the only bandage goes on the deep wound")
+	row = agent_wound_rows(patient)
+	row = row.len ? row[1] : list()
+	splint_probe_check(!arm.has_open_wound() && !row["open"] && !row["bandaged"], "then nothing on the arm stays open, though the scratch has no bandage")
+	binding = new(patient, 3)
+	patient.l_hand = binding
+	binding.attack(patient, patient)
+	splint_probe_check(scratch.bandaged && !closed.bandaged && binding.amount == 2, "a closed wound uses up no bandage")
+	splint_probe_check(arm.is_bandaged(), "the arm counts as bandaged once every wound that has not closed is")

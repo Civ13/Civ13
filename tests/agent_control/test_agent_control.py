@@ -1330,10 +1330,10 @@ class AutopilotTests(unittest.TestCase):
         self.assertIn('row["wounds"] = hurt', characters)
         self.assertIn('req["stay"]', characters)
 
-    def test_bleeding_is_treated_first(self):
+    def test_the_deepest_open_wound_is_treated_first(self):
         me = {"ref": "[0x9]", "active_hand": "right", "right_hand": {"name": "sharpened stick"}, "left_hand": None, "intent": "harm",
               "carried": ["healing herbs (pocket)", "bandages (pocket)"],
-              "wounds": [{"zone": "chest", "name": "chest", "damage": 30, "bleeding": False}, {"zone": "l_arm", "name": "left arm", "damage": 12, "bleeding": True, "bandaged": False}]}
+              "wounds": [{"zone": "chest", "name": "chest", "damage": 18, "bleeding": False}, {"zone": "l_arm", "name": "left arm", "damage": 32, "bleeding": True, "bandaged": False}]}
         steps, error = autopilot.treat_plan(me)
         self.assertEqual(error, "")
         self.assertEqual(steps, [{"do": "swap_hand"}, {"do": "take", "item": "bandages"}, {"do": "intent", "intent": "help"}, {"do": "click", "target": "[0x9]", "zone": "l_arm"}])
@@ -1524,6 +1524,28 @@ class AutopilotTests(unittest.TestCase):
         ok, detail, _ = autopilot.flee(world, "[0x9]", "[0x2]", 0, box)
         self.assertEqual((ok, detail), (True, "ran 36 tiles from the brown bear"))
         self.assertEqual(world.at, (32, 68))  # to the north, away from it
+
+    def test_thrown_down_on_the_run_she_gets_up_and_runs_on(self):
+        class Thrown(self.Chase):
+            """The bear throws her down as she sets out, and again for as long as told."""
+            falls, rises, down = 1, 0, False
+
+            def request(self, action, args):
+                if action == "character_queue" and args["actions"] == [{"do": "resist"}]:
+                    self.looked, self.rises, self.falls = False, self.rises + 1, self.falls - 1
+                    self.last, self.down = [{"id": 100 + self.rises, "do": "resist", "ok": True}], self.falls > 0
+                    return {"ok": True}
+                reply = super().request(action, args)
+                if action == "character_queue":
+                    assert not self.down, "somebody on the ground can't run"
+                    self.down = self.falls > 0
+                elif action == "character_observe" and self.down:
+                    reply["result"]["self"]["can_move"] = False
+                return reply
+
+        world = Thrown((-1, 0), gives_up=36)
+        ok, detail, _ = autopilot.flee(world, "[0x9]", "[0x2]", 0, {})
+        self.assertEqual((ok, detail, world.rises, world.asked), (True, "ran 36 tiles from the brown bear", 1, [(-18, 0)] * 2))
 
     def test_with_no_way_to_run_she_fights(self):
         for world in (self.Chase(), self.Chase((-1, 0), bites=[25, 25], gives_up=99, dx=1), self.Chase((-1, 0), walls=autopilot.DIR_STEPS)):

@@ -60,6 +60,7 @@ SCRUB, PATCH = 90, 30  # seconds she gives a wash, and a patch or an old garment
 HANDS_NEAR, HANDS_FAR = 8, 25  # tiles she goes to wash her hands: to water in sight, and to water she remembers
 RINSE, UNWASHED = 5, 600  # water a hand takes from a mug, and the seconds she does without once she could not wash
 REPACKED = 16  # things that go from the old bag into the new one in one turn
+TEARS, WHOLE = 3, 600  # vain goes at tearing up a garment, and the seconds she then leaves it whole
 RAGS = ways.RAGS
 NAMES = {}  # what the game calls each kind it has told about
 
@@ -669,18 +670,18 @@ def mend(sit):
         if works.have(stuff):
             return works.load([(stuff, 1)])
     old = spare(sit)
-    return tear(sit, old) if old else works.get(ways.CLOTH)
+    return (tear(sit, old) if old else None) or works.get(ways.CLOTH)
 
 
 def spare(sit, strip=False, wound=False):
     """An old garment of hers that is good for rags, or None. For a wound, unless it is cold, also the loincloth or the like she wears.
 
     With strip also one of the best she has, and last of all what she wears."""
-    plan = look(sit)
+    plan, vain, now = look(sit), memo(sit).get("whole", {}), time.time()
     wears = {id(piece) for piece in plan.best.worn.values()} if plan else ()
     scant = bool(plan) and wound and air(sit) >= MILD
     old = [one for one in (plan.pieces if plan else ()) if one.row.get("patched") and "uniform" in one.row.get("slots", ())
-           and (strip or scant and _scant(one) or not one.at and id(one) not in wears)]
+           and (strip or scant and _scant(one) or not one.at and id(one) not in wears) and not (vain.get(one.kind) or [0, 0])[1] > now]
     return min(old, key=lambda one: (id(one) in wears, bool(one.at)), default=None)
 
 
@@ -691,6 +692,13 @@ def tear(sit, old):
         return works.work(_change(sit, look(sit), old.at, None), f"take off the {name} to tear it up")
     if (step := _to_hand(works, old)) != DONE:
         return step
+    # It is gone once it is torn. One that is still there after a few goes is left whole: the game says nothing when it won't do.
+    vain, now, ref = memo(sit).setdefault("whole", {}), time.time(), old.thing.get("ref")
+    goes, last, which = vain.get(old.kind) or [0, 0, None]
+    goes = goes + 1 if which == ref and now - last < WHOLE else 1
+    vain[old.kind] = [0, now + WHOLE, ref] if goes > TEARS else [goes, now, ref]
+    if goes > TEARS:
+        return None
     hands = maker.Hands(works)
     hands.take(old.thing)
     return works.work(hands.use_up({"do": "use", "alternate": True}), f"tear the {name} into rags", patience=PATCH)

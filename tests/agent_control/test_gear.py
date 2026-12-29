@@ -306,6 +306,22 @@ class CareTests(unittest.TestCase):
         self.assertEqual((step["why"], step["steps"]), ("tear the leather loincloth into rags", [{"do": "use", "alternate": True}]))
         self.assertEqual(gear.mend(dressed(worn={"uniform": ROBE})), gear.DONE)
 
+    def test_a_garment_that_will_not_tear_is_left_whole_for_a_while(self):
+        """On the live land she tried a hundred times to tear up a tunic while the pain threw her down each second."""
+        old, box = item("leather loincloth", LOINCLOTH), {}
+
+        def tears(row):
+            box.get("work", {}).pop("maker", None)  # she did other work in between
+            sit = dressed(right=row, box=box, worn={"uniform": ROBE})
+            one = gear.spare(sit)
+            return bool(one and gear.tear(sit, one))
+
+        self.assertEqual([tears(old) for _ in range(gear.TEARS + 3)], [True] * gear.TEARS + [False] * 3)
+        with patch.object(gear.time, "time", return_value=gear.time.time() + gear.WHOLE + 1):
+            self.assertTrue(tears(old))
+        box.clear()
+        self.assertTrue(all(tears(dict(old, ref=f"[0x{one}]")) for one in range(gear.TEARS + 3)))  # each of them was torn
+
     def test_she_washes_every_garment_and_herself_and_dresses_again(self):
         beside = dict(RIVER, dx=1, ref="turf:51,50,1")
         sit = dressed(terrain=[beside], worn={"uniform": ROBE, "suit": WARPLATE, "back": BASKET}, hygiene=20)

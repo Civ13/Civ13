@@ -111,7 +111,8 @@ class NeedsTests(unittest.TestCase):
         self.assertGreater(needs.warmth_level(290), needs.warmth_level(275))
 
     def test_bleeding_and_serious_illness_cap_health(self):
-        self.assertEqual(needs.health_level(me(wounds=[{"zone": "chest", "bleeding": True}])), 30.0)
+        self.assertEqual(needs.health_level(me(wounds=[{"zone": "chest", "bleeding": True, "damage": 20}])), 30.0)
+        self.assertEqual(needs.health_level(me(wounds=[{"zone": "chest", "bleeding": True, "damage": 6}])), 80.0)  # it closes by itself
         self.assertEqual(needs.health_level(me(illness={"type": "cholera", "severe": True, "remedy": 0})), 20.0)
         self.assertEqual(needs.health_level(me(illness={"type": "cholera", "severe": True, "remedy": 5})), 50.0)
 
@@ -1203,15 +1204,19 @@ class HelplessTests(unittest.TestCase):
                     mock.patch.object(scheduler, "_work", return_value=("work: build", [{"do": "explore", "dir": "north"}])):
                 return scheduler.choose(sit)
 
-        scheduler, by_hand, afoot = quiet(), [{"do": "work", "steps": [{"do": "click", "target": "[0xme]"}]}], [{"do": "work", "steps": [{"do": "walk_to", "x": 3, "y": 4}]}]
-        choice = choose(False)
-        self.assertEqual(choice.name, "work: build")
-        scheduler.record(choice, "explore failed (cannot_move:the character cannot move right now); stopped there")
-        self.assertEqual(scheduler.failures.get("work", 0), 0)
-        self.assertEqual((choose(False).name, choose(False, afoot).name, choose(False, by_hand).name), ("lie still", "lie still", "treat"))
-        self.assertEqual((choose(True).name, choose(False).name), ("work: build", "work: build"))
-        scheduler.record(choose(True), "go failed (you cannot move right now)")  # fainted on the way: the work is no worse for it
+        work = lambda *steps: [{"do": "work", "steps": list(steps)}]  # noqa: E731
+        scheduler, afoot, tearing = quiet(), work({"do": "walk_to", "x": 3, "y": 4}), work({"do": "take", "item": "tunic"}, {"do": "use", "alternate": True})
+        by_hand = work({"do": "intent", "intent": "grab"}, {"do": "click", "target": "[0xme]", "zone": "chest"}, {"do": "intent", "intent": "help"})
+        scheduler.record(choose(True), "go failed (you cannot move right now)")  # knocked down on the way: the work is no worse for it
         self.assertEqual((scheduler.helpless, scheduler.failures.get("work", 0)), (True, 0))
+        up = choose(False)
+        self.assertEqual((up.name, up.plan[0]["steps"]), ("get up", [{"do": "resist"}]))
+        self.assertEqual([choose(False, plan).name for plan in (None, afoot, tearing, by_hand)], ["lie still", "lie still", "lie still", "treat"])
+        with mock.patch.object(routines.time, "monotonic", return_value=time.monotonic() + routines.RISES + 1):
+            self.assertEqual((choose(False).name, choose(False).name), ("get up", "lie still"))
+        with mock.patch.object(routines.time, "monotonic", return_value=time.monotonic() + 2 * routines.RISES + 2):
+            self.assertEqual(choose(False).name, "lie still")  # each vain try makes her wait longer for the next
+        self.assertEqual((choose(True).name, choose(False).name), ("work: build", "get up"))
 
 
 class PiranhaTests(unittest.TestCase):

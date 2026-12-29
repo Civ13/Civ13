@@ -63,10 +63,14 @@ def grown(name, kind, ref, **kw):
 
 class WoundTests(unittest.TestCase):
     def test_which_wounds_want_a_bandage(self):
-        self.assertTrue(needs.unclosed(wound(damage=5)))  # it bleeds
+        self.assertFalse(needs.unclosed(wound(damage=5)))  # it stops bleeding within seconds and closes by itself
+        self.assertTrue(needs.unclosed(wound(damage=5, artery_cut=1)))
         self.assertTrue(needs.unclosed(wound(damage=16, bleeding=0)))
         self.assertFalse(needs.unclosed(wound(damage=15, bleeding=0)))
         self.assertFalse(needs.unclosed(wound(bandaged=1)))
+        # Where the game says it, that counts: several small cuts on one limb close by themselves, and a new scratch beside a bandaged bite does too.
+        self.assertFalse(needs.unclosed(wound(damage=28, open=0)))
+        self.assertTrue(needs.unclosed(wound(damage=28, open=1)))
         self.assertTrue(care.grave(wound(damage=31)))
         self.assertTrue(care.grave(wound(damage=20, artery_cut=1)))
         self.assertFalse(care.grave(wound(damage=30)))
@@ -74,7 +78,8 @@ class WoundTests(unittest.TestCase):
 
     def test_a_wound_is_seen_to_before_work_and_a_scratch_is_not(self):
         pull = lambda *rows: needs.urgencies(needs.read(me(wounds=list(rows))))["health"]  # noqa: E731
-        self.assertGreaterEqual(pull(wound(damage=4)), 1)  # anything that bleeds is critical
+        self.assertGreaterEqual(pull(wound(damage=16)), 1)  # a deep one that bleeds is critical
+        self.assertLess(pull(wound(damage=4)), routines.MIN_NEED)
         self.assertGreater(pull(wound(damage=20, bleeding=0)), routines.WORK_DRIVE)
         self.assertLess(pull(wound(damage=12, bleeding=0)), routines.MIN_NEED)
         self.assertLess(pull(wound(damage=40, bleeding=0, bandaged=1)), routines.MIN_NEED)
@@ -84,17 +89,35 @@ class WoundTests(unittest.TestCase):
         plan = lambda *rows, **kw: autopilot.treat_plan(me(wounds=list(rows), **kw))  # noqa: E731
         click = lambda zone: {"do": "click", "target": SELF, "zone": zone}  # noqa: E731
         both = dict(right=BANDAGE, left=herbs)
-        self.assertEqual(plan(wound("chest", 20, 0), wound("l_leg", 12), **both)[0][-1], click("l_leg"))  # the smaller one bleeds
+        self.assertEqual(plan(wound("chest", 20, 0), wound("l_leg", 12), **both)[0][-1], click("chest"))  # the smaller one bleeds, and closes by itself
+        self.assertEqual(plan(wound("l_leg", 12), right=BANDAGE)[0], [])
+        self.assertEqual(plan(wound("chest", 34, 0), wound("l_leg", 32), **both)[0][-1], click("chest"))
+        self.assertEqual(plan(wound("chest", 34, 0), wound("l_leg", 12, artery_cut=1), wound("r_leg", 38, 0, bandaged=1), **both)[0][-1], click("chest"))
         self.assertEqual(plan(wound("chest", 20, 0, bandaged=1), **both)[0], [{"do": "swap_hand"}, click("chest")])
         self.assertIn("no wound", plan(wound("chest", 20, 0, bandaged=1, salved=1), **both)[1])
         self.assertEqual(plan(wound("chest", 20, 0, bandaged=1), right=BANDAGE)[0], [])  # one bandage is enough for it
         self.assertEqual(plan(wound("chest", 20), left=herbs)[0], [])  # a salve stops no blood
 
-    def test_a_splint_waits_until_nothing_bleeds(self):
+    def test_a_splint_waits_for_the_bandages(self):
         broken = wound("l_arm", 25, 0, broken=1, bandaged=1, salved=1)
-        self.assertEqual(autopilot.treat_plan(me(wounds=[broken], right=SPLINT))[0][-1]["zone"], "l_arm")
-        steps, _ = autopilot.treat_plan(me(wounds=[broken, wound("r_leg", 8)], right=SPLINT, left=BANDAGE))
-        self.assertEqual(steps[-1]["zone"], "r_leg")
+        first = lambda *rows, **kw: autopilot.treat_plan(me(wounds=[broken, *rows], right=SPLINT, **kw))[0][-1:]  # noqa: E731
+        self.assertEqual(first()[0]["zone"], "l_arm")
+        self.assertEqual(first(wound("r_leg", 18, 0), left=BANDAGE)[0]["zone"], "r_leg")
+        self.assertEqual(first(wound("r_leg", 8), left=BANDAGE)[0]["zone"], "l_arm")  # a scratch
+        self.assertEqual(first(wound("r_leg", 18, 0))[0]["zone"], "l_arm")  # no bandage for it
+        self.assertEqual(first(wound("r_leg", 40)), [])  # that one kills her first: a hand on it, and a bandage
+
+    def test_the_deepest_bites_are_bandaged_first_and_a_small_cut_never(self):
+        """On the live land: her one bandage went on a cut in her hand. Three deep bites kept hurting so much that she never got up again."""
+        bites = {"r_arm": 28, "groin": 20.2, "chest": 16.8}
+        rows = [wound("l_hand", 6)] + [wound(zone, damage, 0) for zone, damage in bites.items()]
+        state = me(wounds=rows, right=BANDAGE, health=30, feels="fine")
+        self.assertGreater(needs.pain(state), needs.UNBEARABLE)
+        for zone in bites:
+            self.assertEqual((needs.health_level(state), autopilot.treat_plan(state)[0][-1]["zone"]), (needs.FELLED, zone))
+            next(row for row in rows if row["zone"] == zone)["bandaged"] = 1
+        self.assertGreater(needs.health_level(state), needs.FELLED)
+        self.assertEqual(autopilot.treat_plan(state)[0], [])
 
     def test_a_hand_on_a_wound_is_left_there(self):
         state = me(wounds=[wound(pressed="left")], active_hand="left")
@@ -123,6 +146,15 @@ class TendTests(unittest.TestCase):
         self.assertEqual(said(care.tend(hurt(wound("r_arm"))))[0], "swap_hand")
         self.assertEqual(said(care.tend(hurt(wound("l_hand"))))[0], "intent grab")
         self.assertNotIn("intent grab", said(care.tend(hurt(wound(damage=20)))))  # that one stops by itself
+
+    def test_on_the_ground_she_can_only_hold_a_hand_on_a_wound(self):
+        """On the live land the pain threw her down each second, and she tried a hundred times to tear up her tunic."""
+        cloth = item("cloth", ways.CLOTH, 5)
+        down = dict(right=BANDAGE, left=cloth, can_move=False)
+        self.assertEqual(care.tend(hurt(wound(), **dict(down, can_move=True))), [{"skill": "treat", "target": 0}])
+        self.assertEqual(said(care.tend(hurt(wound(), **down)))[-3:], ["intent grab", f"click {SELF} l_leg", "intent help"])
+        self.assertIsNone(care.tend(hurt(wound(damage=20), **down)))
+        self.assertIsNone(care.tend(hurt(wound(damage=20), can_move=False, items=[cloth])))
 
     def test_yarrow_close_by_is_picked_once_it_is_ripe(self):
         herb = grown("yarrow", care.PATCH, "[0xherb]", ripe=1)

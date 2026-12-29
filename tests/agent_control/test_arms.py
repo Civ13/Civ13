@@ -85,6 +85,12 @@ class StandTests(unittest.TestCase):
         near["fight"]["at"] = time.time() - autopilot.FIGHT - 1
         self.assertEqual(autopilot.reflex(hurt, None, near)[0][0]["do"], "flee")
 
+    def test_thrown_down_she_gets_up_before_she_strikes(self):
+        wolf = beast("wolf", 1)
+        self.assertEqual([step["do"] for step in autopilot.reflex(look(ada(can_move=False), wolf))[0]][:1], ["resist"])
+        for kept in ({}, {"can_move": False, "buckled": "a bed"}, {"can_move": False, "stat": 1}):
+            self.assertNotIn({"do": "resist"}, autopilot.reflex(look(ada(**kept), wolf))[0], kept)
+
     def test_from_a_pack_she_runs_home_while_she_is_hurt(self):
         pack, box = [beast("wolf", 2), beast("wolf", 3)], standing_house(x=46, y=52, door={"brackets": False, "bar": False, "lock": False})
         steps, what = autopilot.reflex(look(ada(health=55), *pack), None, box)

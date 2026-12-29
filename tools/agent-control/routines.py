@@ -106,6 +106,8 @@ def numbered(plan, refs):
 
 
 WALKS = ("go", "explore", "travel", "walk_to", "move", "build_next")  # steps that take her somewhere, as each skill does
+LYING = ("intent", "swap_hand", "drop", "equip", "wait", "resist")  # all that somebody on the ground can do, besides holding a hand on their own wound
+RISES, RISEN = 5, 3  # seconds between her tries to get up, twice as many after each vain one, and how often that doubles
 BEAST_GROUND = 5  # tiles round a strong predator she keeps out of: it goes for whoever comes within 3
 
 
@@ -566,6 +568,7 @@ class Routines:
         self.working = None  # the order the last work step came from, also when she chose it herself
         self.problem = ""  # why the director must decide next turn ("" when routines may run)
         self.helpless = False  # she lies there and can't walk: badly hurt, stunned or bound
+        self.falls, self.rises = 0, 0.0  # her vain tries to get up, and when she tries again
         self.fruitless = 0  # turns of work in a row in which not one step could be done
         self.trail, self.state_now = [], 0  # (state she stood in, routine that ran then) of her last turns
         self.circling = False  # her work led her round and round, or came to nothing time after time
@@ -888,7 +891,8 @@ class Routines:
         except Exception:  # a fault in one routine must not end her life: it is noted, and the routine rests
             print(f"fault in the routine {name}:\n{traceback.format_exc()}")
             self.broken[name], plan = time.monotonic() + NEED_REST, None
-        if plan and self.helpless and any("skill" in step or step.get("do") in WALKS for part in plan for step in [part, *(part.get("steps") or [])]):
+        if plan and self.helpless and not all(step.get("do") in LYING or step.get("do") == "click" and step.get("target") == sit.me.get("ref")
+                                              for part in plan for step in part.get("steps") or [part]):
             return None, ""
         beast = beasts.awaits(sit.box, plan, sit.observation) if plan else ""
         return (None, beast) if beast else (numbered(plan, sit.refs) if plan else None, "")
@@ -924,12 +928,17 @@ class Routines:
             return None
         sit.last, sit.unreached, self.box = self.last, self.unreached, sit.box
         self.water_place = None
-        self.helpless = self.helpless and sit.me.get("can_move") is False
+        self.helpless = needs.is_down(sit.me) or self.helpless and sit.me.get("can_move") is False
+        self.falls = self.falls if self.helpless else 0
         self._look_round(sit)
         if plan := sickbed.abed(sit):
             return Choice("lie in bed", plan, 1.0, "health")
         if (climb := lorry.leave(sit)) and self.failures.get("climb out", 0) < FAIL_LIMIT:
             return Choice("climb out", climb, 1.0, "safety")
+        if self.helpless and (self.rises <= time.monotonic() or not self.falls):  # knocked down, bound or held: a player presses Resist
+            self.rises = time.monotonic() + RISES * 2 ** min(self.falls, RISEN)
+            self.falls += 1
+            return Choice("get up", sickbed.get_up("push herself back up"), 1.0, "safety")
         if (plan := self._get_out(sit)) and self.failures.get("get out", 0) < FAIL_LIMIT:
             return Choice("get out", plan, 1.0, "safety")
         if plan := self._mine(sit):
