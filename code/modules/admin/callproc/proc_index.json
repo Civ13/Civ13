@@ -26358,6 +26358,7 @@
 ":on_demand_cycle_all": ["", "Runs a cycle of every on demand population. Returns the total changes."],
 ":on_demand_population": ["path", "Returns the on demand population of the given type, or null."],
 ":on_demand_populations": ["", "Returns the list of on demand populations, creating it on first use."],
+":one_per_tile_taken": ["path, turf/T, mob/user", "Returns TRUE when a one-per-tile thing of type path already stands on T on user's storey."],
 ":open_air_proxy_cell": ["atom/movable/A", "Returns the open air cell showing movable A, or null."],
 ":open_air_proxy_update": ["atom/movable/A", "Updates the proxy that displays movable A in an open air cell."],
 ":open_air_view_busy": ["", "Returns TRUE when a save, load or lighting startup is busy, so view updates should wait."],
