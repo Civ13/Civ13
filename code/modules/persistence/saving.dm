@@ -816,6 +816,9 @@
 // The library follows a level's numbering from here on.
 /map_storage/proc/start_native_things()
 	return
+// TRUE when the library is known to write this save.
+/map_storage/proc/native_saves_ready()
+	return FALSE
 
 // One node of the open segment, by its absolute path.
 /map_storage/proc/put_saved_node(savefile/F, path, value)
@@ -1116,6 +1119,9 @@
 
 /map_storage/proc/prepare_moving_save_roster()
 	moving_save_roots = list()
+	// Animals are held still while their level is saved, and the library writes one in
+	// a fraction of a millisecond where a staged capture takes about 8.
+	if(native_saves_ready()) return
 	// Fixtures without the production registry retain the legacy path.
 	var/list/registry = global.vars["mob_list"]
 	if(!islist(registry)) return

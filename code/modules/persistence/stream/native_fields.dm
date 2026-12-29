@@ -361,7 +361,12 @@ var/global/persistence_native_ground = null
 	if(!table || !call_ext(native_library, "byond:savestream_type")(D, table, kind, names, extras, default_lists))
 		throw EXCEPTION("The save library refused type [D.type]")
 
+/map_storage/native_saves_ready()
+	return !isnull(persistence_native_changed) && !(persistence_active_operation && persistence_active_operation.debug_recovery)
+
 /map_storage/start_native_things()
+	// The first save of a world lists the animals before the library is asked.
+	if(native_saves_ready()) moving_save_roots = list()
 	if(!persistence_native_export) return
 	if(!call_ext(native_library, "byond:savestream_things")(saving_native, src, world.maxz > 1 ? saving_z : null)) persistence_native_export = null
 
