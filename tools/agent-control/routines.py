@@ -100,6 +100,7 @@ def numbered(plan, refs):
     return out
 
 
+WALKS = ("go", "explore", "travel", "walk_to", "move", "build_next")  # steps that take her somewhere, as each skill does
 BEAST_GROUND = 5  # tiles round a strong predator she keeps out of: it goes for whoever comes within 3
 
 
@@ -521,6 +522,7 @@ class Routines:
         self.dropped = ()  # the routine that just failed out, which the director's next accepted reply may not order again
         self.working = None  # the order the last work step came from, also when she chose it herself
         self.problem = ""  # why the director must decide next turn ("" when routines may run)
+        self.helpless = False  # she lies there and can't walk: badly hurt, stunned or bound
         self.fruitless = 0  # turns of work in a row in which not one step could be done
         self.trail, self.state_now = [], 0  # (state she stood in, routine that ran then) of her last turns
         self.circling = False  # her work led her round and round
@@ -803,6 +805,7 @@ class Routines:
             return None
         sit.last, sit.unreached, self.box = self.last, self.unreached, sit.box
         self.water_place = None
+        self.helpless = self.helpless and sit.me.get("can_move") is False
         self._look_round(sit)
         if (climb := lorry.leave(sit)) and self.failures.get("climb out", 0) < FAIL_LIMIT:
             return Choice("climb out", climb, 1.0, "safety")
@@ -821,6 +824,8 @@ class Routines:
             except Exception:  # a fault in one routine must not end her life: it is noted, and the routine rests
                 print(f"fault in the routine {name}:\n{traceback.format_exc()}")
                 self.resting[name], plan = time.monotonic() + NEED_REST, None
+            if plan and self.helpless and any("skill" in step or step.get("do") in WALKS for part in plan for step in [part, *(part.get("steps") or [])]):
+                continue
             if plan and (beast := beasts.awaits(sit.box, plan, sit.observation)):
                 kept_off = beast
                 continue
@@ -840,7 +845,7 @@ class Routines:
         # Planning work notes what was tried; when a need goes first instead, nothing was.
         place = {key: copy.deepcopy(sit.box[key]) for key in progress.STATE if key in sit.box}
         need_choice = best
-        work_name, work_plan = self._work(sit)
+        work_name, work_plan = ("", None) if self.helpless else self._work(sit)
         if work_plan == scripts.DONE and self.order:  # an order carried out: her own work goes on until the next review
             done = f"your routine ({describe_order({'script': self.order['script']})}) is done"
             self.order = None
@@ -867,6 +872,8 @@ class Routines:
             for key in progress.STATE:
                 sit.box.pop(key, None)
             sit.box.update(place)
+        if best is None and self.helpless:
+            return Choice("lie still", [{"do": "wait", "ticks": 20}], 0.0, "idle")
         if best is None and (kept_off := kept_off or sit.kept_off):
             return Choice(f"wait: the {kept_off} is about", [{"do": "wait", "ticks": 50}], 0.0, "idle")
         if best is None:
@@ -1030,6 +1037,9 @@ class Routines:
             self.record_balanced(choice, summary)
             return
         self.since_director += 1
+        if "cannot_move" in summary:  # her body fails her, not the routine
+            self.helpless = True
+            return
         failed = "failed" in summary or "not possible" in summary or "refused" in summary or summary == BLOCKED
         if failed and choice.name == "drink" and self.water_place:
             self.unreached.add(self.water_place)

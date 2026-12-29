@@ -170,8 +170,8 @@ looks for from places 12 tiles apart round her shop. After every four places see
 vain such a thing counts as eight logs more work for half an hour, so she turns to
 another way or another job once it is no longer worth the walk: a first bandage is
 worth about fifteen places, a spare one none. A place she cannot get to is left out
-after three tries, and so is all ground within 10 tiles of a strong animal she saw in
-the last ten minutes.
+after three tries, and so is all ground within 10 tiles of a [strong animal](#strong-animals)
+she keeps in mind.
 
 ## Closed in
 
@@ -184,14 +184,22 @@ digging stick, which two logs make, in five.
 
 ## Strong animals
 
-A bear, alligator, big cat, gorilla or buffalo gives up a chase only at 10 tiles. When
-one comes within 4 tiles Ada stops any work and runs 12, runs as well after the first
-bite of one that came unseen, and leaves alone what lies within 5 tiles of one.
+Wolves, foxes and boars she fights with her best weapon. From a bear, alligator, big
+cat, gorilla or buffalo she runs: as soon as it is within 4 tiles, comes nearer or has
+bitten her. She runs 18 tiles at a stretch, up to four times, also past a bite, until it is out
+of sight. If her house is near she goes in and shuts the door, for a minute the first
+time and twice as long each time the animal is still there when she comes out. She
+fights it only when there is no way to run.
+
+`beasts.py` keeps in mind where each one was: for five minutes, for ten if it bit her,
+or until she sees that it has gone. Until then she drinks, works and picks things up
+elsewhere, and waits if there is nothing else to do. Explorations and searches keep
+away from it too.
 
 ## Memory and tests
 
 Progress is kept in the character's memory file under `work`, `study` and
 `prosperity`. Tests, all in `tests/agent_control/`: `test_prosperity.py` for the
 score, `test_progress.py` for the work, `test_maker.py`, `test_gear.py`, `test_care.py`,
-`test_homestead.py`, `test_lorry.py`, `test_deep_mine.py` and `test_shut_in.py` for the
-modules of these names.
+`test_homestead.py`, `test_lorry.py`, `test_deep_mine.py`, `test_shut_in.py` and
+`test_beasts.py` for the modules of these names.

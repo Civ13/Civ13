@@ -1120,6 +1120,24 @@ class CircleTests(unittest.TestCase):
         self.assertFalse(scheduler.circling)
 
 
+class HelplessTests(unittest.TestCase):
+    def test_she_lies_still_while_her_body_cannot_move_and_gives_nothing_up_for_it(self):
+        def choose(can_move, plan=None):
+            sit = situation(observe(me(water=60, can_move=can_move), terrain=[RIVER]))[0]
+            with mock.patch.object(routines, "NEED_ROUTINES", (("treat", "health", 100, lambda _: plan),)), \
+                    mock.patch.object(routines.needs, "urgencies", return_value={"health": 90.0}), \
+                    mock.patch.object(scheduler, "_work", return_value=("work: build", [{"do": "explore", "dir": "north"}])):
+                return scheduler.choose(sit)
+
+        scheduler, by_hand, afoot = quiet(), [{"do": "work", "steps": [{"do": "click", "target": "[0xme]"}]}], [{"do": "work", "steps": [{"do": "walk_to", "x": 3, "y": 4}]}]
+        choice = choose(False)
+        self.assertEqual(choice.name, "work: build")
+        scheduler.record(choice, "explore failed (cannot_move:the character cannot move right now); stopped there")
+        self.assertEqual(scheduler.failures.get("work", 0), 0)
+        self.assertEqual((choose(False).name, choose(False, afoot).name, choose(False, by_hand).name), ("lie still", "lie still", "treat"))
+        self.assertEqual((choose(True).name, choose(False).name), ("work: build", "work: build"))
+
+
 class PiranhaTests(unittest.TestCase):
     def test_bites_send_her_out_of_the_water(self):
         # A private Gaia: she stood in a river from health 85 to 12, because the model answered "wait" to every bite.
