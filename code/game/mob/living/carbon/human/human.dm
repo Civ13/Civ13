@@ -1411,14 +1411,10 @@
 					if (WEST)
 						_x += view_offset
 				user.client.los_prepare_camera_pan(world.icon_size*_x, world.icon_size*_y, 3, old_camera_view)
-				animate(user.client, pixel_x = world.icon_size*_x, pixel_y = world.icon_size*_y, time = 3, easing = SINE_EASING)
-				user.client.pixel_x = world.icon_size*_x
-				user.client.pixel_y = world.icon_size*_y
+				user.client.free_view_pan(world.icon_size*_x, world.icon_size*_y, 3)
 			else // Otherwise just slide the camera
 				user.client.los_prepare_camera_pan(world.icon_size*_x, world.icon_size*_y, 3, old_camera_view)
-				animate(user.client, pixel_x = world.icon_size*_x, pixel_y = world.icon_size*_y, time = 3, easing = SINE_EASING)
-				user.client.pixel_x = world.icon_size*_x
-				user.client.pixel_y = world.icon_size*_y
+				user.client.free_view_pan(world.icon_size*_x, world.icon_size*_y, 3)
 			user.visible_message("[user] looks into the distance.", "You look into the distance.")
 			handle_ui_visibility()
 			if (W && W.azoom && using_look())
@@ -1426,9 +1422,7 @@
 			user.dizzycheck = TRUE
 	else//Resets
 		user.client.los_prepare_camera_pan(0, 0, 2, old_camera_view)
-		animate(user.client, pixel_x = 0, pixel_y = 0, time = 2, easing = SINE_EASING)
-		user.client.pixel_x = 0
-		user.client.pixel_y = 0
+		user.client.free_view_pan(0, 0, 2)
 		user.client.view = user.client.default_view()
 		look_amount = initial(look_amount)
 		handle_ui_visibility()

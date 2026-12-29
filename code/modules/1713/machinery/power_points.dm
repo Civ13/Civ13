@@ -464,7 +464,7 @@ var/global/list/power_point_dirty_turfs
 		sides -= preferred
 		sides.Insert(1, preferred)
 	for (var/d in sides)
-		if (wall_mount_is_wall(get_step(src, d))) // wall_mount.dm
+		if (wall_mount_is_wall(get_step(src, d), storey_of(src))) // wall_mount.dm
 			dir = d
 			pixel_x += (d == EAST) ? 11 : ((d == WEST) ? -11 : 0)
 			pixel_y += (d == NORTH) ? 13 : ((d == SOUTH) ? -13 : 0)

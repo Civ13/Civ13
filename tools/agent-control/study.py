@@ -42,6 +42,8 @@ STANDING_COST = 6.0  # and what stands takes up ground for good
 SKETCHED = 105  # points up to which a chapter that opens an era can be written by looking at things
 IDLE_PRESSES = 15  # goes at the bench that teach nothing before she turns to other work
 PAUSE = 300  # seconds she then leaves the bench alone
+WRITING = ("/obj/item/weapon/pen/stylus", "/obj/item/weapon/writing_slate", ways.PENCIL)  # writing tools to rest on the bench, the quickest first
+WRITING_COST = 8.0  # logs one may cost her
 BOOK_DAYS = 7  # a land forgets a chapter nobody opens for two weeks (era_loss.dm): she takes the book up twice as often
 # Prototypes she leaves alone: they lay a floor or wall under her feet, or say something about a town she is not running.
 UNWANTED = ("floor", "wall", "door", "road", "bridge", "stairs", "grave", "gallows", "skull", "charter", "recruitment", "faction", "nation", "propaganda",
@@ -229,6 +231,26 @@ def _light(sit, state, table):
     return (goods.craft(sit, "campfire", goods.LOG) if step == DONE else step) or _pause(state)
 
 
+def _rest_tool(sit, state, row, table):
+    """With a writing tool resting on it the bench goes on with the chapter while she works within 3 tiles. The next step towards that, or DONE."""
+    works, tries = maker.works(sit), state.get("rested", 0)
+    if row.get("writing_tool") != "" or tries >= maker.TRIES:
+        return DONE
+    own = {way.makes for way in works.ways.by_chapter.get(row.get("subject"), ())}  # one of the chapter's own things would be taken apart and studied
+    prices = {key: 0 if works.have(key) else works.price(key) for key in WRITING if key not in own}
+    key = next((key for key, price in prices.items() if price is not None and price <= WRITING_COST), None)
+    if key and (step := works.get(key)) not in (DONE, LATER, None):
+        return step
+    if not key or step != DONE:
+        return DONE
+    hands = maker.Hands(works)
+    if works.grip(hands, key):
+        hands.do(maker.click(table["ref"]))
+        state["rested"] = tries + 1
+        state.pop("row", None)  # read the bench again
+    return works.work(hands, f"rest a {maker.short(key)} on the bench") or DONE
+
+
 def _book(sit):
     return next((item for item in goods.belongings(sit.me) if _is(item, BOOK)), None)
 
@@ -397,7 +419,10 @@ def study(sit, subject="", first=False):
     if not screen or scripts._distance(table) > 1:
         return _at(sit, table, goods.calm(sit.me) + goods.free_hand(sit.me) + [{"do": "click", "target": table["ref"]}])
     if not begun:
+        state.pop("rested", None)
         return _press(screen, "assign", subject)
+    if (step := _rest_tool(sit, state, row, table)) != DONE:
+        return step
     state["opened"] = int(time.time())
     if work:
         learned = [row.get("points"), len(row.get("inspected") or [])]

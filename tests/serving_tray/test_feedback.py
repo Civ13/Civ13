@@ -72,7 +72,8 @@ class TraySpillTest(unittest.TestCase):
         self.assertIn(
             '\toverlays.Cut()\n\n'
             '\tfor (var/obj/item/I in carrying)\n'
-            '\t\tI.loc = loc\n'
+            '\t\tif (!I.persistence_set_loc(loc))\n'
+            '\t\t\tcontinue\n'
             '\t\tcarrying.Remove(I)\n'
             '\t\tif (!foundtable && isturf(loc))\n'
             '\t\t\tscatter_spilled_item(I)', dropped)

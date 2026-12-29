@@ -1,0 +1,461 @@
+"""Ada's mine in the rock that lies under any ground of a lasting land (docs/rock-storeys.md).
+
+Beside her shop two flights of steps go down through the earth, dug with a shovel; from there on a pickaxe cuts them into the rock,
+storey by storey. A rock face shows what it holds, so she follows what she sees: a gallery one tile wide, which meets three new faces
+with each one she breaks.
+
+  go_down()  on the ground: finds the place for the steps, notes what she is after and sets off
+  below()    each turn under the ground: on with that, or up again when she has it, her bag is full or she needs something. All her
+             other plans know the ground only, so nothing else is thought of down there
+
+What could hurt her she lets be: faces that water or gas comes out of, caverns, where bears sleep, and a gallery wider than a tunnel in
+soft stone, whose roof falls in. When she is hurt all the same she leaves the mine alone for a while: bad air clears by itself.
+
+What she sees of the rock she remembers by storeys: the floors she made, the faces with what they hold, and what she left lying.
+"""
+import time
+
+import blueprints
+import maker
+import needs
+import prerequisites
+import scripts
+import ways
+from maker import DONE, LATER, Hands, click, flag, much, short
+from ways import fits
+
+FACE, FLOOR, CAVERN = "/obj/structure/rock_face", "/obj/structure/loft/cellar", "/obj/structure/loft/cellar/rock/cavern"
+DUG, CAVE, SHUT = ".", "o", "="  # in her notes on the rock: a floor of hers, the floor of a cavern, and a face she lets be. Other faces are "stone:ore"
+# What a face shows, and the ore that is.
+VEINS = {"copper ore": "copper", "tin ore": "tin", "iron ore": "iron", "calamine": "zinc", "a coal seam": "coal", "saltpeter": "saltpeter", "sulphur": "sulphur",
+         "lead ore": "lead", "pitchblende": "uranium", "heavy black ore": "uranium", "silver ore": "silver", "gold ore": "gold", "raw diamonds": "diamond",
+         "bauxite": "bauxite"}
+# What she takes along though she did not come for it, until she has so much of it. Whatever else breaks out she takes up to ODD of.
+SPARE = {"copper": 150, "tin": 60, "iron": 200, "zinc": 60, "coal": 120, "saltpeter": 60, "sulphur": 60, "lead": 80, "silver": 60, "gold": 60, "diamond": 20,
+         "uranium": 40, "bauxite": 50}
+ODD, STONES, CLAYS = 20, 60, 20
+SCARCE = ("saltpeter", "sulphur", "lead", "silver", "gold", "diamond", "uranium")  # twice as much of these and more lies far down
+SOFT = ("clay", "shale", "sandstone")
+STONY = ("limestone", "shale", "granite", "basalt")  # beds that break into plain stone
+SPADED, TOP, DEEP, DEEPEST = -2, -3, -17, -24  # the last storey of earth, the first of rock, the first she looks for scarce ore on, and the last she digs
+SIDES = ("north", "east", "south", "west")  # each next one a right turn, so that the steps wind down in a square of two tiles
+SHIFT, FACES = 900, 40  # seconds she stays down at a time, and how many faces she breaks
+STROKE = 240  # seconds one stroke of work may take with a poor pickaxe
+STUBBORN = 2  # times a face or a flight of steps is worked in vain
+# What the game says when a face or a place for steps never gives way, whatever she does (rock_storey_dig_refusal() and its like).
+BARRED = ("can't be dug", "can't dig", "Walls stand over", "would let it in", "masonry", "Fill it in first", "already steps")
+AIR = 900  # seconds until bad air has cleared
+HURT = 3  # health lost since her last look that is no accident
+SHAFTS = 3  # places for the steps she tries
+CLOSED = 6 * 3600  # seconds until she tries again on a land where she could not dig
+FLOORS = 12  # floors she tries for a flight of steps before a storey has no room for one
+NOTES = 600  # tiles of a storey she remembers before she forgets the bare faces
+
+
+def _name(tile):
+    return f"{tile[0]},{tile[1]}"
+
+
+def _tile(name):
+    return tuple(map(int, name.split(",")))
+
+
+def _around(tile):
+    return [(tile[0] + dx, tile[1] + dy) for dx, dy in ((0, 1), (1, 0), (0, -1), (-1, 0))]
+
+
+def _ring(tile):
+    return [(tile[0] + dx, tile[1] + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
+
+
+def _pit(work):
+    pit = work.memo.setdefault("pit", {})
+    for name, empty in (("stairs", []), ("rock", {}), ("left", {}), ("tried", {}), ("spent", []), ("taken", [])):
+        pit.setdefault(name, empty)
+    return pit
+
+
+def _bed(word):
+    """The stone a face is of, or nothing for a floor or a tile she knows nothing of."""
+    return (word or "").partition(":")[0] if ":" in (word or "") else ""
+
+
+def _vein(word):
+    """The ore in a face, "" for a bare one, None for anything else."""
+    return word.partition(":")[2] if word and ":" in word else None
+
+
+def _beds(pit, storey):
+    """The stone most faces of a storey are of, or nothing while she knows none."""
+    seen = [bed for bed in map(_bed, pit["rock"].get(str(storey), {}).values()) if bed]
+    return max(sorted(set(seen)), key=seen.count) if seen else ""
+
+
+def _foot(stair):
+    """The tile a flight of steps [x, y, storey it starts on, the way it leads] comes down to."""
+    dx, dy = blueprints.DIRS[stair[3]]
+    return stair[0] + dx, stair[1] + dy
+
+
+def _landing(pit, storey):
+    """The tile of a storey her steps come down to, or None."""
+    return next((_foot(stair) for stair in pit["stairs"] if stair[2] == storey + 1), None)
+
+
+def _bottom(pit):
+    """The deepest storey she has steps to: 0 before there are any."""
+    return min((stair[2] - 1 for stair in pit["stairs"]), default=0)
+
+
+def _to(tile, storey):
+    return {"do": "walk_to", "x": tile[0], "y": tile[1], "storey": storey}
+
+
+# On the ground --------------------------------------------------------------------------------------------------
+
+
+def opens(work):
+    """True on a land with rock below it, unless she could not dig there."""
+    return bool(work.shop) and "ground" in prerequisites.fields(work.sit.observation, "here") and _pit(work).get("closed", 0) < time.time()
+
+
+def in_earth(work):
+    """True while her steps do not reach the rock yet: that takes a shovel."""
+    return _bottom(_pit(work)) > SPADED
+
+
+def _anew(work):
+    """Notes for another mine: of the old one she only remembers where it was."""
+    work.memo["pit"] = {"taken": _pit(work)["taken"]}
+    return _pit(work)
+
+
+def go_down(work, way, runs):
+    """Into the mine for so much of an ore or of stone. Her tools are on her."""
+    pit, now = _pit(work), time.time()
+    if pit.get("rest", 0) > now:
+        return LATER
+    _see_steps(work, pit)
+    if pit.get("head") and pit["stairs"] and scripts.away(work.here, pit["head"]) < (2 if work.dark else maker.SEEN) and not work.row_at(pit["head"], ways.STEPS):
+        pit = _anew(work)  # somebody has filled it in
+    if not pit.get("head"):
+        if len(pit["taken"]) >= SHAFTS:
+            work.memo["pit"] = {"closed": now + CLOSED}
+            return None
+        tile, step = work.plot(ways.STEPS)
+        if not tile:
+            return step
+        pit = _anew(work)
+        pit["head"] = [*tile, work.here[2]]
+        pit["taken"].append(list(tile))
+    head, bottom, level = tuple(pit["head"]), _bottom(pit), _level(work, pit, way.makes)
+    pit.update(health=work.me.get("health"), climbs=0, order={
+        "key": way.makes, "goal": work.on_her(way.makes) + max(runs, maker.BATCH.get(way.makes, 0)), "since": now, "faces": 0, "low": _low(work.sit)})
+    step = None  # worked out, unless there is a storey to look on
+    if level and bottom:
+        step = work.walk(head, 1) if scripts.away(work.here, head) > 2 else DONE
+        if step == DONE:
+            storey = max(level, bottom)
+            step = work.work([_to(_landing(pit, storey), storey)], "go down into her mine", patience=120)
+    elif level:
+        step = work.walk(head)
+        if step == DONE:
+            step = _cut(work, pit)
+    if step:
+        return step
+    pit.pop("head")  # nobody can dig here, or something bars the way down
+    return go_down(work, way, runs)
+
+
+# Under the ground -----------------------------------------------------------------------------------------------
+
+
+def below(sit, weary=False):
+    """Her next step while she is under the ground, None on the ground. weary: what she tried there came to nothing over and over."""
+    if not prerequisites.underground(sit.observation):
+        return None
+    work = maker.works(sit)
+    pit = _pit(work)
+    order = pit.get("order")
+    _see(work, pit)
+    why = _trouble(work, pit) or (_done(work, order) if order and not weary else "climb out of the ground")
+    if not why:
+        if step := _on(work, pit, order):
+            return step
+        why = "there is nothing more for her to do down there"
+    pit.pop("order", None)
+    return _up(work, pit, why)
+
+
+def way_out(box):
+    """The step that takes her from her mine to the ground, by what she remembers, or None."""
+    head = (((box or {}).get("work") or {}).get("maker") or {}).get("pit", {}).get("head")
+    return _to(head, 0) if head else None
+
+
+def _see_steps(work, pit):
+    """Note the flights of steps in sight that are hers: on the ground the one at the head of her mine, below it those that her floors lead to.
+    Others may have a cellar near by."""
+    floors = _walks(work, pit) if work.storey else ()
+    for row in work.rows:
+        if str(row.get("type", "")).startswith(ways.STEPS) and row.get("faces") in blueprints.DIRS and type(row.get("from_storey")) is int:
+            stair = [*work.place(row)[:2], row["from_storey"], row["faces"]]
+            hers = stair[:2] == (pit.get("head") or [])[:2] if not work.storey else (
+                tuple(stair[:2]) in floors if stair[2] == work.storey else stair[2] == work.storey + 1 and _foot(stair) in floors)
+            if hers and stair not in pit["stairs"]:
+                pit["stairs"].append(stair)
+
+
+def _see(work, pit):
+    """Note the rock, the steps and the goods in sight on this storey."""
+    level = str(work.storey)
+    rock, left, lying = pit["rock"].setdefault(level, {}), pit["left"].setdefault(level, {}), {}
+    said = [str(row.get("text")) for row in work.sit.observation.get("messages") or [] if isinstance(row, dict)]
+    if (last := pit.pop("last", None)) and any(word in text for word in BARRED for text in said):
+        pit["tried"][last] = STUBBORN
+    for row in work.rows:
+        name, kind = _name(work.place(row)), str(row.get("type", ""))
+        if kind.startswith(FACE):
+            bed, _, vein = str(row.get("name", "")).partition(" with ")
+            rock[name] = SHUT if any(flag(row, sign) for sign in ("bedrock", "weeps", "hot", "hisses")) else f"{bed}:{VEINS.get(vein, '')}"
+        elif kind.startswith(FLOOR):
+            rock[name] = CAVE if kind.startswith(CAVERN) else DUG
+        elif row.get("item") and _worth(work, kind) is not None:
+            heap = lying.setdefault(name, {})
+            heap[kind] = heap.get(kind, 0) + much(row)
+    if len(rock) > NOTES:
+        pit["rock"][level] = {name: word for name, word in rock.items() if _vein(word) != ""}
+    _see_steps(work, pit)
+    for name in [name for name in left if work._steps_to(_tile(name)) <= 1]:
+        left.pop(name)
+    left.update(lying)
+
+
+def _low(sit):
+    """The needs of hers that cannot wait."""
+    return [need for need, level in sit.levels.items() if level < needs.CRITICAL.get(need, 0)]
+
+
+def _trouble(work, pit):
+    """Why she has to get out of here, or nothing."""
+    before, now = pit.get("health"), work.me.get("health")
+    pit["health"] = now
+    strong = getattr(work.sit.kit, "is_strong_predator", None)
+    if strong and any(map(strong, work.rows)):
+        pit["spent"].append(work.storey)
+        pit["rest"] = time.time() + AIR
+        return "get away from the beast in the cavern"
+    if prerequisites.fields(work.sit.observation, "here").get("water"):
+        pit["spent"].append(work.storey)
+        return "get away from the water that comes in"
+    if prerequisites.number(before) and prerequisites.number(now) and before - now >= HURT:
+        pit["rest"] = time.time() + AIR
+        return "get out, for something down there hurts her"
+    low = [need for need in _low(work.sit) if need not in (pit.get("order") or {}).get("low", ())]
+    return f"climb out: {low[0]} comes first" if low else ""
+
+
+def _picks(work):
+    return [row for row in work.mine if fits(row.get("type"), ways.PICKAXE)]
+
+
+def _done(work, order):
+    """Why it is time to go up, or nothing."""
+    if work.on_her(order["key"]) >= order["goal"]:
+        return "carry up what she came for"
+    if work.room() < maker.SMALL and any(row and _worth(work, str(row.get("type"))) is not None for row in work.mine):
+        return "carry up what she has"
+    if time.time() - order["since"] > SHIFT or order["faces"] >= FACES:
+        return "that is enough for one shift"
+    return "" if _picks(work) else "she has no pickaxe any more"
+
+
+def _worth(work, kind, key=""):
+    """How many more of a thing that lies there she would take along: None for what is no use to her."""
+    if key and fits(kind, key):
+        return maker.PILE
+    if kind.startswith(ways.ORE):
+        most = SPARE.get(short(kind), ODD)
+    elif fits(kind, ways.STONE):
+        most = STONES
+    elif fits(kind, ways.CLAY):
+        most = CLAYS
+    else:
+        return None
+    return max(0, most - work.have(kind))
+
+
+def _reach(work, pit, place):
+    """True when she can lay hands on a tile of this storey: over a corner only when a side of it is dug."""
+    x, y = work.here[:2]
+    dx, dy = place[0] - x, place[1] - y
+    rock = pit["rock"][str(work.storey)]
+    return abs(dx) + abs(dy) <= 1 or abs(dx) == abs(dy) == 1 and DUG in (rock.get(_name((x + dx, y))), rock.get(_name((x, y + dy))))
+
+
+def _gather(work, pit, hands, key):
+    """Pick up what lies within reach and is worth carrying up, and her shovel if it fell. Returns the things it takes."""
+    pick = next((row for row in (hands.active, hands.other) if isinstance(row, dict) and fits(row.get("type"), ways.PICKAXE)), None)
+    carried, taken = set(), []
+    for row in work.loose:
+        kind = str(row.get("type"))
+        if len(taken) >= 6 or not _reach(work, pit, work.place(row)) or not (fits(kind, ways.SHOVEL) or _worth(work, kind, key)):
+            continue
+        size = 0 if kind in carried else work.takes_up(row)
+        if size <= hands.room:
+            if pick and hands.active is pick:
+                hands.swap()
+            hands.put_away().do(click(row["ref"], soft=True)).use_up({"do": "equip", "soft": True})
+            hands.room -= size
+            carried.add(kind)
+        elif fits(kind, key) and None in (hands.active, hands.other):  # one pile goes in the free hand when the bag is full
+            hands.take(row)
+            taken.append(row)
+            break
+        else:
+            continue
+        taken.append(row)
+    left = pit["left"][str(work.storey)]
+    for row in taken:
+        left.get(_name(work.place(row)), {}).pop(str(row.get("type")), None)
+    return taken
+
+
+def _walks(work, pit):
+    """{tile: steps from where she stands} over the floors of hers on this storey."""
+    rock, down = pit["rock"].get(str(work.storey), {}), {(tuple(stair[:2]), _foot(stair)) for stair in pit["stairs"] if stair[2] == work.storey}
+    found, edge = {work.here[:2]: 0}, [work.here[:2]]
+    for tile in edge:
+        for side in _around(tile):
+            if side not in found and rock.get(_name(side)) == DUG and (tile, side) not in down:  # that way she would go down the steps
+                found[side] = found[tile] + 1
+                edge.append(side)
+    return found
+
+
+def _next(work, pit, key, sure=False):
+    """(the face to break next, the floor to break it from), or None. sure: only what brings her to something she can see already."""
+    rock, floors, want = pit["rock"].get(str(work.storey), {}), _walks(work, pit), short(key) if key.startswith(ways.ORE) else ""
+    under = {tuple(stair[:2]) for stair in pit["stairs"] if stair[2] == work.storey + 1}  # the steps she came down by stand over these
+    spare, best = {}, None
+    for name, word in rock.items():
+        tile, vein = _tile(name), _vein(word)
+        sides = [side for side in _around(tile) if side in floors]
+        if vein is None or not sides or tile in under or pit["tried"].get(f"{name},{work.storey}", 0) >= STUBBORN:
+            continue
+        ring = [rock.get(_name(cell)) for cell in _ring(tile)]
+        dug, new = ring.count(DUG) + ring.count(CAVE), ring.count(None)
+        if _bed(word) in SOFT and dug > 3:  # its roof would come down
+            continue
+        if want and vein == want:
+            worth = 4.0
+        else:
+            if vein not in spare:
+                spare[vein] = 0.5 * bool(vein and _worth(work, ways.ORE + vein))
+            worth = spare[vein] + (0.0 if want else 0.3 if vein else 0.6)
+        # Veins of what she wants that nothing dug touches yet, and this face would.
+        hid = sum(_vein(rock.get(_name(side))) == want and not any(rock.get(_name(more)) == DUG for more in _around(side)) for side in _around(tile)) if want else 0
+        if sure and not hid and worth < 4 or not (worth or hid or new):
+            continue
+        side = min(sides, key=floors.get)
+        score = worth + 2 * hid + 0.25 * new - 0.04 * floors[side] - 0.1 * dug
+        if best is None or score > best[0]:
+            best = score, tile, side
+    return best and best[1:]
+
+
+def _level(work, pit, key):
+    """The storey to look on for this: one where she saw it, else the first that may hold it and is not worked out. None when there is none."""
+    want = short(key) if key.startswith(ways.ORE) else None
+    seen = [int(level) for level, rock in pit["rock"].items() if want and int(level) not in pit["spent"] and any(
+        _vein(word) == want and pit["tried"].get(f"{name},{level}", 0) < STUBBORN for name, word in rock.items())]
+    seen += [int(level) for level, left in pit["left"].items() if any(fits(kind, key) for heap in left.values() for kind in heap)]
+    if seen:
+        return max(seen)
+    deep = want in SCARCE and any(map(maker.fineness, _picks(work)))
+    for storey in range(DEEP if deep else TOP, DEEPEST - 1, -1):
+        bed = _beds(pit, storey)
+        if storey not in pit["spent"] and (not bed or (bed != "clay" if want else bed in STONY)):
+            return storey
+    return None
+
+
+def _on(work, pit, order):
+    """The next step towards what she came for, None when there is none."""
+    key, storey, hands = order["key"], work.storey, Hands(work)
+    taken = _gather(work, pit, hands, key)
+    cell = _next(work, pit, key, sure=True)
+    level = storey if cell else _level(work, pit, key)
+    if level != storey:
+        return _pick_up(work, hands, taken) if hands.steps else level and _go(work, pit, level)
+    floors = _walks(work, pit)
+    left = pit["left"][str(storey)] = {name: heap for name, heap in pit["left"][str(storey)].items() if _tile(name) in floors or work._steps_to(_tile(name)) <= 1}
+    heaps = [tile for name, heap in left.items() if any(fits(kind, key) for kind in heap) and floors.get(tile := _tile(name), 0) > 1]
+    if heaps and not hands.steps:
+        return work.work([_to(min(heaps, key=floors.get), storey)], "fetch what she left lying", patience=60)
+    cell = cell or _next(work, pit, key)
+    if not cell:
+        if hands.steps:
+            return _pick_up(work, hands, taken)
+        pit["spent"].append(storey)
+        level = _level(work, pit, key)
+        return level and _go(work, pit, level)
+    tile, side = cell
+    if side != work.here[:2]:
+        hands.do(_to(side, storey))
+    face = work.row_at((*tile, work.here[2]), FACE)
+    if not face:
+        return work.work(hands, "walk along her gallery", patience=60) if hands.steps else None
+    if not work.grip(hands, ways.PICKAXE):
+        return None
+    pit["last"] = name = f"{_name(tile)},{storey}"
+    pit["tried"][name] = pit["tried"].get(name, 0) + 1
+    order["faces"] += 1
+    return work.work(hands.do(click(face["ref"])), f"break the {face.get('name')} {-storey} storeys down", patience=STROKE)
+
+
+def _pick_up(work, hands, taken):
+    step = work.work(hands, "pick up what broke out")
+    if step is None:
+        work.memo["left"] = (work.memo.get("left") or [])[-20:] + [row.get("ref") for row in taken]
+    return step
+
+
+def _go(work, pit, storey):
+    """To another storey: by the steps there are, else down new ones."""
+    bottom = _bottom(pit)
+    if storey <= work.storey <= bottom:
+        return _cut(work, pit)
+    landing = _landing(pit, max(storey, bottom))
+    return work.work([_to(landing, max(storey, bottom))], f"go to her gallery {-max(storey, bottom)} storeys down", patience=120) if landing else None
+
+
+def _cut(work, pit):
+    """Steps down from where she stands or from a floor near by, None when they cannot be dug."""
+    storey, here = work.storey, work.here[:2]
+    came = next((stair[3] for stair in pit["stairs"] if stair[2] == storey + 1), SIDES[-1])
+    turn = SIDES.index(came) + 1
+    floors = _walks(work, pit) if storey else {here: 0}
+    for tile in sorted(floors, key=lambda tile: (tile != _landing(pit, storey), floors[tile]))[:FLOORS]:
+        for way in (SIDES * 2)[turn:turn + 4]:
+            name = f"{_name(tile)},{storey},{way}"
+            if pit["tried"].get(name, 0) >= STUBBORN:
+                continue
+            if tile != here:
+                return work.work([_to(tile, storey)], "walk to where she can dig down", patience=60)
+            hands, earth = Hands(work), storey > SPADED
+            if not work.grip(hands, ways.SHOVEL if earth else ways.PICKAXE):
+                return None
+            pit["last"], pit["tried"][name] = name, pit["tried"].get(name, 0) + 1
+            hands.do({"do": "face", "dir": way}).do({"do": "use", "choose": "Cellar Steps" if earth else "Cut"}).do(_to(_foot([*tile, storey, way]), storey - 1))
+            return work.work(hands, f"dig steps to {1 - storey} storeys down", patience=STROKE)
+    return None
+
+
+def _up(work, pit, why):
+    """The way out: to the shop, to the head of the steps, or only to the storey above, by turns until one goes."""
+    goals = [(place[:2], 0) for place in (work.shop, pit.get("head")) if place] + [(stair[:2], stair[2]) for stair in pit["stairs"] if stair[2] == work.storey + 1]
+    goals.append((work.here[:2], 0))
+    tries = pit.get("climbs", 0)
+    pit["climbs"] = tries + 1
+    return [{"do": "work", "steps": [_to(*goals[tries // 2 % len(goals)])], "patience": 120, "why": why}]

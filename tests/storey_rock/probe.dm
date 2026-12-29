@@ -196,9 +196,29 @@ var/storey_rock_probe_checks = 0
 	storey_rock_probe_assert(alphas.len == 81 && alphas[east] == 0 && alphas[B] == 0 && alphas[locate(15, 10, 1)] == far && alphas[far_side] == 255, "her_view_worked_out")
 	storey_rock_probe_assert(rock_sight_lights_text(lights) == "11,10,4,1;" && rock_sight_lights_text(no_lights) == "", "lights_named")
 
+	// What an agent character makes out from there (agent_control/agent_storeys.dm): its own storey, as far as the lamp shows it.
+	var/datum/agent_storey_sight/sight = agent_storey_sight(ann, 6)
+	var/turf/side_face = locate(12, 11, 1)
+	storey_rock_probe_assert(sight && sight.below && sight.rock && sight.storey == -3, "agent_looks_on_its_own_storey")
+	storey_rock_probe_assert(sight.sees(lamp) && sight.sees(got) && !sight.sees(surface_stone), "agent_sees_the_gallery_not_the_land")
+	storey_rock_probe_assert(sight.sees(S) && sight.sees(rock_face_at(side_face, -3)) && !sight.sees_tile(far_side) && !sight.sees_ground(east), "agent_sees_faces_not_past_them")
+	var/list/way = sight.side(B)
+	storey_rock_probe_assert(way["type"] == "/obj/structure/loft/cellar/rock" && !way["blocked"], "gallery_is_open_to_the_agent")
+	way = sight.side(side_face)
+	storey_rock_probe_assert(way["type"] == "/obj/structure/rock_face" && way["blocked"], "rock_bars_the_agent")
+	var/list/told = list()
+	sight.tell_here(told)
+	storey_rock_probe_assert(told["storey"] == -3 && told["light"] > 0.1 && !told["water"], "agent_is_told_its_storey")
+	var/list/flight = S.agent_work_row()
+	storey_rock_probe_assert(flight["from_storey"] == -2 && flight["to_storey"] == -3 && flight["faces"] == "east", "agent_is_told_where_steps_lead")
+	var/list/warned = edge.agent_work_row()
+	storey_rock_probe_assert(warned["bedrock"], "agent_is_told_of_bedrock")
+
 	// The same lamp on the land, or on the cellar storey, lights nothing down here.
 	lamp.loft_item_put_up(-2)
 	storey_rock_probe_assert(!length(rock_sight_lights(east, -3, 12)), "cellar_lamp_gives_nothing")
+	sight = agent_storey_sight(ann, 6)
+	storey_rock_probe_assert(sight.sees_tile(B) && !sight.sees_tile(locate(15, 10, 1)) && !sight.sees(lamp), "agent_in_the_dark_sees_close_by")
 	lamp.loft_item_lift()
 	storey_rock_probe_assert(storey_of(lamp) == 0 && !length(rock_sight_lights(east, -3, 12)), "surface_lamp_gives_nothing")
 
@@ -213,6 +233,8 @@ var/storey_rock_probe_checks = 0
 	lamp.forceMove(bob)
 	lamp.set_light(3, 1)
 	storey_rock_probe_assert(storey_of(bob) == 0 && !length(rock_sight_lights(east, -3, 12)), "torch_on_the_land_gives_nothing")
+	sight = agent_storey_sight(ann, 6)
+	storey_rock_probe_assert(!sight.sees(bob) && isnull(agent_storey_sight(bob, 6)), "agent_does_not_see_who_walks_above")
 
 	// Light does not shine through rock: a pocket three tiles north of the gallery.
 	var/turf/pocket = locate(12, 13, 1)

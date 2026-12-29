@@ -687,6 +687,7 @@ var/global/roundtrip_capture_failure = FALSE
 	A = locate(/obj/item/test) in locate(1,1,1)
 	check(A && A.number == 17 && A.reference && A.reference.backlink == A && A.alias == A.complex, "stream reload lost objects or identity")
 	call(text2path("/proc/check_stream_restore_matches_dm"))()
+	call(text2path("/proc/check_stream_saves_odd_things"))()
 	// Without the helper the save falls back to /savefile levels and drops the stream.
 	map_storage.vars["stream_level_saves_override"] = FALSE
 	check(map_storage.Save_World() && map_storage.validate_world_save(), "savefile export after stream export failed")

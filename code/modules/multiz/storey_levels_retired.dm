@@ -35,9 +35,16 @@
 		return null
 	if (storey_retired_level(T.z))
 		return "Houses go up in storeys now. Build up from the ground: lay a loft floor under a roof, or build loft stairs."
-	if (cover_type_is_stairs(new_type) && multiz_level_above(T.z) && storey_retired_level(multiz_level_above(T.z)))
+	if (cover_type_is_stairs(new_type) && storey_stairs_lead_nowhere(T))
 		return "These stairs would climb to nothing. Build loft stairs instead, facing a loft floor or rooftop."
 	return null
+
+/// Returns TRUE when stairs on T climb toward a level this map no longer builds on: a retired one, or none at all once those are gone.
+/proc/storey_stairs_lead_nowhere(turf/T)
+	if (!T || !storeys_replace_levels())
+		return FALSE
+	var/above = multiz_level_above(T.z)
+	return !above || storey_retired_level(above)
 
 /// Returns the highest storey with a floor on T, not counting a rooftop (0 for the ground).
 /proc/storey_top_floor(turf/T)

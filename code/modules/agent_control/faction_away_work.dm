@@ -292,7 +292,7 @@
 		if (next == from)
 			continue
 		var/obj/structure/loft/floor = loft_at(next, storey)
-		if (!floor || floor.blocks || storey_fitting_edge_blocks(last, next, storey))
+		if (!floor || loft_wall_on(next, storey) || storey_fitting_edge_blocks(last, next, storey))
 			return FALSE
 		var/obj/structure/simple_door/D = storey_locate_at(/obj/structure/simple_door, next, storey)
 		if (D && D.density)

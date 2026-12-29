@@ -6,6 +6,7 @@ on her or at the shop by then; the job carries it to where it is worked.
 import math
 import time
 
+import deep_mine
 import engines
 import goods
 import lands
@@ -232,9 +233,21 @@ def _at_rock(work, way, faces):
     return _strike(work, row, place)
 
 
+def _beneath(work, way, runs):
+    """The next step into the mine under her shop, None on a land where she can dig none."""
+    if not deep_mine.opens(work):
+        return None
+    spade = (ways.SHOVEL,) * deep_mine.in_earth(work)
+    if (step := work.get_all([(tool, 1) for tool in spade], 1)) != DONE or (step := _trip(work, way, spade)) != DONE:
+        return step
+    return work.go_home() if _full(work) else deep_mine.go_down(work, way, runs)
+
+
 @job("mine")
 def mine(work, way, runs):
     """Ore out of the rock. A seam that shows it is worked first; what else comes down is taken along."""
+    if (step := _beneath(work, way, runs)) is not None:
+        return step
     if (step := _trip(work, way)) != DONE:
         return step
     faces = _faces(work)
@@ -244,7 +257,9 @@ def mine(work, way, runs):
 
 @job("quarry")
 def quarry(work, way, runs):
-    """Stone out of the mined-out floor, which never runs out, or out of the rock."""
+    """Stone out of the mine under her shop, out of the mined-out floor, which never runs out, or out of the rock."""
+    if (step := _beneath(work, way, runs)) is not None:
+        return step
     if (step := _trip(work, way)) != DONE:
         return step
     faces = _faces(work)

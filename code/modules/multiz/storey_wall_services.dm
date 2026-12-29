@@ -164,7 +164,9 @@
 
 /obj/structure/loft/wall/built/Destroy()
 	storey_wall_service_break()
-	return ..()
+	var/turf/T = get_turf(src)
+	. = ..()
+	storey_wall_joins_refresh(T, storey) // storey_walls.dm
 
 #undef STOREY_CHASE_SOFT_TIME
 #undef STOREY_CHASE_HARD_TIME

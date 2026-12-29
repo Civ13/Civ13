@@ -17,6 +17,8 @@
 /// How often a drink is sipped from, and how many sips it holds.
 #define HOTEL_SIP 90
 #define HOTEL_SIPS 4
+#define HOTEL_PRIVATE_KEPT 100
+#define HOTEL_DANCE_PROMPT_INTERVAL 450
 
 /// The hotel, or null while it is closed.
 var/global/datum/hotel/hotel = null
@@ -27,6 +29,7 @@ var/global/datum/hotel/hotel = null
 	/// Guest id = /datum/hotel_guest.
 	var/list/guests = list()
 	var/next_guest = 1
+	var/next_room_num = 1
 	/// Everything somebody wears as text = the id of that look, and look id = what the page needs to draw it (hotel_looks.dm).
 	var/list/looks = list()
 	var/list/drawn = list()
@@ -34,6 +37,18 @@ var/global/datum/hotel/hotel = null
 	var/list/to_draw = list()
 	/// Wears the clothes and holds the poses the page asks for.
 	var/mob/living/human/dummy/hotel_model/model = null // owned
+	/// Optional override for persistence directory (defaults to data/hotel).
+	var/data_dir = null
+	/// Persisted guest profiles keyed by Discord player id.
+	var/list/profiles = list()
+	/// Active mutes and bans keyed by Discord player id, plus audit log.
+	var/list/mutes = list()
+	var/list/bans = list()
+	var/list/mod_log = list()
+	/// Private per-player event inboxes (whispers, doorbell notices): player -> list("number", "events").
+	var/list/whispers = list()
+	/// Next automatic Dance Hall sync callout time.
+	var/next_dance_prompt = 0
 
 /// Wears the hotel's clothes. It has no place on the map, never lives a tick and is on no list of people.
 /mob/living/human/dummy/hotel_model
@@ -77,12 +92,17 @@ var/global/datum/hotel/hotel = null
 	var/skin = 0
 	var/woman = FALSE
 	var/look
-	/// Sips left in the cup in their hand, and when the next one is.
+	var/badge = "guest"
+	/// Sips left in the cup in their hand, kind of drink, and when the next one is.
 	var/sips = 0
+	var/drink = null
+	var/want_drink = null
 	var/next_sip = 0
 	var/heard = 0
-	/// When their last lines were said.
+	/// When their last lines were said, last report time, and Dance Hall streak.
 	var/list/said = list()
+	var/last_report = 0
+	var/dance_streak = 0
 
 /// Opens the hotel, or returns it when it is open.
 /proc/hotel_open()
@@ -91,7 +111,14 @@ var/global/datum/hotel/hotel = null
 	hotel = new
 	hotel.model = new /mob/living/human/dummy/hotel_model(null)
 	for (var/id in hotel_plans())
-		hotel.rooms[id] = new /datum/hotel_room(id, hotel_plans()[id])
+		var/list/plan = hotel_plans()[id]
+		var/datum/hotel_room/R = new /datum/hotel_room(id, plan)
+		R.is_public = TRUE
+		if (isnum(plan["max_guests"]))
+			R.max_guests = plan["max_guests"]
+		hotel.rooms[id] = R
+	hotel.load_data()
+	hotel.next_dance_prompt = world.time + HOTEL_DANCE_PROMPT_INTERVAL
 	hotel.keep_going()
 	return hotel
 
@@ -114,6 +141,11 @@ var/global/datum/hotel/hotel = null
 				leave(G)
 				continue
 			G.go_on()
+		if (world.time >= next_dance_prompt)
+			next_dance_prompt = world.time + HOTEL_DANCE_PROMPT_INTERVAL
+			var/datum/hotel_room/DH = rooms["dancehall"]
+			if (DH && DH.guests.len)
+				DH.start_dance_prompt()
 		sleep(world.tick_lag)
 
 /// Returns the guest a player is, or null.
@@ -125,7 +157,10 @@ var/global/datum/hotel/hotel = null
 	return null
 
 /// Lets a player in under a name. Returns their guest, or the reason why not as text.
-/datum/hotel/proc/enter(player, name, datum/hotel_room/room)
+/datum/hotel/proc/enter(player, name, datum/hotel_room/room, list/accolades = null)
+	player = "[player]"
+	if (is_banned(player))
+		return "You are banned from Hotel Delphine."
 	name = trim(hotel_plain_text(name, 20))
 	if (length(name) < 2)
 		return "Choose a name of 2 to 20 letters."
@@ -133,18 +168,21 @@ var/global/datum/hotel/hotel = null
 		var/datum/hotel_guest/other = guests[id]
 		if (other.player != player && lowertext(other.name) == lowertext(name))
 			return "Somebody here is called that already."
+	sync_accolades(player, accolades)
 	var/datum/hotel_guest/G = guest_of(player)
 	if (!G)
 		G = new
 		G.id = "[next_guest++]"
 		G.player = player
-		G.dress_at_random()
+		if (!apply_profile(G))
+			G.dress_at_random()
 		guests[G.id] = G
 	G.heard = world.time
 	if (G.name != name && G.room)
 		G.room.tell("name", G.id, name)
 	G.name = name
 	G.wear()
+	save_guest_profile(G)
 	if (G.room != room)
 		G.move_to(room)
 	return G
@@ -156,6 +194,61 @@ var/global/datum/hotel/hotel = null
 	G.room?.guests -= G
 	G.room = null
 	guests -= G.id
+
+/// Appends a private event to a single player's inbox (never placed in room events).
+/datum/hotel/proc/tell_private(player, what, ...)
+	player = "[player]"
+	var/list/box = whispers[player]
+	if (!islist(box))
+		box = list("number" = 0, "events" = list())
+		whispers[player] = box
+	var/list/event = args.Copy(2)
+	box["number"] = box["number"] + 1
+	event.Insert(1, box["number"])
+	var/list/evlist = box["events"]
+	evlist += list(event)
+	if (evlist.len > HOTEL_PRIVATE_KEPT)
+		evlist.Cut(1, evlist.len - HOTEL_PRIVATE_KEPT + 1)
+
+/// Reads private events for `player` after sequence number `after`.
+/datum/hotel/proc/private_news(player, after = 0)
+	player = "[player]"
+	var/list/box = whispers[player]
+	if (!islist(box))
+		return list("number" = 0, "events" = list())
+	var/num = box["number"]
+	var/list/evlist = box["events"]
+	if (!isnum(after) || after <= 0 || after < num - evlist.len)
+		return list("number" = num, "events" = evlist.Copy())
+	if (after >= num)
+		return list("number" = num, "events" = list())
+	return list("number" = num, "events" = evlist.Copy(evlist.len - (num - after) + 1))
+
+/// Sends a private whisper from one guest to another player/guest. Never broadcast to the room.
+/datum/hotel/proc/send_whisper(datum/hotel_guest/from, target, text)
+	var/rem = mute_remaining(from.player)
+	if (rem > 0)
+		return "You are muted for [rem] more seconds."
+	text = trim(hotel_plain_text(text, HOTEL_SAY_LONGEST))
+	if (!length(text))
+		return null
+	var/blocked = hotel_filter_text(text)
+	if (blocked)
+		return blocked
+	while (from.said.len && from.said[1] < world.time - HOTEL_SAY_TIME)
+		from.said.Cut(1, 2)
+	if (from.said.len >= HOTEL_SAY_MOST)
+		return "You're talking too fast. Wait a moment."
+	var/tplayer = resolve_player_id(target)
+	var/datum/hotel_guest/dest = tplayer ? guest_of(tplayer) : null
+	if (!dest)
+		return "That guest is not online."
+	if (dest.player == from.player)
+		return "You can't whisper to yourself."
+	from.said += world.time
+	tell_private(dest.player, "whisper", from.id, from.player, from.name, dest.player, text, world.realtime)
+	tell_private(from.player, "whisper", from.id, from.player, from.name, dest.player, text, world.realtime)
+	return null
 
 /// Returns text without markup, line breaks or odd spaces, cut to a length.
 /proc/hotel_plain_text(text, longest)
@@ -184,7 +277,21 @@ var/global/datum/hotel/hotel = null
 
 /// Returns what a page needs to know of this guest.
 /datum/hotel_guest/proc/row()
-	. = list("id" = id, "name" = name, "x" = x, "y" = y, "dir" = dir, "look" = look, "doing" = doing, "since" = since, "on" = using?.id, "cup" = sips > 0)
+	. = list(
+		"id" = id,
+		"player" = player,
+		"name" = name,
+		"x" = x,
+		"y" = y,
+		"dir" = dir,
+		"look" = look,
+		"doing" = doing,
+		"since" = since,
+		"on" = using?.id,
+		"cup" = sips > 0,
+		"drink" = sips > 0 ? drink : null,
+		"badge" = badge,
+		"muted" = hotel.mute_remaining(player) > 0)
 	if (path)
 		.["path"] = list(list(x, y)) + path
 		.["at"] = arrives
@@ -272,9 +379,15 @@ var/global/datum/hotel/hotel = null
 
 /// Says something to everybody in the room. Returns why not, or null.
 /datum/hotel_guest/proc/say(text)
+	var/rem = hotel.mute_remaining(player)
+	if (rem > 0)
+		return "You are muted for [rem] more seconds."
 	text = trim(hotel_plain_text(text, HOTEL_SAY_LONGEST))
 	if (!length(text))
 		return null
+	var/blocked = hotel_filter_text(text)
+	if (blocked)
+		return blocked
 	while (said.len && said[1] < world.time - HOTEL_SAY_TIME)
 		said.Cut(1, 2)
 	if (said.len >= HOTEL_SAY_MOST)
@@ -312,3 +425,5 @@ var/global/datum/hotel/hotel = null
 #undef HOTEL_SAY_TIME
 #undef HOTEL_SIP
 #undef HOTEL_SIPS
+#undef HOTEL_PRIVATE_KEPT
+#undef HOTEL_DANCE_PROMPT_INTERVAL

@@ -9,6 +9,7 @@ step ({"do": skill, "target": ref or 0}), so it runs through the same expansion 
 import re
 import time
 
+import beasts
 import leatherwork
 import memory
 import water as water_steps
@@ -541,7 +542,7 @@ def known_water(sit, kinds=("clean water", "unclean water")):
             dx, dy = spot["x"] - x, spot["y"] - y
             far = max(abs(dx), abs(dy))
             if spot.get("z") == z and WATER_SEEN < far <= KNOWN_WATER and (spot["x"], spot["y"], z) not in sit.unreached \
-                    and not any(word in str(spot.get("name", "")).lower() for word in SEA_WORDS):
+                    and not any(word in str(spot.get("name", "")).lower() for word in SEA_WORDS) and not beasts.about(sit.box, (spot["x"], spot["y"], z)):
                 known.append((far, (spot["x"], spot["y"], z)))
         if known:
             return min(known)[1]

@@ -578,8 +578,8 @@ var/global/nextsave = 0
 var/global/persistence_reboot_scheduled = FALSE
 // Automatic saves wait until no one but the host is online (Val, 2026-11-05);
 // admins can still save by hand, and players can vote for a save (see
-// persistence_save_vote_block_reason()). The one exception is the four-hour
-// checkpoint (occupied_checkpoint.dm, Val 2026-11-21).
+// persistence_save_vote_block_reason()). The one exception is the save
+// every 20 minutes (occupied_checkpoint.dm, Val 2026-12-28).
 var/global/persistence_played_since_save = FALSE
 var/global/persistence_empty_since = 0
 var/global/persistence_reboot_due = FALSE
@@ -606,7 +606,7 @@ var/global/persistence_reboot_due = FALSE
 					nextsave = world.realtime + persistence_idle_save_interval()
 				if (persistence_active_players())
 					// Hold every automatic save while people are playing, except
-					// the checkpoint that keeps the last save under four hours old.
+					// the checkpoint that saves every 20 minutes.
 					persistence_played_since_save = TRUE
 					persistence_empty_since = 0
 					persistence_occupied_checkpoint()

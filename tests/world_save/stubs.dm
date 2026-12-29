@@ -527,6 +527,9 @@ var/datum/agent_control/agent_control = new
 	return null
 /proc/lazy_ref_guard_restore_fields(datum/D, list/fields)
 	return
+// No fixture type has a lazy field.
+/proc/lazy_fields_of(datum/D)
+	return list()
 /proc/lazy_field_saved_raw(datum/D, field, list/saved_fields)
 	return FALSE
 /datum/proc/set_lazy_field(field, value)

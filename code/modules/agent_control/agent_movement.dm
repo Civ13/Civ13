@@ -247,6 +247,7 @@
 			M.click_route_last = "arrived"
 			return list("moved" = FALSE, "route_done" = TRUE, "arrived" = TRUE, "route_result" = "arrived", "self" = character_state(C))
 		R = new /datum/click_route(M, goal, route, TRUE, goal_storey, route_storeys, route_stairs)
+		R.fleeing = req["flee"] ? TRUE : FALSE
 		M.click_route = R
 		req["_route"] = R
 	var/d = R.agent_next_dir()

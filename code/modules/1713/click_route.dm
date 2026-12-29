@@ -8,6 +8,7 @@
 // the ground (snow, mud, flood, wading) and the hill, so roads and floors win
 // over mud and climbs. It never plans through walls, closed locked doors,
 // lava, deep water, open air or fire, and it never cuts a corner diagonally.
+// It keeps its distance from hunting beasts in sight where there is another way.
 // A shut door counts as a way through only when walking into it opens it for
 // that character: not barred, braced, locked against their side or a window.
 //
@@ -25,6 +26,9 @@
 #define CLICK_ROUTE_STUCK_TIME 20
 #define CLICK_ROUTE_MAX_REPLANS 3
 #define CLICK_ROUTE_DANGER_RANGE 5
+#define CLICK_ROUTE_BEAST_SIGHT 7 // tiles: the beasts in sight this near are gone round...
+#define CLICK_ROUTE_BEAST_KEEP 4 // ...at more than this distance where there is another way: a hunting one goes for whoever comes within 3
+#define CLICK_ROUTE_BEAST_STEPS 3 // what each tile nearer than that is worth, in steps
 #define CLICK_ROUTE_CHECK_EVERY 5
 
 /mob/var/tmp/datum/click_route/click_route = null
@@ -177,6 +181,28 @@
 		keys.Swap(i, best)
 		i = best
 
+// Beasts and raiders the walker can see before setting out. One on another storey is none to them, and
+// neither is one of their own side.
+/// Returns the awake animals in sight of the person M that would go for them, or null when there are none.
+/proc/click_route_beasts_seen(mob/living/M)
+	if (!ishuman(M))
+		return null
+	var/mob/living/human/H = M
+	for (var/mob/living/simple_animal/A in view(CLICK_ROUTE_BEAST_SIGHT, H))
+		if (A.stat || !(A.behaviour == "hostile" || A.behaviour == "hunt") || !same_storey(A, H))
+			continue
+		if (A.faction == H.faction_text || (H in A.friends) || istype(A, /mob/living/simple_animal/hostile/commanded))
+			continue
+		LAZYADD(., A)
+
+/// Returns the extra cost of a step onto turf T, with the time base of a plain step, for its nearness to any of these beasts.
+/proc/click_route_beast_cost(turf/T, list/beasts, base)
+	. = 0
+	for (var/mob/living/simple_animal/A in beasts)
+		var/distance = get_dist(T, A)
+		if (distance <= CLICK_ROUTE_BEAST_KEEP)
+			. += (CLICK_ROUTE_BEAST_KEEP + 1 - distance) * CLICK_ROUTE_BEAST_STEPS * base
+
 // Plans the quickest route for M from start to goal. Returns the tiles to
 // walk, next one first (empty when already there), or a text reason when
 // there is no route. When the goal itself cannot be stood on (a wall, a
@@ -227,6 +253,7 @@
 	var/miny = max(1, min(start.y, goal.y) - CLICK_ROUTE_MARGIN)
 	var/maxy = min(world.maxy, max(start.y, goal.y) + CLICK_ROUTE_MARGIN)
 	var/base = click_route_base_step(M)
+	var/list/beasts = click_route_beasts_seen(M)
 	var/list/g = list()
 	var/list/parent = list()
 	var/list/closed = list()
@@ -260,7 +287,7 @@
 				if (!click_route_corner_clear(M, T, N, d))
 					continue
 			if (isnull(ground[N]))
-				ground[N] = click_route_ground_cost(M, N)
+				ground[N] = click_route_ground_cost(M, N) + (beasts ? click_route_beast_cost(N, beasts, base) : 0)
 			var/cost = g[T] + click_route_step_cost(M, T, N, base, ground[N])
 			if (!isnull(g[N]) && g[N] <= cost)
 				continue
@@ -302,6 +329,8 @@
 	var/turf/deck_seen = null
 	var/arrived = FALSE
 	var/result = ""
+	// A flight (agent_movement.dm): the walker runs on when bitten and past whatever comes near, as somebody holding a movement key does.
+	var/fleeing = FALSE
 
 /datum/click_route/New(mob/living/M, turf/T, list/route, is_agent = FALSE, to_storey = 0, list/route_storeys = null, list/route_stairs = null)
 	..()
@@ -384,12 +413,12 @@
 		return C
 	return null
 
-// Hostile animals close enough to be a danger.
-/// Returns the awake hostile animals near mob M.
+// Hostile animals close enough to be a danger. One on the land above is none to somebody in a mine.
+/// Returns the awake hostile animals near mob M, on its storey.
 /proc/click_route_hostiles_near(mob/living/M)
 	. = list()
 	for (var/mob/living/simple_animal/A in range(CLICK_ROUTE_DANGER_RANGE, M))
-		if (A.stat != DEAD && (A.behaviour == "hostile" || A.behaviour == "hunt"))
+		if (A.stat != DEAD && (A.behaviour == "hostile" || A.behaviour == "hunt") && same_storey(A, M))
 			. += A
 
 // Why the route must stop now, or null. Checked every CLICK_ROUTE_CHECK_EVERY.
@@ -400,6 +429,8 @@
 		return "you can't walk right now"
 	if (M.restrained() || M.buckled && !istype(M.buckled, /obj/structure/bed/chair/wheelchair))
 		return "you can't walk right now"
+	if (fleeing)
+		return null
 	if (M.health < last_health - 0.5)
 		return "you are hurt"
 	last_health = M.health

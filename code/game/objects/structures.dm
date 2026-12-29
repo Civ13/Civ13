@@ -83,7 +83,7 @@
 			to_chat(user, SPAN_NOTICE("You dismantle \the [src]."))
 			// One unit of what it was built from, never more than it cost.
 			var/refund = crafted_refund_stack(type, /obj/item/stack/material/wood)
-			if (refund)
+			if (refund && !dismantle_gives_back())
 				new refund(get_turf(src))
 			furniture_drop_base(src) // furniture_joints.dm: a chair gives back the stool it was built on
 			machine_drop_fitted_parts(src)
@@ -97,6 +97,10 @@
 /// Called before the hammer wait and again before any refund or deletion.
 /obj/structure/proc/can_dismantle_with_hammer(mob/user)
 	return TRUE
+
+/// Drops what this was built from as it is dismantled. Returns TRUE when it did, so the usual single unit is not given.
+/obj/structure/proc/dismantle_gives_back()
+	return FALSE
 
 /// Called after a wrench fastens or unfastens the structure.
 /obj/structure/proc/anchor_changed()

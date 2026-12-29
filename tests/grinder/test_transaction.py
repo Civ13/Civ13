@@ -831,7 +831,7 @@ class AcquisitionProjection(Projection):
             get_recipe_node_req=lambda value: self.run('/proc/get_recipe_node_req', Record(), result_path_string=value),
             # The circuits' level now lives in the skill table (recipe_skill_needs.dm).
             recipe_skill_short=lambda actor, _recipe: actor.getStatCoeff('crafting') < CIRCUIT_SKILL,
-            locate=lambda kind: kind, storey_locate=lambda kind, site, _who: kind if kind in site else None, isfloor=lambda site: site.floor, usr=None,
+            locate=lambda kind: kind, storey_locate=lambda kind, site, _who: kind if kind in site else None, one_per_tile_taken=lambda kind, site, _who: kind in site, isfloor=lambda site: site.floor, usr=None,
             # Footing: the ground or a floor cover on an upper storey (tile_occupancy.dm).
             tile_has_floor=lambda site: bool(site and site.floor),
             exercise_can_build=lambda *_args: True, civ_telecom_can_build=lambda *_args: True,
@@ -844,6 +844,7 @@ class AcquisitionProjection(Projection):
             # Nobody here learned a recipe from an Outbreak book (outbreak/skill_books.dm).
             ishuman=lambda _value: False,
             # One floor and one wall per tile: a machine takes neither slot.
+            storey_wall_target=lambda *_args: False,
             storey_build_refusal=lambda *_args: None,
             storey_floor_finish_target=lambda *_args: None,
             storey_floor_finish_refusal=lambda *_args: None,

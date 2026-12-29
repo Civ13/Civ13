@@ -331,7 +331,7 @@
 /obj/item/canvas/afterattack(atom/target, mob/user, proximity_flag, params)
 	if (!proximity_flag || !(format in list("wall", "gallery")) || !finished)
 		return ..()
-	if (!painting_is_wall(target))
+	if (!painting_is_wall(target, user))
 		return ..()
 	painting_hang(user, src, target)
 
@@ -508,8 +508,11 @@
 
 /////////////////////////////// Hanging on walls ///////////////////////////////
 
-/// Returns TRUE when A is a dense wall a painting can hang on.
-/proc/painting_is_wall(atom/A)
+/// Returns TRUE when A is a dense wall a painting can hang on, on the storey who stands on.
+/proc/painting_is_wall(atom/A, atom/who = null)
+	var/storey = who ? storey_of(who) : 0
+	if (storey) // a click there may land on the wall itself or on the tile under it
+		return (isturf(A) || istype(A, /obj/covers) || istype(A, /obj/structure/loft)) && storey_solid_wall_at(get_turf(A), storey) // multiz/storey_walls.dm
 	if (isturf(A))
 		return A.density
 	if (istype(A, /obj/covers))
@@ -524,7 +527,7 @@
 
 /obj/item/ship_draught/afterattack(atom/target, mob/user, proximity_flag, params)
 	var/mob/living/holder = user
-	if (!proximity_flag || !istype(holder) || !painting_is_wall(target))
+	if (!proximity_flag || !istype(holder) || !painting_is_wall(target, user))
 		return ..()
 	if (loc != holder || !holder.item_is_in_hands(src))
 		return
@@ -539,7 +542,7 @@
 // the frame. Recover the original sheet before editing or reading it.
 /obj/item/weapon/paper/afterattack(atom/target, mob/user, proximity_flag, params)
 	var/mob/living/holder = user
-	if (!proximity_flag || !istype(holder) || !length(drawings) || !painting_is_wall(target))
+	if (!proximity_flag || !istype(holder) || !length(drawings) || !painting_is_wall(target, user))
 		return ..()
 	wall_frame_mount(holder, src, target)
 
@@ -557,7 +560,7 @@
 
 /// Mounts the held item original as a frame on the wall for the user. Returns TRUE when it worked.
 /proc/wall_frame_mount(mob/living/user, obj/item/original, atom/wall, datum/framed_plan_diagram/V)
-	if (!istype(user) || QDELETED(user) || QDELETED(original) || QDELETED(wall) || user.incapacitated() || original.loc != user || !user.item_is_in_hands(original) || !painting_is_wall(wall))
+	if (!istype(user) || QDELETED(user) || QDELETED(original) || QDELETED(wall) || user.incapacitated() || original.loc != user || !user.item_is_in_hands(original) || !painting_is_wall(wall, user))
 		return FALSE
 	var/obj/item/canvas/C = istype(original, /obj/item/canvas) ? original : null
 	if (istype(C))
@@ -583,7 +586,7 @@
 	if (C?.wide_hang)
 		// Two tiles wide, from the painter's tile to the east, on a wall to the north.
 		var/turf/E = get_step(T, EAST)
-		if (dir != NORTH || !E || !painting_is_wall_turf(get_step(E, NORTH)) || E.density)
+		if (dir != NORTH || !E || !painting_is_wall_turf(get_step(E, NORTH), storey_of(user)) || E.density)
 			to_chat(user, SPAN_WARNING("\The [original] hangs on a wall to your north, two tiles wide: the wall must run on to your right."))
 			return FALSE
 		spots += E
@@ -601,6 +604,8 @@
 				return FALSE
 	var/obj/structure/painting_frame/F = new(T)
 	F.dir = dir
+	if (storey_of(user) && !F.storey_fitting)
+		F.storey_fitting_put(storey_of(user))
 	if (!user.transfer_held_item_to(original, F))
 		qdel(F)
 		return FALSE
@@ -609,10 +614,12 @@
 	user.visible_message(SPAN_NOTICE("[user] hangs \the [original] on the wall."), SPAN_NOTICE("You hang \the [original] on the wall."))
 	return TRUE
 
-/// Returns TRUE when turf T is a wall or holds a dense wall cover.
-/proc/painting_is_wall_turf(turf/T)
+/// Returns TRUE when turf T is a wall or holds a dense wall cover, or a wall of storey when that is not the ground.
+/proc/painting_is_wall_turf(turf/T, storey = 0)
 	if (!T)
 		return FALSE
+	if (storey)
+		return storey_solid_wall_at(T, storey) // multiz/storey_walls.dm
 	if (T.density)
 		return TRUE
 	for (var/obj/covers/C in T)

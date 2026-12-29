@@ -76,14 +76,14 @@
 	var/source = co2_source()
 	if (source == "air")
 		to_chat(user, SPAN_NOTICE("It draws carbon dioxide from the open air."))
-	else if (istype(source, /datum/habitat_ledger))
-		to_chat(user, SPAN_NOTICE("It takes carbon dioxide from the module's air."))
+	else if (istype(source, /datum/habitat_ledger) || istype(source, /datum/env_zone))
+		to_chat(user, SPAN_NOTICE("It takes carbon dioxide from the room's air."))
 	else
-		to_chat(user, SPAN_WARNING("There is no carbon dioxide here. Set it up inside a crewed habitat module, or outside on Mars."))
+		to_chat(user, SPAN_WARNING("There is no carbon dioxide here. Set it up inside a crewed habitat room, or outside on Mars."))
 
 // Where the CO2 comes from: "air" on open Martian ground, the module's or
-// sealed printed room's ledger indoors, or null.
-/// Returns the carbon dioxide source for the plant: a module or compartment air ledger, the barren air, or null.
+// sealed printed room's ledger/zone indoors, or null.
+/// Returns the carbon dioxide source for the plant: a module/compartment ledger, an env_sim zone, the barren air, or null.
 /obj/structure/reagent_dispensers/propellant_plant/methalox/proc/co2_source()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -91,7 +91,11 @@
 	var/obj/structure/habitat_core/C = habitat_core_of(src)
 	if (C)
 		return C.air()
-	if (compartments_enabled())
+	if (core_hooks().env_sim_enabled(T.z))
+		var/datum/env_zone/Z = env_zone_at(T, storey_of(src), TRUE)
+		if (Z && Z.sealed && !length(Z.breach_portals()))
+			return Z
+	else if (compartments_enabled())
 		var/datum/compartment/R = compartment_of(src)
 		if (R && !R.breaches)
 			return R.air()
@@ -105,11 +109,19 @@
 	var/source = co2_source()
 	if (source == "air")
 		return TRUE
+	if (istype(source, /datum/env_zone))
+		var/datum/env_zone/Z = source
+		return Z.mol_co2 >= METHALOX_CO2_PER_BATCH
 	var/datum/habitat_ledger/L = source
 	return istype(L) && L.co2 >= METHALOX_CO2_PER_BATCH
 
 /obj/structure/reagent_dispensers/propellant_plant/methalox/use_feedstock()
-	var/datum/habitat_ledger/L = co2_source()
+	var/source = co2_source()
+	if (istype(source, /datum/env_zone))
+		var/datum/env_zone/Z = source
+		Z.remove_specific_gas(0, 0, METHALOX_CO2_PER_BATCH, 0)
+		return
+	var/datum/habitat_ledger/L = source
 	if (istype(L))
 		L.scrub_co2(METHALOX_CO2_PER_BATCH)
 

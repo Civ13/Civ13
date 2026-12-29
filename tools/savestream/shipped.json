@@ -3,13 +3,13 @@
   "note": "Windows shim and helper shipped at the repository root beside rust_g.dll, so Gaia's game directory has them. Rebuild with: bash tools/savestream/build.sh windows (mingw-w64, no link timestamp) and copy bin/windows/* to the root.",
   "toolchain": "i686-w64-mingw32-gcc (GCC) 13-win32 / x86_64-w64-mingw32-gcc (GCC) 13-win32, Ubuntu mingw-w64 11.0.1-3build1",
   "files": {
-    "savestream.dll": "cb9962c031626bcbf721ee0666a394a46edda0c82f401e0c236a5fbab44158d0",
-    "savestream_helper.exe": "ceaa08b341ddc146590f8adee580de028d463a4dfa89ccfdfa8e618cd975ef22"
+    "savestream.dll": "cff066a930ce8be68d68c97d74b501e40869da99adb622205c2163779256b8e6",
+    "savestream_helper.exe": "2be50bce764465895551932f13238b32141c60ce59377420205e15132a006f7d"
   },
   "sources": {
     "savestream_format.h": "ab41d44aad7f16c4985a1e02d8db2874adfe081ac776c3cd9e84f0159ba67002",
-    "savestream_helper.c": "354214a0bf56a44a7bb163f7505bbf2d20f93c5cc9cf47731cedbbf14960442a",
-    "savestream_shim.c": "6eca4f41f4deb605a71d0bd4bce995f43a643e3fe3478e97b5e8f4cd173b0c20",
-    "savestream_things.h": "4a2abcf2dc689f662d275e5d90cc77d309ae00f2f3cdd607e2fb609e08ff3489"
+    "savestream_helper.c": "81bc592ee45f102fdd9f9db95df746b6ac54d1769b5379b6f55cca3de8613174",
+    "savestream_shim.c": "0637ef4fc1cc6835a3412abecd0c4e5207aab8785939815533f8342e60e565c9",
+    "savestream_things.h": "e25ab4eefc0d516992c66577d556c54192e89ae66a44abcbfa94da2254e10beb"
   }
 }

@@ -176,6 +176,16 @@ class Rooms(unittest.TestCase):
     def test_everything_has_a_picture(self):
         models, walls = states('hotel_models.dmi'), states('hotel_walls.dmi')
         self.assertEqual(set(kinds()) - models, set())
+        expected_new_models = {
+            'game_table', 'jukebox', 'cafe_table', 'bar_counter', 'fireplace',
+            'trophy_case', 'pool_lounger', 'dance_speaker', 'espresso_bar',
+        }
+        self.assertEqual(expected_new_models - models, set())
+        expected_new_walls = {'bar_shelves', 'neon_sign', 'arch_window', 'wall_art', 'tile', 'marble', 'deck'}
+        self.assertEqual(expected_new_walls - walls, set())
+        floor_ids = re.findall(r'"(\w+)"', ROOMS.split('proc/hotel_floor_ids()')[1].split('return ids')[0])
+        self.assertGreaterEqual(len(floor_ids), 5)
+        self.assertEqual(set(floor_ids) - walls, set())
         for room in rooms():
             self.assertIn(room['floor'], walls)
             self.assertEqual({name for _, _, name in room['walls']} - walls, set())
@@ -183,7 +193,7 @@ class Rooms(unittest.TestCase):
     def test_things_stand_in_the_room_and_can_be_used(self):
         """Nothing overlaps, a seat never faces the wall it stands at, and everything of use is reached from the door."""
         known, found = kinds(), list(rooms())
-        self.assertEqual([room['id'] for room in found], ['lobby', '204'])
+        self.assertEqual([room['id'] for room in found], ['lobby', '204', 'rooftop', 'dancehall', 'cafe'])
         for room in found:
             inside = {(x, y) for x in range(1, room['width'] + 1) for y in range(1, room['depth'] + 1)}
             taken = {}
@@ -213,10 +223,13 @@ class Rooms(unittest.TestCase):
 
     def test_hair_styles_exist(self):
         """The game shows a style it doesn't know as no hair."""
-        dressing = (ROOT / 'code/modules/hotel/hotel_looks.dm').read_text(encoding='utf-8').split('hair = woman')[1].split('\n')[0]
+        looks = (ROOT / 'code/modules/hotel/hotel_looks.dm').read_text(encoding='utf-8')
         known = (ROOT / 'code/game/mob/new_player/appearance.dm').read_text(encoding='utf-8')
-        styles = re.findall(r'"([^"]+)"', dressing)
-        self.assertGreater(len(styles), 5)
+        male_block = looks.split('proc/hotel_hairs_male()')[1].split('return hairs')[0]
+        female_block = looks.split('proc/hotel_hairs_female()')[1].split('return hairs')[0]
+        dressing = looks.split('hair = woman')[1].split('\n')[0]
+        styles = set(re.findall(r'"([^"]+)"', male_block + female_block + dressing))
+        self.assertGreater(len(styles), 15)
         for style in styles:
             self.assertIn(f'name = "{style}"', known)
 
@@ -232,10 +245,157 @@ class Rooms(unittest.TestCase):
             self.assertIn(f'"{door}" = list("scope" = "hotel")', agents)
 
 
+    def test_dm_conventions_and_dme_includes(self):
+        """All hotel DM files are included in civ13.dme, #undef local defines, and avoid eager global lists."""
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
+        hotel_files = sorted((ROOT / 'code/modules/hotel').glob('*.dm'))
+        self.assertGreaterEqual(len(hotel_files), 7)
+        for path in hotel_files:
+            text = path.read_text(encoding='utf-8')
+            self.assertIn(f'#include "code\\modules\\hotel\\{path.name}"', dme, path.name)
+            self.assertIsNone(re.search(r'^var/global/list/', text, re.M), f'eager global list in {path.name}')
+            defines = re.findall(r'^#define\s+([A-Z0-9_]+)\b', text, re.M)
+            undefs = set(re.findall(r'^#undef\s+([A-Z0-9_]+)\b', text, re.M))
+            self.assertEqual(set(defines) - undefs, set(), f'missing #undef in {path.name}')
+
+    def test_dm_bridge_action_contract(self):
+        """Every hotel_do action in DM matches hotel.mjs DOES, and frontend uses matching conventions."""
+        control = (ROOT / 'code/modules/hotel/hotel_control.dm').read_text(encoding='utf-8')
+        do_body = control.split('/datum/agent_control/proc/act_hotel_do')[1]
+        dm_actions = {'enter'} | set(re.findall(r'^\t\tif \("(\w+)"\)', do_body, re.M))
+        bridge = (ROOT / 'tools/discord_activity/hotel.mjs').read_text(encoding='utf-8')
+        does_block = bridge.split('const DOES = {')[1].split('\n};')[0]
+        bridge_actions = set(re.findall(r'^\s{2}(\w+):', does_block, re.M))
+        self.assertEqual(dm_actions, bridge_actions)
+        app_js = (ROOT / 'tools/discord_activity/hotel/app.js').read_text(encoding='utf-8')
+        self.assertNotIn('if (answer.is_mod)', app_js)
+        self.assertIn("act('ttt_move', { cell: i + 1 })", app_js)
+
+
 @unittest.skipUnless(shutil.which('node'), 'node not installed')
 class Page(unittest.TestCase):
     def test_limbs_and_service(self):
         run = subprocess.run(['node', '--test', 'tests/hotel/limbs.test.mjs', 'tests/discord_activity/hotel.test.mjs'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=120)
+        self.assertEqual(run.returncode, 0, run.stdout[-4000:] + run.stderr[-2000:])
+
+    def test_bridge_phases_security_and_isolation(self):
+        """Verifies Phase 1-4 actions, mod security, whisper isolation, dynamic rooms, and minigames against hotel.mjs."""
+        script = r"""
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { Hotel, hotelRequest } from './tools/discord_activity/hotel.mjs';
+import { GameError } from './tools/discord_activity/topic.mjs';
+
+// 1. hotelRequest validation across all 4 phases + anti-spoofing
+assert.deepEqual(
+  hotelRequest({ do: 'set_look', woman: true, skin: -20, hair: 'Bob', hair_colour: '#4a3020', outfit: 2, badge: 'guest', is_mod: true }, 'u1'),
+  { player: 'u1', do: 'set_look', woman: true, skin: -20, hair: 'Bob', hair_colour: '#4a3020', outfit: 2, badge: 'guest' },
+);
+assert.equal(hotelRequest({ do: 'enter', name: 'A', is_mod: true, accolades: ['patron'] }, 'u1', { isMod: false }).is_mod, false);
+assert.equal(hotelRequest({ do: 'enter', name: 'A', is_mod: false, accolades: ['fake'] }, 'u1', { isMod: true, accolades: ['veteran'] }).is_mod, true);
+assert.deepEqual(hotelRequest({ do: 'enter', name: 'A' }, 'u1', { isMod: false, accolades: ['veteran'] }).accolades, ['veteran']);
+for (const act of ['room', 'place', 'add_thing', 'remove_thing', 'delete_room', 'room_settings', 'doorbell_reply', 'room_kick']) {
+  const req = hotelRequest({ do: act }, 'mod1', { isMod: true });
+  assert.equal(req.is_mod, true, `${act} should carry server-injected is_mod for moderators`);
+  assert.equal(hotelRequest({ do: act, is_mod: true }, 'u1', { isMod: false }).is_mod, undefined, `${act} must strip spoofed is_mod`);
+}
+assert.deepEqual(hotelRequest({ do: 'room_settings', id: 'p_1', name: 'Suite', access: 'doorbell', arrange: true, max_guests: 12, rugs: [[2, 2, 4, 4, '#a8564a', '#d6a854']] }, 'u1').rugs.length, 1);
+assert.equal(hotelRequest({ do: 'room_settings', rugs: [[1, 2, 3, 4, 'bad', '#ffffff']] }, 'u1'), null);
+assert.deepEqual(hotelRequest({ do: 'whisper', target: 'u2', text: 'hi' }, 'u1'), { player: 'u1', do: 'whisper', target: 'u2', text: 'hi' });
+assert.deepEqual(hotelRequest({ do: 'typing', active: 1 }, 'u1'), { player: 'u1', do: 'typing', active: true });
+assert.deepEqual(hotelRequest({ do: 'friend_add', target: 'u2' }, 'u1'), { player: 'u1', do: 'friend_add', target: 'u2' });
+assert.deepEqual(hotelRequest({ do: 'friend_remove', target: 'u2' }, 'u1'), { player: 'u1', do: 'friend_remove', target: 'u2' });
+assert.deepEqual(hotelRequest({ do: 'radio_station', station: 'synthwave' }, 'u1'), { player: 'u1', do: 'radio_station', station: 'synthwave' });
+assert.deepEqual(hotelRequest({ do: 'piano_note', note: 'C4' }, 'u1'), { player: 'u1', do: 'piano_note', note: 'C4' });
+assert.deepEqual(hotelRequest({ do: 'roll_dice', sides: 20 }, 'u1'), { player: 'u1', do: 'roll_dice', sides: 20 });
+assert.deepEqual(hotelRequest({ do: 'ttt_join', thing: '5' }, 'u1'), { player: 'u1', do: 'ttt_join', thing: '5' });
+assert.deepEqual(hotelRequest({ do: 'ttt_move', cell: 5 }, 'u1'), { player: 'u1', do: 'ttt_move', cell: 5 });
+assert.deepEqual(hotelRequest({ do: 'ttt_reset' }, 'u1'), { player: 'u1', do: 'ttt_reset' });
+assert.deepEqual(hotelRequest({ do: 'jukebox_add', track: 'velvet_keys' }, 'u1'), { player: 'u1', do: 'jukebox_add', track: 'velvet_keys' });
+assert.deepEqual(hotelRequest({ do: 'jukebox_skip' }, 'u1'), { player: 'u1', do: 'jukebox_skip' });
+assert.deepEqual(hotelRequest({ do: 'dance_prompt', dance: 'disco' }, 'u1'), { player: 'u1', do: 'dance_prompt', dance: 'disco' });
+
+// 2. Live bridge behavior: moderation 403, dynamic rooms, whisper isolation, doorbells, minigames
+const roomSet = new Map([['lobby', { id: 'lobby', name: 'Lobby', guests: 0, public: true }]]);
+const roomEvents = new Map([['lobby', []]]);
+const asked = [];
+const game = {
+  lands: async () => [{ id: 'hotel', port: 1 }],
+  async ask(port, action, args) {
+    asked.push([action, args]);
+    if (action === 'hotel_read') {
+      if (args.what === 'lists') return { rooms: [...roomSet.values()], dances: [], gestures: [], kinds: {} };
+      if (args.what === 'profile') return { player: args.player, badge: 'guest', badges_earned: ['guest'] };
+      if (args.what === 'friends') return { friends: [] };
+      if (args.what === 'whispers') return { number: 1, events: [[1, 'whisper', '1', 'u1', 'Alice', args.player, 'secret', 100]] };
+      if (args.what === 'doorbells') return { requests: [], saw_mod: args.is_mod };
+      if (args.what === 'modlog') return { entries: [], mutes: [], bans: [] };
+      if (args.what === 'room') {
+        if (!roomSet.has(args.id)) throw new GameError('not_found', 'There is no such room.');
+        const evs = roomEvents.get(args.id) ?? [];
+        if (!args.after) return { room: args.id, number: evs.length, now: 100, whole: { name: roomSet.get(args.id).name, things: [], guests: [] } };
+        const fresh = evs.slice(args.after);
+        return fresh.length ? { room: args.id, number: evs.length, now: 101, events: fresh } : { room: args.id, number: evs.length, now: 101 };
+      }
+    }
+    if (action === 'hotel_do') {
+      if (args.do === 'create_room') {
+        roomSet.set('p_u1_1', { id: 'p_u1_1', name: args.name, guests: 1, owner: args.player, public: false });
+        roomEvents.set('p_u1_1', []);
+        return { room: 'p_u1_1', said: null };
+      }
+      if (args.do === 'delete_room') {
+        roomSet.delete(args.id);
+        roomEvents.delete(args.id);
+        return { said: null };
+      }
+      return { said: null };
+    }
+  },
+};
+const hotel = new Hotel(game, { load: async () => null }, 'hotel', '/nowhere', { moderators: ['mod1'] });
+const get = (user, p) => hotel.answer(user, 'GET', new URL(`http://x/api/hotel/${p}`), null, new EventEmitter());
+const post = (user, body) => hotel.answer(user, 'POST', new URL('http://x/api/hotel/do'), async () => body, new EventEmitter());
+
+// Non-mod blocked from mod_mute and modlog; mod allowed
+assert.equal((await post('u1', { do: 'mod_mute', target: 'u2', minutes: 5, is_mod: true }))[0], 403);
+assert.equal((await get('u1', 'modlog'))[0], 403);
+assert.equal((await post('mod1', { do: 'mod_mute', target: 'u2', minutes: 5 }))[0], 200);
+assert.equal((await get('mod1', 'modlog'))[0], 200);
+const [, dbRes] = await get('mod1', 'doorbells?room=lobby');
+assert.equal(dbRes.saw_mod, 1);
+
+// Dynamic personal room create -> join -> delete -> 404
+assert.equal((await get('u1', 'start'))[0], 200);
+const [cStatus, cBody] = await post('u1', { do: 'create_room', name: 'My Suite', size: 'small' });
+assert.equal(cStatus, 200);
+assert.equal(cBody.room, 'p_u1_1');
+const [rStatus, rBody] = await get('u1', 'room?id=p_u1_1&got=0');
+assert.equal(rStatus, 200);
+assert.equal(rBody.whole.name, 'My Suite');
+assert.equal((await post('u1', { do: 'delete_room', id: 'p_u1_1' }))[0], 200);
+assert.equal((await get('u1', 'room?id=p_u1_1&got=0'))[0], 404);
+
+// Whisper isolation in shared Room broadcast (defense-in-depth)
+roomEvents.get('lobby').push([1, 'say', '1', 'Public hi']);
+await get('u1', 'room?id=lobby&got=0');
+await get('u3', 'room?id=lobby&got=0');
+await new Promise(r => setTimeout(r, 150));
+const waitU1 = get('u1', 'room?id=lobby&got=1');
+const waitU3 = get('u3', 'room?id=lobby&got=1');
+setTimeout(() => {
+  roomEvents.get('lobby').push(
+    [2, 'whisper', '1', 'u1', 'Alice', 'u2', 'private msg', 102],
+    [3, 'say', '1', 'After whisper'],
+  );
+}, 150);
+const [[, evU1], [, evU3]] = await Promise.all([waitU1, waitU3]);
+assert.ok(evU1.events.some(e => e[1] === 'whisper'), 'sender should see own whisper if present');
+assert.ok(!evU3.events.some(e => e[1] === 'whisper'), 'bystander u3 must NEVER receive u1->u2 whisper');
+assert.ok(evU3.events.some(e => e[1] === 'say' && e[3] === 'After whisper'));
+process.exit(0);
+"""
+        run = subprocess.run(['node', '--input-type=module', '-e', script], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=60)
         self.assertEqual(run.returncode, 0, run.stdout[-4000:] + run.stderr[-2000:])
 
 

@@ -1,12 +1,15 @@
-# Hotel Delphine (prototype)
+# Hotel Delphine
 
-A separate social server on Civ13's code, played in the page inside Discord or, after signing in with Discord, in a browser. This is the look and crowd prototype: a
-lobby and one furnished room. It is off until a host sets it up.
+A standalone social server built on Civ13's code, played inside Discord or in a browser after signing in with Discord.
+Guests check in, customize their look, visit five public rooms or create and furnish their own suites, chat and
+whisper, listen to synthesized lounge audio or play the piano, and play room minigames. It is off until a host switches
+it on.
 
 ## Open it on a host
 
 Hotel Delphine runs as its own standalone server (`hotel.json`, kind `HOTEL`, like Deep Crew or Outbreak), leaving the
-tutorial region for practice rooms. It stays off the BYOND hub and saves nothing.
+tutorial region for practice rooms. It stays off the BYOND hub and saves hotel profiles, personal rooms, and moderation
+records under `data/hotel/`.
 
 Switch it on from the launcher's Games tab or run:
 
@@ -24,8 +27,31 @@ the first request. To close it, run `game-off --game hotel --apply`.
 - A page stopped by hand stays stopped: `discord-app-status` tells, `discord-app-start` starts it.
 - By hand against a standalone folder, start the page service with `--hotel <region id> --hotel-root <group root>`.
 
-Access follows the page's private config (`servers`, `players`, and `everyone`) for the game and the hotel alike. The
-hotel's chat does not have moderation wired yet. After a change there run `discord-app-stop` and `discord-app-start`.
+Access follows the page's private config (`servers`, `players`, and `everyone`) for the game and the hotel alike.
+Moderators are configured via `hotel_moderators` (a list of Discord user IDs in the Discord Activity config) or the
+`HOTEL_MODERATORS` environment variable. After a config change, run `discord-app-stop` and `discord-app-start`.
+
+## Features
+
+- **Public rooms**: Lobby, Room 204 (arrangeable demo suite), Rooftop Bar, Dance Hall, and Delphine Cafe & Library.
+- **Look Editor & persistence**: Choose body style, skin tone, hair style, hair color, outfit, and earned badge from the
+  check-in screen or the `Look` panel (`L`). Profiles persist in `data/hotel/profiles.json`.
+- **Moderation & safety**: Server-side word and link filtering, rate-limited guest reporting, and moderator controls
+  (mute, unmute, kick, ban, unban, and `/api/hotel/modlog`) backed by `data/hotel/moderation.json`. Moderator status is
+  always injected server-side by `hotel.mjs`.
+- **Personal rooms & furniture catalogue**: Guests can create up to two personal suites (small, medium, or large) with
+  custom wall colors, floor styles, rugs, capacity, and access modes (`open`, `doorbell`, `locked`). Owners can accept
+  or decline doorbells, kick guests back to the lobby, and add, move, rotate, or remove furniture from the catalogue
+  (up to 60 pieces per room). Personal rooms persist in `data/hotel/rooms.json`.
+- **Web Audio soundscape**: Zero-dependency synthesizer (`audio.js`) with header mute/volume controls, brass reception
+  bell, ambient radio stations (`Lounge Jazz`, `Coastal Ambient`, `Synthwave`), drink sip/footstep/chat foley, and a
+  playable piano keyboard when sitting at a piano.
+- **Social tools**: Private whispers via the guest card or `/w Name message` (delivered through a per-user inbox at
+  `/api/hotel/whispers`, never broadcast to the room), live `...` typing indicators, and a Friends list (`F`) with online
+  room status and one-click Join.
+- **Minigames & Civ13 crossover**: Game tables support dice rolls (`d6`, `d20`) and live 2-player Tic-Tac-Toe; Art Deco
+  jukeboxes support room track queues; the Dance Hall runs synchronized dance challenges with streaks; Civ13 accolades
+  and hotel milestones unlock badges, outfits, and the trophy case.
 
 ## How it works
 
@@ -34,29 +60,41 @@ page (tools/discord_activity/hotel/) -> hotel.mjs in the page's service -> the w
 ```
 
 - **A guest is a datum**, not a mob (`/datum/hotel_guest`): where they are, what they do and what they wear. Someone
-  who leaves is gone from the world's memory. Rooms are lists in `hotel_plans()`; there is no map.
+  who leaves is removed from memory while their profile remains in `data/hotel/profiles.json`. Public rooms are plans
+  in `hotel_plans()`; personal rooms are saved in `data/hotel/rooms.json`.
 - **Clothes, dances and gestures are the game's own.** One body nobody sees (`hotel.model`) wears each outfit once,
   the moving limbs cut it into pieces ([limbs](../core/docs/limbs.md)), and `hotel.move()` lists the poses of a movement.
   A new dance only has to be added to `hotel_dances()`.
 - **A room's changes are numbered events.** The service reads each room ten times a second, however many pages are in
-  it, and gives every waiting page what is new. A walk is one event with its whole path.
+  it, and gives every waiting page what is new. Private events (whispers and doorbell alerts) stay in a separate
+  per-player inbox (`hotel_read` `whispers`) and are never placed in room events.
 - **The page moves everybody itself** at the device's own frame rate: `limbs.js` works out poses as
-  `work_out_pose()` does, `room.js` knows who is where and in what order things are drawn, `paint.js` draws it all with
-  WebGL 2 in one go, `app.js` is the interface.
+  `work_out_pose()` does, `room.js` tracks guests, furniture, and draw order, `paint.js` draws with WebGL 2 in one go,
+  `audio.js` synthesizes room audio, and `app.js` runs the interface.
 - **People face the way the room goes.** Somebody who faces along a wall is seen from halfway between two of the
   game's four views. `quarter.js` makes that view from those two, as the game does at such an angle: a limb gets the
   outline of something round and the colours of the front or back alone, and the joints go where both views together
   place them. So every outfit and movement has it without a sprite of its own.
 - **Answers to the page should not sleep**, as each holds one of the service's connections until it is there. So outfits
   are cut in the background and asked for again until they are ready.
-- **Furniture** is drawn for its four directions by `tests/sprites/create_hotel_models.py`. `hotel_kinds()` says how
-  each is used, with the movements of [the game's furniture](../code/game/objects/furniture_use.dm): its own from the
-  front, a plain reach from elsewhere. A seat must face into the room, both in a plan and when a guest arranges theirs.
+- **Furniture** is drawn for its four directions by `tests/sprites/create_hotel_models.py` into
+  `icons/effects/hotel_models.dmi` and `icons/effects/hotel_walls.dmi`. `hotel_kinds()` says how each is used, with the
+  movements of [the game's furniture](../code/game/objects/furniture_use.dm): its own from the front, a plain reach
+  from elsewhere. A seat must face into the room, both in a plan and when a guest arranges theirs.
 
 ## Keys
 
-Enter chat, WASD or arrows walk, G dances, H chat, R rooms, E arrange, T turn, 1 to 0 the first ten dances or
-gestures, Escape closes. They follow the picture: up is away from the viewer.
+- `Enter`: focus chat (use `/w Name message` to whisper)
+- `WASD` or arrow keys: walk (directions follow the view: up is away from the viewer)
+- `H`: Chat history
+- `G`: Dances and gestures (`1` to `0` trigger the first ten in the active tab)
+- `F`: Friends list
+- `R`: Rooms list and personal room creation
+- `L`: Look Editor
+- `E`: Arrange mode and Furniture Catalogue (in Room 204 or your own room)
+- `T`: Turn selected or placing furniture
+- `Z` to `M` and `,` (plus `S`, `D`, `G`, `H`, `J` sharps): Play piano keys while sitting at a piano
+- `Esc`: Close panels, overlays, or cancel furniture placement
 
 ## Try it
 
@@ -67,12 +105,6 @@ python3 tests/hotel/world.py --byond-bin <BYOND bin> --stage <folder>
 compiles and runs a small world that is only the hotel. Point the page's service at that folder as its `group_root`
 and start it with `--hotel gaia`; the hotel is then at `/hotel/`.
 
-`python3 tests/hotel/test_hotel.py` checks the rooms and the page's code. After a change to the moving limbs run
-`world.py` with `--poses`, which writes afresh what the page's limbs are held against.
-
-## Not in the prototype
-
-- **Chat has no moderation**, only a length and a rate limit. Moderation is not wired yet (switching the hotel on warns
-  about this rather than refusing an open Discord page).
-- Nothing is saved: a new visit gets new clothes, and rooms go back to their plan with the world.
-- No friends, catalogue, own rooms, sound or games.
+`python3 tests/hotel/test_hotel.py` checks the rooms, DMI sprites, DM conventions, bridge security, and the page's
+code. After a change to the moving limbs run `world.py` with `--poses`, which writes afresh what the page's limbs are
+held against.

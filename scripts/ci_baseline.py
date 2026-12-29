@@ -964,6 +964,16 @@ SUITES = {
             'code/game/objects/items/stacks/stack.dm',
             'code/modules/multiz/storey_fittings.dm',
             'code/modules/naval/sub_storeys.dm')},
+    # Walls of every kind on a storey, and what hangs on them.
+    'storey_walls': {'files': ('tests/storey_walls/test_sources.py',),
+        'paths': ('tests/storey_walls/', 'code/modules/multiz/storey_walls.dm'), 'shared_paths': (
+            'code/game/objects/items/stacks/stack.dm',
+            'code/game/objects/tile_occupancy.dm',
+            'code/game/objects/building_dismantle.dm',
+            'code/game/objects/structures/wall_mount.dm',
+            'code/modules/1713/structures.dm',
+            'code/modules/paintings/paintings.dm',
+            'code/modules/multiz/storey_fittings.dm')},
     # Trapdoors hidden under rugs and heavy furniture; Search the Floor finds them.
     'hidden_trapdoors': {'files': ('tests/hidden_trapdoors/test_sources.py',),
         'paths': ('tests/hidden_trapdoors/', 'code/game/objects/structures/trapdoor_covers.dm'), 'shared_paths': (
@@ -1617,7 +1627,8 @@ SUITES = {
                            'tests/gaia_host/test_group_deploy.py',
                            'tests/gaia_host/test_source_modules.py',
                            'tests/gaia_host/test_stream_leftovers.py',
-                           'tests/gaia_host/test_host_games.py'),
+                           'tests/gaia_host/test_host_games.py',
+                           'tests/gaia_host/test_asset_packs.py'),
         'paths': ('docs/hosting/', 'tests/gaia_host/', 'scripts/gaia-host/', 'scripts/shard-group/', 'scripts/windows/host/'),
         'shared_paths': ('scripts/nomads-lifecycle/supervisor.py',)},
     # Farmer's almanac weather table and crop rule projected from production DM.
@@ -2730,6 +2741,9 @@ SUITES = {
             'tests/agent_control/test_prosperity.py',
             'tests/agent_control/test_homestead.py',
             'tests/agent_control/test_lorry.py',
+            'tests/agent_control/test_deep_mine.py',
+            'tests/agent_control/test_shut_in.py',
+            'tests/agent_control/test_beasts.py',
             'tests/agent_control/test_maker.py',
             'tests/agent_control/test_gear.py',
             'tests/agent_control/test_care.py',

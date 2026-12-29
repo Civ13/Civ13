@@ -1327,7 +1327,8 @@ var/global/list/loft_treads = null
 		// Off the loft's floor, out over the room.
 		loft_storey = 0
 		return FALSE
-	if (P.blocks && !loft_shot_boards(T, P))
+	// A wall stands on its storey's floor: both are on the tile.
+	if ((P.blocks || loft_wall_on(T, loft_storey)) && !loft_shot_boards(T, P))
 		return TRUE
 	return FALSE
 
@@ -1415,7 +1416,8 @@ var/global/list/loft_treads = null
 /obj/item/projectile/proc/loft_shot_passes(obj/O)
 	if (istype(O, /obj/structure/loft))
 		return TRUE
-	if (!loft_storey && !isitem(O))
+	// Built on a storey (a table, an unfinished wall), it stands over or under the room.
+	if (!loft_storey && !isitem(O) && !O.storey_fitting)
 		return FALSE
 	return storey_of(O) != loft_storey
 
@@ -2536,7 +2538,7 @@ var/global/list/loft_treads = null
 	var/h = world.icon_size / 2
 	client.pixel_x = (dir & EAST) ? -h : ((dir & WEST) ? h : 0)
 	client.pixel_y = (dir & NORTH) ? -h : ((dir & SOUTH) ? h : 0)
-	animate(client, pixel_x = 0, pixel_y = 0, time = LOFT_STAIRS_GLIDE, easing = SINE_EASING | EASE_OUT)
+	client.free_view_pan(0, 0, LOFT_STAIRS_GLIDE, SINE_EASING | EASE_OUT)
 
 //////// Admin demo ////////
 

@@ -18,9 +18,11 @@ actions and under a player's rules.
 | `goods.py` | what to make, and how one person gathers for it |
 | `ways.py`, `lands.py` | every way to come by a thing, with its cost in logs, and where a land has rock and springs |
 | `maker.py`, `workshop.py` | makes anything `ways.py` knows a way to: tools and stations first, then the parts; the jobs at the rock, the fire, the anvil and the field |
+| `deep_mine.py` | the mine under her shop: steps, galleries, what the rock faces hold |
 | `gear.py` | clothes, armor, bags, belts and harnesses: what to wear, make, mend and wash |
 | `care.py` | first aid for her own wounds, rest while she is weak, bandages to carry |
 | `homestead.py` | a shut, barred and locked door, a chest, a well, repairs |
+| `shut_in.py`, `beasts.py` | the way out of a closed place; where strong animals were seen |
 | `study.py`, `engines.py` | chapters at the research bench, and the machines some of them have to be shown with |
 | `lorry.py` | the lorry of the 1943 capstone: building it, loading it and the drive |
 
@@ -143,11 +145,12 @@ numbers. The thresholds are starting values at the top of `prosperity.py`.
 
 At the bench Ada runs experiments until they teach no more, then takes the draft
 along and makes the subject's own things, lays them beside the bench and has them
-inspected. Only things made from one gathered material are used: wood, planks,
-leaves, stone, clay. A subject without any is not tried, and one still
+inspected. A subject with nothing she can afford to make is not tried, and one still
 unfinished after seven such things is set aside until the next chapter. When the
 last points come cheaper from the easiest of them made once more, she makes that
 and not a new kind. While a beast stands by the bench she does something else.
+She leaves a stylus or a writing slate resting on the bench: a chapter then goes on by
+itself while she works within three tiles, as her shop does.
 
 A capstone wants a finished piece laid on the bench first. For Bronze Working that is an
 unfired axehead mold, which Stone Arms teaches; its clay is dirt dug with a spade
@@ -163,6 +166,21 @@ in the crate and drives up and down until the log is written.
 An agent's own character counts as the living scholar an era needs for as long as
 it is played: every order it takes notes the time, as a login does for a player.
 
+## The mine
+
+On a lasting land there is [rock under any ground](rock-storeys.md), so she mines beneath her
+shop (`deep_mine.py`). Two flights of steps go down through the earth with a shovel; from the
+third storey on a pickaxe cuts them into the rock, winding down in a square of two tiles. A
+rock face shows what it holds: she breaks those with what she came for, else goes on where the
+most new faces lie. A storey with nothing left leads to the next one down. Lead, sulphur,
+saltpeter, silver and the like she looks for from the seventeenth storey on, where they are
+twice as frequent. What breaks out beside them she takes along up to a limit for each kind.
+
+She works without a light, stays down fifteen minutes or forty faces at a time, and comes up when
+her bag is full, she needs something, or she is hurt. Faces with water or gas behind them,
+caverns and wide galleries in soft stone she leaves alone. Bad air clears by itself, so she
+waits for a quarter of an hour. If she can't dig in one place she tries two others.
+
 ## Looking for things
 
 What she has not seen, such as large animals for hides or wild plants for seed, she
@@ -170,18 +188,36 @@ looks for from places 12 tiles apart round her shop. After every four places see
 vain such a thing counts as eight logs more work for half an hour, so she turns to
 another way or another job once it is no longer worth the walk: a first bandage is
 worth about fifteen places, a spare one none. A place she cannot get to is left out
-after three tries, and so is all ground within 10 tiles of a strong animal she saw in
-the last ten minutes.
+after three tries, and so is all ground within 10 tiles of a [strong animal](#strong-animals)
+she keeps in mind.
+
+## Closed in
+
+The next piece of a house is never one that would close Ada in: a corner between two
+walls and a rock face comes before its neighbours, and a piece she could only place by
+shutting herself in is left out. Should she stand with walls on every side all the same
+(`shut_in.py`), she takes a hammer to a wall that carries no roof, or hits it with the
+hardest thing at hand. A flint hatchet breaks a wall of logs in a minute and a half, a
+digging stick, which two logs make, in five.
 
 ## Strong animals
 
-A bear, alligator, big cat, gorilla or buffalo gives up a chase only at 10 tiles. When
-one comes within 4 tiles Ada stops any work and runs 12, runs as well after the first
-bite of one that came unseen, and leaves alone what lies within 5 tiles of one.
+A wolf or a boar she fights with her best weapon, a fox only if it bit her. From a bear, alligator, big
+cat, gorilla or buffalo she runs: as soon as it is within 4 tiles, comes nearer or has
+bitten her. She runs 18 tiles at a stretch, up to four times, also past a bite, until it is out
+of sight. If her house is near she goes in and shuts the door, for a minute the first
+time and twice as long each time the animal is still there when she comes out. She
+fights it only when there is no way to run.
+
+`beasts.py` keeps in mind where each one was: for five minutes, for ten if it bit her,
+or until she sees that it has gone. Until then she drinks, works and picks things up
+elsewhere, and waits if there is nothing else to do. Explorations and searches keep
+away from it too.
 
 ## Memory and tests
 
 Progress is kept in the character's memory file under `work`, `study` and
 `prosperity`. Tests, all in `tests/agent_control/`: `test_prosperity.py` for the
 score, `test_progress.py` for the work, `test_maker.py`, `test_gear.py`, `test_care.py`,
-`test_homestead.py` and `test_lorry.py` for the modules of these names.
+`test_homestead.py`, `test_lorry.py`, `test_deep_mine.py`, `test_shut_in.py` and
+`test_beasts.py` for the modules of these names.

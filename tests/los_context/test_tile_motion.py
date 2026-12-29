@@ -778,7 +778,7 @@ class DistanceCamera(unittest.TestCase):
             type='/turf/floor'
             def __init__(self,x,y):self.x,self.y,self.z=x,y,1;self.opacity=self.density=False;self.contents=[]
             def Adjacent(self,neighbor,target=None):return turf_adjacent(self,neighbor,target)
-            def ClickCross(self,target_dir,border_only,target_atom=None):return click_cross(self,target_dir,border_only,target_atom)
+            def ClickCross(self,target_dir,border_only,target_atom=None,who=None):return click_cross(self,target_dir,border_only,target_atom,who)
         class Obj:
             def __init__(self,kind,T,opaque=False,dense=False):
                 self.type,self.loc,self.opacity,self.density=kind,T,opaque,dense
@@ -807,11 +807,12 @@ class DistanceCamera(unittest.TestCase):
         env['list']=env['dm_list']
         # One storey here: lofts are not modelled (loft_storeys.dm storey_out_of_reach).
         env['storey_out_of_reach']=lambda a,b:False
+        env['same_storey']=lambda a,b:True
         bare=lambda text,names:re.sub(r'(?<![\w.])('+'|'.join(names)+r')\b(?!\s*=[^=])',r'src.\1',text)
         T_adj=bare(one_liners(P.fragment(adjacent,'/turf/Adjacent(')),['x','y','z']).replace('src.ClickCross','ClickCross')
         T_adj=re.sub(r'(?<![\w.])ClickCross\(','src.ClickCross(',T_adj)
         turf_adjacent=A.project(T_adj,'/turf/Adjacent','src, neighbor, target=None',env)
-        click_cross=A.project(one_liners(P.fragment(adjacent,'/turf/proc/ClickCross(')),'/turf/proc/ClickCross','src, target_dir, border_only, target_atom=None',env)
+        click_cross=A.project(one_liners(P.fragment(adjacent,'/turf/proc/ClickCross(')),'/turf/proc/ClickCross','src, target_dir, border_only, target_atom=None, who=None',env)
         M_adj=bare(one_liners(P.fragment(adjacent,'/atom/movable/Adjacent(')),['loc','locs'])
         movable_adjacent=A.project(M_adj,'/atom/movable/Adjacent','src, neighbor',env)
         env['locate']=lambda x,y,z:turf(x,y)
@@ -1072,11 +1073,13 @@ class DistanceCamera(unittest.TestCase):
         look=P.fragment(self.HUMAN,'/mob/living/human/proc/look_into_distance(')
         self.assertEqual(look.count('los_prepare_camera_pan('),3)
         self.assertLess(look.index('var/old_camera_view = user.client.view'),look.index('user.client.widen_view('))
+        self.assertEqual(look.count('user.client.free_view_pan('),3)
+        self.assertNotIn('animate(user.client,',look)
         for line in look.splitlines():
-            if 'animate(user.client,' in line:
+            if 'user.client.free_view_pan(' in line:
                 previous=look[:look.index(line)].rstrip().splitlines()[-1]
                 self.assertIn('los_prepare_camera_pan(',previous)
-                duration=re.search(r'time = (\d+)',line)[1]
+                duration=re.search(r', (\d+)\)$',line)[1]
                 self.assertIn(', '+duration+', old_camera_view)',previous)
 
     def test_growing_view_combines_previous_pan_and_active_lease_with_new_viewport(self):

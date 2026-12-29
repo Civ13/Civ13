@@ -264,3 +264,55 @@
 	if (!tl)
 		return
 	asset_streamer().broadcast_context_change(clients, ASSET_CTX_TECH_LEVEL, tl)
+
+// ---------------------------------------------------------------------------
+// Operator telemetry and admin diagnostics
+
+/// Returns a bounded telemetry snapshot for operator APIs and admin diagnostics without
+/// eagerly allocating dormant asset streaming singletons.
+/proc/civ13_asset_telemetry()
+	var/list/stream_stats = asset_streamer_instance ? asset_streamer_instance.stats() : list(
+		"clients" = 0,
+		"queued_clients" = 0,
+		"pending" = 0,
+		"total_sent" = 0,
+		"total_dedup_skipped" = 0,
+		"total_dropped" = 0,
+		"total_preload_switches" = 0,
+	)
+	var/list/ui_stats = list(
+		"browse_sent_count" = asset_ui_instance ? asset_ui_instance.browse_sent_count : 0,
+		"browse_dedup_count" = asset_ui_instance ? asset_ui_instance.browse_dedup_count : 0,
+		"webroot_resolved_count" = asset_ui_instance ? asset_ui_instance.webroot_resolved_count : 0,
+		"default_mode" = asset_ui_instance ? asset_ui_instance.default_mode : ASSET_UI_MODE_AUTO,
+	)
+	var/manifest_loaded = asset_manifest_instance ? (asset_manifest_instance.loaded ? TRUE : FALSE) : FALSE
+	var/cdn_configured = config && istext(config.asset_cdn_base_url) && length(config.asset_cdn_base_url) ? TRUE : FALSE
+	var/manifest_configured = config && istext(config.asset_manifest_path) && length(config.asset_manifest_path) ? TRUE : FALSE
+	return list(
+		"active" = (asset_streamer_instance || asset_ui_instance || manifest_loaded) ? TRUE : FALSE,
+		"cdn_configured" = cdn_configured,
+		"manifest_configured" = manifest_configured,
+		"manifest_loaded" = manifest_loaded,
+		"preload_policy" = config ? config.asset_preload_policy : 1,
+		"ui_mode" = (config && config.asset_ui_mode) ? config.asset_ui_mode : ASSET_UI_MODE_AUTO,
+		"streamer" = stream_stats,
+		"ui" = ui_stats,
+	)
+
+/// Admin diagnostic verb displaying current asset streaming and UI offload counters.
+/client/proc/asset_streaming_stats()
+	set category = "Debug"
+	set name = "Asset Streaming Stats"
+	set desc = "Show asset pack streaming and UI delivery telemetry."
+	if (!check_rights(R_SERVER|R_DEBUG))
+		return
+	var/list/t = civ13_asset_telemetry()
+	var/list/s = t["streamer"]
+	var/list/u = t["ui"]
+	var/msg = "<b>Asset Streaming</b><br>"
+	msg += "Active: [t["active"] ? "yes" : "no"] | CDN configured: [t["cdn_configured"] ? "yes" : "no"] | Manifest configured: [t["manifest_configured"] ? "yes" : "no"] (loaded: [t["manifest_loaded"] ? "yes" : "no"])<br>"
+	msg += "Preload policy: [t["preload_policy"]] | UI mode: [t["ui_mode"]]<br>"
+	msg += "Streamer: clients=[s["clients"]], queued=[s["queued_clients"]], pending=[s["pending"]], switches=[s["total_preload_switches"]], sent=[s["total_sent"]], dedup=[s["total_dedup_skipped"]], dropped=[s["total_dropped"]]<br>"
+	msg += "UI: browse_sent=[u["browse_sent_count"]], browse_dedup=[u["browse_dedup_count"]], webroot_resolved=[u["webroot_resolved_count"]]"
+	to_chat(src, "<span class='notice'>[msg]</span>")

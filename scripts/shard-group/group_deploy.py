@@ -352,6 +352,36 @@ class Deploy:
                 return
         raise Refused('git submodule update failed, so no region was restarted: %s' % out.strip()[-300:])
 
+    def pack_assets(self):
+        out_dir = self.group.get('asset_pack_out_dir')
+        if not out_dir:
+            return None
+        self.record(phase='packing assets')
+        host_dir = str(self.source / 'scripts' / 'gaia-host')
+        if host_dir not in sys.path:
+            sys.path.insert(0, host_dir)
+        import asset_packs
+        try:
+            result = asset_packs.build_and_sync_packs(
+                self.source,
+                out_dir,
+                base_url=self.group.get('asset_pack_base_url'),
+                config_path=self.group.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
+                manifest_dest=self.group.get('asset_pack_manifest_dest', asset_packs.DEFAULT_MANIFEST_DEST_REL),
+                run=lambda argv, cwd=None, timeout=600: self.run(argv, timeout),
+                python=self.python,
+            )
+            manifest_out = Path(result['manifest_out'])
+            group_root = Path(self.group['root'])
+            for region_id in deploy_regions(self.group):
+                region_tree = group_root / region_id
+                if region_tree.is_dir():
+                    dest = asset_packs.resolve_manifest_dest(region_tree, self.group.get('asset_pack_manifest_dest'))
+                    asset_packs.sync_manifest_file(manifest_out, dest)
+            return result
+        except asset_packs.AssetPackError as error:
+            raise Refused('asset packing failed: %s' % error)
+
     def restart_host(self):
         self.record(phase='restarting the host service', host_unit=self.host_unit)
         code, out = self.systemctl('restart', self.host_unit)
@@ -453,6 +483,7 @@ class Deploy:
             if changed and self.host_unit:
                 self.restart_host()
             self.fill_submodules()
+            self.pack_assets()
             regions = self.wait_for_regions(self.restart_regions())
             bad = sorted(name for name, entry in regions.items() if entry['phase'] != 'done')
             if bad:

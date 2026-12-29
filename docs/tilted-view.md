@@ -36,6 +36,10 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
   pieces are put in their new places through `run_shown()`, so sails and cabins stay sharp while she sails. Only while a
   vehicle comes about by a quarter turn (`swings`, `swing_tiles`) does the plane turn with the ground as before
   (`straight_hold()`).
+- Move the client's own `pixel_x` and `pixel_y` over time with `client.free_view_pan()`, never with `animate()`. The ground turns
+  about the middle of the window, so the plane has to move along or buildings slide off their ground. The client can also take two
+  or three times as long over such an `animate()` as it was told, so the proc tells it anew each tick. A sudden change of the two
+  needs nothing.
 - The client swings a turning matrix round, but moves a picture in a straight line. So the ground is turned in short straight
   steps while the plane is straight (`free_view_between()`); otherwise things would slip over it. Each step costs the client
   time, which is why a slow tip has at most `TIP_PIECES` of them.

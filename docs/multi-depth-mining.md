@@ -237,7 +237,7 @@ it through a proc on first use, never an eagerly initialised global
   generation, compiles and starts it. While its entrance store holds anything,
   the head says to empty it first and the host refuses to form the mine. The traveller waits in the travel hold;
   the hold outlasts a start.
-- **While open it saves** like any land, at least every 4 hours and on every
+- **While open it saves** like any land, every 20 minutes and on every
   trip, so a restart or crash keeps everyone inside. An empty mine may sleep
   in memory or on disk (`freeze_cold`) as any slot does; while anybody's
   character is inside, it never collapses.

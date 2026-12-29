@@ -362,7 +362,7 @@
 	if (C.phase == DESCENT_ORBIT)
 		var/list/awake = C.hands()
 		var/callers_n = max(0, length(awake) - (C.flown() ? 1 : 0))
-		var/manifest = "Crew [length(C.crew())]/6"
+		var/manifest = "[C.crew_name ? "Crew [C.crew_name] | " : ""]Crew [length(C.crew())]/6"
 		if (callers_n > 0)
 			manifest += " | Ready [C.ready_count()]/[callers_n]"
 		if (C.countdown_timer)
