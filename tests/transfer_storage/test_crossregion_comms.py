@@ -11,7 +11,7 @@ from unittest.mock import patch
 from tools.transfer_storage import coordinator
 from tools.transfer_storage.agent import make_server
 from tools.transfer_storage.coordinator import Coordinator, _PeerBackoff, call
-from tools.transfer_storage.region import RegionStore
+from tools.transfer_storage.region import IN, OUT, RegionStore
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -211,6 +211,154 @@ class CoordinatorOptimizationTests(unittest.TestCase):
         self.assertEqual('gateway-1', alpha_in[0]['message'])
         self.assertEqual('alice', alpha_in[0]['ckey'])
 
+    def test_relay_until_quiet_completes_multihop_transfer_in_single_pass(self):
+        import json as _json
+        _, alpha_store = self.servers['alpha']
+        _, beta_store = self.servers['beta']
+        alpha_store.enroll('beta', OUT)
+        alpha_store.enroll('beta', IN)
+        beta_store.enroll('alpha', OUT)
+        beta_store.enroll('alpha', IN)
+        alpha_store.reconcile_load('alpha-gen-1', [], 0)
+        beta_store.reconcile_load('beta-gen-1', [], 0)
+
+        payload = _json.dumps({'v': 1, 'kind': 'character', 'owner': 'alice', 'name': 'Alice'})
+        esc = self.post('alpha', '/escrow', {'peer': 'beta', 'payloads': [payload], 'fast': 1})
+        self.assertTrue(esc['ok'], esc)
+        tid = esc['result']['transfer_id']
+
+        # Single relay_until_quiet() pass advances ESCROW -> PREPARE -> COMMIT to beta.
+        self.assertGreaterEqual(self.coordinator.relay_until_quiet(), 2)
+        beta_status = self.post('beta', '/status')['result']
+        self.assertIn(tid, beta_status['pending_transfers'])
+
+        imp = self.post('beta', '/import', {'transfer_id': tid, 'fast': 1})
+        self.assertTrue(imp['ok'], imp)
+        # Single relay_until_quiet() pass settles IMPORTED -> FINALIZE -> ACK on both sides.
+        self.assertGreaterEqual(self.coordinator.relay_until_quiet(), 1)
+        self.assertEqual([], self.post('alpha', '/status')['result']['active'])
+        self.assertEqual([], self.post('beta', '/status')['result']['active'])
+
+    def test_radio_retry_buffer_recovers_drained_messages_after_transient_peer_outage(self):
+        self.assertTrue(self.post('alpha', '/radio/send', {'envelope': {
+            'key': 'global', 'frequency': 1450, 'name': 'Alice', 'message': 'hello over air', 'ckey': 'alice',
+        }})['ok'])
+        self.assertTrue(self.post('alpha', '/ooc/send', {'envelope': {
+            'name': 'Alice', 'ckey': 'alice', 'message': 'hello ooc', 'style': 'everyone',
+        }})['ok'])
+        self.assertTrue(self.post('alpha', '/asay/send', {'envelope': {
+            'name': 'Mod', 'ckey': 'mod', 'message': 'hello staff', 'rank': 'Admin',
+        }})['ok'])
+        self.assertTrue(self.post('alpha', '/announce/send', {'envelope': {
+            'name': 'Host', 'ckey': 'host', 'message': 'event starting',
+        }})['ok'])
+
+        real_call = coordinator.call
+        fail_beta = [True]
+
+        def flaky_call(url, token, path, body=None, timeout=5):
+            if fail_beta[0] and url == self.urls['beta'] and path == '/radio/deliver':
+                raise OSError('beta temporarily unreachable')
+            return real_call(url, token, path, body, timeout)
+
+        backoff = _PeerBackoff(threshold=2, base_seconds=5.0, max_seconds=15.0)
+        with patch.object(coordinator, 'call', side_effect=flaky_call):
+            # Pass 1 drains alpha, delivers to gamma (4 messages), and buffers beta's 4 messages.
+            self.assertEqual(4, self.coordinator.relay_radio_once(peer_backoff=backoff))
+            gamma_in = self.post('gamma', '/radio/sync', {'channels': ['radio', 'ooc', 'asay', 'announce']})['result']['inboxes']
+            self.assertEqual(1, len(gamma_in['radio']))
+            self.assertEqual(1, len(gamma_in['ooc']))
+            self.assertEqual(1, len(gamma_in['asay']))
+            self.assertEqual(1, len(gamma_in['announce']))
+            self.assertEqual([], self.post('beta', '/ooc/inbox')['result']['envelopes'])
+
+            # Pass 2 while beta is still down keeps beta's 4 messages buffered without re-sending to gamma.
+            self.assertEqual(0, self.coordinator.relay_radio_once(peer_backoff=backoff))
+
+            # Beta recovers within TTL: buffered messages are delivered in order, gamma gets zero duplicates.
+            fail_beta[0] = False
+            backoff.record('beta', True)
+            self.assertEqual(4, self.coordinator.relay_radio_once(peer_backoff=backoff))
+
+        beta_in = self.post('beta', '/radio/sync', {'channels': ['radio', 'ooc', 'asay', 'announce']})['result']['inboxes']
+        self.assertEqual('hello over air', beta_in['radio'][0]['message'])
+        self.assertEqual('hello ooc', beta_in['ooc'][0]['message'])
+        self.assertEqual('hello staff', beta_in['asay'][0]['message'])
+        self.assertEqual('event starting', beta_in['announce'][0]['message'])
+        gamma_again = self.post('gamma', '/radio/sync', {'channels': ['radio', 'ooc', 'asay', 'announce']})['result']['inboxes']
+        self.assertEqual({'radio': [], 'ooc': [], 'asay': [], 'announce': []}, gamma_again)
+
+    def test_batch_ooc_asay_announce_routes_and_radio_lock_isolation(self):
+        self.assertEqual(2, len(self.post('alpha', '/ooc/send_batch', {'envelopes': [
+            {'name': 'A', 'ckey': 'a', 'message': 'one'},
+            {'name': 'B', 'ckey': 'b', 'message': 'two'},
+        ]})['result']['ids']))
+        self.assertEqual(2, len(self.post('alpha', '/asay/send_batch', {'envelopes': [
+            {'name': 'A', 'ckey': 'a', 'message': 's1'},
+            {'name': 'B', 'ckey': 'b', 'message': 's2'},
+        ]})['result']['ids']))
+        self.assertEqual(1, len(self.post('alpha', '/announce/send_batch', {'envelopes': [
+            {'name': 'A', 'ckey': 'a', 'message': 'ann1'},
+        ]})['result']['ids']))
+        self.assertEqual(10, self.coordinator.relay_radio_once())
+        beta_in = self.post('beta', '/radio/sync', {'channels': ['ooc', 'asay', 'announce']})['result']['inboxes']
+        self.assertEqual(['one', 'two'], [e['message'] for e in beta_in['ooc']])
+        self.assertEqual(['s1', 's2'], [e['message'] for e in beta_in['asay']])
+        self.assertEqual(['ann1'], [e['message'] for e in beta_in['announce']])
+
+        # Verify radio_lock stays responsive while store_lock is blocked.
+        store_entered = threading.Event()
+        store_release = threading.Event()
+        extra_store = RegionStore(str(self.base / 'locked.sqlite'), 'locked', 'earth')
+
+        def slow_refusal(_peer):
+            store_entered.set()
+            store_release.wait(4)
+            return None
+
+        locked_server = make_server(extra_store, 'd' * 32, travel_refusal=slow_refusal)
+        threading.Thread(target=locked_server.serve_forever, kwargs={'poll_interval': 0.01}, daemon=True).start()
+        locked_url = f'http://127.0.0.1:{locked_server.server_address[1]}'
+
+        blocker = threading.Thread(
+            target=lambda: call(locked_url, 'd' * 32, '/travel/build', {'peer': 'alpha'}),
+            daemon=True,
+        )
+        blocker.start()
+        try:
+            self.assertTrue(store_entered.wait(2))
+            t0 = time.monotonic()
+            sync_ans = call(locked_url, 'd' * 32, '/radio/sync', {
+                'ooc_envelopes': [{'name': 'Fast', 'ckey': 'fast', 'message': 'no store block'}],
+                'channels': ['ooc'],
+            })
+            self.assertTrue(sync_ans['ok'], sync_ans)
+            self.assertLess(time.monotonic() - t0, 1.0)
+        finally:
+            store_release.set()
+            blocker.join(2)
+            locked_server.shutdown()
+            locked_server.server_close()
+            extra_store.close()
+
+    def test_idle_homes_fast_path_and_account_arrive_depart_dedup(self):
+        self.coordinator.db.execute("UPDATE ledger SET value='1' WHERE key='bootstrap'")
+        self.assertEqual(0, self.coordinator.homes_once())
+        self.assertEqual('ready', self.coordinator.recovery_status()['state'])
+
+        # Consecutive duplicate arrive/depart requests for the same target collapse to 1 row.
+        self.post('beta', '/account', {'ckey': 'traveller', 'op': 'arrive'})
+        self.post('beta', '/account', {'ckey': 'traveller', 'op': 'arrive'})
+        self.assertEqual(1, len(self.post('beta', '/accounts')['result']['requests']))
+        self.assertEqual(1, self.coordinator.homes_once())
+
+        # Subsequent idle homes_once() refreshes home_ttl without advancing rev.
+        rev_before = self.post('beta', '/lobby/account-status', {'ckey': 'traveller'})['result']['rev']
+        self.assertEqual(0, self.coordinator.homes_once())
+        status_after = self.post('beta', '/lobby/account-status', {'ckey': 'traveller'})['result']
+        self.assertEqual(rev_before, status_after['rev'])
+        self.assertGreater(status_after['home_ttl'], 0)
+
 
 class CrossRegionCommsSourceContracts(unittest.TestCase):
     def test_transfer_bridge_handles_midnight_wrap(self):
@@ -310,6 +458,28 @@ class CrossRegionCommsSourceContracts(unittest.TestCase):
         self.assertIn('ascii2text(13)', poll)
         self.assertIn('team_ooc_stuck_prefix', poll)
         self.assertIn('region_staff_relay_tooc_out(', proc(tooc, '/proc/webhook_send_team'))
+
+    def test_radio_relay_defers_queue_dequeue_and_vehicles_enable_fast_escrow(self):
+        relay = read('code/modules/1713/radio_relay.dm')
+        fire = proc(relay, '/process/civ_radio_relay/fire')
+        self.assertLess(fire.index('transfer_bridge.request("/radio/sync"'), fire.index('civ_relay_dequeue_sent(batch)'))
+        self.assertNotIn('civ_relay_outbound_queue.Cut(1, take + 1)', fire)
+
+        for path, fn in (
+            ('code/modules/1713/machinery/modular_vehicles/ground_crossing.dm',
+             '/obj/structure/region_gate/ground_crossing/departure_fast_escrow'),
+            ('code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_crossing.dm',
+             '/obj/structure/region_gate/air_crossing/departure_fast_escrow'),
+            ('code/modules/persistence/train_edge_crossing.dm',
+             '/obj/structure/region_gate/rail_edge/departure_fast_escrow'),
+            ('code/modules/naval/airship_voyage.dm',
+             '/obj/structure/region_gate/airship_voyage/departure_fast_escrow'),
+        ):
+            self.assertIn('return TRUE', proc(read(path), fn), path)
+
+        replay = proc(read('code/modules/persistence/region_travel.dm'), '/proc/region_travel_replay_departure')
+        for hook in ('ground_crossing_replayed(', 'air_crossing_replayed(', 'train_edge_replayed(', 'airship_voyage_replayed('):
+            self.assertIn(hook, replay)
 
 
 if __name__ == '__main__':

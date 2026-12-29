@@ -258,7 +258,7 @@ var/mob/living/human/ground_audit_rider
 		else if (phase == "preflight")
 			ground_audit_check(ground_audit_build_checks == preflights + 1 && ground_audit_escrows == requests, "[label]: ready destination refuses preflight before escrow")
 		else
-			ground_audit_check(ground_audit_escrows == requests + 1 && ground_audit_intact_during_escrow && !ground_audit_fast, "[label]: the whole party and vehicle are held intact during refused escrow")
+			ground_audit_check(ground_audit_escrows == requests + 1 && ground_audit_intact_during_escrow && ground_audit_fast == 1, "[label]: the whole party and vehicle are held intact during refused escrow")
 		if (!ground_audit_retained(A, H, R, D, S, Wheel, E, boot, cargo, load, label))
 			return
 		ground_audit_check(A.keyed_vehicle_id == key_id && A.key_access(H) && A.should_save == axis_save && cargo.should_save == cargo_save, "[label]: refusal preserves the source key and persistence flags")
@@ -271,7 +271,7 @@ var/mob/living/human/ground_audit_rider
 		ground_audit_accept = TRUE
 		if (!ground_audit_edge(A, actor, "[label] accepted retry"))
 			return
-	ground_audit_check(ground_audit_escrows == requests + 1 && ground_audit_intact_during_escrow && !ground_audit_fast && ground_audit_lock_witness_used, "[label]: a single whole-party request consumes the exact lock reservation")
+	ground_audit_check(ground_audit_escrows == requests + 1 && ground_audit_intact_during_escrow && ground_audit_fast == 1 && ground_audit_lock_witness_used, "[label]: a single whole-party request consumes the exact lock reservation")
 	ground_audit_check(QDELETED(A) && QDELETED(H) && QDELETED(R) && QDELETED(D) && QDELETED(S) && QDELETED(Wheel) && QDELETED(E) && QDELETED(boot) && QDELETED(cargo) && QDELETED(load), "[label]: acceptance removes the original vehicle, crew and loaded boot")
 	for (var/obj/O in parts)
 		ground_audit_check(QDELETED(O), "[label]: acceptance removes original [O.type]")

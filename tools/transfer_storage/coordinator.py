@@ -42,6 +42,8 @@ import urllib.request
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 RADIO_HEARTBEAT_REFRESH_SECONDS = 30.0
+RADIO_RETRY_TTL = 30.0
+RADIO_RETRY_LIMIT = 200
 READ_LANE_BACKOFF_THRESHOLD = 3
 READ_LANE_BACKOFF_BASE_SECONDS = 5.0
 READ_LANE_BACKOFF_MAX_SECONDS = 15.0
@@ -172,14 +174,34 @@ def _tunnel_http_url(tunnel_port):
 
 def call(url, token, path, body=None, timeout=5):
     safe_url = _validate_loopback_http_url(url)
+    port = int(safe_url.rsplit(':', 1)[1])
     data = json.dumps(body or {}).encode('utf-8')
-    request = urllib.request.Request(safe_url + path, data=data, method='POST',
-                                     headers={'Content-Type': 'application/json', 'X-Transfer-Token': token})
+    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=timeout)
     try:
-        with _OPENER.open(request, timeout=timeout) as response:
-            return json.loads(response.read())
-    except urllib.error.HTTPError as e:
-        return json.loads(e.read() or b'{}')
+        conn.connect()
+        try:
+            conn.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
+        conn.request(
+            'POST',
+            path,
+            body=data,
+            headers={
+                'Content-Type': 'application/json',
+                'Content-Length': str(len(data)),
+                'Connection': 'close',
+                'X-Transfer-Token': token,
+            },
+        )
+        response = conn.getresponse()
+        raw = response.read()
+        return json.loads(raw or b'{}')
+    finally:
+        conn.close()
+
+
+_DEFAULT_CALL = call
 
 
 if __package__ in (None, ''):
@@ -698,7 +720,21 @@ class CoordinatorQueries:
     """Read and forward authority. The custody worker may also write job grants."""
 
     def close(self):
+        pool = getattr(self, '_http_pool', None)
+        if pool is not None:
+            self._http_pool = None
+            pool.shutdown(wait=True)
         self.db.close()
+
+    def _map_peers(self, fn, items):
+        items = list(items)
+        if len(items) <= 1 or call is not _DEFAULT_CALL or not getattr(self, '_allow_http_pool', False):
+            return list(map(fn, items))
+        pool = getattr(self, '_http_pool', None)
+        if pool is None:
+            pool = ThreadPoolExecutor(max_workers=12, thread_name_prefix='coord-http')
+            self._http_pool = pool
+        return list(pool.map(fn, items))
 
     def regions(self):
         return {r: (u, t) for r, u, t in self.db.execute('SELECT region, url, token FROM region ORDER BY region')}
@@ -758,22 +794,29 @@ class CoordinatorQueries:
             return {'state': 'TRAVELLING'}
         barriers = set()
         deadline = time.monotonic() + 2
-        for region, (url, token) in regions.items():
+
+        def probe(item):
+            region, (url, token) = item
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                return unavailable
+                return False
             try:
                 answer = call(url, token, '/lobby/account-status', {'ckey': ckey}, timeout=min(1, remaining))
             except (OSError, ValueError, http.client.HTTPException):
-                return unavailable
+                return False
             if type(answer) is not dict or answer.get('ok') is not True:
-                return unavailable
+                return False
             status = answer.get('result')
             if (type(status) is not dict or status.get('region') != region or status.get('group') != self.group
                     or status.get('epoch') != epoch or type(status.get('rev')) is not int or status['rev'] != rev
                     or status.get('state') not in ('CLEAR', 'PENDING', 'TRAVELLING')):
-                return unavailable
-            barriers.add(status['state'])
+                return False
+            return status['state']
+
+        results = self._map_peers(probe, regions.items())
+        if any(r is False for r in results):
+            return unavailable
+        barriers.update(results)
         if time.monotonic() >= deadline:
             return unavailable
         try:
@@ -1001,7 +1044,10 @@ class CoordinatorQueries:
         Each phase may run concurrently, but the sends keep the existing
         per-source order. Idle empty heartbeat tables and unchanged active
         heartbeats are suppressed between refreshes so quiet region groups emit
-        zero /radio/deliver POSTs. Returns the number of envelopes handed over.
+        zero /radio/deliver POSTs. Undelivered messages to a temporarily
+        unreachable peer stay buffered in memory for up to RADIO_RETRY_TTL so
+        transient restarts or timeouts do not drop drained chat/radio lines.
+        Returns the number of envelopes handed over.
         """
         regions = self.regions()
         run = executor.map if executor is not None else map
@@ -1010,11 +1056,33 @@ class CoordinatorQueries:
         if hb_sent is None:
             hb_sent = {}
             self._radio_hb_sent = hb_sent
+        retry_buf = getattr(self, '_radio_retry', None)
+        if retry_buf is None:
+            retry_buf = {}
+            self._radio_retry = retry_buf
+        retry_lock = getattr(self, '_radio_retry_lock', None)
+        if retry_lock is None:
+            retry_lock = threading.Lock()
+            self._radio_retry_lock = retry_lock
+        channels = ('envelopes', 'ooc', 'strikes', 'asay', 'announce')
         for name in regions:
             hb_sent.setdefault(name, {})
+            retry_buf.setdefault(name, {ch: [] for ch in channels})
         if len(hb_sent) > len(regions) * 2:
             for stale in [k for k in hb_sent if k not in regions]:
                 hb_sent.pop(stale, None)
+                retry_buf.pop(stale, None)
+
+        def entry_origin(env):
+            age = env.get('age') if isinstance(env, dict) else None
+            if isinstance(age, (int, float)) and not isinstance(age, bool) and age > 0:
+                return now - float(age)
+            return now
+
+        def materialize(origin_at, env):
+            if isinstance(env, dict) and 'age' in env:
+                return dict(env, age=round(max(0.0, now - origin_at), 2))
+            return env
 
         def read(peer):
             name, (url, token) = peer
@@ -1042,10 +1110,41 @@ class CoordinatorQueries:
 
         def deliver(peer):
             name, (url, token) = peer
-            if peer_backoff is not None and not peer_backoff.allow(name, now):
-                return 0
-            envelopes = [e for source, (batch, _, _, _, _, _) in collected.items() if source != name for e in batch
-                         if type(e) is dict and e.get('group') == self.group]
+            fresh = {
+                'envelopes': [e for source, (batch, _, _, _, _, _) in collected.items() if source != name for e in batch
+                              if type(e) is dict and e.get('group') == self.group],
+                'ooc': [e for source, (_, _, lines, _, _, _) in collected.items() if source != name for e in lines
+                        if type(e) is dict and e.get('group') == self.group],
+                'strikes': [e for source, (_, _, _, fired, _, _) in collected.items() if source != name for e in fired
+                            if type(e) is dict and e.get('group') == self.group and e.get('target') == name],
+                'asay': [e for source, (_, _, _, _, lines, _) in collected.items() if source != name for e in lines
+                         if type(e) is dict and e.get('group') == self.group],
+                'announce': [e for source, (_, _, _, _, _, lines) in collected.items() if source != name for e in lines
+                             if type(e) is dict and e.get('group') == self.group],
+            }
+            with retry_lock:
+                peer_q = retry_buf[name]
+                combined_entries = {}
+                for ch in channels:
+                    kept = [(orig, env) for orig, env in peer_q[ch] if (now - orig) <= RADIO_RETRY_TTL]
+                    added = [(entry_origin(env), env) for env in fresh[ch]]
+                    merged = kept + added
+                    if len(merged) > RADIO_RETRY_LIMIT:
+                        merged = merged[-RADIO_RETRY_LIMIT:]
+                    combined_entries[ch] = merged
+                if peer_backoff is not None and not peer_backoff.allow(name, now):
+                    for ch in channels:
+                        peer_q[ch] = combined_entries[ch]
+                    return 0
+                for ch in channels:
+                    peer_q[ch] = []
+
+            envelopes = [materialize(orig, env) for orig, env in combined_entries['envelopes']]
+            ooc = [materialize(orig, env) for orig, env in combined_entries['ooc']]
+            strikes = [materialize(orig, env) for orig, env in combined_entries['strikes']]
+            asay = [materialize(orig, env) for orig, env in combined_entries['asay']]
+            announce = [materialize(orig, env) for orig, env in combined_entries['announce']]
+
             peer_hb = hb_sent[name]
             heartbeats = {}
             hb_updates = {}
@@ -1062,18 +1161,6 @@ class CoordinatorQueries:
                 elif prev is None or prev[0] != sig or (now - prev[1]) >= RADIO_HEARTBEAT_REFRESH_SECONDS:
                     heartbeats[source] = beats
                     hb_updates[source] = (sig, now)
-            # OOC lines go to every other region whether or not it has a relay.
-            ooc = [e for source, (_, _, lines, _, _, _) in collected.items() if source != name for e in lines
-                   if type(e) is dict and e.get('group') == self.group]
-            # A strike goes only to the region it names.
-            strikes = [e for source, (_, _, _, fired, _, _) in collected.items() if source != name for e in fired
-                       if type(e) is dict and e.get('group') == self.group and e.get('target') == name]
-            # Admin chat goes to every other region, like OOC, in its own list.
-            asay = [e for source, (_, _, _, _, lines, _) in collected.items() if source != name for e in lines
-                    if type(e) is dict and e.get('group') == self.group]
-            # Admin announcements go to every other region's players, in their own list.
-            announce = [e for source, (_, _, _, _, _, lines) in collected.items() if source != name for e in lines
-                        if type(e) is dict and e.get('group') == self.group]
             if not envelopes and not heartbeats and not ooc and not strikes and not asay and not announce:
                 return 0
             try:
@@ -1081,10 +1168,24 @@ class CoordinatorQueries:
                               {'envelopes': envelopes, 'heartbeats': heartbeats, 'ooc': ooc, 'strikes': strikes,
                                'asay': asay, 'announce': announce}, timeout=2)
             except (OSError, ValueError, http.client.HTTPException):
+                if peer_backoff is not None:
+                    peer_backoff.record(name, False, now)
+                with retry_lock:
+                    for ch in channels:
+                        if combined_entries[ch]:
+                            retry_buf[name][ch] = (combined_entries[ch] + retry_buf[name][ch])[-RADIO_RETRY_LIMIT:]
                 return None
             result = answer.get('result') if isinstance(answer, dict) and answer.get('ok') else None
             if not isinstance(result, dict):
+                if peer_backoff is not None:
+                    peer_backoff.record(name, False, now)
+                with retry_lock:
+                    for ch in channels:
+                        if combined_entries[ch]:
+                            retry_buf[name][ch] = (combined_entries[ch] + retry_buf[name][ch])[-RADIO_RETRY_LIMIT:]
                 return None
+            if peer_backoff is not None:
+                peer_backoff.record(name, True, now)
             for source, entry in hb_updates.items():
                 peer_hb[source] = entry
             return sum(result.get(key, 0) for key in ('queued', 'ooc', 'strikes', 'asay', 'announce')
@@ -1102,6 +1203,7 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
         # start: the mainland unless the host chose another region.
         self.start_region = start_region or mainland
         self.mesh_state_dir = mesh_state_dir
+        self._allow_http_pool = True
         # In-memory advisory replay-fence observations and hold status; the
         # coordinator never persists escrow, inventory, or transfer phases.
         self._channel_fences = {}
@@ -1531,14 +1633,16 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
         finally:
             self.db.execute('COMMIT')
         epoch = self._ledger('epoch')
-        asked = {}
-        for name, (url, token) in regions.items():
+
+        def fetch_accounts(item):
+            name, (url, token) = item
             try:
                 answer = call(url, token, '/accounts')
-            except (OSError, ValueError):
-                continue  # down: its requests and rows wait for a later pass
-            if answer.get('ok'):
-                asked[name] = answer['result']
+            except (OSError, ValueError, http.client.HTTPException):
+                return name, None  # down: its requests and rows wait for a later pass
+            return (name, answer['result']) if isinstance(answer, dict) and answer.get('ok') else (name, None)
+
+        asked = {name: res for name, res in self._map_peers(fetch_accounts, regions.items()) if res is not None}
         if roster and not set(roster) <= set(regions):
             # A member left the directory: it may still hold bodies or trains.
             self.db.execute("UPDATE ledger SET value = 'quarantined' WHERE key = 'recovery'")
@@ -1583,109 +1687,170 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
         # Each region's requests in the order it made them (a refused trip's
         # depart then arrive must not swap). Across regions only claims wait
         # for everything else, so an arrival or a living body beats a new start.
-        self.db.execute('BEGIN IMMEDIATE')
-        try:
-            self.consume_managed_returns(asked)
-            lease_decisions = {name: [self.decide_train_lease(name, r) for r in a.get('train_requests', [])]
-                               for name, a in asked.items()}
-            for name, a in asked.items():
-                self.db.execute('DELETE FROM travelling WHERE source = ?', (name,))
-                for row in a.get('travelling') or []:
-                    if type(row) is dict and isinstance(row.get('ckey'), str) and isinstance(row.get('region'), str) \
-                            and row['ckey'] and row['region'] and row['region'] != name:
-                        self.db.execute('INSERT OR REPLACE INTO travelling VALUES (?, ?, ?)', (name, row['ckey'], row['region']))
+        last_samples = getattr(self, '_last_land_samples', None)
+        if last_samples is None:
+            last_samples = {}
+            self._last_land_samples = last_samples
+
+        def sample_key(sample):
+            if type(sample) is not dict:
+                return None
+            return json.dumps(sample, sort_keys=True, separators=(',', ':'))
+
+        has_db_work = False
+        for name, a in asked.items():
+            if (a.get('managed_returns_saved') or a.get('managed_source_deaths')
+                    or a.get('train_requests') or a.get('requests') or a.get('land_requests')
+                    or a.get('chart_requests') or a.get('nation_requests') or a.get('mine_requests')):
+                has_db_work = True
+                break
+            skey = sample_key(a.get('land_sample'))
+            if skey is not None and last_samples.get((name, a.get('store'))) != skey:
+                has_db_work = True
+                break
+            expected_travel = sorted(
+                (row['ckey'], row['region'])
+                for row in (a.get('travelling') or [])
+                if type(row) is dict and isinstance(row.get('ckey'), str) and isinstance(row.get('region'), str)
+                and row['ckey'] and row['region'] and row['region'] != name
+            )
+            current_travel = sorted(
+                self.db.execute('SELECT ckey, region FROM travelling WHERE source = ?', (name,)).fetchall()
+            )
+            if expected_travel != current_travel:
+                has_db_work = True
+                break
+            raw_store = str(a.get('store') or '')
+            if (self.db.execute('SELECT 1 FROM decided WHERE store IN (?, ?, ?) LIMIT 1',
+                                (raw_store, 'land:' + raw_store, 'chart:' + raw_store)).fetchone()
+                    or self.db.execute('SELECT 1 FROM chart_pass_result WHERE store = ? LIMIT 1',
+                                       ('chart:' + raw_store,)).fetchone()
+                    or self.db.execute('SELECT 1 FROM nation_result WHERE store = ? LIMIT 1',
+                                       ('nation:' + raw_store,)).fetchone()
+                    or self.db.execute('SELECT 1 FROM mine_result WHERE store = ? LIMIT 1',
+                                       ('mine:' + raw_store,)).fetchone()):
+                has_db_work = True
+                break
+
+        if not has_db_work:
             queue = []
-            for name, a in asked.items():
-                store, ids = str(a.get('store') or ''), [r['id'] for r in a.get('requests', [])]
-                # Acknowledged requests are gone from the agent; forget them.
-                old = {i for (i,) in self.db.execute('SELECT id FROM decided WHERE store = ?', (store,))}
-                for i in old - set(ids):
-                    self.db.execute('DELETE FROM decided WHERE store = ? AND id = ?', (store, i))
-                queue.extend((r.get('op') == 'claim', name, r['id'], store, r)
-                             for r in a.get('requests', []) if r['id'] not in old)
-            queue.sort(key=lambda t: t[:3])
             deferred_accounts = {}
-            for _, name, request_id, store, request in queue:
-                if request['op'] == 'managed_return':
-                    self.managed_return_intent(name, store, request, asked)
-                elif self.managed_return_locked(request['ckey']):
-                    deferred_accounts.setdefault(name, set()).add(request_id)
-                    continue
-                else:
-                    self.decide(name, request, store)
-                self.db.execute('INSERT OR IGNORE INTO decided VALUES (?, ?)', (store, request_id))
-            # Admin land stage changes, each region's in its own order. Their
-            # ids live in a store of their own so they never meet account ids.
-            land_done = {}
-            for name, a in asked.items():
-                store = 'land:' + str(a.get('store') or '')
-                requests = [r for r in a.get('land_requests') or [] if type(r) is dict and isinstance(r.get('id'), int)]
-                ids = [r['id'] for r in requests]
-                old = {i for (i,) in self.db.execute('SELECT id FROM decided WHERE store = ?', (store,))}
-                for i in old - set(ids):
-                    self.db.execute('DELETE FROM decided WHERE store = ? AND id = ?', (store, i))
-                for r in requests:
-                    if r['id'] not in old:
-                        self.set_land(r.get('region'), r.get('stage'), r.get('paused'), r.get('admin'))
-                        self.db.execute('INSERT OR IGNORE INTO decided VALUES (?, ?)', (store, r['id']))
-                land_done[name] = ids
-                self.record_land_sample(name, a.get('land_sample'))
-            chart_done, chart_pass_results = {}, {}
-            for name, a in asked.items():
-                store = 'chart:' + str(a.get('store') or '')
-                requests = [r for r in a.get('chart_requests') or [] if type(r) is dict and isinstance(r.get('id'), int)]
-                ids = [r['id'] for r in requests]
-                old = {i for (i,) in self.db.execute('SELECT id FROM decided WHERE store = ?', (store,))}
-                for i in old - set(ids):
-                    self.db.execute('DELETE FROM decided WHERE store = ? AND id = ?', (store, i))
-                    self.db.execute('DELETE FROM chart_pass_result WHERE store = ? AND id = ?', (store, i))
-                for r in requests:
-                    if r['id'] not in old:
-                        applied = self.chart_request(r, name)
-                        self.db.execute('INSERT OR IGNORE INTO decided VALUES (?, ?)', (store, r['id']))
-                        # Commit the decision alongside its pass mutation. A lost /homes
-                        # reply can resend the decision without changing the pass again.
-                        if r.get('op') == 'pass':
-                            self.db.execute('INSERT INTO chart_pass_result VALUES (?, ?, ?)', (store, r['id'], bool(applied)))
-                chart_done[name] = ids
-                chart_pass_results[name] = [{'id': i, 'applied': bool(applied)} for i, applied in self.db.execute(
-                    'SELECT id, applied FROM chart_pass_result WHERE store = ? ORDER BY id', (store,))]
-            # Nation requests, each region's in its own order. An outcome is
-            # kept until the agent drops the request, so a lost answer is
-            # sent again rather than decided twice.
-            nation_results = {}
-            for name, a in asked.items():
-                store = 'nation:' + str(a.get('store') or '')
-                requests = [r for r in a.get('nation_requests') or [] if type(r) is dict and isinstance(r.get('id'), int)]
-                ids = {r['id'] for r in requests}
-                old = dict(self.db.execute('SELECT id, text FROM nation_result WHERE store = ?', (store,)))
-                for i in set(old) - ids:
-                    self.db.execute('DELETE FROM nation_result WHERE store = ? AND id = ?', (store, i))
-                for r in requests:
-                    if r['id'] not in old:
-                        old[r['id']] = self.nations.decide(name, r)
-                        self.db.execute('INSERT INTO nation_result VALUES (?, ?, ?)', (store, r['id'], old[r['id']]))
-                nation_results[name] = [{'id': i, 'text': old[i]} for i in sorted(ids)]
-            # Mine asks, the same way: an outcome (the mine, and why it was
-            # refused) is kept until the agent drops the ask.
-            mine_results = {}
-            lands = {r for r in regions if r not in self.chart.slots}
-            for name, a in asked.items():
-                store = 'mine:' + str(a.get('store') or '')
-                requests = [r for r in a.get('mine_requests') or [] if type(r) is dict and isinstance(r.get('id'), int)]
-                ids = {r['id'] for r in requests}
-                old = {i: (m, t) for i, m, t in self.db.execute('SELECT id, mine, text FROM mine_result WHERE store = ?', (store,))}
-                for i in set(old) - ids:
-                    self.db.execute('DELETE FROM mine_result WHERE store = ? AND id = ?', (store, i))
-                for r in requests:
-                    if r['id'] not in old:
-                        old[r['id']] = self.mines.decide(name, r, lands)
-                        self.db.execute('INSERT INTO mine_result VALUES (?, ?, ?, ?)', (store, r['id']) + old[r['id']])
-                mine_results[name] = [{'id': i, 'mine': old[i][0], 'text': old[i][1]} for i in sorted(ids)]
-            self.db.execute('COMMIT')
-        except Exception:
-            self.db.execute('ROLLBACK')
-            raise
+            lease_decisions = {name: [] for name in asked}
+            land_done = {name: [] for name in asked}
+            chart_done = {name: [] for name in asked}
+            chart_pass_results = {name: [] for name in asked}
+            nation_results = {name: [] for name in asked}
+            mine_results = {name: [] for name in asked}
+        else:
+            pending_samples = {}
+            self.db.execute('BEGIN IMMEDIATE')
+            try:
+                self.consume_managed_returns(asked)
+                lease_decisions = {name: [self.decide_train_lease(name, r) for r in a.get('train_requests', [])]
+                                   for name, a in asked.items()}
+                for name, a in asked.items():
+                    self.db.execute('DELETE FROM travelling WHERE source = ?', (name,))
+                    for row in a.get('travelling') or []:
+                        if type(row) is dict and isinstance(row.get('ckey'), str) and isinstance(row.get('region'), str) \
+                                and row['ckey'] and row['region'] and row['region'] != name:
+                            self.db.execute('INSERT OR REPLACE INTO travelling VALUES (?, ?, ?)', (name, row['ckey'], row['region']))
+                queue = []
+                for name, a in asked.items():
+                    store, ids = str(a.get('store') or ''), [r['id'] for r in a.get('requests', [])]
+                    # Acknowledged requests are gone from the agent; forget them.
+                    old = {i for (i,) in self.db.execute('SELECT id FROM decided WHERE store = ?', (store,))}
+                    for i in old - set(ids):
+                        self.db.execute('DELETE FROM decided WHERE store = ? AND id = ?', (store, i))
+                    queue.extend((r.get('op') == 'claim', name, r['id'], store, r)
+                                 for r in a.get('requests', []) if r['id'] not in old)
+                queue.sort(key=lambda t: t[:3])
+                deferred_accounts = {}
+                for _, name, request_id, store, request in queue:
+                    if request['op'] == 'managed_return':
+                        self.managed_return_intent(name, store, request, asked)
+                    elif self.managed_return_locked(request['ckey']):
+                        deferred_accounts.setdefault(name, set()).add(request_id)
+                        continue
+                    else:
+                        self.decide(name, request, store)
+                    self.db.execute('INSERT OR IGNORE INTO decided VALUES (?, ?)', (store, request_id))
+                # Admin land stage changes, each region's in its own order. Their
+                # ids live in a store of their own so they never meet account ids.
+                land_done = {}
+                for name, a in asked.items():
+                    store = 'land:' + str(a.get('store') or '')
+                    requests = [r for r in a.get('land_requests') or [] if type(r) is dict and isinstance(r.get('id'), int)]
+                    ids = [r['id'] for r in requests]
+                    old = {i for (i,) in self.db.execute('SELECT id FROM decided WHERE store = ?', (store,))}
+                    for i in old - set(ids):
+                        self.db.execute('DELETE FROM decided WHERE store = ? AND id = ?', (store, i))
+                    for r in requests:
+                        if r['id'] not in old:
+                            self.set_land(r.get('region'), r.get('stage'), r.get('paused'), r.get('admin'))
+                            self.db.execute('INSERT OR IGNORE INTO decided VALUES (?, ?)', (store, r['id']))
+                    land_done[name] = ids
+                    sample = a.get('land_sample')
+                    skey = sample_key(sample)
+                    if skey is not None and last_samples.get((name, a.get('store'))) != skey:
+                        self.record_land_sample(name, sample)
+                        pending_samples[(name, a.get('store'))] = skey
+                chart_done, chart_pass_results = {}, {}
+                for name, a in asked.items():
+                    store = 'chart:' + str(a.get('store') or '')
+                    requests = [r for r in a.get('chart_requests') or [] if type(r) is dict and isinstance(r.get('id'), int)]
+                    ids = [r['id'] for r in requests]
+                    old = {i for (i,) in self.db.execute('SELECT id FROM decided WHERE store = ?', (store,))}
+                    for i in old - set(ids):
+                        self.db.execute('DELETE FROM decided WHERE store = ? AND id = ?', (store, i))
+                        self.db.execute('DELETE FROM chart_pass_result WHERE store = ? AND id = ?', (store, i))
+                    for r in requests:
+                        if r['id'] not in old:
+                            applied = self.chart_request(r, name)
+                            self.db.execute('INSERT OR IGNORE INTO decided VALUES (?, ?)', (store, r['id']))
+                            # Commit the decision alongside its pass mutation. A lost /homes
+                            # reply can resend the decision without changing the pass again.
+                            if r.get('op') == 'pass':
+                                self.db.execute('INSERT INTO chart_pass_result VALUES (?, ?, ?)', (store, r['id'], bool(applied)))
+                    chart_done[name] = ids
+                    chart_pass_results[name] = [{'id': i, 'applied': bool(applied)} for i, applied in self.db.execute(
+                        'SELECT id, applied FROM chart_pass_result WHERE store = ? ORDER BY id', (store,))]
+                # Nation requests, each region's in its own order. An outcome is
+                # kept until the agent drops the request, so a lost answer is
+                # sent again rather than decided twice.
+                nation_results = {}
+                for name, a in asked.items():
+                    store = 'nation:' + str(a.get('store') or '')
+                    requests = [r for r in a.get('nation_requests') or [] if type(r) is dict and isinstance(r.get('id'), int)]
+                    ids = {r['id'] for r in requests}
+                    old = dict(self.db.execute('SELECT id, text FROM nation_result WHERE store = ?', (store,)))
+                    for i in set(old) - ids:
+                        self.db.execute('DELETE FROM nation_result WHERE store = ? AND id = ?', (store, i))
+                    for r in requests:
+                        if r['id'] not in old:
+                            old[r['id']] = self.nations.decide(name, r)
+                            self.db.execute('INSERT INTO nation_result VALUES (?, ?, ?)', (store, r['id'], old[r['id']]))
+                    nation_results[name] = [{'id': i, 'text': old[i]} for i in sorted(ids)]
+                # Mine asks, the same way: an outcome (the mine, and why it was
+                # refused) is kept until the agent drops the ask.
+                mine_results = {}
+                lands = {r for r in regions if r not in self.chart.slots}
+                for name, a in asked.items():
+                    store = 'mine:' + str(a.get('store') or '')
+                    requests = [r for r in a.get('mine_requests') or [] if type(r) is dict and isinstance(r.get('id'), int)]
+                    ids = {r['id'] for r in requests}
+                    old = {i: (m, t) for i, m, t in self.db.execute('SELECT id, mine, text FROM mine_result WHERE store = ?', (store,))}
+                    for i in set(old) - ids:
+                        self.db.execute('DELETE FROM mine_result WHERE store = ? AND id = ?', (store, i))
+                    for r in requests:
+                        if r['id'] not in old:
+                            old[r['id']] = self.mines.decide(name, r, lands)
+                            self.db.execute('INSERT INTO mine_result VALUES (?, ?, ?, ?)', (store, r['id']) + old[r['id']])
+                    mine_results[name] = [{'id': i, 'mine': old[i][0], 'text': old[i][1]} for i in sorted(ids)]
+                self.db.execute('COMMIT')
+                last_samples.update(pending_samples)
+            except Exception:
+                self.db.execute('ROLLBACK')
+                raise
         self.reserve_managed_returns(regions, asked, call)
         rev = int(self._ledger('rev'))
         lands = self.lands()
@@ -1700,13 +1865,15 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
         chart = None
         nations = self.nations.snapshot()
         mines = self.mines.snapshots(list(asked))
+        train_locks_snapshot = self.train_locks()
+        push_jobs = []
         for name, answer in asked.items():
             url, token = regions[name]
             since = answer.get('rev', 0) if answer.get('epoch') == epoch else 0
             rows = [{'ckey': c, 'region': r} for c, r in self.db.execute(
                 'SELECT ckey, region FROM home WHERE rev > ? ORDER BY rev', (since,))]
             body = {'epoch': epoch, 'rev': rev, 'rows': rows, 'reset': since == 0,
-                    'mainland': self.mainland, 'start_region': self.start_region, 'train_locks': self.train_locks(),
+                    'mainland': self.mainland, 'start_region': self.start_region, 'train_locks': train_locks_snapshot,
                     'train_decisions': lease_decisions.get(name, []),
                     'lands': lands, 'land_done': land_done.get(name, []),
                     'chart_done': chart_done.get(name, []),
@@ -1728,16 +1895,25 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
             stores = self.mines.stores(name)
             body['mine_stores_keep'] = sorted(stores)
             have = answer.get('mine_stores') if type(answer.get('mine_stores')) is dict else {}
+            put_parts = []
+            for mine_id, held in stores.items():
+                store = self.mines.store_parts(mine_id) if have.get(mine_id) != held else None
+                for number, items in enumerate(store[1] if store else (), 1):
+                    put_parts.append({'mine': mine_id, 'generation': store[0], 'part': number,
+                                      'parts': len(store[1]), 'items': items})
+            push_jobs.append((url, token, put_parts, body))
+
+        def push_one(job):
+            url, token, put_parts, body = job
             try:
-                for mine_id, held in stores.items():
-                    store = self.mines.store_parts(mine_id) if have.get(mine_id) != held else None
-                    for number, items in enumerate(store[1] if store else (), 1):
-                        call(url, token, '/mine/store/put', {'mine': mine_id, 'generation': store[0], 'part': number,
-                                                             'parts': len(store[1]), 'items': items}, timeout=20)
+                for part in put_parts:
+                    call(url, token, '/mine/store/put', part, timeout=20)
                 call(url, token, '/homes', body)
-            except (OSError, ValueError):
+            except (OSError, ValueError, http.client.HTTPException):
                 # Its requests stay queued; deciding them again changes nothing.
-                continue
+                return
+
+        self._map_peers(push_one, push_jobs)
         return len(queue)
 
     def relay_gameplay_once(self):
@@ -1867,12 +2043,16 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
                                (self._ledger('epoch'),)).fetchone() or self._ledger('recovery') != 'ready':
             return
         regions = self.regions()
-        for source, address in regions.items():
+
+        def poll_lock_requests(item):
+            source, address = item
             try:
                 answer = call(*address, '/vehicle-lock/requests')
-                requests = (answer.get('result') or {}).get('requests', [])
-            except (OSError, ValueError):
-                continue
+                return source, address, (answer.get('result') or {}).get('requests', [])
+            except (OSError, ValueError, http.client.HTTPException):
+                return source, address, []
+
+        for source, address, requests in self._map_peers(poll_lock_requests, regions.items()):
             for item in requests:
                 try:
                     record = item['record']
@@ -2114,6 +2294,17 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
                         )
         return delivered
 
+    def relay_until_quiet(self, max_rounds=6, transport=None, state_dir=None, timeout=None):
+        """Advance multi-hop custody transfers (ESCROW -> PREPARE -> COMMIT and
+        IMPORTED -> FINALIZE -> ACK) to quiescence in a single coordinator pass."""
+        total = 0
+        for _ in range(max(1, int(max_rounds))):
+            moved = self.relay_once(transport=transport, state_dir=state_dir, timeout=timeout)
+            total += moved
+            if moved <= 0:
+                break
+        return total
+
 
 def _xy(parser, text):
     try:
@@ -2243,11 +2434,18 @@ def start_read_lane(path, coordinator, stop, interval, gateway, custody=False, d
 
 
 def run_ledger_pass(coordinator, transport=None):
+    continuous = bool(getattr(coordinator, '_continuous', False))
     try:
-        if transport is None:
-            coordinator.relay_once()
+        if continuous:
+            if transport is None:
+                coordinator.relay_until_quiet()
+            else:
+                coordinator.relay_until_quiet(transport=transport)
         else:
-            coordinator.relay_once(transport=transport)
+            if transport is None:
+                coordinator.relay_once()
+            else:
+                coordinator.relay_once(transport=transport)
     except (OSError, ValueError) as e:
         # An agent is down or answered garbage: its outbox waits for the next pass.
         print('relay pass failed: %s' % e, file=sys.stderr)
@@ -2266,14 +2464,23 @@ def run_ledger_pass(coordinator, transport=None):
                   file=sys.stderr)
     except (OSError, ValueError) as e:
         print('home pass failed: %s' % e, file=sys.stderr)
-    try:
-        coordinator.records_once()
-    except (OSError, ValueError, sqlite3.Error) as e:
-        print('player records pass failed: %s' % e, file=sys.stderr)
-    try:
-        coordinator.relay_inbox_once()
-    except (OSError, ValueError, sqlite3.Error) as e:
-        print('durable inbox pass failed: %s' % e, file=sys.stderr)
+    now = time.monotonic()
+    run_slow = True
+    if continuous:
+        next_slow = getattr(coordinator, '_next_slow_ledger_at', 0.0)
+        if now < next_slow:
+            run_slow = False
+        else:
+            coordinator._next_slow_ledger_at = now + 1.0
+    if run_slow:
+        try:
+            coordinator.records_once()
+        except (OSError, ValueError, sqlite3.Error) as e:
+            print('player records pass failed: %s' % e, file=sys.stderr)
+        try:
+            coordinator.relay_inbox_once()
+        except (OSError, ValueError, sqlite3.Error) as e:
+            print('durable inbox pass failed: %s' % e, file=sys.stderr)
 
 
 def main(argv=None):
@@ -2291,8 +2498,8 @@ def main(argv=None):
     parser.add_argument('--start-region', help='region where new characters start, and fallen ones with no bed '
                         'keeping their home (default: the mainland)')
     parser.add_argument('--lobby-gateway', help='enrolled non-playable gateway agent with read-only route lookups')
-    parser.add_argument('--interval', type=float, default=5.0, help='seconds between relay passes')
-    parser.add_argument('--radio-interval', type=float, default=1.0, help='seconds between radio passes')
+    parser.add_argument('--interval', type=float, default=0.25, help='seconds between relay passes')
+    parser.add_argument('--radio-interval', type=float, default=0.25, help='seconds between radio passes')
     parser.add_argument('--bootstrap-new-group', action='store_true',
                         help='explicitly assert a new group with no previous peers, epochs or custody; never use for recovery')
     parser.add_argument('--records-dir', help='where the shared player record files go (default: shared-records beside --db)')
@@ -2398,6 +2605,7 @@ def main(argv=None):
                 coordinator.inactive_dispatch_once(region, endpoint)
             return
 
+        coordinator._continuous = True
         radio_interval = max(0.1, min(args.radio_interval, args.interval))
         stop = threading.Event()
         lanes = []
@@ -2413,7 +2621,7 @@ def main(argv=None):
                     run_ledger_pass(coordinator)
                 else:
                     run_ledger_pass(coordinator, transport=args.transport)
-                stop.wait(max(0.1, args.interval - (time.monotonic() - started)))
+                stop.wait(max(0.05, args.interval - (time.monotonic() - started)))
         finally:
             stop.set()
             for lane in lanes:

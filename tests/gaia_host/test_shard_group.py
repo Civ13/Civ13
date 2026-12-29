@@ -1030,7 +1030,7 @@ class ShardGroupTests(unittest.TestCase):
         shard_group.setup(group, self.machine)
         config = self.base / 'regions' / 'deep' / 'config'
         agent = json.loads((config / 'transfer_agent.json').read_text())
-        self.assertEqual({'port': 47202, 'token_file': 'config/transfer-token.txt', 'peers': ['gaia'], 'poll_seconds': 5}, agent)
+        self.assertEqual({'port': 47202, 'token_file': 'config/transfer-token.txt', 'peers': ['gaia'], 'poll_seconds': 0.5}, agent)
         self.assertGreaterEqual(len((config / 'transfer-token.txt').read_text().strip()), 32)
         settings = json.loads((config / 'shard_region.json').read_text())
         self.assertEqual((15, 60), (settings['save_minutes'], settings['travel_save_seconds']))

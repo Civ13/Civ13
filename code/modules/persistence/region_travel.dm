@@ -122,15 +122,31 @@ var/global/list/region_travel_carry_types = list(
 // food not bitten, and no reagent container holding more or less (or other
 // reagents) than a fresh one. Anything else of an allowed family keeps no
 // travelling state.
+var/global/list/region_travel_pristine_reagents = null
+
 /proc/region_travel_item_pristine(obj/item/I)
 	if(!istype(I, /obj/item/weapon/reagent_containers))
 		return TRUE
 	if(istype(I, /obj/item/weapon/reagent_containers/food/snacks))
 		var/obj/item/weapon/reagent_containers/food/snacks/F = I
 		if(F.bitecount) return FALSE
-	var/obj/item/fresh = new I.type(null)
-	. = region_travel_same_reagents(I.reagents, fresh.reagents)
-	qdel(fresh)
+	LAZYINITLIST(region_travel_pristine_reagents)
+	var/key = "[I.type]"
+	var/list/expected = region_travel_pristine_reagents[key]
+	if(!islist(expected))
+		expected = list()
+		var/obj/item/fresh = new I.type(null)
+		if(fresh.reagents)
+			for(var/datum/reagent/R in fresh.reagents.reagent_list)
+				expected[R.id] = R.volume
+		qdel(fresh)
+		region_travel_pristine_reagents[key] = expected
+	var/datum/reagents/A = I.reagents
+	if(!A) return !expected.len
+	if(A.reagent_list.len != expected.len) return FALSE
+	for(var/datum/reagent/R in A.reagent_list)
+		if(!(R.id in expected) || abs(R.volume - expected[R.id]) > 0.01) return FALSE
+	return TRUE
 
 /proc/region_travel_same_reagents(datum/reagents/A, datum/reagents/B)
 	if(!A || !B) return !A && !B
@@ -733,16 +749,27 @@ var/global/list/region_travel_carry_types = list(
 					H.drop_from_inventory(I, T)
 			space_flight_replayed(H, P)
 			sea_crossing_replayed(H, P)
+			air_crossing_replayed(H, P)
+			airship_voyage_replayed(H, P)
 			region_edge_replayed(H, P)
 			train_edge_replayed(H, P)
+			ground_crossing_replayed(H, P)
 			qdel(H)
-		// A checkpoint can hold the identified bicycle or handcart from before its traveller joined.
+		// A checkpoint can hold the identified bicycle, cart, vehicle or train from before its traveller joined.
 		if(!replayed_body && islist(P["bike"]))
 			region_edge_bike_replayed(null, P["bike"], P["bike_id"])
 		if(!replayed_body && islist(P["cart"]))
 			region_edge_cart_replayed(null, P["cart"], P["cart_id"], P["cart_cargo_ids"])
 		if(!replayed_body && islist(P["motorbike"]))
 			region_edge_motorbike_replayed(null, P["motorbike"], P["motorbike_id"])
+		if(!replayed_body && islist(P["vehicle"]))
+			ground_crossing_replayed(null, P)
+		if(!replayed_body && islist(P["plane"]))
+			air_crossing_replayed(null, P)
+		if(!replayed_body && islist(P["train"]))
+			train_edge_replayed(null, P)
+		if(!replayed_body && islist(P["airship"]))
+			airship_voyage_replayed(null, P)
 
 /proc/region_travel_build(list/P, turf/T)
 	var/mob/living/human/H = new /mob/living/human(T)
@@ -983,12 +1010,42 @@ var/global/list/region_travel_carry_types = list(
 	to_chat(H, SPAN_NOTICE("You arrive in [shard_group.enabled ? shard_group.name : "a new land"]."))
 	H.magic_era_felt() // magic_era.dm
 
+/proc/region_travel_login_claim(mob/new_player/lobby)
+	if(QDELETED(lobby) || !lobby.client || lobby.client.mob != lobby || IsGuestKey(lobby.client.key))
+		return FALSE
+	if(region_travel_claim(lobby))
+		return TRUE
+	if(!region_home_enabled() || !transfer_bridge.ready())
+		return FALSE
+	var/client/C = lobby.client
+	var/account = C.owner_key()
+	transfer_bridge.poll_now()
+	if(QDELETED(lobby) || lobby.client != C || C.mob != lobby)
+		return FALSE
+	if(region_travel_waiting_body(account))
+		return region_travel_claim(lobby)
+	var/list/home_state = region_home_ask(account)
+	if(!islist(home_state) || home_state["verdict"] != "TRAVELLING" || home_state["source_escrow"])
+		return FALSE
+	var/deadline = world.time + 50
+	while(world.time < deadline && !QDELETED(lobby) && lobby.client == C && C.mob == lobby && transfer_bridge.ready())
+		sleep(2)
+		if(QDELETED(lobby) || lobby.client != C || C.mob != lobby)
+			return FALSE
+		if(!region_travel_waiting_body(account))
+			transfer_bridge.poll_now()
+		if(QDELETED(lobby) || lobby.client != C || C.mob != lobby)
+			return FALSE
+		if(region_travel_waiting_body(account))
+			return region_travel_claim(lobby)
+	return FALSE
+
 /mob/new_player/Login()
 	. = ..()
 	if(!QDELETED(src) && client && client.mob == src)
 		spawn(0)
 			if(!QDELETED(src) && client && client.mob == src)
-				region_travel_claim(src)
+				region_travel_login_claim(src)
 
 // A world that starts with no save at all never runs the load hook, so the
 // bridge reconciles it as an empty, unsaved world here. A world with any save

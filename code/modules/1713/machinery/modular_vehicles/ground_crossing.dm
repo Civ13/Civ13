@@ -228,7 +228,7 @@ var/global/list/ground_crossing_vehicles = null
 	return H == driver ? list("ground_trip" = trip, "ground_driver" = 1, "vehicle" = vehicle_record) : list("ground_trip" = trip)
 
 /obj/structure/region_gate/ground_crossing/departure_fast_escrow()
-	return FALSE
+	return TRUE
 
 /obj/structure/region_gate/ground_crossing/departure_whole_party()
 	return TRUE
@@ -277,8 +277,12 @@ var/global/list/ground_crossing_vehicles = null
 	if (!record)
 		return "The vehicle cannot go on: [codec.last_error]."
 	var/turf/pivot = capture.origin
+	var/list/carried_ids = vehicle_crossing_collect_source_ids(capture)
 	vehicle_record = list("v" = 1, "record" = record, "name" = copytext(vehicle_axis.name, 1, 81),
-		"dir" = vehicle_axis.dir, "gear" = vehicle_axis.currentspeed, "engine_on" = vehicle_axis.engine?.on ? 1 : 0, "from" = list(pivot.x, pivot.y, pivot.z), "edge" = crossing_edge)
+		"dir" = vehicle_axis.dir, "gear" = vehicle_axis.currentspeed, "engine_on" = vehicle_axis.engine?.on ? 1 : 0, "from" = list(pivot.x, pivot.y, pivot.z), "edge" = crossing_edge,
+		"source_id" = vehicle_axis.ensure_region_vehicle_id())
+	if (carried_ids.len)
+		vehicle_record["carried_ids"] = carried_ids
 	// A frame ship comes out on open water off the facing edge of the sea.
 	if (sea_route)
 		vehicle_record["sea"] = sea_route.Copy()
@@ -349,8 +353,209 @@ var/global/list/ground_crossing_vehicles = null
 			return FALSE
 	if (!voyage_plan_ok(V["plan"]) || (V["plan"] && !V["sea"]))
 		return FALSE
+	if (!isnull(V["source_id"]) && !vehicle_crossing_source_id_ok(V["source_id"]))
+		return FALSE
+	if (!vehicle_crossing_carried_ids_ok(V["carried_ids"]))
+		return FALSE
 	var/datum/extraction_vehicle_codec/codec = new
 	return codec.validate(V["record"], include_wiring = TRUE)
+
+/// Returns TRUE when id is a valid checkpoint identity for a crossing vehicle axis.
+/proc/vehicle_crossing_source_id_ok(id)
+	return train_edge_source_id_valid(id) || (istext(id) && length(id) == 32 && ckey(id) == id)
+
+/// Returns TRUE when ids is null or a bounded list of unique checkpoint source ids.
+/proc/vehicle_crossing_carried_ids_ok(ids)
+	if (isnull(ids))
+		return TRUE
+	if (!islist(ids) || !length(ids) || length(ids) > 512)
+		return FALSE
+	var/list/seen = list()
+	for (var/id in ids)
+		if (!train_edge_source_id_valid(id) || seen[id])
+			return FALSE
+		seen[id] = TRUE
+	return TRUE
+
+/// Stamps and returns checkpoint source ids for cargo, structures, turrets and fitted stores in capture.
+/proc/vehicle_crossing_collect_source_ids(datum/extraction_vehicle_transfer/capture)
+	. = list()
+	if (!capture)
+		return
+	var/list/seen = list()
+	var/list/roots = list()
+	if (length(capture.cargo))
+		roots |= capture.cargo
+	if (length(capture.structures))
+		roots |= capture.structures
+	if (length(capture.turrets))
+		roots |= capture.turrets
+	if (length(capture.fitted))
+		roots |= capture.fitted
+	for (var/obj/O in roots)
+		if (QDELETED(O))
+			continue
+		var/id = O.ensure_train_edge_source_id()
+		if (id && !seen[id])
+			seen[id] = TRUE
+			. += id
+		for (var/obj/child in O.GetAllContents())
+			if (QDELETED(child) || extraction_light_drawing(child))
+				continue
+			var/cid = child.ensure_train_edge_source_id()
+			if (cid && !seen[cid])
+				seen[cid] = TRUE
+				. += cid
+
+/// Removes the checkpoint copy of axis A after a journaled departure is replayed on load, preserving post-checkpoint items.
+/proc/vehicle_crossing_replay_strip(obj/structure/vehicleparts/axis/A, list/carried_ids, mob/living/human/driver_mob = null)
+	if (!istype(A) || QDELETED(A))
+		return FALSE
+	A.moving = FALSE
+	A.currentspeed = 0
+	var/list/carried = list()
+	if (islist(carried_ids))
+		for (var/id in carried_ids)
+			carried[id] = TRUE
+	if (driver_mob && A.wheel?.loc == driver_mob)
+		driver_mob.remove_from_mob(A.wheel)
+		if (A.wheel.drivingchair)
+			A.wheel.forceMove(A.wheel.drivingchair)
+	var/list/tiles = list()
+	var/list/parts = list(A)
+	for (var/atom/movable/C in A.components)
+		if (QDELETED(C))
+			continue
+		parts |= C
+		var/turf/T = get_turf(C)
+		if (T)
+			tiles |= T
+		if (istype(C, /obj/structure/vehicleparts/frame/car/aircraft))
+			var/list/counts = list()
+			for (var/obj/item/I in C)
+				if (I != A.wheel && I.train_edge_source_id)
+					counts[I.train_edge_source_id] = (counts[I.train_edge_source_id] || 0) + 1
+			for (var/obj/item/I in C.contents.Copy())
+				if (I == A.wheel)
+					continue
+				if (!I.train_edge_source_id || !carried[I.train_edge_source_id] || counts[I.train_edge_source_id] != 1)
+					if (T)
+						I.forceMove(T)
+				else
+					qdel(I)
+	for (var/obj/O in A.wheels)
+		if (!QDELETED(O))
+			parts |= O
+	for (var/obj/O in A.masts)
+		if (!QDELETED(O))
+			parts |= O
+	if (A.engine && !QDELETED(A.engine))
+		parts |= A.engine
+		if (A.engine.fueltank && !QDELETED(A.engine.fueltank))
+			parts |= A.engine.fueltank
+	for (var/obj/structure/engine/internal/WE in extraction_vehicle_extra_engines(A))
+		if (!QDELETED(WE))
+			parts |= WE
+			if (WE.fueltank && !QDELETED(WE.fueltank))
+				parts |= WE.fueltank
+	if (A.wheel && !QDELETED(A.wheel))
+		parts |= A.wheel
+	var/list/id_counts = list()
+	for (var/turf/T in tiles)
+		for (var/obj/O in T) // any storey: vehicle_ground_leaves() checks the storey
+			if (QDELETED(O) || (O in parts) || vehicle_ground_leaves(O, T, A))
+				continue
+			if (O.train_edge_source_id)
+				id_counts[O.train_edge_source_id] = (id_counts[O.train_edge_source_id] || 0) + 1
+			for (var/obj/child in O.GetAllContents())
+				if (!QDELETED(child) && child.train_edge_source_id)
+					id_counts[child.train_edge_source_id] = (id_counts[child.train_edge_source_id] || 0) + 1
+	for (var/turf/T in tiles)
+		for (var/obj/O in T.contents.Copy()) // any storey: vehicle_ground_leaves() checks the storey
+			if (QDELETED(O) || (O in parts) || extraction_light_drawing(O) || vehicle_storage_ground(O) || vehicle_ground_leaves(O, T, A))
+				continue
+			if (istype(O, /obj/structure/vehicleparts/frame) && O:axis != A)
+				continue
+			if (istype(O, /obj/structure/vehicleparts/movement) && O:axis != A)
+				continue
+			if (istype(O, /obj/structure/vehicleparts/license_plate) && O:axis != A)
+				continue
+			if (istype(O, /obj/effect/pseudovehicle) && O:link != A)
+				continue
+			if (istype(O, /obj/structure/emergency_lights) && O:control && O:control:axis != A)
+				continue
+			if (istype(O, /obj/structure/vehicleparts/shipwheel) && O:ship != A)
+				continue
+			if ((istype(O, /obj/structure/vehicleparts/sub_station) || istype(O, /obj/structure/vehicleparts/sub_fitting)) && O:boat() != A)
+				continue
+			if (istype(O, /obj/structure/bed/chair) || istype(O, /obj/structure/table/carboot) || istype(O, /obj/structure/vehicle_stairs) || istype(O, /obj/structure/vehicle_lever_board) || istype(O, /obj/structure/vehicle_joint) || istype(O, /obj/structure/vehicleparts/license_plate) || istype(O, /obj/structure/emergency_lights) || istype(O, /obj/effect/pseudovehicle) || istype(O, /obj/structure/vehicleparts/shipwheel) || istype(O, /obj/structure/vehicleparts/sub_station) || istype(O, /obj/structure/vehicleparts/sub_fitting) || (vehicle_crossing_wire_kind(O.type) && vehicle_crossing_wire_owned(O, A)))
+				if (istype(O, /obj/structure/bed/chair) && O:buckled_mob)
+					O:unbuckle_mob()
+				parts |= O
+				continue
+			if (istype(O, /obj/structure/turret) && extraction_turret_on(O, A))
+				var/tid = O.train_edge_source_id
+				if (!carried.len || (tid && carried[tid] && id_counts[tid] == 1))
+					for (var/obj/S in T.contents.Copy())
+						if (extraction_turret_of_seat(S) == O)
+							if (S:buckled_mob)
+								S:unbuckle_mob()
+							parts |= S
+					parts |= O
+				continue
+			var/oid = O.train_edge_source_id
+			if (oid && carried[oid] && id_counts[oid] == 1)
+				for (var/atom/movable/child in O.contents.Copy())
+					var/obj/CO = child
+					if (ismob(child) || !istype(CO) || !CO.train_edge_source_id || !carried[CO.train_edge_source_id] || id_counts[CO.train_edge_source_id] != 1)
+						child.forceMove(T)
+				parts |= O
+	for (var/obj/O in parts)
+		if (QDELETED(O))
+			continue
+		for (var/atom/movable/child in O.contents.Copy())
+			if (ismob(child))
+				child.forceMove(get_turf(O))
+			else if (!extraction_light_drawing(child))
+				qdel(child)
+		if (istype(O, /obj/structure/vehicleparts/frame))
+			O:broken = TRUE
+		if (O != A)
+			qdel(O)
+	if (!QDELETED(A))
+		qdel(A)
+	return TRUE
+
+/// Finds the unique non-deleted vehicle axis matching source_id and expected_path, or null.
+/proc/vehicle_crossing_find_checkpoint_axis(source_id, expected_path = null)
+	if (!vehicle_crossing_source_id_ok(source_id))
+		return null
+	var/obj/structure/vehicleparts/axis/match = null
+	for (var/obj/structure/vehicleparts/axis/A in vehicle_axes)
+		if (QDELETED(A) || !isturf(get_turf(A)))
+			continue
+		if (A.keyed_vehicle_id != source_id && A.region_vehicle_id != source_id)
+			continue
+		if (expected_path && A.type != expected_path)
+			return null
+		if (match)
+			return null
+		match = A
+	return match
+
+/// Replays a journaled ground vehicle crossing departure against an older checkpoint save.
+/proc/ground_crossing_replayed(mob/living/human/H, list/P)
+	if (!islist(P) || !islist(P["vehicle"]) || !ground_crossing_vehicle_ok(P["vehicle"]))
+		return
+	var/list/V = P["vehicle"]
+	var/source_id = V["source_id"] || V["record"]?["nodes"]?[1]?["scalars"]?["keyed_vehicle_id"]
+	var/expected_type = text2path(V["record"]?["nodes"]?[1]?["type"])
+	var/obj/structure/vehicleparts/axis/A = vehicle_crossing_find_checkpoint_axis(source_id, expected_type)
+	if (!A)
+		log_game("Ground crossing: skipped departure cleanup for trip [P["ground_trip"]]; checkpoint vehicle [source_id || "untagged"] was not present.")
+		return
+	if (vehicle_crossing_replay_strip(A, V["carried_ids"], H))
+		log_game("Ground crossing: replayed [V["name"]]'s departure (trip [P["ground_trip"]]); it leaves again.")
 
 /// Returns TRUE when the ground crossing payload P is valid.
 /proc/ground_crossing_payload_ok(list/P)
@@ -387,6 +592,7 @@ var/global/list/ground_crossing_vehicles = null
 	for (var/obj/O in vehicle_storage_objects(codec.built))
 		O.should_save = initial(O.should_save)
 	A.should_save = initial(A.should_save)
+	A.ensure_region_vehicle_id()
 	A.add_transporting(FALSE)
 	if (istype(A, /obj/structure/vehicleparts/axis/ship))
 		voyage_plan_restore(null, A, V["plan"])

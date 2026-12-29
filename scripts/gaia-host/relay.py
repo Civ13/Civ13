@@ -398,7 +398,7 @@ class Relay:
                     pass
             if self.clock() >= deadline:
                 return None
-            time.sleep(0.5)
+            time.sleep(0.15)
 
     def serve_player(self, connection, address):
         upstream = None

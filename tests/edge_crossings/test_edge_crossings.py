@@ -304,9 +304,9 @@ class SeaEdgeTests(unittest.TestCase):
 
 
 class AircraftEscrowTests(unittest.TestCase):
-    def test_aircraft_leaves_together_after_the_source_save(self):
+    def test_aircraft_leaves_together_via_fast_journaled_escrow(self):
         crossing = (ROOT / 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_crossing.dm').read_text(encoding='utf-8')
-        for hook, value in (('departure_whole_party', 'TRUE'), ('departure_in_place', 'TRUE'), ('departure_fast_escrow', 'FALSE')):
+        for hook, value in (('departure_whole_party', 'TRUE'), ('departure_in_place', 'TRUE'), ('departure_fast_escrow', 'TRUE')):
             self.assertIn(f'/air_crossing/{hook}()\n\treturn {value}', crossing)
         crew = crossing.split('/proc/air_cross_crew(')[1].split('\n/proc/')[0]
         self.assertIn('gate.depart_party(crew)', crew)
