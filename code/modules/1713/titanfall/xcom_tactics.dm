@@ -111,32 +111,46 @@ var/global/list/frontier_overwatch_units
 		if (istype(mover, /mob/living/simple_animal/hostile/human/frontier/vip))
 			return FALSE
 		if (istype(mover, /mob/living/human))
-			return FALSE
+			return warzone_is_hostile_scav(mover)
 		if (istype(mover, /mob/living/simple_animal/hostile/human/frontier))
 			var/mob/living/simple_animal/hostile/human/frontier/F = mover
-			return !length(F.hacked_owner_ckey)
+			return !length(F.hacked_owner_ckey) && F.warzone_faction != "militia"
 		return istype(mover, /mob/living/simple_animal/hostile)
 	if (istype(watcher, /mob/living/simple_animal/hostile/human/frontier))
 		var/mob/living/simple_animal/hostile/human/frontier/FW = watcher
 		if (length(FW.hacked_owner_ckey))
-			if (istype(mover, /mob/living/human) || istype(mover, /mob/living/simple_animal/hostile/human/frontier/commando))
+			if (istype(mover, /mob/living/human))
+				return warzone_is_hostile_scav(mover)
+			if (istype(mover, /mob/living/simple_animal/hostile/human/frontier/commando) || istype(mover, /mob/living/simple_animal/hostile/human/frontier/vip))
 				return FALSE
 			if (istype(mover, /mob/living/simple_animal/hostile/human/frontier))
 				var/mob/living/simple_animal/hostile/human/frontier/FM = mover
-				return !length(FM.hacked_owner_ckey)
+				return !length(FM.hacked_owner_ckey) && FM.warzone_faction != "militia"
 		else
-			if (istype(mover, /mob/living/human) || istype(mover, /mob/living/simple_animal/hostile/human/frontier/commando) || istype(mover, /mob/living/simple_animal/hostile/human/frontier/vip))
-				return TRUE
 			if (istype(mover, /mob/living/simple_animal/hostile/human/frontier))
 				var/mob/living/simple_animal/hostile/human/frontier/FM = mover
-				return !!length(FM.hacked_owner_ckey)
+				if (istype(mover, /mob/living/simple_animal/hostile/human/frontier/commando) || istype(mover, /mob/living/simple_animal/hostile/human/frontier/vip))
+					return FW.warzone_faction != "militia"
+				if (length(FM.hacked_owner_ckey))
+					return FW.warzone_faction != "militia"
+				return FW.warzone_faction != FM.warzone_faction
+			if (istype(mover, /mob/living/human))
+				if (FW.warzone_faction == "militia")
+					return warzone_is_hostile_scav(mover)
+				return TRUE
 		return FALSE
 	if (istype(watcher, /mob/living/human))
 		if (istype(mover, /mob/living/simple_animal/hostile/human/frontier/commando) || istype(mover, /mob/living/simple_animal/hostile/human/frontier/vip))
-			return FALSE
+			return warzone_is_hostile_scav(watcher)
 		if (istype(mover, /mob/living/simple_animal/hostile/human/frontier))
 			var/mob/living/simple_animal/hostile/human/frontier/FM = mover
-			return !length(FM.hacked_owner_ckey)
+			return !length(FM.hacked_owner_ckey) && FM.warzone_faction != "militia"
+		if (istype(mover, /mob/living/human))
+			if (warzone_is_pilot(watcher) && warzone_is_hostile_scav(mover))
+				return TRUE
+			if (warzone_is_hostile_scav(watcher) && warzone_is_pilot(mover))
+				return TRUE
+			return FALSE
 		return istype(mover, /mob/living/simple_animal/hostile)
 	return FALSE
 
@@ -157,7 +171,10 @@ var/global/list/frontier_overwatch_units
 			continue
 		if (watcher.z != mover.z)
 			continue
-		if (get_dist(watcher, mover) > watcher.overwatch_range)
+		var/eff_range = watcher.overwatch_range
+		if (istype(watcher, /mob/living/simple_animal/hostile/human/frontier) && !istype(watcher, /mob/living/simple_animal/hostile/human/frontier/commando))
+			eff_range = min(eff_range, warzone_detection_range(mover))
+		if (get_dist(watcher, mover) > eff_range)
 			continue
 		if (!frontier_units_hostile(watcher, mover))
 			continue
@@ -241,7 +258,7 @@ var/global/list/frontier_overwatch_units
 	name = "tactical cover barricade"
 	desc = "Reinforced deployable barrier providing tactical cover. Heavy fire and explosives can shred it."
 	icon = 'icons/obj/modern_structures.dmi'
-	icon_state = "sandbag"
+	icon_state = "concrete"
 	anchored = TRUE
 	density = TRUE
 	var/full_cover = FALSE
@@ -280,7 +297,7 @@ var/global/list/frontier_overwatch_units
 	name = "field med dispenser"
 	desc = "Wall-mounted restorative bacta station. Restores health and clears downed bleedout risk."
 	icon = 'icons/obj/late_medicine.dmi'
-	icon_state = "medkit"
+	icon_state = "ventilator"
 	anchored = TRUE
 	density = FALSE
 	var/charges = 3

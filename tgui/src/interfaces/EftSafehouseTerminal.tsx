@@ -4,7 +4,7 @@ import type { ScreenProps } from '../types';
 import { Action, list, str } from './common';
 import { Card, Pill, Row, Rows } from './kit';
 
-type TabId = 'deploy' | 'stash' | 'market' | 'tasks' | 'insurance' | 'range';
+type TabId = 'deploy' | 'career' | 'stash' | 'market' | 'tasks' | 'insurance' | 'range';
 
 export function EftSafehouseTerminal(ui: ScreenProps) {
   const { data, act, interactive } = ui;
@@ -30,10 +30,22 @@ export function EftSafehouseTerminal(ui: ScreenProps) {
   const fleaFeePercent = Number(data.flea_fee_percent ?? 5);
   const insuranceEntries = list(data.insurance_entries);
   const rangeTargets = list(data.range_targets);
+  const careerData = (data.career && typeof data.career === 'object') ? data.career as Record<string, any> : null;
+  const activeCareer = str(careerData?.active_career) || 'scav';
+  const careerOptions = list(careerData?.careers);
+  const sharedMarket = (data.shared_market && typeof data.shared_market === 'object') ? data.shared_market as Record<string, any> : null;
+  const sharedEntries = list(sharedMarket?.entries);
+  const sharedLedger = list(sharedMarket?.ledger);
+  const sharedParts = Number(sharedMarket?.parts_available ?? 0);
+  const reserves = (data.reserves && typeof data.reserves === 'object') ? data.reserves as Record<string, any> : null;
+  const waterReserve = Number(reserves?.water ?? 60);
+  const powerReserve = Number(reserves?.power ?? 60);
+  const reserveMax = Number(reserves?.max ?? 100);
 
   const query = marketFilter.trim().toLowerCase();
   const filteredBarters = barters.filter(b => !query || str(b.label).toLowerCase().includes(query) || str(b.trader).toLowerCase().includes(query));
   const filteredFence = fencePool.filter(f => !query || str(f.name).toLowerCase().includes(query));
+  const filteredShared = sharedEntries.filter(e => !query || str(e.name).toLowerCase().includes(query) || str(e.category).toLowerCase().includes(query));
 
   return <>
     <Section
@@ -51,6 +63,19 @@ export function EftSafehouseTerminal(ui: ScreenProps) {
         <Row label="Stash">{stashCount} / {stashCap} roots ({carriedCount} carried)</Row>
         {data.secure_container && <Row label="Secure container">{str(data.secure_container)} ({str(data.secure_slots)} slots)</Row>}
         <Row label="Scav standing"><Pill tone={scavStanding >= 50 ? 'good' : scavStanding <= -20 ? 'warn' : 'info'}>{scavStanding}</Pill></Row>
+        <Row label="Active career"><Pill tone={activeCareer === 'pilot' ? 'info' : 'good'}>{activeCareer === 'pilot' ? 'Frontier Pilot (Dagger Shuttle)' : 'Scav / Mercenary (Hideout)'}</Pill></Row>
+        <Row
+          label="Water / Power reserve"
+          buttons={<>
+            <Action ui={ui} action="turn_in_water">Turn in Water</Action>
+            <Action ui={ui} action="turn_in_power">Turn in Fuel</Action>
+            <Button disabled={!interactive || waterReserve >= reserveMax} onClick={() => act('recharge_reserve', { kind: 'water' })}>+20 Water (1 part)</Button>
+            <Button disabled={!interactive || powerReserve >= reserveMax} onClick={() => act('recharge_reserve', { kind: 'power' })}>+20 Power (1 part)</Button>
+          </>}
+        >
+          <Pill tone={waterReserve >= 40 ? 'good' : 'warn'}>Water {waterReserve}/{reserveMax}</Pill>{' '}
+          <Pill tone={powerReserve >= 40 ? 'good' : 'warn'}>Power {powerReserve}/{reserveMax}</Pill>
+        </Row>
       </Rows>
       {data.round_briefing && <p className="kit-hint">{str(data.round_briefing)}</p>}
       {data.conditions && <p className="kit-hint">{str(data.conditions)}</p>}
@@ -58,12 +83,37 @@ export function EftSafehouseTerminal(ui: ScreenProps) {
 
     <Tabs>
       <Tabs.Tab selected={tab === 'deploy'} onClick={() => setTab('deploy')}>Deploy</Tabs.Tab>
+      <Tabs.Tab selected={tab === 'career'} onClick={() => setTab('career')}>Career</Tabs.Tab>
       <Tabs.Tab selected={tab === 'stash'} onClick={() => setTab('stash')}>Stash &amp; Rooms</Tabs.Tab>
       <Tabs.Tab selected={tab === 'market'} onClick={() => setTab('market')}>Black Market &amp; Traders</Tabs.Tab>
       <Tabs.Tab selected={tab === 'tasks'} onClick={() => setTab('tasks')}>Tasks ({tasks.filter(t => !t.done).length})</Tabs.Tab>
       <Tabs.Tab selected={tab === 'insurance'} onClick={() => setTab('insurance')}>Insurance ({insuranceEntries.length})</Tabs.Tab>
       <Tabs.Tab selected={tab === 'range'} onClick={() => setTab('range')}>Shooting Range</Tabs.Tab>
     </Tabs>
+
+    {tab === 'career' && <Section title="Dual Career & Staging Selector">
+      <p className="kit-hint">Switch between Scav / Mercenary stealth looting and Frontier Pilot Commando operations. Both careers share the Warzone Black Market and safehouse reserves.</p>
+      {careerOptions.length === 0
+        ? <NoticeBox>Career staging options unavailable.</NoticeBox>
+        : careerOptions.map((opt, i) => {
+          const cid = str(opt.id);
+          const selected = activeCareer === cid;
+          return <Card key={i}>
+            <div className="kit-card-head">
+              <div>
+                <strong>{str(opt.name)}</strong> {selected && <Pill tone="good">Active</Pill>}
+                <div className="kit-hint">{str(opt.summary)}</div>
+                {list(opt.perks).map((p, pi) => <div key={pi} className="kit-hint">- {str(p)}</div>)}
+              </div>
+              <div className="kit-card-actions">
+                <Button disabled={!interactive || selected} onClick={() => act('set_career', { career: cid })}>
+                  {selected ? 'Selected' : 'Switch Career'}
+                </Button>
+              </div>
+            </div>
+          </Card>;
+        })}
+    </Section>}
 
     {tab === 'deploy' && <Section title="Raid Deployment">
       <Card>
@@ -189,6 +239,41 @@ export function EftSafehouseTerminal(ui: ScreenProps) {
           </div>
         </Card>)}
       </Section>}
+      <Section title={`Shared Warzone Black Market (${sharedParts} part${sharedParts === 1 ? '' : 's'} available)`}>
+        {filteredShared.length === 0
+          ? <NoticeBox>No shared warzone salvage listings match your filter.</NoticeBox>
+          : filteredShared.map((item, i) => {
+            const stock = Number(item.stock ?? 0);
+            const canSell = Number(item.can_sell ?? 0);
+            const itemId = str(item.id);
+            const routeLocker = !item.eft_storable;
+            return <Card key={i}>
+              <div className="kit-card-head">
+                <div>
+                  <strong>{str(item.name)}</strong>{' '}
+                  <Pill tone="info">{str(item.category)}</Pill>{' '}
+                  <Pill tone={stock > 0 ? 'good' : 'warn'}>Stock {stock}</Pill>{' '}
+                  {routeLocker && <Pill tone="muted">Dagger locker</Pill>}
+                  <div className="kit-hint">{str(item.desc)}</div>
+                  <div className="kit-hint">Buy: {str(item.buy_parts)} part{Number(item.buy_parts) === 1 ? '' : 's'} | Sell: +{str(item.sell_parts)} part{Number(item.sell_parts) === 1 ? '' : 's'}</div>
+                </div>
+                <div className="kit-card-actions">
+                  <Button disabled={!interactive || stock <= 0 || sharedParts < Number(item.buy_parts ?? 1)} onClick={() => act('buy_shared_market', { item_id: itemId })}>
+                    Buy
+                  </Button>
+                  {itemId !== 'workshop_part' && (
+                    <Button disabled={!interactive || canSell <= 0} onClick={() => act('sell_shared_market', { item_id: itemId })}>
+                      Sell ({canSell})
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </Card>;
+          })}
+        {sharedLedger.length > 0 && <Rows>
+          {sharedLedger.map((tx, i) => <Row key={i} label={`${str(tx.kind)} (${str(tx.venue)})`}>{str(tx.item)} - {str(tx.note)}</Row>)}
+        </Rows>}
+      </Section>
       <Section title="Fence Uninsured Resale">
         {filteredFence.length === 0
           ? <NoticeBox>No uninsured raid gear currently on Fence's table.</NoticeBox>

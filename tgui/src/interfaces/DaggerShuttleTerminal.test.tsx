@@ -40,6 +40,22 @@ const makeUi = (overrides: Record<string, any> = {}): ScreenProps => ({
     mission: { contract_id: 'sabotage', title: 'Sabotage Power Conduits', primary_done: 0, primary_target: 2 },
     mission_contracts: [{ id: 'titan_hunt', name: 'Apex Titan Hunt', desc: 'Destroy the Apex Boss Auto-Titan.' }],
     squad_roster: [{ callsign: 'Anvil', role: 'breacher', rank: 'Rookie', xp: 0 }],
+    career: {
+      active_career: 'pilot',
+      careers: [
+        { id: 'scav', name: 'Scav / Mercenary (Hideout)', summary: 'Stealth looting and hidden sewer extracts.', perks: ['Lower AI sensor range (5 tiles)'] },
+        { id: 'pilot', name: 'Frontier Pilot (Dagger Shuttle)', summary: '4-Pilot Commando fireteam and Titans.', perks: ['Orbital Titans and mission contracts'] },
+      ],
+    },
+    shared_market: {
+      parts_available: 3,
+      pending_deliveries: 1,
+      entries: [
+        { id: 'imc_intel', name: 'IMC Recon Intel (Processor)', category: 'Intel', desc: 'IMC telemetry chip.', stock: 2, buy_parts: 3, sell_parts: 2, eft_storable: true, can_sell: 1 },
+      ],
+      ledger: [{ kind: 'BUY', venue: 'Dagger Shuttle', item: 'IMC Recon Intel (Processor)', note: '3 parts' }],
+    },
+    reserves: { water: 70, power: 45, max: 100 },
     ...overrides,
   },
   interactive: true,
@@ -84,5 +100,31 @@ describe('DaggerShuttleTerminal', () => {
     expect(screen.getByText('Anvil')).toBeTruthy();
     fireEvent.click(screen.getByText('Deploy Squad'));
     expect(ui.act).toHaveBeenCalledWith('deploy_squad', { value: 1 });
+  });
+
+  it('switches career and manages Water/Power reserves', () => {
+    const ui = makeUi();
+    render(<DaggerShuttleTerminal {...ui} />);
+    expect(screen.getByText('Water 70/100')).toBeTruthy();
+    expect(screen.getByText('Power 45/100')).toBeTruthy();
+    fireEvent.click(screen.getByText('Turn in Fuel'));
+    expect(ui.act).toHaveBeenCalledWith('turn_in_power', { value: 1 });
+    fireEvent.click(screen.getByText('+20 Water (1 part)'));
+    expect(ui.act).toHaveBeenCalledWith('recharge_reserve', { kind: 'water' });
+    fireEvent.click(screen.getByText('Career'));
+    fireEvent.click(screen.getByText('Switch Career'));
+    expect(ui.act).toHaveBeenCalledWith('set_career', { career: 'scav' });
+  });
+
+  it('supports shared market buying, selling, and locker claims', () => {
+    const ui = makeUi();
+    render(<DaggerShuttleTerminal {...ui} />);
+    fireEvent.click(screen.getByText('Black Market'));
+    fireEvent.click(screen.getByText('Claim Pending (1)'));
+    expect(ui.act).toHaveBeenCalledWith('claim_locker', { value: 1 });
+    fireEvent.click(screen.getByText('Buy'));
+    expect(ui.act).toHaveBeenCalledWith('buy_shared_market', { item_id: 'imc_intel' });
+    fireEvent.click(screen.getByText('Sell (1)'));
+    expect(ui.act).toHaveBeenCalledWith('sell_shared_market', { item_id: 'imc_intel' });
   });
 });

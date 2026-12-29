@@ -41,6 +41,22 @@ const makeUi = (overrides: Record<string, any> = {}): ScreenProps => ({
       { item_id: 'gun2', name: 'SKS', state: 'expired', rounds_remaining: 0, found_in_raid: false },
     ],
     range_targets: [{ name: 'Steel silhouette', meters: 15, hits: 3, total_damage: 90, last_damage: 30, last_shooter: 'Raider', last_weapon: 'AKM' }],
+    career: {
+      active_career: 'scav',
+      careers: [
+        { id: 'scav', name: 'Scav / Mercenary (Hideout)', summary: 'Stealth looting and hidden sewer extracts.', perks: ['Lower AI sensor range (5 tiles)'] },
+        { id: 'pilot', name: 'Frontier Pilot (Dagger Shuttle)', summary: '4-Pilot Commando fireteam and Titans.', perks: ['Orbital Titans and mission contracts'] },
+      ],
+    },
+    shared_market: {
+      parts_available: 4,
+      pending_deliveries: 0,
+      entries: [
+        { id: 'titan_battery', name: 'Titan Battery', category: 'Salvage', desc: 'Restores shields and hull.', stock: 2, buy_parts: 2, sell_parts: 1, eft_storable: false, can_sell: 1 },
+      ],
+      ledger: [{ kind: 'SELL', venue: 'Hideout Terminal', item: 'Titan Battery', note: '+1 part' }],
+    },
+    reserves: { water: 55, power: 40, max: 100 },
     ...overrides,
   },
   interactive: true,
@@ -83,5 +99,30 @@ describe('EftSafehouseTerminal', () => {
     expect(screen.getByText(/Steel silhouette \(15m\)/)).toBeTruthy();
     fireEvent.click(screen.getByText('Reset Targets'));
     expect(ui.act).toHaveBeenCalledWith('reset_range', { value: 1 });
+  });
+
+  it('switches career and shows Water/Power reserves with turn-in and recharge actions', () => {
+    const ui = makeUi();
+    render(<EftSafehouseTerminal {...ui} />);
+    expect(screen.getByText('Water 55/100')).toBeTruthy();
+    expect(screen.getByText('Power 40/100')).toBeTruthy();
+    fireEvent.click(screen.getByText('Turn in Water'));
+    expect(ui.act).toHaveBeenCalledWith('turn_in_water', { value: 1 });
+    fireEvent.click(screen.getByText('+20 Power (1 part)'));
+    expect(ui.act).toHaveBeenCalledWith('recharge_reserve', { kind: 'power' });
+    fireEvent.click(screen.getByText('Career'));
+    fireEvent.click(screen.getByText('Switch Career'));
+    expect(ui.act).toHaveBeenCalledWith('set_career', { career: 'pilot' });
+  });
+
+  it('trades salvage on the Shared Warzone Black Market', () => {
+    const ui = makeUi();
+    render(<EftSafehouseTerminal {...ui} />);
+    fireEvent.click(screen.getByText('Black Market & Traders'));
+    expect(screen.getByText('Dagger locker')).toBeTruthy();
+    fireEvent.click(screen.getByText('Buy'));
+    expect(ui.act).toHaveBeenCalledWith('buy_shared_market', { item_id: 'titan_battery' });
+    fireEvent.click(screen.getByText('Sell (1)'));
+    expect(ui.act).toHaveBeenCalledWith('sell_shared_market', { item_id: 'titan_battery' });
   });
 });

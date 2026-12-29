@@ -3,8 +3,8 @@
  "source": "tests/firearm_coverage/run.py (pinned compiler, initial() values)",
  "scope_rule": "modern = cartridge revolvers, pistols, rifles, shotguns, SMGs and machine guns; blackpowder, energy, launchers, bows, darts and custom gunsmith guns are separate categories",
  "summary": {
-  "types": 556,
-  "modern": 435,
+  "types": 559,
+  "modern": 438,
   "by_category": {
    "base": 2,
    "blackpowder": 50,
@@ -19,12 +19,12 @@
    "revolver": 43,
    "rifle_bolt": 66,
    "rifle_lever": 10,
-   "rifle_semiauto": 39,
+   "rifle_semiauto": 40,
    "shotgun": 11,
-   "submachine_gun": 125
+   "submachine_gun": 127
   },
   "modern_calibers": 56,
-  "migrated": 383,
+  "migrated": 386,
   "fixed": 41
  },
  "modern_calibers": [
@@ -5454,6 +5454,19 @@
    "migration": "modular"
   },
   {
+   "path": "/obj/item/weapon/gun/projectile/semiautomatic/svd/kraber",
+   "name": "Kraber-AP Sniper",
+   "category": "rifle_semiauto",
+   "scope": "modern",
+   "caliber": "a762x54",
+   "load_method": 7,
+   "max_shells": 10,
+   "magazine_type": "/obj/item/ammo_magazine/svd",
+   "ammo_type": "/obj/item/ammo_casing/a762x54",
+   "family": "svd",
+   "migration": "modular"
+  },
+  {
    "path": "/obj/item/weapon/gun/projectile/semiautomatic/svd/receiver",
    "name": "SVD receiver",
    "category": "rifle_semiauto",
@@ -6471,6 +6484,19 @@
    "migration": "modular"
   },
   {
+   "path": "/obj/item/weapon/gun/projectile/submachinegun/m16/commando/m4/r201",
+   "name": "R-201 Carbine",
+   "category": "submachine_gun",
+   "scope": "modern",
+   "caliber": "a556x45",
+   "load_method": 4,
+   "max_shells": 0,
+   "magazine_type": "/obj/item/ammo_magazine/m16",
+   "ammo_type": null,
+   "family": "ar",
+   "migration": "modular"
+  },
+  {
    "path": "/obj/item/weapon/gun/projectile/submachinegun/m16/commando/m4mws",
    "name": "M4 MWS",
    "category": "submachine_gun",
@@ -6748,6 +6774,19 @@
   {
    "path": "/obj/item/weapon/gun/projectile/submachinegun/mp40/mp5",
    "name": "H&K MP5",
+   "category": "submachine_gun",
+   "scope": "modern",
+   "caliber": "a9x19",
+   "load_method": 4,
+   "max_shells": 0,
+   "magazine_type": "/obj/item/ammo_magazine/mp40/mp5",
+   "ammo_type": null,
+   "family": "mp5",
+   "migration": "modular"
+  },
+  {
+   "path": "/obj/item/weapon/gun/projectile/submachinegun/mp40/mp5/car_smg",
+   "name": "C.A.R. SMG",
    "category": "submachine_gun",
    "scope": "modern",
    "caliber": "a9x19",

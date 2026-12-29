@@ -10,6 +10,14 @@ AI, structured mission contracts (`sabotage`, `intel_slice`, `vip_rescue`,
 `titan_hunt`), Jumpkits, orbital Titanfall call-ins, three Titan chassis
 archetypes, anti-Titan weapons, and timed dropship evacuation.
 
+On unified warzone maps (`frontier_angel_city.dmm` and `frontier_kodai.dmm`),
+wide exterior Titan avenues with opposing IMC and Militia/Raider drop-pods sit
+beside tight 1-tile indoor Scav/Pilot stealth lanes and manhole exits that
+Titans cannot enter. Both safehouses connect to [Extraction Survival](extraction.md)
+through dual-career switching, a shared Black Market for battlefield salvage,
+and Water/Power reserve counters. See
+[forever-winter-unified-plan.md](../forever-winter-unified-plan.md) for details.
+
 ## Setup
 
 Enable `titanfall` from the launcher Games tab or run:
@@ -28,7 +36,7 @@ the Discord Activity mode selector.
 
 Use `game-off --game titanfall --apply` to stop the Titanfall Frontier server.
 Active Frontier raids end immediately while persistent Dagger shuttle
-safehouse leases remain stored.
+safehouse leases and Water/Power reserve counters remain stored.
 
 ## Configuration
 

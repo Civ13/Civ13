@@ -351,7 +351,7 @@ var/global/list/frontier_squads
 	name = "tactical maneuver spot"
 	desc = "Contextual squad position. Click to dispatch the best-suited Commando."
 	icon = 'icons/effects/warning_stripes.dmi'
-	icon_state = "box"
+	icon_state = "N"
 	anchored = TRUE
 	var/required_role = "breacher" // "breacher", "sniper", "slicer", "heavy"
 	var/completed = FALSE

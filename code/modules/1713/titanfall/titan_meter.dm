@@ -91,13 +91,13 @@
 	qdel(B)
 	if (!landing)
 		return
-	for (var/mob/living/victim in landing)
+	for (var/mob/living/victim in landing) // any storey
 		if (victim == H)
 			continue
 		victim.adjustBruteLoss(TITANFALL_CRUSH_DAMAGE)
 		victim.updatehealth()
 		to_chat(victim, "<span class='danger'>Crushed by an orbital Titanfall!</span>")
-	for (var/obj/structure/titan/other in landing)
+	for (var/obj/structure/titan/other in landing) // any storey
 		other.take_titan_damage(250, "orbital impact")
 	var/path = titan_chassis_path(kind)
 	var/obj/structure/titan/T = new path(landing)

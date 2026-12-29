@@ -246,6 +246,10 @@
 /obj/structure/dagger_terminal/bullet_act(obj/item/projectile/P)
 	return
 
+/// Returns the reserve storage key for this Dagger shuttle terminal.
+/obj/structure/dagger_terminal/proc/reserve_key()
+	return length(party_id) ? "dagger:[party_id]" : "dagger_crew:[crew || "west"]"
+
 /// Builds the TGUI payload for H using this Dagger shuttle terminal.
 /obj/structure/dagger_terminal/proc/dagger_tgui_data(mob/living/human/H)
 	var/obj/map_metadata/train_raid/TR = map
@@ -254,6 +258,7 @@
 	var/list/range_targets = list()
 	for (var/obj/structure/extraction_shooting_range_target/T in range(16, src))
 		range_targets += list(T.telemetry())
+	var/datum/extraction_session/S = H.extraction_session
 	return list(
 		"active_tab" = terminal_tab,
 		"shuttle_name" = C ? "[C.title] Dagger Shuttle" : "Dagger Shuttle",
@@ -267,11 +272,7 @@
 		"has_jumpkit" = !!kit,
 		"tactical_mode" = kit ? kit.tactical_mode : (H.pilot_tactical_mode || "grapple"),
 		"boost_charges" = kit ? kit.sync_charges() : 0,
-		"market_items" = list(
-			list("id" = "fuel_cell", "name" = "Shuttle Fuel Cell (+2 fuel)", "price" = 1, "desc" = "Refuels the Dagger helm for Frontier recalls."),
-			list("id" = "lift_balloon", "name" = "Lift Balloon", "price" = 1, "desc" = "Extracts one crate or item from the Hauler to shuttle stores."),
-			list("id" = "pass_coaches", "name" = "Coaches Boarding Pass", "price" = 3, "desc" = "Clears lift balloons up to the crew coaches."),
-			list("id" = "pass_vault", "name" = "Vault Car Boarding Pass", "price" = 5, "desc" = "Clears lift balloons up to the armoured vault car.")),
+		"market_items" = warzone_shared_market().legacy_shuttle_items(),
 		"range_targets" = range_targets,
 		"mission" = frontier_current_mission().to_tgui_data(),
 		"mission_contracts" = list(
@@ -279,7 +280,10 @@
 			list("id" = "intel_slice", "name" = "Slice Intel Terminals", "desc" = "Hack 2 intel terminals against drop-pod waves."),
 			list("id" = "vip_rescue", "name" = "VIP Rescue", "desc" = "Rescue the trapped Frontier engineer and extract."),
 			list("id" = "titan_hunt", "name" = "Apex Titan Hunt", "desc" = "Destroy the sector's Apex Boss Auto-Titan.")),
-		"squad_roster" = frontier_get_commando_roster(H))
+		"squad_roster" = frontier_get_commando_roster(H),
+		"career" = warzone_career_tgui_data(H, S?.profile),
+		"shared_market" = warzone_shared_market().to_tgui_data(H),
+		"reserves" = warzone_get_reserves(S?.profile, reserve_key()))
 
 /// Opens or refreshes the Dagger Shuttle TGUI terminal for H.
 /obj/structure/dagger_terminal/proc/open_dagger_tgui(mob/living/human/H, datum/nanoui/ui = null, force_open = TRUE)
@@ -323,57 +327,27 @@
 
 /obj/structure/dagger_terminal/ui_actions(ui_key)
 	if (ui_key == DAGGER_SHUTTLE_TGUI_KEY)
-		return list("depart_now", "match_speed", "run_slower", "run_faster", "equip_pilot", "set_tactical", "buy_market", "reset_range", "select_mission", "deploy_squad")
+		return list(
+			"depart_now", "match_speed", "run_slower", "run_faster",
+			"equip_pilot", "set_tactical", "buy_market", "reset_range",
+			"select_mission", "deploy_squad", "set_career",
+			"buy_shared_market", "sell_shared_market", "claim_locker",
+			"turn_in_water", "turn_in_power", "recharge_reserve")
 	return ..()
 
 /obj/structure/dagger_terminal/ui_action_fields(ui_key, action)
 	if (ui_key == DAGGER_SHUTTLE_TGUI_KEY)
 		switch (action)
 			if ("equip_pilot", "set_tactical") return list("tactical")
-			if ("buy_market") return list("item_id")
+			if ("buy_market", "buy_shared_market", "sell_shared_market") return list("item_id")
 			if ("select_mission") return list("contract_id")
+			if ("set_career") return list("career")
+			if ("recharge_reserve") return list("kind")
 	return ..()
 
-/// Purchases a Frontier Black Market supply item using carried salvaged workshop parts.
+/// Purchases a Frontier Black Market supply item through the shared Warzone Black Market ledger.
 /obj/structure/dagger_terminal/proc/purchase_market_item(mob/living/human/H, item_id)
-	var/item_path = null
-	var/cost = 0
-	var/label = ""
-	switch (item_id)
-		if ("fuel_cell")
-			item_path = /obj/item/train_raid_fuel
-			cost = 1
-			label = "Shuttle Fuel Cell"
-		if ("lift_balloon")
-			item_path = /obj/item/train_raid_balloon
-			cost = 1
-			label = "Lift Balloon"
-		if ("pass_coaches")
-			item_path = /obj/item/train_raid_pass/coaches
-			cost = 3
-			label = "Coaches Boarding Pass"
-		if ("pass_vault")
-			item_path = /obj/item/train_raid_pass/vault
-			cost = 5
-			label = "Vault Car Boarding Pass"
-		else
-			to_chat(H, SPAN_WARNING("Unknown Frontier Black Market catalog entry."))
-			return FALSE
-	var/list/parts = list()
-	for (var/obj/item/extraction_salvage/S in H.contents)
-		parts += S
-	if (istype(H.back, /obj/item/weapon/storage))
-		for (var/obj/item/extraction_salvage/S in H.back.contents)
-			parts |= S
-	if (parts.len < cost)
-		to_chat(H, SPAN_WARNING("[label] costs [cost] salvaged workshop part\s (carrying [parts.len])."))
-		return FALSE
-	for (var/i in 1 to cost)
-		qdel(parts[i])
-	var/obj/item/spawned = new item_path(get_turf(H))
-	H.put_in_hands(spawned)
-	to_chat(H, SPAN_NOTICE("Dispensed [label] for [cost] salvaged workshop part\s."))
-	return TRUE
+	return warzone_shared_market().buy_with_parts(H, item_id, null, "Dagger Shuttle", get_turf(H), FALSE)
 
 /obj/structure/dagger_terminal/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	if (!ui || ui.ui_key != DAGGER_SHUTTLE_TGUI_KEY)
@@ -419,6 +393,28 @@
 				to_chat(H, SPAN_NOTICE("Mission contract locked: [frontier_current_mission().title]."))
 		if ("deploy_squad")
 			frontier_ensure_squad_fill(H)
+		if ("set_career")
+			var/career = params["career"]
+			if (career in list("scav", "pilot"))
+				warzone_set_career(H, career, H.extraction_session)
+		if ("buy_shared_market")
+			var/item_id = params["item_id"]
+			if (istext(item_id))
+				warzone_shared_market().buy_with_parts(H, item_id, null, "Dagger Shuttle", get_turf(H), FALSE)
+		if ("sell_shared_market")
+			var/item_id = params["item_id"]
+			if (istext(item_id))
+				warzone_shared_market().sell_for_parts(H, item_id, null, "Dagger Shuttle", get_turf(H))
+		if ("claim_locker")
+			warzone_shared_market().claim_deliveries(H, get_turf(H))
+		if ("turn_in_water")
+			warzone_turn_in_reserve_item(H, "water", H.extraction_session, null, reserve_key())
+		if ("turn_in_power")
+			warzone_turn_in_reserve_item(H, "power", H.extraction_session, null, reserve_key())
+		if ("recharge_reserve")
+			var/kind = params["kind"]
+			if (kind in list("water", "power"))
+				warzone_recharge_reserve(H, kind, H.extraction_session, null, reserve_key())
 	if (Adjacent(H) && H.stat == CONSCIOUS)
 		open_dagger_tgui(H, ui, FALSE)
 	return TRUE

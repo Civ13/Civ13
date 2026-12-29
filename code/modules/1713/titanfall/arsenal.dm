@@ -75,7 +75,7 @@
 	if (!T)
 		return
 	var/hit_titan = FALSE
-	var/obj/structure/titan/target_titan = istype(target, /obj/structure/titan) ? target : (locate() in T)
+	var/obj/structure/titan/target_titan = istype(target, /obj/structure/titan) ? target : (locate() in T) // any storey
 	if (target_titan)
 		target_titan.take_titan_damage(titan_damage, name)
 		hit_titan = TRUE

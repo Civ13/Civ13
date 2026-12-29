@@ -15,6 +15,17 @@ Titanfall Frontier is a fast squad-tactics raid mode built around a four-deck Da
 | Pilot Lead | Lead a four-Pilot fireteam, issue tactical orders, call Titanfalls, and extract | Medium |
 | Commando AI (Anvil, Needle, Wrench) | Breacher, Sniper, and Slicer squadmates who earn XP and ranks across missions | Automatic |
 
+You can also switch between your **Frontier Pilot (Dagger Shuttle)** career and a **Scav / Mercenary (Hideout)** career from either safehouse terminal. See [Extraction Survival](Extraction_Survival.md) for the stealth scavenging loop.
+
+## Unified warzone overlap
+
+Combined warzone sectors like Angel City and Forwardbase Kodai put heavy squad combat and stealth scavenging on the same map:
+
+- **NPC faction skirmishes:** Opposing IMC and Militia/Raider drop-pods fight across the open avenues, creating ambushes, spare salvage, and shifting cover lanes while you push objectives.
+- **Titan avenues vs. Scav stealth lanes:** Wide exterior streets carry Titans, barricades, and drop-pods. Tight 1-tile doorways, interior corridors, loot containers, and sewer/manhole exits physically block Titans, keeping foot routes open for Scavs and dismounted Pilots.
+- **Shared Black Market:** Titan batteries, salvaged workshop parts, IMC intel, and weapon mods trade across a single shared market accessible from both the Dagger Shuttle and the Extraction Hideout.
+- **Water and Power reserves:** Both safehouses track Water and Power reserve counters that you replenish by extracting water and fuel barrels from raids and turning them in at the terminal.
+
 ## Round flow
 
 1. **Stage aboard the Dagger shuttle:** Use the Helm, Armory, Missions, Squad, Black Market, and Firing Range terminals inside the protected rear compartment. Only your crew can cycle the armored two-door airlock, and both doors never open at once.

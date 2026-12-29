@@ -252,7 +252,7 @@
 		var/turf/T = locate(clamp(origin.x + spec[1], 1, world.maxx), clamp(origin.y + spec[2], 1, world.maxy), origin.z)
 		if (!T || T.density)
 			continue
-		var/obj/structure/extraction_hideout_prop/existing = locate() in T
+		var/obj/structure/extraction_hideout_prop/existing = locate() in T // any storey
 		if (!existing)
 			existing = new(T)
 			existing.should_save = FALSE

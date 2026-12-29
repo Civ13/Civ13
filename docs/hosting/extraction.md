@@ -3,7 +3,14 @@
 Extraction Survival runs tactical raid maps (Factory, Customs, Woods, Reserve,
 The Lab, Interchange Mall, Industrial District, and Modern City) with
 persistent private safehouses, trader loyalty levels, barter trades, black
-market escrow, insurance returns, and free Scav runs.
+market escrow, insurance returns, and free Scav runs. It also links into the
+shared combined warzone alongside [Titanfall Frontier](titanfall.md): players
+can switch between Scav/Mercenary (Hideout) and Frontier Pilot (Dagger Shuttle)
+careers, trade battlefield salvage (Titan batteries, workshop parts, IMC intel,
+and weapon mods) on a shared Black Market, and replenish Water and Power
+safehouse reserves from extracted barrels. See
+[forever-winter-unified-plan.md](../forever-winter-unified-plan.md) for the
+full unified warzone design.
 
 ## Setup
 
@@ -22,7 +29,8 @@ Discord Activity mode selector.
 
 Use `game-off --game extraction --apply` to stop the Extraction server cleanly.
 Active raids end immediately, while account profiles, stashes, hideout rooms,
-and insurance mail remain persisted in account storage.
+Water/Power reserve counters, and insurance mail remain persisted in account
+storage.
 
 ## Configuration
 

@@ -15,8 +15,13 @@ A host runs one main world and can run any of the games below beside it, on the 
 | Outbreak | [outbreak.md](outbreak.md) | A server of its own with one world |
 | Extended Station | [station.md](station.md) | A server of its own with one world |
 | Kepler Station | [kepler-station.md](kepler-station.md) | A server of its own with one world |
-| Extraction Survival (EFT) | [extraction.md](extraction.md) | A server of its own with one world and saved safehouses |
-| Titanfall Frontier | [titanfall.md](titanfall.md) | A server of its own with one world and saved Dagger shuttles |
+| Extraction Survival (EFT) | [extraction.md](extraction.md) | A server of its own with one world, saved safehouses, and shared warzone Black Market/reserves |
+| Titanfall Frontier | [titanfall.md](titanfall.md) | A server of its own with one world, saved Dagger shuttles, and shared warzone Black Market/reserves |
+
+For how Extraction Survival and Titanfall Frontier overlap in one combined
+warzone (dual careers, NPC faction skirmishes, Titan avenues vs. Scav stealth
+lanes, shared Black Market, and Water/Power reserves), see
+[forever-winter-unified-plan.md](../forever-winter-unified-plan.md).
 
 ## Switching a game on
 

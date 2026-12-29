@@ -23,7 +23,7 @@
 	var/see_inv = viewer ? viewer.see_invisible : 0
 	var/best = TACTICAL_COVER_NONE
 	// 1. Directional cover standing on T itself along edge_dir.
-	for (var/obj/structure/S in T)
+	for (var/obj/structure/S in T) // any storey
 		if (QDELETED(S) || S.loc != T || S.alpha <= 0 || S.invisibility > see_inv)
 			continue
 		if (istype(S, /obj/structure/frontier_barricade))
@@ -47,7 +47,7 @@
 	if (adj)
 		if (adj.density || adj.opacity)
 			return TACTICAL_COVER_FULL
-		for (var/obj/structure/S in adj)
+		for (var/obj/structure/S in adj) // any storey
 			if (QDELETED(S) || S.alpha <= 0 || S.invisibility > see_inv)
 				continue
 			if (istype(S, /obj/structure/frontier_barricade))

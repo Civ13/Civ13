@@ -138,7 +138,10 @@
 		"restock_minutes" = restock_min,
 		"insurance_expiration" = insurance_expiration,
 		"insurance_entries" = insurance_entries,
-		"range_targets" = range_targets)
+		"range_targets" = range_targets,
+		"career" = warzone_career_tgui_data(H, P),
+		"shared_market" = warzone_shared_market().to_tgui_data(H, M.home_roots(S)),
+		"reserves" = warzone_get_reserves(P))
 
 /// Opens or refreshes the EFT Safehouse Terminal TGUI window for H.
 /obj/effect/extraction_house_marker/proc/open_safehouse_tgui(mob/living/human/H, datum/nanoui/ui = null, force_open = TRUE)
@@ -167,7 +170,9 @@
 			"upgrade_house", "room_upgrade", "room_collect", "manage_rooms",
 			"buy_car", "supplies", "traders", "money_desk", "raid_record",
 			"claim_insurance", "manage_insurance", "reset_range", "classic_menu",
-			"execute_barter", "buy_fence_item", "therapist_heal", "open_post_raid")
+			"execute_barter", "buy_fence_item", "therapist_heal", "open_post_raid",
+			"set_career", "buy_shared_market", "sell_shared_market",
+			"turn_in_water", "turn_in_power", "recharge_reserve")
 	if (ui_key == EFT_POST_RAID_TGUI_KEY)
 		return list("therapist_heal", "scav_transfer", "scav_sell_fence", "close_report")
 	return ..()
@@ -179,6 +184,9 @@
 			if ("claim_insurance") return list("item_id")
 			if ("execute_barter") return list("barter_id")
 			if ("buy_fence_item") return list("offer_id")
+			if ("set_career") return list("career")
+			if ("buy_shared_market", "sell_shared_market") return list("item_id")
+			if ("recharge_reserve") return list("kind")
 	return ..()
 
 /obj/effect/extraction_house_marker/ui_act(action, list/params, mob/user, datum/nanoui/ui)
@@ -234,6 +242,28 @@
 		if ("open_post_raid")
 			if (islist(session.last_raid_summary))
 				open_tgui(H, EFT_POST_RAID_TGUI_KEY, "eft_post_raid.tmpl", "Post-Raid Report", 680, 560, session.last_raid_summary, null, TRUE)
+		if ("set_career")
+			var/career = params["career"]
+			if (career in list("scav", "pilot"))
+				warzone_set_career(H, career, session)
+		if ("buy_shared_market")
+			var/item_id = params["item_id"]
+			if (istext(item_id) && warzone_shared_market().buy_with_parts(H, item_id, M.home_roots(session), "Hideout Terminal", get_turf(H), TRUE))
+				M.save_home(session)
+		if ("sell_shared_market")
+			var/item_id = params["item_id"]
+			if (istext(item_id) && warzone_shared_market().sell_for_parts(H, item_id, M.home_roots(session), "Hideout Terminal", get_turf(H)))
+				M.save_home(session)
+		if ("turn_in_water")
+			if (warzone_turn_in_reserve_item(H, "water", session, M.home_roots(session)))
+				M.save_home(session)
+		if ("turn_in_power")
+			if (warzone_turn_in_reserve_item(H, "power", session, M.home_roots(session)))
+				M.save_home(session)
+		if ("recharge_reserve")
+			var/kind = params["kind"]
+			if ((kind in list("water", "power")) && warzone_recharge_reserve(H, kind, session, M.home_roots(session)))
+				M.save_home(session)
 		if ("reset_range")
 			var/cleared = 0
 			for (var/obj/structure/extraction_shooting_range_target/T in range(16, src))

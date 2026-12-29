@@ -15,6 +15,16 @@ Extraction Survival is a tactical raid mode where you gear up inside a private s
 | PMC | Deploy with your chosen gear, secure pouch, and insured weapons or armor | Medium |
 | Scav | Take a free randomized kit with no risk to your main stash | Easy |
 
+You can also switch between your **Scav / Mercenary (Hideout)** career and a **Frontier Pilot (Dagger Shuttle)** career from either safehouse terminal. See [Titanfall Frontier](Titanfall_Frontier.md) for how the Pilot and Titan side of the warzone plays.
+
+## Unified warzone overlap
+
+In combined warzone sectors like Angel City and Forwardbase Kodai, Scav stealth runs overlap directly with heavy Frontier battles:
+
+- **Outdoor Titan avenues vs. indoor stealth lanes:** Rival IMC and Militia/Raider drop-pods clash across wide exterior streets where Titans operate. Tight 1-tile doorways, interior corridors, loot caches, and sewer/manhole exits cannot be entered by Titans, giving Scavs quiet paths in and out.
+- **Shared Black Market:** Salvaged Titan batteries, workshop parts, IMC intel, and weapon mods recovered on raids can be bought and sold across both the Hideout terminal and the Dagger Shuttle terminal.
+- **Water and Power reserves:** Your safehouse tracks Water and Power reserve counters. Extract water and fuel barrels from raids and turn them in at either terminal to keep your safehouse supplied.
+
 ## Round flow
 
 1. **Prepare in your safehouse:** Open your safehouse terminal to organize your stash, buy supplies from traders, browse the black market, claim insurance mail, and test weapons on the shooting range.

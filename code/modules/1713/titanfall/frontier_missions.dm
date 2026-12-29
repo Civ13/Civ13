@@ -119,7 +119,7 @@ var/global/datum/frontier_mission/active_frontier_mission
 	name = "mission objective"
 	desc = "High-priority Frontier mission objective."
 	icon = 'icons/obj/modern_structures.dmi'
-	icon_state = "generator"
+	icon_state = "oilpump1"
 	anchored = TRUE
 	density = TRUE
 	var/completed = FALSE

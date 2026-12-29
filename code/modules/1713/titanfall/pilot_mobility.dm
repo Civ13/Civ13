@@ -70,7 +70,7 @@
 			continue
 		if (near.density)
 			return TRUE
-		for (var/obj/structure/S in near)
+		for (var/obj/structure/S in near) // any storey
 			if (S.density && S.anchored)
 				return TRUE
 	return FALSE
@@ -81,13 +81,13 @@
 /proc/pilot_step_passable(turf/from_t, turf/to_t, mob/living/human/H, allow_vault = FALSE)
 	if (!istype(from_t) || !istype(to_t) || to_t.density)
 		return FALSE
-	for (var/atom/movable/A in from_t)
+	for (var/atom/movable/A in from_t) // any storey
 		if (A == H || !A.density)
 			continue
 		if ((A.flags & ON_BORDER) && !A.CheckExit(H, to_t))
 			if (!(allow_vault && (istype(A, /obj/structure/railing) || istype(A, /obj/structure/barricade))))
 				return FALSE
-	for (var/atom/movable/A in to_t)
+	for (var/atom/movable/A in to_t) // any storey
 		if (A == H || !A.density)
 			continue
 		if (allow_vault && (istype(A, /obj/structure/table) || istype(A, /obj/structure/railing) || istype(A, /obj/structure/barricade)))
