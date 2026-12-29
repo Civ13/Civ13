@@ -206,6 +206,12 @@
 /// Gives a car that was just built the state it was left in.
 /obj/structure/outbreak_car/proc/settle(obj/structure/vehicleparts/axis/A)
 	var/datum/outbreak/O = outbreak()
+	A.amphibious = initial(A.amphibious)
+	A.amphibious_flooded = FALSE
+	A.glaze_warn_at = 0
+	A.fog_warn_at = 0
+	A.skid_cooldown = 0
+	A.had_driver = FALSE
 	A.reg_number = "[copytext("ABCDEFGHJKLMNPRSTUVWXYZ", number(102) % 23 + 1, number(102) % 23 + 2)][copytext("ABCDEFGHJKLMNPRSTUVWXYZ", number(103) % 23 + 1, number(103) % 23 + 2)] [100 + number(104) % 900]"
 	var/wear = number(105) % 100
 	for (var/obj/structure/vehicleparts/movement/W in A.wheels)

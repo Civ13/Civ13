@@ -182,11 +182,11 @@ var/naval_runtime_error = FALSE
 	weather_air.settle_wind(TRUE)
 
 	// ---- A frame ship amidships wanders off her heading ----
-	// Where the current runs most across a northward bow.
+	// Where the current runs most across a northward bow (keep clear of the 60-tile north edge).
 	var/turf/beam_spot = deep
 	var/beam_most = 0
 	for (var/x = 25, x <= 65, x += 2)
-		for (var/y = 5, y <= 50, y += 2)
+		for (var/y = 5, y <= 30, y += 2)
 			var/turf/T = locate(x, y, 2)
 			var/list/v = sea_current_at(T)
 			if (abs(v[1]) > beam_most)
@@ -200,7 +200,7 @@ var/naval_runtime_error = FALSE
 	S.moving = TRUE
 	S.currentspeed = 0
 	var/across = c[1] * cos(0) - c[2] * sin(0)
-	steer_sail(S, 100)
+	steer_sail(S, 50)
 	var/h = S.steer_angle()
 	var/off = orbit_heading_delta(0, h)
 	naval_check(S.rudder == 0 && off && (off > 0) == (across > 0), "a frame ship amidships is swung off north the way the current sets ([h], across [across])")
@@ -228,7 +228,7 @@ var/naval_runtime_error = FALSE
 	// An east wind sets the surface west, across her bow: she is swung to port.
 	var/yaw = P.course_sea_yaw()
 	naval_check(yaw < 0, "a built hull heading north in an east wind's set is swung to port ([yaw])")
-	P.course_last = world.time - 50
+	P.course_last = world.time - 150
 	P.course_update()
 	naval_check(isnum(P.course) && orbit_heading_delta(0, P.course) < 0, "and her course drifts off north with the rudder amidships ([P.course])")
 	naval_check(abs(P.course_sea_speed() - 1) < 0.05, "beam on to the set, her pace barely changes ([P.course_sea_speed()])")

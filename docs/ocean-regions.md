@@ -45,18 +45,20 @@ its reload run was not reached; the smaller oceans were not measured.
 
 ## Cruising speed
 
-Player-built surface ships make five times their usual pace in clear open
-water on the ocean maps. A ship capable of Full Ahead goes from roughly five
-seconds per tile to one; a slower rig is faster offshore too, but keeps its
-usual limits from propulsion, weight and damage. The ship still moves and
-checks for blockers one tile at a time, and travel uses the same fuel for the
-same distance.
+Player-built surface ships and turf-built carriers step smoothly on `0.4` ds
+tick-aligned intervals: coastal and local water runs at `2.8` ds/tile (Slow),
+`2.0` ds/tile (Half), and `1.6` ds/tile (Full, `6.25` tiles/s). On open-ocean
+maps in clear water, cruising speeds are divided by `VESSEL_OCEAN_CRUISE_DIV`
+(`2.0`, reaching `0.8` ds/tile = `12.5` tiles/s at Full Ahead and `1.2` ds/tile =
+`8.33` tiles/s at Half Ahead) and in storms by `VESSEL_STORM_CRUISE_DIV`
+(`1.4`, reaching `1.2` ds/tile = `8.33` tiles/s at Full Ahead) instead of
+dropping back to `0.2` tiles/s. Ships still check for blockers one step at a
+time and pay distance-normalized fuel and time-normalized oar stamina.
 
-Normal pace resumes within eight tiles of a map edge, shore, shallows, ice or
-breakers (including the return routes to Gaia and Greenland), or whenever a
-storm reaches any part of the hull. Storm handling still applies. Small
-boats, frame-built vehicles, aircraft and submerged vessels do not get the
-cruising bonus.
+Coastal pace (`1.6-2.8` ds/tile) resumes within eight tiles of a map edge,
+shore, shallows, ice or breakers (including the return routes to Gaia and
+Greenland). Small boats, frame-built vehicles, aircraft and submerged vessels
+do not get the open-ocean cruising divisor.
 
 ## Insets
 

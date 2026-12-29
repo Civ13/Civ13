@@ -78,7 +78,7 @@ var/global/list/vehicle_axes = list()
 	currentspeed = 0
 	speeds = 3
 	maxpower = 40
-	speedlist = alist(1=8,2=6,3=4)
+	speedlist = alist(1=1.4,2=1.0,3=0.6)
 	reg_number = ""
 	vehicle_type = "boat"
 
@@ -87,7 +87,7 @@ var/global/list/vehicle_axes = list()
 	currentspeed = 0
 	speeds = 4
 	maxpower = 40
-	speedlist = alist(1=6,2=5,3=3,4=2)
+	speedlist = alist(1=1.4,2=1.0,3=0.6,4=0.2)
 	reg_number = ""
 	vehicle_type = "boat"
 
@@ -200,6 +200,7 @@ var/global/list/vehicle_axes = list()
 	reg_number = ""
 	color = "#4a5243"
 	vehicle_type = "apc"
+	amphibious = TRUE
 	New()
 		..()
 		name = vehicle_crew_name(name, tank_names_soviet)
@@ -211,6 +212,7 @@ var/global/list/vehicle_axes = list()
 	reg_number = ""
 	color = "#939276"
 	vehicle_type = "apc"
+	amphibious = TRUE
 	New()
 		..()
 		name = vehicle_crew_name(name, tank_names_usa)
@@ -233,6 +235,7 @@ var/global/list/vehicle_axes = list()
 	color = "#787859"
 	broken_icon = 'icons/obj/vehicles/apcparts96x96_damaged.dmi'
 	vehicle_type = "apc"
+	amphibious = TRUE
 	New()
 		..()
 		name = vehicle_crew_name(name, tank_names_soviet)
@@ -245,6 +248,7 @@ var/global/list/vehicle_axes = list()
 	color = "#787859"
 	broken_icon = 'icons/obj/vehicles/apcparts96x96_damaged.dmi'
 	vehicle_type = "apc"
+	amphibious = TRUE
 	New()
 		..()
 		name = vehicle_crew_name(name, tank_names_soviet)
@@ -257,6 +261,7 @@ var/global/list/vehicle_axes = list()
 	color = "#4a5243"
 	broken_icon = 'icons/obj/vehicles/apcparts96x96_damaged.dmi'
 	vehicle_type = "apc"
+	amphibious = TRUE
 	New()
 		..()
 		name = vehicle_crew_name(name, tank_names_soviet)
@@ -615,12 +620,25 @@ var/global/list/vehicle_axes = list()
 /obj/structure/vehicleparts/axis/boat/check_enginepower(var/esize = 0)
 	if (esize == 0)
 		return
+	speeds = 3
 	if (esize >= 300)
-		speedlist = alist(1=8,2=6,3=4)
+		speedlist = alist(1=1.4,2=1.0,3=0.6)
 	else if (esize >= 200)
-		speedlist = alist(1=9,2=7,3=5)
+		speedlist = alist(1=1.6,2=1.2,3=0.8)
 	else
-		speedlist = alist(1=10,2=8,3=6)
+		speedlist = alist(1=1.8,2=1.4,3=1.0)
+		return
+
+/obj/structure/vehicleparts/axis/boat/fast/check_enginepower(var/esize = 0)
+	if (esize == 0)
+		return
+	speeds = 4
+	if (esize >= 400)
+		speedlist = alist(1=1.4,2=1.0,3=0.6,4=0.2)
+	else if (esize >= 250)
+		speedlist = alist(1=1.6,2=1.2,3=0.8,4=0.4)
+	else
+		speedlist = alist(1=1.8,2=1.4,3=1.0,4=0.6)
 		return
 ///////////////////////////////////DRIVING WHEEL/////////////////////
 /obj/item/vehicleparts/wheel
@@ -693,49 +711,79 @@ var/global/list/vehicle_axes = list()
 			return
 
 /obj/item/vehicleparts/wheel/attack_self(mob/living/human/H)
-	if(!H.driver_vehicle)
+	var/obj/structure/vehicle/V = H.driver_vehicle
+	if (!V)
 		return
-	if(!H.driver_vehicle.engine)
+	if (!(V in range(3, loc)))
 		return
-	if (!(H.driver_vehicle in range(3,loc)))
-		return
-	if (!H.driver_vehicle.engine.on && H.driver_vehicle.fueltank.reagents.total_volume > 0)
-		H.driver_vehicle.engine.turn_on(H)
-		if (!H.driver_vehicle.engine.on)
+	if (!V.engine)
+		if (!V.can_paddle_unpowered())
 			return
-		H.driver_vehicle.set_light(3)
-		playsound(loc, H.driver_vehicle.engine.starting_snd, 35, FALSE, 2)
-		spawn(40)
-			if (H.driver_vehicle && H.driver_vehicle.engine && H.driver_vehicle.engine.on)
-				H.driver_vehicle.running_sound()
+		if (V.sails)
+			if (!V.sails_on)
+				to_chat(H, "You hoist the sails.")
+				V.sails_on = TRUE
+				V.check_sails()
+				V.update_overlay()
+			else
+				to_chat(H, "You retract the sails.")
+				V.sails_on = FALSE
+				V.update_overlay()
+			return
+		if (!V.axis)
+			return
+		if (V.axis.currentspeed <= 0)
+			V.axis.currentspeed = 1
+			V.update_step_delay()
+			if (V.vehicle_m_delay <= 0)
+				V.axis.currentspeed = 0
+				return
+			V.moving = TRUE
+			V.startmovementloop()
+			to_chat(H, "You begin rowing \the [V].")
+		else
+			V.stopmovementloop()
+			to_chat(H, "You stop rowing \the [V].")
 		return
-	else if (H.driver_vehicle.fueltank.reagents.total_volume <= 0)
+	if (!V.engine.on && V.fueltank.reagents.total_volume > 0)
+		V.engine.turn_on(H)
+		if (!V.engine.on)
+			return
+		V.set_light(3)
+		playsound(loc, V.engine.starting_snd, 35, FALSE, 2)
+		spawn(40)
+			if (V && V.engine && V.engine.on)
+				V.running_sound()
+		return
+	else if (V.fueltank.reagents.total_volume <= 0)
 		to_chat(H, "There is not enough fuel!")
 		return
 
-	if (H.driver_vehicle.axis.currentspeed <= 0)
-		H.driver_vehicle.axis.currentspeed = 1
-		var/spd = H.driver_vehicle.axis.get_speed()
+	if (V.axis.currentspeed <= 0)
+		V.axis.currentspeed = 1
+		var/spd = V.axis.get_speed()
 		if (spd <= 0)
 			return
 		else
-			H.driver_vehicle.vehicle_m_delay = spd
+			V.vehicle_m_delay = spd
+			V.update_step_delay()
 		spawn(1)
-			if (H.driver_vehicle.axis.currentspeed == 1)
-				H.driver_vehicle.moving = TRUE
-				H.driver_vehicle.startmovementloop()
+			if (V && V.axis && V.axis.currentspeed == 1)
+				V.moving = TRUE
+				V.startmovementloop()
 				to_chat(H, "You put the vehicle into first gear.")
 		return
-	else if (H.driver_vehicle.axis.currentspeed < H.driver_vehicle.axis.speedlist.len)
-		H.driver_vehicle.axis.currentspeed++
-		if (H.driver_vehicle.axis.currentspeed > H.driver_vehicle.axis.speedlist.len)
-			H.driver_vehicle.axis.currentspeed = H.driver_vehicle.axis.speedlist.len
-		var/spd = H.driver_vehicle.axis.get_speed()
+	else if (V.axis.currentspeed < V.axis.speedlist.len)
+		V.axis.currentspeed++
+		if (V.axis.currentspeed > V.axis.speedlist.len)
+			V.axis.currentspeed = V.axis.speedlist.len
+		var/spd = V.axis.get_speed()
 		if (spd <= 0)
 			return
 		else
-			H.driver_vehicle.vehicle_m_delay = spd
-			if (H.driver_vehicle.axis.currentspeed < H.driver_vehicle.axis.speedlist.len+1)
+			V.vehicle_m_delay = spd
+			V.update_step_delay()
+			if (V.axis.currentspeed < V.axis.speedlist.len+1)
 				to_chat(H, "You increase the speed.")
 			return
 	else

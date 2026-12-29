@@ -27,3 +27,5 @@ If the crew is told the hull is holed, **close the watertight doors, patch the l
 ## Before you sail
 
 Carry an empty bucket, wood and a hammer. If you have a hold, also bring steel and a welding tool. To isolate compartments, run watertight bulkheads all the way across the hull and close their watertight doors. Check at the tiller that the ship actually reports separate compartments, and make sure you can reach each bay's pump.
+
+For amphibious APC crews, check that every hull door and ramp is closed and hull integrity stays above 25% before entering deep water; see [Tanks](Guide_to_Tanks.md#amphibious-apcs).

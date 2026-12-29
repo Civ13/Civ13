@@ -9,6 +9,7 @@
 
 #define WEATHER_LIGHTNING_GROUND_CHANCE 1 // percent of flashes, not of weather ticks
 #define WEATHER_THUNDER_RANGE 90 // tiles the flash and thunder carry
+#define WEATHER_AIRBORNE_LIGHTNING_REACH 8 // tiles within which airborne airships or metal aircraft attract a strike
 
 var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 
@@ -44,6 +45,8 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 		var/y = round(S.centre_y() + sin(angle) * S.radius_y * out)
 		if (x < 1 || y < 1 || x > world.maxx || y > world.maxy)
 			continue
+		if (weather_airborne_lightning_target(x, y, underground_surface_z()))
+			continue
 		// A lightning rod in reach draws the strike to itself (lightning_rod.dm).
 		var/obj/structure/lightning_rod/rod = lightning_rod_catching(x, y)
 		if (rod)
@@ -57,6 +60,42 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 		weather_lightning(x, y)
 		if (prob(WEATHER_LIGHTNING_GROUND_CHANCE))
 			weather_lightning_fire(x, y)
+
+/// Checks for airborne built airships or metal aircraft near (tx, ty) on tz and applies a lightning strike. Returns TRUE when an airborne craft took the strike.
+/proc/weather_airborne_lightning_target(tx, ty, tz = 0)
+	var/reach_sq = WEATHER_AIRBORNE_LIGHTNING_REACH * WEATHER_AIRBORNE_LIGHTNING_REACH
+	for (var/datum/craft/air/C in air_hull_crafts)
+		if (QDELETED(C) || !C.body || !C.body.placed())
+			continue
+		var/datum/craft_body/built/air/B = C.body
+		if (!istype(B) || B.landed())
+			continue
+		if (tz && B.z != tz && C.ground_z() != tz)
+			continue
+		var/turf/O = B.origin()
+		if (!O)
+			continue
+		var/dx = O.x - tx
+		var/dy = O.y - ty
+		if (dx * dx + dy * dy <= reach_sq && hascall(C, "lightning_strike_impact"))
+			weather_lightning(O.x, O.y)
+			call(C, "lightning_strike_impact")()
+			return TRUE
+	for (var/obj/structure/vehicleparts/axis/aircraft/A in airborne_aircraft)
+		if (QDELETED(A) || !A.airborne() || !A.is_metal_airframe())
+			continue
+		if (tz && A.flight_z() != tz && A.ground_z() != tz)
+			continue
+		var/turf/T = A.footprint_centre() || get_turf(A)
+		if (!T)
+			continue
+		var/dx = T.x - tx
+		var/dy = T.y - ty
+		if (dx * dx + dy * dy <= reach_sq)
+			weather_lightning(T.x, T.y)
+			A.lightning_strike_impact()
+			return TRUE
+	return FALSE
 
 // TRUE when the storm over this tile is one that throws lightning: heavy
 // rain, not snow or blowing sand.
@@ -201,5 +240,6 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 	S.frequency = rand(90, 110) / 100
 	M << S
 
+#undef WEATHER_AIRBORNE_LIGHTNING_REACH
 #undef WEATHER_THUNDER_RANGE
 #undef WEATHER_LIGHTNING_GROUND_CHANCE

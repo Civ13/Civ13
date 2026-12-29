@@ -95,9 +95,19 @@
 	if (!aboard)
 		aboard = craft.body.aboard()
 	for (var/mob/living/human/H in aboard)
-		if (watch_fit(H) && in_bow(get_turf(H), line) && !at_helm_or_oar(H, tiller))
+		if (watch_fit(H) && !at_helm_or_oar(H, tiller) && (in_bow(get_turf(H), line) || istype(H.climbed_tree, /obj/structure/vehicleparts/movement/sail) || (locate(/obj/covers/repairedfloor/crows_nest) in get_turf(H))))
 			return H
 	return null
+
+/// Returns effective lookout sight distance in tiles, boosted by masthead height and reduced by fog, storm or heavy sea spray.
+/datum/hull_ledger/proc/effective_watch_sight(mob/living/human/lookout_mob, base_reach)
+	var/reach = base_reach
+	var/turf/at = lookout_mob ? get_turf(lookout_mob) : (craft?.centre())
+	if (craft)
+		reach += craft.aloft_reach()
+	if (at)
+		reach -= sea_murk_at(at)
+	return clamp(round(reach), 3, base_reach + 8)
 
 // What lies on her course within reach tiles: list(tiles off, what), or null
 // when the water is clear. Writes nothing.
@@ -108,12 +118,22 @@
 	if (!O)
 		return null
 	var/heading = B.heading()
+	var/free_course = craft.course_free()
+	var/angle = free_course ? craft.course_way_angle() : 0
 	var/dx = heading == EAST ? 1 : (heading == WEST ? -1 : 0)
 	var/dy = heading == NORTH ? 1 : (heading == SOUTH ? -1 : 0)
 	var/refusal_was = B.last_refusal
+	var/last_tx = O.x
+	var/last_ty = O.y
 	. = null
 	for (var/d = 1 to reach)
-		if (!B.can_move_to(O.x + dx * d, O.y + dy * d, heading))
+		var/tx = free_course ? round(O.x + sin(angle) * d) : (O.x + dx * d)
+		var/ty = free_course ? round(O.y + cos(angle) * d) : (O.y + dy * d)
+		if (tx == last_tx && ty == last_ty)
+			continue
+		last_tx = tx
+		last_ty = ty
+		if (!B.can_move_to(tx, ty, heading))
 			var/what = B.last_refusal
 			// The helm has no use for map coordinates.
 			var/cut = findtext(what, " at ")
@@ -136,7 +156,7 @@
 	if (!H)
 		sighted = 0
 		return FALSE
-	var/list/seen = sight_ahead()
+	var/list/seen = sight_ahead(effective_watch_sight(H, WATCH_SIGHT))
 	if (!seen)
 		sighted = 0
 		return FALSE

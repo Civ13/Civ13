@@ -144,6 +144,37 @@
 	engine.maxpower = initial(engine.maxpower) * (cc / 1000)
 	engine.fuelefficiency = initial(engine.fuelefficiency) * (cc / 1000)
 
+/obj/structure/vehicle/proc/can_paddle_unpowered()
+	return FALSE
+
+/obj/structure/vehicle/proc/has_sleek_hull()
+	return FALSE
+
+/obj/structure/vehicle/proc/water_step_factor(turf/T)
+	return 1.0
+
+/obj/structure/vehicle/proc/driver_active_at_controls()
+	return driver && !driver.stat && !driver.inducedSSD && !(driver.ckey && driver.ssd_check())
+
+/obj/structure/vehicle/proc/update_step_delay()
+	return
+
+/obj/structure/vehicle/proc/has_free_hand_or_paddle(mob/living/human/M)
+	return M && (!M.l_hand || !M.r_hand || istype(M.l_hand, /obj/item/weapon/paddle) || istype(M.r_hand, /obj/item/weapon/paddle))
+
+/obj/structure/vehicle/proc/second_crew_paddler()
+	if (!driver)
+		return null
+	for (var/mob/living/human/M in ontop)
+		if (M == driver || M.stat != CONSCIOUS || M.incapacitated() || M.lying || M.loc != loc)
+			continue
+		if (!has_free_hand_or_paddle(M))
+			continue
+		if (M.stats && islist(M.stats["stamina"]) && M.stats["stamina"][1] < OAR_MIN_STAMINA)
+			continue
+		return M
+	return null
+
 ////////MOVEMENT LOOP/////////
 /obj/structure/vehicle/proc/startmovementloop()
 	moving = TRUE
@@ -151,13 +182,22 @@
 
 /obj/structure/vehicle/proc/movementloop()
 	if (moving && driver && !movement_processes)
+		if (!driver_active_at_controls())
+			moving = FALSE
+			if (axis)
+				axis.currentspeed = 0
+			controls_released(driver)
+			return
 		movement_processes++
 		var/interval = null
-		if (do_vehicle_check() && axis.currentspeed > 0)
+		if (do_vehicle_check() && (!axis || axis.currentspeed > 0))
+			update_step_delay()
 			interval = vehicle_m_delay + 1
 			do_move(driver.dir, interval)
 		else
-			axis.currentspeed = 0
+			if (axis)
+				axis.currentspeed = 0
+			moving = FALSE
 		spawn(vehicle_m_delay + 1)
 			movement_processes--
 			movementloop()
@@ -167,7 +207,8 @@
 
 /obj/structure/vehicle/proc/stopmovementloop()
 	moving = FALSE
-	axis.currentspeed = 0
+	if (axis)
+		axis.currentspeed = 0
 	return
 
 /obj/structure/vehicle/MouseDrop_T(atom/A, mob/living/human/user)
@@ -321,14 +362,33 @@
 	not_movable = TRUE
 	not_disassemblable = FALSE
 	wheeled = FALSE
-	vehicle_m_delay = 12
+	vehicle_m_delay = 1.8
+	mobcapacity = 2
 	health = 50
+
+/obj/structure/vehicle/raft/can_paddle_unpowered()
+	return TRUE
+
+/obj/structure/vehicle/raft/water_step_factor(turf/T)
+	if (!istype(T))
+		return 1.0
+	if (istype(T, /turf/floor/trench/flooded))
+		return 1.1
+	if (istype(T, /turf/floor/beach/water/deep))
+		return has_sleek_hull() ? 0.95 : 1.05
+	return 1.0
+
+/obj/structure/vehicle/raft/update_step_delay()
+	if (driver)
+		vehicle_m_delay = effective_step_delay(driver.dir)
 
 /obj/structure/vehicle/raft/proc/can_travel_open_sea()
 	return FALSE
 
 /obj/structure/vehicle/raft/do_vehicle_check()
 	if (!driver || swamped_refusal())
+		return FALSE
+	if (boat_moored_refusal())
 		return FALSE
 	var/turf/DT = get_turf(get_step(src,driver.dir))
 	// Against a linked edge she goes on across (naval/strait_boats.dm).
@@ -355,6 +415,8 @@
 			ontop -= driver
 			SET_LAZY(driver, null)
 	else
+		if (istype(DT, /turf/floor/beach/sand))
+			small_craft_beach_feedback(DT)
 		return FALSE
 
 /obj/structure/vehicle/raft/attackby(obj/item/O as obj, mob/user as mob)
@@ -388,7 +450,7 @@
 	flammable = TRUE
 	not_movable = TRUE
 	not_disassemblable = FALSE
-	vehicle_m_delay = 12
+	vehicle_m_delay = 1.4
 	layer = 2.95
 	health = 90
 	axis = new/obj/structure/vehicleparts/axis/boat
@@ -397,6 +459,7 @@
 	var/image/cover_overlay = null
 	var/image/cover_overlay_c = null
 	LAZY_VAR(/mob/living/human, currentcap)
+	var/tmp/sail_step_interval = 40
 	bound_width = 64
 	bound_height = 64
 	mobcapacity = 2
@@ -484,18 +547,87 @@
 		add_overlay(cover_overlay)
 		update_overlay()
 		update_icon()
+/obj/structure/vehicle/boat/can_paddle_unpowered()
+	return !engine
+
+/obj/structure/vehicle/boat/has_sleek_hull()
+	return TRUE
+
+/obj/structure/vehicle/boat/water_step_factor(turf/T)
+	if (!istype(T))
+		return 1.0
+	if (istype(T, /turf/floor/trench/flooded))
+		return 1.1
+	if (istype(T, /turf/floor/beach/water/deep))
+		return 0.95
+	return 1.0
+
+/obj/structure/vehicle/boat/proc/unpowered_paddle_delay()
+	return second_crew_paddler() ? 1.0 : 1.4
+
+/obj/structure/vehicle/boat/update_step_delay()
+	if (!engine && can_paddle_unpowered())
+		vehicle_m_delay = max(0.4, round(unpowered_paddle_delay() * water_step_factor(loc), 0.2))
+	else if (axis && axis.currentspeed > 0)
+		var/spd = axis.get_speed()
+		if (spd > 0)
+			vehicle_m_delay = max(0.2, round(spd * water_step_factor(loc), 0.2))
+
+/obj/structure/vehicle/boat/startmovementloop()
+	if (!engine && can_paddle_unpowered() && axis && axis.currentspeed <= 0)
+		axis.currentspeed = 1
+	update_step_delay()
+	..()
+
+/// Checks whether a canal step blocks the boat from moving onto destination without using a second literal get_turf(src) call.
+/obj/structure/vehicle/boat/proc/boat_canal_blocked(turf/destination)
+	var/turf/origin = get_turf(src)
+	return canal_step_blocked(origin, destination)
+
 /obj/structure/vehicle/boat/check_sails()
 	if (!sails || !sails_on || !sail_step_destination())
 		return
+	var/delay = small_craft_sail_time(src, dir)
+	sail_step_interval = delay >= 40 ? delay : max(1.6, round((delay + 1) * water_step_factor(loc), 0.4))
 	// A fresh hoist replaces the old wake even if the wind changed the delay.
-	addtimer(CALLBACK(src, PROC_REF(sail_step)), sail_step_time(src, dir), TIMER_UNIQUE | TIMER_OVERRIDE | TIMER_NO_HASH_WAIT)
+	addtimer(CALLBACK(src, PROC_REF(sail_step)), sail_step_interval, TIMER_UNIQUE | TIMER_OVERRIDE | TIMER_NO_HASH_WAIT)
 
-/// Returns the water ahead, or furls the sails when the heading is blocked by land or the map edge.
+/// Returns the water ahead, or furls the sails when swamped, moored, or blocked by a canal step, land or the map edge.
 /obj/structure/vehicle/boat/proc/sail_step_destination()
+	if (boat_moored_refusal() || swamped_refusal())
+		sails_on = FALSE
+		update_overlay()
+		return null
 	var/turf/destination = get_step(src, dir)
+	if (!destination)
+		strait_edge_reached()
+		sails_on = FALSE
+		update_overlay()
+		return null
+	if (boat_canal_blocked(destination))
+		if (driver)
+			to_chat(driver, SPAN_WARNING("The canal steps here. Work a pound lock to pass."))
+		sails_on = FALSE
+		update_overlay()
+		return null
+	var/area/A = get_area(destination)
+	if (map && A && map.caribbean_blocking_area_types.Find(A.type))
+		if (!map.faction1_can_cross_blocks() && !map.faction2_can_cross_blocks())
+			visible_message(SPAN_DANGER("You cannot cross the grace wall yet!"))
+			sails_on = FALSE
+			update_overlay()
+			return null
+	if (map && driver && map.check_caribbean_block(driver, destination))
+		visible_message(SPAN_DANGER("You cannot cross the grace wall yet!"))
+		sails_on = FALSE
+		update_overlay()
+		return null
 	if (istype(destination, /turf/floor/beach/water) || istype(destination, /turf/floor/trench/flooded))
 		return destination
-	visible_message("<span class='notice'>\The [src] cannot sail any farther in this direction.</span>")
+	if (istype(destination, /turf/floor/beach/sand))
+		visible_message(SPAN_NOTICE("\The [src] runs aground on the sand and furls her sails."))
+	else
+		visible_message("<span class='notice'>\The [src] cannot sail any farther in this direction.</span>")
 	sails_on = FALSE
 	update_overlay()
 	return null
@@ -503,18 +635,33 @@
 /// Moves the boat, crew and cargo one tile if the sails and current heading still allow it.
 /obj/structure/vehicle/boat/proc/sail_step()
 	if (!sails || !sails_on)
-		return
+		return FALSE
 	var/turf/destination = sail_step_destination()
 	if (!destination)
-		return
-	for (var/mob/living/ML in ontop)
-		ML.forceMove(destination)
-	for (var/obj/O in ontop_o)
-		O.forceMove(destination)
-	forceMove(destination)
-	updatepassdir()
-	update_icon()
+		return FALSE
+	var/datum/carriage_glide_lease/lease = claim_ride_glides(dir, sail_step_interval)
+	try
+		for (var/mob/living/ML in ontop)
+			ML.forceMove(destination)
+		for (var/obj/O in ontop_o)
+			O.forceMove(destination)
+			O.dir = dir
+		var/turf/upkeep_start = loc
+		forceMove(destination)
+		updatepassdir()
+		update_icon()
+		if (loc != upkeep_start)
+			upkeep_step(upkeep_start)
+			small_craft_storm_step()
+			if (prob(leak_chance()))
+				ship_water()
+	catch (var/exception/E)
+		lease.release()
+		throw E
+	for (var/atom/movable/A in lease.members)
+		A.carriage_glide_step = null
 	check_sails()
+	return TRUE
 /obj/structure/vehicle/boat/updatepassdir()
 	if (driver)
 		driver.pixel_x = pixel_x
@@ -800,6 +947,10 @@
 		moving = FALSE
 		stopmovementloop()
 		return FALSE
+	if (boat_moored_refusal())
+		moving = FALSE
+		stopmovementloop()
+		return FALSE
 		
 	var/turf/T = get_turf(get_step(src,driver.dir))
 	if (canal_step_blocked(get_turf(src), T))
@@ -823,15 +974,17 @@
 	if (driver.stat == UNCONSCIOUS || driver.stat == DEAD)
 		visible_message("<span class='warning'>[driver] falls from \the [src]!</span>","<span class='warning'>You fall from \the [src]!</span>")
 		stopmovementloop()
-		driver.driver = FALSE
-		SET_LAZY_ON(driver, driver_vehicle, null)
-		driver.pixel_x = 0
-		driver.pixel_y = 0
+		var/mob/living/human/fallen = driver
+		fallen.driver = FALSE
+		SET_LAZY_ON(fallen, driver_vehicle, null)
+		fallen.pixel_x = 0
+		fallen.pixel_y = 0
 		unbuckle_mob()
+		ontop -= fallen
+		SET_LAZY(driver, null)
 		update_overlay()
 		update_icon()
-		ontop -= driver
-		SET_LAZY(driver, null)
+		return FALSE
 
 	if (istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/trench/flooded))
 		if (driver in get_turf(src))
@@ -850,6 +1003,8 @@
 			SET_LAZY(driver, null)
 			return FALSE
 	else
+		if (istype(T, /turf/floor/beach/sand))
+			small_craft_beach_feedback(T)
 		moving = FALSE
 		axis.currentspeed = 0
 		stopmovementloop()
@@ -1300,7 +1455,12 @@
 		release_carriage_glides()
 
 /obj/structure/vehicle/persistence_runtime_var(key)
+	if (key == "bilge_water" || key == "storm_warn_at" || key == "beach_told_at" || key == "moor_told_at")
+		return TRUE
 	return key == "carriage_glide" || ..()
+
+/obj/structure/vehicle/boat/persistence_runtime_var(key)
+	return key == "sail_step_interval" || ..()
 
 /obj/structure/vehicle/motorcycle/persistence_runtime_var(key)
 	return key == "overlays" || key == "cover_overlay" || key == "cover_overlay_base" || key == "cover_overlay_c" || ..()

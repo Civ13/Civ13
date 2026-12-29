@@ -1844,6 +1844,7 @@
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_conversions.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_breaches.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_wear.dm"
+#include "code\modules\1713\machinery\modular_vehicles\vehicle_weather_physics.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_wheel_upgrades.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_wrecks.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_decks.dm"

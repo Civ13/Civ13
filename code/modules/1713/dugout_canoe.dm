@@ -101,24 +101,56 @@
 	icon_state = "dugout"
 	mobcapacity = 2
 	storagecapacity = 1
-	vehicle_m_delay = 14
+	vehicle_m_delay = 1.6
 	health = 80
 	not_disassemblable = TRUE // The raft's hammer rule; a canoe is taken apart by canoe_work().
-	var/paddle_delay = 8
+	var/paddle_delay = 1.4
+	var/two_crew_delay = 1.2
 	var/open_sea = FALSE                 // TRUE for a craft that may cross deep salt water.
 	var/rough_wind = DUGOUT_ROUGH_WIND   // Salt water in wind this strong is refused.
 	var/seat_spacing = DUGOUT_SEAT_SPACING
 	var/seat_lift = DUGOUT_SEAT_LIFT
 	var/booms_fitted = FALSE             // Outrigger booms and float laid on, not yet lashed (naval/outrigger_canoe.dm).
 
+/obj/structure/vehicle/raft/dugout/has_sleek_hull()
+	return TRUE
+
 /// Returns TRUE when the driver holds a paddle.
 /obj/structure/vehicle/raft/dugout/proc/paddling()
 	return driver && (istype(driver.l_hand, /obj/item/weapon/paddle) || istype(driver.r_hand, /obj/item/weapon/paddle))
 
+/// Counts conscious, unrestrained crew seated aboard the canoe who hold a paddle.
+/obj/structure/vehicle/raft/dugout/proc/crew_paddlers()
+	. = 0
+	if (paddling() && driver.stat == CONSCIOUS && !driver.restrained())
+		.++
+	for (var/mob/living/human/H in ontop)
+		if (H == driver || H.loc != loc || H.stat != CONSCIOUS || H.restrained())
+			continue
+		if (istype(H.l_hand, /obj/item/weapon/paddle) || istype(H.r_hand, /obj/item/weapon/paddle))
+			.++
+
+/// Returns a stamina fatigue multiplier (1.0 fresh up to 1.3 exhausted) across active paddlers.
+/obj/structure/vehicle/raft/dugout/proc/paddler_fatigue_factor()
+	var/total = 0
+	var/count = 0
+	for (var/mob/living/human/H in ontop)
+		if (H.loc != loc || H.stat != CONSCIOUS || H.restrained())
+			continue
+		if (H == driver || istype(H.l_hand, /obj/item/weapon/paddle) || istype(H.r_hand, /obj/item/weapon/paddle))
+			count++
+			var/stam = (islist(H.stats) && islist(H.stats["stamina"])) ? H.getStat("stamina") : 100
+			total += stam < 25 ? 1.3 : (stam < 55 ? 1.12 : 1)
+	return count ? total / count : 1
+
 // Tenths of a second her next tile takes, heading m_dir (the raft's
 // processmove asks, naval/small_boat_upkeep.dm).
 /obj/structure/vehicle/raft/dugout/step_delay(m_dir)
-	return (paddling() ? paddle_delay : initial(vehicle_m_delay)) + wear_delay()
+	var/base = paddling() ? paddle_delay : initial(vehicle_m_delay)
+	if (second_crew_paddler() || crew_paddlers() >= 2)
+		base = two_crew_delay
+	var/fatigue = paddler_fatigue_factor()
+	return round(base * fatigue, 0.1) + wear_delay()
 
 /obj/structure/vehicle/raft/dugout/can_travel_open_sea()
 	return open_sea

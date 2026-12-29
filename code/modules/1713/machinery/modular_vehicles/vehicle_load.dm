@@ -24,6 +24,7 @@
 #define VEHICLE_LOAD_BONUS_GEAR 0.8
 #define VEHICLE_TURN_LOAD_MIN 0.7
 #define VEHICLE_TURN_LOAD_MAX 1.3
+#define VEHICLE_GLARE_ICE_TURN_FACTOR 1.35
 #define VEHICLE_SEAT_ALLOWANCE 20     // One seated human (MOB_MEDIUM, half weight) per seat.
 #define VEHICLE_FRAME_PAYLOAD 10      // Free payload per frame before it slows down.
 #define VEHICLE_WALL_WEIGHT 0.5       // Weight per point of steel wall armour.
@@ -154,14 +155,36 @@
 		return top > 1 ? max(1, top - 1) : max(0.2, top - 0.4) // VEHICLE_MIN_DELAY (vehicle_speeds.dm)
 	return speedlist[gear] || 0
 
-// How long a turn takes with this load.
-/// Returns the turning timer adjusted for the vehicle's load.
+/// Returns the glare-ice turning multiplier for wheeled and half-track vehicles when tyres lack snow chains.
+/obj/structure/vehicleparts/axis/proc/glare_ice_turn_factor()
+	if (!uses_load_factor() || !length(wheels))
+		return 1
+	var/gear = running_gear()
+	if (gear == "tracks")
+		return 1
+	var/ice_wheels = 0
+	var/counted = 0
+	for (var/obj/structure/vehicleparts/movement/MV in wheels)
+		if (MV.is_track())
+			continue
+		var/turf/T = get_turf(MV)
+		if (!T)
+			continue
+		counted++
+		if (vehicle_glaze_traction(T, FALSE) == "glaze" && MV.upgrade != "chains")
+			ice_wheels++
+	if (!counted || !ice_wheels)
+		return 1
+	return 1 + (VEHICLE_GLARE_ICE_TURN_FACTOR - 1) * (ice_wheels / counted) * (gear == "halftrack" ? 0.5 : 1)
+
+// How long a turn takes with this load and glare-ice grip.
+/// Returns the turning timer adjusted for the vehicle's load and unchained glare-ice grip.
 /obj/structure/vehicleparts/axis/proc/loaded_turntimer()
 	if (isnull(turntimer))
 		return null
 	if (!uses_load_factor())
 		return turntimer
-	return turntimer * clamp(load_factor, VEHICLE_TURN_LOAD_MIN, VEHICLE_TURN_LOAD_MAX)
+	return turntimer * clamp(load_factor, VEHICLE_TURN_LOAD_MIN, VEHICLE_TURN_LOAD_MAX) * glare_ice_turn_factor()
 
 // Plain words on how the load affects driving, for examine.
 /// Returns a description of how loaded the vehicle is.
@@ -179,6 +202,7 @@
 
 #undef VEHICLE_TURN_LOAD_MIN
 #undef VEHICLE_TURN_LOAD_MAX
+#undef VEHICLE_GLARE_ICE_TURN_FACTOR
 #undef VEHICLE_SEAT_ALLOWANCE
 #undef VEHICLE_FRAME_PAYLOAD
 #undef VEHICLE_WALL_WEIGHT

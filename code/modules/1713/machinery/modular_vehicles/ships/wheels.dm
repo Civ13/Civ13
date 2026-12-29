@@ -18,7 +18,7 @@
 		ui_interact(m, force_open = FALSE)
 
 /obj/structure/vehicleparts/shipwheel/ui_actions(ui_key)
-	return list("set_anchor", "set_sails", "set_heading_left", "set_heading_right", "set_rudder", "set_reversed", "set_engine", "increase_speed", "decrease_speed", "take_channel", "plan_voyage", "helm_displays")
+	return list("set_anchor", "set_sails", "set_heading_left", "set_heading_right", "set_rudder", "set_reversed", "set_engine", "increase_speed", "decrease_speed", "bail_bilge", "take_channel", "plan_voyage", "helm_displays")
 
 // The helm: heading and anchor always, sails with masts, engine and speed with an engine.
 /obj/structure/vehicleparts/shipwheel/ui_interact(mob/viewer, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
@@ -56,6 +56,8 @@
 		rows += list(panel_row("Speed", speed2text(), buttons = list(panel_button("Decrease", "decrease_speed"), panel_button("Increase", "increase_speed"))))
 	// The HELM and CHART pages (naval/wheel_mfd.dm).
 	if (istype(S))
+		if (S.bilge_water > 0)
+			rows += list(panel_row("Bilge", "[round(S.bilge_water)]/[S.max_bilge]", S.bilge_water >= S.max_bilge * 0.5 ? "bad" : "average", list(panel_button("Pump bilge", "bail_bilge"))))
 		rows += list(panel_row("Displays", "", buttons = list(panel_button("Helm displays", "helm_displays"))))
 	// Steering freely her heading turns on by itself, so the window keeps up with it.
 	open_panel(viewer, name, 520, 400, list(panel_section("Helm", rows = rows)), ui = ui, force_open = force_open, auto_update = !!rudder)
@@ -163,6 +165,20 @@
 		wheel_take_channel(user, href_list["take_channel"])
 	if (href_list["plan_voyage"])
 		wheel_plan_voyage(user, href_list["plan_voyage"])
+	if (href_list["bail_bilge"])
+		if (!ship)
+			return FALSE
+		if (world.time <= spamtimer)
+			to_chat(user, SPAN_NOTICE("Wait a moment before pumping the bilge again."))
+			return FALSE
+		var/obj/structure/vehicleparts/axis/ship/S = ship
+		if (istype(S) && S.bilge_water > 0)
+			var/pumped = S.pump_bilge(15)
+			if (pumped > 0)
+				spamtimer = world.time + 20
+				to_chat(user, SPAN_NOTICE("You pump water out of \the [S]'s bilge ([round(S.bilge_water)]/[S.max_bilge] left)."))
+				return TRUE
+		return FALSE
 	if (href_list["set_reversed"])
 		if (!ship)
 			return FALSE
