@@ -25,8 +25,11 @@ import {
   spacing,
 } from '../../core/tools/discord_activity/server.mjs';
 
+import { Hotel } from './hotel.mjs';
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.join(HERE, '..', '..');
+const DISCORD_ID = /^[1-9]\d{16,19}$/;
 const CIV13_DEFAULTS = {
   defaultGameId: 'civ13',
   defaultGameName: 'Civ13',
@@ -64,13 +67,36 @@ export {
   spacing,
 };
 
+function checkHotelModerators(value) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || !value.every(id => typeof id === 'string' && DISCORD_ID.test(id))) {
+    throw new Error('hotel_moderators must be a list of Discord IDs');
+  }
+  return [...new Set(value)];
+}
+
 export function checkConfig(raw, defaults = {}) {
   if (raw && raw.public_url === '') throw new Error('public_url must be an http(s) address');
-  return coreCheckConfig(raw, { ...CIV13_DEFAULTS, ...defaults });
+  const hotelModerators = checkHotelModerators(raw?.hotel_moderators ?? defaults.hotelModerators);
+  const config = coreCheckConfig(raw, { ...CIV13_DEFAULTS, ...defaults });
+  config.hotel_moderators = hotelModerators;
+  return config;
 }
 
 export function createApp(raw, options = {}) {
-  return coreCreateApp(raw, { ...CIV13_DEFAULTS, ...options });
+  const hasExplicitMods = raw?.hotel_moderators !== undefined || options.hotelModerators !== undefined;
+  const hotelModerators = hasExplicitMods ? checkHotelModerators(raw?.hotel_moderators ?? options.hotelModerators) : undefined;
+  const useDefaultHotel = options.hotel === undefined && raw?.hotel && raw?.hotel_module === undefined && !process.env.DISCORD_ACTIVITY_HOTEL_MODULE;
+  const hotelOption = useDefaultHotel
+    ? {
+        Hotel: class ConfiguredHotel extends Hotel {
+          constructor(game, files, land, root) {
+            super(game, files, land, root, hotelModerators !== undefined ? { moderators: hotelModerators } : {});
+          }
+        },
+      }
+    : options.hotel;
+  return coreCreateApp(raw, { ...CIV13_DEFAULTS, ...options, ...(hotelOption !== undefined ? { hotel: hotelOption } : {}) });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
