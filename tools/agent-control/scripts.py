@@ -212,14 +212,18 @@ def _spare_hand(sit):
 
 
 def knap(sit, skill="knap"):
-    """One raw flint struck with another: a sharp flake without the Stone Arms chapter, or ("knap_axe") a hand axe."""
+    """One raw flint struck with another: a sharp flake without the Stone Arms chapter, or ("knap_axe") a hand axe.
+
+    With one hand she works the flint where it lies beside her."""
     raw = raw_flints(sit.me)
+    loose = sit.nearest(lambda row: row.get("item") and is_raw_flint(row.get("name")) and _distance(row) <= 4)
+    held = [sit.me.get(hand) for hand in ("left_hand", "right_hand")]
+    if raw and loose and _distance(loose) <= 1 and any(isinstance(item, dict) and item.get("name") in TAKEN for item in held):
+        return [{"do": skill, "target": loose["ref"]}]
     if raw >= 2:
         return [{"do": skill, "target": 0}]
-    held = [sit.me.get(hand) for hand in ("left_hand", "right_hand")]
     if raw and all(isinstance(item, dict) for item in held) and any(is_raw_flint(item.get("name")) for item in held):
         return _spare_hand(sit)  # the search needs a hand, and would drop the flint for it
-    loose = sit.nearest(lambda row: row.get("item") and is_raw_flint(row.get("name")) and _distance(row) <= 4)
     return [{"do": "pick_up", "target": loose["ref"]}] if loose else raw_flint(sit)
 
 
@@ -752,6 +756,8 @@ def from_text(text):
 
 def ladder(sit):
     """The early survival ladder as a script name, or "" once a camp has its tools and fire (then the director leads)."""
+    if not has_axe(sit) and knaps_axes(sit) and raw_flints(sit.me):
+        return "axe"  # knapped from flint alone: a blade made of this one would only fill the hand that wants the second
     if not _has_blade(sit) and not has_axe(sit):
         return "flint"
     if not has_axe(sit) and not has_spear(sit) and not knaps_axes(sit):

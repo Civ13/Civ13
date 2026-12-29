@@ -267,6 +267,20 @@ class MakingTests(unittest.TestCase):
         self.assertIn("mend", prosperity.UPKEEP)
         self.assertEqual(prosperity.describe("wear:" + ROBE), "make a tribal robe to wear")
 
+    def test_the_tool_in_her_hand_does_not_go_where_the_new_bag_goes(self):
+        # Trial climb: the spade from the well hung on her back, the pack basket no longer fitted there, and she went to hunt for a hide bag instead.
+        hatchet = item("flint hatchet", ways.FLINT_AXE, ref="[0xaxe]", size=2)
+        logs = item("wood logs", "/obj/item/stack/material/wood", 5, ref="[0xlogs]", size=5)
+        held = dict(left=logs, right=hatchet, items=[logs, hatchet])
+        step = said(gear.dress(dressed([on_ground(BASKET)], **held))[0]["steps"])
+        self.assertLess(step.index("drop"), step.index("equip back"))
+        self.assertEqual(step[step.index("equip back") + 1:][:2], ["click [0xaxe]", "equip"])
+        self.assertNotIn("equip", step[:step.index("equip back")])
+        there = dressed([on_ground(BASKET)], worn={"uniform": LOINCLOTH, "back": (ways.FLINT_AXE, {"name": "flint hatchet"})})
+        step = said(gear.dress(there)[0]["steps"])
+        self.assertEqual(step[:2], ["take [0xback]", "drop"])
+        self.assertEqual(step[-2:], ["click [0xback]", "equip"])
+
     def test_a_change_of_clothes_goes_before_the_job_in_hand(self):
         box = {"work": {"now": "campfire", "steps": {"campfire": 1}}}
         sit = dressed([on_ground(ROBE), dict(BENCH, dx=3)], box=box, worn={"uniform": LOINCLOTH, "back": BASKET})

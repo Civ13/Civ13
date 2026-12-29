@@ -260,6 +260,9 @@ class ReceiptTests(unittest.TestCase):
             autopilot.wait_for_queue(world, "[0x1]", 0, poll=0)  # short work is let run for its time
         self.assertEqual((len(world.moves), world.health), (1, 64))
 
+    def test_the_log_tells_the_time_of_the_world(self):
+        self.assertEqual([autopilot.game_time({"time": ticks}) for ticks in (0, 36619, None, True)], [" at 0:00:00", " at 1:01:01", "", ""])
+
     def test_each_step_has_its_own_time_by_the_clock_of_the_world(self):
         class Building:
             """Three logs heaved onto a wall, each in so many seconds of the world."""

@@ -48,7 +48,7 @@ def abed(sit):
     """What she does while she lies in a bed: she stays there until the illness is over, with what herbs she has. None outside of one."""
     if not in_bed(sit.me):
         return None
-    ill = sit.kit.illness(sit.me)
+    ill = needs.grave_illness(sit.me)
     if not ill or felled(ill) < LAID_LOW and calls(sit):
         return get_up()
     herbs, error = sit.kit.illness_plan(sit.me)
@@ -58,7 +58,7 @@ def abed(sit):
 def plan(sit, drink):
     """The next step of somebody gravely ill: water, then her bed. None when she is not, when it is cold, or when she has no bed and can still work.
     drink plans a drink (routines.py)."""
-    ill = sit.kit.illness(sit.me)
+    ill = needs.grave_illness(sit.me)
     if not ill or sit.levels.get("warmth", 100) < needs.CRITICAL["warmth"]:
         return None
     lain, step = _bed(sit)

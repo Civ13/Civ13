@@ -12,8 +12,11 @@ from test_progress import AXE, FIRE, item, lay, logs, look, me, situation, stand
 import blueprints  # noqa: E402
 import gear  # noqa: E402
 import goods  # noqa: E402
+import homestead  # noqa: E402
+import maker  # noqa: E402
 import progress  # noqa: E402
 import prosperity  # noqa: E402
+import routines  # noqa: E402
 import scripts  # noqa: E402
 import study  # noqa: E402
 
@@ -300,6 +303,40 @@ class JobTests(unittest.TestCase):
         sit = settled()
         sit.box["prosperity"]["did"].remove("stool")
         self.assertEqual([(job.name, job.side) for job in prosperity.jobs(sit)], [("stool", "craft")])
+
+
+class OwnWellTests(unittest.TestCase):
+    """What she drinks is planned for an hour ahead: a clean well at her door instead of boiling mug by mug."""
+
+    def thirsty(self, known=("basic_tools", "primitive_construction"), water=200, near=(), box=None, **kw):
+        box = {"study": {"bench": [50, 50, 1]}} if box is None else box
+        return situation(look(me(known=known, water=water, max_water=500, right=AXE, **kw), near), box)
+
+    def test_she_digs_one_before_she_boils_anything(self):
+        plan = [{"do": "work", "steps": [], "why": "dig a well"}]
+        with patch.object(homestead, "well", return_value=plan) as well:
+            self.assertEqual(routines.plan_drink(self.thirsty()), plan)
+            self.assertIsNone(routines.plan_drink(self.thirsty(known=())))  # she learns how first, and that is work
+            self.assertEqual(well.call_count, 1)
+            for other in (self.thirsty(water=15), self.thirsty(box={}), self.thirsty(box={"study": {"bench": [50, 50, 1]}, "places": WATER})):
+                self.assertNotEqual(routines.plan_drink(other), plan)  # dying, without a home, or with a well
+
+    def test_where_no_water_is_found_she_boils_it(self):
+        box = {"study": {"bench": [50, 50, 1]}}
+        with patch.object(homestead, "well", return_value=None):
+            self.assertNotEqual(routines.plan_drink(self.thirsty(box=box)), None)
+        self.assertTrue(prosperity.given_up(self.thirsty(box=box), "well"))
+
+    def test_only_what_comes_first_is_planned(self):
+        """Planning notes what was tried: a well she only thought of three times would count as a dry one."""
+        asked = []
+        plans = lambda name, plan: lambda sit: asked.append(name) or plan  # noqa: E731
+        rows = (("drink", "thirst", 70, plans("drink", [{"do": "wait", "ticks": 1}])), ("eat", "hunger", 130, plans("eat", [{"do": "wait", "ticks": 2}])))
+        sit = self.thirsty(water=280, nutrition=440)
+        with patch.object(routines, "NEED_ROUTINES", rows), patch.object(routines.Routines, "_work", side_effect=lambda sit: asked.append("work") or ("work: x", [{"do": "wait", "ticks": 3}])):
+            self.assertEqual((routines.Routines().choose(sit).name, asked), ("work: x", ["work"]))
+            asked.clear()
+            self.assertEqual((routines.Routines().choose(self.thirsty(water=60, nutrition=440)).name, asked), ("drink", ["drink"]))
 
 
 class NewEraTests(unittest.TestCase):

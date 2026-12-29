@@ -418,7 +418,7 @@ def summarize(observation, note="", ignored=(), muted=()):
     temperature = temperature_need(self_state)
     if temperature:
         wants.insert(0, temperature)
-    sick = illness(self_state)
+    sick = needs.grave_illness(self_state)
     if sick:
         wants.insert(0, f"seriously ill with {sick.get('type')} ({sick.get('stage', 'ill')}): chew healing herbs now and keep the course going")
         lines.append(f"ILLNESS: {sick.get('type')}, {sick.get('stage', 'ill')}" + (", treatment running" if _float(sick.get("remedy"), 0) >= 3 else ", NOT being treated") + ".")
@@ -857,7 +857,7 @@ def current_goal(observation):
     wood = _has(me, lambda n: "plank" in n or "log" in n)
     hungry = needs.hungry(me)
     wound = worst_wound(me)
-    sick = illness(me)
+    sick = needs.grave_illness(me)
     if sick and _float(sick.get("remedy"), 0) < 3:
         return (f"treat your {sick.get('type')}: hold healing herbs and use them to chew one, every few minutes until the course is done",
                 "then drink only clean or boiled water")
@@ -2001,17 +2001,19 @@ def shut_off(row, rows):
     return adjacent(row) and bool(row["dx"] and row["dy"]) and {(row["dx"], 0), (0, row["dy"])} <= solid
 
 
-def _knap(me, active, other, product):
-    """One raw flint in each hand, then the held one struck on the other."""
-    raw = scripted_tasks.is_raw_flint
-    if scripted_tasks.raw_flints(me) < 2:
+def _knap(me, active, other, product, beside=None):
+    """One raw flint in each hand, then the held one struck on the other. With one hand the other flint is laid down beside her."""
+    raw, lame = scripted_tasks.is_raw_flint, other in scripted_tasks.TAKEN
+    if not (lame and beside and raw(beside.get("name"))):
+        beside = None
+    if scripted_tasks.raw_flints(me) < (1 if beside else 2):
         return [], "knapping needs two raw flints: find_flint on a rock (empty hand) until you carry two"
     steps = [{"do": "intent", "intent": "help"}] if me.get("intent") != "help" else []
-    if raw(active) and raw(other):
-        spare = me["right_hand" if me.get("active_hand") == "left" else "left_hand"]
-        return steps + [{"do": "click", "target": spare["ref"], "choose": product}], ""
+    if raw(active) and (beside or raw(other)):
+        struck = beside or me["right_hand" if me.get("active_hand") == "left" else "left_hand"]
+        return steps + [{"do": "click", "target": struck["ref"], "choose": product}], ""
     if raw(active):
-        return steps + [{"do": "swap_hand"}], ""
+        return steps + [{"do": "drop"} if lame else {"do": "swap_hand"}], ""
     if active != "empty":  # this hand is wanted for a flint; what it holds is stowed or laid down
         steps += [{"do": "equip", "soft": True}, {"do": "drop", "soft": True}]
     return steps + [{"do": "take", "item": "flint"}], ""
@@ -2063,7 +2065,7 @@ def expand_skill(step, self_state, rows=None):
     if step["skill"] == "twist_twine":
         return _expand_twist(active, other, self_state)
     if step["skill"] in ("knap", "knap_axe"):
-        return _knap(self_state, active, other, "Sharp flake" if step["skill"] == "knap" else "Hand axe")
+        return _knap(self_state, active, other, "Sharp flake" if step["skill"] == "knap" else "Hand axe", row)
     if step["skill"] == "fit_pickaxe":
         if step.get("target") != self_state.get("ref"):
             return [], "fit_pickaxe targets yourself (0) and uses your own carried parts"
@@ -4345,7 +4347,7 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
                 print(f"  thirsty: {thirst_note}")
         cure, cure_note = illness_plan(self_state) if not scripted and not (wound and wound.get("bleeding")) else ([], "")
         if cure and not any(item.get("do") == "use" for item in plan):
-            print(f"  seriously ill ({illness(self_state).get('type')}): chewing healing herbs instead")
+            print(f"  seriously ill ({needs.grave_illness(self_state).get('type')}): chewing healing herbs instead")
             plan = cure
             feedback_extra = "You are seriously ill, so you chewed a healing herb instead of your plan."
         elif cold and not care and not any(item.get("skill") in ("treat", "light_fire", "fuel_fire") or item.get("recipe") == "campfire" for item in plan):
@@ -4779,18 +4781,12 @@ def _expand_water(step, self_state, rows=None):
     return steps + [{"do": "verb", "name": water.BOIL_VERB}], ""
 
 
-def illness(self_state):
-    """The illness row when the character is seriously ill, else None."""
-    row = self_state.get("illness")
-    return row if isinstance(row, dict) and row.get("severe") else None
-
-
 HERB_WORDS = ("healing herb",)
 
 
 def illness_plan(self_state):
     """When seriously ill and the herb remedy is running low, the steps that chew a healing herb. Returns (steps, error)."""
-    row = illness(self_state)
+    row = needs.grave_illness(self_state)
     if row is None:
         return [], ""
     try:

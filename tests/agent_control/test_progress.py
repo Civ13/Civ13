@@ -2,9 +2,11 @@
 import re
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "agent-control"))
@@ -422,6 +424,36 @@ class GoodsTests(unittest.TestCase):
         self.assertEqual(turn(me(right=logs(2), left=pegs), ready), [{"do": "craft", "recipe": stool.recipe, "material": "wood log"}])
         self.assertEqual(turn(me(left=boards(1), items=[FLINT]), ready), [{"do": "drop", "material": "sharpened flint"}])
 
+    def test_the_workshop_knows_the_cheapest_way_to_a_chisel_and_a_mallet(self):
+        """Live 2026-12-28 and in a trial climb: eight stones for one chisel, three minutes of sifting each, while a pickaxe breaks as many in half a minute."""
+        asked, plan = [], [{"do": "travel", "x": 60, "y": 50}]
+        works = types.SimpleNamespace(get=lambda key: asked.append(key) or answers.pop(0), take_up=lambda key: [{"do": "take", "item": key}])
+        for need, name in ((goods.CHISEL, "chisel"), (goods.MALLET, "simple wooden mallet")):
+            answers = [plan, goods.DONE]
+            sit = situation(look(me()))
+            sit.works = works
+            self.assertEqual(goods.part(sit, need), plan)
+            self.assertEqual(goods.part(sit, need), [{"do": "take", "item": need.key}])  # it lies at the shop
+            sit = situation(look(me(right=item(name, need.key))))
+            sit.works = works
+            self.assertEqual(goods.part(sit, need), goods.DONE)
+        self.assertEqual(asked, [goods.CHISEL.key] * 2 + [goods.MALLET.key] * 2)
+        self.assertEqual(goods.effort(goods.BY_KEY["stool"], {goods.CHISEL.key: 3.0, goods.MALLET.key: 0.0}.get) - goods.effort(goods.BY_KEY["stool"]._replace(parts=(goods.DOWELS,))), 3.0)
+
+    def test_only_what_furnishes_a_room_takes_up_one_of_its_tiles(self):
+        """In a trial climb she laid the chisel down to whittle pegs, was sent on to the next free tile and took it along, over and over."""
+        box = standing_house("cabin")
+        tiles = [list(tile[:2]) + [1] for tile in progress._floor(prosperity.site_of(situation(look(me()), box), "cabin"))]
+        goes = lambda: progress.furnish(situation(look(me()), box), goods.BY_KEY["torch mount"])  # noqa: E731
+        spots = []
+        with patch.object(goods, "make", side_effect=lambda sit, thing, spot, **kw: spots.append(spot(sit)[0])):
+            goes()
+            box["prosperity"]["things"] = {"chisel": tiles[0]}
+            goes()
+            box["prosperity"]["things"] = {"woven basket": tiles[0]}
+            goes()
+        self.assertEqual([[step["x"], step["y"]] for step in spots], [tiles[0][:2], tiles[0][:2], tiles[1][:2]])
+
     def test_a_cart_waits_for_its_wheels(self):
         part = lambda name, dx, ref: {"ref": ref, "name": name, "type": "/obj/item/part", "item": True, "dx": dx, "dy": 0}  # noqa: E731
         turn = lambda actor, near=(): goods.make(situation(look(actor, near)), goods.BY_KEY["cart"])  # noqa: E731
@@ -712,6 +744,21 @@ class RoutineTests(unittest.TestCase):
         one = me(left=item("flint", "/obj/item/weapon/flint", ref="[0xf1]"))
         self.assertIn("two raw flints", autopilot.expand_skill({"skill": "knap", "target": ME}, one)[1])
 
+    def test_an_axe_is_knapped_with_one_hand(self):
+        # Live Gaia: with a broken arm she turned from one hand to the other 289 times and never drank.
+        flint = lambda ref, **kw: item("flint", "/obj/item/weapon/flint", ref=ref, **kw)  # noqa: E731
+        def turn(right, items=(), beside=()):
+            actor = me(left=dict(item(scripts.LAME, "", ref=None)), right=right, known=["basic_tools"], opened=[], items=[row for row in (right, *items) if row])
+            actor["active_hand"] = "right"
+            rows = [dict(row, item=True, dx=0, dy=0) for row in beside]
+            step = scripts.axe(situation(look(actor, rows)))[0]
+            return step["do"], autopilot.expand_skill({"skill": step["do"], "target": step["target"]}, actor, {row["ref"]: row for row in rows})[0]
+
+        held, other = flint("[0xf1]"), flint("[0xf2]")
+        self.assertEqual(turn(held, [flint(None)]), ("knap_axe", [{"do": "drop"}]))
+        self.assertEqual(turn(None, [flint(None)], [other]), ("knap_axe", [{"do": "take", "item": "flint"}]))
+        self.assertEqual(turn(held, [], [other]), ("knap_axe", [{"do": "click", "target": "[0xf2]", "choose": "Hand axe"}]))
+
     def test_an_axe_is_knapped_from_flint_once_toolmaking_is_known(self):
         flints = dict(left=item("flint", "/obj/item/weapon/flint", ref="[0xf1]"), right=item("flint", "/obj/item/weapon/flint", ref="[0xf2]"))
         knows, unread = dict(known=["basic_tools"], opened=[]), dict(known=[], opened=["basic_tools"])
@@ -722,6 +769,8 @@ class RoutineTests(unittest.TestCase):
         self.assertNotIn("knap_axe", str(scripts.axe(situation(look(me(**flints, **unread), [rock])))))
         self.assertNotIn("knap_axe", str(scripts.axe(situation(look(me(**flints, **knows), [rock])), another=True, knapped=False)))
         self.assertEqual(scripts.ladder(situation(look(me(right=FLINT, **knows), [rock]))), "axe")  # no stick is wanted for its handle
+        raw = item("flint", "/obj/item/weapon/flint", ref="[0xf1]")
+        self.assertEqual(scripts.ladder(situation(look(me(right=raw, **knows), [rock]))), "axe")  # a blade made of it first would be laid down for the next
         self.assertEqual(scripts.ladder(situation(look(me(right=FLINT, **unread), [rock]))), "spear")
 
 
