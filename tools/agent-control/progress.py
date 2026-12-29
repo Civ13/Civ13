@@ -111,7 +111,8 @@ def furnish(sit, thing):
     tiles = _floor(site)
     if thing.key == "mat":
         return _matting(sit, thing, site, tiles)
-    used = {tuple(place[:2]) for place in (prosperity.notes(sit).get("things") or {}).values()}
+    # Only what stays there takes a tile up: a chisel she laid down to work with would send her on to the next one, chisel in hand.
+    used = {tuple(place[:2]) for key, place in (prosperity.notes(sit).get("things") or {}).items() if key in goods.BY_KEY and goods.BY_KEY[key].place == "room"}
     tile = next((tile for tile in tiles[:-1] if tile[:2] not in used and (thing.key != "sign" or tile[2])), tiles[0])
     extra = {}
     if thing.key == "sign":  # hung on the wall she faces, and only a sign with a name on it makes a named house

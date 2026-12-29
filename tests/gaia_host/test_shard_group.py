@@ -2337,7 +2337,7 @@ class ShardGroupTests(unittest.TestCase):
         path = self.base / 'regions' / 'gaia'
         self.assertEqual('Valzargaming', (path / 'config' / 'host.txt').read_text(), 'the region overlay wins')
         self.assertEqual(b'dll', (path / 'native.dll').read_bytes())
-        self.assertEqual(['ALLOWED_GAMEMODES PERSISTENCE', 'WEBHOOK_CAN_FIRE', '#SKIP_PERSISTENCE_SAVING'],
+        self.assertEqual(['ALLOWED_GAMEMODES PERSISTENCE', 'WEBHOOK_CAN_FIRE', '#SKIP_PERSISTENCE_SAVING', 'REGION_MAP gaia'],
                          (path / 'config' / 'config.txt').read_text().splitlines())
         deep = self.host(group, 'deep')
         live_mainland(group, self.machine, REVISION)
@@ -2396,7 +2396,7 @@ class ShardGroupTests(unittest.TestCase):
         host.work('update', host.request('update')['operation'])
         self.assertEqual('done', host.read_state()['phase'], host.read_state())
         self.assertEqual(['ALLOWED_GAMEMODES PERSISTENCE', '#SKIP_PERSISTENCE_SAVING', 'WEBHOOK_ADDRESS http://gaia', '',
-                          '## Host settings (config.local.txt)', 'DAYNIGHT_CLIENT_TINT'],
+                          '## Host settings (config.local.txt)', 'DAYNIGHT_CLIENT_TINT', 'REGION_MAP gaia'],
                          (gaia / 'config' / 'config.txt').read_text().splitlines(), 'the region overrides the group')
         self.assertFalse((gaia / 'config' / 'config.local.txt').exists(), 'only the merged config.txt is written')
         self.assertEqual([], [p.name for p in (gaia / 'config').iterdir() if p.name not in ('config.txt', 'shard_region.json', 'agent-control.txt')
@@ -3098,6 +3098,117 @@ class SharedCompileTests(unittest.TestCase):
         self.assertEqual('failed', self.stage(follower)['phase'])
         self.assertIsNone(follower.staged_revision())
         self.assertEqual(original, (follower.repo / 'region.dmb').read_bytes())
+
+    LAND = """"a" = (/turf/floor/dirt,/area/caribbean)
+"b" = (/obj/structure/sink{name = "a, b"; dir = 4},/turf/floor/grass,/area/caribbean)
+
+(1,1,1) = {"
+aab
+%s
+"}
+"""
+
+    def sharing(self, **group):
+        """A group whose two lands take one shared build, with both worlds up on the old revision."""
+        self.group.update(shared_build=True, **group)
+        make, git = SharedCompileTests.make_group, self.git
+        source = self.base / 'repo'
+
+        def with_lands(*args, **options):
+            if args[:1] == ('commit',) and 'installed source' in args:
+                for index, region in enumerate(self.group['regions']):
+                    path = source / region['map']
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(self.LAND % ('baa' if index else 'aaa'))
+                reader = source / shard_group.region_maps.READER
+                reader.parent.mkdir(parents=True)
+                reader.write_text('// reads the lands')
+                git('add', '.')
+            return git(*args, **options)
+        with mock.patch.object(self, 'git', with_lands):
+            group, gaia, follower = make(self, True)
+        run = self.machine.run
+
+        def compile_any(argv, cwd=None, **options):
+            if argv[0] != 'DreamMaker':
+                return run(argv, cwd=cwd, **options)
+            self.machine.calls.append((list(argv), str(cwd)))
+            dme = (Path(cwd) / 'region.dme').read_bytes()
+            (Path(cwd) / 'region.dmb').write_bytes(dme)
+            (Path(cwd) / 'region.rsc').write_bytes(dme + b' resources')
+            return 0, 'region.dmb - 0 errors, 0 warnings'
+        self.machine.run = compile_any
+        for host in (gaia, follower):
+            stamp_build(host, self.old)
+            self.machine.live_revisions[host.config['port']] = self.old
+        self.machine.up = {gaia.config['port'], follower.config['port']}
+        return group, gaia, follower
+
+    def compiles(self):
+        return sum(argv[0] == 'DreamMaker' for argv, _ in self.machine.calls)
+
+    def follow(self, gaia):
+        stamp_build(gaia, self.new)
+        self.machine.live_revisions[gaia.config['port']] = self.new
+
+    def test_lands_share_one_build(self):
+        # Val (2026-12-28): "We should be able to let several lands share one build".
+        group, gaia, follower = self.sharing()
+        self.assertEqual('ready', self.stage(gaia)['phase'])
+        source = Path(group['root']) / '.staging' / '.compile-source'
+        code = (source / 'maps/regions/shared/lands.dm').read_text()
+        for region in group['regions']:
+            self.assertIn('if ("%s")' % region['id'], code)
+        self.assertIn('list(/area/caribbean, /turf/floor/grass, /obj/structure/sink{name = "a, b"; dir = 4})', code)
+        self.follow(gaia)
+        self.assertEqual('ready', self.stage(follower)['phase'])
+        self.assertEqual(1, self.compiles(), 'the second land takes the first one\'s build')
+        for name in ('region.dmb', 'region.rsc'):
+            self.assertEqual((gaia.staged_output_dir() / name).read_bytes(), (follower.staged_output_dir() / name).read_bytes())
+        self.assertIn(b'shared\\start.dmm', (follower.staged_output_dir() / 'region.dmb').read_bytes())
+        self.machine.up.discard(follower.config['port'])
+        region = next(r for r in group['regions'] if r['id'] == 'deep')
+        shard_group.prepare_tree(group, region, follower.repo, self.new, self.machine, 'git', compiles=False)
+        self.assertTrue(follower.install_staged(self.new))
+        self.assertIn('REGION_MAP deep', (follower.repo / 'config/config.txt').read_text().splitlines())
+
+    def test_a_shared_build_is_made_again_when_it_no_longer_fits(self):
+        group, gaia, follower = self.sharing()
+        self.assertEqual('ready', self.stage(gaia)['phase'])
+        region = next(r for r in group['regions'] if r['id'] == 'deep')
+        ready = lambda revision=self.new, **changes: shard_group.ready_shared_build(group, dict(region, **changes), revision)
+        folder = ready()
+        self.assertIsNotNone(folder)
+        self.assertIsNone(ready('0' * 40), 'another revision')
+        self.assertIsNone(ready(id='elsewhere'), 'a land it does not hold')
+        overlay = self.base / 'art-overlay'
+        (overlay / 'icons').mkdir(parents=True)
+        (overlay / 'icons/a.dmi').write_bytes(b'art')
+        self.assertIsNone(ready(overlay=str(overlay)), 'files of its own in the compile')
+        (folder / 'region.rsc').write_bytes(b'half')
+        self.assertIsNone(ready(), 'a changed file')
+
+    def test_a_map_outside_the_repository_is_checked_each_time(self):
+        group, gaia, follower = self.sharing()  # the Deep's map lies outside
+        self.assertEqual('ready', self.stage(gaia)['phase'])
+        region = next(r for r in group['regions'] if r['id'] == 'deep')
+        self.assertIsNotNone(shard_group.ready_shared_build(group, region, self.new))
+        Path(region['map']).write_text(self.LAND % 'bbb')
+        self.assertIsNone(shard_group.ready_shared_build(group, region, self.new))
+
+    def test_a_land_that_cannot_share_compiles_its_own_map(self):
+        group, gaia, follower = self.sharing()
+        with mock.patch.object(shard_group, 'shareable_map', side_effect=lambda group, region: None if region['id'] == 'deep'
+                               else (Path(region['map']), False)):
+            self.assertEqual('ready', self.stage(gaia)['phase'])
+            self.follow(gaia)
+            self.assertEqual('ready', self.stage(follower)['phase'])
+        self.assertEqual(2, self.compiles())
+        self.assertNotIn(b'shared', (follower.staged_output_dir() / 'region.dmb').read_bytes())
+
+    def test_shared_build_needs_a_saving_group_with_one_checkout(self):
+        self.refuse_config('shared_build must be true or false', shared_build='yes')
+        self.refuse_config('shared_build needs a saving group', shared_build=True)
 
     def add_submodule(self):
         """The next revision compiles a file from a submodule; returns its repository's folder."""

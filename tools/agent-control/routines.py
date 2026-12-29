@@ -32,6 +32,7 @@ import progress
 import prosperity
 import scripts
 import shut_in
+import sickbed
 import water as water_steps
 from memory import campfire, fire_seconds
 
@@ -213,14 +214,29 @@ def plan_relieve(sit):
 CLEAN_NEAR = 60  # tiles: water that needs no boiling is worth that walk
 
 
+def own_well(sit):
+    """(True, the next step) while a clean well can still be had at her door. No step while she has to learn for it first, which is work."""
+    if scripts.base(sit) is None or prosperity.water_at_home(sit) or prosperity.given_up(sit, prosperity.WELL.key):
+        return False, None
+    if not prosperity._open(sit, prosperity.WELL):
+        return prosperity._open(sit, prosperity.WELL, True), None
+    step = homestead.well(sit)
+    if step is None:
+        prosperity.give_up(sit, prosperity.WELL.key)
+    return isinstance(step, list), step
+
+
 def plan_drink(sit):
     step = sit.kit.thirst_plan(sit.observation, sit.explore_dir, sit.ignored, threshold=float("inf"))
     clean = scripts.known_water(sit, ("clean water",))
     drink = next((row for row in sit.rows() if row.get("ref") == step.get("target")), {}) if step and step.get("skill") == "drink" else {}
     boiling = water_steps.boiled(water_steps.mug(sit.observation)) or water_steps.boils_here(sit.observation)
     dying = water_steps.dying(sit.me)
-    if clean and (not drink or water_steps.is_unclean(drink)) and not boiling and scripts.away(scripts.position(sit.me), clean) <= CLEAN_NEAR:
-        return scripts.to_water(sit, ("clean water",))  # nothing to boil there
+    if (not drink or water_steps.is_unclean(drink)) and not boiling:
+        if clean and scripts.away(scripts.position(sit.me), clean) <= CLEAN_NEAR:
+            return scripts.to_water(sit, ("clean water",))  # nothing to boil there
+        if not dying and (well := own_well(sit))[0]:
+            return well[1]  # what she has drunk lasts for an hour: long enough to dig one instead of boiling mug by mug
     if step and (step.get("do") == "explore" or step.get("do") == "boil_water" and dying and not boiling):
         if water_steps.better_dry(sit.observation) and scripts.known_water(sit):
             return scripts.to_water(sit, ("clean water",))  # when she knows none she knows at least where to go once she has to
@@ -274,6 +290,10 @@ def plan_cure(sit):
     # Freeing a hand can take more steps than one plan holds; the autopilot's illness override then runs them all.
     steps, error = sit.kit.illness_plan(sit.me)
     return steps if steps and not error else None
+
+
+def plan_sickbed(sit):
+    return sickbed.plan(sit, plan_drink)
 
 
 def plan_hunt(sit):
@@ -389,6 +409,7 @@ NEED_ROUTINES = (
     ("climb down", "safety", 90, plan_climb_down),
     ("cure", "health", 90, plan_cure),
     ("treat", "health", 100, care.tend),
+    ("sickbed", "health", 80, plan_sickbed),
     ("splint", "health", 55, care.splint),
     ("drink", "thirst", 70, plan_drink),
     ("warm up", "warmth", 70, plan_warm),
@@ -830,6 +851,57 @@ class Routines:
                 self.resting[name] = time.monotonic() + NEED_REST * 2 ** self.stills[name] / (4 if pressing else 1)
             self.mark = None
 
+    def _ranked(self, sit):
+        """What pulls at her, strongest first: (critical, score, name, need, plan function), and her work without a function.
+
+        An empty bar comes before a low one and before work, whatever the director's priorities say."""
+        pulls, now, rows = needs.urgencies(sit.levels, self.priorities), time.monotonic(), []
+        for name, need, share, plan_for in NEED_ROUTINES:
+            pull = pulls.get(need, 0.0)
+            if pull < MIN_NEED or self.failures.get(name, 0) >= FAIL_LIMIT or self.resting.get(name, 0) > now:
+                continue
+            critical = sit.levels.get(need, 100) < needs.CRITICAL.get(need, 0)
+            rows.append((critical, pull * share / 100.0 + (STICKY if name == self.last else 0.0), name, need, plan_for))
+        rows.append((False, WORK_DRIVE + (STICKY if self.last.startswith("work: ") else 0.0), "work", "work", None))
+        return sorted(rows, key=lambda row: (not row[0], -row[1]))
+
+    def _need(self, sit, name, plan_for):
+        """(the plan of a need's routine, "") or (None, the beast that it would take her to)."""
+        try:
+            plan = plan_for(sit)
+        except Exception:  # a fault in one routine must not end her life: it is noted, and the routine rests
+            print(f"fault in the routine {name}:\n{traceback.format_exc()}")
+            self.resting[name], plan = time.monotonic() + NEED_REST, None
+        if plan and self.helpless and any("skill" in step or step.get("do") in WALKS for part in plan for step in [part, *(part.get("steps") or [])]):
+            return None, ""
+        beast = beasts.awaits(sit.box, plan, sit.observation) if plan else ""
+        return (None, beast) if beast else (numbered(plan, sit.refs) if plan else None, "")
+
+    def _job(self, sit):
+        """(name, plan, the beast that it lies beside, what to tell the director when nothing else is left to do) for her work."""
+        if self.helpless:
+            return "", None, "", ""
+        place, done, beast = {key: copy.deepcopy(sit.box[key]) for key in progress.STATE if key in sit.box}, "", ""
+        name, plan = self._work(sit)
+        if plan == scripts.DONE and self.order:  # an order carried out: her own work goes on until the next review
+            done = f"your routine ({describe_order({'script': self.order['script']})}) is done"
+            self.order = None
+            name, plan = self._work(sit)
+        if plan == scripts.DONE:
+            name, plan = "", None
+        if plan and (beast := beasts.awaits(sit.box, plan, sit.observation)):
+            plan = progress.step(sit)  # it lies beside a strong beast: another job, if there is one
+            name = "work: " + prosperity.describe(goods.memo(sit)["now"]) if plan else ""
+        if self.failures.get("work", 0) >= FAIL_LIMIT:
+            name, plan = "", None
+        plan = numbered(plan, sit.refs) if plan else None
+        if not plan:  # nothing came of it, so nothing was tried
+            for key in progress.STATE:
+                sit.box.pop(key, None)
+            sit.box.update(place)
+            sit.works = None  # it holds on to the notes of before
+        return name, plan, beast or "", done
+
     def choose(self, sit):
         """The best routine for this turn as a Choice, or None (with self.problem set when the director must step in)."""
         if not self.enabled:
@@ -838,71 +910,43 @@ class Routines:
         self.water_place = None
         self.helpless = self.helpless and sit.me.get("can_move") is False
         self._look_round(sit)
+        if plan := sickbed.abed(sit):
+            return Choice("lie in bed", plan, 1.0, "health")
         if (climb := lorry.leave(sit)) and self.failures.get("climb out", 0) < FAIL_LIMIT:
             return Choice("climb out", climb, 1.0, "safety")
         if (plan := self._get_out(sit)) and self.failures.get("get out", 0) < FAIL_LIMIT:
             return Choice("get out", plan, 1.0, "safety")
         if plan := self._mine(sit):
             return Choice("mine", plan, 1.0, "safety")
-        pulls = needs.urgencies(sit.levels, self.priorities)
-        best, best_rank, kept_off = None, None, ""  # kept_off: the beast that something she would do lies beside
-        for name, need, share, plan_for in NEED_ROUTINES:
-            pull = pulls.get(need, 0.0)
-            if pull < MIN_NEED or self.failures.get(name, 0) >= FAIL_LIMIT or self.resting.get(name, 0) > time.monotonic():
-                continue
-            try:
-                plan = plan_for(sit)
-            except Exception:  # a fault in one routine must not end her life: it is noted, and the routine rests
-                print(f"fault in the routine {name}:\n{traceback.format_exc()}")
-                self.resting[name], plan = time.monotonic() + NEED_REST, None
-            if plan and self.helpless and any("skill" in step or step.get("do") in WALKS for part in plan for step in [part, *(part.get("steps") or [])]):
-                continue
-            if plan and (beast := beasts.awaits(sit.box, plan, sit.observation)):
-                kept_off = beast
-                continue
-            plan = numbered(plan, sit.refs) if plan else None
+        # The most urgent thing that something can be done about. What comes after it is not even planned: planning notes what was tried.
+        best, search, kept_off, done = None, None, "", ""  # kept_off: the beast that something she would do lies beside
+        for critical, score, name, need, plan_for in self._ranked(sit):
+            if search and not critical:
+                break
+            if plan_for:
+                plan, beast = self._need(sit, name, plan_for)
+            else:
+                name, plan, beast, done = self._job(sit)
+                if not plan and name and self.order:
+                    self.problem = f"your routine ({describe_order(self.order)}) has nothing to work on here"
+                    self.order = None
+                    return self.choose(sit) if self.leads else None
+            kept_off = beast or kept_off
             if not plan:
                 continue
-            score = pull * share / 100.0 + (STICKY if name == self.last else 0.0)
-            # An empty bar comes before a low one, whatever the director's priorities say. Between two empty bars,
-            # something to act on here comes before looking for it: the search passes the time for both.
-            critical = sit.levels.get(need, 100) < needs.CRITICAL.get(need, 0)
-            search = critical and need != "safety" and all(step.get("do") == "explore" for step in plan)
-            rank = (critical, not search, score)
-            if best is None or rank > best_rank:
-                best, best_rank = Choice(name, plan, score, need), rank
+            choice = Choice(name, plan, score, need)
+            # Between two empty bars, something to act on here comes before looking for it: the search passes the time for both.
+            if critical and need != "safety" and all(step.get("do") == "explore" for step in plan):
+                search = search or choice
+                continue
+            best = choice
+            break
+        best = best or search
         if best is not None and best.name == "drink":
             self.water_place = sit.water_place
-        # Planning work notes what was tried; when a need goes first instead, nothing was.
-        place = {key: copy.deepcopy(sit.box[key]) for key in progress.STATE if key in sit.box}
-        need_choice = best
-        work_name, work_plan = ("", None) if self.helpless else self._work(sit)
-        if work_plan == scripts.DONE and self.order:  # an order carried out: her own work goes on until the next review
-            done = f"your routine ({describe_order({'script': self.order['script']})}) is done"
-            self.order = None
-            work_name, work_plan = self._work(sit)
-            if best is None and (not work_plan or work_plan == scripts.DONE):
-                self.problem = done
-                return None
-        if work_plan == scripts.DONE:
-            work_name, work_plan = "", None
-        if work_plan and work_plan != scripts.DONE and (beast := beasts.awaits(sit.box, work_plan, sit.observation)):
-            kept_off, work_plan = beast, progress.step(sit)  # it lies beside a strong beast: another job, if there is one
-            work_name = "work: " + prosperity.describe(goods.memo(sit)["now"]) if work_plan else ""
-        if work_name and self.failures.get("work", 0) < FAIL_LIMIT:
-            plan = numbered(work_plan, sit.refs) if work_plan else None
-            if plan:
-                score = WORK_DRIVE + (STICKY if work_name == self.last else 0.0)
-                if best is None or (score > best.score and not best_rank[0]):
-                    best = Choice(work_name, plan, score, "work")
-            elif self.order and (best is None or best.score < WORK_DRIVE):
-                self.problem = f"your routine ({describe_order(self.order)}) has nothing to work on here"
-                self.order = None
-                return self.choose(sit) if self.leads else None
-        if best is need_choice:
-            for key in progress.STATE:
-                sit.box.pop(key, None)
-            sit.box.update(place)
+        if best is None and done:
+            self.problem = done
+            return None
         if best is None and self.helpless:
             return Choice("lie still", [{"do": "wait", "ticks": 20}], 0.0, "idle")
         if best is None and (kept_off := kept_off or sit.kept_off):

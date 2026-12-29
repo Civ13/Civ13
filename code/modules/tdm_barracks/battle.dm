@@ -86,6 +86,7 @@ var/global/datum/tdm_battle/tdm_battle = new
 /datum/tdm_battle/proc/sample()
 	if(!ticker || ticker.current_state != GAME_STATE_PLAYING)
 		return
+	sync_bots()
 	for(var/mob/living/human/H in player_list)
 		if(!H.original_job || !H.client)
 			continue
@@ -131,6 +132,9 @@ var/global/datum/tdm_battle/tdm_battle = new
 		return
 	.["condition"] = map.current_win_condition
 	.["winner"] = map.current_winner
+	var/bots_now = active_bot_count()
+	if(bots_now)
+		.["bots"] = bots_now
 	var/list/teams = list()
 	for(var/faction in map.faction_organization)
 		var/alive = 0
@@ -176,6 +180,7 @@ var/global/datum/tdm_battle/tdm_battle = new
 /datum/tdm_battle/proc/before_reboot()
 	if(returning)
 		return
+	clear_all_bots()
 	// A reboot before any round began (the Barracks map vote) has no results.
 	if(ticker && ticker.current_state >= GAME_STATE_PLAYING)
 		send_results()

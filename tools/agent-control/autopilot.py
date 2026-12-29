@@ -15,6 +15,7 @@ come from the environment exactly as for civ13_agent.py.
 import argparse
 import collections
 import concurrent.futures
+import datetime
 import faulthandler
 import json
 import math
@@ -48,6 +49,7 @@ import needs  # noqa: E402
 import prosperity  # noqa: E402
 import routines  # noqa: E402
 import scripts as scripted_tasks  # noqa: E402
+import sickbed  # noqa: E402
 import prerequisites  # noqa: E402
 from action_contract import QueueClient, DecisionSlot, ModelWorker, targets_current  # noqa: E402
 from memory import CharacterMemory, campfire, observation_scope  # noqa: E402
@@ -123,6 +125,7 @@ WAKE_RETRY = 120  # seconds between Wake Up attempts while she stays deeply asle
 STALL_LIMIT = 600  # seconds a turn may take before the run dumps its stack and exits (the watcher restarts it)
 FOOD_WORDS = ("meat", "steak", "berr", "fruit", "apple", "fish", "bread", "mushroom", "egg", "potato", "carrot", "corn", "nut", "organ", "offal", "giblets", "stew", "soup",
               "wild garlic", "nettle", "chanterelle", "morel", "acorn", "cattail root", "fiddlehead")
+NO_FOOD = ("rotten", "mold", "poison", "death cap", "green potato")  # the meat of a poisonous frog kills in ten minutes, roasted or not
 FUEL_WORDS = ("plank", "log", "stick", "branch", "leaf", "leaves", "dung", "charcoal", "coal", "wood chips")
 FIRE_WORDS = ("campfire", "fireplace", "oven", "stove", "furnace")
 # Reflexes: predators are handled by the autopilot itself, without waiting 10-15 s for the model.
@@ -416,7 +419,7 @@ def summarize(observation, note="", ignored=(), muted=()):
     temperature = temperature_need(self_state)
     if temperature:
         wants.insert(0, temperature)
-    sick = illness(self_state)
+    sick = needs.grave_illness(self_state)
     if sick:
         wants.insert(0, f"seriously ill with {sick.get('type')} ({sick.get('stage', 'ill')}): chew healing herbs now and keep the course going")
         lines.append(f"ILLNESS: {sick.get('type')}, {sick.get('stage', 'ill')}" + (", treatment running" if _float(sick.get("remedy"), 0) >= 3 else ", NOT being treated") + ".")
@@ -855,7 +858,7 @@ def current_goal(observation):
     wood = _has(me, lambda n: "plank" in n or "log" in n)
     hungry = needs.hungry(me)
     wound = worst_wound(me)
-    sick = illness(me)
+    sick = needs.grave_illness(me)
     if sick and _float(sick.get("remedy"), 0) < 3:
         return (f"treat your {sick.get('type')}: hold healing herbs and use them to chew one, every few minutes until the course is done",
                 "then drink only clean or boiled water")
@@ -1033,6 +1036,8 @@ def reflex(observation, previous=None, box=None):
     if not threats:
         return None, ""
     first, distance, named, row = min(threats, key=lambda item: item[:2])
+    if sickbed.in_bed(me):
+        return sickbed.get_up(f"get out of bed, with a {row.get('name')} about"), f"got out of bed because of the {row.get('name')}"
     if first == 0:
         return [{"do": "flee", "target": row["ref"]}], f"ran from the {row.get('name')}" + (", which had bitten you" if named else " before it reached you")
     left, right = _name(me.get("left_hand")), _name(me.get("right_hand"))
@@ -1769,7 +1774,7 @@ def trap_ready(row):
 
 def _is_food(name):
     name = str(name or "").lower()
-    return any(word in name for word in FOOD_WORDS) and "rotten" not in name and "mold" not in name
+    return any(word in name for word in FOOD_WORDS) and not any(word in name for word in NO_FOOD)
 
 
 def _free_active(active, other):
@@ -1958,7 +1963,8 @@ SKILL_TARGETS = {
     "check_trap": (trap_ready, "one of your traps that has caught something or was sprung, or your weir with fish"),
     "fill_vessel": (lambda row: not row.get("item") and not row.get("mob") and _is_water_name(row.get("name")) and not water.is_ice(row), "open water"),
     "empty_vessel": (lambda row: str(row.get("type", "")).startswith("/obj/structure/sink"), "a well or a puddle"),
-    "butcher": (lambda row: row.get("mob") and row.get("stat") == 2 and str(row.get("type", "")).startswith("/mob/living/simple_animal"), "a dead animal"),
+    "butcher": (lambda row: row.get("mob") and row.get("stat") == 2 and str(row.get("type", "")).startswith("/mob/living/simple_animal")
+                and "poison" not in str(row.get("name", "")).lower(), "a dead animal"),
 }
 BINDING_WORDS = ("crude twine", "sinew", "rope")
 # Things that come in stacks the game merges when one is clicked with the other.
@@ -2339,14 +2345,26 @@ HURT_AT_WORK = 10  # health lost during long work before she steps away from it
 GRACE = 10.0  # seconds that work which took too long has to end in, once it is called off
 
 
+def _clock(seen):
+    """Seconds by the world's own clock, which runs slow with everything else when the server is busy, else by this machine's."""
+    ticks = seen.get("time")
+    return ticks / 10 if isinstance(ticks, (int, float)) else time.monotonic()
+
+
+def game_time(observation):
+    """" at h:mm:ss" by the world's own clock, for the log: how long her work takes there. Nothing where the reply tells no time."""
+    ticks = observation.get("time")
+    return f" at {datetime.timedelta(seconds=int(ticks // 10))}" if isinstance(ticks, (int, float)) and not isinstance(ticks, bool) else ""
+
+
 def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=False):
-    """Poll until the queue drains and timed work ends; return its new results. After limit seconds the rest is called off,
-    which counts as a failed step: only work that does not end even then leaves the outcome open.
+    """Poll until the queue drains and timed work ends; return its new results. When one step takes longer than limit seconds the
+    rest is called off, which counts as a failed step: only work that does not end even then leaves the outcome open.
 
     Work is broken off by a step to the side, as a player does, when a predator comes for her, and long work also when
     something else hurts her meanwhile. A wary walk drops the moves it has left, then too and when a strong predator
     comes into sight that was not there at the start."""
-    deadline = time.monotonic() + limit
+    deadline, done = None, queue_since  # until when the step she is at may take, and the last one that ended
     began, busy, left, late = None, False, False, False  # her health when the work started; whether she has stepped away from it, or called it off
     known = None  # the strong predators in sight when a wary walk began
     while True:
@@ -2359,9 +2377,12 @@ def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=Fa
         seen = reply["result"]
         queue = seen.get("queue", {})
         busy = seen.get("self", {}).get("busy")
+        rows, now = queue.get("results", []), _clock(seen)
+        last = max([queue_since, *(row.get("id", 0) for row in rows)])
         if not queue.get("pending") and not queue.get("running") and not busy:
-            rows = queue.get("results", [])
-            return rows + [{"id": max([queue_since, *(row.get("id", 0) for row in rows)]), "do": "work", "ok": False, "detail": "it took too long and was called off"}] if late else rows
+            return rows + [{"id": last, "do": "work", "ok": False, "detail": "it took too long and was called off"}] if late else rows
+        if deadline is None or last > done and not late:
+            deadline, done = now + limit, last
         health = seen.get("self", {}).get("health")
         if wary and not left:
             strong = {row.get("ref") for row in strong_beasts(seen)}
@@ -2377,7 +2398,7 @@ def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=Fa
             if aside and aside[0]:
                 client.request("character_act", {"character": character, "do": "move", "dir": aside[0], "break_off": True})
                 left = True
-        if time.monotonic() > deadline:
+        if now > deadline:
             if late:
                 raise ContractError("queued action timed out; outcome is uncertain")
             client.request("character_queue", {"character": character, "clear": True})
@@ -3891,6 +3912,7 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
     offered = {}  # hurt person -> monotonic time help was last offered to them
     made_recent = []  # (step, recipe) for recent successful crafts and builds
     asked_recently = {}  # recipe-book item -> step it was last looked up
+    working = ""  # the job whose start the log has told
     memory = None  # loaded only after the first authenticated observation
     memory_scope = None
     local_project = {"project": None}  # where the blueprint lives when memory is off
@@ -4121,7 +4143,11 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
                 continue
             answer = choice.answer(note)
             current = observation
-            print(f"step {step}: routine {choice.name} (score {choice.score:.2f}, {needs.describe(situation.levels, scheduler.priorities)})")
+            print(f"step {step}: routine {choice.name} (score {choice.score:.2f}, {needs.describe(situation.levels, scheduler.priorities)}){game_time(observation)}")
+            if choice.name.startswith("work: ") and choice.name != working:
+                working = choice.name
+                if standing := prosperity.line(situation):
+                    print(f"  {standing}")
         else:
             routine_report = scheduler.report(situation) if scheduler.enabled else ""
             if scheduler.enabled:
@@ -4323,7 +4349,7 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
                 print(f"  thirsty: {thirst_note}")
         cure, cure_note = illness_plan(self_state) if not scripted and not (wound and wound.get("bleeding")) else ([], "")
         if cure and not any(item.get("do") == "use" for item in plan):
-            print(f"  seriously ill ({illness(self_state).get('type')}): chewing healing herbs instead")
+            print(f"  seriously ill ({needs.grave_illness(self_state).get('type')}): chewing healing herbs instead")
             plan = cure
             feedback_extra = "You are seriously ill, so you chewed a healing herb instead of your plan."
         elif cold and not care and not any(item.get("skill") in ("treat", "light_fire", "fuel_fire") or item.get("recipe") == "campfire" for item in plan):
@@ -4686,7 +4712,7 @@ def water_plan(plan, observation):
     return plan[:index] + steps, f"Boiling water: {note}." if note and not steps else ""
 
 
-WATER_STEPS = ("drink_mug", "place_stone", "boil_mug")
+WATER_STEPS = ("drink_mug", "place_stone", "boil_mug", "tip_out")
 
 
 def _hold_pair(self_state, first, second=None):
@@ -4726,7 +4752,7 @@ def _hold_pair(self_state, first, second=None):
 
 
 def _expand_water(step, self_state, rows=None):
-    """Steps for water.py's drink_mug, place_stone and boil_mug. Returns (steps, error)."""
+    """Steps for water.py's drink_mug, place_stone, boil_mug and tip_out. Returns (steps, error)."""
     me, fire = self_state.get("ref"), step.get("fire") or step.get("target")
     row = (rows or {}).get(fire)
     if step["do"] == "drink_mug":
@@ -4736,6 +4762,13 @@ def _expand_water(step, self_state, rows=None):
         if self_state.get("intent") != "help":
             steps.append({"do": "intent", "intent": "help"})
         return steps + [{"do": "click", "target": me, "zone": "mouth"}], ""
+    if step["do"] == "tip_out":
+        steps, error = _hold_pair(self_state, step["item"])
+        if error:
+            return [], f"emptying the mug: {error}"
+        fires = {(row.get("dx"), row.get("dy")) for row in (rows or {}).values() if any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS)}
+        side = next(way for way, place in blueprints.DIRS.items() if place not in fires or way == "west")  # it goes onto the tile before her, and would put a fire out
+        return steps + [{"do": "face", "dir": side}, {"do": "intent", "intent": "harm"}, {"do": "use", "alternate": True}, {"do": "intent", "intent": "help"}], ""
     if step["do"] == "place_stone":
         # Stepping onto a lit campfire burns; throw the stone onto its tile from beside it instead.
         steps, error = _hold_pair(self_state, water.STONE)
@@ -4750,18 +4783,12 @@ def _expand_water(step, self_state, rows=None):
     return steps + [{"do": "verb", "name": water.BOIL_VERB}], ""
 
 
-def illness(self_state):
-    """The illness row when the character is seriously ill, else None."""
-    row = self_state.get("illness")
-    return row if isinstance(row, dict) and row.get("severe") else None
-
-
 HERB_WORDS = ("healing herb",)
 
 
 def illness_plan(self_state):
     """When seriously ill and the herb remedy is running low, the steps that chew a healing herb. Returns (steps, error)."""
-    row = illness(self_state)
+    row = needs.grave_illness(self_state)
     if row is None:
         return [], ""
     try:

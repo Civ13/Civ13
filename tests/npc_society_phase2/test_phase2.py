@@ -85,6 +85,55 @@ class NpcSocietyPhase2Tests(unittest.TestCase):
         self.assertIn('nomad_rep_score_for(payer_mob)', read('code/modules/nomad_raids/nomad_trade.dm'))
         self.assertIn('nomad_rep_score_for(H)', read('code/modules/nomad_raids/nomad_coordinator.dm'))
 
+    def test_live_society_scheduler_and_archetype_runtime(self):
+        proc_file = read('code/processes/npc_lod.dm')
+        self.assertIn('npc_society_tick()', proc_body(proc_file, '/process/npc_lod/fire()'))
+        soc = read('code/modules/npc_lod/npc_society.dm')
+        tick = proc_body(soc, '/proc/npc_society_tick()')
+        for step in (
+            'map.persistence',
+            'npc_society_tick_caravans(',
+            'npc_society_tick_muster_posts(',
+            'npc_society_tick_laborers()',
+            'npc_society_tick_pilgrims()',
+            'npc_society_tick_raiders(',
+            'npc_society_tick_wildlife()',
+        ):
+            self.assertIn(step, tick)
+        # Player-buildable physical attractors and real-life parity tabard accessory check
+        self.assertIn('/obj/structure/religious/cairn/verb/carve_trade_waystone()', soc)
+        self.assertIn('/obj/structure/sign/signpost/verb/establish_muster_post()', soc)
+        self.assertIn('C.accessories', proc_body(soc, '/proc/npc_watchman_recognizes_ally('))
+        # Live caravan strongbox, carrier bills, anti-arbitrage buy price, and boycott hook
+        self.assertIn('/mob/living/simple_animal/npc_vendor/waystone_caravan', soc)
+        self.assertIn('return list("buy_import")', proc_body(soc, '/mob/living/simple_animal/npc_vendor/waystone_caravan/ui_actions('))
+        self.assertIn('ordinary keys will not open it', proc_body(soc, '/obj/structure/closet/crate/caravan_strongbox/attackby('))
+        self.assertIn('qdel(W)', proc_body(soc, '/obj/structure/muster_post/Destroy()'))
+        self.assertIn('!map || !map.persistence', proc_body(soc, '/obj/structure/sign/signpost/verb/establish_muster_post()'))
+        self.assertIn('!map || !map.persistence', proc_body(soc, '/obj/structure/muster_post/attack_hand('))
+        self.assertIn('npc_caravan_buy_price(raw_worth)', soc)
+        self.assertIn('npc_caravan_breach_strongbox(items)', soc)
+        self.assertIn('npc_caravan_record_murder(T)', soc)
+        # Watchmen, laborers, pilgrims, raiders, wildlife schedule, and dynamic rumors
+        self.assertIn('/mob/living/simple_animal/hostile/human/society_watchman', soc)
+        self.assertIn('/mob/living/simple_animal/society_laborer', soc)
+        self.assertIn('/mob/living/simple_animal/society_pilgrim', soc)
+        self.assertIn('/mob/living/simple_animal/hostile/human/society_raider', soc)
+        self.assertIn('if (retreating || npc_society_raider_retreating', proc_body(soc, '/mob/living/simple_animal/hostile/human/society_raider/FindTarget('))
+        self.assertIn('npc_raider_should_retreat(alive_count, npc_society_raider_initial)', soc)
+        wildlife = proc_body(soc, '/proc/npc_society_tick_wildlife()')
+        self.assertIn('npc_society_wildlife_cursor', wildlife)
+        self.assertIn('initial(A.ai_tick_delay_max)', wildlife)
+        self.assertIn('npc_wildlife_schedule_phase(nocturnal, is_night, severe, is_winter, hibernates)', wildlife)
+        capture = proc_body(soc, '/proc/npc_society_capture_record()')
+        restore = proc_body(soc, '/proc/npc_society_restore_record(')
+        for field in ('"caravan_serial"', '"returned_caravans"', '"voided_caravans"'):
+            self.assertIn(field, capture)
+            self.assertIn(field, restore)
+        rumor = proc_body(soc, '/proc/npc_get_world_rumor_digest()')
+        self.assertIn('npc_society_waystones', rumor)
+        self.assertIn('npc_society_boycotts', rumor)
+
     def test_society_persistence_and_waybill_trade_post(self):
         nomads = read('code/game/objects/map_metadata/nomads/nomads.dm')
         self.assertIn('record["npc_society_v1"] = society', nomads)

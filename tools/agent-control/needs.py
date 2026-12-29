@@ -96,6 +96,12 @@ def unclosed(row):
     return not row.get("bandaged") and (bool(row.get("bleeding")) or (_number(row.get("damage")) or 0) > CLOSES)
 
 
+def grave_illness(me):
+    """The row of a grave illness she has (cholera, typhus, plague, malaria), or None."""
+    row = me.get("illness")
+    return row if isinstance(row, dict) and row.get("severe") else None
+
+
 def health_level(me):
     health, most = _number(me.get("health")), _number(me.get("max_health")) or 100.0
     level = 100.0 if health is None else _clamp(100.0 * health / most)
@@ -107,8 +113,7 @@ def health_level(me):
         level = min(level, 30.0)
     elif wounds:
         level = min(level, 45.0 if any(map(unclosed, wounds)) else 80.0)
-    sick = me.get("illness")
-    if isinstance(sick, dict) and sick.get("severe"):
+    if sick := grave_illness(me):
         remedy = _number(sick.get("remedy")) or 0
         level = min(level, 50.0 if remedy >= 3 else 20.0)
     return level
