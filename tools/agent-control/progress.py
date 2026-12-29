@@ -3,11 +3,12 @@
 prosperity.py scores her life and lists what would make it better; this module does the job at the top of that list, one step
 a turn, and keeps at it until it is done or has failed for good:
 
-  goods.py   things to carry and set up in the yard
-  gear.py    clothes, armor and bags: making, changing and mending them
-  care.py    bandages to carry, for the wounds it treats
-  study.py   chapters written at the research bench
-  here       the house, what goes into it, food put by, and small things made to learn crafting
+  settling.py  the walk to a good place, before she builds anything
+  goods.py     things to carry and set up in the yard
+  gear.py      clothes, armor and bags: making, changing and mending them
+  care.py      bandages to carry, for the wounds it treats
+  study.py     chapters written at the research bench
+  here         the house, what goes into it, food put by, and small things made to learn crafting
 
 Plain steps from an observation: no sockets, no model. Her place in a job is kept in box["work"], box["study"] and
 box["prosperity"], which are in the character's memory file.
@@ -25,13 +26,12 @@ import maker
 import prerequisites
 import prosperity
 import scripts
+import settling
 import study
 import workshop  # noqa: F401 - its jobs enter themselves in maker.JOBS
 
 DONE = scripts.DONE
 STATE = ("study", "work", "prosperity")  # what the modules named above keep in her memory
-# Walks in search of open ground for a building, round the place where she lives.
-SITE_WALK = ("north", "east", "south", "south", "west", "west", "north", "north")
 COOKING_LOOKS = 18  # waits of 5 seconds beside a fire: food laid on a burning one can take 90
 
 
@@ -63,15 +63,17 @@ def house(sit):
         memo["back"][name] = [times + 1, site["share"]]
         sit.box["project"] = {"name": name, "x": site["x"], "y": site["y"], "z": site["z"], "tries": {}, "skipped": [], "unavailable": [], "started": int(time.time())}
         return [{"do": "wait", "ticks": 1}]
-    looks, home = memo.get("looks", 0), scripts.base(sit)
-    if not looks and home and scripts.away(here, home) > prosperity.SITE:
+    home = scripts.base(sit)
+    if not memo.get("ground") and home and scripts.away(here, home) > prosperity.SITE:
         return scripts.go_home(sit)
     if blueprints.choose_site(name, sit.observation):
+        memo.pop("ground", None)
         return [{"do": "blueprint", "name": name}]
-    if looks >= len(SITE_WALK):
-        return None
-    memo["looks"] = looks + 1
-    return [{"do": "explore", "dir": SITE_WALK[looks]}]
+    # The search goes in widening circles round where it began: in a jungle, or among rocks, there may be no room near by.
+    walk = maker.works(sit).roam("ground", memo.setdefault("ground", list(home or here)))
+    if not walk:
+        memo.pop("ground")
+    return walk
 
 
 def practice(sit):
@@ -205,6 +207,8 @@ def do(sit, job):
         return {"dress": gear.dress, "mend": gear.mend, "bandages": care.stock}[job](sit)
     if job in ("house", "visit", "larder"):
         return {"house": house, "visit": visit, "larder": larder}[job](sit)
+    if job == "settle":
+        return settling.step(sit)
     if job == "bench":
         row, step = study.bench(sit)
         return DONE if row else step
@@ -237,10 +241,17 @@ def give_up(sit, job):
         study.notes(sit)["set_aside"].append(subject)
 
 
+def settles(sit):
+    """True while the walk to a good place goes before everything else, her first tools too: a fire and a bench would tie her to a bad one."""
+    return study.scholar(sit) is not None and getattr(sit.kit, "tree", None) is not None and settling.due(sit) and not prosperity.given_up(sit, "settle")
+
+
 def step(sit, stuck=False):
     """What to do next to get on, or None when there is nothing left to do. stuck: the job in hand keeps coming to nothing."""
     if study.scholar(sit) is None or getattr(sit.kit, "tree", None) is None:
         return None
+    if (step := care.sweep(sit)) != DONE:
+        return step
     memo = goods.memo(sit)
     steps, now, waiting = memo.setdefault("steps", {}), memo.get("now"), memo.get("waiting")
     if stuck and now:

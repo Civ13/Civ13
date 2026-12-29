@@ -10,7 +10,8 @@
 		stations = list(
 			list("id" = "lounge", "name" = "Lounge Jazz"),
 			list("id" = "coastal", "name" = "Coastal Ambient"),
-			list("id" = "synthwave", "name" = "Synthwave"))
+			list("id" = "synthwave", "name" = "Synthwave"),
+			list("id" = "club", "name" = "Club House"))
 	return stations
 
 /// Jukebox tracks available for room queues.

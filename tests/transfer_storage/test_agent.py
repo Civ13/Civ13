@@ -116,12 +116,15 @@ class AgentTests(unittest.TestCase):
         claim = '/ship/import-claim'
         release = '/ship/import-release'
         self.assertIsNone(self.b(status, body)['result']['attempt'])
+        self.assertEqual({}, self.b('/status')['result']['pending_ship_attempts'])
         for _ in range(4):
             self.coordinator.relay_once()
-        self.assertEqual(['character', 'ship_placement'], self.b('/status')['result']['pending_kinds'][body['transfer_id']])
+        snapshot = self.b('/status')['result']
+        self.assertEqual(['character', 'ship_placement'], snapshot['pending_kinds'][body['transfer_id']])
         status1 = self.b(status, body)['result']['attempt']
         self.assertEqual(1, status1['next_attempt'])
         self.assertEqual({'manifest_hash', 'next_attempt', 'load_epoch'}, set(status1))
+        self.assertEqual({body['transfer_id']: status1}, snapshot['pending_ship_attempts'])
         witness = dict(body, manifest_hash=status1['manifest_hash'], attempt=1, nonce='a' * 32, load_epoch=status1['load_epoch'])
         other = dict(witness, nonce='b' * 32)
         self.assertFalse(self.b(claim, dict(witness, manifest_hash='0' * 64))['ok'])
@@ -129,13 +132,16 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(payloads, received['payloads'])
         self.assertEqual(received, self.b(claim, witness)['result'])
         self.assertIsNone(self.b(status, body)['result']['attempt'])
+        self.assertEqual({}, self.b('/status')['result']['pending_ship_attempts'])
         self.assertFalse(self.b(claim, other)['ok'])
         self.assertFalse(self.b(release, other)['result']['released'])
         self.assertEqual([], self.b('/outbox')['result']['envelopes'])
         self.assertTrue(self.b(release, witness)['result']['released'])
         self.assertFalse(self.b(claim, witness)['ok'])
         self.assertFalse(self.b('/import', body)['ok'])
-        self.assertEqual(dict(status1, next_attempt=2), self.b(status, body)['result']['attempt'])
+        retry_attempt = dict(status1, next_attempt=2)
+        self.assertEqual(retry_attempt, self.b(status, body)['result']['attempt'])
+        self.assertEqual({body['transfer_id']: retry_attempt}, self.b('/status')['result']['pending_ship_attempts'])
         replacement = self.b(claim, dict(other, attempt=2))['result']
         self.assertEqual(payloads, replacement['payloads'])
         self.assertNotEqual(received['effect_id'], replacement['effect_id'])
@@ -146,10 +152,39 @@ class AgentTests(unittest.TestCase):
         self.assertEqual([], self.b('/outbox')['result']['envelopes'])
         self.assertTrue(self.b('/save', {'generation': 'beta-placed', 'effects': [replacement['effect_id']],
                                          'ledger_seq': 2})['ok'])
+        self.assertEqual({}, self.b('/status')['result']['pending_ship_attempts'])
         self.assertEqual(['IMPORTED'], [message['step'] for message in self.b('/outbox')['result']['envelopes']])
         self.assertEqual([('crew', 'arrive'), ('pilot', 'arrive')],
                          [(row['ckey'], row['op']) for row in self.b('/accounts')['result']['requests']])
         self.assertFalse(self.b(release, dict(other, attempt=2))['result']['released'])
+
+    def test_ship_claim_succeeds_from_status_without_import_status_round_trip(self):
+        ship = {'v': 2, 'tiles': [[0, 0, []], [1, 0, []]], 'hold': [[0, 0, []]], 'upper': [[0, 0, []]]}
+        leader = {'kind': 'character', 'owner': 'captain', 'from': 'alpha', 'voyage': 'v-fast', 'ship': ship}
+        crew = {'kind': 'character', 'owner': 'sailor', 'from': 'alpha', 'voyage': 'v-fast'}
+        payloads = [json.dumps(p) for p in (leader, crew)]
+        tid = self.a('/escrow', {'peer': 'beta', 'payloads': payloads, 'fast': 1})['result']['transfer_id']
+        for _ in range(4):
+            self.coordinator.relay_once()
+        snapshot = self.b('/status')['result']
+        attempt = snapshot['pending_ship_attempts'][tid]
+        self.assertEqual(1, attempt['next_attempt'])
+        claimed = self.b('/ship/import-claim', {
+            'transfer_id': tid,
+            'manifest_hash': attempt['manifest_hash'],
+            'attempt': attempt['next_attempt'],
+            'load_epoch': attempt['load_epoch'],
+            'nonce': 'c' * 32,
+        })
+        self.assertTrue(claimed['ok'])
+        self.assertEqual(payloads, claimed['result']['payloads'])
+        self.assertEqual({}, self.b('/status')['result']['pending_ship_attempts'])
+        self.assertTrue(self.b('/save', {
+            'generation': 'beta-single-rpc',
+            'effects': [claimed['result']['effect_id']],
+            'ledger_seq': snapshot['ledger_seq'],
+        })['ok'])
+        self.assertEqual(['IMPORTED'], [m['step'] for m in self.b('/outbox')['result']['envelopes']])
 
     def test_ship_preview_refuses_invalid_geometry_without_changing_the_trip(self):
         endpoint = '/ship/arrival-footprint'

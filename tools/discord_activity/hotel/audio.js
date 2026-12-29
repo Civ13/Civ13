@@ -39,6 +39,7 @@ export class Soundscape {
   #noiseBuf = null;
   #radioTimer = 0;
   #radioStep = 0;
+  #beat = 0; // when the club's next sixteenth note is due
   #radioOn = false;
   #station = 'lounge';
   #muted = false;
@@ -297,7 +298,8 @@ export class Soundscape {
   #startRadioLoop() {
     this.#stopRadioLoop();
     const id = String(this.#station).toLowerCase();
-    const interval = id.includes('synth') || id.includes('club') || id.includes('disco') ? 360
+    const interval = id.includes('club') ? 120
+      : id.includes('synth') || id.includes('disco') ? 360
       : id.includes('coast') || id.includes('ambient') || id.includes('sea') ? 900
       : 540; // lounge / jazz
     this.#tickRadio();
@@ -308,6 +310,7 @@ export class Soundscape {
     const ctx = this.#ready();
     if (!ctx || !this.#radioOn) return;
     const id = String(this.#station).toLowerCase();
+    if (id.includes('club')) { this.#playClub(ctx); return; }
     const step = this.#radioStep++;
     const now = ctx.currentTime + 0.02;
 
@@ -344,8 +347,8 @@ export class Soundscape {
       return;
     }
 
-    if (id.includes('synth') || id.includes('club') || id.includes('disco')) {
-      // Synthwave / Dance: warm arpeggio + bass pulse
+    if (id.includes('synth') || id.includes('disco')) {
+      // Synthwave: warm arpeggio + bass pulse
       const arp = [220, 261.63, 329.63, 392, 329.63, 261.63, 196, 246.94, 293.66, 392, 293.66, 246.94, 174.61, 220, 261.63, 349.23];
       const bass = [110, 110, 98, 87.31];
       this.#padTone(ctx, arp[step % arp.length], now, 0.34, 0.12, 'triangle', 1400);
@@ -368,6 +371,47 @@ export class Soundscape {
       for (const f of chord) this.#padTone(ctx, f, now, 1.9, 0.085, 'triangle', 1100);
     }
     this.#padTone(ctx, bass[step % bass.length], now, 0.48, 0.16, 'sine');
+  }
+
+  /** Club House, a tune of the hotel's own: every note due soon is given its exact time, so that the beat stays even. */
+  #playClub(ctx) {
+    const sixteenth = 60 / 118 / 4, chords = [[220, 261.63, 329.63], [174.61, 220, 261.63], [196, 246.94, 293.66], [164.81, 196, 246.94]], roots = [55, 43.65, 49, 41.2];
+    if (this.#beat < ctx.currentTime) this.#beat = ctx.currentTime + 0.05;
+    for (; this.#beat < ctx.currentTime + 0.4; this.#beat += sixteenth) {
+      const step = this.#radioStep++, at = this.#beat, bar = Math.floor(step / 16), inBar = step % 16, chord = chords[bar % 4], root = roots[bar % 4], quiet = bar % 16 >= 14; // two bars of rest from the drum
+      if (inBar % 4 === 0 && !quiet) this.#drum(ctx, at);
+      if (inBar % 8 === 4 && !quiet) this.#hiss(ctx, at, 0.13, 0.2, 1500);
+      if (inBar % 4 === 2) this.#hiss(ctx, at, 0.05, 0.12, 7000);
+      if (inBar % 4 === 2 || inBar === 15) this.#padTone(ctx, root * 2, at, 0.2, 0.34, 'sawtooth', 340);
+      if (inBar === 0) for (const f of chord) this.#padTone(ctx, f, at, 16 * sixteenth, 0.07, 'triangle', 900);
+      if (bar % 8 >= 2 && [0, 3, 6, 8, 11, 14].includes(inBar)) this.#padTone(ctx, chord[(inBar + bar) % 3] * 2, at, 0.26, 0.085, 'triangle', 2200);
+    }
+  }
+
+  #drum(ctx, at) {
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.frequency.setValueAtTime(130, at);
+    osc.frequency.exponentialRampToValueAtTime(46, at + 0.09);
+    gain.gain.setValueAtTime(0.7, at);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.24);
+    osc.connect(gain);
+    gain.connect(this.#radioGain);
+    osc.start(at);
+    osc.stop(at + 0.26);
+  }
+
+  #hiss(ctx, at, length, loud, above) {
+    const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    src.buffer = this.#noise(ctx);
+    filter.type = 'highpass';
+    filter.frequency.value = above;
+    gain.gain.setValueAtTime(loud, at);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.#radioGain);
+    src.start(at, Math.random());
+    src.stop(at + length + 0.02);
   }
 
   #padTone(ctx, freq, start, dur, amp, type = 'sine', cutoff = 0) {

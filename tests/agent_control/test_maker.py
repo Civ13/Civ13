@@ -21,6 +21,7 @@ WAYS = ways.Ways([
     recipe("tribal robe", ROBE, "weaving", (ways.CLOTH, 3)),
     recipe("loom", ways.LOOM, "weaving", (ways.PLANK, 8)),
     recipe("digging stick", ways.PLOUGH + "/digging_stick", "", (ways.LOG, 2)),
+    recipe("wood mug", ways.MUG, "", (ways.LOG, 1)),
     recipe("campfire", ways.CAMPFIRE, "", (ways.LOG, 4)),
     recipe("wooden club", "/obj/item/club", "", (ways.LOG, 3)),
     recipe("wooden club again", "/obj/item/club", "", (ways.PLANK, 5)),
@@ -216,8 +217,17 @@ class SearchTests(unittest.TestCase):
         goat = {"ref": "[0xgoat]", "name": "goat", "type": "/mob/living/simple_animal/goat", "mob": True, "stat": 0, "dx": 2, "dy": 0}
         tan, box = next(way for way in WAYS.by_key["/material/leather"] if way.how == "tan"), sought(game=9)
         with patch.dict(maker.JOBS, {"tan": lambda work, way, runs: [{"do": "attack", "target": goat["ref"]}]}):
-            works([goat], box=box).follow(tan, 1)
+            works([goat, lay(item("wood mug", ways.MUG, size=2))], box=box).follow(tan, 1)
         self.assertNotIn("game", box["work"]["maker"]["sought"])
+
+    def test_a_hide_waits_for_something_that_holds_water(self):
+        # Water to wash it and tannin to steep it come out of a vessel: without one she used to skin a camel for a harness that never came.
+        goat = {"ref": "[0xgoat]", "name": "goat", "type": "/mob/living/simple_animal/goat", "mob": True, "stat": 0, "dx": 2, "dy": 0}
+        tan = next(way for way in WAYS.by_key[ways.LEATHER] if way.how == "tan")
+        self.assertEqual(works([goat], items=[logs(5)]).follow(tan, 1)[0]["why"], "make wood mug")
+        for held in ({"left": item("wood mug", ways.MUG, size=2)}, {"items": [item("clay jug", ways.JUG, size=3)]}):
+            with patch.dict(maker.JOBS, {"tan": lambda work, way, runs: "hunting"}):
+                self.assertEqual(works([goat], **held).follow(tan, 1), "hunting")
 
     def test_a_flint_is_made_before_grass_is_cut_for_cord(self):
         grass = {"ref": "[0xgrass]", "name": "tall grass", "type": "/obj/structure/wild/tallgrass", "dx": 1, "dy": 0}
@@ -388,7 +398,8 @@ class FarmTests(unittest.TestCase):
         self.assertEqual(workshop.tear(works(at=(60, 50)), way, 1)[0]["do"], "travel")  # it lies at her shop
         self.assertIsNone(workshop.tear(works(), way, 1))
         book = ways.load()
-        prices = book.prices({"weaving", "herbalism"}, 0, frozenset())
+        self.assertIsNone(book.cheapest(ways.LEATHER, book.prices({"weaving", "herbalism"}, 0, frozenset())))  # a hide takes water and tannin out of a vessel
+        prices = book.prices({"weaving", "herbalism", "pottery_storage"}, 0, frozenset())
         dressing, leather = book.cheapest("dressing", prices), book.cheapest(ways.LEATHER, prices)
         self.assertEqual(dressing.way.takes, ((ways.RAGS, 2),))
         self.assertLess(dressing.unit, leather.unit / 3)

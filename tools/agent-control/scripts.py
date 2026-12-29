@@ -635,10 +635,10 @@ def hunt(sit):
     plant = sit.nearest(kit.skill_targets["forage"][0])
     if plant:
         return [{"do": "forage", "target": plant["ref"]}]
-    prey = _prey(sit)
-    if prey and (has_spear(sit) or has_axe(sit)):
+    prey, searched = _prey(sit), search_ground(sit)
+    greens = prerequisites.fields(sit.me, "diet").get("vitamins") in ("low", "depleted")  # meat brings none, and without any she gets scurvy
+    if prey and (has_spear(sit) or has_axe(sit)) and not (greens and searched):
         return [{"do": "attack", "target": prey["ref"]}]
-    searched = search_ground(sit)
     if searched:
         return searched
     need = spear(sit)

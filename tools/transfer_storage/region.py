@@ -2269,6 +2269,23 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
             return {'acked': player_records.region_ack(self.db, ids)}
 
     def status(self):
+        pending_rows = self.db.execute(
+            "SELECT direction, transfer_id, manifest FROM active WHERE (direction = 'in' AND phase = ?) OR (direction = 'out' AND phase = ?)",
+            (COMMIT_RECEIVED, RETURNING),
+        ).fetchall()
+        pending_transfers = [tid for _, tid, _ in pending_rows]
+        # What each pending transfer carries, so DM can pick where it lands
+        # before it records the effect.
+        pending_kinds = {tid: payload_kinds(manifest, ship_placement=True) for _, tid, manifest in pending_rows}
+        pending_ship_attempts = {}
+        for direction, tid, _ in pending_rows:
+            if direction == IN and 'ship_placement' in pending_kinds[tid]:
+                try:
+                    attempt = self.pending_ship_import_attempt(tid)
+                except (TransferError, ValueError):
+                    attempt = None
+                if attempt is not None:
+                    pending_ship_attempts[tid] = attempt
         return {
             'region': self.region,
             'ledger_seq': self.ledger_seq(),
@@ -2279,14 +2296,9 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
             'fences': [dict(zip(('direction', 'peer', 'epoch', 'settled_seq'), r)) for r in
                        self.db.execute('SELECT direction, peer, epoch, settled_seq FROM fence ORDER BY direction, peer')],
             'journal': self.db.execute('SELECT COUNT(*) FROM journal').fetchone()[0],
-            'pending_transfers': [tid for (tid,) in self.db.execute(
-                "SELECT transfer_id FROM active WHERE (direction = 'in' AND phase = ?) OR (direction = 'out' AND phase = ?)",
-                (COMMIT_RECEIVED, RETURNING))],
-            # What each pending transfer carries, so DM can pick where it lands
-            # before it records the effect.
-            'pending_kinds': {tid: payload_kinds(manifest, ship_placement=True) for (tid, manifest) in self.db.execute(
-                "SELECT transfer_id, manifest FROM active WHERE (direction = 'in' AND phase = ?) OR (direction = 'out' AND phase = ?)",
-                (COMMIT_RECEIVED, RETURNING))},
+            'pending_transfers': pending_transfers,
+            'pending_kinds': pending_kinds,
+            'pending_ship_attempts': pending_ship_attempts,
         }
 
     def clear_hold(self, reason):

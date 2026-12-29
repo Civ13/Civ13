@@ -212,6 +212,7 @@ def plan_relieve(sit):
 
 
 CLEAN_NEAR = 60  # tiles: water that needs no boiling is worth that walk
+TO_DIG = 90  # with less water than this she boils a mug first where she can: digging a well costs her about fifty
 
 
 def own_well(sit):
@@ -226,16 +227,26 @@ def own_well(sit):
     return isinstance(step, list), step
 
 
+def _has_stone(sit):
+    """True when she has the stone that boiling takes. Finding one is what takes longest."""
+    stone = lambda name: water_steps.STONE in str(name).lower()  # noqa: E731
+    return bool(sit.carrying(stone) or sit.nearest(lambda row: row.get("item") and stone(row.get("name"))))
+
+
 def plan_drink(sit):
     step = sit.kit.thirst_plan(sit.observation, sit.explore_dir, sit.ignored, threshold=float("inf"))
     clean = scripts.known_water(sit, ("clean water",))
     drink = next((row for row in sit.rows() if row.get("ref") == step.get("target")), {}) if step and step.get("skill") == "drink" else {}
-    boiling = water_steps.boiled(water_steps.mug(sit.observation)) or water_steps.boils_here(sit.observation)
-    dying = water_steps.dying(sit.me)
-    if (not drink or water_steps.is_unclean(drink)) and not boiling:
+    boiling, dying, immune = water_steps.soon(sit.observation), water_steps.dying(sit.me), water_steps.immune(sit.me)
+    well = sit.nearest(homestead.is_well)
+    if well and _distance(well) <= 2 and not dying and (sweep := homestead.keep_clean(sit, scripts.place(scripts.position(sit.me), well))) != scripts.DONE:
+        return sweep  # dung beside it would foul what she draws
+    if (not drink or water_steps.is_unclean(drink) and not immune) and not boiling:
         if clean and scripts.away(scripts.position(sit.me), clean) <= CLEAN_NEAR:
             return scripts.to_water(sit, ("clean water",))  # nothing to boil there
-        if not dying and (well := own_well(sit))[0]:
+        low = prerequisites.number(sit.me.get("water")) and sit.me["water"] < TO_DIG
+        boils = water_steps.can_boil(sit.observation) and _has_stone(sit)
+        if (not dying and not (low and boils) or homestead.nearly(sit) and not water_steps.parched(sit.me)) and (well := own_well(sit))[0]:
             return well[1]  # what she has drunk lasts for an hour: long enough to dig one instead of boiling mug by mug
     if step and (step.get("do") == "explore" or step.get("do") == "boil_water" and dying and not boiling):
         if water_steps.better_dry(sit.observation) and scripts.known_water(sit):
@@ -717,7 +728,7 @@ class Routines:
                 return "", None
             if self.held > time.monotonic():
                 return "wait: somebody asked", [{"do": "wait", "ticks": 50}]
-            rung = scripts.ladder(sit) if self.resting.get("rung", 0) <= time.monotonic() else ""
+            rung = scripts.ladder(sit) if self.resting.get("rung", 0) <= time.monotonic() and not progress.settles(sit) else ""
             circling, self.circling = self.circling, False
             if rung and (circling or self.fruitless >= STUCK_LIMIT):  # it cannot be had here and now: get on with the rest of her life
                 self.resting["rung"], self.fruitless, rung = time.monotonic() + NEED_REST, 0, ""

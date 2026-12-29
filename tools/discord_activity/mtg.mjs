@@ -17,7 +17,7 @@
  *
  * Standard library only (node:fs, node:http, node:net, node:path, node:crypto, node:url).
  */
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, stat, unlink, utimes, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
@@ -34,6 +34,10 @@ const MATCH_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const TICKET_RE = /^[A-Za-z0-9._-]{16,256}$/;
 const MAX_CARD_BYTES = 5 * 1024 * 1024;
 const MAX_CACHE_BYTES = 256 * 1024 * 1024;
+const MAX_MEMORY_CACHE_BYTES = 32 * 1024 * 1024;
+const DEFAULT_FETCH_CONCURRENCY = 4;
+const DEFAULT_FETCH_TIMEOUT_MS = 10_000;
+const RETRY_DELAY_MS = 250;
 const MAX_API_BODY = 64 * 1024;
 const CARD_ROUTE_RE = /^\/mtg\/cards\/([a-z_]{4,12})\/(front|back|cardback)\/([0-9a-f-]{36})\.webp$/i;
 const API_VIEW_RE = /^\/api\/v1\/matches\/([A-Za-z0-9_-]{1,64})\/view$/;
@@ -75,7 +79,18 @@ export function isValidMatchId(id) {
  * Uses strict allowlists + resolved-path containment to prevent SSRF and path traversal.
  */
 export class ScryfallImageCache {
-  constructor({ cacheDir, fetchImpl = globalThis.fetch, upstreamBaseUrl = 'https://cards.scryfall.io', upstreamBacksUrl = 'https://backs.scryfall.io', userAgent = 'Civ13-MTGPocket-Proxy/1.0', maxCacheBytes = MAX_CACHE_BYTES } = {}) {
+  constructor({
+    cacheDir,
+    fetchImpl = globalThis.fetch,
+    upstreamBaseUrl = 'https://cards.scryfall.io',
+    upstreamBacksUrl = 'https://backs.scryfall.io',
+    userAgent = 'Civ13-MTGPocket-Proxy/1.0',
+    maxCacheBytes = MAX_CACHE_BYTES,
+    maxMemoryBytes = MAX_MEMORY_CACHE_BYTES,
+    maxConcurrency = DEFAULT_FETCH_CONCURRENCY,
+    fetchTimeoutMs = DEFAULT_FETCH_TIMEOUT_MS,
+    minSpacingMs = fetchImpl === globalThis.fetch ? 60 : 0,
+  } = {}) {
     if (!cacheDir || typeof cacheDir !== 'string') throw new Error('cacheDir is required');
     this.cacheDir = path.resolve(cacheDir);
     this.fetchImpl = fetchImpl;
@@ -83,8 +98,19 @@ export class ScryfallImageCache {
     this.upstreamBacksUrl = upstreamBacksUrl.replace(/\/+$/, '');
     this.userAgent = userAgent;
     this.maxCacheBytes = maxCacheBytes;
+    this.maxMemoryBytes = Math.max(0, maxMemoryBytes);
+    this.maxConcurrency = Math.max(1, maxConcurrency);
+    this.fetchTimeoutMs = Math.max(500, fetchTimeoutMs);
+    this.minSpacingMs = Math.max(0, minSpacingMs);
     /** Path = the fetch that is under way for it, so that a picture two pages want is fetched once. */
     this.pending = new Map();
+    /** Hot in-memory LRU: target path => { body, contentType, etag }. */
+    this.memory = new Map();
+    this.memoryBytes = 0;
+    /** Upstream fetch queue & pacing state. */
+    this.fetchQueue = [];
+    this.activeFetches = 0;
+    this.lastFetchAt = 0;
     /** Path = size, the longest unused first; read from disk with the first picture asked for. */
     this.kept = null;
     this.keptBytes = 0;
@@ -107,37 +133,120 @@ export class ScryfallImageCache {
     return `${folder}/${id[0]}/${id[1]}/${id}.jpg`;
   }
 
+  static makeEtag(target, body) {
+    return `"${createHash('sha256').update(target).update(':').update(body).digest('hex').slice(0, 24)}"`;
+  }
+
+  putMemory(target, body, contentType, etag) {
+    if (this.maxMemoryBytes <= 0 || body.length > this.maxMemoryBytes) return;
+    const prev = this.memory.get(target);
+    if (prev) {
+      this.memoryBytes -= prev.body.length;
+      this.memory.delete(target);
+    }
+    this.memory.set(target, { body, contentType, etag });
+    this.memoryBytes += body.length;
+    while (this.memoryBytes > this.maxMemoryBytes && this.memory.size > 1) {
+      const [oldest, entry] = this.memory.entries().next().value;
+      this.memory.delete(oldest);
+      this.memoryBytes -= entry.body.length;
+    }
+  }
+
   async get(spec) {
     const target = this.diskPath(spec);
+    const mem = this.memory.get(target);
+    if (mem) {
+      this.memory.delete(target);
+      this.memory.set(target, mem);
+      await this.touch(target);
+      return { body: mem.body, contentType: mem.contentType, etag: mem.etag, cacheHit: true };
+    }
     try {
       const body = await readFile(target);
       await this.touch(target);
       const isJpeg = body.length >= 2 && body[0] === 0xff && body[1] === 0xd8;
-      return { body, contentType: isJpeg ? 'image/jpeg' : 'image/webp', cacheHit: true };
+      const contentType = isJpeg ? 'image/jpeg' : 'image/webp';
+      const etag = ScryfallImageCache.makeEtag(target, body);
+      this.putMemory(target, body, contentType, etag);
+      return { body, contentType, etag, cacheHit: true };
     } catch (err) {
       if (err?.code !== 'ENOENT') throw err;
     }
 
     let fetching = this.pending.get(target);
     if (!fetching) {
-      fetching = this.fetchCard(spec, target).finally(() => this.pending.delete(target));
+      fetching = this.enqueueFetch(spec, target).finally(() => this.pending.delete(target));
       this.pending.set(target, fetching);
     }
     return fetching;
   }
 
-  async fetchCard(spec, target) {
-    const upstream = await this.fetchImpl(this.upstreamUrl(spec), {
-      method: 'GET',
-      headers: {
-        'Accept': 'image/jpeg,image/*;q=0.8',
-        'User-Agent': this.userAgent,
-      },
-      redirect: 'follow',
+  enqueueFetch(spec, target) {
+    return new Promise((resolve, reject) => {
+      this.fetchQueue.push({ spec, target, resolve, reject });
+      this.pumpQueue();
     });
+  }
+
+  pumpQueue() {
+    while (this.activeFetches < this.maxConcurrency && this.fetchQueue.length > 0) {
+      const now = Date.now();
+      const wait = (this.lastFetchAt + this.minSpacingMs) - now;
+      if (wait > 0) {
+        if (!this._paceTimer) {
+          this._paceTimer = setTimeout(() => {
+            this._paceTimer = null;
+            this.pumpQueue();
+          }, wait);
+          this._paceTimer.unref?.();
+        }
+        return;
+      }
+      const next = this.fetchQueue.shift();
+      this.activeFetches += 1;
+      this.lastFetchAt = now;
+      this.fetchCard(next.spec, next.target)
+        .then(next.resolve, next.reject)
+        .finally(() => {
+          this.activeFetches -= 1;
+          this.pumpQueue();
+        });
+    }
+  }
+
+  async fetchCard(spec, target, attempt = 0) {
+    const url = this.upstreamUrl(spec);
+    let upstream;
+    try {
+      const opts = {
+        method: 'GET',
+        headers: {
+          'Accept': 'image/jpeg,image/*;q=0.8',
+          'User-Agent': this.userAgent,
+        },
+        redirect: 'follow',
+      };
+      if (typeof AbortSignal?.timeout === 'function') {
+        opts.signal = AbortSignal.timeout(this.fetchTimeoutMs);
+      }
+      upstream = await this.fetchImpl(url, opts);
+    } catch (err) {
+      if (attempt === 0) {
+        await new Promise(r => setTimeout(r, RETRY_DELAY_MS));
+        return this.fetchCard(spec, target, 1);
+      }
+      const wrapped = new Error(`Upstream card art request failed: ${err?.message ?? 'network error'}`);
+      wrapped.statusCode = 502;
+      throw wrapped;
+    }
 
     if (!upstream || !upstream.ok) {
       const status = upstream?.status ?? 502;
+      if ((status === 429 || status === 502 || status === 503 || status === 504) && attempt === 0) {
+        await new Promise(r => setTimeout(r, RETRY_DELAY_MS));
+        return this.fetchCard(spec, target, 1);
+      }
       const error = new Error(`Upstream card art failed (${status})`);
       error.statusCode = status === 404 ? 404 : 502;
       throw error;
@@ -174,7 +283,9 @@ export class ScryfallImageCache {
       throw err;
     }
 
-    return { body, contentType, cacheHit: false };
+    const etag = ScryfallImageCache.makeEtag(target, body);
+    this.putMemory(target, body, contentType, etag);
+    return { body, contentType, etag, cacheHit: false };
   }
 
   /** Changes what is kept once earlier changes are done, and after the first look at the disk. */
@@ -212,6 +323,11 @@ export class ScryfallImageCache {
       }
       this.kept.delete(oldest);
       this.keptBytes -= bytes;
+      const evictedMem = this.memory.get(oldest);
+      if (evictedMem) {
+        this.memory.delete(oldest);
+        this.memoryBytes -= evictedMem.body.length;
+      }
     }
   }
 
@@ -544,7 +660,7 @@ export class MtgGateway {
       return true;
     }
 
-    if (req.method === 'GET' && pathname.startsWith('/mtg/cards/')) {
+    if ((req.method === 'GET' || req.method === 'HEAD') && pathname.startsWith('/mtg/cards/')) {
       const spec = parseCardImageRequest(pathname);
       if (!spec) {
         sendJson(res, 400, { error: 'invalid_card_path' });
@@ -552,14 +668,25 @@ export class MtgGateway {
       }
       try {
         const result = await this.imageCache.get(spec);
+        const inm = String(req.headers['if-none-match'] || '');
+        if (result.etag && inm && (inm.trim() === '*' || inm.includes(result.etag))) {
+          res.writeHead(304, {
+            'ETag': result.etag,
+            'Cache-Control': 'public, max-age=31536000, immutable',
+            'X-Cache': result.cacheHit ? 'HIT' : 'MISS',
+          });
+          res.end();
+          return true;
+        }
         res.writeHead(200, {
           'Content-Type': result.contentType,
           'Content-Length': result.body.length,
+          ...(result.etag ? { 'ETag': result.etag } : {}),
           'Cache-Control': 'public, max-age=31536000, immutable',
           'X-Cache': result.cacheHit ? 'HIT' : 'MISS',
           'X-Content-Type-Options': 'nosniff',
         });
-        res.end(result.body);
+        res.end(req.method === 'HEAD' ? undefined : result.body);
       } catch (err) {
         sendJson(res, err?.statusCode ?? 502, { error: 'card_fetch_failed', message: err?.message ?? 'Card art unavailable' });
       }

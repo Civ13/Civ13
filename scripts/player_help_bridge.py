@@ -831,7 +831,7 @@ RESOURCE_SOURCE_MARKERS = (
     'display_name = name',
     '/material/proc/place_shard(var/turf/target)',
     'name = "[material.display_name] [material.shard_type]"',
-    'if ( H.shoes || ( H.wear_suit && (H.wear_suit.body_parts_covered & FEET) ) )',
+    'return !buckled && !shoes && !(wear_suit && (wear_suit.body_parts_covered & FEET))',
 )
 
 

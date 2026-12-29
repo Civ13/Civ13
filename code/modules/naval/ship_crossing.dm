@@ -222,6 +222,176 @@
 			return FALSE
 	return TRUE
 
+// Precomputes the reusable footprint geometry for an anchorage search:
+// bounds, up to four extreme water-probe tiles, the remaining deck tiles,
+// deduplicated exterior cardinal neighbors, and partitioned hold / upper decks.
+/// Precomputes bounding box, extreme water probes, exterior neighbors and deck partitions for anchorage fit checks.
+/proc/sea_crossing_fit_plan(list/offsets, list/hold = null, list/upper = null)
+	var/list/deck = list()
+	var/list/mine = list()
+	var/list/B = null
+	var/list/min_x_off = null
+	var/list/max_x_off = null
+	var/list/min_y_off = null
+	var/list/max_y_off = null
+	for (var/list/O in offsets)
+		var/ox = O[1]
+		var/oy = O[2]
+		var/key = "[ox],[oy]"
+		if (mine[key])
+			continue
+		mine[key] = TRUE
+		var/list/cell = list(ox, oy)
+		deck += list(cell)
+		if (!B)
+			B = list(ox, oy, ox, oy)
+			min_x_off = cell
+			max_x_off = cell
+			min_y_off = cell
+			max_y_off = cell
+		else
+			if (ox < B[1])
+				B[1] = ox
+				min_x_off = cell
+			if (oy < B[2])
+				B[2] = oy
+				min_y_off = cell
+			if (ox > B[3])
+				B[3] = ox
+				max_x_off = cell
+			if (oy > B[4])
+				B[4] = oy
+				max_y_off = cell
+	if (!B)
+		B = list(0, 0, 0, 0)
+	var/list/probes = list()
+	var/list/probed = list()
+	if (deck.len)
+		for (var/list/P in list(min_x_off, max_x_off, min_y_off, max_y_off))
+			var/pkey = "[P[1]],[P[2]]"
+			if (!probed[pkey])
+				probed[pkey] = TRUE
+				probes += list(P)
+	var/list/rest_deck = list()
+	var/list/exterior = list()
+	var/list/seen_ext = list()
+	for (var/list/O in deck)
+		var/ox = O[1]
+		var/oy = O[2]
+		if (!probed["[ox],[oy]"])
+			rest_deck += list(O)
+		for (var/d in cardinal)
+			var/nx = ox + (d == EAST ? 1 : d == WEST ? -1 : 0)
+			var/ny = oy + (d == NORTH ? 1 : d == SOUTH ? -1 : 0)
+			var/nkey = "[nx],[ny]"
+			if (mine[nkey] || seen_ext[nkey])
+				continue
+			seen_ext[nkey] = TRUE
+			exterior += list(list(nx, ny))
+	var/list/hold_offsets = list()
+	var/list/seen_hold = list()
+	for (var/list/O in hold)
+		var/hkey = "[O[1]],[O[2]]"
+		if (!seen_hold[hkey])
+			seen_hold[hkey] = TRUE
+			hold_offsets += list(list(O[1], O[2]))
+	var/list/upper_1 = list()
+	var/list/upper_2 = list()
+	var/list/seen_u1 = list()
+	var/list/seen_u2 = list()
+	for (var/list/O in upper)
+		var/ukey = "[O[1]],[O[2]]"
+		// An offset of her second deck above is list(x, y, 2).
+		if (O.len >= 3 && O[3] == 2)
+			if (!seen_u2[ukey])
+				seen_u2[ukey] = TRUE
+				upper_2 += list(list(O[1], O[2]))
+		else if (!seen_u1[ukey])
+			seen_u1[ukey] = TRUE
+			upper_1 += list(list(O[1], O[2]))
+	return list(
+		"bounds" = B,
+		"probes" = probes,
+		"deck" = rest_deck,
+		"exterior" = exterior,
+		"hold" = hold_offsets,
+		"upper_1" = upper_1,
+		"upper_2" = upper_2
+	)
+
+// TRUE when z and its adjoining hold / building levels can host plan at all.
+/proc/sea_crossing_plan_z_ok(list/plan, z)
+	if (!islist(plan))
+		return FALSE
+	var/list/probes = plan["probes"]
+	if (probes.len && (z < 1 || z > world.maxz))
+		return FALSE
+	var/list/hold = plan["hold"]
+	if (hold.len && !multiz_level_below(z))
+		return FALSE
+	var/list/upper_1 = plan["upper_1"]
+	var/list/upper_2 = plan["upper_2"]
+	if (upper_1.len || upper_2.len)
+		var/uz = building_upper_z(z)
+		if (!uz)
+			return FALSE
+		if (upper_2.len && !building_upper_z(uz))
+			return FALSE
+	return TRUE
+
+/// Returns TRUE when a precomputed hull fit plan fits on water at x, y, z.
+/proc/sea_crossing_fits_plan(list/plan, x, y, z)
+	if (!islist(plan))
+		return FALSE
+	var/list/B = plan["bounds"]
+	var/list/probes = plan["probes"]
+	if (probes.len && (z < 1 || z > world.maxz || x + B[1] < 1 || y + B[2] < 1 || x + B[3] > world.maxx || y + B[4] > world.maxy))
+		return FALSE
+	var/list/hold = plan["hold"]
+	var/lz = 0
+	if (hold.len)
+		lz = multiz_level_below(z)
+		if (!lz)
+			return FALSE
+	var/list/upper_1 = plan["upper_1"]
+	var/list/upper_2 = plan["upper_2"]
+	var/uz = 0
+	var/tz = 0
+	if (upper_1.len || upper_2.len)
+		uz = building_upper_z(z)
+		if (!uz)
+			return FALSE
+		if (upper_2.len)
+			tz = building_upper_z(uz)
+			if (!tz)
+				return FALSE
+	for (var/list/O in probes)
+		var/turf/T = locate(x + O[1], y + O[2], z)
+		if (!T || !sea_crossing_water(T))
+			return FALSE
+	var/list/rest_deck = plan["deck"]
+	for (var/list/O in rest_deck)
+		var/turf/T = locate(x + O[1], y + O[2], z)
+		if (!T || !sea_crossing_water(T))
+			return FALSE
+	// A floor beside her would join her to another hull or the shore,
+	// and she could not be commissioned (built_hull_survey()).
+	var/list/exterior = plan["exterior"]
+	for (var/list/N in exterior)
+		var/turf/T = locate(x + N[1], y + N[2], z)
+		if (T && hull_floor_in(T))
+			return FALSE
+	for (var/list/O in hold)
+		if (!sea_crossing_hold_ground(locate(x + O[1], y + O[2], lz)))
+			return FALSE
+	for (var/list/O in upper_1)
+		if (built_hull_upper_refusal(locate(x + O[1], y + O[2], uz)))
+			return FALSE
+	for (var/list/O in upper_2)
+		if (built_hull_upper_refusal(locate(x + O[1], y + O[2], tz)))
+			return FALSE
+	return TRUE
+
 // TRUE when every offset round (x, y, z) is free deep water inside the map,
 // with no floor beside her.
 // hold: offsets of her hold, which must also find rock or deep water free on
@@ -229,42 +399,7 @@
 // deck, which must find open air free on the building level above.
 /// Returns TRUE when a hull with the given offsets fits on water at x, y, z, with optional hold and upper tiles.
 /proc/sea_crossing_fits(list/offsets, x, y, z, list/hold = null, list/upper = null)
-	var/list/mine = list()
-	for (var/list/O in offsets)
-		mine["[O[1]],[O[2]]"] = TRUE
-	for (var/list/O in offsets)
-		var/turf/T = locate(x + O[1], y + O[2], z)
-		if (!T || !sea_crossing_water(T))
-			return FALSE
-		// A floor beside her would join her to another hull or the shore,
-		// and she could not be commissioned (built_hull_survey()).
-		for (var/d in cardinal)
-			var/list/step = list(O[1] + (d == EAST ? 1 : d == WEST ? -1 : 0), O[2] + (d == NORTH ? 1 : d == SOUTH ? -1 : 0))
-			if (mine["[step[1]],[step[2]]"])
-				continue
-			var/turf/N = locate(x + step[1], y + step[2], z)
-			if (N && hull_floor_in(N))
-				return FALSE
-	if (length(hold))
-		var/lz = multiz_level_below(z)
-		if (!lz)
-			return FALSE
-		for (var/list/O in hold)
-			if (!sea_crossing_hold_ground(locate(x + O[1], y + O[2], lz)))
-				return FALSE
-	if (length(upper))
-		var/uz = building_upper_z(z)
-		var/tz = uz ? building_upper_z(uz) : 0
-		if (!uz)
-			return FALSE
-		for (var/list/O in upper)
-			// An offset of her second deck above is list(x, y, 2).
-			var/second = O.len >= 3 && O[3] == 2
-			if (second && !tz)
-				return FALSE
-			if (built_hull_upper_refusal(locate(x + O[1], y + O[2], second ? tz : uz)))
-				return FALSE
-	return TRUE
+	return sea_crossing_fits_plan(sea_crossing_fit_plan(offsets, hold, upper), x, y, z)
 
 // The offsets of a record's hold tiles, or an empty list.
 /// Returns the hold tile offsets from a ship record R.
@@ -290,14 +425,14 @@
 // has room, as near the edge as she fits. Returns a turf for her pivot, or null.
 /// Finds an anchorage on the given sides for a hull with the given offsets, or null.
 /proc/sea_crossing_anchorage(list/offsets, list/sides, list/hold = null, list/upper = null)
-	var/list/B = list(0, 0, 0, 0)
-	for (var/list/O in offsets)
-		B[1] = min(B[1], O[1])
-		B[2] = min(B[2], O[2])
-		B[3] = max(B[3], O[1])
-		B[4] = max(B[4], O[2])
+	var/list/plan = sea_crossing_fit_plan(offsets, hold, upper)
+	var/list/pb = plan["bounds"]
+	var/list/probes = plan["probes"]
+	var/list/B = probes.len ? list(min(0, pb[1]), min(0, pb[2]), max(0, pb[3]), max(0, pb[4])) : list(0, 0, 0, 0)
 	// The sea directly under a blocked coast can also be deep water.
 	var/z = map ? map.edge_crossing_z : 1
+	if (!sea_crossing_plan_z_ok(plan, z))
+		return null
 	for (var/side in sides)
 		for (var/depth = 2, depth <= SEA_CROSSING_ANCHOR_DEPTH, depth += 2)
 			var/along_max = (side == NORTH || side == SOUTH) ? world.maxx : world.maxy
@@ -323,7 +458,7 @@
 				var/turf/P = locate(x, y, z)
 				if (!P || !sea_crossing_water(P))
 					continue
-				if (sea_crossing_fits(offsets, x, y, z, hold, upper))
+				if (sea_crossing_fits_plan(plan, x, y, z))
 					return P
 	return null
 
@@ -1985,7 +2120,8 @@ var/global/list/sea_crossing_tillers = list()
 	// A crossing refused at the far side comes back where she left, if the water is still free.
 	if (!incoming)
 		var/list/from = R["from"]
-		if (sea_crossing_fits(offsets, from[1], from[2], from[3], need_levels ? hold : null, need_levels ? upper : null))
+		var/list/return_plan = sea_crossing_fit_plan(offsets, need_levels ? hold : null, need_levels ? upper : null)
+		if (sea_crossing_fits_plan(return_plan, from[1], from[2], from[3]))
 			pivot = locate(from[1], from[2], from[3])
 	// Over a linked map edge (ship_edge_crossing.dm): the matching place on the facing edge.
 	if (!pivot && incoming && islist(P["sea_edge"]))

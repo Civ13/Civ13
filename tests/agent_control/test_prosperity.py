@@ -321,6 +321,26 @@ class OwnWellTests(unittest.TestCase):
             for other in (self.thirsty(water=15), self.thirsty(box={}), self.thirsty(box={"study": {"bench": [50, 50, 1]}, "places": WATER})):
                 self.assertNotEqual(routines.plan_drink(other), plan)  # dying, without a home, or with a well
 
+    def test_with_little_water_left_she_drinks_before_she_digs(self):
+        # Digging a well costs her some fifty units: on Gaia she dug three holes on thirty and was laid low by a puddle.
+        dig, stone = [{"do": "work", "steps": [], "why": "dig a well"}], item("stone blocks", goods.STONE, 2)
+        learned = ("basic_tools", "primitive_construction", "pottery_storage")
+        with patch.object(homestead, "well", return_value=dig):
+            self.assertEqual(routines.plan_drink(self.thirsty(known=learned, water=routines.TO_DIG, items=[stone])), dig)
+            self.assertNotEqual(routines.plan_drink(self.thirsty(known=learned, water=routines.TO_DIG - 1, items=[stone])), dig)
+            self.assertEqual(routines.plan_drink(self.thirsty(known=learned, water=routines.TO_DIG - 1)), dig)  # she has no stone to boil with
+            self.assertEqual(routines.plan_drink(self.thirsty(water=routines.TO_DIG - 1, items=[stone])), dig)  # nor a mug
+            with patch.object(homestead, "nearly", return_value=True):
+                for level, plan in ((60, True), (10, True), (-20, False)):  # one more spit and there is water
+                    self.assertEqual(routines.plan_drink(self.thirsty(known=learned, water=level, items=[stone])) == dig, plan, level)
+
+    def test_dung_is_carried_off_before_she_draws(self):
+        well = {"ref": "[0xwell]", "name": "well", "type": "/obj/structure/sink/well/dug", "dx": 1, "dy": 0, "sickness": 0, "water_down": 1}
+        dung = {"ref": "[0xdung]", "name": "animal manure", "type": homestead.DUNG + "/animal", "item": True, "dx": 2, "dy": 0}
+        self.assertEqual(routines.plan_drink(self.thirsty(near=[well, dung]))[0]["why"], "carry the animal manure away from the well")
+        for sit in (self.thirsty(near=[well]), self.thirsty(near=[well, dung], water=10)):
+            self.assertEqual(routines.plan_drink(sit), [{"skill": "drink", "target": well["ref"]}])
+
     def test_where_no_water_is_found_she_boils_it(self):
         box = {"study": {"bench": [50, 50, 1]}}
         with patch.object(homestead, "well", return_value=None):

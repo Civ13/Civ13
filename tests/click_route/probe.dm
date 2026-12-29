@@ -133,6 +133,16 @@ var/click_route_runtime_error = FALSE
 	click_route_check(islist(path) && (fire.loc in path), "walks over one that is out")
 	qdel(fire)
 
+	// Sharp shards are walked round barefoot, and walked over in shoes.
+	var/obj/item/weapon/material/shard/shard = new(locate(24, 10, 1))
+	path = click_route_plan(H, get_turf(H), locate(28, 10, 1))
+	click_route_check(islist(path) && path.len == 8 && !(shard.loc in path), "bare feet go round a shard ([islist(path) ? path.len : path])")
+	H.shoes = new /obj/item/clothing/shoes/sandal
+	path = click_route_plan(H, get_turf(H), locate(28, 10, 1))
+	click_route_check(islist(path) && (shard.loc in path), "shoes go over it")
+	QDEL_NULL(H.shoes)
+	qdel(shard)
+
 	// Too far, other levels and sealed rooms are refused with a reason.
 	path = click_route_plan(H, get_turf(H), locate(59, 10, 1))
 	click_route_check(istext(path) && findtext(path, "too far"), "a far goal is refused ([path])")

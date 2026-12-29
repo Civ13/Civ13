@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "tools" / "agent-control"))
 import autopilot  # noqa: E402
 import blueprints  # noqa: E402
 import goods  # noqa: E402
+import maker  # noqa: E402
 import memory  # noqa: E402
 import progress  # noqa: E402
 import prosperity  # noqa: E402
@@ -233,6 +234,21 @@ class StudyTests(unittest.TestCase):
         for _ in range(study.maker.TRIES):
             self.assertEqual(turn(me(right=slate), box=box, writing_tool="")[-1]["steps"][-1], {"do": "click", "target": BENCH["ref"]})
         self.assertEqual(turn(me(right=slate), box=box, writing_tool=""), trial)  # the bench doesn't take it
+
+    def test_she_comes_back_to_the_bench_only_with_the_tool_that_is_to_rest_on_it(self):
+        slate = item("writing slate", "/obj/item/weapon/writing_slate")
+        kinds = ways.Ways([recipe("writing slate", slate["type"], "basic_tools", (ways.LOG, 2)), recipe("wooden club", "/obj/item/club", "stone_arms", (ways.LOG, 3))], {})
+        box = {"work": {"maker": {"shop": {"at": [50, 50, 1], "dir": [0, -1]}}}}
+
+        def turn(actor, near=(), **row):
+            sit = situation(look(dict(actor, research=me(known=("basic_tools",), opened=["stone_arms"])["research"]), near, study_row(subject="stone_arms", **row) if row else None), box)
+            sit.kit.ways = kinds
+            return study.study(sit)
+
+        tree = {"ref": "[0x77]", "name": "tree", "type": "/obj/structure/wild/tree/live_tree/pine", "branches": 2, "dx": 1, "dy": 0}
+        turn(me(right=AXE), [BENCH], writing_tool="")  # the bench says that nothing rests on it
+        self.assertEqual(turn(me(right=AXE, x=75), [tree]), [{"do": "chop", "target": tree["ref"]}])  # among the trees, the bench out of sight
+        self.assertEqual(turn(me(right=slate, x=75))[0]["do"], "travel")
 
     def test_the_last_few_points_come_from_the_easiest_thing_made_again(self):
         sit = situation(look(me(right=AXE), [BENCH]), {})
@@ -520,10 +536,17 @@ class HouseTests(unittest.TestCase):
     def test_open_ground_is_looked_for_round_home(self):
         box = {}
         rocks = [{"ref": f"[0xt{dx}{dy}]", "name": "boulder", "type": "/obj/structure/boulder", "dense": 1, "dx": dx, "dy": dy} for dx in range(-4, 5) for dy in range(-4, 5)]
-        turn = lambda near=rocks: progress.house(situation(look(me(known=STONE_AGE), near), box))  # noqa: E731
-        self.assertEqual([turn()[0].get("dir") for _ in progress.SITE_WALK], list(progress.SITE_WALK))
-        self.assertIsNone(turn())
-        self.assertEqual(turn([]), [{"do": "blueprint", "name": "cabin"}])
+        turn = lambda at=(50, 50), near=rocks: progress.house(situation(look(me(known=STONE_AGE, x=at[0], y=at[1]), near), box))  # noqa: E731
+        seen, step = [], turn()
+        while step:
+            seen.append((step[0]["x"], step[0]["y"]))
+            step = turn(seen[-1])
+        self.assertEqual(seen[:4], [(62, 50), (62, 62), (50, 62), (38, 62)])  # in widening circles round where the search began
+        self.assertEqual(len(seen), maker.ROAMS - 1)
+        self.assertNotIn("ground", goods.memo(situation(look(me()), box)))
+        self.assertEqual(turn()[0]["x"], 62)
+        self.assertEqual(turn((62, 50), []), [{"do": "blueprint", "name": "cabin"}])
+        self.assertNotIn("ground", box["work"])  # the next building is looked for round the home she has then
         self.assertEqual(progress.house(situation(look(me(known=STONE_AGE), rocks), {"home": {"x": 90, "y": 50, "z": 1}})), [{"do": "travel", "x": 88, "y": 50}])
 
     def test_a_roof_waits_for_a_stack_large_enough(self):

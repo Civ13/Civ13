@@ -15,6 +15,7 @@ import prosperity  # noqa: E402
 import routines  # noqa: E402
 import sickbed  # noqa: E402
 import water  # noqa: E402
+import ways  # noqa: E402
 
 BED = {"ref": "[0xbed]", "name": "bed", "type": "/obj/structure/bed/wood", "dx": 1, "dy": 0}
 RIVER = dict(ground("/turf/floor/beach/water/shallow", 2, 0, "river"), sickness=1)
@@ -99,6 +100,31 @@ class SickbedTests(unittest.TestCase):
         self.assertTrue(water.dying({"water": 250, "max_water": 500, "illness": cholera(10)}))
         self.assertFalse(water.dying({"water": 250, "max_water": 500, "illness": {"type": "a cold", "severe": 0}}))
         self.assertFalse(water.dying({"water": 250, "max_water": 500}))
+
+    def test_what_she_may_drink_while_ill_is_not_refused(self):
+        # On Gaia she asked for the puddle beside her some thirty times, and her own check called it unclean each time.
+        ill, well = sick(full=0.5, terrain=[RIVER]).me, me(water=150)
+        steps, wrong = autopilot.expand_skill({"skill": "drink", "target": RIVER["ref"]}, ill, {RIVER["ref"]: RIVER})
+        self.assertEqual((wrong, steps[-1]["do"], steps[-1]["target"]), ("", "click", RIVER["ref"]))
+        self.assertIn("unclean", autopilot.expand_skill({"skill": "drink", "target": RIVER["ref"]}, well, {RIVER["ref"]: RIVER})[1])
+
+    def test_she_drinks_from_her_mug_unboiled_while_ill(self):
+        mug = item("wood mug", ways.MUG, size=2, liquids={"water": 20, "cholera": 2})
+        self.assertTrue(water.soon(sick(right=mug).observation))
+        self.assertEqual(water.next_need(sick(right=mug).observation)[0], [{"do": "drink_mug", "item": "wood mug"}])
+        self.assertFalse(water.soon(look(me(right=mug))))
+        self.assertNotEqual(water.next_need(look(me(right=mug), [], terrain=[RIVER]))[0], [{"do": "drink_mug", "item": "wood mug"}])
+        spoilt = dict(mug, liquids={"water": 20, "cholera": 2, "tannin": 2})
+        self.assertEqual(water.next_need(sick(right=spoilt).observation)[0], [{"do": "tip_out", "item": "wood mug"}])
+
+    def test_water_too_far_down_for_her_hands_comes_up_in_a_mug(self):
+        well = {"ref": "[0xwell]", "name": "well", "type": "/obj/structure/sink/well/dug", "dx": 1, "dy": 0, "sickness": 1, "water_down": 4}
+        self.assertTrue(water.too_deep(well))
+        empty = item("wood mug", ways.MUG, size=2, liquids={})
+        self.assertEqual(autopilot.thirst_plan(sick([well], right=empty, full=0.3).observation), {"do": "boil_water"})  # which fills the mug and drinks
+        self.assertEqual(autopilot.thirst_plan(sick([well], full=0.3).observation)["do"], "explore")  # nine clicks at it gave her nothing
+        self.assertIn("too far down", autopilot.expand_skill({"skill": "drink", "target": well["ref"]}, sick().me, {well["ref"]: well})[1])
+        self.assertEqual(autopilot.thirst_plan(sick([dict(well, water_down=1)], full=0.3).observation), {"skill": "drink", "target": well["ref"]})
 
 
 if __name__ == "__main__":
