@@ -109,7 +109,6 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 			if(!far && N.min_bench_tier >= 2 && N.mode == RESEARCH_MODE_ANALYSIS)
 				far = node_id
 		interface_check(root && child && far && root != child, "the tree has a root, a follow-up and a high-tier subject ([root], [child], [far])")
-		var/datum/research_node/RN = get_research_node(root)
 		var/datum/research_node/CN = get_research_node(child)
 
 		var/mob/living/human/interface_fixture/H = new(locate(3,2,1))
@@ -157,12 +156,15 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		bench.book_analysis_tick()
 		bench.analysis_scale = 1
 		assigned = bench.book_assigned_ui(H)
-		interface_check(abs(assigned["ticks"] - ticks_before - 1.5) < 0.01, "three intervals of unsupplied work write three ticks' worth ([assigned["ticks"] - ticks_before])")
+		interface_check(abs(assigned["ticks"] - ticks_before - 3) < 0.01, "three intervals of book-mode work write three ticks' worth ([assigned["ticks"] - ticks_before])")
 		var/discipline = node_discipline(root)
 		var/list/supplies = list()
 		supplies[discipline] = 2
 		bench.set_supply_map(supplies)
+		interface_check(bench.use_research_supply(root, 3) == 1 && bench.supply_points(discipline) == 2, "book-mode research skips the supply penalty and keeps stored supplies")
+		map.book_research = FALSE
 		interface_check(abs(bench.use_research_supply(root, 3) - (2.5 / 3)) < 0.01 && !bench.supply_points(discipline), "catch-up work uses one supply point per interval and runs unsupplied once they run out")
+		map.book_research = TRUE
 		bench.fixture_lit = FALSE
 		assigned = bench.book_assigned_ui(H)
 		interface_check(!assigned["working"] && !interface_check_named(assigned["checks"], "Light")["ok"], "a dark bench is reported as not working")
@@ -173,7 +175,7 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		interface_check(data["viewer"]["tool"] == pencil.name && data["assigned"]["id"] == root, "the viewer's tool and the current subject are in the data")
 
 		// --- Finished chapter: study with one click ---
-		journal.add_research_work(root, RN.cost_ticks)
+		journal.add_research_work(root, chapter_points_needed(root))
 		interface_check(journal.has_research_chapter(root), "the chapter is finished")
 		data = bench.bench_ui_data(H)
 		node = interface_node(data, root)
@@ -381,6 +383,7 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		var/obj/item/weapon/book/second_stock_book = new(supply_tester)
 		desk.book_place(first_stock_book, supply_tester)
 		desk.book_place(second_stock_book, supply_tester)
+		map.book_research = FALSE
 		desk.book_try_assign_node(supply_tester, "early_economy")
 		interface_check(desk.assigned_node == "early_economy" && desk.use_research_supply(desk.assigned_node, 3) == 1 && desk.supply_points("engineering") == 6, "mathematics draws only from its own stock")
 		desk.book_try_assign_node(supply_tester, "iron_tools")
@@ -389,6 +392,7 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		interface_check(desk.assigned_node == "basic_tools" && desk.use_research_supply(desk.assigned_node) == 1 && desk.supply_points("engineering") == 4, "subjects in the same discipline use the same stock")
 		desk.book_try_assign_node(supply_tester, "early_economy")
 		interface_check(desk.assigned_node == "early_economy" && desk.use_research_supply(desk.assigned_node) == 1 && desk.supply_points("mathematics") == 11, "switching back uses the original reserves")
+		map.book_research = TRUE
 		var/saved_stock = desk.research_supplies
 		desk.book_swap(supply_tester)
 		interface_check(desk.placed_book() == second_stock_book && desk.research_supplies == saved_stock, "swapping the research book leaves the bench's stock intact")
