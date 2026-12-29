@@ -925,6 +925,8 @@ Background builds also wait until the newest commit is `update_quiet_minutes` ol
 so a run of merges costs one round of compiles. Only the region that follows the
 group revision (the gateway) waits; the others build what it runs. A build a person
 asks for and the daily maintenance do not wait.
+They also wait while less than `cold_start_min_free_mb` of memory is free (on Windows,
+physical memory or commit limit, whichever has less left).
 
 A region that saves also updates with players online. Once its build has run for
 `occupied_update_minutes` (group key, default 120; 0 updates it only when empty), the

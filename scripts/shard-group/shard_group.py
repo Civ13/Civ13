@@ -3226,6 +3226,10 @@ class RegionHost(Host):
         stage = self.read_json(self.stage_file) or {}
         if stage.get('phase') == 'failed' and stage.get('revision') == latest and not stage.get('retryable'):
             return False  # that build already failed; a new commit or a Build update tries again
+        free = self.platform.free_memory_mb()
+        if free is not None and free < self.config['cold_start_min_free_mb']:
+            self.log({'update_waiting': 'only %d MB of memory is free' % free, 'revision': latest})
+            return False
         try:
             self.log(dict(self.request_stage(), reason='update available', revision=latest))
         except Refused as refusal:

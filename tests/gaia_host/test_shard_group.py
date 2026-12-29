@@ -5361,6 +5361,19 @@ class HandoverTests(unittest.TestCase):
             host.update_while_occupied()
         request.assert_called_once_with('update-handover')
 
+    def test_an_unattended_build_waits_while_little_memory_is_free(self):
+        host = self.occupied()
+        host.log = mock.Mock()
+        with mock.patch.object(host, 'latest_revision', return_value='9' * 40), \
+                mock.patch.object(host, 'stage_running', return_value=False), \
+                mock.patch.object(host, 'revision_settling', return_value=False), \
+                mock.patch.object(host, 'request_stage', return_value={'accepted': True}) as stage:
+            for free, builds in ((host.config['cold_start_min_free_mb'] - 1, False), (host.config['cold_start_min_free_mb'], True)):
+                host.next_update_check = 0
+                with mock.patch.object(host.platform, 'free_memory_mb', return_value=free):
+                    self.assertEqual(builds, host.stage_if_behind())
+        stage.assert_called_once_with()
+
     def test_an_ocean_waits_for_its_coasts_with_players_online(self):
         host = self.occupied()
         with mock.patch.object(host, 'require_ocean_update_ready', side_effect=shard_group.OceanUpdateDeferred('coasts')):
