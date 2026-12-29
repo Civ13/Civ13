@@ -27139,6 +27139,7 @@
 ":pipe_material_toxic": ["material_name", "Returns TRUE when pipes of material_name are toxic."],
 ":pipe_pressure": ["material_name", "Returns the pressure a pipe of material_name can hold, as a fraction."],
 ":piranha_open_water": ["turf/T", "Returns TRUE when T is liquid water that is deep, or surrounded entirely by liquid water, suitable for piranhas."],
+":piranha_shallows": ["turf/T", "Returns TRUE when T is the bare water of a jungle river that can be waded: walks are planned round it, for whoever wades there gets bitten."],
 ":pit_digging_tool": ["obj/item/I", "Returns the dig time of item I when used to dig a pit, or null if it cannot dig."],
 ":pit_key": ["turf/floor/trench/T", "Returns what the sides of trench T go by besides where it is."],
 ":pit_side_of": ["mob/living/human/H", "Returns the side that human H belongs to for pit traps, or null if H is not human."],
