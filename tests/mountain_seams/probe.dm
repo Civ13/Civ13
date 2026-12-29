@@ -50,6 +50,8 @@ var/global/probe_desert = FALSE
 /obj/item/stack
 	var/amount = 1
 	var/max_amount = 50
+/obj/item/stack/material/sandstone
+	name = "sandstone"
 /obj/item/stack/material/stone
 	name = "stone"
 /obj/item/stack/ore
