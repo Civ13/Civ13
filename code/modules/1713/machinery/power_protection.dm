@@ -164,10 +164,8 @@
 	var/turf/W = get_step(loc, wall_mount_dir)
 	if (!W)
 		return FALSE
-	for (var/obj/covers/K in W)
-		if (K.wall && K.service_chase && K.service_cable())
-			return TRUE
-	return FALSE
+	var/atom/K = service_wall_at(W, storey_of(src)) // multiz/storey_plan_fish.dm
+	return K && service_wall_chased(K) && service_wall_cable(K) ? TRUE : FALSE
 
 /obj/structure/cable/hidden_run_changed()
 	for (var/obj/structure/power_protection/P in storey_contents(loc, src))

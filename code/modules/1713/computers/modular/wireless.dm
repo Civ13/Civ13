@@ -107,8 +107,10 @@
 		if (storey < 0 && (!L || rock_face_at(T, storey)))
 			// Undug earth or rock below ground: nothing there has been dug out.
 			return COMPUTER_SIGNAL_BLOCKED
-		if (L && L.blocks)
-			. += L.wooden ? COMPUTER_SIGNAL_LIGHT : COMPUTER_SIGNAL_STONE
+		// A wall stands on its storey's floor: both are on the tile.
+		for (var/obj/structure/loft/W in T)
+			if (!QDELETED(W) && W.blocks && W.storey == storey)
+				. += W.wooden ? COMPUTER_SIGNAL_LIGHT : COMPUTER_SIGNAL_STONE
 		for (var/obj/structure/simple_door/D in T) // any storey: the storey is checked below
 			if (D.density && D.storey_fitting == storey)
 				. += COMPUTER_SIGNAL_LIGHT

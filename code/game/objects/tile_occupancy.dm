@@ -134,6 +134,8 @@
 	var/scaffold = scaffold_build_refusal(T, new_type, user) // multiz/storey_scaffolding.dm
 	if (scaffold)
 		return scaffold
+	if (storey_wall_target(user, new_type))
+		return storey_wall_build_refusal(T, user) // multiz/storey_walls.dm
 	if (ispath(new_type, /obj/structure/cellar_window))
 		return cellar_window_build_refusal(T, user) // multiz/storey_cellar_windows.dm
 	var/loft = storey_land_build_refusal(T, new_type, user) // multiz/storey_building.dm
@@ -161,7 +163,7 @@
 
 /// Wall foundations laid from a held item (bricks, dirt, snow).
 /proc/wall_foundation_tile_free(mob/user, new_type)
-	var/refusal = tile_build_refusal(get_turf(user), new_type)
+	var/refusal = storey_build_refusal(user, new_type) || tile_build_refusal(get_turf(user), new_type, user)
 	if (refusal)
 		to_chat(user, SPAN_WARNING(refusal))
 		return FALSE

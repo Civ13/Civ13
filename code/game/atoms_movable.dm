@@ -329,7 +329,8 @@ var/global/world_init_movables_done = FALSE
 /atom/movable/proc/forceMove_nondenseturf(atom/destination, var/special_event, list/throw_hop_token = null)
 	if (isturf(destination))
 		var/turf/T = destination
-		if (T.density)
+		// Up on a storey's floor, the wall in the room below is not in the way.
+		if (T.density && !(length(loft_pieces) && storey_of(src) && loft_at(T, storey_of(src))))
 			return FALSE
 	return forceMove(destination, special_event, throw_hop_token)
 

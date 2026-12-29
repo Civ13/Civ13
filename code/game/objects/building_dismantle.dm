@@ -107,6 +107,8 @@
 		return
 	var/path = material.type
 	if (material.loose_pile_use(1))
+		if (storey_wall_target(user, wall_type)) // multiz/storey_walls.dm: a wall on an upper floor
+			return storey_wall_raise(wall_type, get_turf(user), user.loft_floor.storey, list("[path]" = 1), user.dir)
 		var/obj/covers/foundation = new wall_type(user.loc)
 		foundation.wall_record_material(path)
 		return foundation
