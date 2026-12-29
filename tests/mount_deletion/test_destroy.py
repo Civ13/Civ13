@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tests/save_movement'))
-from source_adapter import extract, project
+from source_adapter import extract, plain_links, project
 
 SOURCE = ROOT / 'code/game/mob/living/simple_animal/simple_animal.dm'
 BEFORE = Path(__file__).with_name('fixtures') / 'destroy_before.txt'
@@ -86,6 +86,11 @@ class Human:
         return tuple(label(object.__getattribute__(self, field)) for field in ('riding', 'riding_mob'))
 
 
+class PathList(list):
+    def Cut(self):
+        self.clear()
+
+
 class Animal:
     def __init__(self, world, name):
         self.world, self.label = world, name
@@ -94,6 +99,13 @@ class Animal:
         self.ride = True
         self.npc_subtile_large_frame = None
         self.npc_subtile_pending_intent = None
+        self.following_ref = None
+        self.found_path = PathList([1, 2])
+        self.provoked_by = self.chase_target = self.chase_given_up_on = None
+        self.feeding_on = self.distracted_by = None
+        self.lastattacker = self.LAssailant = self.target_obj = None
+        self.eco_counted_loaded = self.eco_unloading = False
+        self.eco_sim_owner = self.eco_zone_key = self.eco_species_key = None
 
     def unregisterSpawner(self):
         self.world.trace.append(('spawner', self.world.human.snapshot()))
@@ -101,6 +113,15 @@ class Animal:
             self.world.on_spawner(self.world)
 
     def unhitch_cart_on_destroy(self):
+        pass
+
+    def stop_pulling(self):
+        pass
+
+    def npc_set_following(self, target):
+        pass
+
+    def npc_set_combat_target(self, target):
         pass
 
 
@@ -125,12 +146,18 @@ class World:
                 on_parent(self)
             return parent_hint
 
-        body = extract(text, DECLARATION)
-        for field in ('rider', 'unregisterSpawner', 'unhitch_cart_on_destroy', 'npc_subtile_large_frame', 'npc_subtile_pending_intent'):
+        body = plain_links(extract(text, DECLARATION))
+        for field in ('rider', 'unregisterSpawner', 'unhitch_cart_on_destroy', 'npc_subtile_large_frame', 'npc_subtile_pending_intent',
+                      'stop_pulling', 'npc_set_following', 'following_ref', 'found_path', 'provoked_by', 'chase_target',
+                      'chase_given_up_on', 'feeding_on', 'distracted_by', 'lastattacker', 'LAssailant', 'target_obj',
+                      'npc_set_combat_target', 'eco_counted_loaded', 'eco_unloading', 'eco_sim_owner', 'eco_zone_key', 'eco_species_key'):
             body = re.sub(r'(?<![\w./])' + field + r'\b', 'src.' + field, body)
         body = body.replace('..()', 'parent(src)')
         self.cleanup = project('/cleanup()\n' + body + '\n', '/cleanup', 'src', dict(
-            parent=parent, QDELETED=QDELETED, animal_corpse_queue=None))
+            parent=parent, QDELETED=QDELETED, animal_corpse_queue=None,
+            npc_spatial_unindex_mob=lambda target: False,
+            islist=lambda value: isinstance(value, list),
+            list=PathList))
         self.admit = admission_function()
 
     def qdel_admission_and_destroy(self):
@@ -270,6 +297,23 @@ class DestroyTests(unittest.TestCase):
         no_retirement = self.after.replace('!QDELETED(rider) && ', '')
         with self.assertRaisesRegex(AssertionError, 'retiring mock rider'):
             World(no_retirement, marker=-2).qdel_admission_and_destroy()
+
+    def test_destroy_reconciles_unloaded_vs_direct_delete_eco_counters(self):
+        for unloading in (False, True):
+            with self.subTest(unloading=unloading):
+                world = World(self.after)
+                removals = []
+                world.mount.eco_counted_loaded = True
+                world.mount.eco_unloading = unloading
+                world.mount.eco_zone_key = '1:2:3'
+                world.mount.eco_species_key = 'deer'
+                world.mount.eco_sim_owner = N(record_loaded_removed=lambda z, s, is_death: removals.append((z, s, is_death)))
+                world.qdel_admission_and_destroy()
+                self.assertEqual(removals, [] if unloading else [('1:2:3', 'deer', False)])
+                self.assertIsNone(world.mount.eco_sim_owner)
+                self.assertIsNone(world.mount.eco_zone_key)
+                self.assertIsNone(world.mount.eco_species_key)
+                self.assertEqual(world.mount.found_path, [])
 
 
 if __name__ == '__main__':

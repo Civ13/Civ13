@@ -256,12 +256,15 @@ class CorpseTests(unittest.TestCase):
     def animal_death(self, stat, trace, source=None):
         body = qualify(extract(source or ANIMAL.read_text(encoding='utf-8'), DEATH),
                        ('npc_subtile_pending_intent', 'stat', 'icon_state', 'icon_dead', 'density',
-                        'unregisterSpawner', 'lastattacker', 'name'))
+                        'unregisterSpawner', 'lastattacker', 'name', 'eco_counted_loaded',
+                        'eco_unloading', 'eco_sim_owner', 'eco_zone_key', 'eco_species_key'))
         body = body.replace('return ..(gibbed,deathmessage)', 'return parent(src)')
         body = body.replace('istype(src, /mob/living/simple_animal/hostile)', 'istype(src, HOSTILE)')
         body = body.replace('istype(map, /obj/map_metadata/wizard_boy)', 'istype(map, WIZARD_MAP)')
         animal = N(stat=stat, icon_state='alive', icon_dead='dead', density=True,
                    npc_subtile_pending_intent=object(), lastattacker=None, name='deer',
+                   eco_counted_loaded=False, eco_unloading=False, eco_sim_owner=None,
+                   eco_zone_key=None, eco_species_key=None,
                    unregisterSpawner=lambda: trace.append('unregister'))
 
         def parent(src):
@@ -327,6 +330,19 @@ class CorpseTests(unittest.TestCase):
         self.assertEqual(code.count('death()'), 1)
         self.assertIn('if (health <= 0 && stat != DEAD)', code)
         self.assertLess(code.index('stat != DEAD'), code.index('death()'))
+
+    def test_death_reconciles_eco_loaded_counter_once(self):
+        trace, removals = [], []
+        animal, invoke = self.animal_death(0, trace)
+        animal.eco_counted_loaded = True
+        animal.eco_zone_key = '1:2:3'
+        animal.eco_species_key = 'deer'
+        animal.eco_sim_owner = N(record_loaded_removed=lambda z, s, is_death: removals.append((z, s, is_death)))
+        for _ in range(3):
+            invoke(animal)
+        self.assertEqual(removals, [('1:2:3', 'deer', True)])
+        self.assertFalse(animal.eco_counted_loaded)
+        self.assertIsNone(animal.eco_sim_owner)
 
 
 if __name__ == '__main__':
