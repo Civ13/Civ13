@@ -101,6 +101,17 @@ class Phase2ToolsAndGunsTests(unittest.TestCase):
         self.assertIn('firearm_pattern_allowed(', gs)
         self.assertIn('firearm_archetypes()', gs)
 
+    def test_crude_handle_name_and_flint_axe_assembly(self):
+        misc = read('code/game/objects/items/weapons/material/misc.dm')
+        light = read('code/modules/1713/light_fuel.dm')
+        heads = read('code/game/objects/structures/blacksmithing/tool_heads.dm')
+        self.assertIn('/obj/item/weapon/material/handle/crude/set_material(', misc)
+        self.assertIn('material.name == "wood" ? "crude wooden handle"', misc)
+        self.assertIn('if (istype(W, /obj/item/weapon/flint))', light)
+        self.assertIn('assemble_flint_axe(user, F)', light)
+        self.assertIn('/obj/item/weapon/material/handle/proc/assemble_flint_axe(', heads)
+        self.assertIn('find_tool_binding(user)', heads)
+
 
 if __name__ == '__main__':
     unittest.main()

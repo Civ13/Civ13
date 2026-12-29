@@ -355,11 +355,8 @@
 /obj/structure/research_bench/proc/book_analysis_tick()
 	if (book_advance_queue())
 		book_refresh_ui()
-	// Passive 10-second bench ticker is retired on book-research worlds;
-	// advancement is driven by active deeds, experiments, reverse-engineering,
-	// and physical demonstrations (research_tasks.dm / research_trials.dm).
-	if (book_mode())
-		return
+	// Passive bench ticks run alongside active deeds, experiments,
+	// reverse-engineering and demonstrations (research_tasks.dm / research_trials.dm).
 	var/obj/item/weapon/book/B = placed_book()
 	if (!B || !assigned_node)
 		return

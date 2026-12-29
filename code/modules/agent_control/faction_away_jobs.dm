@@ -17,7 +17,7 @@
 	var/borrowed = FALSE // the tool is from a stockpile
 	var/obj/item/stack/farming/seeds/seeds // seed in hand or being fetched, for sowing
 	var/atom/work_spot // the plant, plot or tree to work on
-	var/task // "reap", "sow", "fell", "build", "finish", "vehicle", "trip", "order" or "propose"
+	var/task // "reap", "sow", "fell", "build", "finish", "vehicle", "trip", "order", "propose" or "feed"
 	var/list/site_row
 	var/busy = FALSE // felling or building
 	var/stashing = FALSE // the load is a tool, seed or leftover being put back
@@ -127,6 +127,10 @@
 /datum/agent_character/disconnect/away/proc/put_away()
 	var/obj/item/S = seeds
 	SET_WEAK(seeds, null)
+	if (S && stash(S))
+		return TRUE
+	S = pet_food
+	SET_WEAK(pet_food, null)
 	return (S && stash(S)) || put_away_stock() || put_away_tool() || put_away_key()
 
 // --- Finding work ---------------------------------------------------------------------
@@ -254,6 +258,8 @@
 		return repair_wanted()
 	if (task == "order" || task == "propose")
 		return order_wanted()
+	if (task == "feed")
+		return cat_open(work_spot) && may_do("animals")
 	if (QDELETED(work_spot) || !site_open(work_spot) || !may_do(task == "fell" ? "woodcutting" : "farming"))
 		return FALSE
 	if (task == "fell")
@@ -278,6 +284,9 @@
 		return
 	if (task == "order" || task == "propose")
 		work_order()
+		return
+	if (task == "feed")
+		work_feed()
 		return
 	if (task == "sow")
 		if (!seeds || QDELETED(seeds) || has_failed(seeds) || (seeds.loc != H && !away_goods_loose(seeds)))
@@ -346,12 +355,18 @@
 	felled++
 	return TRUE
 
-/// Farming, then a truck when one is needed, then orders with no place, then hauling, then building, then felling, each if this member does it. Returns TRUE when site or load is set.
+/// Hungry cats, then farming, then a truck when one is needed, then orders with no place, then hauling, then building, then felling, each if this member does it. Returns TRUE when site or load is set.
 /datum/agent_character/disconnect/away/proc/choose_work()
 	if (work_spot && !site_wanted())
 		SET_WEAK(work_spot, null)
 	if (work_spot && task != "fell")
 		return TRUE
+	if (world.time >= next_pet_look && may_do("animals"))
+		var/atom/tree = work_spot
+		if (find_hungry_cat())
+			return TRUE
+		SET_WEAK(work_spot, tree)
+		next_pet_look = world.time + away_cat_look_time()
 	if (world.time >= next_field_look && may_do("farming"))
 		var/atom/tree = work_spot
 		if (find_field_work())
@@ -402,6 +417,8 @@
 		parts += "reaped [reaped] crop\s"
 	if (sown)
 		parts += "sowed [sown] plot\s"
+	if (cats_fed)
+		parts += "fed the cats [cats_fed] time\s"
 	if (sites_pegged)
 		parts += "pegged out [sites_pegged] building\s"
 	if (works_built)
