@@ -133,6 +133,7 @@ var/boat_runtime_error = FALSE
 	boat_check(islist(route) && route["reachable"], "an open goal on this bank is reachable")
 	boat_shun_checks(C)
 	boat_fire_checks(C)
+	boat_shard_checks(C)
 	boat_piranha_checks(C)
 	boat_deck_checks(C)
 	route = boat_route(C, 200, 20)
@@ -167,6 +168,19 @@ var/boat_runtime_error = FALSE
 	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), fire) == 1, "it goes round a burning one")
 	fire.on = FALSE
 	qdel(fire)
+
+// A sharp shard cuts bare feet, and only those.
+/proc/boat_shard_checks(datum/agent_character/C)
+	var/mob/living/human/H = C.body
+	var/obj/item/weapon/material/shard/shard = new(locate(10, 30, 1))
+	var/worn = H.shoes
+	H.shoes = null
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), shard) == 1, "a barefoot walk goes round a shard")
+	H.shoes = new /obj/item/clothing/shoes/sandal
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), shard) == 0, "in shoes it leads over it")
+	QDEL_NULL(H.shoes)
+	H.shoes = worn
+	qdel(shard)
 
 // A pond on the way is waded through. Whoever wades through a jungle river gets bitten, so a walk leads round it where it can.
 /proc/boat_piranha_checks(datum/agent_character/C)

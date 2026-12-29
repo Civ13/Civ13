@@ -258,5 +258,78 @@ class RepairTests(unittest.TestCase):
         self.assertNotEqual(self.turn(box, here, walls(box, here, (62, 60))), "done")
 
 
+HOLE = {"ref": "[0xhole]", "name": "waterhole", "type": homestead.SINK + "/puddle/dug", "dug": 1, "dug_limit": 2, "earth": "dry"}
+WELL = {"ref": "[0xwell]", "name": "timber-lined well", "type": homestead.SINK + "/well/dug", "dug": 5, "dug_limit": 5, "water_depth": "good", "sickness": 1}
+MANURE = {"ref": "[0xdung]", "name": "animal manure", "type": homestead.DUNG + "/animal", "item": True}
+WOODEN = item("wooden spade", "/obj/item/weapon/material/shovel/spade/wood", size=4)
+PAIL = item("wooden bucket", "/obj/item/weapon/reagent_containers/glass/bucket/wood", size=3)
+AT = (50, 50, 1)
+
+
+class WellTests(unittest.TestCase):
+    """What she drinks at home: dung within four tiles fouls a well as soon as somebody draws from it, and it stays foul until it is cleaned out."""
+
+    def home(self, *fouled, **well):
+        box = {"study": {"bench": [50, 50, 1]}}
+        if fouled:
+            box["places"] = {"unclean water": [{"name": "timber-lined well", "x": x, "y": y, "z": 1} for x, y in fouled]}
+        if well:
+            box["work"] = {"well": well}
+        return box
+
+    def sight(self, box, *near, at=(50, 50), **kw):
+        return situation(look(me(**dict({"known": STONE_AGE + ["pottery_storage"], "x": at[0], "y": at[1]}, **kw)), near, light=1), box)
+
+    def test_dung_beside_a_well_is_carried_off(self):
+        box, dung = self.home(), dict(MANURE, dx=3, dy=0)
+        plan = homestead.keep_clean(self.sight(box, dung, right=AXE), AT)[0]
+        walk, click, away, drop = plan["steps"][-4:]
+        self.assertEqual(plan["why"], "carry the animal manure away from the well")
+        self.assertIn({"do": "swap_hand"}, plan["steps"])  # one hand has to be free
+        self.assertEqual((walk, click, drop), ({"do": "walk_to", "x": 53, "y": 50}, {"do": "click", "target": MANURE["ref"]}, {"do": "drop"}))
+        self.assertEqual(max(abs(away["x"] - 50), abs(away["y"] - 50)), homestead.CARRIED_OFF)
+        self.assertGreater(homestead.CARRIED_OFF, homestead.FOULS)
+        box["study"]["bench"] = [57, 50, 1]  # not to her bench either
+        away = homestead.keep_clean(self.sight(box, dung), AT)[0]["steps"][-2]
+        self.assertGreaterEqual(max(abs(away["x"] - 57), abs(away["y"] - 50)), homestead.WELL_CLEAR)
+
+    def test_dung_farther_off_and_what_feeds_the_soil_stay_where_they_are(self):
+        for row in (dict(MANURE, dx=5, dy=0), dict(MANURE, type=homestead.DUNG + "/fertilizer", dx=1, dy=0)):
+            self.assertEqual(homestead.keep_clean(self.sight(self.home(), row), AT), "done")
+
+    def test_she_does_not_carry_dung_for_ever(self):
+        box, dung = self.home(), dict(MANURE, dx=1, dy=0)
+        plans = [homestead.keep_clean(self.sight(box, dung), AT) for _ in range(homestead.CARRIES + 1)]
+        self.assertEqual([plan == "done" for plan in plans], [False] * homestead.CARRIES + [True])
+        box["work"]["dung"][1] -= homestead.CARRY_AGAIN
+        self.assertNotEqual(homestead.keep_clean(self.sight(box, dung), AT), "done")
+
+    def test_a_fouled_well_near_home_is_cleaned_before_another_is_dug(self):
+        box = self.home((56, 50), (90, 50))
+        self.assertEqual(homestead.fouled(self.sight(box)), (56, 50, 1))
+        self.assertIsNone(homestead.fouled(self.sight(self.home((90, 50)))))  # too far off
+        turn = lambda *near, **kw: homestead.well(self.sight(box, *near, at=(55, 50), **kw))[0]  # noqa: E731
+        well = dict(WELL, dx=1, dy=0)
+        self.assertEqual((homestead.well(self.sight(box))[0]["do"], turn(well, dict(MANURE, dx=2, dy=0))["why"]), ("travel", "carry the animal manure away from the well"))
+        self.assertEqual(turn(well, left=WOODEN, right=dict(PAIL, liquids={"water": 40})), {"do": "tip_out", "item": "wooden bucket"})
+        self.assertEqual(turn(well, items=[WOODEN, PAIL])["why"], "take the bucket and the spade in hand")
+        for _ in range(homestead.CLEANINGS):
+            self.assertEqual(turn(well, left=WOODEN, right=PAIL)["steps"], [{"do": "verb", "name": "Clean Out Well", "target": WELL["ref"]}])
+        self.assertIsNone(homestead.clean(self.sight(box, well, at=(55, 50), left=WOODEN, right=PAIL), (56, 50, 1)))  # it did not help: another place then
+        fresh = self.home((56, 50))
+        self.assertEqual(homestead.clean(self.sight(fresh, dict(well, sickness=0), at=(55, 50), left=WOODEN, right=PAIL), (56, 50, 1)), "done")
+
+    def test_without_a_bucket_and_its_chapter_she_digs_another(self):
+        box = self.home((56, 50))
+        self.assertIsNone(homestead.clean(self.sight(box, known=STONE_AGE), (56, 50, 1)))
+        self.assertNotEqual(homestead.clean(self.sight(box, known=STONE_AGE, right=PAIL), (56, 50, 1)), None)
+
+    def test_a_hole_with_wet_earth_is_nearly_a_well(self):
+        for earth, near in (("wet", True), ("damp", False), ("dry", False)):
+            self.assertEqual(homestead.nearly(self.sight(self.home(at=list(AT)), dict(HOLE, earth=earth, dx=0, dy=0))), near)
+        self.assertFalse(homestead.nearly(self.sight(self.home(at=[60, 50, 1]), dict(HOLE, earth="wet", dx=0, dy=0))))
+        self.assertFalse(homestead.nearly(self.sight(self.home(), dict(HOLE, earth="wet", dx=0, dy=0))))
+
+
 if __name__ == "__main__":
     unittest.main()

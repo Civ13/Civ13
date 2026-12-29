@@ -49,7 +49,7 @@ def read(path, pick=_turf):
     return tiles
 
 
-def _is_rock(kind):
+def is_rock(kind):
     return bool(kind) and kind.startswith(ROCK) and not kind.startswith(RUBBLE)
 
 
@@ -60,8 +60,8 @@ def rock(region):
         return []
     if path not in _rock:
         tiles = read(path)
-        _rock[path] = [(x, y) for (x, y), kind in tiles.items() if _is_rock(kind)
-                       and any((side := tiles.get((x + dx, y + dy), "")) and not _is_rock(side) and not side.startswith(SOLID) and "/water" not in side
+        _rock[path] = [(x, y) for (x, y), kind in tiles.items() if is_rock(kind)
+                       and any((side := tiles.get((x + dx, y + dy), "")) and not is_rock(side) and not side.startswith(SOLID) and "/water" not in side
                                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
     return _rock[path]
 

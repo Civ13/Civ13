@@ -18,6 +18,7 @@ CLEAR_DARK = 2  # by night
 QUIET = 60  # seconds after which she goes to look whether it has: twice as long each time it was still there
 DARK = 0.2
 COMING, LATELY = 2, 6  # so many tiles nearer than at a look not longer ago than this many seconds: it is after her
+BARRED = 90  # seconds a place counts as out of reach once the only way there led past one of them
 STEPS = {"north": (0, 1), "east": (1, 0), "south": (0, -1), "west": (-1, 0)}
 
 
@@ -106,14 +107,29 @@ def _goals(box, plan, observation):
     return found
 
 
+def _barred(box):
+    return [row for row in (box or {}).get("barred") or [] if row["until"] > time.time()]
+
+
+def bar(box, name, x, y):
+    """The only way to a place leads past an animal: until it has moved on nothing takes her there."""
+    box["barred"] = _barred(box)[-7:] + [{"name": name, "x": x, "y": y, "until": time.time() + BARRED}]
+
+
 def awaits(box, plan, observation):
-    """The name of the animal that a plan would bring her nearer to, into the ground she leaves to it, or ""."""
-    notes = _notes(box)
-    if not notes:
+    """The name of the animal that a plan would bring her nearer to, into the ground she leaves to it, or that bars the only way, or ""."""
+    notes, barred = _notes(box), _barred(box)
+    if not notes and not barred:
         return ""
     here = _place(observation)
-    return next((row["name"] for place in _goals(box, plan, observation) for row in notes.values()
-                 if _apart(place, row["at"]) <= _ground(row) and _apart(place, row["at"]) < _apart(here, row["at"])), "")
+    for place in _goals(box, plan, observation):
+        for row in notes.values():
+            if _apart(place, row["at"]) <= _ground(row) and _apart(place, row["at"]) < _apart(here, row["at"]):
+                return row["name"]
+        for row in barred:
+            if max(abs(place[0] - row["x"]), abs(place[1] - row["y"])) <= 1 < max(abs(place[0] - here[0]), abs(place[1] - here[1])):
+                return row["name"]
+    return ""
 
 
 def scout(box, observation):

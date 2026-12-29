@@ -44,6 +44,8 @@ FLINT_AXE, HAND_AXE = HATCHET + "/tribal/flint", HATCHET + "/tribal/hand_axe"
 WOOD_SPADE, SIEVE = "/obj/item/weapon/material/shovel/spade/wood", "/obj/item/weapon/resource_sieve"
 HANDLE, SPEAR = "/obj/item/weapon/material/handle", "/obj/item/weapon/material/spear"
 BUCKET, PENCIL, CABLE = "/obj/item/weapon/reagent_containers/glass/bucket", "/obj/item/weapon/pen/pencil", "/obj/item/stack/cable_coil"
+MUG = "/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/wood"
+SHARD = "/obj/item/weapon/material/shard"  # of flint, glass or obsidian: it cuts bare feet
 PLOUGH = "/obj/item/weapon/plough"
 SOLID = ("/obj/structure", "/obj/item/weapon/reagent_containers/glass/barrel")  # nobody walks over these where they stand; fuel tanks are barrels
 SPLINT = "/obj/item/stack/medical/splint/wooden"
@@ -76,6 +78,7 @@ GROUPS = {
     "iron anvil": (IRON_ANVIL, FACED_ANVIL, STEEL_ANVIL),
     "steel anvil": (FACED_ANVIL, STEEL_ANVIL),
     "vessel": (POT, JUG),
+    "cup": (MUG, BUCKET, JUG),  # holds the water and the tannin for a hide
     "lacing": (SINEW, ROPE, TWINE),
     "grain": (WHEAT, GROWN + "oat", GROWN + "barley"),
     "blade": (KNIFE, HATCHET),
@@ -228,7 +231,7 @@ def _gathered():
         Way(FAT, how="hunt", work=16.0),
         Way(ROPE, ((SINEW, 1),), how="twist", work=0.3),
         Way(RAGS, ((LEAVES_WORN, 1),), 3, how="tear", work=0.4),
-        Way(LEATHER, how="tan", work=12.0),
+        Way(LEATHER, how="tan", tools=("cup",), work=12.0),
         Way(WHEAT, how="farm", recipe="grain", tools=(PLOUGH, "blade"), work=20.0),
         *(Way(fibre, count=2, how="farm", recipe=fibre.rsplit("/", 1)[-1], tools=(PLOUGH, "blade"), work=12.0) for fibre in (COTTON, FLAX)),
         Way(PETROLEUM, how="draw", tools=(BUCKET,), work=0.2),
