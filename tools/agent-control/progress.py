@@ -3,11 +3,12 @@
 prosperity.py scores her life and lists what would make it better; this module does the job at the top of that list, one step
 a turn, and keeps at it until it is done or has failed for good:
 
-  goods.py   things to carry and set up in the yard
-  gear.py    clothes, armor and bags: making, changing and mending them
-  care.py    bandages to carry, for the wounds it treats
-  study.py   chapters written at the research bench
-  here       the house, what goes into it, food put by, and small things made to learn crafting
+  settling.py  the walk to a good place, before she builds anything
+  goods.py     things to carry and set up in the yard
+  gear.py      clothes, armor and bags: making, changing and mending them
+  care.py      bandages to carry, for the wounds it treats
+  study.py     chapters written at the research bench
+  here         the house, what goes into it, food put by, and small things made to learn crafting
 
 Plain steps from an observation: no sockets, no model. Her place in a job is kept in box["work"], box["study"] and
 box["prosperity"], which are in the character's memory file.

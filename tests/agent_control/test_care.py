@@ -256,6 +256,7 @@ class ShardTests(unittest.TestCase):
         plans = [care.sweep(self.sight(lay(self.CHIP, 1, 0), box=box)) for _ in range(care.SWEEPS + 1)]
         self.assertEqual([plan == "done" for plan in plans], [False] * care.SWEEPS + [True])
         box["work"]["swept"][1] -= care.SWEPT
+        box["work"]["maker"].pop("last")  # other work went between
         self.assertNotEqual(care.sweep(self.sight(lay(self.CHIP, 1, 0), box=box)), "done")
 
     def test_she_never_lays_one_down_at_her_shop(self):

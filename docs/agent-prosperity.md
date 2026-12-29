@@ -20,9 +20,10 @@ actions and under a player's rules.
 | `maker.py`, `workshop.py` | makes anything `ways.py` knows a way to: tools and stations first, then the parts; the jobs at the rock, the fire, the anvil and the field |
 | `deep_mine.py` | the mine under her shop: steps, galleries, what the rock faces hold |
 | `gear.py` | clothes, armor, bags, belts and harnesses: what to wear, make, mend and wash |
-| `care.py` | first aid for her own wounds, rest while she is weak, bandages to carry |
+| `care.py` | first aid for her own wounds, rest while she is weak, bandages to carry, shards out of her way |
 | `sickbed.py` | water and a bed while she is gravely ill |
-| `homestead.py` | a shut, barred and locked door, a chest, a well, repairs |
+| `settling.py` | the walk to a mild and open place before she builds anything |
+| `homestead.py` | a shut, barred and locked door, a chest, a well kept clean, repairs |
 | `shut_in.py`, `beasts.py` | the way out of a closed place; where strong animals were seen |
 | `study.py`, `engines.py` | chapters at the research bench, and the machines some of them have to be shown with |
 | `lorry.py` | the lorry of the 1943 capstone: building it, loading it and the drive |
@@ -64,21 +65,43 @@ place with the same things eight times running rests, needs too, longer each tim
 
 What keeps one person alive goes before all that, whatever side is weakest:
 
-1. A clean well where she lives. Most rivers and pools carry cholera, and a puddle is
+1. A good place to live, while she has neither a bench nor a camp
+   ([where she settles](#where-she-settles)).
+2. A clean well where she lives. Most rivers and pools carry cholera, and a puddle is
    worse. A well takes a wooden spade (Basic Toolmaking), a lining of four logs
    (Primitive Construction) and a minute and a half of digging. Home is the front of her
    house, or her research bench until she has one. Only where no well can be had does
    Pottery & Cookware come first, for a mug to boil water in.
-2. A bag, and then the other pieces of a first outfit and the bandages that take
+3. A bag, and then the other pieces of a first outfit and the bandages that take
    little work.
-3. The chapters for clothes, tools and bandages (Weaving, Basic Toolmaking,
+4. The chapters for clothes, tools and bandages (Weaving, Basic Toolmaking,
    Herbalism), which are short and need nothing before them.
-4. The rest of that first outfit and of the bandages, and while cotton grows for it
+5. The rest of that first outfit and of the bandages, and while cotton grows for it
    the chapter for armor (Primitive Armor). Then the house, which takes some sixty logs.
 
 Things that stand in the yard are made within 12 tiles of home, and never against
 a door. Upkeep (food, the bench, a look at the house, putting the book back and
 opening it) comes back after half an hour when it fails.
+
+## Where she settles
+
+Somebody new wakes up anywhere. In a jungle by a river, alligators, big cats and snakes
+come by every few minutes: the trial lives that began there ended within the hour. So
+before she builds anything she looks at the map of the land, as a player does on the
+website, and walks to a better place. `settling.py` counts what a place costs in tiles
+she would walk to have it otherwise:
+
+- its climate, by the area it lies in: nothing for temperate country, 60 for taiga, 120
+  for savanna, 200 for desert and lasting snow, 400 for jungle and swamp, and more the
+  more of the country round it is jungle;
+- up to 150 for trees, rock and water that leave no open ground to build on;
+- 40 without fresh water between 4 and 25 tiles off, and 20 without rock within 30.
+
+The way there is counted by what it costs to walk: a tile of a jungle river counts as
+twelve. She goes where the sum is least, no further than 400, and stays where she is when
+it would gain her less than 20. She walks from mark to mark, 20 tiles each. After three
+marks in a row that she can't get to she stays. A land without a map file, and somebody
+who has a bench, a house or a camp already, asks for none of this.
 
 ## Clothes, armor and bags
 
@@ -129,15 +152,28 @@ as a need, before any work:
 A broken arm holds nothing until it is splinted, so she works with the other one: a flint
 laid on the ground is knapped with one hand, and a splint takes two logs.
 
+A knapping that goes wrong leaves a sharp shard, and one step onto it costs bare feet five
+health and a fall. Shards in reach she picks up before any work, and by day she throws
+them past the back of her shop. Walks lead bare feet round the others.
+
 Below 50 health she stops working until she is back at 80, or for eight minutes at most:
 indoors when she has a house, else where she is. She runs from a strong animal in sight
 meanwhile.
 
 ## Water, food and illness
 
+- Dung within four tiles fouls a well as soon as somebody draws from it, and it stays foul
+  when the dung is gone. So she carries dung off before she digs or draws, seven tiles
+  away. A well near home that is foul she cleans out (`Clean Out Well`, with an empty
+  bucket and a spade) before she digs another.
+- Digging a well costs her some fifty units of water. With less than 90 left she boils a
+  mug first when she has what it takes, unless the earth in the hole is wet already.
 - What the boiling of water lacks (a stone, a stick, fuel) she brings before she walks
   back to her fire. A mug with a trace of anything the game won't boil, such as tannin, is
-  tipped out first. Raw water she drinks only when thirst is about to harm her.
+  tipped out first. Raw water she drinks only when thirst is about to harm her, and while
+  she is gravely ill: then she catches nothing more from it.
+- Meat brings no vitamins, and without any she gets scurvy after about an hour. When they
+  run low she looks for plants and mushrooms before she hunts.
 - She neither hunts, butchers nor eats a poisonous frog, and leaves death caps and green
   potatoes alone.
 - Cholera, typhus, plague and malaria run their course in some 33 minutes, in half of
