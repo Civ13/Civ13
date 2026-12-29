@@ -32,7 +32,7 @@
 	var/burn_dam = FALSE
 	var/blunt_dam = FALSE // not sharp and not edged. More likely to break bones. Won't bleed.
 	var/last_dam = -1
-	var/icon/mob_icon
+	var/tmp/icon/mob_icon // drawn anew from the limb; a save keeps its icon, the same picture
 //	var/gendered_icon = FALSE
 	var/limb_name
 	var/disfigured = FALSE

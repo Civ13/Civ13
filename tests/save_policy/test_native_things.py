@@ -76,6 +76,13 @@ class NativeThings(unittest.TestCase):
                 else:
                     self.assertTrue(covered(where, game), f'{where} in {path} is not in persistence_native_game_types()')
 
+    def test_a_limb_saves_its_picture_once(self):
+        # mob_icon is the same picture as icon, and each costs a save 12 ms.
+        limb = (ROOT / 'code/modules/organs/organ_external.dm').read_text(encoding='utf-8', errors='replace')
+        self.assertRegex(limb, r'\n\tvar/tmp/icon/mob_icon\b')
+        drawing = (ROOT / 'code/modules/organs/organ_icon.dm').read_text(encoding='utf-8', errors='replace')
+        self.assertIn('organ.mob_icon || organ.icon', drawing, 'a loaded limb has no mob_icon until it is drawn')
+
     def test_the_kinds_match_the_library(self):
         dm = dict(re.findall(r'#define NATIVE_THING_(\w+) (\d+)', NATIVE.read_text(encoding='utf-8')))
         source = (ROOT / 'core/tools/savestream/src/savestream_things.h').read_text(encoding='utf-8')

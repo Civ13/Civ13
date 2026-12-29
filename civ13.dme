@@ -3322,6 +3322,7 @@
 #include "code\processes\player_activity.dm"
 #include "code\processes\projectile.dm"
 #include "code\processes\python.dm"
+#include "code\processes\saved_pictures.dm"
 #include "code\game\mob\player_help.dm"
 #include "code\game\mob\player_help_surroundings.dm"
 #include "code\processes\research_tree.dm"
