@@ -346,6 +346,9 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 		return TRUE
 	return FALSE
 
+/datum/core_hooks/civ13/env_zone_starts_aired(turf/T, storey = 0)
+	return istype(map) ? map.rooms_start_aired() : TRUE
+
 /datum/core_hooks/civ13/env_cell_has_floor(turf/T, storey = 0)
 	if (!istype(T))
 		return FALSE
@@ -454,7 +457,7 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 		if (istype(R, /obj/roof/concrete))
 			shield = max(shield, 0.8)
 		else if (istype(R, /obj/roof/printed))
-			shield = max(shield, 0.7)
+			shield = max(shield, 1.0)
 		else if (istype(R, /obj/roof/sandstone) || istype(R, /obj/roof/mayan) || istype(R, /obj/roof/clay) || istype(R, /obj/roof/sheet_metal))
 			shield = max(shield, 0.6)
 		else if (istype(R, /obj/roof/wood))

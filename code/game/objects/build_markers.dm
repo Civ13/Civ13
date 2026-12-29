@@ -103,6 +103,10 @@
 			for (var/obj/covers/C in T)
 				if (C.stairs && !QDELETED(C))
 					return TRUE
+			// Where houses go up in storeys, loft stairs are the stairs to build (storey_levels_retired.dm).
+			for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
+				if (S.from_storey == 0 && S.storey == 1 && !QDELETED(S))
+					return TRUE
 		if ("ladder")
 			return (locate(/obj/structure/multiz/ladder) in T) ? TRUE : FALSE // any storey: a ladder holds the whole tile
 		if ("floor")

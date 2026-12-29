@@ -164,6 +164,9 @@
 		// Safe house depots belong to the extraction game mode only.
 		if (i[3] == "/obj/structure/safehouse_depot" && !safehouse_depot_build_allowed())
 			continue
+		// Where houses go up in storeys, plain stairs lead nowhere: loft stairs are listed instead.
+		if (storeys_replace_levels() && cover_type_is_stairs(text2path(i[3])))
+			continue
 		// Only explicitly basic recipes bypass node research. Unmapped recipes
 		// fail closed instead of falling through to legacy thresholds.
 		// Era gating (i[12]) applies in both cases.

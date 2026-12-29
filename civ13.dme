@@ -2322,6 +2322,7 @@
 #include "code\modules\landing_party\loom_pieces.dm"
 #include "code\modules\landing_party\loom_room.dm"
 #include "code\modules\landing_party\party_map.dm"
+#include "code\modules\landing_party\outpost_persistence.dm"
 #include "code\modules\launcher_presence\launcher_presence.dm"
 #include "code\modules\lighting\_lighting_defines.dm"
 #include "code\modules\lighting\lighting_area.dm"
