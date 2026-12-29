@@ -743,11 +743,11 @@ class Works:
                        key=lambda tile: (self._steps_to(tile), abs(tile[0] - x) + abs(tile[1] - y)), default=(x, y))
         return self.travel(x, y)
 
-    def roam(self, search):
-        """The walk to the next place to look from: round the shop in widening circles, so that a search never leads far away.
+    def roam(self, search, middle=None):
+        """The walk to the next place to look from: round the shop (or another place) in widening circles, so that a search never leads far away.
 
         Each kind of search goes on where it found something last. None once she has looked everywhere."""
-        x, y = (self.shop or self.here)[:2]
+        x, y = (middle or self.shop or self.here)[:2]
         leg, stood, visits = ((self.memo.setdefault("roam", {}).get(search) or [1, None]) + [0])[:3]
         now, cut_off = time.time(), self.memo.setdefault("cut off", {})  # the places no way led to, until when
         while leg < ROAMS:

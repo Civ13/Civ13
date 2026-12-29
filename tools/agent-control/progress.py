@@ -30,8 +30,6 @@ import workshop  # noqa: F401 - its jobs enter themselves in maker.JOBS
 
 DONE = scripts.DONE
 STATE = ("study", "work", "prosperity")  # what the modules named above keep in her memory
-# Walks in search of open ground for a building, round the place where she lives.
-SITE_WALK = ("north", "east", "south", "south", "west", "west", "north", "north")
 COOKING_LOOKS = 18  # waits of 5 seconds beside a fire: food laid on a burning one can take 90
 
 
@@ -63,15 +61,17 @@ def house(sit):
         memo["back"][name] = [times + 1, site["share"]]
         sit.box["project"] = {"name": name, "x": site["x"], "y": site["y"], "z": site["z"], "tries": {}, "skipped": [], "unavailable": [], "started": int(time.time())}
         return [{"do": "wait", "ticks": 1}]
-    looks, home = memo.get("looks", 0), scripts.base(sit)
-    if not looks and home and scripts.away(here, home) > prosperity.SITE:
+    home = scripts.base(sit)
+    if not memo.get("ground") and home and scripts.away(here, home) > prosperity.SITE:
         return scripts.go_home(sit)
     if blueprints.choose_site(name, sit.observation):
+        memo.pop("ground", None)
         return [{"do": "blueprint", "name": name}]
-    if looks >= len(SITE_WALK):
-        return None
-    memo["looks"] = looks + 1
-    return [{"do": "explore", "dir": SITE_WALK[looks]}]
+    # The search goes in widening circles round where it began: in a jungle, or among rocks, there may be no room near by.
+    walk = maker.works(sit).roam("ground", memo.setdefault("ground", list(home or here)))
+    if not walk:
+        memo.pop("ground")
+    return walk
 
 
 def practice(sit):

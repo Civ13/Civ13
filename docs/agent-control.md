@@ -503,7 +503,9 @@ Ctrl+click (`code/modules/1713/click_route.dm`). The planner weighs each step by
 what Check Movement says it costs (pace, snow, mud, flood, wading and hills),
 goes round walls, locked doors, deep water, lava, open air and fire (a burning
 campfire included), never cuts a corner, and ends next to a goal that cannot be
-stood on. The queue takes one step per movement delay through the same rules as
+stood on. The shallows of a jungle river count some three seconds more a tile, for
+piranhas bite whoever wades there, so the way leads round them or over a bridge
+where one is near. The queue takes one step per movement delay through the same rules as
 `move`, and plans again (at most three times) when a step is blocked. The step's receipt is `arrived`, or
 `stopped: <reason>` such as `stopped: you are hurt`, `stopped: the wolf is
 close` (a hostile animal that came within 5 tiles) or `stopped: there is no way
@@ -546,6 +548,10 @@ returns `self` with health, `busy` and the vehicle it drives (`driving`),
 `nearby`: a full observe also reads every item, recipe and verb, which costs
 the server far more. A brief observe has no `rev`, so it leaves the baseline
 alone.
+
+Both kinds of reply end with `time`, the world's clock in tenths of a second. Wait
+for timed work by it: a busy server runs slower than a real clock. `self.buckled` is
+the bed, chair or saddle that holds the character, and the `resist` step leaves it.
 
 <a id="prompts"></a>Game prompts reach agent characters through `WWinput` and through
 `player_input`/`player_alert`, which gameplay code uses instead of raw `input()`
@@ -735,7 +741,8 @@ as strings of `n`/`s`/`e`/`w` moves), the `launch` tile (last dry tile), the
 tile each, and the raft recipe. A shut door on the way opens when the character
 walks into it; one that is barred or locked against them is no way through. The
 route goes round a burning campfire, which singes whoever walks over it, and up
-onto the floor of a cart or lorry where no wall stands on it. A
+onto the floor of a cart or lorry where no wall stands on it. A tile of a jungle
+river counts as twelve of dry ground (other shallows as two), because of its piranhas. A
 boat leg starts on the launch tile and includes the shallows on either side, so
 a raft built there can take it.
 `shun` takes the refs of living creatures to keep away from: the route stays 5
@@ -1263,7 +1270,10 @@ there is any, since the sea carries a wader out into deep water. Water marked
 crafts a wood mug, fills it, throws a stone onto a lit campfire, boils the mug with
 the hot stone (mug in the active hand, a stick in the other) and drinks it; the
 thirst override uses it unless the character is close to dying of thirst. The game takes
-only a stick, sharp or not, or a tool's bare handle for the hot stone. It answers "ok" to a
+only a stick, sharp or not, or a tool's bare handle for the hot stone. Water with anything else
+in it than salt, germs, coffee or pine tea it won't boil either, so a mug with a trace of tannin
+is tipped out first (`tip_out`). What is still missing is brought before the character walks back
+to its fire. The game answers "ok" to a
 boil it refuses, for instance with a digging stick, so the autopilot counts them: after
 three goes that leave the mug raw the character lives for ten minutes as one who cannot
 boil. It then goes to clean water it knows, and to raw water once it would die otherwise:

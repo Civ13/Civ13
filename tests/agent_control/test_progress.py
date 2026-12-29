@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "tools" / "agent-control"))
 import autopilot  # noqa: E402
 import blueprints  # noqa: E402
 import goods  # noqa: E402
+import maker  # noqa: E402
 import memory  # noqa: E402
 import progress  # noqa: E402
 import prosperity  # noqa: E402
@@ -520,10 +521,17 @@ class HouseTests(unittest.TestCase):
     def test_open_ground_is_looked_for_round_home(self):
         box = {}
         rocks = [{"ref": f"[0xt{dx}{dy}]", "name": "boulder", "type": "/obj/structure/boulder", "dense": 1, "dx": dx, "dy": dy} for dx in range(-4, 5) for dy in range(-4, 5)]
-        turn = lambda near=rocks: progress.house(situation(look(me(known=STONE_AGE), near), box))  # noqa: E731
-        self.assertEqual([turn()[0].get("dir") for _ in progress.SITE_WALK], list(progress.SITE_WALK))
-        self.assertIsNone(turn())
-        self.assertEqual(turn([]), [{"do": "blueprint", "name": "cabin"}])
+        turn = lambda at=(50, 50), near=rocks: progress.house(situation(look(me(known=STONE_AGE, x=at[0], y=at[1]), near), box))  # noqa: E731
+        seen, step = [], turn()
+        while step:
+            seen.append((step[0]["x"], step[0]["y"]))
+            step = turn(seen[-1])
+        self.assertEqual(seen[:4], [(62, 50), (62, 62), (50, 62), (38, 62)])  # in widening circles round where the search began
+        self.assertEqual(len(seen), maker.ROAMS - 1)
+        self.assertNotIn("ground", goods.memo(situation(look(me()), box)))
+        self.assertEqual(turn()[0]["x"], 62)
+        self.assertEqual(turn((62, 50), []), [{"do": "blueprint", "name": "cabin"}])
+        self.assertNotIn("ground", box["work"])  # the next building is looked for round the home she has then
         self.assertEqual(progress.house(situation(look(me(known=STONE_AGE), rocks), {"home": {"x": 90, "y": 50, "z": 1}})), [{"do": "travel", "x": 88, "y": 50}])
 
     def test_a_roof_waits_for_a_stack_large_enough(self):
