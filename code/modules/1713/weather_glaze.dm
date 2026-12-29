@@ -8,7 +8,6 @@
 #define WEATHER_GLAZE_LAYER 2.03 // above the ground, below shadows and objects
 #define WEATHER_GLAZE_MARGIN 8 // tiles kept ready past the edge of the view
 #define WEATHER_GLAZE_RECACHE_DIST 4 // tiles a client can move before rebuilding inside the margin
-#define WEATHER_GLAZE_AIR_CELL 16 // coarse air grid cell width in tiles (weather_air.dm)
 #define WEATHER_GLAZE_TEMP_MAX 1 // matches WEATHER_SNOW_BELOW (weather_precip.dm)
 #define WEATHER_GLAZE_POOL_MAX 2048 // cap pooled glaze images kept for reuse
 
@@ -124,10 +123,10 @@ var/global/weather_glaze_last_clients = 0
 /proc/weather_glaze_local_cells_active(datum/weather_air_grid/G, x1, y1, x2, y2)
 	if (!G || G.glaze_until.len != G.cols * G.rows)
 		return FALSE
-	var/c_low = clamp(round((x1 - 1) / WEATHER_GLAZE_AIR_CELL), 0, G.cols - 1)
-	var/c_high = clamp(round((x2 - 1) / WEATHER_GLAZE_AIR_CELL), 0, G.cols - 1)
-	var/r_low = clamp(round((y1 - 1) / WEATHER_GLAZE_AIR_CELL), 0, G.rows - 1)
-	var/r_high = clamp(round((y2 - 1) / WEATHER_GLAZE_AIR_CELL), 0, G.rows - 1)
+	var/c_low = clamp(round((x1 - 1) / G.cell), 0, G.cols - 1)
+	var/c_high = clamp(round((x2 - 1) / G.cell), 0, G.cols - 1)
+	var/r_low = clamp(round((y1 - 1) / G.cell), 0, G.rows - 1)
+	var/r_high = clamp(round((y2 - 1) / G.cell), 0, G.rows - 1)
 	var/now = world.time
 	for (var/row = r_low, row <= r_high, row++)
 		var/base = row * G.cols + 1
@@ -204,22 +203,22 @@ var/global/weather_glaze_last_clients = 0
 			continue
 
 		var/list/want = list()
-		var/c_low = clamp(round((x1 - 1) / WEATHER_GLAZE_AIR_CELL), 0, G.cols - 1)
-		var/c_high = clamp(round((x2 - 1) / WEATHER_GLAZE_AIR_CELL), 0, G.cols - 1)
-		var/r_low = clamp(round((y1 - 1) / WEATHER_GLAZE_AIR_CELL), 0, G.rows - 1)
-		var/r_high = clamp(round((y2 - 1) / WEATHER_GLAZE_AIR_CELL), 0, G.rows - 1)
+		var/c_low = clamp(round((x1 - 1) / G.cell), 0, G.cols - 1)
+		var/c_high = clamp(round((x2 - 1) / G.cell), 0, G.cols - 1)
+		var/r_low = clamp(round((y1 - 1) / G.cell), 0, G.rows - 1)
+		var/r_high = clamp(round((y2 - 1) / G.cell), 0, G.rows - 1)
 		for (var/row = r_low, row <= r_high, row++)
 			var/base = row * G.cols + 1
-			var/cy1 = max(y1, row * WEATHER_GLAZE_AIR_CELL + 1)
-			var/cy2 = min(y2, (row + 1) * WEATHER_GLAZE_AIR_CELL)
+			var/cy1 = max(y1, row * G.cell + 1)
+			var/cy2 = min(y2, (row + 1) * G.cell)
 			if (cy1 > cy2)
 				continue
 			for (var/col = c_low, col <= c_high, col++)
 				var/idx = base + col
 				if (!(G.glaze_until[idx] > now && G.temp[idx] <= WEATHER_GLAZE_TEMP_MAX))
 					continue
-				var/cx1 = max(x1, col * WEATHER_GLAZE_AIR_CELL + 1)
-				var/cx2 = min(x2, (col + 1) * WEATHER_GLAZE_AIR_CELL)
+				var/cx1 = max(x1, col * G.cell + 1)
+				var/cx2 = min(x2, (col + 1) * G.cell)
 				if (cx1 > cx2)
 					continue
 				for (var/turf/ground in block(locate(cx1, cy1, T.z), locate(cx2, cy2, T.z)))
@@ -263,6 +262,5 @@ var/global/weather_glaze_last_clients = 0
 #undef WEATHER_GLAZE_LAYER
 #undef WEATHER_GLAZE_MARGIN
 #undef WEATHER_GLAZE_RECACHE_DIST
-#undef WEATHER_GLAZE_AIR_CELL
 #undef WEATHER_GLAZE_TEMP_MAX
 #undef WEATHER_GLAZE_POOL_MAX

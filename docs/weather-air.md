@@ -10,7 +10,13 @@ Players feel its wind and its temperature: `get_temp()` starts from this air
 ## Cells
 
 The grid has one cell per 16 x 16 tiles, one grid for the whole sky like the
-weather systems. Gaia (500 x 350) has 32 x 22 cells. When the grid is built,
+weather systems. Gaia (500 x 350) has 32 x 22 cells. A map that would need more
+than 16,384 of them (larger than 2048 x 2048) gets wider cells instead: the
+Outbreak county (19,968 x 16,128) has 139 x 112 cells of 144 tiles. With cells
+of 16 tiles it had 1.26 million, which kept a processor core busy with nobody on
+and took about 160 MB. Read the width from the grid's `cell`, never write 16.
+Rain itself is worked out for each tile, so it is as sharp as on a small map.
+When the grid is built,
 each cell takes the most common climate at nine points across it, read from the
 highest open-sky ground there, and is marked as water when most of those
 points are open water. The grid is not saved: after a restart it is built

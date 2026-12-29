@@ -30744,6 +30744,7 @@
 ":weapon_inspect_socket_for": ["obj/item/P", "Returns the socket id part P goes into, or null."],
 ":weapon_inspect_socket_label": ["id", "Returns the player-facing label of socket id."],
 ":weapon_inspect_socket_tool": ["id", "Returns the tool socket id needs, as text."],
+":weather_air_cell_for": ["wide, tall", "Returns the side in tiles of the air cells of a wide by tall map: the narrowest that keeps them within WEATHER_AIR_CELLS_MAX."],
 ":weather_air_daytime": ["", "Returns TRUE during the daylight hours of the day cycle."],
 ":weather_air_grid": ["", "Returns the global weather air grid, creating it if needed."],
 ":weather_air_humidity_normal": ["climate", "Returns the usual relative humidity for climate, adjusted for savanna seasons."],

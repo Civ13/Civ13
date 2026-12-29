@@ -237,8 +237,8 @@ var/global/weather_centre_serial = 0
 		return
 	var/col = (best - 1) % G.cols
 	var/row = round((best - 1) / G.cols)
-	var/x = clamp(col * 16 + 8, 1, world.maxx)
-	var/y = clamp(row * 16 + 8, 1, world.maxy)
+	var/x = clamp((col + 0.5) * G.cell, 1, world.maxx)
+	var/y = clamp((row + 0.5) * G.cell, 1, world.maxy)
 	weather_convective_storm(x, y, G.temp[best] >= 30 && G.dew[best] >= 20)
 
 // A storm that forms in place rather than arriving from upwind.
