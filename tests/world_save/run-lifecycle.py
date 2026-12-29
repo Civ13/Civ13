@@ -32,11 +32,6 @@ ENDPOINT_ADAPTERS = """var/list/epoch_names = list("Stone Age")
 	return TRUE
 /proc/planned_shutdown_clear()
 	return
-/proc/divine_reserve_flush()
-	return
-var/datum/player_activity/player_activity = new
-/datum/player_activity/proc/world_stopping(reason)
-	return
 /obj/map_metadata/proc/mine_empty_report()
 	return null
 var/persistence_played_since_load = FALSE
