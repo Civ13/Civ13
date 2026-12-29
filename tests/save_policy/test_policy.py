@@ -48,6 +48,20 @@ class SavePolicy(unittest.TestCase):
         self.assertIn('last_persistence_save_time = world.time\n\t// Players still online mark the session unsaved again on the next loop.', functions)
         self.assertIn('global.vars["persistence_played_since_save"] = FALSE', functions)
 
+    def test_a_restored_or_emptied_land_saves_after_one_interval(self):
+        # Both put the next save six hours off, so an empty land waited hours (Gaia, 2026-12-29).
+        setup = (ROOT / 'code/setup.dm').read_text(encoding='utf-8')
+        hold = setup.index('if(persistence_restart.startup_hold)\n')
+        self.assertIn('nextsave = 0', setup[hold:hold + 300])
+        lifecycle = (ROOT / 'code/modules/persistence/nomads_lifecycle.dm').read_text(encoding='utf-8')
+        idle = proc_body(lifecycle, '/datum/nomads_lifecycle_control/proc/save_idle()')
+        self.assertLess(idle.index('nextsave = 0'), idle.index('start_idle_save()'))
+        # The loop fills it in only once nothing holds the world.
+        held = self.loop.index('!persistence_restart.startup_hold && !persistence_restart.busy')
+        first = self.loop.index('if (!nextsave)\n\t\t\t\t\tnextsave = world.realtime + persistence_idle_save_interval()')
+        self.assertLess(held, first)
+        self.assertLess(first, self.loop.index('nextsave <= world.realtime && !persistence_save_active()'))
+
     def test_catch_up_save_is_not_rescheduled_by_a_running_save(self):
         # Pulling nextsave in while a save ran started another save as soon
         # as it finished (Gaia, 2026-11-07), and failures retried every loop.
