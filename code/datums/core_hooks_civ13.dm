@@ -853,6 +853,30 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 /datum/core_hooks/civ13/env_weather_wrap_x(z = 0)
 	return istype(map) ? map.ocean_wraps_x() : FALSE
 
+// ---------------------------------------------------------------- volumetric fog view (core/modules/env_sim/fog_view.dm)
+
+/datum/core_hooks/civ13/fog_view_icon()
+	return 'icons/effects/weather_fog.dmi'
+
+/datum/core_hooks/civ13/fog_view_plane()
+	return CHAT_PLANE
+
+/datum/core_hooks/civ13/fog_view_density_at(mob/M)
+	return isliving(M) ? weather_fog_at(M) : 0
+
+/datum/core_hooks/civ13/fog_view_wind_at(mob/M)
+	return M ? weather_wind_vector_at(M) : null
+
+/datum/core_hooks/civ13/fog_view_tint(mob/M)
+	return weather_fog_tint()
+
+/datum/core_hooks/civ13/fog_view_light_beam(mob/M)
+	return weather_fog_light_beam(M)
+
+/datum/core_hooks/civ13/fog_view_client_prepare(client/C)
+	if (C && C.free_view)
+		C.free_view.text_plane_use(50)
+
 /datum/core_hooks/civ13/env_weather_cell_target(cx, cy, z, cell_size)
 	if (!weather_air || !isnum(cx) || !isnum(cy))
 		return null
@@ -938,3 +962,41 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 		"water_frac" = water_frac,
 		"elevation" = elevation,
 	)
+
+// ---------------------------------------------------------------- gameplay recording & TDM deathcams
+
+/datum/core_hooks/civ13/recording_deathcam_enabled(mob/victim, mob/killer)
+	if (!config || !config.tdm_deathcam_enabled)
+		return FALSE
+	if (tdm_battle_active())
+		return TRUE
+	if (map && istext(map.gamemode) && findtext(map.gamemode, "TDM"))
+		return TRUE
+	return FALSE
+
+/datum/core_hooks/civ13/recording_deathcam_seconds(mob/victim, mob/killer)
+	return config ? clamp(round(config.tdm_deathcam_seconds || 10), 3, 30) : 10
+
+/datum/core_hooks/civ13/recording_viewer_url(clip_id)
+	if (!config || !istext(config.recording_viewer_base_url) || !length(config.recording_viewer_base_url))
+		return null
+	if (copytext(lowertext(config.recording_viewer_base_url), 1, 9) != "https://")
+		return null
+	var/sep = findtext(config.recording_viewer_base_url, "?") ? "&" : "?"
+	return "[config.recording_viewer_base_url][sep]id=[url_encode(clip_id)]"
+
+/datum/core_hooks/civ13/recording_should_include_movable(atom/movable/A, atom/center, see_invis, mode)
+	if (!istype(A) || !isturf(A.loc))
+		return FALSE
+	var/effective_see = (mode == RECORDING_MODE_PLAYER || mode == RECORDING_MODE_DEATHCAM) ? 0 : see_invis
+	if (A.invisibility > effective_see)
+		return FALSE
+	if (istype(A, /atom/movable/lighting_overlay))
+		return FALSE
+	return TRUE
+
+/datum/core_hooks/civ13/recording_on_deathcam_ready(victim_ckey, list/manifest)
+	civ13_deathcam_ui().offer_clip(victim_ckey, manifest)
+
+/datum/core_hooks/civ13/recording_on_deathcam_saved(victim_ckey, list/result)
+	civ13_deathcam_ui().notify_saved(victim_ckey, result)

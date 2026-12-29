@@ -16,6 +16,9 @@ var/test_pilot_at_risk = FALSE
 /proc/message_admins()
 /proc/key_name()
 /proc/key_name_admin()
+var/test_round_saves = TRUE
+/proc/persistence_round_active() return test_round_saves
+/world/proc/rejoin_link() return "byond://probe:1"
 /datum/admins/var/fakekey
 /client/var/datum/admins/holder
 
@@ -52,6 +55,11 @@ var/test_pilot_at_risk = FALSE
 	expect(findtext(said[said.len], "update was called off"), "players hear that it was called off")
 	expect(isnull(notice.status_text()) && !notice.cancel(), "nothing left to cancel")
 	expect(json_encode(sent) == json_encode(list("shutdown_notice:scheduled:restart:0", "shutdown_notice:scheduled:maintenance:12", "shutdown_notice:scheduled:update:600", "shutdown_notice:cancelled:update:0")), "Discord notices: [json_encode(sent)]")
+	// A world that does not save is restarted instead of handed over: its players hear where to rejoin.
+	expect(findtext(notice.detail("update"), "moved over automatically"), "a saving world's update moves its players")
+	test_round_saves = FALSE
+	expect(notice.detail("update") == "Rejoin in about a minute: byond://probe:1", "another world's update says where to rejoin")
+	test_round_saves = TRUE
 	// Opt-in waits keep running gameplay, and a current provider may clear
 	// between poll ticks. An emergency countdown never enters that wait.
 	test_pilot_at_risk = TRUE

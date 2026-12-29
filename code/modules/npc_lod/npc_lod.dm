@@ -374,6 +374,8 @@ var/global/npc_lod_save_paused = FALSE
 	npc_lod_tier1_queue.schedule(M, world.time + NPC_LOD_T1_TICK)
 	npc_lod_track_live_id(M)
 	npc_spatial_index_mob(M)
+	if (land_wildlife_on_demand() && land_wildlife_adoptable(M))
+		M.on_demand_transient = TRUE // wild: the land takes it away again and no save keeps it
 	return M
 
 /proc/npc_lod_update_tier(mob/living/simple_animal/A)
@@ -494,13 +496,42 @@ var/global/npc_lod_save_paused = FALSE
 		npc_lod_tier1_queue.schedule(A, world.time + NPC_LOD_T1_TICK)
 	return processed
 
+/// Returns TRUE when a put-away animal is wild, unnamed, carries nothing and is of a kind that returns by itself (land_wildlife.dm).
+/proc/npc_lod_actor_untamed(datum/npc_actor/actor)
+	if (length(actor.plain_items))
+		return FALSE
+	var/path = text2path(actor.actor_type)
+	if (!path || !wildlife_returns(path))
+		return FALSE
+	var/colour = null
+	if (ispath(path, /mob/living/simple_animal/hostile/wolf))
+		var/mob/living/simple_animal/hostile/wolf/W = path
+		colour = initial(W.btype)
+	else if (ispath(path, /mob/living/simple_animal/hostile/bear))
+		var/mob/living/simple_animal/hostile/bear/B = path
+		colour = initial(B.btype)
+	return !animal_given_name(path, actor.name, colour)
+
+/// Forgets the put-away wild animals an older save brought along. Returns how many.
+/proc/npc_lod_drop_wildlife()
+	. = 0
+	for (var/key in npc_lod_actors?.Copy())
+		var/datum/npc_actor/actor = npc_lod_actors[key]
+		if (!istype(actor) || !npc_lod_actor_untamed(actor))
+			continue
+		npc_lod_actors -= key
+		npc_lod_tier0_queue.cancel(actor)
+		.++
+	if (.)
+		log_game("Ecology: [.] put-away wild animals from the save were let go.")
+
 /proc/npc_lod_capture_record()
 	if (!length(npc_lod_actors))
 		return null
 	var/list/out = list()
 	for (var/k in npc_lod_actors)
 		var/datum/npc_actor/actor = npc_lod_actors[k]
-		if (istype(actor))
+		if (istype(actor) && !npc_lod_actor_untamed(actor))
 			out += list(actor.to_record())
 	if (!length(out))
 		return null

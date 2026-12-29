@@ -3,6 +3,7 @@
 // saves and has no play of its own on the map.
 
 /obj/map_metadata/hotel_delphine
+	needs_world_init = TRUE
 	building_levels = 0
 	season_dry_min_z = 1
 	ID = MAP_HOTEL_DELPHINE
@@ -24,6 +25,12 @@
 	valid_weather_types = list(WEATHER_NONE)
 	has_hunger = FALSE
 	research_active = FALSE
+
+// Opens the hotel while the world starts, not when the first guest asks for it.
+/obj/map_metadata/hotel_delphine/initialize()
+	..()
+	hotel_open()
+	hotel.try_on_outfits()
 
 /obj/map_metadata/hotel_delphine/cross_message(faction)
 	return ""

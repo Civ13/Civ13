@@ -1281,9 +1281,10 @@
 				if (O.scoped_invisible)
 					O.invisibility = 0
 					O.scoped_invisible = FALSE
-		if (CIV13_GEOMETRIC_LOS_CORE)
-			H.client.los_dirty = TRUE
-			H.client.reconcile_geometric_los()
+		#if CIV13_GEOMETRIC_LOS_CORE
+		H.client.los_dirty = TRUE
+		H.client.reconcile_geometric_los()
+		#endif
 
 /// Hides the other scope action buttons so that only the focused button stays visible.
 /mob/living/human/proc/focus_distance_action(obj/screen/movable/action_button/focused_button)

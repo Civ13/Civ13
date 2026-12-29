@@ -15,6 +15,9 @@
  * - POST /api/v1/sessions/mint                       (authenticated proxy to mtgpocket-server)
  * - WS  /ws/v1/matches/{id}                          (authenticated WebSocket tunnel to mtgpocket-server)
  *
+ * Every /api/v1 address also answers under /mtg, where the page asks for it: the core's service passes on all of /mtg,
+ * but only some of /api/v1.
+ *
  * Standard library only (node:fs, node:http, node:net, node:path, node:crypto, node:url).
  */
 import { createHash, randomBytes } from 'node:crypto';
@@ -23,6 +26,7 @@ import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { guestName } from './guest_names.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_REPO_ROOT = path.resolve(HERE, '..', '..');
@@ -398,7 +402,7 @@ function launcherHtml(appName = 'MTGPocket Arena') {
   <title>${safeTitle}</title>
   <link rel="stylesheet" href="/mtg/civ13-tgui.css">
 </head>
-<body data-mtg-assets="/mtg/cards" data-mtg-api="/api/v1" data-mtg-ws="/ws/v1" data-mtg-title="${safeTitle}">
+<body data-mtg-assets="/mtg/cards" data-mtg-api="/mtg/api/v1" data-mtg-ws="/ws/v1" data-mtg-title="${safeTitle}">
   <div id="mtg-auth-banner" hidden style="padding:10px 14px;background:#2b1f14;color:#f5e6c8;border-bottom:1px solid #8a6432;font-family:sans-serif;font-size:14px;">
     Sign in with Discord to play MTGPocket Arena:
     <a href="/auth/login?next=/mtg" style="color:#ffd27d;font-weight:700;margin-left:8px;">Sign in with Discord</a>
@@ -426,6 +430,8 @@ export function clientBridgeJs() {
   const title = dataset.mtgTitle || 'MTGPocket Arena';
   const authBanner = document.getElementById('mtg-auth-banner');
   const MATCH = /^[A-Za-z0-9_-]{1,64}$/;
+  // Opened over a room of Hotel Delphine, whose page wants to know which game is on (hotel/app.js).
+  const inHotel = new URLSearchParams(location.search).get('in') === 'hotel' && window.parent && window.parent !== window;
 
   let matchId = null;
   // Every change of what is shown has a number; the answer to an older request is thrown away.
@@ -444,6 +450,11 @@ export function clientBridgeJs() {
   };
 
   function push() {
+    if (inHotel) {
+      const view = arena.view;
+      const seat = view && typeof view.viewerSeat === 'number' ? view.viewerSeat : null;
+      window.parent.postMessage({ mtg: { match: matchId, seat: seat, practice: Boolean(view && view.practice) } }, location.origin);
+    }
     const payload = JSON.stringify({
       config: { template: 'mtg_arena.tmpl', title: title, status: 2, title_bar: 0 },
       data: arena,
@@ -463,6 +474,7 @@ export function clientBridgeJs() {
       const url = new URL(location.href);
       if (id) url.searchParams.set('match', id);
       else url.searchParams.delete('match');
+      url.searchParams.delete('do');
       history.replaceState(null, '', url.toString());
     } catch (_) {}
   }
@@ -567,8 +579,10 @@ export function clientBridgeJs() {
     acceptSnapshot: function () { return true; },
     ready: function () {
       push();
-      const linked = new URLSearchParams(location.search).get('match');
-      if (linked && MATCH.test(linked)) act('spectate', { value: linked });
+      const asked = new URLSearchParams(location.search);
+      const linked = asked.get('match');
+      if (linked && MATCH.test(linked)) act(asked.get('do') === 'join' ? 'join_match' : 'spectate', { value: linked });
+      else if (asked.get('do') === 'table') act('create_match', { value: 'table' });
       else act('refresh');
     },
     fallback: function () {},
@@ -693,12 +707,13 @@ export class MtgGateway {
       return true;
     }
 
-    const isList = req.method === 'GET' && pathname === '/api/v1/matches';
-    const isCreate = req.method === 'POST' && pathname === '/api/v1/matches/create';
-    const isPocket = req.method === 'POST' && pathname === '/api/v1/pocket';
-    const isMint = req.method === 'POST' && pathname === '/api/v1/sessions/mint';
-    const viewMatch = req.method === 'GET' ? API_VIEW_RE.exec(pathname) : null;
-    const moveMatch = req.method === 'POST' ? API_CMD_RE.exec(pathname) ?? API_JOIN_RE.exec(pathname) : null;
+    const apiPath = pathname.startsWith('/mtg/api/') ? pathname.slice('/mtg'.length) : pathname;
+    const isList = req.method === 'GET' && apiPath === '/api/v1/matches';
+    const isCreate = req.method === 'POST' && apiPath === '/api/v1/matches/create';
+    const isPocket = req.method === 'POST' && apiPath === '/api/v1/pocket';
+    const isMint = req.method === 'POST' && apiPath === '/api/v1/sessions/mint';
+    const viewMatch = req.method === 'GET' ? API_VIEW_RE.exec(apiPath) : null;
+    const moveMatch = req.method === 'POST' ? API_CMD_RE.exec(apiPath) ?? API_JOIN_RE.exec(apiPath) : null;
     if (!isList && !isCreate && !isPocket && !isMint && !viewMatch && !moveMatch) return false;
 
     const identity = await this.authResolver(req);
@@ -718,10 +733,10 @@ export class MtgGateway {
     }
 
     // Who asks and what they may see is said by the headers below, never by the page.
-    const targetUrl = new URL(pathname, this.sidecar);
+    const targetUrl = new URL(apiPath, this.sidecar);
     const userStr = String(identity.user).replace(/[\r\n]/g, '');
     // A header holds Latin letters only, and a Discord name can be anything.
-    const nameStr = encodeURIComponent(String(identity.name || identity.ckey || '').toWellFormed());
+    const nameStr = encodeURIComponent(String(identity.name || identity.ckey || guestName(userStr)).toWellFormed());
     const headers = {
       'Accept': 'application/json',
       'X-Sidecar-Token': this.sidecarToken,

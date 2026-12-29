@@ -185,7 +185,7 @@
 			if (!H.shoes)
 				if (prob(25))
 					to_chat(H, SPAN_DANGER("The hot ground burns your feet!"))
-					player_help().record_observed_injury(H.client, H, "reported_hot_ground")
+					civ13_player_help().record_observed_injury(H.client, H, "reported_hot_ground")
 					H.adjustBurnLossByPart(0.3*dmod, pick("l_foot", "r_foot"))
 
 		//Check protected bodyparts
@@ -247,13 +247,13 @@
 			var/obj/item/clothing/shoes/snow_shoes = H.shoes
 			if (prob(25 - ((istype(snow_shoes) && !snow_shoes.open_toed) ? 15 : 0)))
 				to_chat(H, SPAN_DANGER("Your feet are freezing!"))
-				player_help().record_observed_injury(H.client, H, "reported_freezing_feet")
+				civ13_player_help().record_observed_injury(H.client, H, "reported_freezing_feet")
 				H.adjustBurnLossByPart(1*dmod, pick("l_foot", "r_foot"))
 		else if (istype(T) && footwear_wet_ground(T) && !footwear_feet_dry(H))
 			// Cold water and mud soak through ordinary footwear.
 			if (prob(15))
 				to_chat(H, SPAN_DANGER("Your wet feet are freezing!"))
-				player_help().record_observed_injury(H.client, H, "reported_freezing_feet")
+				civ13_player_help().record_observed_injury(H.client, H, "reported_freezing_feet")
 				H.adjustBurnLossByPart(0.5*dmod, pick("l_foot", "r_foot"))
 
 		//Check protected bodyparts

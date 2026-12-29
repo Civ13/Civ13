@@ -184,3 +184,89 @@ var/land_od_runtime_error = FALSE
 	land_od_check(land_wildlife_hunt_kills(H) == 3, "the mark fades by one kill each half hour")
 	entry[2] -= 10 HOURS
 	land_od_check(land_wildlife_hunt_kills(H) == 0 && !(land_wildlife_hunt_key(H) in land_wildlife_hunted), "a fully faded mark is forgotten")
+
+	land_od_save_checks(E)
+
+/// Makes an animal that is no temporary one, as after a load.
+/proc/land_od_standing(path)
+	var/mob/living/simple_animal/A = new path(locate(120, 20, 1))
+	A.health = A.maxHealth
+	A.simplehunger = 1000
+	return A
+
+// Which animals a world save leaves out (visited_areas.dm).
+/proc/land_od_save_checks(datum/ecology_spawner/E)
+	map_storage = new
+	E.species = list(
+		new /datum/ecology_species("deer", list(/mob/living/simple_animal/deer/male), 6, list("temperate"), ECO_GRASS, 0, 6, 2, 3),
+		new /datum/ecology_species("wolf", list(/mob/living/simple_animal/hostile/wolf, /mob/living/simple_animal/hostile/wolf/female), 6, list("temperate"), ECO_GRASS, 0, 6, 2, 3),
+		new /datum/ecology_species("black bear", list(/mob/living/simple_animal/hostile/bear/boar/black), 6, list("temperate"), ECO_GRASS, 0, 6, 1, 1),
+		new /datum/ecology_species("goat", list(/mob/living/simple_animal/goat), 6, list("temperate"), ECO_GRASS, 0, 6, 1, 1),
+		new /datum/ecology_species("junglefowl", list(/mob/living/simple_animal/chicken), 6, list("temperate"), ECO_GRASS, 0, 6, 1, 1),
+		new /datum/ecology_species("pigeon", list(/mob/living/simple_animal/pigeon), 6, list("temperate"), ECO_GRASS, 0, 6, 1, 1),
+		new /datum/ecology_species("lion", list(/mob/living/simple_animal/hostile/sabertooth/lion), 0, list("savanna"), ECO_GRASS, 0, 6, 1, 1))
+	mark_visited_around(locate(120, 20, 1))
+
+	for (var/path in list(/mob/living/simple_animal/deer/male, /mob/living/simple_animal/hostile/wolf, /mob/living/simple_animal/hostile/wolf/female, /mob/living/simple_animal/hostile/bear/boar/black, /mob/living/simple_animal/pigeon, /mob/living/simple_animal/mouse/gray))
+		var/mob/living/simple_animal/A = land_od_standing(path)
+		land_od_check(!A.on_demand_transient && map_storage.save_skips_wildlife(A), "[path] is not saved, even where players have been")
+		A.name = "Bambi"
+		land_od_check(!map_storage.save_skips_wildlife(A), "[path] with a name of its own is saved")
+		A.name = initial(A.name)
+		A.pulledby = A
+		land_od_check(!map_storage.save_skips_wildlife(A), "[path] somebody is pulling is saved")
+		A.pulledby = null
+		A.stat = DEAD
+		land_od_check(!map_storage.save_skips_wildlife(A), "the carcass of [path] is saved")
+		qdel(A)
+	var/mob/living/simple_animal/hostile/wolf/cub = land_od_standing(/mob/living/simple_animal/hostile/wolf)
+	cub.cub = TRUE
+	cub.apply_cub_appearance()
+	land_od_check(cub.name != initial(cub.name) && map_storage.save_skips_wildlife(cub) && land_wildlife_adoptable(cub), "a wolf cub is as wild as its mother ([cub.name])")
+	cub.finish_cub_growth()
+	land_od_check(map_storage.save_skips_wildlife(cub), "and so is the grown wolf ([cub.name])")
+	var/mob/living/simple_animal/hostile/bear/bear_cub = land_od_standing(/mob/living/simple_animal/hostile/bear/boar/black)
+	bear_cub.cub = TRUE
+	bear_cub.apply_cub_appearance()
+	land_od_check(map_storage.save_skips_wildlife(bear_cub), "a bear cub is not saved ([bear_cub.name])")
+
+	var/mob/living/simple_animal/goat/goat = land_od_standing(/mob/living/simple_animal/goat)
+	land_od_check(!map_storage.save_skips_wildlife(goat), "a tame goat is saved")
+	goat.make_wild()
+	land_od_check(map_storage.save_skips_wildlife(goat), "a wild goat is not")
+	goat.tame_trust = 1
+	goat.tame_fed = trap_minutes_text(trap_now_minutes())
+	land_od_check(!map_storage.save_skips_wildlife(goat), "a goat being tamed is saved")
+	goat.tame_fed = trap_minutes_text(trap_now_minutes() - 3000)
+	land_od_check(!map_storage.save_skips_wildlife(goat) && !land_wildlife_adoptable(goat), "and so is one whose trust has faded since")
+
+	var/mob/living/simple_animal/pigeon/homing = land_od_standing(/mob/living/simple_animal/pigeon)
+	homing.pigeon_home_id = "loft"
+	land_od_check(!map_storage.save_skips_wildlife(homing), "a homing pigeon is saved")
+	var/mob/living/simple_animal/chicken/hen = land_od_standing(/mob/living/simple_animal/chicken)
+	land_od_check(!map_storage.save_skips_wildlife(hen) && !land_wildlife_adoptable(hen), "a hen is saved and never taken away, since nothing tells a kept one from a wild one")
+	hen.on_demand_transient = TRUE
+	land_od_check(map_storage.save_skips_wildlife(hen), "a temporary hen is not")
+	land_od_check(!map_storage.save_skips_wildlife(land_od_standing(/mob/living/simple_animal/hostile/sabertooth/lion)), "a kind this land doesn't bring back is saved")
+	land_od_check(!map_storage.save_skips_wildlife(land_od_standing(/mob/living/simple_animal/civilian)), "a person is saved")
+	E.enabled = FALSE
+	land_od_check(!map_storage.save_skips_wildlife(land_od_standing(/mob/living/simple_animal/deer/male)), "wild animals are saved where nothing brings them back")
+	E.enabled = TRUE
+
+	// Animals put away while nobody is near (npc_lod.dm).
+	var/mob/living/simple_animal/deer/male/named = land_od_standing(/mob/living/simple_animal/deer/male)
+	named.name = "Bambi"
+	var/datum/npc_actor/kept = npc_lod_fold_actor(named)
+	var/datum/npc_actor/wild = npc_lod_fold_actor(land_od_standing(/mob/living/simple_animal/hostile/wolf))
+	land_od_check(kept && wild, "a named deer and a wolf are put away")
+	var/list/record = npc_lod_capture_record()
+	var/list/actors = record["actors"]
+	land_od_check(actors.len == 1 && actors[1]["name"] == "Bambi", "only the named one goes into the save")
+	var/mob/living/simple_animal/back = npc_lod_materialize_actor(wild)
+	land_od_check(back?.on_demand_temporary(), "a wolf that comes back is temporary")
+	qdel(back) // the next one would take after it
+	wild = npc_lod_fold_actor(land_od_standing(/mob/living/simple_animal/hostile/wolf))
+	var/let_go = npc_lod_drop_wildlife()
+	land_od_check(let_go == 1 && npc_lod_actors.len == 1 && !npc_lod_actors["[wild.actor_id]"], "wild ones from an older save are let go ([let_go]), the named one stays ([npc_lod_actors.len])")
+	npc_lod_materialize_actor(kept)
+	land_od_check(!npc_lod_capture_record(), "nothing is written when nobody's animal is put away")

@@ -296,8 +296,8 @@ as `.bad`. A restart writes the ground, the people and the world, and says so wh
   ground, the people and its own state (`write_own_records()`), and reports `own_records` as "written", "failed" or
   "called off" in its status. The host ends the process only on "written"; otherwise the stop fails and the world stays
   up. Then it copies `map_saves` to its backups.
-- An update waits until the county has been empty for `update_quiet_minutes`, and restarts it in place. There is no
-  standby world: two worlds must never write the same records.
+- An update restarts it in place: once the county is empty, or after its countdown with players in it when the build has
+  run for `occupied_update_minutes`. There is no standby world: two worlds must never write the same records.
 - It needs about 2.5 GB of memory (leaving about 1.5 GB of free 32-bit address space). It runs on both Windows and
   Linux, and can optionally pair with the 64-bit Sapphire sidecar in `tools/outbreak_world/` to keep compressed square
   records, virtual dead counts and Project Zomboid-layout SPK packs outside BYOND's 32-bit heap.

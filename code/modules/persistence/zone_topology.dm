@@ -379,6 +379,9 @@ var/global/datum/persistence_area_startup/persistence_area_startup_token
 		// membership at all; every other level must have both.
 		if(!sparse || sparse["cells"] > 0)
 			if(!("rows" in header_keys))
+				// Saved by an older build: save once more, so the old layout can be retired.
+				var/note = text2path("/proc/persistence_note_progress")
+				if(note) call(note)()
 				for(var/key in list("zone_capture", "map"))
 					if(!(key in header_keys)) throw EXCEPTION("Missing zone capture header")
 		// Rows of cells carry their zones with them (functions.dm).

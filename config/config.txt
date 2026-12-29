@@ -315,6 +315,11 @@ BUG_REPORT_GITHUB_LABELS bug
 #BUG_REPORT_SCREENSHOT_REPO Civ13/bug-report-screenshots
 #BUG_REPORT_SCREENSHOT_TOKEN github_pat_...
 
+## TDM deathcams: optional rolling lookback clips on TDM rounds for Overwatch-style reporting.
+#TDM_DEATHCAM_ENABLED
+#TDM_DEATHCAM_SECONDS 10
+#RECORDING_VIEWER_BASE_URL https://play.civ13.com/replay.html
+
 ## Player activity recorder: 1 appends play sessions, deaths, travel and server
 ## health per account to data/player_activity/ for tools/player_activity. No IP,
 ## computer id or chat is written. Off when absent or 0.

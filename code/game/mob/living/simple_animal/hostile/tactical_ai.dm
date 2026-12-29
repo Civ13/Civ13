@@ -707,7 +707,7 @@
 				NB.adjust_mood(-(10), "seeing someone maimed")
 		var/lost_limb = attached_before && (!affecting || affecting.owner != H)
 		if (observed_attack && (lost_limb || H.getBruteLoss() + H.getBurnLoss() > previous_damage))
-			player_help().record_animal_injury(observing_client, H, src, injury_limb, lost_limb)
+			civ13_player_help().record_animal_injury(observing_client, H, src, injury_limb, lost_limb)
 		do_attack_animation(H)
 		if (H.stat == DEAD)
 			start_feeding(H)

@@ -79,6 +79,9 @@ loaded the game, so running it again after a switch-on that broke off is safe.
 - **"The host service does not watch it."** Its restart did not finish when the game was first switched on. The game runs,
   but nothing restarts it after a crash or updates it. Use **Restart host service** in the Host server tab. Running
   worlds keep running.
+- **"Its setup did not finish."** The game's folder was made, but its settings and the key the host talks to it with were
+  not. It runs, but shows no players and takes no updates. End it with **Force stop** in the Host server tab, then press
+  **Switch on…** again, which finishes the setup. Its records in `data/` stay.
 - **Players cannot join, but it runs.** The port is not forwarded on the router, or the firewall blocks it.
 - **It is missing from the Server list.** Restart the launcher once after switching a game on for the first time from
   the command line.

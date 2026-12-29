@@ -704,6 +704,7 @@
 		tend_rest()
 		return
 	if (work())
+		persistence_note_progress()
 		idle_since = 0
 		settle_at = 0
 		return

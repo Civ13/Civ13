@@ -211,6 +211,7 @@ export class Room {
       else if (what === 'room_meta') { if (this.plan && id) Object.assign(this.plan, id); }
       else if (what === 'radio') { if (this.plan) this.plan.radio_station = id; }
       else if (what === 'ttt') { if (this.plan) this.plan.game = { ...(this.plan.game ?? {}), ttt: id }; }
+      else if (what === 'cards') { if (this.plan) this.plan.game = { ...(this.plan.game ?? {}), cards: { ...(this.plan.game?.cards ?? {}), [rest[0]]: rest[1] } }; }
       else if (what === 'jukebox') { if (this.plan) this.plan.jukebox = id; }
       else if (what === 'dance_prompt') { if (this.plan) this.plan.dance_prompt = id ? { dance: id, ends_at: rest[0] } : null; }
       else if (what === 'lights') { if (this.hall) this.hall.lights = id; }

@@ -34,7 +34,12 @@ ENDPOINT_ADAPTERS = """var/list/epoch_names = list("Stone Age")
 	return
 /obj/map_metadata/proc/mine_empty_report()
 	return null
-var/persistence_played_since_load = FALSE
+/proc/persistence_stop_save_due()
+	return TRUE
+/proc/persistence_save_due()
+	return TRUE
+/proc/persistence_note_progress()
+	return
 /datum/nomads_lifecycle_control/proc/sleeper_seen_seconds()
 	return null
 /proc/away_travellers()

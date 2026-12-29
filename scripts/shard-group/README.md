@@ -905,7 +905,7 @@ stay available for Gaia and the Gateway during the build step unless the
 region has a live operation. The safeguards for saves, handovers, and the
 other deploy steps still apply.
 
-**Update when empty** (`update_when_empty`, group key, default `true`): the host
+**Automatic updates** (`update_when_empty`, group key, default `true`): the host
 service does not wait for `auto_stage_minutes` or the idle minutes before sleep.
 As soon as an awake region that saves is empty and has saved since its last
 player, it checks for a permitted update (at most every
@@ -925,14 +925,26 @@ Background builds also wait until the newest commit is `update_quiet_minutes` ol
 so a run of merges costs one round of compiles. Only the region that follows the
 group revision (the gateway) waits; the others build what it runs. A build a person
 asks for and the daily maintenance do not wait.
+They also wait while less than `cold_start_min_free_mb` of memory is free (on Windows,
+physical memory or commit limit, whichever has less left).
 
-The mainland also updates with players online, since it is seldom empty. Once its build
-has run for `occupied_update_minutes` (group key, default 120; 0 updates it only when
-empty), the host builds the update beside it and hands over: players get the usual
-warning (`shutdown_warning_seconds`), are saved with the world and reconnect to the new
-one. A group whose warning is 0 never does this. The daily maintenance slot, a build
-that already failed to take over and **Update when empty** switched off hold it back
-like any other unattended update. Other regions still wait until they are empty.
+A region that saves also updates with players online. Once its build has run for
+`occupied_update_minutes` (group key, default 120; 0 updates it only when empty), the
+host builds the update beside it and hands over: players get the usual warning
+(`shutdown_warning_seconds`), are saved with the world and reconnect to the new one.
+A group whose warning is 0 never does this. The daily maintenance slot, a build that
+already failed to take over, an ocean's wait for its coasts and **Automatic updates**
+switched off hold it back like any other unattended update.
+
+Worlds that restart in place instead of handing over (the gateway, the tutorial, the
+barracks, Outbreak, the hotel, round servers, Pocket Stronghold, Kepler Station) follow
+the same rule: with players online the host builds the update beside the world, has it
+count down for them (`planned_notice`), then restarts it, which disconnects them for up
+to about a minute. A round server restarts only between two rounds (status `gamestate`),
+after 20 seconds. An admin's **Cancel Planned Restart** keeps that build waiting until
+the world is empty or the daily maintenance. A world built before it could count down
+waits until it is empty. A fortress saves, stops and starts; its lobby is still updated
+by hand.
 
 An ocean can stage a build once the mainland has reached it. It only installs a different revision
 after every awake or asleep configured surface land bordering that ocean in the world-links table
@@ -959,7 +971,7 @@ refused for manual investigation. A rejected handover revision stays rejected
 across recovery; an explicit handover retry or a different revision can proceed.
 Non-mainland cold regions take the build at their next start. It
 never wipes a world. The key is read at each
-check, so the launcher's **Update when empty** toggle applies without a setup;
+check, so the launcher's **Automatic updates** switch applies without a setup;
 turning it on also sets `fetch: origin` and `revision: origin/master` for a
 group that does not fetch, since otherwise new commits only appear once the
 source checkout is pulled.
@@ -973,8 +985,8 @@ worktree onto it and puts the build in the live slot, so the reboot that ends
 the round starts the new code. A fetch or build that fails falls back to the map
 alone at the old revision, and that revision is not tried again
 (`data/shard-host/round-update.json`). The barracks (or any other region of such
-a group) has no save to load, so once it is empty it stages the update beside
-itself and restarts onto it. It does so only after the battle has taken an
+a group) has no save to load, so it stages the update beside itself and restarts
+onto it, once it is empty or after a countdown (above). It does so only after the battle has taken an
 update at the end of a round (the battle's worktree is ahead of its build), so it
 restarts at most once a round rather than on every merge, and never while the
 battle is between rounds (its `rotation.json` reads `building`), when its players
