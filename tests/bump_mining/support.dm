@@ -178,6 +178,8 @@
 // The fixture miner has no loose hair penalty and works on a single storey.
 /mob/living/human/proc/hair_dusty_work_delay(delay)
 	return delay
+/proc/same_storey(atom/A, atom/B)
+	return TRUE
 /proc/storey_out_of_reach(atom/A, atom/B)
 	return FALSE
 

@@ -178,6 +178,41 @@ var/click_route_runtime_error = FALSE
 	click_route_check(!R.agent_next_dir() && R.done && findtext(R.result, "close"), "a hostile animal close by stops the route ([R.result])")
 	qdel(A)
 
+	// A flight goes on past a bite and a beast.
+	H.loc = locate(3, 10, 1)
+	path = click_route_plan(H, get_turf(H), goal)
+	R = new(H, goal, path, TRUE)
+	R.flight = TRUE
+	H.click_route = R
+	R.agent_next_dir()
+	A = new(locate(5, 12, 1))
+	A.behaviour = "hostile"
+	H.adjustBruteLoss(10)
+	H.updatehealth()
+	click_route_check(R.agent_next_dir() && !R.done, "somebody who flees runs on when bitten ([R.result])")
+	H.revive()
+	qdel(A)
+	H.click_route_cancel()
+
+	// A hunting beast in sight is gone round, at more than the distance at which it goes for people.
+	H.loc = locate(20, 10, 1)
+	A = new(locate(25, 10, 1))
+	A.behaviour = "hunt"
+	path = click_route_plan(H, get_turf(H), locate(32, 10, 1))
+	var/nearest = 99
+	if (islist(path))
+		for (var/turf/T in path)
+			nearest = min(nearest, get_dist(T, A))
+	click_route_check(islist(path) && nearest > 3, "the way goes round a hunting beast in sight ([nearest] tiles off)")
+	A.friends += H
+	path = click_route_plan(H, get_turf(H), locate(32, 10, 1))
+	click_route_check(islist(path) && path.len == 12, "one that knows the walker for a friend is walked past ([islist(path) ? path.len : path])")
+	A.friends -= H
+	A.behaviour = "wander"
+	path = click_route_plan(H, get_turf(H), locate(32, 10, 1))
+	click_route_check(islist(path) && path.len == 12, "a peaceful one is walked past ([islist(path) ? path.len : path])")
+	qdel(A)
+
 	// Cancelling (a movement key) clears the axes the route was holding.
 	path = click_route_plan(H, get_turf(H), goal)
 	R = new(H, goal, path, FALSE)

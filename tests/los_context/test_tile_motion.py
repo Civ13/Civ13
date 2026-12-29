@@ -778,7 +778,7 @@ class DistanceCamera(unittest.TestCase):
             type='/turf/floor'
             def __init__(self,x,y):self.x,self.y,self.z=x,y,1;self.opacity=self.density=False;self.contents=[]
             def Adjacent(self,neighbor,target=None):return turf_adjacent(self,neighbor,target)
-            def ClickCross(self,target_dir,border_only,target_atom=None):return click_cross(self,target_dir,border_only,target_atom)
+            def ClickCross(self,target_dir,border_only,target_atom=None,who=None):return click_cross(self,target_dir,border_only,target_atom,who)
         class Obj:
             def __init__(self,kind,T,opaque=False,dense=False):
                 self.type,self.loc,self.opacity,self.density=kind,T,opaque,dense
@@ -807,11 +807,12 @@ class DistanceCamera(unittest.TestCase):
         env['list']=env['dm_list']
         # One storey here: lofts are not modelled (loft_storeys.dm storey_out_of_reach).
         env['storey_out_of_reach']=lambda a,b:False
+        env['same_storey']=lambda a,b:True
         bare=lambda text,names:re.sub(r'(?<![\w.])('+'|'.join(names)+r')\b(?!\s*=[^=])',r'src.\1',text)
         T_adj=bare(one_liners(P.fragment(adjacent,'/turf/Adjacent(')),['x','y','z']).replace('src.ClickCross','ClickCross')
         T_adj=re.sub(r'(?<![\w.])ClickCross\(','src.ClickCross(',T_adj)
         turf_adjacent=A.project(T_adj,'/turf/Adjacent','src, neighbor, target=None',env)
-        click_cross=A.project(one_liners(P.fragment(adjacent,'/turf/proc/ClickCross(')),'/turf/proc/ClickCross','src, target_dir, border_only, target_atom=None',env)
+        click_cross=A.project(one_liners(P.fragment(adjacent,'/turf/proc/ClickCross(')),'/turf/proc/ClickCross','src, target_dir, border_only, target_atom=None, who=None',env)
         M_adj=bare(one_liners(P.fragment(adjacent,'/atom/movable/Adjacent(')),['loc','locs'])
         movable_adjacent=A.project(M_adj,'/atom/movable/Adjacent','src, neighbor',env)
         env['locate']=lambda x,y,z:turf(x,y)

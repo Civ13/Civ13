@@ -834,10 +834,14 @@
 	C.awaiting_driver = FALSE // an autopilot is driving it now
 	audit_read(A, "character_observe", "[M] ([agent_ref(M)])")
 	var/turf/here = get_turf(M)
+	// Up in a loft or down in a cellar or the rock: what a player there would see (agent_storeys.dm). Null on the ground.
+	var/datum/agent_storey_sight/sight = agent_storey_sight(M, radius)
 	var/list/nearby = list()
 	if (here)
 		for (var/atom/movable/AM in view(radius, M))
 			if (AM == M || !isturf(AM.loc) || AM.invisibility > M.see_invisible || !AM.name)
+				continue
+			if (sight && !sight.sees(AM))
 				continue
 			// A trapdoor hidden under a rug or furniture, unless it knows (trapdoor_covers.dm).
 			if (trapdoor_cover_hidden_from(AM, M))
@@ -972,6 +976,9 @@
 			if (!T)
 				surroundings[dir2text(d)] = "edge"
 				continue
+			if (sight)
+				surroundings[dir2text(d)] = sight.side(T)
+				continue
 			var/blocked = T.density
 			if (!blocked)
 				for (var/atom/movable/AM in storey_contents(T, M))
@@ -996,7 +1003,7 @@
 	// Deep water beside the character, corners included, and the way out of it for one who swims.
 	var/list/deep_sides = list()
 	var/list/shore = null
-	if (here && !steering && !lifejacket)
+	if (here && !steering && !lifejacket && !sight)
 		for (var/d in alldirs)
 			if (agent_deep_water(get_step(here, d)))
 				deep_sides += dir2text(d)
@@ -1005,10 +1012,10 @@
 			shore = list("dx" = land ? land.x - here.x : null, "dy" = land ? land.y - here.y : null)
 	// The nearest tile of each kind of terrain, so water and the like can be clicked.
 	var/list/terrain = list()
-	if (here && !brief)
+	if (here && !brief && !sight?.below)
 		var/list/nearest = list()
 		for (var/turf/T in view(radius, M))
-			if (T == here || !T.name)
+			if (T == here || !T.name || (sight && !sight.sees_ground(T)))
 				continue
 			var/d = get_dist(here, T)
 			// Clean and contaminated water look alike; list the nearest of each.
@@ -1069,7 +1076,9 @@
 			heard += list(message)
 	var/queue_since = text2num("[req["queue_since"]]") || 0
 	var/list/here_row = here ? list("turf" = here.name, "type" = "[here.type]", "height" = terrain_height_at(here), "light" = round(here.get_lumcount(), 0.01)) : null
-	if (istype(here, /turf/floor/dirt/underground))
+	if (sight)
+		sight.tell_here(here_row)
+	else if (istype(here, /turf/floor/dirt/underground))
 		var/turf/floor/dirt/underground/U = here
 		var/area/HA = get_area(U)
 		if (HA && HA.location == AREA_INSIDE)
@@ -1077,7 +1086,7 @@
 	if (here_row)
 		here_row["season"] = season // as in the Context Display
 		// What the foraging panel tells a player: whether food can be found in this ground now, and which seeds.
-		if (map?.foraging_active() && foraging_site(here) && foraging_available(here))
+		if (!sight && map?.foraging_active() && foraging_site(here) && foraging_available(here))
 			if (foraging_offers(here, FORAGE_FOOD))
 				here_row["forage"] = TRUE
 			if (radius >= 4)
@@ -1089,7 +1098,8 @@
 		if (deep_sides.len)
 			here_row["deep_sides"] = deep_sides
 		if (radius >= 4 && C.lasting())
-			here_row["ground"] = agent_ground_heights(here) // for choosing where to build
+			if (!sight)
+				here_row["ground"] = agent_ground_heights(here) // for choosing where to build
 			var/list/room = C.room_judged()
 			if (room)
 				here_row["home"] = room
@@ -1099,7 +1109,7 @@
 				here_row["on_roof"] = TRUE // it ends at the edge: Climb Down is the way off
 		if (shore)
 			here_row["swimming"] = shore // dx, dy to the nearest ground that holds a walker, null when none is near
-		var/here_flood = flood_band_at(here)
+		var/here_flood = sight ? FLOOD_BAND_NONE : flood_band_at(here)
 		if (here_flood != FLOOD_BAND_NONE)
 			here_row["flood"] = flood_band_name(here_flood)
 			here_row["flood_band"] = here_flood
@@ -1633,6 +1643,9 @@
 			if (!isnum(storey) || storey != round(storey) || abs(storey) > 99)
 				agent_fail("bad_args", "walk_to storey must be a whole number")
 			out["storey"] = storey
+		// A flight: she runs on when bitten or when another beast comes near, as somebody holding the key does.
+		if (step["flee"])
+			out["flee"] = TRUE
 	if (action in list("say", "emote", "ooc"))
 		agent_text_arg(step, "text", 256)
 	if (action == "bug_report")
