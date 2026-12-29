@@ -29,6 +29,7 @@ NEAR_DOOR = 2  # tiles from which she sees in any light what a door has
 AXE_BLOWS = 5  # at her own locked door, when the key is lost
 # A place to hide.
 REFUGE = 12  # tiles: a door this near is worth running to
+HOME_GROUND = 8  # tiles round her door and her shop in which an animal is in her way
 SHELTER_RANGE = 60  # the same when she is weak and nothing is after her
 HIDE, HIDE_LONGEST = 60, 480  # seconds she stays in after a beast was after her, and at most when it is still there each time
 HIDE_AGAIN = 600  # seconds after her coming out within which it counts as the same beast
@@ -290,6 +291,13 @@ def inside(box, here):
     return next((site for site in houses(box) if here[2] == site["z"] and tuple(here[:2]) in blueprints.interior(site)), None)
 
 
+def at_home(box, place):
+    """Whether a place (x, y, z) is about her door or her shop, where an animal keeps her from all she lives by."""
+    shop = (((box or {}).get("work") or {}).get("maker") or {}).get("shop") or {}
+    homes = [(*doorway(site)[2], site["z"]) for site in houses(box)] + ([shop["at"]] if shop.get("at") else [])
+    return any(scripts.away(place, home) <= HOME_GROUND for home in homes)
+
+
 def refuge(observation, box, beast):
     """Her house when its door is near, and nearer to her than to a beast that is after her, else None."""
     here = scripts.position(observation.get("self") or {})
@@ -514,9 +522,11 @@ def well(sit):
 
 
 def nearly(sit):
-    """True while the earth in the hole she digs is wet: the next spit brings water."""
+    """True while the earth in the hole she digs is wet: the next spit brings water, which her hands or a mug of hers can reach."""
     here, at = scripts.position(sit.me), (goods.memo(sit).get("well") or {}).get("at")
-    return bool(at) and any(row.get("earth") == "wet" and scripts.place(here, row) == tuple(at) for row in sit.observation.get("nearby") or [] if isinstance(row, dict))
+    draws = scripts.water_steps.can_boil(sit.observation)
+    return bool(at) and any(row.get("earth") == "wet" and scripts.place(here, row) == tuple(at) and (draws or (row.get("dug") or 0) < scripts.water_steps.ARM)
+                            for row in sit.observation.get("nearby") or [] if isinstance(row, dict))
 
 
 def _dig(sit, spade, step):

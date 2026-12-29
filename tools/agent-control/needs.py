@@ -22,10 +22,12 @@ FREEZE, BOIL = 260.0, 330.0  # Kelvin: warmth is empty at these
 CLEAN = 250.0  # HYGIENE_LEVEL_CLEAN
 BLADDER_FULL, BOWELS_FULL = 500.0, 550.0  # the game makes her wet or soil herself around these
 SOCIAL_HOURS = 0.5  # hours alone before social is empty
-# Hunger by the energy stored in the body, in kcal. Only an empty store harms anybody (code/modules/diet/calories.dm): a day's
+# Hunger by the energy stored in the body, in kcal. An empty store starves her (code/modules/diet/calories.dm): a day's
 # work fits into a full one, while the stomach is empty again 20 minutes after a meal.
 STORE = ((0, 0), (2000, 15), (4000, 30), (8000, 50), (15000, 100))
 EMPTY_STOMACH = 50  # the level an empty stomach counts as with enough in store: it only spoils the mood
+NARROW = 3  # food groups of the four that run low before it is time for a meal: an hour later she would grow weak and slow, however much is in store
+STOMACH_LOW = 15  # percent: more in it than this, and the next meal can wait
 CLOSES = 15  # damage up to which a wound closes by itself (autoheal_cutoff in code/modules/organs/wound.dm)
 
 
@@ -69,6 +71,9 @@ def hunger_level(me):
         if store < high:
             level = at_low + (at_high - at_low) * max(0.0, store - low) / (high - low)
             break
+    diet = me.get("diet") if isinstance(me.get("diet"), dict) else {}
+    if sum(word in ("low", "depleted") for word in diet.values()) >= NARROW and (stomach or 0) < STOMACH_LOW:
+        level = min(level, EMPTY_STOMACH - 1)
     return level if stomach is None else min(level, EMPTY_STOMACH + stomach * (100 - EMPTY_STOMACH) / 100)
 
 

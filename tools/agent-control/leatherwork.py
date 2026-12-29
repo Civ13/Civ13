@@ -25,6 +25,8 @@ VESSEL_WORDS = ("mug", "bucket", "cup", "tankard", "bowl", "pot", "glass", "cant
 RAW_WORDS = ("raw hide", "pelt")
 WATER_WORDS = ("water", "river", "lake", "pond", "stream", "well", "sea", "ocean")
 RACK_LOGS = 8
+TO_RACK = "carry the wet hide to your tanning rack"
+STAGES = ("dry hide", "wet hide", "hairless hide", "raw")
 
 
 def product_name(text):
@@ -191,8 +193,13 @@ def _tannin(me, observation, vessel):
     return [], "tannin comes from tree bark: chop a tree for at least 2 wood logs, then cut them with your hatchet"
 
 
-def next_steps(observation, product="leather"):
-    """(steps, note) for the next leatherworking step towards product; note explains a missing material."""
+def lying_hide(observation):
+    """The nearest hide in view that lies on the ground, whatever stage it is at, or None."""
+    return min(filter(None, (_ground(observation, word) for word in STAGES)), key=_distance, default=None)
+
+
+def next_steps(observation, product="leather", rack_away=False):
+    """(steps, note) for the next leatherworking step towards product; note explains a missing material. rack_away: a rack of hers stands out of sight."""
     me = observation.get("self", {})
     product = product_name(product)
     need = PRODUCTS[product]
@@ -230,17 +237,19 @@ def next_steps(observation, product="leather"):
         if vessel[2] >= 5:
             return [{"skill": "tan_hide", "target": dry.get("ref")}], ""
         return _tannin(me, observation, vessel)
-    # Wet hides: onto the rack.
+    # Wet hides: onto the rack. They stay where they lie until there is one: a new rack takes both her hands.
     wet = _ground(observation, "wet hide")
-    if wet is not None and not _count(me, "wet hide"):
-        return [{"skill": "pick_up", "target": wet.get("ref")}], ""
-    if _count(me, "wet hide"):
-        if rack is None:
+    if wet is not None or _count(me, "wet hide"):
+        if rack is None and not rack_away:
             if _count(me, "log") < RACK_LOGS:  # the game lists only what the held stack is enough for
                 return [], f"a tanning rack needs {RACK_LOGS} wood logs: chop a tree"
             if _locked(me, "log", "tanning rack"):
                 return [], "the tanning rack recipe is not available yet (it needs more research); keep the wet hides"
             return [{"do": "craft", "recipe": "tanning rack", "material": "wood log"}], ""
+        if not _count(me, "wet hide"):
+            return [{"skill": "pick_up", "target": wet.get("ref")}], ""
+        if rack is None:
+            return [], TO_RACK
         if str(rack.get("holds", "nothing")) in ("nothing", ""):
             return [{"skill": "rack_hide", "target": rack.get("ref")}], ""
         return [{"do": "wait", "ticks": 50}], "the rack is still drying hides"

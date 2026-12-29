@@ -2,17 +2,19 @@
 
 A bear or a big cat goes for whoever comes within 3 tiles of it. It gives up a person more than 6 tiles away, one that has been hurt or
 is starving at 10, and stays about the place. So she keeps away from there for a while and does something else meanwhile. The notes
-stand in box["beasts"], one for each animal: {ref: {"name", "at": [x, y, z, storey], "seen", "far", "coming", "angry", "looks", "until"}}.
+stand in box["beasts"], one for each animal: {ref: {"name", "at": [x, y, z, storey], "seen", "far", "coming", "angry", "looks", "until",
+"weaker"}}.
 """
 import time
 
+import arms
 import prerequisites
 import scripts
 
 STAYS = 300  # seconds an animal is reckoned to be about the place where it was last seen
 ANGRY = 600  # and one that came for her
 NEAR = 8  # tiles round it that she keeps out of, and
-EASY, EASY_NEAR = ("alligator", "crocodile", "troll"), 5  # round one that anybody outwalks
+EASY, EASY_NEAR = ("alligator", "crocodile", "troll"), 5  # round one that anybody outwalks, or that she can kill
 CLEAR = 6  # tiles from which she sees by day that it has gone from there, and
 CLEAR_DARK = 2  # by night
 QUIET = 60  # seconds after which she goes to look whether it has: twice as long each time it was still there
@@ -42,7 +44,7 @@ def easy(name):
 
 def _ground(row, reach=NEAR):
     """The tiles round the animal of a note that she leaves to it."""
-    return min(reach, EASY_NEAR) if easy(row["name"]) else reach
+    return min(reach, EASY_NEAR) if easy(row["name"]) or row.get("weaker") else reach
 
 
 def _apart(one, other):
@@ -61,7 +63,8 @@ def note(observation, box, strong, blind=False):
         old, at = _notes(box).get(row["ref"], {}), _place(observation, row)
         far, angry = _apart(here, at), bool(old.get("angry"))
         notes[row["ref"]] = {"name": row.get("name"), "at": list(at), "seen": now, "far": far, "angry": angry, "looks": old.get("looks", 0), "until": now + (ANGRY if angry else STAYS),
-                             "coming": bool(old) and now - old["seen"] <= LATELY and old["far"] - far >= COMING}
+                             "coming": bool(old) and now - old["seen"] <= LATELY and old["far"] - far >= COMING,
+                             "weaker": arms.stands(observation.get("self") or {}, observation.get("nearby") or [], row)}
     if notes or box.get("beasts"):
         box["beasts"] = notes
 

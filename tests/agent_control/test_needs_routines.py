@@ -82,6 +82,13 @@ class NeedsTests(unittest.TestCase):
             with self.subTest(store=store, stomach=stomach):
                 self.assertEqual(needs.hungry(me(nutrition=stomach, calories=store)), hungry)
 
+    def test_a_poor_diet_calls_for_a_meal_while_much_is_in_store(self):
+        words = lambda low, word="low": dict(zip(("carbohydrate", "protein", "fat", "vitamins"), [word] * low + ["adequate"] * (4 - low)))  # noqa: E731
+        for diet, stomach, hungry in ((words(0), 0, False), (words(2), 0, False), (words(3), 0, True), (words(4, "depleted"), 0, True), (words(4), 100, False), (None, 0, False)):
+            with self.subTest(diet=diet, stomach=stomach):
+                body = me(nutrition=stomach, calories=10000, diet=diet)
+                self.assertEqual((needs.hungry(body), needs.read(body)["hunger"] < needs.CRITICAL["hunger"]), (hungry, False))
+
     def test_levels_follow_the_players_bars(self):
         levels = needs.read(me(water=175, nutrition=100, bladder=250, hygiene=125, stamina=40))
         self.assertEqual(levels["thirst"], 50.0)
@@ -1659,6 +1666,29 @@ class StarvingTests(unittest.TestCase):
         self.assertEqual(self.choose(dict(row, water=20), box=box)[1].plan, there)
         self.assertEqual(self.choose(row, box={"places": {"unclean water": [raw], "clean water": [dict(raw, name="water well")]}})[1].plan, there)
 
+    def test_thirst_about_to_kill_her_leaves_room_for_nothing_else(self):
+        # Live Gaia 2026-12-29: at water -30 she changed her clothes and saw to her food, because drinking had just failed twice.
+        row = dict(holding(), nutrition=500, max_nutrition=600, max_water=500)
+        for level, name in ((10, "drink"), (60, "hunt")):
+            scheduler = quiet()
+            scheduler.failures["drink"], scheduler.resting["drink"] = routines.FAIL_LIMIT, time.monotonic() + 60
+            choice = scheduler.choose(situation(observe(dict(row, water=level, nutrition=0), nearby=[DEER], terrain=[RIVER]))[0])
+            self.assertEqual(choice.name, name, level)
+
+    def test_harmed_by_thirst_she_drinks_what_is_nearest(self):
+        # The same life: two tiles from the river she fainted with a full mug in her basket, and turned back to a clean well far off.
+        mug, raw = {"name": "wood mug", "liquids": {"water": 38, "cholera": 2}}, dict(RIVER, sickness=1, dx=3)
+        row = lambda level, *things: dict(holding(items=list(things)), nutrition=500, max_nutrition=600, water=level, max_water=500, z=2)  # noqa: E731
+        plan = lambda body, terrain, **kw: self.choose(body, terrain=terrain, **kw)[1].plan  # noqa: E731
+        drink, boil = [{"do": "drink", "target": 1}], [{"do": "boil_water"}]
+        self.assertEqual(plan(row(10, mug), [raw]), drink)
+        self.assertEqual(plan(row(-20, mug), [raw]), boil)
+        self.assertEqual(autopilot.water_plan(boil, observe(row(-20, mug), terrain=[raw]))[0], [{"do": "drink_mug", "item": "wood mug", "water": True}])
+        self.assertEqual(plan(row(-20, mug), [dict(raw, dx=1)]), drink)  # from her hands raw water is the smaller risk
+        well = {"places": {"clean water": [{"name": "water well", "x": 10, "y": -30, "z": 2}]}}
+        self.assertEqual(plan(row(10), [raw], box=well), [{"do": "travel", "x": 10, "y": -28}])
+        self.assertEqual(plan(row(-20), [raw], box=well), drink)
+
     def test_dying_of_thirst_by_a_frozen_river_she_makes_an_axe_for_the_ice(self):
         row = dict(holding(), nutrition=500, max_nutrition=600, water=20, max_water=500)
         ice = {"ref": "turf:12,10,1", "name": "frozen water", "type": "/turf/floor/beach/water/ice/deep", "dx": 2, "dy": 0, "sickness": 1}
@@ -1715,6 +1745,9 @@ class StarvingTests(unittest.TestCase):
         box = {"places": {"clean water": [{"name": "sea", "x": x + 9, "y": y, "z": z}, {"name": "river", "x": x - 5, "y": y - 60, "z": z}]}}
         scheduler, choice = self.choose(row, box=box)
         self.assertEqual((choice.name, choice.plan), ("drink", [{"do": "travel", "x": x - 3, "y": y - 58}]))
+        for why in ("the wolf is close", "you are hurt", "cannot_move:the character cannot move right now"):
+            scheduler.record(choice, f"travel failed ({why}); stopped there")
+            self.assertEqual(scheduler.unreached, set(), why)  # nothing is wrong with the way there
         scheduler.record(choice, "travel failed (there is no way there)")
         self.assertEqual(scheduler.unreached, {(x - 5, y - 60, z)})
         self.assertEqual(self.choose(row, box=box, unreached=scheduler.unreached)[1].plan, [{"do": "explore", "dir": "north"}])

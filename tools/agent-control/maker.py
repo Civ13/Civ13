@@ -29,6 +29,7 @@ BOOK = "/obj/item/weapon/book"
 JOBS = {}  # Way.how -> the job that does it: job(works, way, runs) (workshop.py)
 UNDERWAY = {}  # Way.how -> what is left to do of a job already begun, asked before anything is gathered for a new one
 ROUNDS = {}  # Way.recipe -> how many goes one firing takes at most
+STORES = []  # (lies(works, key): how many of hers lie somewhere else, fetch(works, key, count): the step towards them, None when it isn't worth the way)
 GOES = 8  # times a hand recipe is made before she looks around again
 TRIES = 2  # times a way fails before it is left alone
 SAME = 4  # times the same steps bring no change before a way is left alone
@@ -236,6 +237,8 @@ class Works:
         self.lame = any(isinstance(hand, dict) and hand.get("name") in scripts.TAKEN for hand in goods.hands(sit.me))  # the hand she does not work with holds nothing
         self.learning = ""  # a chapter whose recipes the draft she carries opens
         self.equipping = False  # she works on the pickaxe or the shovel for her mine
+        self.asked = ()  # names of things that goods.py is gathering: they stay on her
+        self.far = {}  # key -> how many of hers lie where STORES tells
         self.doing = ""  # what this turn's step is for, in her log
         self.hands, self.bag = self._carried()
         # What she wears is taken off by its kind (Hands.take), so its ref stays out of these rows.
@@ -411,8 +414,14 @@ class Works:
 
     def cost(self, way, count, prices):
         """What so many of a thing would cost her by this way, in logs, or None when she cannot make them so."""
-        cost = self.ways.cost(way, count, prices, self.have)
+        cost = self.ways.cost(way, count, prices, self._owns)
         return None if cost is None else cost + dict(self.weary()).get(way.search, 0)
+
+    def _owns(self, key):
+        """How many she has, with those she would have to fetch from where they lie."""
+        if key not in self.far:
+            self.far[key] = sum(lies(self, key) for lies, _ in STORES)
+        return self.have(key) + self.far[key]
 
     def take_up(self, key):
         """A thing of hers from the shop onto her: DONE once she has it."""
@@ -561,7 +570,7 @@ class Works:
         if not depth and (step := self.settle()) != DONE:
             return step
         have, trip = self.have(key), self.memo.get("trip") or ["", 0]
-        if trip[0] == key:
+        if trip[0] == key and not self.equipping:  # what the pickaxe for that trip takes is no more than its parts need
             count = max(count, trip[1])
         if have >= count:
             if trip[0] == key:
@@ -580,6 +589,9 @@ class Works:
             return LATER
         if depth > DEPTH:
             return None
+        for _, fetch in STORES:
+            if step := fetch(self, key, count - have - coming):
+                return step
         for _ in range(6):
             way = self.choose(key, count - have - coming)
             if not way:
@@ -994,7 +1006,7 @@ class Works:
         return [row for row in list(self.hands) + self.bag if row and row.get("in") not in racked and not self._wanted(row, keep, kit)]
 
     def _wanted(self, row, keep, kit=True):
-        return kit and self.is_kit(row) or any(fits(row.get("type"), key, row.get("name") or "") for key in keep)
+        return kit and self.is_kit(row) or any(fits(row.get("type"), key, row.get("name") or "") for key in keep) or goods.named(row.get("name"), self.asked)
 
     def carries(self, rows, keep):
         """True when she finds room for all these things in her bag, her pockets and her hands beside what she keeps."""

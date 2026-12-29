@@ -23,6 +23,7 @@ SPOILS = ("/obj/item/stack/ore/", "/obj/item/stack/material/stone")  # what a pi
 STROKE = 240  # seconds one stroke of work at the rock may take with a poor pickaxe
 LOADS, REST = 6, 1200  # loads a seam gives, and the seconds until it gives one again
 STUBBORN = 3  # times a rock or a tree is worked in vain before she lets it be
+HAUL = 3.0  # logs that what lies in her mine must be worth before she goes down for it alone
 
 
 def job(name):
@@ -41,8 +42,9 @@ def _trip(work, way, also=()):
     if (work.memo.get("trip") or [""])[0] != way.makes:
         if work.shop and work.needless(tools) and (step := work.walk(work.shop)) not in (DONE, None):
             return step
-        # Sifting is far too slow to bring home more than is wanted.
-        work.memo["trip"] = [way.makes, 0 if way.how == "sift" else maker.BATCH.get(way.makes, 0)]
+        work.memo["trip"] = [way.makes, maker.BATCH.get(way.makes, 0)]
+    if way.how in ("sift", "haul"):  # sifting is far too slow to bring home more than is wanted, whatever she set out with before
+        work.memo["trip"][1] = 0
     if (step := work.lay_down(tools)) != DONE:
         return step
     lacking = [(tool, 1) for tool in tools if not work.on_her(tool)]
@@ -259,6 +261,20 @@ def _beneath(work, way, runs):
     if step != DONE or (step := _trip(work, way, spade)) != DONE:
         return step
     return work.go_home() if _full(work) else deep_mine.go_down(work, way, runs)
+
+
+def _haul(work, key, count):
+    """The next step down into her mine for what she left lying there, which takes no pickaxe. None when it isn't worth the way."""
+    lies = 0 if work.storey else deep_mine.lies(work, key)
+    if not lies or min(count, lies) * (work.price(key) or 0) < HAUL:
+        return None
+    way = ways.Way(key, (), how="haul")
+    if (step := _trip(work, way)) != DONE:
+        return step
+    return work.go_home() if _full(work) else deep_mine.go_down(work, way, min(lies, max(count, maker.BATCH.get(key, 0))))
+
+
+maker.STORES.append((deep_mine.lies, _haul))
 
 
 @job("mine")
@@ -800,10 +816,27 @@ def bake(work, way, runs):
 
 @job("tan")
 def tan(work, way, runs):
-    """Hide to leather, a stage a turn (leatherwork.py), or a large animal for its hide."""
-    steps, note = leatherwork.next_steps(work.sit.observation, "leather")
+    """Hide to leather, a stage a turn (leatherwork.py), or a large animal for its hide.
+
+    Where the hide lies and where her tanning rack stands she remembers: the wood for a rack may take her out of sight of both."""
+    seen, memo = work.sit.observation, work.memo
+    if hide := leatherwork.lying_hide(seen):
+        memo["hide"] = list(work.place(hide))
+    if rack := next((row for row in work.rows if "tanning rack" in str(row.get("name", "")).lower()), None):
+        memo["rack"] = list(work.place(rack))
+    elif memo.get("rack") and (scripts.away(work.here, memo["rack"]) < (2 if work.dark else SEEN) or scripts.away(work.here, memo["rack"]) > scripts.REMEMBERED):
+        memo.pop("rack")  # it is gone, or far from where she lives now
+    steps, note = leatherwork.next_steps(seen, "leather", rack_away=bool(memo.get("rack")))
     if steps:
         return steps[:3]
+    if note == leatherwork.TO_RACK and (step := work.walk(tuple(memo["rack"]), 1)) not in (DONE, None):
+        return step
+    if note == leatherwork.TO_RACK:  # no way leads there
+        memo.pop("rack")
+        return tan(work, way, runs)
+    if "hunt" in note and (lost := memo.pop("hide", None)) and 2 < scripts.away(work.here, lost) <= scripts.REMEMBERED and (step := work.walk(tuple(lost), 1)) not in (DONE, None):
+        memo["hide"] = lost
+        return step
     for word, help_out in (("hunt", scripts.big_game), ("river", lambda sit: scripts.to_water(sit) or scripts.explore(sit)), ("flint", scripts.flint),
                            ("mug", lambda sit: goods.get(sit, goods.BY_KEY["mug"])), ("logs", lambda sit: scripts.wood(sit, leatherwork.RACK_LOGS))):
         if word in note:

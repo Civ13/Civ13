@@ -75,6 +75,7 @@ DIET = {"plenty": 1.0, "adequate": 1.0, "low": 0.5, "depleted": 0.1}
 WORKS = (("joinery", ("stool",)), ("weaving", ("woven basket", "pack basket", "sandals")), ("clay work", ("clay jug",)))
 MUG, WELL = goods.BY_KEY["mug"], goods.BY_KEY["well"]
 TOOLS = {"chisel": ("chisel",), "mallet": ("mallet",), "wheel": ("wheel",)}  # what she sets down between jobs
+KEPT = ("spade", "bucket")  # tools that may lie at her shop until a job takes them along: a full bag has no room for them
 TRACKED = dict({thing.key: thing.words for thing in goods.THINGS if not thing.makes}, **TOOLS)  # maker.py knows where the rest is
 
 
@@ -310,6 +311,8 @@ def has(sit, thing):
         return maker.works(sit).shape(thing)
     if thing.place not in ("yard", "shore", "room"):
         row = goods.usable(sit, thing)
+        if not row and thing.key in KEPT:
+            return maker.works(sit).shape(thing)
         return goods.shape(row) if row and goods.in_place(sit, thing) else 0.0
     state = notes(sit)
     if thing.side == "craft":
@@ -431,14 +434,15 @@ def meal(sit):
 
 
 def clean_water(sit):
-    """True when she knows clean water near home, or has a mug to boil other water in."""
-    return bool(goods.usable(sit, MUG)) or water_at_home(sit, scripts.KNOWN_WATER)
+    """True when she knows clean water near home that she can drink, or has a mug to boil other water in."""
+    return bool(goods.usable(sit, MUG)) or water_at_home(sit, scripts.KNOWN_WATER, drinks=True)
 
 
-def water_at_home(sit, near=NEAR_HOME):
-    """True when she knows clean water so near her home."""
+def water_at_home(sit, near=NEAR_HOME, drinks=False):
+    """True when she knows clean water so near her home. With drinks a well whose water she can't reach doesn't count."""
     home = scripts.base(sit) or scripts.position(sit.me)
-    return any(scripts.away(home, (spot.get("x"), spot.get("y"), spot.get("z"))) <= near for spot in (sit.box.get("places") or {}).get("clean water") or [])
+    return any(scripts.away(home, (spot.get("x"), spot.get("y"), spot.get("z"))) <= near and not (drinks and scripts.out_of_reach(sit, spot))
+               for spot in (sit.box.get("places") or {}).get("clean water") or [])
 
 
 # The next job ---------------------------------------------------------------------------------------------------

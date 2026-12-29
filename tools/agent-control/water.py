@@ -159,10 +159,15 @@ def immune(me):
     return bool(needs.grave_illness(me))
 
 
+def desperate(me):
+    """True once thirst is about to harm her: from here on nothing but a drink matters."""
+    level = me.get("water")
+    return isinstance(level, (int, float)) and level < needs.scaled(me, "water", EMERGENCY)
+
+
 def dying(me):
     """True once drinking unboiled water beats dying of thirst, and while she is immune to what it carries."""
-    level = me.get("water")
-    return immune(me) or isinstance(level, (int, float)) and level < needs.scaled(me, "water", EMERGENCY)
+    return immune(me) or desperate(me)
 
 
 def parched(me):
@@ -262,6 +267,8 @@ def next_need(observation):
     water = _liquid(mug, "water")
     if water > 0 and mug.get("liquids") is not None and (boiled(mug) or immune(me) and not spoilt(mug)):
         return take or [{"do": "drink_mug", "item": name}], "", ""
+    if water > 0 and parched(me) and not boils_here(observation):
+        return take or [{"do": "drink_mug", "item": name}], "", ""
     listed = sources(observation)
     if water > 0 and listed and not is_unclean(listed[0]) and "/sink" in str(listed[0].get("type", "")):
         # Raw water in the mug, and a clean well here: she tips it out and fills the mug there, which saves the fire.
@@ -274,10 +281,7 @@ def next_need(observation):
         if not listed:
             return [], "your mug is empty and no water is listed: explore to find a river, lake or well", "source"
         return take or [{"skill": "fill_vessel", "target": listed[0].get("ref"), "item": name}], "", ""
-    steps, note, missing = _boil(observation, me, name, take)
-    if not steps and parched(me):
-        return take or [{"do": "drink_mug", "item": name}], "", ""
-    return steps, note, missing
+    return _boil(observation, me, name, take)
 
 
 def boils_here(observation):
@@ -287,9 +291,9 @@ def boils_here(observation):
 
 
 def soon(observation):
-    """True when a drink from her mug has nothing to wait for: it is boiled or boils here, or she is immune and has water to fill it with."""
-    vessel = mug(observation)
-    return boiled(vessel) or boils_here(observation) or vessel is not None and immune(observation.get("self", {})) and (filled(vessel) or bool(sources(observation)))
+    """True when a drink from her mug has nothing to wait for: it is boiled or boils here, thirst harms her already, or she is immune and has water to fill it with."""
+    vessel, me = mug(observation), observation.get("self", {})
+    return boiled(vessel) or boils_here(observation) or filled(vessel) and parched(me) or vessel is not None and immune(me) and (filled(vessel) or bool(sources(observation)))
 
 
 def _boil(observation, me, name, take):

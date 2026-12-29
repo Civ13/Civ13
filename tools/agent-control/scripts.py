@@ -533,6 +533,12 @@ WATER_SEEN = 4  # tiles from which she would see it
 SEA_WORDS = ("sea", "ocean", "salt")
 
 
+def out_of_reach(sit, spot):
+    """True for a well she remembers whose water stands too far down for her hands, while she has nothing to draw it with and can make nothing."""
+    down = (sit.box.get("depths") or {}).get(memory.spot_key(spot.get("x"), spot.get("y"), spot.get("z")))
+    return water_steps.too_deep({"water_down": down}) and not water_steps.can_boil(sit.observation)
+
+
 def known_water(sit, kinds=("clean water", "unclean water")):
     """The place of the nearest water she remembers and cannot see from here, clean before unclean, or None."""
     x, y, z = position(sit.me)
@@ -544,7 +550,7 @@ def known_water(sit, kinds=("clean water", "unclean water")):
         for spot in places.get(kind) or []:
             dx, dy = spot["x"] - x, spot["y"] - y
             far = max(abs(dx), abs(dy))
-            if spot.get("z") == z and WATER_SEEN < far <= KNOWN_WATER and (spot["x"], spot["y"], z) not in sit.unreached \
+            if spot.get("z") == z and WATER_SEEN < far <= KNOWN_WATER and (spot["x"], spot["y"], z) not in sit.unreached and not out_of_reach(sit, spot) \
                     and not any(word in str(spot.get("name", "")).lower() for word in SEA_WORDS) and not beasts.about(sit.box, (spot["x"], spot["y"], z)):
                 known.append((far, (spot["x"], spot["y"], z)))
         if known:

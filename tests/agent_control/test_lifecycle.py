@@ -297,7 +297,8 @@ class WaterAndHuntTests(unittest.TestCase):
         self.assertEqual(drawn(left_hand=basket, right_hand=axe), [{"do": "swap_hand"}])
         self.assertEqual(drawn(left_hand=axe, right_hand=basket), [])
         self.assertEqual(drawn(left_hand=basket, worn=["flint hatchet"]), [{"do": "swap_hand"}, {"do": "take", "item": "flint hatchet"}])
-        self.assertEqual(drawn(left_hand=axe, carried=["wood spear (in bag)"]), [{"do": "swap_hand"}, {"do": "take", "item": "wood spear"}])
+        self.assertEqual(drawn(left_hand=axe, carried=["iron machete (in bag)"]), [{"do": "swap_hand"}, {"do": "take", "item": "iron machete"}])
+        self.assertEqual(drawn(left_hand=axe, carried=["wood spear (in bag)"]), [])  # an axe hits harder
         self.assertEqual(drawn(left_hand=basket), [])  # nothing better: with what she has
 
     def test_an_animal_is_struck_until_it_falls(self):

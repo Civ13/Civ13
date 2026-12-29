@@ -381,8 +381,10 @@ def made(sit, recipe):
     memo(sit).get("tries", {}).pop(recipe, None)
 
 
-def part(sit, need, carry=False):
-    """The next step towards the parts a thing takes. They may lie beside her while she works, unless she is to carry them."""
+def part(sit, need, carry=False, gather=True):
+    """The next step towards the parts a thing takes. They may lie beside her while she works, unless she is to carry them.
+
+    Without gather a part that already lies near or at home counts as there."""
     if not need.recipe:
         return material(sit, need.stack, need.count)
     near = [row for row in sit.rows() if row.get("item") and named(row.get("name"), (need.name,)) and scripts._distance(row) <= 4]
@@ -395,12 +397,12 @@ def part(sit, need, carry=False):
     if have >= need.count:
         return DONE
     if away := [row for row in near if row not in beside]:
-        return [{"do": "pick_up", "target": min(away, key=scripts._distance)["ref"]}]
+        return [{"do": "pick_up", "target": min(away, key=scripts._distance)["ref"]}] if gather else DONE
     if back := scripts.back_to(sit, need.name):
-        return back
+        return back if gather else DONE
     if need.key and (works := getattr(sit, "works", None)):  # set by prosperity.look(): maker.py stands above this module
         step = works.get(need.key)
-        return works.take_up(need.key) if step == DONE else step
+        return works.take_up(need.key) if step == DONE and gather else step
     if need.name == "chisel" and count(sit.me, BONE) >= 4:
         return craft(sit, "bone chisel", BONE)
     step = material(sit, need.stack, need.amount)
@@ -413,10 +415,13 @@ def part(sit, need, carry=False):
 def make(sit, thing, spot=None, **extra):
     """Gather what a thing takes, go where it should stand (spot), and make it."""
     there = spot(sit) if spot else DONE
-    for need in thing.parts:
-        step = part(sit, need, carry=bool(thing.tools) and there != DONE)
-        if step != DONE:
-            return step
+    for gather in (False, True):  # what is still to be made comes first: on the way to it she would only lay the other parts down again
+        if gather and (works := getattr(sit, "works", None)):
+            works.asked = tuple(need.name for need in thing.parts)
+        for need in thing.parts:
+            step = part(sit, need, bool(thing.tools) and there != DONE, gather)
+            if step != DONE:
+                return step
     step = material(sit, thing.stack, thing.amount)
     if step != DONE or there != DONE:
         return there if step == DONE else step
