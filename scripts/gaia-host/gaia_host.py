@@ -2062,6 +2062,11 @@ class Host:
                 and not world_saves(world)):
             # Asked before readiness: a round server is not ready between its rounds.
             return None, self.update_unsaved_while_occupied(world)
+        if (world and not world.get('ready') and not world.get('busy') and self.update_when_empty()
+                and not world_saves(world) and self.between_rounds(world)):
+            # A round server nobody is on waits in its lobby and never reads as ready.
+            wait = self.update_unsaved_while_empty()
+            return None, 30 if wait is None else wait
         if not world or world.get('busy') or not world.get('ready'):
             return None, 30
         if world.get('clients'):
@@ -2417,6 +2422,10 @@ class Host:
 
     def update_unsaved_while_empty(self):
         return None
+
+    def between_rounds(self, world):
+        """Whether a round server is in its lobby or has finished a round (RegionHost)."""
+        return False
 
     def keep_sleeper_current(self):
         pass
