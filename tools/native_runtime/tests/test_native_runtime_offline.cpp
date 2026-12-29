@@ -541,6 +541,7 @@ void test_ffi_bounds_and_edge_cases() {
 	std::string json = consume_ret_str(scan_object_refs(4, args));
 	assert(json.find("\"found\":3") != std::string::npos);
 	assert(json.find("\"truncated\":false") != std::string::npos);
+	assert(json.find("root[1e+30]") != std::string::npos);
 	g_env.assert_no_leaks();
 }
 

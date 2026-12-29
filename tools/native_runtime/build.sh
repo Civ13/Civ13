@@ -34,7 +34,10 @@ cxxflags=(-std=c++17 -O2 -Wall -Wextra -Werror -m32)
 host_cxxflags=(-std=c++17 -Wall -Wextra -Werror)
 
 if [[ "${NATIVE_RUNTIME_HARDENED_TEST:-1}" == "1" ]]; then
-	g++ "${host_cxxflags[@]}" -O2 -fanalyzer -DCIV13_NATIVE_OFFLINE_TEST -I"$src" \
+	# GCC 15's -fanalyzer emits false-positive -Wanalyzer-malloc-leak inside
+	# libstdc++ STL headers (std::unordered_map / std::basic_string exception
+	# paths); suppress only that warning here while ASan/LSan checks real leaks.
+	g++ "${host_cxxflags[@]}" -O2 -fanalyzer -Wno-analyzer-malloc-leak -DCIV13_NATIVE_OFFLINE_TEST -I"$src" \
 		"$src/civ13_runtime.cpp" "$tests/test_native_runtime_offline.cpp" \
 		-o "$out/test_native_runtime_analyzer"
 	"$out/test_native_runtime_analyzer"

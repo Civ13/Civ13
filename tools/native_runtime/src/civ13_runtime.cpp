@@ -152,8 +152,12 @@ bool read_byond_string(CByondValue const *val, std::string &out) {
 		return false;
 	}
 	char buf[256];
+	buf[0] = '\0';
 	u4c buflen = static_cast<u4c>(sizeof(buf));
 	if (Byond_ToString(val, buf, &buflen)) {
+		if (buflen == 0) {
+			return true;
+		}
 		buf[sizeof(buf) - 1] = '\0';
 		out.assign(buf);
 		return true;
@@ -170,13 +174,19 @@ bool read_byond_string(CByondValue const *val, std::string &out) {
 	return true;
 }
 
-bool read_list_all(CByondValue const *list_val, OwnedValueVec &out) {
+bool read_list_all(CByondValue const *list_val, OwnedValueVec &out, bool *cap_hit = nullptr) {
 	out.clear();
 	u4c len = 0;
 	if (Byond_ReadList(list_val, nullptr, &len)) {
 		return true;
 	}
-	if (len == 0 || len > kMaxReadListLen) {
+	if (len > kMaxReadListLen) {
+		if (cap_hit) {
+			*cap_hit = true;
+		}
+		return false;
+	}
+	if (len == 0) {
 		return false;
 	}
 	out.resize_cleared(len);
@@ -196,13 +206,19 @@ bool read_list_all(CByondValue const *list_val, OwnedValueVec &out) {
 	return true;
 }
 
-bool read_list_assoc(CByondValue const *list_val, OwnedValueVec &out) {
+bool read_list_assoc(CByondValue const *list_val, OwnedValueVec &out, bool *cap_hit = nullptr) {
 	out.clear();
 	u4c len = 0;
 	if (Byond_ReadListAssoc(list_val, nullptr, &len)) {
 		return true;
 	}
-	if (len == 0 || len > kMaxReadListAssocLen) {
+	if (len > kMaxReadListAssocLen) {
+		if (cap_hit) {
+			*cap_hit = true;
+		}
+		return false;
+	}
+	if (len == 0) {
 		return false;
 	}
 	out.resize_cleared(len);
@@ -307,8 +323,12 @@ std::string format_key_bracket(CByondValue const *key, size_t fallback_index) {
 				return "[" + std::to_string(iv) + "]";
 			}
 		}
-		char buf[32];
-		std::snprintf(buf, sizeof(buf), "[%.3f]", num);
+		char buf[64];
+		if (!std::isfinite(num) || std::fabs(num) >= 1e12) {
+			std::snprintf(buf, sizeof(buf), "[%.6g]", num);
+		} else {
+			std::snprintf(buf, sizeof(buf), "[%.3f]", num);
+		}
 		return std::string(buf);
 	}
 	return "[" + std::to_string(fallback_index) + "]";
@@ -554,7 +574,8 @@ BYOND_EXPORT CByondValue scan_object_refs(u4c n, CByondValue v[]) {
 		queue.pop_front();
 
 		if (ByondValue_IsList(&cur.node.raw)) {
-			if (read_list_assoc(&cur.node.raw, pairs) && (pairs.items.size() % 2 == 0)) {
+			bool cap_hit = false;
+			if (read_list_assoc(&cur.node.raw, pairs, &cap_hit) && (pairs.items.size() % 2 == 0)) {
 				size_t pair_count = pairs.items.size() / 2;
 				for (size_t i = 0; i < pair_count; ++i) {
 					if (slots >= max_slots) {
@@ -586,7 +607,7 @@ BYOND_EXPORT CByondValue scan_object_refs(u4c n, CByondValue v[]) {
 					}
 				}
 				pairs.clear();
-			} else if (read_list_all(&cur.node.raw, flat)) {
+			} else if (read_list_all(&cur.node.raw, flat, &cap_hit)) {
 				for (size_t i = 0; i < flat.items.size(); ++i) {
 					if (slots >= max_slots) {
 						truncated = true;
@@ -607,6 +628,8 @@ BYOND_EXPORT CByondValue scan_object_refs(u4c n, CByondValue v[]) {
 					}
 				}
 				flat.clear();
+			} else if (cap_hit) {
+				truncated = true;
 			}
 		} else if (is_ref_datum_candidate(&cur.node.raw)) {
 			if (!Byond_TestRef(&cur.node.raw)) {
@@ -620,7 +643,11 @@ BYOND_EXPORT CByondValue scan_object_refs(u4c n, CByondValue v[]) {
 				|| !ByondValue_IsList(&vars_list.raw)) {
 				continue;
 			}
-			if (!read_list_all(&vars_list.raw, var_names)) {
+			bool vars_cap_hit = false;
+			if (!read_list_all(&vars_list.raw, var_names, &vars_cap_hit)) {
+				if (vars_cap_hit) {
+					truncated = true;
+				}
 				continue;
 			}
 			for (size_t i = 0; i < var_names.items.size(); ++i) {
