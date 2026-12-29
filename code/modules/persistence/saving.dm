@@ -310,7 +310,7 @@
 			drain_moving_save_roster(savefile)
 			sweep_uncaptured_animals(savefile)
 		if(saving_skipped_wildlife.len)
-			log_startup_progress("	Z-level [A]: left out [saving_skipped_wildlife.len] wild animals where no player has been.")
+			log_startup_progress("	Z-level [A]: left out [saving_skipped_wildlife.len] wild animals.")
 #ifdef CIV13_HUMAN_SPATIAL_EXPERIMENTAL
 		drain_human_save_roster(savefile, operation)
 #endif
