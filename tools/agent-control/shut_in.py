@@ -55,7 +55,7 @@ def _strike(sit, wall):
     turns[wall["ref"]] = turns.get(wall["ref"], 0) + 1
     blow = {"do": "click", "target": wall["ref"]}
     steps = [{"do": "intent", "intent": "help"}, blow] if tool is hammer else [{"do": "intent", "intent": "harm"}, *[blow] * BLOWS, {"do": "intent", "intent": "help"}]
-    return [{"do": "work", "steps": [dict(step, soft=True) for step in goods.hold(sit.me, tool["name"]) + steps], "patience": 2 * BLOWS,
+    return [{"do": "work", "steps": [dict(step, soft=True) for step in goods.hold(sit.me, tool["name"]) + steps], "patience": 4 * BLOWS,  # a slow server stretches it
              "why": f"break a way out through the {wall.get('name')}"}]
 
 
