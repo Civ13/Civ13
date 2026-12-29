@@ -278,6 +278,11 @@ def _diggable(sit):
     return sorted(((row, spot(row)) for row in rows if dug.get(spot(row), 0) < DIGS), key=lambda pair: scripts._distance(pair[0]))
 
 
+def digs(sit, thing):
+    """True when a thing takes digging and she has no spade yet."""
+    return (thing.stack == CLAY or thing.key == "well") and not carried(sit.me, SPADE.words)
+
+
 def dig(sit, loads=1):
     """So many loads of dirt from beside her: the spade lifts the grass first, then brings the dirt up."""
     spade = carried(sit.me, SPADE.words)

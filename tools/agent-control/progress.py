@@ -15,6 +15,7 @@ box["prosperity"], which are in the character's memory file.
 import time
 import traceback
 
+import beasts
 import blueprints
 import care
 import gear
@@ -266,6 +267,9 @@ def step(sit, stuck=False):
             if maker.works(sit).soon():
                 plan = [{"do": "wait", "ticks": 50}]
         if plan in (DONE, study.LATER):
+            continue
+        if plan and (beast := beasts.awaits(sit.box, plan, sit.observation)):
+            sit.kept_off = beast  # another job until it has gone from there
             continue
         if plan and steps.get(name, 0) < (prosperity.LONG_LIMIT if ":" in name or goods.BY_KEY.get(name, goods.SPADE).makes else prosperity.WORK_LIMIT):
             memo["now"], steps[name] = name, steps.get(name, 0) + 1

@@ -2113,6 +2113,7 @@
 #include "code\modules\agent_control\agent_stations.dm"
 #include "code\modules\agent_control\agent_gear.dm"
 #include "code\modules\agent_control\agent_storage_fetch.dm"
+#include "code\modules\agent_control\agent_storeys.dm"
 #include "code\modules\agent_control\agent_vehicles.dm"
 #include "code\modules\agent_control\agent_travel.dm"
 #include "code\modules\agent_control\agent_boats.dm"

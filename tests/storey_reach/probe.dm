@@ -101,6 +101,21 @@ var/list/storey_reach_probe_log = list()
 	T.storey_fitting = 0
 	storey_reach_probe_check(!checkTurfPassable(locate(6, 5, 1)), "router_still_blocked_by_ground_table")
 	T.storey_fitting = 1
+	// Over a corner: solid things on another storey of the tiles between bar no reach, those on one's own do.
+	var/mob/living/human/storey_reach_probe/hand = storey_reach_probe_human(9, 5)
+	var/obj/item/stack/rods/corner_rods = new(locate(10, 6, 1))
+	var/obj/structure/table/bar1 = new(locate(9, 6, 1))
+	var/obj/structure/table/bar2 = new(locate(10, 5, 1))
+	bar1.throwpass = bar2.throwpass = FALSE
+	bar1.density = bar2.density = TRUE
+	storey_reach_probe_check(!corner_rods.Adjacent(hand), "corner_barred_on_one_storey")
+	bar1.storey_fitting = 1
+	storey_reach_probe_check(corner_rods.Adjacent(hand), "corner_open_under_a_loft")
+	bar1.storey_fitting = 0
+	bar2.storey_fitting = -3
+	storey_reach_probe_check(corner_rods.Adjacent(hand) && locate(10, 6, 1).Adjacent(hand), "corner_open_over_a_mine")
+	qdel(bar1)
+	qdel(bar2)
 	// Without a player or an agent steering, walking onto stairs climbs nothing.
 	storey_reach_probe_check(!loft_walker_driven(below), "unsteered_human_not_driven")
 

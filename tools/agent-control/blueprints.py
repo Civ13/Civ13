@@ -17,6 +17,7 @@ The project state is a plain dict, saved in the character's memory file:
 x, y is the north-west corner of the grid.
 """
 
+import collections
 import math
 import re
 import time
@@ -259,6 +260,35 @@ def ground_heights(observation, here):
     return {(here[0] + column - middle, here[1] + row - middle): level for row, levels in enumerate(rows) for column, level in enumerate(levels)}
 
 
+def barred(observation, here):
+    """What keeps people off a tile, by tile. A shut door opens, and people, animals and loose things make way."""
+    return {tile: row for tile, rows in _rows_at(observation, here).items() for row in rows
+            if row.get("dense") and not row.get("mob") and not row.get("item") and "door" not in row and "door" not in str(row.get("name", "")).lower()}
+
+
+def way_from(start, ground, closed, gives=lambda row: False):
+    """How one gets from a tile to where the ground she sees ends: () when the way is open, None when there is none, else the last free tile and
+    the first thing in the way that has the fewest of them. gives tells what can be broken through.
+
+    The four straight steps say it all: a corner is cut only past an open side."""
+    left, met = collections.deque([(0, start, ())]), set()
+    while left:
+        broken, tile, first = left.popleft()
+        if tile not in ground:
+            return first
+        if tile in met:
+            continue
+        met.add(tile)
+        for dx, dy in DIRS.values():
+            beyond = (tile[0] + dx, tile[1] + dy)
+            if beyond in closed:
+                if gives(closed[beyond]):
+                    left.append((broken + 1, beyond, first or (tile, closed[beyond])))
+            elif ground.get(beyond, 0) is not None:
+                left.appendleft((broken, beyond, first))
+    return None
+
+
 def steep(tiles, ground):
     """True when ground beside one of these tiles is so much higher that whoever comes from there walks onto the roof."""
     for x, y in tiles:
@@ -384,15 +414,15 @@ def stand_tile(piece, project, done):
     return stand[0], stand[1], direction
 
 
-def beside(tile, observation, dense=(), turn=0, rooms=()):
+def beside(tile, observation, dense=(), turn=0, rooms=(), free=lambda side: True):
     """The open tile on one of a thing's four sides that is nearest to her, or None: outside a house when she is outside its rooms, and
-    inside when she is in. turn: how many of them have not worked out."""
+    inside when she is in. turn: how many of them have not worked out. free: whether a way leads on from there."""
     here = _here(observation)
     if here is None:
         return None
     ground = ground_heights(observation, here)
     sides = [(tile[0] + dx, tile[1] + dy) for dx, dy in DIRS.values()]
-    sides = [side for side in sides if side not in dense and ground.get(side, 0) is not None]
+    sides = [side for side in sides if side not in dense and ground.get(side, 0) is not None and free(side)]
     sides.sort(key=lambda side: ((side in rooms) != (here[:2] in rooms), max(abs(side[0] - here[0]), abs(side[1] - here[1]))))
     return sides[turn % len(sides)] if sides else None
 
@@ -463,11 +493,19 @@ def next_steps(project, observation, ledger=()):
     at_tile = _rows_at(observation, here) if here else {}
     low = {piece["key"]: _low(piece, at_tile, ledger) for piece in remaining}
     done += [piece for piece in remaining if low[piece["key"]][0]]  # she cannot step onto these either
+    ground, bars = (ground_heights(observation, here), barred(observation, here)) if here else ({}, {})
+    bars.update(((piece["x"], piece["y"]), piece) for piece in done if piece["role"] in DENSE_ROLES and piece["role"] != "door")
+    free = lambda stand, piece: way_from(tuple(stand[:2]), ground, {**bars, (piece["x"], piece["y"]): piece}) == ()  # noqa: E731
+    remaining.sort(key=lambda piece: not _cornered(piece, project, ground, bars))
+    shut_off = []
     for piece in remaining:
         if low[piece["key"]][0]:
-            return _raise(piece, *low[piece["key"]], project, observation, done)
+            return _raise(piece, *low[piece["key"]], project, observation, done, free)
         stand = stand_tile(piece, project, done)
         if stand is None:
+            continue
+        if piece["role"] not in ("door", "roof") and not free(stand, piece):  # she would close herself in with it
+            shut_off.append(piece["key"])
             continue
         recipe, material = recipe_for(piece, project, me)
         if recipe is None and material is None:
@@ -491,13 +529,26 @@ def next_steps(project, observation, ledger=()):
             return [], piece, f"gather {material}"
         return [{"do": "go", "target": target, "reach": 0, "blueprint": piece["key"]},
                 {"do": "build", "recipe": recipe, "material": material, "dir": stand[2], "blueprint": piece["key"], "at": at}], piece, ""
+    if shut_off:  # nothing else is left to build: a corner between two rock faces keeps nobody out, and nobody in
+        project.setdefault("skipped", []).extend(shut_off)
+        return next_steps(project, observation, ledger)
     if remaining and not all(p["key"] in project.get("skipped", []) for p in remaining):
         return [], remaining[0], "no free tile to stand on for the remaining pieces"
     return [], None, ""
 
 
-def _raise(piece, missing, row, project, observation, done):
-    """(steps, piece, problem) for a log wall that is not at full height: logs laid on it, one a click, from its own tile or beside it."""
+def _cornered(piece, project, ground, bars):
+    """True for a wall that nobody gets at any more once the walls beside it stand, a corner against rock or trees: it comes first."""
+    if piece["role"] != "wall":
+        return False
+    walls = {(p["x"], p["y"]) for p in pieces(project) if p["role"] == "wall"}
+    sides = [(piece["x"] + dx, piece["y"] + dy) for dx, dy in DIRS.values()]
+    return all(side in walls or side in bars or ground.get(side, 0) is None for side in sides)
+
+
+def _raise(piece, missing, row, project, observation, done, free):
+    """(steps, piece, problem) for a log wall that is not at full height: logs laid on it, one a click, from its own tile or beside it.
+    free(tile, piece) tells whether a way leads on from a tile when the wall stands."""
     me, here, tile = observation.get("self", {}), _here(observation), (piece["x"], piece["y"])
     logs = _holding(me, MATERIALS["wood"][1][0])
     if not logs:
@@ -505,7 +556,7 @@ def _raise(piece, missing, row, project, observation, done):
     steps = []
     if row is None or abs(tile[0] - here[0]) + abs(tile[1] - here[1]) > 1:
         dense = {(p["x"], p["y"]) for p in done if p["role"] in DENSE_ROLES}
-        stand = beside(tile, observation, dense, (project.get("tries") or {}).get(piece["key"], 0), interior(project))
+        stand = beside(tile, observation, dense, (project.get("tries") or {}).get(piece["key"], 0), interior(project), lambda side: free(side, piece))
         if stand is None:
             return [], piece, "no free tile to stand on beside it"
         steps = [{"do": "go", "target": f"turf:{stand[0]},{stand[1]},{piece['z']}", "reach": 0, "blueprint": piece["key"]}]
