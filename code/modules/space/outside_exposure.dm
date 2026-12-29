@@ -26,10 +26,17 @@
 /mob/living/human/proc/outside_temperature_c(turf/T)
 	if (!istype(T))
 		return null
-	if (core_hooks().env_sim_enabled(T.z))
-		var/env_c = env_atmos_temperature_c(T, storey_of(src))
-		if (!isnull(env_c))
-			return sealed_against_outside() ? pressure_suit_temperature_c(env_c) : env_c
+	var/self_contained = istype(T, /turf/floor/lander_deck) || istype(T, /turf/floor/habitat)
+	if (!self_contained)
+		var/datum/habitat_ledger/shelter = !isturf(loc) ? sheltering_cabin() : rover_cabin()
+		if (shelter && shelter.breathable())
+			return shelter.temperature
+		if (core_hooks().env_sim_enabled(T.z))
+			var/env_c = env_atmos_temperature_c(T, storey_of(src))
+			if (!isnull(env_c))
+				if (T.barren_open_ground() && barren_cold_active())
+					env_c = min(env_c, barren_ambient_c())
+				return sealed_against_outside() ? pressure_suit_temperature_c(env_c) : env_c
 	var/ambient = T.outside_ambient_c(src)
 	if (isnull(ambient))
 		return null
@@ -47,24 +54,27 @@
 /mob/living/human/proc/outside_exposure_step(turf/T)
 	if (!istype(T) || stat == DEAD)
 		return FALSE
-	if (core_hooks().env_sim_enabled(T.z))
-		env_radiation_exposure_step(src, T)
-		return env_atmos_exposure_step(src, T)
-	// A sealed rover cabin (surface_rovers.dm) shelters and holds its own air.
-	var/obj/structure/vehicleparts/axis/car/rover_sealed/rover = rover_axis()
+	var/self_contained = istype(T, /turf/floor/lander_deck) || istype(T, /turf/floor/habitat)
+	// A sealed rover cabin (surface_rovers.dm) or craft interior shelters and holds its own air.
+	var/obj/structure/vehicleparts/axis/car/rover_sealed/rover = self_contained ? null : rover_axis()
 	var/datum/habitat_ledger/cabin = null
 	if (rover)
-		if (!T.outside_air_breathable(src))
+		if (core_hooks().env_sim_enabled(T.z) || !T.outside_air_breathable(src))
 			cabin = rover.cabin()
-	else if (!isturf(loc))
-		if (!T.outside_air_breathable(src))
+	else if (!self_contained && !isturf(loc))
+		if (core_hooks().env_sim_enabled(T.z) || !T.outside_air_breathable(src))
 			cabin = sheltering_cabin()
 	if (cabin)
 		if (rover && rover.cabin_breaches() && T.barren_open_ground())
 			barren_hazard_exposure(T)
 		if (cabin.breathable())
 			return FALSE
-	else
+	if (!self_contained && core_hooks().env_sim_enabled(T.z))
+		if (T.barren_open_ground())
+			barren_hazard_exposure(T)
+		env_radiation_exposure_step(src, T)
+		return env_atmos_exposure_step(src, T)
+	if (!cabin)
 		if (T.barren_open_ground())
 			barren_hazard_exposure(T)
 		T.compartment_breath(storey_of(src)) // compartments.dm: this breath uses the room's oxygen

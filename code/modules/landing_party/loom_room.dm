@@ -97,11 +97,11 @@
 			F = T
 			F.ground_type = ground
 			F.barren = barren
-			compartment_barrier_changed(T, 0)
 		else
 			T = T.ChangeTurf(W.ground_type, TRUE, FALSE)
 	else if (istype(F))
 		T = T.ChangeTurf(F.ground_type, TRUE, FALSE)
+	compartment_barrier_changed(T, 0)
 	printed_join_around(T)
 	return T
 
@@ -176,11 +176,23 @@
 	return barren && open_above()
 
 /turf/floor/printed/outside_air_breathable(mob/breather = null)
-	var/room = compartment_breathable(breather ? storey_of(breather) : 0)
+	var/storey = breather ? storey_of(breather) : 0
+	if (core_hooks().env_sim_enabled(z))
+		var/datum/env_zone/Z = env_zone_at(src, storey, TRUE)
+		if (Z)
+			return Z.pressure_kpa() >= ENV_PRESSURE_LOW_KPA && Z.o2_kpa() >= ENV_O2_MIN_KPA && Z.co2_kpa() < ENV_CO2_TOX_KPA && Z.toxic_kpa() < ENV_TOXIC_WARN_KPA
+		return !barren
+	var/room = compartment_breathable(storey)
 	return isnull(room) ? !barren : room
 
 /turf/floor/printed/outside_ambient_c(mob/breather = null)
-	var/room = compartment_temperature_c(breather ? storey_of(breather) : 0)
+	var/storey = breather ? storey_of(breather) : 0
+	if (core_hooks().env_sim_enabled(z))
+		var/datum/env_zone/Z = env_zone_at(src, storey, TRUE)
+		if (Z)
+			return Z.temp_k - 273.15
+		return barren ? barren_ambient_c() : 20
+	var/room = compartment_temperature_c(storey)
 	return isnull(room) && barren ? barren_ambient_c() : room
 
 // The area under a roof has a base turf of its own; this ground is known.
@@ -528,11 +540,19 @@
 	not_disassemblable = TRUE
 	powerneeded = 10
 	var/active = FALSE
+	/// Owning Sol Zero squad id ("alpha", "bravo", "charlie") or null when unclaimed.
+	var/crew_id = null
 
 /obj/structure/colony_beacon/after_load()
 	..()
 	if (active)
 		set_light(3, 1, "#7be0ff")
+
+/// Restores saved activation and crew ownership state cleanly after outpost load.
+/obj/structure/colony_beacon/proc/restore_state(is_active, saved_crew_id = null)
+	active = is_active ? TRUE : FALSE
+	crew_id = istext(saved_crew_id) ? saved_crew_id : null
+	set_light(active ? 3 : 0, 1, "#7be0ff")
 
 /obj/structure/colony_beacon/Destroy()
 	if (powersource)
@@ -566,8 +586,13 @@
 		to_chat(user, SPAN_NOTICE("\The [src] is already transmitting on the orbital relay."))
 		return
 	var/turf/T = get_turf(src)
-	var/datum/compartment/R = compartment_of(src)
-	var/sealed = R ? (!R.breaches && R.air().breathable()) : (T && T.outside_air_breathable())
+	var/sealed = FALSE
+	if (T && core_hooks().env_sim_enabled(T.z))
+		var/datum/env_zone/Z = env_zone_at(T, storey_of(src), TRUE)
+		sealed = Z && Z.sealed && T.outside_air_breathable()
+	else
+		var/datum/compartment/R = compartment_of(src)
+		sealed = R ? (!R.breaches && R.air().breathable()) : (T && T.outside_air_breathable())
 	if (!sealed)
 		to_chat(user, SPAN_WARNING("Seal and pressurize the room before activating \the [src]."))
 		return
@@ -580,7 +605,9 @@
 	visible_message(SPAN_NOTICE("\The [src] locks onto the orbital relay and begins transmitting."))
 	var/obj/map_metadata/nomads/barren/landing_party/LP = map
 	if (istype(LP))
-		LP.sol_zero_milestone("beacon")
+		if (!crew_id)
+			crew_id = LP.crew_id_for(user)
+		LP.sol_zero_milestone("beacon", crew_id || user)
 
 #undef PRINTED_ICON
 #undef PRINTED_BONE

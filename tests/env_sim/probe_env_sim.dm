@@ -11,9 +11,13 @@
 	var/datum/env_rad_profile/z1_rad = null
 	var/datum/env_rad_profile/z3_rad = null
 	var/sim_active = TRUE
+	var/start_aired = TRUE
 
 /obj/map_metadata/env_sim_probe/New()
 	return
+
+/obj/map_metadata/env_sim_probe/rooms_start_aired()
+	return start_aired
 
 /obj/map_metadata/env_sim_probe/env_sim_enabled(z = 0)
 	return sim_active
@@ -119,6 +123,7 @@
 		env_probe_planetary_exteriors(M)
 		env_probe_radiation_and_cme(M)
 		env_probe_gravity_and_drift(M)
+		env_probe_sol_zero_unpressurized(M)
 		bench_metrics = env_probe_100_room_benchmark()
 
 		probe_guard_finish()
@@ -596,6 +601,69 @@
 	var/g_ticks_idle = SSg.ticks_active
 	env_probe_check(!length(SSg.drifters) && SSg.step_once() == 0 && SSg.ticks_active == g_ticks_idle, "active magboots traction auto-stops zero-G drift and idles queue at 0")
 	qdel(floater)
+
+// 6b. Sol Zero unpressurized printed room, breach_portals room_leaks, air_unit env_step, persistence bridge & methalox CO2.
+/proc/env_probe_sol_zero_unpressurized(obj/map_metadata/env_sim_probe/M)
+	var/datum/subsystem/env_atmos/SSa = env_atmos_ss()
+	var/prev_aired = M.start_aired
+	M.start_aired = FALSE
+
+	// Build a 3x3 printed room on z=4 (Mars thin ambient) at (22..24, 22..24, 4) with 1 open breach at (23, 21, 4).
+	for (var/turf/T in block(locate(20, 20, 4), locate(26, 26, 4)))
+		T.ChangeTurf(/turf/floor/dirt/dust/regolith, FALSE, FALSE)
+	for (var/x in 21 to 25)
+		for (var/y in 21 to 25)
+			var/turf/T = locate(x, y, 4)
+			if (x == 21 || x == 25 || y == 21 || y == 25)
+				if (x == 23 && y == 21)
+					continue // leave 1 open breach on south wall
+				T.ChangeTurf(/turf/wall/printed, FALSE, FALSE)
+			else
+				T.ChangeTurf(/turf/floor/printed, FALSE, FALSE)
+				new /obj/roof/printed(T)
+	env_probe_flush_dirty(SSa)
+
+	var/turf/mid = locate(23, 23, 4)
+	var/datum/env_zone/Z = env_zone_at(mid, 0, TRUE)
+	var/list/leaks = room_leaks(mid, 0)
+	env_probe_check(istype(Z) && Z.total_moles() == 0 && !Z.sealed && length(leaks) == 1 && leaks[1][1] == locate(23, 21, 4), "Sol Zero unpressurized printed room starts at 0 moles and room_leaks() finds breach portal")
+
+	// Seal the breach and verify room starts unpressurized at exterior ambient temp.
+	locate(23, 21, 4).ChangeTurf(/turf/wall/printed, FALSE, FALSE)
+	env_atmos_barrier_changed(locate(23, 21, 4), 0)
+	env_probe_flush_dirty(SSa)
+	Z = env_zone_at(mid, 0, TRUE)
+	var/datum/env_ambient_profile/ext_p = env_profile_at(locate(20, 20, 4), 0)
+	env_probe_check(istype(Z) && Z.sealed && !length(room_leaks(mid, 0)) && Z.pressure_kpa() < 1 && istype(ext_p) && abs(Z.temp_k - ext_p.temp_k) < 1, "sealed Sol Zero printed room starts vacuum at exterior ambient temperature")
+
+	// Printed air unit pressurizes & warms the env_zone while spending bottle and battery.
+	var/obj/structure/life_support/air_unit/AU = new(mid)
+	var/bottle_before = AU.bottle
+	var/bat_before = AU.battery
+	for (var/step in 1 to 120)
+		AU.env_step(1)
+	env_probe_check(AU.room_state() == "good" && env_zone_breathable(Z) && AU.bottle < bottle_before && AU.battery < bat_before, "printed air_unit pressurizes and warms env_sim zone to good state ([round(Z.pressure_kpa(), 0.1)] kPa, [round(Z.temp_k - 273.15, 0.1)] C)")
+
+	// Room-air persistence save/load roundtrip.
+	var/list/saved_air = sol_zero_room_air_save(mid, 0)
+	var/o2_saved = Z.mol_o2
+	var/n2_saved = Z.mol_n2
+	var/tk_saved = Z.temp_k
+	Z.remove_gas(Z.total_moles())
+	Z.temp_k = ext_p.temp_k
+	env_probe_check(islist(saved_air) && saved_air["kind"] == "env_sim" && sol_zero_room_air_load(mid, saved_air, 0), "sol_zero_room_air_save/load succeeds on env_sim zone")
+	env_probe_check(abs(Z.mol_o2 - o2_saved) < 0.01 && abs(Z.mol_n2 - n2_saved) < 0.01 && abs(Z.temp_k - tk_saved) < 0.01, "sol_zero_room_air_load restores exact O2, N2 and temperature")
+
+	// Methalox plant draws CO2 from a sealed env_sim zone.
+	Z.add_gas(0, 0, 5, 0, Z.temp_k)
+	var/obj/structure/reagent_dispensers/propellant_plant/methalox/MP = new(locate(22, 23, 4))
+	var/co2_before = Z.mol_co2
+	env_probe_check(MP.co2_source() == Z && MP.feedstock_ready(), "methalox plant recognizes sealed env_sim zone as CO2 source")
+	MP.use_feedstock()
+	env_probe_check(Z.mol_co2 < co2_before - 0.5, "methalox plant consumes CO2 from sealed env_sim zone")
+	qdel(MP)
+	qdel(AU)
+	M.start_aired = prev_aired
 
 // 7. 100-room O(zones) performance benchmark on z=2 (10x10 grid of 2x2 sealed rooms).
 /proc/env_probe_100_room_benchmark()

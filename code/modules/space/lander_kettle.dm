@@ -80,6 +80,9 @@
 	var/list/systems_on = list("oxygen", "scrubber", "heater", "lights")
 	/// TRUE when the fuel cell is cleared to burn ascent propellant in a power emergency.
 	var/cell_emergency = FALSE
+	/// Sol Zero crew/squad identifier (e.g. "alpha", "bravo", "charlie") and display name.
+	var/crew_id = null
+	var/crew_name = null
 	/// Cached hull/tank/leaf lookups to avoid scanning turfs on every cabin read.
 	var/tmp/list/cached_hull_ring = null
 	var/tmp/list/cached_panels = null
@@ -106,6 +109,11 @@
 	cached_tanks = null
 	cached_leaves = null
 	return ..()
+
+/obj/structure/landed_lander/kettle/examine(mob/user)
+	..()
+	if (crew_name)
+		to_chat(user, SPAN_NOTICE("Assigned to Crew [crew_name]."))
 
 /obj/structure/landed_lander/kettle/after_load()
 	..()

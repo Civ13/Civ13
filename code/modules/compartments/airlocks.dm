@@ -212,6 +212,23 @@
 	outer_d.airlock_side = "outer"
 	return TRUE
 
+/// Returns the env_sim zone on the far side of the inner door from chamber_zone, or null.
+/obj/structure/airlock_panel/proc/inner_env_zone(datum/env_zone/chamber_zone)
+	var/obj/structure/simple_door/inner = door("inner")
+	if (!inner)
+		return null
+	var/turf/DT = get_turf(inner)
+	if (!DT)
+		return null
+	for (var/d in cardinal)
+		var/turf/N = get_step(DT, d)
+		if (!N)
+			continue
+		var/datum/env_zone/Z = env_zone_at(N, storey_fitting, TRUE)
+		if (Z && !QDELETED(Z) && Z != chamber_zone)
+			return Z
+	return null
+
 /// Returns the compartment on the far side of the inner door from chamber_room, or null.
 /obj/structure/airlock_panel/proc/inner_room(datum/compartment/chamber_room)
 	var/obj/structure/simple_door/inner = door("inner")
@@ -245,6 +262,11 @@
 	..()
 	if (!airlock_id || !door("inner") || !door("outer"))
 		auto_pair()
+	if (isturf(loc) && core_hooks().env_sim_enabled(z))
+		var/datum/env_zone/Z = env_zone_at(get_turf(src), storey_fitting, TRUE)
+		if (Z)
+			to_chat(user, SPAN_NOTICE("Chamber pressure: [round(Z.pressure_kpa())] kPa."))
+		return
 	var/datum/compartment/R = chamber()
 	if (R)
 		to_chat(user, SPAN_NOTICE("Chamber pressure: [round(R.air().pressure_kpa())] kPa."))
@@ -279,6 +301,52 @@
 	if (!other || other.state)
 		cycling = FALSE
 		icon_state = "panel_idle"
+		return
+	if (isturf(loc) && core_hooks().env_sim_enabled(z))
+		var/datum/subsystem/env_atmos/SSa = env_atmos_ss()
+		var/guard = 0
+		while (length(SSa.dirty_cells) && guard < 16)
+			SSa.step_once(1)
+			guard++
+		var/datum/env_zone/Z = env_zone_at(get_turf(src), storey_fitting, TRUE)
+		if (Z)
+			var/station_supply_e = compartments_start_aired()
+			if (side == "outer")
+				var/keep_e = station_supply_e ? 1 : AIRLOCK_PUMP_EFFICIENCY
+				var/before_e = tank_oxygen + tank_co2 + tank_inert
+				var/added_e = Z.total_moles() * keep_e
+				if (added_e > 0)
+					var/z_temp_c = Z.temp_k - 273.15
+					tank_temperature = before_e > 0 ? (tank_temperature * before_e + z_temp_c * added_e) / (before_e + added_e) : z_temp_c
+				tank_oxygen += max(0, Z.mol_o2) * keep_e
+				tank_co2 += max(0, Z.mol_co2) * keep_e
+				tank_inert += max(0, Z.mol_n2) * keep_e
+				Z.remove_gas(Z.total_moles())
+			else if (station_supply_e)
+				var/datum/env_ambient_profile/ep = env_ambient_profile(ENV_AMBIENT_EARTH)
+				if (ep)
+					Z.fill_from_profile(ep, FALSE)
+				tank_oxygen = 0
+				tank_co2 = 0
+				tank_inert = 0
+			else
+				if (tank_oxygen + tank_co2 + tank_inert > 0)
+					Z.add_gas(tank_oxygen, tank_inert, tank_co2, 0, clamp(tank_temperature + 273.15, ENV_TCMB, ENV_MAX_TEMP_K))
+					tank_oxygen = 0
+					tank_co2 = 0
+					tank_inert = 0
+				var/datum/env_zone/in_z = inner_env_zone(Z)
+				if (in_z)
+					var/src_p_e = in_z.pressure_kpa()
+					var/cur_p_e = Z.pressure_kpa()
+					if (src_p_e > cur_p_e + ENV_EPSILON_KPA)
+						var/Va_e = in_z.air_volume_m3()
+						var/Vb_e = Z.air_volume_m3()
+						var/dn_eq_e = ((src_p_e - cur_p_e) * Va_e * Vb_e * ENV_LITERS_PER_M3) / (ENV_R_IDEAL_GAS * clamp(in_z.temp_k, ENV_TCMB, ENV_MAX_TEMP_K) * (Va_e + Vb_e))
+						var/list/moved_e = in_z.remove_gas(min(dn_eq_e, in_z.total_moles()))
+						if (islist(moved_e) && moved_e.len >= 5)
+							Z.add_gas(moved_e[1], moved_e[2], moved_e[3], moved_e[4], moved_e[5])
+		cycle_timer = addtimer(CALLBACK(src, PROC_REF(cycle_open), side), AIRLOCK_PUMP_TIME, TIMER_STOPPABLE)
 		return
 	compartment_flush()
 	var/datum/compartment/R = chamber()

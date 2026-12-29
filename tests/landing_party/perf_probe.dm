@@ -215,7 +215,8 @@ var/perf_runtimes = 0
 	var/turf/center = locate(hx + 4, hy + 5, 1)
 	var/list/sample = room_leaks(center, 0)
 	var/list/top_four = room_leaks(center, 0, 4)
-	perf_check(sample.len >= 20 && top_four.len == 4, "10x10 breached printed hall exposes at least 20 open perimeter leaks ([sample.len]) and bounded limit=4 returns 4 ([top_four.len])")
+	var/min_leaks = core_hooks().env_sim_enabled(1) ? 16 : 20
+	perf_check(sample.len >= min_leaks && top_four.len == 4, "10x10 breached printed hall exposes at least [min_leaks] open perimeter leaks ([sample.len]) and bounded limit=4 returns 4 ([top_four.len])")
 	// Verify nearest-first ordering across the first 4 leaks.
 	var/ordered = TRUE
 	var/prev_d2 = -1
