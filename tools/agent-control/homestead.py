@@ -17,6 +17,7 @@ import blueprints
 import goods
 import leatherwork
 import maker
+import needs
 import prerequisites
 import scripts
 import water
@@ -337,9 +338,14 @@ def _below(me, health, blood):
     return any(prerequisites.number(me.get(key)) and me[key] < least for key, least in (("health", health), ("blood", blood)) if key != "blood" or me.get(key))
 
 
+def recovered(me):
+    """True once rest gives her no more: her wounds have closed and her blood is back. What poison holds of her health no rest gives back."""
+    return not _below(me, WELL - needs.poison(me), FULL)
+
+
 def weak(sit):
-    """True while she is too weak to meet the next beast."""
-    return _below(sit.me, WEAK, PALE)
+    """True while she is too weak to meet the next beast, and rest helps."""
+    return _below(sit.me, WEAK, PALE) and not recovered(sit.me)
 
 
 def staying(sit):
@@ -349,7 +355,7 @@ def staying(sit):
     never close: after HEAL seconds she goes on, for a bandage among other things."""
     memo, now, me = goods.memo(sit), time.time(), sit.me
     stay = memo.get("shelter") or {}
-    if stay.get("weak") and not _below(me, WELL, FULL):
+    if stay.get("weak") and recovered(me):
         stay = memo["shelter"] = {}
     if stay.get("until", 0) > now:
         return bool(stay.get("weak")) or _shelter_site(sit) is not None

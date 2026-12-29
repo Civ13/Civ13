@@ -19,6 +19,7 @@ import maker
 import prerequisites
 import scripts
 import study
+import water as water_steps
 import ways
 from maker import click
 
@@ -56,6 +57,8 @@ DAY = 7200  # seconds of a game day
 TRIES, PAUSE = 3, 1800  # times one change is tried in vain, and the seconds that piece is left alone after that
 AWAY = 60  # tiles she goes back for clothes she left lying
 SCRUB, PATCH = 90, 30  # seconds she gives a wash, and a patch or an old garment torn into rags
+HANDS_NEAR, HANDS_FAR = 8, 25  # tiles she goes to wash her hands: to water in sight, and to water she remembers
+RINSE, UNWASHED = 5, 600  # water a hand takes from a mug, and the seconds she does without once she could not wash
 REPACKED = 16  # things that go from the old bag into the new one in one turn
 RAGS = ways.RAGS
 NAMES = {}  # what the game calls each kind it has told about
@@ -717,6 +720,45 @@ def wash(sit):
         steps.append(dict(click(held["ref"]), soft=True))
     memo(sit)["left"] = list(works.here)
     return works.work(hands.steps + steps, "wash herself and her clothes", patience=SCRUB)
+
+
+def clean_hands(sit):
+    """The next step towards clean hands, which she wants before a meal: dung, waste and blood on them poison it. None once they are clean, or when no water is near."""
+    notes = memo(sit)
+    if not prerequisites.flag(sit.me.get("dirty_hands")) or notes.get("unwashed", 0) > time.time():
+        return None
+    works, free = maker.works(sit), sit.levels.get("safety", 100) >= 100  # with a beast about she stays where she is
+    source = sit.nearest(sit.kit.skill_targets["drink"][0]) if free else None
+    if source and scripts._distance(source) > HANDS_NEAR:
+        source = None
+    if source and not water_steps.too_deep(source):
+        step = works.beside(works.place(source))
+        if step == DONE:
+            step = works.work(maker.Hands(works).empty().do(click(source["ref"], zone="r_hand")), "wash her hands", patience=SCRUB)
+    else:
+        step = _rinse(works) or _draw(sit, source)
+        far = scripts.known_water(sit) if step is None and free else None
+        if far and scripts.away(works.here, far) <= HANDS_FAR:
+            step = scripts.to_water(sit)
+    if step is None and free:
+        notes["unwashed"] = time.time() + UNWASHED
+    return step
+
+
+def _rinse(works):
+    """Her hands washed with the water in a mug, a jug or a bucket of hers, or None."""
+    vessel = next((row for row in works.mine if ways.fits(row.get("type"), "cup") and water_steps._liquid(row, "water") >= RINSE and not water_steps._liquid(row, "food_poisoning")), None)
+    if not vessel:
+        return None
+    hands = maker.Hands(works)
+    hands.take(vessel)
+    return works.work(hands.do(click(works.me.get("ref"), zone="r_hand")), "wash her hands", patience=SCRUB)
+
+
+def _draw(sit, well):
+    """Her mug filled at a well whose water her hands do not reach, or None."""
+    mug = water_steps._mug(sit.me)
+    return [{"skill": "fill_vessel", "target": well["ref"], "item": mug["name"]}] if well and mug else None
 
 
 def _wet(sit, works, tile):

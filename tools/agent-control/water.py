@@ -27,7 +27,7 @@ import prerequisites
 WATER_WORDS = ("water", "river", "lake", "pond", "puddle", "stream", "well")
 NOT_WATER_WORDS = ("oil", "petroleum", "tar", "fuel", "acid")
 FIRE_WORDS = ("campfire",)
-FIRES = ("campfire", "fireplace", "oven", "stove", "furnace")  # whatever a splash would put out
+FIRES = re.compile(r"\b(campfire|fireplace|oven|stove|furnace)\b")  # whole words: a woven basket is no oven
 SINK = "/obj/structure/sink"  # a well, a puddle, a washbasin
 BOIL_VERB = "Boil water with a hot stone"
 STONE = "stone block"  # the stone stack's name; a stone pickaxe or wall is not one
@@ -47,6 +47,11 @@ def _name(item):
     if isinstance(item, dict):
         return str(item.get("name", "empty"))
     return str(item) if item else "empty"
+
+
+def is_fire(row):
+    """True for a hearth, a stove or a furnace: whatever a splash would put out."""
+    return not row.get("item") and bool(FIRES.search(_name(row).lower()))
 
 
 def is_water(row):
@@ -290,7 +295,7 @@ def next_need(observation):
 
 def pour_out(rows):
     """The steps that empty the open vessel in her working hand onto the tile before her. On a fire it would put it out, and a well would take it back."""
-    taken = {(row.get("dx"), row.get("dy")) for row in rows if any(word in str(row.get("name", "")).lower() for word in FIRES) or str(row.get("type", "")).startswith(SINK)}
+    taken = {(row.get("dx"), row.get("dy")) for row in rows if is_fire(row) or str(row.get("type", "")).startswith(SINK)}
     side = next(way for way, place in blueprints.DIRS.items() if place not in taken or way == "west")
     return [{"do": "face", "dir": side}, {"do": "intent", "intent": "harm"}, {"do": "use", "alternate": True}, {"do": "intent", "intent": "help"}]
 

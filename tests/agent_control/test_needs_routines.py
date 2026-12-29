@@ -440,6 +440,15 @@ class ScriptTests(unittest.TestCase):
         self.assertIsNone(routines.plan_eat(situation(observe(holding("roasted poisonous frog meat")))[0]))
         self.assertEqual([autopilot._is_food(name) for name in ("frog meat", "roasted meat", "potato", "death cap", "green potato", "Poisonous Frog Meat")], [True] * 3 + [False] * 3)
 
+    def test_what_is_only_named_like_food_is_none(self):
+        # A trial climb of 2026-12-29: she put frog eggs into the woven basket in her room, took it for an oven, and waited for them to roast.
+        names = ("berries", "amar berries", "nightshade berries", "frog eggs", "berry seeds", "meat knife", "fishing rod", "pegged wooden stool", "black tricorne", "turkey egg")
+        self.assertEqual([name for name in names if autopilot._is_food(name)], ["berries", "turkey egg"])
+        basket = {"ref": "[0xbasket]", "name": "woven basket", "type": "/obj/structure/storage_container/basket", "dx": 1, "dy": 0}
+        self.assertEqual([water.is_fire(dict(basket, name=name)) for name in ("woven basket", "woven strip wood floor", "Oven", "cast iron stove", "campfire")], [False] * 2 + [True] * 3)
+        self.assertFalse(water.is_fire(dict(FIRE, item=True)))
+        self.assertNotEqual(next_step(scripts.cook, holding("raw meat"), [basket]), [{"do": "cook", "target": "[0xbasket]"}])
+
     def test_raw_meat_is_fetched_once_there_is_a_fire(self):
         meat = {"ref": "[0xmeat]", "name": "raw meat", "item": True, "dx": 2, "dy": 0}
         armed = dict(holding("flint axe"), z=1)
@@ -504,6 +513,10 @@ class ScriptTests(unittest.TestCase):
         # Water in the mug but no campfire: the campfire chain.
         mug = thirsty("flint axe", items=[{"name": "wood mug", "liquids": {"water": 20, "cholera": 1}}])
         self.assertEqual(scripts.water(sit(mug, [TREE])), [{"do": "chop", "target": "[0xtree]"}])
+        # No stove takes the hot stone, and a woven basket is no oven: with one beside her she asked for the boiling over and over.
+        for name in ("potbelly stove", "woven basket"):
+            beside = {"ref": "[0xbeside]", "name": name, "type": "/obj/structure/oven", "dx": 1, "dy": 0}
+            self.assertEqual(scripts.water(sit(mug, [TREE, beside])), [{"do": "chop", "target": "[0xtree]"}])
         # A lit fire but no stone block: sift soil for one, standing on dirt.
         lit = dict(FIRE, lit=True)
         on_dirt = situation(dict(observe(mug, nearby=[lit], terrain=unclean), here={"turf": "dirt", "type": "/turf/floor/dirt"}))[0]
@@ -1223,6 +1236,8 @@ class LeadTests(unittest.TestCase):
         self.assertEqual(lead.director_reason(sit), "")  # not for a first look
         self.assertEqual(lead.director_reason(sit, talk="Eve says hello"), routines.TALKING)
         self.assertEqual(lead.director_reason(sit, prompted=True), "a question is open")
+        lead.record(lead.choose(sit), "craft ok (done)")
+        self.assertEqual(lead.director_reason(sit, prompted=True), "")  # her scripts' own step raised it, and it has had its answer
         self.assertEqual(lead.director_reason(sit, alarm="DANGER: tall man is attacking you (health 80)."), "danger")
         for alarm in ("DANGER: wolf is attacking you (health 80).", "WARNING: you lost health (now 60)."):
             self.assertEqual(lead.director_reason(sit, alarm=alarm), "")  # reflexes and needs meet those

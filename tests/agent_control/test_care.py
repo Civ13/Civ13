@@ -41,7 +41,7 @@ def wound(zone="l_leg", damage=45, bleeding=1, **kw):
 
 def hurt(*wounds, near=(), box=None, books=True, terrain=(), **kw):
     """Ada with these wounds, as the autopilot shows her to her routines."""
-    state = me(wounds=list(wounds), **dict({"health": 60, "known": ["herbalism"], "opened": ["weaving"]}, **kw))
+    state = me(wounds=list(wounds), **dict({"health": 60, "feels": "fine", "known": ["herbalism"], "opened": ["weaving"]}, **kw))
     autopilot.favour(state)
     sit = situation(look(state, near, terrain=terrain, light=1), box, tree=books)
     sit.kit.ways = WAYS
@@ -189,6 +189,15 @@ class RestTests(unittest.TestCase):
         self.assertTrue(waits(40 + homestead.HELPS))  # as long as it helps she goes on
         box.clear()
         self.assertEqual([waits(90, blood=blood) for blood in (430, 480, 510, 480)], [True, True, False, False])  # too little blood makes her faint
+
+    def test_no_rest_takes_poison_away(self):
+        # A trial climb of 2026-12-29: a meal eaten with dirty hands had poisoned her, 43 of her health were gone for good, and she sat in for eight minutes of every twenty-eight.
+        rests = lambda health, *wounds, **kw: care.rest(hurt(*wounds, health=health, **kw)) is not None  # noqa: E731
+        self.assertEqual([rests(57, feels=feels) for feels in ("fine", "very sick", None)], [True, False, False])  # an older game tells nothing: what no wound explains is poison
+        closing = wound(damage=14, bleeding=0)
+        self.assertEqual([rests(health, *[closing] * wounds, feels="very sick") for health, wounds in ((29, 2), (43, 1))], [True, False])  # her wounds have the rest they need
+        self.assertTrue(rests(57, feels="very sick", blood=430))
+        self.assertEqual([round(needs.poison(me(health=health, feels=feels))) for health, feels in ((57, "very sick"), (91, "sick all over"), (57, "fine"))], [43, 0, 0])
 
     def test_her_wounds_come_first_and_the_house_is_better_than_open_ground(self):
         self.assertEqual(care.rest(hurt(wound(), right=BANDAGE, health=40)), [{"skill": "treat", "target": 0}])

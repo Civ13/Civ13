@@ -390,7 +390,7 @@ def gather(sit, problem):
 
 def is_fire(sit, row):
     """A hearth, which warms, gives light and cooks. The furnaces that work metal or drive an engine are none, nor is a fire that stands in water."""
-    return not row.get("item") and not prerequisites.drowned(row) and any(word in _lower(row.get("name")) for word in sit.kit.fire_words) \
+    return water_steps.is_fire(row) and not prerequisites.drowned(row) \
         and not str(row.get("type", "")).startswith(("/obj/structure/steel_works", "/obj/structure/furnace", "/obj/structure/heatsource"))
 
 
@@ -416,9 +416,9 @@ def out_of_the_water(sit):
 FIRE_LOGS = 4  # what a campfire takes
 
 
-def campfire(sit):
-    """A campfire in view: four wood logs, crafted on her own tile."""
-    if _fire(sit):
+def campfire(sit, boils=False):
+    """A fire in view, else a campfire: four wood logs, crafted on her own tile. To boil water (boils) only a campfire will do, no oven or stove."""
+    if water_steps.fire(sit.observation) if boils else _fire(sit):
         return DONE
     need = wood(sit, FIRE_LOGS)
     if need != DONE:
@@ -495,7 +495,7 @@ def water(sit):
         return [{"do": "pick_up", "target": mug["ref"]}] if mug else there
     if missing in ("fire", "fuel", "stone", "stick"):
         memo["fetching"] = missing
-        need = campfire(sit) if missing == "fire" else _lacking(sit, missing)
+        need = campfire(sit, boils=True) if missing == "fire" else _lacking(sit, missing)
     elif missing == "mug":
         need = wood(sit, 1)
     elif missing == "ice":

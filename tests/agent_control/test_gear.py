@@ -323,6 +323,41 @@ class CareTests(unittest.TestCase):
         sit.levels["safety"] = 60
         self.assertIsNone(gear.wash(sit))
 
+    def test_hands_are_washed_before_a_meal(self):
+        beside, meal = dict(RIVER, dx=1, ref="turf:51,50,1"), item("roasted meat", "/obj/item/weapon/reagent_containers/food/snacks/meat")
+
+        def eats(*terrain, near=(), items=(), box=None, safety=100, **kw):
+            sit = dressed(near, box, terrain, **dict({"items": [meal, *items], "carried": ["roasted meat"], "dirty_hands": 1}, **kw))
+            sit.levels["safety"] = safety
+            return routines.plan_eat(sit)[0]
+        step = eats(beside)
+        self.assertEqual((step["why"], step["steps"]), ("wash her hands", [{"do": "click", "target": "turf:51,50,1", "zone": "r_hand"}]))
+        self.assertEqual((eats(RIVER)["do"], eats(RIVER)["x"]), ("travel", 51))  # to the bank first
+        eat = {"skill": "eat", "target": 0}
+        self.assertEqual(eats(beside, dirty_hands=0), eat)
+        self.assertEqual(eats(beside, calories=0, nutrition=0, calorie_reserve="starving"), eat)
+        well = {"ref": "[0xwell]", "name": "well", "type": "/obj/structure/sink/well", "dx": 1, "dy": 0, "water_down": 4}
+        mug = item("wood mug", ways.MUG, liquids={"water": 40}, volume=60)
+        self.assertEqual(said(eats(near=[well], items=[mug])["steps"]), ["click [0xwood mug]", "click [0xme]"])  # her hands do not reach the water in that well
+        self.assertEqual(said(eats(items=[mug], safety=40)["steps"])[-1], "click [0xme]")  # with a beast about she washes where she is
+        self.assertEqual(eats(beside, safety=40), eat)
+        self.assertEqual(eats(near=[well], items=[dict(mug, liquids={})]), {"skill": "fill_vessel", "target": "[0xwell]", "item": "wood mug"})
+        self.assertEqual(eats(items=[dict(mug, liquids={"water": 40, "food_poisoning": 1})]), eat)
+
+    def test_she_eats_with_dirty_hands_when_no_water_is_near(self):
+        meal, box = item("roasted meat", "/obj/item/weapon/reagent_containers/food/snacks/meat"), {}
+        far = {"places": {"clean water": [{"x": 80, "y": 50, "z": 1, "name": "well"}]}}
+        for places, step in (({}, "eat"), (far, "eat"), ({"places": {"clean water": [{"x": 65, "y": 50, "z": 1, "name": "well"}]}}, "travel")):
+            sit = dressed(box=dict(box, **places), items=[meal], carried=["roasted meat"], dirty_hands=1)
+            plan = routines.plan_eat(sit)[0]
+            self.assertEqual(plan.get("skill") or plan.get("do"), step, places)
+        beside = dict(RIVER, dx=1, ref="turf:51,50,1")
+        sit = dressed(terrain=[beside], items=[meal], carried=["roasted meat"], dirty_hands=1)
+        for _ in range(3):
+            self.assertEqual(routines.plan_eat(sit)[0]["do"], "work")
+        self.assertEqual(routines.plan_eat(sit)[0], {"skill": "eat", "target": 0})  # they do not come clean
+        self.assertEqual(routines.plan_eat(sit)[0], {"skill": "eat", "target": 0})
+
     def test_washing_is_a_need_and_warm_clothes_come_before_the_fire(self):
         wash = next(row for row in routines.NEED_ROUTINES if row[0] == "wash")
         self.assertEqual((wash[1], wash[3]), ("hygiene", gear.wash))

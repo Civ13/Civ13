@@ -270,7 +270,7 @@ def plan_drink(sit):
 def plan_eat(sit):
     kit = sit.kit
     if sit.carrying(lambda n: kit.is_food(n) and scripts.is_ready(n)):
-        return [{"skill": "eat", "target": 0}]
+        return (gear.clean_hands(sit) if sit.levels.get("hunger", 100) >= STARVING else None) or [{"skill": "eat", "target": 0}]
     reserve = sit.me.get("calorie_reserve")  # an empty stomach harms nobody while the body has something stored; raw meat makes her very ill
     if (reserve == "starving" if reserve else sit.levels.get("hunger", 100) < STARVING) and sit.carrying(kit.is_food):
         return [{"skill": "eat", "target": 0}]  # raw food beats none
@@ -692,7 +692,7 @@ class Routines:
             return "danger"
         if talk:
             return TALKING
-        if prompted:
+        if prompted and not (self.leads and self.since_director):  # what a step of her scripts was asked is answered: each piece of a roof raises a menu
             return "a question is open"
         if self.leads:
             self.look_past()

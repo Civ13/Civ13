@@ -667,6 +667,9 @@
 		out["max_nutrition"] = H.max_nutrition
 		out["max_water"] = H.max_water
 		out["hygiene"] = H.hygiene
+		if (H.dirty_hands && !H.gloves) // the hand on a player's hunger icon: a meal eaten with it can poison
+			out["dirty_hands"] = TRUE
+		out["feels"] = H.mfd_sick_word(H.painchecks()) // fine, sick all over or very sick: what looking at oneself tells of poison
 		out["bowels"] = H.bowels
 		out["stamina"] = H.stats["stamina"][1]
 		out["max_stamina"] = H.stats["stamina"][2]

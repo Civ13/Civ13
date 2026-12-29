@@ -29,6 +29,7 @@ EMPTY_STOMACH = 50  # the level an empty stomach counts as with enough in store:
 NARROW = 3  # food groups of the four that run low before it is time for a meal: an hour later she would grow weak and slow, however much is in store
 STOMACH_LOW = 15  # percent: more in it than this, and the next meal can wait
 CLOSES = 15  # damage up to which a wound closes by itself (autoheal_cutoff in code/modules/organs/wound.dm)
+POISONED = 10  # health that poison holds before a person feels it (mfd_sick_word in code/modules/mfd/personal_mfd.dm)
 
 
 def _number(value):
@@ -99,6 +100,15 @@ def warmth_level(body):
 def unclosed(row):
     """True for a wound (a row of the state's "wounds") that wants a bandage: it bleeds, or is too big to close by itself."""
     return not row.get("bandaged") and (bool(row.get("bleeding")) or (_number(row.get("damage")) or 0) > CLOSES)
+
+
+def poison(me):
+    """How much of her health poison holds, which no rest gives back: what her wounds do not explain. 0 while she does not feel it."""
+    health, most = _number(me.get("health")), _number(me.get("max_health")) or 100.0
+    if health is None or me.get("feels") == "fine":
+        return 0.0
+    held = most - health - sum(_number(row.get("damage")) or 0 for row in me.get("wounds") or [] if isinstance(row, dict))
+    return held if held >= POISONED else 0.0
 
 
 def grave_illness(me):

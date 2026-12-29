@@ -127,9 +127,10 @@ WAKE_RETRY = 120  # seconds between Wake Up attempts while she stays deeply asle
 STALL_LIMIT = 600  # seconds a turn may take before the run dumps its stack and exits (the watcher restarts it)
 FOOD_WORDS = ("meat", "steak", "berr", "fruit", "apple", "fish", "bread", "mushroom", "egg", "potato", "carrot", "corn", "nut", "organ", "offal", "giblets", "stew", "soup",
               "wild garlic", "nettle", "chanterelle", "morel", "acorn", "cattail root", "fiddlehead")
-NO_FOOD = ("rotten", "mold", "poison", "death cap", "green potato")  # the meat of a poisonous frog kills in ten minutes, roasted or not
+# Bad for her, or only named like food. The meat of a poisonous frog kills in ten minutes, roasted or not; what coloured wild berries do differs from land to land.
+NO_FOOD = ("rotten", "mold", "poison", "death cap", "green potato", " berries", "frog egg", "worm egg", "silkworm", "mulberry", "seed", "spore", "psilocybin",
+           "fishing", "knife", "hook", "spike", "grinder", "box", "tricorne", "bicorne", "legging", "beggar", "pegged", "corner", "cornet", "corned powder", "cob pipe")
 FUEL_WORDS = ("plank", "log", "stick", "branch", "leaf", "leaves", "dung", "charcoal", "coal", "wood chips")
-FIRE_WORDS = water.FIRES
 # Reflexes: predators are handled by the autopilot itself, without waiting 10-15 s for the model.
 STRONG_PREDATORS = ("lion", "sabertooth", "bear", "mammoth", "alligator", "crocodile", "troll", "gorilla", "panther", "jaguar", "tiger", "buffalo", "wendigo", "groundsloth", "constrictor", "python")
 # These bite nobody who leaves them alone ("defends", or only a shove, in code/game/mob/living/simple_animal).
@@ -855,7 +856,7 @@ def current_goal(observation):
     """The next step on the survival ladder, from what the character holds and sees."""
     me = observation.get("self", {})
     near = [str(row.get("name", "")).lower() for row in observation.get("nearby", [])]
-    fire = any(any(word in name for word in FIRE_WORDS) for name in near)
+    fire = any(map(water.is_fire, observation.get("nearby", [])))
     wood = _has(me, lambda n: "plank" in n or "log" in n)
     hungry = needs.hungry(me)
     wound = worst_wound(me)
@@ -1903,8 +1904,7 @@ def cold_plan(observation, ignored=(), threshold=COLD_DANGER):
     clothes = _warm_clothes(me)
     if clothes:
         return {"do": "equip", "material": clothes}
-    fires = [row for row in observation.get("nearby", []) if row.get("ref") not in ignored and not row.get("item")
-             and any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS) and not prerequisites.drowned(row)]
+    fires = [row for row in observation.get("nearby", []) if row.get("ref") not in ignored and water.is_fire(row) and not prerequisites.drowned(row)]
     if fires:
         fire = min(fires, key=lambda row: max(abs(_offset(row.get("dx"))), abs(_offset(row.get("dy")))))
         if not adjacent(fire):
@@ -1962,9 +1962,9 @@ SKILL_TARGETS = {
     "cut_grass": (lambda row: "grass" in str(row.get("name", "")).lower() and not row.get("item") and not row.get("snow"),
                   "tall grass or a grass tile without snow"),
     "bind_axe": (lambda row: "sharpened stick" in str(row.get("name", "")).lower(), "a sharpened stick"),
-    "fuel_fire": (lambda row: any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS), "a campfire"),
-    "cook": (lambda row: any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS), "a campfire"),
-    "light_fire": (lambda row: any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS), "a campfire"),
+    "fuel_fire": (water.is_fire, "a campfire"),
+    "cook": (water.is_fire, "a campfire"),
+    "light_fire": (water.is_fire, "a campfire"),
     "mine": (lambda row: "underground rock" in str(row.get("name", "")).lower() or "ore" in str(row.get("name", "")).lower().split() or str(row.get("type", "")).startswith(("/turf/floor/dirt/underground", "/turf/floor/mining")), "underground rock or ore"),
     "scrape_hide": (lambda row: row.get("item") and leatherwork.is_raw(row.get("name")), "a raw hide or pelt on the ground"),
     "wash_hide": (lambda row: row.get("item") and "hairless hide" in str(row.get("name", "")).lower(), "a hairless hide on the ground"),
@@ -4539,7 +4539,7 @@ def routine_kit():
     """The autopilot helpers need routines use (routines.py cannot import this module)."""
     import types
     return types.SimpleNamespace(
-        target_rows=target_rows, has=_has, is_food=_is_food, fire_words=FIRE_WORDS,
+        target_rows=target_rows, has=_has, is_food=_is_food,
         is_fuel=lambda name: any(word in str(name).lower() for word in FUEL_WORDS),
         thirst_plan=thirst_plan, cold_plan=cold_plan, treat_plan=treat_plan, loose_limb=loose_limb,
         illness_plan=illness_plan, skills=SKILLS, skill_targets=SKILL_TARGETS,
