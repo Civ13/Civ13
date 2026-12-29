@@ -219,7 +219,7 @@
 			invalid = TRUE
 		else if (locate(/obj/covers) in T)
 			invalid = TRUE
-		else if (locate(/obj/structure) in T)
+		else if (locate(/obj/structure) in T) // any storey
 			for(var/obj/structure/OB in storey_contents_at(T, 0))
 				invalid = TRUE
 				break

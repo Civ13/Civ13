@@ -2555,7 +2555,7 @@ var/global/persistence_memory_probe_error
 		restored_floor.irrigation_prepare_load()
 	T.weather_snow = 0
 	T.snowfall_ground_icon()
-	if(locate(/obj) in T)
+	if(locate(/obj) in T) // any storey
 		for(var/obj/ob in T.contents.Copy())
 			if(istype(ob, /obj/map_metadata) || istype(ob, /atom/movable/lighting_overlay) || istype(ob, /atom/movable/lighting_fullbright))
 				continue
