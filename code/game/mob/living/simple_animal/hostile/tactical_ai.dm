@@ -1084,6 +1084,21 @@
 			return TRUE
 	return FALSE
 
+/// Applies health-based melee damage from an NPC to a damageable field barricade.
+/proc/npc_damage_barricade(mob/living/attacker, obj/structure/barricade/B, dmg)
+	if (!istype(B) || QDELETED(B) || !B.can_damage || dmg <= 0)
+		return FALSE
+	if (istype(B, /obj/structure/barricade/ship) || istype(B, /obj/structure/barricade/velvet_rope) || istype(B, /obj/structure/barricade/magic))
+		return FALSE
+	B.health -= dmg
+	var/turf/T = get_turf(B)
+	if (T)
+		playsound(T, 'sound/weapons/smash.ogg', 100)
+	if (istype(attacker))
+		attacker.do_attack_animation(B)
+	B.try_destroy()
+	return TRUE
+
 /mob/living/simple_animal/proc/DestroySurroundings()
 	if (prob(break_stuff_probability))
 		for (var/dir in cardinal)
@@ -1095,8 +1110,8 @@
 			if (istype(obstacle, /obj/structure/boards))
 				var/obj/structure/boards/B = obstacle
 				B.batter(rand(melee_damage_lower, melee_damage_upper))
-			else if (istype(obstacle, /obj/structure/barricade) && !istype(obstacle, /obj/structure/barricade/ship) && !istype(obstacle, /obj/structure/barricade/velvet_rope))
-				obstacle.attack_generic(src, rand(melee_damage_lower, melee_damage_upper), attacktext)
+			else if (istype(obstacle, /obj/structure/barricade))
+				npc_damage_barricade(src, obstacle, max(6, rand(melee_damage_lower, melee_damage_upper)))
 			else if (istype(obstacle, /obj/structure/window) || istype(obstacle, /obj/structure/closet) || istype(obstacle, /obj/structure/table) || istype(obstacle, /obj/structure/grille))
 				obstacle.attack_generic(src, rand(melee_damage_lower, melee_damage_upper), attacktext)
 			else if (istype(obstacle, /obj/structure/simple_door))

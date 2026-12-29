@@ -138,7 +138,7 @@
 	var/mob/living/L = quarry[M]
 	if (!L)
 		return FALSE
-	if (!chase_ok(L) || M.npc_target_unreachable(L))
+	if (!chase_ok(L) || M.npc_target_unreachable(L) || M.note_pursuit_progress(L))
 		quarry -= M
 		return FALSE
 	order_move(M, L)

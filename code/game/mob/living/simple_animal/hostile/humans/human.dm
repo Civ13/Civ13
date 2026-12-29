@@ -626,6 +626,8 @@ var/global/list/npc_appearance_cache = list()
 		if(enemies_nearby >= 2 || (ishuman(target_mob) && target_mob:get_active_hand()))
 			should_seek_cover = TRUE
 			
+		if(cover_turf && ((health < maxHealth * 0.6) || npc_is_reloading()) && ai_check_los(cover_turf, target_mob))
+			cover_turf = null
 		if(should_seek_cover && (!cover_turf || get_dist(src, cover_turf) > 1))
 			var/turf/best = find_tactical_cover(target_mob)
 			if(best && best != loc)

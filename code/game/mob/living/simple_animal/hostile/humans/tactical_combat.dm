@@ -149,6 +149,8 @@
 		return FALSE
 	if (D.state || D.isSwitchingStates || D.locked || D.door_lock?.blocks())
 		return FALSE
+	if (boards_over(get_turf(D), storey_of(D)) || D.door_barred())
+		return FALSE
 	if (!D.door_route_passable(src) || !D.canOpen(src))
 		return FALSE
 	if (last_bumped > world.time)
@@ -173,11 +175,11 @@
 		do_attack_animation(B)
 		B.batter(dmg)
 		return TRUE
-	if (istype(A, /obj/structure/barricade) && !istype(A, /obj/structure/barricade/ship) && !istype(A, /obj/structure/barricade/velvet_rope))
+	if (istype(A, /obj/structure/barricade) && !istype(A, /obj/structure/barricade/ship) && !istype(A, /obj/structure/barricade/velvet_rope) && !istype(A, /obj/structure/barricade/magic))
 		var/obj/structure/barricade/BR = A
+		if (!npc_damage_barricade(src, BR, dmg))
+			return FALSE
 		next_breach_at = world.time + NPC_BREACH_COOLDOWN
-		do_attack_animation(BR)
-		BR.attack_generic(src, dmg, attacktext)
 		return TRUE
 	return FALSE
 
@@ -211,19 +213,20 @@
 	return TRUE
 
 /// Tracks stalled pursuit against an unreachable target and drops it after NPC_PURSUIT_STALL_LIMIT ticks.
-/mob/living/simple_animal/hostile/human/proc/note_pursuit_progress()
-	if (!target_mob)
+/mob/living/simple_animal/hostile/human/proc/note_pursuit_progress(atom/explicit_target = null)
+	var/atom/tracked = explicit_target || target_mob
+	if (!tracked)
 		pursuit_target_ref = ""
 		pursuit_stalled_ticks = 0
 		pursuit_last_x = 0
 		pursuit_last_y = 0
 		return FALSE
-	var/ref = "\ref[target_mob]"
-	var/dist = get_dist(src, target_mob)
+	var/ref = "\ref[tracked]"
+	var/dist = get_dist(src, tracked)
 	var/turf/here = get_turf(src)
 	var/here_x = here ? here.x : 0
 	var/here_y = here ? here.y : 0
-	var/can_engage = within_reach(src, target_mob) || (ranged && dist <= 12 && (target_mob in view(14, src)) && !los_terrain_ray_blocked(src, target_mob) && !storey_blocks(src, target_mob))
+	var/can_engage = within_reach(src, tracked) || (ranged && dist <= 12 && (tracked in view(14, src)) && !los_terrain_ray_blocked(src, tracked) && !storey_blocks(src, tracked))
 	if (ref != pursuit_target_ref || can_engage)
 		pursuit_target_ref = ref
 		pursuit_last_dist = dist
@@ -231,12 +234,15 @@
 		pursuit_last_y = here_y
 		pursuit_stalled_ticks = 0
 		return FALSE
-	if (dist < pursuit_last_dist || here_x != pursuit_last_x || here_y != pursuit_last_y)
+	if (dist < pursuit_last_dist)
 		pursuit_last_dist = dist
 		pursuit_last_x = here_x
 		pursuit_last_y = here_y
-		pursuit_stalled_ticks = max(0, pursuit_stalled_ticks - 1)
+		pursuit_stalled_ticks = 0
 		return FALSE
+	if (here_x != pursuit_last_x || here_y != pursuit_last_y)
+		pursuit_last_x = here_x
+		pursuit_last_y = here_y
 	pursuit_stalled_ticks++
 	if (pursuit_stalled_ticks < NPC_PURSUIT_STALL_LIMIT)
 		return FALSE
@@ -245,15 +251,17 @@
 	unreachable_targets[ref] = world.time + NPC_UNREACHABLE_COOLDOWN
 	pursuit_target_ref = ""
 	pursuit_stalled_ticks = 0
-	LoseTarget()
+	if (target_mob == tracked)
+		LoseTarget()
 	walk(src, 0)
 	target_obj = null
 	found_path = list()
 	moving = FALSE
-	var/atom/alt = FindTarget()
-	if (alt)
-		npc_set_combat_target(alt)
-		stance = HOSTILE_STANCE_ATTACK
+	if (!explicit_target)
+		var/atom/alt = FindTarget()
+		if (alt)
+			npc_set_combat_target(alt)
+			stance = HOSTILE_STANCE_ATTACK
 	return TRUE
 
 /// Rate-limited combat callouts for officers directing focus fire or gunners reloading.
@@ -265,6 +273,7 @@
 		say(pick(messages["reloading"]), language)
 	else if (kind == "focus" && role == "officer" && target_mob)
 		next_tactical_callout_at = world.time + NPC_CALLOUT_COOLDOWN
+		visible_message("<span class='warning'>\The [src] calls out, \"Focus on [target_mob]!\"</span>")
 		for (var/mob/living/simple_animal/hostile/human/ally in range(7, src))
 			if (ally != src && ally.stat == CONSCIOUS && ally.faction == faction && !ally.target_mob)
 				ally.npc_set_combat_target(target_mob)
