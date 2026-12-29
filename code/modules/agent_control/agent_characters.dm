@@ -627,6 +627,8 @@
 	if (istype(held_stack) && held_stack.recipes)
 		out["craftable"] = agent_stack_recipes(held_stack, TRUE)
 	out["can_move"] = M.canmove && !M.restrained() && !M.buckled && M.stat == CONSCIOUS
+	if (M.buckled)
+		out["buckled"] = agent_encode(M.buckled) // the bed, chair or saddle that holds the character: the resist step leaves it
 	// walk_to: the route being walked, and how the last one ended.
 	if (M.click_route)
 		var/datum/click_route/R = M.click_route
@@ -1115,8 +1117,8 @@
 			here_row["flood_band"] = here_flood
 	C.issue_queue_guard(A)
 	if (brief)
-		return list("brief" = TRUE, "self" = character_state(C, TRUE), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
-	var/list/out = list("self" = character_state(C), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "terrain" = terrain, "messages" = heard, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
+		return list("brief" = TRUE, "self" = character_state(C, TRUE), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since), "time" = world.time)
+	var/list/out = list("self" = character_state(C), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "terrain" = terrain, "messages" = heard, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since), "time" = world.time)
 	if (istype(C, /datum/agent_character/disconnect))
 		var/datum/agent_character/disconnect/D = C
 		var/settling = !!disconnect_bed_settling?[D.account]

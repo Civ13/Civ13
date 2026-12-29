@@ -2743,6 +2743,7 @@ SUITES = {
             'tests/agent_control/test_lorry.py',
             'tests/agent_control/test_deep_mine.py',
             'tests/agent_control/test_shut_in.py',
+            'tests/agent_control/test_sickbed.py',
             'tests/agent_control/test_beasts.py',
             'tests/agent_control/test_maker.py',
             'tests/agent_control/test_gear.py',

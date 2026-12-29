@@ -20,6 +20,7 @@
 #define AGENT_ROUTE_NODES 40000 // tiles a search may settle
 #define AGENT_ROUTE_EMBARK 40 // extra cost of putting out onto deep water, so one crossing beats several
 #define AGENT_ROUTE_FIRE 12 // extra cost of a burning campfire's tile, so a walk goes round it where it can
+#define AGENT_ROUTE_PIRANHAS 12 // cost of a tile of a jungle river: a walk leads round it, or over a bridge, where that is no more than so much longer
 #define AGENT_BOAT_SEARCH 12 // tiles around the launch point searched for a boat
 #define AGENT_RAFT_LOGS 10
 #define AGENT_SHUN_RANGE 4 // tiles a route keeps from each creature it goes round: a beast of prey goes for whoever comes within 3
@@ -197,7 +198,7 @@
 						burning[N] = TRUE
 				if (kind == AGENT_ROUTE_BLOCKED || (kind == AGENT_ROUTE_DEEP && !water))
 					continue
-				var/cost = cost_now + (kind == AGENT_ROUTE_SHALLOW ? 2 : 1)
+				var/cost = cost_now + (kind != AGENT_ROUTE_SHALLOW ? 1 : piranha_shallows(N) ? AGENT_ROUTE_PIRANHAS : 2)
 				if (kind == AGENT_ROUTE_DEEP && kind_here != AGENT_ROUTE_DEEP)
 					cost += AGENT_ROUTE_EMBARK
 				if (burning[N])

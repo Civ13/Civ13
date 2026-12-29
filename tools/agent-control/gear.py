@@ -57,7 +57,7 @@ TRIES, PAUSE = 3, 1800  # times one change is tried in vain, and the seconds tha
 AWAY = 60  # tiles she goes back for clothes she left lying
 SCRUB, PATCH = 90, 30  # seconds she gives a wash, and a patch or an old garment torn into rags
 REPACKED = 16  # things that go from the old bag into the new one in one turn
-RAGS = "/material/rags"
+RAGS = ways.RAGS
 NAMES = {}  # what the game calls each kind it has told about
 
 

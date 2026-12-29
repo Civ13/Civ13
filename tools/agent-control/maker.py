@@ -235,6 +235,7 @@ class Works:
         self.skill = skill if prerequisites.number(skill) else 99
         self.lame = any(isinstance(hand, dict) and hand.get("name") in scripts.TAKEN for hand in goods.hands(sit.me))  # the hand she does not work with holds nothing
         self.learning = ""  # a chapter whose recipes the draft she carries opens
+        self.equipping = False  # she works on the pickaxe or the shovel for her mine
         self.doing = ""  # what this turn's step is for, in her log
         self.hands, self.bag = self._carried()
         # What she wears is taken off by its kind (Hands.take), so its ref stays out of these rows.
@@ -891,10 +892,7 @@ class Works:
         yard, (dx, dy), z = self.yard(), self.memo["shop"]["dir"], self.shop[2]
         near = [yard[tile] for tile in self.lanes() if yard.get(tile) is not None]
         level = near[0] if near else 0  # of the shop, or beside it when a fire burns there
-        taken = set()
-        for name, site in (self.sit.box.get("prosperity") or {}).get("buildings", {}).items():
-            taken |= {(x + sx, y + sy) for x, y in blueprints.footprint(dict(site, name=name)) for sx in (-1, 0, 1) for sy in (-1, 0, 1)}
-        taken |= {tuple(tile) for tile in (self.memo.get("pit") or {}).get("taken", ())}  # the way down into her mine
+        taken = self.built()
         partner = self._partner(kind)
         lane = set(self.lanes())
 
@@ -949,6 +947,13 @@ class Works:
                  and (not sketch or scripts.away((*tile, z), tuple(bench)) <= SKETCHED)]
         far = -1 if sketch else 1  # the places nearest the shop are kept for what is used
         return min(spots, default=None, key=lambda tile: (far * scripts.away((*tile, z), self.shop), tile)), None
+
+    def built(self):
+        """The tiles of her buildings with those round them, and the ways down into her mines: nothing else is put there."""
+        taken = {tuple(tile) for tile in (self.memo.get("pit") or {}).get("taken", ())}
+        for name, site in (self.sit.box.get("prosperity") or {}).get("buildings", {}).items():
+            taken |= {(x + sx, y + sy) for x, y in blueprints.footprint(dict(site, name=name)) for sx in (-1, 0, 1) for sy in (-1, 0, 1)}
+        return taken
 
     def _partner(self, kind):
         """The place of the station that a new one has to stand beside, or None."""

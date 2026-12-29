@@ -106,6 +106,18 @@ def twist(work, way, runs):
     return goods.rope(work.sit, runs)
 
 
+@job("tear")
+def tear(work, way, runs):
+    """A garment of leaves torn into strips: they come into her hand."""
+    garment, hands = way.takes[0][0], Hands(work)
+    if not work.at_hand(garment):
+        return work.walk(work.shop) if work.shop and not work.at_shop else None
+    if not work.grip(hands, garment):
+        return None
+    work.attempt(way)
+    return work.work(hands.use_up({"do": "use", "alternate": True}), "tear up leaves for rags", patience=30)
+
+
 @job("hunt")
 def hunt(work, way, runs):
     return scripts.big_game(work.sit)
@@ -234,11 +246,17 @@ def _at_rock(work, way, faces):
 
 
 def _beneath(work, way, runs):
-    """The next step into the mine under her shop, None on a land where she can dig none."""
-    if not deep_mine.opens(work):
+    """The next step into the mine under her shop, None on a land where she can dig none.
+
+    She takes the pickaxe that pays for so much of it. What a better pickaxe is made of she digs with the one she has."""
+    pick = deep_mine.opens(work) and (deep_mine.finest(work) if work.equipping else deep_mine.pickaxe(work, way, runs))
+    if not pick:
         return None
-    spade = (ways.SHOVEL,) * deep_mine.in_earth(work)
-    if (step := work.get_all([(tool, 1) for tool in spade], 1)) != DONE or (step := _trip(work, way, spade)) != DONE:
+    way, spade = way._replace(tools=(pick,)), (ways.SHOVEL,) * deep_mine.in_earth(work)
+    before, work.equipping = work.equipping, True
+    step = work.get_all([(tool, 1) for tool in way.tools + spade], 1)
+    work.equipping = before
+    if step != DONE or (step := _trip(work, way, spade)) != DONE:
         return step
     return work.go_home() if _full(work) else deep_mine.go_down(work, way, runs)
 

@@ -43,6 +43,7 @@ class Part(NamedTuple):
     stack: str = ""
     amount: int = 0
     tool: str = ""  # what must be at hand to make it
+    key: str = ""  # what it is in ways.py: maker.py knows the cheapest way to it
 
 
 class Thing(NamedTuple):
@@ -63,8 +64,8 @@ class Thing(NamedTuple):
 
 FLINT = "sharpened flint"
 DOWELS = Part("wooden dowel", 1, "whittled wooden dowel set", PLANK, 1, FLINT)
-CHISEL = Part("chisel", 1, "chisel", STONE, 8)
-MALLET = Part("mallet", 1, "wooden mallet", LOG, 5)
+CHISEL = Part("chisel", 1, "chisel", STONE, 8, key=ways.TOOLS["chisel"])  # with a pickaxe its stone costs a tenth of what it does with a sieve
+MALLET = Part("mallet", 1, "wooden mallet", LOG, 5, key="/obj/item/weapon/hammer/tribalhammer")
 WHEELS = Part("wheel", 2, "wooden wheel", LOG, 3, "chisel")
 LASHING = Part("rope", 2, stack=ROPE)
 
@@ -176,10 +177,11 @@ def given_up(sit, job):
     return (memo(sit).get("out") or {}).get(job, 0) > (sit.box.get("prosperity") or {}).get("played", 0)
 
 
-def effort(thing):
-    """How much work a thing is, in logs."""
+def effort(thing, price=lambda key: None):
+    """How much work a thing is, in logs. price tells what one of its parts costs her now, None where nobody knows."""
     each = lambda stack, amount: EFFORT.get(stack, 0) * amount  # noqa: E731
-    return each(thing.stack, thing.amount) + sum(part.count * each(part.stack, part.amount or 1) for part in thing.parts)
+    cost = lambda part: price(part.key) if part.key else None  # noqa: E731
+    return each(thing.stack, thing.amount) + sum(part.count * (each(part.stack, part.amount or 1) if cost(part) is None else cost(part)) for part in thing.parts)
 
 
 # Hands ----------------------------------------------------------------------------------------------------------
@@ -396,6 +398,9 @@ def part(sit, need, carry=False):
         return [{"do": "pick_up", "target": min(away, key=scripts._distance)["ref"]}]
     if back := scripts.back_to(sit, need.name):
         return back
+    if need.key and (works := getattr(sit, "works", None)):  # set by prosperity.look(): maker.py stands above this module
+        step = works.get(need.key)
+        return works.take_up(need.key) if step == DONE else step
     if need.name == "chisel" and count(sit.me, BONE) >= 4:
         return craft(sit, "bone chisel", BONE)
     step = material(sit, need.stack, need.amount)

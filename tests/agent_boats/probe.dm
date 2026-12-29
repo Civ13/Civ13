@@ -133,6 +133,7 @@ var/boat_runtime_error = FALSE
 	boat_check(islist(route) && route["reachable"], "an open goal on this bank is reachable")
 	boat_shun_checks(C)
 	boat_fire_checks(C)
+	boat_piranha_checks(C)
 	boat_deck_checks(C)
 	route = boat_route(C, 200, 20)
 	boat_check(islist(route) && route["goal"][1] == 40, "a goal off the map is clamped to its edge")
@@ -166,6 +167,24 @@ var/boat_runtime_error = FALSE
 	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), fire) == 1, "it goes round a burning one")
 	fire.on = FALSE
 	qdel(fire)
+
+// A pond on the way is waded through. Whoever wades through a jungle river gets bitten, so a walk leads round it where it can.
+/proc/boat_piranha_checks(datum/agent_character/C)
+	for (var/kind in list(/turf/floor/beach/water, /turf/floor/beach/water/jungle))
+		for (var/turf/T in block(locate(6, 30, 1), locate(14, 30, 1)))
+			T.ChangeTurf(kind, FALSE, FALSE)
+		var/wades = boat_route_clearance(C, boat_route(C, 10, 39), locate(10, 30, 1)) < 0 // get_dist() of a tile to itself
+		boat_check(wades == (kind == /turf/floor/beach/water), "[wades ? "a walk leads through a pond" : "it goes round the water of a jungle river"]")
+	var/turf/middle = locate(10, 30, 1)
+	var/obj/covers/bridge = new(middle)
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), middle) < 0, "or over a bridge")
+	qdel(bridge)
+	for (var/turf/T in block(locate(1, 30, 1), locate(17, 30, 1)))
+		T.ChangeTurf(/turf/floor/beach/water/jungle, FALSE, FALSE)
+	var/list/route = boat_route(C, 10, 39)
+	boat_check(route["reachable"] && !route["needs_boat"], "it is waded where there is no way round")
+	for (var/turf/T in block(locate(1, 30, 1), locate(17, 30, 1)))
+		T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 
 // The floor of a lorry or a cart bars the way only on the sides where a wall stands on it.
 /proc/boat_deck_checks(datum/agent_character/C)

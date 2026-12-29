@@ -1209,6 +1209,16 @@ class AutopilotTests(unittest.TestCase):
         expanded, error = autopilot.expand_plan(steps, me, rows)
         self.assertEqual(error, "")
         self.assertEqual(expanded, [{"do": "swap_hand"}, {"do": "take", "item": "stick"}, {"do": "swap_hand"}, {"do": "verb", "name": water.BOIL_VERB}])
+        # A little of the tannin for her last hide is still in it: nobody can boil that, so she tips it out away from the fire.
+        me["items"] = [{"name": "wood mug", "liquids": {"water": 9.5, "cholera": 0.5, "tannin": 0}}]
+        self.assertFalse(water.boils_here(obs))
+        steps = water.next_steps(obs)[0]
+        self.assertEqual(steps, [{"do": "tip_out", "item": "wood mug"}])
+        expanded, error = autopilot.expand_plan(steps, me, rows)
+        self.assertEqual(error, "")
+        self.assertEqual([step["do"] for step in expanded][-4:], ["face", "intent", "use", "intent"])
+        self.assertEqual(expanded[-2], {"do": "use", "alternate": True})
+        self.assertNotEqual(autopilot.blueprints.DIRS[expanded[-4]["dir"]], (fire["dx"], fire["dy"]))
         # Boiled: drink from the mug.
         me["items"] = [{"name": "wood mug", "liquids": {"water": 9.5}}]
         steps = water.next_steps(obs)[0]

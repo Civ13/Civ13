@@ -376,6 +376,24 @@ class FarmTests(unittest.TestCase):
         self.assertEqual((plan[0]["why"], steps(plan)), ("weave cloth", ["click [0xloom]"]))
 
 
+    def test_leaves_are_the_cheapest_bandage_of_the_stone_age(self):
+        # A wounded woman without cloth or leather used to look for hides: two leaves sewn together and torn up again bind a wound within a minute.
+        garment = item("masculine modesty preserving leaf", ways.LEAVES_WORN)
+        way = next(way for way in WAYS.by_key[ways.RAGS] if way.how == "tear")
+        self.assertEqual((way.takes, way.count), (((ways.LEAVES_WORN, 1),), 3))
+        plan = workshop.tear(works(right=garment), way, 1)
+        self.assertEqual((plan[0]["why"], steps(plan)), ("tear up leaves for rags", ["use"]))
+        self.assertTrue(plan[0]["steps"][-1]["alternate"])
+        self.assertEqual(steps(workshop.tear(works(left=garment, right=AXE), way, 1)), ["swap_hand", "use"])
+        self.assertEqual(workshop.tear(works(at=(60, 50)), way, 1)[0]["do"], "travel")  # it lies at her shop
+        self.assertIsNone(workshop.tear(works(), way, 1))
+        book = ways.load()
+        prices = book.prices({"weaving", "herbalism"}, 0, frozenset())
+        dressing, leather = book.cheapest("dressing", prices), book.cheapest(ways.LEATHER, prices)
+        self.assertEqual(dressing.way.takes, ((ways.RAGS, 2),))
+        self.assertLess(dressing.unit, leather.unit / 3)
+
+
 class RecipeBookTests(unittest.TestCase):
     """What she reads out of the game's own recipe catalog (ways.py), and what her machines take by it (engines.py)."""
 
