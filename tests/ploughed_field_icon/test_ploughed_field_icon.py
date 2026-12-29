@@ -81,7 +81,7 @@ def dmi_states(path):
 
 class PloughedFieldIcon(unittest.TestCase):
     def test_floor_icon_prefers_type_override_over_shared_flooring_base(self):
-        for proc in ('/turf/floor/New()', '/turf/floor/update_icon(var/update_neighbors)'):
+        for proc in ('/turf/floor/New()', '/turf/floor/proc/draw_floor_base()'):
             text = FLOOR_ICON.split(proc, 1)[1]
             order = [text.index(token) for token in (
                 'set_update_icon', 'flooring_override', 'overrided_icon_state', 'flooring.icon_base')]

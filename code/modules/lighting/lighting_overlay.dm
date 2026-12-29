@@ -65,7 +65,9 @@
 			src.loc = null
 			qdel(src)
 			return
-	. = ..()
+	// Nothing a movable does in New() applies to these, and start-up makes one per turf.
+	if (!lighting_bulk_overlay_pass)
+		. = ..()
 	#if LIGHTING_COMPOSITION_V2
 	plane = LIGHTING_MASK_PLANE
 	blend_mode = BLEND_OVERLAY

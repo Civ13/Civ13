@@ -591,32 +591,44 @@ var/global/datum/persistence_area_startup/persistence_area_startup_token
 	// cost every restart 175,000 overlays per level. Read by name: fixtures
 	// compile this file without the building lighting module.
 	var/cell_asleep = text2path("/proc/building_cell_asleep")
+	// Neighbouring cells mostly share a zone: look it up when it changes.
+	var/last_id = null
+	var/area/A = null
 	for(var/z = 1, z <= world.maxz, z++)
+		var/lit_level = !(z in map.zlevels_without_lighting)
 		for(var/y = 1, y <= world.maxy, y++)
 			for(var/x = 1, x <= world.maxx, x++)
 				var/turf/T = locate(x, y, z)
-				var/area/A = restored_zones[validated_zone_grid[++cell]]
-				A.contents += T
+				var/id = validated_zone_grid[++cell]
+				if(id != last_id)
+					last_id = id
+					A = restored_zones[id]
+				if(T.loc != A) A.contents += T
 				// Import repairs derived lighting without dispatching occupant events.
 				T.window_coeff_dirty = TRUE
 				if(cell_asleep && A.dynamic_lighting && call(cell_asleep)(T))
-					TICK_CHECK
 					continue
-				if(A.dynamic_lighting && !(T.z in map.zlevels_without_lighting)) T.lighting_build_overlay()
+				if(A.dynamic_lighting && lit_level) T.lighting_build_overlay()
 				else T.lighting_clear_overlay()
-				TICK_CHECK
+			TICK_CHECK
 
 /map_storage/proc/verify_zone_topology()
 	var/datum/persistence_zone_restore/C = persistence_active_operation.zone_restore
 	C.require_owner()
 	if(C.surprise || C.requested_id) throw EXCEPTION("Unvalidated staged area")
 	var/cell = 0
+	var/last_id = null
+	var/area/expected = null
 	for(var/z = 1, z <= world.maxz, z++)
 		for(var/y = 1, y <= world.maxy, y++)
 			for(var/x = 1, x <= world.maxx, x++)
 				var/turf/T = locate(x, y, z)
-				if(T.loc != restored_zones[validated_zone_grid[++cell]]) throw EXCEPTION("Restored zone membership changed")
-				TICK_CHECK
+				var/id = validated_zone_grid[++cell]
+				if(id != last_id)
+					last_id = id
+					expected = restored_zones[id]
+				if(T.loc != expected) throw EXCEPTION("Restored zone membership changed")
+			TICK_CHECK
 
 /map_storage/proc/resolve_zone_spawns(list/source, named = FALSE)
 	var/list/result = list()

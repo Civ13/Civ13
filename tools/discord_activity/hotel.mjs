@@ -3,6 +3,8 @@
  * it, and gives every page the events that are new to it. What a guest looks like and how a movement goes is asked of
  * the game once and kept.
  */
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { GameError } from './topic.mjs';
 import { spriteOf } from './sprites.mjs';
 
@@ -12,6 +14,7 @@ const GONE_MS = 25000;     // a page not heard of for so long has left
 const HERE_MS = 5000;      // how often the game is told who is still there
 const KEPT = 300;          // events kept for pages that are behind
 const MAX_BODY = 2048;
+const HALL_FOOT = 40;      // how far up a hall's furniture stands in its pictures (FOOT in tests/sprites/create_hotel_hall_models.py)
 const ROOM = /^[a-z0-9_-]{1,48}$/, NAME = /^[a-z0-9 :'-]{1,40}$/, LOOK = /^\d{1,9}$/, HEX_COLOUR = /^#[0-9a-f]{6}$/i;
 const INVALID = Symbol('invalid');
 /** What a page may ask for, and the fields that go with it. */
@@ -20,7 +23,7 @@ const DOES = {
   enter: { name: 'text', room: 'text' },
   leave: {},
   room: { id: 'text' },
-  walk: { x: 'number', y: 'number' },
+  walk: { x: 'number', y: 'number', z: 'number' },
   use: { thing: 'text', drink: 'text' },
   say: { text: 'text' },
   dance: { name: 'text' },
@@ -245,6 +248,15 @@ export class Hotel {
     });
   }
 
+  /** The furniture that only halls have, as one picture: rows of cells with every state's four ways (south, north, east, west). */
+  hall() {
+    return this.#once('hall', async () => {
+      const source = path.join(this.root, 'icons', 'effects', 'hotel_hall.dmi'), icon = await this.files.load(this.root, { source: 'icons/effects/hotel_hall.dmi' });
+      if (!icon) throw new GameError('no_reply');
+      return { width: icon.width, height: icon.height, foot: HALL_FOOT, states: icon.states.map(s => s.name), png: (await readFile(source)).toString('base64') };
+    });
+  }
+
   /** A guest's limbs: {pieces: {limb: sprite}, hem, wide, held}. */
   look(id) {
     return this.#once(`look ${id}`, async () => {
@@ -272,6 +284,7 @@ export class Hotel {
         if (Array.isArray(base.rooms)) for (const r of base.rooms) if (typeof r?.id === 'string') this.#knownRooms.add(r.id);
         return [200, { ...base, is_mod: this.isMod(user) }];
       }
+      if (method === 'GET' && what === 'hall') return [200, await this.hall()];
       if (method === 'GET' && what === 'rooms') return [200, { rooms: await this.#refreshRooms() }];
       if (method === 'GET' && what === 'look' && LOOK.test(ask('id'))) return [200, await this.look(ask('id'))];
       if (method === 'GET' && what === 'move' && NAME.test(ask('name'))) return [200, await this.#once(`move ${ask('name')}`, () => this.read({ what: 'move', name: ask('name') }))];

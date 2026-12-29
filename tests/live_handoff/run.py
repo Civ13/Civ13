@@ -168,7 +168,8 @@ class Bench:
         saved(old, session, operation, self.args.deadline)
         save = time.monotonic() - started
         # As it stands before a load uses up its restart intent, for the loads it is compared with.
-        shutil.copytree(old.case / 'map_saves', old.case / 'finished-save')
+        shutil.copytree(old.case / 'map_saves', old.case / 'finished-save',
+                        ignore=shutil.ignore_patterns('*.value*.sav')) # short-lived files of single values
         started += time.monotonic() - started - save
         if live:
             new.ask('standby_finish', operation=operation, session=standby)
@@ -301,16 +302,25 @@ def unlike(a, b):
     return sorted(only), values
 
 
-def compare(output, live, first, second):
-    chance, picked = unlike(first, second)
-    only, values = unlike(live, first)
+def compare(output, live, first, *others, more=()):
+    """live against an ordinary load; what differs among the ordinary loads, or among `more` and live, is chance."""
+    chance, picked = set(), {}
+    for one, two in [(first, other) for other in others] + [(live, other) for other in more]:
+        only, values = unlike(one, two)
+        chance.update(only)
+        picked.update(values)
+    chance = sorted(chance)
+    # Two of a kind on one tile are told apart by their values, so what chance picks must not order them.
+    known = lambda rows: {head: [{name: value for name, value in row.items() if (head.split('|')[1], name) not in picked}
+                                 for row in found] for head, found in rows.items()}
+    only, values = unlike(known(live), known(first))
     only = [head for head in only if head not in chance]
-    values = {name: found for name, found in values.items() if name not in picked and name[1] not in CLOCK}
+    values = {name: found for name, found in values.items() if name[1] not in CLOCK}
     (output / 'difference.json').write_text(json.dumps({
         'only_in_one': only, 'values': {' '.join(name): [len(found), found[:5]] for name, found in values.items()},
         'by_chance': {'only_in_one': chance, 'values': {' '.join(name): [len(found), found[:2]] for name, found in picked.items()}}}, indent=1))
     print(f"compared {sum(map(len, live.values()))} things: {len(only)} in one load only, {len(values)} values differ; "
-          f"between two ordinary loads {len(chance)} and {len(picked)}", flush=True)
+          f"between loads of one kind {len(chance)} and {len(picked)}", flush=True)
     return only, values
 
 

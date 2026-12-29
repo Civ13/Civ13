@@ -20,16 +20,28 @@
 // Evaluates if a turf provides cover against an enemy at a specific location, on the storey who stands on
 /proc/is_good_cover(turf/T, atom/enemy, mob/who)
 	if(!T || !enemy) return FALSE
-	if(T.opacity || T.density) return TRUE // Basic dense turf cover
-	
-	// Check for structures that provide cover
+	if(T.opacity || T.density) return FALSE // Cannot stand inside a solid wall turf
+	var/dir_to_enemy = get_dir(T, enemy)
+
+	// Full-tile dense structures block standing on T; directional barriers on T protect toward enemy
 	for(var/obj/structure/S in storey_contents(T, who))
-		if(S.density) return TRUE
 		if(istype(S, /obj/structure/window/barrier))
-			// Windows/barriers only provide cover if facing the enemy
-			var/dir_to_enemy = get_dir(T, enemy)
 			if(S.dir & dir_to_enemy) return TRUE
-			
+			continue
+		if(S.density) return FALSE
+
+	// Directional cover: a dense wall or structure positioned between T and enemy
+	if(dir_to_enemy)
+		var/turf/front = get_step(T, dir_to_enemy)
+		if(front)
+			if(front.density || front.opacity) return TRUE
+			for(var/obj/structure/S in storey_contents(front, who))
+				if(istype(S, /obj/structure/window/barrier))
+					var/back_dir = get_dir(front, T)
+					if(S.dir & back_dir) return TRUE
+					continue
+				if(S.density || S.opacity) return TRUE
+
 	return FALSE
 
 // Finds the best nearby cover relative to an enemy
@@ -1072,6 +1084,21 @@
 			return TRUE
 	return FALSE
 
+/// Applies health-based melee damage from an NPC to a damageable field barricade.
+/proc/npc_damage_barricade(mob/living/attacker, obj/structure/barricade/B, dmg)
+	if (!istype(B) || QDELETED(B) || !B.can_damage || dmg <= 0)
+		return FALSE
+	if (istype(B, /obj/structure/barricade/ship) || istype(B, /obj/structure/barricade/velvet_rope) || istype(B, /obj/structure/barricade/magic))
+		return FALSE
+	B.health -= dmg
+	var/turf/T = get_turf(B)
+	if (T)
+		playsound(T, 'sound/weapons/smash.ogg', 100)
+	if (istype(attacker))
+		attacker.do_attack_animation(B)
+	B.try_destroy()
+	return TRUE
+
 /mob/living/simple_animal/proc/DestroySurroundings()
 	if (prob(break_stuff_probability))
 		for (var/dir in cardinal)
@@ -1080,8 +1107,17 @@
 					obstacle.attack_generic(src, rand(melee_damage_lower, melee_damage_upper), attacktext)
 					return
 			var/obj/structure/obstacle = storey_locate(/obj/structure, get_step(src, dir), src)
-			if (istype(obstacle, /obj/structure/window) || istype(obstacle, /obj/structure/closet) || istype(obstacle, /obj/structure/table) || istype(obstacle, /obj/structure/grille))
+			if (istype(obstacle, /obj/structure/boards))
+				var/obj/structure/boards/B = obstacle
+				B.batter(rand(melee_damage_lower, melee_damage_upper))
+			else if (istype(obstacle, /obj/structure/barricade))
+				npc_damage_barricade(src, obstacle, max(6, rand(melee_damage_lower, melee_damage_upper)))
+			else if (istype(obstacle, /obj/structure/window) || istype(obstacle, /obj/structure/closet) || istype(obstacle, /obj/structure/table) || istype(obstacle, /obj/structure/grille))
 				obstacle.attack_generic(src, rand(melee_damage_lower, melee_damage_upper), attacktext)
 			else if (istype(obstacle, /obj/structure/simple_door))
 				var/obj/structure/simple_door/SD = obstacle
+				if (istype(src, /mob/living/simple_animal/hostile/human))
+					var/mob/living/simple_animal/hostile/human/HH = src
+					if (HH.npc_try_open_door(SD))
+						return
 				SD.Bumped(src)

@@ -39,6 +39,7 @@
 				"dances" = hotel_dances(),
 				"gestures" = hotel_gestures(),
 				"kinds" = hotel_kinds(),
+				"hall_kinds" = hotel_hall_kinds(),
 				"outfits" = hotel_outfit_meta(),
 				"hairs" = list("male" = hotel_hairs_male(), "female" = hotel_hairs_female()),
 				"hair_colours" = hotel_hair_colours(),
@@ -126,7 +127,7 @@
 				G.move_to(target)
 			return list("room" = G.room.id)
 		if ("walk")
-			if (isnum(req["x"]) && isnum(req["y"]) && !G.go_to(req["x"], req["y"]))
+			if (isnum(req["x"]) && isnum(req["y"]) && !G.go_to(req["x"], req["y"], req["z"] || 0))
 				said = "You can't get there."
 		if ("use")
 			if (T && T.use())
@@ -134,7 +135,7 @@
 					said = "Somebody is using it."
 				else
 					G.want_drink = istext(req["drink"]) ? req["drink"] : null
-					if (!G.go_to(T.x, T.y, T))
+					if (!G.go_to(T.x, T.y, T.z, T))
 						said = "You can't get there."
 		if ("say")
 			said = G.say(req["text"])

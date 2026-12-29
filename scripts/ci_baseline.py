@@ -74,9 +74,13 @@ SUITES = {
             'code/game/mob/living/simple_animal/hostile/tactical_ai.dm',
             'code/_helpers/unsorted.dm', 'tests/getline2/test_getline2.py',
             'tests/save_movement/source_adapter.py')},
-    'npc_cover_direction': {'files': ('tests/npc_cover/test_direction_projection.py',),
-        'paths': ('tests/npc_cover/',),
-        'shared_paths': ('code/game/mob/living/simple_animal/hostile/tactical_ai.dm',)},
+    'npc_cover_direction': {'files': ('tests/npc_cover/test_direction_projection.py',
+                                      'tests/npc_cover/test_tactical_combat.py'),
+        'paths': ('tests/npc_cover/',
+                  'code/game/mob/living/simple_animal/hostile/humans/tactical_combat.dm'),
+        'shared_paths': ('code/game/mob/living/simple_animal/hostile/tactical_ai.dm',
+                         'code/game/mob/living/simple_animal/hostile/humans/human.dm',
+                         'code/modules/nomad_raids/nomad_capture.dm')},
     'bottle_alcohol_power': {'files': ('tests/bottle_alcohol_power/test_alcohol_power.py',),
         'paths': ('tests/bottle_alcohol_power/', 'code/modules/reagents/reagent_containers/food/drinks/bottle.dm'),
         'shared_paths': ('tests/save_movement/source_adapter.py',)},
@@ -1628,7 +1632,8 @@ SUITES = {
                            'tests/gaia_host/test_source_modules.py',
                            'tests/gaia_host/test_stream_leftovers.py',
                            'tests/gaia_host/test_host_games.py',
-                           'tests/gaia_host/test_asset_packs.py'),
+                           'tests/gaia_host/test_asset_packs.py',
+                           'tests/gaia_host/test_region_maps.py'),
         'paths': ('docs/hosting/', 'tests/gaia_host/', 'scripts/gaia-host/', 'scripts/shard-group/', 'scripts/windows/host/'),
         'shared_paths': ('scripts/nomads-lifecycle/supervisor.py',)},
     # Farmer's almanac weather table and crop rule projected from production DM.
@@ -2726,8 +2731,10 @@ SUITES = {
     # tests/hotel/world.py, the native test world, runs by hand.
     'hotel': {'files': ('tests/hotel/test_hotel.py',),
         'paths': ('tests/hotel/', 'code/modules/hotel/', 'tools/discord_activity/hotel.mjs', 'tools/discord_activity/hotel/',
-                  'tests/discord_activity/hotel.test.mjs', 'icons/effects/hotel_models.dmi', 'icons/effects/hotel_walls.dmi'),
-        'shared_paths': ('tools/discord_activity/', 'tests/sprites/create_hotel_models.py')},
+                  'tests/discord_activity/hotel.test.mjs', 'icons/effects/hotel_models.dmi', 'icons/effects/hotel_walls.dmi',
+                  'icons/effects/hotel_hall.dmi'),
+        'shared_paths': ('tools/discord_activity/', 'tests/sprites/create_hotel_models.py', 'tests/sprites/create_hotel_hall_models.py',
+                  'tests/rave_venue/build_map.py')},
     # Agent control client/MCP/catalog and DM source contracts; loopback fake
     # Topic server only, no BYOND runtime.
     'agent_control': {'timeout': 90, 'files': ('tests/agent_control/test_agent_control.py',
@@ -5050,6 +5057,21 @@ SUITES = {
             'code/modules/1713/sun_wall_shadows.dm',
             'code/modules/naval/sea_surface_fx.dm',
             'tools/lint/forbidden_patterns_baseline.json',
+        ),
+    },
+    'round_npc_fillers': {
+        'files': ('tests/round_npc_fillers/test_round_npc_fillers.py',),
+        'paths': (
+            'tests/round_npc_fillers/',
+            'code/modules/tdm_barracks/battle_bots.dm',
+            'code/modules/outbreak/npc_encounters.dm',
+            'code/modules/crew_round/npc_assistants.dm',
+        ),
+        'shared_paths': (
+            'code/modules/tdm_barracks/battle.dm',
+            'code/modules/outbreak/events.dm',
+            'code/modules/crew_round/crew_roster.dm',
+            'code/modules/crew_round/alarm_tasks.dm',
         ),
     },
 }

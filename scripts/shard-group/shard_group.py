@@ -90,6 +90,7 @@ import source_modules  # noqa: E402
 sys.path.insert(0, str(HERE))
 import expedition_slots  # noqa: E402
 import ps13_slots  # noqa: E402
+import region_maps  # noqa: E402
 import fresh_world  # noqa: E402
 import group_fresh_world  # noqa: E402
 import agent_runs  # noqa: E402
@@ -584,6 +585,63 @@ def shared_compiles(group):
     return bool(group.get('compile_source_region'))
 
 
+def shared_build_folder(group):
+    return Path(group['root']).absolute() / '.staging' / '.artifacts' / region_maps.BUILD
+
+
+def shareable_map(group, region):
+    """(map path, whether it lies outside the repository) of a region that can take the shared
+    build; None for one that needs its own: a slot whose land can change without a new revision."""
+    if region['kind'] == 'EXPEDITION' and expedition_slots.land_map(group, region) is not None:
+        return None
+    source = Path(region['map'])
+    return source, source.is_absolute()
+
+
+def ready_shared_build(group, region, revision):
+    """The folder of a finished shared build of revision that region can take, or None. The
+    caller holds the compile slot."""
+    source = shareable_map(group, region) if group['shared_build'] else None
+    if source is None:
+        return None
+    folder = shared_build_folder(group)
+    outside = source[0] if source[1] else None
+    return folder if region_maps.ready(folder, revision, region_maps.overlay_digest(group, region),
+                                       region['id'], outside) else None
+
+
+def prepare_shared_build(group, region, tree):
+    """Make region.dme in a prepared compile checkout build every land of the group. Returns what
+    finish_shared_build records, or None when region needs its own build."""
+    if not group['shared_build'] or shareable_map(group, region) is None or not (tree / region_maps.READER).is_file():
+        return None
+    maps = {}
+    for other in group['regions']:
+        source = shareable_map(group, other)
+        path = tree / source[0] if source else None  # an absolute path stays as it is
+        if path and path.is_file():
+            maps[other['id']] = path
+    lands, own = region_maps.write_sources(tree, maps)
+    if region['id'] not in lands:
+        return None
+    dme = (tree / 'civ13.dme').read_text(encoding='utf-8')
+    (tree / 'region.dme').write_text(selected_map_dme(dme, region_maps.includes()), encoding='utf-8', newline='')
+    return {'overlay': region_maps.overlay_digest(group, region), 'lands': lands, 'own_build': own}
+
+
+def finish_shared_build(group, tree, revision, record, manifest=None):
+    """Keep a shared build for the group's other regions; its record is written last."""
+    folder = shared_build_folder(group)
+    gaia_host.remove_file(folder / 'build.json')
+    publish_compile_outputs(tree, folder)
+    kept = folder / 'assets_manifest.json'
+    if manifest and Path(manifest).is_file():
+        shutil.copy2(manifest, kept)
+    else:
+        gaia_host.remove_file(kept)
+    write_json_atomic(folder / 'build.json', dict(record, revision=revision, files=region_maps.outputs(folder)))
+
+
 def authority_label(group):
     if gateway_authority(group):
         return 'the gateway'
@@ -1003,6 +1061,11 @@ def check_group(group, path):
         expected = mainland if group['persistent'] else barracks[0]['id'] if barracks else None
         if type(authority) is not str or authority != expected:
             raise ValueError('compile_source_region must be the mainland (Persistence) or the barracks (TDM)')
+    # One build for all lands: each lays its own map at start (region_maps.py).
+    if type(group.setdefault('shared_build', False)) is not bool:
+        raise ValueError('shared_build must be true or false')
+    if group['shared_build'] and not (authority and group['persistent']):
+        raise ValueError('shared_build needs a saving group with compile_source_region')
     if type(group.setdefault('gateway_verified_access', False)) is not bool:
         raise ValueError('gateway_verified_access must be true or false')
     if type(group.setdefault('gateway_verified_access_inbox', False)) is not bool:
@@ -2672,7 +2735,10 @@ class RegionHost(Host):
                         ready = True
                         return
                 shared = shared_compiles(group)
-                if shared:
+                taken = ready_shared_build(group, region, latest)
+                if taken:
+                    path = taken
+                elif shared:
                     path = shared_compile_tree(group, latest, self.platform, self.config['git'])
                 elif not (path / '.git').exists():
                     if path.exists() and any(path.iterdir()):
@@ -2685,16 +2751,19 @@ class RegionHost(Host):
                 self.stage_record(phase='preparing', revision=latest)
                 if not shared:
                     gaia_host.remove_file(self.staged_file)
-                prepare_tree(group, region, path, latest, self.platform, self.config['git'])
-                if game_profile(group).get('prebuild'):
-                    self.stage_record(phase='building %s' % ' and '.join(game_profile(group)['prebuild']))
-                    prebuild_tree(group, path, self.platform)
-                self.stage_record(phase='compiling')
-                before = dmb_mtime(path / 'region.dmb')
-                code, out = self.platform.run([self.config['compiler'], 'region.dme'], cwd=path, timeout=1800,
-                                              low_priority=True)
-                if not compile_succeeded(code, out, path / 'region.dmb', before):
-                    raise RuntimeError('compile failed: ' + out.strip()[-300:])
+                lands = None
+                if not taken:
+                    prepare_tree(group, region, path, latest, self.platform, self.config['git'])
+                    lands = prepare_shared_build(group, region, path)
+                    if game_profile(group).get('prebuild'):
+                        self.stage_record(phase='building %s' % ' and '.join(game_profile(group)['prebuild']))
+                        prebuild_tree(group, path, self.platform)
+                    self.stage_record(phase='compiling')
+                    before = dmb_mtime(path / 'region.dmb')
+                    code, out = self.platform.run([self.config['compiler'], 'region.dme'], cwd=path, timeout=1800,
+                                                  low_priority=True)
+                    if not compile_succeeded(code, out, path / 'region.dmb', before):
+                        raise RuntimeError('compile failed: ' + out.strip()[-300:])
                 artifact = {'revision': latest, 'staged_at': int(self.platform.now())}
                 if shared:
                     self.require_mainland_update_ready(group, latest)
@@ -2710,10 +2779,13 @@ class RegionHost(Host):
                     stat = (path / 'region.dmb').stat()
                     artifact['dmb'] = [stat.st_size, stat.st_mtime_ns]
                 pack_out_dir = group.get('asset_pack_out_dir')
-                if pack_out_dir:
+                staged_manifest = self.staged_output_dir(artifact) / 'assets_manifest.json'
+                if taken and pack_out_dir and (taken / staged_manifest.name).is_file():
+                    shutil.copy2(taken / staged_manifest.name, staged_manifest)
+                    artifact['assets_manifest'] = staged_manifest.name
+                elif pack_out_dir and not taken:
                     self.stage_record(phase='packing assets')
                     import asset_packs
-                    staged_manifest = self.staged_output_dir(artifact) / 'assets_manifest.json'
                     try:
                         asset_packs.build_and_sync_packs(
                             path,
@@ -2726,6 +2798,8 @@ class RegionHost(Host):
                     except asset_packs.AssetPackError as error:
                         raise RuntimeError('asset packing failed: %s' % error)
                     artifact['assets_manifest'] = staged_manifest.name
+                if lands:
+                    finish_shared_build(group, path, latest, lands, staged_manifest if pack_out_dir else None)
                 self.write_json(self.staged_file, artifact)
             self.stage_record(phase='ready', revision=latest)
             ready = True
@@ -4523,52 +4597,67 @@ class RegionHost(Host):
         # The update now takes the group's compile slot like a stage does, and a compiler that
         # died before reporting any result is run once more.
         with self.group_slot('compile.lock', 'compile', self.record, 7200):
-            self.record(phase='compiling', revision=revision)
-            build = path
-            if shared_compiles(group):
-                build = shared_compile_tree(group, revision, self.platform, git)
-                prepare_tree(group, region, build, revision, self.platform, git)
-            else:
-                fill_modules(build, self.platform, git)
-            if game_profile(group).get('prebuild'):
-                self.record(phase='building %s' % ' and '.join(game_profile(group)['prebuild']), revision=revision)
-                prebuild_tree(group, build, self.platform)
-                self.record(phase='compiling', revision=revision)
-            for attempt in range(2):
-                before = dmb_mtime(build / 'region.dmb')
-                code, out = self.platform.run([self.config['compiler'], 'region.dme'], cwd=build, timeout=1800,
-                                              low_priority=True)
-                if compile_succeeded(code, out, build / 'region.dmb', before):
-                    break
-                if attempt or compile_reported(out):
-                    raise RuntimeError('compile failed: ' + out.strip()[-300:])
-                self.record(phase='compiling (the compiler stopped without a result; trying again)',
-                            revision=revision)
-            if build != path:
+            taken = ready_shared_build(group, region, revision)
+            if taken:
                 if self.platform.listening(self.config['port']):
-                    raise RuntimeError('the region started during the compile; not installing')
-                publish_compile_outputs(build, path)
-                copy_prebuilt(group, build, path)
-            pack_out_dir = group.get('asset_pack_out_dir')
-            if pack_out_dir:
-                self.record(phase='packing assets', revision=revision)
-                import asset_packs
-                out_root = Path(pack_out_dir)
-                if not out_root.is_absolute():
-                    out_root = (Path(group['repository']).resolve() / out_root).resolve()
-                try:
-                    asset_packs.build_and_sync_packs(
-                        build,
-                        out_root,
-                        base_url=group.get('asset_pack_base_url'),
-                        config_path=group.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
-                        manifest_dest=self.region_manifest_dest(group),
-                        run=self.platform.run,
-                    )
-                except asset_packs.AssetPackError as error:
-                    raise RuntimeError('asset packing failed: %s' % error)
+                    raise RuntimeError('the region started during the update; not installing')
+                publish_compile_outputs(taken, path)
+                self.sync_staged_manifest(group, taken)
+            else:
+                self.compile_here(group, region, revision)
         self.record_build(revision, DMB_SLOTS[0])
         self.record(phase='compiled', revision=revision, map=region.get('map'))
+
+    def compile_here(self, group, region, revision):
+        """Compile the region's build and put it in its worktree. The caller holds the compile slot."""
+        git, path = self.config['git'], self.repo
+        self.record(phase='compiling', revision=revision)
+        build, lands = path, None
+        if shared_compiles(group):
+            build = shared_compile_tree(group, revision, self.platform, git)
+            prepare_tree(group, region, build, revision, self.platform, git)
+            lands = prepare_shared_build(group, region, build)
+        else:
+            fill_modules(build, self.platform, git)
+        if game_profile(group).get('prebuild'):
+            self.record(phase='building %s' % ' and '.join(game_profile(group)['prebuild']), revision=revision)
+            prebuild_tree(group, build, self.platform)
+            self.record(phase='compiling', revision=revision)
+        for attempt in range(2):
+            before = dmb_mtime(build / 'region.dmb')
+            code, out = self.platform.run([self.config['compiler'], 'region.dme'], cwd=build, timeout=1800,
+                                          low_priority=True)
+            if compile_succeeded(code, out, build / 'region.dmb', before):
+                break
+            if attempt or compile_reported(out):
+                raise RuntimeError('compile failed: ' + out.strip()[-300:])
+            self.record(phase='compiling (the compiler stopped without a result; trying again)',
+                        revision=revision)
+        if build != path:
+            if self.platform.listening(self.config['port']):
+                raise RuntimeError('the region started during the compile; not installing')
+            publish_compile_outputs(build, path)
+            copy_prebuilt(group, build, path)
+        pack_out_dir = group.get('asset_pack_out_dir')
+        if pack_out_dir:
+            self.record(phase='packing assets', revision=revision)
+            import asset_packs
+            out_root = Path(pack_out_dir)
+            if not out_root.is_absolute():
+                out_root = (Path(group['repository']).resolve() / out_root).resolve()
+            try:
+                asset_packs.build_and_sync_packs(
+                    build,
+                    out_root,
+                    base_url=group.get('asset_pack_base_url'),
+                    config_path=group.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
+                    manifest_dest=self.region_manifest_dest(group),
+                    run=self.platform.run,
+                )
+            except asset_packs.AssetPackError as error:
+                raise RuntimeError('asset packing failed: %s' % error)
+        if lands:
+            finish_shared_build(group, build, revision, lands, self.region_manifest_dest(group) if pack_out_dir else None)
 
 
 def dmb_mtime(path):
@@ -5330,6 +5419,17 @@ def region_mode_config(group, region, path):
     elif group['persistent']:
         persistent_config(path, saving=not region.get('reset_minutes'))
     fixed_battle_map_config(path, group.get('battle_fixed_map'))
+    if group['persistent'] and region.get('id'):
+        region_map_config(path, region['id'])
+
+
+def region_map_config(path, region_id):
+    """Name the region's land for a shared build (region_maps.py). Written whatever the group's
+    shared_build says now: the installed build may be a shared one from before."""
+    lines = path.read_text(encoding='utf-8').splitlines() if path.exists() else []
+    out = [line for line in lines if line.split(' ', 1)[0] != 'REGION_MAP'] + ['REGION_MAP ' + region_id]
+    if out != lines:
+        path.write_text('\n'.join(out) + '\n', encoding='utf-8')
 
 
 def fixed_battle_map_config(path, fixed):
