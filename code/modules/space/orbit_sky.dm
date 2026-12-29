@@ -71,6 +71,7 @@
 #define ORBIT_SKY_EDGE_STEP 8      // Tiles the eye moves before the edge images it is given are worked out again.
 
 /client/var/tmp/datum/orbit_sky/orbit_sky = null
+var/global/orbit_sky_timer = null
 
 /datum/client_preference/orbit_sky
 	description = "Turning sky and compass in orbit"
@@ -642,22 +643,34 @@ var/global/list/orbit_sky_edges = null
 	// PROTOTYPE, off unless a debug verb made it: the map turns with the sky (orbit_map_turn.dm).
 	orbit_map_turn_update(time)
 
+/// Starts the orbit sky repeating timer on demand when running on an orbit world.
+/proc/orbit_sky_ensure_timer()
+	if (orbit_sky_timer)
+		return
+	orbit_sky_timer = addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(orbit_sky_tick)), ORBIT_SKY_INTERVAL, TIMER_LOOP | TIMER_STOPPABLE)
+
 /// Updates M's sky at once (clamping onto a pod or letting go), without waiting for the next check.
 /proc/orbit_sky_refresh(mob/M)
+	if (orbit_world())
+		orbit_sky_ensure_timer()
 	if (M && M.client && (M.client.orbit_sky || orbit_world()))
 		M.client.orbit_sky_update(orbit_sunlit(), ORBIT_SKY_INTERVAL / 2)
 
-/// Updates the orbit sky of every connected client. Does nothing off the orbit world.
+/// Updates the orbit sky of every connected client. Retires its timer once a non-orbit map is active.
 /proc/orbit_sky_tick()
 	if (!orbit_world())
+		if (map && orbit_sky_timer)
+			deltimer(orbit_sky_timer)
+			orbit_sky_timer = null
 		return
 	var/sunlit = orbit_sunlit()
 	for (var/client/C in clients)
 		C.orbit_sky_update(sunlit)
 
-/// Startup hook that begins the repeating orbit sky check.
+/// Startup hook that begins the repeating orbit sky check unless a non-orbit map is already loaded.
 /hook/startup/proc/orbit_sky_start()
-	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(orbit_sky_tick)), ORBIT_SKY_INTERVAL, TIMER_LOOP | TIMER_STOPPABLE)
+	if (!map || orbit_world())
+		orbit_sky_ensure_timer()
 	return TRUE
 
 #undef ORBIT_SKY_INTERVAL
