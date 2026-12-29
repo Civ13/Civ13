@@ -26977,7 +26977,7 @@
 ":persistence_blocks_vote": ["var/vote_type, list/completion", "Returns TRUE when a vote of vote_type must not be held because a persistent round or save is in progress."],
 ":persistence_era_gate_waived": ["", "Returns TRUE on persistent book-research worlds where technology gates on personal knowledge and physical reality rather than global era."],
 ":persistence_hold_level_animals": ["z", "Holds still every animal that is frozen on level z."],
-":persistence_idle_save_interval": ["", "Returns the deciseconds from a save to the next one while nobody is playing: six hours, or the map's own time."],
+":persistence_idle_save_interval": ["", "Returns the deciseconds from a save to the next one while nobody is playing: 20 minutes, or the map's own time."],
 ":persistence_live_contents": ["atom/movable/container", "Save admission owns this restriction, including preparation and cleanup. Imports must be free to reconstruct locations. Same-z save hooks (for example paid rack transfers) remain valid; never wait inside the serializer."],
 ":persistence_load_expected": ["", "TRUE while this world may still be about to read a save, or is reading one."],
 ":persistence_maintenance_reboot": ["", "Runs the scheduled maintenance reboot: counts down, saves the map and reboots the world."],

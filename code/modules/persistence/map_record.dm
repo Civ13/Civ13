@@ -43,6 +43,6 @@
 /obj/map_metadata/proc/lobby_returns(mob/new_player/lobby)
 	return FALSE
 
-/// Returns the deciseconds from a save to the next one while nobody is playing: six hours, or the map's own time.
+/// Returns the deciseconds from a save to the next one while nobody is playing: 20 minutes, or the map's own time.
 /proc/persistence_idle_save_interval()
-	return (map ? map.world_save_interval() : 0) || 216000
+	return (map ? map.world_save_interval() : 0) || PERSISTENCE_AUTOSAVE_INTERVAL

@@ -379,6 +379,10 @@ sleeping or waking.
 
 ### When the world saves
 
+A land that keeps its world saves by itself about every 20 minutes while people
+play, with a message one minute before. If the server ever goes down without
+warning, you come back as you were at the last save.
+
 While the map is saving, you cannot move between z-levels (for example up or
 down stairs, ladders or holes to another level). Each level is saved in turn:
 while yours is being saved you are held still for a moment, and you can still

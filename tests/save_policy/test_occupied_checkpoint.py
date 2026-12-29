@@ -1,16 +1,22 @@
-"""Four-hour checkpoint for occupied persistent worlds (Val, 2026-11-21).
+"""Saves every 20 minutes in occupied persistent worlds (Val, 2026-12-28).
 
 The persistence loop keeps every other automatic save out of active play, but
-calls persistence_occupied_checkpoint() so the last completed save is never
-more than about four hours old. Source-contract checks plus a Python
-projection of the due/backoff decision.
+calls persistence_occupied_checkpoint(). Source-contract checks; with
+BYOND_BIN set (or DreamMaker on PATH) the file itself also runs in
+DreamDaemon against stubs (occupied_checkpoint_probe.dm).
 """
 from pathlib import Path
+import os
 import re
+import shutil
+import subprocess
+import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = (ROOT / 'code/modules/persistence/occupied_checkpoint.dm').read_text(encoding='utf-8')
+PATH = ROOT / 'code/modules/persistence/occupied_checkpoint.dm'
+SOURCE = PATH.read_text(encoding='utf-8')
 WORLD = (ROOT / 'code/world.dm').read_text(encoding='utf-8')
 
 
@@ -19,29 +25,6 @@ def proc_body(text, signature):
     rest = text[start + len(signature):]
     end = re.search(r'\n/proc/|\n/[a-z_]+/proc/|\nvar/|\n#undef', rest)
     return rest[:end.start()] if end else rest
-
-
-def define(name):
-    return int(re.search(r'#define %s (\d+)' % name, SOURCE).group(1))
-
-
-TARGET = define('PERSISTENCE_CHECKPOINT_TARGET')
-LEAD = define('PERSISTENCE_CHECKPOINT_LEAD')
-STAGGER = define('PERSISTENCE_CHECKPOINT_STAGGER')
-BACKOFF = define('PERSISTENCE_CHECKPOINT_BACKOFF')
-
-
-def due(port):
-    return TARGET - LEAD - (max(0, port) % 10) * STAGGER
-
-
-def decide(age, port, now, retry_at=0, running=False, blocked=False):
-    """Projection of persistence_occupied_checkpoint()."""
-    if running or now < retry_at:
-        return False
-    if blocked:
-        return False
-    return age >= due(port)
 
 
 class Contract(unittest.TestCase):
@@ -56,17 +39,11 @@ class Contract(unittest.TestCase):
         self.assertIn('persistence_occupied_checkpoint()', loop[players:empty])
         self.assertEqual(loop.count('persistence_occupied_checkpoint()'), 1)
 
-    def test_target_is_four_hours_and_starts_early(self):
-        self.assertEqual(TARGET, 4 * 60 * 60 * 10)
-        latest = due(9)
-        self.assertGreaterEqual(TARGET - latest, 20 * 600)
-        self.assertLessEqual(TARGET - latest, 30 * 600)
-
-    def test_age_comes_from_completed_save_stamp(self):
-        body = proc_body(SOURCE, '/proc/persistence_checkpoint_age(')
-        self.assertIn('persistence_last_save_refresh()', body)
-        self.assertIn('valid_persistence_save_stamp(stamp)', body)
-        self.assertIn('wall_clock_elapsed(stamp["timeofday"], stamp["realtime"]', body)
+    def test_interval_is_twenty_minutes_with_and_without_players(self):
+        defines = (ROOT / 'code/__defines/persistence.dm').read_text(encoding='utf-8')
+        self.assertIn('#define PERSISTENCE_AUTOSAVE_INTERVAL (20 MINUTES)', defines)
+        record = (ROOT / 'code/modules/persistence/map_record.dm').read_text(encoding='utf-8')
+        self.assertIn('world_save_interval() : 0) || PERSISTENCE_AUTOSAVE_INTERVAL', record)
 
     def test_respects_existing_holds(self):
         body = proc_body(SOURCE, '/proc/persistence_checkpoint_block_reason()')
@@ -82,15 +59,6 @@ class Contract(unittest.TestCase):
         run = proc_body(SOURCE, '/proc/persistence_run_checkpoint()')
         self.assertEqual(run.count('ticker.savemap()'), 1)
 
-    def test_warning_precedes_save_and_rechecks(self):
-        run = proc_body(SOURCE, '/proc/persistence_run_checkpoint()')
-        warn = run.index('sleep(PERSISTENCE_CHECKPOINT_WARNING)')
-        recheck = run.index('persistence_checkpoint_block_reason()', warn)
-        fresh = run.index('persistence_checkpoint_age() < persistence_checkpoint_due()', warn)
-        save = run.index('ticker.savemap()')
-        self.assertLess(warn, recheck)
-        self.assertLess(fresh, save)
-
     def test_vehicle_wait_is_after_warning_and_before_rechecking_save(self):
         run = proc_body(SOURCE, '/proc/persistence_run_checkpoint()')
         warn = run.index('sleep(PERSISTENCE_CHECKPOINT_WARNING)')
@@ -101,35 +69,43 @@ class Contract(unittest.TestCase):
         self.assertLess(admission, run.index('persistence_checkpoint_age() < persistence_checkpoint_due()'))
         self.assertLess(admission, run.index('ticker.savemap()'))
 
-    def test_failure_backs_off_without_moving_deadline(self):
-        run = proc_body(SOURCE, '/proc/persistence_run_checkpoint()')
-        failed = run[run.index('\telse\n'):]
-        self.assertIn('persistence_checkpoint_retry_at = world.time + PERSISTENCE_CHECKPOINT_BACKOFF', failed)
-        self.assertNotIn('persistence_checkpoint_baseline', run)
-        self.assertNotIn('persistence_last_save', run)
+    def test_only_failures_of_these_saves_are_posted(self):
+        functions = (ROOT / 'code/modules/persistence/functions.dm').read_text(encoding='utf-8')
+        body = proc_body(functions, '/proc/notify_world_save(')
+        quiet = body.index('if(event != "failed" && !shutdown && ("persistence_checkpoint_running" in global.vars)')
+        self.assertLess(quiet, body.index('call(hook)(event, shutdown, started)'))
 
 
-class Projection(unittest.TestCase):
-    def test_boundaries(self):
-        for port in (0, 1, 1714, 5009, 65535):
-            d = due(port)
-            self.assertFalse(decide(d - 1, port, now=0))
-            self.assertTrue(decide(d, port, now=0))
-            self.assertLess(d, TARGET)
-
-    def test_regions_are_staggered(self):
-        self.assertEqual(len({due(p) for p in range(1710, 1720)}), 10)
-
-    def test_backoff_and_running(self):
-        d = due(1714)
-        self.assertFalse(decide(d + 1, 1714, now=10, retry_at=10 + BACKOFF))
-        self.assertTrue(decide(d + 1, 1714, now=10 + BACKOFF, retry_at=10 + BACKOFF))
-        self.assertFalse(decide(TARGET * 2, 1714, now=0, running=True))
-        self.assertFalse(decide(TARGET * 2, 1714, now=0, blocked=True))
-
-    def test_negative_control_wrong_target_detected(self):
-        # A loop that waited the full six-hour periodic interval would miss the target.
-        self.assertGreater(216000 - LEAD, TARGET)
+class Native(unittest.TestCase):
+    def test_probe(self):
+        maker = shutil.which('DreamMaker', path=os.environ.get('BYOND_BIN') or None)
+        if not maker or os.name == 'nt':
+            self.skipTest('no pinned Linux compiler here')
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            probe = (ROOT / 'tests/save_policy/occupied_checkpoint_probe.dm').read_text(encoding='utf-8')
+            clock = (ROOT / 'code/_helpers/wall_clock.dm').read_text(encoding='utf-8')
+            wait = 'sleep(PERSISTENCE_CHECKPOINT_WARNING)'  # a minute each; the probe needn't sit it out
+            self.assertEqual(SOURCE.count(wait), 1)
+            source = SOURCE.replace(wait, 'sleep(1)')
+            (work / 'probe.dme').write_text(probe + '\n' + clock + '\n' + source, encoding='utf-8')
+            env = dict(os.environ)
+            root = Path(maker).resolve().parent
+            env['LD_LIBRARY_PATH'] = '%s:%s' % (root, env.get('LD_LIBRARY_PATH', ''))
+            env['PATH'] = '%s:%s' % (root, env.get('PATH', ''))
+            built = subprocess.run([maker, '-max_errors', '0', 'probe.dme'], cwd=work, env=env, capture_output=True, text=True, timeout=60)
+            self.assertIn('0 errors, 0 warnings', built.stdout, built.stdout)
+            result = work / 'result.txt'
+            # Closing a world takes DreamDaemon 20 seconds, so it is ended once the checks are through.
+            with subprocess.Popen([str(root / 'DreamDaemon'), 'probe.dmb', '-trusted', '-invisible', '-close'], cwd=work, env=env,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as daemon:
+                until = time.monotonic() + 25
+                while time.monotonic() < until and not (result.is_file() and 'DONE' in result.read_text(encoding='utf-8')):
+                    time.sleep(0.1)
+                daemon.kill()
+            result = result.read_text(encoding='utf-8')
+            self.assertEqual(result.strip().splitlines()[-1], 'DONE', result)
+            self.assertNotIn('FAIL', result)
 
 
 if __name__ == '__main__':
