@@ -261,10 +261,10 @@ var/datum/global_hud/global_hud = new()
 	mymob = owner
 	//instantiate()
 	for(var/mytype in subtypesof(/obj/screen/plane_master))
-#if !LIGHTING_COMPOSITION_V2
+		#if !LIGHTING_COMPOSITION_V2
 		if(mytype == /obj/screen/plane_master/light_mask)
 			continue
-#endif
+		#endif
 		var/obj/screen/plane_master/instance = new mytype()
 		plane_masters["[instance.plane]"] = instance
 		instance.backdrop(mymob)

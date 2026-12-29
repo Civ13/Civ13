@@ -206,16 +206,15 @@
 #define PAPER_EDITOR_ENTRYPOINT_ENABLED TRUE
 /// Tries to open the paper editor for P with pen. Returns TRUE when it opened.
 /proc/paper_editor_try_entrypoint(obj/item/weapon/paper/P, mob/actor, obj/item/weapon/pen/pen)
-#if !PAPER_EDITOR_ENTRYPOINT_ENABLED
-	return FALSE
-#else
+	var/enabled = PAPER_EDITOR_ENTRYPOINT_ENABLED
+	if (!enabled)
+		return FALSE
 	if (paper_editor_open(P, actor, pen))
 		return TRUE
 	if (P && !P.gc_destroyed && isnull(P.document_record))
 		return FALSE
 	to_chat(actor, SPAN_WARNING("You cannot write on this paper right now."))
 	return TRUE
-#endif
 #undef PAPER_EDITOR_ENTRYPOINT_ENABLED
 
 // The pen route uses this factory; construction itself grants no access.
