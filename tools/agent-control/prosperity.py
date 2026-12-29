@@ -24,6 +24,7 @@ import gear
 import goods
 import homestead
 import maker
+import needs
 import prerequisites
 import scripts
 import settling
@@ -37,7 +38,7 @@ FLOOR = 0.05  # what a thing she lacks counts as: nothing at all would hide ever
 BEHIND = 0.7  # a thing one step behind the best she knows of
 SEASON = 5400  # seconds of play; Living is judged over one of the game's seasons
 YEAR = 4 * SEASON
-UPKEEP = ("larder", "bench", "visit", "shelve", "book", "repair", "store", "dress", "mend", "bandages")  # jobs that come back, so one that failed is tried again
+UPKEEP = ("larder", "bench", "visit", "shelve", "book", "repair", "store", "dress", "mend", "bandages", "herbs", "antidote")  # jobs that come back, so one that failed is tried again
 REST = 1800  # after this long
 BUCKET = 600  # seconds of play each stored piece of that season covers
 MAX_GAP = 300  # the most one turn may add to her time played: the rest of a longer gap she was not there
@@ -553,9 +554,11 @@ def jobs(sit):
     out += [Job("dress", "equipment", 0, True)] if wear and gear.due(sit, wear) else []
     out += [Job(name, "achievements", 0, True) for name, due in (("shelve", study.finished(sit)), ("book", study.book_due(sit))) if due]
     learn = lambda chapters: [Job("chapter:" + (begun or chapter), "living", 40) for chapter in chapters if chapter in able]  # noqa: E731
+    out += [Job(name, "living", 0, True) for name, due in (("herbs", care.wanted(sit)), ("antidote", care.remedy(sit))) if due]
     # Raw water can kill, and what she has drunk lasts her an hour: a well at her door comes before all else, and a mug to boil water in
     # where there is none to be had.
     out += wells(sit, learn) or ([] if clean_water(sit) else learn((MUG.chapter,)))
+    out += learn((care.MEDICINE,)) if care.sick(sit) and not care.remedy(sit) else []
     lacks = ("wear:" + wear.next if wear and wear.pressing else "pack basket", "bandages")  # all else is carried in the bag, and a loincloth is no dress
     first = [job for side in ("equipment", "living") for job in found[side] if job.name in lacks]
     out += [job for job in first if job.effort <= QUICK] + learn(SURVIVAL) + first + learn(ARMOR)
@@ -596,7 +599,7 @@ def ready(sit, left=None):
         return False, f"{low[0].capitalize()} is only {sides[low[0]]:.0f}, and has to be {SOUND}"
     if left and not well_off:  # with nothing left to do about it a weak side holds nothing back
         return False, f"{describe(left[0].name)} comes first"
-    if RESERVE.get(sit.me.get("calorie_reserve"), 1.0) < 1 or sit.levels.get("health", 100) < 70:
+    if RESERVE.get(sit.me.get("calorie_reserve"), 1.0) < 1 or needs.health_level(sit.me, rested=True) < 70:  # some poisons she can only cure in a later era
         return False, "I have to be fed and well first"
     if not study.bench_near_home(sit):
         return False, "the book needs a bench near home"
@@ -636,7 +639,7 @@ def hold_back(sit, plan):
 
 WORDS = {"settle": "walk to a good place to live", "sandals": "make sandals", "well": "dig a well by the house", "door": "fit a bar and a lock to the door", "repair": "mend the house", "store": "put what she has to spare into the chest", "house": "build and mend the house", "visit": "see how the house is", "larder": "put cooked food by", "bench": "build a research bench",
          "shelve": "put the finished book back on the bench", "book": "open the old book again, so it is not forgotten", "dress": "change clothes", "mend": "mend torn clothes",
-         "bandages": "make bandages to carry"}
+         "bandages": "make bandages to carry", "herbs": "take a healing herb along", "antidote": "cure herself of poison"}
 
 
 def describe(job):

@@ -62,7 +62,7 @@ SMALL = 2  # the largest thing a pocket takes
 # How many she brings home from one trip. Fewer would mean walking for each.
 BATCH = {ways.LOG: 12, ways.STONE: 30, ways.CLAY: 6, ways.ORE + "iron": 40, ways.ORE + "copper": 24, ways.ORE + "tin": 12, ways.ORE + "coal": 30}
 # What stays on her when she lays the rest down at the shop.
-KIT = (goods.BY_KEY["axe"].words, goods.BY_KEY["mug"].words, goods.BY_KEY["bucket"].words, ("book",), ("bandage", "yarrow"), ("sharpened flint",))
+KIT = (goods.BY_KEY["axe"].words, goods.BY_KEY["mug"].words, goods.BY_KEY["bucket"].words, ("book",), ("bandage", "yarrow"), ("milk thistle",), ("sharpened flint",))
 METALS = ("copper", "bronze", "iron", "steel")  # what a tool is made of, best last
 SELDOM = (ways.CAMPFIRE, ways.CLAMP, ways.STEPS)  # these leave the places round the shop to others
 STATIONS = (ways.CAMPFIRE, "kiln", "anvil", ways.BLOOMERY, ways.CLAMP, ways.CARBURIZING_POT, ways.CEMENTATION, ways.TOOLSMITH, ways.MILL, ways.LOOM,

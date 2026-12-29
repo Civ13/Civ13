@@ -4821,7 +4821,7 @@ def _expand_water(step, self_state, rows=None):
             return [], f"drinking from the mug: {error}"
         if self_state.get("intent") != "help":
             steps.append({"do": "intent", "intent": "help"})
-        return steps + [{"do": "click", "target": me, "zone": "mouth"}], ""
+        return steps + [{"do": "click", "target": me, "zone": "mouth"}] * water.gulps(self_state), ""
     if step["do"] == "tip_out":
         steps, error = _hold_pair(self_state, step["item"])
         if error:

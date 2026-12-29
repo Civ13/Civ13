@@ -380,7 +380,7 @@ class NewEraTests(unittest.TestCase):
         self.assertEqual(prosperity.ready(settled()), (True, "I have learned and made all I can here"))
         cases = {
             "1 chapter to learn": settled(opened=["weaving", "bronze_working"], known=[name for name in LEARNED if name != "weaving"]),
-            "fed and well": settled(health=65),
+            "fed and well": settled(health=65, feels="fine"),
         }
         cases["1 chapter to learn"].box["prosperity"]["room"]["have"].remove("tidy")  # Weaving brings the basket back
         hungry = settled()
@@ -407,6 +407,12 @@ class NewEraTests(unittest.TestCase):
         self.assertEqual(prosperity.ready(sit), (True, "I am well off, and only small things are left to do here"))
         with patch.object(prosperity, "READY", 101):
             self.assertEqual(prosperity.ready(sit), (False, "there is still 1 thing to make here"))
+
+    def test_poison_that_no_rest_heals_does_not_hold_it_back(self):
+        """In a trial 43 points of poison kept her at 57 health for good, and what cures it is learned in a later era only."""
+        self.assertTrue(prosperity.ready(settled(health=57, feels="very sick"))[0])
+        self.assertFalse(prosperity.ready(settled(health=57, feels="very sick", wounds=[{"zone": "l_leg", "damage": 40}]))[0])  # what heals does
+        self.assertFalse(prosperity.ready(settled(health=57, feels="very sick", blood=400))[0])
 
     def test_a_chapter_that_opens_her_nothing_comes_last_and_holds_nothing_back(self):
         sit = settled(opened=["weaving", "bronze_working"], known=[name for name in LEARNED if name != "weaving"])  # she has all that is woven
@@ -442,7 +448,7 @@ class NewEraTests(unittest.TestCase):
 
     def test_the_director_cannot_begin_one_too_soon(self):
         plan = [{"do": "screen", "screen": 1, "act": "assign", "value": "bronze_working"}]
-        early = settled(health=65)
+        early = settled(health=65, feels="fine")
         held, why = prosperity.hold_back(early, plan)
         self.assertEqual(held, [])
         self.assertIn("too soon: I have to be fed and well first", why)

@@ -139,9 +139,10 @@ def grave_illness(me):
     return row if isinstance(row, dict) and row.get("severe") else None
 
 
-def health_level(me):
+def health_level(me, rested=False):
+    """How well she is, or with rested as if she had no poison in her: that part of her health no rest gives back."""
     health, most = _number(me.get("health")), _number(me.get("max_health")) or 100.0
-    level = 100.0 if health is None else _clamp(100.0 * health / most)
+    level = 100.0 if health is None else _clamp(100.0 * (health + (poison(me) if rested else 0)) / most)
     blood = _number(me.get("blood"))
     if blood is not None and blood > 0:
         level = min(level, _clamp(100.0 * (blood - 300.0) / 260.0))  # 560 is a full body; below about 300 is fatal

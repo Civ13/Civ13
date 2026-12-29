@@ -36,6 +36,8 @@ PARCHED = -15  # here thirst begins to harm her: she drinks whatever her mug hol
 DRINK = 75  # what one drink from the hands gives
 QUENCHED = 0.9  # share of all she can hold at which she has drunk enough
 DRINKS = 5  # drinks in a row at most, five seconds each
+GULP, SLAKES, GULPS = 5, 37, 8  # units of a mug in one gulp, what they give, and gulps in a row at most: a mug full
+TEA = "milk_thistle_tea"  # what a head of milk thistle makes of the water in her mug: it takes poison away (care.py)
 ARM = 2  # spits down to the water of a well that her hands still reach
 MUG_CHAPTER = "pottery_storage"  # the chapter that teaches her to make a mug
 STICKS = ("/obj/item/weapon/branch", "/obj/item/weapon/material/handle")  # what the game moves a hot stone with
@@ -92,12 +94,21 @@ def too_deep(row):
     return prerequisites.number(down) and down > ARM
 
 
-def drinks(me):
-    """How many drinks from the hands quench her thirst."""
+def drinks(me, each=DRINK, limit=DRINKS):
+    """How many drinks from the hands quench her thirst, or drinks that give her so much each."""
     level, most = me.get("water"), me.get("max_water")
     if not prerequisites.number(level) or not prerequisites.number(most):
         return 1
-    return max(1, min(DRINKS, math.ceil((QUENCHED * most - level) / DRINK)))
+    return max(1, min(limit, math.ceil((QUENCHED * most - level) / each)))
+
+
+def gulps(me):
+    """How many gulps she takes from her mug in one go: until it is empty or she has drunk enough, tea to the last drop, and a single one of raw water."""
+    vessel = _mug(me) or {}
+    held = min(GULPS, math.ceil(_liquid(vessel, "") / GULP))
+    if _liquid(vessel, "cholera") > 0 and not immune(me):
+        return 1
+    return max(1, held if tea(vessel) else min(held, drinks(me, SLAKES, GULPS)))
 
 
 def sources(observation):
@@ -251,6 +262,11 @@ def boiled(mug):
     return mug is not None and _liquid(mug, "water") > 0 and _liquid(mug, "cholera") <= 0
 
 
+def tea(mug):
+    """True when the mug holds tea against poison, made of water without cholera."""
+    return mug is not None and _liquid(mug, TEA) > 0 and _liquid(mug, "cholera") <= 0
+
+
 def next_steps(observation):
     """The next stage towards a mug of boiled water, or drinking it: (steps, note)."""
     steps, note, _ = next_need(observation)
@@ -274,7 +290,7 @@ def next_need(observation):
         return [], "boiling water needs a wood mug: chop a tree for wood logs and craft one (1 wood log)", "mug"
     name = str(mug.get("name", "wood mug"))
     water = _liquid(mug, "water")
-    if water > 0 and mug.get("liquids") is not None and (boiled(mug) or immune(me) and not spoilt(mug)):
+    if water > 0 and mug.get("liquids") is not None and (boiled(mug) or immune(me) and not spoilt(mug)) or tea(mug):
         return take or [{"do": "drink_mug", "item": name}], "", ""
     if water > 0 and parched(me) and not boils_here(observation):
         return take or [{"do": "drink_mug", "item": name}], "", ""

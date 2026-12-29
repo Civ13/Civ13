@@ -472,13 +472,14 @@ def stone(sit):
     return _lying(sit, lambda name: water_steps.STONE in name) or sift_stone(sit)
 
 
-def water(sit):
+def water(sit, thirsty=True):
     """A drink of boiled water: the boil_water steps while they can run, else the chain that supplies what they lack
     (wood for a mug or fuel, a campfire, a stone block, a stick, or water in view), so thirst never waits on the model.
 
     With water in her mug she goes back to the fire she has, and only without one builds another. When her hands are too
-    full for the mug it waits on the ground: she fetches what the boiling still lacks, and then goes back to it."""
-    if sit.levels.get("thirst", 0) >= QUENCHED:
+    full for the mug it waits on the ground: she fetches what the boiling still lacks, and then goes back to it.
+    She stops once she has drunk enough, but not with thirsty=False: then she wants it for something else (care.py)."""
+    if thirsty and sit.levels.get("thirst", 0) >= QUENCHED:
         return DONE
     memo = sit.box.setdefault("work", {})
     steps, _, missing = water_steps.next_need(sit.observation)

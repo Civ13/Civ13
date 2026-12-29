@@ -48,6 +48,7 @@ PLACE_KINDS = (
     ("rock", lambda row: "rock" in _lower(row) and not row.get("mob")),
     ("clay", lambda row: "clay" in _lower(row) and not row.get("mob")),
     ("fire", lambda row: any(word in _lower(row) for word in ("campfire", "fireplace", "bonfire"))),
+    ("milk thistle", lambda row: "milk thistle" in _lower(row) and not row.get("item")),
 )
 
 

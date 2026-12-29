@@ -1755,6 +1755,14 @@ class StarvingTests(unittest.TestCase):
             water.tally(box, [{"do": "drink_mug"}])
             self.assertNotIn("boils", box["work"])
 
+    def test_a_mug_is_drunk_in_one_go(self):
+        # A gulp slakes little: at two a turn she was back at her mug every seven minutes.
+        held = lambda level, **liquids: dict(holding(items=[{"name": "wood mug", "liquids": liquids}]), water=level, max_water=300)  # noqa: E731
+        for level, liquids, gulps in ((0, {"water": 40}, 8), (0, {"water": 12}, 3), (190, {"water": 40}, 3), (300, {"water": 40}, 1), (0, {"water": 38, "cholera": 2}, 1),
+                                      (300, {"water": 30, water.TEA: 10}, 8), (0, {}, 1)):
+            with self.subTest(level=level, liquids=liquids):
+                self.assertEqual(water.gulps(held(level, **liquids)), gulps)
+
     def test_the_stick_is_taken_not_what_only_sounds_like_it(self):
         body = dict(me(), left_hand={"name": "wood mug"}, right_hand={"name": "digging stick"}, carried=["stick (pocket)"])
         steps, error = autopilot._hold_pair(body, "wood mug", "stick")

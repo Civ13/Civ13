@@ -12,13 +12,17 @@ from test_progress import AXE, BENCH, item, lay, logs, look, me, recipe, situati
 import autopilot  # noqa: E402
 import care  # noqa: E402
 import gear  # noqa: E402
+import goods  # noqa: E402
 import homestead  # noqa: E402
 import maker  # noqa: E402
+import memory  # noqa: E402
 import needs  # noqa: E402
 import progress  # noqa: E402
+import prosperity  # noqa: E402
 import routines  # noqa: E402
 import scripts  # noqa: E402
 import study  # noqa: E402
+import water  # noqa: E402
 import ways  # noqa: E402
 
 RAGS, ROBE, LOINCLOTH = "/obj/item/stack/material/rags", "/obj/item/clothing/under/customtribalrobe", "/obj/item/clothing/under/loinleather"
@@ -29,6 +33,7 @@ WAYS = ways.Ways([
     recipe("campfire", ways.CAMPFIRE, "", (ways.LOG, 4)),
     recipe("tribal robe", ROBE, "weaving", (ways.CLOTH, 3)),
     recipe("loom", ways.LOOM, "weaving", (ways.PLANK, 8)),
+    recipe("extraction kit", care.EXTRACTOR, "apothecary", (ways.LOG, 2)),  # logs stand in for its iron
 ], {})
 BANDAGE, SPLINT = item("cloth bandages", ways.BANDAGE, care.KEPT, size=1), item("wooden splint", ways.SPLINT, size=2)
 FLINT, DRAFT = item("sharpened flint", "/obj/item/weapon/flint/sharpened", size=1), item("research book", "/obj/item/weapon/book/research", size=4)
@@ -265,6 +270,125 @@ class DressingTests(unittest.TestCase):
         self.assertEqual(care.cost(hurt(right=BANDAGE)), 1)
         with patch.object(gear, "spare", return_value=object()):
             self.assertEqual(care.cost(hurt()), 1)
+
+
+def bagged(name, kind, amount=1, **kw):
+    """A thing in her bag, as the game lists it: only what a hand holds has a ref."""
+    return {name: value for name, value in item(name, kind, amount, **dict({"size": 1}, **kw)).items() if name != "ref"}
+
+
+HEAD, COAL = bagged("milk thistle", care.THISTLE), bagged("charcoal", ways.CHARCOAL, 4)
+CUP = item("wood mug", ways.MUG, size=2, volume=40, liquids={"water": 40})
+KIT = item("extraction kit", care.EXTRACTOR, size=2, liquids={})
+CLEAN = grown("timber-lined well", "/obj/structure/sink/well", "[0xwell]", sickness=0)
+
+
+class PoisonTests(unittest.TestCase):
+    """In the fifth trial a meal eaten with dirty hands took 43 of her health for good, and a panther killed her for want of them."""
+
+    def ill(self, *wounds, dark=False, **kw):
+        sit = hurt(*wounds, **dict({"health": 57, "feels": "very sick", "known": ["herbalism", "pottery_storage"]}, **kw))
+        if dark:
+            sit.observation["here"]["light"] = 0.1
+        return sit
+
+    def patch_of(self, kind=care.THISTLES, **kw):
+        return grown("yarrow" if kind == care.PATCH else "milk thistle", kind, "[0xherb]", **dict({"ripe": 1}, **kw))
+
+    def seen(self, x=90, y=50):
+        return {"places": {"milk thistle": [{"name": "milk thistle", "x": x, "y": y, "z": 1, "seen": 1}]}}
+
+    def test_only_poison_worth_the_way_wants_a_cure(self):
+        self.assertTrue(care.sick(self.ill()))
+        self.assertFalse(care.sick(self.ill(feels="fine")))
+        self.assertFalse(care.sick(self.ill(health=88, feels="sick all over")))
+        self.assertFalse(care.sick(self.ill(wound(damage=43, bandaged=1))))  # what a wound took comes back
+        self.assertEqual((care.antidote(self.ill(health=100, feels="fine")), care.antidote(self.ill()), care.remedy(self.ill())), (care.DONE, None, False))
+
+    def test_a_head_of_milk_thistle_goes_into_clean_water_in_her_mug(self):
+        steep = [f"click {CUP['ref']}"]
+        self.assertEqual(said(care.antidote(self.ill(left=CUP, right=item("milk thistle", care.THISTLE)))), steep)
+        self.assertEqual(said(care.antidote(self.ill(left=CUP, items=[HEAD]))), [f"take {care.THISTLE}"] + steep)
+        self.assertEqual(said(care.antidote(self.ill(right=CUP, items=[HEAD]))), ["swap_hand", f"take {care.THISTLE}"] + steep)
+        self.assertEqual(said(care.antidote(self.ill(near=[dict(CUP, item=True, dx=0, dy=1)], items=[HEAD])))[-3:], ["swap_hand", f"take {care.THISTLE}"] + steep)
+        both = said(care.antidote(self.ill(items=[HEAD, {name: value for name, value in CUP.items() if name != "ref"}])))
+        self.assertEqual(both, [f"take {ways.MUG}", "swap_hand", f"take {care.THISTLE}"])  # out of the bag first: its ref shows in the next look
+
+    def test_a_cup_of_it_works_for_a_while(self):
+        sit = self.ill(left=CUP, items=[HEAD])
+        care.antidote(sit)
+        self.assertEqual((care.sick(sit), care.antidote(sit), care.remedy(sit)), (False, care.DONE, False))
+        with patch.object(care.time, "time", return_value=time.time() + care.TEA_WORKS + 1):
+            self.assertTrue(care.sick(sit))
+
+    def test_the_water_is_clean_and_enough(self):
+        for held in ({"water": 40, "cholera": 1}, {"water": care.STEEP - 1}, {}):
+            with self.subTest(held=held):
+                sit = self.ill(left=dict(CUP, liquids=held), items=[HEAD], terrain=[CLEAN], water=300)
+                self.assertEqual(care.antidote(sit), [{"do": "boil_water"}])  # not thirsty, she fills and boils it all the same
+                self.assertNotIn("cure", goods.memo(sit))
+        self.assertIsNone(care.antidote(self.ill(items=[HEAD], known=["herbalism"])))  # nothing to steep it in yet
+
+    def test_the_tea_is_drunk_to_the_last_drop_before_anything_else(self):
+        cup = dict(CUP, liquids={"water": 30, water.TEA: 10})
+        sit = self.ill(left=cup, health=100, feels="fine", water=300)
+        self.assertEqual((care.remedy(sit), care.antidote(sit)), (True, [{"do": "boil_water"}]))
+        for held in (cup, dict(cup, liquids={water.TEA: 10})):
+            self.assertEqual(water.next_need(self.ill(left=held, terrain=[CLEAN]).observation), ([{"do": "drink_mug", "item": "wood mug"}], "", ""))
+        steps, error = autopilot._expand_water({"do": "drink_mug", "item": "wood mug"}, sit.me)
+        self.assertEqual((steps, error), ([{"do": "swap_hand"}] + [{"do": "click", "target": SELF, "zone": "mouth"}] * 8, ""))
+
+    def test_she_goes_for_it_where_she_sees_or_remembers_it(self):
+        self.assertEqual(said(care.antidote(self.ill(near=[self.patch_of()]))), ["click [0xherb]"])
+        self.assertEqual(care.antidote(self.ill(near=[self.patch_of(dx=5)]))[0]["do"], "travel")
+        self.assertIsNone(care.antidote(self.ill(near=[self.patch_of(ripe=0)])))
+        self.assertEqual(care.antidote(self.ill(box=self.seen())), [{"do": "travel", "x": 90 - scripts.WATER_SEEN, "y": 50}])
+        self.assertEqual(care.antidote(self.ill(box=self.seen(), dark=True)), study.LATER)
+        self.assertIsNone(care.antidote(self.ill(box=self.seen(x=50 + scripts.WATER_SEEN))))  # picked bare
+        self.assertIsNone(care.antidote(self.ill(box=self.seen(x=50 + scripts.KNOWN_WATER + 1))))
+        self.assertIsNone(care.antidote(self.ill(box=self.seen(), known=["herbalism"])))  # no vessel to steep it in
+
+    def test_the_places_where_it_grows_are_remembered(self):
+        box = memory.CharacterMemory(None)
+        box.observe(self.ill(near=[self.patch_of(dx=3, ripe=0), dict(HEAD, ref="[0x1]", item=True, dx=-6, dy=0)]).observation)
+        self.assertEqual([(spot["x"], spot["y"]) for spot in box.data["places"]["milk thistle"]], [(53, 50)])
+
+    def test_from_the_middle_ages_on_charcoal_does_it(self):
+        learned = dict(known=["herbalism", "apothecary"], era=2)
+        self.assertTrue(care.remedy(self.ill(**learned)))
+        with patch.object(maker.Works, "get", autospec=True, side_effect=lambda works, key, *rest: care.DONE if works.have(key) else [key]):
+            self.assertEqual(care.antidote(self.ill(**learned)), [care.EXTRACTOR])
+            self.assertEqual(care.antidote(self.ill(right=KIT, **learned)), [ways.CHARCOAL])
+            self.assertEqual(said(care.antidote(self.ill(right=KIT, items=[COAL], **learned))), ["swap_hand", f"take {ways.CHARCOAL}", "swap_hand"])
+            coal = dict(COAL, ref="[0xcoal]")
+            crumble = care.antidote(self.ill(right=KIT, left=coal, **learned))
+            self.assertEqual((said(crumble), crumble[0]["patience"]), (["click [0xcoal]"], care.CRUMBLES))
+            sit = self.ill(right=dict(KIT, liquids={"charcoal": 5}), left=coal, **learned)
+            self.assertEqual(said(care.antidote(sit)), [f"click {SELF} mouth"])
+            self.assertFalse(care.sick(sit))
+        self.assertIsNone(care.antidote(self.ill(known=["herbalism"], era=2)))
+
+    def test_the_cure_goes_before_her_other_work_and_medicine_is_learned_for_it(self):
+        names = lambda sit: [job.name for job in prosperity.jobs(sit)]  # noqa: E731
+        self.assertEqual(names(self.ill(left=CUP, items=[HEAD]))[0], "antidote")
+        self.assertNotIn("antidote", names(self.ill()))
+        with patch.object(study, "chapters", return_value=(["weaving", "apothecary"], [])), patch.object(prosperity, "wells", return_value=[]):
+            self.assertEqual(names(self.ill())[0], "chapter:apothecary")
+            self.assertNotEqual(names(self.ill(health=100, feels="fine"))[0], "chapter:apothecary")
+        box = {"work": {"now": "axe"}}
+        self.assertEqual(said(progress.step(self.ill(left=CUP, items=[HEAD], box=box)))[-1], f"click {CUP['ref']}")
+        self.assertEqual(box["work"]["now"], "antidote")
+
+    def test_herbs_she_passes_come_along(self):
+        well = dict(health=100, feels="fine")
+        for kind, plenty in ((care.THISTLES, dict(HEAD, amount=care.HEADS)), (care.PATCH, BANDAGE)):
+            with self.subTest(kind=kind):
+                near = [self.patch_of(kind)]
+                self.assertEqual(said(care.herbs(self.ill(near=near, **well))), ["click [0xherb]"])
+                self.assertEqual(prosperity.jobs(self.ill(near=near, **well))[0].name, "herbs")
+                self.assertEqual(care.herbs(self.ill(near=near, items=[plenty], **well)), care.DONE)
+                for other in (dict(near[0], ripe=0), dict(near[0], dx=care.CLOSE + 1)):
+                    self.assertEqual((care.wanted(self.ill(near=[other], **well)), care.herbs(self.ill(near=[other], **well))), ("", care.DONE))
 
 
 class ShardTests(unittest.TestCase):

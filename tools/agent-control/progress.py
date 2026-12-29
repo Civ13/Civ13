@@ -215,8 +215,8 @@ def do(sit, job):
         return study.study(sit, subject)
     if kind == "wear":
         return gear.fetch(sit, subject)
-    if job in ("dress", "mend", "bandages"):
-        return {"dress": gear.dress, "mend": gear.mend, "bandages": care.stock}[job](sit)
+    if job in ("dress", "mend", "bandages", "herbs", "antidote"):
+        return {"dress": gear.dress, "mend": gear.mend, "bandages": care.stock, "herbs": care.herbs, "antidote": care.antidote}[job](sit)
     if job in ("house", "visit", "larder"):
         return {"house": house, "visit": visit, "larder": larder}[job](sit)
     if job == "settle":
@@ -294,8 +294,9 @@ def step(sit, stuck=False):
     if now not in names:
         steps.pop(now, None)  # it is done
         spent.pop(now, None)
-    # One job at a time, then the one that waited for a fire, but a meal before she is starving. To change clothes takes a moment.
-    for name in (waiting, now, "larder" if prosperity.hungry(sit) else now, "dress"):
+    # One job at a time, then the one that waited for a fire, but a meal before she is starving, and a cure for poison. To change clothes or
+    # pick a herb takes a moment.
+    for name in (waiting, now, "larder" if prosperity.hungry(sit) else now, "antidote", "herbs", "dress"):
         if name in names:
             names.remove(name)
             names.insert(0, name)
