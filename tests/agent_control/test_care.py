@@ -196,8 +196,11 @@ class RestTests(unittest.TestCase):
 
     def test_a_strong_beast_in_sight_is_run_from(self):
         bear = grown("brown bear", "/mob/living/simple_animal/hostile/bear", "[0xbear]", mob=1, stat=0, dx=9)
-        self.assertEqual(care.rest(hurt(health=40, near=[bear])), [{"do": "flee", "target": "[0xbear]"}])
-        self.assertEqual(care.rest(hurt(health=40, near=[bear], box=standing_house(x=52, y=50, door={"bar": True})))[0]["do"], "travel")
+        flees = [{"do": "flee", "target": "[0xbear]"}]
+        self.assertEqual(care.rest(hurt(health=40, near=[bear])), flees)
+        self.assertEqual(care.rest(hurt(wound(), right=BANDAGE, health=40, near=[bear])), flees)  # no bandaging under its eyes
+        self.assertEqual(care.rest(hurt(health=40, near=[bear], box=standing_house(x=52, y=50, door={"bar": True}))), flees)  # that leads home too
+        self.assertNotEqual(care.rest(hurt(health=40, near=[bear], box=standing_house(x=48, y=52, door={"bar": True}))), flees)  # she is behind her walls
 
     def test_resting_goes_before_all_work(self):
         sit = hurt(health=40, right=AXE, near=[lay(logs(3)), BENCH], box={"character": "Ada"})

@@ -58,6 +58,27 @@ class MemoryTests(unittest.TestCase):
         with patch.object(beasts.time, "time", return_value=time.time() + beasts.STAYS + 1):
             self.assertEqual(beasts.about(box, (55, 51, 1)), "brown bear")
 
+    def test_a_male_bear_is_no_wild_boar(self):
+        """The game calls him a "brown bear boar"."""
+        for name, hunts in (("brown bear boar", True), ("polar bear boar", True), ("brown bear sow", True), ("wild boar", False), ("buffalo bull", False)):
+            row = dict(BEAR, name=name, dx=3, type="/mob/living/simple_animal/hostile/" + name.split()[-1])
+            self.assertEqual((autopilot.is_shy(row), autopilot.is_strong_predator(row), autopilot.beast_at_hand(seen(row)) is not None), (not hunts, hunts, hunts), name)
+            self.assertEqual(autopilot.reflex(seen(row), None, {})[0], [{"do": "flee", "target": "[0xbear]"}] if hunts else None)
+
+    def test_one_that_has_bitten_her_is_run_from_at_sight(self):
+        box = {}
+        autopilot.look_out(seen(BEAR), box)
+        self.assertEqual(autopilot.reflex(seen(BEAR), None, box), (None, ""))
+        beasts.came_for_her(box, "[0xbear]")
+        self.assertEqual(autopilot.reflex(seen(BEAR), None, box)[0], [{"do": "flee", "target": "[0xbear]"}])
+        self.assertEqual(beasts.last_seen(box, "[0xbear]"), [56, 50, 1, 0])
+        self.assertEqual((beasts.has_bitten(box, "[0x9]"), beasts.last_seen({}, "[0x9]")), (False, None))
+        box = {}
+        autopilot.look_out(seen(BEAR), box)
+        said = dict(seen(BEAR), messages=[{"id": 1, "text": "The brown bear bites you!"}])
+        if autopilot.reflex(said, None, box)[0]:
+            self.assertTrue(beasts.has_bitten(box, "[0xbear]"))
+
     def test_what_a_plan_leads_to(self):
         box = {}
         autopilot.look_out(seen(BEAR, at=(50, 50)), box)

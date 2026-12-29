@@ -1502,8 +1502,28 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(run(self.Chase((-1, 0), gives_up=50))[2], [(-18, 0)] * 3)  # it is still in sight: she runs on
         self.assertEqual(run(self.Chase((-1, 0), gives_up=999))[1], "ran 72 tiles, and the brown bear is still in sight")
         box = {}
-        self.assertEqual(run(self.Chase((-1, 0), bites=[25]), box)[2], [(-18, 0)] * 2)  # bitten, she runs on for a while after it is out of sight
+        self.assertEqual(run(self.Chase((-1, 0), bites=[25]), box)[2], [(-18, 0)] * 3)  # bitten on the way, she runs on for a while after it is out of sight
         self.assertTrue(box["beasts"] == {} or all(row["angry"] for row in box["beasts"].values()))
+        for angry, stretches in ((True, 2), (False, 1)):  # it had bitten her before she began to run
+            box = {"beasts": {"[0x2]": {"name": "brown bear", "at": [52, 50, 1, 0], "seen": time.time(), "far": 2, "angry": angry, "until": time.time() + 600}}}
+            self.assertEqual(run(self.Chase((-1, 0)), box)[2], [(-18, 0)] * stretches)
+
+    def test_after_a_bite_she_gets_well_away_from_where_the_beast_was(self):
+        box = {"beasts": {"[0x2]": {"name": "brown bear", "at": [50, 40, 1, 0], "seen": time.time(), "far": 2, "angry": True, "until": time.time() + 600}}}
+
+        class Bend(self.Chase):
+            """The way west ends after one stretch, and the bear lies in wait to the south of it."""
+            def request(self, action, args):
+                self.ways = ((-1, 0),) if self.at[0] == 50 else ((0, 1), (0, -1))
+                reply = super().request(action, args)
+                for row in reply.get("result", {}).get("nearby", []) if self.at == (50, 50) else []:
+                    row.update(dx=0, dy=-2)
+                return reply
+
+        world = Bend(gives_up=1)
+        ok, detail, _ = autopilot.flee(world, "[0x9]", "[0x2]", 0, box)
+        self.assertEqual((ok, detail), (True, "ran 36 tiles from the brown bear"))
+        self.assertEqual(world.at, (32, 68))  # to the north, away from it
 
     def test_with_no_way_to_run_she_fights(self):
         for world in (self.Chase(), self.Chase((-1, 0), bites=[25, 25], gives_up=99, dx=1), self.Chase((-1, 0), walls=autopilot.DIR_STEPS)):

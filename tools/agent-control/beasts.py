@@ -112,6 +112,16 @@ def came_for_her(box, ref):
         note_of_it.update(angry=True, until=time.time() + ANGRY)
 
 
+def has_bitten(box, ref):
+    """Whether an animal has bitten her lately: she lets it no nearer than she can see it."""
+    return bool(_notes(box).get(ref, {}).get("angry"))
+
+
+def last_seen(box, ref):
+    """The place (x, y, z, storey) where an animal was last seen, or None."""
+    return _notes(box).get(ref, {}).get("at")
+
+
 def about(box, place, reach=NEAR):
     """The name of an animal last seen near a place (x, y, z[, storey]), or ""."""
     place = [*place, 0][:4]

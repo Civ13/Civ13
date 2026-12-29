@@ -260,6 +260,26 @@ class ReceiptTests(unittest.TestCase):
             autopilot.wait_for_queue(world, "[0x1]", 0, poll=0)  # short work is let run for its time
         self.assertEqual((len(world.moves), world.health), (1, 64))
 
+    def test_a_bite_ends_short_work_too(self):
+        class Butchering:
+            """Something she doesn't see takes its share of her health at the third look."""
+            def __init__(self, bite):
+                self.bite, self.looks, self.moves = bite, 0, []
+
+            def request(self, action, args=None):
+                if action == "character_act":
+                    self.moves.append(args["dir"])
+                    return {"ok": True}
+                self.looks += 1
+                busy = not self.moves and self.looks < 6
+                return {"ok": True, "result": {"self": {"busy": busy, "health": 60 - (self.bite if self.looks > 2 else 0)}, "surroundings": {"west": {"blocked": 0}},
+                                               "queue": {"pending": [], "running": busy}}}
+
+        for bite, moves in ((25, ["west"]), (4, [])):
+            world = Butchering(bite)
+            self.assertEqual(autopilot.wait_for_queue(world, "[0x1]", 0, poll=0), [])
+            self.assertEqual((world.moves, world.looks), (moves, 4 if moves else 6))
+
     def test_the_log_tells_the_time_of_the_world(self):
         self.assertEqual([autopilot.game_time({"time": ticks}) for ticks in (0, 36619, None, True)], [" at 0:00:00", " at 1:01:01", "", ""])
 

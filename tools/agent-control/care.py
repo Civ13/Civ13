@@ -158,11 +158,11 @@ def _from_cloth(sit, works, strip=False, wound=False):
 def rest(sit):
     """What she does while she stays out of harm's way: she sees to her wounds, then waits indoors, or where she is when she has no house.
 
-    A strong beast in sight she runs from while she has no door to shut behind her."""
+    A strong beast in sight she runs from first, unless she stands in her house."""
     if not homestead.staying(sit):
         return None
     beast = min((row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and sit.kit.is_strong_predator(row)), key=scripts._distance, default=None)
-    if beast and not homestead._shelter_site(sit):
+    if beast and not homestead.inside(sit.box, scripts.position(sit.me)):
         return [{"do": "flee", "target": beast["ref"]}]
     wet = maker.works(sit).out_of_the_water() if _makes(sit) else None
     return tend(sit) or homestead.shelter(sit) or wet or [{"do": "wait", "ticks": 50}]

@@ -1034,10 +1034,10 @@ def reflex(observation, previous=None, box=None):
     """An immediate plan when she would drown or a predator threatens her: (steps, what) or (None, "").
 
     She swims for the shore without asking anyone: a model can take longer to answer than she can stay afloat.
-    From a strong predator she runs as soon as it is near or comes for her: each of its bites takes a quarter of her
-    health, and one on the hand makes her drop her weapon. One that is as fast as she is, or that stands about her home, she
-    goes for herself when she comes off well (arms.py). Any other pursues her, so she fights it with her best weapon, and a
-    strong one too when there is no way to run (box["cornered"], which flee() notes).
+    From a strong predator she runs as soon as it is near or comes for her, and at sight of one that has bitten her: each of
+    its bites takes a quarter of her health, and one on the hand makes her drop her weapon. One that is as fast as she is, or
+    that stands about her home, she goes for herself when she comes off well (arms.py). Any other pursues her, so she fights
+    it with her best weapon, and a strong one too when there is no way to run (box["cornered"], which flee() notes).
     """
     if isinstance((observation.get("here") or {}).get("swimming"), dict):
         return [{"do": "swim_out"}], "swam for the nearest ground"
@@ -1058,8 +1058,10 @@ def reflex(observation, previous=None, box=None):
         named = bool(attacker) and attacker in str(row.get("name", "")).lower()
         if is_shy(row) and not named:
             continue
+        if named and is_strong(row):
+            beasts.came_for_her(box, row.get("ref"))
         flight = is_strong(row) and not cornered and not stands(observation, row, box)
-        if distance <= TOO_CLOSE or named or flight and beasts.is_coming(box, row):
+        if distance <= TOO_CLOSE or named or flight and (beasts.is_coming(box, row) or beasts.has_bitten(box, row.get("ref"))):
             threats.append((0 if flight else 1 if named else 2, distance, named, row))
     if not threats:
         return None, ""
@@ -2378,12 +2380,13 @@ def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=Fa
     """Poll until the queue drains and timed work ends; return its new results. When one step takes longer than limit seconds the
     rest is called off, which counts as a failed step: only work that does not end even then leaves the outcome open.
 
-    Work is broken off by a step to the side, as a player does, when a predator comes for her, and long work also when
-    something else hurts her meanwhile. A wary walk drops the moves it has left, then too and when a strong predator
-    comes into sight that was not there at the start."""
+    Work is broken off by a step to the side, as a player does, when a predator comes for her or something bites her, and long
+    work also when she loses as much health little by little. A wary walk drops the moves it has left, then too and when a
+    strong predator comes into sight that was not there at the start."""
     deadline, done = None, queue_since  # until when the step she is at may take, and the last one that ended
     began, busy, left, late = None, False, False, False  # her health when the work started; whether she has stepped away from it, or called it off
     known = None  # the strong predators in sight when a wary walk began
+    before = None  # her health at the last look
     while True:
         radius = boats.SIGHT if wary else TOO_CLOSE if busy else 1
         reply = client.request("character_observe", {"character": character, "radius": radius, "queue_since": queue_since, "brief": True})
@@ -2410,11 +2413,12 @@ def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=Fa
         elif busy and not left:
             began = health if began is None and prerequisites.number(health) else began
             beast = beast_at_hand(seen)
-            hurt = limit > 30 and began is not None and prerequisites.number(health) and began - health >= HURT_AT_WORK
+            hurt = prerequisites.number(health) and any(was is not None and was - health >= HURT_AT_WORK for was in (before, began if limit > 30 else None))
             aside = ways_from(seen, beast)[:1] if beast else [open_direction(seen)] if hurt else []
             if aside and aside[0]:
                 client.request("character_act", {"character": character, "do": "move", "dir": aside[0], "break_off": True})
                 left = True
+        before = health if prerequisites.number(health) else before
         if now > deadline:
             if late:
                 raise ContractError("queued action timed out; outcome is uncertain")
@@ -2690,10 +2694,13 @@ def ways_from(observation, row):
 def flee(client, character, ref, queue_since, box=None):
     """Run from ref: into her own house when that is near, else on until it is out of sight. Returns (ok, detail, queue_since).
 
-    She doesn't stop for a bite, and shuts the door when she stands in her house already. Where there is no way to run, or the
-    beast keeps biting her on it, box["cornered"] says until when she fights."""
-    name, pace, began, bitten = "beast", "", None, False
+    One that has tasted her follows for longer than she can see it, and goes for her again after a minute when she is still about:
+    from that one she runs until it must have given up, and well away from where she saw it last. She doesn't stop for a bite, and
+    shuts the door when she stands in her house already. Where there is no way to run, or the beast keeps biting her on it,
+    box["cornered"] says until when she fights."""
+    name, pace, began, bitten = "beast", "", None, beasts.has_bitten(box, ref)
     ran, length, way, left, shut = 0, FLIGHT, "", None, set()  # left: where the last stretch began, and whether it went on to its end; shut: ways that lead nowhere
+    before, tasted = None, 0  # her health at the last look, and how far she had run when it bit her last
 
     def run(goal, since):
         return route(client, character, since, dict(goal, do="walk_to", flee=True), [{"do": "stance", "move": "run"}], poll=0.2)
@@ -2715,12 +2722,17 @@ def flee(client, character, ref, queue_since, box=None):
                 moved = max(abs(here[0] - x), abs(here[1] - y))
                 ran += moved
                 shut = shut | {way} if ended and moved < 3 else shut & {"home", "mine"}
+            if before is not None and before - health >= HURT_AT_WORK:
+                tasted = ran
+            before = health
             if row is None or row.get("stat") not in (None, 0):
+                seen_at = beasts.last_seen(box, ref) or (here[0] - DIR_STEPS[way][0], here[1] - DIR_STEPS[way][1]) if way else here
+                off = seen_at[0] - here[0], seen_at[1] - here[1]
                 if not ran:
                     return True, f"the {name} is gone", queue_since
-                if not bitten or ran >= 2 * FLIGHT:
+                if row or not bitten or ran - tasted >= 2 * FLIGHT and (max(map(abs, off)) >= FLIGHT or ran >= FLIGHTS * FLIGHT):
                     return True, f"ran {ran} tiles from the {name}", queue_since
-                row = {"dx": -DIR_STEPS[way][0], "dy": -DIR_STEPS[way][1]}  # one that has tasted her follows for longer than she can see it
+                row = {"dx": off[0], "dy": off[1]}
             elif ran >= FLIGHTS * FLIGHT:
                 return True, f"ran {ran} tiles, and the {name} is still in sight", queue_since
             name = row.get("name") or name
