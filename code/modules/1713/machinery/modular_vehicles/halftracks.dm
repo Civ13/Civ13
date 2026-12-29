@@ -66,10 +66,19 @@
 		return 1
 	var/gear = running_gear()
 	if (gear == "tracks")
-		return 1
+		var/glaze_total = 0
+		var/glaze_count = 0
+		for (var/obj/structure/vehicleparts/movement/MV in wheels)
+			var/turf/T = get_turf(MV)
+			if (!T)
+				continue
+			glaze_count++
+			glaze_total += MV.glaze_delay_mult(T)
+		return glaze_count ? (glaze_total / glaze_count) : 1
 	var/count = 0
 	var/soft = 0
 	var/total = 0
+	var/glaze_sum = 0
 	for (var/obj/structure/vehicleparts/movement/MV in wheels)
 		var/turf/T = get_turf(MV)
 		if (!T)
@@ -78,11 +87,14 @@
 		var/is_soft = T.vehicle_soft_ground()
 		if (is_soft)
 			soft++
+		var/g_mult = MV.glaze_delay_mult(T)
+		glaze_sum += g_mult
 		// Snow chains and mud tyres change a wheel's share (vehicle_wheel_upgrades.dm).
-		total += MV.upgrade_ground_factor(T, is_soft ? WHEELS_SOFT_FACTOR : 1)
+		total += MV.upgrade_ground_factor(T, is_soft ? WHEELS_SOFT_FACTOR : 1) * g_mult
 	var/share = count ? soft / count : 0
 	if (gear == "halftrack")
-		return HALFTRACK_FIRM_FACTOR + (HALFTRACK_SOFT_FACTOR - HALFTRACK_FIRM_FACTOR) * share
+		var/glaze_avg = count ? (glaze_sum / count) : 1
+		return (HALFTRACK_FIRM_FACTOR + (HALFTRACK_SOFT_FACTOR - HALFTRACK_FIRM_FACTOR) * share) * glaze_avg
 	return count ? total / count : 1
 
 // Plain words for examine.

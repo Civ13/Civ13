@@ -28,6 +28,7 @@
 #define SUB_SONAR_RANGE 20
 #define SUB_SHORING_TIME (5 SECONDS)
 #define SUB_PLATING_TIME (10 SECONDS)
+#define SUB_EMERGENCY_BLOW_COST 300
 
 /obj/structure/vehicleparts/axis/ship/submarine
 	var/battery = SUB_BATTERY_MAX
@@ -96,10 +97,52 @@
 	if (!submerged)
 		battery = min(battery_capacity(), battery + SUB_BATTERY_CHARGE_PER_SECOND * seconds)
 		battery_warned = FALSE
+		var/turf/surf_t = boat_turf()
+		if (surf_t && (weather_wind_at(surf_t) >= 3 || sea_murk_at(surf_t) >= 2 || sea_swell_at(surf_t) >= 3))
+			var/hatch_flood = 0
+			for (var/obj/structure/vehicleparts/frame/F in frames())
+				if (istype(F, /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch))
+					var/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/H = F
+					if (!H.density || H.doors_open())
+						hatch_flood += 1.0 * seconds
+				for (var/obj/structure/torpedo_tube/tube in storey_contents(get_turf(F), F))
+					if (tube.outer_open)
+						hatch_flood += 1.5 * seconds
+			if (hatch_flood > 0)
+				add_hull_leak(hatch_flood)
 		return
 	if (floodlights && battery > 0)
 		battery_draw(SUB_BATTERY_FLOODLIGHTS_PER_SECOND * seconds)
 	hull_pressure_step(seconds)
+	if (hull_leaks > 0)
+		add_hull_leak(hull_leaks * 0.25 * seconds)
+	// Periscope depth (-1) experiences surface swell trim wash and open-hatch flooding;
+	// deep storeys (<= -2) ignore surface weather completely.
+	if (dive_storey == -1)
+		var/turf/surf = periscope_turf()
+		if (periscope_heavy_sea(surf))
+			if (world.time >= trim_wash_warned_at + 100)
+				trim_wash_warned_at = world.time
+				crew_message(SPAN_WARNING("Heavy sea swell washes across \the [src] at periscope depth."))
+			for (var/mob/M in periscope_watchers)
+				if (!QDELETED(M))
+					shake_camera(M, 2, 1)
+			var/peri_flood = 0
+			for (var/obj/structure/vehicleparts/frame/F in frames())
+				if (istype(F, /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch))
+					var/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/H = F
+					if (!H.density || H.doors_open())
+						peri_flood += 1.5 * seconds
+				for (var/obj/structure/torpedo_tube/tube in storey_contents(get_turf(F), F))
+					if (tube.outer_open)
+						peri_flood += 2.0 * seconds
+			if (peri_flood > 0)
+				add_hull_leak(peri_flood)
+	else
+		for (var/obj/structure/vehicleparts/frame/F in frames())
+			for (var/obj/structure/torpedo_tube/tube in storey_contents(get_turf(F), F))
+				if (tube.outer_open)
+					add_hull_leak(2.0 * seconds)
 
 // The depth zone the boat lies in now (0 on the surface).
 /// Returns the sea depth zone the boat is in, or 0 on the surface.
@@ -270,6 +313,113 @@
 	brightness_on = 6
 	armor = list(melee = 30, arrow = 20, gun = 10, energy = 5, bomb = 30, bio = 100, rad = 40)
 
+/// Returns a plain-English reason if surfacing or ascending to target_storey is blocked by an overhead obstacle, or null if clear.
+/obj/structure/vehicleparts/axis/ship/submarine/proc/surface_blocked(target_storey = 0)
+	if (target_storey < 0)
+		var/why = storey_room(target_storey)
+		if (why)
+			return why
+		for (var/obj/structure/vehicleparts/frame/F in frames())
+			var/turf/T = get_turf(F)
+			if (T && habitat_storey_in_way(T, target_storey, target_storey))
+				return "A seabed structure lies overhead at [T.x],[T.y]."
+		return null
+	for (var/obj/structure/vehicleparts/frame/F in frames())
+		var/turf/T = get_turf(F)
+		if (!T)
+			return "The boat lies at the edge of the world."
+		if (T.density || !istype(T, /turf/floor/beach/water))
+			return "Land or an island blocks the surface above."
+		if (istype(T, /turf/floor/beach/water/ice) && !(storey_locate_at(/obj/structure/ice_hole, T, 0)))
+			return "Ice covers the water above."
+		if (vessel_at(T) || craft_holding(T))
+			return "A vessel or carrier hull lies directly overhead."
+		for (var/atom/movable/A in T) // any storey: !storey_of(A) checks surface storey
+			if (A.loc == T && A.density && A.aloft_in != src && !storey_of(A) && !istype(A, /atom/movable/lighting_overlay))
+				return "\The [A] blocks the surface above."
+	return null
+
+/// Rapidly spends compressed air_bank to ascend storey by storey, checking overhead clearance and lock-out safety. Returns null on surface, or refusal/halt text.
+/obj/structure/vehicleparts/axis/ship/submarine/proc/emergency_blow(mob/user = null)
+	if (!submerged)
+		var/already = "The boat is already on the surface."
+		if (user)
+			to_chat(user, SPAN_WARNING(already))
+		return already
+	if (air_bank <= 0)
+		var/no_air = "Cannot emergency blow: the compressed air bank is empty."
+		if (user)
+			to_chat(user, SPAN_WARNING(no_air))
+		return no_air
+	for (var/obj/structure/vehicleparts/frame/F in frames())
+		var/turf/FT = get_turf(F)
+		if (!FT)
+			continue
+		for (var/obj/structure/torpedo_tube/tube in storey_contents(FT, F))
+			if (tube.diver_in_tube)
+				var/tube_msg = tube.outer_open ? "Cannot emergency blow: a diver is inside a flooded torpedo tube with its outer door open." : "Cannot emergency blow: a diver is inside a torpedo tube."
+				if (user)
+					to_chat(user, SPAN_WARNING(tube_msg))
+				return tube_msg
+		if (istype(F, /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch))
+			var/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/H = F
+			var/inner_open = H.doors_open()
+			var/improper_state = !H.outer_dogged || inner_open || !H.density
+			if (improper_state)
+				for (var/mob/living/M in storey_contents(FT, F))
+					if (M.loc == FT && M.can_walk_seabed())
+						var/lock_msg = "Cannot emergency blow: a diver occupies an unsealed lock-out chamber. Dog the outer hatch and clear the chamber first."
+						if (user)
+							to_chat(user, SPAN_WARNING(lock_msg))
+						return lock_msg
+	if (moving)
+		moving = FALSE
+		stopmovementloop()
+	vehicle_offset_settle()
+	if (dive_storey >= 0)
+		var/flat_block = surface_blocked(0)
+		if (flat_block)
+			var/halt_flat = "Emergency blow halted beneath an overhead obstacle: [flat_block]"
+			if (user)
+				to_chat(user, SPAN_DANGER(halt_flat))
+			crew_message(SPAN_DANGER(halt_flat))
+			return halt_flat
+		air_bank = max(0, air_bank - SUB_EMERGENCY_BLOW_COST)
+		storey_change_depth(FALSE)
+		submerged = FALSE
+		update_boat_lights()
+		end_all_periscopes()
+		crew_message(SPAN_NOTICE("Compressed air blows the ballast tanks dry and [src] rockets to the surface!"))
+		return null
+	while (dive_storey < 0)
+		if (air_bank <= 0)
+			var/dry_msg = "Emergency blow halted at [-dive_storey] storey\s down: the compressed air bank ran dry."
+			if (user)
+				to_chat(user, SPAN_DANGER(dry_msg))
+			crew_message(SPAN_DANGER(dry_msg))
+			return dry_msg
+		var/next_storey = dive_storey + 1
+		var/blocked = surface_blocked(next_storey)
+		if (blocked)
+			var/halt_msg = "Emergency blow halted beneath an overhead obstacle: [blocked]"
+			if (user)
+				to_chat(user, SPAN_DANGER(halt_msg))
+			crew_message(SPAN_DANGER(halt_msg))
+			return halt_msg
+		air_bank = max(0, air_bank - SUB_EMERGENCY_BLOW_COST)
+		if (next_storey < 0)
+			dive_storey = next_storey
+			storey_redraw()
+			crew_message(SPAN_NOTICE("Compressed air roars into the ballast tanks: [src] shoots up to [-dive_storey] storey\s under the surface."))
+		else
+			storey_change_depth(FALSE)
+			submerged = FALSE
+			update_boat_lights()
+			end_all_periscopes()
+			crew_message(SPAN_NOTICE("Compressed air blows the ballast tanks dry and [src] rockets to the surface!"))
+			return null
+	return null
+
 #undef SUB_BATTERY_FLOODLIGHTS_PER_SECOND
 #undef SUB_BATTERY_CHARGE_PER_SECOND
 #undef SUB_FLOODLIGHT_RANGE
@@ -278,3 +428,4 @@
 #undef SUB_SONAR_RANGE
 #undef SUB_SHORING_TIME
 #undef SUB_PLATING_TIME
+#undef SUB_EMERGENCY_BLOW_COST

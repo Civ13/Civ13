@@ -319,6 +319,19 @@ Wheels bog down on soft ground: snow, mud, flooded ground, standing water and sa
 
 With **Mechanized Warfare**, the automobile workshop builds an armoured half-track. The vehicle designer also lets you put wheels on some corners and tracks on others.
 
+### Black ice, fog and headlights
+
+- **Black ice and wet ground:** wet ground slows wheeled vehicles slightly (`1.1x`), while black ice (glazed ground, blue ice or freezing rain) makes tyres slip: wheeled vehicles, bicycles, carriages and carts take **1.35x** delay, roll further when coasting out of gear, and can skid sideways by a tile in 3rd gear or higher. Full tracks keep far better grip (**1.12x** delay on black ice and no high-gear lateral skid).
+- **Fog and night driving:** moving in 3rd gear or higher through dense fog or dark night without working headlights lit warns the driver to turn on lamps or slow down.
+- **Driver control cut-off:** if the driver of a ground vehicle falls unconscious, dies or disconnects mid-run, propulsion stops right away.
+
+### Amphibious APCs
+
+Amphibious armoured personnel carriers (`MT-LB`, `M113`, `BMD-1`, `BMD-2`, `BTR-80`) can swim across shallow and deep water faster than a person walks without tearing up water tiles or blocking shore crossings.
+
+- **Stay watertight:** every hull door and ramp must be shut, with no open breaches and hull integrity above **25%**, before entering deep water. Ocean breakers and unworked canal locks still block entry.
+- **Flooding:** if a door or ramp opens or hull integrity drops to **25% or below** while floating in deep water, the hull floods, propulsion stalls immediately, and the doors release so the crew can scramble clear instead of being trapped inside.
+
 ### Hills and slopes
 
 Cars, tanks, half-tracks and motorcycles feel the lie of the land, the way trains feel a grade.

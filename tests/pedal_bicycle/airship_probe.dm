@@ -158,7 +158,8 @@ var/global/datum/pedal_airship_probe/pedal_airship_probe = new
 	notes["set_delay"] = V.vehicle_m_delay
 	expect(V.x - start.x >= 6, "flew only [V.x - start.x] tiles")
 	expect(together, "rider left behind in flight")
-	expect(V.vehicle_m_delay == 3 && !isnull(interval) && abs(interval - 3) <= world.tick_lag / 2, "[interval] ds per tile, expected 3")
+	var/expected_delay = V.airship_flight_delay(V.pedal_fastest, EAST)
+	expect(V.vehicle_m_delay == expected_delay && expected_delay <= 3.0 && !isnull(interval) && abs(interval - expected_delay) <= world.tick_lag / 2, "[interval] ds per tile, expected [expected_delay]")
 	var/turf/under = locate(V.x, V.y, start.z)
 	expect(V.shadow_turf == under && !(V.shadow in start.vis_contents), "shadow did not follow")
 	// Brake: it hangs where it is.
@@ -212,7 +213,8 @@ var/global/datum/pedal_airship_probe/pedal_airship_probe = new
 	tiller.attack_self(R)
 	sleep(40)
 	notes["loaded_delay"] = V.vehicle_m_delay
-	expect(V.vehicle_m_delay > 3 && V.vehicle_m_delay <= 12 && V.x > start.x, "loaded pace [V.vehicle_m_delay], moved [V.x - start.x]")
+	var/unloaded_delay = V.airship_flight_delay(V.pedal_fastest, EAST)
+	expect(V.vehicle_m_delay > unloaded_delay && V.vehicle_m_delay <= 12 && V.x > start.x, "loaded pace [V.vehicle_m_delay] vs unloaded [unloaded_delay], moved [V.x - start.x]")
 	discard(V)
 
 /datum/pedal_airship_probe/proc/blocked(turf/start, sky_z)

@@ -42,20 +42,19 @@
 	var/under_sail = sails_only()
 	var/dived = sea_dived()
 	// How much faster than her plain pace she sails out here (ocean_regions.dm).
-	var/quicker = places ? 1 : 100 / max(1, ocean_sail_interval(100))
+	var/sync = coxswain_sync_factor()
 	for (var/i = 1 to angles.len)
 		var/angle = angles[i]
 		var/turf/at = places ? places[i] : here
 		var/ring = course_step_on(angle, places ? at : null)
-		if (places)
-			quicker = 100 / max(1, ocean_sail_interval(100, at))
 		if (isnum(step))
 			ring = min(step, ring)
-		var/through = ring * VESSEL_TILES_PER_STEP * max(pace, 1) * 10 / VESSEL_HOP_INTERVAL * quicker
-		if (through <= 0)
+		if (ring <= 0)
 			. += 0
 			continue
-		var/over = dived || !at ? through : through * sea_speed_factor(at, angle, through)
+		var/base_interval = max(world.tick_lag, round(CEILING((base_step_delay(ring) * sync) / max(pace, 1) - 0.001, world.tick_lag), 0.1))
+		var/through = 10 / max(world.tick_lag, ocean_sail_interval(base_interval, places ? at : null))
+		var/over = dived || !at ? through : through * water_medium_speed_factor(at, angle, through, FALSE)
 		if (under_sail && point_of_sail_angle(angle, at ? weather_wind_dir_at(at) : null) == SAIL_POINT_BEATING)
 			over /= SAIL_DELAY_BEATING
 		. += over

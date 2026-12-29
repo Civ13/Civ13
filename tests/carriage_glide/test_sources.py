@@ -141,6 +141,110 @@ class Sources(unittest.TestCase):
         # (the earlier frozen projection with the carriage block cut off).
         self.assertNotIn('/obj/structure/vehicle/carriage',self.s.split('// Appearance-only leases.')[0])
         s=self.s.split('// Appearance-only leases.')[0].removesuffix('\n\n')
+        # Project out the small-boat propulsion & speed-calibration changes (transports.dm).
+        small_boat_helpers = (
+            '\n/obj/structure/vehicle/proc/can_paddle_unpowered()\n\treturn FALSE\n\n'
+            '/obj/structure/vehicle/proc/has_sleek_hull()\n\treturn FALSE\n\n'
+            '/obj/structure/vehicle/proc/water_step_factor(turf/T)\n\treturn 1.0\n\n'
+            '/obj/structure/vehicle/proc/driver_active_at_controls()\n'
+            '\treturn driver && !driver.stat && !driver.inducedSSD && !(driver.ckey && driver.ssd_check())\n\n'
+            '/obj/structure/vehicle/proc/update_step_delay()\n\treturn\n\n'
+            '/obj/structure/vehicle/proc/has_free_hand_or_paddle(mob/living/human/M)\n'
+            '\treturn M && (!M.l_hand || !M.r_hand || istype(M.l_hand, /obj/item/weapon/paddle) || istype(M.r_hand, /obj/item/weapon/paddle))\n\n'
+            '/obj/structure/vehicle/proc/second_crew_paddler()\n'
+            '\tif (!driver)\n\t\treturn null\n'
+            '\tfor (var/mob/living/human/M in ontop)\n'
+            '\t\tif (M == driver || M.stat != CONSCIOUS || M.incapacitated() || M.lying || M.loc != loc)\n\t\t\tcontinue\n'
+            '\t\tif (!has_free_hand_or_paddle(M))\n\t\t\tcontinue\n'
+            '\t\tif (M.stats && islist(M.stats["stamina"]) && M.stats["stamina"][1] < OAR_MIN_STAMINA)\n\t\t\tcontinue\n'
+            '\t\treturn M\n'
+            '\treturn null\n'
+        )
+        self.assertEqual(s.count(small_boat_helpers), 1)
+        s = s.replace(small_boat_helpers, '')
+        s = s.replace(
+            '\tif (moving && driver && !movement_processes)\n'
+            '\t\tif (!driver_active_at_controls())\n'
+            '\t\t\tmoving = FALSE\n'
+            '\t\t\tif (axis)\n'
+            '\t\t\t\taxis.currentspeed = 0\n'
+            '\t\t\tcontrols_released(driver)\n'
+            '\t\t\treturn\n',
+            '\tif (moving && driver && !movement_processes)\n',
+            1,
+        )
+        s = s.replace(
+            '\t\tif (do_vehicle_check() && (!axis || axis.currentspeed > 0))\n'
+            '\t\t\tupdate_step_delay()\n'
+            '\t\t\tinterval = vehicle_m_delay + 1\n'
+            '\t\t\tdo_move(driver.dir, interval)\n'
+            '\t\telse\n'
+            '\t\t\tif (axis)\n'
+            '\t\t\t\taxis.currentspeed = 0\n'
+            '\t\t\tmoving = FALSE\n',
+            '\t\tif (do_vehicle_check() && axis.currentspeed > 0)\n'
+            '\t\t\tinterval = vehicle_m_delay + 1\n'
+            '\t\t\tdo_move(driver.dir, interval)\n'
+            '\t\telse\n'
+            '\t\t\taxis.currentspeed = 0\n',
+            1,
+        )
+        s = s.replace(
+            '/obj/structure/vehicle/proc/stopmovementloop()\n\tmoving = FALSE\n\tif (axis)\n\t\taxis.currentspeed = 0\n',
+            '/obj/structure/vehicle/proc/stopmovementloop()\n\tmoving = FALSE\n\taxis.currentspeed = 0\n',
+            1,
+        )
+        s = s.replace('\tvehicle_m_delay = 1.8\n\tmobcapacity = 2\n', '\tvehicle_m_delay = 12\n', 1)
+        raft_helpers = (
+            '\n/obj/structure/vehicle/raft/can_paddle_unpowered()\n\treturn TRUE\n\n'
+            '/obj/structure/vehicle/raft/water_step_factor(turf/T)\n'
+            '\tif (!istype(T))\n\t\treturn 1.0\n'
+            '\tif (istype(T, /turf/floor/trench/flooded))\n\t\treturn 1.1\n'
+            '\tif (istype(T, /turf/floor/beach/water/deep))\n\t\treturn has_sleek_hull() ? 0.95 : 1.05\n'
+            '\treturn 1.0\n\n'
+            '/obj/structure/vehicle/raft/update_step_delay()\n'
+            '\tif (driver)\n\t\tvehicle_m_delay = effective_step_delay(driver.dir)\n'
+        )
+        self.assertEqual(s.count(raft_helpers), 1)
+        s = s.replace(raft_helpers, '')
+        s = s.replace('\tif (boat_moored_refusal())\n\t\treturn FALSE\n', '', 1)
+        s = s.replace('\t\tif (istype(DT, /turf/floor/beach/sand))\n\t\t\tsmall_craft_beach_feedback(DT)\n', '', 1)
+        s = s.replace('\tvehicle_m_delay = 1.4\n', '\tvehicle_m_delay = 12\n', 1)
+        s = s.replace('\tvar/tmp/sail_step_interval = 40\n', '', 1)
+        boat_helpers = (
+            '/obj/structure/vehicle/boat/can_paddle_unpowered()\n\treturn !engine\n\n'
+            '/obj/structure/vehicle/boat/has_sleek_hull()\n\treturn TRUE\n\n'
+            '/obj/structure/vehicle/boat/water_step_factor(turf/T)\n'
+            '\tif (!istype(T))\n\t\treturn 1.0\n'
+            '\tif (istype(T, /turf/floor/trench/flooded))\n\t\treturn 1.1\n'
+            '\tif (istype(T, /turf/floor/beach/water/deep))\n\t\treturn 0.95\n'
+            '\treturn 1.0\n\n'
+            '/obj/structure/vehicle/boat/proc/unpowered_paddle_delay()\n'
+            '\treturn second_crew_paddler() ? 1.0 : 1.4\n\n'
+            '/obj/structure/vehicle/boat/update_step_delay()\n'
+            '\tif (!engine && can_paddle_unpowered())\n'
+            '\t\tvehicle_m_delay = max(0.4, round(unpowered_paddle_delay() * water_step_factor(loc), 0.2))\n'
+            '\telse if (axis && axis.currentspeed > 0)\n'
+            '\t\tvar/spd = axis.get_speed()\n'
+            '\t\tif (spd > 0)\n'
+            '\t\t\tvehicle_m_delay = max(0.2, round(spd * water_step_factor(loc), 0.2))\n\n'
+            '/obj/structure/vehicle/boat/startmovementloop()\n'
+            '\tif (!engine && can_paddle_unpowered() && axis && axis.currentspeed <= 0)\n'
+            '\t\taxis.currentspeed = 1\n'
+            '\tupdate_step_delay()\n\t..()\n\n'
+            '/// Checks whether a canal step blocks the boat from moving onto destination without using a second literal get_turf(src) call.\n'
+            '/obj/structure/vehicle/boat/proc/boat_canal_blocked(turf/destination)\n'
+            '\tvar/turf/origin = get_turf(src)\n'
+            '\treturn canal_step_blocked(origin, destination)\n\n'
+        )
+        self.assertEqual(s.count(boat_helpers), 1)
+        s = s.replace(boat_helpers, '')
+        s = s.replace('\tif (boat_moored_refusal())\n\t\tmoving = FALSE\n\t\tstopmovementloop()\n\t\treturn FALSE\n', '', 1)
+        s = s.replace('\t\tif (istype(T, /turf/floor/beach/sand))\n\t\t\tsmall_craft_beach_feedback(T)\n', '', 1)
+        # Project the reviewed sail timer and wind changes back to the frozen loop before upkeep_hooks.
+        sail_start = s.index('/obj/structure/vehicle/boat/check_sails()')
+        sail_end = s.index('/obj/structure/vehicle/boat/updatepassdir()', sail_start)
+        s = s[:sail_start] + OLD_BOAT_SAIL_LOOP + s[sail_end:]
         # Project out the tile fuel hook (modular_vehicles/vehicle_fuel.dm).
         fuel_hook = '\t\t\t// Each tile ridden costs fuel (vehicle_fuel.dm).\n\t\t\tburn_drive_fuel()\n'
         self.assertEqual(s.count(fuel_hook), 1)
@@ -169,10 +273,6 @@ class Sources(unittest.TestCase):
         s=s.replace('\t\tvar/interval = null\n','').replace('\t\t\tinterval = vehicle_m_delay + 1\n','')
         s=s.replace('do_move(driver.dir, interval)','do_move(driver.dir)')
         s=s.replace('spawn(vehicle_m_delay + 1)','spawn(vehicle_m_delay+1)')
-        # Project the reviewed sail timer and wind changes back to the frozen loop.
-        sail_start = s.index('/obj/structure/vehicle/boat/check_sails()')
-        sail_end = s.index('/obj/structure/vehicle/boat/updatepassdir()', sail_start)
-        s = s[:sail_start] + OLD_BOAT_SAIL_LOOP + s[sail_end:]
         s=re.sub(r'(?m)^\t+M\.settle_on_tile\(\)\n','',s)
         own='\t\t// A rider\'s body can reach into the tile ahead; never hit our own.\n\t\tif (L == driver || (L in ontop))\n\t\t\tcontinue\n'
         self.assertEqual(s.count(own),1)
@@ -250,6 +350,38 @@ class Sources(unittest.TestCase):
         stale='\trelease_stale_ride_glides()\n'
         self.assertEqual(s.count(stale),1)
         s=s.replace(stale,'')
+        boat_dead_new = (
+            '\tif (driver.stat == UNCONSCIOUS || driver.stat == DEAD)\n'
+            '\t\tvisible_message("<span class=\'warning\'>[driver] falls from \\the [src]!</span>","<span class=\'warning\'>You fall from \\the [src]!</span>")\n'
+            '\t\tstopmovementloop()\n'
+            '\t\tvar/mob/living/human/fallen = driver\n'
+            '\t\tfallen.driver = FALSE\n'
+            '\t\tSET_LAZY_ON(fallen, driver_vehicle, null)\n'
+            '\t\tfallen.pixel_x = 0\n'
+            '\t\tfallen.pixel_y = 0\n'
+            '\t\tunbuckle_mob()\n'
+            '\t\tontop -= fallen\n'
+            '\t\tSET_LAZY(driver, null)\n'
+            '\t\tupdate_overlay()\n'
+            '\t\tupdate_icon()\n'
+            '\t\treturn FALSE\n'
+        )
+        boat_dead_old = (
+            '\tif (driver.stat == UNCONSCIOUS || driver.stat == DEAD)\n'
+            '\t\tvisible_message("<span class=\'warning\'>[driver] falls from \\the [src]!</span>","<span class=\'warning\'>You fall from \\the [src]!</span>")\n'
+            '\t\tstopmovementloop()\n'
+            '\t\tdriver.driver = FALSE\n'
+            '\t\tSET_LAZY_ON(driver, driver_vehicle, null)\n'
+            '\t\tdriver.pixel_x = 0\n'
+            '\t\tdriver.pixel_y = 0\n'
+            '\t\tunbuckle_mob()\n'
+            '\t\tupdate_overlay()\n'
+            '\t\tupdate_icon()\n'
+            '\t\tontop -= driver\n'
+            '\t\tSET_LAZY(driver, null)\n'
+        )
+        self.assertEqual(s.count(boat_dead_new), 1)
+        s = s.replace(boat_dead_new, boat_dead_old, 1)
         headlamp = (
             '\t// The headlamp follows the engine even if it stalls while parked.\n'
             '\tif (light_range && engine && !engine.on)\n'
