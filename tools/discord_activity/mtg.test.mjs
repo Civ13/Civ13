@@ -510,3 +510,87 @@ describe('clientBridgeJs', () => {
     assert.match(down.shown().statusMessage, /did not answer/);
   });
 });
+
+describe('MtgGateway TGUI bundle freshness', () => {
+  it('revalidates /mtg/civ13-tgui.{js,css} with ETag/no-cache and serves rebuilt bundles immediately', async () => {
+    const cacheDir = await mkdtemp(path.join(os.tmpdir(), 'mtg-tgui-cache-'));
+    const tguiDir = await mkdtemp(path.join(os.tmpdir(), 'mtg-tgui-dir-'));
+    const jsPath = path.join(tguiDir, 'civ13-tgui.js');
+    const cssPath = path.join(tguiDir, 'civ13-tgui.css');
+    await writeFile(jsPath, '/* tgui v1 */');
+    await writeFile(cssPath, '/* css  v1 */');
+
+    const gateway = new MtgGateway({ cacheDir, tguiDir });
+    const front = http.createServer(async (req, res) => {
+      if (!(await gateway.handleHttp(req, res))) {
+        res.writeHead(404);
+        res.end();
+      }
+    });
+    await new Promise(resolve => front.listen(0, '127.0.0.1', resolve));
+    const port = front.address().port;
+
+    try {
+      const first = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.js`);
+      assert.equal(first.status, 200);
+      assert.equal(first.headers.get('cache-control'), 'no-cache');
+      const etag1 = first.headers.get('etag');
+      assert.ok(etag1);
+      assert.equal(await first.text(), '/* tgui v1 */');
+
+      // HEAD and conditional GET return 200 (empty body) and 304 when unchanged
+      const head = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.js`, { method: 'HEAD' });
+      assert.equal(head.status, 200);
+      assert.equal(head.headers.get('etag'), etag1);
+      assert.equal(await head.text(), '');
+
+      const cached = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.js`, {
+        headers: { 'if-none-match': etag1 },
+      });
+      assert.equal(cached.status, 304);
+      assert.equal(cached.headers.get('etag'), etag1);
+      assert.equal(cached.headers.get('cache-control'), 'no-cache');
+
+      // Weak ETags (e.g. proxy-compressed) and conditional HEAD also revalidate cleanly
+      const weakCached = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.js`, {
+        headers: { 'if-none-match': `"stale", W/${etag1}` },
+      });
+      assert.equal(weakCached.status, 304);
+
+      // Malformed substring tokens must not false-match as 304
+      const malformedInm = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.js`, {
+        headers: { 'if-none-match': `X/${etag1}` },
+      });
+      assert.equal(malformedInm.status, 200);
+
+      const headCached = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.js`, {
+        method: 'HEAD',
+        headers: { 'if-none-match': etag1 },
+      });
+      assert.equal(headCached.status, 304);
+
+      // Overwrite with the exact same byte length in the same tick: must immediately serve v2
+      await writeFile(jsPath, '/* tgui v2 */');
+      const updated = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.js`, {
+        headers: { 'if-none-match': etag1 },
+      });
+      assert.equal(updated.status, 200);
+      assert.notEqual(updated.headers.get('etag'), etag1);
+      assert.equal(await updated.text(), '/* tgui v2 */');
+
+      // CSS also revalidates and returns 404 when absent
+      const cssRes = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.css`);
+      assert.equal(cssRes.status, 200);
+      assert.equal(cssRes.headers.get('cache-control'), 'no-cache');
+      assert.ok(cssRes.headers.get('etag'));
+
+      await rm(cssPath, { force: true });
+      const missing = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.css`);
+      assert.equal(missing.status, 404);
+    } finally {
+      await new Promise(resolve => front.close(resolve));
+      await rm(cacheDir, { recursive: true, force: true });
+      await rm(tguiDir, { recursive: true, force: true });
+    }
+  });
+});

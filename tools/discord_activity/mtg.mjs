@@ -54,6 +54,17 @@ const STATIC_TGUI_FILES = {
   '/mtg/civ13-tgui.css': { file: 'civ13-tgui.css', type: 'text/css; charset=utf-8' },
 };
 
+/** RFC 9110 weak comparison for comma-delimited If-None-Match values against a quoted ETag. */
+function matchesIfNoneMatch(header, etag) {
+  if (!header || !etag) return false;
+  const trimmed = String(header).trim();
+  if (trimmed === '*') return true;
+  return trimmed.split(',').some(token => {
+    const candidate = token.trim();
+    return candidate === etag || candidate === `W/${etag}`;
+  });
+}
+
 /**
  * Strictly validates `/mtg/cards/{size}/{face}/{scryfallId}.webp`. The face `cardback` is the back that
  * cards of a kind were printed with, which has an id of its own; `back` is the other side of one card.
@@ -651,7 +662,7 @@ export class MtgGateway {
       return true;
     }
 
-    if (req.method === 'GET' && Object.prototype.hasOwnProperty.call(STATIC_TGUI_FILES, pathname)) {
+    if ((req.method === 'GET' || req.method === 'HEAD') && Object.prototype.hasOwnProperty.call(STATIC_TGUI_FILES, pathname)) {
       const spec = STATIC_TGUI_FILES[pathname];
       const target = path.resolve(this.tguiDir, spec.file);
       const rootWithSep = this.tguiDir.endsWith(path.sep) ? this.tguiDir : `${this.tguiDir}${path.sep}`;
@@ -661,13 +672,24 @@ export class MtgGateway {
       }
       try {
         const body = await readFile(target);
+        const etag = ScryfallImageCache.makeEtag(target, body);
+        if (matchesIfNoneMatch(req.headers['if-none-match'], etag)) {
+          res.writeHead(304, {
+            'ETag': etag,
+            'Cache-Control': 'no-cache',
+            'X-Content-Type-Options': 'nosniff',
+          });
+          res.end();
+          return true;
+        }
         res.writeHead(200, {
           'Content-Type': spec.type,
           'Content-Length': body.length,
-          'Cache-Control': 'public, max-age=300',
+          'ETag': etag,
+          'Cache-Control': 'no-cache',
           'X-Content-Type-Options': 'nosniff',
         });
-        res.end(body);
+        res.end(req.method === 'HEAD' ? undefined : body);
       } catch (err) {
         sendJson(res, err?.code === 'ENOENT' ? 404 : 500, { error: 'asset_unavailable' });
       }
@@ -682,8 +704,7 @@ export class MtgGateway {
       }
       try {
         const result = await this.imageCache.get(spec);
-        const inm = String(req.headers['if-none-match'] || '');
-        if (result.etag && inm && (inm.trim() === '*' || inm.includes(result.etag))) {
+        if (matchesIfNoneMatch(req.headers['if-none-match'], result.etag)) {
           res.writeHead(304, {
             'ETag': result.etag,
             'Cache-Control': 'public, max-age=31536000, immutable',
