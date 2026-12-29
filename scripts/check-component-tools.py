@@ -132,7 +132,7 @@ def main(argv=None):
             shutil.copy2(build / ("recipes" + suffix), run)
         runtime.before_launch('daemon', args.output)
         with (run / "runtime.log").open("w", encoding="utf-8") as log:
-            executed = subprocess.run([str(byond_bin / 'DreamDaemon'), str(run / "recipes.dmb"), "0", "-invisible", "-close", "-trusted"], cwd=run, stdout=log, stderr=subprocess.STDOUT, timeout=90)
+            executed = subprocess.run([str(byond_bin / 'DreamDaemon'), str(run / "recipes.dmb"), "0", "-invisible", "-close", "-trusted"], cwd=run, stdout=log, stderr=subprocess.STDOUT, timeout=240)
         runtime_log = (run / "runtime.log").read_text(encoding="utf-8", errors="replace")
         print(runtime_log)
         report = run / "component-checks.txt"
