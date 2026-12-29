@@ -17,7 +17,7 @@
 /datum/discord_watch/civ13
 	/// What the character did at work while nobody played them, until page_recap() tells it.
 	var/worked = null
-	/// The player's bed as last found, and when to look again.
+	// The player's bed as last found, and when to look again.
 	LAZY_VAR(/obj/structure/bed, rest_bed)
 	var/rest_bed_due = 0
 
