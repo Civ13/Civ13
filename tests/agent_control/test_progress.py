@@ -710,6 +710,21 @@ class RoutineTests(unittest.TestCase):
         one = me(left=item("flint", "/obj/item/weapon/flint", ref="[0xf1]"))
         self.assertIn("two raw flints", autopilot.expand_skill({"skill": "knap", "target": ME}, one)[1])
 
+    def test_an_axe_is_knapped_with_one_hand(self):
+        # Live Gaia: with a broken arm she turned from one hand to the other 289 times and never drank.
+        flint = lambda ref, **kw: item("flint", "/obj/item/weapon/flint", ref=ref, **kw)  # noqa: E731
+        def turn(right, items=(), beside=()):
+            actor = me(left=dict(item(scripts.LAME, "", ref=None)), right=right, known=["basic_tools"], opened=[], items=[row for row in (right, *items) if row])
+            actor["active_hand"] = "right"
+            rows = [dict(row, item=True, dx=0, dy=0) for row in beside]
+            step = scripts.axe(situation(look(actor, rows)))[0]
+            return step["do"], autopilot.expand_skill({"skill": step["do"], "target": step["target"]}, actor, {row["ref"]: row for row in rows})[0]
+
+        held, other = flint("[0xf1]"), flint("[0xf2]")
+        self.assertEqual(turn(held, [flint(None)]), ("knap_axe", [{"do": "drop"}]))
+        self.assertEqual(turn(None, [flint(None)], [other]), ("knap_axe", [{"do": "take", "item": "flint"}]))
+        self.assertEqual(turn(held, [], [other]), ("knap_axe", [{"do": "click", "target": "[0xf2]", "choose": "Hand axe"}]))
+
     def test_an_axe_is_knapped_from_flint_once_toolmaking_is_known(self):
         flints = dict(left=item("flint", "/obj/item/weapon/flint", ref="[0xf1]"), right=item("flint", "/obj/item/weapon/flint", ref="[0xf2]"))
         knows, unread = dict(known=["basic_tools"], opened=[]), dict(known=[], opened=["basic_tools"])
@@ -720,6 +735,8 @@ class RoutineTests(unittest.TestCase):
         self.assertNotIn("knap_axe", str(scripts.axe(situation(look(me(**flints, **unread), [rock])))))
         self.assertNotIn("knap_axe", str(scripts.axe(situation(look(me(**flints, **knows), [rock])), another=True, knapped=False)))
         self.assertEqual(scripts.ladder(situation(look(me(right=FLINT, **knows), [rock]))), "axe")  # no stick is wanted for its handle
+        raw = item("flint", "/obj/item/weapon/flint", ref="[0xf1]")
+        self.assertEqual(scripts.ladder(situation(look(me(right=raw, **knows), [rock]))), "axe")  # a blade made of it first would be laid down for the next
         self.assertEqual(scripts.ladder(situation(look(me(right=FLINT, **unread), [rock]))), "spear")
 
 

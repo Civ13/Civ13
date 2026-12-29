@@ -49,6 +49,7 @@ NEED_REST = 60  # seconds a need's routine is left alone when it fails like that
 BLOCKED = "move ok (blocked)"  # what a turn says whose one step was a step against something: it came to nothing
 STUCK_LIMIT = 6  # turns in a row that came to nothing at all before the job in hand is given up (progress.py)
 CIRCLES, CIRCLED = 4, 40  # times she comes back to the very same state within so many turns before what led her round is left alone
+STILL, STILLED = 8, 4  # turns in a row that the same thing may change nothing at all before it is left alone, and how often that rest doubles
 LOG_KEEP = 8
 WORK_DOS = ("build_next", "leather_next", "explore", "boil_water", "journey")
 SELF_SKILLS = ("twist_twine", "eat", "treat", "dig_down")
@@ -481,6 +482,12 @@ def describe_order(order):
     return f"{what}{extra}" + (f" ({left} more)" if left else "")
 
 
+def _deeds(plan):
+    """What a plan does, whatever it does it to, or "" when it passes the time."""
+    steps = [step for part in plan or [] for step in [part, *(part.get("steps") or [])] if isinstance(step, dict)]
+    return "" if any(step.get("do") == "wait" for step in steps) else json.dumps([[step.get(word) for word in ("do", "skill", "why", "item", "recipe")] for step in steps])
+
+
 def _key(choice):
     """The name a routine's failures are counted under: all work counts as one."""
     return "work" if choice.need == "work" else choice.name
@@ -525,7 +532,9 @@ class Routines:
         self.helpless = False  # she lies there and can't walk: badly hurt, stunned or bound
         self.fruitless = 0  # turns of work in a row in which not one step could be done
         self.trail, self.state_now = [], 0  # (state she stood in, routine that ran then) of her last turns
-        self.circling = False  # her work led her round and round
+        self.circling = False  # her work led her round and round, or came to nothing time after time
+        self.levels, self.mark, self.same = {}, None, 0  # (state, routine, what it did, its need, the level that need had) of the last turns, and how many were alike
+        self.stills = {}  # how often a routine came to nothing like that
         self.before = None  # (choice, its failures, its rounds, fruitless) as they stood before the last routine ran
         self.routine_steps = 0
         self.director_calls = 0
@@ -788,6 +797,10 @@ class Routines:
         hands = [(sit.me.get(side) or {}).get("name") if isinstance(sit.me.get(side), dict) else None for side in ("left_hand", "right_hand")]
         points = prerequisites.fields(sit.box.get("study") or {}, "row").get("points")
         self.state_now = zlib.crc32(json.dumps([[sit.me.get(axis) for axis in "xyz"], hands, points, sorted(map(str, things)), sorted(map(str, near))]).encode())
+        self.levels = dict(sit.levels)
+        if sit.me.get("can_move") is False:  # her body fails her, not what she does
+            self.mark = None
+        self._stand_still()
         states = [state for state, _ in self.trail] + [self.state_now]
         left = [index for index, state in enumerate(states[:-1]) if state == self.state_now != states[index + 1]]  # she was in it, and went out of it
         if len(left) < CIRCLES:
@@ -798,6 +811,24 @@ class Routines:
             else:
                 self.resting[name] = time.monotonic() + NEED_REST
         self.trail.clear()
+
+    def _stand_still(self):
+        """Leave alone what she did time after time without changing anything by it, longer each time. The game often answers that all went well."""
+        if not self.mark:
+            return
+        state, name, deeds, need, level = self.mark
+        if state != self.state_now:
+            self.stills.pop(name, None)
+            self.mark = None
+        elif self.same >= STILL and deeds and (need in ("work", "health") or self.levels.get(need, 0) <= level):  # wounds heal by themselves
+            print(f"  {name} changed nothing {self.same} times in a row: left alone for a while")
+            self.stills[name] = min(STILLED, self.stills.get(name, -1) + 1)
+            if name == "work":
+                self.circling = True
+            else:
+                pressing = self.levels.get(need, 100) < needs.CRITICAL.get(need, 0)
+                self.resting[name] = time.monotonic() + NEED_REST * 2 ** self.stills[name] / (4 if pressing else 1)
+            self.mark = None
 
     def choose(self, sit):
         """The best routine for this turn as a Choice, or None (with self.problem set when the director must step in)."""
@@ -1031,6 +1062,9 @@ class Routines:
         self.routine_steps += 1
         self.last = choice.name
         self.trail = self.trail[1 - CIRCLED:] + [(self.state_now, _key(choice))]
+        mark = self.state_now, _key(choice), _deeds(choice.plan), choice.need
+        self.same = self.same + 1 if self.mark and self.mark[:4] == mark else 1
+        self.mark = (*mark, self.mark[4] if self.same > 1 else self.levels.get(choice.need, 0))
         self.log.append(f"{choice.name}: {summary[:160]}")
         del self.log[:-LOG_KEEP]
         if choice.name == "cook":

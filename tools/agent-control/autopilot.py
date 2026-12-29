@@ -1997,17 +1997,19 @@ def shut_off(row, rows):
     return adjacent(row) and bool(row["dx"] and row["dy"]) and {(row["dx"], 0), (0, row["dy"])} <= solid
 
 
-def _knap(me, active, other, product):
-    """One raw flint in each hand, then the held one struck on the other."""
-    raw = scripted_tasks.is_raw_flint
-    if scripted_tasks.raw_flints(me) < 2:
+def _knap(me, active, other, product, beside=None):
+    """One raw flint in each hand, then the held one struck on the other. With one hand the other flint is laid down beside her."""
+    raw, lame = scripted_tasks.is_raw_flint, other in scripted_tasks.TAKEN
+    if not (lame and beside and raw(beside.get("name"))):
+        beside = None
+    if scripted_tasks.raw_flints(me) < (1 if beside else 2):
         return [], "knapping needs two raw flints: find_flint on a rock (empty hand) until you carry two"
     steps = [{"do": "intent", "intent": "help"}] if me.get("intent") != "help" else []
-    if raw(active) and raw(other):
-        spare = me["right_hand" if me.get("active_hand") == "left" else "left_hand"]
-        return steps + [{"do": "click", "target": spare["ref"], "choose": product}], ""
+    if raw(active) and (beside or raw(other)):
+        struck = beside or me["right_hand" if me.get("active_hand") == "left" else "left_hand"]
+        return steps + [{"do": "click", "target": struck["ref"], "choose": product}], ""
     if raw(active):
-        return steps + [{"do": "swap_hand"}], ""
+        return steps + [{"do": "drop"} if lame else {"do": "swap_hand"}], ""
     if active != "empty":  # this hand is wanted for a flint; what it holds is stowed or laid down
         steps += [{"do": "equip", "soft": True}, {"do": "drop", "soft": True}]
     return steps + [{"do": "take", "item": "flint"}], ""
@@ -2059,7 +2061,7 @@ def expand_skill(step, self_state, rows=None):
     if step["skill"] == "twist_twine":
         return _expand_twist(active, other, self_state)
     if step["skill"] in ("knap", "knap_axe"):
-        return _knap(self_state, active, other, "Sharp flake" if step["skill"] == "knap" else "Hand axe")
+        return _knap(self_state, active, other, "Sharp flake" if step["skill"] == "knap" else "Hand axe", row)
     if step["skill"] == "fit_pickaxe":
         if step.get("target") != self_state.get("ref"):
             return [], "fit_pickaxe targets yourself (0) and uses your own carried parts"
