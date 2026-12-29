@@ -14,7 +14,8 @@ Kepler Station Close Combat 13 (KSCC13): a round-based sci-fi outpost with facti
 
 - Choose the game under **Server** in the Host server tab to start, stop, restart or update it.
 - Rounds are not saved. A stop ends the round at once, without a countdown.
-- It restarts onto an update by itself while nobody is on it.
+- It restarts onto an update by itself: at once while nobody is on it, otherwise at the end of a round, after a short
+  countdown and at most every two hours.
 
 ## Configuration
 

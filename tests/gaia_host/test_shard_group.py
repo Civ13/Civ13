@@ -5354,6 +5354,13 @@ class HandoverTests(unittest.TestCase):
             self.assertFalse(host.occupied_update_due(group), 'a restart in place would disconnect its players')
         self.assertFalse(host.occupied_update_due(dict(group, persistent=False)))
 
+    def test_a_fortress_updates_with_players_online_by_saving_and_restarting(self):
+        host = self.occupied()
+        host.config['game'] = 'ps13'
+        with mock.patch.object(host, 'request', return_value={'accepted': True}) as request:
+            host.update_while_occupied()
+        request.assert_called_once_with('update-handover')
+
     def test_an_ocean_waits_for_its_coasts_with_players_online(self):
         host = self.occupied()
         with mock.patch.object(host, 'require_ocean_update_ready', side_effect=shard_group.OceanUpdateDeferred('coasts')):

@@ -26,7 +26,11 @@
 
 /datum/host_countdown/civ13/detail(kind)
 	switch(kind)
-		if("update") return "You will be moved over automatically. Each level is held still for a moment while it saves, and anything done after your level is saved will not carry over."
+		if("update")
+			if(!persistence_round_active())
+				var/link = world.rejoin_link()
+				return link ? "Rejoin in about a minute: [link]" : "Rejoin from the BYOND pager in about a minute."
+			return "You will be moved over automatically. Each level is held still for a moment while it saves, and anything done after your level is saved will not carry over."
 		if("fresh") return "The next round starts fresh."
 	return ..()
 
