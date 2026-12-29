@@ -402,7 +402,7 @@ var/global/persistence_native_ground = null
 	while(TRUE)
 		got = NATIVE_CALL(persistence_native_export)(saving_native, A, given || null, saving_reference_pins, saving_reference_pins.len, saving_list_pins, saving_list_pins.len, saving_export_stack.len)
 		if(!islist(got))
-			if(got) throw EXCEPTION("Saving [A.type] failed in a proc it called")
+			if(got) note_native_refusal(A)
 			return 0
 		if(islist(got[1])) break
 		// Nothing was written: the library first has to know this of a type.
@@ -435,6 +435,19 @@ var/global/persistence_native_ground = null
 		saving_deferred_entries += list(list(put_off[i], F, put_off[i + 1], save_entry_identity(put_off[i])))
 	for(var/list/left in got[5]) export_left_fields(F, left)
 	save_work_check()
+
+// The library could not read or write something of A or of what A leads to, or a
+// proc it called failed. It has taken back all it wrote of A, so DM writes A and
+// raises the error itself if there is one. Logged once per type.
+/map_storage/var/tmp/native_refusals = 0
+/map_storage/var/tmp/list/native_refusals_logged = null
+
+/map_storage/proc/note_native_refusal(datum/A)
+	native_refusals++
+	if(!native_refusals_logged) native_refusals_logged = list()
+	if(native_refusals_logged[A.type]) return
+	native_refusals_logged[A.type] = TRUE
+	world.log << "World save: the save library could not write [A.type]; the game writes it instead."
 
 // The fields of an entry that only DM can write, and its contents after them.
 /map_storage/proc/export_left_fields(savefile/F, list/left)
