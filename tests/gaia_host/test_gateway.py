@@ -172,6 +172,31 @@ class GatewayTests(unittest.TestCase):
         host.watch_step(None)
         host.request.assert_called_once_with('restart')
 
+    def test_an_empty_round_server_updates_from_its_lobby(self):
+        # Deep Crew and Sol Zero: with nobody on, the lobby never reads as ready (2026-12-29).
+        host = self.restarting('ROUNDS', minutes=1, clients=0, ready=False)
+        host.watch_step(None)
+        host.request.assert_not_called()  # a round (3) that is not ready is still starting
+        self.world['gamestate'] = 1
+        host.watch_step(None)
+        host.request.assert_called_once_with('restart')
+        self.assertEqual([], self.asked, 'nobody to warn')
+
+    def test_an_empty_round_server_too_old_to_tell_its_round_updates_after_hours(self):
+        for minutes, updates in ((119, False), (121, True)):
+            with self.subTest(minutes):
+                self.tearDown()
+                self.setUp()
+                host = self.restarting('ROUNDS', minutes=minutes, clients=0, ready=False)
+                del self.world['gamestate']
+                host.watch_step(None)
+                self.assertEqual(updates, host.request.called)
+
+    def test_an_empty_world_that_is_still_starting_is_left_alone(self):
+        host = self.restarting(clients=0, ready=False, gamestate=1)
+        host.watch_step(None)
+        host.request.assert_not_called()
+
     def test_a_world_with_its_own_records_warns_its_players_itself(self):
         host = self.restarting('OUTBREAK', own_records='kept')
         host.watch_step(None)
