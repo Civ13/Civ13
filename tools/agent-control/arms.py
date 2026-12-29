@@ -2,7 +2,8 @@
 
 The numbers are the game's own: an animal's health, bite and pause (code/game/mob/living/simple_animal), a weapon's force and pause.
 They held in test fights on a private land: with a stone axe a bear or an alligator got one bite in before it died, two wolves together
-cost a quarter of her health and three of them half, while bare hands lost half of it to one wolf and all of it to an alligator.
+cost a quarter of her health and three of them more than half, while bare hands lost half of it to one wolf and all of it to two, or
+to an alligator.
 """
 import prerequisites
 
@@ -10,12 +11,13 @@ import prerequisites
 WEAPONS = (("pickaxe", 21), ("battle axe", 30), ("hand axe", 40), ("hatchet", 50), ("adze", 50), ("axe", 50), ("machete", 76), ("gladius", 60),
            ("sword", 45), ("sarissa", 38), ("halberd", 37), ("pike", 35), ("dory", 34), ("spear", 31), ("mace", 30),
            ("sharpened flint", 24), ("sharpened stick", 23), ("spade", 12), ("shovel", 12), ("club", 10), ("knife", 7), ("dagger", 7))
-FISTS = 3
+FISTS = 4
 # Named after a weapon without being one: parts, molds, and the sheaths and helms worn with them.
 NOT_WEAPONS = ("head", "mold", "unfinished", "sheath", "scabbard", "holster", "helm", "training")
 BETTER = 1.2  # times as hard a weapon must hit before she takes the time to change to it
 DRAW = 1.5  # seconds that takes
 LATE = 0.3  # seconds by which an animal's next bite comes later than its pause
+NEXT = 0.5  # seconds she needs to turn to the next one of several
 
 # Words in an animal's name: its health, what a bite costs, the seconds between two of them, and whether it is as fast as she is.
 FOES = (("wolf", 80, 9, 3, True), ("jaguar", 45, 18, 3, True), ("panther", 45, 18, 3, True), ("lion", 75, 30, 3, True),
@@ -45,11 +47,10 @@ def foe(row):
 def best(me, nearby=()):
     """(the damage in a second of the best weapon she has or that lies within her reach, whether it is in her working hand)."""
     active, other = ("left_hand", "right_hand") if me.get("active_hand") == "left" else ("right_hand", "left_hand")
-    lying = [row for row in nearby if isinstance(row, dict) and row.get("item") and prerequisites.number(row.get("dx")) and prerequisites.number(row.get("dy"))
-             and max(abs(row["dx"]), abs(row["dy"])) <= 1]
+    lying = [row for row in nearby if isinstance(row, dict) and row.get("item") and all(type(row.get(axis)) is int and abs(row[axis]) <= 1 for axis in ("dx", "dy"))]
     held = power(_name(me.get(active)))
     rest = max((power(_name(row)) for row in [me.get(other), *(me.get("carried") or []), *lying]), default=0)
-    return (held, True) if rest < held * BETTER else (rest, False)
+    return (held, True) if rest <= held * BETTER else (rest, False)
 
 
 def cost(me, nearby):
@@ -60,7 +61,7 @@ def cost(me, nearby):
         if not (numbers := foe(row)) or not row.get("mob") or row.get("stat") not in (None, 0):
             continue
         health, bite, pause, _ = numbers
-        clock += health / max(hits, FISTS)
+        clock += health / max(hits, FISTS) + (NEXT if lost else 0)
         lost += bite * (1 + int(max(0, clock - LATE) / pause))
     return lost
 

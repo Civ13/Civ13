@@ -106,7 +106,6 @@ class MemoryTests(unittest.TestCase):
         beasts.came_for_her(box, "[0xbear]")
         self.assertIsNone(scout(5 * beasts.QUIET))
 
-
     def grunts(self, dx, dy, sound="alligator_grunt", kind="animal", **kw):
         return dict(seen(**kw), news={"sounds": [{"id": 1, "sound": sound, "dx": dx, "dy": dy, "kind": kind}]})
 
@@ -128,7 +127,8 @@ class MemoryTests(unittest.TestCase):
         autopilot.look_out(self.grunts(9, 0), box)
         self.assertEqual({ref: row["at"][:2] for ref, row in box["beasts"].items()}, {"[0xgat]": [59, 50]})
         box = {}
-        autopilot.look_out(self.grunts(9, 0), box)
+        autopilot.look_out(self.grunts(-9, 0), box)
+        self.assertEqual(list(box["beasts"]), ["heard alligator"])
         autopilot.look_out(dict(self.grunts(7, 0), nearby=[gator]), box)
         self.assertEqual(list(box["beasts"]), ["[0xgat]"])
 

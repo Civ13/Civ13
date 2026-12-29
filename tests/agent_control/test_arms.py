@@ -47,7 +47,7 @@ class CostTests(unittest.TestCase):
         lying = {"ref": "[0x7]", "name": "stone hatchet", "item": True, "dx": 1, "dy": 0}
         self.assertEqual(arms.best(ada()), (40, True))
         self.assertEqual(arms.best(ada("wood logs", carried=["hand axe (belt)"])), (40, False))
-        self.assertEqual(arms.best(ada(), [lying]), (50, False))
+        self.assertEqual((arms.best(ada(), [lying]), arms.best(ada(), [dict(lying, dx=-1, dy=-1)])), ((50, False), (50, False)))
         self.assertEqual(arms.best(ada(), [dict(lying, dx=2)]), (40, True))
         self.assertEqual(arms.best(ada("", left_hand={"name": "sharpened flint"})), (24, False))
         self.assertGreater(arms.cost(ada("wood logs", carried=["hand axe (belt)"]), [beast("brown bear")]), arms.cost(ada(), [beast("brown bear")]))  # drawing takes time
@@ -73,13 +73,15 @@ class StandTests(unittest.TestCase):
         self.assertEqual(autopilot.reflex(look(ada(), beast("alligator", 3)))[0][0]["do"], "flee")  # anybody outwalks it
 
     def test_about_her_home_she_goes_for_what_she_could_run_from(self):
-        near, far = standing_house(x=50, y=54), standing_house(x=90, y=54)
+        door = {"brackets": False, "bar": False, "lock": False}
+        near, far = standing_house(x=50, y=54, door=door), standing_house(x=90, y=54, door=door)
         for box, does in ((near, "strike"), (far, "flee")):
             self.assertEqual(autopilot.reflex(look(ada(), beast("alligator", 3)), None, box)[0][-1]["do"], does)
         self.assertEqual(near["fight"]["ref"], beast("alligator", 3)["ref"])
-        hurt = look(ada(health=45), beast("alligator", 1))
+        ref = near["fight"]["ref"]
+        hurt = look(ada(health=45), beast("alligator", 1, ref=ref))
         self.assertIn("fought", autopilot.reflex(hurt, None, near)[1])  # once at it she goes on
-        self.assertEqual(autopilot.reflex(look(ada(health=25), beast("alligator", 1)), None, near)[0][0]["do"], "flee")
+        self.assertEqual(autopilot.reflex(look(ada(health=25), beast("alligator", 1, ref=ref)), None, near)[0][0]["do"], "flee")
         near["fight"]["at"] = time.time() - autopilot.FIGHT - 1
         self.assertEqual(autopilot.reflex(hurt, None, near)[0][0]["do"], "flee")
 

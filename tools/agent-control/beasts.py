@@ -85,7 +85,7 @@ def hear(observation, box, strong, home=lambda place: False):
         return
     for sound in prerequisites.fields(observation, "news").get("sounds") or []:
         name = next((name for name in CALLS if name in str(sound.get("sound") or "").lower()), "") if sound.get("kind") == "animal" else ""
-        if not name or not prerequisites.number(sound.get("dx")) or not prerequisites.number(sound.get("dy")) or any(name in str(row.get("name")).lower() for row in strong):
+        if not name or not all(type(sound.get(axis)) in (int, float) for axis in ("dx", "dy")) or any(name in str(row.get("name")).lower() for row in strong):
             continue
         at, notes = [here[0] + int(sound["dx"]), here[1] + int(sound["dy"]), *here[2:]], _notes(box)
         ref = min((ref for ref, row in notes.items() if name in row["name"].lower() and _apart(at, row["at"]) <= SAME), key=lambda ref: _apart(at, notes[ref]["at"]), default=HEARD + name)
