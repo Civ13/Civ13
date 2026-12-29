@@ -73,3 +73,11 @@ tools/savestream/bin/
 tools/native_runtime/bin/
 tools/outbreak_world/bin/
 scripts/windows/host/settings.bat
+
+# Local Oracle Cloud Terraform configuration and state (keep secrets out of commits)
+tools/free-cloud/oci/terraform.tfvars
+tools/free-cloud/oci/*.auto.tfvars
+tools/free-cloud/oci/.terraform/
+tools/free-cloud/oci/.terraform.lock.hcl
+tools/free-cloud/oci/*.tfstate
+tools/free-cloud/oci/*.tfstate.*

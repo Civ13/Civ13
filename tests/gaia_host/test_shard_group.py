@@ -765,7 +765,8 @@ class ShardGroupTests(unittest.TestCase):
                          {r['id']: shard_group.region_config(group, r)['routed'] for r in group['regions']})
         # A routed region stays off the hub even when it asks to be public: its port is closed.
         listed = dict(group, regions=[dict(r, public=True) for r in group['regions']])
-        self.assertEqual({'gaia': (True, True), 'deep': (False, False)},
+        needs_pager = shard_group.gaia_host.os.name == 'nt'
+        self.assertEqual({'gaia': (True, needs_pager), 'deep': (False, False)},
                          {r['id']: (shard_group.region_config(listed, r)['public'],
                                     shard_group.region_config(listed, r)['start_requires_byond_pager'])
                           for r in listed['regions']})
@@ -2025,8 +2026,9 @@ class ShardGroupTests(unittest.TestCase):
         self.assertFalse(shard_group.region_config(dict(group, freeze_cold=False), slot)['freeze_cold'])
         self.group['public'] = True
         group = self.write_group()
-        self.assertTrue(shard_group.region_config(group, group['regions'][1])['start_requires_byond_pager'],
-                        'a hub-listed region needs the BYOND pager like Gaia')
+        self.assertEqual(shard_group.gaia_host.os.name == 'nt',
+                         shard_group.region_config(group, group['regions'][1])['start_requires_byond_pager'],
+                         'a hub-listed region needs the BYOND pager on Windows only')
 
     def test_status_reports_asleep_and_cold_without_asking_a_frozen_world(self):
         group = self.write_group()
@@ -2316,7 +2318,8 @@ class ShardGroupTests(unittest.TestCase):
         group = self.write_group()
         gaia = shard_group.region_config(group, group['regions'][0])
         deep = shard_group.region_config(group, group['regions'][1])
-        self.assertEqual((1714, True, True), (gaia['port'], gaia['public'], gaia['start_requires_byond_pager']))
+        self.assertEqual((1714, True, shard_group.gaia_host.os.name == 'nt'),
+                         (gaia['port'], gaia['public'], gaia['start_requires_byond_pager']))
         self.assertEqual((False, False), (deep['public'], deep['start_requires_byond_pager']))
 
     def test_overlays_are_copied_after_every_checkout(self):
@@ -10553,4 +10556,287 @@ class MtgPocketServiceTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, 'port 1721'):
             shard_group.check_groups_together([earth, clash])
+
+
+class LinuxParityAutoUpdateAndAssetsShardTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix='civ13-sg-autoup-')
+        self.base = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _base_group(self, **overrides):
+        repo = self.base / 'repo'
+        root = self.base / 'root'
+        (repo / '.git').mkdir(parents=True, exist_ok=True)
+        group = {
+            'group': 'earth',
+            'live': True,
+            'repository': str(repo),
+            'root': str(root),
+            'compiler': '/opt/byond/bin/DreamMaker',
+            'daemon': '/opt/byond/bin/DreamDaemon',
+            'byond_bin': '/opt/byond/bin',
+            'ld_library_path': '/opt/byond/bin:/usr/lib32',
+            'git': 'git',
+            'public_host': 'play.example.com',
+            'doorman_port': 1713,
+            'regions': [
+                {'id': 'gaia', 'name': 'Gaia', 'kind': 'SURFACE', 'port': 1714, 'public': True,
+                 'map': 'maps/nomads/nomads_gaia.dmm'},
+                {'id': 'deep', 'name': 'Deep', 'kind': 'UNDERGROUND', 'port': 1721, 'public': False,
+                 'map': 'maps/nomads/nomads_underground.dmm'},
+            ],
+        }
+        group.update(overrides)
+        path = self.base / f"{group['group']}.json"
+        path.write_text(json.dumps(group, indent=2) + '\n', encoding='utf-8')
+        return shard_group.load_group(str(path), persist_ports=False), path
+
+    def test_linux_region_config_disables_byond_pager_and_carries_byond_paths(self):
+        group, _ = self._base_group()
+        with mock.patch.object(shard_group.gaia_host, '_is_windows', return_value=False):
+            rc_posix = shard_group.region_config(group, group['regions'][0])
+            self.assertTrue(rc_posix['public'])
+            self.assertFalse(rc_posix['start_requires_byond_pager'])
+            self.assertEqual(rc_posix['byond_bin'], '/opt/byond/bin')
+            self.assertEqual(rc_posix['ld_library_path'], '/opt/byond/bin:/usr/lib32')
+
+        with mock.patch.object(shard_group.gaia_host, '_is_windows', return_value=True):
+            rc_nt = shard_group.region_config(group, group['regions'][0])
+            self.assertTrue(rc_nt['start_requires_byond_pager'])
+
+    def test_arm64_prebuild_tree_uses_system_node_and_propagates_byond_env(self):
+        ps_repo = self.base / 'ps13'
+        (ps_repo / '.git').mkdir(parents=True)
+        (ps_repo / 'tools/build').mkdir(parents=True)
+        (ps_repo / 'tools/build/build').write_text('#!/bin/sh\n', encoding='utf-8')
+        group, _ = self._base_group(
+            group='pocket-stronghold',
+            live=False,
+            game='ps13',
+            dme='PocketStronghold13.dme',
+            persistent=True,
+            repository=str(ps_repo),
+            root=str(self.base / 'ps-root'),
+            doorman_port=1750,
+            regions=[{'id': 'lobby', 'name': 'Lobby', 'kind': 'PS13_LOBBY', 'port': 1751, 'public': True}],
+        )
+        seen_envs = []
+
+        class Plat:
+            def run(self, argv, cwd=None, timeout=1800, low_priority=False, env=None):
+                seen_envs.append((list(argv), dict(env or {})))
+                return 0, 'ok'
+
+        with mock.patch.object(shard_group.gaia_host, '_is_windows', return_value=False), \
+                mock.patch.object(shard_group.platform_mod, 'machine', return_value='aarch64'), \
+                mock.patch.object(shard_group.shutil, 'which', return_value='/usr/bin/node'):
+            shard_group.prebuild_tree(group, ps_repo, Plat())
+        self.assertEqual(len(seen_envs), 1)
+        self.assertNotIn('TG_BOOTSTRAP_NODE_LINUX', seen_envs[0][1])
+        self.assertIn('/opt/byond/bin', seen_envs[0][1].get('LD_LIBRARY_PATH', ''))
+
+        seen_envs.clear()
+        with mock.patch.object(shard_group.gaia_host, '_is_windows', return_value=False), \
+                mock.patch.object(shard_group.platform_mod, 'machine', return_value='x86_64'), \
+                mock.patch.object(shard_group.shutil, 'which', return_value='/usr/bin/node'):
+            shard_group.prebuild_tree(group, ps_repo, Plat())
+        self.assertEqual(seen_envs[0][1].get('TG_BOOTSTRAP_NODE_LINUX'), '1')
+
+    def test_apply_overlays_injects_asset_cdn_and_manifest_lines_for_civ13_ps13_and_kepler(self):
+        for game_name, cfg_folder, slug in (
+            ('civ13', 'config', 'civ13'),
+            ('ps13', 'cfg', 'ps13'),
+            ('kepler', 'config', 'kepler'),
+        ):
+            tree = self.base / f'tree-{game_name}'
+            (tree / cfg_folder).mkdir(parents=True)
+            (tree / cfg_folder / 'config.txt').write_text('SERVERNAME Test\n', encoding='utf-8')
+            overlay = self.base / f'ov-{game_name}'
+            (overlay / cfg_folder).mkdir(parents=True)
+            (overlay / cfg_folder / 'config.local.txt').write_text('ASSET_UI_MODE webroot\n', encoding='utf-8')
+            grp = {
+                'game': game_name,
+                'root': str(self.base / f'root-{game_name}'),
+                'mainland': 'main',
+                'regions': [{'id': 'main', 'kind': 'SURFACE', 'port': 1714}],
+                'overlay': str(overlay),
+                'asset_pack_out_dir': str(self.base / f'dist-{slug}'),
+                'asset_pack_base_url': f'https://assets.example.com/{slug}',
+                'asset_pack_manifest_dest': 'data/assets/manifest.json',
+            }
+            shard_group.apply_overlays(grp, {'id': 'main'}, tree)
+            merged = (tree / cfg_folder / 'config.txt').read_text(encoding='utf-8')
+            self.assertIn(f'ASSET_CDN_BASE_URL https://assets.example.com/{slug}', merged)
+            self.assertIn('ASSET_MANIFEST_PATH data/assets/manifest.json', merged)
+            self.assertIn('ASSET_UI_MODE webroot', merged)
+            self.assertLess(merged.index('ASSET_CDN_BASE_URL'), merged.index('ASSET_UI_MODE webroot'))
+
+    def test_plan_beside_namespaces_external_game_assets_r2_and_auto_update(self):
+        main_group, main_path = self._base_group(
+            auto_update=True,
+            auto_update_interval_minutes=5,
+            auto_update_max_defer_minutes=120,
+            freeze_cold=True,
+            freeze_idle_minutes=10,
+            asset_pack_out_dir=str(self.base / 'packed-assets/civ13'),
+            asset_pack_base_url='https://assets.example.com/civ13',
+            asset_pack_r2={
+                'enabled': True,
+                'prefix': 'civ13',
+                'credentials_file': '/etc/civ13/r2.env',
+                'max_gib': 8.5,
+                'keep_generations': 3,
+            },
+        )
+        fake_plat = mock.Mock()
+        fake_plat.listening.return_value = False
+        ps_cfg, _ = shard_group.plan_beside(main_group, 'pocket-stronghold', main_path.with_name('pocket-stronghold.json'), None, fake_plat)
+        self.assertTrue(ps_cfg['auto_update'])
+        self.assertEqual(ps_cfg['auto_update_max_defer_minutes'], 120)
+        self.assertTrue(ps_cfg['asset_pack_out_dir'].replace('\\', '/').endswith('/ps13'))
+        self.assertEqual(ps_cfg['asset_pack_base_url'], 'https://assets.example.com/ps13')
+        self.assertEqual(ps_cfg['asset_pack_r2']['game'], 'ps13')
+
+        kep_cfg, _ = shard_group.plan_beside(main_group, 'kepler-station', main_path.with_name('kepler-station.json'), None, fake_plat)
+        self.assertTrue(kep_cfg['auto_update'])
+        self.assertTrue(kep_cfg['asset_pack_out_dir'].replace('\\', '/').endswith('/kepler'))
+        self.assertEqual(kep_cfg['asset_pack_base_url'], 'https://assets.example.com/kepler')
+        self.assertEqual(kep_cfg['asset_pack_r2']['game'], 'kepler')
+
+        tdm_cfg, _ = shard_group.plan_beside(main_group, 'tdm', main_path.with_name('tdm.json'), None, fake_plat)
+        self.assertTrue(tdm_cfg['auto_update'])
+        self.assertEqual(tdm_cfg['fetch'], 'origin')
+        self.assertTrue(tdm_cfg['freeze_cold'])
+        self.assertEqual(tdm_cfg['freeze_idle_minutes'], 10)
+
+    def test_freeze_cold_allows_idle_games_to_sleep_except_gateway_and_active_lobbies(self):
+        group, _ = self._base_group(
+            freeze_cold=True,
+            relay_port=1730,
+            regions=[
+                {'id': 'gate', 'name': 'Gate', 'kind': 'GATEWAY', 'port': 1714, 'public': True,
+                 'map': 'maps/nomads/nomads_gaia.dmm'},
+                {'id': 'gaia', 'name': 'Gaia', 'kind': 'SURFACE', 'port': 1720, 'public': False,
+                 'map': 'maps/nomads/nomads_gaia.dmm'},
+            ],
+            mainland='gaia',
+        )
+        gate_host = shard_group.RegionHost(shard_group.region_config(group, group['regions'][0]))
+        gaia_host_obj = shard_group.RegionHost(shard_group.region_config(group, group['regions'][1]))
+        self.assertFalse(gate_host.may_sleep(), 'GATEWAY must never freeze')
+        self.assertTrue(gaia_host_obj.may_sleep(), 'mainland may sleep to 0 MB RAM when freeze_cold is True')
+        readiness = gaia_host_obj.readiness()
+        if readiness is not None:
+            self.assertFalse(readiness['exempt'], 'freeze_cold disables keep_ready exempt wakeups when 0 players online')
+
+    def test_discord_app_version_changes_when_activity_config_json_changes(self):
+        repo = self.base / 'act-repo'
+        (repo / 'tools/discord_activity').mkdir(parents=True)
+        (repo / 'tools/discord_activity/server.mjs').write_text('console.log(1);\n', encoding='utf-8')
+        cfg_json = self.base / 'activity.json'
+        cfg_json.write_text('{"port": 8091, "game": "hotel"}\n', encoding='utf-8')
+        group = {
+            'repository': str(repo),
+            'root': str(self.base / 'act-root'),
+            'public_host': 'play.example.com',
+            'regions': [{'id': 'hotel', 'name': 'Hotel', 'kind': 'HOTEL', 'port': 1771, 'public': True}],
+            'discord_activity': {'config': str(cfg_json)},
+        }
+        v1 = shard_group.discord_app_version(group)
+        cfg_json.write_text('{"port": 8092, "game": "hotel"}\n', encoding='utf-8')
+        v2 = shard_group.discord_app_version(group)
+        self.assertIsNotNone(v1)
+        self.assertNotEqual(v1, v2)
+
+    def test_auto_update_max_defer_minutes_forces_countdown_and_cutover_when_continuously_occupied(self):
+        group, group_path = self._base_group(
+            group='outbreak',
+            live=False,
+            persistent=False,
+            auto_update=True,
+            auto_update_interval_minutes=5,
+            auto_update_max_defer_minutes=30,
+            occupied_update_minutes=5,
+            shutdown_warning_seconds=60,
+            doorman_port=1770,
+            regions=[{'id': 'outbreak', 'name': 'Outbreak', 'kind': 'ROUNDS', 'port': 1771,
+                      'public': True, 'map': 'maps/1713/outbreak.dmm'}],
+        )
+        rc = shard_group.region_config(group, group['regions'][0])
+        (Path(rc['repository']) / '.git').mkdir(parents=True, exist_ok=True)
+        (Path(rc['repository']) / 'config').mkdir(parents=True, exist_ok=True)
+        (Path(rc['repository']) / 'config/lifecycle-token.txt').write_text('a' * 32 + '\n', encoding='utf-8')
+        (Path(rc['repository']) / 'region.dmb').write_bytes(b'old-dmb')
+
+        clock = [10000.0]
+        notices = []
+        detached = []
+
+        class OccupiedPlat:
+            def now(self):
+                return clock[0]
+
+            def listening(self, _port):
+                return True
+
+            def detach(self, argv):
+                detached.append(list(argv))
+
+            def query(self, port, token, action='status', operation=None, session=None, extra=None):
+                if action == 'planned_notice':
+                    notices.append(dict(extra or {}))
+                    return {'notice': 'started'}
+                return {'ok': True, 'ready': True, 'busy': False}
+
+            def run(self, argv, cwd=None, timeout=600, low_priority=False):
+                return 0, ''
+
+        host = shard_group.RegionHost(rc, OccupiedPlat())
+        host.log = lambda _v: None
+        host.record_build('1' * 40, 'region.dmb')
+
+        stage_dir = host.staged_output_dir({'revision': '2' * 40, 'staged_at': 10000})
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        (stage_dir / 'region.dmb').write_bytes(b'new-dmb')
+        host.write_json(host.staged_file, {
+            'revision': '2' * 40,
+            'staged_at': 10000,
+            'dmb': [(stage_dir / 'region.dmb').stat().st_size, (stage_dir / 'region.dmb').stat().st_mtime_ns],
+        })
+
+        # Mid-round (gamestate=3, not between rounds): before max_defer (30 min = 1800s), waits for round end.
+        world_mid_round = {
+            'ok': True, 'ready': True, 'busy': False, 'clients': 4, 'gamestate': 3,
+            'planned_notice': True, 'session': 'b' * 32, 'shutdown_in': 60,
+        }
+        clock[0] = 10000.0 + 600  # 10 min since staged_at (< 30 min max_defer)
+        wait = host.update_unsaved_while_occupied(world_mid_round)
+        self.assertEqual(wait, 30)
+        self.assertEqual(notices, [])
+        self.assertEqual(detached, [])
+
+        # Past auto_update_max_defer_minutes (31 min > 30 min): warns players and then restarts!
+        clock[0] = 10000.0 + 1860
+        wait = host.update_unsaved_while_occupied(world_mid_round)
+        self.assertEqual(notices, [{'seconds': '60'}])
+        self.assertEqual(detached, [])
+
+        clock[0] += 61
+        host.update_unsaved_while_occupied(world_mid_round)
+        self.assertEqual(len(detached), 1)
+        self.assertEqual(detached[0][-2], 'restart')
+
+        # Regression: occupied_wait_over uses staged_at (not old installed build age) when auto_update is True.
+        host.write_json(host.build_file(), {'revision': '1' * 40, 'dmb': [7, 1], 'installed': 0})
+        host.write_json(host.staged_file, {
+            'revision': '2' * 40,
+            'staged_at': 9990,
+            'dmb': [(stage_dir / 'region.dmb').stat().st_size, (stage_dir / 'region.dmb').stat().st_mtime_ns],
+        })
+        clock[0] = 10000.0
+        self.assertFalse(host.auto_update_defer_expired(group, now=10000.0))
+        self.assertFalse(host.occupied_wait_over(group))
 

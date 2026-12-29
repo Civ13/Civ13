@@ -1,0 +1,102 @@
+{
+  "group": "earth",
+  "game": "civ13",
+  "live": true,
+  "persistent": true,
+  "host_id": "oci-arm-primary",
+  "hosts": {
+    "oci-arm-primary": {
+      "primary": true,
+      "peer_id": "oci-arm-primary",
+      "public_host": "oci-byond.example.com",
+      "doorman_port": 1713,
+      "roles": [
+        "coordinator",
+        "relay",
+        "maintenance",
+        "discord_app",
+        "expeditions"
+      ]
+    },
+    "oci-x86-micro-1": {
+      "primary": false,
+      "peer_id": "oci-x86-micro-1",
+      "public_host": "10.13.1.11",
+      "doorman_port": 1813
+    },
+    "oci-x86-micro-2": {
+      "primary": false,
+      "peer_id": "oci-x86-micro-2",
+      "public_host": "10.13.1.12",
+      "doorman_port": 1814
+    }
+  },
+  "repository": "/srv/civ13/src/Civ13",
+  "root": "/srv/civ13/groups/earth",
+  "fetch": "origin",
+  "revision": "origin/master",
+  "compiler": "/opt/civ13/byond/wrapper/DreamMaker",
+  "daemon": "/opt/civ13/byond/wrapper/DreamDaemon",
+  "byond_bin": "/opt/civ13/byond/wrapper",
+  "rust_g": "/opt/civ13/lib32/librust_g.so",
+  "overlay": "/srv/civ13/groups/overlay/shared",
+  "git": "git",
+  "python": "/usr/bin/python3",
+  "public_host": "oci-byond.example.com",
+  "public": false,
+  "doorman_port": 1713,
+  "relay_port": 1730,
+  "relay_control_port": 1731,
+  "gate": "gateway",
+  "mainland": "gaia",
+  "start_region": "gaia",
+  "compile_source_region": "gaia",
+  "shared_build": true,
+  "start_requires_byond_pager": false,
+  "auto_update": true,
+  "auto_update_interval_minutes": 5,
+  "auto_update_max_defer_minutes": 120,
+  "regions": [
+    {
+      "id": "gateway",
+      "name": "Civ13 Front Door",
+      "kind": "GATEWAY",
+      "host": "oci-arm-primary",
+      "port": 1714,
+      "transfer_port": 1724,
+      "standby_port": 1734,
+      "public": false,
+      "map": "maps/special/gateway.dmm"
+    },
+    {
+      "id": "gaia",
+      "name": "Gaia Mainland",
+      "kind": "SURFACE",
+      "host": "oci-arm-primary",
+      "port": 1716,
+      "transfer_port": 1726,
+      "standby_port": 1736,
+      "map": "maps/nomads/nomads_gaia.dmm"
+    },
+    {
+      "id": "tutorial",
+      "name": "Practice Rooms",
+      "kind": "TUTORIAL",
+      "host": "oci-x86-micro-1",
+      "port": 1723,
+      "transfer_port": 1733,
+      "standby_port": 1743,
+      "map": "maps/special/tutorial.dmm"
+    },
+    {
+      "id": "railyard",
+      "name": "Rail Yard",
+      "kind": "RAILYARD",
+      "host": "oci-x86-micro-2",
+      "port": 1725,
+      "transfer_port": 1735,
+      "standby_port": 1745,
+      "map": "maps/nomads/nomads_divide.dmm"
+    }
+  ]
+}
