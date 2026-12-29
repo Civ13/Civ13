@@ -384,12 +384,12 @@
 		return C
 	return null
 
-// Hostile animals close enough to be a danger.
-/// Returns the awake hostile animals near mob M.
+// Hostile animals close enough to be a danger. One on the land above is none to somebody in a mine.
+/// Returns the awake hostile animals near mob M, on its storey.
 /proc/click_route_hostiles_near(mob/living/M)
 	. = list()
 	for (var/mob/living/simple_animal/A in range(CLICK_ROUTE_DANGER_RANGE, M))
-		if (A.stat != DEAD && (A.behaviour == "hostile" || A.behaviour == "hunt"))
+		if (A.stat != DEAD && (A.behaviour == "hostile" || A.behaviour == "hunt") && same_storey(A, M))
 			. += A
 
 // Why the route must stop now, or null. Checked every CLICK_ROUTE_CHECK_EVERY.
