@@ -96,6 +96,13 @@
 			"claim_insurance", "manage_insurance", "reset_range", "classic_menu")
 	return ..()
 
+/obj/effect/extraction_house_marker/ui_action_fields(ui_key, action)
+	if (ui_key == EFT_SAFEHOUSE_TGUI_KEY)
+		switch (action)
+			if ("room_upgrade") return list("room")
+			if ("claim_insurance") return list("item_id")
+	return ..()
+
 /obj/effect/extraction_house_marker/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	if (!ui || ui.ui_key != EFT_SAFEHOUSE_TGUI_KEY)
 		return ..()

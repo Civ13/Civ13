@@ -144,6 +144,10 @@
 	var/airlock_pair_id = "dagger_airlock"
 	var/crew = ""
 
+/obj/structure/simple_door/dagger_airlock/New(newloc, material_name)
+	..(newloc, "steel")
+	name = initial(name)
+
 /obj/structure/simple_door/dagger_airlock/proc/authorized_user(mob/user)
 	var/mob/living/human/H = user
 	if (!istype(H))
@@ -156,9 +160,12 @@
 
 /obj/structure/simple_door/dagger_airlock/proc/partner_door_open()
 	for (var/obj/structure/simple_door/dagger_airlock/other in range(8, src))
-		if (other != src && other.airlock_pair_id == airlock_pair_id && other.state)
+		if (other != src && other.airlock_pair_id == airlock_pair_id && (other.state || other.isSwitchingStates))
 			return TRUE
 	return FALSE
+
+/obj/structure/simple_door/dagger_airlock/door_hand_locked(mob/user)
+	return !authorized_user(user)
 
 /obj/structure/simple_door/dagger_airlock/canOpen(mob/user)
 	if (!authorized_user(user))
@@ -172,10 +179,25 @@
 	to_chat(user, SPAN_WARNING("The armored airlock bulkhead does not budge."))
 	return
 
+/obj/structure/simple_door/dagger_airlock/attackby(obj/item/weapon/W, mob/user)
+	if (!authorized_user(user))
+		door_rattle(user)
+		return
+	return door_intent_interact(user)
+
 /obj/structure/simple_door/dagger_airlock/bullet_act(obj/item/projectile/P)
 	return
 
 /obj/structure/simple_door/dagger_airlock/ex_act(severity)
+	return
+
+/obj/structure/simple_door/dagger_airlock/fire_act(temperature)
+	return
+
+/obj/structure/simple_door/dagger_airlock/TemperatureAct(temperature)
+	return
+
+/obj/structure/simple_door/dagger_airlock/CheckHardness()
 	return
 
 /obj/structure/simple_door/dagger_airlock/Dismantle(devastated = FALSE)
@@ -246,10 +268,10 @@
 		"tactical_mode" = kit ? kit.tactical_mode : (H.pilot_tactical_mode || "grapple"),
 		"boost_charges" = kit ? kit.sync_charges() : 0,
 		"market_items" = list(
-			list("id" = "fuel_cell", "name" = "Shuttle Fuel Cell (+2 fuel)", "price" = 50, "desc" = "Refuels the Dagger helm for Frontier recalls."),
-			list("id" = "lift_balloon", "name" = "Lift Balloon", "price" = 40, "desc" = "Extracts one crate or item from the Hauler to shuttle stores."),
-			list("id" = "pass_coaches", "name" = "Coaches Boarding Pass", "price" = 120, "desc" = "Clears lift balloons up to the crew coaches."),
-			list("id" = "pass_vault", "name" = "Vault Car Boarding Pass", "price" = 250, "desc" = "Clears lift balloons up to the armoured vault car.")),
+			list("id" = "fuel_cell", "name" = "Shuttle Fuel Cell (+2 fuel)", "price" = 1, "desc" = "Refuels the Dagger helm for Frontier recalls."),
+			list("id" = "lift_balloon", "name" = "Lift Balloon", "price" = 1, "desc" = "Extracts one crate or item from the Hauler to shuttle stores."),
+			list("id" = "pass_coaches", "name" = "Coaches Boarding Pass", "price" = 3, "desc" = "Clears lift balloons up to the crew coaches."),
+			list("id" = "pass_vault", "name" = "Vault Car Boarding Pass", "price" = 5, "desc" = "Clears lift balloons up to the armoured vault car.")),
 		"range_targets" = range_targets)
 
 /// Opens or refreshes the Dagger Shuttle TGUI terminal for H.
@@ -297,6 +319,54 @@
 		return list("depart_now", "match_speed", "run_slower", "run_faster", "equip_pilot", "set_tactical", "buy_market", "reset_range")
 	return ..()
 
+/obj/structure/dagger_terminal/ui_action_fields(ui_key, action)
+	if (ui_key == DAGGER_SHUTTLE_TGUI_KEY)
+		switch (action)
+			if ("equip_pilot", "set_tactical") return list("tactical")
+			if ("buy_market") return list("item_id")
+	return ..()
+
+/// Purchases a Frontier Black Market supply item using carried salvaged workshop parts.
+/obj/structure/dagger_terminal/proc/purchase_market_item(mob/living/human/H, item_id)
+	var/item_path = null
+	var/cost = 0
+	var/label = ""
+	switch (item_id)
+		if ("fuel_cell")
+			item_path = /obj/item/train_raid_fuel
+			cost = 1
+			label = "Shuttle Fuel Cell"
+		if ("lift_balloon")
+			item_path = /obj/item/train_raid_balloon
+			cost = 1
+			label = "Lift Balloon"
+		if ("pass_coaches")
+			item_path = /obj/item/train_raid_pass/coaches
+			cost = 3
+			label = "Coaches Boarding Pass"
+		if ("pass_vault")
+			item_path = /obj/item/train_raid_pass/vault
+			cost = 5
+			label = "Vault Car Boarding Pass"
+		else
+			to_chat(H, SPAN_WARNING("Unknown Frontier Black Market catalog entry."))
+			return FALSE
+	var/list/parts = list()
+	for (var/obj/item/extraction_salvage/S in H.contents)
+		parts += S
+	if (istype(H.back, /obj/item/weapon/storage))
+		for (var/obj/item/extraction_salvage/S in H.back.contents)
+			parts |= S
+	if (parts.len < cost)
+		to_chat(H, SPAN_WARNING("[label] costs [cost] salvaged workshop part\s (carrying [parts.len])."))
+		return FALSE
+	for (var/i in 1 to cost)
+		qdel(parts[i])
+	var/obj/item/spawned = new item_path(get_turf(H))
+	H.put_in_hands(spawned)
+	to_chat(H, SPAN_NOTICE("Dispensed [label] for [cost] salvaged workshop part\s."))
+	return TRUE
+
 /obj/structure/dagger_terminal/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	if (!ui || ui.ui_key != DAGGER_SHUTTLE_TGUI_KEY)
 		return ..()
@@ -326,7 +396,8 @@
 				to_chat(H, SPAN_NOTICE("Pilot tactical rig set to [mode]."))
 		if ("buy_market")
 			var/item_id = params["item_id"]
-			to_chat(H, SPAN_NOTICE("Frontier Black Market requisition logged for [item_id]."))
+			if (istext(item_id))
+				purchase_market_item(H, item_id)
 		if ("reset_range")
 			var/cleared = 0
 			for (var/obj/structure/extraction_shooting_range_target/T in range(16, src))

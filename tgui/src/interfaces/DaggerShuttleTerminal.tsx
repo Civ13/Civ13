@@ -82,7 +82,7 @@ export function DaggerShuttleTerminal(ui: ScreenProps) {
       {marketItems.map((item, i) => <Card key={i}>
         <div className="kit-card-head">
           <div>
-            <strong>{str(item.name)}</strong> <Pill tone="info">{str(item.price)} cr</Pill>
+            <strong>{str(item.name)}</strong> <Pill tone="info">{str(item.price)} {Number(item.price) === 1 ? 'part' : 'parts'}</Pill>
             <div className="kit-hint">{str(item.desc)}</div>
           </div>
           <div className="kit-card-actions">

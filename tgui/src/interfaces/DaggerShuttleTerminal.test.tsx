@@ -35,7 +35,7 @@ const makeUi = (overrides: Record<string, any> = {}): ScreenProps => ({
     has_jumpkit: true,
     tactical_mode: 'grapple',
     boost_charges: 2,
-    market_items: [{ id: 'fuel_cell', name: 'Shuttle Fuel Cell (+2 fuel)', price: 50, desc: 'Refuels the Dagger helm.' }],
+    market_items: [{ id: 'fuel_cell', name: 'Shuttle Fuel Cell (+2 fuel)', price: 1, desc: 'Refuels the Dagger helm.' }],
     range_targets: [{ name: 'Range target', meters: 20, hits: 4, total_damage: 120, last_damage: 30 }],
     ...overrides,
   },

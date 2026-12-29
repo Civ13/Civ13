@@ -45,19 +45,20 @@
 		pilot_cloak_until = 0
 		alpha = 255
 
-/// Returns TRUE when H is currently wearing or carrying a Pilot Jumpkit.
-/proc/human_has_pilot_jumpkit(mob/living/human/H)
-	if (!istype(H))
-		return FALSE
-	if (istype(H.belt, /obj/item/pilot_jumpkit) || istype(H.l_store, /obj/item/pilot_jumpkit) || istype(H.r_store, /obj/item/pilot_jumpkit))
-		return TRUE
-	return !!(locate(/obj/item/pilot_jumpkit) in H.contents)
-
-/// Returns the Pilot Jumpkit carried by H, or null.
+/// Returns the Pilot Jumpkit carried by H (equipped, held, or in backpack), or null.
 /proc/human_pilot_jumpkit(mob/living/human/H)
 	if (!istype(H))
 		return null
-	return locate(/obj/item/pilot_jumpkit) in H.contents
+	var/obj/item/pilot_jumpkit/kit = locate(/obj/item/pilot_jumpkit) in H.contents
+	if (kit)
+		return kit
+	if (istype(H.back, /obj/item/weapon/storage))
+		return locate(/obj/item/pilot_jumpkit) in H.back.contents
+	return null
+
+/// Returns TRUE when H is currently wearing or carrying a Pilot Jumpkit.
+/proc/human_has_pilot_jumpkit(mob/living/human/H)
+	return !!human_pilot_jumpkit(H)
 
 /// Returns TRUE when turf T is adjacent to at least one dense wall or structure suitable for wallrunning.
 /proc/pilot_adjacent_wall(turf/T)
@@ -74,14 +75,24 @@
 				return TRUE
 	return FALSE
 
-/// Returns TRUE when turf T can be entered by a leaping or sliding Pilot.
-/proc/pilot_turf_clear(turf/T, mob/living/human/H)
-	if (!istype(T) || T.density)
+/// Returns TRUE when a Pilot can move from from_t into to_t. When allow_vault is TRUE,
+/// low cover (tables, railings, barricades) may be vaulted over, but closed doors, airlocks,
+/// walls, and directional borders still block passage.
+/proc/pilot_step_passable(turf/from_t, turf/to_t, mob/living/human/H, allow_vault = FALSE)
+	if (!istype(from_t) || !istype(to_t) || to_t.density)
 		return FALSE
-	for (var/atom/movable/A in T)
+	for (var/atom/movable/A in from_t)
 		if (A == H || !A.density)
 			continue
-		if (istype(A, /obj/structure/table) || istype(A, /obj/structure/railing) || istype(A, /obj/structure/barricade))
+		if ((A.flags & ON_BORDER) && !A.CheckExit(H, to_t))
+			if (!(allow_vault && (istype(A, /obj/structure/railing) || istype(A, /obj/structure/barricade))))
+				return FALSE
+	for (var/atom/movable/A in to_t)
+		if (A == H || !A.density)
+			continue
+		if (allow_vault && (istype(A, /obj/structure/table) || istype(A, /obj/structure/railing) || istype(A, /obj/structure/barricade)))
+			continue
+		if ((A.flags & ON_BORDER) && A.CanPass(H, from_t))
 			continue
 		return FALSE
 	return TRUE
@@ -166,13 +177,21 @@
 		return null
 	var/obj/item/pilot_jumpkit/kit = human_pilot_jumpkit(H)
 	if (!kit)
-		kit = new /obj/item/pilot_jumpkit(H)
-		if (!H.belt)
-			H.equip_to_slot_or_del(kit, slot_belt)
-		else if (!H.l_store)
-			H.equip_to_slot_or_del(kit, slot_l_store)
-		else if (!H.r_store)
-			H.equip_to_slot_or_del(kit, slot_r_store)
+		kit = new /obj/item/pilot_jumpkit(get_turf(H))
+		var/placed = FALSE
+		if (!H.belt && H.equip_to_slot_if_possible(kit, slot_belt, FALSE, TRUE))
+			placed = TRUE
+		else if (!H.l_store && H.equip_to_slot_if_possible(kit, slot_l_store, FALSE, TRUE))
+			placed = TRUE
+		else if (!H.r_store && H.equip_to_slot_if_possible(kit, slot_r_store, FALSE, TRUE))
+			placed = TRUE
+		else if (istype(H.back, /obj/item/weapon/storage))
+			var/obj/item/weapon/storage/B = H.back
+			if (B.can_be_inserted(kit, TRUE))
+				B.handle_item_insertion(kit, TRUE)
+				placed = TRUE
+		if (!placed)
+			H.put_in_hands(kit)
 	if (tactical_mode in list("grapple", "stim", "cloak"))
 		kit.tactical_mode = tactical_mode
 	kit.grant_verbs(H)
@@ -193,11 +212,11 @@
 		return FALSE
 	var/turf/start = get_turf(src)
 	var/turf/mid = get_step(start, dir)
-	if (!mid || mid.density)
+	if (!mid || !pilot_step_passable(start, mid, src, TRUE))
 		to_chat(src, SPAN_WARNING("Your boost path is blocked."))
 		return FALSE
 	var/turf/dest = get_step(mid, dir)
-	var/turf/landing = (dest && pilot_turf_clear(dest, src)) ? dest : (pilot_turf_clear(mid, src) ? mid : null)
+	var/turf/landing = (dest && pilot_step_passable(mid, dest, src, FALSE)) ? dest : (pilot_step_passable(start, mid, src, FALSE) ? mid : null)
 	if (!landing)
 		to_chat(src, SPAN_WARNING("No clear landing ahead."))
 		return FALSE
@@ -244,7 +263,7 @@
 	var/turf/final_turf = cur
 	for (var/i in 1 to 3)
 		var/turf/next_t = get_step(final_turf, dir)
-		if (!next_t || !pilot_turf_clear(next_t, src))
+		if (!next_t || !pilot_step_passable(final_turf, next_t, src, FALSE))
 			break
 		final_turf = next_t
 	if (final_turf == cur)
@@ -278,7 +297,7 @@
 				var/turf/step_t = get_step(cur, dir)
 				if (!step_t)
 					break
-				if (step_t.density || !pilot_turf_clear(step_t, src))
+				if (!pilot_step_passable(cur, step_t, src, FALSE))
 					found_anchor = TRUE
 					break
 				last_clear = step_t
