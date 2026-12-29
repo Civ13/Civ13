@@ -585,11 +585,17 @@ def _change(sit, plan, slot, piece):
         hands.take(piece.thing)
         hands.use_up({"do": "drop"})
     held = hands.active if hands.active and hands.other else None  # it gives way, and is taken up again
+    gone = [hand for hand in works.hands if isinstance(hand, dict)]
     hands.empty()
     steps, after = _off(over.thing) if over else [], []
-    if slot == "belt" and not old and "belt" in rows:  # a tool hangs there: it goes into the new belt
-        steps += _off(rows["belt"])
-        after += [click(rows["belt"]["ref"]), {"do": "equip"}]
+    if piece and slot in ("belt", "back") and hands.steps and hands.steps[-1] == {"do": "equip"}:  # the tool she puts away could hang where this piece goes
+        tool = next((row for row in gone if row is not hands.active and row is not hands.other and row.get("ref") != piece.thing["ref"]), None)
+        if tool and tool.get("ref"):
+            hands.steps[-1] = {"do": "drop"}
+            after += [click(tool["ref"]), {"do": "equip"}]
+    if piece and slot in ("belt", "back") and not old and slot in rows:  # a tool hangs there: it goes into the new belt or bag
+        steps += _off(rows[slot])
+        after += [click(rows[slot]["ref"]), {"do": "equip"}]
     goes = {id(hung): on for hung, on in plan.best.hung}
     hanging = [hung for hung, on in now.hung if on == slot]
     for hung in list(hanging):
