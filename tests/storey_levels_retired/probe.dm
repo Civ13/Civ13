@@ -90,6 +90,7 @@ var/storey_levels_retired_probe_checks = 0
 	// Nothing more goes up on the retired level, and no stairs climb to it.
 	storey_levels_retired_probe_assert(findtext(tile_build_refusal(locate(5, 5, 2), /obj/covers/wood) || "", "storeys"), "no_floor_up_there")
 	storey_levels_retired_probe_assert(findtext(tile_build_refusal(locate(5, 5, 1), /obj/covers/wood/stairs) || "", "loft stairs"), "no_stairs_to_it")
+	storey_levels_retired_probe_assert(findtext(tile_build_refusal(locate(5, 5, 2), /obj/covers/wood/stairs) || "", "storeys"), "no_stairs_on_it")
 	storey_levels_retired_probe_assert(isnull(storey_retired_level_build_refusal(locate(5, 5, 1), /obj/covers/wood)), "ground_floors_fine")
 	storey_levels_retired_probe_assert(findtext(building_roof_error(locate(5, 5, 2)) || "", "storeys"), "no_roof_up_there")
 	storey_levels_retired_probe_assert(storey_placed_ladder_refused(list(locate(5, 5, 1), locate(5, 5, 2)), list()), "no_ladder_to_it")
@@ -173,6 +174,19 @@ var/storey_levels_retired_probe_checks = 0
 	storey_levels_retired_probe_assert(!storey_ledge_destination(eve, EAST, why) && findtext(why[1], "no wall"), "no_wall_east")
 	new /obj/roof/wood(locate(15, 19, 1))
 	storey_levels_retired_probe_assert(!storey_ledge_destination(eve, NORTH, why) && findtext(why[1], "roof or floor over you"), "roofed_climber_refused")
+
+	// The same once the upper levels are gone from the world: plain stairs are refused, and those already built say why.
+	world.maxz = 1
+	var/turf/ST = locate(5, 5, 1)
+	storey_levels_retired_probe_assert(!multiz_level_above(1), "no_level_above")
+	storey_levels_retired_probe_assert(findtext(tile_build_refusal(ST, /obj/covers/wood/stairs) || "", "loft stairs"), "no_stairs_without_levels")
+	storey_levels_retired_probe_assert(isnull(storey_retired_level_build_refusal(ST, /obj/covers/wood)), "floors_fine_without_levels")
+	storey_levels_retired_probe_assert(!build_marker_built("stairs", locate(6, 5, 1)), "peg_waits_for_stairs")
+	storey_levels_retired_probe_build(6, 5, /obj/structure/loft_stairs/built, eve, EAST)
+	storey_levels_retired_probe_assert(build_marker_built("stairs", locate(6, 5, 1)), "loft_stairs_answer_the_peg")
+	var/obj/covers/wood/stairs/old_stairs = new(ST)
+	why = list()
+	storey_levels_retired_probe_assert(!stairs_destination(eve, old_stairs, why) && findtext(why[1], "loft stairs"), "old_stairs_say_why")
 
 /world/New()
 	OpenPort("none")
