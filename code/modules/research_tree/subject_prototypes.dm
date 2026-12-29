@@ -206,7 +206,7 @@
 
 /// Returns the discovery points one prototype brings the chapter N.
 /proc/subject_prototype_points(datum/research_node/N)
-	return max(1, round(N.cost_ticks * SUBJECT_PROTO_POINTS))
+	return max(1, round(chapter_points_needed(N.id) * SUBJECT_PROTO_POINTS))
 
 // Prototypes a book has recorded for a subject, and the most that count.
 /// Returns a list of prototypes made and the maximum counted for node_id.

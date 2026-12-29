@@ -1623,8 +1623,8 @@ class FallbackTreeSource(unittest.TestCase):
         m = model()
         crate = atom(12, 10)
         m.include(crate)
-        hidden, drawn = [], []
-        m.C.free_view = N(shown=List(), hide_thing=hidden.append, show_thing=drawn.append)
+        hidden, drawn, lit = [], [], []
+        m.C.free_view = N(shown=List(), hide_thing=hidden.append, show_thing=drawn.append, ground_light_look=lambda: lit.append(1))
         m.outcomes[crate] = 0
         self.assertTrue(m.P.refresh(m.S))
         self.assertIn(crate, hidden)
@@ -1632,6 +1632,7 @@ class FallbackTreeSource(unittest.TestCase):
         m.outcomes[crate] = 1
         self.assertTrue(m.P.refresh(m.S))
         self.assertEqual(drawn, [crate])
+        self.assertTrue(lit) # the light on the floors goes with what is seen
 
     def test_someone_s_own_picture_goes_and_comes_with_them(self):
         # Moving limbs are drawn apart from the body that is blanked: their picture itself must leave the screen.
@@ -1658,7 +1659,7 @@ class FallbackTreeSource(unittest.TestCase):
         m = model()
         tree = atom(12, 10, tree=True, opaque=True)
         m.include(tree)
-        m.C.free_view = N(shown=List(), hide_thing=lambda a: None, show_thing=lambda a: None)
+        m.C.free_view = N(shown=List(), hide_thing=lambda a: None, show_thing=lambda a: None, ground_light_look=lambda: None)
         m.C.free_view.shown[tree] = True
         self.assertTrue(m.P.refresh(m.S))
         self.assertIsNone(m.P.tree_images[tree])

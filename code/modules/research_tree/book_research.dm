@@ -550,7 +550,7 @@
 			return
 		studied_samples += W.type
 		// The first kinds of thing taken apart teach the most.
-		var/boost = max(1, round(N.cost_ticks * (studied_samples.len <= BOOK_SAMPLE_FIRST_KINDS ? BOOK_SAMPLE_FIRST_FRACTION : RESEARCH_SAMPLE_BOOST_FRACTION)))
+		var/boost = max(1, round(chapter_points_needed(assigned_node) * (studied_samples.len <= BOOK_SAMPLE_FIRST_KINDS ? BOOK_SAMPLE_FIRST_FRACTION : RESEARCH_SAMPLE_BOOST_FRACTION)))
 		var/done = B.add_research_work(assigned_node, boost, FALSE, user)
 		user.gain_active_scholarship(assigned_node, boost, "sample:[assigned_node]:[W.type]")
 		to_chat(user, SPAN_NOTICE("You dismantle and study \the [W], advancing <b>[N.name]</b> by [boost] points[done ? " and finishing the chapter" : ""]."))

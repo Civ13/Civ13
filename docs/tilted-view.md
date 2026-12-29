@@ -56,6 +56,8 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
 - The client darkens the ground by itself as soon as a light changes. What stands gets its colour from `look_light()`, which the
   light system also calls when it is done (`tilt_lights_settled()`), so both change together. A lamp with a beam is put out by
   `light_out()`, and its beam goes when its light has.
+- While no tile in sight is brighter than open ground, as by day, the plane of the light rests (`ground_light.dm`). The planes of
+  the ground take the colour of the daylight, and tiles that are darker, or lit in a colour, get a picture that darkens them.
 - Ceiling lights hang just under the floor above (`tilt_hang()`). One with `tilt_ceiling` is left out with the
   ceiling it hangs from (`ceiling_gone()`), and only its light stays. So far that is the concert's house light.
 - `tip.dm` tips the view from flat to tilted in one movement: `client.tilt_tip(how_far, time, stay)`, with 0 flat and 1 tilted.
@@ -247,7 +249,9 @@ reflections off in Settings.
 What the client draws, measured on a PC without a graphics card (516.1694, a busy Outbreak street in a full HD window):
 
 - Every plane that is turned is a hidden picture larger than the screen, 8 to 10 ms each, also when it is empty. The planes of
-  the weather and of overhead text rest until they have something to show (`rest()`, `text_plane.dm`).
+  the weather, of the light and of overhead text rest until they have something to show (`rest()`, `ground_light.dm`,
+  `text_plane.dm`). The plane of the buttons has a master only for a film camera (`plane_master/hud/wanted()`).
+- Things outside the window but in the view are drawn too, and so is a thing with alpha 0 on the screen.
 - The client computes every hidden `render_target` in view, also one that nothing shows. An `override` image on the mob
   stops that for the mob's own picture, so people are drawn once (`person_replaced()`).
 - Each filter on a thing costs up to three small hidden pictures. Somebody in water has one for all they wear, not one each.

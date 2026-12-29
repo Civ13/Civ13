@@ -155,7 +155,8 @@
 			if (calc_carry() + add >= max_carry)
 				break
 
-			I.loc = src
+			if (!I.persistence_set_loc(src)) // tells the tile, whose other identical items may be hidden under it (item_piles.dm)
+				continue
 			carrying.Add(I)
 			overlays += image("icon" = I.icon, "icon_state" = I.icon_state, "layer" = 30 + I.layer)
 
@@ -172,7 +173,8 @@
 	overlays.Cut()
 
 	for (var/obj/item/I in carrying)
-		I.loc = loc
+		if (!I.persistence_set_loc(loc))
+			continue
 		carrying.Remove(I)
 		if (!foundtable && isturf(loc))
 			scatter_spilled_item(I)

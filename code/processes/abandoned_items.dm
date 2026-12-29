@@ -136,6 +136,8 @@ var/global/datum/deadline_queue/abandoned_items
 
 /obj/item/after_load()
 	..()
+	if (isturf(loc))
+		item_pile_mark(loc) // its pile state is read back after New() marked the tile (item_piles.dm)
 	// A restored item always gets a fresh recovery window. No prior world.time
 	// or scheduler slot is meaningful in this runtime.
 	reset_abandonment()
