@@ -28,7 +28,6 @@
 	if (map && map.zlevels_without_lighting.len && map.zlevels_without_lighting.Find(zlevel))
 		return
 	var/work = 0
-	var/list/pool = null
 
 	for (var/turf/T in block(locate(1, 1, zlevel), locate(world.maxx, world.maxy, zlevel)))
 		if (!(++work % 256) && environment_sweep_pause(work))
@@ -50,11 +49,7 @@
 				qdel_list(W.damage_overlays)
 				continue
 
-		if (pool && !pool.len)
-			new /atom/movable/lighting_overlay(T)
-		else
-			PoolOrNew(/atom/movable/lighting_overlay, T)
-			pool = GlobalPool[/atom/movable/lighting_overlay]
+		PoolOrNew(/atom/movable/lighting_overlay, T, TRUE)
 
 // Initial turf New historically filled sites excluded by the bulk overlay sweep.
 // Preserve its dynamic-area/default-constructor behavior without per-turf waits.

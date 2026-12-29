@@ -593,7 +593,7 @@ var/global/datum/persistence_area_startup/persistence_area_startup_token
 	var/cell_asleep = text2path("/proc/building_cell_asleep")
 	// Neighbouring cells mostly share a zone: look it up when it changes.
 	var/last_id = null
-	var/area/zone = null
+	var/area/A = null
 	for(var/z = 1, z <= world.maxz, z++)
 		var/lit_level = !(z in map.zlevels_without_lighting)
 		for(var/y = 1, y <= world.maxy, y++)
@@ -602,13 +602,13 @@ var/global/datum/persistence_area_startup/persistence_area_startup_token
 				var/id = validated_zone_grid[++cell]
 				if(id != last_id)
 					last_id = id
-					zone = restored_zones[id]
-				if(T.loc != zone) zone.contents += T
+					A = restored_zones[id]
+				if(T.loc != A) A.contents += T
 				// Import repairs derived lighting without dispatching occupant events.
 				T.window_coeff_dirty = TRUE
-				if(cell_asleep && zone.dynamic_lighting && call(cell_asleep)(T))
+				if(cell_asleep && A.dynamic_lighting && call(cell_asleep)(T))
 					continue
-				if(zone.dynamic_lighting && lit_level) T.lighting_build_overlay()
+				if(A.dynamic_lighting && lit_level) T.lighting_build_overlay()
 				else T.lighting_clear_overlay()
 			TICK_CHECK
 

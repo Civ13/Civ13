@@ -578,8 +578,7 @@ var/global/list/persistence_removed_fields_logged = list()
 			restored_wound.validate_restored_state()
 		if(isturf(object))
 			var/turf/coverage_turf = object
-			if(!coverage_turf.lighting_overlay || lighting_fullbright_count) // as sync_fullbright_coverage_world()
-				coverage_turf.sync_fullbright_coverage()
+			coverage_turf.sync_fullbright_coverage()
 	catch(var/exception/e)
 		throw e
 
@@ -2576,6 +2575,5 @@ var/global/persistence_memory_probe_error
 	restore_omitted_defaults(T, fields)
 	// persistence_reset_omitted_fields() and persistence_import_fields() do nothing for
 	// turfs (tests/save_policy/test_plain_cells.py); a large level has 100,000 of these cells.
-	if(!T.lighting_overlay || lighting_fullbright_count)
-		T.sync_fullbright_coverage()
+	T.sync_fullbright_coverage()
 	return T

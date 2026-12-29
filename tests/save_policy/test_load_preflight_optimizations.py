@@ -82,8 +82,8 @@ class LoadPreflightOptimizationsTest(unittest.TestCase):
         hook_pos = load_contents.index('ob.persistence_restore_finished()')
         collect_pos = load_contents.index('loaded_light_atoms += light_candidate')
         self.assertLess(hook_pos, collect_pos)
-        self.assertIn('light_candidate.vars["light_range"] && light_candidate.vars["light_power"]', load_contents)
-        self.assertIn('|| light_candidate.vars["light"]', load_contents)
+        self.assertIn('light_vars["light_range"] && light_vars["light_power"]', load_contents)
+        self.assertIn('|| light_vars["light"]', load_contents)
         self.assertIn('for(var/turf/light_turf in loaded_turfs)', load_contents)
         self.assertIn('for(var/atom/light_owner in loaded_light_atoms)', load_contents)
 
