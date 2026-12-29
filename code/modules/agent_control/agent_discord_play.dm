@@ -123,6 +123,7 @@
 				H.click_route_cancel()
 				H.destroy_HUD()
 			H.note_played_now()
+			H.note_leaving()
 	agent_characters -= body
 	var/datum/discord_watch/civ13/W = watch || discord_activity().watches?[discord]
 	var/mob/watched = W?.target_mob()
@@ -876,12 +877,17 @@
 	if (!found)
 		to_chat(H, SPAN_RED("You need to be over a bed."))
 		return
-	if (persistence_bed_return_enabled())
-		to_chat(H, SPAN_WARNING("Assigning a saved bed requires playing in the game client."))
+	var/lasting = persistence_bed_return_enabled()
+	var/refusal = lasting ? H.saved_bed_sleep_refusal() : null
+	if (refusal)
+		to_chat(H, SPAN_RED(refusal))
 		return
-	var/sleep_delay = H.survivor ? 10 SECONDS : 2 MINUTES
-	var/sleep_delay_text = H.survivor ? "ten seconds" : "two minutes"
+	var/sleep_delay = H.survivor ? 10 SECONDS : (lasting ? H.saved_bed_sleep_delay() : 2 MINUTES)
+	var/sleep_delay_text = sleep_delay == 10 SECONDS ? "ten seconds" : "two minutes"
 	var/sleep_message = H.survivor ? "Lie down to sleep? You wake up when you are rested, after about five minutes, or when something disturbs you. Shut the door first." : "Are you sure you want to sleep for a while? This takes two minutes. Your body stays here and can be harmed, but you get hungry much more slowly."
+	if (lasting)
+		sleep_message = "Sleep here and make this your bed? You can have only one, so any other is given up. This takes [sleep_delay_text]. "
+		sleep_message += sleep_delay == 2 MINUTES ? "Once you are asleep and have left the game, nobody can harm, rob or move you here." : "Your body stays here and can be harmed, but you get hungry much more slowly."
 	if (player_alert(H, sleep_message, "Sleep", list("Yes", "No")) != "Yes")
 		return
 	if (!still_playing() || QDELETED(H) || held_still() || get_turf(H) != sleep_turf)
@@ -898,6 +904,17 @@
 			found = TRUE
 	if (!found)
 		to_chat(H, SPAN_RED("You need to be over a bed."))
+		return
+	if (lasting)
+		var/previous_bed = H.saved_bed_assignment()
+		if (!H.enter_saved_bed_sleep())
+			to_chat(H, SPAN_WARNING(H.saved_bed_sleep_refusal() || "You could not fall asleep here. Try Sleep again."))
+			return
+		if (previous_bed == "elsewhere")
+			to_chat(H, SPAN_NOTICE("This is now your bed. Your previous bed is no longer assigned to you."))
+		else if (!previous_bed)
+			to_chat(H, SPAN_NOTICE("This is now your bed."))
+		H.sleep_sailing?.start(H.saved_sleep_bed())
 		return
 	if (!H.enter_bed_sleep())
 		to_chat(H, SPAN_RED("You could not fall asleep. Wait for any world save or load to finish, then try again."))
@@ -1267,7 +1284,7 @@
 		return
 	agent_control.reclaim_inactive_slot(H.persistence_owner_ckey)
 	agent_control.revoke_disconnect_protection(owner_key_account(H.persistence_owner_ckey), agent_control.disconnect_character(H))
-	H.away_worker?.player_back(H)
+	W.worked = H.away_worker?.player_back(H)
 	play = agent_control.discord_play_begin(id, H, H.persistence_owner_ckey, W.device)
 	play.watch = W
 	play.build_hud()

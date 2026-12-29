@@ -16,6 +16,7 @@ TILT = (AGENT / "agent_discord_tilt.dm").read_text(encoding="utf-8")
 LIMBS = (AGENT / "agent_discord_limbs.dm").read_text(encoding="utf-8")
 LINK = (AGENT / "agent_discord_link.dm").read_text(encoding="utf-8")
 PAGE = (AGENT / "agent_discord_page.dm").read_text(encoding="utf-8")
+REST = (AGENT / "agent_discord_rest.dm").read_text(encoding="utf-8")
 LOBBY = (AGENT / "agent_discord_lobby.dm").read_text(encoding="utf-8")
 ADOPTION = (ROOT / "code/modules/accounts/discord_adoption.dm").read_text(encoding="utf-8")
 CONTROL = (AGENT / "agent_control.dm").read_text(encoding="utf-8")
@@ -25,10 +26,18 @@ CORE_ACTIVITY = (ROOT / "core/core/modules/discord/discord_activity.dm").read_te
 class DiscordWatchSource(unittest.TestCase):
     def test_included_once_and_defines_are_local(self):
         dme = (ROOT / "civ13.dme").read_text(encoding="utf-8")
-        for file, source in (("agent_discord_watch", WATCH), ("agent_discord_play", PLAY), ("agent_discord_plan", PLAN), ("agent_discord_entry", ENTRY), ("agent_discord_limbs", LIMBS), ("agent_discord_tilt", TILT), ("agent_discord_link", LINK), ("agent_discord_lobby", LOBBY), ("agent_discord_page", PAGE)):
+        for file, source in (("agent_discord_watch", WATCH), ("agent_discord_play", PLAY), ("agent_discord_plan", PLAN), ("agent_discord_entry", ENTRY), ("agent_discord_limbs", LIMBS), ("agent_discord_tilt", TILT), ("agent_discord_link", LINK), ("agent_discord_lobby", LOBBY), ("agent_discord_page", PAGE), ("agent_discord_rest", REST)):
             self.assertEqual(dme.count(f'#include "code\\modules\\agent_control\\{file}.dm"'), 1)
             for name in re.findall(r"(?m)^#define (\w+)", source):
                 self.assertIn(f"#undef {name}", source)
+
+    def test_the_way_a_body_was_left_is_noted_and_told_once(self):
+        logout = ROOT / "code/game/mob/living/logout.dm"
+        self.assertIn("note_leaving()", logout.read_text(encoding="utf-8"))
+        self.assertIn("note_leaving()", PLAY)
+        recap = REST.split("/datum/discord_activity/civ13/page_recap(", 1)[1].split("\n/", 1)[0]
+        self.assertLess(recap.index("H.left_as = null"), recap.index("You were away for"))
+        self.assertIn("predator_will_hunt(H)", REST)  # beasts that keep away from people are no danger
 
     def test_their_scopes_reach_nothing_else(self):
         catalog = CONTROL.split("/proc/agent_control_actions_table()", 1)[1].split("\n/", 1)[0]

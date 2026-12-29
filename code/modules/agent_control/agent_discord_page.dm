@@ -76,6 +76,7 @@
 				list("id" = "moves", "name" = "Moves"),
 				list("id" = "work", "name" = "Work"),
 				list("id" = "people", "name" = "People"),
+				list("id" = "rest", "name" = "Rest"),
 			),
 		)
 	return frame
@@ -99,6 +100,8 @@
 			return page_work(H)
 		if ("people")
 			return page_people(H)
+		if ("rest")
+			return page_rest(W, H)
 	return null
 
 /// Whether the side tabs do what this part of the HUD does.
@@ -460,6 +463,10 @@
 		if ("look over")
 			. = TRUE
 			H.exam_self()
+		if ("sleep")
+			. = TRUE
+			var/datum/agent_character/discord/play = discord_play_session(H)
+			play?.discord_sleep()
 		if ("emote")
 			if (H.stat != CONSCIOUS || !(value in emote_panel_acts()))
 				return FALSE

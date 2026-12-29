@@ -190,7 +190,7 @@
 	SET_WEAK(work_spot, null)
 	SET_WEAK(trip_key, null)
 
-/// The player is in the body again: they take over at once and hear what was done.
+/// The player is in the body again: they take over at once and hear what was done. Returns what they hear.
 /datum/agent_character/disconnect/away/proc/player_back(mob/living/human/H)
 	var/trip = errand_text()
 	var/done = done_text()
@@ -198,7 +198,8 @@
 	stop()
 	H.away_up = FALSE
 	var/employer = H.civilization && H.civilization != "none" ? H.civilization : "your faction"
-	to_chat(H, SPAN_NOTICE("You were up working for [employer] while you were away. [done][holding ? " You are holding \the [holding], which belongs in a stockpile." : ""][trip]"))
+	. = "You were up working for [employer] while you were away. [done][holding ? " You are holding \the [holding], which belongs in a stockpile." : ""][trip]"
+	to_chat(H, SPAN_NOTICE(.))
 
 // --- Doors on the way -------------------------------------------------------------
 
