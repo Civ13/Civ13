@@ -50,20 +50,7 @@
 										thrown_list -= AM
 										continue
 
-									var/canMove = TRUE
-									for (var/obj/structure/S in step)
-										if (istype(S, /obj/structure/window/barrier) || S.throwpass)
-											continue
-										if (!S.density && !istype(S, /obj/structure/window/classic))
-											continue
-										canMove = FALSE
-										break
-									if (canMove)
-										for (var/obj/covers/C in step)
-											if (C.passable == TRUE)
-												continue
-											canMove = FALSE
-											break
+									var/canMove = throw_way_open(AM, step)
 									var/advanced = FALSE
 									if (canMove)
 										advanced = AM.forceMove_nondenseturf(step, throw_hop_token = flight_token)
@@ -87,20 +74,7 @@
 											G.active = FALSE
 										thrown_list -= AM
 										continue
-									var/canMove = TRUE
-									for (var/obj/structure/S in step)
-										if (istype(S, /obj/structure/window/barrier) || S.throwpass)
-											continue
-										if (!S.density && !istype(S, /obj/structure/window/classic))
-											continue
-										canMove = FALSE
-										break
-									if (canMove)
-										for (var/obj/covers/C in step)
-											if (C.passable == TRUE)
-												continue
-											canMove = FALSE
-											break
+									var/canMove = throw_way_open(AM, step)
 									var/advanced = FALSE
 									if (canMove)
 										advanced = AM.forceMove_nondenseturf(step, throw_hop_token = flight_token)
@@ -129,20 +103,7 @@
 											G.active = FALSE
 										thrown_list -= AM
 										continue
-									var/canMove = TRUE
-									for (var/obj/structure/S in step)
-										if (istype(S, /obj/structure/window/barrier) || S.throwpass)
-											continue
-										if (!S.density && !istype(S, /obj/structure/window/classic))
-											continue
-										canMove = FALSE
-										break
-									if (canMove)
-										for (var/obj/covers/C in step)
-											if (C.passable == TRUE)
-												continue
-											canMove = FALSE
-											break
+									var/canMove = throw_way_open(AM, step)
 									var/advanced = FALSE
 									if (canMove)
 										advanced = AM.forceMove_nondenseturf(step, throw_hop_token = flight_token)
@@ -165,20 +126,7 @@
 											G.active = FALSE
 										thrown_list -= AM
 										continue
-									var/canMove = TRUE
-									for (var/obj/structure/S in step)
-										if (istype(S, /obj/structure/window/barrier) || S.throwpass)
-											continue
-										if (!S.density && !istype(S, /obj/structure/window/classic))
-											continue
-										canMove = FALSE
-										break
-									if (canMove)
-										for (var/obj/covers/C in step)
-											if (C.passable == TRUE)
-												continue
-											canMove = FALSE
-											break
+									var/canMove = throw_way_open(AM, step)
 									var/advanced = FALSE
 									if (canMove)
 										advanced = AM.forceMove_nondenseturf(step, throw_hop_token = flight_token)
@@ -218,3 +166,18 @@
 
 /process/throwing/htmlProcess()
 	return ..() + "[thrown_list.len] moving atoms"
+
+/// Returns TRUE when AM, in flight, may come onto step: nothing solid of its own storey stands there. What stands on the storeys over and under it is not in its way.
+/proc/throw_way_open(atom/movable/AM, turf/step)
+	for (var/obj/structure/S in step) // any storey: the storey is checked below
+		if (istype(S, /obj/structure/window/barrier) || S.throwpass)
+			continue
+		if (!S.density && !istype(S, /obj/structure/window/classic))
+			continue
+		if (!storey_out_of_reach(AM, S))
+			return FALSE
+	for (var/obj/covers/C in step)
+		if (!C.passable && !storey_out_of_reach(AM, C))
+			return FALSE
+	// A wall up there is a piece of its storey, not solid to the tile (loft_storeys.dm).
+	return !length(loft_pieces) || !loft_wall_on(step, storey_of(AM))

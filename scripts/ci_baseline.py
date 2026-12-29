@@ -964,6 +964,16 @@ SUITES = {
             'code/game/objects/items/stacks/stack.dm',
             'code/modules/multiz/storey_fittings.dm',
             'code/modules/naval/sub_storeys.dm')},
+    # Walls of every kind on a storey, and what hangs on them.
+    'storey_walls': {'files': ('tests/storey_walls/test_sources.py',),
+        'paths': ('tests/storey_walls/', 'code/modules/multiz/storey_walls.dm'), 'shared_paths': (
+            'code/game/objects/items/stacks/stack.dm',
+            'code/game/objects/tile_occupancy.dm',
+            'code/game/objects/building_dismantle.dm',
+            'code/game/objects/structures/wall_mount.dm',
+            'code/modules/1713/structures.dm',
+            'code/modules/paintings/paintings.dm',
+            'code/modules/multiz/storey_fittings.dm')},
     # Trapdoors hidden under rugs and heavy furniture; Search the Floor finds them.
     'hidden_trapdoors': {'files': ('tests/hidden_trapdoors/test_sources.py',),
         'paths': ('tests/hidden_trapdoors/', 'code/game/objects/structures/trapdoor_covers.dm'), 'shared_paths': (

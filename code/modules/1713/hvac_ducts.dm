@@ -178,8 +178,7 @@ var/global/hvac_generation = 0
 	if (!T)
 		return FALSE
 	if (storey)
-		var/obj/structure/loft/L = loft_at(T, storey)
-		return L && L.blocks
+		return loft_wall_on(T, storey)
 	if (T.density)
 		return TRUE
 	for (var/obj/structure/S in T) // any storey: the storey is checked below

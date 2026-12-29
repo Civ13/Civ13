@@ -443,7 +443,7 @@
 	var/facing = H.dir
 	// Leave any legacy map offsets alone. Floor nudges within the snap
 	// travel with the banner and are retained when it comes back down.
-	if (T.density || nudge_base(pixel_x) || nudge_base(pixel_y) || !(facing in cardinal) || !painting_is_wall_turf(get_step(T, facing)))
+	if (T.density || nudge_base(pixel_x) || nudge_base(pixel_y) || !(facing in cardinal) || !painting_is_wall_turf(get_step(T, facing), storey_of(src)))
 		to_chat(H, SPAN_WARNING("Face a solid wall beside a freestanding banner to hang it."))
 		return FALSE
 	if (banner_wall_occupied(T, facing))

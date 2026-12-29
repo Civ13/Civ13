@@ -94,7 +94,8 @@ class StoreyLimitSources(unittest.TestCase):
         for light in ('straw_wall', 'tent', 'divider_wall', 'wood_wall/bamboo', 'wood_wall/shoji',
                       'wood_wall/shoji_divider', 'wood_wall/particle_board', 'snow_wall'):
             self.assertIn('/obj/covers/%s/building_light_wall()\n\treturn TRUE\n' % light, LEVELS)
-        self.assertIn('/obj/structure/loft/wall/built/building_support_tier()\n\treturn !QDELETED(src) && storey > 0 ? BUILDING_TIER_WOOD : 0\n', BUILDING)
+        # A storey wall built like one on the ground bears what that one bears (storey_walls.dm); a plain one is wood.
+        self.assertIn('/obj/structure/loft/wall/built/building_support_tier()\n\tif (wall_type) // storey_walls.dm\n\t\treturn !QDELETED(src) && storey > 0 ? storey_wall_sample(wall_type)[1] : 0\n\treturn !QDELETED(src) && storey > 0 ? BUILDING_TIER_WOOD : 0\n', BUILDING)
         self.assertIn('/obj/structure/loft/wall/built/stone/building_support_tier()\n\treturn !QDELETED(src) && storey > 0 ? BUILDING_TIER_STONE : 0\n', BUILDING)
 
     def test_jail_bars_hold_a_roof_and_no_storey(self):

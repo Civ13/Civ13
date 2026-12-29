@@ -141,10 +141,10 @@
 	if (!proximity_flag || !finished)
 		return
 	if (rug)
-		if (!painting_is_wall(target))
+		if (!painting_is_wall(target, user))
 			woven_lay_rug(user, src, get_turf(target))
 		return
-	if (painting_is_wall(target))
+	if (painting_is_wall(target, user))
 		painting_hang(user, src, target)
 
 /// Lays the woven canvas C as a rug on T for user. Returns TRUE when placed.
@@ -155,7 +155,7 @@
 	for (var/dx = 0, dx < C.footprint_w, dx++)
 		for (var/dy = 0, dy < C.footprint_h, dy++)
 			var/turf/spot = locate(T.x + dx, T.y + dy, T.z)
-			if (!spot || painting_is_wall_turf(spot))
+			if (!spot || painting_is_wall_turf(spot, storey_of(user)))
 				to_chat(user, SPAN_WARNING("There is not enough clear floor for the whole rug."))
 				return FALSE
 			if (woven_rug_covers(spot, user) || (storey_locate(/obj/structure/woven_rug, spot, user)))

@@ -93,6 +93,9 @@
 	// A carpet or tiles laid up there: a finish on the boards (storey_floor_finish.dm).
 	if (storey_floor_finish_type(path) && storey_floor_finish_target(user))
 		return storey_floor_finish_refusal(user, path)
+	// A wall of any kind, built up there as a wall of the storey (storey_walls.dm).
+	if (storey_wall_type(path) && user.loft_floor.room_for_fittings && !istype(user.loft_floor, /obj/structure/loft/below_deck))
+		return null
 	// A storey built on from the one below: its rules are storey_land_build_refusal's (storey_building.dm).
 	if (storey_built_piece_type(path) && user.loft_floor.room_for_fittings && !istype(user.loft_floor, /obj/structure/loft/below_deck))
 		return null
@@ -103,7 +106,10 @@
 		return "That can't be built below deck. Lay below-deck planking for a floor; build the rest on deck."
 	// Down in a cellar or the rock there is no downstairs to send them to.
 	if (user.loft_floor.earth_bound)
-		return "That can't be built down here. Build loft walls for walls, lay a floor over the earth, and set up furniture and machines as anywhere else."
+		return "That can't be built down here. Build walls, lay a floor over the earth, and set up furniture and machines as anywhere else."
+	var/obj/covers/C = ispath(path, /obj/covers) ? path : null
+	if (C && initial(C.wall))
+		return "You can't build that up here. Build a solid wall, or hang a door or window in a gap between walls."
 	return "You can't build that up here: build it downstairs."
 
 /// Makes O, just built by user, a fitting of the storey user stands on.

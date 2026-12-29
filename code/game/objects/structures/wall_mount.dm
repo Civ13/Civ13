@@ -149,10 +149,12 @@ WALL_MOUNT_VERB(/obj/structure/shower)
 			break
 	return gap
 
-/// TRUE when turf T is a wall a piece can be fixed to: solid rock or wall turf, or a finished built wall.
-/proc/wall_mount_is_wall(turf/T)
+/// TRUE when turf T is a wall a piece can be fixed to: solid rock or wall turf, or a finished built wall; off the ground, a wall of storey.
+/proc/wall_mount_is_wall(turf/T, storey = 0)
 	if (!istype(T))
 		return FALSE
+	if (storey)
+		return storey_solid_wall_at(T, storey) // multiz/storey_walls.dm
 	if (T.density || istype(T, /turf/floor/dirt/underground))
 		return TRUE
 	for (var/obj/covers/C in T)
@@ -170,7 +172,7 @@ WALL_MOUNT_VERB(/obj/structure/shower)
 		sides -= preferred
 		sides.Insert(1, preferred)
 	for (var/side in sides)
-		if (wall_mount_faces(side) && wall_mount_is_wall(get_step(here, side)))
+		if (wall_mount_faces(side) && wall_mount_is_wall(get_step(here, side), storey_of(src)))
 			return side
 	return 0
 
@@ -182,7 +184,7 @@ WALL_MOUNT_VERB(/obj/structure/shower)
 		return "\The [src] has to stand on the ground first."
 	if (!side)
 		return "There is no wall beside \the [src] to fix it to."
-	if (!wall_mount_is_wall(get_step(loc, side)))
+	if (!wall_mount_is_wall(get_step(loc, side), storey_of(src)))
 		return "There is no wall on that side to fix \the [src] to."
 	if (!wall_mount_faces(side))
 		return "\The [src] cannot back onto that wall."
@@ -252,7 +254,7 @@ WALL_MOUNT_VERB(/obj/structure/shower)
 		outlet.face_wall(user ? user.dir : 0)
 		return FALSE
 	var/obj/structure/S = O
-	if (!istype(S) || !S.wall_fixture || !S.wall_mountable || S.wall_mount_dir || S.storey_fitting || !isturf(S.loc))
+	if (!istype(S) || !S.wall_fixture || !S.wall_mountable || S.wall_mount_dir || !isturf(S.loc))
 		return FALSE
 	var/side = S.wall_mount_find_side(user ? user.dir : turn(S.dir, 180))
 	if (!side || S.wall_mount_refusal(side))

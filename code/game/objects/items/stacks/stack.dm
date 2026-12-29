@@ -2115,7 +2115,9 @@
 			H.need_note_crafting() // needs_focus.dm
 			return
 		var/atom/O
-		if (recipe && recipe.use_material && recipe.result_type)
+		if (storey_wall_target(user, recipe.result_type))
+			O = storey_wall_new(recipe.result_type, get_turf(build_loc)) // multiz/storey_walls.dm: a wall on an upper floor
+		else if (recipe && recipe.use_material && recipe.result_type)
 			O = new recipe.result_type(build_loc, recipe.use_material)
 		else
 			O = new recipe.result_type(build_loc)
@@ -2143,8 +2145,15 @@
 				floor.building_finish_floor()
 
 		if (wall_materials)
-			var/obj/covers/W = O
-			W.wall_build_materials = wall_materials
+			if (istype(O, /obj/structure/loft/wall/built))
+				var/obj/structure/loft/wall/built/storey_wall = O
+				storey_wall.wall_build_materials = wall_materials
+			else if (istype(O, /obj/structure/storey_wall_works))
+				var/obj/structure/storey_wall_works/storey_works = O
+				storey_works.wall_build_materials = wall_materials
+			else
+				var/obj/covers/W = O
+				W.wall_build_materials = wall_materials
 
 		if (roman_door_stock)
 			var/obj/structure/simple_door/key_door/anyone/roman/roman_door = O

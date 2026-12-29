@@ -102,7 +102,7 @@
 /obj/structure/noticeboard/proc/noticeboard_mount(mob/user)
 	var/turf/T = loc
 	var/facing = user.dir
-	if (!isturf(T) || T.density || !(facing in cardinal) || !painting_is_wall_turf(get_step(T, facing)))
+	if (!isturf(T) || T.density || !(facing in cardinal) || !painting_is_wall_turf(get_step(T, facing), storey_of(src)))
 		to_chat(user, SPAN_WARNING("Face a solid wall beside the board to hang it."))
 		return
 	for (var/obj/structure/noticeboard/B in storey_contents(T, src))

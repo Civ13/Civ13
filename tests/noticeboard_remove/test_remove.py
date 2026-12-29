@@ -222,7 +222,7 @@ class NoticeboardRemoveTest(unittest.TestCase):
         self.assertNotIn("initialize(", load)
         self.assertNotIn("var/notices", self.source)
         mount = body(self.source, PREFIX + "proc/noticeboard_mount(")
-        self.assertIn("painting_is_wall_turf(get_step(T, facing))", mount)
+        self.assertIn("painting_is_wall_turf(get_step(T, facing), storey_of(src))", mount)
         self.assertIn("B.board_mount_dir == facing", mount)
 
     def test_mapped_wall_offsets_count_as_mounted(self):
