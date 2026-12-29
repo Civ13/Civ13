@@ -25,6 +25,81 @@
 			list(/obj/item/clothing/under/tacticool_hawaiian/purple, /obj/item/clothing/shoes/sandal))
 	return outfits
 
+/// Metadata for each outfit row so the look editor can label and gate unlockable styles.
+/proc/hotel_outfit_meta()
+	var/static/list/meta = null
+	if (!meta)
+		meta = list(
+			list("id" = 1, "name" = "Charcoal Suit", "woman" = FALSE, "unlock" = null),
+			list("id" = 2, "name" = "Summer Sundress", "woman" = TRUE, "unlock" = null),
+			list("id" = 3, "name" = "Evening Jacket", "woman" = FALSE, "unlock" = null),
+			list("id" = 4, "name" = "Azure Sundress", "woman" = TRUE, "unlock" = null),
+			list("id" = 5, "name" = "Lounge Blazer", "woman" = FALSE, "unlock" = null),
+			list("id" = 6, "name" = "Cocktail Dress", "woman" = TRUE, "unlock" = null),
+			list("id" = 7, "name" = "Resort Casual", "woman" = FALSE, "unlock" = null),
+			list("id" = 8, "name" = "Sunset Sundress", "woman" = TRUE, "unlock" = null),
+			list("id" = 9, "name" = "Tropical Shirt", "woman" = FALSE, "unlock" = null),
+			list("id" = 10, "name" = "Violet Sundress", "woman" = TRUE, "unlock" = null),
+			list("id" = 11, "name" = "Midnight Suit", "woman" = FALSE, "unlock" = null),
+			list("id" = 12, "name" = "Crimson Sundress", "woman" = TRUE, "unlock" = null),
+			list("id" = 13, "name" = "Emerald Resort", "woman" = FALSE, "unlock" = null),
+			list("id" = 14, "name" = "Gala Gown", "woman" = TRUE, "unlock" = "patron"),
+			list("id" = 15, "name" = "Tailored Ensemble", "woman" = TRUE, "unlock" = null),
+			list("id" = 16, "name" = "Royal Resort", "woman" = FALSE, "unlock" = "veteran"))
+	return meta
+
+/// Hair styles available in the look editor (every name matches appearance.dm).
+/proc/hotel_hairs_male()
+	var/static/list/hairs = null
+	if (!hairs)
+		hairs = list("Short Hair", "Cut Hair", "Crewcut", "Parted", "Slick", "Buzzcut", "Pompadour", "Quiff", "Bedhead", "Bald")
+	return hairs
+
+/proc/hotel_hairs_female()
+	var/static/list/hairs = null
+	if (!hairs)
+		hairs = list("Long Hair", "Ponytail 1", "Bun", "Bob", "Shoulder-length Hair", "Longer Hair", "Ponytail 2", "Side Ponytail", "Beehive", "Bobcurl")
+	return hairs
+
+/proc/hotel_all_hairs()
+	var/static/list/all_hairs = null
+	if (!all_hairs)
+		all_hairs = hotel_hairs_male() + hotel_hairs_female()
+	return all_hairs
+
+/// Hair colour swatches available in the look editor.
+/proc/hotel_hair_colours()
+	var/static/list/colours = null
+	if (!colours)
+		colours = list("#1e1e24", "#2b1d14", "#4a3020", "#6e4426", "#a3703c", "#c9a063", "#8a3a22", "#3a3a40", "#d9d9e0", "#b84a62", "#3c6e8f")
+	return colours
+
+/// Skin tones available in the look editor.
+/proc/hotel_skins()
+	var/static/list/skins = null
+	if (!skins)
+		skins = list(
+			list("tone" = 0, "name" = "Fair", "hex" = "#f1c7a6"),
+			list("tone" = -20, "name" = "Light", "hex" = "#e0af8b"),
+			list("tone" = -45, "name" = "Warm", "hex" = "#c78e65"),
+			list("tone" = -80, "name" = "Tan", "hex" = "#9e6844"),
+			list("tone" = -120, "name" = "Deep", "hex" = "#6e4229"),
+			list("tone" = -150, "name" = "Rich", "hex" = "#472919"))
+	return skins
+
+/proc/hotel_skin_tones()
+	var/static/list/tones = null
+	if (!tones)
+		tones = list(0, -20, -45, -80, -120, -150)
+	return tones
+
+/// Available drink kinds guests can hold.
+/proc/hotel_drinks()
+	var/static/list/drinks = null
+	if (!drinks)
+		drinks = list("water", "coffee", "tea", "cocktail", "soda")
+	return drinks
+
 /// The dances of the hotel, in the order the page lists them.
 /proc/hotel_dances()
 	return list("sway", "two step", "disco", "twist", "shuffle", "moonwalk", "charleston", "robot", "floss", "running man", "hip roll", "arm wave", "raise the roof", "jig", "flamenco", "star jump")
@@ -35,29 +110,102 @@
 
 /// Picks clothes, hair and skin.
 /datum/hotel_guest/proc/dress_at_random()
-	outfit = rand(1, hotel_outfits().len)
+	var/list/meta = hotel_outfit_meta()
+	var/list/open_outfits = list()
+	for (var/list/M in meta)
+		if (!M["unlock"])
+			open_outfits += M["id"]
+	outfit = pick(open_outfits)
 	woman = length(hotel_outfits()[outfit]) > 2
 	hair = woman ? pick("Long Hair", "Ponytail 1", "Bun", "Bob", "Shoulder-length Hair") : pick("Short Hair", "Cut Hair", "Crewcut", "Parted", "Slick")
 	hair_colour = pick("#2b1d14", "#4a3020", "#6e4426", "#a3703c", "#c9a063", "#8a3a22", "#3a3a40")
 	skin = pick(0, 0, -20, -45, -80, -120)
 
-/// Puts on the next outfit that suits them.
+/// Puts on the next unlocked outfit that suits them.
 /datum/hotel_guest/proc/change()
 	var/list/outfits = hotel_outfits()
-	do
+	var/list/meta = hotel_outfit_meta()
+	var/list/P = hotel.profile_of(player)
+	var/list/earned = P["badges_earned"]
+	for (var/step = 1 to outfits.len)
 		outfit = outfit % outfits.len + 1
-	while ((length(outfits[outfit]) > 2) != woman)
+		var/list/M = meta[outfit]
+		if ((length(outfits[outfit]) > 2) != woman)
+			continue
+		if (M["unlock"] && !(M["unlock"] in earned))
+			continue
+		break
 	wear()
+	hotel.save_guest_profile(src)
 
-/// Takes a cup of coffee in the right hand.
-/datum/hotel_guest/proc/take_drink()
+/// Updates a guest's look from the look editor. Returns error text or null.
+/datum/hotel_guest/proc/set_look(list/req)
+	var/list/outfits = hotel_outfits()
+	var/list/meta = hotel_outfit_meta()
+	var/list/P = hotel.profile_of(player)
+	var/list/earned = P["badges_earned"]
+	var/new_woman = ("woman" in req) ? !!req["woman"] : woman
+	var/new_outfit = outfit
+	if (isnum(req["outfit"]))
+		var/o = round(req["outfit"])
+		if (o < 1 || o > outfits.len)
+			return "That outfit does not exist."
+		var/list/M = meta[o]
+		if (M["unlock"] && !(M["unlock"] in earned))
+			return "That outfit is locked."
+		new_outfit = o
+		new_woman = !!M["woman"]
+	var/new_hair = hair
+	if (istext(req["hair"]))
+		if (!(req["hair"] in hotel_all_hairs()))
+			return "That hairstyle is not available."
+		new_hair = req["hair"]
+	var/new_colour = hair_colour
+	if (istext(req["hair_colour"]))
+		var/col = lowertext(req["hair_colour"])
+		if (!(col in hotel_hair_colours()))
+			return "That hair colour is not available."
+		new_colour = col
+	var/new_skin = skin
+	if (isnum(req["skin"]))
+		var/s = round(req["skin"])
+		if (!(s in hotel_skin_tones()))
+			return "That skin tone is not available."
+		new_skin = s
+	var/new_badge = badge
+	if (istext(req["badge"]))
+		if (req["badge"] == "")
+			new_badge = null
+		else if (!(req["badge"] in earned))
+			return "You have not earned that badge yet."
+		else
+			new_badge = req["badge"]
+	woman = new_woman
+	outfit = new_outfit
+	hair = new_hair
+	hair_colour = new_colour
+	skin = new_skin
+	var/badge_changed = (badge != new_badge)
+	badge = new_badge
+	wear()
+	if (badge_changed)
+		room?.tell("badge", id, badge)
+	hotel.save_guest_profile(src)
+	return null
+
+/// Takes a drink in the right hand.
+/datum/hotel_guest/proc/take_drink(kind = "coffee")
+	if (!(kind in hotel_drinks()))
+		kind = "coffee"
+	drink = kind
 	sips = 4
 	next_sip = world.time + 15
 	wear()
+	room?.tell("drink", id, drink)
 
 /// Looks as they are dressed now, and tells the room when that is new.
 /datum/hotel_guest/proc/wear()
-	var/now = "[outfit] [hair] [hair_colour] [skin] [sips > 0]"
+	var/now = "[outfit] [hair] [hair_colour] [skin] [sips > 0 ? drink : 0]"
 	if (!hotel.looks[now])
 		hotel.looks[now] = "[hotel.looks.len + 1]"
 	if (look == hotel.looks[now])
@@ -104,7 +252,17 @@
 	H.equip_to_slot_or_del(new uniform(H), slot_w_uniform)
 	H.equip_to_slot_or_del(new shoes(H), slot_shoes)
 	if (G.sips > 0)
-		H.equip_to_slot_or_del(new /obj/item/weapon/reagent_containers/food/drinks/coffee(H), slot_r_hand)
+		var/drink_path = /obj/item/weapon/reagent_containers/food/drinks/coffee
+		switch (G.drink)
+			if ("tea")
+				drink_path = /obj/item/weapon/reagent_containers/food/drinks/tea
+			if ("cocktail")
+				drink_path = /obj/item/weapon/reagent_containers/food/drinks/drinkingglass/cocktail
+			if ("soda")
+				drink_path = /obj/item/weapon/reagent_containers/food/drinks/can/cola
+			if ("water")
+				drink_path = /obj/item/weapon/reagent_containers/food/drinks/drinkingglass
+		H.equip_to_slot_or_del(new drink_path(H), slot_r_hand)
 	H.force_update_limbs()
 	H.update_body()
 	H.update_hair()

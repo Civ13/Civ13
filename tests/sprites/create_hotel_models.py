@@ -178,6 +178,172 @@ def radio():
     return s.box(5, 0, 18, 7, 1, 20, BRASS).box(17, 0, 18, 19, 1, 20, BRASS).box(1, 2, 0, 23, 15, 2, WOOD_DARK)
 
 
+def game_table():
+    """A felt-topped card and board game table with brass trim."""
+    def top(x, y, z):
+        if x < 3 or x >= 25 or y < 3 or y >= 25:
+            return WOOD_LIGHT if z == 21 else WOOD
+        if z == 21 and (x in (10, 17) or y in (10, 17)) and 4 <= x <= 23 and 4 <= y <= 23:
+            return mix(LEAF_LIGHT, BRASS, 0.35)
+        return LEAF if (x + y) % 2 else LEAF_DARK
+
+    s = Solid(28, 28, 24, 2, 2)
+    for x in (2, 24):
+        for y in (2, 24):
+            s.box(x, y, 0, x + 2, y + 2, 3, BRASS_DARK).box(x, y, 3, x + 2, y + 2, 18, WOOD_DARK)
+    s.box(2, 2, 17, 26, 26, 20, grain(WOOD_DARK)).box(1, 1, 19, 27, 27, 20, BRASS_DARK).box(0, 0, 20, 28, 28, 22, top)
+    # A couple of game pieces and cards on the baize
+    s.box(6, 6, 22, 9, 8, 23, LINEN).box(19, 19, 22, 22, 21, 23, CORAL_LIGHT)
+    return s.drum(14, 14, 1.5, 1.5, 22, 24, BRASS).drum(20, 8, 1.2, 1.2, 22, 23, LINEN)
+
+
+def jukebox():
+    """A glowing Art Deco arch jukebox facing south."""
+    s = Solid(26, 20, 48, 3, 10)
+    s.box(1, 2, 0, 25, 19, 3, BRASS_DARK).box(0, 1, 3, 26, 19, 35, grain(WOOD))
+    s.roll(13, 35, 13, 1, 19, lambda x, y, z, out: (255, 208, 118) if out > 0.86 and y < 4 else (CORAL_LIGHT if out > 0.74 and y < 4 else grain(WOOD)(x, y, z)))
+    # Glowing side neon pillars on the front corners
+    for x in (0, 24):
+        s.box(x, 0, 4, x + 2, 2, 35, lambda px, py, pz: (255, 212, 122) if pz % 4 < 2 else CORAL_LIGHT)
+    # Lower brass speaker grille
+    s.box(4, 0, 5, 22, 2, 20, (52, 34, 28))
+    for z in range(7, 19, 3):
+        s.box(5, 0, z, 21, 1, z + 1, BRASS)
+    s.box(12, 0, 5, 14, 1, 20, BRASS)
+    # Selection strip panel and lit turntable arch
+    s.box(4, 0, 22, 22, 2, 31, (255, 232, 174))
+    for z in (24, 27, 29):
+        s.box(6, 0, z, 20, 1, z + 1, TEAL_DARK)
+    s.roll(13, 34, 8, 0, 3, lambda x, y, z, out: (116, 216, 212) if z >= 34 and out > 0.5 else ((255, 228, 152) if z >= 34 else WOOD_DARK))
+    return s.box(11, 0, 32, 15, 1, 34, BRASS)
+
+
+def cafe_table():
+    """A round marble-topped bistro table on a brass pedestal."""
+    s = Solid(24, 24, 24, 4, 4)
+    s.drum(12, 12, 6, 6, 0, 2, BRASS_DARK).drum(12, 12, 3.2, 3.2, 2, 4, BRASS).drum(12, 12, 1.5, 1.5, 4, 21, BRASS)
+    s.drum(12, 12, 5, 5, 19, 21, BRASS_DARK)
+    return s.drum(12, 12, 11, 11, 21, 23, lambda x, y, z, out: BRASS if out > 0.88 else (LINEN if z == 22 else LINEN_SHADE))
+
+
+def bar_counter():
+    """A cocktail bar section with fluted wood front, brass footrail, and marble top."""
+    def front(x, y, z):
+        if y < 2 and z in (6, 21):
+            return BRASS
+        if y < 2 and 7 <= z <= 20:
+            return WOOD if x % 4 < 2 else WOOD_DARK
+        return grain(WOOD_DARK)(x, y, z)
+
+    s = Solid(32, 20, 28, 0, 6)
+    s.box(0, 2, 0, 32, 19, 24, front)
+    # Brass footrail along the south front
+    s.box(0, 0, 3, 32, 1, 4, BRASS)
+    for x in (4, 16, 28):
+        s.box(x, 0, 2, x + 2, 2, 4, BRASS_DARK)
+    # Marble top with brass front lip
+    s.box(0, 0, 24, 32, 20, 27, lambda x, y, z: BRASS if y == 0 and z == 25 else (LINEN if z == 26 else LINEN_SHADE))
+    return s
+
+
+def fireplace():
+    """A warm Art Deco hearth with marble mantel and glowing fire."""
+    s = Solid(32, 18, 42, 0, 13)
+    # Hearth base and body
+    s.box(0, 0, 0, 32, 18, 3, LINEN_SHADE).box(1, 2, 3, 31, 18, 34, lambda x, y, z: LINEN if (x + z) % 7 else LINEN_SHADE)
+    # Geometric Art Deco brass trim and wood mantel
+    s.box(2, 1, 28, 30, 2, 30, BRASS).box(4, 1, 31, 28, 2, 32, BRASS_DARK)
+    s.box(0, 0, 34, 32, 18, 37, grain(WOOD_DARK)).box(1, 0, 37, 31, 18, 39, WOOD_LIGHT)
+    # Carve out firebox
+    s.c[3:24, 2:14, 7:25] = 0
+    s.box(6, 1, 3, 26, 2, 5, BRASS_DARK).box(6, 1, 3, 7, 2, 25, BRASS).box(25, 1, 3, 26, 2, 25, BRASS).box(6, 1, 24, 26, 2, 25, BRASS)
+    s.box(7, 13, 3, 25, 15, 24, (44, 34, 32))
+    # Charred logs and warm layered flame
+    s.box(9, 6, 4, 23, 10, 7, (56, 36, 26)).box(11, 5, 6, 21, 9, 8, (76, 44, 30))
+    s.drum(16, 8, 5.5, 3.5, 7, 12, (242, 114, 42)).drum(16, 8, 4, 2.5, 11, 16, (255, 178, 62)).drum(16, 8, 2.2, 1.5, 15, 20, (255, 232, 144))
+    return s
+
+
+def trophy_case():
+    """A brass-and-glass display case holding Civ13 trophies."""
+    s = Solid(28, 18, 52, 2, 12)
+    # Wood base pedestal and top cornice
+    s.box(0, 1, 0, 28, 18, 15, grain(WOOD_DARK)).box(1, 0, 14, 27, 18, 16, BRASS)
+    s.box(0, 0, 49, 28, 18, 52, grain(WOOD_DARK)).box(1, 0, 48, 27, 18, 49, BRASS)
+    # Back glass panel and brass corner posts
+    s.box(2, 15, 16, 26, 17, 48, (154, 184, 190))
+    for x in (1, 25):
+        for y in (1, 15):
+            s.box(x, y, 16, x + 2, y + 2, 48, BRASS)
+    # Two interior shelves
+    for z in (27, 38):
+        s.box(2, 2, z, 26, 15, z + 1, (192, 214, 218)).box(2, 1, z, 26, 2, z + 1, BRASS)
+    # Trophies: golden cup (top), coral/teal banner shield (middle), brass globe & urn (bottom)
+    s.drum(14, 9, 3, 3, 39, 41, BRASS_DARK).drum(14, 9, 1.5, 1.5, 41, 43, BRASS).drum(14, 9, 4, 4, 43, 47, BRASS)
+    s.box(6, 7, 28, 11, 11, 35, CORAL).box(7, 6, 30, 10, 7, 34, BRASS)
+    s.box(16, 7, 28, 22, 11, 35, TEAL).box(18, 6, 29, 20, 7, 34, LINEN)
+    s.drum(9, 9, 2.5, 2.5, 16, 23, BRASS).drum(19, 9, 3, 3, 16, 21, TEAL).drum(19, 9, 1.5, 1.5, 21, 24, BRASS)
+    return s
+
+
+def pool_lounger():
+    """A rooftop teak lounge chair with teal cushion and linen headrest."""
+    s = Solid(24, 30, 22, 4, 1)
+    # Legs and slatted teak frame
+    for x in (2, 20):
+        for y in (2, 26):
+            s.box(x, y, 0, x + 2, y + 2, 5, WOOD_DARK)
+    s.box(1, 1, 5, 23, 29, 8, grain(WOOD))
+    # Flat seat cushion
+    s.box(2, 2, 8, 22, 20, 11, lambda x, y, z: TEAL if z == 10 else TEAL_DARK)
+    # Reclined backrest rising towards the north end
+    for step in range(9):
+        y0, z0 = 19 + step, 10 + step
+        s.box(1, y0, z0 - 2, 23, y0 + 2, z0, WOOD_LIGHT)
+        s.box(2, y0 - 1, z0, 22, y0 + 1, z0 + 2, TEAL if step < 6 else LINEN)
+    # Teak side armrests
+    for x in (0, 22):
+        s.box(x, 8, 8, x + 2, 24, 13, WOOD_LIGHT).box(x, 8, 13, x + 2, 24, 14, BRASS_DARK)
+    return s
+
+
+def dance_speaker():
+    """A tall Art Deco club speaker cabinet with twin cones and neon accent."""
+    s = Solid(22, 20, 50, 5, 10)
+    # Brass feet and dark cabinet with wood side cheeks
+    for x in (2, 18):
+        for y in (2, 16):
+            s.box(x, y, 0, x + 2, y + 2, 3, BRASS_DARK)
+    s.box(1, 1, 3, 21, 19, 47, (40, 42, 50))
+    s.box(0, 2, 4, 2, 18, 46, grain(WOOD_DARK)).box(20, 2, 4, 22, 18, 46, grain(WOOD_DARK))
+    s.box(1, 1, 47, 21, 19, 49, WOOD)
+    # Brass Art Deco frame & top cyan-coral accent strip
+    s.box(2, 0, 4, 20, 1, 5, BRASS).box(2, 0, 44, 20, 1, 46, lambda x, y, z: (92, 216, 214) if x % 4 < 2 else CORAL_LIGHT)
+    # Large lower woofer and upper tweeter on south face
+    s.roll(11, 16, 7, 0, 2, lambda x, y, z, out: BRASS if out > 0.85 else ((26, 28, 34) if out > 0.35 else BRASS_DARK))
+    s.roll(11, 34, 5, 0, 2, lambda x, y, z, out: BRASS if out > 0.82 else ((30, 32, 40) if out > 0.35 else CORAL))
+    return s
+
+
+def espresso_bar():
+    """A cafe counter topped with a brass Art Deco espresso machine and cups."""
+    s = Solid(32, 20, 38, 0, 6)
+    base = counter()
+    s.c[:26] = base.c[:26]
+    # Espresso machine body in brass & polished steel
+    s.box(4, 6, 26, 22, 17, 35, lambda x, y, z: (168, 176, 184) if 7 <= x <= 18 and y < 8 else BRASS)
+    s.box(5, 7, 35, 21, 16, 36, BRASS_DARK)
+    s.drum(13, 11, 2.5, 2.5, 36, 38, BRASS)
+    # Drip tray, group heads, and two espresso cups
+    s.box(5, 2, 26, 21, 6, 27, (124, 132, 140))
+    for x in (8, 16):
+        s.box(x, 4, 31, x + 2, 6, 33, BRASS_DARK)
+        s.drum(x + 1, 4, 1.3, 1.3, 27, 29, LINEN)
+    # Coffee grinder on the right
+    s.box(24, 7, 26, 30, 14, 32, WOOD_DARK).drum(27, 10, 2.5, 2.5, 32, 36, (186, 208, 214))
+    return s
+
+
 def tinted(build, colour):
     """An upholstered model is grey until the game colours it."""
     s = build()
@@ -191,6 +357,8 @@ MODELS = {
     "bar_stool": THINGS["bar_stool_red"][0], "piano": THINGS["grand_piano"][0], "water_cooler": THINGS["water_cooler"][0],
     "coffee_table": coffee_table, "counter": counter, "counter_bell": partial(counter, True), "bed": bed, "nightstand": nightstand, "table_lamp": table_lamp,
     "floor_lamp": floor_lamp, "palm": palm, "fern": fern, "wardrobe": wardrobe, "minibar": minibar, "bookshelf": bookshelf, "radio": radio,
+    "game_table": game_table, "jukebox": jukebox, "cafe_table": cafe_table, "bar_counter": bar_counter, "fireplace": fireplace,
+    "trophy_case": trophy_case, "pool_lounger": pool_lounger, "dance_speaker": dance_speaker, "espresso_bar": espresso_bar,
 }
 
 
@@ -271,11 +439,88 @@ def keys(draw):
                 draw.rectangle((x + 3, y + 1, x + 4, y + 5), BRASS)
 
 
-WALLS = {"plain": (), "lift_left": (lift(True),), "lift_right": (lift(False),), "door": (room_door,), "window": (window,), "picture": (picture,), "mirror": (mirror,), "keys": (keys,)}
+def bar_shelves(draw):
+    """Mirrored wooden shelves lined with cocktail bottles."""
+    bottles = (CORAL, LEAF, BRASS, TEAL, CORAL_LIGHT, (112, 168, 196))
+    draw.rectangle((2, 7, 29, 36), WOOD_DARK)
+    draw.rectangle((4, 9, 27, 34), (118, 140, 146))
+    for row, shelf_y in enumerate((17, 25, 33)):
+        draw.rectangle((3, shelf_y, 28, shelf_y + 1), WOOD)
+        for col in range(5):
+            bx = 5 + col * 4 + (col // 3)
+            colour = bottles[(row * 5 + col) % len(bottles)]
+            draw.rectangle((bx, shelf_y - 5, bx + 2, shelf_y - 1), colour)
+            draw.point((bx + 1, shelf_y - 6), mix_ink(colour, 0.25))
+
+
+def neon_sign(draw):
+    """A warm retro Art Deco lounge neon sign."""
+    draw.rectangle((2, 10, 29, 31), (36, 32, 46), BRASS_DARK)
+    draw.rectangle((4, 12, 27, 29), (46, 38, 56), (92, 54, 62))
+    # Glowing cocktail glass & sunburst neon tubes
+    draw.line((7, 15, 15, 15), (255, 126, 112))
+    draw.line((7, 15, 11, 20), (255, 126, 112))
+    draw.line((15, 15, 11, 20), (255, 126, 112))
+    draw.line((11, 20, 11, 26), (255, 126, 112))
+    draw.line((8, 26, 14, 26), (255, 126, 112))
+    # Warm amber script lines and teal accent
+    draw.line((17, 16, 25, 16), (255, 224, 134))
+    draw.line((18, 20, 24, 20), (104, 224, 218))
+    draw.line((17, 24, 25, 24), (255, 224, 134))
+
+
+def arch_window(draw):
+    """An arched rooftop window looking out onto a night skyline."""
+    draw.pieslice((3, 6, 28, 31), 180, 360, fill=BRASS_DARK)
+    draw.rectangle((3, 18, 28, 37), BRASS_DARK)
+    # Night sky gradient inside the arch
+    for y in range(8, 36):
+        t = (y - 8) / 27
+        sky = mix_ink(mix((24, 34, 66), (62, 82, 124), t), 0)
+        if y < 18:
+            dy = 18 - y
+            half = int(math.sqrt(max(0, 10.5 * 10.5 - dy * dy)))
+            draw.line((15 - half, y, 16 + half, y), sky)
+        else:
+            draw.line((5, y, 26, y), sky)
+    # Stars & crescent moon
+    for sx, sy in ((9, 13), (21, 12), (14, 16), (23, 17)):
+        draw.point((sx, sy), (255, 246, 214))
+    draw.ellipse((18, 11, 21, 14), (255, 238, 176))
+    # City skyline silhouette with warm lit windows
+    for x0, x1, top_y in ((5, 9, 25), (10, 15, 22), (16, 20, 26), (21, 26, 23)):
+        draw.rectangle((x0, top_y, x1, 35), (26, 30, 44))
+        for wy in range(top_y + 2, 34, 3):
+            for wx in range(x0 + 1, x1, 2):
+                if (wx + wy) % 3:
+                    draw.point((wx, wy), (255, 216, 124))
+    draw.rectangle((15, 8, 16, 36), BRASS_DARK)
+    draw.rectangle((3, 35, 28, 37), LINEN)
+
+
+def wall_art(draw):
+    """A framed geometric Art Deco poster."""
+    draw.rectangle((4, 8, 27, 35), BRASS)
+    draw.rectangle((6, 10, 25, 33), TEAL_DARK)
+    # Golden sunburst rays from lower center
+    for end in ((6, 10), (12, 10), (19, 10), (25, 10), (6, 18), (25, 18)):
+        draw.line((15, 32, end[0], end[1]), BRASS)
+    # Stepped geometric Art Deco arch & sun
+    draw.ellipse((11, 14, 20, 23), CORAL_LIGHT)
+    draw.rectangle((9, 24, 22, 33), TEAL)
+    draw.rectangle((12, 20, 19, 33), LINEN)
+    draw.rectangle((14, 23, 17, 33), CORAL_DARK)
+
+
+WALLS = {
+    "plain": (), "lift_left": (lift(True),), "lift_right": (lift(False),), "door": (room_door,),
+    "window": (window,), "picture": (picture,), "mirror": (mirror,), "keys": (keys,),
+    "bar_shelves": (bar_shelves,), "neon_sign": (neon_sign,), "arch_window": (arch_window,), "wall_art": (wall_art,),
+}
 
 
 def floors():
-    """Plain on purpose: no checks and no stripes that stand out."""
+    """Plain on purpose: subtle textures that frame the furniture."""
     boards, carpet = Image.new("RGBA", (32, 32), (168, 124, 84, 255)), Image.new("RGBA", (32, 32), (196, 178, 152, 255))
     draw = ImageDraw.Draw(boards)
     for y in range(0, 32, 8):
@@ -284,7 +529,37 @@ def floors():
     draw = ImageDraw.Draw(carpet)
     for k in range(60):
         draw.point((k * 37 % 32, k * 53 % 32), (191, 173, 147))
-    return {"boards": boards, "carpet": carpet}
+
+    # Subtle cafe checkered tile
+    tile = Image.new("RGBA", (32, 32), (222, 214, 200, 255))
+    draw = ImageDraw.Draw(tile)
+    draw.rectangle((0, 0, 15, 15), (194, 200, 194, 255))
+    draw.rectangle((16, 16, 31, 31), (194, 200, 194, 255))
+    for p in (0, 16):
+        draw.line((0, p, 31, p), (178, 176, 170, 255))
+        draw.line((p, 0, p, 31), (178, 176, 170, 255))
+
+    # Cream & muted-teal lobby / dancehall marble
+    marble = Image.new("RGBA", (32, 32), (228, 222, 210, 255))
+    draw = ImageDraw.Draw(marble)
+    draw.line((0, 0, 31, 0), (208, 200, 186, 255))
+    draw.line((0, 0, 0, 31), (208, 200, 186, 255))
+    draw.polygon(((16, 3), (28, 16), (16, 28), (3, 16)), outline=(156, 182, 178, 255))
+    draw.line((6, 24, 13, 17), (214, 207, 195, 255))
+    draw.line((19, 12, 25, 6), (214, 207, 195, 255))
+
+    # Rooftop weathered timber decking
+    deck = Image.new("RGBA", (32, 32), (150, 108, 74, 255))
+    draw = ImageDraw.Draw(deck)
+    for y in range(0, 32, 8):
+        draw.line((0, y, 31, y), (124, 86, 56, 255))
+        draw.line((0, y + 1, 31, y + 1), (158, 116, 80, 255))
+        joint = (y * 3 + 11) % 32
+        draw.line((joint, y, joint, y + 7), (124, 86, 56, 255))
+        draw.point(((joint + 2) % 32, y + 4), (112, 76, 48, 255))
+        draw.point(((joint - 2) % 32, y + 4), (112, 76, 48, 255))
+
+    return {"boards": boards, "carpet": carpet, "tile": tile, "marble": marble, "deck": deck}
 
 
 def save(path, sheet, text):
