@@ -1157,6 +1157,7 @@ var/global/datum/persistence_admission_identity
 	var/list/managed_saved_deaths
 	var/datum/admission_identity
 	var/shutdown_save = FALSE // set by savemap() for restart-time saves
+	var/tmp/list/level_reads = list() // what level_read() has of a load's levels
 	var/map_storage/storage
 	var/kind
 	var/backend_started = FALSE
@@ -2743,6 +2744,23 @@ var/global/world_save_notice_started = null
 // "zones" is null for a level with a node per cell. Every coordinate is checked
 // against the world, and the count against the sparse header if there is one.
 /map_storage/proc/saved_level_cells(savefile/F, z, list/header)
+	var/key = "cells [z] [F["/generation"]]"
+	. = level_read(key)
+	if(.) return
+	. = read_level_cells(F, z, header)
+	keep_level_read(key, .)
+
+// The preflight and each step of a load ask for the same parts of a level.
+// What one read lasts as long as the load, whose files nothing changes.
+/map_storage/proc/level_read(key)
+	var/datum/persistence_world_operation/operation = persistence_active_operation
+	return operation && operation.kind == "load" ? operation.level_reads[key] : null
+
+/map_storage/proc/keep_level_read(key, value)
+	var/datum/persistence_world_operation/operation = persistence_active_operation
+	if(operation && operation.kind == "load") operation.level_reads[key] = value
+
+/map_storage/proc/read_level_cells(savefile/F, z, list/header)
 	var/list/columns_of = list()
 	var/list/refs_of = list()
 	var/list/zones_of = null
@@ -2845,6 +2863,13 @@ var/global/world_save_notice_started = null
 // the level stands for has it in "baseline"; plain_cell_type() asks it.
 /map_storage/proc/sparse_plain_level(savefile/F, z, list/header)
 	if(!header || !header["plain"]) return null
+	var/key = "plain [z] [F["/generation"]]"
+	. = level_read(key)
+	if(.) return
+	. = read_plain_level(F, z, header)
+	keep_level_read(key, .)
+
+/map_storage/proc/read_plain_level(savefile/F, z, list/header)
 	var/datum/sparse_baseline/base = sparse_file_baseline(header, z)
 	if(!base.plain_cells) throw EXCEPTION("Plain cells on a [header["kind"]] level on z=[z]")
 	F.cd = "/sparse/plain"

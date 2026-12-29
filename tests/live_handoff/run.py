@@ -168,7 +168,8 @@ class Bench:
         saved(old, session, operation, self.args.deadline)
         save = time.monotonic() - started
         # As it stands before a load uses up its restart intent, for the loads it is compared with.
-        shutil.copytree(old.case / 'map_saves', old.case / 'finished-save')
+        shutil.copytree(old.case / 'map_saves', old.case / 'finished-save',
+                        ignore=shutil.ignore_patterns('*.value*.sav')) # short-lived files of single values
         started += time.monotonic() - started - save
         if live:
             new.ask('standby_finish', operation=operation, session=standby)
