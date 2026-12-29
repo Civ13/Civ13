@@ -4,13 +4,15 @@ import type { ScreenProps } from '../types';
 import { Action, list, str } from './common';
 import { Card, Pill, Row, Rows } from './kit';
 
-type TabId = 'deploy' | 'stash' | 'market' | 'insurance' | 'range';
+type TabId = 'deploy' | 'stash' | 'market' | 'tasks' | 'insurance' | 'range';
 
 export function EftSafehouseTerminal(ui: ScreenProps) {
   const { data, act, interactive } = ui;
   const [tab, setTab] = useState<TabId>('deploy');
+  const [marketFilter, setMarketFilter] = useState('');
 
   const houseLevel = Number(data.house_level ?? 1);
+  const raidLevel = Number(data.raid_level ?? 1);
   const stashCount = Number(data.stash_count ?? 0);
   const stashCap = Number(data.stash_capacity ?? 16);
   const carriedCount = Number(data.carried_count ?? 0);
@@ -20,20 +22,34 @@ export function EftSafehouseTerminal(ui: ScreenProps) {
   const rooms = list(data.rooms);
   const jobs = list(data.jobs);
   const balances = list(data.balances);
+  const traders = list(data.traders);
+  const barters = list(data.barters);
+  const tasks = list(data.tasks);
+  const fencePool = list(data.fence_pool);
+  const restockMinutes = Number(data.restock_minutes ?? 180);
+  const fleaFeePercent = Number(data.flea_fee_percent ?? 5);
   const insuranceEntries = list(data.insurance_entries);
   const rangeTargets = list(data.range_targets);
+
+  const query = marketFilter.trim().toLowerCase();
+  const filteredBarters = barters.filter(b => !query || str(b.label).toLowerCase().includes(query) || str(b.trader).toLowerCase().includes(query));
+  const filteredFence = fencePool.filter(f => !query || str(f.name).toLowerCase().includes(query));
 
   return <>
     <Section
       title={`Safehouse Terminal - Level ${houseLevel}`}
       buttons={<>
+        <Action ui={ui} action="therapist_heal">Therapist Heal</Action>
+        <Action ui={ui} action="open_post_raid">Last Raid</Action>
         <Action ui={ui} action="save_stash">Save stash</Action>
         <Action ui={ui} action="classic_menu">Classic menu</Action>
       </>}
     >
       <Rows>
         <Row label="Active district">{str(data.map_title) || 'Extraction District'}</Row>
+        <Row label="Raid level">{raidLevel}</Row>
         <Row label="Stash">{stashCount} / {stashCap} roots ({carriedCount} carried)</Row>
+        {data.secure_container && <Row label="Secure container">{str(data.secure_container)} ({str(data.secure_slots)} slots)</Row>}
         <Row label="Scav standing"><Pill tone={scavStanding >= 50 ? 'good' : scavStanding <= -20 ? 'warn' : 'info'}>{scavStanding}</Pill></Row>
       </Rows>
       {data.round_briefing && <p className="kit-hint">{str(data.round_briefing)}</p>}
@@ -44,6 +60,7 @@ export function EftSafehouseTerminal(ui: ScreenProps) {
       <Tabs.Tab selected={tab === 'deploy'} onClick={() => setTab('deploy')}>Deploy</Tabs.Tab>
       <Tabs.Tab selected={tab === 'stash'} onClick={() => setTab('stash')}>Stash &amp; Rooms</Tabs.Tab>
       <Tabs.Tab selected={tab === 'market'} onClick={() => setTab('market')}>Black Market &amp; Traders</Tabs.Tab>
+      <Tabs.Tab selected={tab === 'tasks'} onClick={() => setTab('tasks')}>Tasks ({tasks.filter(t => !t.done).length})</Tabs.Tab>
       <Tabs.Tab selected={tab === 'insurance'} onClick={() => setTab('insurance')}>Insurance ({insuranceEntries.length})</Tabs.Tab>
       <Tabs.Tab selected={tab === 'range'} onClick={() => setTab('range')}>Shooting Range</Tabs.Tab>
     </Tabs>
@@ -124,15 +141,86 @@ export function EftSafehouseTerminal(ui: ScreenProps) {
       </Section>}
     </Section>}
 
-    {tab === 'market' && <Section title="Black Market & Traders">
-      <Rows>
-        {balances.map((b, i) => <Row key={i} label={str(b.code)}>{str(b.amount)}</Row>)}
-      </Rows>
-      <div className="kit-card-actions" style={{ marginTop: '8px' }}>
+    {tab === 'market' && <Section
+      title="Black Market & Traders"
+      buttons={<>
         <Action ui={ui} action="supplies">Supplies</Action>
         <Action ui={ui} action="traders">Specialist Traders</Action>
         <Action ui={ui} action="money_desk">Currency Exchange</Action>
+      </>}
+    >
+      <Rows>
+        {balances.map((b, i) => <Row key={i} label={str(b.code)}>{str(b.amount)}</Row>)}
+        <Row label="Trader restock">{restockMinutes} min remaining</Row>
+        <Row label="Flea Market fee">{fleaFeePercent}% base listing fee</Row>
+      </Rows>
+      <div style={{ marginTop: '8px', marginBottom: '8px' }}>
+        <input
+          type="text"
+          value={marketFilter}
+          placeholder="Filter barters or Fence stock..."
+          aria-label="Filter market offers"
+          onChange={e => setMarketFilter(e.target.value)}
+          style={{ width: '100%', padding: '4px 6px' }}
+        />
       </div>
+      {traders.length > 0 && <Section title="Trader Loyalty Levels (LL1-LL4)">
+        <Rows>
+          {traders.map((t, i) => <Row key={i} label={`${str(t.name)} (${str(t.currency)})`}>
+            <Pill tone="good">LL{str(t.loyalty_level)}</Pill>{' '}
+            <Pill tone="info">Rep {str(t.standing)}</Pill>
+          </Row>)}
+        </Rows>
+      </Section>}
+      {filteredBarters.length > 0 && <Section title="Trader Barters">
+        {filteredBarters.map((b, i) => <Card key={i}>
+          <div className="kit-card-head">
+            <div>
+              <strong>{str(b.label)}</strong>{' '}
+              <Pill tone={b.unlocked ? 'good' : 'warn'}>LL{str(b.ll)}</Pill>{' '}
+              <Pill tone="info">Stock {str(b.stock)}</Pill>
+              <div className="kit-hint">Trader: {str(b.trader)} | Requires: {str(b.give_text)}</div>
+            </div>
+            <div className="kit-card-actions">
+              <Button disabled={!interactive || !b.unlocked || Number(b.stock) <= 0} onClick={() => act('execute_barter', { barter_id: str(b.id) })}>
+                Barter
+              </Button>
+            </div>
+          </div>
+        </Card>)}
+      </Section>}
+      <Section title="Fence Uninsured Resale">
+        {filteredFence.length === 0
+          ? <NoticeBox>No uninsured raid gear currently on Fence's table.</NoticeBox>
+          : filteredFence.map((f, i) => <Card key={i}>
+            <div className="kit-card-head">
+              <div>
+                <strong>{str(f.name)}</strong> <Pill tone="info">{str(f.condition)}% cond</Pill>
+                <div className="kit-hint">Price: {str(f.price_rub)} RUB</div>
+              </div>
+              <div className="kit-card-actions">
+                <Button disabled={!interactive} onClick={() => act('buy_fence_item', { offer_id: str(f.id) })}>Buy</Button>
+              </div>
+            </div>
+          </Card>)}
+      </Section>
+    </Section>}
+
+    {tab === 'tasks' && <Section title="Trader Tasks & Quests">
+      {tasks.length === 0
+        ? <NoticeBox>No trader tasks available yet.</NoticeBox>
+        : tasks.map((task, i) => <Card key={i}>
+          <div className="kit-card-head">
+            <div>
+              <strong>{str(task.name)}</strong>{' '}
+              <Pill tone={task.done ? 'good' : 'info'}>{task.done ? 'Completed' : str(task.trader)}</Pill>
+              <div className="kit-hint">{str(task.text)}</div>
+              {list(task.goals).map((g, gi) => <div key={gi} className="kit-hint">
+                - {str(g.text)}: {str(g.current)} / {str(g.target)}
+              </div>)}
+            </div>
+          </div>
+        </Card>)}
     </Section>}
 
     {tab === 'insurance' && <Section

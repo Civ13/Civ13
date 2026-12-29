@@ -65,7 +65,7 @@
 	New(obj/map_metadata/extraction_survival/M, storage_root = "data/extraction_surface/")
 		..()
 		metadata = M
-		if (!M || !(M.ID in list(MAP_EXTRACTION_SURVIVAL, MAP_EXTRACTION_CITY, MAP_EXTRACTION_MALL, MAP_EXTRACTION_FACTORY)))
+		if (!M || !(M.ID in list(MAP_EXTRACTION_SURVIVAL, MAP_EXTRACTION_CITY, MAP_EXTRACTION_MALL, MAP_EXTRACTION_FACTORY, MAP_EXTRACTION_CUSTOMS, MAP_EXTRACTION_WOODS, MAP_EXTRACTION_RESERVE, MAP_EXTRACTION_LABS)))
 			locked = TRUE
 			return
 		store.root = "[storage_root][ckey(M.ID)]/"

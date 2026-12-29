@@ -128,7 +128,7 @@ class HostGamesTests(unittest.TestCase):
     def test_every_game_is_listed_with_its_guide(self):
         self.live()
         games = host_games.report(shard_group, self.group_now(), self.machine)['games']
-        self.assertEqual(['main-world', 'tdm', 'pocket-stronghold', 'fortress', 'hotel', 'deep-crew', 'sol-zero', 'outbreak', 'station', 'kepler-station'],
+        self.assertEqual(['main-world', 'tdm', 'pocket-stronghold', 'fortress', 'hotel', 'deep-crew', 'sol-zero', 'extraction', 'titanfall', 'outbreak', 'station', 'kepler-station'],
                          [game['id'] for game in games])
         self.assertEqual(set(shard_group.BESIDE), set(SERVERS), 'a server of its own the tab cannot switch')
         self.assertEqual({'main', 'not_set_up'}, {game['state'] for game in games})
@@ -191,7 +191,7 @@ class HostGamesTests(unittest.TestCase):
                 self.finish(game, up=True)
         hosts, _supervisors, watches = shard_group.gaia_host.group_hosts([str(self.path)])
         self.assertFalse(watches[0].left_out, 'they all run beside one main world')
-        self.assertEqual(2 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 3 + 1, len(hosts))
+        self.assertEqual(2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 3 + 1, len(hosts))
 
     def test_the_group_files_of_the_new_servers(self):
         self.live(rust_g='/srv/rust_g.so', overlay=str(self.base / 'overlay'))
@@ -544,7 +544,7 @@ class HostGamesTests(unittest.TestCase):
             self.assertEqual([0, 0], [call('games'), call('game-on', '--game', 'tdm')])
         self.assertEqual(before, self.path.read_bytes())
         games, plan, unknown, missing = (json.loads(line) for line in out.getvalue().splitlines())
-        self.assertEqual((True, 10), (games['ok'], len(games['games'])))
+        self.assertEqual((True, 12), (games['ok'], len(games['games'])))
         self.assertEqual((True, False, 'ports 1970 to 1971'), (plan['ok'], plan['accepted'], re.search(r'ports \d+ to \d+', plan['plan']['steps'][0]).group()))
         self.assertIn('no game is called', unknown['refused'])
         self.assertIn('--game', missing['refused'])

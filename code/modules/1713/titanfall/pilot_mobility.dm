@@ -323,7 +323,74 @@
 			visible_message(SPAN_NOTICE("[src] shimmers and fades into optical camouflage."), SPAN_NOTICE("Cloak active for 6 seconds."))
 			addtimer(CALLBACK(src, PROC_REF(pilot_expire_cloak), pilot_cloak_until), PILOT_CLOAK_DURATION)
 			return TRUE
+		if ("pulse_blade")
+			pilot_tactical_ready = world.time + (18 SECONDS)
+			var/turf/T = get_turf(src)
+			var/detected = 0
+			if (T)
+				for (var/mob/living/M in range(10, T))
+					if (M == src || M.stat == DEAD)
+						continue
+					detected++
+			visible_message(SPAN_NOTICE("[src] throws a Pulse Blade, sweeping the area with sonar!"), SPAN_NOTICE("Pulse Blade sonar ping: [detected] hostiles detected within 10 tiles."))
+			return TRUE
+		if ("phase_shift")
+			pilot_tactical_ready = world.time + (20 SECONDS)
+			alpha = 40
+			density = FALSE
+			visible_message(SPAN_NOTICE("[src] slips into an alternate dimension!"), SPAN_NOTICE("Phase Shift active for 2.5 seconds."))
+			addtimer(CALLBACK(src, PROC_REF(pilot_expire_phase_shift)), 25)
+			return TRUE
+		if ("a_wall")
+			var/turf/front = get_step(src, dir)
+			if (!front || front.density)
+				to_chat(src, SPAN_WARNING("No clear tile ahead to deploy A-Wall."))
+				return FALSE
+			pilot_tactical_ready = world.time + (22 SECONDS)
+			var/obj/structure/pilot_awall/W = new(front)
+			W.dir = dir
+			W.should_save = FALSE
+			addtimer(CALLBACK(GLOBAL_PROC, /proc/qdel, W), 120)
+			visible_message(SPAN_NOTICE("[src] deploys a directional A-Wall shield!"), SPAN_NOTICE("A-Wall active for 12 seconds."))
+			return TRUE
+		if ("holo_pilot")
+			var/turf/front_h = get_step(src, dir)
+			if (!front_h || front_h.density)
+				to_chat(src, SPAN_WARNING("No clear tile ahead to project Holo Pilot."))
+				return FALSE
+			pilot_tactical_ready = world.time + (14 SECONDS)
+			var/obj/effect/pilot_holo_decoy/D = new(front_h)
+			D.name = name
+			D.dir = dir
+			D.appearance = appearance
+			D.alpha = 180
+			addtimer(CALLBACK(GLOBAL_PROC, /proc/qdel, D), 80)
+			visible_message(SPAN_NOTICE("[src] projects a holographic Pilot decoy!"), SPAN_NOTICE("Holo Pilot decoy deployed for 8 seconds."))
+			return TRUE
 	return FALSE
+
+/// Restores solidity and visibility when Phase Shift ends.
+/mob/living/human/proc/pilot_expire_phase_shift()
+	if (!QDELETED(src))
+		density = TRUE
+		if (pilot_cloak_until <= world.time)
+			alpha = 255
+		to_chat(src, SPAN_NOTICE("Phase Shift ended."))
+
+/obj/structure/pilot_awall
+	name = "A-Wall particle shield"
+	desc = "Directional particle shield that blocks incoming rounds and amplifies outgoing Pilot fire."
+	icon = 'icons/obj/titanfall.dmi'
+	icon_state = "a_wall"
+	anchored = TRUE
+	density = TRUE
+	opacity = FALSE
+
+/obj/effect/pilot_holo_decoy
+	name = "Pilot hologram"
+	desc = "Holographic decoy projected by a Holo Pilot tactical rig."
+	anchored = TRUE
+	density = FALSE
 
 #undef PILOT_BOOST_MAX_CHARGES
 #undef PILOT_BOOST_RECHARGE

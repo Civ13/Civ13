@@ -218,3 +218,47 @@
 	if (choice == "Reset targets" && Adjacent(H) && H.stat == CONSCIOUS)
 		var/cleared = reset_range()
 		to_chat(H, "Reset [cleared] shooting range target\s.")
+
+// Physical hideout upgrade furnishings spawned on the safehouse floor according to room levels.
+/obj/structure/extraction_hideout_prop
+	name = "hideout station"
+	desc = "Upgraded safehouse installation."
+	icon = 'icons/obj/metallurgy.dmi'
+	icon_state = "anvil"
+	anchored = TRUE
+	density = TRUE
+	var/room_id = ""
+	var/room_level = 1
+
+/// Synchronizes physical hideout room furnishings around marker M according to profile P.
+/proc/extraction_sync_hideout_props(obj/effect/extraction_house_marker/M, list/P)
+	if (!istype(M) || !islist(P))
+		return 0
+	var/turf/origin = get_turf(M)
+	if (!origin)
+		return 0
+	var/static/list/offsets = list(
+		"racks" = list(-2, 2, "Storage Racks"),
+		"workbench" = list(2, 2, "Hideout Workbench"),
+		"medstation" = list(-2, -2, "Medical Station"),
+		"contacts" = list(2, -2, "Contacts Radio Desk"),
+		"pouch" = list(0, 3, "Secure Case Locker"))
+	var/spawned = 0
+	for (var/room_id in offsets)
+		var/lvl = extraction_room_level(P, room_id)
+		if (lvl <= 0)
+			continue
+		var/list/spec = offsets[room_id]
+		var/turf/T = locate(clamp(origin.x + spec[1], 1, world.maxx), clamp(origin.y + spec[2], 1, world.maxy), origin.z)
+		if (!T || T.density)
+			continue
+		var/obj/structure/extraction_hideout_prop/existing = locate() in T
+		if (!existing)
+			existing = new(T)
+			existing.should_save = FALSE
+			existing.room_id = room_id
+		existing.room_level = lvl
+		existing.name = "[spec[3]] (Lv.[lvl])"
+		existing.desc = "Upgraded safehouse [lowertext(spec[3])] at level [lvl]."
+		spawned++
+	return spawned

@@ -54,8 +54,66 @@
 	var/list/range_targets = list()
 	for (var/obj/structure/extraction_shooting_range_target/T in range(16, src))
 		range_targets += list(T.telemetry())
+	var/list/traders_data = list()
+	var/list/spec_traders = extraction_specialist_traders()
+	var/restock_min = extraction_trader_restock_remaining()
+	for (var/tid in spec_traders)
+		var/list/ts = spec_traders[tid]
+		traders_data += list(list(
+			"id" = tid,
+			"name" = ts["name"],
+			"currency" = ts["currency"],
+			"standing" = extraction_standing(P, tid),
+			"loyalty_level" = extraction_trader_loyalty_level(P, tid),
+			"restock_minutes" = restock_min))
+	var/list/barters_data = list()
+	var/list/all_barters = extraction_trader_barters()
+	for (var/bid in all_barters)
+		var/list/bs = all_barters[bid]
+		var/ll = extraction_trader_loyalty_level(P, bs["trader"])
+		barters_data += list(list(
+			"id" = bid,
+			"trader" = bs["trader"],
+			"ll" = bs["ll"],
+			"label" = bs["label"],
+			"give_text" = bs["give_text"],
+			"stock" = extraction_barter_remaining(bid),
+			"unlocked" = ll >= bs["ll"]))
+	var/list/tasks_data = list()
+	var/list/all_tasks = extraction_tasks()
+	var/list/profile_tasks = islist(P["tasks"]) ? P["tasks"] : list()
+	for (var/task_id in all_tasks)
+		var/list/tspec = all_tasks[task_id]
+		var/list/rec = profile_tasks[task_id]
+		var/done = islist(rec) && !!rec["done"]
+		var/list/goals_out = list()
+		var/list/raw_goals = tspec["goals"]
+		var/list/counts = islist(rec) && islist(rec["counts"]) ? rec["counts"] : list()
+		if (islist(raw_goals))
+			for (var/i in 1 to raw_goals.len)
+				var/list/g = raw_goals[i]
+				var/cur = (i <= counts.len) ? (counts[i] || 0) : 0
+				goals_out += list(list("text" = g["text"], "current" = cur, "target" = g["count"]))
+		tasks_data += list(list(
+			"id" = task_id,
+			"trader" = tspec["trader"],
+			"name" = tspec["name"],
+			"text" = tspec["text"],
+			"done" = done,
+			"goals" = goals_out))
+	var/list/fence_data = list()
+	for (var/list/fo in extraction_fence_uninsured_pool())
+		fence_data += list(list(
+			"id" = fo["id"],
+			"name" = fo["name"],
+			"price_rub" = fo["price_rub"],
+			"condition" = fo["condition"]))
+	var/tier_key = istext(P["secure_container"]) ? P["secure_container"] : "alpha"
+	var/list/container_spec = extraction_secure_container_specs()[tier_key]
+	extraction_sync_hideout_props(src, P)
 	return list(
 		"house_level" = P["level"],
+		"raid_level" = extraction_raid_level(P),
 		"stash_count" = islist(P["stash"]) ? P["stash"].len : 0,
 		"stash_capacity" = S.capacity(),
 		"carried_count" = M.player_roots(H).len,
@@ -65,9 +123,17 @@
 		"scav_minutes_left" = extraction_scav_minutes_left(P),
 		"scav_standing" = extraction_standing(P, "fence"),
 		"has_car" = islist(P["garage"]) && P["garage"].len > 0,
+		"secure_container" = container_spec ? "[container_spec["name"]] ([container_spec["grid"]])" : "Secure Pouch",
+		"secure_slots" = extraction_effective_pouch_slots(P),
 		"rooms" = rooms_data,
 		"jobs" = jobs_data,
 		"balances" = balances,
+		"traders" = traders_data,
+		"barters" = barters_data,
+		"tasks" = tasks_data,
+		"fence_pool" = fence_data,
+		"flea_fee_percent" = EXTRACTION_FLEA_FEE_PERCENT,
+		"restock_minutes" = restock_min,
 		"insurance_expiration" = insurance_expiration,
 		"insurance_entries" = insurance_entries,
 		"range_targets" = range_targets)
@@ -84,6 +150,11 @@
 /obj/effect/extraction_house_marker/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	if (ui_key == EFT_SAFEHOUSE_TGUI_KEY)
 		return open_safehouse_tgui(user, ui, force_open)
+	if (ui_key == EFT_POST_RAID_TGUI_KEY)
+		var/mob/living/human/H = user
+		if (istype(H) && interaction_current(H, session) && islist(session.last_raid_summary))
+			open_tgui(H, EFT_POST_RAID_TGUI_KEY, "eft_post_raid.tmpl", "Post-Raid Report", 680, 560, session.last_raid_summary, ui, force_open)
+			return TRUE
 	return ..()
 
 /obj/effect/extraction_house_marker/ui_actions(ui_key)
@@ -93,7 +164,10 @@
 			"raid_group", "visit_hub", "save_stash", "inspect_stash",
 			"upgrade_house", "room_upgrade", "room_collect", "manage_rooms",
 			"buy_car", "supplies", "traders", "money_desk", "raid_record",
-			"claim_insurance", "manage_insurance", "reset_range", "classic_menu")
+			"claim_insurance", "manage_insurance", "reset_range", "classic_menu",
+			"execute_barter", "buy_fence_item", "therapist_heal", "open_post_raid")
+	if (ui_key == EFT_POST_RAID_TGUI_KEY)
+		return list("therapist_heal", "scav_transfer", "scav_sell_fence", "close_report")
 	return ..()
 
 /obj/effect/extraction_house_marker/ui_action_fields(ui_key, action)
@@ -101,9 +175,23 @@
 		switch (action)
 			if ("room_upgrade") return list("room")
 			if ("claim_insurance") return list("item_id")
+			if ("execute_barter") return list("barter_id")
+			if ("buy_fence_item") return list("offer_id")
 	return ..()
 
 /obj/effect/extraction_house_marker/ui_act(action, list/params, mob/user, datum/nanoui/ui)
+	if (ui && ui.ui_key == EFT_POST_RAID_TGUI_KEY)
+		var/mob/living/human/PH = user
+		var/obj/map_metadata/extraction_survival/PM = map
+		if (!istype(PH) || !istype(PM) || !interaction_current(PH, session))
+			return FALSE
+		switch (action)
+			if ("therapist_heal") PM.therapist_post_raid_heal(PH)
+			if ("scav_transfer") PM.transfer_scav_loot_to_stash(PH)
+			if ("scav_sell_fence") PM.sell_scav_loot_to_fence(PH)
+		if (interaction_current(PH, session) && islist(session.last_raid_summary))
+			open_tgui(PH, EFT_POST_RAID_TGUI_KEY, "eft_post_raid.tmpl", "Post-Raid Report", 680, 560, session.last_raid_summary, ui, FALSE)
+		return TRUE
 	if (!ui || ui.ui_key != EFT_SAFEHOUSE_TGUI_KEY)
 		return ..()
 	var/mob/living/human/H = user
@@ -134,6 +222,16 @@
 			var/item_id = params["item_id"]
 			if (istext(item_id)) M.claim_mail(H, list(item_id))
 		if ("manage_insurance") M.manage_insurance_mail(H)
+		if ("execute_barter")
+			var/barter_id = params["barter_id"]
+			if (istext(barter_id)) M.execute_trader_barter(H, barter_id)
+		if ("buy_fence_item")
+			var/offer_id = params["offer_id"]
+			if (istext(offer_id)) M.buy_fence_uninsured(H, offer_id)
+		if ("therapist_heal") M.therapist_post_raid_heal(H)
+		if ("open_post_raid")
+			if (islist(session.last_raid_summary))
+				open_tgui(H, EFT_POST_RAID_TGUI_KEY, "eft_post_raid.tmpl", "Post-Raid Report", 680, 560, session.last_raid_summary, null, TRUE)
 		if ("reset_range")
 			var/cleared = 0
 			for (var/obj/structure/extraction_shooting_range_target/T in range(16, src))
