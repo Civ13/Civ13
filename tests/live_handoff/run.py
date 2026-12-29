@@ -190,9 +190,14 @@ class Bench:
 
     def old_world_dies(self):
         """Nothing may open the new world when the save never ends."""
-        case, old, new = self.pair('old-dies')
-        self.begin(old, new)
-        old.kill()
+        for name in ('old-dies', 'old-dies-again', 'old-dies-once-more'):
+            case, old, new = self.pair(name)
+            self.begin(old, new)
+            old.kill()
+            if not (case / 'map_saves/save_complete.txt').exists():
+                break
+            print(name + ': the save was over before the old world died; once more', flush=True)
+            new.kill()
         until = time.monotonic() + 30
         while time.monotonic() < until:
             state = new.ask()
