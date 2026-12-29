@@ -5589,7 +5589,6 @@
 "/datum/region_directory:wake_notice": ["id, eta, mob/notify = null", "What a player first hears when region id is woken for them. eta is in seconds."],
 "/datum/region_directory:wake_peer": ["id, mob/notify = null, datum/callback/still_wanted = null", "Wakes a peer through the doorman and waits until it answers. Returns null once it is up, or why it is not. notify hears how long it takes. Sleeps, for minutes when a stopped world is started."],
 "/datum/region_directory:wake_told": ["mob/notify, id, phase, line, waited = 0", "Tells a player waiting for region id how it is getting on. phase is \"waking\", \"ready\" or \"failed\"; the caller of wake_peer() already gets the text of a failure, so the base says nothing for it. A player who waited a minute or more may have looked away, so their window flashes once it is ready. waited is in deciseconds."],
-"/datum/region_maps:drop_unused_area": ["list/areas", "The one-cell map and the growing grid use the world's default area; a land without it doesn't keep it."],
 "/datum/region_maps:grid": ["land", "The file with the land's width, height and then pairs of kind and count, along the rows from the lower left."],
 "/datum/region_maps:models": ["land", "The land's kinds of cell: lists of an area, a turf and what stands on it. Null: no such land."],
 "/datum/region_raid_reset:schedule_next": ["", "Schedules one exact deadline wakeup for the next unannounced milestone or collapse."],
