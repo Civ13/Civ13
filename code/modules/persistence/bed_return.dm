@@ -129,41 +129,54 @@
 
 /obj/structure/bed/examine(mob/user, distance = -1)
 	. = ..()
-	if(!persistence_bed_owner_ckey || !persistence_bed_return_enabled() || !user || !user.client) return
-	if(persistence_bed_owner_ckey == user.client.owner_key())
+	var/mob/living/human/H = user
+	var/owner = user?.client ? user.client.owner_key() : (istype(H) ? H.bed_owner_key() : null)
+	if(!persistence_bed_owner_ckey || !persistence_bed_return_enabled() || !owner) return
+	if(persistence_bed_owner_ckey == owner)
 		to_chat(user, SPAN_NOTICE("This is your assigned bed."))
 	else
 		to_chat(user, SPAN_WARNING("This bed is assigned to someone else."))
 
+/// The owner key this player's bed is kept under: their game client's, or the character's own while it is played from the browser page. Null for a guest.
+/mob/living/human/proc/bed_owner_key()
+	if(client)
+		if(IsGuestKey(client.key)) return null
+		return client.owner_key()
+	if(discord_play_session(src)) return persistence_owner_ckey
+	return null
+
 // TRUE when every bed on this turf is assigned to another account.
 /mob/living/human/proc/saved_bed_taken_here()
-	if(!client) return FALSE
+	var/owner = bed_owner_key()
+	if(!owner) return FALSE
 	var/found = FALSE
 	for(var/obj/structure/bed/B in get_turf(src)) // any storey: the storey is checked below
 		if(!same_storey(B, src)) continue
-		if(!B.assigned_to_other(client.owner_key())) return FALSE
+		if(!B.assigned_to_other(owner)) return FALSE
 		found = TRUE
 	return found
 
 // Where this account's current bed is: "here", "elsewhere" or null.
 /mob/living/human/proc/saved_bed_assignment()
-	if(!client) return null
+	var/owner = bed_owner_key()
+	if(!owner) return null
 	var/turf/T = get_turf(src)
 	var/where = null
 	for(var/obj/structure/bed/B in world)
-		if(B.persistence_bed_owner_ckey != client.owner_key()) continue
+		if(B.persistence_bed_owner_ckey != owner) continue
 		if(get_turf(B) != T || !same_storey(B, src)) return "elsewhere"
 		where = "here"
 	return where
 
 // The bed on this tile that Sleep assigns: this account's own bed first, then a free one.
 /mob/living/human/proc/saved_sleep_bed()
-	if(!client || !isturf(loc)) return null
+	var/owner = bed_owner_key()
+	if(!owner || !isturf(loc)) return null
 	var/obj/structure/bed/free
 	for(var/obj/structure/bed/B in loc) // any storey: the storey is checked below
 		if(!same_storey(B, src)) continue
 		if(!B.valid_sleep_bed(src)) continue
-		if(B.persistence_bed_owner_ckey == client.owner_key()) return B
+		if(B.persistence_bed_owner_ckey == owner) return B
 		if(!B.persistence_bed_owner_ckey && !free) free = B
 	return free
 
@@ -171,13 +184,14 @@
 /mob/living/human/proc/saved_bed_sleep_refusal()
 	if(persistence_sleep_transfer_blocked()) return "Wait for the world save or load to finish, then try Sleep again."
 	if(map_storage.character_recovery_unready()) return "The world is still finishing its recovery after a restart. Try Sleep again in a few minutes."
-	if(stat == DEAD || !client || IsGuestKey(client.key)) return "You cannot claim a bed right now."
+	var/owner = bed_owner_key()
+	if(stat == DEAD || !owner) return "You cannot claim a bed right now."
 	if(!isturf(loc)) return "Get out of what you are in, then try Sleep again."
 	var/obj/structure/bed/bed = saved_sleep_bed()
 	if(!bed)
 		for(var/obj/structure/bed/B in loc) // any storey: the storey is checked below
 			if(!same_storey(B, src)) continue
-			if(B.assigned_to_other(client.owner_key())) return "This bed is assigned to someone else. Sleep in an unassigned bed or your own."
+			if(B.assigned_to_other(owner)) return "This bed is assigned to someone else. Sleep in an unassigned bed or your own."
 			if(B.sleep_occupant(src)) return "Someone else is lying in this bed."
 			if(!B.anchored || !B.buckle_lying) return "This bed is not fastened to the floor. Use a stationary bed."
 		return "This bed is not on solid, dry floor or a deck. Use a bed on solid ground or aboard."
@@ -200,15 +214,16 @@
 	var/obj/structure/bed/bed = saved_sleep_bed()
 	if(!bed) return FALSE
 	// No prompt/wait or inventory drop between admission and scalar claim changes.
+	var/owner = bed_owner_key()
 	for(var/obj/structure/bed/B in world)
-		if(B != bed && B.persistence_bed_owner_ckey == client.owner_key()) B.persistence_bed_owner_ckey = null
-	var/owner = client.owner_key()
+		if(B != bed && B.persistence_bed_owner_ckey == owner) B.persistence_bed_owner_ckey = null
 	if(bed.persistence_bed_owner_ckey != owner) bed.persistence_bed_assigned_at = death_legacy_now()
 	bed.persistence_bed_owner_ckey = owner
 	record_persistence_owner()
 	accolade_meet_mob(src, "settled")
 	apply_saved_bed_sleep(bed, owner)
-	character_rest_note(TRUE) // character_rest.dm
+	if(client) character_rest_note(TRUE) // character_rest.dm
+	else character_rest_note(TRUE, character_away_account(owner), owner_key_slot(owner))
 	return TRUE
 
 /// Applies the ordinary sleep effects after the caller has completed admission and settling.
