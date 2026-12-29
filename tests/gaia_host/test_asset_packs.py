@@ -163,9 +163,11 @@ class AssetPacksHelperTests(unittest.TestCase):
         # Direct region compile must pack before recording build.json.
         update_block = shard.split('def do_update(self, operation, revision=None):', 1)[1].split('\ndef ', 1)[0]
         self.assertLess(
-            update_block.index('asset_packs.build_and_sync_packs('),
+            update_block.index('self.compile_here('),
             update_block.rindex('self.record_build(revision, DMB_SLOTS[0])'),
         )
+        compile_block = shard.split('def compile_here(self, group, region, revision):', 1)[1].split('\ndef ', 1)[0]
+        self.assertIn('asset_packs.build_and_sync_packs(', compile_block)
         # group_deploy must sync manifest into each deployed local region tree.
         self.assertIn('for region_id in deploy_regions(self.group):', deploy)
         self.assertIn('asset_packs.sync_manifest_file(manifest_out, dest)', deploy)

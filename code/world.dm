@@ -90,13 +90,17 @@ var/world_is_open = TRUE
 		world.log << "BYOND could not open its file of pictures made at run time."
 
 /world/New()
-	wall_bulk_placement = FALSE
 	// The old world of a handover, rebooted in place (restart_transaction.dm): end
 	// before anything opens map_saves, so the standby can take the region's port.
 	if (persistence_handover_exit_pending())
 		world.log << "Handover complete: the old world rebooted and is closing; the standby is the region now."
 		del(world)
 		return
+	// A build that several lands share lays its land here, as if it had been compiled in.
+	if (!lay_region_map())
+		del(world)
+		return
+	wall_bulk_placement = FALSE
 	open_runtime_pictures()
 	initialize_persistence_zones()
 	map_storage.record_compiled_dimensions()
