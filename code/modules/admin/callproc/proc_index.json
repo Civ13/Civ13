@@ -3042,6 +3042,7 @@
 "/datum/discord_voice:volume_at": ["distance, max_range = null", "0-100: how loud a speaker this many tiles away sounds within max_range."],
 "/datum/discord_voice:volume_of": ["key", "Returns the player's in-game voice volume percentage (0-200)."],
 "/datum/discord_voice:wall_muffle": ["mob/listener, mob/speaker", "Opt-in hook: muffle percentage (0-100) for a speaker within occluded_range not in direct sight, or 0 to block."],
+"/datum/discord_watch/civ13:LAZY_VAR": ["/obj/structure/bed, rest_bed", "The player's bed as last found, and when to look again."],
 "/datum/discord_watch/civ13:hud_rows": ["list/shown, see", "Returns the rows of the HUD: appearance, screen_loc, number and name."],
 "/datum/discord_watch/civ13:limb_news": ["list/rigs", "Returns what is new about the moving limbs of the people in view, by thing number: 0 for one whose limbs rest again."],
 "/datum/discord_watch/civ13:limb_row": ["obj/effect/limb_rig/R, since", "Returns what changed about one rig after a serial."],
