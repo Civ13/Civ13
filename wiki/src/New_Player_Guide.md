@@ -78,6 +78,8 @@ On this page the chat tells you about each place you come to: its name, what it 
 
 **Both**, **Picture** and **Story**, over the chat, choose what you see. In **Story** the place stands over the chat with how far away everything is, and the chat tells you when somebody comes into sight, so you can play by reading and typing alone.
 
+**The round map** beside your health fills in with the ground you have seen, north at the top. Your character is the white square and people in sight are yellow. The **Map** tab shows more of it: drag it, zoom with the wheel or **+** and **-**, and click ground on it to walk there. Dark places stay blank until there is light, and there is no map aboard a ship. Named rooms and landmarks you come to are listed there. Type a name into **Name this spot**, or `remember camp`, to add your own, `go to camp` to walk back from anywhere you know the way from, and `forget camp` to drop it. The walk only crosses ground you have seen, and it stops when you are in danger, get hurt or press a key. The map is kept on your own device, so another computer or phone starts with an empty one.
+
 ### Your first night
 
 Fire, shelter, water, food, warmth and people, in that order, keep a new character alive until morning. The six-line list with the first action for each is at the top of [Your First Day](guides/Guide_to_Your_First_Day.md#your-first-night) and of the [Starter Guide](Starter_Guide.md#your-first-night).
