@@ -312,17 +312,23 @@
 	if (!length(H.HUDinventory) || !length(H.HUDneed))
 		build_hud() // a new body shape rebuilds its slots
 	H.sync_inventory_screen_locs()
+	if (watch)
+		H.fit_fullscreen_overlays(list(discord_activity().reach_across(watch) * 2 + 1, 15))
 	. = list()
 	for (var/name in H.HUDtech)
 		. += H.HUDtech[name]
-	. += H.HUDfrippery
-	. += H.HUDinventory
+	// The side tabs show what the character holds, wears and means to do (agent_discord_page.dm).
+	var/tabs = !isnull(watch?.panel)
+	if (!tabs)
+		. += H.HUDfrippery
+		. += H.HUDinventory
 	for (var/name in H.HUDneed)
-		if (name != "hover name" && name != "context display" && name != "hud lock")
+		if (name != "hover name" && name != "context display" && name != "hud lock" && !(tabs && discord_page_shows(name)))
 			. += H.HUDneed[name]
-	for (var/obj/item/I in H.contents)
-		if (I.screen_loc)
-			. += I
+	if (!tabs)
+		for (var/obj/item/I in H.contents)
+			if (I.screen_loc)
+				. += I
 	var/obj/item/weapon/storage/bag = H.s_active
 	if (bag)
 		if (QDELETED(bag) || !bag.Adjacent(H))
@@ -385,7 +391,7 @@
 	if (!isnum(x) || !isnum(y))
 		return null
 	var/turf/T = locate(round(x), round(y), body.z)
-	return T && (T in view(world.view, body)) ? T : null
+	return T && (T in view(W.sight_from(body), body)) ? T : null
 
 /// The parameters a game client's click carries.
 /proc/discord_click_params(list/row)
@@ -1265,6 +1271,10 @@
 
 /datum/discord_activity/civ13/apply_play_input(datum/discord_watch/civ13/W, mob/M, list/row)
 	var/datum/agent_character/discord/play = discord_play_session(M) || discord_lobby_of(W.discord_id)
+	. = page_input(W, M, row)
+	if (!isnull(.))
+		play.busy = TRUE
+		return
 	play.act(W, row)
 	play.busy = TRUE
 	return TRUE

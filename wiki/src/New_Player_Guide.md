@@ -41,6 +41,19 @@ You can also play Civ13 directly in a web browser or inside a Discord Activity, 
 - Pick a world or mode, choose a role and finish character setup (or return to an existing character where supported). Once your character spawns, you move straight into live play with keyboard, mouse and touch-friendly controls.
 - Use **All modes** in the top bar to switch back to the hub at any time.
 
+##### The page with side tabs
+
+**New page** in the page's menu (Escape, or the ☰ button on the picture) shows the game with side tabs, on this device only. The picture is 21 tiles wide and 15 high, or 15 by 15, and the chat has channels for speech, radio and OOC. You type speech, emotes and commands in the line under it.
+
+- **Bag** shows your hands and what you carry. **Worn** shows a figure with a slot for each thing you wear: click a thing to take it off, or, with something in hand, click where it goes.
+- **Fight** has the figure for aiming, your intent, stance, guard, tactic and second attack.
+- **Body** shows your wounds and how you are. Click a part to look at it; with medicine in hand you can treat it there.
+- **Moves** has posture, speed, ways to sit, gestures and every dance, with a moving preview of the dance you point at.
+- **Work**, **People**, **Nearby** and **Commands** hold your skills and all other commands.
+- **Settings** changes the size of the picture, turns walking by a click off or on, and has **Old page** to go back.
+
+**Alt+1** to **Alt+9** open the tabs.
+
 ### Your first night
 
 Fire, shelter, water, food, warmth and people, in that order, keep a new character alive until morning. The six-line list with the first action for each is at the top of [Your First Day](guides/Guide_to_Your_First_Day.md#your-first-night) and of the [Starter Guide](Starter_Guide.md#your-first-night).
