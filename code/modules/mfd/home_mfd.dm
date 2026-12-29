@@ -131,7 +131,15 @@
 			if (roofed)
 				found[next] = TRUE
 		if (.[3] - .[1] >= GROUND_HOME_CLAIM || .[4] - .[2] >= GROUND_HOME_CLAIM)
-			return
+			break
+	if (streamed_ground && T.z == streamed_ground.z)
+		var/off_x = T.x - streamed_ground.world_x(T)
+		var/off_y = T.y - streamed_ground.world_y(T)
+		if (off_x || off_y)
+			.[1] -= off_x
+			.[2] -= off_y
+			.[3] -= off_x
+			.[4] -= off_y
 
 /// Returns the building the owner stands in, as ground_building() does.
 /datum/home_survey/proc/building()
@@ -180,11 +188,24 @@
 /// Returns the way from the owner to home H and about how far it is.
 /datum/home_survey/proc/way(datum/ground_home/H)
 	var/turf/T = get_turf(owner)
-	var/dx = T.x < H.x1 ? H.x1 - T.x : T.x > H.x2 ? H.x2 - T.x : 0
-	var/dy = T.y < H.y1 ? H.y1 - T.y : T.y > H.y2 ? H.y2 - T.y : 0
+	var/tx = streamed_ground ? streamed_ground.world_x(T) : T.x
+	var/ty = streamed_ground ? streamed_ground.world_y(T) : T.y
+	var/dx = tx < H.x1 ? H.x1 - tx : tx > H.x2 ? H.x2 - tx : 0
+	var/dy = ty < H.y1 ? H.y1 - ty : ty > H.y2 ? H.y2 - ty : 0
 	if (!dx && !dy)
 		return list("here", "here")
-	return list(dir2text(get_dir(T, locate(T.x + dx, T.y + dy, T.z))), context_travel_rough(max(abs(dx), abs(dy))))
+	var/d = 0
+	if (dx > 0 && abs(dx) * 2 >= abs(dy))
+		d |= EAST
+	else if (dx < 0 && abs(dx) * 2 >= abs(dy))
+		d |= WEST
+	if (dy > 0 && abs(dy) * 2 >= abs(dx))
+		d |= NORTH
+	else if (dy < 0 && abs(dy) * 2 >= abs(dx))
+		d |= SOUTH
+	if (!d)
+		d = abs(dx) >= abs(dy) ? (dx > 0 ? EAST : WEST) : (dy > 0 ? NORTH : SOUTH)
+	return list(dir2text(d), context_travel_rough(max(abs(dx), abs(dy))))
 
 /datum/home_survey/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page != "HOME" || user != owner || !streamed_ground)

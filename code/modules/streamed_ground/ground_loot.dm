@@ -40,15 +40,19 @@
 /proc/ground_stock_matches(obj/O)
 	if (!O || !isturf(O.loc))
 		return FALSE
+	var/wx = streamed_ground ? streamed_ground.world_x(O) : O.x
+	var/wy = streamed_ground ? streamed_ground.world_y(O) : O.y
 	var/gs = O.ground_stock
 	if (islist(gs))
 		var/list/L = gs
-		return L.len == 2 && L[1] == O.x && L[2] == O.y
-	return istext(gs) && gs == "[O.x],[O.y]"
+		return L.len == 2 && L[1] == wx && L[2] == wy
+	return istext(gs) && gs == "[wx],[wy]"
 
 /// Marks O, which furnish() has just placed, to stock lazily on first interaction and refill later.
 /datum/ground_source/proc/stock_first(obj/O)
-	O.ground_stock = list(O.x, O.y)
+	var/wx = streamed_ground ? streamed_ground.world_x(O) : O.x
+	var/wy = streamed_ground ? streamed_ground.world_y(O) : O.y
+	O.ground_stock = list(wx, wy)
 	O.ground_unstocked = TRUE
 
 /// Stocks this container on first interaction when streamed ground deferred its contents.
@@ -58,8 +62,10 @@
 	ground_unstocked = FALSE
 	if (!streamed_ground || !streamed_ground.source || !ground_stock_matches(src))
 		return FALSE
+	var/wx = streamed_ground.world_x(src)
+	var/wy = streamed_ground.world_y(src)
 	var/rng = rand(1, 16777215)
-	rand_seed(ground_hash(streamed_ground.seed, x, y, 173 + storey_fitting * 8))
+	rand_seed(ground_hash(streamed_ground.seed, wx, wy, 173 + storey_fitting * 8))
 	try
 		streamed_ground.source.stock(src)
 	catch (var/exception/E)
@@ -81,7 +87,7 @@
 /datum/streamed_ground/proc/refill(obj/O)
 	if (!O.ground_stock || isnull(O.ground_opened) || !map.streamed_loot_days || ground_day() - O.ground_opened < map.streamed_loot_days)
 		return FALSE
-	if (!ground_stock_matches(O) || home_at(O.x, O.y) || host_lock(O))
+	if (!ground_stock_matches(O) || home_at(world_x(O), world_y(O)) || host_lock(O))
 		return FALSE
 	var/obj/structure/closet/C = istype(O, /obj/structure/closet) ? O : null
 	if (C?.custom_code)

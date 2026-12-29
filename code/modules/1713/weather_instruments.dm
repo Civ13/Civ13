@@ -62,7 +62,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 	var/datum/weather_air_grid/G = weather_air_grid()
 	if (G.pressure_tend.len != G.cols * G.rows)
 		return 0
-	return G.value_at(G.pressure_tend, T.x, T.y)
+	return G.value_at(G.pressure_tend, sparse_atlas_world_x(T), sparse_atlas_world_y(T))
 
 /// Returns a plain word describing a pressure trend tend, such as steady or falling fast.
 /proc/weather_pressure_tendency_word(tend)
@@ -272,7 +272,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 /obj/structure/weather_instrument/proc/weather_tick()
 	if (catches_rain() && weather_storm_count && rain_mm < INSTRUMENT_GAUGE_MAX && weather_instrument_open(src))
 		var/turf/T = get_turf(src)
-		var/strength = weather_storm_strength(T.x, T.y)
+		var/strength = weather_storm_strength(sparse_atlas_world_x(T), sparse_atlas_world_y(T))
 		if (strength >= WEATHER_BAND_LIGHT)
 			var/kind = weather_precip_at(T)
 			if (kind)
@@ -412,15 +412,17 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 		return ""
 	var/datum/weather_centre/best = null
 	var/best_share = 0
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
 	for (var/datum/weather_centre/C in weather_centres)
-		var/share = C.reach_at(T.x, T.y) * C.depth
+		var/share = C.reach_at(tx, ty) * C.depth
 		if (share > best_share)
 			best = C
 			best_share = share
 	if (!best || best_share < 2)
 		return ""
-	var/dx = best.centre_x() - T.x
-	var/dy = best.centre_y() - T.y
+	var/dx = best.centre_x() - tx
+	var/dy = best.centre_y() - ty
 	var/coming = (best.vel_x * -dx + best.vel_y * -dy) > 0
 	var/from = weather_bearing(dx, dy)
 	if (best.kind == WEATHER_CENTRE_LOW)

@@ -164,6 +164,9 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 #ifdef CORE_HAS_ASSETS
 	state["assets"] = civ13_asset_telemetry()
 #endif
+#ifdef CORE_HAS_SPARSE_ATLAS
+	state["sparse_atlas"] = civ13_sparse_atlas_telemetry()
+#endif
 #ifdef CIV13_VARIABLE_OBSERVABILITY
 	// The shared UTC helper rejects midnight rollover; null means unavailable.
 	state["observed_utc"] = variable_observability_utc()

@@ -31,8 +31,8 @@
 	indoors = new /area/caribbean/spk_pack/indoors
 
 /datum/ground_source/spk_pack/prepare(datum/ground_square/S)
-	left = S.left() - 1
-	bottom = S.bottom() - 1
+	left = S.world_left() - 1
+	bottom = S.world_bottom() - 1
 	var/key = "[S.cx],[S.cy]"
 	var/list/cached = squares_meta[key]
 	if (cached)
@@ -148,7 +148,9 @@
 
 /// Places PZMC roofs, doors, windows, furniture, and deferred-loot containers on tile T.
 /datum/ground_source/spk_pack/furnish(turf/T)
-	var/rf = roof_at(T.x, T.y)
+	var/wx = streamed_ground ? streamed_ground.world_x(T) : T.x
+	var/wy = streamed_ground ? streamed_ground.world_y(T) : T.y
+	var/rf = roof_at(wx, wy)
 	if (rf && !istype(T, /turf/wall))
 		if (rf == 1)
 			if (streamed_ground)
@@ -162,7 +164,7 @@
 				new /obj/roof/concrete/zombie_city(T)
 	if (!here_props)
 		return
-	var/idx = (T.y - bottom - 1) * GROUND_SQUARE + T.x - left
+	var/idx = (wy - bottom - 1) * GROUND_SQUARE + wx - left
 	var/list/recs = here_props[ground_index_keys()[idx]]
 	if (!recs)
 		return
@@ -215,14 +217,16 @@
 
 /// Stocks a deferred PZMC container O on first interaction using its recorded loot table and tier.
 /datum/ground_source/spk_pack/stock(obj/O)
-	var/datum/ground_square/S = streamed_ground?.square_at(O.x, O.y)
+	var/wx = streamed_ground ? streamed_ground.world_x(O) : O.x
+	var/wy = streamed_ground ? streamed_ground.world_y(O) : O.y
+	var/datum/ground_square/S = streamed_ground?.square_at(wx, wy)
 	if (!S)
 		return
 	turn_to(S)
 	var/tbl = "residential"
 	var/tier = 1
 	if (here_props)
-		var/idx = (O.y - bottom - 1) * GROUND_SQUARE + O.x - left
+		var/idx = (wy - bottom - 1) * GROUND_SQUARE + wx - left
 		var/list/recs = here_props[ground_index_keys()[idx]]
 		if (recs)
 			for (var/list/rec in recs)

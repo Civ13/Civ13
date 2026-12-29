@@ -43,7 +43,9 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 		var/out = rand(0, 55) / 100
 		var/x = round(S.centre_x() + cos(angle) * S.radius_x * out)
 		var/y = round(S.centre_y() + sin(angle) * S.radius_y * out)
-		if (x < 1 || y < 1 || x > world.maxx || y > world.maxy)
+		if (x < 1 || y < 1 || x > weather_map_maxx() || y > weather_map_maxy())
+			continue
+		if (streamed_ground && !streamed_ground.turf_at(x, y, FALSE))
 			continue
 		if (weather_airborne_lightning_target(x, y, underground_surface_z()))
 			continue
@@ -104,7 +106,7 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 	var/area/place = T ? T.loc : null
 	if (!istype(place, /area/caribbean))
 		return FALSE
-	var/strength = weather_storm_strength(T.x, T.y)
+	var/strength = weather_storm_strength(sparse_atlas_world_x(T), sparse_atlas_world_y(T))
 	if (strength < WEATHER_BAND_HEAVY)
 		return FALSE
 	var/list/state = weather_storm_state(place.climate, strength, weather_storm_severe)
@@ -116,7 +118,7 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 /proc/weather_lightning_fire(x, y)
 	if (persistence_save_in_progress || persistence_active_operation)
 		return null
-	var/turf/T = locate(x, y, underground_surface_z())
+	var/turf/T = sparse_atlas_turf_at(x, y, underground_surface_z(), FALSE)
 	var/area/place = get_area(T)
 	if (!istype(T, /turf/floor) || T.density || !place || place.location != AREA_OUTSIDE)
 		return null
@@ -163,11 +165,11 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 		var/turf/T = M ? get_turf(M) : null
 		if (!T)
 			continue
-		var/turf/strike = locate(x, y, T.z)
+		var/turf/strike = sparse_atlas_turf_at(x, y, T.z, FALSE)
 		if (!weather_lightning_sky(strike))
 			continue
-		var/dx = x - T.x
-		var/dy = y - T.y
+		var/dx = x - sparse_atlas_world_x(T)
+		var/dy = y - sparse_atlas_world_y(T)
 		var/distance = sqrt(dx * dx + dy * dy)
 		if (distance > WEATHER_THUNDER_RANGE)
 			continue

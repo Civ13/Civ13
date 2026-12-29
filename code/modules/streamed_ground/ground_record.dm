@@ -133,8 +133,8 @@ var/global/list/ground_index_keys_cache = null
 /// Returns the 1024 expected seed turf typepaths for square S in block() order.
 /datum/streamed_ground/proc/expected_square_types(datum/ground_square/S)
 	source.turn_to(S)
-	var/x0 = S.left()
-	var/y0 = S.bottom()
+	var/x0 = S.world_left()
+	var/y0 = S.world_bottom()
 	var/list/out = new /list(GROUND_SQUARE * GROUND_SQUARE)
 	var/idx = 0
 	for (var/y = y0 to y0 + GROUND_SQUARE - 1)
@@ -583,7 +583,7 @@ var/global/list/ground_index_keys_cache = null
 		else if (made && !rec && (made[index] || 0))
 			return FALSE
 		var/laid = ground_turf_laid(T)
-		var/exp_type = expected_types ? expected_types[index] : source.turf_path(T.x, T.y)
+		var/exp_type = expected_types ? expected_types[index] : source.turf_path(S.world_left() + (index - 1) % GROUND_SQUARE, S.world_bottom() + round((index - 1) / GROUND_SQUARE))
 		if (T.type != exp_type || !isnull(laid))
 			if (!rec || rec["t"] != "[T.type]" || rec["f"] != laid)
 				return FALSE
@@ -591,7 +591,9 @@ var/global/list/ground_index_keys_cache = null
 
 /// Returns TRUE when T, tile index of S, is still what the seed makes there. record is T's own.
 /datum/streamed_ground/proc/tile_fresh(datum/ground_square/S, turf/T, index, list/record)
-	if (T.type != source.turf_path(T.x, T.y) || (!ground_turf_compared(T) && !ground_turf_fresh(record["v"], T)))
+	var/wx = S.world_left() + (index - 1) % GROUND_SQUARE
+	var/wy = S.world_bottom() + round((index - 1) / GROUND_SQUARE)
+	if (T.type != source.turf_path(wx, wy) || (!ground_turf_compared(T) && !ground_turf_fresh(record["v"], T)))
 		return FALSE
 	if (!S.prints)
 		return FALSE
@@ -753,7 +755,9 @@ var/global/list/ground_index_keys_cache = null
 			// Fast-path clean empty tiles with no saved record and no print.
 			if (!T.contents.len && prints)
 				var/key = idx_keys[index]
-				if ((!has_saved || !saved[key]) && !prints[key] && T.type == source.turf_path(T.x, T.y))
+				var/wx = S.world_left() + (index - 1) % GROUND_SQUARE
+				var/wy = S.world_bottom() + round((index - 1) / GROUND_SQUARE)
+				if ((!has_saved || !saved[key]) && !prints[key] && T.type == source.turf_path(wx, wy))
 					var/has_floor = ground_turf_has_flooring(T)
 					if (has_floor && isnull(ground_turf_laid(T)))
 						if (shim_dll)

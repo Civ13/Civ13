@@ -179,12 +179,14 @@
 	var/turf/center = get_turf(anchor)
 	if (!center)
 		return
+	var/cwx = streamed_ground.world_x(center)
+	var/cwy = streamed_ground.world_y(center)
 	var/turf/spawn_turf = null
 	for (var/attempt in 1 to 10)
 		var/dx = pick(-1, 1) * rand(22, 32)
 		var/dy = pick(-1, 1) * rand(22, 32)
-		var/turf/candidate = locate(clamp(center.x + dx, 10, streamed_ground.width - 10), clamp(center.y + dy, 10, streamed_ground.height - 10), center.z)
-		if (!candidate || candidate.density || ecology_visible_to_players(candidate, 2))
+		var/turf/candidate = streamed_ground.turf_at(clamp(cwx + dx, 10, streamed_ground.width - 10), clamp(cwy + dy, 10, streamed_ground.height - 10), FALSE)
+		if (!candidate || streamed_ground.is_filler(candidate) || candidate.density || ecology_visible_to_players(candidate, 2))
 			continue
 		var/blocked = FALSE
 		for (var/obj/O in storey_contents_at(candidate, 0))

@@ -104,16 +104,18 @@
 	if (prob(12))
 		var/datum/ground_source/outbreak/county = streamed_ground?.source
 		if (istype(county))
-			county.key_near(x, y, src)
+			county.key_near(streamed_ground.world_x(src), streamed_ground.world_y(src), src)
 
 /// Gives the looks of someone who died here before the world began, the same each time this ground is made.
 /obj/structure/outbreak_body/proc/from_before(datum/ground_source/outbreak/county)
-	var/roll = ground_hash(county.seed, x, y, 93)
+	var/wx = streamed_ground ? streamed_ground.world_x(src) : x
+	var/wy = streamed_ground ? streamed_ground.world_y(src) : y
+	var/roll = ground_hash(county.seed, wx, wy, 93)
 	fell = (outbreak()?.began_at || ground_minute()) - 3 * GROUND_DAY_MINUTES
 	var/datum/outbreak_look/L = outbreak_look(roll)
 	build = L.build
 	face = L.face
-	outfit = jointext(county.outfit_at(x, y, roll), ";")
+	outfit = jointext(county.outfit_at(wx, wy, roll), ";")
 	limbs_left = jointext(outbreak_body_parts() - L.lacks, ";")
 	draw()
 

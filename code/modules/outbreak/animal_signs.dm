@@ -98,17 +98,19 @@
 /datum/outbreak/proc/leave_sign(mob/living/simple_animal/A)
 	if (!A.on_demand_transient || storey_of(A) || !animal_print(A.type))
 		return
+	var/wx = streamed_ground ? streamed_ground.world_x(A) : A.x
+	var/wy = streamed_ground ? streamed_ground.world_y(A) : A.y
 	if (!A.sign_x)
-		A.sign_x = A.x
-		A.sign_y = A.y
+		A.sign_x = wx
+		A.sign_y = wy
 		lay_trail(A)
 		return
-	var/far = max(abs(A.x - A.sign_x), abs(A.y - A.sign_y))
+	var/far = max(abs(wx - A.sign_x), abs(wy - A.sign_y))
 	if (far < SIGN_STEP)
 		return
-	var/turf/from = locate(A.sign_x, A.sign_y, A.z)
-	A.sign_x = A.x
-	A.sign_y = A.y
+	var/turf/from = streamed_ground ? streamed_ground.turf_at(A.sign_x, A.sign_y, FALSE) : locate(A.sign_x, A.sign_y, A.z)
+	A.sign_x = wx
+	A.sign_y = wy
 	// Something carried or put elsewhere has not walked.
 	if (from && far <= SIGN_STEP * 4)
 		put_sign(A, A.loc, get_dir(from, A))
@@ -135,7 +137,7 @@
 		if (QDELETED(S) || !isturf(S.loc))
 			signs -= S
 			continue
-		S.washed += 60 SECONDS * weather_storm_strength(S.x, S.y)
+		S.washed += 60 SECONDS * weather_storm_strength(sparse_atlas_world_x(S), sparse_atlas_world_y(S))
 		if (S.age() > SIGN_TIME)
 			signs -= S
 			qdel(S)

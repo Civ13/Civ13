@@ -287,8 +287,19 @@
 	var/far = get_dist(src, T)
 	// The further away, the less it knows where from.
 	var/off = min(4, round(far / 8))
-	goal_x = clamp(T.x + rand(-off, off), 1, world.maxx)
-	goal_y = clamp(T.y + rand(-off, off), 1, world.maxy)
+	var/min_gx = 1
+	var/max_gx = world.maxx
+	var/min_gy = 1
+	var/max_gy = world.maxy
+	if (streamed_ground?.use_bubble_atlas && streamed_ground.atlas && T.z == streamed_ground.z)
+		var/datum/atlas_bubble/B = streamed_ground.atlas.bubble_at_phys_tile(T.x, T.y)
+		if (B)
+			min_gx = B.phys_cx1 * GROUND_SQUARE + 1
+			max_gx = (B.phys_cx2 + 1) * GROUND_SQUARE
+			min_gy = B.phys_cy1 * GROUND_SQUARE + 1
+			max_gy = (B.phys_cy2 + 1) * GROUND_SQUARE
+	goal_x = clamp(T.x + rand(-off, off), min_gx, min(max_gx, world.maxx))
+	goal_y = clamp(T.y + rand(-off, off), min_gy, min(max_gy, world.maxy))
 	goal_storey = storey
 	goal_until = world.time + 30 SECONDS + far * 10
 	if (pose == WALKER_LYING && far < 8)

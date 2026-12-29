@@ -100,19 +100,21 @@
 #ifdef CORE_HAS_ENV_WEATHER
 /// Computes outdoor fog density from 0 to 1 from an active core weather field grid at T.
 /proc/weather_env_fog_at(datum/env_field_grid/EG, turf/T)
-	var/called = divine_fog_at(T.x, T.y)
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
+	var/called = divine_fog_at(tx, ty)
 	if (called)
 		return clamp(called, 0, 1)
 	var/midday = time_of_day == "Midday" || time_of_day == "Afternoon"
 	var/sun = weather_fog_night() ? 1 : (time_of_day == "Morning" ? 0.7 : 0)
 #ifdef CORE_HAS_FOG_VIEW
-	return EG.fog_at(T.x, T.y, sun, midday)
+	return EG.fog_at(tx, ty, sun, midday)
 #else
-	var/t = EG.temp_at(T.x, T.y)
-	var/d = EG.bilinear(EG.dew_c, T.x, T.y)
-	var/c = clamp(EG.bilinear(EG.cloud, T.x, T.y), 0, 1)
-	var/wx = EG.bilinear(EG.wind_x, T.x, T.y)
-	var/wy = EG.bilinear(EG.wind_y, T.x, T.y)
+	var/t = EG.temp_at(tx, ty)
+	var/d = EG.bilinear(EG.dew_c, tx, ty)
+	var/c = clamp(EG.bilinear(EG.cloud, tx, ty), 0, 1)
+	var/wx = EG.bilinear(EG.wind_x, tx, ty)
+	var/wy = EG.bilinear(EG.wind_y, tx, ty)
 	var/wind = sqrt(wx * wx + wy * wy)
 	if (wind >= WEATHER_FOG_WIND_CLEAR || c >= 0.8)
 		return 0
@@ -121,7 +123,7 @@
 	if (sun && c < 0.4 && wind < WEATHER_FOG_WIND_LIGHT && spread <= 2)
 		var/calm = clamp((WEATHER_FOG_WIND_LIGHT - wind) / (WEATHER_FOG_WIND_LIGHT - WEATHER_FOG_WIND_CALM), 0, 1)
 		. = clamp((1 - spread / 2) * calm, 0, 1) * sun
-	var/wf = clamp(EG.bilinear(EG.water_frac, T.x, T.y), 0, 1)
+	var/wf = clamp(EG.bilinear(EG.water_frac, tx, ty), 0, 1)
 	if (wf > 0.2 && spread <= 1)
 		var/sea = clamp(1 - spread, 0, 1) * clamp((WEATHER_FOG_WIND_CLEAR - wind) / 3, 0, 1)
 		if (wf < 0.5)
@@ -150,7 +152,7 @@
 #endif
 	if (!weather_air || weather_air.fog.len != weather_air.cols * weather_air.rows)
 		return 0
-	return clamp(weather_air.value_at(weather_air.fog, T.x, T.y), 0, 1)
+	return clamp(weather_air.value_at(weather_air.fog, sparse_atlas_world_x(T), sparse_atlas_world_y(T)), 0, 1)
 
 // "fog", "mist" or "" over A.
 /// Returns fog, mist or empty text for the fog thickness at A.
@@ -173,19 +175,21 @@
 		return FALSE
 	if (!weather_fog_night() && time_of_day != "Morning")
 		return FALSE
-	if (weather_storm_count && weather_storm_strength(T.x, T.y) >= WEATHER_BAND_LIGHT)
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
+	if (weather_storm_count && weather_storm_strength(tx, ty) >= WEATHER_BAND_LIGHT)
 		return FALSE
 	var/cloud_val = null
 #ifdef CORE_HAS_ENV_WEATHER
 	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
 	if (EG && EG.survey_done)
-		cloud_val = clamp(EG.bilinear(EG.cloud, T.x, T.y), 0, 1)
+		cloud_val = clamp(EG.bilinear(EG.cloud, tx, ty), 0, 1)
 #endif
 	if (isnull(cloud_val))
 		if (!weather_air)
 			return FALSE
 		var/datum/weather_air_grid/G = weather_air
-		cloud_val = G.value_at(G.cloud, T.x, T.y)
+		cloud_val = G.value_at(G.cloud, tx, ty)
 	if (cloud_val >= 0.5)
 		return FALSE
 	var/list/v = weather_wind_vector_at(T)
@@ -201,13 +205,15 @@
 	var/temp = weather_precip_temp(T)
 	if (isnull(temp) || temp <= 1)
 		return FALSE
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
 #ifdef CORE_HAS_ENV_WEATHER
 	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
 	if (EG && EG.survey_done)
-		return temp - EG.bilinear(EG.dew_c, T.x, T.y) <= 3
+		return temp - EG.bilinear(EG.dew_c, tx, ty) <= 3
 #endif
 	var/datum/weather_air_grid/G = weather_air
-	return temp - G.value_at(G.dew, T.x, T.y) <= 3
+	return temp - G.value_at(G.dew, tx, ty) <= 3
 
 // TRUE when frost whitens the open ground at A: a clear, calm night with the
 // air at 2 C or below (the ground is colder than the air above it).

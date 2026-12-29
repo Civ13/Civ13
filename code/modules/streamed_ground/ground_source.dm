@@ -87,8 +87,8 @@
 	var/kind = ground_hash(seed, round(S.cx / 4), round(S.cy / 4), 2) % 100
 	trees = kind < 45 ? 14 : 1
 	if (ground_hash(seed, S.cx, S.cy, 3) % 100 < 25)
-		house_x = S.left() + 10
-		house_y = S.bottom() + 11
+		house_x = S.world_left() + 10
+		house_y = S.world_bottom() + 11
 
 /datum/ground_source/open_country/proc/on_road(x, y)
 	return (x - 1) % COUNTRY_ROAD_EVERY < COUNTRY_ROAD_WIDE || (y - 1) % COUNTRY_ROAD_EVERY < COUNTRY_ROAD_WIDE
@@ -129,7 +129,9 @@
 /datum/ground_source/open_country/furnish(turf/T)
 	if (bare)
 		return
-	var/part = house_part(T.x, T.y)
+	var/wx = streamed_ground ? streamed_ground.world_x(T) : T.x
+	var/wy = streamed_ground ? streamed_ground.world_y(T) : T.y
+	var/part = house_part(wx, wy)
 	switch (part)
 		if ("door")
 			new /obj/structure/simple_door/key_door/anyone/singledoor/housedoor(T)
@@ -137,7 +139,7 @@
 			new /obj/structure/window_frame/metal(T)
 			new /obj/structure/window/classic/metal(T)
 		if ("floor")
-			switch ((T.x - house_x) * 100 + T.y - house_y)
+			switch ((wx - house_x) * 100 + wy - house_y)
 				if (108, 1008)
 					new /obj/structure/bed(T)
 				if (102)
@@ -151,9 +153,9 @@
 			else
 				new /obj/roof/wood/zombie_city(T)
 		return
-	if (trees && !on_road(T.x, T.y) && ground_hash(seed, T.x, T.y, 4) % 100 < trees)
+	if (trees && !on_road(wx, wy) && ground_hash(seed, wx, wy, 4) % 100 < trees)
 		// Nothing grows against a house.
-		if (house_x && T.x > house_x - 3 && T.x < house_x + 15 && T.y > house_y - 3 && T.y < house_y + 13)
+		if (house_x && wx > house_x - 3 && wx < house_x + 15 && wy > house_y - 3 && wy < house_y + 13)
 			return
 		if (streamed_ground)
 			streamed_ground.spawn_live_tree(T)

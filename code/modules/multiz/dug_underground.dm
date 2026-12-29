@@ -444,7 +444,9 @@ var/global/dug_underground_forming = FALSE
 	// Put straight onto unloaded streamed ground (an arrival, an admin): the ground comes at once.
 	if (streamed_ground)
 		if (!ground_placing && !region_travel_ignorable(A))
-			streamed_ground.require(x, y)
+			var/list/w = streamed_ground.world_xy(src)
+			if (w)
+				streamed_ground.require(w[1], w[2])
 		return
 	if (!isobserver(A) && !istype(A, /atom/movable/lighting_overlay) && !istype(A, /atom/movable/lighting_fullbright) && !persistence_save_in_progress && dug_underground_unformed(src))
 		ChangeTurf(/turf/floor/dirt)

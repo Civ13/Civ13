@@ -60,10 +60,10 @@
 				triples += amt_milli
 				continue
 			var/atom/AV = V
-			var/turf/T = get_turf(AV)
-			if (T && T.z == z)
-				triples += round((T.x - 1) / GROUND_SQUARE)
-				triples += round((T.y - 1) / GROUND_SQUARE)
+			var/list/w = world_xy(AV)
+			if (w)
+				triples += round((w[1] - 1) / GROUND_SQUARE)
+				triples += round((w[2] - 1) / GROUND_SQUARE)
 				triples += amt_milli
 		if (triples.len)
 			sidecar_warm_batch(triples)
@@ -73,9 +73,9 @@
 				warm(V[1], V[2], amt)
 				continue
 			var/atom/AV = V
-			var/turf/T = get_turf(AV)
-			if (T && T.z == z)
-				warm(T.x, T.y, amt)
+			var/list/w = world_xy(AV)
+			if (w)
+				warm(w[1], w[2], amt)
 	if (world.time - heat_pruned < GROUND_HEAT_HALF)
 		return
 	heat_pruned = world.time

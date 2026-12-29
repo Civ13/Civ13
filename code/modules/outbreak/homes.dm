@@ -86,14 +86,16 @@ var/global/list/outbreak_wall_looks = null // lazy
 /datum/ground_source/outbreak/proc/close_up(turf/T, obj/structure/simple_door/door = null)
 	if (!here || !here.door_buildings.len)
 		return
-	var/list/found = here.door_buildings["[(T.y - bottom - 1) * GROUND_SQUARE + T.x - left]"]
+	var/wx = streamed_ground ? streamed_ground.world_x(T) : T.x
+	var/wy = streamed_ground ? streamed_ground.world_y(T) : T.y
+	var/list/found = here.door_buildings["[(wy - bottom - 1) * GROUND_SQUARE + wx - left]"]
 	if (!found)
 		return
 	var/datum/zombie_city_building/D = found[1]
 	if (!D.marks)
 		return
-	var/y = T.y - found[3] + 1
-	var/x = T.x - found[2] + 1
+	var/y = wy - found[3] + 1
+	var/x = wx - found[2] + 1
 	var/outward = y == D.y1 ? SOUTH : (y == D.y2 ? NORTH : (x == D.x1 ? WEST : EAST))
 	if (door)
 		if ((D.marks & OUTBREAK_LOCKED) && !gone_through(D, found[2], found[3]))
@@ -105,10 +107,10 @@ var/global/list/outbreak_wall_looks = null // lazy
 			L.locked = TRUE
 			L.side = outward
 			host_set_lock(door, L)
-		if ((D.marks & OUTBREAK_HELD) && ground_hash(seed, T.x, T.y, 91) % 2)
+		if ((D.marks & OUTBREAK_HELD) && ground_hash(seed, wx, wy, 91) % 2)
 			new /obj/structure/boards(T, 2)
 	else if (D.marks & OUTBREAK_HELD)
-		new /obj/structure/boards(T, 2 + ground_hash(seed, T.x, T.y, 91) % 3)
+		new /obj/structure/boards(T, 2 + ground_hash(seed, wx, wy, 91) % 3)
 
 /// Returns a key that fits a locked building near x, y, put into where, or null when none is locked there.
 /datum/ground_source/outbreak/proc/key_near(x, y, atom/where)
@@ -166,17 +168,19 @@ var/global/list/outbreak_wall_looks = null // lazy
 /datum/outbreak/proc/breach(turf/T)
 	if (!T || T.z != streamed_ground.z || !alarm_power())
 		return
+	var/wx = streamed_ground.world_x(T)
+	var/wy = streamed_ground.world_y(T)
 	var/datum/ground_source/outbreak/county = streamed_ground.source
-	var/list/found = county.building_at(T.x, T.y)
+	var/list/found = county.building_at(wx, wy)
 	if (!found)
 		return
 	var/datum/zombie_city_building/D = found[1]
 	var/key = "[found[2] + D.x1 - 1],[found[3] + D.y1 - 1]"
-	if (!(D.marks & OUTBREAK_ALARMED) || alarms_rung[key] || streamed_ground.home_at(T.x, T.y))
+	if (!(D.marks & OUTBREAK_ALARMED) || alarms_rung[key] || streamed_ground.home_at(wx, wy))
 		return
 	// Only the outer doors and windows are wired.
-	var/x = T.x - found[2] + 1
-	var/y = T.y - found[3] + 1
+	var/x = wx - found[2] + 1
+	var/y = wy - found[3] + 1
 	if (x != D.x1 && x != D.x2 && y != D.y1 && y != D.y2)
 		return
 	alarms_rung[key] = TRUE

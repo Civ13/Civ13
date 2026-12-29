@@ -288,7 +288,7 @@
 	return tilt_wall_top(wall)
 
 /datum/free_view/civ13/fv_roof_style(turf/T, atom/roof)
-	return streamed_ground?.source?.wall_style(T.x, T.y)
+	return streamed_ground?.source?.wall_style(streamed_ground.world_x(T), streamed_ground.world_y(T))
 
 /datum/free_view/civ13/fv_wall_texture(atom/A)
 	return A ? A.tilt_texture() : null

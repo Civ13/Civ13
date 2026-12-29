@@ -91,15 +91,17 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 /proc/weather_precip_temp(turf/T)
 	if (!T)
 		return null
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
 #ifdef CORE_HAS_ENV_WEATHER
 	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
 	if (EG && EG.survey_done)
-		return EG.temp_at(T.x, T.y) - elevation_temperature_drop(T)
+		return EG.temp_at(tx, ty) - elevation_temperature_drop(T)
 #endif
 	if (!weather_air)
 		return null
 	var/datum/weather_air_grid/G = weather_air
-	return G.value_at(G.temp, T.x, T.y) - elevation_temperature_drop(T)
+	return G.value_at(G.temp, tx, ty) - elevation_temperature_drop(T)
 
 // What falls at this temperature: "rain", "drizzle", "sleet", "freezing_rain",
 // "snow" or "hail".
@@ -132,7 +134,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 		return state
 	var/intensity = state[3]
 	var/class = state[2]
-	var/warm_aloft = temp <= 0 ? (weather_centres_temperature_at(T.x, T.y) >= 1) : FALSE
+	var/warm_aloft = temp <= 0 ? (weather_centres_temperature_at(sparse_atlas_world_x(T), sparse_atlas_world_y(T)) >= 1) : FALSE
 	var/humidity = (temp >= WEATHER_RAIN_FROM && intensity <= 1 && !weather_storm_convective) ? weather_humidity_at(T) : 0
 	var/kind = weather_precip_kind(temp, intensity, warm_aloft, weather_storm_convective, weather_storm_severe, strength, humidity)
 	var/heavy = intensity >= 3 || class == WEATHER_EXTREME
@@ -186,7 +188,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 		if (istype(place) && place.location == AREA_OUTSIDE)
 			var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
 			if (EG && EG.survey_done)
-				var/eidx = EG.cell_of(T.x, T.y)
+				var/eidx = EG.cell_of(sparse_atlas_world_x(T), sparse_atlas_world_y(T))
 				if (eidx && EG.precip_rate[eidx] > 0.05)
 					switch (EG.precip_kind[eidx])
 						if (ENV_PRECIP_DRIZZLE)
@@ -276,7 +278,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 			return FALSE
 		if (istype(T, /turf/floor/beach/water) || istype(T, /turf/wall))
 			return FALSE
-		var/eidx = EG.cell_of(T.x, T.y)
+		var/eidx = EG.cell_of(sparse_atlas_world_x(T), sparse_atlas_world_y(T))
 		return eidx && EG.glaze_epoch[eidx] > 0 && EG.temp_c[eidx] <= WEATHER_SNOW_BELOW
 #endif
 	if (!weather_air || weather_air.glaze_active_count <= 0 || weather_air.glaze_until.len != weather_air.cols * weather_air.rows)

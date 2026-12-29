@@ -150,7 +150,7 @@
 	var/x1 = x0 + GROUND_SQUARE - 1
 	var/y1 = y0 + GROUND_SQUARE - 1
 	var/rx0 = max(1, x0 - 1)
-	var/rx1 = min(width, x1 + 1)
+	var/rx1 = min(world.maxx, x1 + 1)
 	var/list/lamps = S.lamps
 	S.lamps = null
 	// Scan only the 1-tile perimeter rim (<= 132 tiles) instead of the full 34x34 block.
@@ -160,7 +160,7 @@
 				if (!lamps)
 					lamps = list()
 				lamps |= T.affecting_lights
-	if (y1 < height)
+	if (y1 < world.maxy)
 		for (var/turf/T as anything in block(rx0, y1 + 1, z, rx1, y1 + 1, z))
 			if (T.affecting_lights)
 				if (!lamps)
@@ -172,7 +172,7 @@
 				if (!lamps)
 					lamps = list()
 				lamps |= T.affecting_lights
-	if (x1 < width)
+	if (x1 < world.maxx)
 		for (var/turf/T as anything in block(x1 + 1, y0, z, x1 + 1, y1, z))
 			if (T.affecting_lights)
 				if (!lamps)

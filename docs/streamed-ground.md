@@ -8,14 +8,20 @@ players and taken away after they leave. The goal is Project Zomboid's size: 19,
 
 ## How it works
 
-- The compiled map is small (`32 x 32`). `streamed_ground_start()` leaves `world.maxx` and `world.maxy` at `32 x 32`
-  until someone actually needs ground, then grows the physical z-level on demand in 512-tile steps (`GROUND_GRID_STEP`)
-  with a 256-tile rim (`GROUND_GRID_RIM`) around loaded squares (`ensure_grid()`). Once all squares unload and nobody
-  is online for 10 seconds (`GROUND_GRID_EMPTY_DELAY`), `shrink_grid()` shrinks the z-level back to `32 x 32`, drains
-  parked roof/tree/lighting-overlay pools and source caches, and hibernates the ephemeral weather grids, returning the
-  2+ GiB filler turf table directly to the OS. While squares remain loaded closer to `(1, 1)`, excess outer tiles
-  (at least 16M tiles / ~108 MiB unused for 60 seconds) are partially shrunk as well. Unloaded tiles inside the active
-  envelope are bare filler (`world.turf`), which costs the engine ~6.75 bytes each and runs zero DM code.
+- The compiled map is small (`32 x 32`). By default (`use_bubble_atlas = TRUE`, backed by `core/core_sparse_atlas.dme`
+  in `SPARSE_ATLAS_MODE_VIRTUAL`; set `bubble_atlas=0` in `world.params` to fall back to `1:1` elastic grid sizing),
+  `streamed_ground` packs disconnected active player clusters into `20 x 20`-square (`640 x 640`-tile) physical bubble
+  slots separated by impassable `2`-square (`64`-tile) void gutters, with a `1`-square (`32 x 32`) reserved origin box
+  at `(1..32, 1..32)` for map metadata and staging. Within each bubble, a constant integer square offset preserves exact
+  local Euclidean tile geometry (`block()`, `range()`, `get_dist()`, multi-tile vehicles, lighting, and 2.5D views work
+  unchanged), while wandering bubbles re-center in place inside their slot once trailing squares unload and approaching
+  players merge bubbles off-screen before entering visual range. Four players standing at all four opposite corners of a
+  `19,968 x 16,128` county at once occupy a `2,048 x 2,048` physical z-level (`452.9 MB` PrivateMB instead of `2.5 GB`,
+  leaving `3,572 MB` of free 32-bit virtual address space). Once all squares unload and nobody is online for 10 seconds
+  (`GROUND_GRID_EMPTY_DELAY`), `shrink_grid()` prunes empty bubbles, shrinks `world.maxx` and `world.maxy` back to
+  `32 x 32`, drains parked roof/tree/lighting-overlay pools and source caches, and hibernates the ephemeral weather
+  grids. Unloaded tiles inside active physical slots and gutters are bare filler (`world.turf`), which costs the engine
+  ~6.75 bytes each and runs zero DM code.
 - The map is cut into squares of 32 x 32 tiles. A process looks for visitors (living players who are not idle)
   and loads the squares within 40 tiles of them, the nearest first. People moving fast also get the ground they
   will reach in a few seconds.
@@ -103,8 +109,10 @@ is down does not count, and what stands in it stays.
 | Call | Use |
 | --- | --- |
 | `streamed_ground.is_filler(T)` | TRUE when `T` is unloaded filler (or null beyond the current physical grid); nothing may be put there |
-| `streamed_ground.turf_at(x, y)` | ensures the physical grid covers `x, y` (`1..width`, `1..height`) and returns `locate(x, y, z)` |
-| `streamed_ground.require(x, y)` | make the ground there stand now, before moving something to it; never sleeps |
+| `streamed_ground.turf_at(x, y, create_bubble = TRUE)` | translates logical `x, y` (`1..width`, `1..height`) into its physical bubble slot (allocating or growing the slot grid when `create_bubble` is TRUE) and returns the physical `/turf` |
+| `streamed_ground.world_x(A)`, `world_y(A)`, `world_xy(A)` | O(1) logical county coordinates for a physical atom or turf (`world_xy(A)` returns `null` inside a void gutter) |
+| `streamed_ground.square_at(x, y)`, `square_at_turf(T)` | the loaded `/datum/ground_square` at logical `x, y` or physical turf `T` (`S.left()`/`S.bottom()` are physical; `S.world_left()`/`S.world_bottom()` are logical) |
+| `streamed_ground.require(x, y)` | make the ground at logical `x, y` stand now, before moving something to it; never sleeps |
 | `streamed_ground.set_home(name, x1, y1, x2, y2, people)` | a safehouse, at most 96 tiles a side: loaded while any of these ckeys is online, wherever they are. It holds at once; a write the disk refuses is tried again every minute |
 | `streamed_ground.drop_home(name)` | forget it |
 | `streamed_ground.home_at(x, y)`, `home_of(ckey)` | the name of the home there, or where they live |
@@ -151,9 +159,8 @@ Full game, 19,968 x 16,128 tiles (322,043,904 tiles on one z level), BYOND 516.1
 | Metric (`19,968 x 16,128`) | Windows x64 (`dd.exe` 516.1694) | Linux x64 WSL2 (`DreamDaemon` 516.1694) |
 | --- | --- | --- |
 | Empty `19,968 x 16,128` server (`32 x 32` idle grid, round running) | `PrivateMB=408` (`508 MiB` VA used, ~3,588 MiB free VA), `world.cpu < 1` | `VmSize=429 MiB` (`VmRSS=412 MiB`, ~3,667 MiB free VA), `world.cpu ~ 1` |
-| Middle-town play (`~10,240 x 8,704` active envelope) | ~1,005 MiB committed (~3,000 MiB free VA; saves ~1.5 GiB vs full grid) | ~1,020 MiB `VmSize` |
-| Full-corner peak `19,968 x 16,128` 32-bit VA used / free | 2,552 MiB used / 1,544 MiB free (shrinks back to ~431 MiB when idle) | 2,472 MiB used / 1,624 MiB free (shrinks back to 429 MiB `VmSize` / 412 MiB `VmRSS` when idle) |
-| Committed / private memory at full-corner `19,968 x 16,128` | 2,496 MiB committed (`PrivateMB=2454`) | 2,438 MiB committed (`VmRSS=1,989 MiB`) |
+| 4 simultaneous opposite corners of `19,968 x 16,128` (`corners`, Sparse Bubble Atlas `VIRTUAL` mode) | `2,048 x 2,048` physical grid (`4` bubbles, `49` squares), `PrivateMB=452.9` (`524 MiB` VA used, `3,572 MiB` free VA; -82% vs `1:1` full-corner `2.50 GiB`) | `2,048 x 2,048` physical grid (`4` bubbles, `49` squares), `~470 MiB` `VmSize` |
+| `1:1` legacy opt-out (`bubble_atlas=0`) middle-town / full-corner peak | ~1,005 MiB middle-town; 2,496 MiB committed (`PrivateMB=2454`, 1,544 MiB free VA) at far NE corner | ~1,020 MiB middle-town; 2,438 MiB committed (`VmRSS=1,989 MiB`, 1,624 MiB free VA) at far NE corner |
 | Largest contiguous free VA block | 812 MiB above 2G, 265 MiB below 2G | 1,338 MiB below 2G, 125 MiB above 2G |
 | One loaded tile (`weigh`, 210 squares) | 19 B/tile at 10.8 ms/load (was 69 B/tile at 15.5 ms) | 35 B/tile at 13.7 ms/load (was 212 B/tile on Dec 22) |
 | `soak` permanent retention (307,200 unique tiles) | 0 KB (0.0 B/tile), 0 registry growth | 132 KB (1.3 B/tile; was 536 KB / 5.4 B/tile), 0 registry growth |

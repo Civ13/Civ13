@@ -12,6 +12,7 @@
 // END_PREFERENCES
 // The shared core (a git submodule), above the sorted list so its defines come first.
 #include "core\core_timers.dme"
+#include "core\core_sparse_atlas.dme"
 #include "core\core_env_sim.dme"
 #include "core\core_assets.dme"
 #include "core\core\__defines\free_view.dm"

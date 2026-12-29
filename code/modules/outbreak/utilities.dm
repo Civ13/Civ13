@@ -95,7 +95,7 @@
 
 /// Returns what is left in the pipes behind this tap once the works have stopped: nothing for most, a few cups for the rest.
 /obj/structure/sink/proc/outbreak_pipes()
-	var/roll = ground_hash(streamed_ground.source.seed, x, y, 131)
+	var/roll = ground_hash(streamed_ground.source.seed, streamed_ground.world_x(src), streamed_ground.world_y(src), 131)
 	return roll % 100 < 30 ? 20 + roll % 90 : 0
 
 /// Holds a household tap of an Outbreak world to what its pipes still have. Returns TRUE when no more water comes.
@@ -141,7 +141,9 @@
 /datum/ground_source/outbreak/proc/hang_light(turf/T, path, salt = 132)
 	var/obj/structure/light_fixture/electric/L = new path(T)
 	var/datum/outbreak/O = outbreak()
-	if (L.switched_on || (O?.mains_power() && ground_hash(seed, T.x, T.y, salt) % 8 == 0))
+	var/wx = streamed_ground ? streamed_ground.world_x(T) : T.x
+	var/wy = streamed_ground ? streamed_ground.world_y(T) : T.y
+	if (L.switched_on || (O?.mains_power() && ground_hash(seed, wx, wy, salt) % 8 == 0))
 		L.switch_on()
 	return L
 

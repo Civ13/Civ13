@@ -114,8 +114,10 @@ var/global/weather_storm_count = 0
 	var/turf/T = get_turf(A)
 	if (!T)
 		return
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
 	for (var/datum/weather_system/S in weather_systems)
-		if (S.kind == WEATHER_SYSTEM_STORM && S.strength_at(T.x, T.y) > 0)
+		if (S.kind == WEATHER_SYSTEM_STORM && S.strength_at(tx, ty) > 0)
 			S.lifetime = min(S.lifetime, (world.time - S.born) + 1200)
 			if (weather_tornado?.parent_storm == S)
 				weather_tornado_clear()
@@ -224,7 +226,7 @@ var/global/weather_storm_count = 0
 		. = weather_wind_strength(sqrt(weather_wind_raw_x * weather_wind_raw_x + weather_wind_raw_y * weather_wind_raw_y))
 	if (!T || !weather_storm_count)
 		return
-	var/strength = weather_storm_strength(T.x, T.y)
+	var/strength = weather_storm_strength(sparse_atlas_world_x(T), sparse_atlas_world_y(T))
 	if (strength >= WEATHER_BAND_HEAVY)
 		. = max(., weather_storm_severe ? 4 : 3)
 	else if (strength >= WEATHER_BAND_STEADY)
@@ -375,8 +377,10 @@ var/global/weather_storm_severe = FALSE
 	var/turf/T = get_turf(A)
 	if (!T)
 		return FALSE
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
 	for (var/datum/weather_system/S in weather_systems)
-		if (S.kind == WEATHER_SYSTEM_HEAT && S.strength_at(T.x, T.y) >= WEATHER_BAND_LIGHT)
+		if (S.kind == WEATHER_SYSTEM_HEAT && S.strength_at(tx, ty) >= WEATHER_BAND_LIGHT)
 			return TRUE
 	return FALSE
 
@@ -504,7 +508,7 @@ var/global/weather_sample_actor_tlen = -1
 	weather_sample_intensity = (place.weather == WEATHER_WET || place.weather == WEATHER_EXTREME) ? place.weather_intensity : 0
 	if (!weather_storm_count || place.location != AREA_OUTSIDE || !istype(place, /area/caribbean))
 		return
-	var/strength = weather_storm_strength(T.x, T.y)
+	var/strength = weather_storm_strength(sparse_atlas_world_x(T), sparse_atlas_world_y(T))
 	var/list/state = weather_precip_adjust(weather_storm_state(place.climate, strength, weather_storm_severe), T, strength)
 	if (!state)
 		return
@@ -621,8 +625,10 @@ var/global/weather_sample_actor_tlen = -1
 		var/area/place = T.loc
 		if (!istype(place) || place.location != AREA_OUTSIDE)
 			continue
+		var/tx = sparse_atlas_world_x(T)
+		var/ty = sparse_atlas_world_y(T)
 		for (var/datum/weather_system/S in weather_systems)
-			var/strength = S.strength_at(T.x, T.y)
+			var/strength = S.strength_at(tx, ty)
 			if (S.kind == WEATHER_SYSTEM_HEAT)
 				if (strength >= WEATHER_BAND_LIGHT)
 					if (!(who in S.inside))
@@ -634,8 +640,8 @@ var/global/weather_sample_actor_tlen = -1
 				continue
 			if (strength > 0 || (who in S.warned) || S.power() <= 0)
 				continue
-			var/dx = S.centre_x() - T.x
-			var/dy = S.centre_y() - T.y
+			var/dx = S.centre_x() - tx
+			var/dy = S.centre_y() - ty
 			var/reach = max(S.radius_x, S.radius_y) + WEATHER_WARNING_RANGE
 			if (dx * dx + dy * dy > reach * reach)
 				continue

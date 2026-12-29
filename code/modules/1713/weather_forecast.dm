@@ -52,17 +52,19 @@
 	result["heat"] = weather_heat_at(T)
 	var/next_peak = 0
 	var/next_severe = FALSE
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
 	for (var/datum/weather_system/S in weather_systems)
 		if (S.kind != WEATHER_SYSTEM_STORM)
 			continue
-		var/now = S.strength_in(T.x, T.y, 0)
+		var/now = S.strength_in(tx, ty, 0)
 		if (now > result["now"])
 			result["now"] = now
 		var/arrives = -1
 		var/leaves = -1
 		var/worst = now
 		for (var/ahead = FORECAST_STEP, ahead <= horizon, ahead += FORECAST_STEP)
-			var/strength = S.strength_in(T.x, T.y, ahead)
+			var/strength = S.strength_in(tx, ty, ahead)
 			if (strength > worst)
 				worst = strength
 			if (strength >= WEATHER_BAND_LIGHT)
@@ -82,7 +84,7 @@
 			var/eta = result["eta"]
 			if (eta < 0 || arrives < eta || (arrives == eta && (worst > next_peak || (worst == next_peak && S.severe && !next_severe))))
 				result["eta"] = arrives
-				result["bearing"] = weather_bearing(S.centre_x() - T.x, S.centre_y() - T.y)
+				result["bearing"] = weather_bearing(S.centre_x() - tx, S.centre_y() - ty)
 				next_peak = worst
 				next_severe = S.severe
 	// The direction, time and strength in a dry-weather forecast describe the same storm.
