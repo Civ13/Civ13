@@ -19,6 +19,7 @@ import leatherwork
 import maker
 import prerequisites
 import scripts
+import water
 import ways
 
 DONE = scripts.DONE
@@ -489,7 +490,7 @@ def clean(sit, at):
             return goods.get(sit, tool)
     bucket, spade = (goods.carried(sit.me, tool.words) for tool in (empty, goods.SPADE))
     if bucket.get("liquids"):
-        return [{"do": "tip_out", "item": bucket["name"]}]
+        return [{"do": "work", "steps": goods.hold(sit.me, bucket["name"]) + water.pour_out(sit.observation.get("nearby") or []), "why": "empty the bucket"}]
     if holding := goods.hold_both(sit.me, bucket["name"], spade["name"]):
         return [{"do": "work", "steps": holding, "why": "take the bucket and the spade in hand"}]
     tried[name] = tried.get(name, 0) + 1

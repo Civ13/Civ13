@@ -129,7 +129,7 @@ FOOD_WORDS = ("meat", "steak", "berr", "fruit", "apple", "fish", "bread", "mushr
               "wild garlic", "nettle", "chanterelle", "morel", "acorn", "cattail root", "fiddlehead")
 NO_FOOD = ("rotten", "mold", "poison", "death cap", "green potato")  # the meat of a poisonous frog kills in ten minutes, roasted or not
 FUEL_WORDS = ("plank", "log", "stick", "branch", "leaf", "leaves", "dung", "charcoal", "coal", "wood chips")
-FIRE_WORDS = ("campfire", "fireplace", "oven", "stove", "furnace")
+FIRE_WORDS = water.FIRES
 # Reflexes: predators are handled by the autopilot itself, without waiting 10-15 s for the model.
 STRONG_PREDATORS = ("lion", "sabertooth", "bear", "mammoth", "alligator", "crocodile", "troll", "gorilla", "panther", "jaguar", "tiger", "buffalo", "wendigo", "groundsloth", "constrictor", "python")
 # These bite nobody who leaves them alone ("defends", or only a shove, in code/game/mob/living/simple_animal).
@@ -4804,9 +4804,7 @@ def _expand_water(step, self_state, rows=None):
         steps, error = _hold_pair(self_state, step["item"])
         if error:
             return [], f"emptying the mug: {error}"
-        fires = {(row.get("dx"), row.get("dy")) for row in (rows or {}).values() if any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS)}
-        side = next(way for way, place in blueprints.DIRS.items() if place not in fires or way == "west")  # it goes onto the tile before her, and would put a fire out
-        return steps + [{"do": "face", "dir": side}, {"do": "intent", "intent": "harm"}, {"do": "use", "alternate": True}, {"do": "intent", "intent": "help"}], ""
+        return steps + water.pour_out((rows or {}).values()), ""
     if step["do"] == "place_stone":
         # Stepping onto a lit campfire burns; throw the stone onto its tile from beside it instead.
         steps, error = _hold_pair(self_state, water.STONE)

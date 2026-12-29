@@ -134,6 +134,7 @@ var/boat_runtime_error = FALSE
 	boat_shun_checks(C)
 	boat_fire_checks(C)
 	boat_shard_checks(C)
+	boat_steps_checks(C)
 	boat_piranha_checks(C)
 	boat_deck_checks(C)
 	route = boat_route(C, 200, 20)
@@ -181,6 +182,19 @@ var/boat_runtime_error = FALSE
 	QDEL_NULL(H.shoes)
 	H.shoes = worn
 	qdel(shard)
+
+// Steps walked onto the way they go lead under the ground, and a walk stays on the ground.
+/proc/boat_steps_checks(datum/agent_character/C)
+	var/turf/top = locate(10, 30, 1)
+	var/obj/structure/loft_stairs/cellar/steps = new(top)
+	steps.dir = NORTH
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), top) < 0, "a walk leads over steps into solid earth") // get_dist() of a tile to itself
+	var/obj/structure/loft/cellar/floor = new(locate(10, 31, 1))
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), top) == 1, "it goes round steps that would take it down into a cellar")
+	steps.dir = EAST
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), top) < 0, "it crosses them from the side")
+	qdel(floor)
+	qdel(steps)
 
 // A pond on the way is waded through. Whoever wades through a jungle river gets bitten, so a walk leads round it where it can.
 /proc/boat_piranha_checks(datum/agent_character/C)

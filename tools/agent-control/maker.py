@@ -238,6 +238,7 @@ class Works:
         self.learning = ""  # a chapter whose recipes the draft she carries opens
         self.equipping = False  # she works on the pickaxe or the shovel for her mine
         self.asked = ()  # names of things that goods.py is gathering: they stay on her
+        self.leash = ROAMS  # places she looks from at most for this turn's job
         self.far = {}  # key -> how many of hers lie where STORES tells
         self.doing = ""  # what this turn's step is for, in her log
         self.hands, self.bag = self._carried()
@@ -758,11 +759,13 @@ class Works:
     def roam(self, search, middle=None):
         """The walk to the next place to look from: round the shop (or another place) in widening circles, so that a search never leads far away.
 
-        Each kind of search goes on where it found something last. None once she has looked everywhere."""
+        Each kind of search goes on where it found something last. None once she has looked everywhere, or as far out as the job is worth."""
         x, y = (middle or self.shop or self.here)[:2]
         leg, stood, visits = ((self.memo.setdefault("roam", {}).get(search) or [1, None]) + [0])[:3]
+        if leg >= self.leash:  # another job led her farther out than this one is worth
+            leg, stood, visits = 1, None, 0
         now, cut_off = time.time(), self.memo.setdefault("cut off", {})  # the places no way led to, until when
-        while leg < ROAMS:
+        while leg < self.leash:
             goal = tuple(at + ROAM * off for at, off in zip((x, y), spiral(leg)))
             if stood == list(self.here) or visits >= VISITS:
                 cut_off[f"{goal[0]},{goal[1]}"] = now + PAUSE

@@ -20,12 +20,15 @@ import math
 import re
 import time
 
+import blueprints
 import needs
 import prerequisites
 
 WATER_WORDS = ("water", "river", "lake", "pond", "puddle", "stream", "well")
 NOT_WATER_WORDS = ("oil", "petroleum", "tar", "fuel", "acid")
 FIRE_WORDS = ("campfire",)
+FIRES = ("campfire", "fireplace", "oven", "stove", "furnace")  # whatever a splash would put out
+SINK = "/obj/structure/sink"  # a well, a puddle, a washbasin
 BOIL_VERB = "Boil water with a hot stone"
 STONE = "stone block"  # the stone stack's name; a stone pickaxe or wall is not one
 EMERGENCY = 15  # below this much water, drinking unboiled water beats dying of thirst: harm only begins a little under 0, minutes later
@@ -283,6 +286,13 @@ def next_need(observation):
             return [], "your mug is empty and no water is listed: explore to find a river, lake or well", "source"
         return take or [{"skill": "fill_vessel", "target": listed[0].get("ref"), "item": name}], "", ""
     return _boil(observation, me, name, take)
+
+
+def pour_out(rows):
+    """The steps that empty the open vessel in her working hand onto the tile before her. On a fire it would put it out, and a well would take it back."""
+    taken = {(row.get("dx"), row.get("dy")) for row in rows if any(word in str(row.get("name", "")).lower() for word in FIRES) or str(row.get("type", "")).startswith(SINK)}
+    side = next(way for way, place in blueprints.DIRS.items() if place not in taken or way == "west")
+    return [{"do": "face", "dir": side}, {"do": "intent", "intent": "harm"}, {"do": "use", "alternate": True}, {"do": "intent", "intent": "help"}]
 
 
 def boils_here(observation):

@@ -35,6 +35,7 @@ STATE = ("study", "work", "prosperity")  # what the modules named above keep in 
 COOKING_LOOKS = 18  # waits of 5 seconds beside a fire: food laid on a burning one can take 90
 AT_LEAST, TIMES = 1200, 3  # seconds a thing to make may take her, and how many times as long as it was reckoned at, before she lets it be for a while
 LOG_TIME, TURN = 30, 300  # seconds one log of effort stands for, and the most one turn adds to the time a job took
+CLOSE = 25  # places she looks from at most for what can wait: two rounds about her shop, some 24 tiles out
 
 
 def walls_beyond(sit):
@@ -196,9 +197,18 @@ def note_fire(box, plan):
 # The job in hand ------------------------------------------------------------------------------------------------
 
 
+def _can_wait(sit, job):
+    """True for what makes life nicer and no more: a second garment, a mat, bandages to have by her."""
+    if job.startswith("wear:"):
+        wear = gear.look(sit)
+        return bool(wear) and not wear.pressing
+    return job in ("mend", "bandages") or job in goods.BY_KEY and goods.BY_KEY[job].place == "room"
+
+
 def do(sit, job):
     """The next step of a job: DONE when there is nothing left of it, study.LATER when it has to wait, None when she cannot do it."""
     kind, _, subject = job.partition(":")
+    maker.works(sit).leash = CLOSE if _can_wait(sit, job) else maker.ROAMS
     if kind in ("chapter", "advance"):
         if kind == "advance":
             prosperity.notes(sit)["advancing"] = subject

@@ -193,6 +193,24 @@ class SearchTests(unittest.TestCase):
         self.assertEqual([goals.count(goal) for goal in goals], [maker.VISITS] * 6)
         self.assertEqual(works(box=box).memo["sought"]["game"][0], 2)  # two places, however often she set out
 
+    def test_what_can_wait_is_looked_for_close_to_home(self):
+        def search(leash):
+            at, seen = (50, 50), []
+            while True:
+                work = works(box=box, at=at)
+                work.leash = leash
+                step = work.roam("game")
+                if not step:
+                    return seen
+                at = (step[0]["x"], step[0]["y"])
+                seen.append(at)
+
+        box = {}
+        far, near = (max(max(abs(x - 50), abs(y - 50)) for x, y in search(leash)) for leash in (maker.ROAMS, 25))
+        self.assertEqual((far, near), (36, 24))
+        box["work"]["maker"]["roam"] = {"game": [40, None]}  # another job led her far out
+        self.assertEqual(search(25)[0], (62, 50))
+
     def test_she_looks_for_nothing_near_a_strong_beast_she_saw(self):
         first = works(box={}).roam("game")[0]
         beast = {"ref": "[0xcroc]", "name": "alligator", "type": "/mob/living/simple_animal/hostile/alligator", "mob": True, "dx": first["x"] - 50, "dy": first["y"] - 50}

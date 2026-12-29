@@ -154,8 +154,9 @@
 	return found
 
 // Cheapest route from start to within reach of goal (same z level): dry and
-// shallow tiles always, deep water too when water is TRUE. Returns the turfs
-// in order, or null.
+// shallow tiles always, deep water too when water is TRUE. Stairs and cellar
+// steps are crossed only from the side: walked onto the way they climb they
+// lead to another storey. Returns the turfs in order, or null.
 /// Searches for a route from start to goal, optionally allowing water, within a node limit, never over the turfs in avoid and through no door that is shut to the walker. Returns the path or null.
 /proc/agent_route_search(turf/start, turf/goal, reach = 0, water = FALSE, max_nodes = AGENT_ROUTE_NODES, list/avoid = null, mob/living/walker = null)
 	if (!start || !goal || start.z != goal.z)
@@ -166,6 +167,7 @@
 	var/y2 = min(world.maxy, max(start.y, goal.y) + AGENT_ROUTE_MARGIN)
 	var/list/kinds = list()
 	var/list/hurts = list()
+	var/list/stairs = list()
 	var/list/best = list()
 	var/list/parent = list()
 	kinds[start] = agent_route_kind(start)
@@ -196,7 +198,11 @@
 					kinds[N] = kind
 					if (kind == AGENT_ROUTE_DRY && (agent_route_burns(N) || shard_cuts(walker, N)))
 						hurts[N] = TRUE
+					if (locate(/obj/structure/loft_stairs) in N) // any storey: storey_route_walk_on_stairs() checks it
+						stairs[N] = TRUE
 				if (kind == AGENT_ROUTE_BLOCKED || (kind == AGENT_ROUTE_DEEP && !water))
+					continue
+				if (stairs[N] && storey_route_walk_on_stairs(N, 0, d)) // walked onto this way they lead off the ground
 					continue
 				var/cost = cost_now + (kind != AGENT_ROUTE_SHALLOW ? 1 : piranha_shallows(N) ? AGENT_ROUTE_PIRANHAS : 2)
 				if (kind == AGENT_ROUTE_DEEP && kind_here != AGENT_ROUTE_DEEP)
