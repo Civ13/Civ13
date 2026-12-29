@@ -474,7 +474,7 @@ class GoodsTests(unittest.TestCase):
         spade, dry = item("wooden spade", "/obj/item/weapon/material/shovel/spade/wood"), item("bucket", "/obj/item/weapon/reagent_containers/glass/bucket", liquids=[])
         wet = dict(dry, liquids={"water": 19})
         turn = lambda actor, near=(), terrain=(), box=None: goods.clay(situation(look(actor, near, terrain=terrain), box), 2)  # noqa: E731
-        pool = {"ref": "[0xpool]", "name": "puddle", "type": "/obj/effect/puddle", "dx": 2, "dy": 0}
+        pool = {"ref": "[0xpool]", "name": "puddle", "type": "/obj/structure/sink/puddle", "dx": 2, "dy": 0}
         self.assertEqual(turn(me(left=spade, right=dry), [pool]), [{"do": "fill_vessel", "target": pool["ref"]}])
         grass, box = ground("/turf/floor/grass", 1, 0), {}
         self.assertEqual(turn(me(left=wet, right=spade), terrain=[grass], box=box), [{"do": "click", "target": grass["ref"]}] * 2)  # the turf, then its earth

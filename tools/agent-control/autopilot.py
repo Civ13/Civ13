@@ -106,7 +106,6 @@ ATTACK_WORDS = ("bites", "attacks", "hits", "claws", "slashes", "punches", "kick
 # Items worth keeping when a skill needs a free hand; anything else is dropped first.
 TOOL_WORDS = ("sharpened", "axe", "hatchet", "knife", "spear", "pickaxe", "sword", "shovel", "hammer")
 MAX_APPROACH = 14
-WATER_WORDS = ("water", "river", "lake", "pond", "puddle", "sea", "ocean", "stream", "well")
 ACTIONS = ("go", "flee", "explore", "move", "face", "say", "emote", "click", "use", "craft", "build", "roof", "equip", "take", "examine", "drop", "swap_hand", "intent", "wait",
            "blueprint", "build_next", "leather_next", "travel", "journey", "board", "disembark", "verb", "throw", "boil_water",
            "topic", "close_window", "stance", "drive", "screen", "fetch", "swim_out")
@@ -1980,18 +1979,13 @@ def _is_junk(name):
     return name == "flint" or any(word in name for word in ("leaf", "leaves", "grass"))
 
 
-# Named like water but holding something else: an oil well, a petroleum spring.
-NOT_WATER_WORDS = ("oil", "petroleum", "tar", "fuel", "acid")
-
-
 def _is_water_name(name):
-    name = str(name or "").lower()
-    return any(word in name for word in WATER_WORDS) and not any(re.search(rf"\b{word}\b", name) for word in NOT_WATER_WORDS)
+    """True for water of any kind, the sea too."""
+    return water.named(name, water.ANY_WATER_WORDS)
 
 
 def _is_drinkable(row):
-    name, kind = str(row.get("name", "")).lower(), str(row.get("type", "")).lower()
-    return _is_water_name(name) and not row.get("salty") and "salt" not in name and "salt" not in kind and "sea" not in name and not water.is_ice(row)
+    return water.is_water(row) and not water.is_ice(row)
 
 
 def loose_rock(row):
