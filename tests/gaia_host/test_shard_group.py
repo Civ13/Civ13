@@ -2603,6 +2603,40 @@ class ShardGroupTests(unittest.TestCase):
         answer = shard_group.group_check_update(group, platform=self.machine)
         self.assertEqual((False, 'stop the server before updating'), (answer['can_update'], answer['reason']))
 
+    def test_group_check_update_memoizes_mainland_and_git_checks(self):
+        self.group['regions'].append({'id': 'moon', 'name': 'Moon', 'kind': 'SURFACE', 'port': 1722, 'map': 'maps/moon.dmm'})
+        self.group['regions'].append({'id': 'mars', 'name': 'Mars', 'kind': 'SURFACE', 'port': 1723, 'map': 'maps/mars.dmm'})
+        group = self.write_group()
+        shard_group.setup(group, self.machine)
+        old = 'e' * 40
+        live_mainland(group, self.machine, REVISION)
+        for region_id in ('deep', 'moon', 'mars'):
+            stamp_build(self.host(group, region_id), old)
+        real_run = self.machine.run
+        real_query = self.machine.query
+        query_count = 0
+        def counted_query(*args, **kwargs):
+            nonlocal query_count
+            query_count += 1
+            return real_query(*args, **kwargs)
+        def run(argv, cwd=None, timeout=1800):
+            if argv[1:3] == ['rev-list', '--count']:
+                self.machine.calls.append((list(argv), str(cwd)))
+                return 0, ('2\n' if argv[3].startswith(old) else '0\n')
+            return real_run(argv, cwd, timeout)
+        self.machine.query = counted_query
+        self.machine.run = run
+        self.machine.calls.clear()
+        answer = shard_group.group_check_update(group, platform=self.machine)
+        self.assertEqual(2, answer['behind'])
+        for region_id in ('deep', 'moon', 'mars'):
+            self.assertEqual(2, answer['regions'][region_id]['behind'])
+        self.assertEqual(1, query_count, 'mainland queried once for all bounded regions')
+        rev_lists = [call for call, _ in self.machine.calls if call[1:3] == ['rev-list', '--count']]
+        self.assertEqual(1, len(rev_lists), 'shared (old, REVISION) rev-list computed once')
+        ancestors = [call for call, _ in self.machine.calls if call[1:3] == ['merge-base', '--is-ancestor']]
+        self.assertEqual(2, len(ancestors), 'unique merge-base pairs computed once each')
+
 
     def test_check_update_prefers_the_installed_build_for_mainland(self):
         group = self.write_group()
