@@ -74,11 +74,18 @@ Coverage is deliberately informational, not a universal annotation requirement.
 The hosted reference is [civ13.github.io/Civ13](https://civ13.github.io/Civ13/).
 The master-only Pages workflow regenerates, validates and publishes the same output,
 with write permissions restricted to the deployment job. PRs only build artifacts.
-The root showcase and player wiki are separate sites.
+Every generated page header also links to the companion [UML Atlas](https://civ13.github.io/architecture/),
+[Crafting Atlas](https://civ13.github.io/Civ13/crafting/) and [Player wiki](https://civ13.github.io/Civ13/wiki/);
+the root showcase and player wiki remain separate sites.
+Markdown guides inside the `core/` submodule (including nested `README.md` pages such as
+`core/tools/savestream/README.md`) are rewritten by `core_links()` to open their generated HTML
+pages when present rather than falling back to external GitHub links.
 
-Search on every page links to the index, where case-insensitive words match documented
-page paths and proc, var and macro anchors. Leading type slashes and actual .dm filenames are supported. Press Enter to focus the first result,
-then Enter to follow it. Results are capped at 100; refine the query for more precise
+Search on every page links to `index.html#search` (focusing the search box automatically and
+accepting an optional `?q=` query parameter), where case-insensitive words match documented
+page paths and proc, var and macro anchors and rank exact/tail matches ahead of deeper paths.
+Leading type slashes and actual `.dm`/`.md` filenames are supported. Press Enter to focus the first result,
+then Enter to follow it (or Escape to clear the query). Results are capped at 100; refine the query for more precise
 matches. JavaScript is required for search, while the generated reference remains
 browsable without it. This searches emitted documentation, not every source declaration.
 The footer and build.json identify the exact source commit.
