@@ -650,6 +650,7 @@
 #include "code\game\mob\living\simple_animal\hostile\humans\roman.dm"
 #include "code\game\mob\living\simple_animal\hostile\humans\russian.dm"
 #include "code\game\mob\living\simple_animal\hostile\humans\russo-jap.dm"
+#include "code\game\mob\living\simple_animal\hostile\humans\tactical_combat.dm"
 #include "code\game\mob\living\simple_animal\hostile\humans\voyage.dm"
 #include "code\game\mob\living\simple_animal\hostile\humans\ww2_ger_sov.dm"
 #include "code\game\mob\new_player\appearance.dm"
