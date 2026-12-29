@@ -1,0 +1,38 @@
+# Example nginx location block for Civ13 content-hashed asset streaming webroot.
+# Point `alias` / `root` at the directory passed to:
+#   py -3 scripts/gaia-host/asset_packs.py --repo . --out-dir /srv/civ13-assets --base-url <url>
+#
+# BYOND 516 TLS note:
+# Dream Seeker fetches `client.preload_rsc` `.zip` URLs outside the embedded browser.
+# Keep TLS 1.2 enabled with broadly compatible ciphers (or serve `/packs/` over HTTP
+# if older Windows/Wine Dream Seeker clients fail TLS handshake on your endpoint).
+
+location /civ13/packs/ {
+    alias /srv/civ13-assets/packs/;
+    # Omit `always` on immutable Cache-Control so 404/5xx error responses are never cached for a year.
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    add_header X-Content-Type-Options "nosniff" always;
+    access_log off;
+    types {
+        application/zip zip;
+    }
+    try_files $uri =404;
+}
+
+location /civ13/ui/ {
+    alias /srv/civ13-assets/ui/;
+    # Omit `always` on immutable Cache-Control so 404/5xx error responses are never cached for a year.
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    add_header Access-Control-Allow-Origin "*" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    access_log off;
+    try_files $uri =404;
+}
+
+location = /civ13/manifest.json {
+    alias /srv/civ13-assets/manifest.json;
+    add_header Cache-Control "no-cache" always;
+    add_header Access-Control-Allow-Origin "*" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    default_type application/json;
+}

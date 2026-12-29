@@ -103,6 +103,9 @@
 		M.r_hand.update_held_icon()
 
 /obj/item/Destroy()
+	// The lighting part of Destroy() clears loc raw, so the tile's Exited() never runs for a deleted item.
+	if (isturf(loc))
+		item_pile_mark(loc) // the identical items hidden under it need a new top one (item_piles.dm)
 	// Shared inventory badges must not retain a queued item through vis_locs.
 	if (slot_count_badge)
 		vis_contents -= slot_count_badge

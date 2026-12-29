@@ -1073,11 +1073,13 @@ class DistanceCamera(unittest.TestCase):
         look=P.fragment(self.HUMAN,'/mob/living/human/proc/look_into_distance(')
         self.assertEqual(look.count('los_prepare_camera_pan('),3)
         self.assertLess(look.index('var/old_camera_view = user.client.view'),look.index('user.client.widen_view('))
+        self.assertEqual(look.count('user.client.free_view_pan('),3)
+        self.assertNotIn('animate(user.client,',look)
         for line in look.splitlines():
-            if 'animate(user.client,' in line:
+            if 'user.client.free_view_pan(' in line:
                 previous=look[:look.index(line)].rstrip().splitlines()[-1]
                 self.assertIn('los_prepare_camera_pan(',previous)
-                duration=re.search(r'time = (\d+)',line)[1]
+                duration=re.search(r', (\d+)\)$',line)[1]
                 self.assertIn(', '+duration+', old_camera_view)',previous)
 
     def test_growing_view_combines_previous_pan_and_active_lease_with_new_viewport(self):

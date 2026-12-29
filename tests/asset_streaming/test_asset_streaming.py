@@ -121,6 +121,15 @@ class Civ13AssetStreamingTest(unittest.TestCase):
             manifest = json.loads((out_dir / 'manifest.json').read_text(encoding='utf-8'))
             self.assertEqual(manifest['schema'], 1)
             self.assertEqual(manifest['starter_pack'], 'base')
+            self.assertLessEqual(manifest['packs']['base']['size_bytes'], 5 * 1024 * 1024, 'starter pack must stay compact')
+            self.assertGreaterEqual(len(manifest['packs']), 15)
+            packed_entries = set()
+            for pid, meta in manifest['packs'].items():
+                self.assertLessEqual(meta['size_bytes'], 52428800, f'pack {pid} exceeds 50 MB budget')
+                self.assertGreater(meta['file_count'], 0, f'pack {pid} is empty')
+                for entry in meta['entries']:
+                    self.assertNotIn(entry, packed_entries, f'duplicate entry across packs: {entry}')
+                    packed_entries.add(entry)
             self.assertIn('civ13_tgui', manifest['ui_groups'])
             self.assertIn('nanoui_common', manifest['ui_groups'])
             self.assertIn('designer_sprites', manifest['ui_groups'])
@@ -128,6 +137,26 @@ class Civ13AssetStreamingTest(unittest.TestCase):
                 self.assertIn(name, manifest['ui_groups']['civ13_tgui']['files'])
             for name in ('libraries.min.js', 'shared.css', 'icons.css'):
                 self.assertIn(name, manifest['ui_groups']['nanoui_common']['files'])
+
+    def test_telemetry_and_diagnostics_wired_without_eager_init(self):
+        streaming_src = STREAMING_DM.read_text(encoding='utf-8')
+        self.assertIn('/proc/civ13_asset_telemetry()', streaming_src)
+        for counter in ('browse_sent_count', 'browse_dedup_count', 'webroot_resolved_count'):
+            self.assertIn(counter, streaming_src)
+        # Telemetry must read instance vars directly instead of calling asset_streamer() / asset_ui().
+        telem_block = streaming_src.split('/proc/civ13_asset_telemetry()', 1)[1].split('/client/proc/asset_streaming_stats()', 1)[0]
+        self.assertNotIn('asset_streamer()', telem_block)
+        self.assertNotIn('asset_ui()', telem_block)
+        self.assertIn('asset_streamer_instance.stats()', telem_block)
+
+        lifecycle_src = (ROOT / 'code/modules/persistence/nomads_lifecycle.dm').read_text(encoding='utf-8')
+        agent_src = (ROOT / 'code/modules/agent_control/agent_actions.dm').read_text(encoding='utf-8')
+        verbs_src = (ROOT / 'code/modules/admin/admin_verbs.dm').read_text(encoding='utf-8')
+        self.assertIn('civ13_asset_telemetry()', lifecycle_src)
+        self.assertIn('civ13_asset_telemetry()', agent_src)
+        self.assertIn('/client/proc/asset_streaming_stats', verbs_src)
+        for src in (lifecycle_src, agent_src, verbs_src):
+            self.assertIn('#ifdef CORE_HAS_ASSETS', src)
 
 
 if __name__ == '__main__':

@@ -34,6 +34,7 @@ var/pile_runtime_error = FALSE
 		GLOB.destroyed_event = new
 		pile_collapse_checks()
 		pile_distinct_hitbox_checks()
+		pile_deleted_top_checks()
 		pile_count_checks()
 		roofing_pile_checks()
 		brick_pile_checks()
@@ -99,6 +100,98 @@ var/pile_runtime_error = FALSE
 	B.loose_pile_update()
 	item_pile_flush()
 	pile_check(A.mouse_opacity && B.mouse_opacity, "items with different names are not collapsed together")
+
+/// Returns TRUE when item I is hidden with no clickable item on its tile.
+/proc/pile_stuck(turf/T)
+	for (var/obj/item/I in T)
+		if (I.mouse_opacity && !QDELETED(I))
+			return FALSE
+	return !!(locate(/obj/item) in T)
+
+// A deleted item leaves its tile without Exited(), so the identical ones under
+// it stayed hidden: drawn, but out of reach of clicks and the right-click menu.
+/proc/pile_deleted_top_checks()
+	var/turf/T = locate(3, 9, 1)
+	var/list/roofs = list()
+	for (var/i in 1 to 18)
+		roofs += new /obj/item/weapon/roofbuilder(T)
+	item_pile_flush()
+	pile_check(pile_clickable(T, /obj/item/weapon/roofbuilder) == 1, "18 wood roof builders show one clickable item")
+	qdel(roofs[18])
+	item_pile_flush()
+	pile_check(pile_clickable(T, /obj/item/weapon/roofbuilder) == 1, "deleting the top roof builder leaves the other 17 clickable")
+
+	// Gathering fills the held pile with the top item and stops there.
+	var/turf/T2 = locate(4, 9, 1)
+	var/obj/item/weapon/roofbuilder/held = new(locate(1, 1, 1))
+	held.amount = held.loose_pile_max - 1
+	held.loose_pile_update()
+	var/obj/item/weapon/roofbuilder/top
+	for (var/i in 1 to 5)
+		top = new(T2)
+	item_pile_flush()
+	top.loose_pile_gather(held, null)
+	item_pile_flush()
+	pile_check(QDELETED(top) && held.amount == held.loose_pile_max && pile_clickable(T2, /obj/item/weapon/roofbuilder) == 1, "a held pile filled by the top roof builder leaves the rest clickable")
+
+	// Clicking stack after stack with one in hand, as players do.
+	var/turf/T3 = locate(5, 9, 1)
+	var/obj/item/stack/rods/in_hand = new(locate(2, 1, 1), 1, FALSE)
+	for (var/i in 1 to 6)
+		new /obj/item/stack/rods(T3, 3, FALSE)
+	item_pile_flush()
+	var/clicks = 0
+	var/stuck = FALSE
+	while (clicks < 6)
+		var/obj/item/stack/rods/next = null
+		for (var/obj/item/stack/rods/R in T3)
+			if (R.mouse_opacity && !QDELETED(R))
+				next = R
+		if (!next)
+			break
+		next.merge(in_hand)
+		clicks++
+		item_pile_flush()
+		stuck = stuck || pile_stuck(T3)
+	pile_check(clicks == 6 && !stuck && in_hand.amount == 19, "six stacks merge into the held one, one click after another")
+
+	var/turf/T4 = locate(6, 9, 1)
+	for (var/i in 1 to 3)
+		new /obj/item/weapon/roofbuilder(T4)
+	item_pile_flush()
+	for (var/obj/item/weapon/roofbuilder/R in T4)
+		R.pile_hide()
+	var/obj/item/weapon/roofbuilder/dropped = new(locate(1, 1, 1))
+	item_pile_flush()
+	dropped.forceMove(T4)
+	item_pile_flush()
+	qdel(dropped)
+	item_pile_flush()
+	pile_check(pile_clickable(T4, /obj/item/weapon/roofbuilder) == 1, "dropping an item on a stuck pile frees it, and taking that item away keeps it free")
+
+	// A save read after New() marked the tile can bring back a pile without a top.
+	for (var/obj/item/weapon/roofbuilder/R in T4)
+		R.pile_hide()
+		R.after_load()
+	item_pile_flush()
+	pile_check(pile_clickable(T4, /obj/item/weapon/roofbuilder) == 1, "a pile saved with every item hidden is clickable once loaded")
+
+	// A tray sweeps up what lies on the tile and puts it down again.
+	var/turf/T5 = locate(8, 9, 1)
+	for (var/i in 1 to 3)
+		new /obj/item/weapon/reagent_containers/food/snacks/rawcutlet(T5)
+	for (var/obj/item/I in T5)
+		I.pixel_x = 0
+		I.pixel_y = 0
+	item_pile_flush()
+	var/obj/item/weapon/tray/tray = new(T5)
+	item_pile_flush()
+	tray.pickup(null)
+	var/swept = length(tray.carrying)
+	item_pile_flush()
+	tray.dropped(null)
+	item_pile_flush()
+	pile_check(swept > 0 && !length(tray.carrying) && pile_clickable(T5, /obj/item/weapon/reagent_containers/food/snacks/rawcutlet) > 0, "food put down from a tray is clickable")
 
 // The loot in the player report uses scattered snack offsets. Set the
 // positions explicitly so the failure is deterministic.

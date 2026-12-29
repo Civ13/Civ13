@@ -2704,6 +2704,23 @@ class RegionHost(Host):
                 else:
                     stat = (path / 'region.dmb').stat()
                     artifact['dmb'] = [stat.st_size, stat.st_mtime_ns]
+                pack_out_dir = group.get('asset_pack_out_dir')
+                if pack_out_dir:
+                    self.stage_record(phase='packing assets')
+                    import asset_packs
+                    staged_manifest = self.staged_output_dir(artifact) / 'assets_manifest.json'
+                    try:
+                        asset_packs.build_and_sync_packs(
+                            path,
+                            pack_out_dir,
+                            base_url=group.get('asset_pack_base_url'),
+                            config_path=group.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
+                            manifest_dest=staged_manifest,
+                            run=self.platform.run,
+                        )
+                    except asset_packs.AssetPackError as error:
+                        raise RuntimeError('asset packing failed: %s' % error)
+                    artifact['assets_manifest'] = staged_manifest.name
                 self.write_json(self.staged_file, artifact)
             self.stage_record(phase='ready', revision=latest)
             ready = True
@@ -3335,6 +3352,7 @@ class RegionHost(Host):
                 if not publish_compile_outputs(source, self.repo, validate=still_ready):
                     return False
                 copy_prebuilt(group, source, self.repo)
+                self.sync_staged_manifest(group, source)
                 return True
             if not still_ready():
                 return False
@@ -3358,6 +3376,7 @@ class RegionHost(Host):
             for name, temporary in copies:
                 os.replace(temporary, self.repo / name)
             copy_prebuilt(group, source, self.repo)
+            self.sync_staged_manifest(group, source)
         finally:
             for _name, temporary in copies:
                 temporary.unlink(missing_ok=True)
@@ -3427,9 +3446,48 @@ class RegionHost(Host):
             raise Refused('fresh-world archive blocks wake until it finishes or is recovered')
         return super().thaw(*args, **kwargs)
 
+    def region_manifest_dest(self, group):
+        """Live region destination for manifest.json (relative paths always resolve against self.repo)."""
+        import asset_packs
+        return asset_packs.resolve_manifest_dest(self.repo, group.get('asset_pack_manifest_dest'))
+
+    def sync_staged_manifest(self, group, source_dir=None):
+        """Install the manifest for a staged or already-packed build into this region's live tree."""
+        pack_out_dir = group.get('asset_pack_out_dir')
+        if not pack_out_dir:
+            return None
+        import asset_packs
+        try:
+            dest = self.region_manifest_dest(group)
+            candidates = []
+            if source_dir is not None:
+                candidates.append(Path(source_dir) / 'assets_manifest.json')
+            out_root = Path(pack_out_dir)
+            if not out_root.is_absolute():
+                out_root = (Path(group['repository']).resolve() / out_root).resolve()
+            candidates.append(out_root / 'manifest.json')
+            for candidate in candidates:
+                if candidate.is_file():
+                    return asset_packs.sync_manifest_file(candidate, dest)
+            result = asset_packs.build_and_sync_packs(
+                self.repo,
+                out_root,
+                base_url=group.get('asset_pack_base_url'),
+                config_path=group.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
+                manifest_dest=dest,
+                run=self.platform.run,
+            )
+            return result['manifest_dest']
+        except asset_packs.AssetPackError as error:
+            raise RuntimeError('asset packing failed: %s' % error)
+
     def do_start(self, operation):
         if fresh_world.pending(self).exists():
             raise Refused('interrupted fresh-world archive: manual recovery required')
+        if 'group_config' in self.config:
+            group = load_group(self.config['group_config'], persist_ports=False)
+            if group.get('asset_pack_out_dir') and not self.region_manifest_dest(group).is_file():
+                self.sync_staged_manifest(group)
         return super().do_start(operation)
 
     def precheck(self, action):
@@ -3885,6 +3943,7 @@ class RegionHost(Host):
                  and self.read_json(self.staged_file) != staged_record))):
             self.record(retryable=True)
             raise RuntimeError('the staged build changed before the standby boot')
+        self.sync_staged_manifest(group, source)
         self.renew_natives(operation, revision, '*.dll')  # before the standby loads them
         self.record(phase='booting the standby')
         standby_pid, standby_session, standby_live = self.boot_standby(spare, spare_port, token)
@@ -4439,6 +4498,24 @@ class RegionHost(Host):
                     raise RuntimeError('the region started during the compile; not installing')
                 publish_compile_outputs(build, path)
                 copy_prebuilt(group, build, path)
+            pack_out_dir = group.get('asset_pack_out_dir')
+            if pack_out_dir:
+                self.record(phase='packing assets', revision=revision)
+                import asset_packs
+                out_root = Path(pack_out_dir)
+                if not out_root.is_absolute():
+                    out_root = (Path(group['repository']).resolve() / out_root).resolve()
+                try:
+                    asset_packs.build_and_sync_packs(
+                        build,
+                        out_root,
+                        base_url=group.get('asset_pack_base_url'),
+                        config_path=group.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
+                        manifest_dest=self.region_manifest_dest(group),
+                        run=self.platform.run,
+                    )
+                except asset_packs.AssetPackError as error:
+                    raise RuntimeError('asset packing failed: %s' % error)
         self.record_build(revision, DMB_SLOTS[0])
         self.record(phase='compiled', revision=revision, map=region.get('map'))
 

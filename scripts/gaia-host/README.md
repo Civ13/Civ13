@@ -411,3 +411,30 @@ until a group sets `relay_port`; until then nothing changes.
 ```powershell
 py -3 scripts/gaia-host/relay.py --port 1730 --control-port 1731 --token-file D:/Civ13Regions/relay-token.txt --region-port 1714 --region-port 1716 --doorman-port 1713 --capture
 ```
+
+## Asset packs and CDN/webroot hosting (opt-in)
+
+Asset streaming remains dormant until `ASSET_CDN_BASE_URL` / `ASSET_MANIFEST_PATH`
+are set in `config/config.txt`. To pack versioned `.zip` preload packs and UI
+webroot files and atomically sync `data/assets/manifest.json`:
+
+```powershell
+py -3 scripts/gaia-host/asset_packs.py --repo . --out-dir D:/srv/civ13-assets --base-url https://cdn.example.invalid/civ13
+```
+
+Optional config keys for `gaia-host.json` (`do_update()`) and shard-group configs
+(`stage_work()` and `group_deploy.py`):
+
+- `asset_pack_out_dir`: output webroot/CDN directory (when unset, packing is skipped).
+- `asset_pack_base_url`: optional `http://` or `https://` base URL passed to `--base-url`.
+- `asset_pack_config`: optional config JSON path (default `config/assets.json`).
+- `asset_pack_manifest_dest`: optional manifest copy target (default `data/assets/manifest.json`).
+
+Cache-header examples live in `nginx-assets.conf.example` and
+`Caddyfile-assets.example`:
+
+- `packs/*` and `ui/*`: `Cache-Control: public, max-age=31536000, immutable`
+- `manifest.json`: `Cache-Control: no-cache`
+- Keep TLS 1.2 enabled (or HTTP fallback for `/packs/`) and verify real
+  Windows/Wine Dream Seeker downloads before switching `preload_rsc` `.zip` URLs
+  to `https://`.

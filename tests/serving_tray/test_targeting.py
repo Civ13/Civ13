@@ -41,7 +41,7 @@ class ServingTrayLoadTest(unittest.TestCase):
             {'typed_iter': lambda items, kind: items, 'carry_weight': cls.weight}))
         pickup = adapter.extract(source, '/obj/item/weapon/tray/pickup')
         assert pickup.index('var/add = carry_weight(I)') < pickup.index('if (calc_carry() + add >= max_carry)')
-        assert pickup.index('if (calc_carry() + add >= max_carry)') < pickup.index('I.loc = src')
+        assert pickup.index('if (calc_carry() + add >= max_carry)') < pickup.index('I.persistence_set_loc(src)')
         condition = next(line for line in pickup.splitlines() if 'if (calc_carry() + add' in line)
         probe = '/test/proc/stop()\n\t' + condition.strip() + '\n\t\treturn TRUE\n\treturn FALSE\n'
         cls.stop = staticmethod(adapter.project(probe, '/test/proc/stop', 'calc_carry, add, max_carry', {}))
