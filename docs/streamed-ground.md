@@ -172,6 +172,9 @@ Startup-to-round-ready (Windows x64, `dd.exe` 516.1694, 2026-12-26):
 - A mapped world save must not run on such a map: it would walk every tile. The ground's own records replace it. The
   same goes for admin verbs that walk the whole world, such as mass edits of turfs, and for the change of season,
   which has to be told to look at loaded squares only (`season_world_candidates()`).
+- Whatever keeps a value for every so many tiles, or goes over all of them, must be bounded on such a map. The
+  weather's cells get wider ([weather-air.md](weather-air.md)), the sea currents' grid isn't made, and the planting
+  at the start of a round is skipped. An empty county can be profiled with `world.Profile()` once its round runs.
 - `locate("\ref[T]")` fails for tiles past the first 16.7 million; plain references and `locate(x, y, z)` work.
 - Dream Seeker draws an area's own pictures higher the further from the map's corner they are, by 2 to 3 layers at
   19,800 x 16,000. Give an area picture a plane of its own, or a layer well under what must lie over it. Layers of

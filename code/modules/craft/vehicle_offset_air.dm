@@ -88,3 +88,8 @@
 	get_weight()
 	if (!QDELETED(src))
 		after_aircraft_move()
+
+/// Resynchronizes the pixel offset mover after a lateral crosswind shift.
+/obj/structure/vehicleparts/axis/aircraft/proc/crosswind_sync_offset()
+	if (offset_drive && moving && vehicle_offset_drives())
+		vehicle_offset_sync()

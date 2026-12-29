@@ -27,7 +27,7 @@ An aircraft carrier is a ship forty tiles long and nine wide that is laid down w
 
 ## Sailing
 
-The ship moves in **hops**: every 30 seconds it shifts along its heading by 2 tiles at slow ahead, 4 at half and 6 at full, with everything and everyone aboard, and the sea closes behind it. Click the **ship's wheel** on the island:
+The ship glides steadily along her heading, faster than a walk in coastal waters and up to twice as fast out on the open ocean, shifting by 2 tiles at slow ahead, 4 at half and 6 at full with everything and everyone aboard while the sea closes behind her. Click the **ship's wheel** on the island:
 
 | Choice | What it does |
 | --- | --- |
@@ -42,7 +42,7 @@ The ship moves in **hops**: every 30 seconds it shifts along its heading by 2 ti
 | **Weigh anchor / Drop anchor** | A ship at anchor never hops, whatever the telegraph says |
 | **Deck lights on / off** | Switches the lights along the flight deck edges; the setting is kept with the ship |
 
-Five seconds before each hop the water the ship is about to cover is **marked in yellow**, and anyone swimming there is warned. Get clear: anything solid still in the way stops the ship.
+Ahead of each step, the water the ship is about to cover is **marked in yellow**, and anyone swimming there is warned. Get clear: anything solid still in the way stops the ship.
 
 The ship stops by itself, with the reason sent to everyone aboard, when land, a pier, another ship or the edge of the world lies in its way, when the bunkers run dry, and while the world is being saved. A blocked full hop tries shorter ones first, so the ship closes up to an obstacle instead of stopping short of it.
 

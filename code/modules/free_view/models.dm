@@ -33,6 +33,9 @@
 /// Returns whether A keeps its own colour on a tilted screen, whatever the light on its tile.
 /proc/tilt_own_light(atom/A)
 	if (istype(A, /obj/effect))
+		if (istype(A, /obj/effect/frontier))
+			var/obj/effect/frontier/F = A
+			return F.glows
 		return istype(A, /obj/effect/sparks) || istype(A, /obj/effect/explosion) || istype(A, /obj/effect/expl_particles) || istype(A, /obj/effect/fire)
 	var/obj/structure/S = A
 	return istype(S) && S.tilt_glows
@@ -340,7 +343,7 @@ var/global/list/tilt_side_counts = null // lazy: "\ref[icon]" = list(name = how 
 			I.overlays += grown
 	if (tilt_own_light(A))
 		var/obj/structure/S = A
-		var/obj/shine = S.tilt_shine()
+		var/obj/shine = istype(S) ? S.tilt_shine() : null
 		if (shine)
 			I.vis_contents += shine
 		else
@@ -407,6 +410,36 @@ var/global/list/tilt_side_counts = null // lazy: "\ref[icon]" = list(name = how 
 			animate(I, icon_state = state, time = time / parts, flags = flags)
 		else
 			animate(icon_state = state, time = time / parts)
+
+/// Shows A in every turned or tilted view as it looks now, after a change of its icon_state or dir. Its picture stays the same one, so that a slide it is on or starts next runs on under it.
+/proc/free_views_changed(atom/A)
+	for (var/client/C in clients)
+		C.free_view?.change_look(A)
+
+/// Shows A in this view as it looks now, after a change of its icon_state or dir.
+/datum/free_view/proc/change_look(atom/A)
+	var/list/pic = shown[A]
+	if (!pic || pic[FREE_PIC_LOOK] == FREE_PIC_NONE)
+		return
+	var/list/model = pic.len >= FREE_PIC_MODEL ? pic[FREE_PIC_MODEL] : null
+	var/list/now = tilt_model(A)
+	if (!model || !now)
+		hide_thing(A)
+		show_thing(A)
+		return
+	now = model_for(A, now)
+	model[1] = now[2]
+	model[2] = now[5] ? tilt_model_turned(A) : model[2]
+	model[3] = tilt_model_sides(now[1], now[2])
+	pic[FREE_PIC_LOOK] = A.appearance
+	pic[FREE_PIC_DIR] = A.dir
+	var/image/I = pic[FREE_PIC_IMAGE]
+	I.layer = standing_layer(A) // it may have come down from over the roofs
+	var/list/angles = leg_angles()
+	if (angles.len > 1)
+		run_picture(A, pic, angles, leg_each(angles), list()) // the view itself is turning
+		return
+	I.icon_state = "[model[1]]-[tilt_model_side(quarter + angles[1], model[2], model[3])]"
 
 /// Returns which of its pictures, sides of them all round, a model that faces turned degrees anticlockwise from south shows at bearing.
 /proc/tilt_model_side(bearing, turned, sides = 16)

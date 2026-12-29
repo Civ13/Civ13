@@ -351,10 +351,10 @@
 			return "Your level is being saved. You can look around and chat, but not act, until it finishes in a moment."
 	return null
 
-/datum/agent_character/discord/proc/steer(datum/discord_watch/civ13/W, d)
+/datum/agent_character/discord/proc/steer(datum/discord_watch/civ13/W, d, steps = 0)
 	if (d)
 		body.click_route_cancel()
-	return W?.steer(d, discord_activity())
+	return W?.steer(d, discord_activity(), steps)
 
 /// Starts the page's steps along the route M has just been given (click_route.dm). Returns FALSE when no page shows M.
 /proc/discord_walk_route(mob/M)
@@ -405,7 +405,7 @@
 	var/what = row["do"]
 	switch (what)
 		if ("walk")
-			return steer(W, text2num("[row["dir"]]"))
+			return steer(W, text2num("[row["dir"]]"), text2num("[row["steps"]]") || 0)
 		if ("answer")
 			return answer(row["ask"], row["value"])
 		if ("close")
@@ -1163,6 +1163,27 @@
 
 /datum/discord_activity/civ13/walk_to_end(datum/discord_watch/civ13/W, mob/M)
 	M?.click_route_cancel()
+
+/datum/discord_activity/civ13/is_working(datum/discord_watch/W, mob/M)
+	return !M.may_do_after
+
+/datum/discord_activity/civ13/stride_begins(datum/discord_watch/civ13/W, mob/living/M)
+	if (!istype(M))
+		return
+	W.stride_health = M.health
+	W.stride_beasts = click_route_hostiles_near(M)
+
+/// A typed walk stops where a walk to a clicked spot would: when M is hurt, or a beast comes near that wasn't there before.
+/datum/discord_activity/civ13/stride_danger(datum/discord_watch/civ13/W, mob/living/M)
+	if (!istype(M))
+		return null
+	if (M.health < W.stride_health - 0.5)
+		return SPAN_WARNING("You stop walking: you are hurt.")
+	W.stride_health = M.health
+	for (var/mob/living/simple_animal/A in click_route_hostiles_near(M))
+		if (!(A in W.stride_beasts))
+			return SPAN_WARNING("You stop walking: \the [A] is close.")
+	return null
 
 /datum/discord_activity/civ13/walk_step(datum/discord_watch/civ13/W, mob/M, d)
 	var/datum/agent_character/discord/play = discord_play_session(M)

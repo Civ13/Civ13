@@ -212,6 +212,9 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	// Something else already draws this mob through a render target, or shows it to the storey above.
 	if ((L.render_target && !L.creature_depth_hidden) || L.open_air_proxy)
 		return FALSE
+	// One with pictures of its own from every side is drawn by those (free_view/models.dm).
+	if (L.tilt_own_model())
+		return FALSE
 	var/own = creature_depth_true_layer(L)
 	return abs(own - creature_depth_band(own)) <= CREATURE_DEPTH_BAND
 
@@ -635,7 +638,8 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 // ---------------------------------------------------------------- ocean dynamics (core/modules/env_sim/ss_env_ocean.dm)
 
 /datum/core_hooks/civ13/env_ocean_enabled(z = 0)
-	if (!istype(map) || !weather_air)
+	// Streamed ground is not there yet when a grid is surveyed, so its grid would hold no water, in a million cells.
+	if (!istype(map) || !weather_air || streamed_ground)
 		return FALSE
 	if (!isnum(z) || z <= 0)
 		return TRUE
@@ -785,7 +789,7 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	var/count = G.cols * G.rows
 	var/icx = round(cx)
 	var/icy = round(cy)
-	var/direct_gi = (csize == 16 && icx == cx && icy == cy && icx >= 1 && icx <= G.cols && icy >= 1 && icy <= G.rows && ux == tx && uy == ty) ? ((icy - 1) * G.cols + icx) : 0
+	var/direct_gi = (csize == G.cell && icx == cx && icy == cy && icx >= 1 && icx <= G.cols && icy >= 1 && icy <= G.rows && ux == tx && uy == ty) ? ((icy - 1) * G.cols + icx) : 0
 	var/wx = 0
 	var/wy = 0
 	if (islist(G.wind_x) && islist(G.wind_y) && G.wind_x.len == count && G.wind_y.len == count)
@@ -887,10 +891,10 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	var/tx = clamp(round((cx - 0.5) * csize + 0.5), 1, max(1, world.maxx))
 	var/ty = clamp(round((cy - 0.5) * csize + 0.5), 1, max(1, world.maxy))
 	var/count = G.cols * G.rows
-	var/gi = G.index(clamp(round((tx - 1) / 16), 0, G.cols - 1), clamp(round((ty - 1) / 16), 0, G.rows - 1))
+	var/gi = G.index(clamp(round((tx - 1) / G.cell), 0, G.cols - 1), clamp(round((ty - 1) / G.cell), 0, G.rows - 1))
 	// Precompute the 4 bilinear cell indices and weights at (tx, ty) once across all 6 grid fields.
-	var/fx = clamp((tx - 0.5) / 16 - 0.5, 0, G.cols - 1)
-	var/fy = clamp((ty - 0.5) / 16 - 0.5, 0, G.rows - 1)
+	var/fx = clamp((tx - 0.5) / G.cell - 0.5, 0, G.cols - 1)
+	var/fy = clamp((ty - 0.5) / G.cell - 0.5, 0, G.rows - 1)
 	var/c0 = floor(fx)
 	var/r0 = floor(fy)
 	var/c1 = min(c0 + 1, G.cols - 1)

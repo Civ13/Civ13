@@ -32,8 +32,14 @@
 
 /obj/structure/vehicle
 	var/tmp/bilge = 0          // Bucketfuls of water in her.
+	var/tmp/bilge_water = 0    // Compatibility alias for swamped bilge checks.
+	var/max_bilge = SMALL_CRAFT_SWAMPED
+	var/boat_moored = FALSE    // Anchored/moored against current drift.
 	var/tmp/mob/swamp_told     // The driver last told she is swamped.
 	var/tmp/mending = FALSE
+	var/tmp/storm_warn_at = 0
+	var/tmp/beach_told_at = 0
+	var/tmp/moor_told_at = 0
 
 // TRUE for the craft this file covers.
 /// Returns TRUE when the small craft can take on water. FALSE by default.
@@ -68,16 +74,143 @@
 
 /// Returns TRUE when the craft is swamped with water.
 /obj/structure/vehicle/proc/swamped()
-	return takes_water() && bilge >= SMALL_CRAFT_SWAMPED
+	return takes_water() && (bilge >= SMALL_CRAFT_SWAMPED || (max_bilge > 0 && bilge_water >= max_bilge))
 
 // The chance in a hundred that a move ships one bucketful: 30 just under
-// half strength, 100 for a hulk.
+// half strength, 100 for a hulk, higher in gale winds.
 /// Returns the percentage chance that the craft takes water when moving.
 /obj/structure/vehicle/proc/leak_chance()
 	if (!leaky())
 		return 0
 	var/half = initial(health) / 2
-	return round(30 + 70 * (1 - max(health, 0) / half))
+	var/chance = round(30 + 70 * (1 - max(health, 0) / half))
+	var/wind = weather_wind_at(loc)
+	if (wind >= 4)
+		chance += 30
+	else if (wind >= 3)
+		chance += 15
+	return min(100, chance)
+
+/// Returns TRUE when the craft is actively propelled by paddling rather than engine or sail.
+/obj/structure/vehicle/proc/is_paddling_propulsion()
+	return FALSE
+
+/obj/structure/vehicle/raft/is_paddling_propulsion()
+	return TRUE
+
+/obj/structure/vehicle/boat/is_paddling_propulsion()
+	return !engine && !sails_on
+
+/// Shares mild paddling stamina cost between driver and an active second paddler.
+/obj/structure/vehicle/proc/paddle_stamina_step()
+	if (!driver || !is_paddling_propulsion())
+		return
+	var/mob/living/human/partner = second_crew_paddler()
+	var/cost = partner ? 0.2 : 0.4
+	if (driver.stats && islist(driver.stats["stamina"]))
+		driver.stats["stamina"][1] = max(0, driver.stats["stamina"][1] - cost)
+	if (partner && partner.stats && islist(partner.stats["stamina"]))
+		partner.stats["stamina"][1] = max(0, partner.stats["stamina"][1] - cost)
+
+/// Warns the driver when the craft runs aground on beach sand.
+/obj/structure/vehicle/proc/small_craft_beach_feedback(turf/T)
+	if (!driver || world.time < beach_told_at + 40)
+		return
+	beach_told_at = world.time
+	to_chat(driver, SPAN_NOTICE("You run aground on the sand. Step out and drag \the [src] ashore or push off."))
+
+/// Returns TRUE and warns the driver if the boat is currently anchored/moored.
+/obj/structure/vehicle/proc/boat_moored_refusal()
+	if (!boat_moored)
+		return FALSE
+	if (driver && world.time >= moor_told_at + 40)
+		moor_told_at = world.time
+		to_chat(driver, SPAN_WARNING("Weigh anchor on \the [src] before getting under way."))
+	return TRUE
+
+/// Toggles anchor/mooring on water to resist current drift and keep the craft in place.
+/obj/structure/vehicle/proc/toggle_mooring(mob/living/human/H)
+	if (!istype(H) || H.stat || H.restrained())
+		return
+	if (!(H in ontop) && !within_reach(H, src))
+		to_chat(H, SPAN_WARNING("You are too far away from \the [src]."))
+		return
+	if (!boat_moored && !is_open_water(loc) && !istype(get_turf(src), /turf/floor/trench/flooded))
+		to_chat(H, SPAN_WARNING("You can only drop anchor on the water."))
+		return
+	boat_moored = !boat_moored
+	if (boat_moored)
+		if (axis)
+			stopmovementloop()
+		else
+			moving = FALSE
+		if (sails_on)
+			sails_on = FALSE
+			update_overlay()
+		to_chat(H, SPAN_NOTICE("You drop the anchor on \the [src]."))
+	else
+		moor_told_at = 0
+		to_chat(H, SPAN_NOTICE("You weigh anchor on \the [src]."))
+
+/obj/structure/vehicle/raft/verb/raft_toggle_mooring()
+	set name = "Drop or Weigh Anchor"
+	set category = "Object"
+	set src in view(1)
+	toggle_mooring(usr)
+
+/obj/structure/vehicle/boat/verb/boat_toggle_mooring()
+	set name = "Drop or Weigh Anchor"
+	set category = "Object"
+	set src in view(1)
+	toggle_mooring(usr)
+
+/// Applies storm/gale exposure (extra water intake, wet clothes, extinguishing open flames) while afloat.
+/obj/structure/vehicle/proc/small_craft_storm_step()
+	var/turf/T = get_turf(src)
+	if (!T || !is_open_water(T))
+		return
+	var/wind = weather_wind_at(T)
+	if (wind < 3)
+		return
+	if (takes_water() && prob(wind >= 4 ? 25 : 10))
+		ship_water(1)
+	for (var/mob/living/human/H in ontop)
+		H.rain_soak_step(wind >= 4 ? 3 : 2)
+		for (var/obj/item/I in list(H.l_hand, H.r_hand))
+			if (!I)
+				continue
+			if (istype(I, /obj/item/flashlight/torch))
+				var/obj/item/flashlight/torch/F = I
+				if (F.on && !F.unlimited)
+					F.on = FALSE
+					F.update_icon()
+					to_chat(H, SPAN_WARNING("The gale snuffs out \the [F]."))
+			else if (istype(I, /obj/item/weapon/flame/match))
+				var/obj/item/weapon/flame/match/M = I
+				if (M.lit)
+					M.burn_out()
+					to_chat(H, SPAN_WARNING("The gale blows out \the [M]."))
+	for (var/obj/O in ontop_o)
+		if (istype(O, /obj/item/flashlight/torch))
+			var/obj/item/flashlight/torch/F = O
+			if (F.on && !F.unlimited)
+				F.on = FALSE
+				F.update_icon()
+		else if (istype(O, /obj/item/weapon/flame/match))
+			var/obj/item/weapon/flame/match/M = O
+			if (M.lit)
+				M.burn_out()
+	if (world.time >= storm_warn_at + 100)
+		storm_warn_at = world.time
+		var/sailing_now = sails_on
+		if (istype(src, /obj/structure/vehicle/raft/dugout/outrigger))
+			var/obj/structure/vehicle/raft/dugout/outrigger/OC = src
+			if (OC.mast && OC.sail_set && !OC.sail_torn)
+				sailing_now = TRUE
+		if (sailing_now)
+			small_craft_message(SPAN_WARNING("The gale batters \the [src]. Furl the sail or bail water before she swamps."))
+		else
+			small_craft_message(SPAN_WARNING("Waves break over \the [src]. Watch the bilge and keep a bucket ready."))
 
 /// Sends text to the mobs riding the craft.
 /obj/structure/vehicle/proc/small_craft_message(text)
@@ -91,6 +224,7 @@
 		return 0
 	var/was = bilge
 	bilge = min(SMALL_CRAFT_SWAMPED, bilge + amount)
+	bilge_water = max(bilge_water, bilge)
 	if (was < 1 && bilge >= 1)
 		small_craft_message(SPAN_WARNING("Water is coming into \the [src]. She needs mending, and an empty bucket will bail her."))
 	else if (was < SMALL_CRAFT_SWAMPED / 2 && bilge >= SMALL_CRAFT_SWAMPED / 2)
@@ -114,6 +248,13 @@
 	return TRUE
 
 /obj/structure/vehicle/boat/do_vehicle_check()
+	if (!driver || !driver_active_at_controls())
+		moving = FALSE
+		if (driver && (driver.stat || driver.inducedSSD || (driver.ckey && driver.ssd_check())))
+			controls_released(driver)
+		else
+			stopmovementloop()
+		return FALSE
 	if (swamped_refusal())
 		moving = FALSE
 		stopmovementloop()
@@ -134,14 +275,19 @@
 	. = ..()
 	if (loc != was)
 		boat_wear() // naval/small_boat_upkeep.dm
+		paddle_stamina_step()
+		small_craft_storm_step()
 		if (prob(leak_chance()))
 			ship_water()
 
 /obj/structure/vehicle/boat/do_move(m_dir = null, interval = null)
 	var/turf/was = loc
 	. = ..()
-	if (loc != was && prob(leak_chance()))
-		ship_water()
+	if (loc != was)
+		paddle_stamina_step()
+		small_craft_storm_step()
+		if (prob(leak_chance()))
+			ship_water()
 
 // ---- Damage ----
 
@@ -190,18 +336,21 @@
 		to_chat(H, SPAN_WARNING("You cannot bail \the [src]: [why]."))
 		return
 	H.visible_message(SPAN_NOTICE("[H] starts bailing \the [src] with \a [W]."), SPAN_NOTICE("You start bailing \the [src]."))
-	while (bilge > 0)
+	while (bilge > 0 || bilge_water > 0)
 		if (!do_after(H, SMALL_CRAFT_BAIL_TIME, src))
 			break
 		if (QDELETED(src) || !small_craft_bucket_ready(W) || H.get_active_hand() != W || small_craft_work_refusal(H))
 			break
+		if (bilge < bilge_water)
+			bilge = bilge_water
 		var/out = min(bilge, SMALL_CRAFT_BAIL)
 		bilge -= out
+		bilge_water = max(0, bilge_water - out)
 		SET_WEAK(swamp_told, null)
 		. += out
 		playsound(get_turf(src), 'sound/effects/slosh.ogg', 25, TRUE)
 	if (. && !QDELETED(src))
-		to_chat(H, SPAN_NOTICE("You bail \the [src]. [bilge > 0 ? "There is still water in her." : "She is dry."]"))
+		to_chat(H, SPAN_NOTICE("You bail \the [src]. [(bilge > 0 || bilge_water > 0) ? "There is still water in her." : "She is dry."]"))
 
 // H fits one piece of S. TRUE when her strength came back.
 /// Has H mend the craft with stack S. Returns TRUE when mended.
@@ -240,6 +389,9 @@
 	if (istype(W, /obj/item/weapon/reagent_containers/glass/bucket))
 		var/obj/item/weapon/reagent_containers/glass/bucket/B = W
 		if (bilge > 0 && small_craft_bucket_ready(B))
+			small_craft_bail(H, B)
+			return TRUE
+		if (bilge_water > 0 && small_craft_bucket_ready(B))
 			small_craft_bail(H, B)
 			return TRUE
 		return FALSE
@@ -282,10 +434,11 @@
 		. = "She is damaged, but still tight."
 	if (health < initial(health))
 		. += " [mend_name()] used on her mends her."
+	var/water_in = max(bilge, bilge_water)
 	if (swamped())
 		. += " She is swamped: bail her with an empty bucket."
-	else if (bilge >= 1)
-		. += " There is water in her: [round(bilge)] bucketful\s of the [SMALL_CRAFT_SWAMPED] that would swamp her."
+	else if (water_in >= 1)
+		. += " There is water in her: [round(water_in)] bucketful\s of the [SMALL_CRAFT_SWAMPED] that would swamp her."
 	var/haul = haul_text() // naval/boat_hauling.dm
 	if (haul)
 		. += " [haul]"

@@ -1507,6 +1507,7 @@
 
 /mob/living/human/proc/human_movement_completed()
 	handle_looks_with_movement()
+	frontier_check_overwatch_triggers(src)
 
 	if (phosphor_dye_timer > 0)
 		var/turf/T = get_turf(src)

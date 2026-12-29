@@ -172,6 +172,8 @@
     - [Outbreak](gamemodes/Outbreak.md)
     - [Pocket Stronghold](gamemodes/Pocket_Stronghold.md)
     - [Sol Zero](gamemodes/Sol_Zero.md)
+    - [Extraction Survival](gamemodes/Extraction_Survival.md)
+    - [Titanfall Frontier](gamemodes/Titanfall_Frontier.md)
 - [Maps & Scenarios](maps_overview.md)
     - [Nomads & Persistent Worlds]()
         - [Nomads Maps](maps/Nomads_Maps.md)

@@ -29,6 +29,15 @@ save/import or cleanup.
 - One busy region never blocks work on the others.
 - DreamDaemon always runs `-trusted`, never `-safe`.
 
+## New BYOND game or gamemode checklist
+
+Every new standalone BYOND game or playable gamemode must be wired into BSM, the Gateway, and the player Wiki before it is treated as complete:
+
+1. **Gateway & shard group (`Civ13/Civ13`):** add the game to `BESIDE` and `DISCORD_MODE_META` in `scripts/shard-group/shard_group.py` and to `GAMES` in `scripts/shard-group/host_games.py` so players can reach it through the Gateway (`?mode=<id>`) and Discord Activity.
+2. **Hosting guide & BSM (`Civ13/Civ13` + `byond-server-manager`):** write `docs/hosting/<id>.md` with the required headings `Setup`, `Management`, `Configuration`, and `Troubleshooting`, add a row to `docs/hosting/README.md`, and add/verify `LocalGames` contract coverage in `tools/launcher/native/tests/LocalGamesTests.cs` (`byond-server-manager`). Run `tests/gaia_host/test_host_games.py`.
+3. **Player Wiki (`Civ13/Civ13` `wiki/`):** create `wiki/src/gamemodes/<Page>.md` via `wiki/scripts/new_page.py gamemode`, rebuild navigation with `wiki/scripts/nav.py --write`, register it in `WIKI_GUIDES` in `scripts/player_help_bridge.py`, and run the wiki checks (never use the word "Persistence" in player-facing pages).
+4. **Website & Discord:** add mode copy/links in `Civ13/civ13.github.io` and verify Discord status/play support in `Valgorithms/Civilizationbot`.
+
 ## Onboarding a hosted BYOND game
 
 Every BYOND game hosted through the BYOND server manager (`D:/Civ13Regions/*.json`

@@ -17,7 +17,7 @@
 // grid yet, or a flat, dry map under even pressure, the answer is the map's
 // wind, as before.
 
-// m/s of wind for each hPa of pressure difference across one cell.
+// m/s of wind for each hPa of pressure difference across 16 tiles, one cell of an ordinary map.
 #define WEATHER_WIND_SLICE 128 // cells processed per CHECK_TICK slice
 #define WEATHER_WIND_GRADIENT_MS 2
 #define WEATHER_WIND_GRADIENT_MAX 25
@@ -34,7 +34,7 @@
 	var/list/wind_y = list() // m/s toward the north
 	var/list/shore_x = list() // per cell: unit-ish vector pointing to the land side of a shore
 	var/list/shore_y = list()
-	var/list/slope_x = list() // per cell: height levels gained per cell eastward
+	var/list/slope_x = list() // per cell: height levels gained per 16 tiles eastward
 	var/list/slope_y = list()
 	var/list/rise = list() // per cell: height levels above the cells round it
 	var/has_heights = FALSE
@@ -81,6 +81,7 @@
 		wind_y[i] = 0
 		if (heights[i])
 			has_heights = TRUE
+	var/per_16 = 16 / cell
 	wind_survey_cursor = 1
 	wind_survey_done = FALSE
 	var/done_in_slice = 0
@@ -120,8 +121,8 @@
 		var/c1 = min(col + 1, cols - 1)
 		var/r0 = max(row - 1, 0)
 		var/r1 = min(row + 1, rows - 1)
-		slope_x[i] = c1 > c0 ? (heights[index(c1, row)] - heights[index(c0, row)]) / (c1 - c0) : 0
-		slope_y[i] = r1 > r0 ? (heights[index(col, r1)] - heights[index(col, r0)]) / (r1 - r0) : 0
+		slope_x[i] = c1 > c0 ? (heights[index(c1, row)] - heights[index(c0, row)]) / (c1 - c0) * per_16 : 0
+		slope_y[i] = r1 > r0 ? (heights[index(col, r1)] - heights[index(col, r0)]) / (r1 - r0) * per_16 : 0
 		if (budgeted && ++done_in_slice >= WEATHER_WIND_SLICE && wind_survey_cursor <= count)
 			done_in_slice = 0
 			CHECK_TICK
@@ -173,6 +174,7 @@
 	var/turn_by = WEATHER_WIND_TURN * weather_hemisphere()
 	var/turn_cos = cos(turn_by)
 	var/turn_sin = sin(turn_by)
+	var/per_16 = 16 / cell
 	var/sunny = time_of_day == "Midday" || time_of_day == "Afternoon"
 	var/dark = time_of_day == "Night" || time_of_day == "Dark Night" || time_of_day == "Early Morning"
 	if (snap || wind_settle_cursor < 1 || wind_settle_cursor > count)
@@ -189,8 +191,8 @@
 		var/tx = base_x
 		var/ty = base_y
 		// Down the pressure slope, turned round the lows using precomputed trig scalars.
-		var/gx = c1 > c0 ? (pressure[index(c1, row)] - pressure[index(c0, row)]) / (c1 - c0) : 0
-		var/gy = r1 > r0 ? (pressure[index(col, r1)] - pressure[index(col, r0)]) / (r1 - r0) : 0
+		var/gx = c1 > c0 ? (pressure[index(c1, row)] - pressure[index(c0, row)]) / (c1 - c0) * per_16 : 0
+		var/gy = r1 > r0 ? (pressure[index(col, r1)] - pressure[index(col, r0)]) / (r1 - r0) * per_16 : 0
 		if (gx || gy)
 			var/px = -gx * WEATHER_WIND_GRADIENT_MS
 			var/py = -gy * WEATHER_WIND_GRADIENT_MS

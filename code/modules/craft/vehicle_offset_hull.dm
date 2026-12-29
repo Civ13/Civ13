@@ -232,14 +232,9 @@
 // pulse changes, so moving storms do not need to recreate a running timer.
 /// Returns the fraction of a tile the hull advances each pulse.
 /datum/craft/proc/offset_hull_fraction()
-	var/period = offset_period()
-	var/baseline = sail_interval()
-	var/interval = ocean_sail_interval(baseline)
-	// addtimer rounds the pulse up to the next engine tick. Count that
-	// time for the cruise target, without retuning the existing normal pace.
-	if (interval < baseline)
-		period = CEILING(period, world.tick_lag)
-	return min(1, period / interval)
+	var/period = CEILING(offset_period(), world.tick_lag)
+	var/interval = ocean_sail_interval(sail_interval())
+	return min(1, period / max(world.tick_lag, interval))
 
 // One pulse of sailing. Unwatched, she waits out a whole hop and hops.
 /// Timer callback that moves the hull by one offset pulse, or squares it when it should not move.
@@ -280,6 +275,7 @@
 	if (speed != was)
 		start_sailing()
 		return
+	ledger?.step_helm_exposure()
 	// Squaring, filing and carrying are the deck's moves, not the walker's.
 	var/list/walkers = O.walks_in_step()
 	O.settle()

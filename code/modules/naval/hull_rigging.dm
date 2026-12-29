@@ -44,7 +44,7 @@
 // TRUE for a mast standing free on a deck with a sail rigged.
 /// Returns TRUE when the sail is on a ship deck and can be worked by hand.
 /obj/structure/vehicleparts/movement/sail/proc/handled_here()
-	return isturf(loc) && !axis && sails && !broken
+	return isturf(loc) && (!axis || istype(axis, /obj/structure/vehicleparts/axis/ship)) && sails && !broken
 
 /// Returns the word for the sail's canvas state: furled, reefed or set full.
 /obj/structure/vehicleparts/movement/sail/proc/canvas_name()
@@ -58,7 +58,7 @@
 // A furled sail is drawn as a sail that is not drawing.
 /obj/structure/vehicleparts/movement/sail/update_icon()
 	..()
-	if (sails && sails_on && canvas == SAIL_FURLED && !axis)
+	if (sails && sails_on && canvas == SAIL_FURLED && (!axis || istype(axis, /obj/structure/vehicleparts/axis/ship)))
 		icon_state = base_icon
 	// A mast with a crow's nest has the same states with the nest drawn on.
 	icon = crows_nest ? 'icons/obj/vehicles/ship_mast_nest.dmi' : initial(icon)
@@ -119,7 +119,13 @@
 		if (aboard != (vehicle_offset_deck_place(H) ? TRUE : FALSE))
 			continue
 		var/datum/hull_ledger/L = hull_ledger_at(get_turf(target))
-		if (!L || !L.under_way())
+		var/obj/structure/vehicleparts/axis/ship/FS = null
+		if (!L)
+			for (var/obj/structure/vehicleparts/frame/ship/SF in get_turf(target))
+				if (istype(SF.axis, /obj/structure/vehicleparts/axis/ship))
+					FS = SF.axis
+					break
+		if (!((L && L.under_way()) || (FS && FS.moving)))
 			return FALSE
 	return FALSE
 
@@ -150,11 +156,15 @@
 	var/datum/craft/C = isturf(loc) ? craft_at(loc) : null
 	if (C && C.ledger)
 		C.sail_trim()
+	else if (istype(axis, /obj/structure/vehicleparts/axis/ship))
+		var/obj/structure/vehicleparts/axis/ship/FS = axis
+		if (FS.moving && FS.sails_only())
+			FS.sail_pace()
 
 /obj/structure/vehicleparts/movement/sail/attack_hand(mob/living/human/H)
 	if (mast_grab_climb(H)) // grab intent climbs her (hull_masts.dm)
 		return
-	if (!istype(H) || !handled_here() || !hull_ledger_at(get_turf(src)))
+	if (!istype(H) || !handled_here() || (!hull_ledger_at(get_turf(src)) && !frame_ship()))
 		return ..()
 	var/list/choices = list()
 	if (aback)
@@ -212,9 +222,14 @@
 /// Mends a torn sail and updates the craft's sail trim.
 /obj/structure/vehicleparts/movement/sail/proc/mend_sail()
 	torn = FALSE
+	update_icon()
 	var/datum/craft/C = isturf(loc) ? craft_at(loc) : null
 	if (C && C.ledger)
 		C.sail_trim()
+	else if (istype(axis, /obj/structure/vehicleparts/axis/ship))
+		var/obj/structure/vehicleparts/axis/ship/FS = axis
+		if (FS.moving && FS.sails_only())
+			FS.sail_pace()
 
 /datum/hull_ledger
 	var/tmp/gale_told = FALSE

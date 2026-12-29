@@ -5089,6 +5089,33 @@ SUITES = {
             'code/modules/crew_round/alarm_tasks.dm',
         ),
     },
+    'vehicle_speed_calibration': {
+        'files': ('tests/vehicle_speed_calibration/test_contracts.py',),
+        'paths': (
+            'tests/vehicle_speed_calibration/',
+            'code/modules/1713/machinery/modular_vehicles/vehicle_weather_physics.dm',
+        ),
+        'shared_paths': (
+            'civ13.dme',
+            'code/__defines/naval.dm',
+            'code/__defines/aircraft.dm',
+            'code/__defines/vehicle_offset.dm',
+            'code/game/objects/structures/transports.dm',
+            'code/modules/1713/machinery/vehicles.dm',
+            'code/modules/craft/under_way.dm',
+            'code/modules/naval/vessel.dm',
+            'code/modules/naval/ocean_regions.dm',
+            'code/modules/naval/ship_free_steer.dm',
+            'code/modules/1713/machinery/modular_vehicles/axis.dm',
+            'code/modules/1713/machinery/modular_vehicles/ships/submarine.dm',
+            'code/modules/1713/machinery/modular_vehicles/ships/submarine_systems.dm',
+            'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft.dm',
+            'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_aero.dm',
+            'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_load.dm',
+            'code/modules/1713/machinery/modular_vehicles/carparts/apcs.dm',
+            'code/modules/1713/weather_lightning.dm',
+        ),
+    },
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

@@ -47,16 +47,18 @@ var/global/list/aloft_pedal_airships = list()
 	pedal_slowest = 12
 	// The rider stands in the basket.
 	rider_lift = 0
-	vehicle_m_delay = 3
+	vehicle_m_delay = 2
 	var/aloft = FALSE
 	var/tmp/changing_height = FALSE
 	var/tmp/obj/effect/aircraft_shadow/shadow // owned
 	var/tmp/turf/shadow_turf
+	var/tmp/crosswind_accum = 0
+	var/tmp/airship_tick_due = 0
 	// It and its rider, marked aboard it in the sky storey (aircraft_surface_flight.dm).
 	var/tmp/list/aloft_aboard
 
 /obj/structure/vehicle/bicycle/airship/persistence_runtime_var(key)
-	return (key in list("aloft", "changing_height", "shadow", "shadow_turf", "aloft_aboard")) || ..()
+	return (key in list("aloft", "changing_height", "shadow", "shadow_turf", "crosswind_accum", "airship_tick_due", "aloft_aboard")) || ..()
 
 /// Returns TRUE when it is aloft in the sky storey of its own level rather than over an open-air level.
 /obj/structure/vehicle/bicycle/airship/proc/aloft_on_surface()
@@ -313,9 +315,65 @@ var/global/list/aloft_pedal_airships = list()
 /obj/structure/vehicle/bicycle/airship/slope_delay(turf/start, turf/target, interval)
 	return 0
 
+/// Returns the calibrated flight delay in ds/tile, adjusted for headwind/tailwind.
+/obj/structure/vehicle/bicycle/airship/proc/airship_flight_delay(raw_delay, m_dir)
+	var/calibrated = raw_delay * 0.666
+	var/turf/T = get_turf(src)
+	var/wind_mult = vehicle_wind_groundspeed_factor(m_dir, T, 12, 0.65, 1.50)
+	var/step_ds = round(CEILING(calibrated * wind_mult - 0.001, world.tick_lag), 0.1)
+	return clamp(step_ds, 1.6, pedal_slowest)
+
+/// Accumulates crosswind drift aloft and shifts one tile leeward when safe.
+/obj/structure/vehicle/bicycle/airship/proc/airship_crosswind_step(m_dir)
+	if (!aloft || changing_height || snagged || QDELETED(src) || !driver || !moving)
+		return FALSE
+	var/turf/T = get_turf(src)
+	if (!T)
+		return FALSE
+	var/drift_dir = vehicle_crosswind_drift_dir(m_dir, T, 5)
+	if (!drift_dir)
+		crosswind_accum = max(0, crosswind_accum - 0.25)
+		return FALSE
+	crosswind_accum += clamp(weather_wind_ms_at(T) / 5, 0.5, 2.5) * 0.2
+	if (crosswind_accum < 1)
+		return FALSE
+	crosswind_accum -= 1
+	var/turf/dest = get_step(src, drift_dir)
+	if (!dest || dest.x < 1 || dest.y < 1 || dest.x > world.maxx || dest.y > world.maxy)
+		crosswind_accum = 0
+		return FALSE
+	if (istype(dest, /turf/wall/indestructable/black))
+		crosswind_accum = 0
+		return FALSE
+	if ((T.vehicle_transforming && !QDELETED(T.vehicle_transforming)) || (dest.vehicle_transforming && !QDELETED(dest.vehicle_transforming)))
+		crosswind_accum = 0
+		return FALSE
+	var/area/A = get_area(dest)
+	if (map && A && map.caribbean_blocking_area_types.Find(A.type))
+		if (!map.faction1_can_cross_blocks() && !map.faction2_can_cross_blocks())
+			crosswind_accum = 0
+			return FALSE
+	if (map && map.check_caribbean_block(driver, dest))
+		crosswind_accum = 0
+		return FALSE
+	if (aloft_on_surface() ? sky_block(dest) : !pedal_airship_open_air(dest))
+		crosswind_accum = 0
+		return FALSE
+	float_to(dest)
+	return TRUE
+
 /obj/structure/vehicle/bicycle/airship/do_move(m_dir = null, interval = null)
 	. = ..()
+	if (.)
+		var/raw = vehicle_m_delay
+		var/calibrated = airship_flight_delay(raw, m_dir || driver?.dir)
+		vehicle_m_delay = calibrated
+		var/base_due = (airship_tick_due < world.time - raw) ? world.time : airship_tick_due
+		airship_tick_due = CEILING(base_due + calibrated - 0.001, world.tick_lag)
+		pedal_next_move = max(world.time, airship_tick_due - 0.01)
 	if (aloft)
+		if (.)
+			airship_crosswind_step(m_dir || driver?.dir)
 		update_flight_visuals()
 		// What is aboard stays drawn over the roofs (aircraft_surface_flight.dm).
 		for (var/atom/movable/M in aloft_aboard)

@@ -253,11 +253,13 @@ var/naval_runtime_error = FALSE
 	C.course_float = wind_from
 	C.luff_cue()
 	R = tiller.mfd_reading("HELM", ann, null)
-	naval_check(C.luffing && isnum(C.luff_told) && R["luffing"] && R["pace"] < 1, "pointed into the wind her sails luff and her crew are told ([R["pace"]])")
+	var/luff_pace = R["pace"]
+	naval_check(C.luffing && isnum(C.luff_told) && R["luffing"] && luff_pace < 20, "pointed into the wind her sails luff and her crew are told ([luff_pace])")
 	C.course = orbit_heading_normal(wind_from + 90)
 	C.course_float = C.course
 	C.luff_cue()
-	naval_check(!C.luffing, "off the wind they draw again")
+	var/beam_pace = tiller.mfd_reading("HELM", ann, null)["pace"]
+	naval_check(!C.luffing && luff_pace < beam_pace / 4, "off the wind they draw again ([luff_pace] vs [beam_pace])")
 	C.course_square()
 	C.set_speed(VESSEL_SPEED_STOP)
 	mast.sails = FALSE

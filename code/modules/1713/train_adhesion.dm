@@ -5,6 +5,8 @@
 
 #define TRAIN_ADHESION 0.8 // share of the spare pull the wheels can put down
 #define TRAIN_WET_GRIP 0.6 // grip on rails in rain or snow
+#define TRAIN_FROST_GRIP 0.55 // grip on snow-covered rails when not sanding
+#define TRAIN_GLAZE_GRIP 0.45 // grip on glazed/iced rails when not sanding
 #define TRAIN_SLIP_SPEED 1.5 // tiles per second: faster than this the wheels hold
 #define TRAIN_SAND_TILES 8 // tiles one charge of sand lasts
 #define TRAIN_SAND_MAX 20
@@ -14,16 +16,27 @@
 	var/tmp/sanding = 0 // tiles of sand still falling under the wheels
 	var/tmp/slipping = 0 // slips in a row
 
-// 1 on dry rails, less in rain or snow.
-/// Returns the rail grip factor, lower in wet weather.
+// 1 on dry rails (or when sanding), less in rain, snow, snow-covered rails, or black ice.
+/// Returns the rail grip factor, lower in wet weather, snow cover, or glazed rail icing.
 /obj/structure/trains/locomotive/proc/rail_grip()
+	if (sanding > 0)
+		return 1
+	var/turf/T = get_turf(src)
+	if (T && vehicle_glaze_traction(T, FALSE) == "glaze")
+		return TRAIN_GLAZE_GRIP
+	var/turf/floor/F = T
+	if (istype(F) && F.has_snow_cover())
+		return TRAIN_FROST_GRIP
 	var/sky = weather_at(src)
 	return (sky == WEATHER_WET || sky == WEATHER_EXTREME) ? TRAIN_WET_GRIP : 1
 
 // TRUE when the throttle asks for more than the wheels can put down.
 /// Returns TRUE when the locomotive's wheels slip under the current throttle and grip.
 /obj/structure/trains/locomotive/proc/wheels_slip(grip = null)
-	if (sanding > 0 || throttle <= 0 || rail_speed > TRAIN_SLIP_SPEED)
+	var/turf/T = get_turf(src)
+	var/iced = (T && vehicle_glaze_traction(T, FALSE) == "glaze")
+	var/slip_cap = iced ? TRAIN_SLIP_SPEED * 1.5 : TRAIN_SLIP_SPEED
+	if (sanding > 0 || throttle <= 0 || rail_speed > slip_cap)
 		return FALSE
 	if (isnull(grip))
 		grip = rail_grip()
@@ -34,7 +47,11 @@
 /obj/structure/trains/locomotive/proc/wheel_slip()
 	slipping++
 	if (slipping % 4 == 1)
-		visible_message(SPAN_WARNING("\The [src]'s wheels slip on the rails! Ease the throttle or sand the rails."))
+		var/turf/T = get_turf(src)
+		if (T && vehicle_glaze_traction(T, FALSE) == "glaze")
+			visible_message(SPAN_WARNING("Iced rails! \The [src]'s wheels slip! Ease the throttle or sand the rails."))
+		else
+			visible_message(SPAN_WARNING("\The [src]'s wheels slip on the rails! Ease the throttle or sand the rails."))
 		if (isturf(loc))
 			playsound(loc, 'sound/effects/clang.ogg', 40, TRUE)
 	burn_fuel()
@@ -81,10 +98,14 @@
 
 /// Returns the text describing the sandbox contents and whether the sanders are running.
 /obj/structure/trains/locomotive/proc/sand_text()
-	return "Sandbox: [sand] of [TRAIN_SAND_MAX][sanding > 0 ? ", sanders running" : ""]."
+	var/turf/T = get_turf(src)
+	var/iced = (sanding <= 0 && T && vehicle_glaze_traction(T, FALSE) == "glaze") ? ", iced rails" : ""
+	return "Sandbox: [sand] of [TRAIN_SAND_MAX][sanding > 0 ? ", sanders running" : ""][iced]."
 
 #undef TRAIN_ADHESION
 #undef TRAIN_WET_GRIP
+#undef TRAIN_FROST_GRIP
+#undef TRAIN_GLAZE_GRIP
 #undef TRAIN_SLIP_SPEED
 #undef TRAIN_SAND_TILES
 #undef TRAIN_SAND_MAX

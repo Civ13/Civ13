@@ -192,6 +192,8 @@
 
 // ---------------------------------------------------------------- sealed cabin
 
+#define ROVER_DUST_STORM_DRAG 1.2
+
 /obj/structure/vehicleparts/axis/car/rover_sealed
 	name = "sealed rover"
 	desc = "The drive axis of a pressurised rover."
@@ -216,8 +218,13 @@
 
 /obj/structure/vehicleparts/axis/car/rover_sealed/drive_fuel_per_tile()
 	if (istype(engine, /obj/structure/engine/internal/electric_drive))
-		return ROVER_DRIVE_CHARGE_PER_TILE
+		return ROVER_DRIVE_CHARGE_PER_TILE * (barren_cold_active() ? 1.3 : 1)
 	return ..()
+
+/obj/structure/vehicleparts/axis/car/rover_sealed/terrain_speed_factor()
+	. = ..()
+	if (barren_world() && barren_dust_seconds > 0)
+		. *= ROVER_DUST_STORM_DRAG
 
 /obj/structure/vehicleparts/axis/car/rover_sealed/right_needed()
 	return barren_world() ? 1 : ..()
@@ -471,8 +478,13 @@
 
 /obj/structure/vehicleparts/axis/car/wyoming/rover/drive_fuel_per_tile()
 	if (istype(engine, /obj/structure/engine/internal/electric_drive))
-		return ROVER_DRIVE_CHARGE_PER_TILE
+		return ROVER_DRIVE_CHARGE_PER_TILE * (barren_cold_active() ? 1.3 : 1)
 	return ..()
+
+/obj/structure/vehicleparts/axis/car/wyoming/rover/terrain_speed_factor()
+	. = ..()
+	if (barren_world() && barren_dust_seconds > 0)
+		. *= ROVER_DUST_STORM_DRAG
 
 /obj/structure/vehicleparts/axis/car/wyoming/rover/right_needed()
 	return barren_world() ? 1 : ..()
@@ -698,5 +710,6 @@ var/global/list/rover_trailers = list()
 
 #undef ROVER_INERT_REPRESS_RATE
 #undef ROVER_DRIVE_CHARGE_PER_TILE
+#undef ROVER_DUST_STORM_DRAG
 #undef ROVER_SUIT_KEEP
 #undef ROVER_CHARGE_POWER_SECONDS

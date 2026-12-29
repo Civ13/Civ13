@@ -233,7 +233,7 @@
 /obj/structure/extraction_mall_fixture/prop
 	name = "shop fitting"
 	icon = 'icons/obj/structures.dmi'
-	icon_state = "shelf0"
+	icon_state = "shelfwood"
 	density = FALSE
 	opacity = FALSE
 	flammable = FALSE

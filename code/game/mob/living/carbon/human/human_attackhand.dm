@@ -20,6 +20,8 @@
 		return
 	if (M.a_intent == I_HARM && outbreak_truce(M, src)) // outbreak/survivor.dm
 		return
+	if (M.a_intent == I_HARM && M != src)
+		M.pilot_break_cloak()
 	var/mob/living/human/H = M
 	if (istype(H))
 		var/obj/item/organ/external/temp = H.organs_by_name["r_hand"]

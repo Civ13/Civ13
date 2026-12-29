@@ -7,6 +7,7 @@
 /world
 	hub = ""
 	hub_password = ""
+	tick_lag = 0.4
 	maxx = 60
 	maxy = 60
 	maxz = 1
@@ -100,7 +101,7 @@ var/naval_runtime_error = FALSE
 	D.set_part(2, 3, null)
 	naval_check(air_report_has(D, DESIGN_WARNING, "no engine to burn"), "a tank with no engine is a warning")
 	naval_check(air_report_has(D, DESIGN_NOTE, "slow ahead only"), "and no engine is a note")
-	naval_check(findtext(jointext(D.figure_lines(), " "), "Best speed: slow ahead, 4 tiles a minute") && !findtext(jointext(D.figure_lines(), " "), "Fuel tank"), "with no engine the figures give her drifting pace and no fuel")
+	naval_check(findtext(jointext(D.figure_lines(), " "), "Best speed: slow ahead, [air_draught_step_pace(VESSEL_SPEED_SLOW)] tiles a minute") && !findtext(jointext(D.figure_lines(), " "), "Fuel tank"), "with no engine the figures give her drifting pace and no fuel")
 	D = air_draught_from_code(good)
 	D.set_engine("gasoline", 20000)
 	// At real-world economy even a thirsty engine runs for hours on a small tank.
@@ -165,6 +166,12 @@ var/naval_runtime_error = FALSE
 			var/idle = engine_fuel_per_second(E.fuelefficiency, E.currentpower / E.maxpower)
 			helm.craft.fit_drives()
 			naval_check(helm.craft.max_speed() == scout.best_step() && scout.best_step() == VESSEL_SPEED_FULL, "the sheet has the best speed her engine makes ([helm.craft.max_speed()] against [scout.best_step()])")
+			helm.craft.speed = VESSEL_SPEED_FULL
+			naval_check(helm.craft.sail_interval() == AIRSHIP_DELAY_FULL, "airship full ahead steps at [AIRSHIP_DELAY_FULL] ds/tile ([helm.craft.sail_interval()])")
+			helm.craft.speed = VESSEL_SPEED_HALF
+			naval_check(helm.craft.sail_interval() == AIRSHIP_DELAY_HALF, "airship half ahead steps at [AIRSHIP_DELAY_HALF] ds/tile ([helm.craft.sail_interval()])")
+			helm.craft.speed = VESSEL_SPEED_SLOW
+			naval_check(helm.craft.sail_interval() == AIRSHIP_DELAY_SLOW, "airship slow ahead steps at [AIRSHIP_DELAY_SLOW] ds/tile ([helm.craft.sail_interval()])")
 			for (var/step = VESSEL_SPEED_SLOW, step <= VESSEL_SPEED_FULL, step++)
 				var/before = E.fueltank.reagents.get_reagent_amount("gasoline")
 				helm.craft.speed = step
@@ -177,9 +184,10 @@ var/naval_runtime_error = FALSE
 			E.run_generation++
 			E.fueltank.reagents.clear_reagents()
 			naval_check(scout.step_burn(0) == idle, "holding position she burns her engine's idle share ([scout.step_burn(0)])")
-			naval_check(air_draught_step_pace(VESSEL_SPEED_FULL) == 12 && scout.step_range(VESSEL_SPEED_FULL) == round(scout.step_seconds(VESSEL_SPEED_FULL) * 12 / 60), "full ahead is 12 tiles a minute and her range follows ([scout.step_range(VESSEL_SPEED_FULL)] tiles)")
+			var/full_pace = air_draught_step_pace(VESSEL_SPEED_FULL)
+			naval_check(full_pace == 500 && scout.step_range(VESSEL_SPEED_FULL) == round(scout.step_seconds(VESSEL_SPEED_FULL) * full_pace / 60), "full ahead is [full_pace] tiles a minute and her range follows ([scout.step_range(VESSEL_SPEED_FULL)] tiles)")
 			var/told = jointext(scout.figure_lines(), " ")
-			naval_check(findtext(told, "Best speed: full ahead, 12 tiles a minute") && findtext(told, "Fuel tank: 120 units an engine") && findtext(told, "Full tank lasts:") && findtext(told, "Range:") && findtext(told, "Lifting gas: 480 units"), "her summary tells them ([told])")
+			naval_check(findtext(told, "Best speed: full ahead, [full_pace] tiles a minute") && findtext(told, "Fuel tank: 120 units an engine") && findtext(told, "Full tank lasts:") && findtext(told, "Range:") && findtext(told, "Lifting gas: 480 units"), "her summary tells them ([told])")
 			naval_check(findtext(scout.summary_text(), "Full tank lasts:"), "inside the sheet's summary")
 		naval_check(Y.stock["wood"] == 100 - 8 * 3 - 10 && Y.stock["cloth"] == 400 - 8 * 20, "the yard spends its stock (wood [Y.stock["wood"]], cloth [Y.stock["cloth"]])")
 		naval_check(findtext(Y.air_refusal(null, examples[2]), "clear") || findtext(Y.air_refusal(null, examples[2]), "research"), "her deck blocks the next build")

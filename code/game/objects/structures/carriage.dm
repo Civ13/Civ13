@@ -153,6 +153,8 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	var/tmp/next_step = 0
 	var/tmp/stepping = FALSE
 	var/tmp/last_refusal_message = 0
+	var/tmp/glaze_warn_at = 0
+	var/tmp/skid_cooldown = 0
 
 /obj/structure/vehicle/carriage/New()
 	..()
@@ -207,7 +209,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	return ..()
 
 /obj/structure/vehicle/carriage/persistence_runtime_var(key)
-	return key == "craft" || key == "step_timer" || key == "safety_timer" || key == "next_step" || key == "stepping" || key == "last_refusal_message" || key == "moving" || key == "movement_processes" || key == "gear" || key == "hitched_cart" || ..()
+	return key == "craft" || key == "step_timer" || key == "safety_timer" || key == "next_step" || key == "stepping" || key == "last_refusal_message" || key == "glaze_warn_at" || key == "skid_cooldown" || key == "moving" || key == "movement_processes" || key == "gear" || key == "hitched_cart" || ..()
 
 // ---- Shape and layout ----
 
@@ -1021,8 +1023,45 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		interval += 1.5
 	if (istype(target, /turf/floor/beach/water))
 		interval *= 1.5
+	interval *= vehicle_glaze_delay_mult(target, FALSE)
 	interval += terrain_slope_delay(start, target, interval)
 	return clamp(interval, CARRIAGE_FASTEST_STEP, CARRIAGE_SLOWEST_STEP)
+
+/// Returns the minimum gear at which black ice can trigger a lateral skid.
+/obj/structure/vehicle/carriage/proc/glaze_skid_min_gear()
+	return 3
+
+/// Warns the driver on black ice and executes a safe-checked 1-tile lateral slip at high gear.
+/obj/structure/vehicle/carriage/proc/glaze_slip_check(turf/target)
+	if (!target || vehicle_glaze_traction(target, FALSE) != "glaze")
+		return FALSE
+	if (driver && world.time >= glaze_warn_at)
+		glaze_warn_at = world.time + 80
+		to_chat(driver, SPAN_WARNING("Black ice! Keep the team steady on the slick ground."))
+	if (gear < glaze_skid_min_gear() || world.time < skid_cooldown || !prob(VEHICLE_GLAZE_SKID_CHANCE))
+		return FALSE
+	var/side_dir = pick(turn(facing, 90), turn(facing, -90))
+	var/turf/side_target = get_step(loc, side_dir)
+	var/list/now = cells_at(loc, facing)
+	var/list/after = cells_at(side_target, facing)
+	if (!side_target || !now || !after)
+		return FALSE
+	if (side_target.x <= 1 || side_target.x >= world.maxx || side_target.y <= 1 || side_target.y >= world.maxy)
+		return FALSE
+	for (var/turf/T in after - now)
+		if (T.x <= 1 || T.x >= world.maxx || T.y <= 1 || T.y >= world.maxy)
+			return FALSE
+		if (is_open_water(T) || cell_refusal(T, FALSE, FALSE))
+			return FALSE
+		if (map && map.terrain_height_file && abs(terrain_height_at(T) - terrain_height_at(target)) > 1)
+			return FALSE
+	skid_cooldown = world.time + 50
+	for (var/atom/movable/A in everything_aboard())
+		A.forceMove(side_target)
+	forceMove(side_target)
+	lay_out()
+	visible_message(SPAN_WARNING("\The [src] skids sideways on the black ice!"))
+	return TRUE
 
 /obj/structure/vehicle/carriage/do_vehicle_check()
 	return driver_ready() && team_pull() > 0
@@ -1087,12 +1126,30 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	lay_out()
 	if (craft)
 		craft.on_hop(start)
+	glaze_slip_check(target)
 	return loc == target
 
-// Pulling makes the team hungry, more so uphill; harness halves it.
+// Pulling makes the team hungry, more so uphill or in harsh heat and blizzards; harness halves it.
+/// Returns the weather exertion multiplier on a carriage's draft team (higher on glaze ice, in extreme heat >= 34 C, or in blizzards).
+/obj/structure/vehicle/carriage/proc/weather_team_exertion_factor()
+	var/turf/T = get_turf(src)
+	if (!T)
+		return 1
+	var/factor = 1
+	if (vehicle_glaze_traction(T, FALSE) == "glaze")
+		factor *= 1.2
+	var/temp = T.outside_ambient_c()
+	if (isnull(temp) && weather_air)
+		temp = weather_air_temp_at(T)
+	if (!isnull(temp) && temp >= 34)
+		factor *= 1.15
+	if (weather_at(T) == WEATHER_EXTREME)
+		factor *= 1.2
+	return factor
+
 /// Increases the team animals' hunger after travelling over a slope of levels.
 /obj/structure/vehicle/carriage/proc/feed_team(levels)
-	var/hill = levels > 0 ? 1 + levels * 0.5 : 1
+	var/hill = (levels > 0 ? 1 + levels * 0.5 : 1) * weather_team_exertion_factor()
 	for (var/mob/living/simple_animal/A in team)
 		A.simplehunger -= A.animal_draft_hunger_cost() * hill
 

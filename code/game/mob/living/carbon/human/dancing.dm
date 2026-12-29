@@ -325,7 +325,7 @@ var/global/list/limb_water_masks = null
 
 /// Returns TRUE when this person can be drawn with moving limbs here and now.
 /mob/living/human/proc/limbs_can()
-	if (stat || !isturf(loc) || free_diving || water_slide_state || !stand_icon)
+	if (stat || !isturf(loc) || free_diving || water_slide_state || !stand_icon || drawn_faint)
 		return FALSE
 	return body_motion_level() >= BODY_MOTION_FULL && (!render_target || creature_depth_hidden)
 

@@ -139,6 +139,29 @@
 			. += list(list("kind" = "act", "text" = "Put [active.name] in", "part" = "stow", "value" = W.menu_id(bag)))
 	. += list(list("kind" = "presses", "title" = "With your hands", "groups" = list("Hands")))
 
+/datum/discord_activity/civ13/page_carried(datum/discord_watch/W, mob/M)
+	var/mob/living/human/H = M
+	if (!istype(H))
+		return null
+	var/list/things = list()
+	var/obj/item/active = H.get_active_hand()
+	var/obj/item/other = H.get_inactive_hand()
+	for (var/obj/item/I in list(active, other))
+		things += list(list(W.menu_id(I), "[I.name]", "hand"))
+	for (var/obj/item/I in list(H.r_store, H.l_store))
+		things += list(list(W.menu_id(I), "[I.name]", "bag"))
+	for (var/obj/item/weapon/storage/bag as anything in storage_window_carried_holders(H))
+		if (!bag.storage_contents_accessible())
+			continue
+		for (var/obj/item/I in bag)
+			things += list(list(W.menu_id(I), "[I.name]", "bag"))
+	for (var/list/row as anything in discord_page_slots())
+		var/slot = row[1]
+		var/obj/item/I = H.get_equipped_item(slot)
+		if (I && I != active && I != other && I != H.r_store && I != H.l_store)
+			things += list(list(W.menu_id(I), "[I.name]", "worn"))
+	return list("hands" = list(active ? W.menu_id(active) : 0, other ? W.menu_id(other) : 0), "things" = things)
+
 /datum/discord_activity/civ13/proc/page_worn(datum/discord_watch/W, mob/living/human/H)
 	. = list()
 	var/obj/item/active = H.get_active_hand()

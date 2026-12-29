@@ -41,7 +41,7 @@
 	P = receipt.load_profile("world")
 	equipment_assert(mail.apply(P["operations"]) && mail.apply(P["operations"]), "exact durable shard replay finishes interrupted intent once")
 	var/list/first = mail.inspect("mailowner", 0, 1, null)
-	equipment_assert(first && first["entries"].len == 8 && first["expiration"] == "to be implemented", "bounded private inspection with explicit expiration placeholder")
+	equipment_assert(first && first["entries"].len == 8 && first["expiration"] == "[EXTRACTION_INSURANCE_EXPIRE_ROUNDS] rounds after arrival", "bounded private inspection with explicit 6-round expiration policy")
 	equipment_assert(first["entries"][1]["state"] == "pending" && first["entries"][1]["condition"]["health"] == 40, "pending inspection retains original condition")
 	var/cursor = first["next_cursor"]
 	var/list/seen = list()
@@ -70,6 +70,9 @@
 	equipment_assert(index && index["active"] && index["sequence"] == "10", "new instance reads exact identity shard and tenth page")
 	equipment_assert(extraction_mail_next("99999999999999999") == "100000000000000000" && !extraction_mail_next("01"), "text page sequences preserve integer precision")
 	equipment_assert(!mail.plan_claim("mailowner", list("mailgun1"), 1) && !mail.plan_claim("otherowner", list("mailgun1"), 2) && !mail.plan_claim("mailowner", list("mailgun1", "mailgun1"), 2), "pending foreign and repeated claims fail before debit")
+	var/list/expired_view = mail.inspect("mailowner", 0, 2 + EXTRACTION_INSURANCE_EXPIRE_ROUNDS, null)
+	equipment_assert(expired_view && expired_view["entries"][1]["state"] == "expired" && expired_view["entries"][1]["rounds_remaining"] == 0, "mail returns transition to expired after configured round window")
+	equipment_assert(!mail.plan_claim("mailowner", list("mailgun1"), 2 + EXTRACTION_INSURANCE_EXPIRE_ROUNDS), "expired mail returns cannot be claimed")
 	var/datum/extraction_session/A = S.open("mailowner")
 	equipment_assert(A, "open native account for bounded claim")
 	var/list/claim = mail.plan_claim("mailowner", list("mailgun1", "mailgun73"), 2)
