@@ -503,6 +503,26 @@ class DoormanTests(base.GaiaHostTests):
             door.step()
         self.assertEqual(['broken', 'ok', 'broken', 'ok'], calls)
 
+    def test_a_waiting_fortress_is_looked_at_between_supervise_passes(self):
+        answers = [({}, True), ({'fort1': {'loading': 'a1b2c3d4'}}, True), ({'fort1': {'start_error': 'no memory'}}, False)]
+        calls = []
+        watch = mock.Mock()
+        watch.poll.return_value = None
+        watch.serve_waiting.side_effect = lambda: calls.append(self.clock[0]) or answers[len(calls) - 1]
+        door = doorman.Doorman([self.host], self.machine, clock=lambda: self.clock[0], wall=lambda: self.clock[0], groups=[watch])
+        began = self.clock[0]
+        with mock.patch('builtins.print') as said:
+            for _ in range(8):  # 0 to 28 seconds
+                door.step()
+                self.clock[0] += 4
+        self.assertEqual([0, 8, 16], [when - began for when in calls], 'one that failed waits for half a minute')
+        self.assertIn('"loading": "a1b2c3d4"', said.call_args_list[0].args[0])
+        watch.serve_waiting.side_effect = OSError('no store')
+        self.clock[0] += 60
+        with mock.patch('builtins.print') as said:
+            door.step()
+        self.assertIn('no store', said.call_args_list[0].args[0])
+
     def test_a_long_supervise_pass_is_written_down(self):
         def slow():
             self.clock[0] += doorman.SLOW_SUPERVISE_SECONDS

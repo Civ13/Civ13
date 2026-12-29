@@ -50,6 +50,7 @@ WAKE_SPACING = 30            # one wake per address and port per this many secon
 REQUESTS_PER_MINUTE = 40     # per address, all requests
 MAX_CONNECTIONS = 16
 SUPERVISE_SECONDS = 30       # how often helper processes (transfer agents, coordinators) are checked
+WAITING_SECONDS = 5          # how often a group is asked whether a player waits for a fortress to wake
 SLOW_SUPERVISE_SECONDS = 20  # a pass this long is written to the host log
 EVICT_SECONDS = 60           # at most one low-memory eviction per this many seconds, so freed memory shows
 READY_SECONDS = 30           # how often lands next to players are checked (keep_ready)
@@ -190,6 +191,7 @@ class Doorman:
         # returns a dict of what it started (empty when everything was running).
         self.supervisors = list(supervisors)
         self.next_supervise = 0.0
+        self.next_waiting = {}   # id(watch) -> when its waiting fortresses are looked at again
         self.next_evict = 0.0
         self.next_ready = 0.0
         self._explicit_remote_peers = list(remote_peers)
@@ -803,6 +805,18 @@ class Doorman:
                         print(json.dumps({'supervise_slow_seconds': round(took), 'time': int(self.wall())}), flush=True)
                 if started:
                     print(json.dumps({'supervise_started': started, 'time': int(self.wall())}), flush=True)
+        for watch in self.groups:
+            serve_waiting = getattr(watch, 'serve_waiting', None)
+            if serve_waiting is None or now < self.next_waiting.get(id(watch), 0.0):
+                continue
+            again = False
+            try:
+                served, again = serve_waiting()
+                if served:
+                    print(json.dumps({'fortress_slots': served, 'time': int(self.wall())}), flush=True)
+            except Exception as error:  # keep serving the worlds whatever goes wrong here
+                print(json.dumps({'fortress_slots_error': str(error)[:300], 'time': int(self.wall())}), flush=True)
+            self.next_waiting[id(watch)] = now + (WAITING_SECONDS if again else SUPERVISE_SECONDS)
         limit = max((i.host.config.get('evict_below_free_mb', 0) for i in self.instances.values()), default=0)
         if limit and now >= self.next_evict:
             self.next_evict = now + EVICT_SECONDS
