@@ -30,6 +30,7 @@ import prerequisites
 import progress
 import prosperity
 import scripts
+import shut_in
 import water as water_steps
 from memory import campfire, fire_seconds
 
@@ -757,6 +758,14 @@ class Routines:
         row = sit.nearest(lambda row: check(row) and (not word or word in str(row.get("name", "")).lower()))
         return name, [{"skill": skill, "target": row["ref"]}] if row else None
 
+    def _get_out(self, sit):
+        """The next step out of a place with walls on every side, where none of her other plans holds."""
+        try:
+            return numbered(shut_in.way_out(sit) or [], sit.refs)
+        except Exception:  # a fault must not keep her in there
+            print(f"fault in the way out:\n{traceback.format_exc()}")
+            return None
+
     def _mine(self, sit):
         """The next step while she is under the ground, where none of her other plans holds."""
         try:
@@ -794,6 +803,8 @@ class Routines:
         self._look_round(sit)
         if (climb := lorry.leave(sit)) and self.failures.get("climb out", 0) < FAIL_LIMIT:
             return Choice("climb out", climb, 1.0, "safety")
+        if (plan := self._get_out(sit)) and self.failures.get("get out", 0) < FAIL_LIMIT:
+            return Choice("get out", plan, 1.0, "safety")
         if plan := self._mine(sit):
             return Choice("mine", plan, 1.0, "safety")
         pulls = needs.urgencies(sit.levels, self.priorities)

@@ -173,6 +173,15 @@ worth about fifteen places, a spare one none. A place she cannot get to is left 
 after three tries, and so is all ground within 10 tiles of a strong animal she saw in
 the last ten minutes.
 
+## Closed in
+
+The next piece of a house is never one that would close Ada in: a corner between two
+walls and a rock face comes before its neighbours, and a piece she could only place by
+shutting herself in is left out. Should she stand with walls on every side all the same
+(`shut_in.py`), she takes a hammer to a wall that carries no roof, or hits it with the
+hardest thing at hand. A flint hatchet breaks a wall of logs in a minute and a half, a
+digging stick, which two logs make, in five.
+
 ## Strong animals
 
 A bear, alligator, big cat, gorilla or buffalo gives up a chase only at 10 tiles. When
@@ -184,4 +193,5 @@ bite of one that came unseen, and leaves alone what lies within 5 tiles of one.
 Progress is kept in the character's memory file under `work`, `study` and
 `prosperity`. Tests, all in `tests/agent_control/`: `test_prosperity.py` for the
 score, `test_progress.py` for the work, `test_maker.py`, `test_gear.py`, `test_care.py`,
-`test_homestead.py` and `test_lorry.py` for the modules of these names.
+`test_homestead.py`, `test_lorry.py`, `test_deep_mine.py` and `test_shut_in.py` for the
+modules of these names.
