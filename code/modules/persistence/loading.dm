@@ -86,16 +86,15 @@
 		// A sparse level's unsaved cells hold nothing, so only its saved cells
 		// can carry a roof.
 		var/list/sparse = sparse_level_header(F)
-		var/list/sparse_cells = sparse ? sparse_level_cells(F, z, sparse) : null
+		var/list/saved = saved_level_cells(F, z, sparse)
 		for(var/y = 1, y <= world.maxy, y++)
-			var/list/columns = sparse_cells ? sparse_cells["[y]"] : null
-			if(sparse_cells && !columns) continue
-			var/next_column = 1
-			for(var/x = 1, x <= world.maxx, x++)
-				if(columns)
-					if(next_column > columns.len || columns[next_column] != x) continue
-					next_column++
-				var/ref = F["/map/[z]/[y]/[x]"]
+			var/list/columns = saved["columns"]["[y]"]
+			var/list/refs = saved["refs"]["[y]"]
+			if(sparse && !columns) continue
+			if(!sparse && length(columns) != world.maxx) throw EXCEPTION("Missing roof-validation turf")
+			for(var/i = 1, i <= columns.len, i++)
+				var/x = columns[i]
+				var/ref = refs[i]
 				if(!isnum(ref) || ref < 1 || ref != round(ref)) throw EXCEPTION("Missing roof-validation turf")
 				if(!ispath(level_entry_value(F, ref, "type"), /turf)) throw EXCEPTION("Invalid roof-validation turf")
 				var/list/contents = saved_content_refs(level_entry_value(F, ref, "content"), version)
@@ -731,7 +730,8 @@ var/global/list/persistence_removed_fields_logged = list()
 			if(sparse)
 				// Unsaved cells are the baseline: a restored level already holds it,
 				// a reloaded one is reset to it. Saved cells take their saved type.
-				var/list/cells = sparse_level_cells(F, z, sparse)
+				var/list/saved = saved_level_cells(F, z, sparse)
+				var/list/cells = saved["columns"]
 				var/baseline = sparse["turf"]
 				var/datum/sparse_baseline/base = sparse_file_baseline(sparse, z)
 				// Saved cells' types from the preflight, as for a full level below.
@@ -748,7 +748,7 @@ var/global/list/persistence_removed_fields_logged = list()
 						if(columns && next <= columns.len && columns[next] == x)
 							next++
 							var/saved_type = sparse_grid ? sparse_grid[(y - 1) * world.maxx + x] : null
-							if(!saved_type) saved_type = level_entry_value(F, F["/map/[z]/[y]/[x]"], "type")
+							if(!saved_type) saved_type = level_entry_value(F, saved["refs"]["[y]"][next - 1], "type")
 							var/list/markings = base.floor_markings(T, saved_type)
 							if(T.type != saved_type)
 								T.ChangeTurf(saved_type, FALSE, FALSE)
@@ -769,12 +769,13 @@ var/global/list/persistence_removed_fields_logged = list()
 			// The preflight's turf types (full walk or trusted record) spare a read
 			// of every turf entry; Load_Entry still applies each saved type.
 			var/list/grid = validated_turf_grid(z)
+			var/list/full_rows = saved_level_cells(F, z, null)
 			var/cell = 0
 			for(var/y = 1, y <= world.maxy, y++)
 				for(var/x = 1, x <= world.maxx, x++)
 					var/type
 					if(grid) type = grid[++cell]
-					if(!type) type = level_entry_value(F, F["/map/[z]/[y]/[x]"], "type")
+					if(!type) type = level_entry_value(F, full_rows["refs"]["[y]"][x], "type")
 					var/turf/T = locate(x,y,z)
 					if(T.type != type)
 						T.ChangeTurf(type, FALSE, FALSE)
@@ -810,35 +811,27 @@ var/global/list/persistence_removed_fields_logged = list()
 			// Index every turf before recursive contents/variable references load.
 			var/list/sparse_level = sparse_level_header(savefile)
 			// Read before entries load: Load_Entry moves the savefile's directory.
-			var/list/sparse_cells_saved = sparse_level ? sparse_level_cells(savefile, B, sparse_level) : null
-			if(sparse_level)
-				var/list/cells = sparse_cells_saved
-				for(var/row in cells)
-					for(var/tx in cells[row])
-						saved_turfs["[savefile["/map/[B]/[row]/[tx]"]]"] = locate(tx, text2num(row), B)
-					TICK_CHECK
-			else
-				for(var/ty = 1, ty <= world.maxy, ty++)
-					for(var/tx = 1, tx <= world.maxx, tx++)
-						savefile.cd = "/map/[B]/[ty]"
-						var/ref = savefile["[tx]"]
-						saved_turfs["[ref]"] = locate(tx, ty, B)
+			var/list/saved_cells = saved_level_cells(savefile, B, sparse_level)
+			var/list/sparse_cells_saved = sparse_level ? saved_cells["columns"] : null
+			for(var/row in saved_cells["columns"])
+				var/list/columns = saved_cells["columns"][row]
+				var/list/refs = saved_cells["refs"][row]
+				var/ty = text2num(row)
+				for(var/i = 1, i <= columns.len, i++)
+					saved_turfs["[refs[i]]"] = locate(columns[i], ty, B)
+				TICK_CHECK
 			start_native_load(savefile)
-			savefile.cd = "/map"
 			TICK_CHECK
-			for(var/z in savefile.dir)
-				savefile.cd = "/map/[z]"
-				for(var/y in savefile.dir)
-					savefile.cd = "/map/[z]/[y]"
-					for(var/x in savefile.dir)
-						var/turf_ref = savefile["[x]"]
-						if(!turf_ref)
-							message_admins("turf_ref not found, x: [x]")
-							continue
-						var/turf/old_turf = locate(text2num(x), text2num(y), text2num(z))
-						Load_Entry(savefile, turf_ref, old_turf)
-						savefile.cd = "/map/[z]/[y]"
-						TICK_CHECK
+			for(var/row in saved_cells["columns"])
+				var/list/columns = saved_cells["columns"][row]
+				var/list/refs = saved_cells["refs"][row]
+				var/ty = text2num(row)
+				for(var/i = 1, i <= columns.len, i++)
+					if(!refs[i])
+						message_admins("turf_ref not found, x: [columns[i]]")
+						continue
+					Load_Entry(savefile, refs[i], locate(columns[i], ty, B))
+					TICK_CHECK
 			drain_deferred_load_entries()
 			stop_native_load()
 			// A ground level's unsaved cells were plain turfs: restore them the way
@@ -1289,7 +1282,8 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 			// A sparse level's grid holds its saved cells only; the header and
 			// each coordinate are checked by sparse_level_cells (functions.dm).
 			var/list/sparse = sparse_level_header(F)
-			var/list/sparse_cells = sparse ? sparse_level_cells(F, z, sparse) : null
+			var/list/saved = saved_level_cells(F, z, sparse)
+			var/list/saved_columns = saved["columns"]
 			// The walk fills each level's turf types for the load's turf pass and
 			// the validation record; a sparse level's unsaved cells hold its baseline.
 			var/list/turf_grid = new /list(world.maxx * world.maxy)
@@ -1309,30 +1303,19 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 					else turf_grid[cell_index] = baseline_turf
 					TICK_CHECK
 			validated_turf_grids["[z]"] = turf_grid
-			if(!sparse)
-				F.cd = "/map"
-				if(F.dir.len != 1 || !("[z]" in F.dir))
-					throw EXCEPTION("Unexpected z-level grid in [z].sav")
-				F.cd = "/map/[z]"
-				if(F.dir.len != world.maxy)
-					throw EXCEPTION("Saved height differs from world.maxy on z=[z]")
-			for(var/y = 1, y <= world.maxy, y++)
-				var/list/columns = sparse_cells ? sparse_cells["[y]"] : null
-				if(sparse_cells && !columns) continue
-				if(!sparse)
-					F.cd = "/map/[z]/[y]"
-					if(F.dir.len != world.maxx)
-						throw EXCEPTION("Incomplete row at y=[y], z=[z]")
-				var/next_column = 1
-				for(var/x = 1, x <= world.maxx, x++)
-					if(columns)
-						if(next_column > columns.len || columns[next_column] != x) continue
-						next_column++
-					F.cd = "/map/[z]/[y]"
-					var/ref = F["[x]"]
+			if(!sparse && saved_columns.len != world.maxy)
+				throw EXCEPTION("Saved height differs from world.maxy on z=[z]")
+			for(var/row in saved_columns)
+				var/list/columns = saved_columns[row]
+				var/list/refs = saved["refs"][row]
+				var/y = text2num(row)
+				if(!sparse && columns.len != world.maxx)
+					throw EXCEPTION("Incomplete row at y=[y], z=[z]")
+				for(var/i = 1, i <= columns.len, i++)
+					var/ref = refs[i]
 					if(!isnum(ref) || ref < 1 || ref != round(ref) || turf_refs["[ref]"])
-						throw EXCEPTION("Missing or duplicate turf at [x],[y],[z]")
-					turf_refs["[ref]"] = y * 4096 + x
+						throw EXCEPTION("Missing or duplicate turf at [columns[i]],[y],[z]")
+					turf_refs["[ref]"] = y * 4096 + columns[i]
 				TICK_CHECK
 			// The save helper can vouch for a stream level without the walk below.
 			if(helper_proved && !candidate && version == 3 && judge_stream_level(F, z, turf_refs, turf_grid, player_owners, level_links, durable_targets, pending_areas, project_roofs))

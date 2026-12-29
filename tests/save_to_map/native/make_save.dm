@@ -93,7 +93,17 @@ var/fixture_next = 1
 		F["/sparse/turf"] << /turf/sky/building
 		F["/sparse/zone"] << "zone-sky"
 		F["/sparse/cells"] << grid.len
+	// The second level of a stream save names its cells row by row, as saves do now.
+	var/in_rows = format == 5 && sparse
+	if(in_rows)
+		F["/rows/zones"] << list("zone-sky", "zone-house")
+		for(var/y = 1, y <= 3, y++)
+			var/list/row = list()
+			for(var/x = 1, x <= 4, x++)
+				if(grid["[x],[y]"]) row += list(x, grid["[x],[y]"], 2)
+			if(row.len) F["/rows/[y]"] << row
 	for(var/key in grid)
+		if(in_rows) break
 		var/list/xy = splittext(key, ",")
 		var/ref = grid[key]
 		F["/map/[z]/[xy[2]]/[xy[1]]"] << ref
