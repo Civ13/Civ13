@@ -13,10 +13,45 @@
 <div id="typing" aria-hidden="true"></div>
 <div id="bubbles" aria-live="polite"></div>
 
+<div id="mirror-box" class="mirror-box compact">
+  <div class="mirror-stage-wrap">
+    <canvas id="look-canvas" aria-label="Character preview. Drag sideways to turn, or scroll to zoom."></canvas>
+    <span id="mirror-status" class="mirror-pill" hidden>Tailoring...</span>
+    <span id="mirror-lock-badge" class="mirror-pill warn" hidden>Locked preview</span>
+  </div>
+  <div class="mirror-turn-bar">
+    <button type="button" id="mirror-left" class="sm plain" title="Turn left" aria-label="Turn left">&#9664;</button>
+    <span id="mirror-angle" class="mirror-angle">Front</span>
+    <button type="button" id="mirror-right" class="sm plain" title="Turn right" aria-label="Turn right">&#9654;</button>
+    <button type="button" id="mirror-spin" class="sm plain studio-only" title="Auto-spin turntable" aria-pressed="false">Spin</button>
+    <button type="button" id="mirror-zoom" class="sm plain studio-only" title="Toggle close-up face view" aria-pressed="false">Face</button>
+    <button type="button" id="entry-random" class="sm plain entry-only" title="Randomize look">Randomize</button>
+  </div>
+  <div class="mirror-studio-tools studio-only">
+    <div class="mirror-selects">
+      <select id="mirror-pose" aria-label="Preview pose"></select>
+      <select id="mirror-drink" aria-label="Preview held drink">
+        <option value="">Empty hands</option>
+        <option value="cocktail">Cocktail</option>
+        <option value="coffee">Coffee</option>
+        <option value="tea">Tea</option>
+        <option value="soda">Soda</option>
+        <option value="water">Water</option>
+      </select>
+      <select id="mirror-light" aria-label="Preview lighting">
+        <option value="lobby">Warm Lobby</option>
+        <option value="rooftop">Rooftop Night</option>
+        <option value="neon">Dance Hall</option>
+      </select>
+    </div>
+  </div>
+</div>
+
 <form id="entry">
   <p class="over">Welcome to</p>
   <h1>Hotel Delphine</h1>
   <!-- signin -->
+  <div id="entry-mirror-slot"></div>
   <label for="name">What should we call you?</label>
   <input id="name" maxlength="20" autocomplete="off" spellcheck="false" required minlength="2">
   <p id="entry-said" class="said" role="alert"></p>
@@ -147,23 +182,237 @@
   </div>
 
   <div id="panel-look" hidden>
-    <h3>Style</h3>
-    <div class="row tabs" id="look-body">
-      <button type="button" data-woman="0" aria-pressed="true">Masculine</button>
-      <button type="button" data-woman="1" aria-pressed="false">Feminine</button>
-    </div>
-    <h3>Skin tone</h3>
-    <div id="look-skins" class="swatches"></div>
-    <h3>Hair style</h3>
-    <div id="look-hairs" class="chips"></div>
-    <h3>Hair color</h3>
-    <div id="look-hair-colors" class="swatches"></div>
-    <h3>Outfit</h3>
-    <div id="look-outfits" class="chips"></div>
-    <h3>Badge</h3>
-    <div id="look-badges" class="chips"></div>
-    <div class="row" id="look-entry-done-wrap" hidden>
-      <button type="button" id="look-entry-done" class="main">Save &amp; back</button>
+    <div class="look-studio">
+      <aside class="look-stage-col">
+        <div id="look-mirror-slot"></div>
+        <div id="look-worn-summary" class="worn-summary"></div>
+        <p id="look-lock-note" class="lock-note" hidden></p>
+        <div class="look-actions-bar">
+          <div class="row">
+            <button type="button" id="look-random" class="sm plain">Randomize</button>
+            <button type="button" id="look-reset" class="sm plain">Revert</button>
+          </div>
+          <label id="look-live-wrap" class="check-row sm-check">
+            <input type="checkbox" id="look-live" checked>
+            <span>Update live in room</span>
+          </label>
+          <div class="row">
+            <button type="button" id="look-apply" class="main">Apply look</button>
+            <button type="button" id="look-entry-done" class="main" hidden>Save &amp; back</button>
+          </div>
+        </div>
+      </aside>
+
+      <div class="look-controls-col">
+        <div class="look-tabs" role="tablist" aria-label="Customization sections">
+          <button type="button" data-look-tab="body" aria-pressed="true">Body</button>
+          <button type="button" data-look-tab="hair" aria-pressed="false">Hair</button>
+          <button type="button" data-look-tab="outfits" aria-pressed="false">Outfits</button>
+          <button type="button" data-look-tab="wardrobe" aria-pressed="false">Wardrobe</button>
+          <button type="button" data-look-tab="tailor" aria-pressed="false">Tailor</button>
+          <button type="button" data-look-tab="saved" aria-pressed="false">Closet</button>
+        </div>
+
+        <div id="look-sec-body" class="look-sec">
+          <h3>Body frame</h3>
+          <div class="row tabs" id="look-body">
+            <button type="button" data-woman="0" aria-pressed="true">Masculine</button>
+            <button type="button" data-woman="1" aria-pressed="false">Feminine</button>
+          </div>
+          <h3>Skin tone <span id="look-skin-label" class="sub-val"></span></h3>
+          <div id="look-skins" class="swatches"></div>
+          <h3>Eye color</h3>
+          <div class="color-picker-row">
+            <div id="look-eye-colors" class="swatches"></div>
+            <label class="hex-pick" title="Custom eye color">
+              <input type="color" id="look-eye-hex" value="#5a4028" aria-label="Custom eye color">
+              <span>Custom</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="look-sec-hair" class="look-sec" hidden>
+          <div class="sec-head-row">
+            <h3>Hair style</h3>
+            <div class="pill-group" id="look-hair-mode">
+              <button type="button" data-hmode="single" class="xs" aria-pressed="true">Single cut</button>
+              <button type="button" data-hmode="mix" class="xs" aria-pressed="false">3-Zone mix</button>
+            </div>
+          </div>
+
+          <div id="look-hair-single-box">
+            <div class="filter-bar">
+              <div class="pill-group" id="look-hair-filter">
+                <button type="button" data-hfilter="fit" class="xs" aria-pressed="true">For frame</button>
+                <button type="button" data-hfilter="all" class="xs" aria-pressed="false">All styles</button>
+              </div>
+              <input id="look-hair-search" type="search" placeholder="Search hair..." aria-label="Search hair styles">
+            </div>
+            <div id="look-hairs" class="chips scroll-chips"></div>
+          </div>
+
+          <div id="look-hair-mix-box" class="sub-form" hidden>
+            <p class="muted-line">Combine crown, sides, and back from any cut matching your body frame.</p>
+            <label for="mix-crown">Crown and bangs</label>
+            <select id="mix-crown"></select>
+            <label for="mix-sides">Sides</label>
+            <select id="mix-sides"></select>
+            <label for="mix-back">Back and nape</label>
+            <select id="mix-back"></select>
+          </div>
+
+          <h3>Hair color</h3>
+          <div class="color-picker-row">
+            <div id="look-hair-colors" class="swatches"></div>
+            <label class="hex-pick" title="Custom hair color">
+              <input type="color" id="look-hair-hex" value="#4a3020" aria-label="Custom hair color">
+              <span>Custom</span>
+            </label>
+          </div>
+
+          <h3>Facial hair</h3>
+          <input id="look-fhair-search" type="search" class="compact-input" placeholder="Search beards and mustaches..." aria-label="Search facial hair">
+          <div id="look-fhairs" class="chips scroll-chips sm-scroll"></div>
+
+          <div class="sec-head-row">
+            <h3>Facial hair color</h3>
+            <button type="button" id="look-fhair-match" class="xs plain">Match hair</button>
+          </div>
+          <div class="color-picker-row">
+            <div id="look-fhair-colors" class="swatches"></div>
+            <label class="hex-pick" title="Custom facial hair color">
+              <input type="color" id="look-fhair-hex" value="#4a3020" aria-label="Custom facial hair color">
+              <span>Custom</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="look-sec-outfits" class="look-sec" hidden>
+          <div id="look-custom-under-banner" class="info-banner" hidden>
+            <span>Wearing a custom tailored base garment.</span>
+            <button type="button" id="look-clear-custom-under" class="xs plain">Use preset outfit</button>
+          </div>
+          <div class="filter-bar">
+            <div class="pill-group" id="look-outfit-cat">
+              <button type="button" data-ocat="all" class="xs" aria-pressed="true">All</button>
+              <button type="button" data-ocat="formal" class="xs" aria-pressed="false">Formal</button>
+              <button type="button" data-ocat="evening" class="xs" aria-pressed="false">Evening</button>
+              <button type="button" data-ocat="lounge" class="xs" aria-pressed="false">Lounge</button>
+              <button type="button" data-ocat="resort" class="xs" aria-pressed="false">Resort</button>
+              <button type="button" data-ocat="classic" class="xs" aria-pressed="false">Classic</button>
+            </div>
+            <div class="pill-group" id="look-outfit-fit">
+              <button type="button" data-ofit="all" class="xs" aria-pressed="true">Any cut</button>
+              <button type="button" data-ofit="fit" class="xs" aria-pressed="false">Frame cut</button>
+            </div>
+          </div>
+          <div id="look-outfits" class="chips scroll-chips tall-scroll"></div>
+        </div>
+
+        <div id="look-sec-wardrobe" class="look-sec" hidden>
+          <div class="sec-head-row">
+            <h3>Outerwear</h3>
+            <button type="button" id="look-clear-layers" class="xs plain">Clear all layers</button>
+          </div>
+          <div id="look-suits" class="chips scroll-chips sm-scroll"></div>
+
+          <h3>Headwear &amp; circlets</h3>
+          <div id="look-heads" class="chips scroll-chips sm-scroll"></div>
+
+          <h3>Eyewear</h3>
+          <div id="look-glasses" class="chips scroll-chips sm-scroll"></div>
+
+          <h3>Neckwear &amp; jewellery</h3>
+          <div id="look-necks" class="chips scroll-chips sm-scroll"></div>
+
+          <div id="look-accent-wrap">
+            <h3>Tie, scarf &amp; gemstone color</h3>
+            <div class="color-picker-row">
+              <div id="look-accent-colors" class="swatches"></div>
+              <label class="hex-pick" title="Custom accent or gemstone color">
+                <input type="color" id="look-accent-hex" value="#8b2635" aria-label="Custom accent color">
+                <span>Custom</span>
+              </label>
+            </div>
+          </div>
+
+          <h3>Gloves</h3>
+          <div id="look-gloves" class="chips scroll-chips xs-scroll"></div>
+
+          <h3>Footwear</h3>
+          <div id="look-shoes" class="chips scroll-chips sm-scroll"></div>
+        </div>
+
+        <div id="look-sec-tailor" class="look-sec" hidden>
+          <p class="muted-line">Design multi-panel garments or paste a <code>C13CLOTH/</code> code from the Civ13 Clothing Planner.</p>
+          <div class="sub-form">
+            <div class="two-col">
+              <div>
+                <label for="tailor-slot">Garment slot</label>
+                <select id="tailor-slot">
+                  <option value="under">Base clothing</option>
+                  <option value="suit">Outerwear</option>
+                  <option value="head">Headwear</option>
+                  <option value="gloves">Gloves</option>
+                  <option value="shoes">Footwear</option>
+                  <option value="belt">Waist belt / sash</option>
+                </select>
+              </div>
+              <div>
+                <label for="tailor-body">Pattern body</label>
+                <select id="tailor-body"></select>
+              </div>
+            </div>
+
+            <div id="tailor-fabric-wrap">
+              <label for="tailor-fabric">Woven fabric</label>
+              <select id="tailor-fabric">
+                <option value="cloth">Linen (crisp dye)</option>
+                <option value="woolcloth">Wool (warm matte tone)</option>
+                <option value="silk">Silk (lustrous sheen)</option>
+              </select>
+            </div>
+
+            <div id="tailor-options" class="tailor-options"></div>
+
+            <label>Panel colors</label>
+            <div id="tailor-colors" class="tailor-colors"></div>
+
+            <div class="row">
+              <button type="button" id="tailor-wear" class="sm main">Wear tailored piece</button>
+              <button type="button" id="tailor-clear-slot" class="sm plain">Clear this slot</button>
+            </div>
+          </div>
+
+          <div class="sub-form">
+            <label for="tailor-code">Civ13 clothing design code</label>
+            <input id="tailor-code" spellcheck="false" autocomplete="off" placeholder="C13CLOTH/1/made_shirt/...">
+            <div class="row">
+              <button type="button" id="tailor-import" class="sm main">Apply code</button>
+              <button type="button" id="tailor-copy" class="sm plain">Copy code</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="look-sec-saved" class="look-sec" hidden>
+          <h3>Saved wardrobe looks</h3>
+          <form id="save-look-form" class="room-tools">
+            <input id="save-look-name" maxlength="24" placeholder="Name this look (e.g. Gala Evening)" required>
+            <button type="submit" class="sm main">Save look</button>
+          </form>
+          <div id="saved-looks-list" class="list-stack"></div>
+
+          <h3>Share look code</h3>
+          <div class="room-tools">
+            <input id="share-look-code" spellcheck="false" autocomplete="off" placeholder="Paste a friend's C13LOOK code...">
+            <button type="button" id="share-look-import" class="sm plain">Load</button>
+            <button type="button" id="share-look-copy" class="sm plain">Copy mine</button>
+          </div>
+
+          <h3>Display badge</h3>
+          <div id="look-badges" class="chips"></div>
+        </div>
+      </div>
     </div>
   </div>
 
