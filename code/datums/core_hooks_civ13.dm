@@ -853,6 +853,30 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 /datum/core_hooks/civ13/env_weather_wrap_x(z = 0)
 	return istype(map) ? map.ocean_wraps_x() : FALSE
 
+// ---------------------------------------------------------------- volumetric fog view (core/modules/env_sim/fog_view.dm)
+
+/datum/core_hooks/civ13/fog_view_icon()
+	return 'icons/effects/weather_fog.dmi'
+
+/datum/core_hooks/civ13/fog_view_plane()
+	return CHAT_PLANE
+
+/datum/core_hooks/civ13/fog_view_density_at(mob/M)
+	return isliving(M) ? weather_fog_at(M) : 0
+
+/datum/core_hooks/civ13/fog_view_wind_at(mob/M)
+	return M ? weather_wind_vector_at(M) : null
+
+/datum/core_hooks/civ13/fog_view_tint(mob/M)
+	return weather_fog_tint()
+
+/datum/core_hooks/civ13/fog_view_light_beam(mob/M)
+	return weather_fog_light_beam(M)
+
+/datum/core_hooks/civ13/fog_view_client_prepare(client/C)
+	if (C && C.free_view)
+		C.free_view.text_plane_use(50)
+
 /datum/core_hooks/civ13/env_weather_cell_target(cx, cy, z, cell_size)
 	if (!weather_air || !isnum(cx) || !isnum(cy))
 		return null
