@@ -1117,7 +1117,7 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 				points += list(lb)
 	return points.len ? points : null
 
-/datum/core_hooks/civ13/sparse_atlas_can_relocate_bubble(z, datum/atlas_bubble/B)
+/datum/core_hooks/civ13/sparse_atlas_can_relocate_bubble(z, datum/B)
 	if (streamed_ground && z == streamed_ground.z)
 		return streamed_ground.can_relocate_bubble(B)
 	return TRUE
@@ -1126,7 +1126,7 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	if (streamed_ground && z == streamed_ground.z)
 		streamed_ground.relocate_square_phys(cx, cy, old_px0, old_py0, new_px0, new_py0, sq_size)
 
-/datum/core_hooks/civ13/sparse_atlas_on_bubble_shifted(z, datum/atlas_bubble/B, dx_tiles, dy_tiles, old_x1, old_y1, old_x2, old_y2)
+/datum/core_hooks/civ13/sparse_atlas_on_bubble_shifted(z, datum/B, dx_tiles, dy_tiles, old_x1, old_y1, old_x2, old_y2)
 	if (streamed_ground && z == streamed_ground.z)
 		streamed_ground.on_bubble_shifted(B, dx_tiles, dy_tiles, old_x1, old_y1, old_x2, old_y2)
 

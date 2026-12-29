@@ -145,6 +145,8 @@
 		for (var/list/group in faction_towns_grouped(map.faction_towns_at(here)))
 			var/list/names = group[3]
 			notes += "[names.len ? "[capitalize(english_list(names))] in [group[2]["name"]]" : group[2]["name"]], a town of [group[1]]."
+	if (told["id"] != "land" && told["name"] != "A room")
+		told["known"] = 1 // somewhere to come back to by its name
 	var/height = discord_place_height(storey)
 	if (length(height))
 		notes += height
