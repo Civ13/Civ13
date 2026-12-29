@@ -25,8 +25,13 @@
 /obj/item/weapon/extraction_secure_container
 	name = "secure container"
 	desc = "Armored case bound to your account secure pouch. Activate in your safehouse to equip."
-	icon = 'icons/obj/storage.dmi'
-	icon_state = "briefcase"
+	icon = 'icons/obj/frontier/items.dmi'
+	icon_state = "alpha"
+	item_state = "alpha"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_frontier.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_frontier.dmi',
+		)
 	w_class = ITEM_SIZE_NORMAL
 	var/container_tier = "alpha"
 
@@ -38,21 +43,29 @@
 /obj/item/weapon/extraction_secure_container/beta
 	name = "Beta Secure Container"
 	desc = "Mid-size 2x3 armored secure container (6 protected pouch slots)."
+	icon_state = "beta"
+	item_state = "beta"
 	container_tier = "beta"
 
 /obj/item/weapon/extraction_secure_container/epsilon
 	name = "Epsilon Secure Container"
 	desc = "Extended 2x4 armored secure container (8 protected pouch slots)."
+	icon_state = "epsilon"
+	item_state = "epsilon"
 	container_tier = "epsilon"
 
 /obj/item/weapon/extraction_secure_container/gamma
 	name = "Gamma Secure Container"
 	desc = "Large 3x3 armored secure container (9 protected pouch slots)."
+	icon_state = "gamma"
+	item_state = "gamma"
 	container_tier = "gamma"
 
 /obj/item/weapon/extraction_secure_container/kappa
 	name = "Kappa Secure Container"
 	desc = "Master 3x4 armored secure container (12 protected pouch slots)."
+	icon_state = "kappa"
+	item_state = "kappa"
 	container_tier = "kappa"
 
 /obj/item/weapon/extraction_secure_container/attack_self(mob/living/human/user)

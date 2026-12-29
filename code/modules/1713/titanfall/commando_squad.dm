@@ -76,8 +76,6 @@ var/global/list/frontier_squads
 /mob/living/simple_animal/hostile/human/frontier/commando
 	name = "Vanguard Commando"
 	desc = "Allied Republic Commando-style tactical AI squadmate."
-	icon = 'icons/mob/npcs.dmi'
-	icon_state = "pirate_friendly1"
 	behaviour = "friendly"
 	health = 130
 	maxHealth = 130
@@ -106,7 +104,9 @@ var/global/list/frontier_squads
 	if (!next_t || next_t.density)
 		return FALSE
 	dir = get_dir(src, next_t)
+	var/turf/from = loc
 	forceMove(next_t)
+	step_drawn(from)
 	frontier_check_overwatch_triggers(src)
 	return TRUE
 
@@ -134,6 +134,7 @@ var/global/list/frontier_squads
 		base_dmg = round(base_dmg * 0.65)
 	var/dmg = frontier_tactical_damage(target, src, base_dmg)
 	visible_message(SPAN_WARNING("[callsign] fires a tactical burst at [target]!"))
+	shot_drawn(target)
 	target.adjustBruteLoss(dmg)
 	target.updatehealth()
 	if (commando_role == "heavy")
@@ -238,6 +239,7 @@ var/global/list/frontier_squads
 		var/mob/living/simple_animal/hostile/human/frontier/commando/C = new(spot)
 		C.callsign = entry["callsign"]
 		C.commando_role = entry["role"]
+		C.dress_for_role()
 		C.commando_xp = entry["xp"] || 0
 		C.commando_rank = entry["rank"] || frontier_rank_for_xp(C.commando_xp)
 		C.name = "[C.callsign] ([capitalize(C.commando_role)])"
@@ -350,8 +352,9 @@ var/global/list/frontier_squads
 /obj/effect/frontier_maneuver_spot
 	name = "tactical maneuver spot"
 	desc = "Contextual squad position. Click to dispatch the best-suited Commando."
-	icon = 'icons/effects/warning_stripes.dmi'
-	icon_state = "N"
+	icon = 'icons/effects/frontier_marks.dmi'
+	icon_state = "breach"
+	layer = TURF_LAYER + 0.45
 	anchored = TRUE
 	var/required_role = "breacher" // "breacher", "sniper", "slicer", "heavy"
 	var/completed = FALSE
@@ -372,6 +375,7 @@ var/global/list/frontier_squads
 	if (completed)
 		return FALSE
 	completed = TRUE
+	icon_state = "done"
 	var/turf/T = get_turf(src)
 	if (istype(actor, /mob/living/simple_animal/hostile/human/frontier/commando))
 		var/mob/living/simple_animal/hostile/human/frontier/commando/C = actor
@@ -397,6 +401,7 @@ var/global/list/frontier_squads
 /obj/effect/frontier_maneuver_spot/sniper
 	name = "sniper perch"
 	desc = "High-angle overwatch perch giving clear firing lines across the sector."
+	icon_state = "perch"
 	required_role = "sniper"
 	completed_text = "On the perch. Going on Overwatch."
 
@@ -408,11 +413,13 @@ var/global/list/frontier_squads
 /obj/effect/frontier_maneuver_spot/slice
 	name = "slicer terminal spot"
 	desc = "Hack security systems and disable enemy reinforcements."
+	icon_state = "slice"
 	required_role = "slicer"
 	completed_text = "Firewall bypassed! Security grid offline!"
 
 /obj/effect/frontier_maneuver_spot/demo
 	name = "demolition charge spot"
 	desc = "Plant heavy demolition charges against armored targets."
+	icon_state = "blast"
 	required_role = "heavy"
 	completed_text = "Demolition charge away! Target neutralized!"

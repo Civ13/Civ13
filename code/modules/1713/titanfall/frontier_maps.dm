@@ -75,8 +75,9 @@
 /obj/structure/frontier_scav_exit
 	name = "sewer manhole exit"
 	desc = "Tight maintenance drain hatch. Titans cannot fit. Scavs and Pilots can slip out to safety."
-	icon = 'icons/obj/sewers.dmi'
-	icon_state = "brick_drain0"
+	icon = 'icons/obj/frontier/ground.dmi'
+	icon_state = "hatch"
+	layer = TURF_LAYER + 0.1
 	anchored = TRUE
 	density = FALSE
 	var/exit_label = "Sewer Drain"
@@ -122,8 +123,6 @@
 /obj/structure/frontier_dropship
 	name = "Crow evacuation dropship"
 	desc = "Frontier orbital dropship holding at the evac beacon. Click to board before warp-out!"
-	icon = 'icons/obj/titanfall.dmi'
-	icon_state = "dropship"
 	anchored = TRUE
 	density = FALSE
 	var/boarding_open = FALSE
@@ -152,6 +151,7 @@
 		to_chat(M, "<span class='warning'>EVACUATION: Dropship inbound to the evac beacon in [arrival_ds / 10] seconds!</span>")
 	var/obj/structure/frontier_dropship/ship = new(evac_turf)
 	ship.invisibility = 101
+	ship.fly_in(arrival_ds)
 	addtimer(CALLBACK(GLOBAL_PROC, /proc/frontier_dropship_land, ship, evac_turf, board_ds), arrival_ds)
 	return ship
 
@@ -160,6 +160,7 @@
 	if (QDELETED(ship))
 		return
 	ship.invisibility = 0
+	ship.landed()
 	ship.boarding_open = TRUE
 	for (var/mob/living/M in range(30, evac_turf))
 		to_chat(M, "<span class='notice'>Dropship has landed! Boarding window open for [board_ds / 10] seconds!</span>")
@@ -182,4 +183,5 @@
 			H.forceMove(safe_turf)
 		to_chat(H, "<span class='notice'>Orbital jump complete! You escaped the Frontier sector alive.</span>")
 	to_chat(world, "<span class='notice'>Frontier Dropship jumped to orbit with [evac_count] Pilot\s aboard!</span>")
+	ship.departure_drawn()
 	qdel(ship)

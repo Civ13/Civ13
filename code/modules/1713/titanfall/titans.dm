@@ -6,7 +6,6 @@
 /obj/structure/titan
 	name = "Atlas Medium Titan"
 	desc = "A heavy bipedal combat chassis with energy shielding, thruster dashes, and an AI core."
-	icon = 'icons/obj/titanfall.dmi'
 	icon_state = "atlas"
 	anchored = TRUE
 	density = TRUE
@@ -94,6 +93,7 @@
 
 /obj/structure/titan/Destroy()
 	processing_objects -= src
+	give_nothing_off()
 	if (pilot)
 		disembark_pilot(TRUE)
 	if (rodeo_rider)
@@ -105,6 +105,7 @@
 /// Activates a protective orbital Dome Shield for duration_ds deciseconds.
 /obj/structure/titan/proc/activate_dome_shield(duration_ds = 120)
 	dome_shield_until = world.time + duration_ds
+	give_off(/obj/effect/frontier/dome, duration_ds)
 	visible_message("<span class='notice'>[src]'s protective dome shield flickers to life!</span>")
 
 /// Returns TRUE while the orbital Dome Shield is active.
@@ -129,6 +130,7 @@
 			hull = max(0, hull - remaining)
 			if (hull <= 0)
 				doomed = TRUE
+				give_off(/obj/effect/frontier/burning)
 				visible_message("<span class='danger'>[src] enters DOOMED state! Hull critical!</span>")
 				if (pilot)
 					to_chat(pilot, "<span class='danger'>WARNING: Chassis doomed! Eject immediately!</span>")
@@ -143,6 +145,7 @@
 /obj/structure/titan/proc/destroy_titan()
 	var/turf/T = get_turf(src)
 	visible_message("<span class='danger'>[src] detonates in a shower of sparks and shrapnel!</span>")
+	blast_drawn()
 	if (pilot && !QDELETED(pilot))
 		var/mob/living/human/P = pilot
 		disembark_pilot(TRUE)
@@ -163,6 +166,10 @@
 	SET_WEAK(pilot, H)
 	H.forceMove(src)
 	dome_shield_until = 0
+	give_nothing_off()
+	if (doomed)
+		give_off(/obj/effect/frontier/burning)
+	kneel_drawn()
 	to_chat(H, "<span class='notice'>Neural link established. Welcome back, Pilot.</span>")
 	vehicle_mfd_open(H, src)
 	return TRUE
@@ -178,6 +185,7 @@
 	if (T)
 		H.forceMove(T)
 	if (!forced)
+		kneel_drawn()
 		to_chat(H, "Disembarked [src]. Auto-Titan AI engaging ([ai_mode] mode).")
 	return TRUE
 
@@ -209,6 +217,7 @@
 		return
 	var/turf/blast = get_turf(src)
 	if (blast)
+		blast_drawn()
 		for (var/mob/living/M in range(4, blast))
 			if (M == H)
 				continue
@@ -235,11 +244,13 @@
 		return FALSE
 	dashes--
 	next_dash_recharge = world.time + dash_cooldown
+	var/turf/from = loc
 	for (var/i in 1 to 3)
 		var/turf/next_t = get_step(src, dir_to_go)
 		if (!next_t || next_t.density)
 			break
 		forceMove(next_t)
+	dash_drawn(from)
 	return TRUE
 
 /// Activates the Titan's Core Ability at 100% Core Meter.
@@ -248,6 +259,7 @@
 		return FALSE
 	core_meter = 0
 	visible_message("<span class='danger'>[src] unleashes [core_name]!</span>")
+	core_drawn()
 	var/turf/T = get_turf(src)
 	if (T)
 		for (var/mob/living/M in range(5, T))
@@ -267,6 +279,7 @@
 		return FALSE
 	smoke_charges--
 	visible_message("<span class='warning'>[src] vents a crackling cloud of Electric Smoke!</span>")
+	give_off(/obj/effect/frontier/smoke, 60)
 	if (rodeo_rider && !QDELETED(rodeo_rider))
 		rodeo_rider.adjustBurnLoss(35)
 		rodeo_rider.updatehealth()
@@ -338,8 +351,10 @@
 		execute_termination(blocking)
 		return
 	if (!next_t.density)
+		var/turf/from = loc
 		dir = direction
 		forceMove(next_t)
+		step_drawn(from)
 
 /obj/structure/titan/process()
 	if (QDELETED(src))
@@ -359,18 +374,29 @@
 		if (ai_mode == "follow" && owner_mob && !QDELETED(owner_mob) && owner_mob.z == z && get_dist(src, owner_mob) > 2)
 			var/turf/step_t = get_step_towards(src, owner_mob)
 			if (step_t && !step_t.density)
+				var/turf/from = loc
 				dir = get_dir(src, step_t)
 				forceMove(step_t)
+				step_drawn(from)
 		for (var/mob/living/simple_animal/hostile/target in view(6, src))
 			if (target.stat == DEAD)
 				continue
 			target.adjustBruteLoss(18)
+			if (!doing)
+				dir = get_dir(src, target)
+			look_as("fire", 6)
+			frontier_shot(loc, get_turf(target), /obj/effect/frontier/shot/heavy, 46)
 			visible_message("<span class='warning'>Auto-Titan [src] fires [primary_weapon] at [target]!</span>")
 			break
 
 /obj/item/weapon/titan_battery
 	name = "Titan battery"
 	desc = "High-energy green power cell. Slot into a friendly Titan to restore shields, hull, and Core charge."
-	icon = 'icons/obj/titanfall.dmi'
+	icon = 'icons/obj/frontier/items.dmi'
 	icon_state = "titan_battery"
+	item_state = "titan_battery"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_frontier.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_frontier.dmi',
+		)
 	w_class = ITEM_SIZE_NORMAL

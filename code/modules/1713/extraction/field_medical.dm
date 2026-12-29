@@ -3,8 +3,13 @@
 /obj/item/weapon/extraction_surgery
 	name = "field surgical kit"
 	desc = "Compact trauma kit for stabilizing badly injured limbs in the field."
-	icon = 'icons/obj/storage.dmi'
-	icon_state = "firstaid"
+	icon = 'icons/obj/frontier/items.dmi'
+	icon_state = "cms"
+	item_state = "cms"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_frontier.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_frontier.dmi',
+		)
 	w_class = ITEM_SIZE_SMALL
 	var/uses = 5
 	var/max_uses = 5
@@ -24,6 +29,8 @@
 /obj/item/weapon/extraction_surgery/surv12
 	name = "Surv12 field surgical kit"
 	desc = "Extended field surgical kit (15 uses). Stabilizes crippled limbs and sets fractures in 16 seconds."
+	icon_state = "surv12"
+	item_state = "surv12"
 	uses = 15
 	max_uses = 15
 	surgery_delay = 160
@@ -88,7 +95,7 @@
 /obj/item/weapon/reagent_containers/syringe/autoinjector/propital
 	name = "Propital combat injector"
 	desc = "Regenerative combat stimulant that dulls pain and slowly restores tissue."
-	full_state = "single_use0"
+	full_state = "single_use1"
 
 /obj/item/weapon/reagent_containers/syringe/autoinjector/propital/New()
 	..()
@@ -114,7 +121,7 @@
 /obj/item/weapon/reagent_containers/syringe/autoinjector/sj6
 	name = "SJ6 TGLabs injector"
 	desc = "Endurance stimulant that restores stamina and boosts sprint recovery."
-	full_state = "single_use0"
+	full_state = "single_use2"
 
 /obj/item/weapon/reagent_containers/syringe/autoinjector/sj6/New()
 	..()
@@ -140,7 +147,7 @@
 /obj/item/weapon/reagent_containers/syringe/autoinjector/zagustin
 	name = "Zagustin hemostatic injector"
 	desc = "Rapid clotting agent that halts active bleeding."
-	full_state = "single_use0"
+	full_state = "single_use4"
 
 /obj/item/weapon/reagent_containers/syringe/autoinjector/zagustin/New()
 	..()
@@ -166,7 +173,7 @@
 /obj/item/weapon/reagent_containers/syringe/autoinjector/mule
 	name = "M.U.L.E. combat injector"
 	desc = "Heavy-load stimulant that relieves stamina drain under heavy gear."
-	full_state = "single_use0"
+	full_state = "single_use5"
 
 /obj/item/weapon/reagent_containers/syringe/autoinjector/mule/New()
 	..()
@@ -191,7 +198,7 @@
 /obj/item/weapon/reagent_containers/syringe/autoinjector/etg_change
 	name = "eTG-change regenerative injector"
 	desc = "Intensive tissue-repair stimulant for emergency survival."
-	full_state = "single_use0"
+	full_state = "single_use6"
 
 /obj/item/weapon/reagent_containers/syringe/autoinjector/etg_change/New()
 	..()

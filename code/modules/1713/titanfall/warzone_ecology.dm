@@ -26,8 +26,13 @@
 /obj/item/extraction_valuable/frontier_intel
 	name = "encrypted frontier intel"
 	desc = "A captured tactical data core from the active warzone. Valuable to both Scavs and Pilots."
-	icon = 'icons/obj/computers.dmi'
-	icon_state = "card_ram"
+	icon = 'icons/obj/frontier/items.dmi'
+	icon_state = "intel_core"
+	item_state = "intel_core"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_frontier.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_frontier.dmi',
+	)
 	w_class = ITEM_SIZE_SMALL
 
 /// Returns the cached list of opposing warzone NPC factions.

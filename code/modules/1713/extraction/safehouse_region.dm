@@ -182,8 +182,9 @@
 /obj/effect/extraction_shooting_range_console
 	name = "shooting range console"
 	desc = "Displays hit telemetry from the safehouse shooting range targets and resets the lanes."
-	icon = 'icons/obj/metallurgy.dmi'
-	icon_state = "anvil"
+	icon = 'icons/obj/frontier/structures.dmi'
+	icon_state = "range console"
+	pixel_w = -8
 	anchored = TRUE
 	var/range_id = "default"
 
@@ -223,8 +224,6 @@
 /obj/structure/extraction_hideout_prop
 	name = "hideout station"
 	desc = "Upgraded safehouse installation."
-	icon = 'icons/obj/metallurgy.dmi'
-	icon_state = "anvil"
 	anchored = TRUE
 	density = TRUE
 	var/room_id = ""
@@ -260,5 +259,6 @@
 		existing.room_level = lvl
 		existing.name = "[spec[3]] (Lv.[lvl])"
 		existing.desc = "Upgraded safehouse [lowertext(spec[3])] at level [lvl]."
+		existing.level_drawn()
 		spawned++
 	return spawned

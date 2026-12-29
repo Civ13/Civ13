@@ -187,6 +187,9 @@ var/global/list/frontier_overwatch_units
 		var/dmg = frontier_tactical_damage(mover, watcher, base_dmg)
 		watcher.dir = get_dir(watcher, mover)
 		watcher.visible_message(SPAN_DANGER("[watcher] snaps off an Overwatch shot at [mover]!"))
+		var/mob/living/simple_animal/hostile/human/frontier/soldier = watcher
+		if (istype(soldier))
+			soldier.shot_drawn(mover)
 		mover.adjustBruteLoss(dmg)
 		mover.updatehealth()
 		frontier_apply_suppression(mover, 30)
@@ -200,6 +203,9 @@ var/global/list/frontier_overwatch_units
 	M.frontier_downed = TRUE
 	M.bleedout_until = world.time + bleedout_ds
 	frontier_clear_overwatch(M)
+	var/mob/living/simple_animal/hostile/human/frontier/soldier = M
+	if (istype(soldier))
+		soldier.fall_drawn()
 	M.visible_message(SPAN_DANGER("[M] goes down! Squadmates have [round(bleedout_ds / 10)] seconds to revive them!"))
 	addtimer(CALLBACK(GLOBAL_PROC, /proc/frontier_check_bleedout, M, M.bleedout_until), bleedout_ds + 5)
 	return TRUE
@@ -235,6 +241,9 @@ var/global/list/frontier_overwatch_units
 		H.updatehealth()
 	else
 		target.health = min(target.maxHealth, max(round(target.maxHealth * 0.50), target.health + heal_amt))
+		var/mob/living/simple_animal/hostile/human/frontier/soldier = target
+		if (istype(soldier))
+			soldier.fall_drawn(FALSE)
 	target.visible_message(SPAN_NOTICE("[target] is back on their feet!"))
 	return TRUE
 
@@ -257,8 +266,6 @@ var/global/list/frontier_overwatch_units
 /obj/structure/frontier_barricade
 	name = "tactical cover barricade"
 	desc = "Reinforced deployable barrier providing tactical cover. Heavy fire and explosives can shred it."
-	icon = 'icons/obj/modern_structures.dmi'
-	icon_state = "concrete"
 	anchored = TRUE
 	density = TRUE
 	var/full_cover = FALSE
@@ -279,8 +286,10 @@ var/global/list/frontier_overwatch_units
 	health = max(0, health - amount)
 	if (health <= 0)
 		visible_message(SPAN_WARNING("[src] shatters into debris!"))
+		break_drawn()
 		qdel(src)
 		return TRUE
+	wear_drawn()
 	return FALSE
 
 /obj/structure/frontier_barricade/ex_act(severity)
@@ -296,8 +305,6 @@ var/global/list/frontier_overwatch_units
 /obj/structure/frontier_med_dispenser
 	name = "field med dispenser"
 	desc = "Wall-mounted restorative bacta station. Restores health and clears downed bleedout risk."
-	icon = 'icons/obj/late_medicine.dmi'
-	icon_state = "ventilator"
 	anchored = TRUE
 	density = FALSE
 	var/charges = 3
@@ -311,10 +318,12 @@ var/global/list/frontier_overwatch_units
 	if (charges < max_charges && world.time - last_recharge >= 300)
 		charges = min(max_charges, charges + 1)
 		last_recharge = world.time
+		charges_drawn()
 	if (charges <= 0)
 		to_chat(H, SPAN_WARNING("[src] is recharging its medical canister."))
 		return
 	charges--
+	charges_drawn()
 	last_recharge = world.time
 	H.adjustBruteLoss(-45)
 	H.adjustBurnLoss(-30)

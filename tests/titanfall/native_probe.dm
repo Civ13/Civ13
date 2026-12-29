@@ -43,6 +43,35 @@ var/global/datum/eft_titanfall_probe/eft_titanfall_probe = new
 				return T
 	return locate(15, 15, 1)
 
+/// Returns the types of the Frontier and Extraction modes whose picture isn't in its icon file, each with the file and the state. Those with no icon file at all go into iconless.
+/datum/eft_titanfall_probe/proc/undrawn_things(list/iconless)
+	. = list()
+	var/list/states = list()
+	for (var/atom/movable/path as anything in typesof(/obj) + typesof(/mob/living))
+		var/name = "[path]"
+		if (!findtext(name, "frontier") && !findtext(name, "titan") && !findtext(name, "pilot") && !findtext(name, "extraction") && !findtext(name, "commando"))
+			continue
+		var/icon = initial(path.icon)
+		if (!icon)
+			iconless += name
+			continue
+		if (ispath(path, /obj/effect/frontier) && !initial(path.icon_state))
+			continue // what the drawn ones are made from, or gets its look as it is thrown
+		if (!states["[icon]"])
+			states["[icon]"] = icon_states(icon)
+		var/state = initial(path.icon_state) || ""
+		if (!(state in states["[icon]"]))
+			. += "[name] ([icon] \"[state]\")"
+			continue
+		var/obj/structure/S = path
+		if (!ispath(path, /obj/structure) || initial(S.tilt_state) != "=")
+			continue
+		var/sides = initial(S.tilt_icon)
+		if (!states["[sides]"])
+			states["[sides]"] = icon_states(sides)
+		if (!("[state]-0" in states["[sides]"]) || !("[state]-15" in states["[sides]"]))
+			. += "[name] ([sides] \"[state]-0\" to \"-15\")"
+
 /datum/eft_titanfall_probe/proc/drive()
 	var/failure = null
 	var/failed_phase = null
@@ -344,6 +373,13 @@ var/global/datum/eft_titanfall_probe/eft_titanfall_probe = new
 		qdel(tc_west)
 		qdel(tc_east)
 		pass("tactical_cover_tarkov_tdm")
+
+		// Every picture that the mode's things are first drawn with exists, flat and from every side.
+		mark("pictures_exist")
+		var/list/iconless = list()
+		var/list/undrawn = undrawn_things(iconless)
+		require(!undrawn.len, "no picture for [jointext(undrawn, ", ")]")
+		pass("pictures_exist", list("without_an_icon" = iconless))
 
 		qdel(raider)
 		qdel(pilot)

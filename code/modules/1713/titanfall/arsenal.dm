@@ -5,8 +5,13 @@
 /obj/item/weapon/titanfall_antititan
 	name = "anti-Titan launcher"
 	desc = "Heavy Frontier anti-armor weapon."
-	icon = 'icons/obj/titanfall.dmi'
+	icon = 'icons/obj/frontier/items.dmi'
 	icon_state = "charge_rifle"
+	item_state = "charge_rifle"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_frontier.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_frontier.dmi',
+		)
 	w_class = ITEM_SIZE_LARGE
 	var/ammo = 8
 	var/max_ammo = 8
@@ -31,6 +36,7 @@
 	name = "Archer Heavy Rocket"
 	desc = "Lock-on anti-Titan missile launcher. Locks onto Titan heat signatures for heavy armor damage."
 	icon_state = "archer"
+	item_state = "archer"
 	ammo = 6
 	max_ammo = 6
 	titan_damage = 220
@@ -42,6 +48,7 @@
 	name = "MGL Mag Launcher"
 	desc = "Magnetic grenade launcher whose rounds curve toward heavy Titan armor and machinery."
 	icon_state = "mgl"
+	item_state = "mgl"
 	ammo = 12
 	max_ammo = 12
 	titan_damage = 110
@@ -53,6 +60,7 @@
 	name = "LG-97 Thunderbolt EMP"
 	desc = "Fires an electromagnetic plasma sphere that arcs EMP bolts into nearby Titans and shields."
 	icon_state = "thunderbolt"
+	item_state = "thunderbolt"
 	ammo = 6
 	max_ammo = 6
 	titan_damage = 160
@@ -74,6 +82,7 @@
 	var/turf/T = get_turf(target)
 	if (!T)
 		return
+	shot_drawn(H, T)
 	var/hit_titan = FALSE
 	var/obj/structure/titan/target_titan = istype(target, /obj/structure/titan) ? target : (locate() in T) // any storey
 	if (target_titan)
@@ -114,8 +123,13 @@
 /obj/item/weapon/frontier_ordnance
 	name = "Frontier ordnance"
 	desc = "Tactical Pilot grenade."
-	icon = 'icons/obj/grenade.dmi'
-	icon_state = "flashbang"
+	icon = 'icons/obj/frontier/items.dmi'
+	icon_state = "arc_grenade"
+	item_state = "arc_grenade"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_frontier.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_frontier.dmi',
+		)
 	w_class = ITEM_SIZE_SMALL
 	var/ordnance_kind = "arc_grenade"
 
@@ -127,11 +141,15 @@
 /obj/item/weapon/frontier_ordnance/firestar
 	name = "Firestar"
 	desc = "Throwing thermite star that burns fiercely on impact."
+	icon_state = "firestar"
+	item_state = "firestar"
 	ordnance_kind = "firestar"
 
 /obj/item/weapon/frontier_ordnance/gravity_star
 	name = "Gravity Star"
 	desc = "Micro-singularity star that pulls nearby enemies inward before detonating."
+	icon_state = "gravity_star"
+	item_state = "gravity_star"
 	ordnance_kind = "gravity_star"
 
 /obj/item/weapon/frontier_ordnance/afterattack(atom/target, mob/user, proximity)
@@ -142,6 +160,7 @@
 		return
 	var/mob/living/human/H = user
 	H.unEquip(src, TRUE)
+	throw_drawn(H, T)
 	forceMove(T)
 	H.visible_message("<span class='warning'>[H] hurls [name] at [target]!</span>")
 	switch (ordnance_kind)
@@ -161,7 +180,9 @@
 		if ("gravity_star")
 			for (var/mob/living/M in range(3, T))
 				if (M != H)
+					var/turf/from = M.loc
 					step_towards(M, T)
+					M.pull_drawn(from)
 					M.adjustBruteLoss(25)
 	qdel(src)
 
@@ -170,8 +191,13 @@
 /obj/item/weapon/data_knife
 	name = "Data Knife"
 	desc = "Frontier combat blade with an encrypted jack for hacking Spectres and security consoles."
-	icon = 'icons/obj/titanfall.dmi'
+	icon = 'icons/obj/frontier/items.dmi'
 	icon_state = "data_knife"
+	item_state = "data_knife"
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_frontier.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_frontier.dmi',
+		)
 	w_class = ITEM_SIZE_SMALL
 	force = 18
 

@@ -35,8 +35,11 @@
 /obj/effect/titanfall_beacon
 	name = "orbital Titanfall beacon"
 	desc = "A pulsing orbital drop beacon. Clear the landing zone immediately."
-	icon = 'icons/obj/titanfall.dmi'
-	icon_state = "titanfall_beacon"
+	icon = 'icons/effects/frontier_ground.dmi'
+	icon_state = "beacon"
+	pixel_x = -32
+	pixel_y = -32
+	layer = TURF_LAYER + 0.45
 	anchored = TRUE
 	density = FALSE
 	var/owner_ckey = ""
@@ -75,6 +78,7 @@
 	B.owner_ckey = H.ckey ? H.ckey : "\ref[H]"
 	B.chassis_kind = H.titan_chassis_pref
 	B.warpfall = warp
+	B.fall_in(delay)
 	for (var/mob/living/M in range(10, drop_turf))
 		to_chat(M, "<span class='warning'>Warning: Orbital Titanfall inbound ([delay / 10] seconds)! Clear the landing zone!</span>")
 	addtimer(CALLBACK(GLOBAL_PROC, /proc/titanfall_complete_drop, B, H), delay)
@@ -104,6 +108,7 @@
 	T.owner_ckey = owner_key
 	SET_WEAK_ON(T, owner_mob, H)
 	T.should_save = FALSE
+	T.landing_drawn()
 	if (!is_warp)
 		T.activate_dome_shield(120)
 	if (H && !QDELETED(H))

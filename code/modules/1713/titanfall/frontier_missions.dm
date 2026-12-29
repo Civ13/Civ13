@@ -118,8 +118,6 @@ var/global/datum/frontier_mission/active_frontier_mission
 /obj/structure/frontier_objective
 	name = "mission objective"
 	desc = "High-priority Frontier mission objective."
-	icon = 'icons/obj/modern_structures.dmi'
-	icon_state = "oilpump1"
 	anchored = TRUE
 	density = TRUE
 	var/completed = FALSE
@@ -129,6 +127,7 @@ var/global/datum/frontier_mission/active_frontier_mission
 	if (completed)
 		return FALSE
 	completed = TRUE
+	frontier_look("[initial(icon_state)]-done")
 	visible_message(SPAN_NOTICE("[src] objective completed!"))
 	var/datum/frontier_mission/M = frontier_current_mission()
 	if (M && M.contract_id == objective_kind)
@@ -156,8 +155,6 @@ var/global/datum/frontier_mission/active_frontier_mission
 /obj/structure/frontier_objective/intel_terminal
 	name = "Frontier intel terminal"
 	desc = "Encrypted data relay. Slice it to pull intel (may trigger drop-pod reinforcements!)."
-	icon = 'icons/obj/computers.dmi'
-	icon_state = "computer"
 	objective_kind = "intel_slice"
 
 /obj/structure/frontier_objective/intel_terminal/attack_hand(mob/user)

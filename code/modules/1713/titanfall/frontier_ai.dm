@@ -76,12 +76,14 @@ var/global/frontier_next_pod_id = 1
 	if (!next_t || next_t.density)
 		return FALSE
 	dir = get_dir(src, next_t)
+	var/turf/from = loc
 	forceMove(next_t)
+	step_drawn(from)
 	frontier_check_overwatch_triggers(src)
 	return TRUE
 
 /mob/living/simple_animal/hostile/human/frontier/proc/run_frontier_ai_tick()
-	if (QDELETED(src) || stat != CONSCIOUS || frontier_downed)
+	if (QDELETED(src) || stat != CONSCIOUS || frontier_downed || inside)
 		return
 	if (istype(src, /mob/living/simple_animal/hostile/human/frontier/commando))
 		return
@@ -130,6 +132,7 @@ var/global/frontier_next_pod_id = 1
 		var/base_dmg = istype(src, /mob/living/simple_animal/hostile/human/frontier/reaper) ? 24 : 14
 		var/dmg = frontier_tactical_damage(target, src, base_dmg)
 		visible_message(SPAN_DANGER("[src] fires at [target]!"))
+		shot_drawn(target)
 		if (target.frontier_downed)
 			return
 		target.lastattacker = src
@@ -162,7 +165,8 @@ var/global/frontier_next_pod_id = 1
 	var/datum/frontier_mission/M = frontier_current_mission()
 	if (M)
 		M.check_pods_cleared()
-	return .
+	if (stat == DEAD)
+		fall_drawn()
 
 /mob/living/simple_animal/hostile/human/frontier/grunt
 	name = "IMC Grunt"
@@ -232,6 +236,7 @@ var/global/frontier_next_pod_id = 1
 		hacked_owner_ckey = h_key
 		faction = H.faction
 		name = "Hacked Spectre"
+		take_look("spectre-hacked", gun_look)
 		pilot_charge_titan_meter(H, 10, "Spectre hack")
 		var/datum/frontier_mission/M = frontier_current_mission()
 		if (M)
@@ -291,8 +296,6 @@ var/global/frontier_next_pod_id = 1
 /obj/structure/frontier_drop_pod
 	name = "orbital drop-pod"
 	desc = "Charred orbital infantry drop-pod."
-	icon = 'icons/obj/titanfall.dmi'
-	icon_state = "drop_pod"
 	anchored = TRUE
 	density = TRUE
 	var/squad_kind = "grunt"
@@ -303,6 +306,7 @@ var/global/frontier_next_pod_id = 1
 
 /obj/structure/frontier_drop_pod/New()
 	..()
+	fall_in()
 	if (auto_deploy)
 		addtimer(CALLBACK(src, PROC_REF(deploy_squad), 3), 20)
 
@@ -326,7 +330,7 @@ var/global/frontier_next_pod_id = 1
 	for (var/i in 1 to count)
 		var/turf/spot = T
 		for (var/turf/cand in range(1, T))
-			if (!cand.density)
+			if (cand != T && !cand.density && !storey_locate(/mob/living, cand, src))
 				spot = cand
 				break
 		var/spawn_type = (squad_kind == "officer_squad" && i == 1) ? /mob/living/simple_animal/hostile/human/frontier/officer : unit_path
@@ -337,9 +341,12 @@ var/global/frontier_next_pod_id = 1
 			unit.name = replacetext(unit.name, "IMC ", "Militia ")
 		else if (resolved_faction == "scav_raider")
 			unit.name = replacetext(unit.name, "IMC ", "Raider ")
+		unit.wear_side()
 		unit.assigned_pod = pod
 		pod.members += unit
+		lets_out(unit)
 		spawned++
+	opened()
 	spawned_pod = pod
 	warzone_director().register_pod(pod)
 	var/datum/frontier_mission/M = frontier_current_mission()
