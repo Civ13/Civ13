@@ -315,8 +315,7 @@
 #ifdef CORE_HAS_FOG_VIEW
 	for (var/client/C in clients)
 		fog_view_step_client(C)
-	return
-#endif
+#else
 	var/tint = weather_fog_tint()
 	for (var/client/C in clients)
 		var/f = 0
@@ -332,6 +331,7 @@
 			C.weather_mist_view = new
 		weather_fog_view_set(C, C.weather_mist_view, mist_alpha, tint)
 		weather_fog_view_set(C, C.weather_fog_view, fog_alpha, tint)
+#endif
 
 /// Fades the fog screen overlay V in or out on client C to alpha and tint.
 /proc/weather_fog_view_set(client/C, obj/screen/weather_fog/V, alpha, tint)
