@@ -61,6 +61,7 @@
 	var/expected_type = /datum          // The expected event source for this event. register() will CRASH() if it receives an unexpected type.
 	var/list/event_sources = list()     // Associative list of event sources, each with their own associative list. This associative list contains an instance/list of procs to call when the event is raised.
 	var/list/global_listeners = list()  // Associative list of instances that listen to all events of this type (as opposed to events belonging to a specific source) and the proc to call.
+	var/tmp/list/listener_sources = list() // Reverse map: listener -> associative list(event_source = TRUE) for O(1) listener cleanup.
 
 /decl/observ/New()
 	GLOB.all_observable_events += src
@@ -71,28 +72,26 @@
 	// Return whether there are global listeners unless the event source is given.
 	if (!event_source)
 		return !!global_listeners.len
-
-	// Return whether anything is listening to a source, if no listener is given.
-	if (!listener)
-		return global_listeners.len || (event_source in event_sources)
-
-	// Return false if nothing is associated with that source.
-	if (!(event_source in event_sources))
+	if (isnum(event_source))
 		return FALSE
 
-	// Get and check the listeners for the requested event.
-	var/listeners = event_sources[event_source]
-	if (!(listener in listeners))
+	var/list/listeners = event_sources[event_source]
+	// Return whether anything is listening to a source, if no listener is given.
+	if (!listener)
+		return !!(global_listeners.len || listeners)
+
+	// Return false if nothing is associated with that source.
+	if (!listeners || isnum(listener))
+		return FALSE
+
+	// Get and check the callbacks for the requested listener via O(1) associative lookup.
+	var/list/callback = listeners[listener]
+	if (!callback)
 		return FALSE
 
 	// Return true unless a specific callback needs checked.
 	if (!proc_call)
 		return TRUE
-
-	// Check if the specific callback exists.
-	var/list/callback = listeners[listener]
-	if (!callback)
-		return FALSE
 
 	return (proc_call in callback)
 
@@ -105,7 +104,7 @@
 	// Sanity checking.
 	if (!(event_source && listener && proc_call))
 		return FALSE
-	if (istype(event_source, /decl/observ))
+	if (isnum(event_source) || isnum(listener) || istype(event_source, /decl/observ))
 		return FALSE
 
 	// Crash if the event source is the wrong type.
@@ -123,9 +122,13 @@
 	if (!callbacks)
 		callbacks = list()
 		listeners[listener] = callbacks
-
-	// If the proc_call is already registered skip
-	if(proc_call in callbacks)
+		var/list/lsources = listener_sources[listener]
+		if (!lsources)
+			lsources = list()
+			listener_sources[listener] = lsources
+		lsources[event_source] = TRUE
+	else if (proc_call in callbacks)
+		// If the proc_call is already registered skip
 		return FALSE
 
 	// Add the callback, and return true.
@@ -135,17 +138,22 @@
 /// Removes listener's registration for event_source, for proc_call or all if none is given. Returns TRUE if removed.
 /decl/observ/proc/unregister(var/event_source, var/datum/listener, var/proc_call)
 	// Sanity.
-	if (!(event_source && listener && (event_source in event_sources)))
+	if (!event_source || !listener || isnum(event_source) || isnum(listener))
 		return FALSE
 
-	// Return false if nothing is listening for this event.
+	// Return false if nothing is listening for this event (O(1) associative lookup).
 	var/list/listeners = event_sources[event_source]
 	if (!listeners)
 		return FALSE
 
 	// Remove all callbacks if no specific one is given.
 	if (!proc_call)
-		if(listeners.Remove(listener))
+		if (listeners.Remove(listener))
+			var/list/lsources = listener_sources[listener]
+			if (lsources)
+				lsources -= event_source
+				if (!lsources.len)
+					listener_sources -= listener
 			// Perform some cleanup and return true.
 			if (!listeners.len)
 				event_sources -= event_source
@@ -158,19 +166,24 @@
 		return FALSE
 
 	// See if the callback exists.
-	if(!callbacks.Remove(proc_call))
+	if (!callbacks.Remove(proc_call))
 		return FALSE
 
 	if (!callbacks.len)
 		listeners -= listener
-	if (!listeners.len)
-		event_sources -= event_source
+		var/list/lsources = listener_sources[listener]
+		if (lsources)
+			lsources -= event_source
+			if (!lsources.len)
+				listener_sources -= listener
+		if (!listeners.len)
+			event_sources -= event_source
 	return TRUE
 
 /// Registers listener to call proc_call whenever this event is raised by any source.
 /decl/observ/proc/register_global(var/datum/listener, var/proc_call)
 	// Sanity.
-	if (!(listener && proc_call))
+	if (!(listener && proc_call) || isnum(listener))
 		return FALSE
 
 	// Make sure the callbacks are setup.
@@ -178,17 +191,19 @@
 	if (!callbacks)
 		callbacks = list()
 		global_listeners[listener] = callbacks
+	else if (proc_call in callbacks)
+		return FALSE
 
 	// Add the callback and return true.
-	if (proc_call in callbacks)
-		return FALSE
 	callbacks += proc_call
 	return TRUE
 
 /// Removes a global registration of listener, for proc_call or all if none is given.
 /decl/observ/proc/unregister_global(var/datum/listener, var/proc_call)
-	// Return false unless the listener is set as a global listener.
-	if (!(listener && (listener in global_listeners)))
+	if (!listener || isnum(listener))
+		return FALSE
+	var/list/callbacks = global_listeners[listener]
+	if (!callbacks)
 		return FALSE
 
 	// Remove all callbacks if no specific one is given.
@@ -196,13 +211,8 @@
 		global_listeners -= listener
 		return TRUE
 
-	// See if the listener is registered.
-	var/list/callbacks = global_listeners[listener]
-	if (!callbacks)
-		return FALSE
-
 	// See if the callback exists.
-	if(!callbacks.Remove(proc_call))
+	if (!callbacks.Remove(proc_call))
 		return FALSE
 
 	if (!callbacks.len)
@@ -215,27 +225,28 @@
 	if (!args.len)
 		return FALSE
 
-	// Call the global listeners.
-	for (var/datum/listener in global_listeners)
-		var/list/callbacks = global_listeners[listener]
-		for (var/proc_call in callbacks)
+	// Call the global listeners when present.
+	if (global_listeners.len)
+		for (var/datum/listener in global_listeners)
+			var/list/callbacks = global_listeners[listener]
+			for (var/proc_call in callbacks)
+				// If the callback crashes, record the error and remove it.
+				try
+					call(listener, proc_call)(arglist(args))
+				catch (var/exception/e)
+					error("[e.name] - [e.file] - [e.line]")
+					error(e.desc)
+					unregister_global(listener, proc_call)
 
-			// If the callback crashes, record the error and remove it.
-			try
-				call(listener, proc_call)(arglist(args))
-			catch (var/exception/e)
-				error("[e.name] - [e.file] - [e.line]")
-				error(e.desc)
-				unregister_global(listener, proc_call)
-
-	// Call the listeners for this specific event source, if they exist.
+	// Call the listeners for this specific event source via O(1) associative lookup.
 	var/source = args[1]
-	if (source in event_sources)
-		var/list/listeners = event_sources[source]
+	if (!source || isnum(source))
+		return TRUE
+	var/list/listeners = event_sources[source]
+	if (listeners)
 		for (var/datum/listener in listeners)
 			var/list/callbacks = listeners[listener]
 			for (var/proc_call in callbacks)
-
 				// If the callback crashes, record the error and remove it.
 				try
 					call(listener, proc_call)(arglist(args))

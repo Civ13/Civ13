@@ -67,7 +67,7 @@ class TrainEdgeContracts(unittest.TestCase):
     def test_refusal_keeps_the_whole_train_in_place(self):
         self.assertIn('/obj/structure/region_gate/rail_edge/departure_whole_party()\n\treturn TRUE', EDGE)
         self.assertIn('/obj/structure/region_gate/rail_edge/departure_in_place()\n\treturn TRUE', EDGE)
-        self.assertIn('/obj/structure/region_gate/rail_edge/departure_fast_escrow()\n\treturn FALSE', EDGE)
+        self.assertIn('/obj/structure/region_gate/rail_edge/departure_fast_escrow()\n\treturn TRUE', EDGE)
         departure = body(EDGE, '/proc/train_edge_cross(', '/proc/train_edge_strip(')
         self.assertIn('new(null)', departure)
         self.assertIn('travel_hold_end(held)', departure)

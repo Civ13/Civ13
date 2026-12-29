@@ -312,7 +312,8 @@
 			var/turf/N = get_step(T, d)
 			if (N && (locate(/obj/roof/printed) in N) && !isnull(reader.building_level(N))) // any storey: a roof covers its whole tile
 				return reader.buildings[N]
-		for (var/d in list(NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST))
+		var/static/list/diag_dirs = list(NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST)
+		for (var/d in diag_dirs)
 			var/turf/N = get_step(T, d)
 			if (N && (locate(/obj/roof/printed) in N) && !isnull(reader.building_level(N))) // any storey: a roof covers its whole tile
 				return reader.buildings[N]
@@ -335,9 +336,12 @@
 	return T && (T.lighting_overlay || T.plain_daylight())
 
 /datum/free_view/civ13/fv_light_sky_key()
-	. = "[time_of_day]"
-	if (daylight_on_client())
-		. += json_encode(sun_daylight_tint())
+	if (!daylight_on_client())
+		return "[time_of_day]"
+	var/list/tint = sun_daylight_tint()
+	if (!tint)
+		return "[time_of_day]null"
+	return "[time_of_day]\[[tint[1]],[tint[2]],[tint[3]]\]"
 
 /datum/free_view/civ13/fv_light_changed_at(turf/T)
 	var/atom/movable/lighting_overlay/O = T.lighting_overlay

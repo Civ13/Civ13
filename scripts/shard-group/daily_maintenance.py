@@ -24,13 +24,15 @@ One run:
 2. updates the gateway first, on its own port (Val, 2026-12-15: the gateway is the group's
    version authority; every other region builds exactly its build). If the gateway does not
    come up on the pinned build, no other region changes this run;
-3. stages, warns, and hands the mainland over next. If it does not confirm the pinned
+3. builds and hands over the mainland next. If it does not confirm the pinned
    build is live, other regions stay on their current builds;
-4. builds the same revision beside the remaining regions while everyone keeps playing.
-   A peer build failure prevents any peer handover in this run; the mainland is already updated;
-5. warns occupied peers, then hands them over. Busy peers are retried; an admin's Cancel
-   Planned Restart leaves that peer on its build. Asleep, cold and stopped peers install
-   without waking. Oceans also wait for their configured coastal lands;
+4. then every running region, one straight after the other, in the order players reach them from
+   the mainland (Val, 2026-12-28: gateway, Gaia, Atlantic Ocean, then outward; regions as far out
+   as each other go by who has players). The next one's build is made while the one before it
+   hands over. A region that is busy, or whose build fails, is passed over and holds nobody back;
+5. asleep, cold and stopped regions come last. They install without waking.
+   Occupied regions share one countdown, before the first of them is ended, and builds go on
+   during it. An admin's Cancel Planned Restart leaves that region on its build;
 6. removes the pin and records what each region did (<root>/.maintenance/state.json);
 7. whatever the outcome, starts Player Help and the chat translator (clearing a stop on
    request); the launcher starts Civilizationbot when it sees the run finished.
@@ -62,7 +64,7 @@ MAX_WARNING_MINUTES = 60
 PIN_SECONDS = 8 * 3600
 # Allow minor NTP backward steps mid-run without dropping the active pin.
 PIN_CLOCK_SKEW_SECONDS = 300
-STAGE_SECONDS = 4 * 3600  # every region compiles in turn, 2-4 minutes each
+STAGE_SECONDS = 4 * 3600  # the longest one region's build is waited for
 STAGE_ATTEMPTS = 3  # a background stage that was already compiling an older commit is asked again
 HANDOVER_SECONDS = 4 * 3600
 POLL_SECONDS = 15
@@ -81,6 +83,7 @@ WARNED_HANDOVER_SECONDS = 30
 # confirm its build) is asked again after this pause, up to HANDOVER_RETRIES times.
 HANDOVER_RETRY_SECONDS = 60
 HANDOVER_RETRIES = 10
+CALLED_OFF = 'called off in game by an admin; left on its build today'
 # Handover refusals that pass (another action, a save under way, memory for the standby).
 RETRY_WORDS = ('another action', 'busy', 'saving', 'memory', 'standby port')
 
@@ -341,6 +344,10 @@ class Run:
         self.dir = folder(group)
         self.state = {}
         self.wait_until = None
+        self.queue = []  # the running regions still to update, in their order
+        self.peers_may_build = False  # the build the others follow is installed
+        self.asked, self.asked_at, self.build_failed = {}, {}, {}
+        self.called_off = None  # who an admin kept back, once the shared countdown has run
 
     def save(self, **values):
         self.state.update(values, updated=int(self.clock()))
@@ -566,6 +573,7 @@ class Run:
                 self.note(name, result='skipped: interrupted fresh-world archive')
                 continue
             regions.append((region, host))
+        regions.sort(key=self.turn)
         mainland_pair = next((pair for pair in regions if pair[0]['id'] == group['mainland']), None)
         remote_mainland = next((r for r in all_regions if isinstance(r, dict) and r.get('id') == group['mainland'] and self._is_remote(r)), None)
         if remote_gateway is not None or (authority_pair is None and remote_mainland is not None):
@@ -595,6 +603,8 @@ class Run:
                 pin['mode'] = 'match-mainland'
             write_json(self.dir / 'pin.json', pin)
             self.save(revision=revision)
+            self.queue = [(r, h) for r, h in regions if h.built_revision() != revision and not self.down(h)]
+            self.peers_may_build = True
             if mainland_pair is not None and not self.match_mainland:
                 regions.remove(mainland_pair)
                 current_mainland = self.mainland_revision(mainland_pair[1])
@@ -603,8 +613,9 @@ class Run:
                 else:
                     if not self.forward_build(current_mainland, revision):
                         raise Refused('the group revision would downgrade or diverge from the running mainland')
+                    self.peers_may_build = self.peers_may_build or authority_pair is not None
                     self.stage_or_fail([mainland_pair], revision, 'no region was updated')
-                    if group['mainland'] not in self.warn([mainland_pair]):
+                    if group['mainland'] not in self.count_down([mainland_pair] + self.queue + gateways):
                         self.hand_over([mainland_pair], revision)
                     try:
                         confirmed = this.live_mainland_revision(mainland_pair[1]) == revision
@@ -643,6 +654,7 @@ class Run:
                 pin['mode'] = 'match-mainland'
             write_json(self.dir / 'pin.json', pin)
             self.save(revision=revision)
+            self.queue = [(r, h) for r, h in regions if h.built_revision() != revision and not self.down(h)]
             if not self.match_mainland:
                 self.update_gateway(authority_pair, revision)
                 if authority_pair[1].built_revision() != revision:
@@ -695,6 +707,7 @@ class Run:
                 pin['mode'] = 'match-mainland'
             write_json(self.dir / 'pin.json', pin)
             self.save(revision=revision)
+            self.queue = [(r, h) for r, h in regions if h.built_revision() != revision and not self.down(h)]
             if authority_pair and not self.match_mainland:
                 self.update_gateway(authority_pair, revision)
                 if authority_pair[1].built_revision() != revision:
@@ -706,15 +719,16 @@ class Run:
                         region['id']: waiting for region, _host in regions + gateways}}}
             regions.remove(mainland_pair)
             if self.match_mainland and authority_pair:
-                regions.append(mainland_pair)  # the mainland is one more follower of the gateway
+                regions.insert(0, mainland_pair)  # the mainland is one more follower of the gateway
             elif not self.match_mainland:
                 if current_mainland == revision:
                     self.note(group['mainland'], result='already on the build')
                 else:
                     if not self.forward_build(current_mainland, revision):
                         raise Refused('the group revision would downgrade or diverge from the running mainland')
+                    self.peers_may_build = self.peers_may_build or authority_pair is not None
                     self.stage_or_fail([mainland_pair], revision, 'no region was updated')
-                    if group['mainland'] not in self.warn([mainland_pair]):
+                    if group['mainland'] not in self.count_down([mainland_pair] + self.queue + gateways):
                         self.hand_over([mainland_pair], revision)
                     try:
                         confirmed = this.live_mainland_revision(mainland) == revision
@@ -729,25 +743,80 @@ class Run:
                             self.note(region['id'], result='not updated: waiting for the mainland build')
                         return {'revision': revision, 'problems': {group['mainland']: why, **{
                             region['id']: 'not updated: waiting for the mainland build' for region, _host in regions + gateways}}}
-        self.stage_or_fail(regions, revision, 'no other region was updated')
-        behind = [(r, h) for r, h in regions if h.built_revision() != revision]
+        self.peers_may_build = True
         live, offline = [], []
-        for region, host in behind:
-            (offline if host.frozen() or not host.platform.listening(host.config['port']) else live).append((region, host))
         for region, host in regions:
-            if (region, host) not in behind:
+            if host.built_revision() == revision:
                 self.note(region['id'], result='already on the build')
-        installing = self.install_offline([(r, h) for r, h in offline if r['kind'] != 'OCEANIC'])
-        cancelled = self.warn(live)
-        self.hand_over([(r, h) for r, h in live if r['id'] not in cancelled], revision,
-                       offline_oceans=[(r, h) for r, h in offline if r['kind'] == 'OCEANIC'],
-                       installing=installing)
+            elif self.down(host):
+                offline.append((region, host))
+                self.note(region['id'], result='waiting: lands that are not running update last')
+            else:
+                live.append((region, host))
+                self.note(region['id'], result='waiting: its turn')
+        self.queue = list(live)
+        called_off = self.count_down(live + gateways)
+        for region, _host in live:
+            if region['id'] in called_off:
+                self.note(region['id'], result=CALLED_OFF)
+        self.hand_over([(r, h) for r, h in live if r['id'] not in called_off], revision, offline)
         for pair in gateways:
             self.update_gateway(pair, revision)
         problems = {name: entry.get('result') for name, entry in self.state['regions'].items()
                     if not str(entry.get('result', '')).startswith(('already on', 'handed over', 'left running: the gateway', 'restarted on the build',
                                                                      'installing while', 'installed while', 'skipped: not set up'))}
         return {'revision': revision, 'problems': problems}
+
+    def turn(self, pair):
+        """Where a region stands in the run: by its distance from the mainland, then whoever has
+        players, then its id."""
+        region, host = pair
+        return (self.this.RegionHost.compile_tier(self.group, region['id']),
+                0 if not self.down(host) and self.world(host).get('clients') else 1, region['id'])
+
+    @staticmethod
+    def down(host):
+        """Asleep, cold or stopped: it installs its build without waking."""
+        return host.frozen() or not host.platform.listening(host.config['port'])
+
+    def build_ahead(self, revision):
+        """Keep the first unbuilt region of the queue building, one at a time and in order. The
+        build of each is asked for as soon as the one before it is ready."""
+        if not self.peers_may_build:
+            return
+        for region, host in self.queue:
+            name = region['id']
+            if (name in self.build_failed or name in (self.called_off or ())
+                    or revision in (host.built_revision(), host.staged_revision())):
+                continue
+            asked = self.asked.get(name, 0)
+            if asked:
+                if host.stage_running():
+                    if self.clock() - self.asked_at[name] <= STAGE_SECONDS:
+                        return
+                    self.build_failed[name] = 'the build took too long'
+                    continue
+                if revision in (host.built_revision(), host.staged_revision()):
+                    continue
+                stage = host.read_json(host.stage_file) or {}
+                if stage.get('phase') == 'failed' and stage.get('revision') in (None, revision):
+                    if not (stage.get('retryable') and self.may_wait()):
+                        self.build_failed[name] = stage.get('error') or 'the build failed'
+                        continue
+                    asked -= 1  # the region it follows was busy: not a failed attempt
+                elif asked >= STAGE_ATTEMPTS:
+                    self.build_failed[name] = 'the build is not ready'
+                    continue
+                # else a stage that was already compiling an older commit finished: ask again
+            try:
+                host.request_stage(urgent=True)
+            except Refused as refusal:
+                if 'already being staged' not in str(refusal):
+                    self.build_failed[name] = str(refusal)
+                    continue
+            self.asked[name], self.asked_at[name] = asked + 1, self.clock()
+            self.note(name, result='building')
+            return
 
     def stage_or_fail(self, regions, revision, outcome):
         failed = self.stage(regions, revision)
@@ -834,13 +903,23 @@ class Run:
         except (OSError, RuntimeError, ValueError):
             return {}
 
-    def warn(self, live):
-        """Every occupied running region counts down together. The ids whose countdown an
-        admin called off in game (they keep their build today)."""
+    def count_down(self, running):
+        """One countdown for every occupied region of the run, before the first of them is ended;
+        the queue's builds go on meanwhile. The ids whose countdown an admin called off in game
+        (they keep their build today). Later calls answer the same: nobody waits a second time,
+        and a region that filled up since gets the ordinary warning of its handover."""
+        if self.called_off is not None:
+            return self.called_off
+        self.called_off = set()
+        revision = self.state.get('revision')
         minutes = (self.group.get('maintenance') or {}).get('warning_minutes', DEFAULT_WARNING_MINUTES)
         warned = []
         if minutes:
-            for region, host in live:
+            seen = set()
+            for region, host in running:
+                if region['id'] in seen or host.built_revision() == revision:
+                    continue
+                seen.add(region['id'])
                 status = self.world(host)
                 if not status.get('clients') or not status.get('planned_notice'):
                     continue
@@ -856,22 +935,22 @@ class Run:
                 else:
                     self.note(region['id'], notice='refused: %s' % answer.get('notice'))
         if not warned:
-            return set()
+            return self.called_off
         self.save(phase='players warned; handing over in %d minutes' % minutes)
         end = self.clock() + minutes * 60
-        cancelled = set()
         while self.clock() < end:
+            self.build_ahead(revision)
             self.sleep(min(POLL_SECONDS, max(1, end - self.clock())))
             for region, host in warned:
-                if region['id'] in cancelled:
+                if region['id'] in self.called_off:
                     continue
                 status = self.world(host)
                 if status and status.get('shutdown_in') is None:
-                    cancelled.add(region['id'])
-                    self.note(region['id'], result='called off in game by an admin; left on its build today')
-            if len(cancelled) == len(warned):
+                    self.called_off.add(region['id'])
+                    self.note(region['id'], result=CALLED_OFF)
+            if len(self.called_off) == len(warned):
                 break
-        return cancelled
+        return self.called_off
 
     def update_gateway(self, pair, revision):
         """Build the revision beside the gateway, warn its players, then restart it by name on its
@@ -911,8 +990,12 @@ class Run:
             stage = host.read_json(host.stage_file) or {}
             self.note(name, result='not updated: build failed: %s' % str(stage.get('error') or 'the build is not ready')[:300])
             return
-        if name in self.warn([pair]):
-            return  # an admin called the countdown off; warn noted it
+        # An empty gateway does not wait: the others' countdown starts once it is back.
+        if self.world(host).get('clients'):
+            self.count_down([pair] + self.queue)
+        if name in (self.called_off or ()):
+            self.note(name, result=CALLED_OFF)
+            return
         deadline = self.clock() + HANDOVER_SECONDS
         operation = None
         while operation is None:
@@ -958,24 +1041,12 @@ class Run:
         else:
             self.note(name, result='restarted, but runs %s' % host.built_revision())
 
-    def ocean_waiting(self, host, revision):
-        """Return (coastal reason, final) for an ocean not ready in this run."""
-        blockers = host.ocean_update_blockers(self.group, revision)
-        if not blockers:
-            return None, False
-        states = self.state['regions']
-        finished = ('called off', 'not updated', 'handover failed', 'handed over, but', 'skipped:')
-        by_id = {r['id']: r for r in self.group.get('regions') or () if isinstance(r, dict)}
-        final = any(not self._is_remote(by_id.get(name))
-                    and (name not in states or str(states[name].get('result', '')).startswith(finished))
-                    for name in blockers)
-        return 'waiting for coastal land builds: ' + ', '.join(blockers), final
-
-    def hand_over(self, live, revision, offline_oceans=(), installing=None):
-        """Hand live regions over, and install offline oceans once their lands are ready."""
+    def hand_over(self, live, revision, offline=()):
+        """Hand running regions over one straight after the other, in the order given; the ones
+        that are not running install their build once no running region is left to do."""
         self.save(phase='handing over')
-        pending = sorted(live, key=lambda pair: pair[0]['kind'] == 'OCEANIC')
-        offline = list(offline_oceans)
+        pending = list(live)
+        offline = list(offline)
         configured_conc = (self.group.get('maintenance') or {}).get('max_concurrent_handovers', DEFAULT_MAX_CONCURRENT_HANDOVERS)
         max_concurrent = max(1, configured_conc if type(configured_conc) is int else DEFAULT_MAX_CONCURRENT_HANDOVERS)
         operations = {}
@@ -983,8 +1054,9 @@ class Run:
         seen_ops = set()
         refusal_counts = {}
         idle_offline_polls = {}
-        installing_offline = dict(installing or {})
+        installing_offline = {}
         pairs = {region['id']: (region, host) for region, host in live}
+        order = {region['id']: at for at, (region, _host) in enumerate(live)}
         retries, retry_at = {}, {}
         deadline = self.clock() + HANDOVER_SECONDS
         while pending or offline or operations or installing_offline or retry_at:
@@ -992,25 +1064,34 @@ class Run:
                 if self.clock() >= when:
                     del retry_at[name]
                     pending.append(pairs[name])
-            for region, host in list(offline):
-                reason, final = self.ocean_waiting(host, revision)
-                if reason:
-                    self.note(region['id'], result=('not updated: ' if final else '') + reason)
-                    if final:
-                        offline.remove((region, host))
-                    continue
-                offline.remove((region, host))
-                installing_offline.update(self.install_offline([(region, host)]))
+                    pending.sort(key=lambda pair: order[pair[0]['id']])
+            self.build_ahead(revision)
+            if offline and not (pending or operations):
+                waiting, offline = offline, []
+                for region, host in waiting:
+                    if self.down(host) or host.built_revision() == revision:
+                        installing_offline.update(self.install_offline([(region, host)]))
+                    else:  # somebody travelled there meanwhile
+                        order.setdefault(region['id'], len(order))
+                        pairs[region['id']] = (region, host)
+                        pending.append((region, host))
+                        self.queue.append((region, host))
+                self.build_ahead(revision)
             for region, host in list(pending):
                 if len(operations) >= max_concurrent:
                     break
-                if region['kind'] == 'OCEANIC':
-                    reason, final = self.ocean_waiting(host, revision)
-                    if reason:
-                        self.note(region['id'], result=('not updated: ' if final else '') + reason)
-                        if final:
-                            pending.remove((region, host))
-                        continue
+                name = region['id']
+                if name in self.build_failed:
+                    pending.remove((region, host))
+                    self.note(name, result='not updated: build failed: %s' % str(self.build_failed[name])[:300])
+                    continue
+                if name != self.group['mainland'] and self.down(host):
+                    pending.remove((region, host))
+                    offline.append((region, host))
+                    self.note(name, result='waiting: lands that are not running update last')
+                    continue
+                if revision not in (host.staged_revision(), host.built_revision()):
+                    continue  # still building
                 try:
                     answer = host.request('handover')
                 except Refused as refusal:
@@ -1021,14 +1102,12 @@ class Run:
                         continue
                     # Another action (a save, a sleep, an empty-region update) holds this region, or
                     # the machine cannot hold a standby yet: back off and let others proceed.
-                    name = region['id']
                     refusal_counts[name] = refusal_counts.get(name, 0) + 1
                     delay = min(HANDOVER_RETRY_SECONDS, POLL_SECONDS * (2 ** min(refusal_counts[name] - 1, 3)))
                     pending.remove((region, host))
                     retry_at[name] = self.clock() + delay
                     self.note(name, result='waiting: %s' % text[:200])
                     continue
-                name = region['id']
                 pending.remove((region, host))
                 refusal_counts.pop(name, None)
                 operations[name] = (host, answer['operation'])
@@ -1101,17 +1180,13 @@ class Run:
                 break
             if self.clock() > deadline:
                 for region, host in pending + offline + [pairs[name] for name in retry_at]:
-                    reason = self.ocean_waiting(host, revision)[0] if region['kind'] == 'OCEANIC' else None
-                    self.note(region['id'], result='not updated: ' + (reason or 'still busy at the end of maintenance'))
+                    self.note(region['id'], result='not updated: still busy at the end of maintenance')
                 for name in operations:
                     self.note(name, result='handover still running at the end of maintenance')
                 for name in installing_offline:
                     self.note(name, result='not updated: offline install did not finish during the update')
                 break
-            if pending and len(operations) < max_concurrent:
-                # We hit an ocean waiting on a coastal land or all pending items are deferred.
-                step = POLL_SECONDS
-            elif operations:
+            if operations or pending:
                 step = ACTIVE_POLL_SECONDS
             elif not (pending or offline or installing_offline) and retry_at:
                 step = min(POLL_SECONDS, max(1, min(retry_at.values()) - self.clock()))

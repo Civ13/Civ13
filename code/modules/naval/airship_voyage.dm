@@ -108,7 +108,7 @@
 		to_chat(pilot, SPAN_WARNING(why))
 		return
 	voyage_pending = TRUE
-	to_chat(pilot, SPAN_NOTICE("Setting out for [peer["name"]]. You can continue when this region finishes its next save."))
+	to_chat(pilot, SPAN_NOTICE("Setting out for [peer["name"]]."))
 	why = airship_voyage_depart(pilot, id, arrival_side, along)
 	if (!QDELETED(src))
 		voyage_pending = FALSE
@@ -202,7 +202,7 @@
 	return
 
 /obj/structure/region_gate/airship_voyage/departure_fast_escrow()
-	return FALSE
+	return TRUE
 
 /obj/structure/region_gate/airship_voyage/departure_whole_party()
 	return TRUE
@@ -361,6 +361,17 @@
 	var/list/wear = airship_voyage_pack_wear(B, x, y)
 	if (wear.len)
 		R["wear"] = wear
+	var/list/carried_ids = list()
+	var/list/seen_ids = list()
+	for (var/obj/O in objects)
+		if (QDELETED(O) || istype(O, /obj/covers/airship_deck))
+			continue
+		var/oid = O.ensure_train_edge_source_id()
+		if (oid && !seen_ids[oid])
+			seen_ids[oid] = TRUE
+			carried_ids += oid
+	if (carried_ids.len && carried_ids.len <= 512)
+		R["carried_ids"] = carried_ids
 	if (!airship_voyage_record_ok(R))
 		return "The airship or her cargo is too large or cannot be packed safely."
 	return list("record" = R, "objects" = objects)
@@ -501,6 +512,8 @@
 			if (!islist(P))
 				return FALSE
 	if (!isnull(R["wear"]) && !airship_voyage_wear_ok(R["wear"]))
+		return FALSE
+	if (!vehicle_crossing_carried_ids_ok(R["carried_ids"]))
 		return FALSE
 	var/list/origin = R["origin"]
 	if (!islist(origin) || origin.len != 3)
@@ -901,6 +914,64 @@
 		aloft_mark(H, built.craft)
 	qdel(src)
 	to_chat(H, SPAN_NOTICE("The airship is back in the sky and holding position."))
+
+/// Replays a journaled airship voyage departure against an older checkpoint save.
+/proc/airship_voyage_replayed(mob/living/human/H, list/P)
+	if (!islist(P) || !islist(P["airship"]) || !airship_voyage_record_ok(P["airship"]))
+		return
+	var/list/R = P["airship"]
+	var/hull_id = R["id"]
+	var/obj/structure/airship_helm/match = null
+	for (var/datum/craft/air/C in air_hull_crafts)
+		var/datum/craft_body/built/air/B = C.body
+		if (!B || !B.placed())
+			continue
+		var/turf/T = locate(B.px, B.py, B.z)
+		var/obj/structure/airship_helm/helm = T ? locate(/obj/structure/airship_helm) in T : null // any storey: a hull or vehicle carries its whole tile
+		if (QDELETED(helm) || helm.craft != C || helm.voyage_hull_id != hull_id)
+			continue
+		if (match)
+			log_game("Airship voyage: skipped departure cleanup for flight [P["airship_flight"]]; duplicate hull id [hull_id].")
+			return
+		match = helm
+	if (!match || !match.body())
+		log_game("Airship voyage: skipped departure cleanup for flight [P["airship_flight"]]; checkpoint hull [hull_id] was not present.")
+		return
+	var/datum/craft_body/built/air/body = match.body()
+	var/list/deck = body.cells()
+	var/list/carried = list()
+	var/list/id_counts = list()
+	if (islist(R["carried_ids"]))
+		for (var/id in R["carried_ids"])
+			carried[id] = TRUE
+	for (var/turf/T in deck)
+		for (var/obj/O in T) // any storey: cargo_rides() leaves out what is not aboard
+			if (QDELETED(O) || O == match || !O.craft_cargo() || region_travel_ignorable(O) || !body.cargo_rides(O))
+				continue
+			if (O.train_edge_source_id)
+				id_counts[O.train_edge_source_id] = (id_counts[O.train_edge_source_id] || 0) + 1
+			for (var/obj/child in O.GetAllContents())
+				if (!QDELETED(child) && child.train_edge_source_id)
+					id_counts[child.train_edge_source_id] = (id_counts[child.train_edge_source_id] || 0) + 1
+	var/list/remove = list()
+	for (var/turf/T in deck)
+		for (var/atom/movable/M in T.contents.Copy()) // any storey: cargo_rides() leaves out what is not aboard
+			if (M.loc != T || QDELETED(M) || M == match || ismob(M) || !M.craft_cargo() || region_travel_ignorable(M) || !body.cargo_rides(M))
+				continue
+			if (istype(M, /obj/covers/airship_deck) || istype(M, /obj/structure/airship_gas_cell) || istype(M, /obj/structure/engine) || istype(M, /obj/item/weapon/reagent_containers/glass/barrel) || sea_wiring_kind(M.type) || sea_crossing_roof_ok(M.type) || sea_crossing_below_deck_ok(M.type))
+				remove += M
+				continue
+			var/obj/O = M
+			var/oid = istype(O) ? O.train_edge_source_id : null
+			if (!carried.len || (oid && carried[oid] && id_counts[oid] == 1))
+				if (carried.len)
+					for (var/atom/movable/child in M.contents.Copy())
+						var/obj/CO = child
+						if (ismob(child) || !istype(CO) || !CO.train_edge_source_id || !carried[CO.train_edge_source_id] || id_counts[CO.train_edge_source_id] != 1)
+							child.forceMove(T)
+				remove += M
+	airship_voyage_remove(match, remove)
+	log_game("Airship voyage: replayed [R["name"]]'s departure (flight [P["airship_flight"]]); she leaves again.")
 
 #undef AIRSHIP_VOYAGE_EDGE
 #undef AIRSHIP_VOYAGE_RECORD_MAX

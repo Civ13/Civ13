@@ -1030,7 +1030,7 @@ class ShardGroupTests(unittest.TestCase):
         shard_group.setup(group, self.machine)
         config = self.base / 'regions' / 'deep' / 'config'
         agent = json.loads((config / 'transfer_agent.json').read_text())
-        self.assertEqual({'port': 47202, 'token_file': 'config/transfer-token.txt', 'peers': ['gaia'], 'poll_seconds': 5}, agent)
+        self.assertEqual({'port': 47202, 'token_file': 'config/transfer-token.txt', 'peers': ['gaia'], 'poll_seconds': 0.5}, agent)
         self.assertGreaterEqual(len((config / 'transfer-token.txt').read_text().strip()), 32)
         settings = json.loads((config / 'shard_region.json').read_text())
         self.assertEqual((15, 60), (settings['save_minutes'], settings['travel_save_seconds']))
@@ -3378,12 +3378,12 @@ class StagedBuildTests(unittest.TestCase):
         ]
         group = self.priority_group()
         tier = shard_group.RegionHost.compile_tier
-        # Val (2026-11-30): the order players reach them: gateway, tutorial, mainland, then by link
-        # distance from the mainland; regions not linked to it follow, land before sea before the rest.
-        self.assertEqual([0, 1, 2, 101, 101, 102, 103], [tier(group, id, links={})
+        # Val (2026-12-28): gateway, mainland, its own neighbours (the Atlantic), the tutorial, then by
+        # link distance from the mainland; regions not linked to it follow, land before sea before the rest.
+        self.assertEqual([0, 4, 2, 101, 101, 102, 103], [tier(group, id, links={})
                          for id in ('lobby', 'school', 'gaia', 'deep', 'shore', 'sea', 'yard')])
         links = {'gaia': {'sea'}, 'sea': {'gaia', 'shore'}, 'shore': {'sea'}}
-        self.assertEqual([0, 1, 2, 3, 4, 101, 103], [tier(group, id, links=links)
+        self.assertEqual([0, 4, 2, 3, 5, 101, 103], [tier(group, id, links=links)
                          for id in ('lobby', 'school', 'gaia', 'sea', 'shore', 'deep', 'yard')])
         self.assertTrue(self.host(group, 'gaia').has_compile_priority(group))
         self.assertTrue(self.host(group, 'lobby').has_compile_priority(group))
@@ -4318,6 +4318,16 @@ class OceanBuildOrderingTests(unittest.TestCase):
             self.assertEqual(['greenland'], ocean.ocean_update_blockers(group, NEWER),
                              'a staging record or a source checkout cannot attest a replaced DMB')
 
+    def test_a_maintenance_run_takes_the_ocean_before_its_coasts(self):
+        # Val (2026-12-28): the Atlantic follows Gaia directly; the run brings the coasts right after it.
+        group, hosts = self.configured_coasts()
+        ocean = hosts['atlantic']
+        with mock.patch.object(self.machine, 'run', return_value=(1, '')):
+            self.assertTrue(ocean.ocean_update_blockers(group, NEWER))
+            run = dict(group, revision=NEWER, unpinned_revision='origin/master')
+            self.assertEqual([], ocean.ocean_update_blockers(run, NEWER))
+            self.assertTrue(ocean.ocean_update_blockers(run, 'f' * 40), 'only for the commit of the run')
+
     def test_a_coastal_land_that_is_down_does_not_hold_the_ocean_back(self):
         # 2026-12-22: Atlantic was refused all night over stopped Mediterranean.
         group, hosts = self.configured_coasts()
@@ -5163,6 +5173,78 @@ class HandoverTests(unittest.TestCase):
         self.assertEqual(names, ['handover_save', 'standby_load', 'handover_release', 'standby_open'])
         self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
                          [{'warn': str(host.shutdown_warning())}])
+
+    def occupied(self, minutes=121, **group):
+        self.group.update(group)
+        group, host = self.staged()
+        query, me = self.machine.query, self
+
+        def played(port, token, action='status', operation=None, session=None, extra=None):
+            answer = query(port, token, action, operation, session, extra)
+            return dict(answer, clients=3, shutdown_warning=1) if port == me.LIVE and action == 'status' else answer
+        self.machine.query = played
+        self.machine.clock += minutes * 60
+        self.machine.detached.clear()
+        return host
+
+    def handovers(self):
+        return [argv[-1] for argv in self.machine.detached if argv[-2] == 'auto-handover']
+
+    def test_the_mainland_updates_with_players_online(self):
+        # Val (2026-12-28): "Mainland should be allowed to handover to a new host even with players online".
+        host = self.occupied()
+        host.watch_step(None)
+        operation, = self.handovers()
+        host.work('auto-handover', operation)
+        self.assertEqual(host.read_state()['phase'], 'done', host.read_state())
+        self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
+                         [{'warn': str(host.shutdown_warning())}], 'players are warned first')
+        self.assertFalse(host.occupied_update_due(shard_group.load_group(str(self.path))), 'the wait starts again')
+
+    def test_the_mainland_builds_an_update_with_players_online_only_when_one_is_due(self):
+        group, host = self.built()
+        self.machine.up = {self.LIVE}
+        world = {'state': 'awake', 'ready': True, 'busy': False, 'clients': 2, 'session': self.SESSION}
+        with mock.patch.object(host, 'world', return_value=dict(world, map='NOMADS_GAIA', persistent=1)), \
+                mock.patch.object(shard_group.gaia_host, 'world_saves', return_value=True):
+            for minutes, stages in ((60, 0), (61, 1)):
+                self.machine.clock += minutes * 60
+                host.watch_step(None)
+                self.assertEqual(stages, sum(argv[-2] == 'stage' for argv in self.machine.detached))
+
+    def test_what_holds_back_an_update_with_players_online(self):
+        for minutes, group in ((119, {}), (9999, {'occupied_update_minutes': 0}), (9999, {'shutdown_warning_seconds': 0}),
+                               (9999, {'update_when_empty': False})):
+            with self.subTest(minutes=minutes, group=group):
+                self.tearDown()
+                self.setUp()
+                host = self.occupied(minutes, **group)
+                host.watch_step(None)
+                self.assertEqual([], self.handovers())
+
+    def test_a_failed_build_is_not_tried_again_with_players_online(self):
+        host = self.occupied()
+        host.record(action='auto-handover', phase='failed', revision=NEWER, error='standby load failed')
+        host.watch_step(None)
+        self.assertEqual([], self.handovers())
+
+    def test_daily_maintenance_holds_an_update_with_players_online(self):
+        host = self.occupied()
+        with mock.patch.object(shard_group.daily_maintenance, 'holds_empty_updates', return_value='soon'):
+            host.watch_step(None)
+        self.assertEqual([], self.handovers())
+
+    def test_only_the_mainland_updates_with_players_online(self):
+        host = self.occupied()
+        group = shard_group.load_group(str(self.path))
+        self.assertTrue(host.occupied_update_due(group))
+        self.assertFalse(host.occupied_update_due(dict(group, mainland='elsewhere')))
+
+    def test_occupied_update_minutes_must_be_minutes(self):
+        for value in (-1, True, '60', 10081):
+            self.group['occupied_update_minutes'] = value
+            with self.assertRaises(ValueError):
+                self.write_group()
 
     def test_automatic_handover_defers_when_the_world_stops_being_ready(self):
         group, host = self.staged()

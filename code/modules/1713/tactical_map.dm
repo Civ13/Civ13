@@ -187,9 +187,12 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 	onclose(H, TACMAP_WINDOW, src)
 	start()
 
-/// Removes mob H from the list of tactical map viewers.
+/// Removes mob H from the list of tactical map viewers and stops the timer once none remain.
 /datum/tactical_map_controller/proc/close(mob/H)
 	viewers -= H
+	if (!viewers.len && refresh_timer)
+		deltimer(refresh_timer)
+		refresh_timer = null
 
 /// Starts the repeating refresh timer for open tactical maps, if not already running.
 /datum/tactical_map_controller/proc/start()

@@ -47,10 +47,12 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	// refuses any peer the operator has not enrolled.
 	var/list/peers = list()
 	var/polling = FALSE
+	var/poll_busy = FALSE
+	var/next_pigeon_poll = 0
 	// TRUE once the agent says it handles homing pigeons (pigeon_flights.dm).
 	var/pigeon_route = FALSE
-	// Deciseconds between arrival polls (config "poll_seconds", 1-300).
-	var/poll_interval = 300
+	// Deciseconds between arrival polls (config "poll_seconds", 0.2-300).
+	var/poll_interval = 10
 	// Requests that missed their deadline. rust_g keeps a thread for each one
 	// until it finishes and is checked, so they are checked again later and no
 	// new request is sent while too many are still out.
@@ -82,8 +84,8 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 		return
 	port = settings["port"]
 	token = secret
-	if(isnum(settings["poll_seconds"]) && settings["poll_seconds"] >= 1 && settings["poll_seconds"] <= 300)
-		poll_interval = round(settings["poll_seconds"] * 10)
+	if(isnum(settings["poll_seconds"]) && settings["poll_seconds"] >= 0.2 && settings["poll_seconds"] <= 300)
+		poll_interval = max(2, round(settings["poll_seconds"] * 10))
 	if(islist(settings["peers"]))
 		for(var/peer in settings["peers"])
 			if(istext(peer) && length(peer) <= 64 && ckey(peer) == peer && !(peer in peers))
@@ -123,6 +125,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	R.prepare(RUSTG_HTTP_METHOD_POST, "http://127.0.0.1:[port][path]", payload, list("Content-Type" = "application/json", "X-Transfer-Token" = token))
 	R.begin_async()
 	var/started = world.timeofday
+	var/subtick_polls = 0
 	while(!R.is_complete())
 		var/elapsed = world.timeofday - started
 		if(elapsed < 0)
@@ -130,7 +133,10 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 		if(elapsed >= 50)
 			abandoned += R
 			return null
-		sleep(1)
+		if(++subtick_polls <= 2)
+			sleep(0)
+		else
+			sleep(1)
 	var/datum/http_response/response = R.into_response()
 	if(islist(http_meta))
 		http_meta["status"] = response.status_code
@@ -219,7 +225,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	if(!shard_group.poll_peer(peer) || !shard_group.peers[peer]?["vehicle_lock_handoffs"])
 		return null
 	if(length(unapplied_key_cancellations) >= 64) return null
-	if(QDELETED(A) || pending_imported_key_effects?[A.keyed_vehicle_id] || A.key_travel_pending || A.key_service_busy || !vehicle_key_service.ready_vehicle(A))
+	if(QDELETED(A) || A.key_travel_pending || A.key_service_busy || !vehicle_key_service.ready_vehicle(A))
 		return null
 	var/vehicle = A.keyed_vehicle_id
 	var/generation = A.key_generation
@@ -235,12 +241,13 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 		if(answer["result"]?["state"] == "ready")
 			if(!shard_group.peer_transfers_held(peer) && (!guard || guard.Invoke()) && vehicle_key_service.ready_vehicle(A))
 				body["vehicle_lock_trip"] = trip
-				body["fast"] = 0
 				result = begin_effect("/escrow", body)
 			break
 		if(answer["result"]?["state"] != "pending")
 			break
-		sleep(5)
+		sleep(1)
+	if(result && pending_imported_key_effects)
+		pending_imported_key_effects -= vehicle
 	if(!result)
 		var/list/cancel = request("/vehicle-lock/cancel", list("trip" = trip))
 		if(!cancel?["ok"])
@@ -555,6 +562,26 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 // no world operation is running, and never sleeps, so no save sees a half-replayed world.
 // Each effect is listed before its world change, like begin_effect, so a
 // runtime in one cannot make the next load build it a second time.
+/datum/transfer_bridge/proc/keyed_vehicle_id(list/payloads)
+	if(!islist(payloads)) return null
+	for(var/item in payloads)
+		if(!istext(item)) continue
+		var/list/P
+		try
+			P = json_decode(item)
+		catch
+			continue
+		if(!islist(P) || P["kind"] != "character") continue
+		for(var/field in list("vehicle", "plane"))
+			var/list/V = P[field]
+			var/list/record = islist(V) ? V["record"] : null
+			var/list/nodes = islist(record) ? record["nodes"] : null
+			var/list/root = islist(nodes) && nodes.len ? nodes[1] : null
+			var/list/scalars = islist(root) ? root["scalars"] : null
+			var/vid = islist(scalars) ? scalars["keyed_vehicle_id"] : null
+			if(istext(vid) && length(vid) == 32) return vid
+	return null
+
 /datum/transfer_bridge/proc/replay(list/entries)
 	if(!islist(entries)) return
 	var/count = 0
@@ -565,6 +592,14 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 		if(!(kind in list("remove", "credit", "return"))) continue
 		applied += effect_id
 		count++
+		var/keyed_id = keyed_vehicle_id(entry["payloads"])
+		if(keyed_id)
+			if(kind == "remove")
+				if(pending_imported_key_effects)
+					pending_imported_key_effects -= keyed_id
+			else
+				LAZYINITLIST(pending_imported_key_effects)
+				pending_imported_key_effects[keyed_id] = effect_id
 		try
 			// An uncrewed freighter's flight (space/orbit_freight.dm).
 			if(orbit_freight_payloads(entry["payloads"]))
@@ -590,9 +625,29 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	while(enabled())
 		sleep(poll_interval)
 		if(ready() && !persistence_save_active())
-			if(unsettled.len) settle_lost_effects()
-			poll_once()
-			pigeon_flight_poll(src) // pigeon_flights.dm
+			if(poll_busy) continue
+			poll_busy = TRUE
+			try
+				if(unsettled.len) settle_lost_effects()
+				poll_once()
+			catch(var/exception/E)
+				poll_busy = FALSE
+				throw E
+			poll_busy = FALSE
+			if(world.time >= next_pigeon_poll)
+				next_pigeon_poll = world.time + 50
+				pigeon_flight_poll(src) // pigeon_flights.dm
+
+/datum/transfer_bridge/proc/poll_now()
+	if(!ready() || persistence_save_active() || poll_busy) return
+	poll_busy = TRUE
+	try
+		if(unsettled.len) settle_lost_effects()
+		poll_once()
+	catch(var/exception/E)
+		poll_busy = FALSE
+		throw E
+	poll_busy = FALSE
 
 /datum/transfer_bridge/proc/poll_once()
 	// Retry only trips the world never applied. The agent refuses to void a

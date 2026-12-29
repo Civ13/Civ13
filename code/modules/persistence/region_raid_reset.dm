@@ -19,27 +19,49 @@ var/global/datum/region_raid_reset/region_raid_reset = new
 	var/resetting = FALSE
 	var/reboot = TRUE         // a probe turns this off
 	var/lost_last = 0         // raiders lost in the last reset
+	var/tmp/timer_id = null   // one-shot timer scheduled directly for the next warning or collapse deadline
 
 /datum/region_raid_reset/proc/start(minutes)
 	if(deadline || minutes <= 0) return FALSE
 	deadline = world.time + minutes MINUTES
 	warned = list()
-	addtimer(CALLBACK(src, PROC_REF(tick)), 10 SECONDS, TIMER_LOOP)
 	log_game("Raid reset: this raid world resets in [minutes] minutes.")
+	tick()
 	return TRUE
+
+/// Schedules one exact deadline wakeup for the next unannounced milestone or collapse.
+/datum/region_raid_reset/proc/schedule_next()
+	if(timer_id)
+		deltimer(timer_id)
+		timer_id = null
+	if(!deadline || resetting)
+		return
+	var/next_at = deadline
+	var/static/list/milestones = list(15, 5, 1)
+	for(var/minutes in milestones)
+		if(minutes in warned)
+			continue
+		var/milestone_at = deadline - (minutes MINUTES)
+		if(milestone_at < next_at)
+			next_at = milestone_at
+	timer_id = addtimer(CALLBACK(src, PROC_REF(tick)), max(1, next_at - world.time), TIMER_STOPPABLE)
 
 /datum/region_raid_reset/proc/minutes_left()
 	return deadline ? max(0, round((deadline - world.time) / (1 MINUTES), 1)) : null
 
 /datum/region_raid_reset/proc/tick()
+	timer_id = null
 	if(!deadline || resetting) return
 	var/left = deadline - world.time
-	for(var/minutes in list(15, 5, 1))
+	var/static/list/milestones = list(15, 5, 1)
+	for(var/minutes in milestones)
 		if(left <= minutes MINUTES && !(minutes in warned))
 			warned += minutes
 			to_chat(world, SPAN_DANGER("This zone collapses in [minutes] minute\s. Reach an open extraction point or lose everything you carry."))
 	if(left <= 0)
 		collapse()
+		return
+	schedule_next()
 
 // Everyone still inside is lost: body and gear go, home goes back to where
 // they came from. Then the journal is settled and the world reboots.

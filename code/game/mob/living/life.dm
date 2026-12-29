@@ -348,26 +348,37 @@
 			return open_sky ? 0 : 15
 	if (!weather_storm_count)
 		return -1
-	var/list/boxes = weather_storm_boxes()
 	var/best_dist = WEATHER_AUDIO_STORM_REACH + 1
 	var/sample_x = T.x
 	var/sample_y = T.y
-	for (var/list/B in boxes)
+	for (var/datum/weather_system/S in weather_systems)
+		if (S.kind != WEATHER_SYSTEM_STORM || S.power() <= 0)
+			continue
+		var/cx = S.centre_x()
+		var/cy = S.centre_y()
+		var/rx = S.radius_x * 1.1 + 1
+		var/ry = S.radius_y * 1.1 + 1
+		var/x1 = max(1, round(cx - rx))
+		var/y1 = max(1, round(cy - ry))
+		var/x2 = min(world.maxx, round(cx + rx) + 1)
+		var/y2 = min(world.maxy, round(cy + ry) + 1)
+		if (x1 > x2 || y1 > y2)
+			continue
 		var/dx = 0
-		if (T.x < B[1])
-			dx = B[1] - T.x
-		else if (T.x > B[3])
-			dx = T.x - B[3]
+		if (T.x < x1)
+			dx = x1 - T.x
+		else if (T.x > x2)
+			dx = T.x - x2
 		var/dy = 0
-		if (T.y < B[2])
-			dy = B[2] - T.y
-		else if (T.y > B[4])
-			dy = T.y - B[4]
+		if (T.y < y1)
+			dy = y1 - T.y
+		else if (T.y > y2)
+			dy = T.y - y2
 		var/d = max(dx, dy)
 		if (d < best_dist)
 			best_dist = d
-			sample_x = clamp(T.x, B[1], B[3])
-			sample_y = clamp(T.y, B[2], B[4])
+			sample_x = clamp(T.x, x1, x2)
+			sample_y = clamp(T.y, y1, y2)
 	if (best_dist > WEATHER_AUDIO_STORM_REACH)
 		return -1
 	var/strength = weather_storm_strength(sample_x, sample_y)

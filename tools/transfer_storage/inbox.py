@@ -165,10 +165,14 @@ class DurableInbox:
             limit = 50
         limit = min(MAX_DRAIN_LIMIT, limit)
         ts = time.time() if now is None else float(now)
-        self.db.execute(
-            'DELETE FROM inbox WHERE target_region = ? AND expires_at <= ?',
+        if self.db.execute(
+            'SELECT 1 FROM inbox WHERE target_region = ? AND expires_at <= ? LIMIT 1',
             (target, ts),
-        )
+        ).fetchone():
+            self.db.execute(
+                'DELETE FROM inbox WHERE target_region = ? AND expires_at <= ?',
+                (target, ts),
+            )
         if clean_kind is not None:
             rows = self.db.execute(
                 '''SELECT id, target_region, sender_region, kind, payload_json, created_at, expires_at
@@ -210,10 +214,14 @@ class DurableInbox:
             limit = 50
         limit = min(MAX_DRAIN_LIMIT, limit)
         ts = time.time() if now is None else float(now)
-        self.db.execute(
-            'DELETE FROM inbox WHERE target_region != ? AND expires_at <= ?',
+        if self.db.execute(
+            'SELECT 1 FROM inbox WHERE target_region != ? AND expires_at <= ? LIMIT 1',
             (excluded, ts),
-        )
+        ).fetchone():
+            self.db.execute(
+                'DELETE FROM inbox WHERE target_region != ? AND expires_at <= ?',
+                (excluded, ts),
+            )
         rows = self.db.execute(
             '''SELECT id, target_region, sender_region, kind, payload_json, created_at, expires_at
                FROM inbox
