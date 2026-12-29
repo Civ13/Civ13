@@ -133,6 +133,7 @@
 	if(storage.start_native_fields(stream))
 		stream.native_writes = TRUE
 		storage.saving_native = text2num(stream.id)
+		storage.start_native_things()
 	..()
 	if(storage.live_sender) storage.live_sender.begin(stream, generation_id)
 

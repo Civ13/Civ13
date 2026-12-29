@@ -389,6 +389,9 @@
 				H.limbs_revealed()
 			if(owner.free_view)
 				owner.free_view.show_thing(I.loc)
+	if(stale_images && owner.free_view)
+		var/datum/free_view/civ13/V = owner.free_view
+		V.ground_light_look() // so are the floors that a lamp lights
 	return TRUE
 
 // Re-decide only these atoms against a fresh capture: transparent movers,

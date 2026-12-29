@@ -53,6 +53,7 @@
 	if (T.z != z)
 		return FALSE
 	light_area(A)
+	ground_light_rev++
 	T.lighting_overlay?.update_overlay()
 	return TRUE
 
@@ -93,6 +94,8 @@
 	for (var/datum/root_tree_presenter/P in root_tree_presenters)
 		if (!P.retired && P.owner)
 			P.owner.los_dirty = TRUE
+	if (!lighting_update_overlays.len) // else the lighting process does it once those tiles are drawn
+		ground_lights_settled() // free_view/ground_light.dm
 
 /// Gives tile T an overlay and corners of its own, for a lamp to shine on.
 /datum/streamed_ground/proc/light_tile(turf/T)

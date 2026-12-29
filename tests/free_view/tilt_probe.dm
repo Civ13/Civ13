@@ -1975,6 +1975,19 @@ var/tilt_runtime_error = FALSE
 	tilt_check(lamp.view_beam(), "one that is on again by then keeps its new beam")
 	qdel(lamp)
 
+/// Light on the ground of the tilted view beside open ground by daylight.
+/proc/tilt_ground_light_checks()
+	var/list/day = list(0.8, 0.8, 0.6)
+	var/list/half = list(0.4, 0.4, 0.3, 0)
+	var/list/open = list(0.8, 0.8, 0.6, 0)
+	var/list/last = list(0, 0, 0, 1)
+	tilt_check(ground_light_look_of(open + open + open + open + last, day) == 0, "a tile lit like open ground needs no picture")
+	tilt_check(ground_light_look_of(half + half + half + half + last, day) == 128, "one half as bright is darkened by half")
+	tilt_check(ground_light_look_of(list(1, 0.8, 0.6, 0) + open + open + open + last, day) == -1, "one that a lamp makes brighter wants the light's own plane")
+	tilt_check(ground_light_look_of(null, day) == -1, "and so does one whose light isn't known")
+	var/list/look = ground_light_look_of(open + half + open + half + last, day)
+	tilt_check(islist(look) && look.len == 20 && look[1] == 1 && look[5] == 0.5 && look[20] == 1, "one lit unevenly keeps the light of each corner")
+
 /// Who is drawn once, and the weather on the ground of the tilted view.
 /proc/tilt_ground_checks()
 	var/turf/here = locate(15, 15, 1)
@@ -2021,6 +2034,24 @@ var/tilt_runtime_error = FALSE
 	weather_ground_step(list())
 	weather_ground_step(list())
 	tilt_check(isnull(weather_ground_pieces) && isnull(weather_ground_gone), "and it goes when nobody sees it")
+	// Every piece that the window shows some of is held, at any turn and two steps further on, and those far off are not.
+	var/missed = 0
+	var/far = 0
+	for (var/bearing = 0, bearing < 360, bearing += 22.5)
+		stormy.weather_window = list(102.3, 97.8, 10.5, 12, bearing)
+		for (var/across = -10.5, across <= 10.5, across += 0.75)
+			for (var/up = -12, up <= 12, up += 0.75)
+				var/x = 102.3 + across * cos(bearing) + up * sin(bearing) + 1.4
+				var/y = 97.8 - across * sin(bearing) + up * cos(bearing) - 1.4
+				if (!stormy.weather_chunk_seen(round((round(x, 1) - 1) / WEATHER_CHUNK), round((round(y, 1) - 1) / WEATHER_CHUNK)))
+					missed++
+		for (var/away in list(-30, 30))
+			if (stormy.weather_chunk_seen(round((102 + away) / WEATHER_CHUNK), 24) || stormy.weather_chunk_seen(25, round((98 + away) / WEATHER_CHUNK)))
+				far++
+	tilt_check(!missed, "a storm fills the whole window ([missed] places without it)")
+	tilt_check(!far, "and is left out far from it ([far])")
+	stormy.weather_window = list(102.3, 97.8, 16, 16, null)
+	tilt_check(stormy.weather_chunk_seen(28, 24) && !stormy.weather_chunk_seen(32, 24), "while the view turns it reaches as far any way")
 	for (var/turf/T in under)
 		open_sky.contents += T
 	qdel(stormy.weather_anchor)
@@ -2034,6 +2065,7 @@ var/tilt_runtime_error = FALSE
 		map = new /obj/map_metadata/tilt_probe
 		tilt_checks()
 		tilt_ground_checks()
+		tilt_ground_light_checks()
 	catch (var/exception/e)
 		tilt_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = tilt_failures, "runtime_error" = tilt_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

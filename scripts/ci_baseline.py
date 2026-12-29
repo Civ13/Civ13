@@ -1617,7 +1617,8 @@ SUITES = {
                            'tests/gaia_host/test_group_deploy.py',
                            'tests/gaia_host/test_source_modules.py',
                            'tests/gaia_host/test_stream_leftovers.py',
-                           'tests/gaia_host/test_host_games.py'),
+                           'tests/gaia_host/test_host_games.py',
+                           'tests/gaia_host/test_asset_packs.py'),
         'paths': ('docs/hosting/', 'tests/gaia_host/', 'scripts/gaia-host/', 'scripts/shard-group/', 'scripts/windows/host/'),
         'shared_paths': ('scripts/nomads-lifecycle/supervisor.py',)},
     # Farmer's almanac weather table and crop rule projected from production DM.
@@ -2470,7 +2471,7 @@ SUITES = {
     # Faction work details (the native probe is tests/faction_work_details/probe.dm).
     'faction_work_details': {'files': ('tests/faction_work_details/test_source.py',),
         'paths': ('tests/faction_work_details/', 'code/game/mob/groups/faction_work_details.dm',
-            'code/modules/agent_control/faction_away_jobs.dm'), 'shared_paths': (
+            'code/modules/agent_control/faction_away_jobs.dm', 'code/modules/agent_control/faction_away_pets.dm'), 'shared_paths': (
             'code/modules/agent_control/faction_away_work.dm', 'code/game/mob/groups/faction_stockpiles.dm',
             'code/game/mob/groups/faction_recruitment.dm', 'code/game/mob/groups/factions.dm')},
     # Away workers who build from pegs (the native probes are in the same folder).
@@ -3787,7 +3788,8 @@ SUITES = {
                               'tests/save_policy/test_private_scratch_savefiles.py',
                               'tests/save_policy/test_stack_recipes_unsaved.py',
                               'tests/save_policy/test_action_locks_unsaved.py',
-                              'tests/save_policy/test_occupied_checkpoint.py'), 'paths': (
+                              'tests/save_policy/test_occupied_checkpoint.py',
+                              'tests/save_policy/test_native_things.py'), 'paths': (
         'tests/save_policy/', 'code/world.dm', 'code/datums/vote.dm',
         'code/modules/research_tree/scholar_practice.dm', 'code/game/objects/structures/tree_climbing.dm',
         'code/game/mob/living/carbon/human/resuscitation.dm',

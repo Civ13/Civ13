@@ -124,6 +124,7 @@
 		T.luminosity = TRUE
 
 	lighting_update_overlays -= src
+	ground_light_rev++
 
 	..()
 
@@ -252,4 +253,5 @@
 	color = L
 	color_committed = TRUE
 	changed_at = world.time
+	ground_light_rev++
 	luminosity = new_luminosity

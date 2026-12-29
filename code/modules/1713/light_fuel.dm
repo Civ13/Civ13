@@ -214,7 +214,13 @@
 	return ..()
 
 // Wrapping a tool handle in animal fat, or soaking it in oil, makes a torch.
+// A sharpened flint lashed to a handle makes a flint axe (tool_heads.dm).
 /obj/item/weapon/material/handle/attackby(obj/item/W as obj, mob/user as mob)
+	if (istype(W, /obj/item/weapon/flint))
+		var/obj/item/weapon/flint/F = W
+		if (F.sharpened)
+			assemble_flint_axe(user, F)
+			return TRUE
 	var/list/accepted = list("fat_oil" = 120, "olive_oil" = 120, "cornoil" = 120, "sunflower_oil" = 120, "linseed_oil" = 120, "petroleum" = 120, "lard" = 60)
 	// A piece of fat, whole or part used, is wrapped on as it is.
 	if (istype(W, /obj/item/weapon/reagent_containers/food/snacks/animalfat))

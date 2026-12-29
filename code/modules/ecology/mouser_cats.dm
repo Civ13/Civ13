@@ -13,12 +13,52 @@
 #define MOUSER_LITTER_GAP 120 // real minutes between litters for one cat
 #define MOUSER_LITTER_CHANCE 1 // percent per Life tick once the gap has passed
 #define MOUSER_SHY_RANGE 3
+#define MOUSER_HUNGRY 400 // a tame cat below this asks for food, and away workers feed it (faction_away_pets.dm)
+#define MOUSER_STARVE_STEPS 5 // a tame cat starves this many times slower than other animals
 
 var/global/list/mouser_cat_list = list()
 
 /mob/living/simple_animal/pet/cat
 	domesticable = TRUE
 	var/last_litter = null // text minutes
+	var/starve_wounds = 0 // health lost to hunger; a meal gives it back
+	var/starve_steps = 0
+
+/// TRUE for a living tame cat that would eat now.
+/mob/living/simple_animal/pet/cat/proc/wants_food()
+	return !wild && starves && stat == CONSCIOUS && isturf(loc) && simplehunger < MOUSER_HUNGRY
+
+// A tame cat depends on people, so it lasts about 50 minutes from the first
+// warning to its death, with about 5 minutes between warnings. The first one
+// does no harm, so even a wounded cat never dies unannounced.
+/mob/living/simple_animal/pet/cat/starve()
+	if (!wild)
+		var/step = starve_steps++
+		if (!step)
+			visible_message("\The [src] is starving!")
+			return
+		if (step % MOUSER_STARVE_STEPS)
+			return
+	var/before = getBruteLoss()
+	..()
+	starve_wounds += getBruteLoss() - before
+
+/// A meal undoes what hunger did to it.
+/mob/living/simple_animal/pet/cat/proc/recover_from_hunger()
+	starve_steps = 0
+	if (starve_wounds > 0)
+		var/healed = starve_wounds
+		starve_wounds = 0
+		adjustBruteLoss(-healed)
+
+/mob/living/simple_animal/pet/cat/finish_eating(hunger_gain)
+	..()
+	recover_from_hunger()
+
+/mob/living/simple_animal/pet/cat/tame_state_text()
+	. = ..()
+	if (. && wants_food())
+		. += starve_steps ? " It is starving. Feed it meat or fish." : " It is hungry."
 
 /mob/living/simple_animal/pet/cat/domestic_family()
 	return /mob/living/simple_animal/pet/cat
@@ -69,6 +109,7 @@ var/global/list/mouser_cat_list = list()
 		user.visible_message(SPAN_NOTICE("[user] feeds [src] \the [O]."))
 		simplehunger = min(1000, simplehunger + 400)
 		adjustBruteLoss(-4)
+		recover_from_hunger()
 		qdel(O)
 		if (wild)
 			npc_set_flee_target(null)
@@ -91,6 +132,8 @@ var/global/list/mouser_cat_list = list()
 					set_flee_target(H)
 					break
 		return
+	if (prob(2) && wants_food())
+		audible_emote("meows for food.")
 	mouser_try_litter()
 
 /// Tries to have this cat give birth to a litter. Returns the kittens or null.

@@ -36,6 +36,10 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
   pieces are put in their new places through `run_shown()`, so sails and cabins stay sharp while she sails. Only while a
   vehicle comes about by a quarter turn (`swings`, `swing_tiles`) does the plane turn with the ground as before
   (`straight_hold()`).
+- Move the client's own `pixel_x` and `pixel_y` over time with `client.free_view_pan()`, never with `animate()`. The ground turns
+  about the middle of the window, so the plane has to move along or buildings slide off their ground. The client can also take two
+  or three times as long over such an `animate()` as it was told, so the proc tells it anew each tick. A sudden change of the two
+  needs nothing.
 - The client swings a turning matrix round, but moves a picture in a straight line. So the ground is turned in short straight
   steps while the plane is straight (`free_view_between()`); otherwise things would slip over it. Each step costs the client
   time, which is why a slow tip has at most `TIP_PIECES` of them.
@@ -56,6 +60,8 @@ the corners. The small 2.5D window of the side view ([side-view.md](side-view.md
 - The client darkens the ground by itself as soon as a light changes. What stands gets its colour from `look_light()`, which the
   light system also calls when it is done (`tilt_lights_settled()`), so both change together. A lamp with a beam is put out by
   `light_out()`, and its beam goes when its light has.
+- While no tile in sight is brighter than open ground, as by day, the plane of the light rests (`ground_light.dm`). The planes of
+  the ground take the colour of the daylight, and tiles that are darker, or lit in a colour, get a picture that darkens them.
 - Ceiling lights hang just under the floor above (`tilt_hang()`). One with `tilt_ceiling` is left out with the
   ceiling it hangs from (`ceiling_gone()`), and only its light stays. So far that is the concert's house light.
 - `tip.dm` tips the view from flat to tilted in one movement: `client.tilt_tip(how_far, time, stay)`, with 0 flat and 1 tilted.
@@ -247,7 +253,9 @@ reflections off in Settings.
 What the client draws, measured on a PC without a graphics card (516.1694, a busy Outbreak street in a full HD window):
 
 - Every plane that is turned is a hidden picture larger than the screen, 8 to 10 ms each, also when it is empty. The planes of
-  the weather and of overhead text rest until they have something to show (`rest()`, `text_plane.dm`).
+  the weather, of the light and of overhead text rest until they have something to show (`rest()`, `ground_light.dm`,
+  `text_plane.dm`). The plane of the buttons has a master only for a film camera (`plane_master/hud/wanted()`).
+- Things outside the window but in the view are drawn too, and so is a thing with alpha 0 on the screen.
 - The client computes every hidden `render_target` in view, also one that nothing shows. An `override` image on the mob
   stops that for the mob's own picture, so people are drawn once (`person_replaced()`).
 - Each filter on a thing costs up to three small hidden pictures. Somebody in water has one for all they wear, not one each.

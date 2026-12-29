@@ -355,11 +355,8 @@
 /obj/structure/research_bench/proc/book_analysis_tick()
 	if (book_advance_queue())
 		book_refresh_ui()
-	// Passive 10-second bench ticker is retired on book-research worlds;
-	// advancement is driven by active deeds, experiments, reverse-engineering,
-	// and physical demonstrations (research_tasks.dm / research_trials.dm).
-	if (book_mode())
-		return
+	// Passive bench ticks run alongside active deeds, experiments,
+	// reverse-engineering and demonstrations (research_tasks.dm / research_trials.dm).
 	var/obj/item/weapon/book/B = placed_book()
 	if (!B || !assigned_node)
 		return
@@ -553,7 +550,7 @@
 			return
 		studied_samples += W.type
 		// The first kinds of thing taken apart teach the most.
-		var/boost = max(1, round(N.cost_ticks * (studied_samples.len <= BOOK_SAMPLE_FIRST_KINDS ? BOOK_SAMPLE_FIRST_FRACTION : RESEARCH_SAMPLE_BOOST_FRACTION)))
+		var/boost = max(1, round(chapter_points_needed(assigned_node) * (studied_samples.len <= BOOK_SAMPLE_FIRST_KINDS ? BOOK_SAMPLE_FIRST_FRACTION : RESEARCH_SAMPLE_BOOST_FRACTION)))
 		var/done = B.add_research_work(assigned_node, boost, FALSE, user)
 		user.gain_active_scholarship(assigned_node, boost, "sample:[assigned_node]:[W.type]")
 		to_chat(user, SPAN_NOTICE("You dismantle and study \the [W], advancing <b>[N.name]</b> by [boost] points[done ? " and finishing the chapter" : ""]."))

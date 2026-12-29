@@ -7,6 +7,7 @@ var/global/datum/live_handoff_probe/live_handoff_probe = new
 /datum/live_handoff_probe
 	should_save = FALSE
 	var/role
+	var/unwritten = FALSE // a loaded world that survey() has not written down yet
 
 /datum/live_handoff_probe/New()
 	role = world.params["probe"]
@@ -24,9 +25,11 @@ var/global/datum/live_handoff_probe/live_handoff_probe = new
 	config.webhook_can_fire = FALSE
 	world.visibility = 0
 	if(persistence_restart.standby)
+		unwritten = TRUE
 		while(persistence_restart.startup_hold)
 			sleep(1)
 		survey()
+		unwritten = FALSE
 		return
 	ticker.admin_started = TRUE
 	ticker.pregame_timeleft = min(ticker.pregame_timeleft, 1)
@@ -34,6 +37,11 @@ var/global/datum/live_handoff_probe/live_handoff_probe = new
 		sleep(5)
 	sleep(100)
 	report("filled", fill(text2num(world.params["things"]) || 2000))
+
+// People in a loaded world stand still until it is written down: a breath more or less is no fault.
+/mob/living/human/Life()
+	if(live_handoff_probe.unwritten) return
+	return ..()
 
 /datum/live_handoff_probe/proc/open_ground()
 	for(var/tries = 1, tries <= 5000, tries++)
