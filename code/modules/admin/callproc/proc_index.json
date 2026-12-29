@@ -12102,6 +12102,7 @@
 "/obj/item/weapon/lifting_weight:other_hand_occupied": ["mob/living/human/H", "Reports whether the hand opposite the weight holds something."],
 "/obj/item/weapon/lifting_weight:train": ["mob/living/human/H", "Has H lift in a loop until something stops them, then ends the session."],
 "/obj/item/weapon/macuahuitl:update_edge": ["", "Updates the macuahuitl's force, sharpness, icon and attack verbs from how many obsidian blades remain."],
+"/obj/item/weapon/material/handle:assemble_flint_axe": ["mob/user, obj/item/weapon/flint/head", "Assembles a flint axe from this handle and a sharpened flint head for user."],
 "/obj/item/weapon/material/handle:make_torch": ["mob/user, fuel_amount, obj/item/consumed", "Makes a torch from this handle and fuel for user. Returns the torch, or null."],
 "/obj/item/weapon/material/hatchet:break_hatchet": ["consumed", "Breaks the hatchet, leaving debris behind unless consumed is set."],
 "/obj/item/weapon/material/hatchet:hatchet_brittle_head": ["", "Returns TRUE when the hatchet head is brittle, as for flint."],
