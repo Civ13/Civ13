@@ -3,7 +3,8 @@
 // A guest is a few numbers, not a mob: where they are, what they wear and what they are doing. The page draws them with
 // the game's own limbs, dances and clothes (hotel_looks.dm), and works out every movement by itself. So a room only
 // tells what changes, as numbered events that all pages in it read, and a walk is one event however long it is.
-// Nothing here runs until the page asks for the hotel, which only a world whose host gave it the scope "hotel" answers.
+// Hotel Delphine's own world opens the hotel while it starts (hotel_delphine.dm). Any other opens it when the page asks,
+// which only a world whose host gave it the scope "hotel" answers.
 
 /// Tenths of a second a step takes, straight and across a corner.
 #define HOTEL_STEP 5

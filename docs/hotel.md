@@ -19,8 +19,8 @@ python scripts/shard-group/shard_group.py --config earth.json game-on --game hot
 
 That sets up `hotel.json` (on port 2021 unless taken), gives the page's token only the `hotel` scope in that world,
 adds it to `also_serve` and starts it. Once the host service is running with it, it starts the Discord page again with
-`--hotel hotel --hotel-root <hotel root>`, adding the hotel at `/hotel/` and a link to it. The world opens the hotel at
-the first request. To close it, run `game-off --game hotel --apply`.
+`--hotel hotel --hotel-root <hotel root>`, adding the hotel at `/hotel/` and a link to it. The world opens the hotel
+while it starts and tries on every outfit once, so the first guest doesn't wait for a busy disk. To close it, run `game-off --game hotel --apply`.
 
 - A legacy `"hotel"` key under `discord_activity` is ignored so existing group files still load; it never grants the
   `hotel` scope to a tutorial or Persistence region.
