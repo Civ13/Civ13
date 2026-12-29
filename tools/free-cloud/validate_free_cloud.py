@@ -38,6 +38,7 @@ ALL_10_GROUP_FILES = (
 )
 
 FORBIDDEN_PUBLIC_PORTS = {80, 443, 1731, 2021, 8080, 8443, 8787, 47302, 47310, 47400, 47401, 55581}
+VALID_ASSET_UI_MODES = {"auto", "browse_rsc", "webroot"}
 
 
 def _load_shard_group():
@@ -141,6 +142,53 @@ class FreeCloudValidationTests(unittest.TestCase):
         # Verify Hotel Delphine stays off public hub.
         hotel_raw = json.loads((CONFIGS_DIR / "hotel.json").read_text(encoding="utf-8"))
         self.assertIs(hotel_raw["regions"][0]["public"], False)
+
+    def test_overlay_configs_and_bootstrap_overlay_materialization(self):
+        # 1. Every overlay-*-config.local.txt must use a DM-accepted ASSET_UI_MODE (auto, browse_rsc, webroot).
+        overlay_templates = (
+            "overlay-civ13-config.local.txt",
+            "overlay-ps13-config.local.txt",
+            "overlay-kepler-config.local.txt",
+        )
+        for tpl_name in overlay_templates:
+            tpl_path = CONFIGS_DIR / tpl_name
+            self.assertTrue(tpl_path.is_file(), f"missing overlay template {tpl_path}")
+            seen_ui_mode = False
+            for raw_line in tpl_path.read_text(encoding="utf-8").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                parts = line.split(None, 1)
+                key, val = parts[0], (parts[1].strip() if len(parts) > 1 else "")
+                if key == "ASSET_UI_MODE":
+                    seen_ui_mode = True
+                    self.assertIn(val, VALID_ASSET_UI_MODES, f"invalid ASSET_UI_MODE {val!r} in {tpl_name}")
+                elif key == "ASSET_PRELOAD_POLICY":
+                    self.assertIn(val, {"0", "1", "2"}, f"invalid ASSET_PRELOAD_POLICY {val!r} in {tpl_name}")
+            self.assertTrue(seen_ui_mode, f"{tpl_name} must declare ASSET_UI_MODE")
+
+        # 2. Every group-level and region-level overlay directory across all 10 game JSONs
+        #    must be created by bootstrap-oci-ubuntu.sh, and CIV13_ASSET_CDN_BASE_URL must be substituted.
+        bootstrap_text = (OCI_DIR / "bootstrap-oci-ubuntu.sh").read_text(encoding="utf-8")
+        self.assertIn("render_overlay_config", bootstrap_text)
+        self.assertNotIn("ASSET_UI_MODE cdn", bootstrap_text)
+
+        referenced_overlay_names = set()
+        for filename in ALL_10_GROUP_FILES:
+            raw = json.loads((CONFIGS_DIR / filename).read_text(encoding="utf-8"))
+            if raw.get("overlay"):
+                referenced_overlay_names.add(raw["overlay"].rsplit("/", 1)[-1])
+            for region in raw["regions"]:
+                if region.get("overlay"):
+                    referenced_overlay_names.add(region["overlay"].rsplit("/", 1)[-1])
+
+        for overlay_name in sorted(referenced_overlay_names):
+            expected_mkdir = f"${{CIV13_BASE}}/groups/overlay/{overlay_name}/config"
+            self.assertIn(
+                expected_mkdir,
+                bootstrap_text,
+                f"bootstrap-oci-ubuntu.sh must mkdir -p {expected_mkdir} for shard_group.py setup",
+            )
 
     def test_hybrid_x86_micro_multi_host_config_passes_shard_group_check(self):
         hybrid_path = CONFIGS_DIR / "earth-hybrid-x86-micro.example.json"

@@ -3,4 +3,4 @@ SERVERNAME Pocket Stronghold 13
 ASSET_CDN_BASE_URL https://assets.example.com/ps13
 ASSET_MANIFEST_PATH data/assets/manifest.json
 ASSET_PRELOAD_POLICY 1
-ASSET_UI_MODE cdn
+ASSET_UI_MODE webroot

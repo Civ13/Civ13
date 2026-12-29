@@ -704,10 +704,15 @@ src, dst, pub_host, cdn_base, enable_all = sys.argv[1:6]
 cfg = json.loads(Path(src).read_text(encoding="utf-8"))
 if pub_host:
     cfg["public_host"] = pub_host
+cdn_base = cdn_base.strip().rstrip("/")
 if cdn_base:
     game = cfg.get("game", "civ13")
     slug = "ps13" if game == "ps13" else ("kepler" if game == "kepler" else "civ13")
-    cfg["asset_pack_base_url"] = cdn_base.rstrip("/") + "/" + slug
+    cfg["asset_pack_base_url"] = f"{cdn_base}/{slug}"
+else:
+    cfg.pop("asset_pack_base_url", None)
+    if isinstance(cfg.get("asset_pack_r2"), dict):
+        cfg["asset_pack_r2"]["enabled"] = False
 if Path(dst).name == "earth.json" and enable_all != "1":
     cfg["also_serve"] = []
 Path(dst).write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
@@ -717,23 +722,78 @@ PY
 		fi
 	done
 
-	# Copy per-game overlay config.local.txt templates if absent.
+	# Create every group and region overlay folder referenced by all 10 game configs,
+	# and render overlay config.local.txt files with CIV13_ASSET_CDN_BASE_URL substituted
+	# (or commented out when CIV13_ASSET_CDN_BASE_URL is unset so assets.example.com never leaks).
 	mkdir -p \
 		"${CIV13_BASE}/groups/overlay/shared/config" \
+		"${CIV13_BASE}/groups/overlay/tdm/config" \
 		"${CIV13_BASE}/groups/overlay/pocket-stronghold/config" \
 		"${CIV13_BASE}/groups/overlay/fortress/config" \
+		"${CIV13_BASE}/groups/overlay/hotel/config" \
+		"${CIV13_BASE}/groups/overlay/deep-crew/config" \
+		"${CIV13_BASE}/groups/overlay/sol-zero/config" \
+		"${CIV13_BASE}/groups/overlay/outbreak/config" \
+		"${CIV13_BASE}/groups/overlay/station/config" \
 		"${CIV13_BASE}/groups/overlay/kepler-station/config"
-	if [[ ! -f "${CIV13_BASE}/groups/overlay/shared/config/config.local.txt" ]]; then
-		cp "${tpl_dir}/configs/overlay-civ13-config.local.txt" "${CIV13_BASE}/groups/overlay/shared/config/config.local.txt"
-	fi
+
+	render_overlay_config() {
+		local src_tpl="$1" dst_file="$2" slug="$3"
+		if [[ -f "$dst_file" ]]; then
+			return 0
+		fi
+		python3 - "$src_tpl" "$dst_file" "$CIV13_ASSET_CDN_BASE_URL" "$slug" <<'PY'
+import re, sys
+from pathlib import Path
+
+src_tpl, dst_file, cdn_base, slug = sys.argv[1:5]
+cdn_base = cdn_base.strip().rstrip("/")
+out_lines = []
+for line in Path(src_tpl).read_text(encoding="utf-8").splitlines():
+    if re.match(r"^ASSET_CDN_BASE_URL\s+", line):
+        if cdn_base:
+            out_lines.append(f"ASSET_CDN_BASE_URL {cdn_base}/{slug}")
+        else:
+            out_lines.append(f"#ASSET_CDN_BASE_URL https://assets.example.com/{slug}")
+    elif not cdn_base and re.match(r"^ASSET_UI_MODE\s+webroot\b", line):
+        out_lines.append("#ASSET_UI_MODE webroot")
+    else:
+        out_lines.append(line)
+Path(dst_file).write_text("\n".join(out_lines) + "\n", encoding="utf-8")
+PY
+	}
+
+	render_overlay_config \
+		"${tpl_dir}/configs/overlay-civ13-config.local.txt" \
+		"${CIV13_BASE}/groups/overlay/shared/config/config.local.txt" \
+		"civ13"
 	for ps_game in pocket-stronghold fortress; do
-		if [[ ! -f "${CIV13_BASE}/groups/overlay/${ps_game}/config/config.local.txt" ]]; then
-			cp "${tpl_dir}/configs/overlay-ps13-config.local.txt" "${CIV13_BASE}/groups/overlay/${ps_game}/config/config.local.txt"
+		render_overlay_config \
+			"${tpl_dir}/configs/overlay-ps13-config.local.txt" \
+			"${CIV13_BASE}/groups/overlay/${ps_game}/config/config.local.txt" \
+			"ps13"
+	done
+	render_overlay_config \
+		"${tpl_dir}/configs/overlay-kepler-config.local.txt" \
+		"${CIV13_BASE}/groups/overlay/kepler-station/config/config.local.txt" \
+		"kepler"
+
+	# Seed per-companion Civ13 SERVER_NAME overlays if absent (shared overlay supplies asset settings).
+	local civ_comp server_title
+	for civ_comp in \
+		"tdm:Civilization 13 - TDM Barracks" \
+		"hotel:Civilization 13 - Hotel Delphine" \
+		"deep-crew:Civilization 13 - Deep Crew" \
+		"sol-zero:Civilization 13 - Sol Zero" \
+		"outbreak:Civilization 13 - Outbreak" \
+		"station:Civilization 13 - Extended Station"; do
+		local comp_id="${civ_comp%%:*}"
+		server_title="${civ_comp#*:}"
+		local comp_local="${CIV13_BASE}/groups/overlay/${comp_id}/config/config.local.txt"
+		if [[ ! -f "$comp_local" ]]; then
+			printf 'SERVER_NAME %s\n' "$server_title" >"$comp_local"
 		fi
 	done
-	if [[ ! -f "${CIV13_BASE}/groups/overlay/kepler-station/config/config.local.txt" ]]; then
-		cp "${tpl_dir}/configs/overlay-kepler-config.local.txt" "${CIV13_BASE}/groups/overlay/kepler-station/config/config.local.txt"
-	fi
 	chown -R "${CIV13_USER}:${CIV13_USER}" "${CIV13_BASE}/groups/overlay"
 
 	# Install systemd units

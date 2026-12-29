@@ -129,7 +129,7 @@ and concurrent `DreamMaker` / `tgui` builds.
 ### BYOND 516 TLS 1.2 and asset streaming settings
 
 - Overlay `config.local.txt` files set `ASSET_CDN_BASE_URL https://assets.example.com/<game>`,
-  `ASSET_MANIFEST_PATH data/assets/manifest.json`, `ASSET_PRELOAD_POLICY 1`, and `ASSET_UI_MODE cdn`.
+  `ASSET_MANIFEST_PATH data/assets/manifest.json`, `ASSET_PRELOAD_POLICY 1`, and `ASSET_UI_MODE webroot`.
 - On your Cloudflare Free zone, keep **Minimum TLS Version** at **TLS 1.2** (never TLS 1.3-only) so BYOND 516 Dream
   Seeker's native HTTP stack can fetch `client.preload_rsc` `.zip` packs; if older Wine/Windows clients lack matching
   ciphers, enable the Worker's HTTP `/packs/` route (`FORCE_HTTPS_EXCEPT_PACKS`) while keeping UI and OAuth on HTTPS.

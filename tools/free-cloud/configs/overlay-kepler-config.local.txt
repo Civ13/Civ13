@@ -3,4 +3,4 @@ SERVERNAME Kepler Station (KSCC13)
 ASSET_CDN_BASE_URL https://assets.example.com/kepler
 ASSET_MANIFEST_PATH data/assets/manifest.json
 ASSET_PRELOAD_POLICY 1
-ASSET_UI_MODE cdn
+ASSET_UI_MODE webroot
