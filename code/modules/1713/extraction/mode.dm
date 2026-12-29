@@ -755,7 +755,10 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	for (var/owner in accounts.sessions.Copy())
 		var/datum/extraction_session/S = accounts.sessions[owner]
 		if (!S.body || S.body.stat == DEAD)
-			if (S.profile["state"] == "raid" && S.body) credit_raider_kill(S.body)
+			if (S.profile["state"] == "raid" && S.body)
+				credit_raider_kill(S.body)
+				for (var/obj/item/lost_item in player_roots(S.body))
+					extraction_fence_capture_uninsured(lost_item)
 			if (S.profile["state"] == "raid" && S.forfeit(S.profile["raid_sequence"])) end_raid(S, FALSE, "You died on the raid")
 			if (S.body && S.body.stat == DEAD && extraction_mission_z(S.body.z)) S.body.do_rotting()
 			release(S, FALSE)

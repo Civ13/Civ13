@@ -32,7 +32,8 @@
 /mob/living/simple_animal/hostile/human/frontier/spectre/attackby(obj/item/I, mob/user)
 	if (istype(I, /obj/item/weapon/data_knife) && istype(user, /mob/living/human) && stat != DEAD)
 		var/mob/living/human/H = user
-		if (hacked_owner_ckey == H.ckey)
+		var/h_key = H.ckey ? H.ckey : "\ref[H]"
+		if (hacked_owner_ckey == h_key)
 			to_chat(H, "[src] is already linked to your IFF.")
 			return TRUE
 		H.visible_message("<span class='notice'>[H] jams a Data Knife into [src]'s cortical port!</span>")
@@ -40,7 +41,7 @@
 			return TRUE
 		if (QDELETED(src) || stat == DEAD)
 			return TRUE
-		hacked_owner_ckey = H.ckey ? H.ckey : "\ref[H]"
+		hacked_owner_ckey = h_key
 		faction = H.faction
 		name = "Hacked Spectre"
 		pilot_charge_titan_meter(H, 10, "Spectre hack")

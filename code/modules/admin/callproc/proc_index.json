@@ -12241,6 +12241,7 @@
 "/obj/item/weapon/gun:weapon_inspect_fit_reason": ["obj/item/P, mob/living/human/H, list/sockets", "Returns the reason a carried attachment P can't be fitted by H, with the rail hint, or null."],
 "/obj/item/weapon/gun:weapon_inspect_fit_stats": ["obj/item/P", "Returns the stats this weapon would have with part P fitted. Pure."],
 "/obj/item/weapon/gun:weapon_inspect_link": ["text = \"Inspect it\"", "Returns a chat link that opens the Inspect Weapon window on this weapon."],
+"/obj/item/weapon/gun:weapon_inspect_presets_data": ["mob/living/human/H", "Returns the Weapon Presets list payload for H on this gun type."],
 "/obj/item/weapon/gun:weapon_inspect_remove_reason": ["id, mob/living/human/H", "Returns why H cannot remove the part in socket id now, or null when they can."],
 "/obj/item/weapon/gun:weapon_inspect_remove_stats": ["obj/item/P", "Returns the stats this weapon would have with part P removed. Pure."],
 "/obj/item/weapon/gun:weapon_inspect_slots": ["", "Returns the attachment slot bits this weapon has, fitted or free."],

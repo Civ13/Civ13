@@ -65,7 +65,15 @@
 		return
 	ship.boarding_open = FALSE
 	var/evac_count = islist(ship.boarded_ckeys) ? ship.boarded_ckeys.len : 0
+	var/turf/safe_turf = get_turf(ship)
+	var/obj/structure/dagger_terminal/shuttle_term = locate(/obj/structure/dagger_terminal) in world
+	if (shuttle_term)
+		var/turf/st = get_turf(shuttle_term)
+		if (st)
+			safe_turf = st
 	for (var/mob/living/human/H in ship.contents)
+		if (safe_turf)
+			H.forceMove(safe_turf)
 		to_chat(H, "<span class='notice'>Orbital jump complete! You escaped the Frontier sector alive.</span>")
-	world << "<span class='notice'>Frontier Dropship jumped to orbit with [evac_count] Pilot\s aboard!</span>"
+	to_chat(world, "<span class='notice'>Frontier Dropship jumped to orbit with [evac_count] Pilot\s aboard!</span>")
 	qdel(ship)

@@ -65,7 +65,8 @@
 			if (c in list("stryder", "atlas", "ogre"))
 				H.titan_chassis_pref = c
 		if ("set_drop_kit")
-			H.titan_drop_warpfall = !!params["warpfall"]
+			var/raw_warp = params["warpfall"]
+			H.titan_drop_warpfall = (raw_warp == 1 || raw_warp == TRUE || raw_warp == "1" || raw_warp == "true")
 		if ("set_tactical")
 			var/t = params["tactical"]
 			if (t in list("grapple", "stim", "cloak", "pulse_blade", "phase_shift", "a_wall", "holo_pilot"))
@@ -89,5 +90,6 @@
 			frontier_issue_pilot_arsenal(H)
 		if ("call_titanfall")
 			pilot_call_titanfall(H)
-	open_tgui(H, TITAN_BAY_TGUI_KEY, "titan_bay_customizer.tmpl", "Titan Bay Customizer", 720, 560, titan_bay_tgui_data(H), ui, FALSE)
+	if (H.client || (islist(agent_characters) && agent_screen_viewer(H)))
+		open_tgui(H, TITAN_BAY_TGUI_KEY, "titan_bay_customizer.tmpl", "Titan Bay Customizer", 720, 560, titan_bay_tgui_data(H), ui, FALSE)
 	return TRUE

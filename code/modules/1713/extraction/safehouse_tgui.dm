@@ -27,7 +27,9 @@
 		var/list/recipes = extraction_safehouse_recipes()
 		for (var/list/job in P["jobs"])
 			var/list/recipe = recipes[job["recipe"]]
-			var/left = max(0, text2num(job["done"]) - now)
+			var/raw_done = job["done"]
+			var/done_min = isnum(raw_done) ? raw_done : (istext(raw_done) ? (text2num(raw_done) || 0) : 0)
+			var/left = max(0, done_min - now)
 			jobs_data += list(list(
 				"id" = job["id"],
 				"label" = recipe ? recipe["label"] : job["recipe"],

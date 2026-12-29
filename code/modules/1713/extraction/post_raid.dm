@@ -52,7 +52,7 @@
 		"free_heal" = extraction_raid_level(S.profile) <= 5,
 		"scav_loot" = scav_loot)
 	if (S.house && (H.client || (islist(agent_characters) && agent_screen_viewer(H))))
-		open_tgui(H, EFT_POST_RAID_TGUI_KEY, "eft_post_raid.tmpl", "Post-Raid Report", 680, 560, S.last_raid_summary, null, TRUE)
+		S.house.open_tgui(H, EFT_POST_RAID_TGUI_KEY, "eft_post_raid.tmpl", "Post-Raid Report", 680, 560, S.last_raid_summary, null, TRUE)
 	return TRUE
 
 /// Heals H via Therapist post-raid medical service. Returns TRUE when healed.

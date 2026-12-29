@@ -16,7 +16,8 @@
 		return 1
 	var/lvl = extraction_raid_level(P)
 	var/rep = extraction_standing(P, trader_id)
-	var/spend = islist(P["trader_spend"]) ? (text2num(P["trader_spend"][trader_id]) || 0) : 0
+	var/raw_spend = islist(P["trader_spend"]) ? P["trader_spend"][trader_id] : 0
+	var/spend = isnum(raw_spend) ? raw_spend : (istext(raw_spend) ? (text2num(raw_spend) || 0) : 0)
 	var/best = 1
 	for (var/list/row in extraction_loyalty_thresholds())
 		if (lvl >= row["level"] && rep >= row["standing"] && spend >= row["spend"])
@@ -28,7 +29,9 @@
 	if (!islist(P) || !istext(trader_id) || !isnum(base_eur) || base_eur <= 0)
 		return
 	var/list/spend = islist(P["trader_spend"]) ? P["trader_spend"] : list()
-	spend[trader_id] = min(10000000, (text2num(spend[trader_id]) || 0) + round(base_eur))
+	var/raw_cur = spend[trader_id]
+	var/cur = isnum(raw_cur) ? raw_cur : (istext(raw_cur) ? (text2num(raw_cur) || 0) : 0)
+	spend[trader_id] = min(10000000, cur + round(base_eur))
 	P["trader_spend"] = spend
 
 /// Returns minutes remaining until the next global trader restock window.

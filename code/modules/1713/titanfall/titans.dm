@@ -269,6 +269,7 @@
 	visible_message("<span class='warning'>[src] vents a crackling cloud of Electric Smoke!</span>")
 	if (rodeo_rider && !QDELETED(rodeo_rider))
 		rodeo_rider.adjustBurnLoss(35)
+		rodeo_rider.updatehealth()
 		to_chat(rodeo_rider, "<span class='danger'>Electric smoke shocks you off [src]'s hull!</span>")
 		rodeo_rider = null
 	return TRUE
