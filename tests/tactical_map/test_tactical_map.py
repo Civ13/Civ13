@@ -118,6 +118,12 @@ class TacticalMapTests(unittest.TestCase):
         self.assertIn('H.stat == DEAD', blips)
         self.assertIn('tactical_map_side(H) != side', blips)
 
+    def test_close_stops_refresh_timer_when_last_viewer_leaves(self):
+        text = SOURCE.read_text()
+        closed = extract(text, '/datum/tactical_map_controller/proc/close')
+        self.assertIn('deltimer(refresh_timer)', closed)
+        self.assertIn('refresh_timer = null', closed)
+
     @unittest.skipUnless(shutil.which('node'), 'node not installed')
     def test_script_draws_and_clicks_map_tiles(self):
         cell, cols, rows, k = 2, 50, 40, 8
