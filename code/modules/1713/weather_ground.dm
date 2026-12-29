@@ -18,6 +18,7 @@
 // ============================================================
 
 #define GROUND_SPAN 128 // tiles from one shared corner to the next
+#define WINDOW_SPARE 2 // tiles the view may go on before the storm is chosen anew
 #define CHUNK_HALF ((WEATHER_CHUNK - 1) * 16) // pixels from the middle of a chunk's south-west tile to its own
 
 var/global/list/weather_ground_pieces = null // lazy: key = the piece somebody sees
@@ -50,6 +51,7 @@ var/global/list/weather_ground_gone = null // pieces that fade out until the nex
 	var/list/weather_pieces = null // key = piece this client is shown
 	var/list/weather_pieces_fading = null
 	var/weather_place = null // the corner and the turn that those were made for
+	var/list/weather_window = null // what the window showed of the ground when they were last chosen (weather_window_now())
 
 /datum/free_view/civ13/Destroy()
 	weather_ground_drop()
@@ -84,6 +86,7 @@ var/global/list/weather_ground_gone = null // pieces that fade out until the nex
 	weather_pieces = null
 	weather_pieces_fading = null
 	weather_place = null
+	weather_window = null
 	if (weather_anchor)
 		qdel(weather_anchor)
 		weather_anchor = null
@@ -113,15 +116,49 @@ var/global/list/weather_ground_gone = null // pieces that fade out until the nex
 		weather_anchor.pixel_y = (corner_y - T.y) * 32
 	return TRUE
 
-/// Keeps the storm in its place as the view moves on, and shows it anew at once where the pieces for another corner, level or turn are needed.
+/// Returns what the window shows of the ground round tile T: list(east and north of its middle, how many tiles it reaches from
+/// there across and up the screen, its bearing). While the view turns the bearing is null, and the window reaches as far any way.
+/datum/free_view/civ13/proc/weather_window_now(turf/T)
+	var/bearing = bearing_now()
+	var/list/pane = map_turn_view_size(fv_shown_view())
+	var/across = pane[1] / 2
+	var/up = (pane[2] / 2 + (fv_hills_enabled() ? TILT_HILL_MOST / 32 : 0)) / owner.view_squash
+	// Upstairs, on a hill or in a vehicle the ground is drawn moved, so another part of it is in the window.
+	var/matrix/G = fv_ground_matrix(off_quarter(bearing))
+	var/off_across = -G.c / 32
+	var/off_up = -G.f / 32 / owner.view_squash
+	var/x = T.x + owner.pixel_x / 32
+	var/y = T.y + owner.pixel_y / 32
+	if (held || turn_time > 0 && world.time < turn_start + turn_time)
+		across = sqrt(across * across + up * up) + sqrt(off_across * off_across + off_up * off_up)
+		return list(x, y, across, across, null)
+	return list(x + off_across * cos(bearing) + off_up * sin(bearing), y - off_across * sin(bearing) + off_up * cos(bearing), across, up, bearing)
+
+/// Returns TRUE when some of chunk cx, cy may be in the window, also WINDOW_SPARE tiles further on. The client would draw what lies
+/// outside it too, and the view reaches far beyond: it is a square that holds the window at any turn.
+/datum/free_view/civ13/proc/weather_chunk_seen(cx, cy)
+	var/east = cx * WEATHER_CHUNK + (WEATHER_CHUNK + 1) / 2 - weather_window[1]
+	var/north = cy * WEATHER_CHUNK + (WEATHER_CHUNK + 1) / 2 - weather_window[2]
+	var/spare = WEATHER_CHUNK * 0.71 + WINDOW_SPARE // from the middle of a chunk to its corner, and the steps to come
+	var/bearing = weather_window[5]
+	if (isnull(bearing))
+		return sqrt(east * east + north * north) <= weather_window[3] + spare
+	return abs(east * cos(bearing) - north * sin(bearing)) <= weather_window[3] + spare && abs(east * sin(bearing) + north * cos(bearing)) <= weather_window[4] + spare
+
+/// Keeps the storm in its place as the view moves on, and shows it anew at once where the pieces for another corner, level or turn
+/// are needed, or the window has moved on to others.
 /datum/free_view/civ13/proc/weather_ground_look()
 	if (!weather_pieces || !owner.weather_on_ground())
 		return
 	var/place = weather_place
-	if (!weather_anchor_place() || weather_place == place)
+	if (!weather_anchor_place())
 		return
+	if (weather_place == place && weather_window)
+		var/list/now = weather_window_now(weather_anchor.loc)
+		if (now[5] == weather_window[5] && max(abs(now[1] - weather_window[1]), abs(now[2] - weather_window[2])) < WINDOW_SPARE)
+			return
 	var/list/live = weather_ground_pieces.Copy()
-	weather_ground_show(owner.weather_chunks_wanted(list(), list(), list(), weather_shadow_look()), live)
+	weather_ground_show(owner.weather_chunks_wanted(weather_chunks_known || list(), list(), list(), weather_shadow_look()), live)
 	for (var/key in weather_pieces)
 		if (!live[key])
 			var/atom/movable/weather_piece/P = weather_pieces[key]
@@ -266,4 +303,5 @@ var/global/list/weather_ground_gone = null // pieces that fade out until the nex
 	return "m[se][ne][sw][nw]"
 
 #undef CHUNK_HALF
+#undef WINDOW_SPARE
 #undef GROUND_SPAN

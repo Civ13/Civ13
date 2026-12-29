@@ -211,6 +211,7 @@ var/global/list/weather_edge_icons = list()
 	return I
 
 var/global/weather_chunks_fading = FALSE // some client still holds a faded image
+var/global/list/weather_chunks_known = null // what the last step found out about chunks, for views that move on before the next
 var/global/weather_chunks_plane_active = FALSE // TRUE while storm chunk planes are forced active
 
 /// Returns the pieces this client should hold now, key = image, or key = thing where they lie on the ground. The lists are
@@ -221,8 +222,10 @@ var/global/weather_chunks_plane_active = FALSE // TRUE while storm chunk planes 
 	if (!T)
 		return
 	var/datum/free_view/civ13/V = weather_on_ground() ? free_view : null
-	if (V && !V.weather_anchor_place())
-		return
+	if (V)
+		if (!V.weather_anchor_place())
+			return
+		V.weather_window = V.weather_window_now(T)
 	var/list/size = getviewsize(view)
 	var/reach_x = round(size[1] / 2) + WEATHER_CHUNK
 	var/reach_y = round(size[2] / 2) + WEATHER_CHUNK
@@ -232,6 +235,8 @@ var/global/weather_chunks_plane_active = FALSE // TRUE while storm chunk planes 
 	var/cy_high = min(round((world.maxy - 1) / WEATHER_CHUNK), round((T.y + reach_y - 1) / WEATHER_CHUNK))
 	for (var/cx = cx_low, cx <= cx_high, cx++)
 		for (var/cy = cy_low, cy <= cy_high, cy++)
+			if (V && !V.weather_chunk_seen(cx, cy))
+				continue
 			var/key = "[cx],[cy],[T.z]"
 			var/list/state = known[key]
 			if (isnull(state))
@@ -265,6 +270,7 @@ var/global/weather_chunks_plane_active = FALSE // TRUE while storm chunk planes 
 	weather_chunks_fading = FALSE
 	var/list/live = list() // key = image or thing on the ground, drawn for somebody this step
 	var/list/known = list() // chunk key = its state, or FALSE for clear sky
+	weather_chunks_known = known
 	var/list/corner_cache = list() // "gx,gy" = cached storm strength shared across adjacent chunks
 	var/list/wants = list() // client = the images or things it should hold
 	var/shadow_look = weather_shadow_look()
