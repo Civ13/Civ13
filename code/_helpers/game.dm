@@ -252,5 +252,8 @@ proc
 		return FALSE
 	if (work >= ENVIRONMENT_SWEEP_BATCH || (work >= ENVIRONMENT_SWEEP_MIN_BATCH && world.tick_usage >= ENVIRONMENT_SWEEP_TICK_LIMIT))
 		sleep(world.tick_lag)
+		// A save nobody watches has the server to itself until it is done.
+		while (persistence_active_operation && persistence_active_operation.kind == "save" && !clients.len)
+			sleep(5)
 		return TRUE
 	return FALSE

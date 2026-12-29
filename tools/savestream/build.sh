@@ -20,9 +20,10 @@ linux)
 	;;
 windows)
 	# No link timestamp, so a rebuild of the same source gives the same bytes
-	# as the copies shipped at the repository root (see README).
-	i686-w64-mingw32-gcc "${cflags[@]}" -shared -static-libgcc -Wl,--no-insert-timestamp -o "$out/savestream.dll" "$src/savestream_shim.c"
-	x86_64-w64-mingw32-gcc "${cflags[@]}" -static -Wl,--no-insert-timestamp -o "$out/savestream_helper.exe" "$src/savestream_helper.c" -lpsapi
+	# as the copies shipped at the repository root (see README). The library's
+	# base address would otherwise follow the output path.
+	i686-w64-mingw32-gcc "${cflags[@]}" -s -shared -static-libgcc -Wl,--no-insert-timestamp,--image-base,0x66840000 -o "$out/savestream.dll" "$src/savestream_shim.c"
+	x86_64-w64-mingw32-gcc "${cflags[@]}" -s -static -Wl,--no-insert-timestamp -o "$out/savestream_helper.exe" "$src/savestream_helper.c" -lpsapi
 	;;
 *)
 	echo "usage: $0 linux|windows" >&2
