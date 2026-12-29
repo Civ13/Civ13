@@ -18,7 +18,7 @@
 	/// What the character did at work while nobody played them, until page_recap() tells it.
 	var/worked = null
 	/// The player's bed as last found, and when to look again.
-	var/obj/structure/bed/rest_bed = null
+	LAZY_VAR(/obj/structure/bed, rest_bed)
 	var/rest_bed_due = 0
 
 /// Notes how this body is as its player leaves.
@@ -183,10 +183,10 @@
 	if (lasting)
 		if (W.rest_bed && (QDELETED(W.rest_bed) || W.rest_bed.persistence_bed_owner_ckey != owner) || on_bed && W.rest_bed?.loc != here)
 			W.rest_bed_due = min(W.rest_bed_due, world.time + 5 SECONDS)
-			W.rest_bed = null
+			SET_LAZY_ON(W, rest_bed, null)
 		if (world.time >= W.rest_bed_due)
 			W.rest_bed_due = world.time + REST_BED_LOOK
-			W.rest_bed = persistence_assigned_return_bed(owner)
+			SET_LAZY_ON(W, rest_bed, persistence_assigned_return_bed(owner))
 		var/obj/structure/bed/bed = W.rest_bed
 		. += list(list("kind" = "facts", "title" = "Your bed", "rows" = list(list("Where", bed ? page_bed_way(H, bed) : "You have none in this land"))))
 		if (bed && bed.z == here?.z && (bed.loc != here || !same_storey(bed, H)) && !H.inducedSSD)
