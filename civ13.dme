@@ -2924,6 +2924,7 @@
 #include "code\modules\provinces\province_treaties.dm"
 #include "code\modules\provinces\province_upkeep.dm"
 #include "code\modules\provinces\provinces.dm"
+#include "code\modules\region_maps\region_maps.dm"
 #include "code\modules\reagents\Chemistry-Colours.dm"
 #include "code\modules\reagents\Chemistry-Holder.dm"
 #include "code\modules\reagents\Chemistry-Machinery.dm"

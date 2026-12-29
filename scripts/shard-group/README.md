@@ -1144,6 +1144,12 @@ in that checkout (**Gateway version authority** above). This changes where the e
 they start a server or how they save a region. See the
 [operator migration and rollback plan](../../docs/shared-region-compiles.md).
 
+Add `"shared_build": true` as well and a saving group compiles once per
+revision for all its lands: one build holds every land's map, and each world
+lays the land its config names (`REGION_MAP`) as it starts. Regions that need
+a build of their own still get one. See
+[one build for every land](../../docs/shared-region-compiles.md#one-build-for-every-land).
+
 ## Player help ("Ask for help")
 
 With a `player_help` key, the host service (`gaia_host.py serve`) runs one
