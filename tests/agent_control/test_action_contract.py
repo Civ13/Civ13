@@ -223,7 +223,7 @@ class ReceiptTests(unittest.TestCase):
 
         for ends in (True, False):
             world = Slow(ends)
-            with patch.object(autopilot.time, "monotonic", side_effect=[0, 31, 41, 61]):
+            with patch.object(autopilot.time, "monotonic", side_effect=[0, 31, 41, 61, 72]):
                 if ends:
                     rows = autopilot.wait_for_queue(world, "[0x1]", 5, poll=0)
                     self.assertEqual([(row["id"], row["ok"]) for row in rows], [(7, True), (7, False)])
@@ -256,9 +256,31 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(autopilot.wait_for_queue(world, "[0x1]", 0, limit=270, poll=0), [])
         self.assertEqual(world.moves, [{"character": "[0x1]", "do": "move", "dir": "west", "break_off": True}])
         world = Working()
-        with patch.object(autopilot.time, "monotonic", side_effect=[0, 1, 2, 3, 31, 32]):
+        with patch.object(autopilot.time, "monotonic", side_effect=[0, 1, 2, 31, 32]):
             autopilot.wait_for_queue(world, "[0x1]", 0, poll=0)  # short work is let run for its time
         self.assertEqual((len(world.moves), world.health), (1, 64))
+
+    def test_each_step_has_its_own_time_by_the_clock_of_the_world(self):
+        class Building:
+            """Three logs heaved onto a wall, each in so many seconds of the world."""
+            def __init__(self, each):
+                self.each, self.time, self.cleared = each, 0, False
+
+            def request(self, action, args=None):
+                if action != "character_observe":
+                    self.cleared = self.cleared or bool(args.get("clear"))
+                    return {"ok": True}
+                self.time += 5
+                laid = min(3, self.time // self.each)
+                busy = laid < 3 and not self.cleared
+                return {"ok": True, "result": {"time": self.time * 10, "self": {"busy": busy}, "surroundings": {},
+                                               "queue": {"pending": [], "running": busy, "results": [{"id": step + 1, "do": "click", "ok": True} for step in range(laid)]}}}
+
+        with patch.object(autopilot.time, "monotonic", side_effect=AssertionError("the world has a clock of its own")):
+            for each, called_off in ((25, False), (60, True)):
+                world = Building(each)
+                rows = autopilot.wait_for_queue(world, "[0x1]", 0, poll=0)
+                self.assertEqual((world.cleared, all(row["ok"] for row in rows)), (called_off, not called_off))
 
     def test_any_work_is_broken_off_when_a_predator_comes_for_her(self):
         class Chopping:
@@ -281,7 +303,7 @@ class ReceiptTests(unittest.TestCase):
             self.assertEqual(autopilot.wait_for_queue(world, "[0x1]", 0, poll=0), [])
             self.assertEqual(world.moves, [("west", True)], name)
         world = Chopping("wolf", 4)  # one that is still a way off does not end the work: she fights it when it comes
-        with patch.object(autopilot.time, "monotonic", side_effect=[0, 1, 2, 3, 31]):
+        with patch.object(autopilot.time, "monotonic", side_effect=[0, 1, 2, 3, 31, 32]):
             self.assertFalse(autopilot.wait_for_queue(world, "[0x1]", 0, poll=0)[-1]["ok"])
         self.assertEqual(world.moves, [("north", True)])
 

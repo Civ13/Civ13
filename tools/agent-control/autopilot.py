@@ -2337,14 +2337,20 @@ HURT_AT_WORK = 10  # health lost during long work before she steps away from it
 GRACE = 10.0  # seconds that work which took too long has to end in, once it is called off
 
 
+def _clock(seen):
+    """Seconds by the world's own clock, which runs slow with everything else when the server is busy, else by this machine's."""
+    ticks = seen.get("time")
+    return ticks / 10 if isinstance(ticks, (int, float)) else time.monotonic()
+
+
 def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=False):
-    """Poll until the queue drains and timed work ends; return its new results. After limit seconds the rest is called off,
-    which counts as a failed step: only work that does not end even then leaves the outcome open.
+    """Poll until the queue drains and timed work ends; return its new results. When one step takes longer than limit seconds the
+    rest is called off, which counts as a failed step: only work that does not end even then leaves the outcome open.
 
     Work is broken off by a step to the side, as a player does, when a predator comes for her, and long work also when
     something else hurts her meanwhile. A wary walk drops the moves it has left, then too and when a strong predator
     comes into sight that was not there at the start."""
-    deadline = time.monotonic() + limit
+    deadline, done = None, queue_since  # until when the step she is at may take, and the last one that ended
     began, busy, left, late = None, False, False, False  # her health when the work started; whether she has stepped away from it, or called it off
     known = None  # the strong predators in sight when a wary walk began
     while True:
@@ -2357,9 +2363,12 @@ def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=Fa
         seen = reply["result"]
         queue = seen.get("queue", {})
         busy = seen.get("self", {}).get("busy")
+        rows, now = queue.get("results", []), _clock(seen)
+        last = max([queue_since, *(row.get("id", 0) for row in rows)])
         if not queue.get("pending") and not queue.get("running") and not busy:
-            rows = queue.get("results", [])
-            return rows + [{"id": max([queue_since, *(row.get("id", 0) for row in rows)]), "do": "work", "ok": False, "detail": "it took too long and was called off"}] if late else rows
+            return rows + [{"id": last, "do": "work", "ok": False, "detail": "it took too long and was called off"}] if late else rows
+        if deadline is None or last > done and not late:
+            deadline, done = now + limit, last
         health = seen.get("self", {}).get("health")
         if wary and not left:
             strong = {row.get("ref") for row in strong_beasts(seen)}
@@ -2375,7 +2384,7 @@ def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=Fa
             if aside and aside[0]:
                 client.request("character_act", {"character": character, "do": "move", "dir": aside[0], "break_off": True})
                 left = True
-        if time.monotonic() > deadline:
+        if now > deadline:
             if late:
                 raise ContractError("queued action timed out; outcome is uncertain")
             client.request("character_queue", {"character": character, "clear": True})
@@ -4684,7 +4693,7 @@ def water_plan(plan, observation):
     return plan[:index] + steps, f"Boiling water: {note}." if note and not steps else ""
 
 
-WATER_STEPS = ("drink_mug", "place_stone", "boil_mug")
+WATER_STEPS = ("drink_mug", "place_stone", "boil_mug", "tip_out")
 
 
 def _hold_pair(self_state, first, second=None):
@@ -4724,7 +4733,7 @@ def _hold_pair(self_state, first, second=None):
 
 
 def _expand_water(step, self_state, rows=None):
-    """Steps for water.py's drink_mug, place_stone and boil_mug. Returns (steps, error)."""
+    """Steps for water.py's drink_mug, place_stone, boil_mug and tip_out. Returns (steps, error)."""
     me, fire = self_state.get("ref"), step.get("fire") or step.get("target")
     row = (rows or {}).get(fire)
     if step["do"] == "drink_mug":
@@ -4734,6 +4743,13 @@ def _expand_water(step, self_state, rows=None):
         if self_state.get("intent") != "help":
             steps.append({"do": "intent", "intent": "help"})
         return steps + [{"do": "click", "target": me, "zone": "mouth"}], ""
+    if step["do"] == "tip_out":
+        steps, error = _hold_pair(self_state, step["item"])
+        if error:
+            return [], f"emptying the mug: {error}"
+        fires = {(row.get("dx"), row.get("dy")) for row in (rows or {}).values() if any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS)}
+        side = next(way for way, place in blueprints.DIRS.items() if place not in fires or way == "west")  # it goes onto the tile before her, and would put a fire out
+        return steps + [{"do": "face", "dir": side}, {"do": "intent", "intent": "harm"}, {"do": "use", "alternate": True}, {"do": "intent", "intent": "help"}], ""
     if step["do"] == "place_stone":
         # Stepping onto a lit campfire burns; throw the stone onto its tile from beside it instead.
         steps, error = _hold_pair(self_state, water.STONE)

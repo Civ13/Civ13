@@ -234,11 +234,17 @@ def _at_rock(work, way, faces):
 
 
 def _beneath(work, way, runs):
-    """The next step into the mine under her shop, None on a land where she can dig none."""
-    if not deep_mine.opens(work):
+    """The next step into the mine under her shop, None on a land where she can dig none.
+
+    She takes the pickaxe that pays for so much of it. What a better pickaxe is made of she digs with the one she has."""
+    pick = deep_mine.opens(work) and (deep_mine.finest(work) if work.equipping else deep_mine.pickaxe(work, way, runs))
+    if not pick:
         return None
-    spade = (ways.SHOVEL,) * deep_mine.in_earth(work)
-    if (step := work.get_all([(tool, 1) for tool in spade], 1)) != DONE or (step := _trip(work, way, spade)) != DONE:
+    way, spade = way._replace(tools=(pick,)), (ways.SHOVEL,) * deep_mine.in_earth(work)
+    before, work.equipping = work.equipping, True
+    step = work.get_all([(tool, 1) for tool in way.tools + spade], 1)
+    work.equipping = before
+    if step != DONE or (step := _trip(work, way, spade)) != DONE:
         return step
     return work.go_home() if _full(work) else deep_mine.go_down(work, way, runs)
 

@@ -37,6 +37,7 @@ ARM = 2  # spits down to the water of a well that her hands still reach
 MUG_CHAPTER = "pottery_storage"  # the chapter that teaches her to make a mug
 STICKS = ("/obj/item/weapon/branch", "/obj/item/weapon/material/handle")  # what the game moves a hot stone with
 BOILS, UNBOILED = 3, 600  # goes at boiling a mug that leave it raw, and the seconds she then does without
+BOILABLE = ("water", "sodiumchloride", "cholera", "food_poisoning", "coffee_grounds", "coffee", "pine_needles", "pine_tea")  # all a mug may hold that takes a hot stone
 
 
 def _name(item):
@@ -220,6 +221,12 @@ def _stone_on(observation, fire):
                for row in observation.get("nearby", []))
 
 
+def spoilt(mug):
+    """True for raw water with something else in it, such as the tannin of her last hide: the game lets nobody boil that."""
+    liquids = mug.get("liquids")
+    return isinstance(liquids, dict) and _liquid(mug, "cholera") > 0 and any(kind not in BOILABLE for kind in liquids)
+
+
 def boiled(mug):
     """True when the mug holds water and no cholera."""
     return mug is not None and _liquid(mug, "water") > 0 and _liquid(mug, "cholera") <= 0
@@ -254,6 +261,8 @@ def next_need(observation):
     if water > 0 and listed and not is_unclean(listed[0]) and "/sink" in str(listed[0].get("type", "")):
         # Raw water in the mug, and a clean well here: she tips it out and fills the mug there, which saves the fire.
         return take or [{"skill": "empty_vessel", "target": listed[0].get("ref"), "item": name}], "", ""
+    if spoilt(mug):
+        return take or [{"do": "tip_out", "item": name}], "", ""
     if water <= 0:
         if not listed and ice(observation):
             return [], "your mug is empty and the water here is frozen: break_ice it with an axe", "ice"
@@ -269,7 +278,7 @@ def next_need(observation):
 def boils_here(observation):
     """True when she can go on boiling the water in her mug at once, with nothing to fetch first."""
     vessel = mug(observation)
-    return filled(vessel) and bool(_boil(observation, observation.get("self", {}), _name(vessel), [])[0])
+    return filled(vessel) and not spoilt(vessel) and bool(_boil(observation, observation.get("self", {}), _name(vessel), [])[0])
 
 
 def _boil(observation, me, name, take):
