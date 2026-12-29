@@ -905,7 +905,7 @@ stay available for Gaia and the Gateway during the build step unless the
 region has a live operation. The safeguards for saves, handovers, and the
 other deploy steps still apply.
 
-**Update when empty** (`update_when_empty`, group key, default `true`): the host
+**Automatic updates** (`update_when_empty`, group key, default `true`): the host
 service does not wait for `auto_stage_minutes` or the idle minutes before sleep.
 As soon as an awake region that saves is empty and has saved since its last
 player, it checks for a permitted update (at most every
@@ -926,13 +926,15 @@ so a run of merges costs one round of compiles. Only the region that follows the
 group revision (the gateway) waits; the others build what it runs. A build a person
 asks for and the daily maintenance do not wait.
 
-The mainland also updates with players online, since it is seldom empty. Once its build
-has run for `occupied_update_minutes` (group key, default 120; 0 updates it only when
-empty), the host builds the update beside it and hands over: players get the usual
-warning (`shutdown_warning_seconds`), are saved with the world and reconnect to the new
-one. A group whose warning is 0 never does this. The daily maintenance slot, a build
-that already failed to take over and **Update when empty** switched off hold it back
-like any other unattended update. Other regions still wait until they are empty.
+A region that saves also updates with players online. Once its build has run for
+`occupied_update_minutes` (group key, default 120; 0 updates it only when empty), the
+host builds the update beside it and hands over: players get the usual warning
+(`shutdown_warning_seconds`), are saved with the world and reconnect to the new one.
+A group whose warning is 0 never does this. The daily maintenance slot, a build that
+already failed to take over, an ocean's wait for its coasts and **Automatic updates**
+switched off hold it back like any other unattended update. Worlds that restart in
+place instead of handing over (the gateway, the tutorial, Outbreak, round servers, the
+hotel, Pocket Stronghold) still wait until they are empty.
 
 An ocean can stage a build once the mainland has reached it. It only installs a different revision
 after every awake or asleep configured surface land bordering that ocean in the world-links table
@@ -959,7 +961,7 @@ refused for manual investigation. A rejected handover revision stays rejected
 across recovery; an explicit handover retry or a different revision can proceed.
 Non-mainland cold regions take the build at their next start. It
 never wipes a world. The key is read at each
-check, so the launcher's **Update when empty** toggle applies without a setup;
+check, so the launcher's **Automatic updates** switch applies without a setup;
 turning it on also sets `fetch: origin` and `revision: origin/master` for a
 group that does not fetch, since otherwise new commits only appear once the
 source checkout is pulled.

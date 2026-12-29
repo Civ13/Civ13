@@ -157,7 +157,7 @@ ASK_SECONDS = 180
 STANDBY_ENDED = 'the loaded standby was ended, and the host service starts the region again from the save'
 STAGE_LOCK_HOURS = 3  # a stage lock older than this belongs to a worker that died
 DEFAULT_UPDATE_CHECK_MINUTES = 5  # how often an empty or sleeping region fetches to look for an update
-DEFAULT_OCCUPIED_UPDATE_MINUTES = 120  # least time between the mainland's updates while people play on it
+DEFAULT_OCCUPIED_UPDATE_MINUTES = 120  # least time between a region's updates while people play on it
 DEFAULT_UPDATE_QUIET_MINUTES = 10  # how long a saving group's revision must rest before a background build
 DEFAULT_MIN_FREE_DISK_MB = 2048  # stage and handover refuse below this much free disk (min_free_disk_mb)
 # Runtime state a stopped standalone server keeps outside map_saves (bans, admins,
@@ -1169,7 +1169,7 @@ def check_group(group, path):
                              DEFAULT_UPDATE_QUIET_MINUTES if group.get('persistent', True) or regions[0]['kind'] in LONE_KINDS else 0)
     if type(quiet) is not int or not 0 <= quiet <= 1440:
         raise ValueError('update_quiet_minutes must be a whole number of minutes, 0-1440')
-    # The mainland is seldom empty, so it also updates with players online, after their warning,
+    # A saving region also updates with players online, after their warning,
     # once its build has run this long (RegionHost.occupied_update_due). 0: only when empty.
     occupied = group.setdefault('occupied_update_minutes', DEFAULT_OCCUPIED_UPDATE_MINUTES)
     if type(occupied) is not int or not 0 <= occupied <= 10080:
@@ -3269,21 +3269,21 @@ class RegionHost(Host):
         return 30 if self.stage_if_behind() else None
 
     # Val (2026-12-28): "Mainland should be allowed to handover to a new host even with players
-    # online". Gaia is seldom empty, so an update could wait there until the daily maintenance.
+    # online"; 2026-12-29, of every region: "servers don't wait to be emptied before updating".
     def occupied_update_due(self, group):
-        """Whether this region may hand over with players online now: the mainland of a saving
-        group, when players get a warning and its build has run for occupied_update_minutes.
+        """Whether this region may hand over with players online now: any region of a saving
+        group that hands over, when players get a warning and its build has run for occupied_update_minutes.
         Merges come many times a day, and each handover makes everyone reconnect."""
         minutes = group['occupied_update_minutes']
         if (not minutes or not group['update_when_empty'] or not group['persistent'] or self.always_up()
-                or group['mainland'] != self.config['region'] or self.config.get('game') == 'ps13'
+                or self.config.get('game') == 'ps13'
                 or not self.shutdown_warning()):
             return False
         installed = (self.read_json(self.build_file()) or {}).get('installed')
         return type(installed) is not int or self.platform.now() - installed >= minutes * 60
 
     def update_while_occupied(self):
-        """The mainland with players online: hand over to a ready update, or build the latest
+        """A saving region with players online: hand over to a ready update, or build the latest
         revision beside it. Players are warned, saved with the world and reconnected; the old
         world plays on when the new build cannot load the save."""
         try:
@@ -3303,6 +3303,7 @@ class RegionHost(Host):
         # Whatever comes of it, the next try waits for a check interval.
         self.next_install_attempt = now + self.update_settings()[1] * 60
         try:
+            self.require_ocean_update_ready(group, self.staged_revision())
             self.log(dict(self.request('auto-handover'), reason='installing the update with players online'))
         except Refused as refusal:
             self.log({'occupied_handover_refused': str(refusal)})
