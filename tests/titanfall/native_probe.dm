@@ -225,6 +225,126 @@ var/global/datum/eft_titanfall_probe/eft_titanfall_probe = new
 		qdel(gun)
 		pass("eft_weapon_presets")
 
+		// 10. XCOM Cover (HALF/FULL), Flanking Bonus, Overwatch Reaction Shot & Pod Activation
+		mark("xcom_cover_flank_overwatch_pod")
+		var/turf/c_mid = locate(arena.x + 2, arena.y + 4, arena.z)
+		var/turf/c_cov = get_step(c_mid, WEST)
+		var/turf/c_flank = get_step(c_mid, EAST)
+		var/obj/structure/frontier_barricade/half_b = new(c_cov)
+		var/obj/structure/frontier_barricade/full/full_b = new(get_step(c_mid, NORTH))
+		var/mob/living/simple_animal/hostile/human/frontier/grunt/pod_g = new(c_mid)
+		var/mob/living/human/attacker_w = new(get_step(c_cov, WEST))
+		var/mob/living/human/attacker_n = new(get_step(get_step(c_mid, NORTH), NORTH))
+		var/mob/living/human/attacker_e = new(get_step(c_flank, EAST))
+		require(frontier_cover_level(pod_g, attacker_w) == FRONTIER_COVER_HALF, "half cover not detected")
+		require(frontier_cover_level(pod_g, attacker_n) == FRONTIER_COVER_FULL, "full cover not detected")
+		require(frontier_is_flanked(pod_g, attacker_e), "flanking not detected")
+		require(frontier_tactical_damage(pod_g, attacker_e, 20, FALSE) == 27, "flank +35% bonus wrong")
+		require(frontier_tactical_damage(pod_g, attacker_n, 20, FALSE) == 12, "full cover -40% mitigation wrong")
+		// Enemy Pod activation & Overwatch reaction shot
+		var/datum/frontier_enemy_pod/epod = new(c_mid, "grunt")
+		pod_g.assigned_pod = epod
+		epod.members += pod_g
+		require(epod.activate_pod(attacker_e) && epod.activated && pod_g.pod_alerted, "enemy pod did not activate")
+		// Step pod_g into clear LOS of attacker_e (in case scamper hid it behind full_b) to verify Overwatch reaction shot.
+		pod_g.forceMove(c_flank)
+		require(frontier_set_overwatch(attacker_e, 10) && attacker_e.overwatch_active, "overwatch failed to activate")
+		var/pod_g_hp = pod_g.health
+		var/ow_fired = frontier_check_overwatch_triggers(pod_g)
+		require(ow_fired >= 1 && !attacker_e.overwatch_active && pod_g.health < pod_g_hp, "overwatch reaction shot did not fire (fired=[ow_fired] active=[attacker_e.overwatch_active] hp=[pod_g.health]/[pod_g_hp] los=[ai_check_los(attacker_e, pod_g)] hostile=[frontier_units_hostile(attacker_e, pod_g)] dist=[get_dist(attacker_e, pod_g)])")
+		qdel(pod_g)
+		qdel(half_b)
+		qdel(full_b)
+		qdel(attacker_w)
+		qdel(attacker_n)
+		qdel(attacker_e)
+		pass("xcom_cover_flank_overwatch_pod")
+
+		// 11. Republic Commando 4-Pilot Squad Auto-fill, Orders, Maneuver Spot & Downed Revive
+		mark("commando_squad_orders_revive")
+		var/list/sq = frontier_ensure_squad_fill(pilot)
+		require(sq.len == 3, "squad did not auto-fill to 3 AI Commandos (4 total Pilots)")
+		require(frontier_issue_squad_order(pilot, "hold_overwatch"), "hold_overwatch order failed")
+		require(frontier_issue_squad_order(pilot, "search_destroy"), "search_destroy order failed")
+		var/obj/effect/frontier_maneuver_spot/breach/bspot = new(get_step(arena, SOUTH))
+		require(frontier_issue_squad_order(pilot, "maneuver", bspot), "maneuver order failed")
+		require(bspot.execute_maneuver(sq[1]) && bspot.completed, "breach maneuver did not complete")
+		// Downed / bleedout & AI Commando revive
+		require(frontier_down_unit(pilot, 300) && pilot.frontier_downed, "pilot did not enter downed state")
+		require(frontier_issue_squad_order(pilot, "revive"), "revive order failed")
+		require(frontier_revive_unit(pilot, sq[1], TRUE) && !pilot.frontier_downed, "revive failed")
+		require(frontier_issue_squad_order(pilot, "form_up"), "form_up order failed")
+		qdel(bspot)
+		pass("commando_squad_orders_revive")
+
+		// 12. Mission Contract Objectives -> Auto Dropship Evac Unlock -> Commando XP/Promotion
+		mark("mission_goals_evac_xp")
+		var/datum/frontier_mission/FM = frontier_current_mission()
+		FM.configure_contract("sabotage")
+		FM.evac_turf = drop_t
+		var/obj/structure/frontier_objective/conduit/c1 = new(get_step(arena, WEST))
+		var/obj/structure/frontier_objective/conduit/c2 = new(get_step(arena, NORTH))
+		require(c1.complete_objective(pilot) && !FM.evac_unlocked, "evac unlocked prematurely after 1/2 conduits")
+		require(c2.complete_objective(pilot) && FM.primary_complete && FM.evac_unlocked, "mission did not complete and unlock evac after 2/2 conduits")
+		var/list/roster = frontier_get_commando_roster(pilot)
+		require(roster[1]["xp"] >= 100 && roster[1]["rank"] != "Rookie", "Commando XP/promotion did not advance")
+		var/list/hud_d = frontier_squad_hud_data(pilot)
+		require(islist(hud_d["members"]) && hud_d["members"].len == 4 && hud_d["mission"]["evac_unlocked"], "Squad HUD data invalid")
+		qdel(c1)
+		qdel(c2)
+		for (var/mob/living/simple_animal/hostile/human/frontier/commando/CM in frontier_get_leader_squad(pilot))
+			qdel(CM)
+		pass("mission_goals_evac_xp")
+
+		// 13. Unified Tactical Cover System (Tarkov / TDM / Titanfall)
+		mark("tactical_cover_tarkov_tdm")
+		var/turf/tc_mid = locate(arena.x + 6, arena.y + 4, arena.z)
+		var/turf/tc_w = get_step(tc_mid, WEST)
+		var/turf/tc_e = get_step(tc_mid, EAST)
+		var/obj/structure/frontier_barricade/tc_half = new(tc_w)
+		var/mob/living/human/tc_target = new(tc_mid)
+		var/mob/living/human/tc_west = new(get_step(tc_w, WEST))
+		var/mob/living/human/tc_east = new(get_step(tc_e, EAST))
+		require(tactical_cover_edge_grade(tc_mid, WEST, tc_target) == TACTICAL_COVER_HALF, "edge grade WEST not HALF")
+		require(tactical_cover_grade(tc_target, tc_west) == TACTICAL_COVER_HALF, "standing half cover failed")
+		tc_target.lying = 1
+		require(tactical_cover_grade(tc_target, tc_west) == TACTICAL_COVER_FULL, "prone behind half cover did not upgrade to FULL")
+		tc_target.lying = 0
+		require(tactical_cover_flanked(tc_target, tc_east), "flanking from EAST not detected")
+		var/obj/item/projectile/p_std = new(tc_west)
+		p_std.firer = tc_west
+		p_std.damage = 20
+		p_std.penetrating = 0
+		tactical_cover_apply_projectile(tc_target, p_std, "chest")
+		require(p_std.damage == 16, "half cover std damage expected 16, got [p_std.damage]")
+		var/obj/item/projectile/p_ap = new(tc_west)
+		p_ap.firer = tc_west
+		p_ap.damage = 20
+		p_ap.penetrating = 1
+		tactical_cover_apply_projectile(tc_target, p_ap, "chest")
+		require(p_ap.damage == 18, "half cover AP damage expected 18, got [p_ap.damage]")
+		var/obj/item/projectile/p_flank = new(tc_east)
+		p_flank.firer = tc_east
+		p_flank.damage = 20
+		p_flank.penetrating = 0
+		tactical_cover_apply_projectile(tc_target, p_flank, "chest")
+		require(p_flank.damage == 27, "Titanfall flanked damage expected 27, got [p_flank.damage]")
+		tc_target.lying = 1
+		var/obj/item/projectile/p_head = new(tc_west)
+		p_head.firer = tc_west
+		p_head.damage = 20
+		var/res_zone = tactical_cover_apply_projectile(tc_target, p_head, "head")
+		require(res_zone == "chest" && p_head.damage == 12, "prone-full cover did not suppress headshot or mitigate to 12")
+		qdel(p_std)
+		qdel(p_ap)
+		qdel(p_flank)
+		qdel(p_head)
+		qdel(tc_half)
+		qdel(tc_target)
+		qdel(tc_west)
+		qdel(tc_east)
+		pass("tactical_cover_tarkov_tdm")
+
 		qdel(raider)
 		qdel(pilot)
 	catch (var/exception/e)

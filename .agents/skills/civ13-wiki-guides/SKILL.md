@@ -83,3 +83,11 @@ live once the Pages deployment under way has ended.
 - Put the availability evidence (PR links, map vote entry) in the PR body,
   never in the page. A wiki-only PR's `Changelog:` line stays blank.
 - List the commands you ran and their results.
+
+## 7. New BYOND game or gamemode checklist
+
+When shipping a new BYOND game or gamemode, a player Wiki page alone is not enough — verify all three integrations together:
+
+- **Wiki page:** create `wiki/src/gamemodes/<Page>.md` (`new_page.py gamemode`), run `nav.py --write`, add keywords to `WIKI_GUIDES` in `scripts/player_help_bridge.py`, and pass `check_player_guides.py` + `tests.player_help.test_wiki_guides`.
+- **Gateway:** add the entry to `BESIDE` and `DISCORD_MODE_META` in `scripts/shard-group/shard_group.py` and `GAMES` in `scripts/shard-group/host_games.py`.
+- **BSM hosting guide & tests:** add `docs/hosting/<id>.md` (`Setup`, `Management`, `Configuration`, `Troubleshooting`), list it in `docs/hosting/README.md`, pass `tests/gaia_host/test_host_games.py`, and add `LocalGamesTests.cs` coverage in `byond-server-manager`.

@@ -7,7 +7,6 @@ describe('EftPostRaid', () => {
     const act = vi.fn();
     render(<EftPostRaid
       template="eft_post_raid.tmpl"
-      title="Post-Raid Report"
       interactive={true}
       act={act}
       data={{

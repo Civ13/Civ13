@@ -4,7 +4,7 @@ import type { ScreenProps } from '../types';
 import { Action, list, str } from './common';
 import { Card, Pill, Row, Rows } from './kit';
 
-type DaggerTab = 'helm' | 'armory' | 'black_market' | 'firing_range';
+type DaggerTab = 'helm' | 'armory' | 'missions' | 'squad' | 'black_market' | 'firing_range';
 
 const TACTICALS: { id: string; label: string; desc: string }[] = [
   { id: 'grapple', label: 'Grapple', desc: 'Fire a 7-tile tether onto a wall or structure and zip rapidly to the anchor (12s cooldown).' },
@@ -14,7 +14,7 @@ const TACTICALS: { id: string; label: string; desc: string }[] = [
 
 export function DaggerShuttleTerminal(ui: ScreenProps) {
   const { data, act, interactive } = ui;
-  const initialTab = (['helm', 'armory', 'black_market', 'firing_range'].includes(str(data.active_tab))
+  const initialTab = (['helm', 'armory', 'missions', 'squad', 'black_market', 'firing_range'].includes(str(data.active_tab))
     ? str(data.active_tab)
     : 'helm') as DaggerTab;
   const [tab, setTab] = useState<DaggerTab>(initialTab);
@@ -27,6 +27,9 @@ export function DaggerShuttleTerminal(ui: ScreenProps) {
   const boostCharges = Number(data.boost_charges ?? 0);
   const marketItems = list(data.market_items);
   const rangeTargets = list(data.range_targets);
+  const mission = (data.mission && typeof data.mission === 'object') ? data.mission as Record<string, any> : null;
+  const missionContracts = list(data.mission_contracts);
+  const squadRoster = list(data.squad_roster);
 
   return <>
     <Section title={str(data.shuttle_name) || 'Dagger Shuttle'}>
@@ -42,6 +45,8 @@ export function DaggerShuttleTerminal(ui: ScreenProps) {
     <Tabs>
       <Tabs.Tab selected={tab === 'helm'} onClick={() => setTab('helm')}>Helm</Tabs.Tab>
       <Tabs.Tab selected={tab === 'armory'} onClick={() => setTab('armory')}>Armory</Tabs.Tab>
+      <Tabs.Tab selected={tab === 'missions'} onClick={() => setTab('missions')}>Missions</Tabs.Tab>
+      <Tabs.Tab selected={tab === 'squad'} onClick={() => setTab('squad')}>Squad</Tabs.Tab>
       <Tabs.Tab selected={tab === 'black_market'} onClick={() => setTab('black_market')}>Black Market</Tabs.Tab>
       <Tabs.Tab selected={tab === 'firing_range'} onClick={() => setTab('firing_range')}>Firing Range</Tabs.Tab>
     </Tabs>
@@ -76,6 +81,34 @@ export function DaggerShuttleTerminal(ui: ScreenProps) {
           </div>
         </div>
       </Card>)}
+    </Section>}
+
+    {tab === 'missions' && <Section title="Frontier Mission Contracts">
+      {mission && <p className="kit-hint">Active: <strong>{str(mission.title)}</strong> ({str(mission.primary_done)}/{str(mission.primary_target)})</p>}
+      {missionContracts.map((c, i) => <Card key={i}>
+        <div className="kit-card-head">
+          <div>
+            <strong>{str(c.name)}</strong> {mission && str(mission.contract_id) === str(c.id) && <Pill tone="good">Active</Pill>}
+            <div className="kit-hint">{str(c.desc)}</div>
+          </div>
+          <div className="kit-card-actions">
+            <Button disabled={!interactive} onClick={() => act('select_mission', { contract_id: str(c.id) })}>Select</Button>
+          </div>
+        </div>
+      </Card>)}
+    </Section>}
+
+    {tab === 'squad' && <Section title="Commando Fireteam Roster" buttons={<Action ui={ui} action="deploy_squad">Deploy Squad</Action>}>
+      {squadRoster.length === 0
+        ? <NoticeBox>No squadmates registered.</NoticeBox>
+        : squadRoster.map((s, i) => <Card key={i}>
+          <div className="kit-card-head">
+            <div>
+              <strong>{str(s.callsign)}</strong> <Pill tone="info">{str(s.role)}</Pill> <Pill tone="good">{str(s.rank)}</Pill>
+              <div className="kit-hint">XP: {str(s.xp)}</div>
+            </div>
+          </div>
+        </Card>)}
     </Section>}
 
     {tab === 'black_market' && <Section title="Frontier Black Market">

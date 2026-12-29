@@ -127,3 +127,4 @@ No external game geometry, textures, or trademarks are imported.
 - **Art & UI**: Reuse verified Civ13 `.dmi` sprites (`icons/obj/objects.dmi`,
   `icons/obj/metallurgy.dmi`, `icons/obj/structures.dmi`); never generate images.
 - **Player text**: Plain, concise language with no developer jargon or em dashes.
+- **Revised tactical cover (shared with TDM & Titanfall)**: `code/modules/projectiles/tactical_cover.dm` evaluates directional Half/Full cover (prone behind Half upgrades to Full), AP cover penetration, flanking bonuses (+25% on Tarkov/TDM, +35% on Titanfall), headshot suppression on Full cover, and default directional cover HUD markers without altering Nomads/Civilizations/RP worlds.

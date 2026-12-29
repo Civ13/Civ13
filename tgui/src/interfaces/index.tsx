@@ -42,6 +42,7 @@ import { EftSafehouseTerminal } from './EftSafehouseTerminal';
 import { EftPostRaid } from './EftPostRaid';
 import { DaggerShuttleTerminal } from './DaggerShuttleTerminal';
 import { TitanBayCustomizer } from './TitanBayCustomizer';
+import { FrontierSquadHud } from './FrontierSquadHud';
 // Windows made only for reading: read-only is their normal state, so the app
 // shows no read-only warning above them. Every other window keeps it.
 export const readers: ReadonlySet<string> = new Set(['character_notes.tmpl', 'farmers_almanac.tmpl']);
@@ -97,4 +98,5 @@ export const interfaces: Record<string, ComponentType<ScreenProps>> = {
   'eft_post_raid.tmpl': EftPostRaid,
   'dagger_shuttle_terminal.tmpl': DaggerShuttleTerminal,
   'titan_bay_customizer.tmpl': TitanBayCustomizer,
+  'frontier_squad_hud.tmpl': FrontierSquadHud,
 };

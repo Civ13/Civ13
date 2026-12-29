@@ -1049,6 +1049,8 @@
 	// Nobody on another storey of a loft or crawlspace is struck (loft_storeys.dm).
 	if (A && A != firer && A != firedfrom && (!ismovable(A) || loft_shot_reaches(A)))
 		A.pre_bullet_act(src)
+		if (isliving(A) && tactical_cover_mode_active())
+			zone = tactical_cover_apply_projectile(A, src, zone)
 		if (zone)
 			return A.bullet_act(src, zone)
 		else

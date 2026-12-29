@@ -105,9 +105,12 @@ No external game geometry, textures, or trademarks are imported.
 - Persist player-built upper-deck Dagger fortifications and workshop benches
   across rounds using the four-deck instance snapshot contract.
 
-### Phase 4 - Production Persistence & Native Verification
-- Full cross-restart Dagger instance ledger durability, berth reservation
-  crash recovery, and pinned BYOND 516 native probes.
+### Phase 4 - XCOM + Republic Commando Tactical Squad Layer & Production Verification
+- Full tactical cover (`FRONTIER_COVER_NONE` / `HALF` / `FULL`), flanking damage bonus, Overwatch reaction fire, suppression, destructible barricades, Downed/Bleedout revive loop, and wall-mounted med dispensers (`xcom_tactics.dm`).
+- Auto-filled 4-Pilot Commando fireteam (`breacher`, `sniper`, `slicer`, `heavy`) with XCOM XP/ranks, Republic Commando orders (`form_up`, `search_destroy`, `hold_overwatch`, `revive`, `maneuver`), and contextual maneuver spots (`commando_squad.dm`).
+- Enemy pod activation with scamper-to-cover AI, IMC Field Officer drop-pod reinforcement calls, VIP rescue target, and active tactical AI loops (`frontier_ai.dm`).
+- Structured Mission Contracts (`sabotage`, `intel_slice`, `vip_rescue`, `titan_hunt`), secondary goals, automatic dropship evac unlock (`frontier_missions.dm`), and `FrontierSquadHud.tsx` TGUI (`squad_hud_tgui.dm`).
+- Full cross-restart Dagger instance ledger durability, berth reservation crash recovery, and pinned BYOND 516 native probes.
 
 ## 5. Technical Constraints & Guardrails
 

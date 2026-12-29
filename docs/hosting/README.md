@@ -15,6 +15,8 @@ A host runs one main world and can run any of the games below beside it, on the 
 | Outbreak | [outbreak.md](outbreak.md) | A server of its own with one world |
 | Extended Station | [station.md](station.md) | A server of its own with one world |
 | Kepler Station | [kepler-station.md](kepler-station.md) | A server of its own with one world |
+| Extraction Survival (EFT) | [extraction.md](extraction.md) | A server of its own with one world and saved safehouses |
+| Titanfall Frontier | [titanfall.md](titanfall.md) | A server of its own with one world and saved Dagger shuttles |
 
 ## Switching a game on
 

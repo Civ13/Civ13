@@ -1,9 +1,14 @@
 # Hosting Titanfall Frontier
 
 Titanfall Frontier runs high-mobility Pilot raids aboard the four-deck Dagger
-shuttle safehouse with Jumpkits, Pilot tacticals, orbital Titanfall call-ins,
-three Titan chassis archetypes, anti-Titan weapons, Frontier AI drop-pods,
-and timed dropship evacuation.
+shuttle safehouse with XCOM and Republic Commando tactical squad gameplay:
+cover evaluation, flanking bonuses, Overwatch reaction fire, suppression,
+downed/revive bleedout, an auto-filled 4-Pilot Commando fireteam with
+persistent ranks and orders (`Form Up`, `Search & Destroy`, `Hold / Overwatch`,
+`Revive`, and contextual maneuver spots), enemy pod activation with scamper-to-cover
+AI, structured mission contracts (`sabotage`, `intel_slice`, `vip_rescue`,
+`titan_hunt`), Jumpkits, orbital Titanfall call-ins, three Titan chassis
+archetypes, anti-Titan weapons, and timed dropship evacuation.
 
 ## Setup
 

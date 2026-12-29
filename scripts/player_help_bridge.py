@@ -220,6 +220,8 @@ WIKI_GUIDES = {
     'gamemodes/Colony_Building.md': 'colony building colonist colonists',
     'gamemodes/Survival_Scenarios.md': 'survival scenario scenarios stranded wasteland zombie',
     'gamemodes/Battle_Royale.md': 'battle royale battleroyale',
+    'gamemodes/Extraction_Survival.md': 'extraction survival tarkov eft safehouse stash scav traders flea black market insurance pouch raid factory customs woods reserve labs interchange',
+    'gamemodes/Titanfall_Frontier.md': 'titanfall frontier dagger shuttle pilot jumpkit grapple stim cloak titan stryder atlas ogre overwatch commando squad xcom dropship evac spectre data knife',
     'gamemodes/Gladiators.md': 'gladiator gladiators arena imperator custodes medicus',
     'gamemodes/Prison_Roleplay.md': 'prison prisoner guard gulag nkvd',
     'guides/Guide_to_Boats.md': 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips',

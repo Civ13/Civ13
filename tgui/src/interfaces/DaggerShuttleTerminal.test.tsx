@@ -37,6 +37,9 @@ const makeUi = (overrides: Record<string, any> = {}): ScreenProps => ({
     boost_charges: 2,
     market_items: [{ id: 'fuel_cell', name: 'Shuttle Fuel Cell (+2 fuel)', price: 1, desc: 'Refuels the Dagger helm.' }],
     range_targets: [{ name: 'Range target', meters: 20, hits: 4, total_damage: 120, last_damage: 30 }],
+    mission: { contract_id: 'sabotage', title: 'Sabotage Power Conduits', primary_done: 0, primary_target: 2 },
+    mission_contracts: [{ id: 'titan_hunt', name: 'Apex Titan Hunt', desc: 'Destroy the Apex Boss Auto-Titan.' }],
+    squad_roster: [{ callsign: 'Anvil', role: 'breacher', rank: 'Rookie', xp: 0 }],
     ...overrides,
   },
   interactive: true,
@@ -69,5 +72,17 @@ describe('DaggerShuttleTerminal', () => {
     fireEvent.click(screen.getByText('Firing Range'));
     fireEvent.click(screen.getByText('Reset Targets'));
     expect(ui.act).toHaveBeenCalledWith('reset_range', { value: 1 });
+  });
+
+  it('selects mission contracts and deploys Commando squad', () => {
+    const ui = makeUi();
+    render(<DaggerShuttleTerminal {...ui} />);
+    fireEvent.click(screen.getByText('Missions'));
+    fireEvent.click(screen.getByText('Select'));
+    expect(ui.act).toHaveBeenCalledWith('select_mission', { contract_id: 'titan_hunt' });
+    fireEvent.click(screen.getByText('Squad'));
+    expect(screen.getByText('Anvil')).toBeTruthy();
+    fireEvent.click(screen.getByText('Deploy Squad'));
+    expect(ui.act).toHaveBeenCalledWith('deploy_squad', { value: 1 });
   });
 });

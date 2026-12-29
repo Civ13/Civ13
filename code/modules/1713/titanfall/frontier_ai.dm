@@ -1,5 +1,51 @@
-// Frontier AI Units: Drop-Pod Squad Spawners, Grunts, Spectres (+ Data Knife hacking),
-// Stalkers, Reapers, and Boss Auto-Titans.
+// Frontier AI Units: Enemy Pods (XCOM activation + scamper to cover), Drop-Pod Squad Spawners,
+// Grunts, Officers (reinforcement caller), Spectres (+ Data Knife hacking), Stalkers, Reapers,
+// Boss Auto-Titans, and VIP rescue targets.
+
+// Lazy global counter for pod IDs.
+var/global/frontier_next_pod_id = 1
+
+/datum/frontier_enemy_pod
+	var/pod_id = 0
+	var/pod_kind = "grunt"
+	var/activated = FALSE
+	var/alert_state = "patrol" // "patrol", "combat", "cleared"
+	var/tmp/turf/patrol_origin
+	var/tmp/list/members
+
+/datum/frontier_enemy_pod/New(turf/origin = null, kind = "grunt")
+	..()
+	pod_id = frontier_next_pod_id++
+	patrol_origin = origin
+	pod_kind = kind
+	LAZYINITLIST(members)
+
+/// Returns TRUE when every member in this pod is dead or deleted.
+/datum/frontier_enemy_pod/proc/is_cleared()
+	if (!islist(members) || !members.len)
+		return TRUE
+	for (var/mob/living/simple_animal/hostile/human/frontier/M in members)
+		if (!QDELETED(M) && M.stat != DEAD && !length(M.hacked_owner_ckey))
+			return FALSE
+	alert_state = "cleared"
+	return TRUE
+
+/// Activates the enemy pod (XCOM reveal): all members scamper to cover and engage.
+/datum/frontier_enemy_pod/proc/activate_pod(mob/living/trigger)
+	if (activated || !islist(members))
+		return FALSE
+	activated = TRUE
+	alert_state = "combat"
+	for (var/mob/living/simple_animal/hostile/human/frontier/M in members)
+		if (QDELETED(M) || M.stat == DEAD)
+			continue
+		M.pod_alerted = TRUE
+		if (trigger)
+			var/turf/cov = M.find_best_cover(trigger)
+			if (cov && !cov.density)
+				M.step_frontier_towards(cov)
+			M.visible_message(SPAN_DANGER("[M] spots [trigger] and scrambles for cover!"))
+	return TRUE
 
 /mob/living/simple_animal/hostile/human/frontier
 	name = "Frontier Grunt"
@@ -8,11 +54,97 @@
 	maxHealth = 90
 	var/titan_meter_reward = 5
 	var/hacked_owner_ckey = ""
+	var/pod_alerted = FALSE
+	var/tmp/datum/frontier_enemy_pod/assigned_pod
+	var/tmp/next_frontier_tick = 0
+	var/tmp/next_frontier_shot = 0
+	var/tmp/reinforcements_called = FALSE
+
+/mob/living/simple_animal/hostile/human/frontier/Destroy()
+	frontier_clear_overwatch(src)
+	return ..()
+
+/mob/living/simple_animal/hostile/human/frontier/proc/step_frontier_towards(atom/dest)
+	if (!dest || stat != CONSCIOUS || frontier_downed)
+		return FALSE
+	var/turf/next_t = get_step_towards(src, dest)
+	if (!next_t || next_t.density)
+		return FALSE
+	dir = get_dir(src, next_t)
+	forceMove(next_t)
+	frontier_check_overwatch_triggers(src)
+	return TRUE
+
+/mob/living/simple_animal/hostile/human/frontier/proc/run_frontier_ai_tick()
+	if (QDELETED(src) || stat != CONSCIOUS || frontier_downed)
+		return
+	if (istype(src, /mob/living/simple_animal/hostile/human/frontier/commando))
+		return
+	if (istype(src, /mob/living/simple_animal/hostile/human/frontier/vip))
+		return
+	if (world.time < next_frontier_tick)
+		return
+	next_frontier_tick = world.time + 15
+	// Find closest hostile target in view.
+	var/mob/living/target = null
+	var/best_dist = 999
+	for (var/mob/living/M in view(10, src))
+		if (!frontier_units_hostile(src, M))
+			continue
+		var/d = get_dist(src, M)
+		if (d < best_dist)
+			best_dist = d
+			target = M
+	if (!target)
+		return
+	// Activate assigned XCOM enemy pod on first contact.
+	if (assigned_pod && !assigned_pod.activated)
+		assigned_pod.activate_pod(target)
+	pod_alerted = TRUE
+	// Seek tactical cover if exposed.
+	if (frontier_cover_level(src, target) == FRONTIER_COVER_NONE)
+		var/turf/cov = find_best_cover(target)
+		if (cov && cov != loc)
+			step_frontier_towards(cov)
+	// Officer reinforcement drop-pod call once per engagement.
+	if (role == "officer" && !reinforcements_called && get_dist(src, target) <= 9)
+		reinforcements_called = TRUE
+		var/turf/drop_t = get_turf(src)
+		if (drop_t)
+			visible_message(SPAN_DANGER("[src] pops a red flare, calling drop-pod reinforcements!"))
+			var/obj/structure/frontier_drop_pod/pod = new(drop_t)
+			pod.squad_kind = "grunt"
+			pod.deploy_squad(2)
+	// Fire with cover mitigation / flanking bonus or set Overwatch.
+	if (world.time >= next_frontier_shot && ai_check_los(src, target) && get_dist(src, target) <= 9)
+		next_frontier_shot = world.time + 20
+		dir = get_dir(src, target)
+		var/base_dmg = istype(src, /mob/living/simple_animal/hostile/human/frontier/reaper) ? 24 : 14
+		var/dmg = frontier_tactical_damage(target, src, base_dmg)
+		visible_message(SPAN_DANGER("[src] fires at [target]!"))
+		if (target.frontier_downed)
+			return
+		target.adjustBruteLoss(dmg)
+		target.updatehealth()
+		if (target.health <= 10 && target.stat != DEAD && (istype(target, /mob/living/human) || istype(target, /mob/living/simple_animal/hostile/human/frontier/commando)))
+			frontier_down_unit(target)
+		else if (prob(25))
+			frontier_apply_suppression(target, 30)
+	else if (!overwatch_active && prob(30))
+		frontier_set_overwatch(src, 9)
+
+/mob/living/simple_animal/hostile/human/frontier/Life()
+	. = ..()
+	run_frontier_ai_tick()
+	return .
 
 /mob/living/simple_animal/hostile/human/frontier/death()
 	var/mob/living/human/killer = lastattacker
 	if (istype(killer))
 		pilot_charge_titan_meter(killer, titan_meter_reward, "[name] kill")
+	var/datum/frontier_mission/M = frontier_current_mission()
+	if (M)
+		M.check_pods_cleared()
 	return ..()
 
 /mob/living/simple_animal/hostile/human/frontier/grunt
@@ -21,6 +153,45 @@
 	health = 90
 	maxHealth = 90
 	titan_meter_reward = 5
+
+/mob/living/simple_animal/hostile/human/frontier/officer
+	name = "IMC Field Officer"
+	desc = "Squad leader who coordinates flanking and calls orbital drop-pod reinforcements."
+	role = "officer"
+	health = 120
+	maxHealth = 120
+	titan_meter_reward = 10
+
+/mob/living/simple_animal/hostile/human/frontier/vip
+	name = "Frontier Chief Engineer (VIP)"
+	desc = "Allied engineer awaiting rescue. Escort them to the evacuation beacon."
+	behaviour = "friendly"
+	health = 100
+	maxHealth = 100
+	titan_meter_reward = 0
+	var/rescued = FALSE
+	var/tmp/mob/living/human/escort_mob
+
+/mob/living/simple_animal/hostile/human/frontier/vip/attack_hand(mob/user)
+	var/mob/living/human/H = user
+	if (!istype(H) || H.stat != CONSCIOUS || !Adjacent(H))
+		return
+	if (!rescued)
+		rescued = TRUE
+		escort_mob = H
+		faction = H.faction
+		to_chat(H, SPAN_NOTICE("[src]: \"Thank goodness you are here! Lead me to the evac beacon!\""))
+		var/datum/frontier_mission/M = frontier_current_mission()
+		if (M && M.contract_id == "vip_rescue")
+			M.advance_primary(H, 1)
+
+/mob/living/simple_animal/hostile/human/frontier/vip/Life()
+	. = ..()
+	if (QDELETED(src) || stat != CONSCIOUS)
+		return .
+	if (rescued && escort_mob && !QDELETED(escort_mob) && escort_mob.z == z && get_dist(src, escort_mob) > 1)
+		step_frontier_towards(escort_mob)
+	return .
 
 /mob/living/simple_animal/hostile/human/frontier/spectre
 	name = "Spectre combat droid"
@@ -45,6 +216,10 @@
 		faction = H.faction
 		name = "Hacked Spectre"
 		pilot_charge_titan_meter(H, 10, "Spectre hack")
+		var/datum/frontier_mission/M = frontier_current_mission()
+		if (M)
+			M.mark_spectre_hacked(H)
+			M.check_pods_cleared()
 		to_chat(H, "<span class='notice'>[src] IFF overwritten! It now fights for your side.</span>")
 		return TRUE
 	return ..()
@@ -79,6 +254,13 @@
 	maxHealth = 650
 	titan_meter_reward = 35
 
+/mob/living/simple_animal/hostile/human/frontier/boss_titan/death()
+	var/mob/living/human/killer = lastattacker
+	var/datum/frontier_mission/M = frontier_current_mission()
+	if (M && M.contract_id == "titan_hunt")
+		M.advance_primary(istype(killer) ? killer : null, 1)
+	return ..()
+
 // Orbital Drop-Pod Squad Spawner
 /obj/structure/frontier_drop_pod
 	name = "orbital drop-pod"
@@ -89,8 +271,14 @@
 	density = TRUE
 	var/squad_kind = "grunt"
 	var/deployed = FALSE
+	var/auto_deploy = FALSE
 
-/// Spawns a Frontier AI squad beside this drop-pod.
+/obj/structure/frontier_drop_pod/New()
+	..()
+	if (auto_deploy)
+		addtimer(CALLBACK(src, PROC_REF(deploy_squad), 3), 20)
+
+/// Spawns a Frontier AI squad beside this drop-pod inside an XCOM enemy pod datum.
 /obj/structure/frontier_drop_pod/proc/deploy_squad(count = 3)
 	if (deployed)
 		return 0
@@ -98,11 +286,13 @@
 	var/turf/T = get_turf(src)
 	if (!T)
 		return 0
+	var/datum/frontier_enemy_pod/pod = new(T, squad_kind)
 	var/unit_path = /mob/living/simple_animal/hostile/human/frontier/grunt
 	switch (squad_kind)
 		if ("spectre") unit_path = /mob/living/simple_animal/hostile/human/frontier/spectre
 		if ("stalker") unit_path = /mob/living/simple_animal/hostile/human/frontier/stalker
 		if ("reaper") unit_path = /mob/living/simple_animal/hostile/human/frontier/reaper
+		if ("officer_squad") unit_path = /mob/living/simple_animal/hostile/human/frontier/grunt
 	var/spawned = 0
 	for (var/i in 1 to count)
 		var/turf/spot = T
@@ -110,7 +300,14 @@
 			if (!cand.density)
 				spot = cand
 				break
-		new unit_path(spot)
+		var/spawn_type = (squad_kind == "officer_squad" && i == 1) ? /mob/living/simple_animal/hostile/human/frontier/officer : unit_path
+		var/mob/living/simple_animal/hostile/human/frontier/unit = new spawn_type(spot)
+		unit.assigned_pod = pod
+		pod.members += unit
 		spawned++
+	var/datum/frontier_mission/M = frontier_current_mission()
+	if (M)
+		LAZYINITLIST(M.active_pods)
+		M.active_pods += pod
 	visible_message("<span class='warning'>[src] blows its hatches, deploying [spawned] Frontier unit\s!</span>")
 	return spawned

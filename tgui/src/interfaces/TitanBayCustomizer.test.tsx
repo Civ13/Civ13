@@ -7,7 +7,6 @@ describe('TitanBayCustomizer', () => {
     const act = vi.fn();
     render(<TitanBayCustomizer
       template="titan_bay_customizer.tmpl"
-      title="Titan Bay Customizer"
       interactive={true}
       act={act}
       data={{
@@ -35,7 +34,7 @@ describe('TitanBayCustomizer', () => {
     expect(act).toHaveBeenCalledWith('set_chassis', { chassis: 'stryder' });
 
     fireEvent.click(screen.getByText('Warpfall (2s)'));
-    expect(act).toHaveBeenCalledWith('set_drop_kit', { warpfall: true });
+    expect(act).toHaveBeenCalledWith('set_drop_kit', { warpfall: 1 });
 
     fireEvent.click(screen.getByText('phase shift'));
     expect(act).toHaveBeenCalledWith('set_tactical', { tactical: 'phase_shift' });

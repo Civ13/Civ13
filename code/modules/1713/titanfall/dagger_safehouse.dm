@@ -272,7 +272,14 @@
 			list("id" = "lift_balloon", "name" = "Lift Balloon", "price" = 1, "desc" = "Extracts one crate or item from the Hauler to shuttle stores."),
 			list("id" = "pass_coaches", "name" = "Coaches Boarding Pass", "price" = 3, "desc" = "Clears lift balloons up to the crew coaches."),
 			list("id" = "pass_vault", "name" = "Vault Car Boarding Pass", "price" = 5, "desc" = "Clears lift balloons up to the armoured vault car.")),
-		"range_targets" = range_targets)
+		"range_targets" = range_targets,
+		"mission" = frontier_current_mission().to_tgui_data(),
+		"mission_contracts" = list(
+			list("id" = "sabotage", "name" = "Sabotage Power Conduits", "desc" = "Destroy or breach 2 IMC power conduits."),
+			list("id" = "intel_slice", "name" = "Slice Intel Terminals", "desc" = "Hack 2 intel terminals against drop-pod waves."),
+			list("id" = "vip_rescue", "name" = "VIP Rescue", "desc" = "Rescue the trapped Frontier engineer and extract."),
+			list("id" = "titan_hunt", "name" = "Apex Titan Hunt", "desc" = "Destroy the sector's Apex Boss Auto-Titan.")),
+		"squad_roster" = frontier_get_commando_roster(H))
 
 /// Opens or refreshes the Dagger Shuttle TGUI terminal for H.
 /obj/structure/dagger_terminal/proc/open_dagger_tgui(mob/living/human/H, datum/nanoui/ui = null, force_open = TRUE)
@@ -316,7 +323,7 @@
 
 /obj/structure/dagger_terminal/ui_actions(ui_key)
 	if (ui_key == DAGGER_SHUTTLE_TGUI_KEY)
-		return list("depart_now", "match_speed", "run_slower", "run_faster", "equip_pilot", "set_tactical", "buy_market", "reset_range")
+		return list("depart_now", "match_speed", "run_slower", "run_faster", "equip_pilot", "set_tactical", "buy_market", "reset_range", "select_mission", "deploy_squad")
 	return ..()
 
 /obj/structure/dagger_terminal/ui_action_fields(ui_key, action)
@@ -324,6 +331,7 @@
 		switch (action)
 			if ("equip_pilot", "set_tactical") return list("tactical")
 			if ("buy_market") return list("item_id")
+			if ("select_mission") return list("contract_id")
 	return ..()
 
 /// Purchases a Frontier Black Market supply item using carried salvaged workshop parts.
@@ -404,6 +412,13 @@
 				T.reset_stats()
 				cleared++
 			to_chat(H, "Reset [cleared] firing range target\s.")
+		if ("select_mission")
+			var/cid = params["contract_id"]
+			if (cid in list("sabotage", "intel_slice", "vip_rescue", "titan_hunt"))
+				frontier_current_mission().configure_contract(cid)
+				to_chat(H, SPAN_NOTICE("Mission contract locked: [frontier_current_mission().title]."))
+		if ("deploy_squad")
+			frontier_ensure_squad_fill(H)
 	if (Adjacent(H) && H.stat == CONSCIOUS)
 		open_dagger_tgui(H, ui, FALSE)
 	return TRUE

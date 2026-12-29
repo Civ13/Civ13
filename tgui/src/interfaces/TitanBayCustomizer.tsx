@@ -33,8 +33,8 @@ export function TitanBayCustomizer(ui: ScreenProps) {
       <Rows>
         <Row label="Selected chassis"><Pill tone="info">{chassis.toUpperCase()}</Pill></Row>
         <Row label="Drop kit">
-          <Button selected={!warpfall} disabled={!interactive} onClick={() => act('set_drop_kit', { warpfall: false })}>Dome Shield (5s)</Button>{' '}
-          <Button selected={warpfall} disabled={!interactive} onClick={() => act('set_drop_kit', { warpfall: true })}>Warpfall (2s)</Button>
+          <Button selected={!warpfall} disabled={!interactive} onClick={() => act('set_drop_kit', { warpfall: 0 })}>Dome Shield (5s)</Button>{' '}
+          <Button selected={warpfall} disabled={!interactive} onClick={() => act('set_drop_kit', { warpfall: 1 })}>Warpfall (2s)</Button>
         </Row>
         <Row label="Titan build meter"><Pill tone={meter >= 100 ? 'good' : 'info'}>{meter}%</Pill></Row>
       </Rows>

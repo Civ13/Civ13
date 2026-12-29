@@ -2898,6 +2898,7 @@
 #include "code\modules\projectiles\ammunition.dm"
 #include "code\modules\projectiles\caliber_groups.dm"
 #include "code\modules\projectiles\bullet_kinds.dm"
+#include "code\modules\projectiles\tactical_cover.dm"
 #include "code\modules\projectiles\effects.dm"
 #include "code\modules\projectiles\gun.dm"
 #include "code\modules\projectiles\projectile_heights.dm"
@@ -3530,6 +3531,10 @@
 #include "code\modules\1713\titanfall\arsenal.dm"
 #include "code\modules\1713\titanfall\frontier_ai.dm"
 #include "code\modules\1713\titanfall\frontier_maps.dm"
+#include "code\modules\1713\titanfall\xcom_tactics.dm"
+#include "code\modules\1713\titanfall\commando_squad.dm"
+#include "code\modules\1713\titanfall\frontier_missions.dm"
+#include "code\modules\1713\titanfall\squad_hud_tgui.dm"
 // BEGIN_SELECTED_MAP
 #ifdef EXTRACTION_MODERN_CITY_MAP
 #include "maps\extraction\modern_city_extraction.dmm"

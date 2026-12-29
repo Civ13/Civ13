@@ -41,13 +41,37 @@ def build_frontier_map(kind: str) -> str:
                 if (x in (lx, lx + w) or y in (by, by + h)) and x != lx + w // 2 and y != by + h // 2:
                     put(z1, x, y, wall)
 
-    # Drop-pod spawn points and Titan bay customizer terminals
-    put(16, 32, "/obj/structure/frontier_drop_pod", turf=floor) if False else None
-    put(z1, 16, 32, '/obj/structure/frontier_drop_pod{squad_kind = "grunt"}')
-    put(z1, 48, 32, '/obj/structure/frontier_drop_pod{squad_kind = "spectre"}')
-    put(z1, 32, 48, '/obj/structure/frontier_drop_pod{squad_kind = "stalker"}')
-    put(z1, 32, 16, '/obj/structure/dagger_terminal/titan_bay')
-    put(z2, 32, 32, '/obj/structure/frontier_dropship', turf=roof)
+    # Destructible XCOM tactical cover barricades (half & full) along central lanes
+    for x in (28, 30, 34, 36):
+        put(z1, x, 24, "/obj/structure/frontier_barricade")
+        put(z1, x, 40, "/obj/structure/frontier_barricade/full")
+    for y in (28, 36):
+        put(z1, 24, y, "/obj/structure/frontier_barricade")
+        put(z1, 40, y, "/obj/structure/frontier_barricade/full")
+
+    # Contextual Republic Commando maneuver spots
+    put(z1, 26, 20, "/obj/effect/frontier_maneuver_spot/breach")
+    put(z1, 38, 20, "/obj/effect/frontier_maneuver_spot/slice")
+    put(z1, 26, 44, "/obj/effect/frontier_maneuver_spot/demo")
+    put(z2, 20, 20, "/obj/effect/frontier_maneuver_spot/sniper", turf=roof)
+
+    # Wall-mounted restorative field med dispensers
+    put(z1, 18, 12, "/obj/structure/frontier_med_dispenser")
+    put(z1, 46, 52, "/obj/structure/frontier_med_dispenser")
+
+    # Structured mission objectives (conduits, intel terminals, and VIP rescue target)
+    put(z1, 18, 46, "/obj/structure/frontier_objective/conduit")
+    put(z1, 46, 18, "/obj/structure/frontier_objective/conduit")
+    put(z1, 18, 18, "/obj/structure/frontier_objective/intel_terminal")
+    put(z1, 46, 46, "/obj/structure/frontier_objective/intel_terminal")
+    put(z1, 48, 48, "/mob/living/simple_animal/hostile/human/frontier/vip")
+
+    # Auto-deploying enemy pod drop-pods (full NPC coverage on startup)
+    put(z1, 16, 32, '/obj/structure/frontier_drop_pod{squad_kind = "officer_squad"; auto_deploy = 1}')
+    put(z1, 48, 32, '/obj/structure/frontier_drop_pod{squad_kind = "spectre"; auto_deploy = 1}')
+    put(z1, 32, 48, '/obj/structure/frontier_drop_pod{squad_kind = "stalker"; auto_deploy = 1}')
+    put(z1, 32, 16, "/obj/structure/dagger_terminal/titan_bay")
+    put(z2, 32, 32, "/obj/structure/frontier_dropship", turf=roof)
 
     meta = "/obj/map_metadata/train_raid/angel_city" if kind == "angel_city" else "/obj/map_metadata/train_raid/kodai"
     put(z1, 2, 2, meta)

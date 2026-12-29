@@ -3,14 +3,22 @@
 /obj/map_metadata/train_raid/angel_city
 	ID = MAP_FRONTIER_ANGEL_CITY
 	title = "Frontier: Angel City"
-	description = "Multi-level Frontier harbor city built for wallrunning, Titan combat, and timed dropship evacuation."
+	description = "Multi-level Frontier harbor city built for wallrunning, XCOM/Commando squad tactics, Titan combat, and dropship evacuation."
 	gamemode = "Titanfall Frontier"
+
+/obj/map_metadata/train_raid/angel_city/New()
+	..()
+	frontier_current_mission().evac_turf = locate(32, 32, min(2, world.maxz))
 
 /obj/map_metadata/train_raid/kodai
 	ID = MAP_FRONTIER_KODAI
 	title = "Frontier: Forwardbase Kodai"
-	description = "Fortified two-tier Frontier outpost with rooftop sniper lanes, interior Titan bays, and orbital drop zones."
+	description = "Fortified two-tier Frontier outpost with rooftop sniper lanes, XCOM/Commando squad objectives, and orbital drop zones."
 	gamemode = "Titanfall Frontier"
+
+/obj/map_metadata/train_raid/kodai/New()
+	..()
+	frontier_current_mission().evac_turf = locate(32, 32, min(2, world.maxz))
 
 // Timed Dropship Evacuation Finale
 /obj/structure/frontier_dropship
