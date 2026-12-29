@@ -14,7 +14,7 @@
 
 /// How a character that stands off the ground sees its storey.
 /datum/agent_storey_sight
-	var/mob/living/human/viewer
+	var/mob/living/human/viewer // holder: whoever looks; this is made for one look and dropped after it
 	var/turf/here
 	var/storey = 0
 	/// Down in a cellar or the rock: earth all round, and nothing of the land above.
