@@ -527,7 +527,7 @@ var/global/list/echofiend_list = list()
 	custom_emote(1, "twitches its ears and turns toward the sound.")
 	sound_spam_timer = 0
 
-/mob/living/simple_animal/hostile/echofiend/hear_say(var/message, var/verb, var/datum/language/speaking, var/alt_name, var/italics, var/mob/speaker, var/sound/speech_sound, var/sound_vol, var/alt_message, var/animal, var/original_message)
+/mob/living/simple_animal/hostile/echofiend/hear_say(var/message, var/verb, var/datum/language/speaking, var/alt_name, var/italics, var/mob/speaker, var/sound/speech_sound, var/sound_vol, var/alt_message, var/animal, var/original_message, var/muffled = FALSE)
 	hear_sound(get_turf(speaker))
 	..()
 

@@ -58,8 +58,8 @@ $LibPath = Join-Path $ApiDir "byondapi.lib"
 
 $BuildCmd = @"
 call "$Vcvars" x86 >nul || exit /b 1
-cl /nologo /std:c++17 /O2 /EHsc /W4 /MT /LD /I"$ApiDir" /I"$SrcDir" "$SrcCpp" /Fe:"$DllPath" /Fo:"$OutDir\civ13_runtime.obj" /link /LIBPATH:"$ApiDir" byondapi.lib || exit /b 1
-cl /nologo /std:c++17 /O2 /EHsc /W4 /MT /DCIV13_NATIVE_OFFLINE_TEST /I"$SrcDir" "$SrcCpp" "$TestCpp" /Fe:"$TestExePath" /Fo:"$OutDir\\" || exit /b 1
+cl /nologo /std:c++17 /O2 /EHsc /W4 /WX /MT /LD /I"$ApiDir" /I"$SrcDir" "$SrcCpp" /Fe:"$DllPath" /Fo:"$OutDir\civ13_runtime.obj" /link /LIBPATH:"$ApiDir" byondapi.lib || exit /b 1
+cl /nologo /std:c++17 /O2 /EHsc /W4 /WX /MT /DCIV13_NATIVE_OFFLINE_TEST /I"$SrcDir" "$SrcCpp" "$TestCpp" /Fe:"$TestExePath" /Fo:"$OutDir\\" || exit /b 1
 "@
 
 $TmpBat = Join-Path $OutDir "build_msvc.cmd"
