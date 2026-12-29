@@ -56,6 +56,10 @@ Moderators are configured via `hotel_moderators` (a list of Discord user IDs in 
 - **Minigames & Civ13 crossover**: Game tables support dice rolls (`d6`, `d20`) and live 2-player Tic-Tac-Toe; Art Deco
   jukeboxes support room track queues; the Dance Hall runs synchronized dance challenges with streaks; Civ13 accolades
   and hotel milestones unlock badges, outfits, and the trophy case.
+- **Card game**: Card and game tables open MTGPocket Arena (`mtg.mjs`, where the host has it) in a window over the room. The
+  card game's server holds the games; the hotel only keeps which one was begun at a table (`cards_sit`) and tells the room,
+  so that others there can join or watch. The window tells the page which game is on by a message, and guests go by their
+  hotel names in it (`guest_names.mjs`).
 
 ## How it works
 

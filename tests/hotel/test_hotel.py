@@ -330,7 +330,7 @@ class Rooms(unittest.TestCase):
 @unittest.skipUnless(shutil.which('node'), 'node not installed')
 class Page(unittest.TestCase):
     def test_limbs_and_service(self):
-        run = subprocess.run(['node', '--test', 'tests/hotel/limbs.test.mjs', 'tests/hotel/hall.test.mjs', 'tests/discord_activity/hotel.test.mjs'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=120)
+        run = subprocess.run(['node', '--test', 'tests/hotel/limbs.test.mjs', 'tests/hotel/hall.test.mjs', 'tests/discord_activity/hotel.test.mjs', 'tools/discord_activity/mtg.test.mjs'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=120)
         self.assertEqual(run.returncode, 0, run.stdout[-4000:] + run.stderr[-2000:])
 
     def test_bridge_phases_security_and_isolation(self):
