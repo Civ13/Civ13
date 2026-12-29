@@ -189,6 +189,9 @@
 		if (mood < floor_mood)
 			set_mood(floor_mood, "a properly prepared meal")
 			to_chat(src, "The properly prepared meal lifts your spirits.")
+		need_note_meal()
+		if (locate(/obj/structure/table) in range(1, src))
+			mood_leisure("a meal at a table", 3, 6000)
 
 /// Has H take a bite of amount from the food and credits its nutrition and flavours.
 /obj/item/weapon/reagent_containers/food/snacks/proc/take_food_bite(mob/living/human/H, amount)

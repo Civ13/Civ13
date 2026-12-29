@@ -97,11 +97,11 @@
 /proc/away_on_ground(mob/living/human/H)
 	return isturf(H.loc) && !H.aloft_in && !H.riding && !H.riding_mob && !H.driver && !H.driver_vehicle && !craft_at(H.loc) && !(locate(/obj/structure/vehicleparts/frame) in H.loc)
 
-/// TRUE when H is unhurt, well and has at least level of the food and water bars.
+/// TRUE when H is unhurt, well and has at least level of the healthy calorie threshold and water bar.
 /proc/away_fit(mob/living/human/H, level)
 	if (H.health < H.maxHealth * AWAY_HEALTHY || H.disease || H.on_fire || H.character_slot_body_refusal())
 		return FALSE
-	return H.nutrition >= H.max_nutrition * level && H.water >= H.max_water * level
+	return H.calories >= CALORIE_HEALTHY * level && H.water >= H.max_water * level
 
 /// TRUE when H's own choice and their faction's leader both allow work.
 /proc/away_choice_allows(mob/living/human/H)
@@ -546,7 +546,7 @@
 	if (meal && (QDELETED(meal) || has_failed(meal) || (meal.loc != H && !isturf(meal.loc))))
 		SET_WEAK(meal, null)
 	var/thirsty = H.water < H.max_water * thirsty_at
-	var/hungry = H.nutrition < H.max_nutrition * hungry_at
+	var/hungry = H.calories < CALORIE_HEALTHY && H.nutrition < H.max_nutrition * hungry_at
 	if (meal && meal.loc == H)
 		if (istype(meal, /obj/item/weapon/reagent_containers/food/drinks) ? thirsty : hungry)
 			return FALSE // tend_thirst() and tend_hunger() have it in hand
@@ -704,6 +704,7 @@
 		tend_rest()
 		return
 	if (work())
+		persistence_note_progress()
 		idle_since = 0
 		settle_at = 0
 		return

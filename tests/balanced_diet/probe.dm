@@ -256,6 +256,45 @@
 		diet_assert(diet_close(diet_sum(citrus_drinker), 40), "citrus juice conserves the nutrition it carries")
 		qdel(beaker)
 
+		// Sugar, mead, milk and olives feed their mapped diet groups and hydration.
+		var/mob/living/human/sugar_eater = diet_subject(site)
+		diet_eat(sugar_eater, "sugar", 5)
+		diet_assert(diet_close(sugar_eater.nutrition, 10) && diet_close(sugar_eater.diet_reserves["carbohydrate"], 10), "sugar feeds carbohydrate and nutrition")
+
+		var/mob/living/human/mead_drinker = diet_subject(site)
+		mead_drinker.water = 0
+		diet_eat(mead_drinker, "mead", 5)
+		diet_assert(mead_drinker.water > 0 && diet_close(mead_drinker.nutrition, 20) && diet_close(mead_drinker.diet_reserves["carbohydrate"], 20), "mead hydrates via parent and feeds carbohydrate")
+
+		var/mob/living/human/milk_drinker = diet_subject(site)
+		diet_eat(milk_drinker, "milk", 5)
+		diet_assert(diet_close(milk_drinker.diet_reserves["protein"], 10) && diet_close(milk_drinker.diet_reserves["fat"], 6) && diet_close(milk_drinker.diet_reserves["carbohydrate"], 4), "milk splits into protein, fat and carbohydrate")
+
+		var/mob/living/human/olive_eater = diet_subject(site)
+		var/obj/item/weapon/reagent_containers/food/snacks/grown/olives/olives = new(site)
+		diet_assert(olives.nutriment_desc?["olives"] > 0, "grown olives carry the olives flavour descriptor")
+		diet_eat(olive_eater, "nutriment", 2, olives.nutriment_desc)
+		diet_assert(diet_close(olive_eater.diet_reserves["fat"], 42) && diet_close(olive_eater.diet_reserves["vitamins"], 18), "olives feed fat and vitamins")
+		qdel(olives)
+
+		// Taste mood: liked and disliked meals shift mood by +/-2 on a cooldown; neutral meals do not.
+		var/mob/living/human/taste_mood = diet_subject(site)
+		taste_mood.stat = CONSCIOUS
+		taste_mood.mood = 50
+		taste_mood.mind.diet_tastes = list("carrot" = 1, "cabbage" = -1)
+		diet_eat(taste_mood, "nutriment", 2, list("bread" = 1))
+		diet_assert(taste_mood.mood == 50, "neutral food does not shift taste mood")
+		diet_eat(taste_mood, "nutriment", 2, list("carrot" = 1))
+		diet_assert(taste_mood.mood == 52, "an enjoyed flavour lifts mood by 2")
+		diet_eat(taste_mood, "nutriment", 2, list("cabbage" = 1))
+		diet_assert(taste_mood.mood == 52, "taste mood shift respects cooldown")
+		taste_mood.diet_taste_mood_at = world.time - 6000
+		diet_eat(taste_mood, "nutriment", 2, list("carrot" = 3, "cabbage" = 2))
+		diet_assert(taste_mood.mood == 52, "mixed flavour below threshold leaves mood unchanged")
+		diet_eat(taste_mood, "nutriment", 2, list("cabbage" = 1))
+		diet_assert(taste_mood.mood == 50, "a disliked flavour lowers mood by 2 after cooldown")
+		diet_assert(!("diet_taste_mood_at" in taste_mood.get_saved_vars()), "taste mood cooldown is excluded from saves")
+
 		// Taste generation: one distinct like and dislike per valid category; bad categories fail validation.
 		var/list/categories = diet_taste_categories_valid()
 		diet_assert(categories.len == diet_taste_categories.len, "every shipped taste category validates")

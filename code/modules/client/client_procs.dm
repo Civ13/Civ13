@@ -403,7 +403,7 @@
 		var/datum/subtile_pull_pair/paired_move = subtile_pull_ownership.owners[mob]
 		if (paired_move && paired_move.controller == src)
 			paired_move.lifecycle_stop("controller_deleted", TRUE)
-	player_help().reset_conversation(src)
+	civ13_player_help().reset_conversation(src)
 	discord_voice().detach(src)
 	if (midi_key)
 		midi_keyboards().detach(src)
@@ -421,6 +421,8 @@
 	clear_look_up_masks()
 	webhook_send_logout(ckey)
 	player_activity.session_end(src)
+	if (src in clients)
+		persistence_note_progress() // what they did after the last save began (unplayed_since_load.dm)
 
 	if (processes.client)
 		processes.client.logged_next_normal_respawns[ckey] = next_normal_respawn

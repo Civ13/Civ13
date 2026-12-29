@@ -1,10 +1,12 @@
 #include "byondapi_shim.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <deque>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -15,6 +17,9 @@
 namespace {
 
 constexpr char const *kAbiTag = "civ13-native-runtime-v1";
+constexpr u4c kMaxReadListLen = 1u << 20;
+constexpr u4c kMaxReadListAssocLen = 2u << 20;
+constexpr size_t kMaxVisitedNodes = 32768;
 #if defined(_WIN32) || defined(WIN32)
 constexpr char const *kArchTag = "x86";
 #else
@@ -147,8 +152,13 @@ bool read_byond_string(CByondValue const *val, std::string &out) {
 		return false;
 	}
 	char buf[256];
+	buf[0] = '\0';
 	u4c buflen = static_cast<u4c>(sizeof(buf));
 	if (Byond_ToString(val, buf, &buflen)) {
+		if (buflen == 0) {
+			return true;
+		}
+		buf[sizeof(buf) - 1] = '\0';
 		out.assign(buf);
 		return true;
 	}
@@ -156,7 +166,7 @@ bool read_byond_string(CByondValue const *val, std::string &out) {
 		return false;
 	}
 	std::vector<char> dyn(buflen);
-	if (!Byond_ToString(val, dyn.data(), &buflen)) {
+	if (!Byond_ToString(val, dyn.data(), &buflen) || dyn.empty()) {
 		return false;
 	}
 	dyn.back() = '\0';
@@ -164,11 +174,17 @@ bool read_byond_string(CByondValue const *val, std::string &out) {
 	return true;
 }
 
-bool read_list_all(CByondValue const *list_val, OwnedValueVec &out) {
+bool read_list_all(CByondValue const *list_val, OwnedValueVec &out, bool *cap_hit = nullptr) {
 	out.clear();
 	u4c len = 0;
 	if (Byond_ReadList(list_val, nullptr, &len)) {
 		return true;
+	}
+	if (len > kMaxReadListLen) {
+		if (cap_hit) {
+			*cap_hit = true;
+		}
+		return false;
 	}
 	if (len == 0) {
 		return false;
@@ -190,11 +206,17 @@ bool read_list_all(CByondValue const *list_val, OwnedValueVec &out) {
 	return true;
 }
 
-bool read_list_assoc(CByondValue const *list_val, OwnedValueVec &out) {
+bool read_list_assoc(CByondValue const *list_val, OwnedValueVec &out, bool *cap_hit = nullptr) {
 	out.clear();
 	u4c len = 0;
 	if (Byond_ReadListAssoc(list_val, nullptr, &len)) {
 		return true;
+	}
+	if (len > kMaxReadListAssocLen) {
+		if (cap_hit) {
+			*cap_hit = true;
+		}
+		return false;
 	}
 	if (len == 0) {
 		return false;
@@ -295,19 +317,25 @@ std::string format_key_bracket(CByondValue const *key, size_t fallback_index) {
 		}
 	} else if (ByondValue_IsNum(key)) {
 		double num = ByondValue_GetNum(key);
-		long long iv = static_cast<long long>(num);
-		if (static_cast<double>(iv) == num) {
-			return "[" + std::to_string(iv) + "]";
+		if (std::isfinite(num) && num >= -9007199254740992.0 && num <= 9007199254740992.0) {
+			long long iv = static_cast<long long>(num);
+			if (static_cast<double>(iv) == num) {
+				return "[" + std::to_string(iv) + "]";
+			}
 		}
-		char buf[32];
-		std::snprintf(buf, sizeof(buf), "[%.3f]", num);
+		char buf[64];
+		if (!std::isfinite(num) || std::fabs(num) >= 1e12) {
+			std::snprintf(buf, sizeof(buf), "[%.6g]", num);
+		} else {
+			std::snprintf(buf, sizeof(buf), "[%.3f]", num);
+		}
 		return std::string(buf);
 	}
 	return "[" + std::to_string(fallback_index) + "]";
 }
 
 size_t parse_bounded_size(u4c n, CByondValue v[], u4c idx, size_t def_val, size_t min_val, size_t max_val) {
-	if (n <= idx || !ByondValue_IsNum(&v[idx])) {
+	if (!v || n <= idx || !ByondValue_IsNum(&v[idx])) {
 		return def_val;
 	}
 	double raw = static_cast<double>(ByondValue_GetNum(&v[idx]));
@@ -348,7 +376,7 @@ BYOND_EXPORT CByondValue runtime_info(u4c /*n*/, CByondValue /*v*/[]) {
 }
 
 BYOND_EXPORT CByondValue audit_refcounts(u4c n, CByondValue v[]) {
-	if (n < 1 || !ByondValue_IsList(&v[0])) {
+	if (!v || n < 1 || !ByondValue_IsList(&v[0])) {
 		return return_error("expected list as argument 1");
 	}
 	StringIdCache &cache = ensure_str_cache();
@@ -479,7 +507,7 @@ BYOND_EXPORT CByondValue audit_refcounts(u4c n, CByondValue v[]) {
 }
 
 BYOND_EXPORT CByondValue scan_object_refs(u4c n, CByondValue v[]) {
-	if (n < 2 || !ByondValue_IsList(&v[0])) {
+	if (!v || n < 2 || !ByondValue_IsList(&v[0])) {
 		return return_error("expected roots_list and target");
 	}
 	if (ByondValue_IsNull(&v[1])) {
@@ -521,7 +549,7 @@ BYOND_EXPORT CByondValue scan_object_refs(u4c n, CByondValue v[]) {
 		if (!is_traversable(&child)) {
 			return;
 		}
-		if (child_depth > max_depth) {
+		if (child_depth > max_depth || visited.size() >= kMaxVisitedNodes) {
 			truncated = true;
 			return;
 		}
@@ -533,17 +561,21 @@ BYOND_EXPORT CByondValue scan_object_refs(u4c n, CByondValue v[]) {
 	OwnedValueVec pairs;
 	OwnedValueVec flat;
 	OwnedValueVec var_names;
+	size_t const max_nodes = std::min<size_t>(kMaxVisitedNodes, max_slots * 4 + 64);
+	size_t nodes_popped = 0;
 
 	while (!queue.empty()) {
-		if (slots >= max_slots) {
+		if (slots >= max_slots || nodes_popped >= max_nodes) {
 			truncated = true;
 			break;
 		}
+		++nodes_popped;
 		QueueItem cur = std::move(queue.front());
 		queue.pop_front();
 
 		if (ByondValue_IsList(&cur.node.raw)) {
-			if (read_list_assoc(&cur.node.raw, pairs) && (pairs.items.size() % 2 == 0)) {
+			bool cap_hit = false;
+			if (read_list_assoc(&cur.node.raw, pairs, &cap_hit) && (pairs.items.size() % 2 == 0)) {
 				size_t pair_count = pairs.items.size() / 2;
 				for (size_t i = 0; i < pair_count; ++i) {
 					if (slots >= max_slots) {
@@ -575,7 +607,7 @@ BYOND_EXPORT CByondValue scan_object_refs(u4c n, CByondValue v[]) {
 					}
 				}
 				pairs.clear();
-			} else if (read_list_all(&cur.node.raw, flat)) {
+			} else if (read_list_all(&cur.node.raw, flat, &cap_hit)) {
 				for (size_t i = 0; i < flat.items.size(); ++i) {
 					if (slots >= max_slots) {
 						truncated = true;
@@ -596,6 +628,8 @@ BYOND_EXPORT CByondValue scan_object_refs(u4c n, CByondValue v[]) {
 					}
 				}
 				flat.clear();
+			} else if (cap_hit) {
+				truncated = true;
 			}
 		} else if (is_ref_datum_candidate(&cur.node.raw)) {
 			if (!Byond_TestRef(&cur.node.raw)) {
@@ -609,7 +643,11 @@ BYOND_EXPORT CByondValue scan_object_refs(u4c n, CByondValue v[]) {
 				|| !ByondValue_IsList(&vars_list.raw)) {
 				continue;
 			}
-			if (!read_list_all(&vars_list.raw, var_names)) {
+			bool vars_cap_hit = false;
+			if (!read_list_all(&vars_list.raw, var_names, &vars_cap_hit)) {
+				if (vars_cap_hit) {
+					truncated = true;
+				}
 				continue;
 			}
 			for (size_t i = 0; i < var_names.items.size(); ++i) {

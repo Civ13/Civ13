@@ -32,6 +32,14 @@ class VisitedAreasSources(unittest.TestCase):
         plain = saving[saving.index('/map_storage/proc/plain_cell_fields('):]
         self.assertIn('(ismob(M) && save_skips_wildlife(M))', plain[:plain.index('\n/')])
 
+    def test_untamed_wildlife_is_left_out_wherever_it_stands(self):
+        visited = read('code/modules/persistence/visited_areas.dm')
+        skip = visited[visited.index('/map_storage/save_skips_wildlife('):]
+        self.assertLess(skip.index('untamed_wildlife(animal)'), skip.index('persistence_visited_since'))
+        lod = read('code/modules/npc_lod/npc_lod.dm')
+        capture = lod[lod.index('/proc/npc_lod_capture_record('):]
+        self.assertIn('!npc_lod_actor_untamed(actor)', capture[:capture.index('\n/')])
+
     def test_only_repopulated_wild_animals_are_left_out(self):
         visited = read('code/modules/persistence/visited_areas.dm')
         skip = visited[visited.index('/map_storage/save_skips_wildlife('):]

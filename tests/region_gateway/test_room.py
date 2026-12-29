@@ -14,6 +14,7 @@ RELAY = (PERSISTENCE / "region_relay.dm").read_text()
 LOBBY = (ROOT / "code/game/mob/new_player/lobby_image.dm").read_text()
 DME = (ROOT / "civ13.dme").read_text()
 NEW_PLAYER = (ROOT / "code/game/mob/new_player/new_player.dm").read_text()
+ESCAPE_MENU = (ROOT / "code/modules/client/escape_menu.dm").read_text()
 SET = (PERSISTENCE / "region_gateway_room_set.dm").read_text()
 MAP = (ROOT / "maps/special/gateway.dmm").read_text()
 # Hotspots in map tiles from the room's bottom-left (21x15): the painting on
@@ -188,6 +189,26 @@ class CartographersRoom(unittest.TestCase):
         self.assertIn('"byond://[address]?gateway_room=1"', url)
         login = proc(ROOM, "/proc/region_gateway_room_wanted(")
         self.assertLess(login.index("C.gateway_stop_in_room"), login.index("region_gateway_room_stop("))
+
+    def test_escape_menu_quits_to_cartographers_room_without_bed_sleep(self):
+        available = proc(ESCAPE_MENU, "/proc/escape_menu_cartographers_room_available()")
+        self.assertIn("escape_menu_persistent()", available)
+        self.assertIn("region_gateway_lobby_room_url()", available)
+        entries = proc(ESCAPE_MENU, "/datum/escape_menu/proc/entries()")
+        self.assertLess(entries.index("escape_menu_cartographers_room_available()"), entries.index('L["cartographers_room"]'))
+        self.assertIn("!istype(owner.mob, /mob/living/human/practice)", entries)
+        topic = proc(ESCAPE_MENU, "/datum/escape_menu/Topic(")
+        self.assertIn('"cartographers_room"', topic)
+        self.assertIn("region_gateway_room_return(owner)", topic)
+        go = proc(GATE, "/proc/region_gateway_room_return(")
+        link_call = "C << link(device_login_link(C, civ13_voice_link(C, launcher_presence_link(C, url, shard_group.gate))))"
+        for guard in ("usr != C.mob", "QDELETED(C.mob)", "C.next_region_go > world.time",
+                      "lobby.spawning", "lobby.lobby_join_active", "lobby.region_home_checking"):
+            self.assertLess(go.index(guard), go.index(link_call))
+        self.assertIn("region_gateway_lobby_room_url()", go)
+        for unwanted in ("send_player(", "region_home_admit(", "region_home_ask(",
+                         "region_gateway_choose_character(", "character_rest_note("):
+            self.assertNotIn(unwanted, go)
 
     def test_join_reopens_the_gateway_room_without_admission(self):
         panel = proc(NEW_PLAYER, "/mob/new_player/proc/new_player_panel_proc()")

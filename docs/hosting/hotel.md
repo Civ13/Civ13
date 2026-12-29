@@ -35,7 +35,8 @@ unmute, kick, ban, unban, and `/api/hotel/modlog`).
   world, the tutorial and the game's page keep running, and the **Hotel** link is taken off the page.
 - Public rooms reset to their plans on restart, while guest profiles (`data/hotel/profiles.json`), personal rooms
   (`data/hotel/rooms.json`), and moderation state (`data/hotel/moderation.json`) persist across restarts.
-- It restarts onto an update by itself while nobody is inside.
+- It restarts onto an update by itself: at once while nobody is inside, otherwise after a countdown and at most every two
+  hours.
 - Access lists and `hotel_moderators` are read when the page starts: after a change run these from the Civ13 checkout,
   with your main group file:
 

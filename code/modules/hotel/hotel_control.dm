@@ -1,7 +1,7 @@
 // The page inside Discord reaches Hotel Delphine through the agent control door (agent_control.dm, scope "hotel"):
 // hotel_read for what a room, a look or a movement is, and hotel_do for what a player does. The page's service
 // (tools/discord_activity/hotel.mjs) reads a room once for everybody in it, and says which player asks for what. The
-// host gives that scope to the dedicated Hotel Delphine world, so the first request opens the hotel there.
+// host gives that scope to the dedicated Hotel Delphine world, which has the hotel open from its start.
 
 /// Agent action: reads something. what = "room", "look", "move", "lists", "profile", "friends", "whispers", "doorbells", or "modlog".
 /datum/agent_control/proc/act_hotel_read(datum/agent_identity/A, list/req)
@@ -259,6 +259,8 @@
 			said = G.room.ttt_move(G, req["cell"])
 		if ("ttt_reset")
 			said = G.room.ttt_reset()
+		if ("cards_sit")
+			said = G.room.cards_sit(G, T, req["game"])
 		if ("jukebox_add")
 			said = G.room.jukebox_add(G, req["track"])
 		if ("jukebox_skip")

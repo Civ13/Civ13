@@ -14,6 +14,18 @@
 	thrown_force_divisor = 0.25 // 5 when thrown with weight 20 (steel)
 	var/loaded	  //Descriptive string for currently loaded food object.
 	var/loaded_non_vegetarian = FALSE
+	var/tmp/loaded_satisfaction = 0
+	var/tmp/loaded_biteamount = 0
+	var/tmp/loaded_raw = FALSE
+	var/tmp/loaded_radiation = 0
+	var/tmp/loaded_shellfish = FALSE
+	var/tmp/loaded_source_type = null
+	var/tmp/loaded_value = 0
+	var/tmp/loaded_nutrients = null
+	var/tmp/list/loaded_diet_flavours = null
+	var/tmp/loaded_is_prepared = FALSE
+	var/tmp/loaded_meal_quality = 0
+	var/tmp/loaded_meal_credit = 0
 	var/scoop_food = TRUE
 	var/shiv = 0
 	var/usespeed = 0.2
@@ -31,7 +43,107 @@
 	if (!reagents?.total_volume && !isnull(loaded))
 		loaded = null
 		loaded_non_vegetarian = FALSE
+		loaded_satisfaction = 0
+		loaded_biteamount = 0
+		loaded_raw = FALSE
+		loaded_radiation = 0
+		loaded_shellfish = FALSE
+		loaded_source_type = null
+		loaded_value = 0
+		loaded_nutrients = null
+		loaded_diet_flavours = null
+		loaded_is_prepared = FALSE
+		loaded_meal_quality = 0
+		loaded_meal_credit = 0
 		overlays.Cut()
+
+/// Snapshots scooped food metadata and applies dental bite checks before transfer empties reagents.
+/obj/item/weapon/material/kitchen/utensil/proc/utensil_capture_bite(mob/living/human/M)
+	var/before_vol = reagents ? reagents.total_volume : 0
+	var/before_food = reagents ? (reagents.get_reagent_amount("nutriment") + reagents.get_reagent_amount("protein")) : 0
+	var/list/bite = list(
+		"name" = loaded,
+		"before_vol" = before_vol,
+		"before_food" = before_food,
+		"satisfaction" = loaded_satisfaction,
+		"biteamount" = loaded_biteamount,
+		"raw" = loaded_raw,
+		"radiation" = loaded_radiation,
+		"shellfish" = loaded_shellfish,
+		"source_type" = loaded_source_type,
+		"value" = loaded_value,
+		"nutrients" = loaded_nutrients,
+		"diet_flavours" = loaded_diet_flavours,
+		"is_prepared" = loaded_is_prepared,
+		"meal_quality" = loaded_meal_quality,
+		"meal_credit" = loaded_meal_credit,
+	)
+	if (istype(M) && reagents && before_vol > 0)
+		M.dental_bite(src, before_vol)
+	return bite
+
+/// Checks dietary abstinence rules against scooped food source type and flavour lineage.
+/obj/item/weapon/material/kitchen/utensil/proc/utensil_god_conduct_eat(mob/living/human/M, source_type, list/shares)
+	var/list/rules = M.god_conduct_rules()
+	if (!rules || !("abstain" in rules))
+		return
+	var/list/banned = rules["abstain"]
+	var/list/flavours = islist(shares) ? shares : list()
+	var/meat = ispath(source_type, /obj/item/weapon/reagent_containers/food/snacks/meat) || (flavours["meat"] || 0) + (flavours["canned meat"] || 0) >= 0.2
+	var/fish = (flavours["fish"] || 0) + (flavours["salmon"] || 0) >= 0.2
+	if ((meat && ("meat" in banned)) || (fish && ("fish" in banned)))
+		M.faith_break("abstain")
+
+/// Applies bite consumption effects (mood, meal credit, diet, taboos, allergies, raw poison) after utensil ingestion.
+/obj/item/weapon/material/kitchen/utensil/proc/utensil_consume_effects(mob/living/human/M, mob/user, list/bite = null, swallowed = 0)
+	if (!istype(M) || swallowed <= 0 || !islist(bite))
+		return
+	var/after_vol = reagents ? reagents.total_volume : 0
+	var/after_food = reagents ? (reagents.get_reagent_amount("nutriment") + reagents.get_reagent_amount("protein")) : 0
+	var/food_eaten = max(0, bite["before_food"] - after_food)
+	var/before_vol = bite["before_vol"]
+	var/value_eaten = bite["value"]
+	if (after_vol > 0 && before_vol > 0)
+		var/remaining_share = clamp(after_vol / before_vol, 0, 1)
+		value_eaten = max(0, bite["value"] * (1 - remaining_share))
+		loaded_value = max(0, bite["value"] - value_eaten)
+	M.note_meal(bite["name"], value_eaten, bite["nutrients"])
+	var/quality = bite["meal_quality"]
+	if (bite["is_prepared"])
+		var/paid_credit = min(food_eaten, max(0, bite["meal_credit"]))
+		if (after_vol > 0)
+			loaded_meal_credit = max(0, bite["meal_credit"] - food_eaten)
+		if (quality > 0 && paid_credit > 0)
+			M.credit_prepared_meal(quality, paid_credit)
+			M.diet_credit_dish(quality, paid_credit, bite["diet_flavours"])
+	else if (quality > 0 && food_eaten > 0)
+		M.credit_prepared_meal(quality, food_eaten)
+		M.diet_credit_dish(quality, food_eaten, bite["diet_flavours"])
+	var/sat = bite["satisfaction"]
+	var/bites = bite["biteamount"]
+	if (sat && bites > 0)
+		if (M.orc || M.crab || M.wolfman)
+			M.adjust_mood(abs(ceil(sat / bites)), "the food you ate")
+		else
+			M.adjust_mood(ceil(sat / bites), "the food you ate")
+		if (sat < 0 && !ceil(sat / bites))
+			M.adjust_mood((M.orc || M.crab || M.wolfman) ? 1 : -1, "the food you ate")
+	if (sat > 0)
+		M.need_note_meal()
+		if (locate(/obj/structure/table) in range(1, M))
+			M.mood_leisure("a meal at a table", 3, 6000)
+	if (bite["shellfish"] && M.find_trait("Shellfish Allergy"))
+		M.shellfish_reaction()
+	var/source_type = bite["source_type"]
+	if (M.divine_patron)
+		utensil_god_conduct_eat(M, source_type, bite["diet_flavours"])
+	taboo_on_eat(M, src, source_type)
+	if (bite["raw"] && !M.orc && !M.crab && !M.wolfman && !M.lizard)
+		var/raw_poison = pick(0, 0, 1)
+		if (raw_poison)
+			M.reagents.add_reagent("food_poisoning", raw_poison)
+			log_food_toxin(M, src, list("food_poisoning" = raw_poison), "raw food bite roll (1 in 3 per bite; orcs, crabs, wolfmen and lizards are exempt)", "raw-food roll")
+	M.rad_act(bite["radiation"])
 
 /obj/item/weapon/material/kitchen/utensil/attack(mob/living/human/M as mob, mob/living/human/user as mob)
 	if (!istype(M))
@@ -53,7 +165,9 @@
 				to_chat(user, "<span class='danger'>You cannot force any more food to go down your throat.</span>")
 				return
 			var/food_name = loaded
-			reagents.trans_to_mob(M, reagents.total_volume, CHEM_INGEST)
+			var/list/bite = utensil_capture_bite(M)
+			var/swallowed = reagents.trans_to_mob(M, reagents.total_volume, CHEM_INGEST)
+			utensil_consume_effects(M, user, bite, swallowed)
 			meal_bite_eaten(M) // clean_tableware.dm
 			M.visible_message("<span class='notice'>\The [user] eats some [food_name] from \the [src].</span>")
 		else
@@ -63,7 +177,9 @@
 			if (!reagents.total_volume || !M.can_finish_force_feed(user, loaded))
 				return
 			var/food_name = loaded
-			reagents.trans_to_mob(M, reagents.total_volume, CHEM_INGEST)
+			var/list/bite = utensil_capture_bite(M)
+			var/swallowed = reagents.trans_to_mob(M, reagents.total_volume, CHEM_INGEST)
+			utensil_consume_effects(M, user, bite, swallowed)
 			meal_bite_eaten(M) // clean_tableware.dm
 			M.visible_message("<span class='notice'>\The [user] feeds some [food_name] to \the [M] with \the [src].</span>")
 			// Past capacity it still goes down, but it comes back up.

@@ -76,6 +76,7 @@
 	faith_note_death(src) // faith_ranks.dm: a head's death starts the 7 days to a new head
 	relationship_on_death() // relationships.dm: friends and a spouse grieve
 	discord_notice_death(src) // discord_notices.dm: tells an away owner who opted in
+	civ13_deathcam_on_death(src, last_harmed ? last_harmed : lastattacker) // tdm_deathcam.dm: optional TDM Overwatch deathcam
 	forget_recipe_knowledge()
 	scholar_life_id = null
 	recruitment_life_id = null // a death ends every recruitment application of this life

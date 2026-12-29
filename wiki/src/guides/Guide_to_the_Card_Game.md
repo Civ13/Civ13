@@ -10,6 +10,10 @@ have never held these cards before.
 - Click a card table. There is one in the tavern of the
   [TDM Barracks](../gamemodes/TDM_Barracks.md), in the arcade of the space station
   and in the bar of [The Art of the Deal](../gamemodes/The_Art_of_the_Deal.md).
+- In Hotel Delphine, in Discord, click a card table or a game table, for example in the
+  games room on the first floor of the Rave Hall. **Start a game** waits there for an
+  opponent. Other guests who click the table can play against you, or watch once the
+  game is on. **Back to the room** leaves the game open, so you can chat meanwhile.
 - Anywhere else, use the **Open MTGPocket Arena** verb.
 
 Your cards, decks and points are the same at every table. Guests can only play
@@ -50,7 +54,10 @@ in these games.
 ## Reading the table
 
 Point at a card to read it on the right, with everything that is true of it now.
-Cards on the table also show it on themselves:
+Right-click or middle-click a card to pin it in that panel while you look at other
+cards. Click **Unpin** or press **Esc** to clear it.
+
+Cards on the table also show their state directly:
 
 | On the card | What it means |
 | --- | --- |
@@ -58,11 +65,18 @@ Cards on the table also show it on themselves:
 | **New** | It cannot attack or tap for its own abilities until its player's next turn |
 | **Stunned** and three stars | When it would untap, it loses a stun counter and stays tapped. A number says how many are left |
 | **Frozen** | It stays tapped the next time its player's cards untap |
+| **Shield**, **Regenerates**, **Goaded**, **Suspected**, **Commander** or **Doors** | Other status marks on a card, explained in full when you point at it |
 | Green or red number in a circle | +1/+1 or -1/-1 counters |
 | Arrow beside its power and toughness | It is stronger (up) or weaker (down) than the card says |
 | Red power and toughness | It was damaged this turn. The number after the minus is how much |
+| Keyword icons along the card | Common creature abilities such as flying, reach, first strike, double strike, deathtouch, lifelink, trample, vigilance, menace, defender, haste, indestructible, hexproof and ward. Point at an icon to read it |
+| Combat badges during attack and block | Shows the expected combat result, how many blockers a creature still needs (such as menace), and the order when several creatures block one attacker |
 | **Token** | It was made by another card, and is gone once it leaves the table |
 | **x4** on a pile | Four lands of the same name lie there, all tapped or all untapped |
+
+Click a player's graveyard, exile or command zone count (or a revealed hand) to open
+that pile on the right and read the cards in it, or play cards from it when an effect
+lets you.
 
 Lands of the same name lie in one pile, and those that are tapped in another one
 beside it. A land with counters or with a card attached to it lies on its own. When
@@ -74,9 +88,19 @@ happens. **Moving cards** below the table turns it off.
 
 ## Taking your turn
 
-- Click a card in your hand to pick it, and read it on the right. Click it again, or
-  use the **Play** button, to play it. On a touchscreen the first touch shows any card
-  and the second one plays or chooses it.
+- Drag a card from your hand onto the table to play it, or drag it sideways within
+  your hand to put your cards in any order. Use **Sort: MV** above your hand to sort
+  by mana value (lands first), or **Lands** to group lands, creatures and spells. You
+  can also click a card in your hand to pick it, read it on the right, and click it
+  again or use **Play**. On a touchscreen the first touch shows any card and the
+  second one plays or chooses it.
+- During combat, drag a creature toward an opponent to attack, or drag it back to
+  your side to pull it out. When blocking, drag a blocker onto an attacker to block
+  it, or drop it on empty space to clear the block. You can also click creatures to
+  assign attackers and blockers.
+- When an effect lets you split or order cards (such as scry, surveil, or putting
+  cards on the top or bottom of your deck), drag cards between the two zones or drag
+  them sideways into the order you want.
 - When a card asks you to sacrifice, discard or exile something for its cost, you
   choose what. Some cards can be paid for in two ways, and you choose that too.
   **Cancel** takes the card back into your hand while you are still choosing.
@@ -85,6 +109,15 @@ happens. **Moving cards** below the table turns it off.
   have a choice to make, or your next turn begins.
 - Arrows show who attacks and who blocks whom, also while you are still choosing, and
   what a spell on the stack is aimed at.
+
+### Keyboard shortcuts
+
+| Key | Action |
+| --- | --- |
+| **Space** or **Enter** | Pass to the next step, confirm attackers or blockers, or confirm damage and multi-card choices |
+| **Shift+Enter** | Pass until something happens |
+| **Alt+Left** or **Alt+Right** | Move the selected card left or right in your hand |
+| **Esc** | Cancel a drag, close a card menu, unpin a card, close an open graveyard, exile or command pile, or cancel a spell while choosing |
 
 ## Packs
 

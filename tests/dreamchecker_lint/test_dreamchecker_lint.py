@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / 'scripts/dreamchecker_lint.py'
-PIN = ROOT / 'tools/lint/dreamchecker.json'
+PIN = ROOT / 'core/tools/dreamchecker/dreamchecker.json'
 BASELINE = ROOT / 'tools/lint/dreamchecker_baseline.json'
 
 LOG = (
@@ -122,18 +122,20 @@ class RepositoryContract(unittest.TestCase):
         self.assertEqual(baseline['environment'], 'civ13.dme')
         self.assertEqual(sum(baseline['by_category'].values()), baseline['total'])
         self.assertEqual(sum(baseline['by_severity'].values()), baseline['total'])
+        self.assertEqual(baseline['by_severity']['error'], 0)
         for category in baseline['by_category']:
             self.assertRegex(category, r'^(error|warning|hint|info|note): ')
 
-    def test_workflow_runs_the_advisory_job_only_for_admitted_compiles(self):
+    def test_workflow_runs_the_blocking_job_only_for_admitted_compiles(self):
         workflow = (ROOT / '.github/workflows/test.yml').read_text(encoding='utf-8')
-        job = workflow.split('\n  dreamchecker:\n', 1)[1]
+        job = workflow.split('\n  dreamchecker:\n', 1)[1].split('\n  native-runtime:\n', 1)[0]
         self.assertIn("if: needs.changes.outputs.skip_duplicate != 'true' && needs.changes.outputs.game == 'true'", job)
+        self.assertIn('submodules: recursive', job)
         self.assertIn('scripts/dreamchecker_lint.py download --output .ci/lint/dreamchecker', job)
         self.assertIn('scripts/dreamchecker_lint.py check --receipt .ci/lint/dreamchecker.json', job)
-        self.assertIn('continue-on-error: true', job)
+        self.assertNotIn('continue-on-error: true', job)
         required = workflow.split('\n  ci-required:\n', 1)[1].split('\n', 3)[2]
-        self.assertNotIn('dreamchecker', required)
+        self.assertIn('dreamchecker', required)
 
 
 if __name__ == '__main__':

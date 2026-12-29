@@ -289,9 +289,9 @@ class Rooms(unittest.TestCase):
             self.assertIn(f'name = "{style}"', known)
 
     def test_only_a_world_given_the_hotel_opens_it(self):
-        """Nothing but the page's own requests open it, and those need the scope a host gives to one region."""
+        """Only its own world's map and the page's requests open it, and those need the scope a host gives to one region."""
         callers = sorted(path.name for path in (ROOT / 'code').rglob('*.dm') if 'hotel_open()' in path.read_text(encoding='utf-8', errors='replace'))
-        self.assertEqual(callers, ['hotel.dm', 'hotel_control.dm'])
+        self.assertEqual(callers, ['hotel.dm', 'hotel_control.dm', 'hotel_delphine.dm'])
         control = (ROOT / 'code/modules/hotel/hotel_control.dm').read_text(encoding='utf-8')
         doors = re.findall(r'^/datum/agent_control/proc/act_(\w+)', control, re.M)
         self.assertEqual(doors, ['hotel_read', 'hotel_do'])
@@ -299,6 +299,14 @@ class Rooms(unittest.TestCase):
         for door in doors:
             self.assertIn(f'"{door}" = list("scope" = "hotel")', agents)
 
+
+    def test_its_own_world_opens_it_while_it_starts(self):
+        """Otherwise the first guest waits for the disk, and the world with them."""
+        world = (ROOT / 'code/game/objects/map_metadata/hotel_delphine.dm').read_text(encoding='utf-8')
+        self.assertIn('needs_world_init = TRUE', world)  # without it nothing calls initialize()
+        start = world.split('/obj/map_metadata/hotel_delphine/initialize()')[1].split('\n\n')[0]
+        self.assertIn('hotel_open()', start)
+        self.assertIn('hotel.try_on_outfits()', start)
 
     def test_dm_conventions_and_dme_includes(self):
         """All hotel DM files are included in civ13.dme, #undef local defines, and avoid eager global lists."""
@@ -330,7 +338,7 @@ class Rooms(unittest.TestCase):
 @unittest.skipUnless(shutil.which('node'), 'node not installed')
 class Page(unittest.TestCase):
     def test_limbs_and_service(self):
-        run = subprocess.run(['node', '--test', 'tests/hotel/limbs.test.mjs', 'tests/hotel/hall.test.mjs', 'tests/discord_activity/hotel.test.mjs'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=120)
+        run = subprocess.run(['node', '--test', 'tests/hotel/limbs.test.mjs', 'tests/hotel/hall.test.mjs', 'tests/discord_activity/hotel.test.mjs', 'tools/discord_activity/mtg.test.mjs'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=120)
         self.assertEqual(run.returncode, 0, run.stdout[-4000:] + run.stderr[-2000:])
 
     def test_bridge_phases_security_and_isolation(self):

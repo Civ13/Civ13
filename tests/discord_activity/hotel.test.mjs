@@ -9,6 +9,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Hotel, hotelRequest } from '../../tools/discord_activity/hotel.mjs';
+import { guestName } from '../../tools/discord_activity/guest_names.mjs';
 import { checkConfig, createApp } from '../../tools/discord_activity/server.mjs';
 import { GameError } from '../../tools/discord_activity/topic.mjs';
 
@@ -40,6 +41,15 @@ test('the game is asked only for what a guest can do, always as the player who a
   assert.deepEqual(hotelRequest({ do: 'walk', x: 3, y: 4, player: 'somebody', more: 1 }, 'me'), { player: 'me', do: 'walk', x: 3, y: 4 });
   assert.deepEqual(hotelRequest({ do: 'walk', x: 3, y: 4, z: 2 }, 'me'), { player: 'me', do: 'walk', x: 3, y: 4, z: 2 });
   for (const body of [null, {}, { do: 'constructor' }, { do: 'walk', x: 'a' }, { do: 'walk', x: 1.5 }, { do: 'say', text: 'x'.repeat(201) }, { do: 'say', text: ['x'] }]) assert.equal(hotelRequest(body, 'me'), null);
+});
+
+test('a card game is noted at a table by its id, and the card game learns what guests are called', async () => {
+  assert.deepEqual(hotelRequest({ do: 'cards_sit', thing: '5', game: 'e53ed906f417', names: ['x'] }, 'me'), { player: 'me', do: 'cards_sit', thing: '5', game: 'e53ed906f417' });
+  const { game, hotel } = pretend(), plain = game.ask;
+  game.ask = async (port, action, args) => (action === 'hotel_do' && args.do === 'enter' ? { me: '1', room: 'lobby', profile: { name: 'Zoë' } } : plain(port, action, args));
+  await hotel.answer('323456789012345678', 'POST', new URL('http://x/api/hotel/do'), async () => ({ do: 'enter', name: 'zoë' }), new EventEmitter());
+  assert.equal(guestName('323456789012345678'), 'Zoë');
+  assert.equal(guestName('423456789012345678'), '');
 });
 
 test('the furniture of a hall comes as one picture with the names of what is on it', async () => {
@@ -123,6 +133,10 @@ test('the hotel has its own address beside the game, with a way there and back, 
         { id: hotelMode?.id, name: hotelMode?.name, kind: hotelMode?.kind, href: hotelMode?.href, category: hotelMode?.category },
         { id: 'hotel', name: 'Hotel Delphine', kind: 'page', href: '/hotel/', category: 'Social' },
       );
+    });
+    await look({ hotel: 'delphine', mtgpocket: { sidecar_url: 'http://127.0.0.1:9', sidecar_token: 'x' } }, async get => { // the card game's own addresses get through
+      assert.equal((await get('/mtg/api/v1/matches')).status, 401);
+      assert.equal((await get('/mtg/api/v1/matches', auth())).status, 502);
     });
     await look({}, async get => {
       assert.doesNotMatch((await get('/')).text, /<a href="hotel\/">Hotel<\/a>/);

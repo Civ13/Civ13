@@ -2603,6 +2603,40 @@ class ShardGroupTests(unittest.TestCase):
         answer = shard_group.group_check_update(group, platform=self.machine)
         self.assertEqual((False, 'stop the server before updating'), (answer['can_update'], answer['reason']))
 
+    def test_group_check_update_memoizes_mainland_and_git_checks(self):
+        self.group['regions'].append({'id': 'moon', 'name': 'Moon', 'kind': 'SURFACE', 'port': 1722, 'map': 'maps/moon.dmm'})
+        self.group['regions'].append({'id': 'mars', 'name': 'Mars', 'kind': 'SURFACE', 'port': 1723, 'map': 'maps/mars.dmm'})
+        group = self.write_group()
+        shard_group.setup(group, self.machine)
+        old = 'e' * 40
+        live_mainland(group, self.machine, REVISION)
+        for region_id in ('deep', 'moon', 'mars'):
+            stamp_build(self.host(group, region_id), old)
+        real_run = self.machine.run
+        real_query = self.machine.query
+        query_count = 0
+        def counted_query(*args, **kwargs):
+            nonlocal query_count
+            query_count += 1
+            return real_query(*args, **kwargs)
+        def run(argv, cwd=None, timeout=1800):
+            if argv[1:3] == ['rev-list', '--count']:
+                self.machine.calls.append((list(argv), str(cwd)))
+                return 0, ('2\n' if argv[3].startswith(old) else '0\n')
+            return real_run(argv, cwd, timeout)
+        self.machine.query = counted_query
+        self.machine.run = run
+        self.machine.calls.clear()
+        answer = shard_group.group_check_update(group, platform=self.machine)
+        self.assertEqual(2, answer['behind'])
+        for region_id in ('deep', 'moon', 'mars'):
+            self.assertEqual(2, answer['regions'][region_id]['behind'])
+        self.assertEqual(1, query_count, 'mainland queried once for all bounded regions')
+        rev_lists = [call for call, _ in self.machine.calls if call[1:3] == ['rev-list', '--count']]
+        self.assertEqual(1, len(rev_lists), 'shared (old, REVISION) rev-list computed once')
+        ancestors = [call for call, _ in self.machine.calls if call[1:3] == ['merge-base', '--is-ancestor']]
+        self.assertEqual(2, len(ancestors), 'unique merge-base pairs computed once each')
+
 
     def test_check_update_prefers_the_installed_build_for_mainland(self):
         group = self.write_group()
@@ -5007,6 +5041,14 @@ class HandoverTests(unittest.TestCase):
         self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
                          [{'skip_save_if_unplayed': '1'}])
 
+    def test_a_world_with_nothing_unsaved_need_not_save_after_its_last_player(self):
+        # After a crash the last player is newer than the save, and such a world makes no other.
+        saved = shard_group.gaia_host.world_all_saved
+        self.assertTrue(saved({'unsaved_progress': 0}))
+        self.assertTrue(saved({'unsaved_progress': False}))
+        for world in ({'unsaved_progress': 1}, {'unsaved_progress': None}, {}, None):
+            self.assertFalse(saved(world))
+
     BARE = 'ALLOWED_GAMEMODES ALL\nSKIP_PERSISTENCE_SAVING\n'
 
     def bare_config(self, host, checkout=0):
@@ -5345,11 +5387,41 @@ class HandoverTests(unittest.TestCase):
             host.watch_step(None)
         self.assertEqual([], self.handovers())
 
-    def test_only_the_mainland_updates_with_players_online(self):
+    def test_every_land_that_hands_over_updates_with_players_online(self):
+        # Val (2026-12-29): "servers don't wait to be emptied before updating".
         host = self.occupied()
         group = shard_group.load_group(str(self.path))
-        self.assertTrue(host.occupied_update_due(group))
-        self.assertFalse(host.occupied_update_due(dict(group, mainland='elsewhere')))
+        self.assertTrue(host.occupied_update_due(dict(group, mainland='elsewhere')))
+        with mock.patch.object(host, 'always_up', return_value=True):
+            self.assertFalse(host.occupied_update_due(group), 'a restart in place would disconnect its players')
+        self.assertFalse(host.occupied_update_due(dict(group, persistent=False)))
+
+    def test_a_fortress_updates_with_players_online_by_saving_and_restarting(self):
+        host = self.occupied()
+        host.config['game'] = 'ps13'
+        with mock.patch.object(host, 'request', return_value={'accepted': True}) as request:
+            host.update_while_occupied()
+        request.assert_called_once_with('update-handover')
+
+    def test_an_unattended_build_waits_while_little_memory_is_free(self):
+        host = self.occupied()
+        host.log = mock.Mock()
+        with mock.patch.object(host, 'latest_revision', return_value='9' * 40), \
+                mock.patch.object(host, 'stage_running', return_value=False), \
+                mock.patch.object(host, 'revision_settling', return_value=False), \
+                mock.patch.object(host, 'request_stage', return_value={'accepted': True}) as stage:
+            for free, builds in ((host.config['cold_start_min_free_mb'] - 1, False), (host.config['cold_start_min_free_mb'], True)):
+                host.next_update_check = 0
+                with mock.patch.object(host.platform, 'free_memory_mb', return_value=free):
+                    self.assertEqual(builds, host.stage_if_behind())
+        stage.assert_called_once_with()
+
+    def test_an_ocean_waits_for_its_coasts_with_players_online(self):
+        host = self.occupied()
+        with mock.patch.object(host, 'require_ocean_update_ready', side_effect=shard_group.OceanUpdateDeferred('coasts')):
+            host.watch_step(None)
+        self.assertEqual([], self.handovers())
+        self.assertGreater(host.next_install_attempt, self.machine.clock)
 
     def test_occupied_update_minutes_must_be_minutes(self):
         for value in (-1, True, '60', 10081):

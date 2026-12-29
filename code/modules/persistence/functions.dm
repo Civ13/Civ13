@@ -1533,6 +1533,8 @@ var/global/world_save_notice_started = null
 			return FALSE
 		operation.debug_recovery = debug_policy
 		map_storage.last_error = null
+	// What happens from here on may miss this save (unplayed_since_load.dm).
+	var/progress = ("persistence_progress" in global.vars) ? global.vars["persistence_progress"] : null
 	try
 		var/watch = start_watch()
 		sleep(5)
@@ -1590,6 +1592,7 @@ var/global/world_save_notice_started = null
 	// Players still online mark the session unsaved again on the next loop.
 	// Read through vars: persistence fixtures compile without world.dm.
 	if("persistence_played_since_save" in global.vars) global.vars["persistence_played_since_save"] = FALSE
+	if("persistence_progress_saved" in global.vars) global.vars["persistence_progress_saved"] = progress
 	return 1
 
 // A save started during a passing world transition (the time-of-day lighting

@@ -157,7 +157,7 @@ ASK_SECONDS = 180
 STANDBY_ENDED = 'the loaded standby was ended, and the host service starts the region again from the save'
 STAGE_LOCK_HOURS = 3  # a stage lock older than this belongs to a worker that died
 DEFAULT_UPDATE_CHECK_MINUTES = 5  # how often an empty or sleeping region fetches to look for an update
-DEFAULT_OCCUPIED_UPDATE_MINUTES = 120  # least time between the mainland's updates while people play on it
+DEFAULT_OCCUPIED_UPDATE_MINUTES = 120  # least time between a region's updates while people play on it
 DEFAULT_UPDATE_QUIET_MINUTES = 10  # how long a saving group's revision must rest before a background build
 DEFAULT_MIN_FREE_DISK_MB = 2048  # stage and handover refuse below this much free disk (min_free_disk_mb)
 # Runtime state a stopped standalone server keeps outside map_saves (bans, admins,
@@ -250,6 +250,11 @@ ALWAYS_UP_KINDS = ('GATEWAY', 'TUTORIAL', 'OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_L
 # Pocket Stronghold's rounds. It is its group's mainland, and still restarts onto an update by
 # itself while it is empty.
 LONE_KINDS = ('OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_ROUND', 'KEPLER_STATION')
+# Worlds that play round after round: with players online they restart onto an update only between
+# two rounds (a status gamestate of BETWEEN_ROUNDS: in the lobby, or finished), after a short notice.
+ROUND_KINDS = ('ROUNDS', 'PS13_ROUND', 'KEPLER_STATION')
+BETWEEN_ROUNDS = (1, 4)
+BETWEEN_ROUNDS_WARNING_SECONDS = 20  # a finished Civ13 round reboots by itself after 35 seconds
 GATEWAY_MAP = 'maps/special/gateway.dmm'
 # Val (2026-12-06): the gateway has features of its own now, so it takes updates like the
 # tutorial: the host service builds each update beside it and restarts it in place on its own
@@ -1169,7 +1174,7 @@ def check_group(group, path):
                              DEFAULT_UPDATE_QUIET_MINUTES if group.get('persistent', True) or regions[0]['kind'] in LONE_KINDS else 0)
     if type(quiet) is not int or not 0 <= quiet <= 1440:
         raise ValueError('update_quiet_minutes must be a whole number of minutes, 0-1440')
-    # The mainland is seldom empty, so it also updates with players online, after their warning,
+    # A saving region also updates with players online, after their warning,
     # once its build has run this long (RegionHost.occupied_update_due). 0: only when empty.
     occupied = group.setdefault('occupied_update_minutes', DEFAULT_OCCUPIED_UPDATE_MINUTES)
     if type(occupied) is not int or not 0 <= occupied <= 10080:
@@ -1596,6 +1601,7 @@ class RegionPlatform(Platform):
 
     def __init__(self, config):
         self.config = config
+        self._listening_ports = config.get('_listening_ports')
 
     def listening(self, port):
         declared = self.config.get('tunnel_ports') or ()
@@ -1931,6 +1937,8 @@ class RegionHost(Host):
         self.install_marker = self.state_dir / 'install-after-stage'
         self.next_install_attempt = 0.0  # update_while_empty: when to try a refused handover again
         self.unsaved_install = None  # update_unsaved_while_empty: the staged build last restarted onto
+        self.update_notice = None  # update_unsaved_while_occupied: the players' countdown under way
+        self.declined_update = None  # and the staged build whose countdown an admin called off
 
     def shutdown_warning(self):
         """The group config's current shutdown_warning_seconds (the launcher's Players' warning),
@@ -2946,12 +2954,19 @@ class RegionHost(Host):
         return bool(authority) and self.config['region'] != authority
 
     def mainland_ancestor(self, group, older, newer):
+        cache = group.get('_check_cache')
+        key = ('ancestor', older, newer)
+        if cache is not None and key in cache:
+            return cache[key]
         try:
             code, _ = self.platform.run([group['git'], 'merge-base', '--is-ancestor', older, newer],
                                         cwd=group['repository'], timeout=10)
-            return code == 0
+            ok = code == 0
         except (OSError, RuntimeError, subprocess.SubprocessError):
-            return False
+            ok = False
+        if cache is not None:
+            cache[key] = ok
+        return ok
 
     def offline(self):
         """Not serving players: stopped, cold or asleep. Such a region's build can be
@@ -2962,6 +2977,26 @@ class RegionHost(Host):
 
     def current_mainland_revision(self, group, ask=None):
         """The authority's installed build: the build this region may run."""
+        cache = group.get('_check_cache') if ask is None else None
+        if cache is not None:
+            authority = version_authority(group)
+            offline_flag = False if (gateway_authority(group) or not group['persistent']) else self.offline()
+            key = ('mainland_rev', authority, offline_flag)
+            if key in cache:
+                ok, value = cache[key]
+                if ok:
+                    return value
+                raise MainlandUpdateDeferred(value)
+            try:
+                rev = self._resolve_mainland_revision(group, ask=None, offline_override=offline_flag)
+            except MainlandUpdateDeferred as delay:
+                cache[key] = (False, str(delay))
+                raise
+            cache[key] = (True, rev)
+            return rev
+        return self._resolve_mainland_revision(group, ask=ask)
+
+    def _resolve_mainland_revision(self, group, ask=None, offline_override=None):
         authority = version_authority(group)
         authority_region = next((r for r in group['regions'] if r['id'] == authority), None)
         if authority_region is not None and is_remote_region(group, authority_region):
@@ -2977,7 +3012,8 @@ class RegionHost(Host):
             try:
                 revision = _live_revision_from_record(rec)
             except MainlandUpdateDeferred:
-                revision = _recorded_revision_from_record(rec) if self.offline() else None
+                is_offline = self.offline() if offline_override is None else offline_override
+                revision = _recorded_revision_from_record(rec) if is_offline else None
                 if not revision:
                     raise
             if not self.mainland_ancestor(group, revision, revision):
@@ -3000,7 +3036,8 @@ class RegionHost(Host):
         except MainlandUpdateDeferred:
             # A running region keeps waiting for the live answer before it hands over;
             # an offline one follows the mainland's installed build instead.
-            revision = recorded_mainland_revision(mainland) if self.offline() else None
+            is_offline = self.offline() if offline_override is None else offline_override
+            revision = recorded_mainland_revision(mainland) if is_offline else None
             if not revision:
                 raise
         if not self.mainland_ancestor(group, revision, revision):
@@ -3219,6 +3256,10 @@ class RegionHost(Host):
         stage = self.read_json(self.stage_file) or {}
         if stage.get('phase') == 'failed' and stage.get('revision') == latest and not stage.get('retryable'):
             return False  # that build already failed; a new commit or a Build update tries again
+        free = self.platform.free_memory_mb()
+        if free is not None and free < self.config['cold_start_min_free_mb']:
+            self.log({'update_waiting': 'only %d MB of memory is free' % free, 'revision': latest})
+            return False
         try:
             self.log(dict(self.request_stage(), reason='update available', revision=latest))
         except Refused as refusal:
@@ -3269,21 +3310,24 @@ class RegionHost(Host):
         return 30 if self.stage_if_behind() else None
 
     # Val (2026-12-28): "Mainland should be allowed to handover to a new host even with players
-    # online". Gaia is seldom empty, so an update could wait there until the daily maintenance.
+    # online"; 2026-12-29, of every region: "servers don't wait to be emptied before updating".
     def occupied_update_due(self, group):
-        """Whether this region may hand over with players online now: the mainland of a saving
-        group, when players get a warning and its build has run for occupied_update_minutes.
+        """Whether this region may hand over with players online now: any region of a saving
+        group that hands over, when players get a warning and its build has run for occupied_update_minutes.
         Merges come many times a day, and each handover makes everyone reconnect."""
+        return bool(group['persistent']) and not self.always_up() and self.occupied_wait_over(group)
+
+    def occupied_wait_over(self, group):
+        """Whether the group lets this region update with players online, and its build has run
+        for occupied_update_minutes."""
         minutes = group['occupied_update_minutes']
-        if (not minutes or not group['update_when_empty'] or not group['persistent'] or self.always_up()
-                or group['mainland'] != self.config['region'] or self.config.get('game') == 'ps13'
-                or not self.shutdown_warning()):
+        if not minutes or not group['update_when_empty'] or not self.shutdown_warning():
             return False
         installed = (self.read_json(self.build_file()) or {}).get('installed')
         return type(installed) is not int or self.platform.now() - installed >= minutes * 60
 
     def update_while_occupied(self):
-        """The mainland with players online: hand over to a ready update, or build the latest
+        """A saving region with players online: hand over to a ready update, or build the latest
         revision beside it. Players are warned, saved with the world and reconnected; the old
         world plays on when the new build cannot load the save."""
         try:
@@ -3303,7 +3347,10 @@ class RegionHost(Host):
         # Whatever comes of it, the next try waits for a check interval.
         self.next_install_attempt = now + self.update_settings()[1] * 60
         try:
-            self.log(dict(self.request('auto-handover'), reason='installing the update with players online'))
+            self.require_ocean_update_ready(group, self.staged_revision())
+            # A PS13 world has no standby: it warns its players, saves, stops and starts on the update.
+            action = 'update-handover' if self.config.get('game') == 'ps13' else 'auto-handover'
+            self.log(dict(self.request(action), reason='installing the update with players online'))
         except Refused as refusal:
             self.log({'occupied_handover_refused': str(refusal)})
 
@@ -3319,10 +3366,8 @@ class RegionHost(Host):
             group = load_group(self.config['group_config'])
         except (OSError, ValueError):
             return None
-        region = next((r for r in group['regions'] if r['id'] == self.config['region']), None)
-        always_up = bool(region) and region['kind'] in ALWAYS_UP_KINDS
-        if ((group['persistent'] and not always_up) or not region or region['kind'] == 'BATTLE'
-                or (self.protects_mainland_uptime() and region['kind'] not in LONE_KINDS)):
+        region = self.restarting_region(group)
+        if not region:
             return None  # saving groups hand over instead; a battle updates when its round ends
         if not shared_compiles(group) and not self.battle_moved_on(group):
             # Val (2026-11-18): a restart per merge pinged Discord every few minutes. The
@@ -3350,6 +3395,94 @@ class RegionHost(Host):
         if self.stage_running():
             return 30
         return 30 if self.stage_if_behind() else None
+
+    def between_rounds(self, world):
+        try:
+            group = load_group(self.config['group_config'])
+        except (OSError, ValueError):
+            return False
+        region = self.restarting_region(group)
+        if not region or region['kind'] not in ROUND_KINDS:
+            return False
+        # A build older than the status' gamestate says nothing: one that has run for hours and
+        # still is not ready is no longer starting, so it waits in its lobby.
+        return world['gamestate'] in BETWEEN_ROUNDS if 'gamestate' in world else self.occupied_wait_over(group)
+
+    def restarting_region(self, group):
+        """This region's entry when it takes updates by a restart on its own port, else None."""
+        region = next((r for r in group['regions'] if r['id'] == self.config['region']), None)
+        always_up = bool(region) and region['kind'] in ALWAYS_UP_KINDS
+        if ((group['persistent'] and not always_up) or not region or region['kind'] == 'BATTLE'
+                or (self.protects_mainland_uptime() and region['kind'] not in LONE_KINDS)):
+            return None
+        return region
+
+    # Val (2026-12-29): "servers don't wait to be emptied before updating"; of the worlds that
+    # cannot hand over: warn their players, then restart, a round server at the end of its round.
+    def update_unsaved_while_occupied(self, world):
+        """The same with players online, at most every occupied_update_minutes: the world counts
+        down for them (planned_notice), then restarts onto the update built beside it. The watch
+        loop keeps the countdown, so it is never held up. The next wait."""
+        try:
+            group = load_group(self.config['group_config'])
+        except (OSError, ValueError):
+            return 30
+        now, staged = self.platform.now(), self.staged_revision()
+        notice, self.update_notice = self.update_notice, None
+        if notice and notice['session'] == world.get('session') and notice['revision'] == staged:
+            left = notice['ends'] - now
+            if left > 2 and world.get('shutdown_in') is None:
+                self.declined_update = staged  # an admin called it off: this build waits until the world is empty
+                self.log({'update_called_off': 'an admin called the restart off in the game', 'revision': staged})
+                return 30
+            if left > 0:
+                self.update_notice = notice
+                return min(30, max(1, left))
+            return self.restart_with_players(group, now, staged)
+        region = self.restarting_region(group)
+        if (not region or now < self.next_install_attempt or not self.occupied_wait_over(group)
+                or daily_maintenance.holds_empty_updates(_THIS, group, now)
+                or (not shared_compiles(group) and not self.battle_moved_on(group))):
+            return 30
+        if not self.update_pending():
+            if not self.stage_running():
+                self.stage_if_behind()
+            return 30
+        last = self.read_state()
+        if (staged == self.declined_update or self.battle_ending(group)
+                or (self.unsaved_install == staged and last.get('action') == 'restart' and last.get('phase') == 'failed')):
+            return 30
+        seconds = self.shutdown_warning()
+        if region['kind'] in ROUND_KINDS:
+            if world.get('gamestate') not in BETWEEN_ROUNDS:
+                return 10  # looks often: a finished round reboots within the minute
+            seconds = min(seconds, BETWEEN_ROUNDS_WARNING_SECONDS)
+        if world.get('own_records') is not None:
+            return self.restart_with_players(group, now, staged)  # it counts down as it writes its records
+        if not (world.get('planned_notice') or 'planned_notice' in (world.get('actions') or ())):
+            return 30  # an older build cannot warn its players: it waits until it is empty
+        try:
+            answer = self.platform.query(self.config['port'], self.token(), 'planned_notice', extra={'seconds': str(seconds)})
+        except (OSError, RuntimeError, ValueError) as error:
+            answer = {'notice': str(error)[:200]}
+        if answer.get('notice') != 'started':
+            self.next_install_attempt = now + self.update_settings()[1] * 60
+            self.log({'occupied_restart_refused': 'the players could not be warned: %s' % answer.get('notice')})
+            return 30
+        self.update_notice = {'session': world.get('session'), 'revision': staged, 'ends': now + seconds}
+        self.log({'occupied_restart': 'players warned (%d s)' % seconds, 'revision': staged})
+        return min(30, seconds)
+
+    def restart_with_players(self, group, now, staged):
+        try:
+            if self.region_kind(group) == 'OCEANIC':
+                self.require_ocean_update_ready(group, staged)
+            self.log(dict(self.request('restart'), reason='installing the update with players online'))
+            self.unsaved_install = staged
+        except Refused as refusal:
+            self.next_install_attempt = now + self.update_settings()[1] * 60
+            self.log({'occupied_restart_refused': str(refusal)})
+        return 30
 
     def battle_moved_on(self, group):
         """Whether the group's battle world runs a revision this region's build lacks (it took
@@ -3942,7 +4075,7 @@ class RegionHost(Host):
                     # already be waiting to request an explicit handover with players on.
                     self.record(retryable=True)
                     raise RuntimeError('the world is not confirmed empty and ready; automatic update deferred')
-                if not occupied and not self.saved_since_last_client() and not gaia_host.world_unplayed(before):
+                if not occupied and not (self.saved_since_last_client() or gaia_host.world_all_saved(before) or gaia_host.world_unplayed(before)):
                     raise RuntimeError('the world has not saved since the last player; automatic update deferred')
                 session = before.get('session', '')
                 if not gaia_host.HEX32.match(session or '') or not guards_empty_handover(before):
@@ -4100,10 +4233,10 @@ class RegionHost(Host):
                 # first, so the world saves after all.
                 self.record(phase='saving (the running world still holds %s open)' % ', '.join(held[:3]))
             elif gaia_host.world_unplayed(before):
-                # Nobody has played since this world started: its last save is moved as it is
-                # (Val, 2026-12-02). A player arriving first makes the world save after all.
+                # The last save already holds everything: it is moved as it is (Val, 2026-12-29).
+                # A player arriving first makes the world save after all.
                 fields = {**(fields or {}), 'skip_save_if_unplayed': '1'}
-                self.record(phase='moving the last save (nobody has played since the world started)')
+                self.record(phase='moving the last save (nothing has happened since it was made)')
             # Both worlds' builds can: the standby then loads each part as the old world saves it.
             live = standby_live and bool(before.get('live_handover')) and 'skip_save_if_unplayed' not in (fields or {})
             if live:
@@ -6267,6 +6400,19 @@ def plan_beside(group, beside, path, port, platform):
     return server, warnings
 
 
+def region_set_up(group, region):
+    """Whether setup finished for this region: its folder and the settings and host key setup writes
+    into it. A folder alone is a setup that broke off: its world runs without knowing its group, and
+    the host cannot ask it anything (Hotel Delphine ran like that from 2026-12-26)."""
+    path = region_dir(group, region['id'])
+    return (path / '.git').exists() and all((path / 'config' / name).is_file() for name in ('shard_region.json', 'lifecycle-token.txt'))
+
+
+def setup_broke_off(group, region):
+    """Whether a region has its folder but not all that setup writes into it."""
+    return (region_dir(group, region['id']) / '.git').exists() and not region_set_up(group, region)
+
+
 def add_beside(group, beside, port=None, apply=False, platform=None):
     """Set up a server of BESIDE (the persistent station, the Outbreak county, ...) next to this group.
 
@@ -6309,7 +6455,9 @@ def add_beside(group, beside, port=None, apply=False, platform=None):
         check_groups_together([group] + [g for g in companions(group) if g['_path'] != server['_path']] + [server])
     except ValueError as error:
         problems.append(str(error))
-    made = all((region_dir(server, r['id']) / '.git').exists() for r in server['regions'])
+    made = all(region_set_up(server, r) for r in server['regions'])
+    problems += ['the setup of %s did not finish, and its world is running: use Force stop on it, then try again' % r['name']
+                 for r in server['regions'] if setup_broke_off(server, r) and platform.listening(r['port'])]
     plan = {'config': server['_path'], 'region': region['id'], 'name': region['name'], 'port': region['port'],
             'already': bool(listed) and made, 'problems': problems, 'warnings': warnings,
             'steps': ['%s is already set up on port %d.' % (region['name'], region['port'])]}
@@ -6328,7 +6476,9 @@ def add_beside(group, beside, port=None, apply=False, platform=None):
         ports = [r['port'] for r in server['regions']]
         steps.append('Write %s: %s as a server of its own on %s, %s in %s.'
                      % (path, region['name'], 'port %d' % ports[0] if len(ports) == 1 else 'ports %d to %d' % (ports[0], ports[-1]), saved, server['root']))
-    if not made:
+    if not made and any(setup_broke_off(server, r) for r in server['regions']):
+        steps.append('Finish its setup, which broke off earlier. What its folder holds stays.')
+    elif not made:
         steps.append('Make its folder there. It is not started; its first start compiles it.' if len(server['regions']) == 1
                      else 'Make a folder there for each of its %d worlds. None is started; a first start compiles it.' % len(server['regions']))
     admins = shared_file(group, 'admins.txt')
@@ -7496,10 +7646,13 @@ def group_check_update(group, only=None, platform=None):
                 'can_update': False, 'reason': 'no local regions on this host', 'regions': {}}
     if any(not host.bounded_by_mainland(group) for _region, host in selected):
         fetch_remote(group, platform)
-    group = dict(group, fetch=None)  # no more fetches for this check
+    group = dict(group, fetch=None, _check_cache={})  # no more fetches; memoize repeated checks in this call
+    listening_ports = Platform().listening_ports() if platform is None else None
     regions = {}
     for region, host in selected:
         host.config['_group'] = group
+        if listening_ports is not None and isinstance(host.platform, Platform):
+            host.platform._listening_ports = listening_ports
         regions[region['id']] = host.check_update()
     # The furthest-behind region is the group's line, so "current" is that region's
     # build: a region already updated must not show as "x -> x" beside its count.
@@ -8836,7 +8989,13 @@ def group_status(group, only=None, view=region_view, platform=None, observations
     selected = [r for r in group['regions'] if only in (None, r['id'])]
     if not selected:
         raise Refused('no region %s in the group' % only)
-    pairs = [(r, RegionHost(region_config(group, r), platform)) for r in selected if not is_remote_region(group, r)]
+    listening_ports = Platform().listening_ports() if platform is None and len(selected) > 1 else None
+    def make_host(region):
+        cfg = region_config(group, region)
+        if listening_ports is not None:
+            cfg['_listening_ports'] = listening_ports
+        return RegionHost(cfg, platform)
+    pairs = [(r, make_host(r)) for r in selected if not is_remote_region(group, r)]
     if platform is None and len(pairs) > 1:
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(16, len(pairs))) as pool:
             entries = list(pool.map(one, pairs))

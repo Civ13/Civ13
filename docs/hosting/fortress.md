@@ -19,8 +19,8 @@ and can be woken again. [Player guide to the lobby](https://valgorithms.github.i
 - Switching off gives each running fortress its countdown and saves it. The lobby ends at once. Saved fortresses come
   back when the mode is switched on again.
 - The lobby does not update by itself, and the fortresses follow its version: **Stop** the lobby, then
-  press **Update** and **Start**. After that a fortress takes the update once it is empty: it saves, stops and starts on
-  the new build.
+  press **Update** and **Start**. After that a fortress takes the update by itself, with players on it after
+  a countdown: it saves, stops and starts on the new build.
 
 ## Configuration
 

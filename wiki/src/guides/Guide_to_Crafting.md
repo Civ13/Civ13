@@ -479,7 +479,7 @@ holding a hammer in the other hand.
 
 - Ores marked with (*) could be found only in the undergrounds of certain biomes:
 
-    - **Sandstone** - Desert.
+    - **Sandstone** - Desert. Mining there gives sandstone in place of stone. For plain stone in the desert, forage or sift for it, or dig down to the granite or basalt.
 
     - **Obsidian** - Jungle (obsidian is also available from 313 BC to 1713).
 

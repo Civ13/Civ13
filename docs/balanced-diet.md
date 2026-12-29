@@ -17,7 +17,10 @@ can store and spend. Calories, the stomach, malnourishment and waste are in
 - **Tastes.** Each character likes one flavour and dislikes another in each taste
   category (grain, vegetable, animal, fruit and sweet). The lists are hidden.
   Eating a liked flavour builds *enjoyment* (up to **+10%** capacity); a disliked
-  flavour wears it down. The first time a character eats about one unit of a
+  flavour wears it down. Clearly liked foods (net liked share at least 0.3)
+  also grant +2 mood and clearly disliked foods (-0.3 or lower) apply -2 mood
+  at most once every 10 minutes ([mood.md](mood.md)); neutral flavours leave
+  mood unchanged. The first time a character eats about one unit of a
   liked or disliked flavour, they learn that fact, get a chat message and find it
   in **IC > Notes** under Discoveries. Neutral flavours reveal nothing.
 - **Better dishes.** A prepared meal (vegetable potage, hearty stew, seasoned
@@ -25,6 +28,9 @@ can store and spend. Calories, the stomach, malnourishment and waste are in
   scaled by the meal's quality tier. The dish lineage covers every nutritious
   reagent in the bowl, weighted by its nutrition, so meat and eggs (which are
   their own reagents rather than nutriment flavours) count like vegetables.
+  Eating with cutlery (`fork`, `spoon`, `chopsticks`) forwards bite hooks so
+  dish credit, prepared-meal credit, table leisure and meal history apply just
+  as when eating by hand.
 - **Check Diet** (IC tab) lists each group as depleted, low, adequate or plenty,
   whether it is rising or falling since the last check, capacity versus available
   stamina, active effects, and which foods would help each low group.
@@ -44,7 +50,9 @@ can store and spend. Calories, the stomach, malnourishment and waste are in
   silent. The diet bonus fades as reserves fall. A mild
   fatigue penalty (stamina refills 25% slower after about 45 minutes of
   imbalance) applies on the Nomads maps, where every group has a renewable
-  route in every season; see below. Other maps keep only the bonus.
+  route in every season; see below. Other maps keep only the bonus. On
+  hunger-enabled maps, mild/severe malnourishment (-5 / -10) and scurvy (-6)
+  also lower resting mood ([mood.md](mood.md)).
 - **Scurvy** (`code/modules/naval/life_aboard.dm`). Where the fatigue penalty
   applies, depleted vitamins for about an hour bring on scurvy: stamina refills
   25% slower, 50% after another hour. Adequate vitamins clear it four times as
@@ -74,14 +82,20 @@ here causes damage, disease or death.
 
 - `diet_descriptor_profiles`: flavour to group shares, for example `carrot` 80%
   vitamins and 20% carbohydrate, `meat` 70% protein and 30% fat, `beans` half
-  protein and half carbohydrate, `mushroom` half vitamins and half protein, and
-  the wild greens (`greens`, `bitter greens`, `stinging greens`, `garlic`) vitamins.
+  protein and half carbohydrate, `mushroom` half vitamins and half protein, and the
+  wild greens (`greens`, `bitter greens`, `stinging greens`, `garlic`) vitamins,
+  alongside `chicken`, `fried eggs`, `fried egg white and egg yolk`, `baked potato`,
+  `raw potato`, `pumpkin`, `orange`, `lemon`, `lime`, `cherry`, `chocolate` and
+  `olives` (from grown olives).
 - `diet_reagent_profiles`: reagents whose identity fixes the profile (`protein`,
-  `egg`, `cornoil`, `lard`, `honey`, flours, `coconutmilk`, `apricotjuice`,
-  `lemonjuice`, `limejuice`, `orangejuice`). Raw animal fat contains lard and
-  fills the fat reserve as it is digested, but it still carries the normal
-  raw-food risks. Citrus juice is squeezed from the fruit into an open glass
-  container (`glass.dm`), and its profile is read instead of its neutral
+  `egg`, `cornoil`, `lard`, `honey`, `sugar`, flours, `milk`, `cream`,
+  `coconutmilk`, `apricotjuice`, `lemonjuice`, `limejuice`, `orangejuice`,
+  `carrotjuice`, `tomatojuice`, `berryjuice`, `applejuice`, `grapejuice`,
+  `watermelonjuice`, `banana`, `sapodillajuice`, `zucchinijuice`, `sapotejuice`,
+  and brewed drinks `ale`, `beer`, `wheatbeer`, `mead`, `cider`). Raw animal fat
+  contains lard and fills the fat reserve as it is digested, but it still carries
+  the normal raw-food risks. Citrus juice is squeezed from the fruit into an open
+  glass container (`glass.dm`), and its profile is read instead of its neutral
   "sourness" taste word.
 - `diet_neutral_descriptors`: texture and seasoning words (`jaw tension`,
   `spices`, `salt`, `vinegar`, `sourness`) are not ingredients. They are left out
@@ -91,11 +105,13 @@ here causes damage, disease or death.
 - Unknown flavours and plain nutriment count as carbohydrate.
 
 Each digested tick adds `nutrition points * share` to each group, where nutrition
-points are what hunger already received (`nutriment_factor * removed`, or a
-drink's `nutrition * removed`). The sum of the four reserves therefore equals the
-nutrition eaten while each group is below *plenty* (100). A group already at
-plenty stores nothing more: the body passes it to the bowels, and excess protein
-also loads the kidneys ([calories.md](calories.md)).
+points are what hunger already received (`nutriment_factor * removed`, a drink's
+`nutrition * removed`, `sugar` at `2 * removed`, or an alcoholic drink's
+`nutriment_factor * removed` via `ethanol/affect_ingest()`). The sum of the four
+reserves therefore equals the nutrition eaten while each group is below
+*plenty* (100). A group already at plenty stores nothing more: the body passes
+it to the bowels, and excess protein also loads the kidneys
+([calories.md](calories.md)).
 
 | Constant | Value | Meaning |
 |---|---|---|

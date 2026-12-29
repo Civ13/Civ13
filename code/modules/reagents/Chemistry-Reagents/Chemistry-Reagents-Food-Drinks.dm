@@ -565,6 +565,7 @@
 	id = "banana"
 	description = "The raw essence of a banana."
 	taste_description = "banana"
+	nutrition = 5
 	color = "#C3AF00"
 
 /datum/reagent/drink/berryjuice
@@ -572,6 +573,7 @@
 	id = "berryjuice"
 	description = "A delicious blend of several different kinds of berries."
 	taste_description = "berries"
+	nutrition = 4
 	color = "#990066"
 
 /datum/reagent/drink/carrotjuice
@@ -579,6 +581,7 @@
 	id = "carrotjuice"
 	description = "It is just like a carrot but without crunching."
 	taste_description = "carrots"
+	nutrition = 3
 	color = "#FF8C00" // rgb: 255, 140, FALSE
 
 /datum/reagent/drink/carrotjuice/affect_ingest(var/mob/living/human/M, var/alien, var/removed)
@@ -630,6 +633,7 @@
 	id = "grapejuice"
 	description = "It's grapejuice!"
 	taste_description = "grapes"
+	nutrition = 4
 	color = "#863333"
 
 /datum/reagent/drink/sapodillajuice
@@ -637,6 +641,7 @@
 	id = "sapodillajuice"
 	description = "It's sweet, malty!"
 	taste_description = "sweet and malty"
+	nutrition = 4
 	color = "#f3bc5f"
 
 /datum/reagent/drink/zucchinijuice
@@ -644,6 +649,7 @@
 	id = "zucchinijuice"
 	description = "a strange green juice!"
 	taste_description = " slightly sweet and slightly bitter"
+	nutrition = 2
 	color = "#365E30"
 
 /datum/reagent/drink/lemonjuice
@@ -700,6 +706,7 @@
 	id = "applejuice"
 	description = "Juice of the old green apple."
 	taste_description = "sweet"
+	nutrition = 4
 	color = "#ff6249"
 
 /datum/reagent/drink/sapote_juice
@@ -707,6 +714,7 @@
 	id = "sapotejuice"
 	description = "Juice of the Sapote Fruit."
 	taste_description = "slightly sweet yet nutty"
+	nutrition = 4
 	color = "#ff6249"
 
 /datum/reagent/drink/tomatojuice
@@ -714,6 +722,7 @@
 	id = "tomatojuice"
 	description = "Tomatoes made into juice. What a waste of big, juicy tomatoes, huh?"
 	taste_description = "tomatoes"
+	nutrition = 3
 	color = "#731008"
 
 /datum/reagent/drink/liquorice
@@ -739,6 +748,7 @@
 	id = "watermelonjuice"
 	description = "Delicious juice made from watermelon."
 	taste_description = "sweet watermelon"
+	nutrition = 3
 	color = "#B83333"
 
 // Everything else
@@ -748,6 +758,7 @@
 	id = "milk"
 	description = "An opaque white liquid produced by the mammary glands of mammals."
 	taste_description = "milk"
+	nutrition = 4
 	color = "#DFDFDF"
 
 /datum/reagent/drink/milk/blue
@@ -771,6 +782,7 @@
 	id = "cream"
 	description = "The fatty, still liquid part of milk. Why don't you mix this with sum scotch, eh?"
 	taste_description = "creamy milk"
+	nutrition = 6
 	color = "#DFD7AF"
 
 /datum/reagent/drink/kiraspecial
@@ -803,6 +815,8 @@
 		var/mob/living/human/HH = M
 		if (HH.disease == 1 && HH.disease_type == "flu")
 			HH.disease_treatment = TRUE
+	if (istype(M))
+		M.mood_leisure("a soothing cup of tea", 2, 6000)
 
 /datum/reagent/drink/quinine
 	name = "Quinine"
@@ -880,6 +894,11 @@
 	color = "#403010"
 	nutrition = 2
 	adj_temp = 5
+
+/datum/reagent/drink/hot_coco/affect_ingest(var/mob/living/human/M, var/alien, var/removed)
+	..()
+	if (istype(M))
+		M.mood_leisure("hot chocolate", 3, 6000)
 
 /datum/reagent/drink/tonic
 	name = "Tonic Water"
@@ -1121,12 +1140,14 @@
 /datum/reagent/ethanol/mead
 	name = "Mead"
 	id = "mead"
-	description = "A dark alcoholic beverage made by malted barley and yeast."
-	taste_description = "a drink to put some hair on your chest"
-	color = "#53150AE6"
-	strength = 40
+	description = "A Viking's drink fermented from honey."
+	taste_description = "sweet, sweet alcohol"
+	reagent_state = LIQUID
+	color = "#eb9605d9"
+	strength = 30
 	nutriment_factor = 4
 /datum/reagent/ethanol/mead/affect_ingest(var/mob/living/human/M, var/alien, var/removed)
+	..()
 	if (strength)
 		if (issmall(M)) removed *= 2 // Small bodymass, more effect from lower volume.
 		M.adjustBruteLoss(-(strength/8 * removed))
@@ -1694,16 +1715,6 @@
 	color = "#e4b44c"
 	nutrition = 2
 
-/datum/reagent/ethanol/mead
-	name = "Mead"
-	id = "mead"
-	description = "A Viking's drink, though a cheap one."
-	taste_description = "sweet, sweet alcohol"
-	reagent_state = LIQUID
-	color = "#eb9605d9"
-	strength = 30
-	nutriment_factor = TRUE
-
 /datum/reagent/ethanol/moonshine
 	name = "Moonshine"
 	id = "moonshine"
@@ -1721,6 +1732,7 @@
 	taste_mult = 2.5
 	color = "#ffffff80"
 	strength = 10
+	nutriment_factor = 1
 
 /datum/reagent/ethanol/neurotoxin
 	name = "Neurotoxin"

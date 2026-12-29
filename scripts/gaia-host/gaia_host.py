@@ -380,17 +380,27 @@ class Platform:
             return TIMED_OUT, ((out or '') + (err or '') + '\n' + note)[-4000:]
         return process.returncode, ((out or '') + (err or ''))[-4000:]
 
+    def listening_ports(self):
+        """Snapshot of all local LISTENING TCP ports on Windows, or None when unavailable."""
+        cached = getattr(self, '_listening_ports', None)
+        if cached is not None:
+            return cached
+        if os.name == 'nt':
+            try:
+                return frozenset(row[0] for row in windows_tcp_rows() if row[2] == 'LISTENING')
+            except (OSError, ValueError, AttributeError):
+                pass
+        return None
+
     def listening(self, port):
         # On Windows a loopback connect to a closed port is retried for about 2 s before it is
         # refused, and the doorman asks this several times per cold region for every status
         # request it serves under one lock. With three cold regions each host_status took ~20 s
         # and the doorman stopped answering at all (2026-11-08). The listening table answers
         # at once; the connect stays as the fallback and for other systems.
-        if os.name == 'nt':
-            try:
-                return any(row[0] == port and row[2] == 'LISTENING' for row in windows_tcp_rows())
-            except (OSError, ValueError, AttributeError):
-                pass
+        ports = self.listening_ports()
+        if ports is not None:
+            return port in ports
         try:
             with socket.create_connection(('127.0.0.1', port), timeout=2):
                 return True
@@ -494,7 +504,10 @@ class Platform:
         return None
 
     def free_memory_mb(self):
-        """Physical memory available to a new demand, in MB, or None if unknown."""
+        """Memory available to a new demand, in MB, or None if unknown.
+
+        On Windows the smaller of free physical memory and what the system can still promise
+        (its commit limit): a process dies when that runs out, however much physical memory is free."""
         try:
             if os.name == 'nt':
                 class MemoryStatus(ctypes.Structure):
@@ -507,7 +520,7 @@ class Platform:
                 status.dwLength = ctypes.sizeof(MemoryStatus)
                 if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
                     return None
-                return status.ullAvailPhys // (1024 * 1024)
+                return min(status.ullAvailPhys, status.ullAvailPageFile) // (1024 * 1024)
             return parse_meminfo(Path('/proc/meminfo').read_text())
         except (OSError, AttributeError, ValueError):
             return None
@@ -1031,15 +1044,22 @@ def world_saves(world):
     return world.get('persistence_mode') not in (False, 0)
 
 def world_unplayed(world):
-    """Whether a world reports that nobody has played it since it started, so its last save
-    already holds everything and an update may hand it over without saving again (Val,
-    2026-12-02; unplayed_since_load.dm). Only a world that advertises unplayed_handover
+    """Whether a world reports that its last save already holds everything, so an update may
+    hand it over without saving again (Val, 2026-12-29; unplayed_since_load.dm). Builds before
+    that report only whether anybody has played since the world started. Only a world that advertises unplayed_handover
     understands the request to skip the save. DM's json_encode writes TRUE as 1."""
     world = world or {}
     advertised = world.get('unplayed_handover')
     played = world.get('played_since_load')
     return (advertised is True or (type(advertised) is int and advertised == 1)) and \
         (played is False or (type(played) is int and played == 0))
+
+def world_all_saved(world):
+    """Whether a world reports that nothing people did is missing from its last save. Such a world
+    makes no further automatic saves, so waiting for one newer than its last player would never
+    end after a crash. False for a build that does not say."""
+    unsaved = (world or {}).get('unsaved_progress')
+    return unsaved is False or (type(unsaved) is int and unsaved == 0)
 
 class Host:
     def __init__(self, config, platform=None, script=None):
@@ -1537,7 +1557,17 @@ class Host:
     def update_answer(self, current, available, repo):
         if not HEX40.match(current) or not HEX40.match(available):
             raise RuntimeError('could not read the commits')
-        behind = int(self.git_text(['rev-list', '--count', current + '..' + available], repo) or 0)
+        if current == available:
+            behind = 0
+        else:
+            cache = (self.config.get('_group') or {}).get('_check_cache')
+            key = ('rev_list', current, available)
+            if cache is not None and key in cache:
+                behind = cache[key]
+            else:
+                behind = int(self.git_text(['rev-list', '--count', current + '..' + available], repo) or 0)
+                if cache is not None:
+                    cache[key] = behind
         reason = None
         if not behind:
             reason = 'up to date'
@@ -1985,7 +2015,7 @@ class Host:
             raise Refused('%s client(s) are connected' % world['clients'])
         if world.get('away_travellers'):
             raise Refused('a character carrying freight is on the way through')
-        if self.config['freeze_requires_save'] and not self.saved_since_last_client():
+        if self.config['freeze_requires_save'] and not self.saved_since_last_client() and not world_all_saved(world):
             raise Refused('waiting for a save newer than the last player (a frozen world must survive a power-down)')
         pid = self.platform.server_pid(self.config['port'])
         if not pid:
@@ -2048,6 +2078,15 @@ class Host:
             return None, hung
         if world and world.get('clients'):
             self.write_json(self.activity_file, {'last_client': int(self.platform.now())})
+        if (world and world.get('clients') and not world.get('busy') and self.update_when_empty()
+                and not world_saves(world)):
+            # Asked before readiness: a round server is not ready between its rounds.
+            return None, self.update_unsaved_while_occupied(world)
+        if (world and not world.get('ready') and not world.get('busy') and self.update_when_empty()
+                and not world_saves(world) and self.between_rounds(world)):
+            # A round server nobody is on waits in its lobby and never reads as ready.
+            wait = self.update_unsaved_while_empty()
+            return None, 30 if wait is None else wait
         if not world or world.get('busy') or not world.get('ready'):
             return None, 30
         if world.get('clients'):
@@ -2055,7 +2094,7 @@ class Host:
                 self.update_while_occupied()
             return None, 30
         now = self.platform.now()
-        if self.update_when_empty() and world_saves(world) and (self.saved_since_last_client() or world_unplayed(world)):
+        if self.update_when_empty() and world_saves(world) and (self.saved_since_last_client() or world_all_saved(world) or world_unplayed(world)):
             # Empty and saved (or unplayed since it started): an update waiting goes in now,
             # not after the idle wait.
             wait = self.update_while_empty()
@@ -2071,7 +2110,7 @@ class Host:
             return now, 30
         if now - idle_since < self.config['freeze_idle_minutes'] * 60:
             return idle_since, 30
-        if self.config['freeze_requires_save'] and not self.saved_since_last_client():
+        if self.config['freeze_requires_save'] and not self.saved_since_last_client() and not world_all_saved(world):
             return idle_since, 60  # the world saves itself once it is empty; freeze after that
         if self.update_pending() and not self.update_when_empty():
             # Empty and saved: the moment to swap in a staged build without kicking anyone.
@@ -2390,7 +2429,12 @@ class Host:
         return None
 
     def update_while_occupied(self):
-        """Move a world with players online onto a new build (RegionHost: the mainland only)."""
+        """Move a world with players online onto a new build (RegionHost)."""
+
+    def update_unsaved_while_occupied(self, world):
+        """Restart a world that does not save onto a new build with players online, after their
+        countdown (RegionHost). The next wait."""
+        return 30
 
     def may_sleep(self):
         """Whether an empty world may freeze (RegionHost: never the gateway)."""
@@ -2398,6 +2442,10 @@ class Host:
 
     def update_unsaved_while_empty(self):
         return None
+
+    def between_rounds(self, world):
+        """Whether a round server is in its lobby or has finished a round (RegionHost)."""
+        return False
 
     def keep_sleeper_current(self):
         pass

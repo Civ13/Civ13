@@ -48,6 +48,12 @@ except that a group already at plenty stores nothing more.
   regular rate resumes at 100%. Calorie absorption is unchanged.
 - Players may eat to 150% (stuffed); a stuffed player walks a little slower.
   The refusal and vomiting limit is `stomach_capacity() + 180`.
+- Oven-baked and pot-cooked snacks recalculate `biteamount` after scaling
+  reagent volumes so per-bite fullness and mood stay proportional.
+- Brewed alcoholic drinks with `nutriment_factor` (ale, beer, wheat beer,
+  cider, mead), `sugar`, dairy (`milk`, `cream`), and fruit/vegetable juices
+  digest into `nutrition`, `calories` and balanced-diet reserves alongside
+  solid food.
 
 ## Starving and malnourishment
 
@@ -64,6 +70,9 @@ except that a group already at plenty stores nothing more.
   You can be malnourished even when you have plenty of calories.
 - Food no longer heals wounds when eaten. The well-fed bonus to blood
   regrowth needs 4,000 kcal and no malnourishment.
+- On hunger-enabled maps, resting mood ([mood.md](mood.md)) checks
+  `calories < 4,000` kcal (-8) instead of stomach fullness; mild malnourishment
+  (25+) adds -5, severe malnourishment (60+) adds -10, and scurvy adds -6.
 
 ## Waste and the kidneys
 
@@ -82,8 +91,12 @@ second chance, 1% from 500, and certain at 550. Holding it in is unchanged.
 
 ## Display and travel
 
-The hunger icon and the ConsoleStyle food bar show the calorie store. Clicking
-them, Check Diet and the Body Status window show kcal, hours of work, the
-stomach, the four groups, malnourishment, bladder, bowels and recent meals.
-Calories, malnourishment and the diet reserves are saved with the body and
-travel between regions in the travel condition.
+The hunger icon, the ConsoleStyle food bar and the doctor's handbook show the
+calorie store. Clicking the HUD, Check Diet and the Body Status window show
+kcal, hours of work, the stomach, the four groups, malnourishment, bladder,
+bowels and recent meals. Disconnect protection (`disconnect_needs.dm`), faction
+away workers (`faction_away_work.dm`) and Extraction kitchen raid benefits
+(`safehouse_rooms.dm`, filling `nutrition` and topping `calories` up to at
+least 8,000 kcal) also check or replenish `calories` rather than relying on
+stomach occupancy alone. Calories, malnourishment and the diet reserves are
+saved with the body and travel between regions in the travel condition.

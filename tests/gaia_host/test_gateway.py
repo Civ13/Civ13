@@ -101,6 +101,123 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(('done', NEWER), (host.read_state()['phase'], host.built_revision()))
         self.assertFalse([argv for argv, _ in self.machine.calls if argv[0] == 'standby'])
 
+    def restarting(self, kind='TUTORIAL', minutes=121, **status):
+        """A world of kind that does not save, with two players on it and an update built beside it."""
+        self.group['regions'][1].update(id='door', name='Door', kind='TUTORIAL', map='maps/small/tiny.dmm')
+        group = self.write_group()
+        shard_group.setup(group, self.machine)
+        host = self.host(group, 'door')
+        host.log = lambda values: None
+        base.stamp_build(host, base.REVISION)
+        self.machine.revision = NEWER
+        self.machine.up = {1721}
+        base.live_mainland(group, self.machine, NEWER)
+        host.work('stage', host.request_stage()['operation'])
+        self.machine.clock += minutes * 60
+        self.world = dict({'ok': True, 'ready': True, 'busy': False, 'session': 'b' * 32, 'clients': 2, 'persistence_mode': 0,
+                           'planned_notice': 1, 'shutdown_in': None, 'gamestate': 3}, **status)
+        self.asked = []
+
+        def query(port, token, action='status', operation=None, session=None, extra=None):
+            if action == 'planned_notice':
+                self.asked.append(int(extra['seconds']))
+                self.world['shutdown_in'] = int(extra['seconds'])
+                return dict(self.world, notice='started')
+            answer = self.world if port == host.config['port'] else dict(self.world, ready=True)
+            return dict(answer, revision=self.machine.live_revisions.get(port))
+        self.machine.query = query
+        host.request = mock.Mock(return_value={'accepted': True})
+        if kind != 'TUTORIAL':
+            entry = dict(next(r for r in group['regions'] if r['id'] == 'door'), kind=kind)
+            host.restarting_region = lambda group: entry
+        return host
+
+    def test_players_are_warned_before_a_world_that_does_not_save_restarts_onto_an_update(self):
+        # Val (2026-12-29): "servers don't wait to be emptied before updating"; "Warn, then restart them".
+        host = self.restarting()
+        host.watch_step(None)
+        self.assertEqual([host.shutdown_warning()], self.asked)
+        host.request.assert_not_called()
+        self.machine.clock += host.shutdown_warning() - 10
+        self.assertEqual((None, 10), host.watch_step(None))
+        host.request.assert_not_called()
+        self.machine.clock += 10
+        host.watch_step(None)
+        host.request.assert_called_once_with('restart')
+        self.assertEqual(1, len(self.asked), 'warned once')
+
+    def test_an_admin_calls_off_a_restart_with_players_online(self):
+        host = self.restarting()
+        host.watch_step(None)
+        self.world['shutdown_in'] = None
+        for _ in range(12):
+            self.machine.clock += 30
+            host.watch_step(None)
+        self.assertEqual(1, len(self.asked), 'that build waits until the world is empty')
+        host.request.assert_not_called()
+
+    def test_a_round_server_updates_with_players_online_between_rounds(self):
+        host = self.restarting('ROUNDS')
+        self.assertEqual((None, 10), host.watch_step(None), 'a round is being played')
+        self.assertEqual([], self.asked)
+        self.world.update(gamestate=4, ready=False)
+        host.watch_step(None)
+        self.assertEqual([20], self.asked)
+        # The round's own reboot came first: the new lobby is warned again, then restarted.
+        self.world.update(gamestate=1, session='c' * 32, shutdown_in=None)
+        self.machine.clock += 20
+        host.watch_step(None)
+        self.assertEqual([20, 20], self.asked)
+        self.machine.clock += 20
+        host.watch_step(None)
+        host.request.assert_called_once_with('restart')
+
+    def test_an_empty_round_server_updates_from_its_lobby(self):
+        # Deep Crew and Sol Zero: with nobody on, the lobby never reads as ready (2026-12-29).
+        host = self.restarting('ROUNDS', minutes=1, clients=0, ready=False)
+        host.watch_step(None)
+        host.request.assert_not_called()  # a round (3) that is not ready is still starting
+        self.world['gamestate'] = 1
+        host.watch_step(None)
+        host.request.assert_called_once_with('restart')
+        self.assertEqual([], self.asked, 'nobody to warn')
+
+    def test_an_empty_round_server_too_old_to_tell_its_round_updates_after_hours(self):
+        for minutes, updates in ((119, False), (121, True)):
+            with self.subTest(minutes):
+                self.tearDown()
+                self.setUp()
+                host = self.restarting('ROUNDS', minutes=minutes, clients=0, ready=False)
+                del self.world['gamestate']
+                host.watch_step(None)
+                self.assertEqual(updates, host.request.called)
+
+    def test_an_empty_world_that_is_still_starting_is_left_alone(self):
+        host = self.restarting(clients=0, ready=False, gamestate=1)
+        host.watch_step(None)
+        host.request.assert_not_called()
+
+    def test_a_world_with_its_own_records_warns_its_players_itself(self):
+        host = self.restarting('OUTBREAK', own_records='kept')
+        host.watch_step(None)
+        self.assertEqual([], self.asked)
+        host.request.assert_called_once_with('restart')
+
+    def test_what_holds_back_a_restart_with_players_online(self):
+        for name, minutes, status, group in (('too soon', 119, {}, {}), ('cannot warn', 121, {'planned_notice': None}, {}),
+                                             ('off', 121, {}, {'occupied_update_minutes': 0}),
+                                             ('no warning', 121, {}, {'shutdown_warning_seconds': 0})):
+            with self.subTest(name):
+                self.tearDown()
+                self.setUp()
+                self.group.update(group)
+                host = self.restarting(minutes=minutes, **status)
+                for _ in range(2):
+                    host.watch_step(None)
+                    self.machine.clock += 1
+                self.assertEqual([], self.asked)
+                host.request.assert_not_called()
+
     def test_mainland_never_sleeps(self):
         # Val (2026-11-21): Gaia is the mainland, so it never sleeps; other lands still do.
         group = self.write_group()

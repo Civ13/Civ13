@@ -19,6 +19,20 @@
 /mob/living/human/tableware_probe/New()
 	icon_update = FALSE
 	return
+/mob/living/human/tableware_probe/eater/New()
+	..()
+	species = new /datum/species/human
+	body_build = new /datum/body_build
+	ingested = new /datum/reagents/metabolism(500, src, CHEM_INGEST)
+	reagents = new /datum/reagents(100, src)
+	mind = new("tableware-eater")
+	mind.current = src
+	mind.diet_ensure_tastes()
+	mind.diet_tastes = list("carrot" = 1)
+	stats = list("stamina" = list(100, 100))
+	a_intent = I_HELP
+/mob/living/human/tableware_probe/eater/can_eat(var/food, var/feedback = TRUE)
+	return TRUE
 var/tableware_failures = 0
 var/tableware_runtime_error = FALSE
 /proc/tableware_check(condition, label)
@@ -44,6 +58,7 @@ var/tableware_runtime_error = FALSE
 		tableware_serving_checks()
 		tableware_utensil_checks()
 		tableware_reward_checks()
+		tableware_utensil_bite_checks()
 	catch(var/exception/e)
 		tableware_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = tableware_failures, "runtime_error" = tableware_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -128,3 +143,85 @@ var/tableware_runtime_error = FALSE
 	U.bite_meal = "m1"
 	U.meal_bite_eaten(H)
 	tableware_check(H.mood == 56 && H.dirty_dish_meal == "m1", "a dirty meal rolls at most once and gives no mood")
+
+/proc/tableware_utensil_bite_checks()
+	var/turf/T = locate(10, 10, 1)
+	var/mob/living/human/tableware_probe/eater/H = new(T)
+	H.stat = CONSCIOUS
+	H.nutrition = 0
+	var/obj/item/weapon/material/kitchen/utensil/fork/U = new(T)
+	tableware_check(!("loaded_satisfaction" in U.get_saved_vars()) && !("loaded_meal_credit" in U.get_saved_vars()) && !("loaded_diet_flavours" in U.get_saved_vars()), "utensil scoop metadata is excluded from saves")
+
+	// Clearing uneaten food resets all cached scoop metadata.
+	var/obj/item/weapon/reagent_containers/food/snacks/prepared_meal/wash_meal = new(T)
+	wash_meal.meal_quality = 3
+	wash_meal.meal_reward_food = 4
+	wash_meal.reagents.add_reagent("nutriment", 4, list("carrot" = 1))
+	wash_meal.attackby(U, H)
+	tableware_check(QDELETED(wash_meal) && U.loaded_is_prepared && U.loaded_meal_credit == 4, "final utensil scoop caches prepared meal metadata before qdel")
+	U.reagents.clear_reagents()
+	tableware_check(isnull(U.loaded) && !U.loaded_is_prepared && U.loaded_meal_quality == 0 && U.loaded_meal_credit == 0 && isnull(U.loaded_diet_flavours), "emptying an uneaten utensil clears cached bite metadata")
+
+	// Eating a scooped prepared_meal triggers meal credit, note_meal, and diet_credit_dish even after qdel(src).
+	var/obj/item/weapon/reagent_containers/food/snacks/prepared_meal/PM = new(T)
+	PM.meal_quality = 3
+	PM.meal_reward_food = 4
+	PM.reagents.add_reagent("nutriment", 4, list("carrot" = 1))
+	PM.attackby(U, H)
+	tableware_check(QDELETED(PM), "single-scoop prepared meal deletes cleanly after caching metadata")
+	H.mood = 50
+	H.diet_enjoyment = 0
+	U.attack(H, H)
+	tableware_check(H.mood == 65 && H.diet_enjoyment > 0 && length(H.recent_meals) == 1, "eating scooped prepared meal applies mood floor, diet dish bonus, and meal note")
+
+	// Eating a positive-satisfaction snack at a table satisfies NEED_EAT_WELL and table leisure.
+	map.nomads = TRUE
+	var/obj/structure/table/table = new(T)
+	H.set_need(NEED_EAT_WELL, 250)
+	H.mood = 50
+	H.mood_leisure_next = null
+	var/obj/item/weapon/reagent_containers/food/snacks/cookie/good_snack = new(T)
+	good_snack.satisfaction = 6
+	good_snack.biteamount = 2
+	good_snack.attackby(U, H)
+	U.attack(H, H)
+	tableware_check(H.mood == 56 && H.get_need(NEED_EAT_WELL) == NEED_VALUE_MAX, "utensil bite applies satisfaction, table leisure, and eat-well need")
+
+	// Negative-fraction satisfaction (-1 / 3) adjusts mood by -1 (+1 for orc) instead of truncating to 0.
+	var/obj/item/weapon/reagent_containers/food/snacks/cookie/sour_snack = new(T)
+	sour_snack.satisfaction = -1
+	sour_snack.biteamount = 3
+	sour_snack.attackby(U, H)
+	H.mood = 50
+	U.attack(H, H)
+	tableware_check(H.mood == 49, "negative-fraction utensil satisfaction lowers mood by 1")
+	H.orc = TRUE
+	var/obj/item/weapon/reagent_containers/food/snacks/cookie/orc_snack = new(T)
+	orc_snack.satisfaction = -1
+	orc_snack.biteamount = 3
+	orc_snack.attackby(U, H)
+	H.mood = 50
+	U.attack(H, H)
+	tableware_check(H.mood == 51, "negative-fraction utensil satisfaction lifts orc mood by 1")
+	H.orc = FALSE
+	qdel(table)
+	map.nomads = FALSE
+
+	// Eating human meat with a utensil propagates source_type to taboo_on_eat/taboo_feast without runtime errors.
+	var/prior_persistence = map.persistence
+	map.persistence = TRUE
+	H.taboo_nodes = list("hunger_3")
+	H.taboo_feast_at = 0
+	H.stats["stamina"] = list(50, 100)
+	var/obj/item/weapon/reagent_containers/food/snacks/meat/human/long_pork = new(T)
+	long_pork.raw = FALSE
+	long_pork.attackby(U, H)
+	tableware_check(U.loaded_source_type == /obj/item/weapon/reagent_containers/food/snacks/meat/human, "utensil scoop records human meat source_type")
+	U.attack(H, H)
+	tableware_check(H.taboo_feast_at > world.realtime && H.stats["stamina"][1] > 50, "human meat utensil bite triggers taboo_feast via source_type")
+	H.taboo_nodes = null
+	H.taboo_feast_at = 0
+	H.stats["stamina"] = list(100, 100)
+	if (!QDELETED(long_pork))
+		qdel(long_pork)
+	map.persistence = prior_persistence

@@ -105,6 +105,10 @@
 	if (M.water < 0)
 		M.water += rand(40,50)
 	M.water += removed * 40
+	if (nutriment_factor > 0)
+		M.nutrition += nutriment_factor * removed
+		M.digest_food(nutriment_factor * removed)
+		M.diet_intake(src, removed)
 	M.drug_dose("alcohol", 0.02, 0.02)
 	M.leisure_drink_in_company() // mood and company, with its cooldown
 	M.need_note_drink() // needs_focus.dm: drinking counts even alone
@@ -277,6 +281,13 @@
 /datum/reagent/sugar/affect_blood(var/mob/living/human/M, var/alien, var/removed)
 	M.nutrition += removed * 2
 	M.digest_food(removed * 2)
+
+/datum/reagent/sugar/affect_ingest(var/mob/living/human/M, var/alien, var/removed)
+	if (issmall(M))
+		removed *= 2
+	M.nutrition += removed * 2
+	M.digest_food(removed * 2)
+	M.diet_intake(src, removed)
 
 /datum/reagent/cocaine
 	name = "Cocaine"

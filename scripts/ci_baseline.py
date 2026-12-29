@@ -3043,6 +3043,8 @@ SUITES = {
     # runs only against a freshly created synthetic test repository. No BYOND run.
     'wildlife_offline': {'files': (
         'tests/animal_combat/test_predator_feeding.py',
+        'tests/animal_combat/test_predator_restraint.py',
+        'tests/ecology_spawning/test_eco_offworld.py',
         'tests/ecology_spawning/test_mob_guard.py',
         'tests/human_subtile/test_insect_cadence_candidate.py',
         'tests/human_subtile/test_insect_idle_slot.py',
@@ -3065,6 +3067,14 @@ SUITES = {
         'tests/test_wildlife_ci_registration.py',
         'tests/wildlife_arrival/test_check.py',
     ), 'paths': (), 'shared_paths': (
+        'code/__defines/ecology.dm',
+        'code/modules/ecology/ecology_spawning.dm',
+        'code/modules/ecology/land_wildlife.dm',
+        'code/modules/ecology/offworld_sim.dm',
+        'code/modules/ecology/on_demand_spawning.dm',
+        'code/modules/1713/domestication.dm',
+        'tests/ecology_spawning/test_eco_offworld.py',
+        'tests/animal_combat/test_predator_restraint.py',
         'code/processes/mob.dm', 'code/game/mob/living/simple_animal/', 'code/game/mob/living/living.dm',
         'code/game/mob/mob_movement.dm', 'code/game/atoms.dm',
         'code/game/mob/living/carbon/human/human.dm',
@@ -3444,8 +3454,8 @@ SUITES = {
                   'docs/player-text-check.md'), 'shared_paths': ()},
     # Dreamchecker output parsing and baseline ratchet; synthetic log, no download.
     'dreamchecker_lint': {'files': ('tests/dreamchecker_lint/test_dreamchecker_lint.py',),
-        'paths': ('tests/dreamchecker_lint/', 'scripts/dreamchecker_lint.py', 'tools/lint/dreamchecker.json',
-                  'tools/lint/dreamchecker_baseline.json'), 'shared_paths': ('SpacemanDMM.toml',)},
+        'paths': ('tests/dreamchecker_lint/', 'scripts/dreamchecker_lint.py',
+                  'tools/lint/dreamchecker_baseline.json'), 'shared_paths': ('SpacemanDMM.toml', 'core')},
     # Real detached Git/catalog fixture; compiler, daemon and WSL are injected.
     'local_wsl': {'files': ('tests/test_local_wsl.py',),
         'paths': ('tests/test_local_wsl.py', 'scripts/local-wsl.py', 'scripts/local-wsl.ps1'),
