@@ -24482,7 +24482,7 @@
 ":fog_view_cutout_icon": ["icon_file, dir, directional = TRUE", "Lazily caches an alpha-mask cutout icon for the given icon file, direction, and directional flag."],
 ":fog_view_dir_angle": ["dir", "Maps a BYOND direction constant to clockwise rotation degrees for turn() (NORTH = 0)."],
 ":fog_view_drift_params": ["wx, wy, scale, period_px = FOG_VIEW_WISP_PERIOD, speed_mult = 1", "Computes seamless single-period drift offsets (dx, dy) in screen pixels and loop duration (deciseconds)."],
-":fog_view_layer_alphas": ["density", "Returns per-layer target alpha values for mist veil, thick fog veil, and two drifting wisp sheets."],
+":fog_view_layer_alphas": ["density", "Returns per-layer target alpha values for rolling mist wisps and subtle atmospheric depth wash."],
 ":fog_view_refresh_beam": ["mob/M", "Fast-path refresh of M's active light beam in fog (call on dir change or light toggle)."],
 ":fog_view_step_client": ["client/C", "Updates client C's volumetric fog view from /datum/core_hooks."],
 ":food_carrier_keeping_text": ["step", "Player text for how much longer food keeps at step than when simply carried."],

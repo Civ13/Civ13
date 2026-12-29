@@ -255,14 +255,14 @@
 /proc/weather_fog_tint()
 	switch (time_of_day)
 		if ("Dark Night")
-			return "#343a4c"
+			return "#4e566e"
 		if ("Night")
-			return "#4c546a"
+			return "#6c748c"
 		if ("Evening")
-			return "#7d8294"
+			return "#9298ac"
 		if ("Early Morning")
-			return "#9ca6b8"
-	return "#d8dee8"
+			return "#aeb6c8"
+	return "#dce2ec"
 
 /// Returns the active carried/worn light beam descriptor for mob M in fog, or null.
 /proc/weather_fog_light_beam(mob/M)

@@ -122,18 +122,19 @@ def clamp_byte(v):
 
 # ---------------------------------------------------------------- states
 def vignette(clear, full, top, seed):
-    edge = soft_noise(seed, 22, 11)
-    grey = soft_noise(seed + 104729, 24, 10)
+    edge = soft_noise(seed, 28, 14)
+    grey = soft_noise(seed + 104729, 26, 12)
     cell = Image.new("RGBA", (SIZE, SIZE), FOG + (0,))
     px = cell.load()
     for y in range(SIZE):
         for x in range(SIZE):
-            radius = math.hypot(x - CENTRE, y - CENTRE) + WOBBLE * edge(x, y)
-            alpha = clamp_byte(top * smoothstep((radius - clear) / (full - clear)))
+            radius = math.hypot(x - CENTRE, y - CENTRE) + (WOBBLE * 2.2) * edge(x, y)
+            # Ultra-soft atmospheric wash (no harsh circular ring around the border).
+            alpha = clamp_byte(top * (0.22 + 0.78 * smoothstep((radius - clear) / (full - clear))))
             shift = grey(x, y)
             r = clamp_byte(FOG[0] + MOTTLE * shift)
             g = clamp_byte(FOG[1] + MOTTLE * shift)
-            b = clamp_byte(FOG[2] + (MOTTLE + 4) * shift)
+            b = clamp_byte(FOG[2] + (MOTTLE + 5) * shift)
             px[x, y] = (r, g, b, alpha)
     return cell
 
@@ -267,10 +268,10 @@ def radial_cutout_cell():
 def new_states():
     """[(name, dirs, [cells])] in sheet order."""
     return [
-        ("fog_view", 1, [vignette(14.0, 30.0, 240, 1713)]),
-        ("mist_view", 1, [vignette(24.0, 50.0, 155, 1714)]),
-        ("fog_wisp_a", 1, [wisp_sheet(1715, 22, 192, 1.15, (210, 214, 232))]),
-        ("fog_wisp_b", 1, [wisp_sheet(1716, 14, 160, 1.30, (202, 210, 232))]),
+        ("fog_view", 1, [vignette(8.0, 56.0, 120, 1713)]),
+        ("mist_view", 1, [vignette(12.0, 62.0, 85, 1714)]),
+        ("fog_wisp_a", 1, [wisp_sheet(1715, 58, 222, 1.05, (214, 218, 236))]),
+        ("fog_wisp_b", 1, [wisp_sheet(1716, 38, 195, 1.18, (206, 214, 238))]),
         ("beam_cone", 1, [beam_cone_cell(1721)]),
         ("ambient_glow", 1, [ambient_glow_cell(1722)]),
         ("beam_cutout", 8, [beam_cutout_dir(fx, fy) for fx, fy in DMI_8_DIRS]),
