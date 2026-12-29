@@ -16,10 +16,154 @@
         "icons/turf/roofs.dmi",
         "icons/misc/*.dmi"
       ],
+      "exclude": [
+        "icons/mob/screen/orbit_panel.dmi",
+        "icons/mob/screen/orbit_sky.dmi",
+        "icons/mob/screen/orbit_sky_small.dmi"
+      ],
       "priority": 100,
       "keep_time": -1,
-      "max_bytes": 15728640,
+      "max_bytes": 5242880,
       "selectors": {}
+    },
+    "world_lobby": {
+      "include": [
+        "icons/*.dmi",
+        "icons/lobby/**/*.dmi",
+        "icons/lobby/**/*.png",
+        "icons/landing/**/*.dmi",
+        "icons/stamps/**/*.dmi"
+      ],
+      "priority": 95,
+      "keep_time": 600,
+      "selectors": {
+        "tech_levels": [
+          "stone",
+          "bronze",
+          "medieval",
+          "colonial",
+          "industrial",
+          "early_modern",
+          "ww2",
+          "cold_war",
+          "modern",
+          "near_future"
+        ]
+      }
+    },
+    "world_mobs": {
+      "include": [
+        "icons/mob/*.dmi",
+        "icons/mob/gaits/**/*.dmi",
+        "icons/mob/human_races/**/*.dmi",
+        "icons/mob/items/**/*.dmi",
+        "icons/mob/monsters/**/*.dmi"
+      ],
+      "exclude": [
+        "icons/mob/human.dmi",
+        "icons/mob/human_face.dmi"
+      ],
+      "priority": 90,
+      "keep_time": 600,
+      "selectors": {
+        "tech_levels": [
+          "stone",
+          "bronze",
+          "medieval",
+          "colonial",
+          "industrial",
+          "early_modern",
+          "ww2",
+          "cold_war",
+          "modern",
+          "near_future"
+        ]
+      }
+    },
+    "world_turf": {
+      "include": [
+        "icons/turf/**/*.dmi"
+      ],
+      "exclude": [
+        "icons/turf/floors.dmi",
+        "icons/turf/walls.dmi",
+        "icons/turf/roofs.dmi",
+        "icons/turf/beach.dmi",
+        "icons/turf/water_diagonal_join.dmi",
+        "icons/turf/water_flow.dmi",
+        "icons/turf/boat_b.dmi",
+        "icons/turf/sky.dmi",
+        "icons/turf/roads.dmi"
+      ],
+      "priority": 88,
+      "keep_time": 600,
+      "selectors": {
+        "tech_levels": [
+          "stone",
+          "bronze",
+          "medieval",
+          "colonial",
+          "industrial",
+          "early_modern",
+          "ww2",
+          "cold_war",
+          "modern",
+          "near_future"
+        ]
+      }
+    },
+    "world_items": {
+      "include": [
+        "icons/obj/*.dmi",
+        "icons/obj/clothing/**/*.dmi",
+        "icons/obj/devices/**/*.dmi",
+        "icons/obj/doors/**/*.dmi",
+        "icons/obj/flora/**/*.dmi",
+        "icons/obj/food/**/*.dmi",
+        "icons/obj/guns/**/*.dmi",
+        "icons/obj/machines/**/*.dmi",
+        "icons/obj/science/**/*.dmi",
+        "icons/obj/structures/**/*.dmi",
+        "icons/farming/**/*.dmi"
+      ],
+      "priority": 85,
+      "keep_time": 600,
+      "selectors": {
+        "tech_levels": [
+          "stone",
+          "bronze",
+          "medieval",
+          "colonial",
+          "industrial",
+          "early_modern",
+          "ww2",
+          "cold_war",
+          "modern",
+          "near_future"
+        ]
+      }
+    },
+    "world_vehicles": {
+      "include": [
+        "icons/obj/vehicles/**/*.dmi",
+        "icons/effects/**/*.dmi"
+      ],
+      "priority": 82,
+      "keep_time": 600,
+      "selectors": {
+        "tech_levels": [
+          "stone",
+          "bronze",
+          "medieval",
+          "colonial",
+          "industrial",
+          "early_modern",
+          "ww2",
+          "cold_war",
+          "modern",
+          "near_future"
+        ]
+      }
     },
     "zone_ocean": {
       "include": [
@@ -60,9 +204,126 @@
         ]
       }
     },
+    "ruleset_outbreak": {
+      "include": [
+        "icons/turf/roads.dmi",
+        "sound/ambience/alarm4.ogg",
+        "sound/ambience/rain.ogg"
+      ],
+      "priority": 75,
+      "keep_time": 600,
+      "selectors": {
+        "rulesets": [
+          "outbreak"
+        ]
+      }
+    },
+    "audio_effects": {
+      "include": [
+        "sound/effects/**/*.ogg",
+        "sound/items/**/*.ogg",
+        "sound/misc/**/*.ogg",
+        "sound/vo/**/*.ogg",
+        "sound/voice/**/*.ogg",
+        "sound/ambience/battle1.ogg",
+        "sound/ambience/football.ogg",
+        "sound/ambience/nightclub.ogg",
+        "sound/ambience/nightclub2.ogg",
+        "sound/ambience/winter.ogg"
+      ],
+      "priority": 70,
+      "keep_time": 600,
+      "selectors": {
+        "tech_levels": [
+          "stone",
+          "bronze",
+          "medieval",
+          "colonial",
+          "industrial",
+          "early_modern",
+          "ww2",
+          "cold_war",
+          "modern",
+          "near_future"
+        ]
+      }
+    },
+    "audio_weapons": {
+      "include": [
+        "sound/weapons/**/*.ogg"
+      ],
+      "exclude": [
+        "sound/weapons/arrow_fly.ogg"
+      ],
+      "priority": 65,
+      "keep_time": 600,
+      "selectors": {
+        "tech_levels": [
+          "stone",
+          "bronze",
+          "medieval",
+          "colonial",
+          "industrial",
+          "early_modern",
+          "ww2",
+          "cold_war",
+          "modern",
+          "near_future"
+        ]
+      }
+    },
+    "audio_animals": {
+      "include": [
+        "sound/animals/**/*.ogg"
+      ],
+      "priority": 60,
+      "keep_time": 600,
+      "selectors": {
+        "tech_levels": [
+          "stone",
+          "bronze",
+          "medieval",
+          "colonial",
+          "industrial",
+          "early_modern",
+          "ww2",
+          "cold_war",
+          "modern",
+          "near_future"
+        ]
+      }
+    },
+    "audio_instruments": {
+      "include": [
+        "sound/banjo/**/*.ogg",
+        "sound/cornet/**/*.ogg",
+        "sound/guitar/**/*.ogg",
+        "sound/harp/**/*.ogg",
+        "sound/lute/**/*.ogg",
+        "sound/trombone/**/*.ogg"
+      ],
+      "priority": 55,
+      "keep_time": 600,
+      "selectors": {
+        "tech_levels": [
+          "stone",
+          "bronze",
+          "medieval",
+          "colonial",
+          "industrial",
+          "early_modern",
+          "ww2",
+          "cold_war",
+          "modern",
+          "near_future"
+        ]
+      }
+    },
     "era_early": {
       "include": [
         "sound/ambience/woodland1.ogg",
+        "sound/ambience/desert.ogg",
+        "sound/ambience/jungle1.ogg",
         "sound/weapons/arrow_fly.ogg"
       ],
       "priority": 50,
@@ -79,8 +340,8 @@
     "era_modern": {
       "include": [
         "sound/ambience/ww2_battle_distant.ogg",
-        "sound/machines/ambulance_siren.ogg",
-        "sound/machines/autoloader.ogg"
+        "sound/machines/**/*.ogg",
+        "sound/machines/**/*.mp3"
       ],
       "priority": 50,
       "keep_time": 600,
@@ -95,17 +356,89 @@
         ]
       }
     },
-    "ruleset_outbreak": {
+    "music_a_f": {
       "include": [
-        "icons/turf/roads.dmi",
-        "sound/ambience/alarm4.ogg",
-        "sound/ambience/rain.ogg"
+        "sound/music/[a-fA-F]*.ogg"
       ],
-      "priority": 70,
-      "keep_time": 600,
+      "priority": 35,
+      "keep_time": 300,
       "selectors": {
-        "rulesets": [
-          "outbreak"
+        "tech_levels": [
+          "stone",
+          "bronze",
+          "medieval",
+          "colonial",
+          "industrial",
+          "early_modern",
+          "ww2",
+          "cold_war",
+          "modern",
+          "near_future"
+        ]
+      }
+    },
+    "music_g_l": {
+      "include": [
+        "sound/music/[gG]*.ogg",
+        "sound/music/hood_took_me_under.ogg",
+        "sound/music/[i-lI-L]*.ogg"
+      ],
+      "priority": 34,
+      "keep_time": 300,
+      "selectors": {
+        "tech_levels": [
+          "stone",
+          "bronze",
+          "medieval",
+          "colonial",
+          "industrial",
+          "early_modern",
+          "ww2",
+          "cold_war",
+          "modern",
+          "near_future"
+        ]
+      }
+    },
+    "music_m_r": {
+      "include": [
+        "sound/music/[m-rM-R]*.ogg"
+      ],
+      "priority": 33,
+      "keep_time": 300,
+      "selectors": {
+        "tech_levels": [
+          "stone",
+          "bronze",
+          "medieval",
+          "colonial",
+          "industrial",
+          "early_modern",
+          "ww2",
+          "cold_war",
+          "modern",
+          "near_future"
+        ]
+      }
+    },
+    "music_s_z": {
+      "include": [
+        "sound/music/[s-zS-Z]*.ogg"
+      ],
+      "priority": 32,
+      "keep_time": 300,
+      "selectors": {
+        "tech_levels": [
+          "stone",
+          "bronze",
+          "medieval",
+          "colonial",
+          "industrial",
+          "early_modern",
+          "ww2",
+          "cold_war",
+          "modern",
+          "near_future"
         ]
       }
     }

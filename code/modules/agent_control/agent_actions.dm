@@ -25,6 +25,9 @@
 	out["time_of_day"] = time_of_day
 	out["calendar"] = world_calendar_summary()
 	out["persistence"] = list("save_in_progress" = persistence_save_in_progress ? TRUE : FALSE, "restart_busy" = persistence_restart.busy ? TRUE : FALSE)
+#ifdef CORE_HAS_ASSETS
+	out["assets"] = civ13_asset_telemetry()
+#endif
 	out["agent_characters"] = agent_characters.len
 	return out
 
