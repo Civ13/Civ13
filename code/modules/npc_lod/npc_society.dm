@@ -24,6 +24,7 @@ var/global/npc_society_last_raid_at = 0
 var/global/npc_society_raider_initial = 0
 var/global/npc_society_raider_retreating = FALSE
 var/global/npc_society_next_tick_at = 0
+var/global/npc_society_wildlife_cursor = 1
 var/global/npc_society_rumor_digest = null
 var/global/npc_society_rumor_at = 0
 
@@ -380,6 +381,9 @@ var/global/npc_society_rumor_at = 0
 	var/mob/living/human/H = usr
 	if (!istype(H) || H.stat != CONSCIOUS || H.restrained() || !within_reach(H, src))
 		return
+	if (!map || !map.persistence)
+		to_chat(H, "<span class='warning'>Trade waystones only attract caravans on persistent worlds.</span>")
+		return
 	if (storey_of_own(src) != 0)
 		to_chat(H, "<span class='warning'>A trade waystone must stand on open ground.</span>")
 		return
@@ -456,6 +460,7 @@ var/global/npc_society_rumor_at = 0
 		for (var/mob/living/simple_animal/hostile/human/society_watchman/W in watchmen.Copy())
 			if (!QDELETED(W))
 				SET_WEAK_ON(W, home_post, null)
+				qdel(W)
 		watchmen = null
 	if (npc_society_muster_posts)
 		npc_society_muster_posts -= src
@@ -530,6 +535,9 @@ var/global/npc_society_rumor_at = 0
 		user.put_in_hands(EW)
 		to_chat(user, "<span class='notice'>You draw an escort writ valid for thirty minutes.</span>")
 	else if (findtext(choice, "Hire contract laborer"))
+		if (!map || !map.persistence)
+			to_chat(user, "<span class='warning'>Contract laborers only work on persistent worlds.</span>")
+			return
 		if (!npc_labor_order_allowed(pay_balance, era))
 			to_chat(user, "<span class='warning'>Hiring a laborer in this era requires at least [labor_cost] pay in the chest.</span>")
 			return
@@ -549,6 +557,9 @@ var/global/npc_society_rumor_at = 0
 
 	var/mob/living/human/H = usr
 	if (!istype(H) || H.stat != CONSCIOUS || H.restrained() || !within_reach(H, src))
+		return
+	if (!map || !map.persistence)
+		to_chat(H, "<span class='warning'>Muster posts only operate on persistent worlds.</span>")
 		return
 	if (storey_of_own(src) != 0)
 		to_chat(H, "<span class='warning'>A muster post must stand on open ground.</span>")
@@ -737,7 +748,7 @@ var/global/npc_society_rumor_at = 0
 
 /obj/structure/closet/crate/caravan_strongbox
 	name = "caravan strongbox"
-	desc = "An iron-banded chest carrying a merchant caravan's reserve stock. Forcing it shatters fragile goods and marks the rest stolen."
+	desc = "An iron-banded chest carrying a merchant caravan's reserve stock. Forcing it destroys each cargo item or stack half the time and marks the survivors stolen."
 	icon_state = "chest"
 	icon_opened = "chestopen"
 	icon_closed = "chest"
@@ -770,15 +781,18 @@ var/global/npc_society_rumor_at = 0
 		for (var/obj/item/S in survivors)
 			S.forceMove(get_turf(src))
 		open()
-		visible_message("<span class='danger'>[L] forces open \the [src], shattering part of the cargo!</span>")
+		visible_message("<span class='danger'>[L] forces open \the [src], destroying part of the cargo!</span>")
 		if (owner_caravan && !QDELETED(owner_caravan))
 			owner_caravan.on_caravan_attacked(L)
+		return
+	if (locked)
+		to_chat(user, "<span class='warning'>\The [src] is sealed with a heavy caravan clasp; ordinary keys will not open it.</span>")
 		return
 	return ..()
 
 /mob/living/simple_animal/npc_vendor/waystone_caravan
 	name = "caravan merchant"
-	desc = "A road-weary merchant hauling scarce imports between trade waystones."
+	desc = "A travelling guild merchant visiting active trade waystones to sell scarce imports and buy local goods."
 	icon_state = "pirate_friendly1"
 	icon_dead = "pirate_friendly_dead"
 	faction = "Caravan Guild"
@@ -896,6 +910,9 @@ var/global/npc_society_rumor_at = 0
 	rows += list(panel_row("Sell goods or redeem bills", "Hand trade stacks or a returned carrier bill directly to the merchant."))
 	return list(panel_section("Scarce Imports", rows = rows))
 
+/mob/living/simple_animal/npc_vendor/waystone_caravan/ui_actions(ui_key)
+	return list("buy_import")
+
 /mob/living/simple_animal/npc_vendor/waystone_caravan/shop_act(mob/living/human/H, list/href_list)
 	var/buy_key = href_list["buy_import"]
 	if (!buy_key || !islist(import_stock) || !islist(import_stock[buy_key]))
@@ -1008,7 +1025,7 @@ var/global/npc_society_rumor_at = 0
 
 /mob/living/simple_animal/hostile/human/society_watchman
 	name = "hired watchman"
-	desc = "A hired guard patrolling under a muster post standard."
+	desc = "A hired guard patrolling under a muster post standard; melee reaches 16 to 24 from the Iron Age, firearms from the Industrial Age, and watchmen attack raiders, predators and non-allies carrying stolen caravan cargo."
 	icon_state = "guard1"
 	icon_dead = "guard1_dead"
 	faction = "Muster Watch"
@@ -1124,7 +1141,7 @@ var/global/npc_society_rumor_at = 0
 
 /mob/living/simple_animal/hostile/human/society_watchman/caravan_guard
 	name = "caravan guard"
-	desc = "An armed escort guarding a waystone merchant caravan."
+	desc = "An armed escort guarding a waystone merchant caravan; melee reaches 16 to 24 from the Iron Age, firearms from the Industrial Age, and guards fight attackers and non-allies carrying stolen caravan cargo."
 	faction = "Caravan Guild"
 	should_save = FALSE
 	var/tmp/mob/living/simple_animal/npc_vendor/waystone_caravan/guarded_merchant = null
@@ -1140,7 +1157,7 @@ var/global/npc_society_rumor_at = 0
 
 /mob/living/simple_animal/society_laborer
 	name = "contract laborer"
-	desc = "A hired day-laborer clearing brush and gathering loose timber and stone."
+	desc = "A hired contract laborer stationed at a funded muster post to clear brush and gather loose timber and stone."
 	icon = 'icons/mob/npcs.dmi'
 	icon_state = "pirate_friendly1"
 	icon_dead = "pirate_friendly_dead"
@@ -1207,7 +1224,7 @@ var/global/npc_society_rumor_at = 0
 
 /mob/living/simple_animal/society_pilgrim
 	name = "travelling pilgrim"
-	desc = "A peaceful traveller visiting a local shrine."
+	desc = "A peaceful road traveller who visits ground-level shrines to bow and share regional news."
 	icon = 'icons/mob/npcs.dmi'
 	icon_state = "pirate_friendly1"
 	icon_dead = "pirate_friendly_dead"
@@ -1268,7 +1285,7 @@ var/global/npc_society_rumor_at = 0
 
 /mob/living/simple_animal/hostile/human/society_raider
 	name = "frontier raider"
-	desc = "An armed outlaw scouting frontier roads for unguarded camps."
+	desc = "An armed outlaw scouting frontier roads for unguarded camps; attacks deal 14 to 22 damage from the Iron Age onward."
 	icon_state = "bandit2"
 	icon_dead = "bandit2_dead"
 	faction = "Frontier Raiders"
@@ -1284,10 +1301,16 @@ var/global/npc_society_rumor_at = 0
 	should_save = FALSE
 	var/tmp/turf/retreat_turf = null
 	var/tmp/leave_at = 0
+	var/tmp/retreating = FALSE
 
 /mob/living/simple_animal/hostile/human/society_raider/New()
 	..()
 	should_save = FALSE
+
+/mob/living/simple_animal/hostile/human/society_raider/FindTarget(list/precomputed_targets = null)
+	if (retreating || npc_society_raider_retreating || (leave_at && world.time >= leave_at))
+		return null
+	return ..()
 
 /mob/living/simple_animal/hostile/human/society_raider/Destroy()
 	if (npc_society_live_raiders)
@@ -1449,6 +1472,7 @@ var/global/npc_society_rumor_at = 0
 		if (npc_society_raider_retreating || npc_raider_should_retreat(alive_count, npc_society_raider_initial))
 			npc_society_raider_retreating = TRUE
 			for (var/mob/living/simple_animal/hostile/human/society_raider/R in npc_society_live_raiders.Copy())
+				R.retreating = TRUE
 				R.npc_set_combat_target(null)
 				R.stance = HOSTILE_STANCE_IDLE
 				if (!R.retreat_turf || get_dist(R, R.retreat_turf) <= 2)
@@ -1481,32 +1505,38 @@ var/global/npc_society_rumor_at = 0
 		npc_society_live_raiders += R
 
 /proc/npc_society_tick_wildlife()
-	if (!npc_mob_spatial_cells)
+	var/total_cells = npc_mob_spatial_cells ? length(npc_mob_spatial_cells) : 0
+	if (!total_cells)
 		return
+	if (npc_society_wildlife_cursor < 1 || npc_society_wildlife_cursor > total_cells)
+		npc_society_wildlife_cursor = 1
+	var/start_idx = npc_society_wildlife_cursor
 	var/is_night = (time_of_day == "Night" || time_of_day == "Dark Night")
 	var/is_winter = (season == SEASON_WINTER)
 	var/checked = 0
-	for (var/cell_key in npc_mob_spatial_cells)
+	for (var/offset = 0, offset < total_cells, offset++)
+		var/idx = ((start_idx - 1 + offset) % total_cells) + 1
+		var/cell_key = npc_mob_spatial_cells[idx]
 		var/list/bucket = npc_mob_spatial_cells[cell_key]
 		if (!bucket)
 			continue
 		for (var/mob/living/simple_animal/A in bucket)
 			if (++checked > 48)
+				npc_society_wildlife_cursor = (idx % total_cells) + 1
 				return
 			if (!istype(A) || QDELETED(A) || A.stat != CONSCIOUS || A.client || A.npc_lod_tier != NPC_LOD_TIER2)
 				continue
 			if (A.domesticable || livestock_kind(A) || istype(A, /mob/living/simple_animal/hostile/human) || istype(A, /mob/living/simple_animal/npc_vendor) || A.npc_is_pilgrim)
 				continue
+			if (!A.npc_base_ai_delay)
+				A.npc_base_ai_delay = max(1, initial(A.ai_tick_delay_max))
 			if (A.stance == HOSTILE_STANCE_ATTACK || A.target_mob)
-				if (A.npc_base_ai_delay > 0)
-					A.ai_tick_delay_max = A.npc_base_ai_delay
+				A.ai_tick_delay_max = A.npc_base_ai_delay
 				continue
 			var/nocturnal = istype(A, /mob/living/simple_animal/hostile/wolf) || istype(A, /mob/living/simple_animal/hostile/fox)
 			var/hibernates = istype(A, /mob/living/simple_animal/hostile/bear) || istype(A, /mob/living/simple_animal/hostile/poison/snake) || istype(A, /mob/living/simple_animal/frog)
 			var/severe = (weather_at(A) == WEATHER_EXTREME || weather_hail_about)
 			var/phase = npc_wildlife_schedule_phase(nocturnal, is_night, severe, is_winter, hibernates)
-			if (!A.npc_base_ai_delay)
-				A.npc_base_ai_delay = max(1, A.ai_tick_delay_max)
 			switch (phase)
 				if ("torpor")
 					A.ai_tick_delay_max = max(8, A.npc_base_ai_delay * 4)
@@ -1514,6 +1544,7 @@ var/global/npc_society_rumor_at = 0
 					A.ai_tick_delay_max = max(5, A.npc_base_ai_delay * 2)
 				else
 					A.ai_tick_delay_max = A.npc_base_ai_delay
+	npc_society_wildlife_cursor = 1
 
 // --- Rollback-safe record["npc_society_v1"] persistence ---
 
@@ -1521,17 +1552,22 @@ var/global/npc_society_rumor_at = 0
 	npc_society_ensure_state()
 	return list(
 		"version" = 1,
+		"caravan_serial" = npc_society_caravan_serial,
 		"last_caravan_at" = num2text(npc_society_last_caravan_at, 20),
 		"last_raid_at" = num2text(npc_society_last_raid_at, 20),
 		"quadrant_cd" = npc_society_quadrant_cd.Copy(),
 		"boycotts" = npc_society_boycotts.Copy(),
-		"anchor_trust" = npc_society_anchor_trust.Copy()
+		"anchor_trust" = npc_society_anchor_trust.Copy(),
+		"returned_caravans" = npc_society_returned_caravans.Copy(),
+		"voided_caravans" = npc_society_voided_caravans.Copy()
 	)
 
 /proc/npc_society_restore_record(list/data)
 	if (!islist(data) || data["version"] != 1)
 		return FALSE
 	npc_society_ensure_state()
+	if (isnum(data["caravan_serial"]))
+		npc_society_caravan_serial = max(npc_society_caravan_serial, round(data["caravan_serial"]))
 	if (isnum(data["last_caravan_at"]))
 		npc_society_last_caravan_at = data["last_caravan_at"]
 	else if (istext(data["last_caravan_at"]))
@@ -1546,4 +1582,8 @@ var/global/npc_society_rumor_at = 0
 		npc_society_boycotts = data["boycotts"].Copy()
 	if (islist(data["anchor_trust"]))
 		npc_society_anchor_trust = data["anchor_trust"].Copy()
+	if (islist(data["returned_caravans"]))
+		npc_society_returned_caravans = data["returned_caravans"].Copy()
+	if (islist(data["voided_caravans"]))
+		npc_society_voided_caravans = data["voided_caravans"].Copy()
 	return TRUE

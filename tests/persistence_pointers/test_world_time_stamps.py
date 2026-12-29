@@ -169,6 +169,9 @@ REVIEWED = {
     'dives_at': 'declared var/tmp on the rogue whale (sea_events.dm); sea mammals are never saved',
     'next_ram': 'declared var/tmp on the rogue whale (sea_events.dm); sea mammals are never saved',
     'charged_at': 'declared var/tmp on the Loom (landing_party/loom.dm), so never saved; a reloaded Loom counts its charging from then on',
+    'depart_at': 'declared var/tmp on waystone caravans and shrine pilgrims (npc_society.dm), which have should_save FALSE',
+    'leave_at': 'declared var/tmp on frontier raiders (npc_society.dm), which have should_save FALSE',
+    'shift_until': 'declared var/tmp on hired contract laborers (npc_society.dm), which have should_save FALSE',
 }
 
 # An optional [key] catches stamps kept in a keyed list, such as next_emote["normal"].
