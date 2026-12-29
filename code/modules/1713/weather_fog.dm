@@ -230,6 +230,7 @@
 	alpha = 0
 	should_save = FALSE
 	var/scale = 10
+	var/on_screen = FALSE
 
 /obj/screen/weather_fog/New()
 	..()
@@ -273,24 +274,28 @@
 		var/mob/M = C.mob
 		if (isliving(M) && C.eye == M)
 			f = weather_fog_at(M)
-		if (!f && !C.weather_fog_view)
+		var/mist_alpha = f > 0.25 ? round(255 * clamp((f - 0.25) / 0.2, 0, 1)) : 0
+		var/fog_alpha = f > 0.55 ? round(255 * clamp((f - 0.55) / 0.25, 0, 1)) : 0
+		if (!mist_alpha && !fog_alpha && (!C.weather_fog_view || (!C.weather_fog_view.on_screen && !C.weather_mist_view.on_screen && !C.weather_fog_view.alpha && !C.weather_mist_view.alpha)))
 			continue
 		if (!C.weather_fog_view)
 			C.weather_fog_view = new
 			C.weather_mist_view = new
-		var/list/alphas = weather_fog_view_alphas(f)
-		weather_fog_view_set(C, C.weather_mist_view, alphas[1], tint)
-		weather_fog_view_set(C, C.weather_fog_view, alphas[2], tint)
+		weather_fog_view_set(C, C.weather_mist_view, mist_alpha, tint)
+		weather_fog_view_set(C, C.weather_fog_view, fog_alpha, tint)
 
 /// Fades the fog screen overlay V in or out on client C to alpha and tint.
 /proc/weather_fog_view_set(client/C, obj/screen/weather_fog/V, alpha, tint)
 	if (alpha <= 0)
 		if (V.alpha)
 			animate(V, alpha = 0, time = 15)
-		else
+		else if (V.on_screen)
 			C.screen -= V
+			V.on_screen = FALSE
 		return
-	C.screen |= V
+	if (!V.on_screen)
+		C.screen |= V
+		V.on_screen = TRUE
 	if (C.free_view)
 		C.free_view.text_plane_use(50) // until the drawing step after the next
 	// A change of thickness fades in 1.5 s; a change of light alone over 5 s.

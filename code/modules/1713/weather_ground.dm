@@ -52,6 +52,8 @@ var/global/list/weather_ground_gone = null // pieces that fade out until the nex
 	var/list/weather_pieces_fading = null
 	var/weather_place = null // the corner and the turn that those were made for
 	var/list/weather_window = null // what the window showed of the ground when they were last chosen (weather_window_now())
+	var/weather_los_rev = -1
+	var/list/weather_culled_chunks = null // list of list(cx, cy, z, roofs) skipped because all open tiles were LOS-masked
 
 /datum/free_view/civ13/Destroy()
 	weather_ground_drop()
@@ -79,14 +81,16 @@ var/global/list/weather_ground_gone = null // pieces that fade out until the nex
 		V.weather_ground_drop()
 
 /// Takes the storm away from this view at once.
-/datum/free_view/civ13/proc/weather_ground_drop()
+/datum/free_view/civ13/proc/weather_ground_drop(clear_culled = TRUE)
 	if (owner && weather_image)
 		owner.images -= weather_image
 	weather_image = null
 	weather_pieces = null
 	weather_pieces_fading = null
 	weather_place = null
-	weather_window = null
+	if (clear_culled)
+		weather_window = null
+		weather_culled_chunks = null
 	if (weather_anchor)
 		qdel(weather_anchor)
 		weather_anchor = null
@@ -117,7 +121,7 @@ var/global/list/weather_ground_gone = null // pieces that fade out until the nex
 	return TRUE
 
 /// Returns what the window shows of the ground round tile T: list(east and north of its middle, how many tiles it reaches from
-/// there across and up the screen, its bearing). While the view turns the bearing is null, and the window reaches as far any way.
+/// there across and up the screen, its bearing, cos(bearing), sin(bearing)). While the view turns the bearing is null, and the window reaches as far any way.
 /datum/free_view/civ13/proc/weather_window_now(turf/T)
 	var/bearing = bearing_now()
 	var/list/pane = map_turn_view_size(fv_shown_view())
@@ -132,7 +136,9 @@ var/global/list/weather_ground_gone = null // pieces that fade out until the nex
 	if (held || turn_time > 0 && world.time < turn_start + turn_time)
 		across = sqrt(across * across + up * up) + sqrt(off_across * off_across + off_up * off_up)
 		return list(x, y, across, across, null)
-	return list(x + off_across * cos(bearing) + off_up * sin(bearing), y - off_across * sin(bearing) + off_up * cos(bearing), across, up, bearing)
+	var/cb = cos(bearing)
+	var/sb = sin(bearing)
+	return list(x + off_across * cb + off_up * sb, y - off_across * sb + off_up * cb, across, up, bearing, cb, sb)
 
 /// Returns TRUE when some of chunk cx, cy may be in the window, also WINDOW_SPARE tiles further on. The client would draw what lies
 /// outside it too, and the view reaches far beyond: it is a square that holds the window at any turn.
@@ -143,34 +149,90 @@ var/global/list/weather_ground_gone = null // pieces that fade out until the nex
 	var/bearing = weather_window[5]
 	if (isnull(bearing))
 		return sqrt(east * east + north * north) <= weather_window[3] + spare
-	return abs(east * cos(bearing) - north * sin(bearing)) <= weather_window[3] + spare && abs(east * sin(bearing) + north * cos(bearing)) <= weather_window[4] + spare
+	var/cb = weather_window.len >= 7 ? weather_window[6] : cos(bearing)
+	var/sb = weather_window.len >= 7 ? weather_window[7] : sin(bearing)
+	return abs(east * cb - north * sb) <= weather_window[3] + spare && abs(east * sb + north * cb) <= weather_window[4] + spare
+
+/// Returns TRUE when every non-roofed tile of chunk cx, cy on level z is currently covered by a black LOS turf mask.
+/proc/weather_chunk_all_unseen(cx, cy, z, roofs, list/los_hidden)
+	if (!length(los_hidden))
+		return FALSE
+	var/base_x = cx * WEATHER_CHUNK
+	var/base_y = cy * WEATHER_CHUNK
+	var/bit = 1
+	for (var/y in 1 to WEATHER_CHUNK)
+		var/ty = base_y + y
+		for (var/x in 1 to WEATHER_CHUNK)
+			if (!(roofs & bit))
+				var/turf/T = locate(base_x + x, ty, z)
+				if (T)
+					var/image/M = los_hidden[T]
+					if (!M || !M.icon)
+						return FALSE
+			bit <<= 1
+	return TRUE
+
+/// Returns TRUE when at least one previously LOS-culled storm chunk now has an unmasked open tile on level z.
+/datum/free_view/civ13/proc/weather_culled_revealed(z)
+	if (!length(weather_culled_chunks))
+		return FALSE
+	var/list/los_hidden = fv_los_hidden()
+	if (!length(los_hidden))
+		return TRUE
+	for (var/list/entry as anything in weather_culled_chunks)
+		if (entry[3] != z || !weather_chunk_all_unseen(entry[1], entry[2], entry[3], entry[4], los_hidden))
+			return TRUE
+	return FALSE
 
 /// Keeps the storm in its place as the view moves on, and shows it anew at once where the pieces for another corner, level or turn
 /// are needed, or the window has moved on to others.
 /datum/free_view/civ13/proc/weather_ground_look()
-	if (!weather_pieces || !owner.weather_on_ground())
+	if (!weather_storm_count)
+		weather_culled_chunks = null
+	if ((!weather_pieces && !weather_culled_chunks) || !owner || !owner.weather_on_ground())
 		return
+	var/turf/eye_t = map_turn_atom_turf(owner.eye)
+	if (!eye_t || owner.weather_out_of_sight())
+		weather_ground_drop()
+		return
+	var/los_revealed = FALSE
+	if (weather_culled_chunks && fv_los_rev() != weather_los_rev)
+		los_revealed = weather_culled_revealed(eye_t.z)
+		if (!los_revealed)
+			weather_los_rev = fv_los_rev()
+	if (!weather_pieces && !los_revealed)
+		if (!weather_window)
+			return
+		var/list/early_now = weather_window_now(eye_t)
+		if (early_now[5] == weather_window[5] && max(abs(early_now[1] - weather_window[1]), abs(early_now[2] - weather_window[2])) < WINDOW_SPARE)
+			return
 	var/place = weather_place
 	if (!weather_anchor_place())
 		return
-	if (weather_place == place && weather_window)
+	if (weather_pieces && weather_place == place && weather_window && !los_revealed)
 		var/list/now = weather_window_now(weather_anchor.loc)
 		if (now[5] == weather_window[5] && max(abs(now[1] - weather_window[1]), abs(now[2] - weather_window[2])) < WINDOW_SPARE)
 			return
-	var/list/live = weather_ground_pieces.Copy()
-	weather_ground_show(owner.weather_chunks_wanted(weather_chunks_known || list(), list(), list(), weather_shadow_look()), live)
+	var/list/had_live = weather_ground_pieces ? weather_ground_pieces.Copy() : list()
+	var/list/live = had_live.Copy()
+	weather_ground_show(owner.weather_chunks_wanted(weather_chunks_known || list(), live, list(), weather_shadow_look()), live)
 	for (var/key in weather_pieces)
-		if (!live[key])
+		if (!had_live[key])
 			var/atom/movable/weather_piece/P = weather_pieces[key]
 			animate(P, alpha = P.alpha, time = 0) // not faded in
 
 /// Adds to want the pieces of the chunk at cx, cy, which has the given state (weather_chunk_state()).
-/datum/free_view/civ13/proc/weather_ground_wanted(list/want, cx, cy, z, list/state, list/known, list/live, shadow_look)
+/datum/free_view/civ13/proc/weather_ground_wanted(list/want, cx, cy, z, list/state, list/known, list/live, shadow_look, list/los_hidden = null)
 	var/roof_key = "r[cx],[cy],[z]"
 	var/roofs = known[roof_key]
 	if (isnull(roofs))
 		roofs = weather_chunk_roofs(cx, cy, z)
 		known[roof_key] = roofs
+	if (roofs == 0xFFFF)
+		return
+	if (los_hidden && weather_chunk_all_unseen(cx, cy, z, roofs, los_hidden))
+		LAZYADD(weather_culled_chunks, list(list(cx, cy, z, roofs)))
+		return
 	for (var/shadow in 0 to 1)
 		var/look = shadow ? weather_shadow_piece(shadow_look, cx, cy) : state[1]
 		if (!look)
@@ -258,7 +320,7 @@ var/global/list/weather_ground_gone = null // pieces that fade out until the nex
 		weather_image.vis_contents += on
 	weather_pieces = want.len ? want : null
 	if (!weather_pieces && !weather_pieces_fading)
-		weather_ground_drop()
+		weather_ground_drop(!length(weather_culled_chunks))
 
 /// Lets the pieces go that nobody is shown any more: they fade out until the next step.
 /proc/weather_ground_step(list/live)
