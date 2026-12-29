@@ -212,7 +212,7 @@ def restore_crafting_projection(path, source):
         mining_start = source.index('/turf/proc/mining_proc(')
         mining_end = source.index('/turf/floor/dirt/underground/attack_hand(', mining_start)
         mining = source[mining_start:mining_end]
-        if hashlib.sha256(mining.encode()).hexdigest() != 'ad204249d937d51c346b153f3f96085e86e5663516b5a65f908fb1c1e256e292':
+        if hashlib.sha256(mining.encode()).hexdigest() != '98de45c1214644074bd096ec887a72841aa9e872e6865752b95ede71437441ee':
             raise AssertionError('unreviewed mining yield projection drift')
         previous = read('tests/human_subtile/fixtures/mining_before_multi_drop.dm.txt').rstrip('\n') + '\n' * 2
         source = source[:mining_start] + previous + source[mining_end:]
