@@ -19,6 +19,15 @@
 /proc/storey_built_piece_type(path)
 	return ispath(path, /obj/structure/loft/built) || ispath(path, /obj/structure/loft/wall/built) || ispath(path, /obj/structure/loft_stairs/built)
 
+// A loft floor goes a storey over its builder, so the floor they stand on is no
+// second one. The storey pieces' own rules (storey_land_build_refusal) say when
+// a tile already has one.
+/// Returns TRUE when a one-per-tile thing of type path already stands on T on user's storey.
+/proc/one_per_tile_taken(path, turf/T, mob/user)
+	if (storey_built_piece_type(path))
+		return FALSE
+	return storey_locate(path, T, user) ? TRUE : FALSE
+
 // A wall on a storey's floor: nobody up there walks through it, and it holds
 // up a floor laid a storey higher, as a built wall does on the ground.
 /obj/structure/loft/wall/built

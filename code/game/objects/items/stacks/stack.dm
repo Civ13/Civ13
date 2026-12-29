@@ -1720,7 +1720,7 @@
 		secondary_refund(H)
 		return
 
-	if (!ship_craft && recipe.one_per_turf && !curtain_over && ((sewer_stack_piece && sewer_stack_piece_already_here(H, recipe.result_type)) || (!sewer_stack_piece && (storey_locate(recipe.result_type, user.loc, H)))) && !well_relining(recipe.result_type, user.loc))
+	if (!ship_craft && recipe.one_per_turf && !curtain_over && ((sewer_stack_piece && sewer_stack_piece_already_here(H, recipe.result_type)) || (!sewer_stack_piece && one_per_tile_taken(recipe.result_type, user.loc, H))) && !well_relining(recipe.result_type, user.loc))
 		to_chat(user, "<span class='warning'>There is another [recipe.title] here!</span>")
 		secondary_refund(H)
 		return

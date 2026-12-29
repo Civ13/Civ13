@@ -1868,7 +1868,11 @@ home. It burns. Right-click it and choose **Take Up Rug** to get both pelts back
 
 <u><b>Stairs</b></u>
 
-Stairs lead up to the storey above when the space right above them is left
+On every Nomads land, build [loft stairs](#lofts) instead: these stairs lead
+nowhere there and the game refuses to build them. Any already standing can be
+taken up with a hammer.
+
+On other maps, stairs lead up to the storey above when the space right above them is left
 open (no floor or roof over them) and there is a floor at the top to step onto.
 Walk onto the stairs in the direction you faced when you built them, or click
 them, to climb up; you come out on the floor just past the stairwell. To come
