@@ -113,6 +113,11 @@ These keep a build of their own:
   map that was voted.
 - A revision from before `region_maps.dm`.
 
+A world on a shared build logs `BUG: Finished erasure with refcount=1` for
+`region_maps.dm` once per start. That is expected: the start-up code deletes the
+empty default area of the one-cell map, and BYOND itself keeps a reference to
+any area that has had ground. A build of a land's own never logs it.
+
 Saves are the same in both kinds of build, so a land can move between them at
 any update, and a rollback slot of the other kind still starts. To turn the
 shared build on or off, change the key: the next build of each region follows

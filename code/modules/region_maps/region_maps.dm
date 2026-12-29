@@ -73,6 +73,9 @@
 			new kind(T)
 
 /// The one-cell map and the growing grid use the world's default area; a land without it doesn't keep it.
+// BYOND holds a reference of its own to every area that has had ground, so this del() logs "BUG: Finished
+// erasure with refcount=1" once per start. Nothing else points at the area, and a level added later gets a
+// fresh one of this kind.
 /datum/region_maps/proc/drop_unused_area(list/areas)
 	if (areas[world.area])
 		return
