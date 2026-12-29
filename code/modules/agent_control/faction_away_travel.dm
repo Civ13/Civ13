@@ -624,7 +624,7 @@
 		if (next_action > world.time)
 			sleep(next_action - world.time)
 		// Danger ends the walk; the next think runs from it.
-		if (!route_can_move() || threat_animal() || H.health < last_health - 0.5)
+		if (!route_can_move() || active_threat() || H.health < last_health - 0.5)
 			return TRUE
 		if (length(click_route_hostiles_near(H)))
 			return steps > 0
