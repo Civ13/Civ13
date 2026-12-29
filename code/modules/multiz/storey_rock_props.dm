@@ -26,7 +26,7 @@
 	switch (bed)
 		if ("clay")
 			return 40
-		if ("shale")
+		if ("shale", "dark sandstone")
 			return 25
 		if ("sandstone")
 			return 15

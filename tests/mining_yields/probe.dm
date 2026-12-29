@@ -191,6 +191,9 @@ var/yield_high = FALSE
 					yield_case(era,"icy fossil",yield_mask(0,TRUE,TRUE),list(/obj/item/stack/material/fossil = fossil_amount),/turf/floor/dirt/underground/icy,special = special)
 					yield_case(era,"sandstone",yield_mask(0,TRUE),list(/obj/item/stack/material/sandstone = (high ? 24 : 16) * multiplier),/turf/floor/dirt/underground/sandy,special = special)
 					yield_case(era,"surface desert",yield_mask(0,TRUE),list(/obj/item/stack/material/sandstone = (high ? 24 : 16) * multiplier),climate = "desert",special = special)
+					yield_case(era,"desert rejected geology",yield_mask(),list(/obj/item/stack/material/sandstone = (high ? 24 : 16) * multiplier),climate = "desert",special = special)
+					yield_case(era,"sandy rejected geology",yield_mask(),list(/obj/item/stack/material/sandstone = (high ? 24 : 16) * multiplier),/turf/floor/dirt/underground/sandy,special = special)
+					yield_case(era,"desert ore rubble",yield_mask(1),list(/obj/item/stack/ore/copper = (high ? 24 : 12) * multiplier, /obj/item/stack/material/sandstone = high ? 12 : 8),climate = "desert",special = special)
 					var/list/geology = list()
 					geology[era >= 1 ? /obj/item/stack/material/marble : /obj/item/stack/material/stone] = (high ? 24 : 16) * multiplier
 					if (era >= 1)
