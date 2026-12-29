@@ -343,7 +343,16 @@ var/global/list/datum/dna/gene/dna_genes[0]
 
 /// Returns value encoded as a three character hex block.
 /proc/EncodeDNABlock(var/value)
-	return add_zero2(num2hex(value,1), 3)
+	// Copying one person's DNA into each organ asks for some 40 blocks a time.
+	var/static/list/known
+	if (!known)
+		known = new /list(4096)
+	if (!isnum(value) || value < 0 || value > 4095 || value != round(value))
+		return add_zero2(num2hex(value,1), 3)
+	. = known[value + 1]
+	if (!.)
+		. = add_zero2(num2hex(value,1), 3)
+		known[value + 1] = .
 
 /// Rebuilds the unique identity text from the identity blocks.
 /datum/dna/proc/UpdateUI()

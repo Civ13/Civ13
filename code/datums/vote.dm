@@ -393,7 +393,7 @@ var/global/last_persistence_save_vote_time = 0
 							log_game("Saving the world due to save vote.")
 							spawn(0)
 								if (ticker.savemap())
-									nextsave = world.realtime + 216000
+									nextsave = world.realtime + persistence_idle_save_interval()
 				if ("ship selection")
 					var/obj/map_metadata/battle_ships/battle_ships = map
 					if (resolved_faction == 0)

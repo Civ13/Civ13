@@ -1,35 +1,50 @@
-# Persistence: four-hour occupied-region checkpoints
+# Persistence: automatic saves while people play
 
-Status: the save-only scheduler is implemented in
-[occupied_checkpoint.dm](../code/modules/persistence/occupied_checkpoint.dm)
-and approved by Val (2026-11-21): "We want to save at least once every 4 hours
-to prevent losing progress, even when players are on." The conditional update
-and restart below is a later slice and is not implemented.
+Status: implemented in
+[occupied_checkpoint.dm](../code/modules/persistence/occupied_checkpoint.dm).
+A Persistence world saves every 20 minutes (Val, 2026-12-28; every four hours
+from 2026-11-21 until then). The conditional update and restart below is a
+later slice and is not implemented.
 
 As built: the loop calls `persistence_occupied_checkpoint()` every 30 seconds
-while players are online. It starts 20 to 29 minutes before the four-hour
-target (a stable offset by port), warns players two minutes ahead, rechecks the
-holds and the save age, then runs the normal `ticker.savemap()`. A failure or
-refusal backs off 15 minutes and tells admins; it never restarts the world.
+while players are online. The time runs from the last completed save of any
+kind. A world that was just loaded counts from its first player, and time the
+host had it frozen does not count, so nobody who wakes a sleeping land is held
+by a save at once. Each region starts up to 90 seconds sooner by its port, so
+regions seldom save at the same moment. Players are warned one minute ahead;
+then the holds and the age are checked again and the normal `ticker.savemap()`
+runs. A failure or refusal waits 10 minutes and tells admins; it never restarts
+the world.
+
+What it costs: on Gaia (Aurora, 2026-12-28) a save took 15 to 27 seconds, 12 to
+17 of them for the level itself, during which its players are held still. Each
+world keeps two saves on disk, the last one and the one before it
+(`map_backups/`), so saving more often takes no more space, and the older one is
+about 20 minutes older.
+
+On Discord these saves post nothing when they start or complete. A failed one
+is posted, and the first failure in a row and every sixth after it also go to
+the staff chat with the reason and how much play is unsaved.
 
 A map can ask for its own interval (`world_save_interval()` in
 [map_record.dm](../code/modules/persistence/map_record.dm)); the checkpoint then
-starts on that instead of the four hours. The [persistent station](persistent-station.md)
-saves every hour.
+starts on that instead. The [persistent station](persistent-station.md) saves
+every hour. With nobody online a world saves after the last player leaves and
+then at the same interval, or sooner by its group's `save_minutes`.
 
 ## Policy
 
-Keep a successful save no more than four hours old while a Persistence region is occupied and in normal play. Start ahead of the deadline to leave time for export, validation, and a retry. A blocked or failed save can miss the target; report that to operators rather than bypassing a save guard or forcing a restart. The target is per region, not shared by all worlds in a shard group.
+Keep a successful save no more than about 20 minutes old while a Persistence region is occupied and in normal play. Start ahead of the deadline to leave time for export, validation, and a retry. A blocked or failed save can miss the target; report that to operators rather than bypassing a save guard or forcing a restart. The target is per region, not shared by all worlds in a shard group.
 
 Keep the existing empty-region catch-up, save votes, manual saves, idle host request, and empty-only maintenance reboot. Use the same non-host player definition as the current save loop. Do not add a new externally accessible save action.
 
 ## Implementation
 
 - Extend the occupied branch of [the persistence loop](../code/world.dm#L554-L615). Keep its existing play/empty bookkeeping and keep the existing empty deadline separate. Start the occupied checkpoint only in a playable Persistence world with saving enabled.
-- Calculate age from [the latest completed generation](../code/modules/persistence/last_save_status.dm), not from the time of the last attempt. Use a validated completion timestamp; a new world without one uses its first playable timestamp. A fresh manual, vote, or idle save satisfies the deadline too. A restart or brief disconnect must not make a stale completed generation appear fresh.
+- Calculate age from [the latest completed generation](../code/modules/persistence/last_save_status.dm), not from the time of the last attempt. A fresh manual, vote, or idle save satisfies the deadline too. A failed save or a brief disconnect must not make a stale completed generation appear fresh.
 - Use the existing save operation and online pacing. Recheck occupancy, eligibility, admission, and the latest completed generation immediately before starting; do not take another capture while a save, restore, handover, or maintenance operation is running. Do not bypass the metadata transition and restart holds. Verify the normal online save path with the moving-save setting in both states before enabling this scheduler for that path.
-- Plan an initial 20-to-30-minute lead with a stable per-region offset inside that window; size it using isolated save-duration measurements. A region already overdue should attempt at its next safe opportunity. Staggering reduces coincident starts but does not serialize independently hosted worlds.
-- Back off after a refusal or unsuccessful completion, including exceptions; do not retry on every scheduler tick. Backoff does not move the four-hour deadline. Clear overdue state only when a completed generation advances. Warn players before a scheduled checkpoint and report overdue/blocked state to admins without chat or log spam. Do not expose save internals to player chat.
+- Keep a stable per-region offset. A region already overdue should attempt at its next safe opportunity. Staggering reduces coincident starts but does not serialize independently hosted worlds.
+- Back off after a refusal or unsuccessful completion, including exceptions; do not retry on every scheduler tick. Backoff does not move the deadline. Clear overdue state only when a completed generation advances. Warn players before a scheduled checkpoint and report overdue/blocked state to admins without chat or log spam. Do not expose save internals to player chat.
 
 ## Pilot-dependent hazards
 
@@ -49,7 +64,7 @@ scheduled operation waiting indefinitely or move the checkpoint's deadline.
 
 ## Conditional update and restart
 
-Each four-hour cycle is a **save, not a scheduled reboot**. Ask the host's
+Each cycle is a **save, not a scheduled reboot**. Ask the host's
 [staged-build workflow](../scripts/gaia-host/gaia_host.py) whether a different,
 validated build is ready for this region, or whether a separately authorized
 maintenance restart is due. A changed upstream SHA alone, a staging failure,

@@ -2,6 +2,10 @@
 // must come out as the ones restored in DM, from the save as written and from
 // copies with a value changed. Stream fixture only; roundtrip.dm reaches it
 // through text2path.
+/obj/item/test/filled/New()
+	..()
+	if(!istype(loc, /obj/item/test/filled)) new /obj/item/test(src)
+
 /proc/check_stream_restore_matches_dm()
 	var/list/nodes = stream_facts_nodes(1)
 	var/list/things = list()
@@ -22,6 +26,10 @@
 		"one list in two things" = list("[thing]/items" = shared, "[other]/items" = shared, "/lists/9001" = list("kind" = "scalars", "length" = 5, "keys" = list("a", 2, null, "a", /obj/item/test), "values" = list(1, null, null, null, "path"))),
 		"an empty list" = list("[thing]/items" = shared, "/lists/9001" = list("kind" = "scalars", "length" = 0, "keys" = list(), "values" = list())),
 		"a list of things" = list("[thing]/items" = shared, "/lists/9001/length" = 2, "/lists/9001/1/key" = list("kind" = "entry", "ref" = things[3]), "/lists/9001/1/value" = shared, "/lists/9001/2/key" = 7, "/lists/9001/2/value" = null),
+		"a list of everything" = list("[thing]/items" = shared, "/lists/9001/length" = 5, "/lists/9001/1/key" = list("kind" = "value", "value" = "a"), "/lists/9001/1/value" = list("kind" = "value", "value" = 'icons/turf/floors.dmi'), "/lists/9001/2/key" = list("kind" = "turf", "x" = 2, "y" = 2, "z" = 1), "/lists/9001/3/key" = list("kind" = "list", "ref" = 9002), "/lists/9001/4/key" = list("kind" = "list", "ref" = 9003), "/lists/9001/5/key" = "\the end", "/lists/9001/5/value" = 1.#INF, "/lists/9002" = list("kind" = "scalars", "length" = 2, "keys" = list("b", 3), "values" = list(/obj/item/test, null)), "/lists/9003/length" = 1, "/lists/9003/1/key" = shared, "/lists/9003/1/value" = null),
+		"a list that holds nothing" = list("[thing]/items" = shared, "[other]/items" = shared, "/lists/9001/length" = 0),
+		"one picture in two things" = list("[thing]/icon" = list("kind" = "value", "value" = 'icons/turf/floors.dmi'), "[other]/icon" = list("kind" = "value", "value" = 'icons/turf/floors.dmi')),
+		"saved empty, made with something inside" = list("[thing]/type" = /obj/item/test/filled, "[thing]/content" = list(), "[other]/type" = /obj/item/test/filled),
 		"links ahead, back and to itself" = list("[thing]/reference" = list("kind" = "entry", "ref" = things[3]), "[other]/reference" = list("kind" = "entry", "ref" = things[1]), "[thing]/other_z" = list("kind" = "entry", "ref" = things[1])),
 		"places" = list("[thing]/reference" = list("kind" = "turf", "x" = 2, "y" = 2, "z" = 1), "[other]/reference" = list("kind" = "map")),
 		"a field that is never restored" = list("[thing]/x" = 4, "[thing]/loc" = 4, "[thing]/appearance" = 4),
@@ -43,6 +51,47 @@
 	map_storage.ClearMap()
 	check(map_storage.Load_World(), "reload after the restore check failed")
 	world.log << "The library restores [cases.len] saves as DM does."
+
+// Refuses the library, which hears of it as a failed call, and lets DM save it.
+/obj/item/test/stubborn
+	var/tmp/refused = FALSE
+/obj/item/test/stubborn/before_save_context(map_storage/exporter, datum/save_export_frame/frame)
+	if(!refused)
+		refused = TRUE
+		return FALSE
+	return ..()
+
+// A picture's type is a built-in one, and Gaia's save of 2026-12-28 stopped at it.
+/proc/check_stream_saves_odd_things()
+	var/obj/item/test/holder = new(locate(3, 3, 1))
+	holder.name = "holder of odd things"
+	var/image/picture = image('icons/turf/floors.dmi', holder, "floor")
+	picture.maptext = "hello"
+	picture.pixel_x = 7
+	var/mutable_appearance/look = new
+	look.icon_state = "wood"
+	holder.items = list(picture, look, sound(null, 0, 1, 5, 40), matrix(2, 0, 0, 0, 2, 0))
+	holder.reference = picture
+	var/refusals = map_storage.native_refusals
+	check(map_storage.Save_World() && map_storage.validate_world_save(), "a picture stopped the save: [map_storage.last_error]")
+	check(map_storage.native_refusals == refusals, "the library left a built-in type to the game")
+	var/obj/item/test/stubborn/stubborn = new(holder)
+	stubborn.number = 23
+	check(map_storage.Save_World() && map_storage.validate_world_save(), "a thing the library can't write stopped the save: [map_storage.last_error]")
+	check(map_storage.native_refusals > refusals && stubborn.refused, "the stubborn thing did not refuse the library")
+	map_storage.ClearMap()
+	check(map_storage.Load_World(), "reload of odd things failed: [map_storage.last_error]")
+	holder = locate(/obj/item/test) in locate(3, 3, 1)
+	check(holder && holder.name == "holder of odd things" && length(holder.items) == 4, "the holder of odd things is gone")
+	picture = holder.items[1]
+	check(istype(picture, /image) && picture.maptext == "hello" && picture.pixel_x == 7 && picture.icon_state == "floor" && holder.reference == picture, "the picture came back changed")
+	look = holder.items[2]
+	var/sound/noise = holder.items[3]
+	var/matrix/turned = holder.items[4]
+	check(istype(look, /mutable_appearance) && look.icon_state == "wood" && istype(noise, /sound) && noise.volume == 40 && istype(turned, /matrix) && turned.a == 2, "a built-in thing came back changed")
+	stubborn = locate(/obj/item/test/stubborn) in holder
+	check(stubborn && stubborn.number == 23, "the stubborn thing is gone")
+	qdel(holder)
 
 /proc/stream_restore_outcome(in_library)
 	persistence_native_allowed = in_library
