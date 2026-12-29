@@ -156,6 +156,7 @@ ASK_SECONDS = 180
 STANDBY_ENDED = 'the loaded standby was ended, and the host service starts the region again from the save'
 STAGE_LOCK_HOURS = 3  # a stage lock older than this belongs to a worker that died
 DEFAULT_UPDATE_CHECK_MINUTES = 5  # how often an empty or sleeping region fetches to look for an update
+DEFAULT_OCCUPIED_UPDATE_MINUTES = 120  # least time between the mainland's updates while people play on it
 DEFAULT_UPDATE_QUIET_MINUTES = 10  # how long a saving group's revision must rest before a background build
 DEFAULT_MIN_FREE_DISK_MB = 2048  # stage and handover refuse below this much free disk (min_free_disk_mb)
 # Runtime state a stopped standalone server keeps outside map_saves (bans, admins,
@@ -525,7 +526,7 @@ BESIDE = {
 BESIDE_SHARED_KEYS = ('live', 'repository', 'revision', 'fetch', 'compiler', 'daemon', 'git', 'public_host', 'python', 'rust_g',
                        'byond_bin', 'systemd_scope', 'doorman_port', 'doorman_bind', 'save_timeout_seconds', 'start_timeout_seconds',
                        'backups_kept', 'min_free_disk_mb', 'shutdown_warning_seconds', 'update_when_empty', 'update_check_minutes',
-                       'update_quiet_minutes')
+                       'update_quiet_minutes', 'occupied_update_minutes')
 # Pocket Stronghold is a repository of its own: its checkout, its master, and no rust_g of Civ13's.
 PS13_REPOSITORY = 'https://github.com/Valgorithms/Pocket-Stronghold-13'
 PS13_FOLDER = 'Pocket-Stronghold-13'
@@ -1105,6 +1106,11 @@ def check_group(group, path):
                              DEFAULT_UPDATE_QUIET_MINUTES if group.get('persistent', True) or regions[0]['kind'] in LONE_KINDS else 0)
     if type(quiet) is not int or not 0 <= quiet <= 1440:
         raise ValueError('update_quiet_minutes must be a whole number of minutes, 0-1440')
+    # The mainland is seldom empty, so it also updates with players online, after their warning,
+    # once its build has run this long (RegionHost.occupied_update_due). 0: only when empty.
+    occupied = group.setdefault('occupied_update_minutes', DEFAULT_OCCUPIED_UPDATE_MINUTES)
+    if type(occupied) is not int or not 0 <= occupied <= 10080:
+        raise ValueError('occupied_update_minutes must be a whole number of minutes, 0-10080')
     # stage and handover refuse while the region's drive has less than this free: a handover
     # copies the build, writes a whole save and backs it up, and a full drive fails it midway.
     group.setdefault('min_free_disk_mb', DEFAULT_MIN_FREE_DISK_MB)
@@ -2449,11 +2455,11 @@ class RegionHost(Host):
         with self.group_slot('handover.lock', 'handover', self.record, wait_seconds):
             yield
 
-    # Val (2026-11-30): after an update, regions compile in the order players reach them: the
-    # gateway every player enters through, the tutorial, the mainland (Gaia), then the lands and
-    # oceans by their link distance from the mainland over the world links table (Atlantic Ocean
-    # first). A region the table does not join to the mainland follows every reachable one,
-    # land before sea before the specialty worlds.
+    # Val (2026-12-28): regions update in the order gateway, mainland (Gaia), Atlantic Ocean, then
+    # outward by their link distance from the mainland over the world links table. The tutorial,
+    # which has no links, follows the mainland's own neighbours. A region the table does not join
+    # to the mainland follows every reachable one, land before sea before the specialty worlds.
+    # daily_maintenance.py hands them over in this order too.
     MAINLAND_COMPILE_TIER = 2
     UNREACHED_COMPILE_TIER = 100
 
@@ -2463,14 +2469,14 @@ class RegionHost(Host):
         mainland = group['mainland']
         if kind == 'GATEWAY':
             return 0
-        if kind == 'TUTORIAL':
-            return 1
         tier = RegionHost.MAINLAND_COMPILE_TIER
         if region_id in (mainland, group.get('start_region')):
             return tier
+        if kind == 'TUTORIAL':
+            return tier + 2
         distance = link_distances(mainland, world_neighbours() if links is None else links).get(region_id)
         if distance:
-            return tier + distance
+            return tier + distance + (distance > 1)
         base = RegionHost.UNREACHED_COMPILE_TIER
         if kind in ('SURFACE', 'UNDERGROUND'):
             return base + 1
@@ -2515,8 +2521,7 @@ class RegionHost(Host):
             if tier == 0:
                 yield_to = None  # the gateway, which every player enters through, yields to nobody
             else:
-                # The tutorial and the mainland yield only to a compile ahead of them in the access
-                # order, never to another region's requested build.
+                # The mainland yields only to a compile ahead of it in the access order, never to another region's requested build.
                 ordinary_yield = yield_to if tier > self.MAINLAND_COMPILE_TIER else None
                 def priority_first():
                     if self.higher_compile_waiting(directory, tier):
@@ -2790,6 +2795,11 @@ class RegionHost(Host):
         if not isinstance(revision, str) or not HEX40.fullmatch(revision):
             return ['unknown candidate build']
         if self.built_revision() == revision:
+            return []
+        if group.get('unpinned_revision') and group['revision'] == revision:
+            # A maintenance run takes every land to this commit within minutes, the oceans in their
+            # own turn: the Atlantic follows Gaia (Val, 2026-12-28). Until a coast has its turn, the
+            # travel check keeps ships off it.
             return []
         try:
             links = world_neighbours()
@@ -3183,6 +3193,45 @@ class RegionHost(Host):
         if self.stage_running():
             return 30  # an update is building: restart onto it once it is ready, rather than sleep
         return 30 if self.stage_if_behind() else None
+
+    # Val (2026-12-28): "Mainland should be allowed to handover to a new host even with players
+    # online". Gaia is seldom empty, so an update could wait there until the daily maintenance.
+    def occupied_update_due(self, group):
+        """Whether this region may hand over with players online now: the mainland of a saving
+        group, when players get a warning and its build has run for occupied_update_minutes.
+        Merges come many times a day, and each handover makes everyone reconnect."""
+        minutes = group['occupied_update_minutes']
+        if (not minutes or not group['update_when_empty'] or not group['persistent'] or self.always_up()
+                or group['mainland'] != self.config['region'] or self.config.get('game') == 'ps13'
+                or not self.shutdown_warning()):
+            return False
+        installed = (self.read_json(self.build_file()) or {}).get('installed')
+        return type(installed) is not int or self.platform.now() - installed >= minutes * 60
+
+    def update_while_occupied(self):
+        """The mainland with players online: hand over to a ready update, or build the latest
+        revision beside it. Players are warned, saved with the world and reconnected; the old
+        world plays on when the new build cannot load the save."""
+        try:
+            group = load_group(self.config['group_config'])
+        except (OSError, ValueError, KeyError):
+            return
+        now = self.platform.now()
+        if (now < self.next_install_attempt or not self.occupied_update_due(group)
+                or daily_maintenance.holds_empty_updates(_THIS, group, now)):
+            return
+        if not self.update_pending():
+            if not self.stage_running():
+                self.stage_if_behind()
+            return
+        if self.failed_staged_handover():
+            return  # this build already failed to take over; a person looks
+        # Whatever comes of it, the next try waits for a check interval.
+        self.next_install_attempt = now + self.update_settings()[1] * 60
+        try:
+            self.log(dict(self.request('auto-handover'), reason='installing the update with players online'))
+        except Refused as refusal:
+            self.log({'occupied_handover_refused': str(refusal)})
 
     # Val (2026-11-18): civ13.com's TDM servers update between rounds whenever they can. The
     # battle world takes the update with its next map at the end of each round
@@ -3812,12 +3861,14 @@ class RegionHost(Host):
         with self.handover_slot():
             if automatic:
                 before = self.world()
-                if not before or before.get('busy') or not before.get('ready') or before.get('clients') != 0:
+                occupied = self.occupied_update_due(group)
+                if (not before or before.get('busy') or not before.get('ready')
+                        or (before.get('clients') != 0 and not occupied)):
                     # Record this as a deferral, not a failed build. The launcher may
                     # already be waiting to request an explicit handover with players on.
                     self.record(retryable=True)
                     raise RuntimeError('the world is not confirmed empty and ready; automatic update deferred')
-                if not self.saved_since_last_client() and not gaia_host.world_unplayed(before):
+                if not occupied and not self.saved_since_last_client() and not gaia_host.world_unplayed(before):
                     raise RuntimeError('the world has not saved since the last player; automatic update deferred')
                 session = before.get('session', '')
                 if not gaia_host.HEX32.match(session or '') or not guards_empty_handover(before):
