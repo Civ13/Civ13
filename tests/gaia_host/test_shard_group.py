@@ -5007,6 +5007,14 @@ class HandoverTests(unittest.TestCase):
         self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'],
                          [{'skip_save_if_unplayed': '1'}])
 
+    def test_a_world_with_nothing_unsaved_need_not_save_after_its_last_player(self):
+        # After a crash the last player is newer than the save, and such a world makes no other.
+        saved = shard_group.gaia_host.world_all_saved
+        self.assertTrue(saved({'unsaved_progress': 0}))
+        self.assertTrue(saved({'unsaved_progress': False}))
+        for world in ({'unsaved_progress': 1}, {'unsaved_progress': None}, {}, None):
+            self.assertFalse(saved(world))
+
     BARE = 'ALLOWED_GAMEMODES ALL\nSKIP_PERSISTENCE_SAVING\n'
 
     def bare_config(self, host, checkout=0):

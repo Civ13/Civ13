@@ -3942,7 +3942,7 @@ class RegionHost(Host):
                     # already be waiting to request an explicit handover with players on.
                     self.record(retryable=True)
                     raise RuntimeError('the world is not confirmed empty and ready; automatic update deferred')
-                if not occupied and not self.saved_since_last_client() and not gaia_host.world_unplayed(before):
+                if not occupied and not (self.saved_since_last_client() or gaia_host.world_all_saved(before) or gaia_host.world_unplayed(before)):
                     raise RuntimeError('the world has not saved since the last player; automatic update deferred')
                 session = before.get('session', '')
                 if not gaia_host.HEX32.match(session or '') or not guards_empty_handover(before):
@@ -4100,10 +4100,10 @@ class RegionHost(Host):
                 # first, so the world saves after all.
                 self.record(phase='saving (the running world still holds %s open)' % ', '.join(held[:3]))
             elif gaia_host.world_unplayed(before):
-                # Nobody has played since this world started: its last save is moved as it is
-                # (Val, 2026-12-02). A player arriving first makes the world save after all.
+                # The last save already holds everything: it is moved as it is (Val, 2026-12-29).
+                # A player arriving first makes the world save after all.
                 fields = {**(fields or {}), 'skip_save_if_unplayed': '1'}
-                self.record(phase='moving the last save (nobody has played since the world started)')
+                self.record(phase='moving the last save (nothing has happened since it was made)')
             # Both worlds' builds can: the standby then loads each part as the old world saves it.
             live = standby_live and bool(before.get('live_handover')) and 'skip_save_if_unplayed' not in (fields or {})
             if live:
