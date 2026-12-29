@@ -171,6 +171,64 @@
 		show_rising()
 		wake()
 
+/// Returns pure-scalar state for Sol Zero outpost JSON persistence (zero datum refs or world.time).
+/obj/structure/print_loom/proc/to_outpost_list()
+	if (unfolded)
+		settle_charge()
+	var/list/saved_queue = list()
+	for (var/id in queue)
+		if (istext(id) && loom_catalog(id))
+			saved_queue += id
+	return list(
+		"x" = x,
+		"y" = y,
+		"z" = z,
+		"dir" = dir,
+		"unfolded" = unfolded ? 1 : 0,
+		"grit" = grit,
+		"metal" = metal,
+		"charge" = charge,
+		"lander_draw" = lander_draw ? 1 : 0,
+		"queue" = saved_queue,
+		"printing" = (istext(printing) && loom_catalog(printing)) ? printing : null,
+		"layers" = clamp(round(layers), 0, LOOM_LAYERS),
+		"ui_tab" = ui_tab == "util" ? "util" : "build"
+	)
+
+/// Restores saved pure-scalar Loom state produced by to_outpost_list(). Returns TRUE on valid input.
+/obj/structure/print_loom/proc/from_outpost_list(list/data)
+	if (!islist(data))
+		return FALSE
+	stop_steps()
+	folding = FALSE
+	waits_for = null
+	var/saved_dir = isnum(data["dir"]) ? round(data["dir"]) : SOUTH
+	set_dir((saved_dir in cardinal) ? saved_dir : SOUTH)
+	unfolded = data["unfolded"] ? TRUE : FALSE
+	anchored = unfolded
+	grit = isnum(data["grit"]) ? clamp(data["grit"], 0, LOOM_GRIT_MAX) : 0
+	metal = isnum(data["metal"]) ? clamp(data["metal"], 0, LOOM_METAL_MAX) : 0
+	charge = isnum(data["charge"]) ? clamp(data["charge"], 0, LOOM_BATTERY) : LOOM_BATTERY
+	lander_draw = isnull(data["lander_draw"]) ? TRUE : (data["lander_draw"] ? TRUE : FALSE)
+	ui_tab = data["ui_tab"] == "util" ? "util" : "build"
+	queue = list()
+	if (islist(data["queue"]))
+		for (var/id in data["queue"])
+			if (istext(id) && loom_catalog(id) && queue.len < LOOM_QUEUE_MAX)
+				queue += id
+	var/saved_printing = data["printing"]
+	printing = (unfolded && istext(saved_printing) && loom_catalog(saved_printing)) ? saved_printing : null
+	layers = printing && isnum(data["layers"]) ? clamp(round(data["layers"]), 0, LOOM_LAYERS) : 0
+	update_icon()
+	if (unfolded)
+		charged_at = world.time
+		keep_charging()
+		show_rising()
+		wake()
+	else
+		charged_at = null
+	return TRUE
+
 /obj/structure/print_loom/tilt_look()
 	return icon_state
 

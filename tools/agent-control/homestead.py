@@ -30,7 +30,8 @@ AXE_BLOWS = 5  # at her own locked door, when the key is lost
 # A place to hide.
 REFUGE = 12  # tiles: a door this near is worth running to
 SHELTER_RANGE = 60  # the same when she is weak and nothing is after her
-HIDE = 60  # seconds she stays in after a beast was after her
+HIDE, HIDE_LONGEST = 60, 480  # seconds she stays in after a beast was after her, and at most when it is still there each time
+HIDE_AGAIN = 600  # seconds after her coming out within which it counts as the same beast
 WEAK, WELL = 50, 80  # health below which she goes in, and from which she comes out again
 HEAL, HEAL_AGAIN = 480, 1200  # seconds she gives her wounds at most, and how long after that she goes on whatever her health
 # Stores.
@@ -279,6 +280,11 @@ def close_up(sit, site):
 # A place to hide ------------------------------------------------------------------------------------------------
 
 
+def inside(box, here):
+    """Her building in which a place (x, y, z) is, or None."""
+    return next((site for site in houses(box) if here[2] == site["z"] and tuple(here[:2]) in blueprints.interior(site)), None)
+
+
 def refuge(observation, box, beast):
     """Her house when its door is near, and nearer to her than to a beast that is after her, else None."""
     here = scripts.position(observation.get("self") or {})
@@ -292,8 +298,11 @@ def refuge(observation, box, beast):
 
 
 def hide(box):
-    """She has just run in from a beast: it is still about."""
-    box.setdefault("work", {})["shelter"] = {"until": time.time() + HIDE}
+    """She has just run in from a beast, which is still about: she stays in, and longer each time she meets it on coming out."""
+    memo, now = box.setdefault("work", {}), time.time()
+    last = memo.get("shelter") or {}
+    span = min(2 * last["span"], HIDE_LONGEST) if last.get("span") and now - last["until"] < HIDE_AGAIN else HIDE
+    memo["shelter"] = {"until": now + span, "span": span}
 
 
 def _shelter_site(sit):

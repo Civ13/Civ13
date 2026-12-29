@@ -508,9 +508,28 @@ stood on. The queue takes one step per movement delay through the same rules as
 `stopped: <reason>` such as `stopped: you are hurt`, `stopped: the wolf is
 close` (a hostile animal that came within 5 tiles) or `stopped: there is no way
 to get there`; a stopped route fails the step, so `stop_on_failure` applies.
+With `"flee": true` the walk goes on when the character is bitten or another
+beast comes near, as it does for a player who holds the movement key; every
+walk goes round hunting beasts in sight at more than 4 tiles where it can.
 While it walks, `character_observe` `self.route` gives the `goal` and
 `steps_left`; `self.route_last` keeps how the last route ended. For longer
 trips, or across deep water, plan legs with `character_route` first.
+With `"storey": n` it goes to that storey of the tile by stairs, ladders and dug steps
+(0 is the ground, -1 the first storey under it); without it, to the ground.
+
+### Off the ground
+
+The storeys of a tile share it with the land. Whoever stands in a mine, a cellar or a loft
+sees what a player there sees (`agent_storeys.dm`): `here.storey` says which one it is, and
+`nearby` and `surroundings` list that storey alone, up to its walls or the earth. In the rock
+a thing further off than two tiles is listed only where a light down there shows it.
+`terrain`, `here.ground`, `forage` and `seeds` belong to the land and are left out.
+
+- A flight of stairs or steps has `from_storey`, `to_storey` and the way it `faces`.
+- A rock face has the name of what it holds, and `bedrock`, `rubble`, `soft`, `weeps` (water
+  behind it), `hot` or `hisses` (gas) where the game shows that.
+- A click reaches what is on the same storey only. Work with a shovel or a pickaxe held in the
+  hand (`{"do": "use", "choose": "Cellar Steps"}`, `"Cut"`) digs down in the direction faced.
 
 ### Change lists, prompts and sounds
 
@@ -873,8 +892,10 @@ subjects open to it (`open`, earliest era first), as the Technology Tree shows
 them, those among them that would move the land on (`advances`) and the land's
 `era`. An open bench screen has `study`: the book, subject, points, target, what
 is left to try, what one more prototype is worth (`prototype_points`), what can be
-inspected, whether a prototype is needed (`needs_prototype`) and whether there is
-light enough to work (`lit`).
+inspected, whether a prototype is needed (`needs_prototype`), whether there is
+light enough to work (`lit`) and which writing tool rests on the bench (`writing_tool`,
+empty when none does). With one there the chapter goes on by itself while its writer
+works within 3 tiles, so the scripts leave a stylus or a slate on it.
 
 ## Nomad visits
 

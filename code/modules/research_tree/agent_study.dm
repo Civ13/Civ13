@@ -36,7 +36,8 @@
 	var/obj/item/weapon/book/book = B.placed_book()
 	var/node_id = B.assigned_node
 	var/datum/research_node/N = get_research_node(node_id)
-	var/list/out = list("book" = book ? "[book.name]" : null, "subject" = node_id)
+	var/obj/item/tool = B.resting_tool() // with one the chapter goes on while its writer works within sight of the bench
+	var/list/out = list("book" = book ? "[book.name]" : null, "subject" = node_id, "writing_tool" = tool ? "[tool.name]" : "")
 	if (!book || !N || book.has_research_chapter(node_id))
 		return out
 	var/list/task = research_task_for_node(node_id)

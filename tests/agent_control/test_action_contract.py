@@ -208,10 +208,29 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(len(self.world.calls), 1)
 
     def test_wait_timeout_and_refusal_are_not_empty_success(self):
-        self.accept()
-        with patch.object(autopilot.time, "monotonic", side_effect=[0, 31]):
-            with self.assertRaises(ContractError):
-                autopilot.wait_for_queue(self.client, "[0x1]", 0)
+        class Slow:
+            """Work that takes too long, and ends once it is called off, or doesn't."""
+            def __init__(self, ends):
+                self.ends, self.asked = ends, []
+
+            def request(self, action, args=None):
+                if action != "character_observe":
+                    self.asked.append(args.get("clear") or args.get("dir"))
+                    return {"ok": True}
+                busy = not (self.asked and self.ends)
+                return {"ok": True, "result": {"self": {"busy": busy}, "surroundings": {"west": {"blocked": 0}},
+                                               "queue": {"pending": [], "running": busy, "results": [{"id": 7, "do": "take", "ok": True, "detail": "done"}]}}}
+
+        for ends in (True, False):
+            world = Slow(ends)
+            with patch.object(autopilot.time, "monotonic", side_effect=[0, 31, 41, 61]):
+                if ends:
+                    rows = autopilot.wait_for_queue(world, "[0x1]", 5, poll=0)
+                    self.assertEqual([(row["id"], row["ok"]) for row in rows], [(7, True), (7, False)])
+                else:
+                    with self.assertRaises(ContractError):
+                        autopilot.wait_for_queue(world, "[0x1]", 5, poll=0)
+            self.assertEqual(world.asked, [True, "west"])
         class Refused:
             def request(self, *args):
                 return {"ok": False, "error": "forbidden"}
@@ -237,9 +256,9 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(autopilot.wait_for_queue(world, "[0x1]", 0, limit=270, poll=0), [])
         self.assertEqual(world.moves, [{"character": "[0x1]", "do": "move", "dir": "west", "break_off": True}])
         world = Working()
-        with patch.object(autopilot.time, "monotonic", side_effect=[0, 1, 2, 3, 31]), self.assertRaises(ContractError):
-            autopilot.wait_for_queue(world, "[0x1]", 0, poll=0)  # short work runs to its end
-        self.assertEqual(world.moves, [])
+        with patch.object(autopilot.time, "monotonic", side_effect=[0, 1, 2, 3, 31, 32]):
+            autopilot.wait_for_queue(world, "[0x1]", 0, poll=0)  # short work is let run for its time
+        self.assertEqual((len(world.moves), world.health), (1, 64))
 
     def test_any_work_is_broken_off_when_a_predator_comes_for_her(self):
         class Chopping:
@@ -251,6 +270,7 @@ class ReceiptTests(unittest.TestCase):
             def request(self, action, args=None):
                 if action == "character_act":
                     self.moves.append((args["dir"], args["break_off"]))
+                if action != "character_observe":
                     return {"ok": True}
                 near = [self.beast] if self.beast["dx"] <= args["radius"] else []
                 return {"ok": True, "result": {"self": {"busy": not self.moves, "health": 100}, "queue": {"pending": [], "running": False},
@@ -261,9 +281,9 @@ class ReceiptTests(unittest.TestCase):
             self.assertEqual(autopilot.wait_for_queue(world, "[0x1]", 0, poll=0), [])
             self.assertEqual(world.moves, [("west", True)], name)
         world = Chopping("wolf", 4)  # one that is still a way off does not end the work: she fights it when it comes
-        with patch.object(autopilot.time, "monotonic", side_effect=[0, 1, 2, 3, 31]), self.assertRaises(ContractError):
-            autopilot.wait_for_queue(world, "[0x1]", 0, poll=0)
-        self.assertEqual(world.moves, [])
+        with patch.object(autopilot.time, "monotonic", side_effect=[0, 1, 2, 3, 31]):
+            self.assertFalse(autopilot.wait_for_queue(world, "[0x1]", 0, poll=0)[-1]["ok"])
+        self.assertEqual(world.moves, [("north", True)])
 
     def test_a_wary_walk_ends_when_a_beast_comes_into_sight_or_she_is_hurt(self):
         class Walking:
@@ -345,7 +365,7 @@ class DecisionTests(unittest.TestCase):
         expansion = source.index('steps, error = expand_plan(plan, self_state', final_look)
         self.assertLess(source.index('observation = current', final_look), expansion)
         self.assertLess(source.index('self_state = current.get("self", {})', final_look), expansion)
-        self.assertLess(source.index('reflex(current, self_state)', final_look), expansion)
+        self.assertLess(source.index('reflex(current, self_state, box)', final_look), expansion)
 
     def test_continuous_needs_and_positive_oven_fuel_do_not_starve_actions(self):
         before = {"self": {"ref": "[0x1]", "health": 90, "blood": 400, "wounds": [{"damage": 3}]},

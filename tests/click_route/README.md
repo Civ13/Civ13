@@ -6,9 +6,10 @@ planner must go round walls without cutting corners, go round a burning
 campfire and stop beside it, prefer dry ground over wading when the way round
 is short, never plan through deep water, stop next to a goal it cannot stand
 on, and refuse far or sealed goals with a reason. It
-walks through a shut door, but never a barred one or a shut window. A
-route must arrive tile by tile, stop when the walker is hurt or a hostile
-animal comes close, and let go of the held movement keys when cancelled.
+walks through a shut door, but never a barred one or a shut window, and goes
+round a hunting beast in sight. A route must arrive tile by tile, stop when the
+walker is hurt or a hostile animal comes close, go on all the same when it is a
+flight, and let go of the held movement keys when cancelled.
 
 ```
 bash scripts/cloud_byond_setup.sh   # once, installs the pinned compiler

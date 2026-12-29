@@ -68,6 +68,9 @@ var/global/list/failures = list()
 	bench_event(at_picker)
 	return "Ware"
 
+/proc/same_storey(atom/A, atom/B)
+	return TRUE
+
 /proc/storey_out_of_reach(atom/A, atom/B)
 	return FALSE // One storey in this fixture (loft_storeys.dm).
 

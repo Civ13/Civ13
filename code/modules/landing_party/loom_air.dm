@@ -51,6 +51,104 @@
 /proc/air_unit_battery_cap()
 	return AIR_UNIT_BATTERY
 
+/// Converts kPa-tile gas units into moles at temp_k Kelvin for env_sim zones.
+/proc/air_unit_kpa_tiles_to_mol(kpa_tiles, temp_k = ENV_T20C)
+	return (kpa_tiles * ENV_TILE_VOLUME_M3 * ENV_LITERS_PER_M3) / (ENV_R_IDEAL_GAS * clamp(temp_k, ENV_TCMB, ENV_MAX_TEMP_K))
+
+/// Returns TRUE when env_sim zone Z holds breathable air.
+/proc/env_zone_breathable(datum/env_zone/Z)
+	if (!istype(Z) || QDELETED(Z))
+		return FALSE
+	return Z.pressure_kpa() >= AIR_UNIT_BREATHE_KPA && Z.o2_kpa() >= AIR_UNIT_BREATHE_OXYGEN && Z.co2_kpa() <= 2 && Z.toxic_kpa() < ENV_TOXIC_WARN_KPA
+
+/// Serializes the sealed room atmosphere at (T, storey) as a pure-scalar list for outpost persistence (supports both env_sim and compartments).
+/proc/sol_zero_room_air_save(turf/T, storey = 0)
+	if (!isturf(T))
+		return null
+	if (core_hooks().env_sim_enabled(T.z))
+		var/datum/subsystem/env_atmos/SSa = env_atmos_ss()
+		var/guard = 0
+		while (length(SSa.dirty_cells) && guard < 16)
+			SSa.step_once(1)
+			guard++
+		var/datum/env_zone/Z = env_zone_at(T, storey, TRUE)
+		if (!istype(Z) || !Z.sealed || length(Z.breach_portals()))
+			return null
+		var/list/zdata = Z.to_list()
+		zdata["kind"] = "env_sim"
+		return zdata
+	if (compartments_enabled())
+		compartment_flush()
+		var/datum/compartment/R = compartment_at(T, storey)
+		if (!istype(R) || R.gone || R.breaches)
+			return null
+		var/datum/habitat_ledger/L = R.air()
+		return list(
+			"kind" = "compartment",
+			"oxygen" = L.oxygen,
+			"co2" = L.co2,
+			"inert" = L.inert,
+			"temperature" = L.temperature,
+			"volume" = L.volume,
+		)
+	return null
+
+/// Restores a serialized room atmosphere produced by sol_zero_room_air_save() into (T, storey). Returns TRUE on success.
+/proc/sol_zero_room_air_load(turf/T, list/data, storey = 0)
+	if (!isturf(T) || !islist(data))
+		return FALSE
+	if (core_hooks().env_sim_enabled(T.z))
+		var/datum/subsystem/env_atmos/SSa = env_atmos_ss()
+		var/guard = 0
+		while (length(SSa.dirty_cells) && guard < 16)
+			SSa.step_once(1)
+			guard++
+		var/datum/env_zone/Z = env_zone_at(T, storey, TRUE)
+		if (!istype(Z))
+			return FALSE
+		if (data["kind"] == "env_sim")
+			var/cur_tiles = Z.tile_count
+			Z.from_list(data)
+			Z.tile_count = cur_tiles
+			Z.wake()
+			return TRUE
+		if (data["kind"] == "compartment")
+			var/tk = clamp((isnum(data["temperature"]) ? data["temperature"] : 20) + 273.15, ENV_TCMB, ENV_MAX_TEMP_K)
+			Z.mol_o2 = air_unit_kpa_tiles_to_mol(max(0, data["oxygen"]), tk)
+			Z.mol_co2 = air_unit_kpa_tiles_to_mol(max(0, data["co2"]), tk)
+			Z.mol_n2 = air_unit_kpa_tiles_to_mol(max(0, data["inert"]), tk)
+			Z.mol_toxic = 0
+			Z.temp_k = tk
+			Z.wake()
+			return TRUE
+		return FALSE
+	if (compartments_enabled())
+		compartment_flush()
+		var/datum/compartment/R = compartment_at(T, storey)
+		if (!istype(R) || R.gone)
+			return FALSE
+		var/datum/habitat_ledger/L = R.air()
+		if (data["kind"] == "compartment")
+			L.oxygen = max(0, data["oxygen"])
+			L.co2 = max(0, data["co2"])
+			L.inert = max(0, data["inert"])
+			if (isnum(data["temperature"]))
+				L.temperature = data["temperature"]
+			L.clamp_contents()
+			R.held_air = L.breathable()
+			return TRUE
+		if (data["kind"] == "env_sim")
+			var/tk2 = clamp(isnum(data["temp_k"]) ? data["temp_k"] : ENV_T20C, ENV_TCMB, ENV_MAX_TEMP_K)
+			var/scale = (ENV_R_IDEAL_GAS * tk2) / (ENV_TILE_VOLUME_M3 * ENV_LITERS_PER_M3)
+			L.oxygen = max(0, data["mol_o2"]) * scale
+			L.co2 = max(0, data["mol_co2"]) * scale
+			L.inert = max(0, data["mol_n2"]) * scale
+			L.temperature = tk2 - 273.15
+			L.clamp_contents()
+			R.held_air = L.breathable()
+			return TRUE
+	return FALSE
+
 // ---------------------------------------------------------------- what is open
 
 /// Returns the open places of the room turf T is in on storey, nearest first, as list(turf, what is missing). Empty when it is closed.
@@ -58,6 +156,34 @@
 /proc/room_leaks(turf/T, storey = 0, limit = 0)
 	. = list()
 	if (!istype(T))
+		return
+	if (core_hooks().env_sim_enabled(T.z))
+		var/datum/env_zone/Z = env_zone_at(T, storey, TRUE)
+		if (!Z)
+			var/turf/floor/printed/FP = T
+			. += list(list(T, istype(FP) || printed_side_at(T) ? "no roof" : (T.barren_open_ground() ? "no floor and roof" : "nothing around it")))
+			return
+		var/list/bportals = Z.breach_portals()
+		if (Z.sealed && !length(bportals))
+			return
+		var/list/efound = list()
+		for (var/list/BP in bportals)
+			var/turf/BN = BP[1]
+			var/bs = BP[2]
+			if (!istype(BN) || efound[BN])
+				continue
+			efound[BN] = room_leak_kind(BN, BN, bs)
+		var/ewant = limit > 0 ? min(limit, efound.len) : efound.len
+		while (length(.) < ewant && efound.len)
+			var/turf/enearest = null
+			var/eleast = INFINITY
+			for (var/turf/EN in efound)
+				var/efar = (EN.x - T.x) ** 2 + (EN.y - T.y) ** 2
+				if (efar < eleast)
+					eleast = efar
+					enearest = EN
+			. += list(list(enearest, efound[enearest]))
+			efound -= enearest
 		return
 	var/datum/compartment/R = compartment_at(T, storey)
 	if (!R)
@@ -173,16 +299,44 @@
 	var/tmp/looking = FALSE
 	/// TRUE when it found only a hatch open and waits to see it shut again.
 	var/tmp/hatch_seen = FALSE
+	/// Attached env_sim zone when core_hooks().env_sim_enabled(z) is active.
+	var/tmp/datum/env_zone/attached_zone = null
+
+/obj/structure/life_support/air_unit/persistence_runtime_var(key)
+	return (key == "attached_zone") || ..()
 
 /obj/structure/life_support/air_unit/New()
 	..()
 	set_light(3, 1, "#ffe8c0")
+	if (isturf(loc) && core_hooks().env_sim_enabled(z))
+		attach_env_zone()
 	look_again(5)
 
 /obj/structure/life_support/air_unit/after_load()
 	..()
 	battery = clamp(battery, 0, AIR_UNIT_BATTERY)
+	if (isturf(loc) && core_hooks().env_sim_enabled(z))
+		attach_env_zone()
 	look_again(5)
+
+/obj/structure/life_support/air_unit/Destroy()
+	attached_zone = env_device_bind_zone(src, attached_zone, null, FALSE)
+	return ..()
+
+/// Attaches this air unit to its containing env_sim zone when env_sim is enabled.
+/obj/structure/life_support/air_unit/proc/attach_env_zone()
+	if (!isturf(loc) || !core_hooks().env_sim_enabled(z))
+		return null
+	var/datum/env_zone/Z = env_zone_at(get_turf(src), storey_fitting, TRUE)
+	attached_zone = env_device_bind_zone(src, attached_zone, Z, TRUE)
+	return attached_zone
+
+/// Resolves this air unit's live env_sim zone, rebinding across topology changes.
+/obj/structure/life_support/air_unit/proc/env_zone()
+	if (!isturf(loc) || !core_hooks().env_sim_enabled(z))
+		return null
+	attached_zone = env_device_resolve_zone(src, attached_zone, FALSE)
+	return attached_zone
 
 /obj/structure/life_support/air_unit/tilt_look()
 	return icon_state
@@ -213,10 +367,13 @@
 	var/datum/compartment/R = compartment_get(T, storey_fitting)
 	return R && !R.gone ? R : null
 
-/// Returns TRUE when what it stands in is closed: its room, or a habitat module.
+/// Returns TRUE when what it stands in is closed: its env_sim zone, room, or habitat module.
 /obj/structure/life_support/air_unit/proc/room_closed()
 	if (!isturf(loc))
 		return FALSE
+	if (core_hooks().env_sim_enabled(z))
+		var/datum/env_zone/Z = env_zone()
+		return istype(Z) && Z.sealed && !length(Z.breach_portals())
 	var/datum/compartment/R = room()
 	if (!R && compartments_enabled())
 		R = compartment_at(get_turf(src), storey_fitting)
@@ -225,8 +382,69 @@
 	var/obj/structure/habitat_core/C = habitat_core_of(src)
 	return C ? !C.breaches() : FALSE
 
+/// Steps this air unit inside an env_sim zone over dt seconds. Returns TRUE while actively working.
+/obj/structure/life_support/air_unit/proc/env_step(dt = 1)
+	if (!isnum(dt) || dt <= 0 || !isturf(loc) || !core_hooks().env_sim_enabled(z))
+		return FALSE
+	var/datum/env_zone/Z = env_zone()
+	if (!istype(Z) || !Z.sealed || length(Z.breach_portals()))
+		return FALSE
+	var/grid_powered = powersource && has_power()
+	if (grid_powered)
+		battery = min(AIR_UNIT_BATTERY, battery + dt * AIR_UNIT_CABLE_CHARGE)
+	else if (battery < AIR_UNIT_BATTERY)
+		var/obj/structure/landed_lander/LD = near_lander()
+		if (LD)
+			LD.cabin()
+			var/given = min(dt * AIR_UNIT_LANDER_CHARGE, AIR_UNIT_BATTERY - battery, LD.power_seconds - AIR_UNIT_LANDER_KEEP)
+			if (given > 0)
+				LD.power_seconds -= given
+				battery += given
+	// Passive thermal loss toward barren ambient on sealed unheated rooms (1.5x in cold snaps).
+	var/amb_k = clamp(barren_ambient_c() + 273.15, ENV_TCMB, ENV_MAX_TEMP_K)
+	if (Z.temp_k > amb_k + ENV_EPSILON_K)
+		var/cool_scale = barren_cold_active() ? 1.5 : 1
+		var/cool_alpha = clamp(0.00035 * cool_scale * dt, 0, 0.5)
+		Z.apply_thermal((amb_k - Z.temp_k) * cool_alpha)
+	if (!grid_powered && battery <= 0)
+		return FALSE
+	var/worked = FALSE
+	var/heated = FALSE
+	var/goal_k = AIR_UNIT_WARM_C + 273.15
+	var/ref_k = max(Z.temp_k, goal_k)
+	var/o2_deficit_kpa = max(0, AIR_UNIT_OXYGEN - Z.o2_kpa())
+	var/o2_need_tiles = o2_deficit_kpa * max(1, Z.tile_count)
+	var/o2_take_tiles = min(bottle, AIR_UNIT_OXYGEN_RATE * dt, o2_need_tiles)
+	if (o2_take_tiles > 0.001)
+		bottle = max(0, bottle - o2_take_tiles)
+		Z.add_gas(air_unit_kpa_tiles_to_mol(o2_take_tiles, ref_k), 0, 0, 0, goal_k)
+		worked = TRUE
+	var/n2_deficit_kpa = max(0, AIR_UNIT_INERT - Z.n2_kpa())
+	var/n2_need_tiles = n2_deficit_kpa * max(1, Z.tile_count)
+	var/n2_take_tiles = min(AIR_UNIT_INERT_RATE * dt, n2_need_tiles)
+	if (n2_take_tiles > 0.001)
+		Z.add_gas(0, air_unit_kpa_tiles_to_mol(n2_take_tiles, ref_k), 0, 0, goal_k)
+		worked = TRUE
+	var/co2_excess_kpa = max(0, Z.co2_kpa() - AIR_UNIT_CO2)
+	if (co2_excess_kpa > 0.01)
+		var/scrub_tiles = min(AIR_UNIT_SCRUB_RATE * dt, co2_excess_kpa * max(1, Z.tile_count))
+		var/scrub_mol = air_unit_kpa_tiles_to_mol(scrub_tiles, Z.temp_k)
+		if (scrub_mol > 0)
+			Z.remove_specific_gas(0, 0, scrub_mol, 0)
+			worked = TRUE
+	if (Z.temp_k < goal_k - 0.1)
+		Z.apply_thermal(min(goal_k - Z.temp_k, AIR_UNIT_WARM_RATE * dt))
+		worked = TRUE
+		heated = TRUE
+	if (worked && !grid_powered)
+		var/drain = dt * (heated && barren_cold_active() ? 1.5 : 1)
+		battery = max(0, battery - drain)
+	return worked
+
 // In an open room everything it let out would be gone at once, so it waits.
 /obj/structure/life_support/air_unit/work(datum/habitat_ledger/L, seconds)
+	if (isturf(loc) && core_hooks().env_sim_enabled(z))
+		return env_step(seconds)
 	if (seconds <= 0 || !room_closed())
 		return FALSE
 	var/grid_powered = powersource && has_power()
@@ -276,6 +494,15 @@
 
 /// Returns how its room is now: "open", "filling", "dry", "unpowered" or "good".
 /obj/structure/life_support/air_unit/proc/room_state()
+	if (isturf(loc) && core_hooks().env_sim_enabled(z))
+		var/datum/env_zone/Z = env_zone()
+		if (!Z || !room_closed())
+			return "open"
+		if (env_zone_breathable(Z) && (Z.temp_k - 273.15) >= (told == "good" ? AIR_UNIT_CHILLED_C : AIR_UNIT_GOOD_C))
+			return "good"
+		if (!(powersource && has_power()) && battery <= 0)
+			return "unpowered"
+		return bottle <= 0 && Z.o2_kpa() < AIR_UNIT_OXYGEN - 1 ? "dry" : "filling"
 	var/datum/habitat_ledger/L = room_air()
 	if (!L || !room_closed())
 		return "open"
@@ -285,8 +512,11 @@
 		return "unpowered"
 	return bottle <= 0 && L.oxygen_kpa() < AIR_UNIT_OXYGEN - 1 ? "dry" : "filling"
 
-/// Returns about how many seconds it needs until the air in ledger L is good.
-/obj/structure/life_support/air_unit/proc/seconds_to_good(datum/habitat_ledger/L)
+/// Returns about how many seconds it needs until the air in ledger L (or env_zone Z) is good.
+/obj/structure/life_support/air_unit/proc/seconds_to_good(datum/habitat_ledger/L, datum/env_zone/Z = null)
+	if (istype(Z))
+		var/vol = max(1, Z.tile_count)
+		return max(0, ((AIR_UNIT_BREATHE_OXYGEN - Z.o2_kpa()) * vol) / AIR_UNIT_OXYGEN_RATE, ((AIR_UNIT_BREATHE_KPA - Z.pressure_kpa()) * vol) / (AIR_UNIT_OXYGEN_RATE + AIR_UNIT_INERT_RATE), (AIR_UNIT_GOOD_C - (Z.temp_k - 273.15)) / AIR_UNIT_WARM_RATE)
 	return max(0, (AIR_UNIT_BREATHE_OXYGEN * L.volume - L.oxygen) / AIR_UNIT_OXYGEN_RATE, (AIR_UNIT_BREATHE_KPA * L.volume - L.oxygen - L.inert) / (AIR_UNIT_OXYGEN_RATE + AIR_UNIT_INERT_RATE), (AIR_UNIT_GOOD_C - L.temperature) / AIR_UNIT_WARM_RATE)
 
 /// Returns the open places of its room (room_leaks()).
@@ -295,17 +525,20 @@
 
 /// Returns what its display says about the room in state (room_state()).
 /obj/structure/life_support/air_unit/proc/report(state, list/known_leaks = null)
-	var/datum/habitat_ledger/L = room_air()
+	var/datum/env_zone/Z = (isturf(loc) && core_hooks().env_sim_enabled(z)) ? env_zone() : null
+	var/datum/habitat_ledger/L = Z ? null : room_air()
+	var/p_kpa = Z ? Z.pressure_kpa() : (L ? L.pressure_kpa() : 0)
+	var/temp_c = Z ? (Z.temp_k - 273.15) : (L ? L.temperature : 0)
 	switch (state)
 		if ("good")
-			return "The air in here is good to breathe: [round(L.pressure_kpa())] kPa, [round(L.temperature)] C."
+			return "The air in here is good to breathe: [round(p_kpa)] kPa, [round(temp_c)] C."
 		if ("filling")
-			return "The room is closed and filling: [round(L.pressure_kpa())] kPa, about [max(1, round(seconds_to_good(L), 5))] seconds to go."
+			return "The room is closed and filling: [round(p_kpa)] kPa, about [max(1, round(seconds_to_good(L, Z), 5))] seconds to go."
 		if ("dry")
 			return "The room is closed, but the oxygen bottle is empty. Couple a transfer hose to the unit."
 		if ("unpowered")
 			return "The room is closed, but the battery is flat. Cable the unit to live power or recharge beside a lander."
-	if (!compartments_enabled())
+	if (!compartments_enabled() && !(isturf(loc) && core_hooks().env_sim_enabled(z)))
 		return "This is no place it can fill."
 	return "The room isn't closed: [room_leak_text(get_turf(src), known_leaks ? known_leaks : leaks())]."
 
@@ -330,8 +563,12 @@
 		look_again(AIR_UNIT_HATCH_TIME)
 		return
 	hatch_seen = FALSE
-	if (state == "open" && compartments_enabled() && has_nearby_viewer())
+	if (state == "open" && (compartments_enabled() || core_hooks().env_sim_enabled(z)) && has_nearby_viewer())
 		show_leaks(open_leaks)
+	if (core_hooks().env_sim_enabled(z))
+		var/datum/env_zone/EZ = env_zone()
+		if (EZ && room_closed() && state != "unpowered" && (state == "filling" || (EZ.temp_k - 273.15) < AIR_UNIT_WARM_C - 1))
+			EZ.wake()
 	if (state != told)
 		told = state
 		update_icon()

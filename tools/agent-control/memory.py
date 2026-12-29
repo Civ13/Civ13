@@ -17,6 +17,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import prerequisites
 import water
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -258,7 +259,7 @@ class CharacterMemory:
         """Problems with the character's own structures in view: unsupported roofs, missing pieces, unsafe tunnels."""
         me = observation.get("self", {})
         x, y, z = me.get("x"), me.get("y"), me.get("z")
-        if not all(isinstance(v, int) for v in (x, y)):
+        if not all(isinstance(v, int) for v in (x, y)) or prerequisites.underground(observation):
             return []
         problems = []
         here = observation.get("here") or {}
@@ -352,12 +353,13 @@ class CharacterMemory:
             return
         self.data["steps"] = self.data.get("steps", 0) + 1
         self.dirty = True
-        if self.data["region"]:
+        under = prerequisites.underground(observation)  # nothing of the land is in sight then
+        if self.data["region"] and not under:
             self.observe_site(observation, now)
         for row in observation.get("terrain", []) + observation.get("nearby", []):
             if not isinstance(row, dict) or not isinstance(row.get("dx"), int) or not isinstance(row.get("dy"), int):
                 continue
-            for kind, test in PLACE_KINDS:
+            for kind, test in () if under else PLACE_KINDS:
                 if test(row):
                     self._place(kind, row.get("name", kind), x + row["dx"], y + row["dy"], z)
                     break

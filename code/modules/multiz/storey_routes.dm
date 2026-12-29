@@ -157,6 +157,7 @@
 		return list()
 	if (!targets.len)
 		return "there is no way to get there"
+	var/list/beasts = click_route_beasts_seen(M) // on the storey the walk starts from
 	var/list/g = list()
 	var/list/parent = list()
 	var/list/via = list()
@@ -229,8 +230,8 @@
 				if (!s && !click_route_corner_clear(M, T, N, d))
 					continue
 			if (isnull(ground[nkey]))
-				ground[nkey] = s ? 0 : click_route_ground_cost(M, N)
-			var/cost = g[key] + (s ? base * ((d in cornerdirs) ? ROOT2_FAST : 1) : click_route_step_cost(M, T, N, base, ground[nkey]))
+				ground[nkey] = (s ? 0 : click_route_ground_cost(M, N)) + (beasts && s == start_storey ? click_route_beast_cost(N, beasts, base) : 0)
+			var/cost = g[key] + (s ? base * ((d in cornerdirs) ? ROOT2_FAST : 1) + ground[nkey] : click_route_step_cost(M, T, N, base, ground[nkey]))
 			if (!isnull(g[nkey]) && g[nkey] <= cost)
 				continue
 			g[nkey] = cost
