@@ -241,6 +241,16 @@ class DiscordWatchSource(unittest.TestCase):
         adminhelp = (ROOT / "code/modules/admin/verbs/adminhelp.dm").read_text(encoding="utf-8")
         self.assertIn("/proc/discord_adminhelp_send(", adminhelp)
 
+    def test_typed_commands_see_what_is_carried_and_stop_for_danger(self):
+        carried = PAGE.split("/datum/discord_activity/civ13/page_carried(", 1)[1].split("\n/", 1)[0]
+        for part in ("get_active_hand()", "storage_contents_accessible()", "discord_page_slots()", '"hands" = list('):
+            self.assertIn(part, carried)
+        self.assertIn('steer(W, text2num("[row["dir"]]"), text2num("[row["steps"]]") || 0)', PLAY)
+        danger = PLAY.split("/datum/discord_activity/civ13/stride_danger(", 1)[1].split("\n/", 1)[0]
+        self.assertIn("M.health < W.stride_health", danger)
+        self.assertIn("click_route_hostiles_near(M)", danger)
+        self.assertIn("return !M.may_do_after", PLAY)
+
     def test_parameterized_verbs_are_supported_and_removed_from_asking(self):
         asking = re.search(r'var/static/asking = "([^"]*)"', PLAY).group(1).split()
         for verb in (
