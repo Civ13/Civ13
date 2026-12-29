@@ -104,7 +104,9 @@ var/global/list/underground_live_levels = list()
 			lighting_build_overlay()
 
 	fix_broken_daylights()
-	update_icon()
+	// While floors wait for refresh_deferred_floor_icons() it draws this one too, from its final neighbours.
+	if (!floor_icon_updates_deferred || !istype(W, /turf/floor))
+		update_icon()
 
 	W.sync_fullbright_coverage()
 	if (terrain_shading_applied)
