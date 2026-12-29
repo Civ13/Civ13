@@ -162,6 +162,7 @@ var/storey_walls_probe_runtime_error = FALSE
 	storey_walls_probe_joins(builder)
 	storey_walls_probe_refusals(builder)
 	storey_walls_probe_hung(builder, hammer)
+	storey_walls_probe_apart()
 
 // Every kind: as strong and as drawn as the same wall on the ground.
 /proc/storey_walls_probe_kinds()
@@ -449,3 +450,91 @@ var/storey_walls_probe_runtime_error = FALSE
 	var/obj/structure/loft/wall/built/W = storey_wall_raise(/obj/covers/brick_wall, wall_tile, 1)
 	storey_walls_probe_check(!painting_is_wall_turf(wall_tile) && !wall_mount_is_wall(wall_tile), "the wall up here is not a wall below")
 	qdel(W)
+
+// A shot that says where it flies on and leaves nothing behind.
+/obj/item/projectile/storey_walls_probe_shot
+	damage = 40
+
+/obj/item/projectile/storey_walls_probe_shot/on_impact(atom/A, play_sound = TRUE)
+	return
+
+// A wall stands in the way of its own storey and of no other: walking, sight, shots, throws and reach.
+/proc/storey_walls_probe_apart()
+	var/turf/near = locate(17, 10, 1)
+	var/turf/site = locate(18, 10, 1)
+	var/turf/far = locate(19, 10, 1)
+	for (var/x = 15 to 21)
+		for (var/y = 8 to 12)
+			storey_walls_probe_clear(locate(x, y, 1))
+			var/obj/structure/loft/built/F = new(locate(x, y, 1))
+			F.storey = 2
+			F.hide_level = storey_hide_level(2)
+			F.invisibility = F.hide_level
+	var/mob/living/human/walker = new(near)
+	walker.canmove = TRUE
+	walker.stat = CONSCIOUS
+	for (var/wall_path in list(/obj/covers/wood_wall, /obj/covers/brick_wall, /obj/covers/stone_wall, "works", "ground"))
+		for (var/wall_storey in (wall_path == "ground" ? list(0) : list(1, 2)))
+			var/obj/wall
+			if (wall_path == "ground")
+				wall = new /obj/covers/brick_wall(site)
+			else if (wall_path == "works")
+				wall = new /obj/structure/storey_wall_works(site, storey_walls_probe_hand_raised())
+				wall.storey_fitting_put(wall_storey)
+			else
+				wall = storey_wall_raise(wall_path, site, wall_storey)
+			var/finished = wall_path != "works"
+			for (var/storey in list(0, 1, 2))
+				var/shut = storey == wall_storey
+				var/what = "[wall_path] on storey [wall_storey], someone on storey [storey]"
+				// Walking.
+				if (storey)
+					storey_walls_probe_up(walker, near, storey)
+					walker.loft_step(EAST)
+				else
+					walker.loft_floor = null
+					walker.invisibility = 0
+					walker.forceMove(near)
+					walker.Move(site, EAST)
+				storey_walls_probe_check((walker.loc == site) == !shut, "[what]: walking, came to [walker.x]")
+				if (storey)
+					storey_walls_probe_up(walker, near, storey)
+				else
+					walker.forceMove(near)
+				// Sight.
+				if (finished)
+					var/list/hidden = storey ? walker.loft_walls_hidden_turfs(5, 5) : null
+					var/hides = storey ? (far in hidden) : !(far in view(5, near))
+					storey_walls_probe_check(!!hides == shut, "[what]: sight")
+				// A shot.
+				var/obj/item/projectile/storey_walls_probe_shot/shot = new(near)
+				shot.firer = walker
+				shot.starting = near
+				shot.original = far
+				shot.loft_storey = storey
+				shot.loft_aim_storey = storey
+				shot.xo = 2
+				shot.yo = 0
+				var/flies_on = shot.handleTurf(site)
+				if (finished || !shut)
+					storey_walls_probe_check(wall_path == "ground" && shut ? TRUE : (!!flies_on == !shut), "[what]: a shot")
+				if (!QDELETED(shot))
+					qdel(shot)
+				// Wireless, ducts and the sight of away workers.
+				if (finished && storey)
+					storey_walls_probe_check((computer_wireless_turf_cost(site, storey) > 0) == shut && !!hvac_turf_is_wall(site, storey) == shut && !away_storey_sight(near, far, storey) == shut, "[what]: signals, ducts and workers' sight")
+				// A thrown thing.
+				var/obj/item/weapon/hammer/thrown = new(near)
+				if (storey)
+					thrown.loft_item_put_up(storey)
+				var/passes = throw_way_open(thrown, site) && thrown.forceMove_nondenseturf(site)
+				storey_walls_probe_check(!!passes == !shut, "[what]: a throw")
+				qdel(thrown)
+			qdel(wall)
+	qdel(walker)
+
+/// A kind of wall that is raised by hand.
+/proc/storey_walls_probe_hand_raised()
+	for (var/path in typesof(/obj/covers))
+		if (storey_wall_type(path) && storey_wall_courses(path))
+			return path

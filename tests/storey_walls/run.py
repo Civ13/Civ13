@@ -56,8 +56,11 @@ def main():
         if compiled.returncode != 0 or not re.search(r'\b0 errors, 0 warnings', compiled.stdout + compiled.stderr):
             print(compiled.stdout[-4000:], compiled.stderr[-4000:])
             return 1
-        subprocess.run([str(args.byond_bin / 'DreamDaemon'), 'civ13.dmb', '-trusted', '-invisible'],
-                       cwd=work, capture_output=True, timeout=300)
+        world = subprocess.run([str(args.byond_bin / 'DreamDaemon'), 'civ13.dmb', '-trusted', '-invisible'],
+                               cwd=work, capture_output=True, text=True, errors='replace', timeout=300)
+        for line in (world.stdout + world.stderr).splitlines():
+            if line.startswith(('FAIL:', 'runtime error')):
+                print(line)
         receipt = json.loads((work / 'result.json').read_text(encoding='utf-8')) if (work / 'result.json').exists() else {}
         passed = bool(receipt) and not receipt['failures'] and not receipt['runtime_error'] and receipt['checks'] > 500
         print('PASS' if passed else 'FAIL', json.dumps(receipt))

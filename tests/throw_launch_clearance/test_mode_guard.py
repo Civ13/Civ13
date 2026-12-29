@@ -83,36 +83,24 @@ class ThrowModeGuardTests(unittest.TestCase):
 
 class ThrowBlockerScanTests(unittest.TestCase):
     def test_each_scan_stops_only_after_a_blocker(self):
-        indent = '\t' * 10
         structure = (
-            'for (var/obj/structure/S in step)\n'
-            + indent + 'if (istype(S, /obj/structure/window/barrier) || S.throwpass)\n'
-            + indent + '\tcontinue\n'
-            + indent + 'if (!S.density && !istype(S, /obj/structure/window/classic))\n'
-            + indent + '\tcontinue\n'
-            + indent + 'canMove = FALSE\n'
-            + indent + 'break\n'
+            '\tfor (var/obj/structure/S in step) // any storey: the storey is checked below\n'
+            '\t\tif (istype(S, /obj/structure/window/barrier) || S.throwpass)\n'
+            '\t\t\tcontinue\n'
+            '\t\tif (!S.density && !istype(S, /obj/structure/window/classic))\n'
+            '\t\t\tcontinue\n'
+            '\t\tif (!storey_out_of_reach(AM, S))\n'
+            '\t\t\treturn FALSE\n'
         )
         cover = (
-            'if (canMove)\n'
-            + indent + 'for (var/obj/covers/C in step)\n'
-            + indent + '\tif (C.passable == TRUE)\n'
-            + indent + '\t\tcontinue\n'
-            + indent + '\tcanMove = FALSE\n'
-            + indent + '\tbreak\n'
+            '\tfor (var/obj/covers/C in step)\n'
+            '\t\tif (!C.passable && !storey_out_of_reach(AM, C))\n'
+            '\t\t\treturn FALSE\n'
         )
-        def valid(source):
-            # Require each guard immediately after its own structure scan.
-            return source.count(structure + '\t' * 9 + cover) == 4
-
-        self.assertTrue(valid(SOURCE))
-        self.assertFalse(valid(SOURCE.replace(indent + 'break\n', '')))
-        self.assertFalse(valid(SOURCE.replace(
-            'for (var/obj/covers/C in step)\n',
-            'for (var/obj/covers/C in step)\n' + indent + 'break\n',
-        )))
-        self.assertFalse(valid(SOURCE.replace('if (canMove)\n' + indent + 'for (var/obj/covers/C in step)',
-                                             'if (!canMove)\n' + indent + 'for (var/obj/covers/C in step)', 1)))
+        self.assertEqual(SOURCE.count(structure + cover), 1)
+        # Every direction of flight asks the one scan, right before it moves.
+        self.assertEqual(SOURCE.count('var/canMove = throw_way_open(AM, step)\n' + '\t' * 9 + 'var/advanced = FALSE\n'), 4)
+        self.assertEqual(SOURCE.count('/obj/covers/C in step'), 1)
 
     def test_blocker_decisions_match_full_scans_in_a_model(self):
         # This models decisions, not BYOND iteration or runtime.

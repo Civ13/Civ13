@@ -1327,7 +1327,8 @@ var/global/list/loft_treads = null
 		// Off the loft's floor, out over the room.
 		loft_storey = 0
 		return FALSE
-	if (P.blocks && !loft_shot_boards(T, P))
+	// A wall stands on its storey's floor: both are on the tile.
+	if ((P.blocks || loft_wall_on(T, loft_storey)) && !loft_shot_boards(T, P))
 		return TRUE
 	return FALSE
 
@@ -1415,7 +1416,8 @@ var/global/list/loft_treads = null
 /obj/item/projectile/proc/loft_shot_passes(obj/O)
 	if (istype(O, /obj/structure/loft))
 		return TRUE
-	if (!loft_storey && !isitem(O))
+	// Built on a storey (a table, an unfinished wall), it stands over or under the room.
+	if (!loft_storey && !isitem(O) && !O.storey_fitting)
 		return FALSE
 	return storey_of(O) != loft_storey
 

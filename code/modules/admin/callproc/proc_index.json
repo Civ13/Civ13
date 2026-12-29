@@ -29558,6 +29558,7 @@
 ":text2dir_side": ["side", "Returns the direction for a side letter N, S, E or W, or null."],
 ":text2list": ["text, delimiter = \"\\n\"", "Splits text at each delimiter and returns the pieces as a list."],
 ":thermometer_feels_reading": ["atom/A", "Returns the thermometer reading at A, noting what makes it feel warmer or colder when outdoors."],
+":throw_way_open": ["atom/movable/AM, turf/step", "Returns TRUE when AM, in flight, may come onto step: nothing solid of its own storey stands there. What stands on the storeys over and under it is not in its way."],
 ":tie_off_amputation": ["mob/user, mob/living/human/target, obj/item/organ/external/parent", "Ties off the stump wound at parent after an amputation by user. Returns TRUE on success."],
 ":tiki_torch_dismantle_tool": ["obj/item/W", "Returns TRUE when tool W can dismantle a tiki torch."],
 ":tile_floor_cover": ["turf/T", "Returns the floor cover on turf T, or null."],
