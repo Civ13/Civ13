@@ -20,7 +20,8 @@ actions and under a player's rules.
 | `maker.py`, `workshop.py` | makes anything `ways.py` knows a way to: tools and stations first, then the parts; the jobs at the rock, the fire, the anvil and the field |
 | `deep_mine.py` | the mine under her shop: steps, galleries, what the rock faces hold |
 | `gear.py` | clothes, armor, bags, belts and harnesses: what to wear, make, mend and wash |
-| `care.py` | first aid for her own wounds, rest while she is weak, bandages to carry, shards out of her way |
+| `care.py` | first aid for her own wounds, rest while she is weak, bandages and healing herbs to carry, a cure for poison, shards out of her way |
+| `arms.py` | which weapon hits hardest, and what a fight with an animal costs her |
 | `sickbed.py` | water and a bed while she is gravely ill |
 | `settling.py` | the walk to a mild and open place before she builds anything |
 | `homestead.py` | a shut, barred and locked door, a chest, a well kept clean, repairs |
@@ -59,8 +60,9 @@ Of the work the weakest side comes first, and in it the job that takes the least
 chapter counts for the sides it opens something for. Ada sees one job through
 before the next, with these exceptions: a meal goes first once hunger is below 50,
 a change into better clothes goes in between, and a job is let go when it comes to
-nothing six turns running, or when it brings her back to the very same place with the
-very same things a fifth time within forty turns. What leaves her standing in the same
+nothing six turns running, when it brings her back to the very same place with the
+very same things a fifth time within forty turns, or when it has taken three times as
+long as it was reckoned at (twenty minutes at least). What leaves her standing in the same
 place with the same things eight times running rests, needs too, longer each time.
 
 What keeps one person alive goes before all that, whatever side is weakest:
@@ -95,7 +97,10 @@ she would walk to have it otherwise:
   for savanna, 200 for desert and lasting snow, 400 for jungle and swamp, and more the
   more of the country round it is jungle;
 - up to 150 for trees, rock and water that leave no open ground to build on;
-- 40 without fresh water between 4 and 25 tiles off, and 20 without rock within 30.
+- 40 without fresh water between 4 and 25 tiles off, and 20 without rock within 30;
+- up to 200 the more of the ground lies so low that the [tide](sea-tides.md) or a
+  [river in flood](river-flood.md) covers it. There a fire goes out, a well is fouled and
+  crops drown.
 
 The way there is counted by what it costs to walk: a tile of a jungle river counts as
 twelve. She goes where the sum is least, no further than 400, and stays where she is when
@@ -135,19 +140,25 @@ a life that starts in autumn waits for it while other work goes on.
 
 A wound bleeds a second for each point of its damage, but one of more than 30 points
 bleeds until it is bandaged, and a big animal's bite so kills within minutes. One of
-more than 15 points never closes without a bandage. `care.py` sees to Ada's own wounds
-as a need, before any work:
+more than 15 points never closes without a bandage. Three such bites hurt so much that
+within two or three minutes the pain fells her for good. `care.py` sees to Ada's own
+wounds as a need, before any work:
 
-- What she carries is used at once: a bandage or a sprig of yarrow on each wound that
-  wants one, then herbs or an ointment, and a splint on a broken limb once nothing
-  bleeds.
+- What she carries is used at once: a bandage or a sprig of yarrow on the deepest wound
+  that can't close by itself, then on the next, then herbs or an ointment, and a splint on
+  a broken limb once nothing bleeds. Cuts of up to 15 points close by themselves and get
+  no bandage.
 - Without any she first holds an empty hand on a wound she could bleed to death from and
   works with the other one. Then she takes what is quickest: yarrow in reach, a bandage
   from cloth, leather or rags, rags torn from an old garment, or from the one she wears.
+  A garment that has not torn after three tries is left alone for ten minutes.
   With nothing at hand she plaits a covering of two leaves (Weaving) and tears it up: three
   rags, and two make a bandage.
   A cord tied above a wound on an arm or a leg gives her the time to learn Herbalism.
-- She keeps two bandages on her once she knows how to make them (the job `bandages`).
+- She keeps three dressings on her once she knows how to make them (the job `bandages`),
+  and takes yarrow along where she passes it.
+- Knocked down she presses Resist, as a player does, and again after 5, 10 and 20 seconds
+  when that did not help. Until she is up she can do nothing for herself.
 
 A broken arm holds nothing until it is splinted, so she works with the other one: a flint
 laid on the ground is knapped with one hand, and a splint takes two logs.
@@ -156,9 +167,10 @@ A knapping that goes wrong leaves a sharp shard, and one step onto it costs bare
 health and a fall. Shards in reach she picks up before any work, and by day she throws
 them past the back of her shop. Walks lead bare feet round the others.
 
-Below 50 health she stops working until she is back at 80, or for eight minutes at most:
-indoors when she has a house, else where she is. She runs from a strong animal in sight
-meanwhile.
+Below 60 health, or short of blood, she stops working until she is back at 85, for eight
+minutes at a time and as long as that still helps: indoors when she has a house, else where
+she is. She runs from a strong animal in sight meanwhile. Health that poison took does not
+count, since no rest gives it back.
 
 ## Water, food and illness
 
@@ -168,14 +180,27 @@ meanwhile.
   bucket and a spade) before she digs another.
 - Digging a well costs her some fifty units of water. With less than 90 left she boils a
   mug first when she has what it takes, unless the earth in the hole is wet already.
+- A well, a fire, a house and the ground for work all go where no tide comes. A fire under
+  water is no fire: she lays another one.
 - What the boiling of water lacks (a stone, a stick, fuel) she brings before she walks
   back to her fire. A mug with a trace of anything the game won't boil, such as tannin, is
   tipped out first. Raw water she drinks only when thirst is about to harm her, and while
   she is gravely ill: then she catches nothing more from it.
+- A mug is drunk to the last drop as long as she is thirsty.
+- Thirst that is about to kill her leaves room for nothing else: she drinks from the
+  nearest water, clean or not.
 - Meat brings no vitamins, and without any she gets scurvy after about an hour. When they
   run low she looks for plants and mushrooms before she hunts.
 - She neither hunts, butchers nor eats a poisonous frog, and leaves death caps and green
   potatoes alone.
+- Hands that are dirty from butchering or dung make a meal sicken her now and then, so she
+  washes them before she eats when water is within 8 tiles, or 25 with dung on them.
+- Poison (a bad meal, bad water, thirst) never leaves a body by itself. From 15 points on
+  she takes a cure: a head of milk thistle steeped in ten units of clean water, which clears
+  up to 60 points within some seven minutes. Only a handful of patches grow on a whole land,
+  so she remembers where she saw one and takes two heads along when she passes it. From the
+  Middle Ages on charcoal crumbled in an extraction kit does it too, some twelve points a
+  piece, and while she is poisoned the chapter that teaches it (Apothecary) goes first.
 - Cholera, typhus, plague and malaria run their course in some 33 minutes, in half of
   them for somebody lying in a bed, and from the fifteenth on they keep the patient on the
   ground. So she drinks her fill, lies down in the nearest bed, or makes one when there is
@@ -188,7 +213,7 @@ Finishing the capstone of a later era moves the whole land on, for everyone. Ada
 begins one only when all of this holds:
 
 1. **Life is sound.** Living and Home are at least 60. Ada is fed, well, and has a bench
-   near home.
+   near home. What poison took of her health is left out.
 2. **Nothing here would still make her life much better.** Every chapter that opens her
    something is learned. What those chapters allow is made or was tried in vain, or she is
    so well off that only small things are left: a score of 75, and no side below 50.
@@ -259,9 +284,16 @@ worth about fifteen places, a spare one none. A place she cannot get to is left 
 after three tries, and so is all ground within 10 tiles of a [strong animal](#strong-animals)
 she keeps in mind.
 
+What can wait, such as a stool or a better bag, is looked for within 24 tiles of the shop
+only, and so is everything while she is weak.
+
 Room for a building, five tiles by four for a cabin, she looks for in the same way round her
-home. Trees are felled, but water, rock, a steep edge or anything that stays is in the way,
-and in a jungle or among rocks there may be no such room within forty tiles.
+home. Trees are felled, but water, rock, a steep edge, low ground or anything that stays is in
+the way, and in a jungle or among rocks there may be no such room within forty tiles.
+
+In the dark a look lists only what is two tiles off, and from indoors nothing outside. So
+walls, stations and trees she has seen stand where they were until she has looked from
+within two tiles.
 
 ## Closed in
 
@@ -274,23 +306,39 @@ digging stick, which two logs make, in five.
 
 ## Strong animals
 
-A wolf or a boar she fights with her best weapon, a fox only if it bit her. From a bear, alligator, big
-cat, gorilla or buffalo she runs: as soon as it is within 4 tiles, comes nearer or has
-bitten her. She runs 18 tiles at a stretch, up to four times, also past a bite, until it is out
-of sight. If her house is near she goes in and shuts the door, for a minute the first
-time and twice as long each time the animal is still there when she comes out. She
-fights it only when there is no way to run.
+`arms.py` reckons what a fight costs her: the animals' health, bites and pauses against
+what the best weapon within reach does in a second. A stone hatchet does 50, a hand axe 40, a
+wooden spear 31 before it breaks, a sharpened flint 24, bare hands 4. That held in fights
+on a private land: with a hand axe one wolf cost 9 health, two 28 and three 61, and with bare
+hands one wolf cost half and two killed.
+
+- She takes the weapon that hits hardest, not the first one at hand.
+- An animal as fast as she is (wolf, jaguar, panther, lion) she fights when she keeps 40
+  health or loses no more than a third, and strikes the first blow. From a pack that is too
+  much for her she runs home.
+- A bear or an alligator is slower, so she runs: as soon as it is within 4 tiles, comes
+  nearer or has bitten her. When it stands about her door or her shop she fights it if she
+  keeps 60 health. A gorilla or a buffalo strikes only back and is left alone.
+- She runs 18 tiles at a stretch, up to four times, also past a bite, until it is out of
+  sight. From one that has bitten her she runs until it is 18 tiles away and has not bitten
+  her for 36, before she stops to see to her wounds.
+- A bite of ten points or more ends whatever work she is at.
+- If her house is near she goes in and shuts the door, for a minute the first time and
+  twice as long each time the animal is still there when she comes out. An alligator grunts,
+  so she also stays in while she hears one near her door, and she looks round it before she
+  steps out.
+- With no way to run she fights whatever it is.
 
 `beasts.py` keeps in mind where each one was: for five minutes, for ten if it bit her,
 or until she sees that it has gone. Until then she drinks, works and picks things up
 elsewhere, and waits if there is nothing else to do. Explorations and searches keep
-away from it too.
+away from it too. A male bear is called a "brown bear boar", and is a bear.
 
 ## Memory and tests
 
 Progress is kept in the character's memory file under `work`, `study` and
 `prosperity`. Tests, all in `tests/agent_control/`: `test_prosperity.py` for the
 score, `test_progress.py` for the work, `test_maker.py`, `test_gear.py`, `test_care.py`,
-`test_sickbed.py`, `test_homestead.py`, `test_lorry.py`, `test_deep_mine.py`, `test_shut_in.py`
-and `test_beasts.py` for the modules of these names. `test_needs_routines.py` holds the order of
-needs and work.
+`test_sickbed.py`, `test_homestead.py`, `test_lorry.py`, `test_deep_mine.py`, `test_shut_in.py`,
+`test_settling.py`, `test_arms.py` and `test_beasts.py` for the modules of these names.
+`test_needs_routines.py` holds the order of needs and work.
