@@ -1,0 +1,2 @@
+# Keep Linux shell scripts, systemd units, Terraform, cloud-init, and config templates LF on all platforms.
+* text=auto eol=lf

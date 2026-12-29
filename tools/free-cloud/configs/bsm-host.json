@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "name": "Civ13 Free Cloud",
+  "game_directory": "/srv/civ13/groups/earth/gateway",
+  "world": "region.dmb",
+  "port": 1714,
+  "control": {
+    "python": "/usr/bin/python3",
+    "script": "/srv/civ13/src/Civ13/scripts/shard-group/shard_group.py",
+    "config": "/srv/civ13/groups/earth/gateway/data/shard-host/host.json",
+    "group": "/srv/civ13/groups/earth.json"
+  },
+  "games": [
+    {
+      "id": "tdm",
+      "name": "Civ13 Barracks and Battle",
+      "enabled": false,
+      "game_directory": "/srv/civ13/groups/tdm/barracks",
+      "world": "region.dmb",
+      "port": 1961,
+      "group": "/srv/civ13/groups/tdm.json"
+    },
+    {
+      "id": "pocket-stronghold",
+      "name": "Pocket Stronghold 13",
+      "enabled": false,
+      "game_directory": "/srv/civ13/groups/pocket-stronghold/stronghold",
+      "world": "region.dmb",
+      "port": 1981,
+      "group": "/srv/civ13/groups/pocket-stronghold.json"
+    },
+    {
+      "id": "fortress",
+      "name": "Fortress Mode",
+      "enabled": false,
+      "game_directory": "/srv/civ13/groups/fortress/lobby",
+      "world": "region.dmb",
+      "port": 2001,
+      "group": "/srv/civ13/groups/fortress.json"
+    },
+    {
+      "id": "hotel",
+      "name": "Hotel Delphine",
+      "enabled": false,
+      "game_directory": "/srv/civ13/groups/hotel/hotel",
+      "world": "region.dmb",
+      "port": 2021,
+      "group": "/srv/civ13/groups/hotel.json"
+    },
+    {
+      "id": "deep-crew",
+      "name": "Deep Crew",
+      "enabled": false,
+      "game_directory": "/srv/civ13/groups/deep-crew/deep-crew",
+      "world": "region.dmb",
+      "port": 1941,
+      "group": "/srv/civ13/groups/deep-crew.json"
+    },
+    {
+      "id": "sol-zero",
+      "name": "Sol Zero",
+      "enabled": false,
+      "game_directory": "/srv/civ13/groups/sol-zero/sol-zero",
+      "world": "region.dmb",
+      "port": 2041,
+      "group": "/srv/civ13/groups/sol-zero.json"
+    },
+    {
+      "id": "outbreak",
+      "name": "Outbreak",
+      "enabled": false,
+      "game_directory": "/srv/civ13/groups/outbreak/outbreak",
+      "world": "region.dmb",
+      "port": 1921,
+      "group": "/srv/civ13/groups/outbreak.json"
+    },
+    {
+      "id": "station",
+      "name": "Extended Station",
+      "enabled": false,
+      "game_directory": "/srv/civ13/groups/station/station",
+      "world": "region.dmb",
+      "port": 1901,
+      "group": "/srv/civ13/groups/station.json"
+    },
+    {
+      "id": "kepler-station",
+      "name": "Kepler Station",
+      "enabled": false,
+      "game_directory": "/srv/civ13/groups/kepler-station/station",
+      "world": "region.dmb",
+      "port": 1925,
+      "group": "/srv/civ13/groups/kepler-station.json"
+    }
+  ]
+}

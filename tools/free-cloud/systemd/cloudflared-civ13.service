@@ -1,0 +1,25 @@
+# Outbound-only Cloudflare Tunnel for Civ13 Discord Activity (Hotel Delphine, WebGL2 play,
+# Planners, Replay Viewer, Browser Voice WebSocket on 127.0.0.1:47302) and loopback BSM
+# Operator HTTP API (127.0.0.1:47310 behind Cloudflare Access Zero Trust).
+# Requires zero inbound HTTP/WebSocket firewall ports on Oracle Cloud.
+[Unit]
+Description=Cloudflare Tunnel for Civ13 Discord Activity & BSM Operator API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=civ13
+Group=civ13
+ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate --config /etc/civ13/cloudflared/config.yml run
+Restart=always
+RestartSec=5
+LimitNOFILE=65536
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadOnlyPaths=/etc/civ13/cloudflared
+
+[Install]
+WantedBy=multi-user.target
