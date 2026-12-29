@@ -1159,6 +1159,9 @@
 		W.next_move = world.time + 5
 
 /datum/discord_activity/civ13/walk_to_blocked(datum/discord_watch/civ13/W, mob/M, d)
+	for (var/obj/structure/simple_door/door in storey_contents(get_step(M, d), M))
+		if (door.isSwitchingStates) // it is swinging open: the next step goes through
+			return
 	M.click_route?.replan("the way is blocked")
 
 /datum/discord_activity/civ13/walk_to_end(datum/discord_watch/civ13/W, mob/M)

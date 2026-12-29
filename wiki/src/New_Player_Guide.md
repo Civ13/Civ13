@@ -72,6 +72,12 @@ Press **/** and type a command, or choose **Command** beside the line under the 
 
 **Alt+1** to **Alt+9** open the tabs.
 
+##### Where you are, in words
+
+On this page the chat tells you about each place you come to: its name, what it is like, the ways on, who is about and what you see. Every name is a link. Click a way on to walk there, or a person or thing for what you can do with it. A place you already know is told more briefly. Type `look` to read it all again, and `up` or `down` to take the stairs or a ladder.
+
+**Both**, **Picture** and **Story**, over the chat, choose what you see. In **Story** the place stands over the chat with how far away everything is, and the chat tells you when somebody comes into sight, so you can play by reading and typing alone.
+
 ### Your first night
 
 Fire, shelter, water, food, warmth and people, in that order, keep a new character alive until morning. The six-line list with the first action for each is at the top of [Your First Day](guides/Guide_to_Your_First_Day.md#your-first-night) and of the [Starter Guide](Starter_Guide.md#your-first-night).

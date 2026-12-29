@@ -610,11 +610,11 @@
 /mob/var/tmp/click_route_last = null
 
 // Starts a player's route to A. Returns TRUE when the click was used.
-/// Starts walking to atom A by click route. Returns FALSE by default.
-/mob/proc/click_route_to(atom/A)
+/// Starts walking to atom A by click route, on storey to_storey when given. Returns FALSE by default.
+/mob/proc/click_route_to(atom/A, to_storey = null)
 	return FALSE
 
-/mob/living/click_route_to(atom/A)
+/mob/living/click_route_to(atom/A, to_storey = null)
 	var/turf/goal = get_turf(A)
 	var/on_page = !client && discord_play_session(src)
 	if (!goal || (!client && !on_page) || (!isturf(A) && !isturf(A.loc)))
@@ -630,7 +630,7 @@
 		to_chat(src, SPAN_WARNING("You can't walk there: [why]."))
 		return TRUE
 	// Something on a storey is walked to on its storey, and a tile on the clicker's own storey when it has a floor there (storey_routes.dm).
-	var/goal_storey = click_route_goal_storey(src, A)
+	var/goal_storey = isnull(to_storey) ? click_route_goal_storey(src, A) : to_storey
 	var/list/route_storeys = list()
 	var/list/route_stairs = list()
 	var/list/route = click_route_plan(src, get_turf(src), goal, goal_storey, route_storeys, route_stairs)
