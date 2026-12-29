@@ -778,15 +778,15 @@ PY
 		"${CIV13_BASE}/groups/overlay/kepler-station/config/config.local.txt" \
 		"kepler"
 
-	# Seed per-companion Civ13 SERVER_NAME overlays if absent (shared overlay supplies asset settings).
+	# Seed per-companion Civ13 SERVER_NAME overlays if absent (distinct (OCI Cloud) titles so side-by-side hosts never impersonate live Aurora/civ13.com).
 	local civ_comp server_title
 	for civ_comp in \
-		"tdm:Civilization 13 - TDM Barracks" \
-		"hotel:Civilization 13 - Hotel Delphine" \
-		"deep-crew:Civilization 13 - Deep Crew" \
-		"sol-zero:Civilization 13 - Sol Zero" \
-		"outbreak:Civilization 13 - Outbreak" \
-		"station:Civilization 13 - Extended Station"; do
+		"tdm:Civilization 13 (OCI Cloud) - TDM Barracks" \
+		"hotel:Civilization 13 (OCI Cloud) - Hotel Delphine" \
+		"deep-crew:Civilization 13 (OCI Cloud) - Deep Crew" \
+		"sol-zero:Civilization 13 (OCI Cloud) - Sol Zero" \
+		"outbreak:Civilization 13 (OCI Cloud) - Outbreak" \
+		"station:Civilization 13 (OCI Cloud) - Extended Station"; do
 		local comp_id="${civ_comp%%:*}"
 		server_title="${civ_comp#*:}"
 		local comp_local="${CIV13_BASE}/groups/overlay/${comp_id}/config/config.local.txt"

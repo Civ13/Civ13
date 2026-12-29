@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
 
@@ -24,7 +25,8 @@ public sealed class HostRunner(IReadOnlyDictionary<string, string> scriptPaths, 
             timedOut = !ct.IsCancellationRequested;
             // Only the direct child: a world or worker it started must not be cut down with it. The caller
             // records a timeout as an escalation, since the action may be half done.
-            try { p.Kill(entireProcessTree: false); } catch (InvalidOperationException) { }
+            try { p.Kill(entireProcessTree: false); }
+            catch (Exception e) when (e is InvalidOperationException or Win32Exception or NotSupportedException) { }
             if (!timedOut) throw;
         }
         // Keep any completed stream even when a detached child still holds stdout or stderr open.
@@ -44,7 +46,10 @@ public sealed class HostRunner(IReadOnlyDictionary<string, string> scriptPaths, 
         foreach (var line in stdout.Split('\n').Reverse()) {
             var t = line.Trim();
             if (!t.StartsWith('{')) continue;
-            try { using var doc = JsonDocument.Parse(t); return doc.RootElement.Clone(); } catch (JsonException) { return null; }
+            try {
+                using var doc = JsonDocument.Parse(t);
+                if (doc.RootElement.ValueKind == JsonValueKind.Object) return doc.RootElement.Clone();
+            } catch (JsonException) { }
         }
         return null;
     }

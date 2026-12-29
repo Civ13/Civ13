@@ -14,13 +14,59 @@ public static class ManagerFiles {
 
 public sealed record JournalLine(DateTimeOffset Ts, string Region, string Finding, string Class, string Decision, string? Action, string? Result, string? Detail);
 
+internal static class FileIo {
+    private const int Attempts = 10;
+    private const int DelayMs = 25;
+
+    internal static void WriteAtomic(string path, string content) {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try {
+            File.WriteAllText(tmp, content);
+            for (var attempt = 1; ; attempt++) {
+                try { File.Move(tmp, path, overwrite: true); return; }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < Attempts && File.Exists(tmp)) {
+                    Thread.Sleep(DelayMs);
+                }
+            }
+        } finally {
+            try { if (File.Exists(tmp)) File.Delete(tmp); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    internal static string ReadTextRetry(string path) {
+        for (var attempt = 1; ; attempt++) {
+            try {
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(stream);
+                return reader.ReadToEnd();
+            } catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < Attempts && File.Exists(path)) {
+                Thread.Sleep(DelayMs);
+            }
+        }
+    }
+
+    internal static void AppendLineRetry(string path, string line, long rotateBytes) {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        for (var attempt = 1; ; attempt++) {
+            try {
+                if (File.Exists(path) && new FileInfo(path).Length >= rotateBytes) File.Move(path, path + ".1", overwrite: true);
+                using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                using var writer = new StreamWriter(stream);
+                writer.Write(line);
+                return;
+            } catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < Attempts) {
+                Thread.Sleep(DelayMs);
+            }
+        }
+    }
+}
+
 public sealed class Journal(string stateDir, long rotateBytes = 5 * 1024 * 1024) {
     public string Path { get; } = ManagerFiles.Journal(stateDir);
-    public void Append(JournalLine line) {
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
-        if (File.Exists(Path) && new FileInfo(Path).Length >= rotateBytes) File.Move(Path, Path + ".1", overwrite: true);
-        File.AppendAllText(Path, JsonSerializer.Serialize(line, ManagerFiles.Json) + "\n");
-    }
+    public void Append(JournalLine line) =>
+        FileIo.AppendLineRetry(Path, JsonSerializer.Serialize(line, ManagerFiles.Json) + "\n", rotateBytes);
 }
 
 public sealed record StateFinding(string Id, string Class, string Decision, int Attempts, DateTimeOffset FirstSeen, DateTimeOffset? NextAt, string? Step);
@@ -30,20 +76,16 @@ public sealed record ManagerState(int Schema, int Pid, DateTimeOffset Started, l
     IReadOnlyDictionary<string, StateRegion> Regions, IReadOnlyList<StateEscalation> Escalations);
 
 public static class StateFile {
-    public static void Write(string stateDir, ManagerState state) {
-        var path = ManagerFiles.State(stateDir);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(state, ManagerFiles.Json));
-        File.Move(tmp, path, overwrite: true);
-    }
+    public static void Write(string stateDir, ManagerState state) =>
+        FileIo.WriteAtomic(ManagerFiles.State(stateDir), JsonSerializer.Serialize(state, ManagerFiles.Json));
+
     public static ManagerState? Read(string stateDir) {
         var path = ManagerFiles.State(stateDir);
         if (!File.Exists(path)) return null;
         try {
-            var s = JsonSerializer.Deserialize<ManagerState>(File.ReadAllText(path), ManagerFiles.Json);
+            var s = JsonSerializer.Deserialize<ManagerState>(FileIo.ReadTextRetry(path), ManagerFiles.Json);
             return s?.Schema == 1 ? s : null;
-        } catch (JsonException) { return null; }
+        } catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return null; }
     }
 }
 
@@ -57,20 +99,23 @@ public static class Commands {
         var dir = ManagerFiles.Commands(stateDir);
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, Guid.NewGuid().ToString("N") + ".json");
-        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(cmd, ManagerFiles.Json));
-        File.Move(path + ".tmp", path);
+        FileIo.WriteAtomic(path, JsonSerializer.Serialize(cmd, ManagerFiles.Json));
         return path;
     }
     // Consumes and deletes every command; malformed ones are deleted and reported as null entries.
+    // Files temporarily locked by a writer are left in place for the next tick instead of dropped.
     public static List<(string File, ManagerCommand? Cmd)> Drain(string stateDir) {
         var dir = ManagerFiles.Commands(stateDir);
         var list = new List<(string, ManagerCommand?)>();
         if (!Directory.Exists(dir)) return list;
         foreach (var file in Directory.GetFiles(dir, "*.json").OrderBy(f => File.GetLastWriteTimeUtc(f)).ThenBy(f => f, StringComparer.Ordinal)) {
             ManagerCommand? cmd = null;
-            try { cmd = JsonSerializer.Deserialize<ManagerCommand>(File.ReadAllText(file), ManagerFiles.Json); } catch (Exception e) when (e is JsonException or IOException) { }
+            string raw;
+            try { raw = FileIo.ReadTextRetry(file); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
+            try { cmd = JsonSerializer.Deserialize<ManagerCommand>(raw, ManagerFiles.Json); } catch (JsonException) { }
             if (cmd != null && (cmd.Schema != 1 || !Known.Contains(cmd.Cmd))) cmd = null;
-            try { File.Delete(file); } catch (IOException) { }
+            try { File.Delete(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             list.Add((Path.GetFileName(file), cmd));
         }
         return list;

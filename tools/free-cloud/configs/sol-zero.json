@@ -15,7 +15,7 @@
   "overlay": "/srv/civ13/groups/overlay/shared",
   "git": "git",
   "python": "/usr/bin/python3",
-  "public_host": "byond.example.com",
+  "public_host": "oci-byond.example.com",
   "public": false,
   "doorman_port": 1713,
   "start_requires_byond_pager": false,
@@ -24,7 +24,7 @@
   "auto_update_interval_minutes": 5,
   "auto_update_max_defer_minutes": 120,
   "asset_pack_out_dir": "/srv/civ13/assets-out/civ13",
-  "asset_pack_base_url": "https://assets.example.com/civ13",
+  "asset_pack_base_url": "https://oci-assets.example.com/civ13",
   "asset_pack_config": "config/assets.json",
   "asset_pack_manifest_dest": "data/assets/manifest.json",
   "asset_pack_r2": {
@@ -42,7 +42,7 @@
       "kind": "ROUNDS",
       "port": 2041,
       "standby_port": 2051,
-      "public": true,
+      "public": false,
       "overlay": "/srv/civ13/groups/overlay/sol-zero",
       "map": "maps/landing_party/landing_party.dmm"
     }

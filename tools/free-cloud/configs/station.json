@@ -15,7 +15,7 @@
   "overlay": "/srv/civ13/groups/overlay/shared",
   "git": "git",
   "python": "/usr/bin/python3",
-  "public_host": "byond.example.com",
+  "public_host": "oci-byond.example.com",
   "public": false,
   "doorman_port": 1713,
   "freeze_idle_minutes": 15,
@@ -35,7 +35,7 @@
     "late_minutes": 90
   },
   "asset_pack_out_dir": "/srv/civ13/assets-out/civ13",
-  "asset_pack_base_url": "https://assets.example.com/civ13",
+  "asset_pack_base_url": "https://oci-assets.example.com/civ13",
   "asset_pack_config": "config/assets.json",
   "asset_pack_manifest_dest": "data/assets/manifest.json",
   "asset_pack_r2": {
@@ -53,7 +53,7 @@
       "kind": "STATION",
       "port": 1901,
       "standby_port": 1911,
-      "public": true,
+      "public": false,
       "overlay": "/srv/civ13/groups/overlay/station",
       "map": "maps/EFT/station_extended.dmm"
     }

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -83,7 +84,9 @@ public sealed class MeshActionWorker(
             ? TimeSpan.FromMilliseconds(Math.Min(timeoutMs.Value, ceiling.TotalMilliseconds))
             : ceiling;
 
-        var hostReply = await runner.Run(verdict.Script!, argv, limit, ct);
+        HostReply hostReply;
+        try { hostReply = await runner.Run(verdict.Script!, argv, limit, ct); }
+        catch (Exception e) when (e is not OperationCanceledException) { hostReply = new HostReply(-1, null, e.Message, false); }
         var stderr = Truncate(hostReply.Stderr ?? "", MaxStderrChars);
         var controlLine = hostReply.Json is { } json
             ? json.GetRawText()
@@ -112,7 +115,7 @@ public sealed class MeshActionWorker(
                 outcome = await StepOnce(ct);
             } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
                 break;
-            } catch (Exception e) when (e is IOException or TimeoutException or SocketException or InvalidDataException) {
+            } catch (Exception e) when (e is IOException or TimeoutException or SocketException or InvalidDataException or Win32Exception or InvalidOperationException or UnauthorizedAccessException) {
                 outcome = new MeshWorkOutcome(MeshWorkKind.Error, Detail: e.Message);
             }
             onOutcome?.Invoke(outcome);

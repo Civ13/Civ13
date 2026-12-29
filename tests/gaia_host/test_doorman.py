@@ -1008,10 +1008,37 @@ class FederatedDoormanTests(unittest.TestCase):
             self.assertEqual(kep_host.next_update_check, 0.0)
             self.assertEqual(door.next_supervise, 0.0)
 
+    def test_check_self_reload_is_noop_when_auto_update_is_disabled(self):
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix='civ13-dm-noreexec-') as tmp:
+            host = self._host(1714, 'gaia')
+            self.assertFalse(host.config.get('auto_update', False))
+            platform = mock.Mock()
+            platform.listening.return_value = False
+            reexec_calls = []
+            script = Path(tmp) / 'gaia_host.py'
+            script.write_text('# stub\n', encoding='utf-8')
+
+            with mock.patch.object(gaia_host, 'host_scripts_fingerprint', return_value='fp-v1'):
+                door = doorman.Doorman(
+                    [host], platform,
+                    raw_argv=['--config', 'D:/private/gaia-host.json', 'serve'],
+                    script_path=script,
+                    reexec=reexec_calls.append,
+                )
+                fake_sock = mock.Mock()
+                door.server_socket = fake_sock
+
+            with mock.patch.object(gaia_host, 'host_scripts_fingerprint', return_value='fp-v2'):
+                self.assertFalse(door.check_self_reload())
+            fake_sock.close.assert_not_called()
+            self.assertEqual(reexec_calls, [])
+
     def test_check_self_reload_closes_socket_and_reexecs_when_host_scripts_change(self):
         import tempfile
         with tempfile.TemporaryDirectory(prefix='civ13-dm-reexec-') as tmp:
             host = self._host(1714, 'gaia')
+            host.config['auto_update'] = True
             platform = mock.Mock()
             platform.listening.return_value = False
             reexec_calls = []

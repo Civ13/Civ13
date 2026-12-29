@@ -139,9 +139,13 @@ class FreeCloudValidationTests(unittest.TestCase):
         # Verify zero group id, root folder, doorman, relay, standby, transfer, or game port clashes across all 10 games!
         SHARD_GROUP.check_groups_together(loaded_groups)
 
-        # Verify Hotel Delphine stays off public hub.
-        hotel_raw = json.loads((CONFIGS_DIR / "hotel.json").read_text(encoding="utf-8"))
-        self.assertIs(hotel_raw["regions"][0]["public"], False)
+        # Verify all template groups and regions default to public: false so side-by-side OCI deployments
+        # never impersonate or displace live Aurora / civ13.com servers on the BYOND Hub.
+        for filename in (*ALL_10_GROUP_FILES, "earth-hybrid-x86-micro.example.json"):
+            grp_raw = json.loads((CONFIGS_DIR / filename).read_text(encoding="utf-8"))
+            self.assertIs(grp_raw.get("public"), False, f"{filename} group public must default to False")
+            for reg in grp_raw["regions"]:
+                self.assertNotEqual(reg.get("public"), True, f"{filename} region {reg['id']} must not default to public: True")
 
     def test_overlay_configs_and_bootstrap_overlay_materialization(self):
         # 1. Every overlay-*-config.local.txt must use a DM-accepted ASSET_UI_MODE (auto, browse_rsc, webroot).

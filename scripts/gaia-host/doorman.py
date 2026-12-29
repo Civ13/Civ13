@@ -264,8 +264,21 @@ class Doorman:
         except Exception:
             return None
 
+    def _has_auto_update_enabled(self):
+        for watch in self.groups:
+            group = getattr(watch, 'group', None)
+            if isinstance(group, dict) and group.get('auto_update'):
+                return True
+        for instance in list(self.instances.values()):
+            cfg = getattr(instance.host, 'config', None) or {}
+            if cfg.get('auto_update'):
+                return True
+        return False
+
     def check_self_reload(self):
-        """Self-exec gaia_host.py serve when scripts/gaia-host or scripts/shard-group changed on disk."""
+        """Self-exec gaia_host.py serve when auto_update is enabled and host scripts changed on disk."""
+        if not self._has_auto_update_enabled():
+            return False
         if self.reloaded_self or (self.reexec_fn is None and (self.raw_argv is None or self.script_path is None)):
             return False
         current = self._current_scripts_fingerprint()

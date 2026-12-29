@@ -13,7 +13,7 @@
   "byond_bin": "/opt/civ13/byond/wrapper",
   "git": "git",
   "python": "/usr/bin/python3",
-  "public_host": "byond.example.com",
+  "public_host": "oci-byond.example.com",
   "public": false,
   "doorman_port": 1713,
   "mainland": "lobby",
@@ -33,7 +33,7 @@
     "late_minutes": 90
   },
   "asset_pack_out_dir": "/srv/civ13/assets-out/ps13",
-  "asset_pack_base_url": "https://assets.example.com/ps13",
+  "asset_pack_base_url": "https://oci-assets.example.com/ps13",
   "asset_pack_config": "config/assets.json",
   "asset_pack_manifest_dest": "data/assets/manifest.json",
   "asset_pack_r2": {
@@ -51,7 +51,7 @@
       "kind": "PS13_LOBBY",
       "port": 2001,
       "standby_port": 2011,
-      "public": true,
+      "public": false,
       "overlay": "/srv/civ13/groups/overlay/fortress"
     },
     {

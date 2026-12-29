@@ -13,7 +13,7 @@
   "byond_bin": "/opt/civ13/byond/wrapper",
   "git": "git",
   "python": "/usr/bin/python3",
-  "public_host": "byond.example.com",
+  "public_host": "oci-byond.example.com",
   "public": false,
   "doorman_port": 1713,
   "discord_play_agent": true,
@@ -23,7 +23,7 @@
   "auto_update_interval_minutes": 5,
   "auto_update_max_defer_minutes": 120,
   "asset_pack_out_dir": "/srv/civ13/assets-out/kepler",
-  "asset_pack_base_url": "https://assets.example.com/kepler",
+  "asset_pack_base_url": "https://oci-assets.example.com/kepler",
   "asset_pack_config": "config/assets.json",
   "asset_pack_manifest_dest": "data/assets/manifest.json",
   "asset_pack_r2": {
@@ -41,7 +41,7 @@
       "kind": "KEPLER_STATION",
       "port": 1925,
       "standby_port": 1935,
-      "public": true,
+      "public": false,
       "overlay": "/srv/civ13/groups/overlay/kepler-station"
     }
   ]

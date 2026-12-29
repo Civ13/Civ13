@@ -2,7 +2,7 @@
   "port": 47302,
   "application_id": "000000000000000000",
   "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
-  "public_url": "https://play.example.com",
+  "public_url": "https://oci-play.example.com",
   "devtools": "/srv/civ13/src/byond-devtools",
   "servers": [
     "000000000000000000"
@@ -37,7 +37,7 @@
     "token_url": "http://127.0.0.1:47401/voice/token",
     "codec": "ima_adpcm",
     "allowed_origins": [
-      "https://play.example.com"
+      "https://oci-play.example.com"
     ]
   }
 }

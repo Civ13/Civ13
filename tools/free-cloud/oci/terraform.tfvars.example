@@ -30,8 +30,8 @@ extra_byond_tcp_ports  = [1901, 1921, 1925, 1941, 1961, 1981, 2001, 2002, 2003, 
 ssh_ingress_cidr = ""
 
 # Hostnames & Cloudflare R2 / Worker edge integration.
-public_byond_hostname      = "byond.example.com"
-asset_cdn_base_url         = "https://assets.example.com"
-status_push_url            = "https://assets.example.com/status.json"
+public_byond_hostname      = "oci-byond.example.com"
+asset_cdn_base_url         = "https://oci-assets.example.com"
+status_push_url            = "https://oci-assets.example.com/status.json"
 x86_runtime                = "auto"
 enable_all_companion_games = true

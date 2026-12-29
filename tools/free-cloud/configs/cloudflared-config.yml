@@ -9,7 +9,7 @@ credentials-file: /etc/civ13/cloudflared/credentials.json
 ingress:
   # Civ13 inside Discord + WebGL2 Browser Play + Hotel Delphine (/hotel/) + Planners +
   # Replay Viewer (/replay.html) + Browser Voice WebSocket (/api/voice, voice_gateway.mjs).
-  - hostname: play.example.com
+  - hostname: oci-play.example.com
     service: http://127.0.0.1:47302
     originRequest:
       connectTimeout: 10s
@@ -17,9 +17,9 @@ ingress:
       noTLSVerify: false
 
   # Loopback-only Headless BSM Operator API (Manager.Cli daemon --http-bind 127.0.0.1 --http-port 47310).
-  # Protect ops.example.com with a Cloudflare Access Zero Trust Free application policy
+  # Protect oci-ops.example.com with a Cloudflare Access Zero Trust Free application policy
   # (email/GitHub/Discord allowlist) in addition to Manager.Cli's Bearer token authentication.
-  - hostname: ops.example.com
+  - hostname: oci-ops.example.com
     service: http://127.0.0.1:47310
     originRequest:
       connectTimeout: 10s

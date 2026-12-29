@@ -126,9 +126,27 @@ Combined steady-state footprint with `zram` (`zstd`, 12 GiB compressed RAM pool 
 `evict_below_free_mb: 1536` stays around 6.5-9.5 GiB RSS, leaving over 14 GiB of headroom for Gaia standby handovers
 and concurrent `DreamMaker` / `tgui` builds.
 
+### Running side-by-side with Aurora and civ13.com
+
+This stack is 100% additive and designed to run alongside existing Windows (`Aurora` / `%LOCALAPPDATA%\Civ13`) and Linux
+(`civ13.com` `tdm.json` / `fortress.json`) hosts without interfering with them:
+
+- **Non-conflicting BYOND Hub defaults**: Every group and region in `tools/free-cloud/configs/*.json` ships with
+  `"public": false` and distinct `(OCI Cloud)` `SERVER_NAME` / `SERVERNAME` overlay titles so a newly deployed OCI host
+  never duplicates, impersonates, or displaces live Gaia or `civ13.com` servers on the BYOND Hub. Only set
+  `"public": true` on a front region when intentionally listing a distinct public server.
+- **Additive subdomains, tunnel, and R2 bucket**: Use dedicated `oci-*` DNS records and resources (`oci-byond.<domain>`,
+  `oci-play.<domain>`, `oci-ops.<domain>`, `oci-assets.<domain>`, a dedicated Cloudflare Tunnel, and a dedicated R2
+  bucket such as `oci-byond-game-assets`) instead of reusing existing `civ13.com` or Aurora tunnel configs, Worker
+  routes, or buckets.
+- **Opt-in host automation**: `auto_update` defaults to `false`, `asset_pack_*` / `ASSET_CDN_BASE_URL` remain dormant
+  when unset, `Doorman.check_self_reload()` only runs when `auto_update` is `true`, and `start_requires_byond_pager`
+  keeps defaulting to `true` on Windows, so existing Aurora and `civ13.com` configurations behave identically without
+  manual edits.
+
 ### BYOND 516 TLS 1.2 and asset streaming settings
 
-- Overlay `config.local.txt` files set `ASSET_CDN_BASE_URL https://assets.example.com/<game>`,
+- Overlay `config.local.txt` files set `ASSET_CDN_BASE_URL https://oci-assets.example.com/<game>`,
   `ASSET_MANIFEST_PATH data/assets/manifest.json`, `ASSET_PRELOAD_POLICY 1`, and `ASSET_UI_MODE webroot`.
 - On your Cloudflare Free zone, keep **Minimum TLS Version** at **TLS 1.2** (never TLS 1.3-only) so BYOND 516 Dream
   Seeker's native HTTP stack can fetch `client.preload_rsc` `.zip` packs; if older Wine/Windows clients lack matching
