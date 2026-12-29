@@ -413,11 +413,14 @@ def out_of_the_water(sit):
     return explore(sit) if flooded else None
 
 
+FIRE_LOGS = 4  # what a campfire takes
+
+
 def campfire(sit):
     """A campfire in view: four wood logs, crafted on her own tile."""
     if _fire(sit):
         return DONE
-    need = wood(sit, 4)
+    need = wood(sit, FIRE_LOGS)
     if need != DONE:
         return need
     return out_of_the_water(sit) or [{"do": "craft", "recipe": "campfire", "material": "wood log"}]

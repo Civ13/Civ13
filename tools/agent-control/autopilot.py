@@ -1912,7 +1912,7 @@ def cold_plan(observation, ignored=(), threshold=COLD_DANGER):
         if prerequisites.flag(fire.get("lit")):
             return {"do": "wait", "ticks": 50}  # it burns: another click would put it out
         return {"skill": "light_fire", "target": fire.get("ref")}
-    if _has(me, lambda n: "log" in n):
+    if scripted_tasks.amount(me, "log") >= scripted_tasks.FIRE_LOGS:
         return {"do": "craft", "recipe": "campfire", "material": "wood log"}
     trees = [row for row in observation.get("nearby", []) if row.get("ref") not in ignored and "branches" in row]
     if trees and _has(me, leatherwork.is_axe):

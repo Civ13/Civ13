@@ -2633,17 +2633,30 @@ class BlueprintReviewTest(unittest.TestCase):
         self.assertTrue(blueprints.is_built(roof, {}, roofed, hidden))
         self.assertFalse(blueprints.is_built(roof, {}, roofed, seen))  # in view and not listed: missing
         # What she could not see from where she stands: too far off, a listing cut short, the dark, or a wall in between.
-        me = {"self": {"x": 100, "y": 103, "z": 2}, "nearby": [], "terrain": []}
+        me = {"self": {"x": 100, "y": 102, "z": 2}, "nearby": [], "terrain": []}
         roof_done = lambda observation: roof["key"] in [p["key"] for p in blueprints.progress(self.project, observation, roofed)[0]]  # noqa: E731
         self.assertFalse(roof_done(me))
-        self.assertTrue(roof_done(dict(me, self={"x": 120, "y": 120, "z": 2})))
+        self.assertTrue(roof_done(dict(me, self={"x": 100, "y": 103, "z": 2}, here={"light": 1})))  # the light of a fire beside her ends before that
         # The game lists the nearest things first: of a full listing only the farthest ring may lack something.
-        self.assertTrue(roof_done(dict(me, nearby=[{"name": "grass", "dx": 3, "dy": 3}] * blueprints.LISTING_CAP)))
+        self.assertTrue(roof_done(dict(me, nearby=[{"name": "grass", "dx": 2, "dy": 2}] * blueprints.LISTING_CAP)))
         self.assertFalse(roof_done(dict(me, nearby=[{"name": "grass", "dx": 5, "dy": 5}] * blueprints.LISTING_CAP)))
-        self.assertTrue(roof_done(dict(me, here={"light": 0.05})))
         wall = {"name": "log wall", "type": "/obj/covers/wood_wall/log", "dx": 0, "dy": -1}
         self.assertTrue(roof_done(dict(me, nearby=[wall])))
         self.assertFalse(roof_done(dict(me, nearby=[dict(wall, name="log wall sill", logs_missing=3)])))  # she looks over that one
+
+    def test_what_stands_of_her_building_is_written_down(self):
+        """By a fire at night three walls beyond its light left the ledger, and she walked round her house again and again to build them."""
+        sight = lambda y, *rows: {"self": {"x": 100, "y": y, "z": 2}, "nearby": list(rows), "terrain": [], "here": {"light": 1}}  # noqa: E731
+        wall, sill = ({"name": name, "type": "/obj/covers/wood_wall/log", "dx": dx, "dy": 1, **more} for name, dx, more in
+                      (("log wall", 0, {}), ("log wall sill", -1, {"logs_missing": 3})))
+        ledger, written = [], lambda: sorted((item["name"], item["x"], item["y"], item.get("low", 0)) for item in ledger)
+        for _ in range(2):  # once each
+            blueprints.note_walls(sight(98, wall, sill, dict(wall, dx=-3)), ledger, self.project)  # the last is no wall of hers
+            self.assertEqual(written(), [("log wall", 100, 99, 0), ("log wall sill", 99, 99, 3)])
+        blueprints.note_walls(sight(96), ledger, self.project)
+        self.assertEqual(len(ledger), 2)  # three tiles off, and she stands in the light
+        blueprints.note_walls(sight(98), ledger, self.project)
+        self.assertEqual(ledger, [])  # beside them she sees it
 
     def test_a_wall_that_is_not_there_leaves_the_ledger(self):
         """The game answers "craft ok" to a straw wall without hay, so three gaps in her cabin counted as built."""
@@ -2740,8 +2753,10 @@ class LiveRunFixesTest(unittest.TestCase):
             self.assertEqual(autopilot.cold_plan({"self": bare, "nearby": [dict(far, dx=1, lit=lit)]})["skill"], "light_fire")
         # A click on a burning fire puts it out: she warms herself beside it.
         self.assertEqual(autopilot.cold_plan({"self": bare, "nearby": [dict(far, dx=1, lit=1)]}), {"do": "wait", "ticks": 50})
-        logs = dict(bare, carried=["wood logs (pocket)"])
+        logs = dict(bare, carried=["wood logs (pocket)"], items=[{"name": "wood logs", "amount": 4}])
         self.assertEqual(autopilot.cold_plan({"self": logs, "nearby": []})["recipe"], "campfire")
+        few, tree = dict(logs, right_hand={"name": "flint hatchet"}, items=[{"name": "wood logs", "amount": 2}]), {"ref": "[0x7]", "name": "oak tree", "branches": 2, "dx": 2, "dy": 1}
+        self.assertEqual(autopilot.cold_plan({"self": few, "nearby": [tree]}), {"skill": "chop", "target": "[0x7]"})  # a fire takes four
         self.assertIsNone(autopilot.cold_plan({"self": dict(logs, bodytemperature=285), "nearby": []}))  # cold, not dangerous yet
 
     def test_memory_skips_herself_and_animals(self):

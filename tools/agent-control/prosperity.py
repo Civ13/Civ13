@@ -153,7 +153,7 @@ def _share(sit, name, site):
 def _see_buildings(sit, state, here):
     sites = state.setdefault("buildings", {})
     plan = sit.box.get("project")
-    gone = blueprints.note_walls(sit.observation, sit.box.get("structures") or [], plan if isinstance(plan, dict) else None)
+    gone = blueprints.note_walls(sit.observation, sit.box.setdefault("structures", []), plan if isinstance(plan, dict) else None)
     for name, site in sites.items():
         if site["z"] == here[2] and gone & blueprints.footprint(dict(site, name=name)):
             site["share"] = _share(sit, name, site)  # a piece she took for built is not there
@@ -193,7 +193,7 @@ def _see_things(sit, state, here):
     making, dropping = memo.pop("making", ""), memo.pop("dropping", "")
     rows = [row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and not row.get("mob") and scripts._distance(row) <= 4
             and not prerequisites.drowned(row)]
-    home, inside, lit = scripts.base(sit), room(sit), _lit(sit)
+    home, inside = scripts.base(sit), room(sit)
     near, carried = {}, []
     for key, words in TRACKED.items():
         close = [row for row in rows if goods.named(row.get("name"), words)]
@@ -219,7 +219,7 @@ def _see_things(sit, state, here):
             else:
                 things[key] = list(scripts.place(here, row))
         place = things.get(key)
-        if place and scripts.away(here, place) <= (3 if lit else NIGHT_SIGHT) and indoors(sit, place) == inside \
+        if place and scripts.away(here, place) <= NIGHT_SIGHT and indoors(sit, place) == inside \
                 and not any(scripts.away(scripts.place(here, row), place) <= 1 for row in close):
             things.pop(key)  # she looks at where it was
     fire = sit.nearest(lambda row: scripts.is_fire(sit, row))

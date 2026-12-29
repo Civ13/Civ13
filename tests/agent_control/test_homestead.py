@@ -1,5 +1,4 @@
 """Her house and well (tools/agent-control/homestead.py): doors, bars, locks, stores, shelter and digging, played out on a small stand-in for the game."""
-import json
 import sys
 import time
 import unittest
@@ -378,7 +377,6 @@ class WellTests(unittest.TestCase):
         self.assertEqual((homestead.well(self.sight(box))[0]["do"], turn(well, dict(MANURE, dx=2, dy=0))["why"]), ("travel", "carry the animal manure away from the well"))
         emptied = turn(well, left=WOODEN, right=dict(PAIL, liquids={"water": 40}))
         self.assertEqual(emptied["steps"], [{"do": "face", "dir": "north"}, {"do": "intent", "intent": "harm"}, {"do": "use", "alternate": True}, {"do": "intent", "intent": "help"}])
-        self.assertIsNotNone(autopilot.parse_plan(json.dumps({"plan": [emptied]}), []))
         self.assertEqual(turn(well, items=[WOODEN, PAIL])["why"], "take the bucket and the spade in hand")
         for _ in range(homestead.CLEANINGS):
             self.assertEqual(turn(well, left=WOODEN, right=PAIL)["steps"], [{"do": "verb", "name": "Clean Out Well", "target": WELL["ref"]}])

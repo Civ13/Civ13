@@ -14,6 +14,8 @@ sys.path.insert(0, str(ROOT / "tools" / "agent-control"))
 
 import autopilot  # noqa: E402
 import blueprints  # noqa: E402
+import care  # noqa: E402
+import gear  # noqa: E402
 import goods  # noqa: E402
 import maker  # noqa: E402
 import memory  # noqa: E402
@@ -728,6 +730,18 @@ class StepTests(unittest.TestCase):
         self.assertEqual([turn((10 + more) * progress.TURN) for more in (1, 2)] + [job], [job, box["work"]["now"], job])
         self.assertNotEqual(box["work"]["now"], job)
         self.assertLess(box["work"]["out"][job], prosperity.YEAR)
+
+    def test_she_goes_far_only_for_what_cannot_wait(self):
+        """The live Ada walked 35 tiles from home for the sinew of a headband, and met a bear there."""
+        def leash(job, pressing=False):
+            sit = situation(look(me(), [FIRE]), {})
+            with patch.object(gear, "look", return_value=types.SimpleNamespace(pressing=pressing)), patch.object(gear, "fetch"), patch.object(gear, "mend"), \
+                    patch.object(care, "stock"), patch.object(progress, "furnish"), patch.object(goods, "get"), patch.object(goods, "make"):
+                progress.do(sit, job)
+            return maker.works(sit).leash
+
+        self.assertEqual({leash(job) for job in ("wear:head", "mend", "bandages", "stool")}, {progress.CLOSE})
+        self.assertEqual({leash("wear:suit", pressing=True), leash("campfire"), leash("spade")}, {maker.ROAMS})
 
     def test_a_job_that_has_to_wait_stays_on_the_list(self):
         box = {"study": {"row": study_row(points=20), "bench": [51, 50, 1], "pause": 4e9}}

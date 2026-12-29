@@ -75,9 +75,10 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual((beasts.has_bitten(box, "[0x9]"), beasts.last_seen({}, "[0x9]")), (False, None))
         box = {}
         autopilot.look_out(seen(BEAR), box)
-        said = dict(seen(BEAR), messages=[{"id": 1, "text": "The brown bear bites you!"}])
-        if autopilot.reflex(said, None, box)[0]:
-            self.assertTrue(beasts.has_bitten(box, "[0xbear]"))
+        said = seen(BEAR)
+        said["self"]["name"], said["messages"] = "Ada", [{"id": 1, "text": "The brown bear bites Ada!"}]
+        self.assertEqual(autopilot.reflex(said, None, box)[0], [{"do": "flee", "target": "[0xbear]"}])
+        self.assertTrue(beasts.has_bitten(box, "[0xbear]"))
 
     def test_what_a_plan_leads_to(self):
         box = {}

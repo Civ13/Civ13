@@ -52,7 +52,7 @@ BLUEPRINTS = {
 # Material key -> (what to call it, words that match the stack's in-game name). The game names stacks
 # "wood logs", "stone blocks" and "leaf bundles" (material use_name + sheet name), singular when one is left.
 LISTING_CAP = 64  # character_observe lists at most this many nearby things
-SIGHT, DARK_SIGHT, DIM = 5, 2, 0.2  # tiles round her it lists them from, the same when it is as dark as DIM
+SIGHT = 2  # tiles round her it lists them from for certain: at night no more is made out, and a fire where she stands tells nothing about the dark beyond it
 MATERIALS = {
     "wood": ("wood logs", ("wood log", "wooden plank")),
     "planks": ("finished planks", ("woodplank plank", "finished plank")),
@@ -171,6 +171,11 @@ def note_walls(observation, ledger, project=None):
             gone.add(tile)
             item["gone"] = True
     ledger[:] = [item for item in ledger if not item.pop("gone", False)]
+    for piece in pieces(project) if project and project.get("name") in BLUEPRINTS and project.get("z") == here[2] else ():
+        tile = (piece["x"], piece["y"])  # what stands of the building and is not written down, such as a wall she once missed in the dark
+        row = next((row for row in at.get(tile, []) if _named(piece, row.get("name")) and not row.get("item")), None)
+        if row and not any((item.get("x"), item.get("y"), item.get("z")) == (*tile, here[2]) and _named(piece, item.get("name")) for item in ledger):
+            ledger.append({"name": row["name"], "x": tile[0], "y": tile[1], "z": here[2], "built": int(time.time())})
     for item in ledger:
         name = str(item.get("name", ""))
         kind = "/obj/covers" if "wall" in name else "/obj/roof" if "roof" in name and "support" not in name else None
@@ -205,10 +210,8 @@ def _between(here, tile):
 
 
 def _in_view(observation, here, at, ledger):
-    """A test for the tiles whose things the game would list to her now: near enough for the light, and no wall or shut door in between."""
-    light = (observation.get("here") or {}).get("light")
-    sight = DARK_SIGHT if isinstance(light, (int, float)) and light < DIM else SIGHT
-    listed = [row for row in observation.get("nearby") or [] if isinstance(row, dict)]
+    """A test for the tiles whose things the game would list to her now: near enough, and no wall or shut door in between."""
+    listed, sight = [row for row in observation.get("nearby") or [] if isinstance(row, dict)], SIGHT
     if len(listed) >= LISTING_CAP:  # the nearest come first, so only the last ring is cut short
         sight = min(sight, max(max(abs(row.get("dx") or 0), abs(row.get("dy") or 0)) for row in listed) - 1)
     blocks = lambda name: any(word in str(name or "").lower() for word in ("wall", "door"))  # noqa: E731

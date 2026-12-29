@@ -1,5 +1,4 @@
 """The prosperity score, the job it picks and when it lets a new era begin (tools/agent-control/prosperity.py), without the game."""
-import copy
 import sys
 import unittest
 from pathlib import Path
@@ -139,12 +138,10 @@ class LookTests(unittest.TestCase):
         self.assertTrue(prosperity.has(sit, goods.BY_KEY["travois"]))
         self.turn(box, me(x=60))
         self.assertIn("travois", box["prosperity"]["things"])  # out of sight
-        self.turn(box, me(x=53), light=0.1)
-        self.assertIn("travois", box["prosperity"]["things"])  # too dark to tell
-        for near, light in ((53, 0.6), (52, 0.1)):  # by day, or from close by
-            gone = copy.deepcopy(box)
-            self.turn(gone, me(x=near), light=light)
-            self.assertNotIn("travois", gone["prosperity"]["things"])
+        self.turn(box, me(x=53), light=0.6)
+        self.assertIn("travois", box["prosperity"]["things"])  # the light of a fire beside her may end before it
+        self.turn(box, me(x=52), light=0.1)
+        self.assertNotIn("travois", box["prosperity"]["things"])  # from close by she sees it in any light
 
     def test_what_the_game_refused_was_not_made(self):
         box = {}
