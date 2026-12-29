@@ -27967,6 +27967,7 @@
 ":satellite_weather_report": ["", "Returns the weather satellite report: current weather, season and tracked systems, as lines of text."],
 ":saturation_decompress_time": ["zone", "Returns how long a decompression from zone takes."],
 ":save_sticker_collection": ["ckey, list/ids", "Saves the sticker ids in ids as ckey's collection."],
+":saved_pictures_of": ["mob/living/human/H", "The pictures in H's saved fields that the game drew itself. One from the game's files has its path as its text, and saves at once."],
 ":say_dead_direct": ["var/message, var/mob/subject = null", "Direct dead say used both by emote and say It is somewhat messy. I don't know what to do. I know you can't see the change, but I rewrote the name code. It is significantly less messy now"],
 ":scaffold_build_refusal": ["turf/T, new_type, mob/user = null", "Returns why new_type, a scaffold section, can't be put up on T by user, or null (tile_build_refusal)."],
 ":scaffold_climb_down": ["mob/living/human/user", "Takes user down the scaffold frame under the platform they stand on, on their tile. Returns TRUE when they went."],
