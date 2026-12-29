@@ -632,12 +632,14 @@ var/global/persistence_reboot_due = FALSE
 						nextsave = min(nextsave, world.realtime)
 					// Only the host can be online here; warn from the actual schedule.
 					var/save_in = round((nextsave - world.realtime) / 10)
-					if (save_in > 0 && save_in <= 120)
+					if (save_in > 0 && save_in <= 120 && persistence_save_due())
 						to_chat(world, "<font color='yellow' size=4><b>Attention - Round will be saved in approximately <b>[round(save_in / 60)] minutes</b> and <b>[save_in % 60] seconds</b>. Game might lag up to a couple of minutes.</b></font>")
 					if (nextsave <= world.realtime && !persistence_save_active())
 						nextsave = world.realtime + persistence_idle_save_interval()
-						spawn(0)
-							ticker.savemap()
+						// Nothing to keep since the last save: look again after another interval (unplayed_since_load.dm).
+						if (persistence_save_due())
+							spawn(0)
+								ticker.savemap()
 				// BYOND never returns freed memory to the OS, so a world that runs for days
 				// eventually hits the process memory ceiling and crashes. Once a day, save the
 				// map and reboot; setup_everything() restores the save on startup.

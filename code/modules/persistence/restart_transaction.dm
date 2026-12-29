@@ -404,13 +404,14 @@ var/global/list/persistence_freeze_notified = list()
 			if(vehicle_wait) call(vehicle_wait)()
 		if(!isnull(expected_persistence) && expected_persistence != !!persistence_round_active()) throw EXCEPTION("Persistence mode changed before save")
 		diagnostic_phase = "save"
-		// Val (2026-12-02): nobody has played since this world started, so its last
-		// completed save already holds everything; the handover moves that save as it is.
-		// Read through vars: persistence fixtures compile without unplayed_since_load.dm.
-		var/unplayed = handover && skip_unplayed_save && ("persistence_played_since_load" in global.vars) && !global.vars["persistence_played_since_load"] && fexists("map_saves/save_complete.txt")
+		// Val (2026-12-29): a world with no progress since its last completed save stops or moves
+		// with that save as it is. An admin's own save and restart or shut down always saves.
+		// Resolved at runtime: persistence fixtures compile without unplayed_since_load.dm.
+		var/save_due = text2path("/proc/persistence_stop_save_due")
+		var/unplayed = (handover ? skip_unplayed_save : shutdown && (isnull(expected_persistence) || expected_persistence)) && save_due && fexists("map_saves/save_complete.txt") && !call(save_due)()
 		if(live && !unplayed) call(map_storage, "start_live_sender")(operation)
 		if(unplayed)
-			notify("Nobody has played since this world started; the handover moves its last save without saving again")
+			notify("Nothing has happened here since the last save; the [handover ? "handover moves" : "world stops with"] it without saving again")
 		else if(!save_generation_settled()) throw EXCEPTION("World save failed; server remains running")
 		if(live) call(map_storage, "stop_live_sender")()
 		// Gaia, 2026-12-04: a level reader left over from this world's load kept

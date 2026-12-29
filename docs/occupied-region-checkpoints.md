@@ -30,7 +30,14 @@ A map can ask for its own interval (`world_save_interval()` in
 [map_record.dm](../code/modules/persistence/map_record.dm)); the checkpoint then
 starts on that instead. The [persistent station](persistent-station.md) saves
 every hour. With nobody online a world saves after the last player leaves and
-then at the same interval, or sooner by its group's `save_minutes`.
+then at the same interval, or sooner by its group's `save_minutes`, but only
+while something people did, or that was done for them, is missing from its last
+save: a connection, an agent's action, an away worker's work, an arrival or a
+departure ([unplayed_since_load.dm](../code/modules/persistence/unplayed_since_load.dm),
+Val, 2026-12-29). Weather, growth and animals alone cause no automatic save; a
+crash then loses what they did since the last one. A host's stop, restart or
+handover saves such a world only when it ran longer than one interval since.
+Saves an admin or a vote asks for always run.
 
 ## Policy
 

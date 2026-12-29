@@ -421,6 +421,8 @@
 	clear_look_up_masks()
 	webhook_send_logout(ckey)
 	player_activity.session_end(src)
+	if (src in clients)
+		persistence_note_progress() // what they did after the last save began (unplayed_since_load.dm)
 
 	if (processes.client)
 		processes.client.logged_next_normal_respawns[ckey] = next_normal_respawn

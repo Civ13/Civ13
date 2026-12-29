@@ -1034,15 +1034,22 @@ def world_saves(world):
     return world.get('persistence_mode') not in (False, 0)
 
 def world_unplayed(world):
-    """Whether a world reports that nobody has played it since it started, so its last save
-    already holds everything and an update may hand it over without saving again (Val,
-    2026-12-02; unplayed_since_load.dm). Only a world that advertises unplayed_handover
+    """Whether a world reports that its last save already holds everything, so an update may
+    hand it over without saving again (Val, 2026-12-29; unplayed_since_load.dm). Builds before
+    that report only whether anybody has played since the world started. Only a world that advertises unplayed_handover
     understands the request to skip the save. DM's json_encode writes TRUE as 1."""
     world = world or {}
     advertised = world.get('unplayed_handover')
     played = world.get('played_since_load')
     return (advertised is True or (type(advertised) is int and advertised == 1)) and \
         (played is False or (type(played) is int and played == 0))
+
+def world_all_saved(world):
+    """Whether a world reports that nothing people did is missing from its last save. Such a world
+    makes no further automatic saves, so waiting for one newer than its last player would never
+    end after a crash. False for a build that does not say."""
+    unsaved = (world or {}).get('unsaved_progress')
+    return unsaved is False or (type(unsaved) is int and unsaved == 0)
 
 class Host:
     def __init__(self, config, platform=None, script=None):
@@ -1988,7 +1995,7 @@ class Host:
             raise Refused('%s client(s) are connected' % world['clients'])
         if world.get('away_travellers'):
             raise Refused('a character carrying freight is on the way through')
-        if self.config['freeze_requires_save'] and not self.saved_since_last_client():
+        if self.config['freeze_requires_save'] and not self.saved_since_last_client() and not world_all_saved(world):
             raise Refused('waiting for a save newer than the last player (a frozen world must survive a power-down)')
         pid = self.platform.server_pid(self.config['port'])
         if not pid:
@@ -2062,7 +2069,7 @@ class Host:
                 self.update_while_occupied()
             return None, 30
         now = self.platform.now()
-        if self.update_when_empty() and world_saves(world) and (self.saved_since_last_client() or world_unplayed(world)):
+        if self.update_when_empty() and world_saves(world) and (self.saved_since_last_client() or world_all_saved(world) or world_unplayed(world)):
             # Empty and saved (or unplayed since it started): an update waiting goes in now,
             # not after the idle wait.
             wait = self.update_while_empty()
@@ -2078,7 +2085,7 @@ class Host:
             return now, 30
         if now - idle_since < self.config['freeze_idle_minutes'] * 60:
             return idle_since, 30
-        if self.config['freeze_requires_save'] and not self.saved_since_last_client():
+        if self.config['freeze_requires_save'] and not self.saved_since_last_client() and not world_all_saved(world):
             return idle_since, 60  # the world saves itself once it is empty; freeze after that
         if self.update_pending() and not self.update_when_empty():
             # Empty and saved: the moment to swap in a staged build without kicking anyone.
