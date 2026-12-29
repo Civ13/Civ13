@@ -7,6 +7,10 @@
 /// Hook to set up the backdrop for mymob. Does nothing by default.
 /obj/screen/plane_master/proc/backdrop(mob/mymob)
 
+/// Returns TRUE while this master is needed on its client's screen.
+/obj/screen/plane_master/proc/wanted()
+	return TRUE
+
 // The client draws every plane that has a master on a hidden picture of its own, at least as big as the whole view,
 // also when the plane is empty. Enlarged this much, all of the plane that fits in the view is a few pixels, and those
 // are taken from far outside the map, so nothing of the plane shows.
@@ -201,6 +205,8 @@ var/global/free_view_concert_light_count = 0
 	var/tmp/list/last_sun_tint
 
 /obj/screen/plane_master/light_mask/backdrop(mob/mymob)
+	if(resting) // the 2.5D view draws the light on the ground (ground_light.dm)
+		return
 	#if LIGHTING_COMPOSITION_V2
 	var/bypass = mymob && mymob.see_invisible >= INVISIBILITY_LEVEL_TWO
 	// With daylight on the client (lighting_overlay.dm) the mask's alpha is the
@@ -235,3 +241,8 @@ var/global/free_view_concert_light_count = 0
 	plane = HUD_PLANE
 	blend_mode = BLEND_OVERLAY
 	appearance_flags = NO_CLIENT_COLOR | PLANE_MASTER
+
+// The buttons look the same drawn straight on the screen, also while the whole screen is tinted, and the client is spared a
+// hidden picture as big as the view. Only a film camera needs this master, to hide them by its alpha (film_camera_hud_plane()).
+/obj/screen/plane_master/hud/wanted()
+	return alpha != 255

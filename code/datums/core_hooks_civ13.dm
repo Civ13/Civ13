@@ -193,7 +193,10 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 
 /datum/core_hooks/civ13/film_camera_hud_plane(client/C)
 	var/datum/hud/H = C && C.mob ? C.mob.hud_used : null
-	return H ? H.plane_masters["[HUD_PLANE]"] : null
+	var/obj/screen/plane_master/P = H ? H.plane_masters["[HUD_PLANE]"] : null
+	if (P)
+		C.screen |= P // plane_master/hud/wanted()
+	return P
 
 /datum/core_hooks/civ13/creature_depth_band(own)
 	if (abs(own - LOFT_WALKER_LAYER) <= CREATURE_DEPTH_BAND)

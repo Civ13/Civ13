@@ -75,7 +75,10 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 
 /datum/map_turn/free_view/civ13/turned_planes()
 	// Dynamically include only world planes that have live content for this client/round (base orbit_map_turn_planes() stays untouched).
-	. = list(FLOOR_PLANE, GAME_PLANE, LIGHTING_MASK_PLANE)
+	. = list(FLOOR_PLANE, GAME_PLANE)
+	var/datum/free_view/civ13/V = owner?.free_view
+	if (!istype(V) || !V.ground_light_on)
+		. += LIGHTING_MASK_PLANE
 	if (!owner || !owner.free_view || owner.free_view.text_plane_on)
 		. += CHAT_PLANE
 	if (owner && owner.view_squash != 1)
@@ -165,6 +168,8 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	return turner
 
 /datum/free_view/civ13/fv_on_destroy(client/C)
+	if (ground_light_on)
+		ground_light_drop(C, C.mob?.hud_used?.plane_masters["[LIGHTING_MASK_PLANE]"])
 	C.weather_ground_changed()
 	C.refresh_ambient_occlusion()
 	if (istype(C.orbit_map_turn, /datum/map_turn/free_view))
@@ -189,6 +194,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 /datum/free_view/civ13/fv_on_look_start()
 	owner?.sync_weather_planes()
 	weather_ground_look()
+	ground_light_look()
 
 /datum/free_view/civ13/fv_on_first_look()
 	process_faction_hud(owner?.mob)

@@ -227,6 +227,9 @@ class NoOpRefresh(unittest.TestCase):
         length_assignment = re.search(r'^\tvar/matrix_len = .+\n', proc, re.M)[0]
         tail=proc[proc.index('\t// Check against last values'):]
         tail='\n'.join(line for line in tail.splitlines() if not line.strip().startswith('#'))+'\n'
+        # A count of changes for the light on the ground of the 2.5D view, a global this function has no part in.
+        self.assertEqual(tail.count('\tground_light_rev++\n'), 1)
+        tail=tail.replace('\tground_light_rev++\n','')
         if replace:
             self.assertIn(replace[0], tail)
             tail = tail.replace(*replace, 1)

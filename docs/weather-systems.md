@@ -130,6 +130,11 @@ Each client holds one image that shows them in its `vis_contents`, on an anchor
 that goes along with the view. An image on a turf would take the clicks meant
 for the things under it, and isn't drawn where its turf is out of sight.
 
+The view of a turned map reaches far beyond the window, and the client draws
+what lies there too. So a client only holds the pieces near the window
+(`weather_window_now()`, `weather_chunk_seen()`), and gets others as soon as the
+view has turned or gone on by two tiles (`weather_ground_look()`).
+
 The client draws whatever an area wears higher than its layer says, by a layer
 for every 8,192 rows from the map's south edge. `free_view_area_lift()` in the
 core takes that off again, or the rain would show on the black.
@@ -163,7 +168,8 @@ rain storm at heavy strength roll for a strike every two seconds: about one
 every 20 seconds, or every 8 in a severe storm. Snow and sand throw none.
 Players within 90 tiles see a soft white flash (weaker under a roof), see the
 bolt if it lands on their screen, and hear thunder after a third of a second
-for every ten tiles. Most bolts are only seen and heard. One in a hundred
+for every ten tiles. The flash is taken off the screen once it is over, as the
+client also draws it while it is clear. Most bolts are only seen and heard. One in a hundred
 flashes rolls for a ground strike. It can ignite exposed grass, wood, or other
 flammable material on the surface; roofs, standing water, a monsoon core, bare sites without
 fuel, and an existing fire prevent a new fire. The bolt itself does not damage
