@@ -85,3 +85,8 @@ Add it to `BESIDE` in `scripts/shard-group/shard_group.py` and `GAMES` in `scrip
 write `docs/hosting/<id>.md` with the headings **Setup**, **Management**, **Configuration** and **Troubleshooting**,
 which the launcher's links open. The launcher needs no change: it lists what the script answers.
 `tests/gaia_host/test_host_games.py` checks that every game has its guide.
+
+## Free cloud hosting (Oracle Cloud Always Free and Cloudflare)
+
+To run the main world and all companion games on headless Ubuntu 24.04 LTS at $0/month with unattended auto-updates,
+`civ13-core` asset streaming on Cloudflare R2, and Cloudflare Tunnel ingress, see [free-cloud.md](free-cloud.md).
