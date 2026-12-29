@@ -286,7 +286,9 @@ class PointerContracts(unittest.TestCase):
         wrapper = extract(source, '/datum/controller/gameticker/proc/savemap')
         self.assertLess(wrapper.index('operation.finish(FALSE)'), wrapper.index('Save capture diagnostic:'))
         saving = read('code/modules/persistence/saving.dm')
-        self.assertLess(saving.index('operation.diagnostic_generation = generation'), saving.index('var/ref = BuildVarDirectory(savefile, T, 1)'))
+        named = saving.index('operation.diagnostic_generation = generation')
+        self.assertLess(named, saving.index('ref = export_native_things(saving_segments.current, T)'))
+        self.assertLess(named, saving.index('ref = BuildVarDirectory(savefile, T, 1)'))
 
     def test_direct_child_failure_notice_is_owned_private_and_does_not_duplicate_wrapper(self):
         source = read(FUNCTIONS)

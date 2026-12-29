@@ -63,6 +63,9 @@ var/global/persistence_native_allowed = TRUE
 		if(findtext(version, "shelf=1"))
 			persistence_native_entry = load_ext(library.lib, "byond:savestream_entry")
 			persistence_native_restore = load_ext(library.lib, "byond:savestream_restore")
+		if(findtext(version, "things=1"))
+			persistence_native_export = load_ext(library.lib, "byond:savestream_export")
+			persistence_native_ground = load_ext(library.lib, "byond:savestream_ground")
 		persistence_native_reader = /proc/persistence_native_changes
 	catch(var/exception/error)
 		stop_native_fields()
@@ -77,6 +80,8 @@ var/global/persistence_native_allowed = TRUE
 	persistence_native_put_scalars = null
 	persistence_native_entry = null
 	persistence_native_restore = null
+	persistence_native_export = null
+	persistence_native_ground = null
 
 // The number of D's type's table, made on first use; 0 when it has none.
 /proc/persistence_native_table(datum/D)
@@ -247,6 +252,210 @@ var/global/persistence_native_allowed = TRUE
 	finish_entry_fields(object, saved_fields, linked_fields, legacy_lazy_fields)
 	return object
 
+// ---- Whole things ----
+//
+// The library writes a tile with everything on it, everything inside that and
+// all their fields lead to in one call (savestream_things.h), as
+// export_saved_entry() would: the same entries, numbers and order. It knows a
+// type by what native_thing_type() says of it. People, animals and the types
+// below stay in DM, and so does a single value only the game can write.
+
+// load_ext() handle, or null while DM exports each entry.
+var/global/persistence_native_export = null
+var/global/persistence_native_ground = null
+
+// What a type is to the library (savestream_things.h).
+#define NATIVE_THING_GAME 1
+#define NATIVE_THING_NEVER 2
+#define NATIVE_THING_LISTED 4
+#define NATIVE_THING_OBJ 8
+#define NATIVE_THING_MOVABLE 16
+#define NATIVE_THING_ATOM 32
+#define NATIVE_THING_ASKS 64
+#define NATIVE_THING_LISTS 128
+
+// Types with a get_saved_vars() of their own: the library asks the thing.
+// Turfs are not among them; native_thing_type() names what theirs add
+// (tests/save_policy/test_native_things.py keeps both in step with the code).
+/proc/persistence_native_asking_types()
+	return list(
+		"/obj/item/weapon/starterjar", "/obj/structure/oilwell", "/obj/structure/gas_works/gas_wellhead",
+		"/obj/structure/oil_spring", "/obj/structure/oil_derrick", "/obj/item/weapon/geiger_counter", "/obj/effect",
+		"/obj/structure/wild/tree/live_tree/willow", "/obj/structure/wild/flowers/wild_herb", "/obj/structure/drill",
+		"/obj/structure/battery", "/obj/structure/stone_crusher", "/obj/structure/castle_overhang/hoarding",
+		"/obj/structure/multiz/ladder/ww2/tunneltop", "/obj/machinery", "/obj/structure/wild/berrybush", "/obj/roof",
+		"/obj/foraging_cell", "/obj/structure/wild/forage", "/obj/structure/wild/fern",
+		"/obj/structure/wild/tree_stump/regrowing", "/obj/structure/wild/tree/cactus")
+
+// Types only DM exports: a before_save_context() that moves goods about as it
+// is saved, and a fire, which must stop the save.
+/proc/persistence_native_game_types()
+	return list("/mob", "/area", "/obj/map_metadata", "/obj/structure/dehydrator", "/obj/effect/fire")
+
+/proc/persistence_native_is_a(datum/D, list/names)
+	for(var/name in names)
+		if(istype(D, text2path(name))) return TRUE
+	return FALSE
+
+// Tells the library how things of D's type are saved.
+/map_storage/proc/native_thing_type(datum/D, list/default_lists = null)
+	var/kind = 0
+	for(var/ignored in ignore_types)
+		if(istype(D, ignored)) kind |= NATIVE_THING_NEVER
+	if(persistence_native_is_a(D, persistence_native_game_types())) kind |= NATIVE_THING_GAME
+	if(istype(D, /obj)) kind |= NATIVE_THING_OBJ
+	if(istype(D, /atom/movable)) kind |= NATIVE_THING_MOVABLE
+	if(istype(D, /atom)) kind |= NATIVE_THING_ATOM
+	if(istype(D, /obj/item)) kind |= NATIVE_THING_LISTS
+	if(persistence_native_is_a(D, persistence_native_asking_types())) kind |= NATIVE_THING_ASKS
+	var/list/names = null
+	var/list/extras = null
+	if(D.persistence_uses_field_allowlist())
+		kind |= NATIVE_THING_LISTED
+		names = D.persistence_field_allowlist()
+		if(istype(D, /atom/movable)) extras = list("persistent_id", "persistent_id")
+		else if(isturf(D))
+			extras = list()
+			for(var/field in list("terrain_grade", "weather_snow", "pollution"))
+				if(field in D.vars) extras += list(field, field)
+			if("irrigation" in D.vars) extras += list("irrigation", null)
+			if(istype(D, /turf/floor/dirt)) extras += list(null, "soil_nutrition")
+	var/table = persistence_native_table(D)
+	if(!table || !call_ext(native_library, "byond:savestream_type")(D, table, kind, names, extras, default_lists))
+		throw EXCEPTION("The save library refused type [D.type]")
+
+/map_storage/start_native_things()
+	if(!persistence_native_export) return
+	if(!call_ext(native_library, "byond:savestream_things")(saving_native, src, world.maxz > 1 ? saving_z : null)) persistence_native_export = null
+
+/map_storage/proc/answer_native_question(list/asked)
+	var/datum/D = asked[2]
+	switch(asked[1])
+		if("type") native_thing_type(D)
+		if("lists")
+			var/list/defaults = list()
+			for(var/key in list("attack_verb", "armor", "basematerials", "item_state_slots"))
+				var/list/expected = persistence_item_static_list_default(D, key)
+				if(expected) defaults += list(key, expected)
+			native_thing_type(D, defaults)
+		if("flags")
+			var/list/fields = asked.Copy(3)
+			var/list/flags = list()
+			var/list/allowlist = D.persistence_field_allowlist()
+			for(var/key in fields) flags += persistence_native_flag(D, key, allowlist)
+			call_ext(native_library, "byond:savestream_flags")(persistence_native_table(D), fields, flags)
+
+/map_storage/native_ground_ready()
+	return persistence_native_ground && saving_native && !saving_stopped_native_things && !moving_save_chunk && !export_atomic
+
+/map_storage/pass_native_ground(z, y, x, datum/sparse_baseline/base, datum/plain_cell_writer/plain)
+	while(TRUE)
+		. = NATIVE_CALL(persistence_native_ground)(saving_native, z, y, x, world.maxx, base.turf_type, base.area, plain ? TRUE : null)
+		if(!islist(.)) throw EXCEPTION("The save library could not read the ground at [x],[y],[z]")
+		if(isnum(.[1])) return
+		answer_native_question(.)
+
+/map_storage/learn_native_ground(number)
+	call_ext(native_library, "byond:savestream_template")(number)
+
+/map_storage/export_native_things(savefile/F, datum/A, given = 0)
+	if(!persistence_native_export || saving_stopped_native_things || (saving_base && saving_base.keeps_map)) return 0
+	var/first = saving_reference_pins.len + 1
+	var/list/got
+	while(TRUE)
+		got = NATIVE_CALL(persistence_native_export)(saving_native, A, given || null, saving_reference_pins, saving_reference_pins.len, saving_list_pins, saving_list_pins.len, saving_export_stack.len)
+		if(!islist(got))
+			if(got) throw EXCEPTION("Saving [A.type] failed in a proc it called")
+			return 0
+		if(islist(got[1])) break
+		// Nothing was written: the library first has to know this of a type.
+		answer_native_question(got)
+	// The game's own books of what is saved.
+	var/list/things = got[1]
+	saving_reference_pins += things
+	var/ref = first
+	var/on_level = saving_z
+	// Where things stood is only asked for by links from another level.
+	var/one_level = world.maxz == 1
+	for(var/datum/thing in things)
+		saving_references[thing] = ref
+		if(istype(thing, /atom/movable))
+			if(!one_level) saving_world_movables[thing] = list("atom" = thing, "z" = on_level, "ref" = ref, "turf" = get_turf(thing), "storey" = storey_of(thing))
+			if(saving_level_link_ids.len) bind_level_link(thing, ref)
+			if(durable_export) durable_export.bind_entry(thing, on_level, ref, src)
+		ref++
+	if(ref != saving_reference_pins.len + 1) throw EXCEPTION("The save library numbered a thing that is gone")
+	var/list/lists = got[2]
+	ref = saving_list_pins.len
+	saving_list_pins += lists
+	for(var/i = 1, i <= lists.len, i++) saving_lists[lists[i]] = ref + i
+	var/list/owners = got[3]
+	for(var/i = 1, i <= owners.len, i += 2) saving_content_owners["[owners[i]]"] = owners[i + 1]
+	. = given || first
+	if(isturf(A)) capture_zone_cell(saving_segments ? saving_segments.index : F, A, .)
+	var/list/put_off = got[4]
+	for(var/i = 1, i <= put_off.len, i += 2)
+		saving_deferred_entries += list(list(put_off[i], F, put_off[i + 1], save_entry_identity(put_off[i])))
+	for(var/list/left in got[5]) export_left_fields(F, left)
+	save_work_check()
+
+// The fields of an entry that only DM can write, and its contents after them.
+/map_storage/proc/export_left_fields(savefile/F, list/left)
+	var/entry = left[1]
+	var/datum/A = left[2]
+	var/list/contents = left[3]
+	if(!A) throw EXCEPTION("A thing disappeared during its capture")
+	var/entry_dir = entry_path(F, entry)
+	var/datum/save_export_frame/frame = new
+	frame.exporter = src
+	frame.file = F
+	frame.source = A
+	frame.source_identity = save_entry_identity(A)
+	frame.entry = entry
+	frame.entry_key = "[entry]"
+	saving_export_frames[frame.entry_key] = frame
+	saving_export_stack += frame
+	try
+		for(var/i = 4, i <= left.len, i++)
+			var/v = left[i]
+			var/raw = A.vars[v]
+			if(v == "transform" && persistence_identity_matrix(raw) && persistence_default_transform_is_identity(A)) continue
+			if(persistence_empty_engine_list_field(v) && (isnull(raw) || length(raw) == 0)) continue
+			frame.current_field = v
+			var/value
+			if(persistence_default_scalar(raw)) value = raw
+			else if(level_link_target(A, v, raw)) value = encode_level_link(raw)
+			else if(v == "filters")
+				var/list/live_filters = raw
+				value = encode_saved_value(F, live_filters.Copy())
+			else value = encode_saved_value(F, raw)
+			if(islist(value) && value["kind"] == "value" && persistence_default_scalar(value["value"])) value = value["value"]
+			frame.current_field = null
+			require_export_frame(frame)
+			put_saved_node(F, "[entry_dir]/[v]", value)
+		if(contents)
+			var/list/chunks = list()
+			for(var/start = 1, start <= contents.len, start += 500)
+				var/list/keys = list()
+				for(var/child in contents.Copy(start, min(start + 500, contents.len + 1))) keys += "[child]"
+				chunks += list2params(keys)
+			put_saved_node(F, "[entry_dir]/content", chunks)
+	catch(var/exception/e)
+		release_export_frame(frame)
+		throw e
+	release_export_frame(frame)
+
+// TRUE makes a save export every entry in DM, for comparisons and tests.
+/map_storage/var/saving_stopped_native_things = FALSE
+
+#undef NATIVE_THING_GAME
+#undef NATIVE_THING_NEVER
+#undef NATIVE_THING_LISTED
+#undef NATIVE_THING_OBJ
+#undef NATIVE_THING_MOVABLE
+#undef NATIVE_THING_ATOM
+#undef NATIVE_THING_ASKS
+#undef NATIVE_THING_LISTS
 #undef NATIVE_FIELD_RUNTIME
 #undef NATIVE_FIELD_ASK
 #undef NATIVE_FIELD_DEFAULT

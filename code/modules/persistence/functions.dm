@@ -290,6 +290,14 @@ var/global/list/persistence_item_static_list_defaults = null
 		return FALSE
 	if (!istype(A, /obj/item) || !islist(value) || !persistence_scalar_list(value))
 		return FALSE
+	var/list/expected = persistence_item_static_list_default(A, key)
+	if (!expected)
+		return FALSE
+	var/list/actual = value
+	return actual ~= expected
+
+// The list one of those fields of A's type starts with, or null.
+/proc/persistence_item_static_list_default(datum/A, key)
 	if (!persistence_item_static_list_defaults)
 		persistence_item_static_list_defaults = list()
 	var/T = A.type
@@ -298,12 +306,9 @@ var/global/list/persistence_item_static_list_defaults = null
 		defaults = persistence_build_item_static_list_defaults(T)
 		persistence_item_static_list_defaults[T] = defaults
 	if (!islist(defaults))
-		return FALSE
+		return null
 	var/list/expected = defaults[key]
-	if (!islist(expected))
-		return FALSE
-	var/list/actual = value
-	return actual ~= expected
+	return islist(expected) ? expected : null
 
 /proc/persistence_build_item_static_list_defaults(T)
 	var/static/list/unsafe_roots = null
@@ -724,7 +729,8 @@ var/map_storage/map_storage = new("SS13")
 
 //Key thing that stops lag. Cornerstone of performance in ss13, Just sitting here, in unsorted.dm.
 /proc/stoplag()
-	if(persistence_active_operation && persistence_active_operation.unwatched_works_on()) return 0
+	var/datum/persistence_world_operation/operation = persistence_active_operation
+	if(operation && (operation.unwatched_until == world.timeofday || operation.unwatched_works_on())) return 0
 	. = 1
 	sleep(world.tick_lag)
 	if(world.tick_usage > TICK_LIMIT_TO_RUN) //woke up, still not enough tick, sleep for more.
@@ -1061,13 +1067,19 @@ var/global/datum/persistence_admission_identity
 // brings the ordinary yields back.
 /datum/persistence_world_operation
 	var/tmp/last_unwatched_yield = null
+	// The tenth of a second for which unwatched_works_on() last said TRUE: past
+	// the end of a tick it is asked at every step.
+	var/tmp/unwatched_until = null
 
 /// TRUE while the operation may work on past the end of the tick; FALSE when it must yield now.
 /datum/persistence_world_operation/proc/unwatched_works_on()
 	for(var/client/C) return FALSE
 	var/now = world.timeofday
 	// The absolute difference: the clock starts again at midnight.
-	if(!isnull(last_unwatched_yield) && abs(now - last_unwatched_yield) < 10) return TRUE
+	if(!isnull(last_unwatched_yield) && abs(now - last_unwatched_yield) < 10)
+		unwatched_until = now
+		return TRUE
+	unwatched_until = null
 	last_unwatched_yield = now
 	return FALSE
 
@@ -2013,8 +2025,11 @@ var/global/world_save_notice_started = null
 		spawn(0)
 			apply_restored_lighting()
 
+// Returns TRUE. The save library takes anything else for an exception, which it
+// can't see, and fails the save; an override ends with return ..()
 /datum/proc/before_save_context(map_storage/exporter, datum/save_export_frame/frame)
-	return before_save()
+	before_save()
+	return TRUE
 
 /turf/var/tmp/datum/save_export_frame/persistence_export_frame
 

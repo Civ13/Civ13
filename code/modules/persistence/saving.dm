@@ -225,11 +225,30 @@
 #ifdef CIV13_HUMAN_SPATIAL_EXPERIMENTAL
 		plain = null // Spatial candidate checks read every saved turf's density.
 #endif
+		// The library passes over bare ground by itself where every cell of the
+		// baseline is alike, and stops at the cells below (native_fields.dm).
+		var/passes_ground = base && !base.per_cell && !base.keeps_map && baselines.len == 1 && !debug_policy && native_ground_ready()
 		// Visit each coordinate once, without rescanning other levels.
 		for(var/y = 1, y <= world.maxy, y++)
 			for(var/x = 1, x <= world.maxx, x++)
+				var/why = 2
+				if(passes_ground)
+					var/list/passed_ground = pass_native_ground(A, y, x, base, plain)
+					why = passed_ground[2]
+					for(var/i = 3, i <= passed_ground.len, i += 2)
+						if(plain) plain.add_run(passed_ground[i], passed_ground[i + 1])
+						if(sparse_anchors && !passed_ground[i] && !sparse_anchors[sparse_zone]) sparse_anchors[sparse_zone] = list("x" = x, "y" = y, "z" = A)
+						if(!turf_grid)
+							x += passed_ground[i + 1]
+							continue
+						for(var/end = x + passed_ground[i + 1], x < end, x++)
+							var/turf/alike = locate(x, y, A)
+							turf_grid += alike.type
+					if(!why) continue // the row's end
 				var/turf/T = locate(x, y, A)
-				if(sparse_turf && ((cell_asleep && T.type == sparse_turf && T.loc == sparse_area && !T.contents.len && call(cell_asleep)(T)) || base.untouched(T)))
+				if(why == 1)
+					// Something on it is saved: neither of the two below.
+				else if(sparse_turf && ((cell_asleep && T.type == sparse_turf && T.loc == sparse_area && !T.contents.len && call(cell_asleep)(T)) || base.untouched(T)))
 					if(turf_grid) turf_grid += T.type
 					if(plain) plain.add(0)
 					// A zone with no saved turf (an untouched sky level) still
@@ -237,11 +256,16 @@
 					if(sparse_anchors && base.keeps_map) sparse_zone = capture_zone_descriptor(T.loc)
 					if(sparse_anchors && !sparse_anchors[sparse_zone]) sparse_anchors[sparse_zone] = list("x" = T.x, "y" = T.y, "z" = T.z)
 					continue // Regenerated on load; yields once per row below.
-				if(plain && ((baselines.len > 1 && plain.add_later(T, baselines)) || plain.add_turf(T)))
+				else if(plain && ((baselines.len > 1 && plain.add_later(T, baselines)) || plain.add_turf(T)))
 					if(turf_grid) turf_grid += T.type
+					if(passes_ground) learn_native_ground(plain.run_template)
 					continue
 				if(plain) plain.add(0)
-				var/ref = BuildVarDirectory(savefile, T, 1)
+				var/ref = 0
+				if(why == 1 && !saving_deferred_entries.len && native_entry_allowed(saving_segments.current))
+					ref = export_native_things(saving_segments.current, T)
+					if(saving_deferred_entries.len) drain_deferred_save_entries()
+				if(!ref) ref = BuildVarDirectory(savefile, T, 1)
 				if(!ref)
 					throw EXCEPTION("Turf [x],[y],[A] could not be saved")
 				sparse_cells++
@@ -474,6 +498,11 @@
 	if(ind && saving_reference_pins[ind] == A)
 		if(human_request) throw EXCEPTION("Human spatial request reached an existing saved entry")
 		return ind
+	if(contents && native_entry_allowed(savefile))
+		ref = export_native_things(savefile, A)
+		if(ref)
+			if(!saving_export_stack.len && saving_deferred_entries.len) drain_deferred_save_entries()
+			return ref
 	if(moving_save_chunk) moving_save_chunk.reserve_node()
 	ref = saving_reference_pins.len + 1
 	saving_reference_pins += A
@@ -762,6 +791,22 @@
 /map_storage/proc/native_entry_allowed(savefile/F)
 	return FALSE
 
+// Writes A with everything it holds and leads to, and returns its entry number,
+// or 0 when the library left it all to DM. given: the number it already has.
+/map_storage/proc/export_native_things(savefile/F, datum/A, given = 0)
+	return 0
+// What the library says of the cells of row y from x on (savestream_ground).
+/map_storage/proc/native_ground_ready()
+	return FALSE
+/map_storage/proc/pass_native_ground(z, y, x, datum/sparse_baseline/base, datum/plain_cell_writer/plain)
+	return list(x, 2)
+// The library's last cell is ground of template number.
+/map_storage/proc/learn_native_ground(number)
+	return
+// The library follows a level's numbering from here on.
+/map_storage/proc/start_native_things()
+	return
+
 // One node of the open segment, by its absolute path.
 /map_storage/proc/put_saved_node(savefile/F, path, value)
 	if(put_native_node(path, value)) return
@@ -779,7 +824,8 @@
 		var/ref = entry[3]
 		if(!A || saving_reference_pins[ref] != A || saving_references[entry[4]] != ref)
 			throw EXCEPTION("Deferred save entry changed before export")
-		export_saved_entry(entry[2], A, 1, ref, entry[4], null)
+		if(!native_entry_allowed(entry[2]) || !export_native_things(entry[2], A, ref))
+			export_saved_entry(entry[2], A, 1, ref, entry[4], null)
 		save_work_check()
 
 // Typed envelopes preserve literal marker strings and associative/nested lists.
@@ -2277,6 +2323,12 @@
 	if(run_length) runs += list(run_template, run_length)
 	run_template = template
 	run_length = 1
+
+// The same template for a stretch of cells, one the writer already has.
+/datum/plain_cell_writer/proc/add_run(template, length)
+	add(template)
+	run_length += length - 1
+	if(template) plain_cells += length
 
 /datum/plain_cell_writer/proc/add_turf(turf/T)
 	var/list/fields = storage.plain_cell_fields(T)
