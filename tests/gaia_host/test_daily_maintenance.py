@@ -684,8 +684,8 @@ class DailyMaintenanceTests(unittest.TestCase):
     def test_lifecycle_takes_the_planned_notice(self):
         lifecycle = (ROOT / 'code/modules/persistence/nomads_lifecycle.dm').read_text(encoding='utf-8')
         self.assertIn('if(action == "planned_notice") allowed = list("nomads_lifecycle", "token", "action", "seconds")', lifecycle)
-        self.assertIn('planned_shutdown_countdown("update", seconds, "daily maintenance")', lifecycle)
-        self.assertIn('"planned_notice" = TRUE)', lifecycle)
+        self.assertIn('planned_shutdown_countdown("update", seconds, "server update")', lifecycle)
+        self.assertIn('"planned_notice" = TRUE', lifecycle)
 
     def test_secondary_host_waits_for_remote_mainland_and_updates_local_region(self):
         group = self.load(
