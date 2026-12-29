@@ -349,7 +349,7 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 	if(skip)
 		state["save"] = "skipped:[skip]"
 		return state
-	nextsave = world.realtime + 216000
+	nextsave = 0 // the save loop counts a full interval from this save
 	start_idle_save()
 	state["save"] = "started"
 	return state
