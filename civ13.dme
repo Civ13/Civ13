@@ -2084,6 +2084,7 @@
 #include "code\modules\agent_control\faction_away_airships.dm"
 #include "code\modules\agent_control\faction_away_flying.dm"
 #include "code\modules\agent_control\faction_away_building.dm"
+#include "code\modules\agent_control\faction_away_chores.dm"
 #include "code\modules\agent_control\faction_away_vehicles.dm"
 #include "code\modules\agent_control\faction_away_driving.dm"
 #include "code\modules\agent_control\faction_away_ships.dm"
