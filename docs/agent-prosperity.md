@@ -87,7 +87,7 @@ opening it) comes back after half an hour when it fails.
 
 Somebody new wakes up anywhere. In a jungle by a river, alligators, big cats and snakes
 come by every few minutes: the trial lives that began there ended within the hour. So
-before she builds anything she looks at the map of the land, as a player does on the
+before she makes or builds anything she looks at the map of the land, as a player does on the
 website, and walks to a better place. `settling.py` counts what a place costs in tiles
 she would walk to have it otherwise:
 

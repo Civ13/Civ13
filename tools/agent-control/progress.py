@@ -241,6 +241,11 @@ def give_up(sit, job):
         study.notes(sit)["set_aside"].append(subject)
 
 
+def settles(sit):
+    """True while the walk to a good place goes before everything else, her first tools too: a fire and a bench would tie her to a bad one."""
+    return study.scholar(sit) is not None and getattr(sit.kit, "tree", None) is not None and settling.due(sit) and not prosperity.given_up(sit, "settle")
+
+
 def step(sit, stuck=False):
     """What to do next to get on, or None when there is nothing left to do. stuck: the job in hand keeps coming to nothing."""
     if study.scholar(sit) is None or getattr(sit.kit, "tree", None) is None:

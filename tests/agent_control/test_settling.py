@@ -11,6 +11,7 @@ from test_progress import BENCH, look, me, situation  # noqa: E402
 import lands  # noqa: E402
 import progress  # noqa: E402
 import prosperity  # noqa: E402
+import routines  # noqa: E402
 import scripts  # noqa: E402
 import settling  # noqa: E402
 
@@ -80,6 +81,14 @@ class WayTests(unittest.TestCase):
         self.assertEqual(plan, scripts.DONE)
         self.assertGreater(x, 100)
         self.assertNotIn("settle", self.turn(box, x, jobs=True))
+
+    def test_it_comes_before_her_first_tools(self):
+        # A flint, an axe and a campfire where she woke up: that fire counted as a home, and she stayed among the panthers.
+        observation = look(me(x=40, y=30), [{"ref": "[0xrock]", "name": "rock", "type": "/obj/structure/wild/rock", "dx": 1, "dy": 0}])
+        observation["memory_identity"] = {"region": "gaia"}
+        for box, name in (({"prosperity": {}}, "work: walk to a good place to live"), ({"prosperity": {"settle": {"done": True}}}, "work: make flint")):
+            with patch.object(settling, "land", return_value=self.land), patch.object(lands, "file_of", return_value=Path("some.dmm")):
+                self.assertEqual(routines.Routines()._work(situation(observation, box))[0], name)
 
     def test_whoever_has_a_home_stays_there(self):
         for box in ({"study": {"bench": [41, 30, 1]}}, {"home": {"x": 41, "y": 30, "z": 1}}, {"prosperity": {"home": [41, 30, 1]}}):

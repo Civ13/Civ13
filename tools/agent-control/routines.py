@@ -728,7 +728,7 @@ class Routines:
                 return "", None
             if self.held > time.monotonic():
                 return "wait: somebody asked", [{"do": "wait", "ticks": 50}]
-            rung = scripts.ladder(sit) if self.resting.get("rung", 0) <= time.monotonic() else ""
+            rung = scripts.ladder(sit) if self.resting.get("rung", 0) <= time.monotonic() and not progress.settles(sit) else ""
             circling, self.circling = self.circling, False
             if rung and (circling or self.fruitless >= STUCK_LIMIT):  # it cannot be had here and now: get on with the rest of her life
                 self.resting["rung"], self.fruitless, rung = time.monotonic() + NEED_REST, 0, ""
