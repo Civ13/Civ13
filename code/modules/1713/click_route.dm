@@ -14,7 +14,8 @@
 //
 // A player's route steers the same held-key axes the movement keys set, so
 // free movement, running, pulling and every movement rule stay exactly as
-// when walking by hand. It stops on arrival, on any movement key, when the
+// when walking by hand. Somebody playing from the browser page has no such axes:
+// there the page's own steps follow the route (discord_walk_route()). It stops on arrival, on any movement key, when the
 // character is hurt or a hostile animal comes close, and when the way stays
 // blocked after a few new plans.
 //
@@ -320,6 +321,7 @@
 	var/stairs_at = null
 	var/index = 1
 	var/agent = FALSE
+	var/page = FALSE // walked by the browser page's steps for a player with no game client (agent_discord_play.dm)
 	var/replans = 0
 	var/best_left = null
 	var/last_progress = 0
@@ -464,7 +466,7 @@
 		if (M.click_route == src)
 			M.click_route = null
 		M.click_route_last = result
-		if (!reached && !agent && reason && M.client)
+		if (!reached && reason && (page || !agent && M.client))
 			to_chat(M, SPAN_WARNING("You stop: [reason]."))
 
 // The way ahead is blocked: plan again from here, a few times at most.
@@ -577,6 +579,8 @@
 	if (!M || QDELETED(M))
 		finish("gone")
 		return 0
+	if (deck_anchor && !deck_moved())
+		return 0
 	var/why = danger_reason()
 	if (why)
 		finish(why)
@@ -612,7 +616,8 @@
 
 /mob/living/click_route_to(atom/A)
 	var/turf/goal = get_turf(A)
-	if (!goal || !client || (!isturf(A) && !isturf(A.loc)))
+	var/on_page = !client && discord_play_session(src)
+	if (!goal || (!client && !on_page) || (!isturf(A) && !isturf(A.loc)))
 		return FALSE
 	if (istype(A, /obj/screen))
 		return FALSE
@@ -639,10 +644,16 @@
 		var/mob/living/simple_animal/beast = hostiles[1]
 		to_chat(src, SPAN_WARNING("You can't walk there: \the [beast] is too close. Move by hand."))
 		return TRUE
-	click_route = new /datum/click_route(src, goal, route, FALSE, goal_storey, route_storeys, route_stairs)
+	click_route = new /datum/click_route(src, goal, route, on_page ? TRUE : FALSE, goal_storey, route_storeys, route_stairs)
 	click_route.deck_anchor = click_route_deck_anchor(src, goal)
 	click_route.deck_seen = goal
-	click_route.steer()
+	if (on_page)
+		click_route.page = TRUE
+		if (!discord_walk_route(src))
+			click_route_cancel()
+			return TRUE
+	else
+		click_route.steer()
 	player_activity.feature_used(src, "click_route")
 	return TRUE
 

@@ -80,6 +80,8 @@ Movement is free: holding a movement key slides you smoothly at walking or runni
 
 You walk or run at your usual pace and pull anything you were already pulling. You stop when you arrive, when you press any movement key, when you get hurt, when a hostile animal comes close, or when the way stays blocked. You can't set off on foot while a hostile animal is already close, while driving, or while buckled, restrained or crouching. Use **Check Movement** (IC tab) to see what slows you down on the way.
 
+In a browser or in Discord, a plain click on ground out of reach does the same while you are on help intent with nothing in hand that works from a distance, such as a gun. **Walk here** in the right-click menu, which a phone opens when you press and hold, walks to anything you can see.
+
 On a moving ship, a spot you click on her deck moves with her, so you still reach it while she sails.
 
 **From the driver's seat** of a motorcycle, bicycle, raft or canoe, a car or a tank, or standing at a ship's wheel or tiller, Ctrl+click a spot off the vehicle and it turns to keep that spot ahead. You still set the speed yourself. A turn key, a rudder order or a compass heading takes the steering back, and it stops steering when it reaches the spot.
