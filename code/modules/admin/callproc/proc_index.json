@@ -23644,7 +23644,7 @@
 ":disconnect_reagents_safe": ["datum/reagents/R, drink = FALSE", "TRUE when every reagent is an ordinary food or drink ingredient: anything else (poison, germs, acid, spirits, medicine, chemistry) means the body leaves it for its player."],
 ":discord_activity": ["", "Returns the Discord Activity service, made on first use."],
 ":discord_activity_click_params": ["list/row", "Formats a client click/drag parameter string from an input row."],
-":discord_activity_plain_click": ["list/row", "TRUE when an input is a left click with no key held."],
+":discord_activity_plain_click": ["list/row", "TRUE when an input is a left click with no key held. \"stay\" on it says that the player has turned walking by a click off on the page."],
 ":discord_activity_verb_id": ["P", "Returns the terminal identifier segment of a verb procpath."],
 ":discord_admin_ban": ["banner,banned,duration,reason", "Logs a ban issued from Discord by banner against banned, with duration and reason."],
 ":discord_admin_unban": ["banner,banned", "Lifts the ban on the ckey banned on behalf of banner, as requested from Discord, and logs it."],
