@@ -127,6 +127,7 @@
 	if (now > before) lines += "<b>You reached raid level [now].</b>"
 	lines += extraction_progress_text(S.profile)
 	show_raid_results(S, jointext(lines, "<br>"))
+	present_post_raid_summary(S, alive, outcome, total, earned, learned, !!S.profile["scav_run"])
 	return TRUE
 
 /// Shows text to the player of session S, also when they are a ghost by now.

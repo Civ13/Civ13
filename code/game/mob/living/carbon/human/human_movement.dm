@@ -55,6 +55,7 @@
 	tally += hold_it_in_slowdown()
 	tally += outbreak_held() + outbreak_drag()
 	tally += armor_plate_slowdown()
+	tally += pilot_mobility_delay()
 	if (istype(back, /obj/item/weapon/storage/backpack))
 		var/obj/item/weapon/storage/backpack/BP = back
 		tally += BP.carry_slowdown

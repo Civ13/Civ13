@@ -220,3 +220,85 @@
 		guard.arm(spares = 2)
 		npcs += guard
 	return B
+
+// Elite Raider and Rogue tactical fireteam subtypes for high-tier zones (Labs, Reserve, Customs).
+/mob/living/simple_animal/hostile/human/extraction/contractor/raider
+	name = "Raider operative"
+	desc = "Former private military operator holding the facility with high-tier gear."
+	health = 240
+	maxHealth = 240
+
+/mob/living/simple_animal/hostile/human/extraction/contractor/raider/enemy_kind()
+	return "boss"
+
+/mob/living/simple_animal/hostile/human/extraction/contractor/rogue
+	name = "Rogue marksman"
+	desc = "Renegade contractor guarding fortified approaches."
+	health = 220
+	maxHealth = 220
+
+/mob/living/simple_animal/hostile/human/extraction/contractor/rogue/enemy_kind()
+	return "contractor"
+
+// Dynamic airdrop supply crate and extraction signal flare.
+/obj/structure/extraction_supply_drop
+	name = "airdrop supply crate"
+	desc = "Parachute-dropped military supply crate containing high-value raid gear."
+	icon = 'icons/obj/storage.dmi'
+	icon_state = "crate"
+	anchored = TRUE
+	density = TRUE
+	var/opened = FALSE
+
+/obj/structure/extraction_supply_drop/attack_hand(mob/user)
+	var/mob/living/human/H = user
+	if (!istype(H) || H.stat != CONSCIOUS || !Adjacent(H))
+		return
+	if (opened)
+		to_chat(H, "This supply crate has already been unpacked.")
+		return
+	opened = TRUE
+	var/turf/T = get_turf(src)
+	var/list/rewards = list(
+		/obj/item/extraction_salvage,
+		/obj/item/extraction_valuable/processor,
+		/obj/item/weapon/extraction_surgery/cms,
+		/obj/item/weapon/reagent_containers/syringe/autoinjector/propital)
+	var/obj/map_metadata/extraction_survival/M = map
+	for (var/path in rewards)
+		var/obj/item/I = new path(T)
+		I.should_save = FALSE
+		if (istype(M))
+			M.codec.set_raid_provenance(I, TRUE)
+			M.track_loot(I)
+	visible_message("<span class='notice'>[H] cracks open the airdrop supply crate!</span>")
+
+/obj/item/weapon/extraction_flare
+	name = "extraction signal flare"
+	desc = "Red signal flare used to summon an emergency airdrop supply crate outdoors."
+	icon = 'icons/obj/lighting.dmi'
+	icon_state = "flare"
+	w_class = ITEM_SIZE_SMALL
+	var/spent = FALSE
+
+/obj/item/weapon/extraction_flare/attack_self(mob/living/human/user)
+	if (!istype(user))
+		return ..()
+	if (spent)
+		to_chat(user, "This flare is already spent.")
+		return TRUE
+	var/turf/T = get_turf(user)
+	if (!T)
+		return TRUE
+	spent = TRUE
+	user.visible_message("<span class='warning'>[user] fires a red signal flare into the sky!</span>")
+	addtimer(CALLBACK(GLOBAL_PROC, /proc/extraction_land_supply_drop, T), 60)
+	return TRUE
+
+/// Lands an airdrop supply crate at turf T and alerts nearby raiders.
+/proc/extraction_land_supply_drop(turf/T)
+	if (!istype(T))
+		return
+	new /obj/structure/extraction_supply_drop(T)
+	for (var/mob/living/M in range(12, T))
+		to_chat(M, "<span class='warning'>An airdrop supply crate touches down nearby!</span>")

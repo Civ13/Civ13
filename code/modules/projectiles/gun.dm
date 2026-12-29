@@ -393,6 +393,10 @@
 				to_chat(user, SPAN_WARNING("[src] is not ready to fire again!"))
 			return
 
+	if (ishuman(user))
+		var/mob/living/human/PH = user
+		PH.pilot_break_cloak()
+
 	//unpack firemode data
 	var/datum/firemode/firemode = firemodes[sel_mode]
 	var/_burst = firemode.burst

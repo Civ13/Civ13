@@ -25,7 +25,7 @@ foreach ($manifest['requests'] as $requestId => $fileId) {
     foreach ($data['entries'] as $entry) {
         insuranceVerify($entry['state'] === $state && is_bool($entry['found_in_raid']), 'Native eligibility or JSON boolean mismatch');
     }
-    insuranceVerify($data['expiration'] === 'to be implemented' && is_string($data['next_cursor']), 'Native expiration or paging mismatch');
+    insuranceVerify($data['expiration'] === '6 rounds after arrival' && is_string($data['next_cursor']), 'Native expiration or paging mismatch');
     $results[$state] = $data;
     echo "PASS native signed insurance $state projection, condition, provenance and bounded cursor\n";
 }
