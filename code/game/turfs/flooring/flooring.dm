@@ -18,7 +18,15 @@ var/list/flooring_types
 // [icon_base]_edges: directional overlays for edges.
 // [icon_base]_corners: directional overlays for non-edge corners.
 
+var/global/flooring_look_numbers = 0
+
+/// Gives this flooring its look_number and returns it.
+/decl/flooring/proc/number_look()
+	look_number = ++flooring_look_numbers
+	return look_number
+
 /decl/flooring
+	var/look_number = 0 // tells floorings apart in refresh_deferred_floor_icons()
 	var/name = "floor"
 	var/desc
 	var/icon

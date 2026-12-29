@@ -28,9 +28,10 @@
 	if (map && map.zlevels_without_lighting.len && map.zlevels_without_lighting.Find(zlevel))
 		return
 	var/work = 0
+	var/list/pool = null
 
 	for (var/turf/T in block(locate(1, 1, zlevel), locate(world.maxx, world.maxy, zlevel)))
-		if (environment_sweep_pause(++work))
+		if (!(++work % 256) && environment_sweep_pause(work))
 			work = 0
 		if (T.lighting_never || T.lighting_overlay)
 			continue
@@ -49,7 +50,11 @@
 				qdel_list(W.damage_overlays)
 				continue
 
-		PoolOrNew(/atom/movable/lighting_overlay, T, TRUE)
+		if (pool && !pool.len)
+			new /atom/movable/lighting_overlay(T)
+		else
+			PoolOrNew(/atom/movable/lighting_overlay, T)
+			pool = GlobalPool[/atom/movable/lighting_overlay]
 
 // Initial turf New historically filled sites excluded by the bulk overlay sweep.
 // Preserve its dynamic-area/default-constructor behavior without per-turf waits.
@@ -61,7 +66,7 @@
 			var/area/A = T.loc
 			if (A && A.dynamic_lighting)
 				PoolOrNew(/atom/movable/lighting_overlay, T)
-		if (environment_sweep_pause(++work))
+		if (!(++work % 256) && environment_sweep_pause(work))
 			work = 0
 
 // Startup defers activity until all overlays exist. Standalone callers retain
@@ -94,7 +99,7 @@
 				T.corner_sw.update_active(TRUE)
 			if (T.corner_nw && !T.corner_nw.active)
 				T.corner_nw.update_active(TRUE)
-		if (environment_sweep_pause(++work))
+		if (!(++work % 256) && environment_sweep_pause(work))
 			work = 0
 
 // Bulk startup appends directly to its accumulator. Standalone calls own a fresh list.
@@ -107,7 +112,7 @@
 	var/work = 0
 	for (var/turf/T in block(locate(1, 1, zlevel), locate(world.maxx, world.maxy, zlevel)))
 
-		if (environment_sweep_pause(++work))
+		if (!(++work % 256) && environment_sweep_pause(work))
 			work = 0
 		if (T.corner_ne && T.corner_se && T.corner_sw && T.corner_nw)
 			continue
@@ -179,7 +184,7 @@ var/created_lighting_corners_and_overlays = FALSE
 			var/datum/lighting_corner/C = fresh_corners[i]
 			fresh_corners[i] = null
 			C.update_active(TRUE)
-			if (environment_sweep_pause(++work))
+			if (!(++work % 256) && environment_sweep_pause(work))
 				work = 0
 		sync_fullbright_coverage_world()
 		activate_existing_lighting_corners()

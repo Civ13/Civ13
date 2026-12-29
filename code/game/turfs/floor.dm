@@ -87,6 +87,7 @@ var/global/floor_icon_updates_deferred = TRUE
 	var/my = world.maxy
 	var/z_start = z ? z : 1
 	var/z_end = z ? z : world.maxz
+	var/list/looks = list() // the overlays drawn so far, by a floor's flooring and its neighbours'
 	for (var/level = z_start, level <= z_end, level++)
 		for (var/y0 = 1, y0 <= my, y0 += 64)
 			var/y1 = min(my, y0 + 63)
@@ -95,11 +96,20 @@ var/global/floor_icon_updates_deferred = TRUE
 			var/list/slab = block(1, by0, level, mx, by1, level)
 			var/slab_len = slab.len
 			var/list/kinds = new /list(slab_len)
+			var/list/drawn = kinds // the flooring each floor shows: kinds, and what one that has none yet will be given
 			for (var/i = 1 to slab_len)
 				var/turf/T = slab[i]
 				if (istype(T, /turf/floor))
 					var/turf/floor/FT = T
 					kinds[i] = FT.flooring
+					if (!FT.flooring && FT.initial_flooring && !FT.flooring_stripped)
+						if (drawn == kinds)
+							drawn = new /list(slab_len)
+						drawn[i] = get_flooring_data(FT.initial_flooring)
+			if (drawn != kinds)
+				for (var/i = 1 to slab_len)
+					if (kinds[i])
+						drawn[i] = kinds[i]
 			for (var/y = y0 to y1)
 				var/row_base = (y - by0) * mx
 				var/y_inner = (y > 1 && y < my)
@@ -109,6 +119,8 @@ var/global/floor_icon_updates_deferred = TRUE
 					if (!istype(T, /turf/floor))
 						continue
 					var/turf/floor/F = T
+					var/look_key = null
+					var/list/look = null
 					if (F.floor_icon_settled && !F.decals && !F.overlays.len && F.icon_state == F.base_icon_state)
 						continue
 					if (!istype(F, /turf/floor/broken_floor) && !istype(F, /turf/floor/dirt/dust/regolith/asteroid) \
@@ -141,7 +153,23 @@ var/global/floor_icon_updates_deferred = TRUE
 										&& (ft != 3 || (k_w.tier != 2 && k_e.tier != 2 && k_s.tier != 2 && k_n.tier != 2)) \
 										&& (FL.liquid || !((k_n.liquid || k_s.liquid) && (k_e.liquid || k_w.liquid))))
 										continue
-					F.update_icon()
+								// What is drawn on a floor follows from its flooring and those of its eight
+								// neighbours, except where water joins across a corner.
+								if (isnull(F.set_update_icon))
+									look_key = "[F.layer]"
+									for (var/near in list(FL, drawn[idx - 1], drawn[idx + 1], drawn[idx - mx], drawn[idx + mx], drawn[idx - mx - 1], drawn[idx - mx + 1], drawn[idx + mx - 1], drawn[idx + mx + 1]))
+										var/decl/flooring/N = near
+										look_key += N ? "|[N.look_number || N.number_look()]" : "|"
+									look = looks[look_key]
+					if (look)
+						// What update_icon() drew on a floor like it.
+						F.draw_floor_base()
+						F.overlays = look
+					else
+						var/joins_before = water_joins_drawn
+						F.update_icon()
+						if (look_key && water_joins_drawn == joins_before)
+							looks[look_key] = F.overlays.Copy()
 					count++
 					if (yield && (count % 4096 == 0) && world.tick_usage > 80)
 						sleep(world.tick_lag)

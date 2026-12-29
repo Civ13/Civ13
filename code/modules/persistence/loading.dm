@@ -553,9 +553,10 @@ var/global/list/persistence_removed_fields_logged = list()
 			var/default_value = initial(object.vars[v])
 			if(persistence_default_scalar(default_value)) defaults[v] = default_value
 		omitted_defaults[object.type] = defaults
+	var/list/values = object.vars
 	for(var/v in defaults)
-		if(object.vars[v] != defaults[v] && !(v in saved_fields) && !persistence_runtime_field(object, v))
-			object.vars[v] = defaults[v]
+		if(values[v] != defaults[v] && !(v in saved_fields) && !persistence_runtime_field(object, v))
+			values[v] = defaults[v]
 
 /map_storage/proc/finish_entry_fields(datum/object, list/saved_fields, list/linked_fields, list/legacy_lazy_fields)
 	try
@@ -577,7 +578,8 @@ var/global/list/persistence_removed_fields_logged = list()
 			restored_wound.validate_restored_state()
 		if(isturf(object))
 			var/turf/coverage_turf = object
-			coverage_turf.sync_fullbright_coverage()
+			if(!coverage_turf.lighting_overlay || lighting_fullbright_count) // as sync_fullbright_coverage_world()
+				coverage_turf.sync_fullbright_coverage()
 	catch(var/exception/e)
 		throw e
 
@@ -854,11 +856,12 @@ var/global/list/persistence_removed_fields_logged = list()
 					ob.persistence_restore_finished()
 					if(!QDELETED(ob) && !ob.gcDestroyed && istype(ob, /atom))
 						var/atom/light_candidate = ob
+						var/list/light_vars = light_candidate.vars
 						if(isnull(has_lighting_vars))
-							has_lighting_vars = ("light_range" in light_candidate.vars) && ("light_power" in light_candidate.vars) && ("light" in light_candidate.vars)
+							has_lighting_vars = ("light_range" in light_vars) && ("light_power" in light_vars) && ("light" in light_vars)
 						if(isturf(light_candidate))
 							loaded_turfs += light_candidate
-						if(!has_lighting_vars || (light_candidate.vars["light_range"] && light_candidate.vars["light_power"]) || light_candidate.vars["light"])
+						if(!has_lighting_vars || (light_vars["light_range"] && light_vars["light_power"]) || light_vars["light"])
 							loaded_light_atoms += light_candidate
 				if(istype(ob, /obj))
 					var/obj/obbie = ob
@@ -2553,23 +2556,26 @@ var/global/persistence_memory_probe_error
 		restored_floor.irrigation_prepare_load()
 	T.weather_snow = 0
 	T.snowfall_ground_icon()
-	for(var/obj/ob in T.contents.Copy())
-		if(istype(ob, /obj/map_metadata) || istype(ob, /atom/movable/lighting_overlay) || istype(ob, /atom/movable/lighting_fullbright))
-			continue
-		if(is_loaded_validated_roof(ob))
-			continue
-		if(ob.loc == T)
-			qdel(ob)
-	var/list/type_vars = persistence_type_vars(T)
-	for(var/v in fields)
-		if(persistence_runtime_field(T, v)) continue
-		if(!type_vars[v])
-			persistence_note_removed_field(T, v)
-			continue
-		T.vars[v] = fields[v]
+	if(locate(/obj) in T)
+		for(var/obj/ob in T.contents.Copy())
+			if(istype(ob, /obj/map_metadata) || istype(ob, /atom/movable/lighting_overlay) || istype(ob, /atom/movable/lighting_fullbright))
+				continue
+			if(is_loaded_validated_roof(ob))
+				continue
+			if(ob.loc == T)
+				qdel(ob)
+	if(fields.len)
+		var/list/type_vars = persistence_type_vars(T)
+		var/list/values = T.vars
+		for(var/v in fields)
+			if(persistence_runtime_field(T, v)) continue
+			if(!type_vars[v])
+				persistence_note_removed_field(T, v)
+				continue
+			values[v] = fields[v]
 	restore_omitted_defaults(T, fields)
-	var/list/import_fields = list("type", "content") + fields
-	T.persistence_reset_omitted_fields(import_fields)
-	T.persistence_import_fields(import_fields)
-	T.sync_fullbright_coverage()
+	// persistence_reset_omitted_fields() and persistence_import_fields() do nothing for
+	// turfs (tests/save_policy/test_plain_cells.py); a large level has 100,000 of these cells.
+	if(!T.lighting_overlay || lighting_fullbright_count)
+		T.sync_fullbright_coverage()
 	return T

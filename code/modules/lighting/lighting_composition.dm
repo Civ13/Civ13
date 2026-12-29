@@ -67,6 +67,6 @@ var/global/lighting_fullbright_count = 0
 	for(var/turf/T in world)
 		if(!T.lighting_overlay || lighting_fullbright_count)
 			T.sync_fullbright_coverage()
-		if(environment_sweep_pause(++work))
+		if(!(++work % 256) && environment_sweep_pause(work))
 			work = 0
 	#endif
