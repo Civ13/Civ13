@@ -42,7 +42,7 @@
 
 /datum/frontier_squad_hud_controller/New(mob/living/human/H)
 	..()
-	owner = H
+	SET_WEAK(owner, H)
 
 /datum/frontier_squad_hud_controller/proc/open_hud(datum/nanoui/ui = null, force_open = TRUE)
 	if (!istype(owner) || QDELETED(owner))

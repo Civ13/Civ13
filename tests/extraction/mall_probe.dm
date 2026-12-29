@@ -590,10 +590,16 @@ var/global/mall_fixture_failed = FALSE
 		sleep(1)
 	mall_assert(!A.moving && !A.currentspeed && !E.on && !A.transforming_vehicle && A.driver == H && M.vehicle_at_exit(A, highway), "actual driven car parks and stops next to the real highway")
 	mall_assert(south_steps + west_steps >= 60 && tank.reagents.total_volume > 0 && tank.reagents.total_volume < 100, "actual road travel moves the car and consumes its supplied fuel")
-	mall_car_use_key(H, door, key)
+	if (A.keyed_vehicle_id)
+		door.attackby(ign_key, H)
+	else
+		mall_car_use_key(H, door, key)
 	mall_assert(door.w_left[7] && seat.user_unbuckle_mob(H) == H && !H.buckled && !A.driver && A.wheel.loc == seat, "real driver opens the door and leaves the stopped car without duplicating its wheel")
 	mall_car_walk(H, get_step(get_turf(seat), EAST), started)
-	mall_car_use_key(H, door, key)
+	if (A.keyed_vehicle_id)
+		door.attackby(ign_key, H)
+	else
+		mall_car_use_key(H, door, key)
 	mall_assert(!door.w_left[7], "former driver closes the original real door after leaving")
 	mall_car_walk(H, locate(H.x, highway.y - 1, 1), started, FALSE)
 	mall_car_walk(H, locate(highway.x, highway.y - 1, 1), started)

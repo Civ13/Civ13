@@ -151,11 +151,11 @@ var/global/list/frontier_squads
 	if (current_order == "revive" && istype(order_target, /mob/living))
 		var/mob/living/downed = order_target
 		if (!downed.frontier_downed || downed.stat == DEAD)
-			order_target = null
+			SET_WEAK(order_target, null)
 			current_order = "form_up"
 		else if (get_dist(src, downed) <= 1)
 			frontier_revive_unit(downed, src, TRUE)
-			order_target = null
+			SET_WEAK(order_target, null)
 			current_order = "form_up"
 			return
 		else
@@ -166,11 +166,11 @@ var/global/list/frontier_squads
 	if (current_order == "maneuver" && istype(order_target, /obj/effect/frontier_maneuver_spot))
 		var/obj/effect/frontier_maneuver_spot/spot = order_target
 		if (spot.completed)
-			order_target = null
+			SET_WEAK(order_target, null)
 			current_order = "form_up"
 		else if (get_dist(src, spot) <= 1)
 			spot.execute_maneuver(src)
-			order_target = null
+			SET_WEAK(order_target, null)
 			current_order = "form_up"
 			return
 		else
@@ -242,7 +242,7 @@ var/global/list/frontier_squads
 		C.commando_rank = entry["rank"] || frontier_rank_for_xp(C.commando_xp)
 		C.name = "[C.callsign] ([capitalize(C.commando_role)])"
 		C.leader_key = key
-		C.leader_mob = leader
+		SET_WEAK_ON(C, leader_mob, leader)
 		C.faction = leader.faction
 		squad += C
 	frontier_squads[key] = squad
@@ -265,7 +265,7 @@ var/global/list/frontier_squads
 				if (C.stat == DEAD) continue
 				frontier_clear_overwatch(C)
 				C.current_order = "form_up"
-				C.order_target = leader
+				SET_WEAK_ON(C, order_target, leader)
 			if (leader.client)
 				to_chat(leader, SPAN_NOTICE("Squad: \"Forming up on your six, boss!\""))
 			return TRUE
@@ -274,7 +274,7 @@ var/global/list/frontier_squads
 				if (C.stat == DEAD) continue
 				frontier_clear_overwatch(C)
 				C.current_order = "search_destroy"
-				C.order_target = target
+				SET_WEAK_ON(C, order_target, target)
 			if (leader.client)
 				to_chat(leader, SPAN_NOTICE("Squad: \"Weapons free, moving to flank!\""))
 			return TRUE
@@ -282,7 +282,7 @@ var/global/list/frontier_squads
 			for (var/mob/living/simple_animal/hostile/human/frontier/commando/C in squad)
 				if (C.stat == DEAD) continue
 				C.current_order = "hold_overwatch"
-				C.order_target = target
+				SET_WEAK_ON(C, order_target, target)
 				frontier_set_overwatch(C, 10)
 			if (leader.client)
 				to_chat(leader, SPAN_NOTICE("Squad: \"Locking down sectors on Overwatch.\""))
@@ -314,7 +314,7 @@ var/global/list/frontier_squads
 				if (C == rescuer)
 					frontier_clear_overwatch(C)
 					C.current_order = "revive"
-					C.order_target = downed
+					SET_WEAK_ON(C, order_target, downed)
 				else if (C.stat == CONSCIOUS && !C.frontier_downed)
 					C.current_order = "hold_overwatch"
 					frontier_set_overwatch(C, 10)
@@ -337,7 +337,7 @@ var/global/list/frontier_squads
 				return FALSE
 			frontier_clear_overwatch(best)
 			best.current_order = "maneuver"
-			best.order_target = spot
+			SET_WEAK_ON(best, order_target, spot)
 			if (leader.client)
 				to_chat(leader, SPAN_NOTICE("[best.callsign]: \"Copy that, moving to [spot.name]!\""))
 			return TRUE

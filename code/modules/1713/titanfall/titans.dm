@@ -97,9 +97,9 @@
 	if (pilot)
 		disembark_pilot(TRUE)
 	if (rodeo_rider)
-		rodeo_rider = null
+		SET_WEAK(rodeo_rider, null)
 	if (owner_mob && owner_mob.active_titan == src)
-		owner_mob.active_titan = null
+		SET_WEAK_ON(owner_mob, active_titan, null)
 	return ..()
 
 /// Activates a protective orbital Dome Shield for duration_ds deciseconds.
@@ -160,7 +160,7 @@
 	if (owner_ckey && H.ckey && H.ckey != owner_ckey)
 		to_chat(H, "Neural link rejected: this Titan is keyed to another Pilot.")
 		return FALSE
-	pilot = H
+	SET_WEAK(pilot, H)
 	H.forceMove(src)
 	dome_shield_until = 0
 	to_chat(H, "<span class='notice'>Neural link established. Welcome back, Pilot.</span>")
@@ -172,7 +172,7 @@
 	if (!pilot)
 		return FALSE
 	var/mob/living/human/H = pilot
-	pilot = null
+	SET_WEAK(pilot, null)
 	vehicle_mfd_close_all(H, src)
 	var/turf/T = get_turf(src)
 	if (T)
@@ -271,7 +271,7 @@
 		rodeo_rider.adjustBurnLoss(35)
 		rodeo_rider.updatehealth()
 		to_chat(rodeo_rider, "<span class='danger'>Electric smoke shocks you off [src]'s hull!</span>")
-		rodeo_rider = null
+		SET_WEAK(rodeo_rider, null)
 	return TRUE
 
 /// Rodeo boarding by an enemy Pilot: pulls a Titan Battery and deals 120 hull/shield damage.
@@ -281,15 +281,15 @@
 	if (rodeo_rider)
 		to_chat(H, "Someone is already rodeoing [src].")
 		return FALSE
-	rodeo_rider = H
+	SET_WEAK(rodeo_rider, H)
 	visible_message("<span class='warning'>[H] grapples onto [src]'s hull to pull its battery!</span>")
 	if (!do_after(H, 30, src))
 		if (rodeo_rider == H)
-			rodeo_rider = null
+			SET_WEAK(rodeo_rider, null)
 		return FALSE
 	if (QDELETED(src) || rodeo_rider != H)
 		return FALSE
-	rodeo_rider = null
+	SET_WEAK(rodeo_rider, null)
 	take_titan_damage(120, "rodeo battery pull")
 	var/obj/item/weapon/titan_battery/B = new(get_turf(H))
 	H.put_in_hands(B)

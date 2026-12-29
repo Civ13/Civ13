@@ -195,7 +195,7 @@ var/global/frontier_next_pod_id = 1
 		return
 	if (!rescued)
 		rescued = TRUE
-		escort_mob = H
+		SET_WEAK(escort_mob, H)
 		faction = H.faction
 		to_chat(H, SPAN_NOTICE("[src]: \"Thank goodness you are here! Lead me to the evac beacon!\""))
 		var/datum/frontier_mission/M = frontier_current_mission()

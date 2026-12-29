@@ -102,12 +102,12 @@
 	var/path = titan_chassis_path(kind)
 	var/obj/structure/titan/T = new path(landing)
 	T.owner_ckey = owner_key
-	T.owner_mob = H
+	SET_WEAK_ON(T, owner_mob, H)
 	T.should_save = FALSE
 	if (!is_warp)
 		T.activate_dome_shield(120)
 	if (H && !QDELETED(H))
-		H.active_titan = T
+		SET_WEAK_ON(H, active_titan, T)
 	for (var/mob/living/M in range(12, landing))
 		to_chat(M, "<span class='warning'>A [T.name] slams down from orbit!</span>")
 
