@@ -9,7 +9,8 @@ One crew of up to six comes down on Mars in a Kettle lander, prints a sealed hab
 | Orbital manifest, ready/countdown, caller pages | `code/modules/landing_party/descent_stations.dm` |
 | Map metadata, `Lander crew` role, lives, respawn, milestones, victory | `code/modules/landing_party/party_map.dm` |
 | The Loom, printed pieces, outpost kits, rooms, air unit, Colony Beacon | `code/modules/landing_party/loom*.dm` |
-| Compartments, passive cooling, airlocks, air alarms | `code/modules/compartments/{compartments,airlocks,air_alarms}.dm`, [compartments](framework/compartments.md) |
+| Outpost and sealed room-air JSON persistence | `code/modules/landing_party/outpost_persistence.dm` |
+| Unified environmental simulation (`env_sim`), compartments, airlocks, air alarms | `code/modules/env_sim/*.dm`, `code/datums/core_hooks_civ13.dm`, `code/modules/compartments/{compartments,airlocks,air_alarms}.dm`, [compartments](framework/compartments.md) |
 | Landed Kettle, dome (`tilt_cut()`), standalone orbital ascent, upkeep | `code/modules/space/{lander_kettle,lander,lander_upkeep}.dm` |
 | Lodge rover, electric drive, transfer hoses, bulk tanks, methalox | `code/modules/space/{surface_rovers,surface_rovers_lodge,tank_transfer,methalox}.dm` |
 | Pressure suits, outside exposure, habitat ledger | `code/modules/space/{pressure_suits,outside_exposure,habitat_ledger}.dm` |
@@ -80,17 +81,24 @@ After a change to the map, redraw both pictures: `python3 tests/sprites/create_d
 
 `python3 -m tools.procedural_maps body --body landing --seed landing-1 --out <new folder>` builds the map and its height file (Martian terrain with more level landing flats and polar ice to the north).
 
+## Outpost persistence and multi-lander drops
+
+- **Unified `env_sim` atmosphere:** Sol Zero enables `env_sim_enabled() = TRUE` (`ENV_AMBIENT_MARS_THIN`) with `env_zone_starts_aired() = FALSE`, so newly enclosed printed rooms start unpressurized at Martian ambient temperature, `air_unit` pressurizes and heats their `/datum/env_zone`, `room_leaks()` reads open `breach_portals()`, and `outside_exposure.dm` preserves Kettle deck and sealed Lodge rover shelter without double-drain.
+- **Outpost and room-air persistence (`outpost_persistence.dm`):** `sol_zero_save_outpost()` / `sol_zero_load_outpost()` (backed by deterministic pure-scalar `sol_zero_capture_outpost()`, `sol_zero_wipe_outpost()`, and `sol_zero_restore_outpost()`) save and restore printed floors/walls/windows/frames/hatches/roofs, `air_unit` bottle and battery, Loom state/feed/queue/progress, Kettle landers (upkeep, tanks, hull panels, solar leaves, cabin air, `crew_id`), Colony Beacons, printed fixtures (airlock panels, air alarms, bunks, crates, tables, hydroponics trays), Sol clock/milestones/squads/lives, and sealed room atmosphere under both `env_sim` zones and `compartments` ledgers via `sol_zero_room_air_save()` / `sol_zero_room_air_load()`.
+- **Multi-lander and competing crews:** Sol Zero supports up to `SOL_ZERO_MAX_LANDERS` (3) independent squads (Alpha, Bravo, Charlie) when `max_landers > 1`, each with its own orbital `/obj/structure/descent_craft`, safe touchdown separation, independent Kettle/Loom/cargo, per-crew respawn routing, and competing-crew race to Ascent or Colony Beacon victory.
+
 ## Checks
 
 - `tests/landing_party/probe.dm`: orbital manifest/ready/countdown, flight, crosswind, fuel handoff, grades, chart, starter kit, Mars terrain parity, lives/respawn, milestones, ascent victory.
+- `tests/landing_party/multilander_probe.dm`: multi-crew orbital squads, independent descent separation, competing-crew milestones, per-crew respawn, and Colony Beacon/Ascent win race.
+- `tests/landing_party/persistence_probe.dm`: deterministic JSON capture, full wipe, and restore round-trip for Kettles, Looms, printed rooms, air units, Colony Beacons, fixtures, Sol/milestones, and sealed room atmosphere under both `env_sim` and `compartments`.
 - `tests/landing_party/mars_hazards_probe.dm`: hazard clock, warnings, dust storm weather, cold snaps, solar flare shelter, radiation-mutation guard, Kettle/printed-window meteorites.
 - `tests/landing_party/survival_probe.dm`: Era-9 `Lander crew` recipes, Mars ice/basalt mining, copper sintering, `ice_melter` -> `electrolyser` -> `air_unit` + `water_recycler` hose chain, hydroponics vacuum exposure, Colony Beacon activation.
 - `tests/landing_party/perf_probe.dm`: hot-path benchmarks on 320x320 `landing_party.dmm` (ice exposure, hatch flush, Kettle 6-crew deck ticks, rocky `descent_spot()`, `room_leaks()`, compartment overflow negative-cache).
-- `tests/loom/probe.dm`: Loom printing, utilities, abort/refund, anti-O2-duplication, `air_unit` battery & suit servicing, placement/sealing rules, window damage.
-- `tests/lander_kettle/probe.dm`, `tests/lander_upkeep/probe.dm`, `tests/space_settlement/probe.dm`, `tests/compartments/run.py`, `tests/airlocks/run.py`.
+- `tests/loom/probe.dm`: Loom printing, 8-frame reverse `folding` animation, utilities, abort/refund, anti-O2-duplication, `air_unit` battery & suit servicing, placement/sealing rules, window damage.
+- `tests/lander_kettle/probe.dm`, `tests/lander_upkeep/probe.dm`, `tests/space_settlement/probe.dm`, `tests/free_view/tilt_probe.dm`, `tests/compartments/run.py`, `tests/airlocks/run.py`, `tests/env_sim/run_probe.py`.
 - `tests/sprites/create_descent_ground.py --check`, `create_descent_gear.py --check`, and `create_loom.py --check`.
 
 ## Not built yet
 
-- Saving the expedition across server restarts. The world starts afresh with each round, and printed room air is not saved.
-- Multiple landers or competing crews.
+- Automatic scheduled cross-round persistence saves without an explicit save trigger.

@@ -75,6 +75,9 @@
 	var/tmp/call_until = 0
 	/// How the landing went, once it is down.
 	var/landed_as = 0
+	/// Sol Zero squad id ("alpha", "bravo", "charlie") and display name.
+	var/crew_id = null
+	var/crew_name = null
 	var/tmp/mob/living/human/pilot = null // carried
 	var/tmp/datum/habitat_ledger/cabin_air = null
 	/// Crew member = what is on their screen.
@@ -126,6 +129,9 @@
 	call_cooldowns = list()
 	QDEL_NULL(cabin_air)
 	pilot = null
+	var/obj/map_metadata/nomads/barren/landing_party/LP = map
+	if (istype(LP) && crew_id && LP.squad_crafts[crew_id] == src)
+		LP.squad_crafts -= crew_id
 	for (var/mob/living/M in contents)
 		M.forceMove(get_turf(src))
 		M.reset_view(null)
@@ -430,7 +436,9 @@
 /obj/structure/descent_craft/proc/set_down(turf/T)
 	var/turf/spot = descent_spot(T)
 	var/obj/structure/landed_lander/kettle/K = new(spot)
-	K.lander_id = "landing-party-[num2text(world.realtime, 20)]"
+	K.crew_id = crew_id
+	K.crew_name = crew_name
+	K.lander_id = "landing-party-[crew_id ? "[crew_id]-" : ""][num2text(world.realtime, 20)]"
 	K.ascent_ready = 1
 	K.deploy()
 	K.apply_descent_fuel(fuel)
@@ -464,14 +472,29 @@
 	views = list()
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(qdel), src), 5)
 
-/// Returns the nearest level clear tile for a Kettle via expanding rings, or clears rocks and dense bedrock as fallback.
+/// Returns TRUE when (nx, ny, z) is at least min_sep tiles from every existing landed lander.
+/proc/descent_clear_of_landers(nx, ny, z, min_sep = DESCENT_LANDER_SEPARATION)
+	if (min_sep <= 0)
+		return TRUE
+	for (var/obj/structure/landed_lander/L in landed_landers)
+		if (QDELETED(L) || L.z != z)
+			continue
+		if (max(abs(L.x - nx), abs(L.y - ny)) < min_sep)
+			return FALSE
+	return TRUE
+
+/// Returns the nearest level clear tile for a Kettle via expanding rings, respecting lander separation, or clears rocks and dense bedrock as fallback.
 /proc/descent_spot(turf/T)
 	var/turf/best_slope = null
 	var/best_slope_d2 = INFINITY
 	var/turf/best_any = null
 	var/best_any_d2 = INFINITY
+	var/turf/fallback_any = null
+	var/fallback_any_d2 = INFINITY
 	var/reach = DESCENT_REACH + 1
-	for (var/r in 0 to DESCENT_SETTLE)
+	var/need_sep = !descent_clear_of_landers(T.x, T.y, T.z)
+	var/max_r = need_sep ? max(DESCENT_SETTLE, DESCENT_LANDER_SEPARATION + 6) : DESCENT_SETTLE
+	for (var/r in 0 to max_r)
 		var/turf/best_good = null
 		var/best_good_d2 = INFINITY
 		var/min_x = max(reach + 1, T.x - r)
@@ -486,6 +509,11 @@
 					continue
 				var/turf/N = locate(nx, ny, T.z)
 				var/d2 = (nx - T.x) ** 2 + (ny - T.y) ** 2
+				if (!descent_clear_of_landers(nx, ny, T.z))
+					if (d2 < fallback_any_d2)
+						fallback_any_d2 = d2
+						fallback_any = N
+					continue
 				var/kind = descent_ground(N)
 				if (kind == DESCENT_GROUND_GOOD)
 					if (d2 < best_good_d2)
@@ -504,6 +532,8 @@
 		return best_slope
 	if (best_any)
 		return best_any
+	if (fallback_any)
+		return fallback_any
 	var/turf/middle = locate(clamp(T.x, DESCENT_REACH + 2, world.maxx - DESCENT_REACH - 1), clamp(T.y, DESCENT_REACH + 2, world.maxy - DESCENT_REACH - 1), T.z)
 	var/ground_type = barren_regolith_turf()
 	for (var/turf/N in range(reach, middle))
@@ -525,7 +555,7 @@
 		I.pixel_x = i % 2 ? -8 : 8
 		I.pixel_y = i > 2 ? -6 : 6
 	var/obj/structure/closet/crate/supplies = new(crate_spot)
-	supplies.name = "lander supply crate"
+	supplies.name = K.crew_name ? "Crew [K.crew_name] lander supply crate" : "lander supply crate"
 	new /obj/item/weapon/material/shovel/steel(supplies)
 	new /obj/item/weapon/material/pickaxe/steel(supplies)
 	new /obj/item/weapon/screwdriver(supplies)
