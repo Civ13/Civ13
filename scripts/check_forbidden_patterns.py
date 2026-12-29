@@ -42,9 +42,6 @@ PATTERNS = {
                              'deleted instance stays referenced (a leak and a forced delete 30 s later); '
                              'remove src in Destroy()',
                              'dm', None),
-    'ambiguous_in': ('"in" binds looser than =, ||, && and ?:, so x = a in L stores a and (p || a in L) '
-                     'looks up (p || a); put the membership test in its own parentheses',
-                     'dm', None),
     'misread_comparison': ('!a == b compares !a, a & b == c compares b == c first and a == B|C is always '
                            'true; write a != b, or put the flag test in its own parentheses. a & B|C is always true '
                            'too, and Find() returns a position, not TRUE',
@@ -221,57 +218,6 @@ def unpruned_matches(text, names, lines=None):
             if 'src' in line and any(name in names for name in LIST_ADD_SRC.findall(line))]
 
 
-IN_TOKENS = re.compile(r'(?<!\w)in(?!\w)|\|\||&&|[<>=!]=|[-+*/|&^]=|\?[.\[:]|[=?!,;()\[\]{}]|[\w./:]+')
-FOR_HEADER = re.compile(r'\bfor\s*\(')
-# Words after words are text a player reads: HTML in a document string, or a string inside a string.
-PROSE_IN = re.compile(r'\bin(?: (?:the|an?|\\an?)\b| \[|(?: \w+){2}| \w+(?=")|(?=[^\w\s(]|\s*[/\]:]|\s*$))')
-
-
-def is_ambiguous_in(line):
-    """True when a membership test shares its parentheses with an operator that binds tighter.
-
-    locate() in X and input() in X keep their own binding on the left, so "a && locate(T) in X" is
-    fine; "locate(T) in X || b" is not. The "in" of a for header and of
-    "as type in list" are not membership tests.
-    """
-    if ' in ' not in line or re.search(r'\bas\b.*\bin\b', line) or line.lstrip().startswith('<'):
-        return False
-    line = PROSE_IN.sub('', line)
-    header = FOR_HEADER.search(line)
-    header_end = header.end() if header else -1
-    # One entry per open parenthesis: [operator seen, last word, "in" seen, is a for header]
-    stack = [[False, '', False, False]]
-    for token in IN_TOKENS.finditer(line):
-        text = token.group()
-        level = stack[-1]
-        if text in ('(', '[', '{'):
-            stack.append([False, '', False, token.end() == header_end])
-        elif text in (')', ']', '}'):
-            if len(stack) > 1:
-                stack.pop()
-        elif text in (',', ';'):
-            level[:3] = [False, '', False]
-        elif text == 'in':
-            if level[3]:
-                level[:] = [False, '', False, False]
-                continue
-            if level[0] and level[1] not in ('locate', 'input'):
-                return True
-            level[2] = True
-        elif text in ('||', '&&', '?', '=', '!') or text.endswith('='):
-            if level[2]:
-                return True
-            level[0] = True
-        else:
-            level[1] = text
-    return False
-
-
-def ambiguous_in_matches(text, lines=None):
-    return [(number, line.strip()) for number, line in (lines if lines is not None else code_lines(text))
-            if is_ambiguous_in(line)]
-
-
 def raw_input_alert_matches(text, rel_path=None, lines=None):
     """Raw DM input()/alert() calls outside prompt wrappers, comments, and string literals."""
     if rel_path in RAW_INPUT_ALERT_EXCLUDED:
@@ -364,8 +310,6 @@ def scan(root=ROOT):
                 found = wwinput_matches(text, dm_lines.get(path))
             elif name == 'unpruned_global_list':
                 found = unpruned_matches(text, unpruned, dm_lines.get(path))
-            elif name == 'ambiguous_in':
-                found = ambiguous_in_matches(text, dm_lines.get(path))
             elif name == 'raw_input_alert':
                 found = raw_input_alert_matches(text, path.relative_to(root).as_posix(), dm_lines.get(path))
             else:

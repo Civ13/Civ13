@@ -3449,8 +3449,8 @@ SUITES = {
                   'docs/player-text-check.md'), 'shared_paths': ()},
     # Dreamchecker output parsing and baseline ratchet; synthetic log, no download.
     'dreamchecker_lint': {'files': ('tests/dreamchecker_lint/test_dreamchecker_lint.py',),
-        'paths': ('tests/dreamchecker_lint/', 'scripts/dreamchecker_lint.py', 'tools/lint/dreamchecker.json',
-                  'tools/lint/dreamchecker_baseline.json'), 'shared_paths': ('SpacemanDMM.toml',)},
+        'paths': ('tests/dreamchecker_lint/', 'scripts/dreamchecker_lint.py',
+                  'tools/lint/dreamchecker_baseline.json'), 'shared_paths': ('SpacemanDMM.toml', 'core')},
     # Real detached Git/catalog fixture; compiler, daemon and WSL are injected.
     'local_wsl': {'files': ('tests/test_local_wsl.py',),
         'paths': ('tests/test_local_wsl.py', 'scripts/local-wsl.py', 'scripts/local-wsl.ps1'),
