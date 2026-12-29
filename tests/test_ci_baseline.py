@@ -180,7 +180,8 @@ class BaselinePolicyTests(unittest.TestCase):
                                           'tests/gaia_host/test_source_modules.py',
                                           'tests/gaia_host/test_stream_leftovers.py',
                                           'tests/gaia_host/test_host_games.py',
-                                          'tests/gaia_host/test_asset_packs.py'))
+                                          'tests/gaia_host/test_asset_packs.py',
+                                          'tests/gaia_host/test_region_maps.py'))
         for path in suite['files'] + suite['paths'] + suite['shared_paths'] + ('scripts/gaia-host/gaia_host.py',
                                                                                'scripts/gaia-host/doorman.py', 'scripts/shard-group/shard_group.py',
                                                                                'scripts/windows/host/wait_group.py', 'scripts/windows/host/deploy.bat'):
@@ -399,6 +400,7 @@ class BaselinePolicyTests(unittest.TestCase):
             'tests/agent_control/test_lorry.py',
             'tests/agent_control/test_deep_mine.py',
             'tests/agent_control/test_shut_in.py',
+            'tests/agent_control/test_sickbed.py',
             'tests/agent_control/test_beasts.py',
             'tests/agent_control/test_maker.py',
             'tests/agent_control/test_gear.py',

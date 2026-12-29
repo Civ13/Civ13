@@ -2,9 +2,11 @@
 import re
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "agent-control"))
@@ -243,7 +245,9 @@ class StudyTests(unittest.TestCase):
         row = study_row(points=20)
         box = {"study": {"bench": [80, 50, 1], "row": row}}
         self.assertEqual(study.study(situation(look(me()), box)), [{"do": "travel", "x": 80, "y": 50}])
-        for far in ({"study": {"bench": [450, 50, 1], "row": row}}, {"study": {"bench": [80, 50, 1], "row": row}, "home": {"x": 50, "y": 50, "z": 1}}):
+        camp = dict(box, home={"x": 20, "y": 50, "z": 1})  # a fire she made on the way does not make her build another bench
+        self.assertEqual(study.study(situation(look(me()), camp)), [{"do": "travel", "x": 80, "y": 50}])
+        for far in ({"study": {"bench": [450, 50, 1], "row": row}}, {"study": {"bench": [80, 50, 1], "row": row}, "prosperity": {"home": [50, 50, 1]}}):
             with self.subTest(bench=far["study"]["bench"]):
                 self.assertEqual(study.study(situation(look(me(left=boards(8))), far)), [{"do": "craft", "recipe": "research bench", "material": "plank"}])
 
@@ -419,6 +423,36 @@ class GoodsTests(unittest.TestCase):
         self.assertEqual(turn(me(left=logs(2), right=pegs), ready), [{"do": "swap_hand"}])  # the wood belongs in the working hand
         self.assertEqual(turn(me(right=logs(2), left=pegs), ready), [{"do": "craft", "recipe": stool.recipe, "material": "wood log"}])
         self.assertEqual(turn(me(left=boards(1), items=[FLINT]), ready), [{"do": "drop", "material": "sharpened flint"}])
+
+    def test_the_workshop_knows_the_cheapest_way_to_a_chisel_and_a_mallet(self):
+        """Live 2026-12-28 and in a trial climb: eight stones for one chisel, three minutes of sifting each, while a pickaxe breaks as many in half a minute."""
+        asked, plan = [], [{"do": "travel", "x": 60, "y": 50}]
+        works = types.SimpleNamespace(get=lambda key: asked.append(key) or answers.pop(0), take_up=lambda key: [{"do": "take", "item": key}])
+        for need, name in ((goods.CHISEL, "chisel"), (goods.MALLET, "simple wooden mallet")):
+            answers = [plan, goods.DONE]
+            sit = situation(look(me()))
+            sit.works = works
+            self.assertEqual(goods.part(sit, need), plan)
+            self.assertEqual(goods.part(sit, need), [{"do": "take", "item": need.key}])  # it lies at the shop
+            sit = situation(look(me(right=item(name, need.key))))
+            sit.works = works
+            self.assertEqual(goods.part(sit, need), goods.DONE)
+        self.assertEqual(asked, [goods.CHISEL.key] * 2 + [goods.MALLET.key] * 2)
+        self.assertEqual(goods.effort(goods.BY_KEY["stool"], {goods.CHISEL.key: 3.0, goods.MALLET.key: 0.0}.get) - goods.effort(goods.BY_KEY["stool"]._replace(parts=(goods.DOWELS,))), 3.0)
+
+    def test_only_what_furnishes_a_room_takes_up_one_of_its_tiles(self):
+        """In a trial climb she laid the chisel down to whittle pegs, was sent on to the next free tile and took it along, over and over."""
+        box = standing_house("cabin")
+        tiles = [list(tile[:2]) + [1] for tile in progress._floor(prosperity.site_of(situation(look(me()), box), "cabin"))]
+        goes = lambda: progress.furnish(situation(look(me()), box), goods.BY_KEY["torch mount"])  # noqa: E731
+        spots = []
+        with patch.object(goods, "make", side_effect=lambda sit, thing, spot, **kw: spots.append(spot(sit)[0])):
+            goes()
+            box["prosperity"]["things"] = {"chisel": tiles[0]}
+            goes()
+            box["prosperity"]["things"] = {"woven basket": tiles[0]}
+            goes()
+        self.assertEqual([[step["x"], step["y"]] for step in spots], [tiles[0][:2], tiles[0][:2], tiles[1][:2]])
 
     def test_a_cart_waits_for_its_wheels(self):
         part = lambda name, dx, ref: {"ref": ref, "name": name, "type": "/obj/item/part", "item": True, "dx": dx, "dy": 0}  # noqa: E731

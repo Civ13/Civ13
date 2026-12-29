@@ -25,7 +25,7 @@ BONE, RAWHIDE, LEATHER, ROPE, GLASS = "/material/bone", "/material/rawhide", "/m
 COPPER, TIN, BRONZE, BRASS, ZINC, LEAD = ("/material/" + metal for metal in ("copper", "tin", "bronze", "brass", "zinc", "lead"))
 SILVER, GOLD, IRON, STEEL, BLISTER = "/material/silver", "/material/gold", "/material/iron", "/material/steel", "/material/steel/blister"
 SINEW, TWINE, RUBBER = "/obj/item/stack/sinew", "/obj/item/stack/crude_twine", "/material/rubber"
-COTTON, FLAX, WOOL, CLOTH, WOOLCLOTH = ("/material/" + fibre for fibre in ("cotton", "flax", "wool", "cloth", "woolcloth"))
+COTTON, FLAX, WOOL, CLOTH, WOOLCLOTH, RAGS = ("/material/" + fibre for fibre in ("cotton", "flax", "wool", "cloth", "woolcloth", "rags"))
 PETROLEUM = "petroleum"  # by the unit, in a bucket
 ORE = "/obj/item/stack/ore/"
 SAND, CHARCOAL, SPONGE, PIG, COKE = ORE + "glass", ORE + "charcoal", ORE + "iron_sponge", ORE + "iron_pig", ORE + "coke"
@@ -47,6 +47,7 @@ BUCKET, PENCIL, CABLE = "/obj/item/weapon/reagent_containers/glass/bucket", "/ob
 PLOUGH = "/obj/item/weapon/plough"
 SOLID = ("/obj/structure", "/obj/item/weapon/reagent_containers/glass/barrel")  # nobody walks over these where they stand; fuel tanks are barrels
 SPLINT = "/obj/item/stack/medical/splint/wooden"
+LEAVES_WORN = "/obj/item/clothing/under/leaves_skirt/au_naturel"  # two leaves make it, and it is quickly torn into strips that bind a wound
 BANDAGE, TRAUMA_KIT, YARROW = ("/obj/item/stack/medical/" + dressing for dressing in ("bruise_pack", "advanced/bruise_pack", "wild_herb/yarrow"))
 HEAD = "/obj/item/weapon/material/part/"
 # Clay ware: an unfired piece and the same piece fired.
@@ -202,10 +203,11 @@ def _cast():
 
 
 # Ore -> (how much work a unit is with a pickaxe, by sifting, the first era it is found in, its name in the sifting menu).
-# Mined under her shop (deep_mine.py), where one face in three shows iron, one in four copper, and three in a hundred lead.
+# Mined under her shop (deep_mine.py), where one face in three shows iron, one in eight copper, and three in a hundred lead. A gem is any rough one.
 ORES = {"copper": (0.5, 6.0, 0, "Copper ore"), "tin": (1.2, 6.0, 0, "Tin ore"), "iron": (0.4, 6.0, 1, "Iron ore"), "zinc": (2.0, 6.0, 1, "Calamine (zinc ore)"),
         "coal": (1.0, 6.0, 2, "Coal"), "saltpeter": (2.0, 6.0, 2, "Saltpeter"), "sulphur": (2.0, 6.0, 2, "Sulphur"), "lead": (2.0, 6.0, 2, "Lead ore"),
-        "silver": (10.0, None, 0, ""), "gold": (20.0, None, 0, "")}
+        "bauxite": (0.6, None, 4, ""), "uranium": (6.0, None, 5, ""), "silver": (6.0, None, 0, ""), "gold": (12.0, None, 0, ""), "gem": (25.0, None, 0, "")}
+HARDEST = {"uranium": PICKAXE + "#steel"}  # the pickaxe an ore wants when not every one will do
 
 
 def _gathered():
@@ -225,13 +227,14 @@ def _gathered():
         Way(RAWHIDE, how="hunt", work=16.0),
         Way(FAT, how="hunt", work=16.0),
         Way(ROPE, ((SINEW, 1),), how="twist", work=0.3),
+        Way(RAGS, ((LEAVES_WORN, 1),), 3, how="tear", work=0.4),
         Way(LEATHER, how="tan", work=12.0),
         Way(WHEAT, how="farm", recipe="grain", tools=(PLOUGH, "blade"), work=20.0),
         *(Way(fibre, count=2, how="farm", recipe=fibre.rsplit("/", 1)[-1], tools=(PLOUGH, "blade"), work=12.0) for fibre in (COTTON, FLAX)),
         Way(PETROLEUM, how="draw", tools=(BUCKET,), work=0.2),
     ]
     for ore, (mined, sifted, era, name) in ORES.items():
-        ways.append(Way(ORE + ore, how="mine", tools=(PICKAXE,), era=era, recipe=ore, work=mined))
+        ways.append(Way(ORE + ore, how="mine", tools=(HARDEST.get(ore, PICKAXE),), era=era, recipe=ore, work=mined))
         if sifted:
             ways.append(Way(ORE + ore, how="sift", recipe=name, era=era, work=sifted))
             ways.append(Way(ORE + ore, how="sift", recipe=name, era=era, tools=(SIEVE,), work=sifted * 2 / 3))

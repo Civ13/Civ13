@@ -61,6 +61,22 @@ class FactionAwayWorkSource(unittest.TestCase):
     def test_verb_granted_with_the_faction_verbs(self):
         self.assertEqual(read('code/game/mob/groups/factions.dm').count('verbs += /mob/living/human/proc/while_away_menu'), 2)
 
+    def test_multi_storey_exits_and_defensive_shelter_chores(self):
+        chores = read('code/modules/agent_control/faction_away_chores.dm')
+        jobs = read('code/modules/agent_control/faction_away_jobs.dm')
+        for blow in ('attack_mob', 'UnarmedAttack'):
+            self.assertNotIn(blow, chores)
+        exits = proc(self.work, 'away/proc/storey_exits')
+        self.assertIn('/obj/structure/loft_stairs/S in range(AWAY_NEAR, here)', exits)
+        self.assertIn('S.top_turf()', exits)
+        self.assertIn('animal_flee_attacker(H)', proc(chores, 'away/proc/scare_small_pest'))
+        self.assertIn('G.npc_set_combat_target(threat)', proc(chores, 'away/proc/alert_nearby_guards'))
+        self.assertIn('away_room_has_door(T, storey)', proc(chores, 'away/proc/shelter_tiles'))
+        self.assertIn('away_hearth_needs_fuel(S)', proc(chores, 'away/proc/find_chore'))
+        self.assertIn('away_clean_water_source(S)', proc(chores, 'away/proc/find_chore'))
+        self.assertIn('ST.split(AWAY_STOKE_BATCH)', proc(chores, 'away/proc/work_chore'))
+        self.assertIn('find_chore()', proc(jobs, 'away/proc/choose_work'))
+
 
 if __name__ == '__main__':
     unittest.main()

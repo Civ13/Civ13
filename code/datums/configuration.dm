@@ -118,6 +118,7 @@
 	var/allowedgamemodes = "ALL"
 	/// TDM shard groups: the battle map every round uses, with no epoch or map vote (BATTLE_FIXED_MAP).
 	var/battle_fixed_map = null
+	var/region_map = null // the land a shared build lays (code/modules/region_maps)
 
 	var/error_cooldown = 600 // The "cooldown" time for each occurrence of a unique error
 	var/error_limit = 50 // How many occurrences before the next will silence them
@@ -262,6 +263,9 @@
 
 				if ("battle_fixed_map")
 					battle_fixed_map = uppertext(trim(value))
+
+				if ("region_map")
+					region_map = trim(value)
 
 				if ("unprivileged_scripts")
 					unprivileged_scripts = TRUE

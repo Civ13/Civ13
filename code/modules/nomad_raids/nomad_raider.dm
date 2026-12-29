@@ -134,7 +134,7 @@
 	var/mob/living/best
 	var/best_score = -1e9
 	for (var/mob/living/L in ListTargets(aggro_vision_range))
-		if (!party.foe_ok(L))
+		if (!party.foe_ok(L) || npc_target_unreachable(L))
 			continue
 		var/score = 100 - get_dist(src, L) * 5
 		if (L == party.focus)

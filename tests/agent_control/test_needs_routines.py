@@ -422,6 +422,17 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(next_step(scripts.hunt, holding("flint hatchet"), [dead]), [{"do": "butcher", "target": "[0xdeer]"}])  # binding it used the flint up
         self.assertEqual(next_step(scripts.hunt, holding("raw meat")), scripts.DONE)
 
+    def test_a_poisonous_frog_is_left_alone_dead_or_alive(self):
+        # A trial climb of 2026-12-29: she roasted the meat of one, ate it all and was dead within the hour. Roasting takes no cyanide out of it.
+        armed = holding("sharpened stick", "sharpened flint")
+        frog = {"ref": "[0xfrog]", "name": "poisonous frog", "mob": True, "type": "/mob/living/simple_animal/frog/poisonous", "stat": 0, "dx": 1, "dy": 0}
+        meat = {"ref": "[0xmeat]", "name": "poisonous frog meat", "item": True, "dx": 1, "dy": 0}
+        self.assertEqual(next_step(scripts.hunt, armed, [frog, DEER]), [{"do": "attack", "target": "[0xdeer]"}])
+        for row in (frog, dict(frog, stat=2), meat, dict(meat, name="roasted poisonous frog meat")):
+            self.assertEqual(next_step(scripts.hunt, armed, [row]), [{"do": "explore", "dir": "north"}], row["name"])
+        self.assertIsNone(routines.plan_eat(situation(observe(holding("roasted poisonous frog meat")))[0]))
+        self.assertEqual([autopilot._is_food(name) for name in ("frog meat", "roasted meat", "potato", "death cap", "green potato", "Poisonous Frog Meat")], [True] * 3 + [False] * 3)
+
     def test_raw_meat_is_fetched_once_there_is_a_fire(self):
         meat = {"ref": "[0xmeat]", "name": "raw meat", "item": True, "dx": 2, "dy": 0}
         armed = dict(holding("flint axe"), z=1)
@@ -496,6 +507,20 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(scripts.water(sit(held, hot)), [{"do": "boil_water"}])
         self.assertEqual(scripts.water(sit(dict(holding(), water=340))), scripts.DONE)
         self.assertEqual(scripts.name_of("drink"), "water")
+
+    def test_what_the_boiling_lacks_is_brought_before_she_walks_back_to_her_fire(self):
+        # Live Gaia 2026-12-28: at the fire she lacked a stone and went to look for one, away from it she lacked the fire and went back, until she had no water left.
+        body = lambda x, *kept: dict(holding(items=[{"name": "wood mug", "liquids": {"water": 38, "cholera": 1}}]), carried=[*kept], x=x, y=10, z=2, water=140, max_water=500)  # noqa: E731
+        box = {"prosperity": {"things": {"campfire": [12, 10, 2]}}}
+        dirt = {"turf": "dirt", "type": "/turf/floor/dirt"}
+        turn = lambda row, near=(), here=None: scripts.water(situation(dict(observe(row, nearby=near), here=here or {"type": "/turf/floor/grass"}), box=box)[0])  # noqa: E731
+        fire = dict(FIRE, lit=True)
+        looks = [turn(body(10), [fire])[0]["do"]] + [turn(body(x))[0]["do"] for x in (20, 30)]
+        self.assertEqual(looks, ["explore"] * 3)
+        self.assertEqual(turn(body(30), here=dirt), [scripts.SIFT_STONE])
+        self.assertEqual(turn(body(30, "stone blocks (basket)")), [{"do": "travel", "x": 13, "y": 10}])
+        self.assertNotIn("fetching", box["work"])
+        self.assertEqual(turn(body(30)), [{"do": "travel", "x": 13, "y": 10}])  # nothing is asked for until the fire shows it
 
     def test_sifting_walks_onto_dirt_or_sand_first(self):
         # Sifting on grass only says "Stand on uncovered, non-mineable dirt or sand": she looped on it until she starved.
