@@ -2048,7 +2048,11 @@ class Host:
             return None, hung
         if world and world.get('clients'):
             self.write_json(self.activity_file, {'last_client': int(self.platform.now())})
-        if not world or world.get('busy') or not world.get('ready') or world.get('clients'):
+        if not world or world.get('busy') or not world.get('ready'):
+            return None, 30
+        if world.get('clients'):
+            if self.update_when_empty() and world_saves(world):
+                self.update_while_occupied()
             return None, 30
         now = self.platform.now()
         if self.update_when_empty() and world_saves(world) and (self.saved_since_last_client() or world_unplayed(world)):
@@ -2384,6 +2388,9 @@ class Host:
 
     def update_while_empty(self):
         return None
+
+    def update_while_occupied(self):
+        """Move a world with players online onto a new build (RegionHost: the mainland only)."""
 
     def may_sleep(self):
         """Whether an empty world may freeze (RegionHost: never the gateway)."""
@@ -2823,7 +2830,7 @@ class Host:
             self.write_json(self.build_file(), record)  # dmb() reads the slot before it is stamped
         stamp = self.dmb_stamp()
         if HEX40.match(revision or '') and stamp:
-            record = {'revision': revision, 'dmb': stamp}
+            record = {'revision': revision, 'dmb': stamp, 'installed': int(self.platform.now())}
             if file:
                 record['file'] = file
             self.write_json(self.build_file(), record)

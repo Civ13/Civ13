@@ -926,6 +926,14 @@ so a run of merges costs one round of compiles. Only the region that follows the
 group revision (the gateway) waits; the others build what it runs. A build a person
 asks for and the daily maintenance do not wait.
 
+The mainland also updates with players online, since it is seldom empty. Once its build
+has run for `occupied_update_minutes` (group key, default 120; 0 updates it only when
+empty), the host builds the update beside it and hands over: players get the usual
+warning (`shutdown_warning_seconds`), are saved with the world and reconnect to the new
+one. A group whose warning is 0 never does this. The daily maintenance slot, a build
+that already failed to take over and **Update when empty** switched off hold it back
+like any other unattended update. Other regions still wait until they are empty.
+
 An ocean can stage a build once the mainland has reached it. It only installs a different revision
 after every awake or asleep configured surface land bordering that ocean in the world-links table
 has a verified active build containing that revision (including islands inside
