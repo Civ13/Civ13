@@ -368,6 +368,16 @@ class PoisonTests(unittest.TestCase):
             self.assertFalse(care.sick(sit))
         self.assertIsNone(care.antidote(self.ill(known=["herbalism"], era=2)))
 
+    def test_a_soiled_kit_is_emptied_first(self):
+        # Fifth trial: she had relieved herself where it lay, and it answered "Empty the kit first." some twenty times while the cure stood still.
+        learned = dict(known=["herbalism", "apothecary"], era=2, items=[COAL])
+        soiled = dict(KIT, liquids={"urine": 5})
+        for kit, emptied in ((soiled, True), (dict(KIT, liquids={"charcoal": 2, "urine": 3}), True), (KIT, False), (dict(KIT, liquids={"charcoal": 5}), False)):
+            with self.subTest(kit=kit["liquids"]):
+                plan = care.antidote(self.ill(right=kit, **learned))
+                self.assertEqual(plan[0]["why"] == "empty the extraction kit", emptied)
+                self.assertEqual(said(plan)[-3:] == ["intent harm", "use", "intent help"], emptied)
+
     def test_the_cure_goes_before_her_other_work_and_medicine_is_learned_for_it(self):
         names = lambda sit: [job.name for job in prosperity.jobs(sit)]  # noqa: E731
         self.assertEqual(names(self.ill(left=CUP, items=[HEAD]))[0], "antidote")

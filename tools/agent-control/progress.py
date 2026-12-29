@@ -208,7 +208,21 @@ def _can_wait(sit, job):
 
 
 def do(sit, job):
-    """The next step of a job: DONE when there is nothing left of it, study.LATER when it has to wait, None when she cannot do it."""
+    """The next step of a job: DONE when there is nothing left of it, study.LATER when it has to wait, None when she cannot do it.
+
+    A loose thing with something solid on every side of it is got at the workshop's way, or left where it lies."""
+    step = _do(sit, job)
+    wanted = step[0].get("target") if isinstance(step, list) and step and step[0].get("do") == "pick_up" else None
+    row = next((row for row in sit.rows() if row.get("ref") == wanted), None) if wanted else None
+    if not row or not maker.works(sit).walled_in(row):
+        return step
+    if step := maker.works(sit).pick_up(row):
+        return step
+    sit.ignored = set(sit.ignored) | {wanted}
+    return _do(sit, job)
+
+
+def _do(sit, job):
     kind, _, subject = job.partition(":")
     maker.works(sit).leash = CLOSE if _can_wait(sit, job) else maker.ROAMS
     if kind in ("chapter", "advance"):

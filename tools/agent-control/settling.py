@@ -106,11 +106,36 @@ def _ways(ground, start):
     return far, before
 
 
+def _start(ground, here):
+    """The tile of the map she sets out from, or None."""
+    return min((tile for tile in _square(here[:2], 3) if tile in ground and ground[tile][2]), default=None,
+               key=lambda tile: max(abs(tile[0] - here[0]), abs(tile[1] - here[1])))
+
+
+def _marks(before, start, place):
+    """The way to a tile in stretches, the last mark the tile itself."""
+    way = []
+    while place and place != start:
+        way.append(place)
+        place = before[place]
+    return [list(tile) for tile in reversed(way[::STRETCH])]
+
+
+def way_to(region, here, tiles, most=LIMIT):
+    """(the marks of the way on foot to the nearest of these tiles, how far that is), or ([], None) when none can be reached."""
+    ground = land(region)
+    start = _start(ground, here)
+    if not start:
+        return [], None
+    far, before = _ways(ground, start)
+    place = min((tile for tile in tiles if far.get(tile, most + 1) <= most), key=far.get, default=None)
+    return (_marks(before, start, place), far[place]) if place else ([], None)
+
+
 def choose(region, here):
     """The marks of the way to the best place to live, the last of them the place itself. [] when she stands as well as anywhere, or the land has no map."""
     ground = land(region)
-    start = min((tile for tile in _square(here[:2], 3) if tile in ground and ground[tile][2]), default=None,
-                key=lambda tile: max(abs(tile[0] - here[0]), abs(tile[1] - here[1])))
+    start = _start(ground, here)
     if not start:
         return []
     far, before = _ways(ground, start)
@@ -120,30 +145,23 @@ def choose(region, here):
             break  # the way and the climate alone cost more than the best so far
         if (cost := far[tile] + lacks(ground, tile)) < best:
             best, place = cost, tile
-    way = []
-    while place and place != start:
-        way.append(place)
-        place = before[place]
-    return [list(tile) for tile in reversed(way[::STRETCH])]
+    return _marks(before, start, place)
 
 
 def due(sit):
     """Whether she has yet to find a place to live. A fire lit on the way is no home."""
     memo = (sit.box.get("prosperity") or {}).get("settle") or {}
-    if memo.get("done") or None in scripts.position(sit.me) or not lands.file_of(_region(sit)):
+    if memo.get("done") or None in scripts.position(sit.me) or not lands.file_of(region_of(sit)):
         return False
     return "way" in memo and not (sit.box.get("study") or {}).get("bench") or not scripts.base(sit)
 
 
-def _region(sit):
+def region_of(sit):
     return prerequisites.fields(sit.observation, "memory_identity").get("region")
 
 
-def step(sit):
-    """The next stretch of the way to the place where she will live."""
-    memo, here = sit.box["prosperity"].setdefault("settle", {}), scripts.position(sit.me)
-    if "way" not in memo:
-        memo["way"] = choose(_region(sit), here)
+def follow(memo, here):
+    """The next stretch of the way she has in mind (memo["way"]), or None once she is there or no walk has brought her on."""
     way = memo["way"]
     # Marks she has passed already, or stands near, are behind her.
     passed = max((index for index, mark in enumerate(way) if scripts.away(here, (*mark, here[2])) <= NEAR), default=-1)
@@ -154,9 +172,19 @@ def step(sit):
         way.pop(0)
         memo.update(tries=0, lost=memo.get("lost", 0) + 1)
     if not way or memo.get("lost", 0) >= LOST:
-        memo.clear()
-        memo["done"] = True
-        _lands.clear()
-        return DONE
+        return None
     memo["tries"] = memo.get("tries", 0) + 1
     return [{"do": "travel", "x": way[0][0], "y": way[0][1]}]
+
+
+def step(sit):
+    """The next stretch of the way to the place where she will live."""
+    memo, here = sit.box["prosperity"].setdefault("settle", {}), scripts.position(sit.me)
+    if "way" not in memo:
+        memo["way"] = choose(region_of(sit), here)
+    if onward := follow(memo, here):
+        return onward
+    memo.clear()
+    memo["done"] = True
+    _lands.clear()
+    return DONE

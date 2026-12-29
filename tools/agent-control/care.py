@@ -291,6 +291,11 @@ def _charcoal(sit, works):
         return None
     for key in (EXTRACTOR, ways.CHARCOAL):
         kit = next((row for row in works.mine if maker.fits(row.get("type"), EXTRACTOR)), {})
+        if water._liquid(kit, "") > water._liquid(kit, "charcoal"):  # with anything else in it the kit takes no charcoal
+            hands = maker.Hands(works)
+            hands.take(kit)
+            hands.steps += water.pour_out(works.rows)
+            return works.work(hands, "empty the extraction kit")
         if water._liquid(kit, "charcoal") > 0:
             hands = maker.Hands(works)
             hands.take(kit)

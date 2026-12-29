@@ -215,7 +215,7 @@ def plan_relieve(sit):
     if isinstance(bowels, (int, float)) and bowels >= 250:
         return homestead.aside(sit) or [{"do": "verb", "name": "poop"}]
     if isinstance(bladder, (int, float)) and bladder >= 100:
-        return [{"do": "verb", "name": "pee"}]
+        return homestead.off_the_cups(sit) or [{"do": "verb", "name": "pee"}]
     return None
 
 

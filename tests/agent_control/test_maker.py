@@ -14,6 +14,7 @@ import beasts  # noqa: E402
 import blueprints  # noqa: E402
 import engines  # noqa: E402
 import maker  # noqa: E402
+import settling  # noqa: E402
 import ways  # noqa: E402
 import workshop  # noqa: E402
 
@@ -389,6 +390,67 @@ class ShopTests(unittest.TestCase):
                 rows = [dict(row, dx=x - here[0], dy=y - here[1]) for row, (x, y) in ((fan, (50, 50)), (other, (49, 50)), (kiln, (51, 50)), (kiln, (50, 51)), (kiln, (50, 49)))]
                 plan = works(rows, box={"work": {"maker": {"waste": waste}}}, at=here).drag_off(rows[0])
                 self.assertEqual(plan and goes(plan), first)
+
+    def test_a_bench_that_a_cart_shuts_in_is_opened_up(self):
+        # Fifth trial: her toolsmith's bench stood between two anvils and a kiln, and a cart on its last free side. She set her iron and
+        # wood out beside it and took them up again some sixty times, and the tools she had made lay on the bench out of her reach.
+        bench = {"name": "toolsmith's bench", "ref": "[0xbench]", "type": ways.TOOLSMITH, "dense": 1}
+        cart = {"name": "wooden cart", "ref": "[0xcart]", "type": maker.CARTS + "/wooden", "dense": 1}
+        anvil, kiln = ({"name": name, "ref": f"[0x{name}]", "type": kind, "dense": 1} for name, kind in (("anvil", "/obj/structure/anvil"), ("kiln", ways.KILN)))
+        axe = lay(dict(AXE, ref="[0xaxe]"))
+        def shop(here, west=cart, **memo):
+            rows = [(bench, (51, 49)), (axe, (51, 49)), (anvil, (51, 50)), (anvil, (52, 49)), (kiln, (51, 48))] + ([(west, (50, 49))] if west else [])
+            near = [dict(row, dx=x - here[0], dy=y - here[1]) for row, (x, y) in rows]
+            work = works(near, box={"work": {"maker": dict({"shop": {"at": [*SHOP], "dir": [0, -1]}}, **memo)}}, at=here)
+            return work, next(row for row in work.rows if row["ref"] == "[0xaxe]")
+        why = lambda plan: plan and plan[0].get("why") or plan  # noqa: E731
+        for here in ((50, 50), (50, 48)):  # over both corners a hand meets the cart and what stands beside it
+            work, axe_there = shop(here)
+            self.assertEqual([why(work.beside((51, 49, 1))), why(work.pick_up(axe_there)), work.walled_in(axe_there)], ["drag the wooden cart out of the way"] * 2 + [True])
+        work, axe_there = shop((50, 50), west=None)
+        self.assertEqual((work.beside((51, 49, 1)), why(work.pick_up(axe_there)), work.walled_in(axe_there)), (maker.DONE, "pick up flint hatchet", False))
+        work, axe_there = shop((50, 48), west=dict(cart, type=ways.KILN), stands={ways.KILN: [50, 49, 1]})
+        self.assertEqual((work.beside((51, 49, 1)), work.pick_up(axe_there), work.memo["left"]), (None, None, ["[0xaxe]"]))  # she needs all four of them
+        self.assertEqual(shop((58, 50))[0].beside((51, 49, 1))[0]["do"], "travel")  # from afar she can't tell what stands round it
+
+    def test_what_nobody_gets_to_is_not_dragged(self):
+        cart = {"name": "wooden cart", "ref": "[0xcart]", "type": maker.CARTS + "/wooden", "dense": 1, "dx": 0, "dy": 3}
+        work = works([cart], at=(50, 50))
+        with patch.object(maker.Works, "travel", return_value=None):
+            self.assertIsNone(work.drag_off(cart))
+        self.assertEqual((work.memo["dragged"], work.drag_off(cart)), ({"[0xcart]": maker.TRIES}, None))
+
+    def test_a_cart_in_the_lane_goes_before_she_sets_to_work(self):
+        cart = {"name": "wooden cart", "ref": "[0xcart]", "type": maker.CARTS + "/wooden", "dense": 1, "dx": 0, "dy": 1}
+        box = lambda: {"study": {"bench": [50, 49, 1]}}  # noqa: E731
+        self.assertEqual(works([cart], box=box()).settle(), [{"do": "travel", "x": 51, "y": 51}])  # to the side she can take hold of it from
+        self.assertEqual(works([dict(cart, dx=-1, dy=0)], box=box(), at=(51, 51)).settle()[0]["why"], "drag the wooden cart out of the way")
+        self.assertEqual(works([dict(cart, dx=3, dy=3)], box=box()).settle(), maker.DONE)
+
+    def test_she_reaches_over_a_fire_but_not_over_a_kiln(self):
+        tree = {"name": "tree", "ref": "[0xtree]", "type": "/obj/structure/wild/tree/live_tree", "dense": 1, "dx": 0, "dy": 1}
+        for kind, dense, reached in ((ways.CAMPFIRE, 0, True), (ways.KILN, 1, False)):
+            work = works([tree, {"name": "it", "ref": "[0xit]", "type": kind, "dense": dense, "dx": 1, "dy": 0}])
+            self.assertEqual((work.reaches(work.here, (51, 51, 1)), work.is_open(51, 50)), (reached, False), kind)
+
+    def test_a_fire_under_water_is_no_fire(self):
+        # Fifth trial: the tide stood over the campfire she worked at, and she went on carrying clay to it with a dry one beside it.
+        fire = {"name": "campfire", "ref": "[0xwet]", "type": ways.CAMPFIRE, "dx": 1, "dy": 1, "flooded": 1}
+        dry = dict(fire, ref="[0xdry]", dx=-1, flooded=0)
+        for near, stands in (([fire, dry], [49, 51, 1]), ([fire], None), ([dict(fire, flooded=0)], [51, 51, 1])):
+            work = works(near, box={"work": {"maker": {"shop": {"at": [*SHOP], "dir": [0, -1]}, "stands": {ways.CAMPFIRE: [51, 51, 1]}}}})
+            self.assertEqual(work.memo["stands"].get(ways.CAMPFIRE), stands)
+
+    def test_a_long_way_goes_by_the_map(self):
+        # The game's own search looks only so far to either side: "there is no way to get there", three times in a row.
+        box, marks = {}, [[70, 60], [90, 70], [110, 50]]
+        with patch.object(settling, "way_to", return_value=(marks, 80)) as asked:
+            self.assertEqual(works(box=box).travel(110, 50), [{"do": "travel", "x": 70, "y": 60}])
+            self.assertEqual(works(box=box, at=(69, 60)).travel(110, 50), [{"do": "travel", "x": 90, "y": 70}])
+            self.assertEqual(works(box=box, at=(75, 60)).travel(110, 50), [{"do": "travel", "x": 110, "y": 50}])  # near enough for the game's own search
+            self.assertEqual(asked.call_count, 1)
+        with patch.object(settling, "way_to", return_value=([], None)):  # a land without a map
+            self.assertEqual(works().travel(110, 50), [{"do": "travel", "x": 110, "y": 50}])
 
     def test_what_she_made_to_learn_from_leaves_the_lane(self):
         cart = {"name": "wooden cart", "ref": "[0xcart]", "type": "/obj/structure/cart", "dense": 1, "dx": 0, "dy": 2}

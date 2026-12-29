@@ -315,6 +315,18 @@ class WaterAndHuntTests(unittest.TestCase):
         self.assertTrue(autopilot.chase(client, "[0x1]", "[0x5]", 0)[0])
         self.assertEqual(queued, [{"do": "click", "target": "[0x5]", "alive": True}, {"do": "resist"}, {"do": "click", "target": "[0x5]", "alive": True}])
 
+    def test_blows_without_breath_are_no_blows(self):
+        near, gasp = {"self": {"health": 100}, "nearby": [self.DEER]}, [{"id": 7, "text": "You need to catch your breath!"}]
+        blow, rest = {"do": "click", "target": "[0x5]", "alive": True}, {"do": "wait", "ticks": autopilot.GASP}
+        old = dict(near, messages=gasp)  # said before the hunt began
+        client, queued = self.game([old, dict(near, messages=gasp), near, near, {"self": {"health": 90}, "nearby": [dict(self.DEER, stat=2)]}])
+        ok, detail, _since = autopilot.chase(client, "[0x1]", "[0x5]", 0)
+        self.assertEqual((ok, detail, queued), (True, "killed the deer", [blow, rest, blow, blow]))  # she gets it back while she stands still
+        client, queued = self.game([near, near] + [dict(near, messages=gasp), near] * autopilot.WINDED)
+        ok, detail, _since = autopilot.chase(client, "[0x1]", "[0x5]", 0)
+        self.assertEqual((ok, detail), (False, "out of breath after 1 blows; let the deer go"))
+        self.assertEqual(queued, [blow, blow, rest, blow, rest, blow])
+
     def test_a_losing_fight_is_left(self):
         client, _queued = self.game([{"self": {"health": 100}, "nearby": [self.DEER]}, {"self": {"health": 55}, "nearby": [self.DEER]}])
         ok, detail, _since = autopilot.chase(client, "[0x1]", "[0x5]", 0)

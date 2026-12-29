@@ -593,6 +593,35 @@ class GoodsTests(unittest.TestCase):
             self.assertEqual("campfire" in prosperity.notes(sit)["things"], known)
 
 
+class WalledInTests(unittest.TestCase):
+    """Fifth trial: her new hatchet lay on the toolsmith's bench between two anvils, a kiln and a cart, and each job that wanted an axe walked to it in vain."""
+    AROUND = {(51, 50): "/obj/structure/anvil", (52, 49): "/obj/structure/anvil/stone", (51, 48): ways.KILN}
+
+    def step(self, west, job="axe"):
+        axe = lay(dict(AXE, size=2), 1, -1)
+        near = [axe] + [{"ref": f"[0x{x}{y}]", "name": kind.rsplit("/", 1)[-1], "type": kind, "dense": 1, "dx": x - 50, "dy": y - 50}
+                        for (x, y), kind in {(51, 49): ways.TOOLSMITH, (50, 49): west, **self.AROUND}.items()]
+        flat = [[0] * 9 for _ in range(9)]
+        box = {"work": {"maker": {"shop": {"at": [50, 50, 1], "dir": [0, -1]}, "stands": {kind: [x, y, 1] for (x, y), kind in self.AROUND.items()}}}}
+        sit = situation(look(me(known=STONE_AGE), near, light=1, ground=flat, type="/turf/floor/grass"), box)
+        return progress.do(sit, job), sit
+
+    def test_the_cart_beside_it_is_dragged_off(self):
+        plan, _ = self.step(maker.CARTS + "/wooden")
+        self.assertEqual((plan[0]["do"], plan[0]["why"]), ("work", "drag the wooden out of the way"))
+
+    def test_behind_things_she_needs_it_is_let_be(self):
+        plan, sit = self.step("/obj/structure/closet/chest")
+        self.assertIn(AXE["ref"], sit.ignored)
+        self.assertNotIn(AXE["ref"], str(plan))
+
+    def test_what_she_can_get_at_is_picked_up_as_before(self):
+        with patch.dict(self.AROUND):
+            self.AROUND.pop((51, 50))
+            plan, sit = self.step("/obj/structure/closet/chest")
+        self.assertEqual((plan, list(sit.ignored)), ([{"do": "pick_up", "target": AXE["ref"]}], []))
+
+
 class HouseTests(unittest.TestCase):
     def test_a_better_building_is_planned_once_its_chapters_are_known(self):
         turn = lambda known, box: progress.house(situation(look(me(known=known)), box))  # noqa: E731

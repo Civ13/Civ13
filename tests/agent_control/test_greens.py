@@ -15,6 +15,7 @@ import care  # noqa: E402
 import greens  # noqa: E402
 import progress  # noqa: E402
 import prosperity  # noqa: E402
+import settling  # noqa: E402
 import study  # noqa: E402
 import water  # noqa: E402
 import ways  # noqa: E402
@@ -69,7 +70,7 @@ class NeedTests(unittest.TestCase):
 
     def test_the_words_are_the_games_own(self):
         source = (ROOT / "code/modules/diet/diet.dm").read_text(encoding="utf-8", errors="replace")
-        for word in (greens.LOW, greens.DEPLETED):
+        for word in (greens.LOW, greens.DEPLETED, greens.ADEQUATE):
             self.assertIn(f'"{word}"', source)
         for path, words in (("code/modules/1713/pine_tea.dm", [greens.STRIP, "/obj/item/stack/pine_needles", '"pine_tea"', '"pine_needles"']),
                             ("code/modules/ecology/wild_forage.dm", [kind[len("/obj/structure/"):] for kind in greens.PATCHES])):
@@ -134,6 +135,67 @@ class FoodTests(unittest.TestCase):
         far = greens.step(short(terrain=[GRASS], here={"type": "/turf/floor/grass"}))[0]  # nothing left to find in this patch of it
         self.assertEqual((far["do"], max(abs(far["x"] - 50), abs(far["y"] - 50)) > greens.SOIL_NEAR), ("travel", True))
         self.assertEqual(greens.step(short(light=0.1)), study.LATER)
+
+
+class TripTests(unittest.TestCase):
+    """In dry country no mushroom grows, however long she looks round her home: she goes by the map of the land."""
+    PLAIN = {(x, y): ("", 0, 1, "") for x in range(1, 201) for y in range(1, 101)}
+
+    def turn(self, box, x=50, word="depleted", soil=((130, 50), (131, 50), (133, 50), (140, 50)), pines=(), land=None, **kw):
+        sit = short(word, box=box, x=x, **kw)
+        sit.observation["memory_identity"] = {"region": "gaia"}
+        with patch.object(greens, "wild", side_effect=lambda region, of_pines=False: frozenset(pines if of_pines else soil)), \
+                patch.object(settling, "land", return_value=land or self.PLAIN):
+            return greens.step(sit)
+
+    def test_she_walks_to_the_nearest_ground_where_they_grow(self):
+        box, x = {}, 50
+        for _ in range(12):
+            if not (step := self.turn(box, x)) or step[0]["do"] != "travel" or x >= 130:
+                break
+            self.assertTrue(x < step[0]["x"] <= x + settling.STRETCH)
+            x = step[0]["x"]
+        self.assertEqual(x, 130)
+        self.assertEqual(self.turn(box, 130, here={"forage": 1}), [{"do": "verb", "name": "Forage For", "text": "food"}])
+
+    def test_where_nothing_is_left_she_goes_on_to_the_next(self):
+        box = {}
+        self.turn(box, 128)
+        self.assertEqual(self.turn(box, 130), [{"do": "travel", "x": 133, "y": 50}])  # what lies within two tiles belongs to the same bare patch
+        self.assertEqual([spot[:2] for spot in box["work"]["greens"]["bare"]], [[130, 50]])
+        with patch.object(greens.time, "time", return_value=time.time() + greens.BARE + 1):
+            box["work"]["greens"].pop("trip")
+            self.assertEqual(self.turn(box, 128), [{"do": "travel", "x": 130, "y": 50}])  # some has grown again
+
+    def test_running_low_is_not_worth_the_long_way_and_the_dark_none(self):
+        self.assertEqual(self.turn({}, word="low"), study.LATER)
+        self.assertEqual(self.turn({}, 100, word="low")[0]["do"], "travel")
+        self.assertEqual(self.turn({}, light=0.1), study.LATER)
+
+    def test_ways_that_lead_nowhere_come_to_an_end(self):
+        box, plans = {}, []
+        for _ in range(settling.TRIES * settling.LOST * greens.LOST + 3):
+            plans.append(self.turn(box))
+        self.assertIn(None, plans)
+        water_all_round = {tile: (*kind[:2], None if tile[0] == 60 else 1, "") for tile, kind in self.PLAIN.items()}
+        self.assertIsNone(self.turn({}, land=water_all_round))
+        self.assertEqual(self.turn({}, word="low", land=water_all_round), study.LATER)
+
+    def test_in_winter_she_goes_to_the_country_of_the_pines(self):
+        winter = dict(season="WINTER", pines=[(120, 50), (128, 50)], left=CUP)
+        box = {}
+        step = self.turn(box, **winter)
+        self.assertEqual((step[0]["do"], box["work"]["greens"]["trip"]["to"]), ("travel", [120, 50]))
+        self.turn(box, 118, **winter)
+        self.assertEqual(self.turn(box, 120, **winter), [{"do": "travel", "x": 128, "y": 50}])  # no pine to be seen from there
+        for kw in (dict(winter, light=0.1), dict(winter, word="low"), dict(winter, known=[], left=None)):  # by night, not yet, nothing to boil it in
+            self.assertIsNone(self.turn({}, **kw))
+
+    def test_where_they_grow_she_eats_her_fill(self):
+        box = {"work": {"greens": {"short": True}}}
+        for here, items, lack in (({"forage": 1}, [], greens.DEPLETED), ({}, [bagged(RAW)], greens.DEPLETED), ({}, [], "")):
+            self.assertEqual(greens.lacks(short("adequate", box=box, here=here, items=items)), lack)
+        self.assertEqual(greens.lacks(short("adequate", box=box, here={"forage": 1})), "")  # once she has gone she needs no more until she runs low
 
 
 class TeaTests(unittest.TestCase):

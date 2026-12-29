@@ -344,6 +344,17 @@ class WellTests(unittest.TestCase):
         sit = situation(look(me(known=STONE_AGE, x=50, y=50), light=1, **slope), {})
         self.assertEqual(homestead._well_site(sit, [])[0][0], 48)  # one level up
 
+    def test_she_steps_away_from_her_cups_before_she_relieves_herself(self):
+        """Whatever stands open on the tile takes it up: her extraction kit held it, and took no charcoal any more."""
+        cup, sword = (dict(item(name, kind), item=True, dx=0, dy=0) for name, kind in (("wood mug", ways.MUG), ("sword", "/obj/item/weapon/material/sword")))
+        flat = {"ground": [[0] * 9 for _ in range(9)]}
+        for near, first in (([cup], "move"), ([sword], "verb"), ([dict(cup, dx=1)], "verb"), ([cup, dict(cup, ref="[0x2]", dy=1)], "move")):
+            sit = situation(look(me(bladder=150), near, light=1, **flat), self.home())
+            plan = routines.plan_relieve(sit)
+            self.assertEqual(plan[0]["do"], first, near)
+            if first == "move":
+                self.assertNotEqual((len(near), plan[0]["dir"]), (2, "north"))  # not onto the next one
+
     def test_dung_beside_a_well_is_carried_off(self):
         box, dung = self.home(), dict(MANURE, dx=3, dy=0)
         plan = homestead.keep_clean(self.sight(box, dung, right=AXE), AT)[0]

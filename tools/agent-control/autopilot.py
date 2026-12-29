@@ -2715,16 +2715,28 @@ def climb_tree(client, character, ref, queue_since, box=None):
 
 CHASE_ROUNDS = 14
 CHASE_HURT = 40  # health lost in one chase before she lets the animal go
+WINDED, GASP = 3, 30  # blows in a row she had no breath for before she lets it go, and the tenths of a second she stands still after one
+
+
+def out_of_breath(observation):
+    """Whether her last blow came to nothing: the game answers a click without the stamina for it with a chat line alone."""
+    return any("catch your breath" in str(message.get("text", "")).lower() for message in observation.get("messages") or [] if isinstance(message, dict))
 
 
 def chase(client, character, ref, queue_since):
     """Follow an animal and strike it until it is dead or gone. Returns (ok, detail, queue_since)."""
     struck, began = 0, None
+    swung, vain, heard = False, 0, 0  # whether she struck since the last look, the blows in a row she had no breath for, and the last chat line seen
     for _ in range(CHASE_ROUNDS):
-        reply = client.request("character_observe", {"character": character, "radius": 7, "queue_since": queue_since})
+        reply = client.request("character_observe", {"character": character, "radius": 7, "queue_since": queue_since, "since": heard})
         if not reply.get("ok"):
             return False, "could not look around", queue_since
         observation = reply["result"]
+        heard = observation.get("last_message") or heard
+        if swung:
+            vain = vain + 1 if out_of_breath(observation) else 0
+            struck -= vain > 0
+        gasping, swung = swung and vain > 0, False
         me = observation.get("self", {})
         health = _float(me.get("health"), 100)
         began = health if began is None else began
@@ -2738,6 +2750,12 @@ def chase(client, character, ref, queue_since):
             return False, f"hurt by the {name} (health {health:.0f}); let it go", queue_since
         if needs.is_down(me):
             queue_since = rise(client, character, queue_since)
+            continue
+        if gasping and vain >= WINDED:
+            return False, f"out of breath after {struck} blows; let the {name} go", queue_since
+        if gasping:
+            if client.request("character_queue", {"character": character, "actions": [{"do": "wait", "ticks": GASP}]}).get("ok"):
+                queue_since = max([queue_since] + [r.get("id", 0) for r in wait_for_queue(client, character, queue_since)])
             continue
         if not adjacent(row):
             status, detail, queue_since = route(client, character, queue_since, {"do": "walk_to", "target": ref})
@@ -2754,7 +2772,7 @@ def chase(client, character, ref, queue_since):
         results = wait_for_queue(client, character, queue_since, poll=0.2)
         if results:
             queue_since = max(r.get("id", 0) for r in results)
-        struck += 1
+        struck, swung = struck + 1, True
     return True, f"struck {struck} times; it is still alive", queue_since
 
 
