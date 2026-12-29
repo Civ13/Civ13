@@ -3015,6 +3015,9 @@ class GroupWatch:
     def supervise(self):
         return self.shard_group.supervise(self.group)
 
+    def serve_waiting(self):
+        return self.shard_group.serve_waiting_fortresses(self.group)
+
     def retry(self, old):
         """The doorman could not take the new hosts yet: keep the old ones and load again next poll."""
         self.hosts = old

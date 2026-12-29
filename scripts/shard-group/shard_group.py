@@ -8345,6 +8345,20 @@ def serve_fortresses(group, platform=None):
     return ps13_slots.serve(group, hosts(group, platform=platform))
 
 
+def serve_waiting_fortresses(group, platform=None):
+    """serve_fortresses between two supervise passes, so a player who wakes a fortress does not
+    wait for the next one. Returns (what it did, whether to look again soon)."""
+    if (group.get('game', 'civ13') != 'ps13' or not any(ps13_slots.is_slot(r) for r in group['regions'])
+            or dormant(group) or not host_has_role(group, 'fortresses')):
+        return {}, True
+    waits = ps13_slots.due(group, hosts(group, platform=platform))
+    if not waits:
+        return {}, True
+    done = serve_fortresses(group, platform=platform)
+    # A full server or a slot that can't start is left to the supervise passes.
+    return done, not ps13_slots.failed(done) and (bool(done) or waits == 'loading')
+
+
 PLAYER_ACTIVITY_MINUTES = 15
 
 
