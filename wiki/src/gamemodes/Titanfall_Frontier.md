@@ -22,6 +22,7 @@ You can also switch between your **Frontier Pilot (Dagger Shuttle)** career and 
 Combined warzone sectors like Angel City and Forwardbase Kodai put heavy squad combat and stealth scavenging on the same map:
 
 - **NPC faction skirmishes:** Opposing IMC and Militia/Raider drop-pods fight across the open avenues, creating ambushes, spare salvage, and shifting cover lanes while you push objectives.
+- **Telling the sides apart:** IMC troops wear charcoal and rust-red armor with amber visors, and shoot at you. The Militia wear moss green and sand under hats or caps, their droids have green lights, and they fight beside you unless you turn hostile as a Scav. Raiders wear brown leather and gas masks, their droids are ochre, and they shoot at everyone.
 - **Titan avenues vs. Scav stealth lanes:** Wide exterior streets carry Titans, barricades, and drop-pods. Tight 1-tile doorways, interior corridors, loot containers, and sewer/manhole exits physically block Titans, keeping foot routes open for Scavs and dismounted Pilots.
 - **Shared Black Market:** Titan batteries, salvaged workshop parts, IMC intel, and weapon mods trade across a single shared market accessible from both the Dagger Shuttle and the Extraction Hideout.
 - **Water and Power reserves:** Both safehouses track Water and Power reserve counters that you replenish by extracting water and fuel barrels from raids and turning them in at the terminal.
@@ -42,6 +43,8 @@ Combined warzone sectors like Angel City and Forwardbase Kodai put heavy squad c
 | Hold / Overwatch | Snap to nearby cover and watch firing lanes |
 | Revive | Send the closest squadmate to revive a downed ally while the rest cover |
 | Maneuver spot | Click a breach, sniper, slicer, or demo spot to send the matching specialist |
+
+Your Commandos wear slate blue. A band on each upper arm shows the role: orange for the Breacher, green for the Sniper, blue for the Slicer, and red for the Heavy.
 
 ## Titans and anti-Titan gear
 

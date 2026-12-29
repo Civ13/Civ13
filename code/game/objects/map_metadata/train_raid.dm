@@ -911,8 +911,8 @@ var/global/list/train_raid_loot_pads = list()
 /obj/item/train_raid_balloon
 	name = "lift balloon"
 	desc = "A folded gas balloon with a cargo sling. Use it on an item or crate on the Hauler to send that load up to your shuttle's stores. One use."
-	icon = 'icons/obj/materials.dmi'
-	icon_state = "rope"
+	icon = 'icons/obj/frontier/items.dmi'
+	icon_state = "balloon"
 	w_class = ITEM_SIZE_SMALL
 	value = 15
 

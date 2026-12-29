@@ -28,6 +28,7 @@ REQUIRED_CHECKS = (
     "eft_loyalty_flea_fence_pouch",
     "eft_field_medical_single_use",
     "eft_weapon_presets",
+    "pictures_exist",
 )
 
 

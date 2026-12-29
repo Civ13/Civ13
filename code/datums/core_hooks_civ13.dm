@@ -212,6 +212,9 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	// Something else already draws this mob through a render target, or shows it to the storey above.
 	if ((L.render_target && !L.creature_depth_hidden) || L.open_air_proxy)
 		return FALSE
+	// One with pictures of its own from every side is drawn by those (free_view/models.dm).
+	if (L.tilt_own_model())
+		return FALSE
 	var/own = creature_depth_true_layer(L)
 	return abs(own - creature_depth_band(own)) <= CREATURE_DEPTH_BAND
 

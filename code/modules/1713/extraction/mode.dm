@@ -72,8 +72,9 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 /obj/effect/extraction_hub_terminal
 	name = "private house return terminal"
 	desc = "Return to your account's private house. Equipment stays in private storage while visiting the shared concourse."
-	icon = 'icons/obj/metallurgy.dmi'
-	icon_state = "anvil"
+	icon = 'icons/obj/frontier/structures.dmi'
+	icon_state = "return"
+	pixel_w = -8
 	anchored = TRUE
 	New()
 		..()
@@ -117,8 +118,9 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 
 /obj/effect/extraction_house_marker
 	name = "private house terminal"
-	icon = 'icons/obj/metallurgy.dmi'
-	icon_state = "anvil"
+	icon = 'icons/obj/frontier/structures.dmi'
+	icon_state = "home"
+	pixel_w = -8
 	anchored = TRUE
 	var/room = 1
 	var/tmp/datum/extraction_session/session
@@ -255,6 +257,9 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 
 /obj/effect/extraction_exit/manhole
 	name = "manhole extraction - no backpacks"
+	icon = 'icons/obj/frontier/ground.dmi'
+	icon_state = "hatch"
+	layer = TURF_LAYER + 0.1
 	forbid_backpack = TRUE
 
 /obj/effect/extraction_exit/locked_room
@@ -281,8 +286,9 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 /obj/effect/extraction_drop_box
 	name = "account shipment drop box"
 	desc = "Send a carried item and its contents to your private stash. Completed shipments survive death."
-	icon = 'icons/obj/metallurgy.dmi'
-	icon_state = "anvil"
+	icon = 'icons/obj/frontier/structures.dmi'
+	icon_state = "dropbox"
+	pixel_w = -8
 	anchored = TRUE
 	attackby(obj/item/I, mob/user)
 		var/mob/living/human/H = user

@@ -36,14 +36,14 @@
 /mob/living/human/proc/pilot_break_cloak()
 	if (pilot_cloak_until > world.time)
 		pilot_cloak_until = 0
-		alpha = 255
+		faint_drawn()
 		to_chat(src, SPAN_WARNING("Your optical cloak disengages."))
 
 /// Timer callback that ends optical cloak once its duration expires.
 /mob/living/human/proc/pilot_expire_cloak(expected_until)
 	if (!QDELETED(src) && pilot_cloak_until == expected_until && world.time >= pilot_cloak_until)
 		pilot_cloak_until = 0
-		alpha = 255
+		faint_drawn()
 
 /// Returns the Pilot Jumpkit carried by H (equipped, held, or in backpack), or null.
 /proc/human_pilot_jumpkit(mob/living/human/H)
@@ -101,8 +101,14 @@
 /obj/item/pilot_jumpkit
 	name = "pilot jumpkit"
 	desc = "A compact dual-thruster jumpkit for Frontier Pilots. Enables jump boosts, wallrunning, power slides, and a linked tactical rig."
-	icon = 'icons/obj/storage.dmi'
-	icon_state = "satchel"
+	icon = 'icons/obj/frontier/items.dmi'
+	icon_state = "jumpkit"
+	item_state = "jumpkit"
+	icon_override = 'icons/mob/frontier/belt.dmi' // how it looks on a belt
+	item_icons = list(
+		slot_l_hand_str = 'icons/mob/items/lefthand_frontier.dmi',
+		slot_r_hand_str = 'icons/mob/items/righthand_frontier.dmi',
+		)
 	slot_flags = SLOT_BELT | SLOT_POCKET
 	w_class = ITEM_SIZE_SMALL
 	var/tmp/boost_charges = PILOT_BOOST_MAX_CHARGES
@@ -223,6 +229,7 @@
 	kit.boost_charges--
 	kit.last_charge_time = world.time
 	forceMove(landing)
+	boost_drawn(start)
 	visible_message(SPAN_NOTICE("[src] fires their jumpkit thrusters and leaps forward!"), SPAN_NOTICE("Jumpkit boost engaged ([kit.boost_charges]/[PILOT_BOOST_MAX_CHARGES] charges left)."))
 	return TRUE
 
@@ -244,6 +251,7 @@
 	pilot_wallrun_until = world.time + PILOT_WALLRUN_DURATION
 	pilot_wallrun_ready = world.time + PILOT_WALLRUN_COOLDOWN
 	next_calculate_tally = 0
+	wall_kick_drawn()
 	visible_message(SPAN_NOTICE("[src] kicks off the wall into a high-speed wallrun!"), SPAN_NOTICE("Wallrun engaged for 3 seconds."))
 	return TRUE
 
@@ -271,6 +279,7 @@
 		return FALSE
 	pilot_slide_ready = world.time + PILOT_SLIDE_COOLDOWN
 	forceMove(final_turf)
+	slide_drawn(cur)
 	visible_message(SPAN_NOTICE("[src] drops into a low power slide!"), SPAN_NOTICE("Power slide complete."))
 	return TRUE
 
@@ -290,7 +299,8 @@
 		return FALSE
 	switch (kit.tactical_mode)
 		if ("grapple")
-			var/turf/cur = get_turf(src)
+			var/turf/start = get_turf(src)
+			var/turf/cur = start
 			var/turf/last_clear = null
 			var/found_anchor = FALSE
 			for (var/i in 1 to PILOT_GRAPPLE_RANGE)
@@ -307,6 +317,7 @@
 				return FALSE
 			pilot_tactical_ready = world.time + PILOT_GRAPPLE_COOLDOWN
 			forceMove(last_clear)
+			grapple_drawn(start, get_step(last_clear, dir))
 			visible_message(SPAN_NOTICE("[src] fires a grapple line and zips across the room!"), SPAN_NOTICE("Grapple anchored."))
 			return TRUE
 		if ("stim")
@@ -319,7 +330,7 @@
 		if ("cloak")
 			pilot_cloak_until = world.time + PILOT_CLOAK_DURATION
 			pilot_tactical_ready = world.time + PILOT_CLOAK_COOLDOWN
-			alpha = 35
+			faint_drawn(35)
 			visible_message(SPAN_NOTICE("[src] shimmers and fades into optical camouflage."), SPAN_NOTICE("Cloak active for 6 seconds."))
 			addtimer(CALLBACK(src, PROC_REF(pilot_expire_cloak), pilot_cloak_until), PILOT_CLOAK_DURATION)
 			return TRUE
@@ -332,11 +343,12 @@
 					if (M == src || M.stat == DEAD)
 						continue
 					detected++
+				new /obj/effect/frontier/ground/ping(T)
 			visible_message(SPAN_NOTICE("[src] throws a Pulse Blade, sweeping the area with sonar!"), SPAN_NOTICE("Pulse Blade sonar ping: [detected] hostiles detected within 10 tiles."))
 			return TRUE
 		if ("phase_shift")
 			pilot_tactical_ready = world.time + (20 SECONDS)
-			alpha = 40
+			faint_drawn(40)
 			density = FALSE
 			visible_message(SPAN_NOTICE("[src] slips into an alternate dimension!"), SPAN_NOTICE("Phase Shift active for 2.5 seconds."))
 			addtimer(CALLBACK(src, PROC_REF(pilot_expire_phase_shift)), 25)
@@ -360,10 +372,7 @@
 				return FALSE
 			pilot_tactical_ready = world.time + (14 SECONDS)
 			var/obj/effect/pilot_holo_decoy/D = new(front_h)
-			D.name = name
-			D.dir = dir
-			D.appearance = appearance
-			D.alpha = 180
+			D.look_like(src)
 			addtimer(CALLBACK(GLOBAL_PROC, /proc/qdel, D), 80)
 			visible_message(SPAN_NOTICE("[src] projects a holographic Pilot decoy!"), SPAN_NOTICE("Holo Pilot decoy deployed for 8 seconds."))
 			return TRUE
@@ -374,14 +383,12 @@
 	if (!QDELETED(src))
 		density = TRUE
 		if (pilot_cloak_until <= world.time)
-			alpha = 255
+			faint_drawn()
 		to_chat(src, SPAN_NOTICE("Phase Shift ended."))
 
 /obj/structure/pilot_awall
 	name = "A-Wall particle shield"
 	desc = "Directional particle shield that blocks incoming rounds and amplifies outgoing Pilot fire."
-	icon = 'icons/obj/titanfall.dmi'
-	icon_state = "a_wall"
 	anchored = TRUE
 	density = TRUE
 	opacity = FALSE
