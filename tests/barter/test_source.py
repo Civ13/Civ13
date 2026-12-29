@@ -102,6 +102,16 @@ class BarterSource(unittest.TestCase):
         self.assertIsNone(re.search(r'(?<![a-z_])(spawn|input)\(', self.text))
         self.assertNotIn(' in world', self.text)
 
+    def test_trade_verb_needs_no_mat(self):
+        trade = (ROOT / 'code/game/mob/living/carbon/trade.dm').read_text()
+        self.assertIn('trade_desk().ask(usr, src)', trade)
+        self.assertIn('/datum/core_hooks/civ13/trade_take(', trade)
+        # A turf on the way would let a stack merge with what lies there.
+        take = trade.split('/trade_take(')[1].split('/trade_give(')[0]
+        for staged in ('get_turf', 'drop_from_inventory', 'unEquip('):
+            self.assertNotIn(staged, take.replace('canUnEquip(', ''))
+        self.assertIn('trade_with ', (ROOT / 'code/modules/agent_control/agent_discord_play.dm').read_text())
+
 
 if __name__ == '__main__':
     unittest.main()

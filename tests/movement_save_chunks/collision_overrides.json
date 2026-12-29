@@ -983,6 +983,16 @@
       ]
     },
     {
+      "path": "core/core/modules/trade/trade_table.dm",
+      "declarations": [
+        {
+          "owner": "#ifdef CORE_HAS_DISCORD_ACTIVITY",
+          "declaration": "parent_type = /datum/page_table",
+          "sha256_body": "52596307a6f863fb0c3cedc1d98682aef4e644664fce20e909557ae044d43e47"
+        }
+      ]
+    },
+    {
       "path": "core/tests/smoke/smoke.dm",
       "declarations": [
         {
