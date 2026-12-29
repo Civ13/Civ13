@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / 'scripts/dreamchecker_lint.py'
-PIN = ROOT / 'tools/lint/dreamchecker.json'
+PIN = ROOT / 'core/tools/dreamchecker/dreamchecker.json'
 BASELINE = ROOT / 'tools/lint/dreamchecker_baseline.json'
 
 LOG = (
@@ -130,6 +130,7 @@ class RepositoryContract(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/test.yml').read_text(encoding='utf-8')
         job = workflow.split('\n  dreamchecker:\n', 1)[1].split('\n  native-runtime:\n', 1)[0]
         self.assertIn("if: needs.changes.outputs.skip_duplicate != 'true' && needs.changes.outputs.game == 'true'", job)
+        self.assertIn('submodules: recursive', job)
         self.assertIn('scripts/dreamchecker_lint.py download --output .ci/lint/dreamchecker', job)
         self.assertIn('scripts/dreamchecker_lint.py check --receipt .ci/lint/dreamchecker.json', job)
         self.assertNotIn('continue-on-error: true', job)

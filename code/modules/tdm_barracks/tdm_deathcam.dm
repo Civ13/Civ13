@@ -9,6 +9,9 @@ var/global/datum/civ13_deathcam_ui/civ13_deathcam_ui_instance = null
 
 /// Returns the shared TDM deathcam UI controller, made on first use.
 /proc/civ13_deathcam_ui()
+#ifdef SPACEMAN_DMM
+	set SpacemanDMM_return_type = /datum/civ13_deathcam_ui
+#endif
 	if (!civ13_deathcam_ui_instance)
 		civ13_deathcam_ui_instance = new
 	return civ13_deathcam_ui_instance

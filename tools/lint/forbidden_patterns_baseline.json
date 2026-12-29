@@ -479,7 +479,6 @@
     "unpruned_global_list": {
       "code/datums/observation/observation.dm": 1
     },
-    "ambiguous_in": {},
     "misread_comparison": {},
     "raw_input_alert": {
       "code/modules/admin/accolades_admin.dm": 6,

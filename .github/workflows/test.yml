@@ -3286,7 +3286,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 1
           persist-credentials: false
-          submodules: true
+          submodules: recursive
       - name: Download the pinned dreamchecker
         timeout-minutes: 3
         run: python3 -B scripts/dreamchecker_lint.py download --output .ci/lint/dreamchecker
