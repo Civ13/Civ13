@@ -88,9 +88,9 @@ var/global/weather_storm_count = 0
 		return TRUE
 	var/x = centre_x()
 	var/y = centre_y()
-	if ((x < -radius_x && vel_x <= 0) || (x > world.maxx + radius_x && vel_x >= 0))
+	if ((x < -radius_x && vel_x <= 0) || (x > weather_map_maxx() + radius_x && vel_x >= 0))
 		return TRUE
-	if ((y < -radius_y && vel_y <= 0) || (y > world.maxy + radius_y && vel_y >= 0))
+	if ((y < -radius_y && vel_y <= 0) || (y > weather_map_maxy() + radius_y && vel_y >= 0))
 		return TRUE
 	return FALSE
 
@@ -252,10 +252,12 @@ var/global/weather_storm_count = 0
 	S.wobble = rand(0, 359)
 	S.born = world.time
 	S.lifetime = rand(9000, 24000) // 15 to 40 minutes
+	var/map_w = weather_map_maxx()
+	var/map_h = weather_map_maxy()
 	if (isnull(aim_x))
-		aim_x = rand(round(world.maxx * 0.1), max(1, round(world.maxx * 0.9)))
+		aim_x = rand(round(map_w * 0.1), max(1, round(map_w * 0.9)))
 	if (isnull(aim_y))
-		aim_y = rand(round(world.maxy * 0.1), max(1, round(world.maxy * 0.9)))
+		aim_y = rand(round(map_h * 0.1), max(1, round(map_h * 0.9)))
 	var/list/wind = weather_wind_unit()
 	var/speed = weather_wind_speed()
 	S.vel_x = wind[1] * speed
@@ -265,7 +267,7 @@ var/global/weather_storm_count = 0
 	if (!isnull(arrive_in))
 		back = max(S.radius_x, S.radius_y) + arrive_in * speed
 	else
-		back = weather_upwind_distance(wind[1], wind[2], aim_x, aim_y, S.radius_x, S.radius_y, world.maxx, world.maxy)
+		back = weather_upwind_distance(wind[1], wind[2], aim_x, aim_y, S.radius_x, S.radius_y, map_w, map_h)
 	S.origin_x = aim_x - wind[1] * back
 	S.origin_y = aim_y - wind[2] * back
 	S.origin_time = world.time
@@ -282,7 +284,7 @@ var/global/weather_storm_count = 0
 // rolled than on a small map: one storm covers a battle map, not a region.
 /// Returns how many weather systems this map size can hold.
 /proc/weather_system_capacity()
-	return clamp(round((world.maxx * world.maxy) / 40000), 1, WEATHER_STORM_PLACES_MAX)
+	return clamp(round((weather_map_maxx() * weather_map_maxy()) / 40000), 1, WEATHER_STORM_PLACES_MAX)
 
 // One roll of the season's weather pool. A wet or extreme result sends a
 // storm across the map; a clear result lifts any zone weather still pinned.

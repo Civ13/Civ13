@@ -20,7 +20,12 @@ When the grid is built,
 each cell takes the most common climate at nine points across it, read from the
 highest open-sky ground there, and is marked as water when most of those
 points are open water. The grid is not saved: after a restart it is built
-straight at the values below, so there is nothing to spin up.
+straight at the values below, so there is nothing to spin up. On a
+[streamed-ground](streamed-ground.md) map, the air grid and weather systems always
+size themselves to the full logical county (`weather_map_maxx()` x
+`weather_map_maxy()`) rather than the currently allocated physical z-level, and
+both `weather_air` and the coarse `SSenv_weather` field hibernate (`0` cells,
+`0` solver ticks) whenever the world is empty (`streamed_ground.is_idle()`).
 
 ## Each weather tick
 

@@ -784,8 +784,8 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	var/csize = (isnum(cell_size) && cell_size >= 1) ? round(cell_size) : ENV_OCEAN_CELL_SIZE
 	var/ux = (cx - 0.5) * csize + 0.5
 	var/uy = (cy - 0.5) * csize + 0.5
-	var/tx = clamp(ux, 1, max(1, world.maxx))
-	var/ty = clamp(uy, 1, max(1, world.maxy))
+	var/tx = clamp(ux, 1, max(1, weather_map_maxx()))
+	var/ty = clamp(uy, 1, max(1, weather_map_maxy()))
 	var/count = G.cols * G.rows
 	var/icx = round(cx)
 	var/icy = round(cy)
@@ -848,7 +848,7 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 // ---------------------------------------------------------------- coarse weather field (core/modules/env_sim/ss_env_weather.dm)
 
 /datum/core_hooks/civ13/env_weather_enabled(z = 0)
-	if (!istype(map) || !weather_air)
+	if (!istype(map) || !weather_air || (streamed_ground && streamed_ground.is_idle()))
 		return FALSE
 	if (!isnum(z) || z <= 0)
 		return TRUE
@@ -888,8 +888,8 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	if (G.cols <= 0 || G.rows <= 0)
 		return null
 	var/csize = (isnum(cell_size) && cell_size >= 1) ? round(cell_size) : ENV_WEATHER_CELL_SIZE
-	var/tx = clamp(round((cx - 0.5) * csize + 0.5), 1, max(1, world.maxx))
-	var/ty = clamp(round((cy - 0.5) * csize + 0.5), 1, max(1, world.maxy))
+	var/tx = clamp(round((cx - 0.5) * csize + 0.5), 1, max(1, weather_map_maxx()))
+	var/ty = clamp(round((cy - 0.5) * csize + 0.5), 1, max(1, weather_map_maxy()))
 	var/count = G.cols * G.rows
 	var/gi = G.index(clamp(round((tx - 1) / G.cell), 0, G.cols - 1), clamp(round((ty - 1) / G.cell), 0, G.rows - 1))
 	// Precompute the 4 bilinear cell indices and weights at (tx, ty) once across all 6 grid fields.
