@@ -1,0 +1,37 @@
+# Copy to terraform.tfvars (git-ignored) and fill in your OCI tenancy values.
+# All defaults stay strictly within Oracle Cloud Always Free ($0/month).
+
+tenancy_ocid     = "ocid1.tenancy.oc1..example"
+user_ocid        = "ocid1.user.oc1..example"
+fingerprint      = "00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff"
+private_key_path = "~/.oci/oci_api_key.pem"
+region           = "us-ashburn-1"
+compartment_ocid = "ocid1.tenancy.oc1..example"
+ssh_public_key   = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleReplaceWithYourKey operator@host"
+
+# Always Free Ampere ARM64 primary host (max 4 OCPU, 24 GiB RAM, 200 GiB total block storage).
+primary_shape           = "VM.Standard.A1.Flex"
+primary_ocpus           = 4
+primary_memory_in_gbs   = 24
+primary_boot_volume_gbs = 200
+
+# Optional hybrid pairing with 0..2 Always Free VM.Standard.E2.1.Micro AMD x86_64 VMs.
+# If micro_worker_count = 2, set primary_boot_volume_gbs = 100 so 100 + (2 * 50) = 200 GiB.
+micro_worker_count    = 0
+micro_boot_volume_gbs = 50
+
+# Minimal BYOND TCP ports (1713 doorman, 1714 front-door gate, 1730 routing relay)
+# plus direct companion BYOND ports (Hotel Delphine 2021 and all HTTP/WS stay closed).
+byond_public_tcp_ports = [1713, 1714, 1730]
+extra_byond_tcp_ports  = [1901, 1921, 1925, 1941, 1961, 1981, 2001, 2002, 2003, 2041]
+
+# Keep SSH closed on public OCI firewall by default (use Cloudflare Zero Trust SSH / Tailscale),
+# or set your static operator /32 IPv4 CIDR here.
+ssh_ingress_cidr = ""
+
+# Hostnames & Cloudflare R2 / Worker edge integration.
+public_byond_hostname      = "oci-byond.example.com"
+asset_cdn_base_url         = "https://oci-assets.example.com"
+status_push_url            = "https://oci-assets.example.com/status.json"
+x86_runtime                = "auto"
+enable_all_companion_games = true

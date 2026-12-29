@@ -97,6 +97,17 @@ def write_json(path, data):
 def pid_alive(pid):
     if type(pid) is not int or pid <= 0:
         return False
+    if os.name == 'nt':
+        import ctypes
+        kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel32.OpenProcess.restype = ctypes.c_void_p
+        handle = kernel32.OpenProcess(0x1000, False, pid)
+        if not handle:
+            return ctypes.get_last_error() == 5
+        code = ctypes.c_ulong()
+        ok = ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(code))
+        ctypes.windll.kernel32.CloseHandle(handle)
+        return bool(ok) and code.value == 259
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -361,6 +372,7 @@ class Deploy:
         if host_dir not in sys.path:
             sys.path.insert(0, host_dir)
         import asset_packs
+        default_game = {'ps13': 'ps13', 'kepler': 'kepler'}.get(self.group.get('game', 'civ13'), 'civ13')
         try:
             result = asset_packs.build_and_sync_packs(
                 self.source,
@@ -370,6 +382,8 @@ class Deploy:
                 manifest_dest=self.group.get('asset_pack_manifest_dest', asset_packs.DEFAULT_MANIFEST_DEST_REL),
                 run=lambda argv, cwd=None, timeout=600: self.run(argv, timeout),
                 python=self.python,
+                r2_config=self.group.get('asset_pack_r2'),
+                default_game=default_game,
             )
             manifest_out = Path(result['manifest_out'])
             group_root = Path(self.group['root'])

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -83,21 +84,36 @@ public sealed class MeshActionWorker(
             ? TimeSpan.FromMilliseconds(Math.Min(timeoutMs.Value, ceiling.TotalMilliseconds))
             : ceiling;
 
-        var hostReply = await runner.Run(verdict.Script!, argv, limit, ct);
+        HostReply hostReply;
+        var uncertainOutcome = false;
+        try { hostReply = await runner.Run(verdict.Script!, argv, limit, ct); }
+        catch (Exception e) when (e is not OperationCanceledException) {
+            uncertainOutcome = true;
+            hostReply = new HostReply(-1, null, e.Message, TimedOut: true);
+        }
         var stderr = Truncate(hostReply.Stderr ?? "", MaxStderrChars);
         var controlLine = hostReply.Json is { } json
             ? json.GetRawText()
-            : JsonSerializer.Serialize(new { ok = false, error = hostReply.TimedOut ? "timed out" : (stderr.Length > 0 ? Truncate(stderr, 512) : "no answer from host script") });
+            : JsonSerializer.Serialize(new {
+                ok = false,
+                uncertain = uncertainOutcome || hostReply.TimedOut,
+                error = uncertainOutcome
+                    ? "action outcome uncertain: " + (stderr.Length > 0 ? Truncate(stderr, 512) : "runner exception")
+                    : (hostReply.TimedOut ? "timed out" : (stderr.Length > 0 ? Truncate(stderr, 512) : "no answer from host script")),
+            });
 
         var detail = $"{verdict.Script} {verdict.Verb}" + (verdict.Region != null ? " " + verdict.Region : "");
-        var delivered = await mesh.Request("bsm.reply", new JsonObject {
+        var replyFields = new JsonObject {
             ["request_id"] = requestId,
-            ["ok"] = !hostReply.TimedOut && hostReply.Json != null,
+            ["ok"] = !hostReply.TimedOut && !uncertainOutcome && hostReply.Json != null,
             ["exit"] = hostReply.Exit,
             ["timed_out"] = hostReply.TimedOut,
             ["control_line"] = controlLine,
             ["stderr"] = stderr,
-        }, ct: ct);
+        };
+        if (uncertainOutcome)
+            replyFields["uncertain"] = true;
+        var delivered = await mesh.Request("bsm.reply", replyFields, ct: ct);
         if (!delivered.Ok)
             return new MeshWorkOutcome(MeshWorkKind.Error, requestId, $"reply delivery failed for {detail}: {delivered.Error ?? "bsm.reply rejected"}", hostReply.Exit, hostReply.TimedOut);
 
@@ -112,7 +128,7 @@ public sealed class MeshActionWorker(
                 outcome = await StepOnce(ct);
             } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
                 break;
-            } catch (Exception e) when (e is IOException or TimeoutException or SocketException or InvalidDataException) {
+            } catch (Exception e) when (e is IOException or TimeoutException or SocketException or InvalidDataException or Win32Exception or InvalidOperationException or UnauthorizedAccessException) {
                 outcome = new MeshWorkOutcome(MeshWorkKind.Error, Detail: e.Message);
             }
             onOutcome?.Invoke(outcome);

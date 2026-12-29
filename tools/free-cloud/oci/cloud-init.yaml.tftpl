@@ -1,0 +1,22 @@
+#cloud-config
+package_update: true
+package_upgrade: false
+
+write_files:
+  - path: /etc/civ13/free-cloud.env
+    owner: root:root
+    permissions: '0640'
+    content: |
+      CIV13_HOST_ROLE="${host_role}"
+      CIV13_HOST_ID="${host_id}"
+      CIV13_BYOND_TCP_PORTS="${byond_tcp_ports}"
+      CIV13_PUBLIC_HOST="${public_byond_hostname}"
+      CIV13_ASSET_CDN_BASE_URL="${asset_cdn_base_url}"
+      CIV13_STATUS_PUSH_URL="${status_push_url}"
+      CIV13_X86_RUNTIME="${x86_runtime}"
+      CIV13_ENABLE_ALL_GAMES="${enable_all_companion_games}"
+      CIV13_REPO_URL="${civ13_repo_url}"
+      CIV13_REPO_BRANCH="${civ13_repo_branch}"
+
+runcmd:
+  - [ bash, -lc, "set -euo pipefail; apt-get update -qq && apt-get install -y -qq git ca-certificates curl; mkdir -p /srv/civ13/src; if [ ! -d /srv/civ13/src/Civ13/.git ]; then git clone --branch '${civ13_repo_branch}' --single-branch '${civ13_repo_url}' /srv/civ13/src/Civ13; fi; bash /srv/civ13/src/Civ13/tools/free-cloud/oci/bootstrap-oci-ubuntu.sh --env-file /etc/civ13/free-cloud.env 2>&1 | tee -a /var/log/civ13-bootstrap.log" ]
