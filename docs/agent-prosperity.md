@@ -59,7 +59,8 @@ She does the first of them that she can do something about.
 Of the work the weakest side comes first, and in it the job that takes the least. A
 chapter counts for the sides it opens something for. Ada sees one job through
 before the next, with these exceptions: a meal goes first once hunger is below 50,
-a change into better clothes goes in between, and a job is let go when it comes to
+a change into better clothes goes in between, and so does reading the finished chapters
+of a book somebody has left on her bench. A job is let go when it comes to
 nothing six turns running, when it brings her back to the very same place with the
 very same things a fifth time within forty turns, or when it has taken three times as
 long as it was reckoned at (twenty minutes at least). What leaves her standing in the same

@@ -534,6 +534,8 @@ def screen_lines(observation):
         actions = [str(action) for action in screen.get("actions") or []][:16]
         if actions:
             lines.append("  actions: " + ", ".join(actions))
+        if readable := prerequisites.fields(screen, "study").get("readable"):
+            lines.append("  finished chapters to read here (act study): " + ", ".join(str(name) for name in readable[:8]))
         basic = prerequisites.fields(screen, "basic_toolmaking")
         if basic.get("chapter") == "study":
             lines.append("  Basic Toolmaking chapter available" + (" in reading light" if prerequisites.flag(basic.get("lit")) else ""))
@@ -3022,9 +3024,9 @@ def execute(client, character, steps, queue_since, box=None):
             return queue_since
         if patience > 30:
             results = wait_for_queue(client, character, queue_since, limit=patience)
-        elif len(actions) == 1 and (action := actions[0]).get("do") == "screen" and action.get("act") == "study" and action.get("value") == "basic_tools":
-            # The ordinary first chapter takes about a minute before reading modifiers.
-            results = wait_for_queue(client, character, queue_since, limit=180.0, poll=1.5)
+        elif any(action.get("do") == "screen" and action.get("act") == "study" for action in actions):
+            # Reading a chapter takes half a minute in the first era and three in the last, and twice that in a tongue one knows a little.
+            results = wait_for_queue(client, character, queue_since, limit=600.0, poll=1.0)
         elif any(action.get("do") == "verb" and action.get("name") == scripted_tasks.SIFT_STONE["name"] for action in actions):
             # Sifting for one stone takes three minutes by hand.
             results = wait_for_queue(client, character, queue_since, limit=270.0, poll=2.0)

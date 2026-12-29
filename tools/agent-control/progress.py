@@ -231,8 +231,8 @@ def do(sit, job):
         return homestead.store(sit)
     if job == "well":
         return homestead.well(sit)
-    if job in ("shelve", "book"):
-        return {"shelve": study.shelve, "book": study.open_book}[job](sit)
+    if job in ("read", "shelve", "book"):
+        return {"read": study.read, "shelve": study.shelve, "book": study.open_book}[job](sit)
     thing = goods.BY_KEY[job]
     if thing.makes:
         return maker.works(sit).renew(thing)
@@ -295,8 +295,8 @@ def step(sit, stuck=False):
         steps.pop(now, None)  # it is done
         spent.pop(now, None)
     # One job at a time, then the one that waited for a fire, but a meal before she is starving, and a cure for poison. To change clothes or
-    # pick a herb takes a moment.
-    for name in (waiting, now, "larder" if prosperity.hungry(sit) else now, "antidote", "herbs", "dress"):
+    # pick a herb takes a moment, and a chapter somebody else has written is read in a minute.
+    for name in (waiting, now, "larder" if prosperity.hungry(sit) else now, "antidote", "read", "herbs", "dress"):
         if name in names:
             names.remove(name)
             names.insert(0, name)

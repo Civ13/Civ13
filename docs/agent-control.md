@@ -433,8 +433,10 @@ life. Assigned-bed re-entry uses the local path.
 `character_observe` returns the character's state (health, hands, intent,
 nutrition, water, worn and carried items, and `craftable` recipes when the
 active hand holds a material stack), the nearest tile of each kind of terrain
-(`terrain`, clickable as `turf:x,y,z`), the four neighbouring turfs, up to 64 visible
-objects with `dx`/`dy` offsets and refs (trees and plants add `branches`, the
+(`terrain`, clickable as `turf:x,y,z`), the four neighbouring turfs, the visible
+objects with `dx`/`dy` offsets and refs, nearest first: 64 of any kind, then up to 128
+with what lies within arm's reach, stands or lives there (`here.unlisted` counts the
+rest; trees and plants add `branches`, the
 branches harm intent can break off now; fallen branches add `branch` as
 `leafy` or `cleared`; loose items that can be picked up add `item`, and `size`, the room they take in a bag), and the messages the character saw or
 heard (after normal language scrambling) since the `since` id.
@@ -909,7 +911,14 @@ is left to try, what one more prototype is worth (`prototype_points`), what can 
 inspected, whether a prototype is needed (`needs_prototype`), whether there is
 light enough to work (`lit`) and which writing tool rests on the bench (`writing_tool`,
 empty when none does). With one there the chapter goes on by itself while its writer
-works within 3 tiles, so the scripts leave a stylus or a slate on it.
+works within 3 tiles, so the scripts leave a stylus or a slate on it. `books` counts
+the books on the bench. `readable` names the finished chapters in them that this
+character could learn by reading there, each after its groundwork: `{"do": "screen",
+"screen": n, "act": "study", "value": "basic_tools"}` reads one, which takes from half
+a minute in the first era to three in the last. `barred` names those in a language or
+cipher it can't follow. A bench refuses to research what its first book already holds,
+so the scripts read such chapters, and write a barred one into a second book laid on
+the bench (`swap_books` makes the bench write into the other one).
 
 ## Nomad visits
 

@@ -38,7 +38,7 @@ FLOOR = 0.05  # what a thing she lacks counts as: nothing at all would hide ever
 BEHIND = 0.7  # a thing one step behind the best she knows of
 SEASON = 5400  # seconds of play; Living is judged over one of the game's seasons
 YEAR = 4 * SEASON
-UPKEEP = ("larder", "bench", "visit", "shelve", "book", "repair", "store", "dress", "mend", "bandages", "herbs", "antidote")  # jobs that come back, so one that failed is tried again
+UPKEEP = ("larder", "bench", "visit", "read", "shelve", "book", "repair", "store", "dress", "mend", "bandages", "herbs", "antidote")  # jobs that come back, so one that failed is tried again
 REST = 1800  # after this long
 BUCKET = 600  # seconds of play each stored piece of that season covers
 MAX_GAP = 300  # the most one turn may add to her time played: the rest of a longer gap she was not there
@@ -89,7 +89,7 @@ class Part(NamedTuple):
 
 
 class Job(NamedTuple):
-    name: str  # a thing's key, "house", "visit", "larder", "bench", "book", "dress", "wear:<kind>", "chapter:<id>" or "advance:<id>"
+    name: str  # a thing's key, "house", "visit", "larder", "bench", "read", "book", "dress", "wear:<kind>", "chapter:<id>" or "advance:<id>"
     side: str
     effort: float = 0.0
     upkeep: bool = False  # keeps what she has; it does not hold a new era back as something left to gain
@@ -552,7 +552,7 @@ def jobs(sit):
     sides, _ = score(sit)
     out = [Job("settle", "home", 0, True)] if settling.due(sit) else []  # whatever she builds stands where she settles
     out += [Job("dress", "equipment", 0, True)] if wear and gear.due(sit, wear) else []
-    out += [Job(name, "achievements", 0, True) for name, due in (("shelve", study.finished(sit)), ("book", study.book_due(sit))) if due]
+    out += [Job(name, "achievements", 0, True) for name, due in (("read", study.readable(sit)), ("shelve", study.finished(sit)), ("book", study.book_due(sit))) if due]
     learn = lambda chapters: [Job("chapter:" + (begun or chapter), "living", 40) for chapter in chapters if chapter in able]  # noqa: E731
     out += [Job(name, "living", 0, True) for name, due in (("herbs", care.wanted(sit)), ("antidote", care.remedy(sit))) if due]
     # Raw water can kill, and what she has drunk lasts her an hour: a well at her door comes before all else, and a mug to boil water in
@@ -638,7 +638,7 @@ def hold_back(sit, plan):
 # In words -------------------------------------------------------------------------------------------------------
 
 WORDS = {"settle": "walk to a good place to live", "sandals": "make sandals", "well": "dig a well by the house", "door": "fit a bar and a lock to the door", "repair": "mend the house", "store": "put what she has to spare into the chest", "house": "build and mend the house", "visit": "see how the house is", "larder": "put cooked food by", "bench": "build a research bench",
-         "shelve": "put the finished book back on the bench", "book": "open the old book again, so it is not forgotten", "dress": "change clothes", "mend": "mend torn clothes",
+         "read": "read what the book on the bench can teach her", "shelve": "put the finished book back on the bench", "book": "open the old book again, so it is not forgotten", "dress": "change clothes", "mend": "mend torn clothes",
          "bandages": "make bandages to carry", "herbs": "take a healing herb along", "antidote": "cure herself of poison"}
 
 

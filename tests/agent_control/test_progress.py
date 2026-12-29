@@ -327,6 +327,60 @@ class StudyTests(unittest.TestCase):
         self.assertIsNone(study.study(situation(look(me(), [BENCH]), tree=False), "basic_tools"))
 
 
+class FoundBookTests(unittest.TestCase):
+    """A bench of an old camp, with a book on it that holds finished chapters."""
+
+    def press(self, act, value="1"):
+        return [{"do": "screen", "screen": 1, "act": act, "value": value}]
+
+    def test_what_a_found_book_holds_is_read_before_anything_is_written(self):
+        box, old = {}, {"book": "book", "books": 1, "subject": None, "lit": 1, "readable": ["basic_tools", "pottery_storage"], "barred": []}
+        turn = lambda actor, page=old, near=(BENCH,): progress.step(situation(look(actor, [FIRE, *near], page), box))  # noqa: E731
+        with patch.object(study, "chapters", return_value=(["weaving"], [])):
+            study.study(situation(look(me(), [FIRE, BENCH], old), box), "weaving")  # what the page says is kept
+            self.assertEqual(turn(me()), self.press("study", "basic_tools"))
+            self.assertEqual(box["work"]["now"], "read")
+            self.assertEqual(turn(me(known=["basic_tools"]), None), [{"do": "click", "target": BENCH["ref"]}])  # the page has closed
+            self.assertEqual(turn(me(known=["basic_tools"])), self.press("study", "pottery_storage"))
+            self.assertNotEqual((turn(me(known=["basic_tools", "pottery_storage"])) or [{}])[0].get("act"), "study")
+        self.assertEqual(study.read(situation(look(me(known=["basic_tools", "pottery_storage"]), [BENCH], old), box)), study.DONE)
+
+    def test_a_chapter_she_is_always_called_away_from_is_left_alone(self):
+        box, old = {}, {"book": "book", "books": 1, "subject": None, "lit": 1, "readable": ["basic_tools", "weaving"], "barred": []}
+        turn = lambda page=old: study.read(situation(look(me(), [BENCH], page), box))  # noqa: E731
+        for _ in range(study.READS):
+            self.assertEqual(turn(), self.press("study", "basic_tools"))
+        self.assertEqual(turn(), self.press("study", "weaving"))
+        study.start_over(situation(look(me(), [BENCH], old), box))
+        self.assertEqual(turn(), self.press("study", "basic_tools"))
+        self.assertEqual(turn(dict(old, lit=0)), scripts.wood(situation(look(me(), [BENCH])), 4))  # she can't read in the dark: a fire beside the bench first
+
+    def test_a_chapter_in_a_strange_tongue_is_written_into_another_book(self):
+        box, old = {}, {"book": "book", "books": 1, "subject": None, "lit": 1, "readable": [], "barred": ["basic_tools"]}
+        turn = lambda actor, page: study.study(situation(look(actor, [BENCH], page), box), "basic_tools")  # noqa: E731
+        self.assertEqual(turn(me(left=boards(4)), old), [{"do": "craft", "recipe": "book", "material": "plank"}])
+        self.assertEqual(turn(me(right=BOOK), old), [{"do": "click", "target": BENCH["ref"]}])
+        two = dict(old, books=2)
+        self.assertEqual(turn(me(), two), self.press("swap_books"))
+        self.assertEqual(turn(me(), dict(two, barred=[])), self.press("assign", "basic_tools"))
+        self.assertEqual(turn(me(), two), self.press("swap_books"))
+        self.assertIsNone(turn(me(), two))  # both books hold it so
+
+    def test_the_draft_of_two_books_is_the_one_written_in_again(self):
+        box, both = {}, dict(points=50, trials_left=0, books=2, readable=[], barred=[])
+        turn = lambda actor, page: study.study(situation(look(actor, [BENCH], page), box), "basic_tools")  # noqa: E731
+        self.assertEqual(turn(me(left=logs(12)), study_row(**both)), self.press("take_book"))
+        box["study"]["proof"]["over"] = True
+        self.assertEqual(turn(me(right=BOOK), study_row(books=1, points=0))[-1], {"do": "click", "target": BENCH["ref"]})
+        self.assertEqual(turn(me(), study_row(books=2, points=0)), self.press("swap_books"))
+        self.assertEqual(turn(me(), study_row(**dict(both, trials_left=5))), self.press("run_experiment"))
+
+    def test_an_older_game_that_refuses_a_chapter_lets_her_read_it(self):
+        box, page = {}, {"book": "book", "subject": None}
+        turn = lambda: study.study(situation(look(me(), [BENCH], page), box), "basic_tools")  # noqa: E731
+        self.assertEqual([turn()[0]["act"] for _ in range(4)], ["assign", "study", "assign", "study"])
+
+
 class NewEraTests(unittest.TestCase):
     """The chapter that moves the land into a new era wants one finished piece of its own first."""
     KNOWN = STONE_AGE + ["weaving", "stone_arms"]
