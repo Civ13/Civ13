@@ -875,6 +875,8 @@ class Routines:
         if best is None and self.helpless:
             return Choice("lie still", [{"do": "wait", "ticks": 20}], 0.0, "idle")
         if best is None and (kept_off := kept_off or sit.kept_off):
+            if look := beasts.scout(sit.box, sit.observation):
+                return Choice(f"see whether the {kept_off} has gone", look, 0.0, "idle")
             return Choice(f"wait: the {kept_off} is about", [{"do": "wait", "ticks": 50}], 0.0, "idle")
         if best is None:
             if self.leads and self.silent > time.monotonic():

@@ -35,7 +35,7 @@ class MemoryTests(unittest.TestCase):
             self.assertEqual(beasts.about(box, (56, 50, 1)), "")
 
     def test_she_sees_that_it_has_gone(self):
-        for light, at, gone in ((1.0, (52, 50), True), (1.0, (51, 50), False), (0.1, (53, 50), False), (0.1, (54, 50), True)):
+        for light, at, gone in ((1.0, (50, 50), True), (1.0, (49, 50), False), (0.1, (53, 50), False), (0.1, (54, 50), True)):
             box = {}
             autopilot.look_out(seen(BEAR), box)
             autopilot.look_out(seen(at=at, light=light), box)
@@ -72,6 +72,29 @@ class MemoryTests(unittest.TestCase):
         box["project"] = {"x": 53, "y": 52}
         self.assertTrue(beasts.awaits(box, [{"do": "build_next"}], far))
         self.assertFalse(beasts.awaits(box, [{"do": "travel", "x": 45, "y": 50}], seen(at=(55, 53))))  # away from it is no risk
+
+
+    def test_a_slow_one_is_left_less_ground(self):
+        for name, ground in (("alligator", beasts.EASY_NEAR), ("brown bear", beasts.NEAR)):
+            box = {}
+            autopilot.look_out(seen(dict(BEAR, name=name)), box)
+            for off in (ground, ground + 1):
+                self.assertEqual(bool(beasts.about(box, (56 + off, 50, 1))), off == ground, (name, off))
+                self.assertEqual(bool(beasts.awaits(box, [{"do": "travel", "x": 56 - off, "y": 50}], seen(at=(30, 50)))), off == ground, (name, off))
+
+    def test_she_goes_to_look_whether_it_has_gone(self):
+        box, start = {}, time.time()
+        autopilot.look_out(seen(BEAR), box)
+        def scout(after, **kw):
+            with patch.object(beasts.time, "time", return_value=start + after):
+                return beasts.scout(box, seen(at=(32, 41), **kw))
+        self.assertIsNone(scout(beasts.QUIET - 5))
+        self.assertIsNone(scout(beasts.QUIET + 5, light=0.1))
+        self.assertEqual(scout(beasts.QUIET + 5), [{"do": "travel", "x": 50, "y": 47}])  # six tiles from where it was
+        self.assertIsNone(scout(beasts.QUIET + 10))  # she has been there: next time she lets twice as long go by
+        self.assertIsNotNone(scout(2 * beasts.QUIET + 5))
+        beasts.came_for_her(box, "[0xbear]")
+        self.assertIsNone(scout(5 * beasts.QUIET))
 
 
 WELL = {"x": 75, "y": 50, "z": 1, "name": "well"}
@@ -114,6 +137,9 @@ class ChoiceTests(unittest.TestCase):
         for plans in ((there, None, None), (None, there, None)):
             name, plan = self.choose(self.met(water=20), *plans)
             self.assertEqual((name, plan[0]["do"]), ("wait: the brown bear is about", "wait"))
+        waited = self.met(water=20)
+        waited.box["beasts"]["[0xbear]"]["seen"] -= beasts.QUIET + 1
+        self.assertEqual(self.choose(waited, there), ("see whether the brown bear has gone", [{"do": "travel", "x": 69, "y": 50}]))
         later = self.met(water=20)
         with patch.object(beasts.time, "time", return_value=time.time() + beasts.STAYS + 1):
             self.assertEqual(self.choose(later, there, here), ("drink", there))

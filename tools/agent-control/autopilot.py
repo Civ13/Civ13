@@ -127,7 +127,8 @@ FUEL_WORDS = ("plank", "log", "stick", "branch", "leaf", "leaves", "dung", "char
 FIRE_WORDS = ("campfire", "fireplace", "oven", "stove", "furnace")
 # Reflexes: predators are handled by the autopilot itself, without waiting 10-15 s for the model.
 STRONG_PREDATORS = ("lion", "sabertooth", "bear", "mammoth", "alligator", "crocodile", "troll", "gorilla", "panther", "jaguar", "tiger", "buffalo", "wendigo", "groundsloth", "constrictor", "python")
-SHY = "fox"  # it bites nobody who leaves it alone
+# These bite nobody who leaves them alone ("defends", or only a shove, in code/game/mob/living/simple_animal).
+SHY = ("fox", "boar", "snake", "cobra", "constrictor", "python", "mammoth", "gorilla", "giganthopithecus", "buffalo", "sloth")
 PREDATOR_WORDS = STRONG_PREDATORS + ("wolf", "fox", "snake", "cobra", "boar", "hyena", "jackal", "spider", "scorpion")
 WEAPON_WORDS = ("spear", "sharpened stick", "axe", "hatchet", "sword", "knife", "club", "mace", "pike", "dagger", "machete")
 BANDAGE_WORDS = ("bandage", "gauze", "trauma kit", "yarrow", "silver dressing")
@@ -204,8 +205,9 @@ Material you cannot stow (like leaf bundles) can stay on the ground where you wo
 Hands are limited. Do not drop what you gathered or made: skills free a hand themselves (stowing items first), and dropped items are left behind.
 Be ambitious: when you are fed, watered and safe, work on the hardest next step of your goal and try things you have
 never made (ask the recipe book how). Do not keep repeating a recipe that already gave you enough.
-If something attacks you, deal with it first. Fight a wolf, a fox or a boar with your best weapon. Run from a bear or a big cat, which takes a
+If something attacks you, deal with it first. Fight a wolf with your best weapon. Run from a bear, an alligator or a big cat, which takes a
 quarter of your health with each bite, and leave its place alone for a while. Your reflexes do both by themselves while you think.
+A fox, a boar, a snake, a buffalo, a gorilla or a mammoth bites nobody who leaves it alone.
 Keep a weapon (spear or axe) in hand when not working, wear armor, stay near fire at night, and build walls or fences around your camp.
 Other steps are {"do": one of go|move|face|say|emote|click|use|craft|equip|examine|drop|swap_hand|intent|wait,
  "dir": north|south|east|west (move/face), "text": "..." (say/emote, short),
@@ -955,9 +957,19 @@ def is_predator(row):
     return kind.startswith("/mob/living/simple_animal/hostile") or any(word in name for word in PREDATOR_WORDS)
 
 
-def is_strong_predator(row):
-    """A predator that takes a quarter of her health with each bite."""
+def is_shy(row):
+    """An animal that only strikes back."""
+    return any(word in str(row.get("name", "")).lower() for word in SHY)
+
+
+def is_strong(row):
+    """An animal that takes a quarter of her health with each bite."""
     return is_predator(row) and any(word in str(row.get("name", "")).lower() for word in STRONG_PREDATORS)
+
+
+def is_strong_predator(row):
+    """One of those that goes for people."""
+    return is_strong(row) and not is_shy(row)
 
 
 TOO_CLOSE = 4  # tiles: a wild predator goes for whoever comes within 3
@@ -971,7 +983,7 @@ def look_out(observation, box):
 def beast_at_hand(observation):
     """The predator that ends whatever she is doing, or None: a strong one a few tiles off, any other right beside her."""
     close = [row for row in observation.get("nearby") or []
-             if isinstance(row, dict) and is_predator(row) and _distance(row) <= (TOO_CLOSE if is_strong_predator(row) else 1)]
+             if isinstance(row, dict) and is_predator(row) and not is_shy(row) and _distance(row) <= (TOO_CLOSE if is_strong_predator(row) else 1)]
     return min(close, key=_distance) if close else None
 
 
@@ -1013,9 +1025,9 @@ def reflex(observation, previous=None, box=None):
         except (TypeError, ValueError):
             continue
         named = bool(attacker) and attacker in str(row.get("name", "")).lower()
-        if SHY in str(row.get("name", "")).lower() and not named:
+        if is_shy(row) and not named:
             continue
-        flight = is_strong_predator(row) and not cornered
+        flight = is_strong(row) and not cornered
         if distance <= TOO_CLOSE or named or flight and beasts.is_coming(box, row):
             threats.append((0 if flight else 1 if named else 2, distance, named, row))
     if not threats:
@@ -2322,14 +2334,18 @@ def _axe_on_rock(step, earlier, self_state, rows):
 HURT_AT_WORK = 10  # health lost during long work before she steps away from it
 
 
+GRACE = 10.0  # seconds that work which took too long has to end in, once it is called off
+
+
 def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=False):
-    """Poll until the queue drains and timed work ends (or limit seconds pass); return its new results.
+    """Poll until the queue drains and timed work ends; return its new results. After limit seconds the rest is called off,
+    which counts as a failed step: only work that does not end even then leaves the outcome open.
 
     Work is broken off by a step to the side, as a player does, when a predator comes for her, and long work also when
     something else hurts her meanwhile. A wary walk drops the moves it has left, then too and when a strong predator
     comes into sight that was not there at the start."""
     deadline = time.monotonic() + limit
-    began, busy, left = None, False, False  # her health when the work started; whether she has stepped away from it
+    began, busy, left, late = None, False, False, False  # her health when the work started; whether she has stepped away from it, or called it off
     known = None  # the strong predators in sight when a wary walk began
     while True:
         radius = boats.SIGHT if wary else TOO_CLOSE if busy else 1
@@ -2342,7 +2358,8 @@ def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=Fa
         queue = seen.get("queue", {})
         busy = seen.get("self", {}).get("busy")
         if not queue.get("pending") and not queue.get("running") and not busy:
-            return queue.get("results", [])
+            rows = queue.get("results", [])
+            return rows + [{"id": max([queue_since, *(row.get("id", 0) for row in rows)]), "do": "work", "ok": False, "detail": "it took too long and was called off"}] if late else rows
         health = seen.get("self", {}).get("health")
         if wary and not left:
             strong = {row.get("ref") for row in strong_beasts(seen)}
@@ -2359,7 +2376,12 @@ def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=Fa
                 client.request("character_act", {"character": character, "do": "move", "dir": aside[0], "break_off": True})
                 left = True
         if time.monotonic() > deadline:
-            raise ContractError("queued action timed out; outcome is uncertain")
+            if late:
+                raise ContractError("queued action timed out; outcome is uncertain")
+            client.request("character_queue", {"character": character, "clear": True})
+            if busy and (aside := open_direction(seen)):
+                client.request("character_act", {"character": character, "do": "move", "dir": aside, "break_off": True})
+            late, deadline = True, deadline + GRACE
         time.sleep(poll)
 
 
@@ -2649,7 +2671,7 @@ def flee(client, character, ref, queue_since, box=None):
                 break
             here, health = scripted_tasks.position(me), _float(me.get("health"), 100)
             home = homestead.inside(box, here)
-            beasts.note(seen, box, strong_beasts(seen), blind=home is not None)
+            beasts.note(seen, box, strong_beasts(seen) + ([row] if row and is_strong(row) and is_shy(row) else []), blind=home is not None)
             began, pace = health if began is None else began, pace or ("run" if (me.get("stance") or {}).get("move") == "run" else "walk")
             bitten = bitten or began - health >= HURT_AT_WORK
             if left:
@@ -2666,6 +2688,8 @@ def flee(client, character, ref, queue_since, box=None):
             elif ran >= FLIGHTS * FLIGHT:
                 return True, f"ran {ran} tiles, and the {name} is still in sight", queue_since
             name = row.get("name") or name
+            if beasts.easy(name) and not bitten:
+                length = SHORT
             if bitten:
                 beasts.came_for_her(box, ref)
             if began - health >= MAULED and _distance(row) <= 1:
