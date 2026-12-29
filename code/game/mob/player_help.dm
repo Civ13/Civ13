@@ -19,13 +19,19 @@
 	var/tmp/list/player_help_plain = list() // remembered turns whose answer is plain text
 	var/tmp/list/player_help_standalone // one exchange from a worker without follow-up context: shown, never sent
 
+/proc/civ13_player_help()
+#ifdef SPACEMAN_DMM
+	set SpacemanDMM_return_type = /datum/player_help/civ13
+#endif
+	return player_help()
+
 /// The window is the whole interface: the conversation, the question box and
 /// every refusal. Nothing is asked through a separate dialog or answered in chat.
 /client/verb/ask_player_help()
 	set name = "Ask for help"
 	set category = "Help!"
 	tutorial_event("help")
-	player_help().open_window(src)
+	civ13_player_help().open_window(src)
 
 /datum/player_help/civ13
 	elsewhere = "use the player wiki and the Crafting Atlas"

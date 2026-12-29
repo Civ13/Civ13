@@ -3,7 +3,7 @@
 
 /mob/new_player/Login()
 	if (client)
-		player_help().bind_body(client, src)
+		civ13_player_help().bind_body(client, src)
 	winset(src, null, "mainwindow.title='[customserver_name()]'")//For displaying the server name.
 	update_Login_details()	//handles setting lastKnownIP and computer_id for use by the ban systems as well as checking for multikeying
 	if(client)

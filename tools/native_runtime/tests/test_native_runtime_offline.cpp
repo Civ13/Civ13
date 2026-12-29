@@ -4,9 +4,11 @@
 #include "../src/byondapi_shim.h"
 
 #include <cassert>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -522,12 +524,34 @@ void test_scan_object_refs_and_cycles() {
 	g_env.assert_no_leaks();
 }
 
+void test_ffi_bounds_and_edge_cases() {
+	g_env.reset();
+	// Null argument vector must not dereference.
+	assert(consume_ret_str(audit_refcounts(2, nullptr)).find("\"error\"") != std::string::npos);
+	assert(consume_ret_str(scan_object_refs(2, nullptr)).find("\"error\"") != std::string::npos);
+	g_env.assert_no_leaks();
+
+	// NaN / Inf keys and huge numeric bounds must not trigger float->int UB.
+	CByondValue target = g_env.make_datum("/obj/edge_target", 2, true);
+	CByondValue roots = g_env.make_list(true);
+	g_env.lists[roots.data.ref].entries.push_back({g_env.make_num(std::numeric_limits<float>::quiet_NaN()), target});
+	g_env.lists[roots.data.ref].entries.push_back({g_env.make_num(std::numeric_limits<float>::infinity()), target});
+	g_env.lists[roots.data.ref].entries.push_back({g_env.make_num(1e30f), target});
+	CByondValue args[4] = {roots, target, g_env.make_num(std::numeric_limits<float>::quiet_NaN()), g_env.make_num(1e30f)};
+	std::string json = consume_ret_str(scan_object_refs(4, args));
+	assert(json.find("\"found\":3") != std::string::npos);
+	assert(json.find("\"truncated\":false") != std::string::npos);
+	assert(json.find("root[1e+30]") != std::string::npos);
+	g_env.assert_no_leaks();
+}
+
 } // namespace
 
 int main() {
 	test_runtime_info_and_dmb_cache_invalidation();
 	test_audit_refcounts();
 	test_scan_object_refs_and_cycles();
+	test_ffi_bounds_and_edge_cases();
 	std::printf("test_native_runtime_offline: PASS (total_increfs=%lld, total_decrefs=%lld)\n",
 		static_cast<long long>(g_env.total_increfs),
 		static_cast<long long>(g_env.total_decrefs));

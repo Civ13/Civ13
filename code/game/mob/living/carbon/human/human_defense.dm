@@ -660,7 +660,7 @@ bullet_act
 	if (user != src)
 		combat_reaction_try(user, COMBAT_TRIGGER_AFTER_HIT, hit_zone, I)
 	if (track_self_injury && getBruteLoss() + getBurnLoss() > previous_self_damage)
-		player_help().record_observed_injury(client, src, "self_weapon_hit")
+		civ13_player_help().record_observed_injury(client, src, "self_weapon_hit")
 	if (!map.civilizations && !map.nomads && !map.is_RP && ishuman(src) && ishuman(user))
 		var/mob/living/human/Hsrc = src
 		var/mob/living/human/Huser = user

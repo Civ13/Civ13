@@ -690,7 +690,7 @@
 	flammable = TRUE
 	not_movable = FALSE
 	not_disassemblable = FALSE
-	var/tmp/obj/item/slots[4][3] //[row][slot in row] - food/snacks item list which dries
+	var/tmp/list/slots[4][3] //[row][slot in row] - food/snacks item list which dries
 	var/tmp/obj/item/weapon/storage/internal/storage // carried: storage for dryed raw items (for algorithm purpose)
 	var/tmp/current_process_id = "" //for control of only one process at time to one dehydrator
 

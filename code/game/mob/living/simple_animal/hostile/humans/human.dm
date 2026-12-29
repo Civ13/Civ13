@@ -256,7 +256,7 @@ var/global/list/npc_appearance_cache = list()
 	if (role == "medic" && !action_running)
 		help_patient()
 	return .
-/mob/living/simple_animal/hostile/human/hear_say(var/message, var/verb = "says", var/datum/language/s_language = null, var/alt_name = "",var/italics = FALSE, var/mob/speaker = null, var/sound/speech_sound, var/sound_vol, var/alt_message = null, var/animal = FALSE, var/original_message = "")
+/mob/living/simple_animal/hostile/human/hear_say(var/message, var/verb = "says", var/datum/language/s_language = null, var/alt_name = "",var/italics = FALSE, var/mob/speaker = null, var/sound/speech_sound, var/sound_vol, var/alt_message = null, var/animal = FALSE, var/original_message = "", var/muffled = FALSE)
 	if (stat == DEAD)
 		return
 	if(!isliving(speaker))

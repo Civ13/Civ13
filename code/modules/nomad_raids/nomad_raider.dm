@@ -168,7 +168,7 @@
 	return ..()
 
 // The leader hears players for the coordinator. Player text is data only.
-/mob/living/simple_animal/hostile/human/nomad_raider/hear_say(var/message, var/verb = "says", var/datum/language/s_language = null, var/alt_name = "",var/italics = FALSE, var/mob/speaker = null, var/sound/speech_sound, var/sound_vol, var/alt_message = null, var/animal = FALSE, var/original_message = "")
+/mob/living/simple_animal/hostile/human/nomad_raider/hear_say(var/message, var/verb = "says", var/datum/language/s_language = null, var/alt_name = "",var/italics = FALSE, var/mob/speaker = null, var/sound/speech_sound, var/sound_vol, var/alt_message = null, var/animal = FALSE, var/original_message = "", var/muffled = FALSE)
 	..()
 	if (is_leader && party && stat == CONSCIOUS && ishuman(speaker) && speaker.client)
 		party.heard(speaker, original_message ? original_message : message)
