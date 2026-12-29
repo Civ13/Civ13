@@ -175,6 +175,33 @@ var/storey_levels_retired_probe_checks = 0
 	new /obj/roof/wood(locate(15, 19, 1))
 	storey_levels_retired_probe_assert(!storey_ledge_destination(eve, NORTH, why) && findtext(why[1], "roof or floor over you"), "roofed_climber_refused")
 
+	// Up on the second floor, the boards underfoot are no loft floor already laid overhead.
+	var/turf/F2 = locate(5, 15, 1)
+	new /obj/structure/roof_support(locate(5, 16, 1))
+	new /obj/structure/roof_support(locate(6, 16, 1))
+	storey_levels_retired_probe_roof(5, 15)
+	storey_levels_retired_probe_roof(6, 15)
+	var/mob/living/human/storey_levels_retired_probe/fay = storey_levels_retired_probe_actor(6, 15, "Fay")
+	storey_levels_retired_probe_build(5, 15, /obj/structure/loft/built, fay)
+	var/obj/structure/loft/built/second = storey_levels_retired_probe_build(6, 15, /obj/structure/loft/built, fay)
+	storey_levels_retired_probe_assert(findtext(storey_land_build_refusal(locate(6, 15, 1), /obj/structure/loft/built, fay) || "", "already a loft floor"), "no_second_floor_twice")
+	fay.loft_board(second)
+	storey_levels_retired_probe_assert(storey_of(fay) == 1, "fay_on_the_second_floor")
+	storey_levels_retired_probe_build(5, 15, /obj/structure/loft_stairs/built, fay, EAST)
+	storey_levels_retired_probe_assert(storey_locate(/obj/structure/loft/built, locate(6, 15, 1), fay) == second, "boards_underfoot_found")
+	storey_levels_retired_probe_assert(!one_per_tile_taken(/obj/structure/loft/built, locate(6, 15, 1), fay), "boards_underfoot_do_not_count")
+	storey_levels_retired_probe_assert(findtext(storey_land_build_refusal(locate(6, 15, 1), /obj/structure/loft/built, fay) || "", "Nothing would hold"), "third_floor_needs_walls_below")
+	storey_levels_retired_probe_roof(6, 16)
+	storey_levels_retired_probe_build(6, 16, /obj/structure/loft/built, eve)
+	storey_levels_retired_probe_build(6, 16, /obj/structure/loft/wall/built, fay)
+	var/refused = storey_land_build_refusal(locate(6, 15, 1), /obj/structure/loft/built, fay)
+	storey_levels_retired_probe_assert(isnull(refused), "third_floor_allowed: [refused]")
+	var/obj/structure/loft/built/third = storey_levels_retired_probe_build(6, 15, /obj/structure/loft/built, fay)
+	storey_levels_retired_probe_assert(third.storey == 2 && fay.loft_floor == second, "third_floor_laid")
+	storey_levels_retired_probe_assert(findtext(storey_land_build_refusal(locate(6, 15, 1), /obj/structure/loft/built, fay) || "", "already a floor"), "no_third_floor_twice")
+	new /obj/structure/table(F2)
+	storey_levels_retired_probe_assert(one_per_tile_taken(/obj/structure/table, F2, eve) && !one_per_tile_taken(/obj/structure/table, F2, fay), "furniture_still_one_per_tile")
+
 	// The same once the upper levels are gone from the world: plain stairs are refused, and those already built say why.
 	world.maxz = 1
 	var/turf/ST = locate(5, 5, 1)
