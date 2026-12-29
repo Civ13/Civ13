@@ -137,6 +137,12 @@ var/global/ground_placing = FALSE
 	var/unload_ms = 0
 	/// The most of one tick the loader has taken in one go, in percent.
 	var/longest = 0
+	/// Target grid size and world.time when excess grid tiles first became eligible to shrink.
+	var/tmp/shrink_target_x = 0
+	var/tmp/shrink_target_y = 0
+	var/tmp/shrink_since = 0
+	var/tmp/grid_grows = 0
+	var/tmp/grid_shrinks = 0
 
 /// Starts streamed ground when the running map asks for it. Returns TRUE when it did.
 /proc/streamed_ground_start()
@@ -164,34 +170,196 @@ var/global/ground_placing = FALSE
 	var/started = world.timeofday
 	var/started_realtime = world.realtime
 	streamed_ground = src
+	filler_area = locate(world.area)
+	if (!filler_area || filler_area.type != world.area)
+		filler_area = new world.area
 	ground_placing = TRUE
 	try
-		// The compiled corner becomes filler like the rest.
+		// The compiled corner becomes filler like the rest; world.maxx and world.maxy grow on demand as ground loads.
 		for (var/turf/T as anything in block(1, 1, z, world.maxx, world.maxy, z))
 			strip_lighting(T)
+			if (T.loc != filler_area)
+				filler_area.contents += T
 			new filler(T)
-		if (height < width)
-			if (world.maxy != height)
-				world.maxy = height
-			if (world.maxx != width)
-				world.maxx = width
-		else
-			if (world.maxx != width)
-				world.maxx = width
-			if (world.maxy != height)
-				world.maxy = height
 	catch (var/exception/E)
 		ground_placing = FALSE
 		throw E
 	ground_placing = FALSE
-	var/turf/corner = locate(width, height, z)
-	filler_area = corner.loc
 	open_sidecar()
 	follow_daylight()
 	read_homes()
 	if (begun_low)
 		read_raised()
-	world.log << "Streamed ground: [width] x [height] in [wall_clock_elapsed(started, started_realtime, world.timeofday, world.realtime) / 10] s, seed [num2text(seed, 9)]."
+	world.log << "Streamed ground: [width] x [height] ready (grid [world.maxx] x [world.maxy]) in [wall_clock_elapsed(started, started_realtime, world.timeofday, world.realtime) / 10] s, seed [num2text(seed, 9)]."
+	return TRUE
+
+/// Rounds need up to the next GROUND_GRID_STEP tile boundary, bounded by GROUND_GRID_MIN and limit.
+/datum/streamed_ground/proc/quantize_grid(need, limit)
+	if (need <= GROUND_GRID_MIN)
+		return min(limit, GROUND_GRID_MIN)
+	return min(limit, CEILING(need, GROUND_GRID_STEP))
+
+/// Grows world.maxx and world.maxy on demand so coordinates up to need_x, need_y plus GROUND_GRID_RIM exist.
+/datum/streamed_ground/proc/ensure_grid(need_x, need_y)
+	var/tx = quantize_grid(clamp(round(need_x) + GROUND_GRID_RIM, GROUND_GRID_MIN, width), width)
+	var/ty = quantize_grid(clamp(round(need_y) + GROUND_GRID_RIM, GROUND_GRID_MIN, height), height)
+	shrink_since = 0
+	if (tx <= world.maxx && ty <= world.maxy)
+		return FALSE
+	var/target_x = max(world.maxx, tx)
+	var/target_y = max(world.maxy, ty)
+	ground_placing = TRUE
+	try
+		if (target_y < target_x)
+			if (world.maxy != target_y)
+				world.maxy = target_y
+			if (world.maxx != target_x)
+				world.maxx = target_x
+		else
+			if (world.maxx != target_x)
+				world.maxx = target_x
+			if (world.maxy != target_y)
+				world.maxy = target_y
+	catch (var/exception/E)
+		ground_placing = FALSE
+		throw E
+	ground_placing = FALSE
+	grid_grows++
+	return TRUE
+
+/// Ensures tile x, y is allocated inside the physical z-level and returns it, or null when outside width x height.
+/datum/streamed_ground/proc/turf_at(x, y)
+	if (!isnum(x) || !isnum(y) || x < 1 || y < 1 || x > width || y > height)
+		return null
+	if (x > world.maxx || y > world.maxy)
+		ensure_grid(x, y)
+	return locate(x, y, z)
+
+/// Returns TRUE when no squares are loaded and no visitors, clients, agents or online homes need ground.
+/datum/streamed_ground/proc/is_idle()
+	if (squares.len || extra_visitors.len || leavings.len || clients.len)
+		return FALSE
+	for (var/mob/living/L in agent_characters)
+		if (L.stat != DEAD && discord_play_session(L))
+			return FALSE
+	if (has_online_homes())
+		return FALSE
+	return TRUE
+
+/// Releases parked object pools, source caches and ephemeral weather grids once an empty server shrinks to GROUND_GRID_MIN.
+/datum/streamed_ground/proc/drain_pools()
+	ground_placing = TRUE
+	for (var/rtype in spare_roofs)
+		var/list/rpool = spare_roofs[rtype]
+		for (var/obj/roof/R as anything in rpool)
+			if (R && !QDELETED(R))
+				qdel(R)
+	spare_roofs.Cut()
+	for (var/obj/structure/wild/tree/live_tree/TR as anything in spare_trees)
+		if (TR && !QDELETED(TR))
+			qdel(TR)
+	spare_trees.Cut()
+	for (var/atom/movable/lighting_overlay/O as anything in spare_overlays)
+		if (O && !QDELETED(O))
+			qdel(O)
+	spare_overlays.Cut()
+	ground_placing = FALSE
+	source?.release_caches()
+	weather_air_hibernate()
+
+/// Computes the smallest quantized list(want_x, want_y) covering all loaded squares and live entities on z.
+/datum/streamed_ground/proc/active_grid_bounds()
+	var/max_x = 0
+	var/max_y = 0
+	for (var/key in squares)
+		var/datum/ground_square/S = squares[key]
+		if (S)
+			max_x = max(max_x, (S.cx + 1) * GROUND_SQUARE)
+			max_y = max(max_y, (S.cy + 1) * GROUND_SQUARE)
+	for (var/V as anything in extra_visitors)
+		if (islist(V) && length(V) >= 2)
+			max_x = max(max_x, V[1] + GROUND_KEEP_RANGE)
+			max_y = max(max_y, V[2] + GROUND_KEEP_RANGE)
+		else if (isatom(V))
+			var/atom/AV = V
+			var/turf/T = isturf(AV) ? AV : (isturf(AV.loc) ? AV.loc : get_turf(AV))
+			if (T && T.z == z)
+				max_x = max(max_x, T.x + GROUND_KEEP_RANGE)
+				max_y = max(max_y, T.y + GROUND_KEEP_RANGE)
+	for (var/client/C in clients)
+		var/turf/T = C.mob ? get_turf(C.mob) : null
+		if (T && T.z == z)
+			max_x = max(max_x, T.x + GROUND_KEEP_RANGE)
+			max_y = max(max_y, T.y + GROUND_KEEP_RANGE)
+	for (var/mob/living/human/H in human_mob_list)
+		var/turf/T = isturf(H.loc) ? H.loc : get_turf(H)
+		if (T && T.z == z && !QDELETED(H))
+			max_x = max(max_x, T.x + 16)
+			max_y = max(max_y, T.y + 16)
+	for (var/mob/living/L in agent_characters)
+		var/turf/T = get_turf(L)
+		if (T && T.z == z && !QDELETED(L))
+			max_x = max(max_x, T.x + GROUND_KEEP_RANGE)
+			max_y = max(max_y, T.y + GROUND_KEEP_RANGE)
+	for (var/obj/structure/vehicleparts/axis/AX as anything in cars)
+		var/turf/T = isturf(AX?.loc) ? AX.loc : get_turf(AX)
+		if (T && T.z == z && !QDELETED(AX))
+			max_x = max(max_x, T.x + 16)
+			max_y = max(max_y, T.y + 16)
+	var/atom/movable/cop = outbreak()?.copter
+	if (cop && !QDELETED(cop) && cop.z == z)
+		max_x = max(max_x, cop.x + 16)
+		max_y = max(max_y, cop.y + 16)
+	if (map && isturf(map.loc) && map.z == z && (map.x > GROUND_GRID_MIN || map.y > GROUND_GRID_MIN))
+		max_x = max(max_x, map.x)
+		max_y = max(max_y, map.y)
+	if (!max_x && !max_y)
+		return list(min(width, GROUND_GRID_MIN), min(height, GROUND_GRID_MIN))
+	return list(
+		quantize_grid(clamp(max_x + GROUND_GRID_RIM, GROUND_GRID_MIN, width), width),
+		quantize_grid(clamp(max_y + GROUND_GRID_RIM, GROUND_GRID_MIN, height), height))
+
+/// Shrinks world.maxx and world.maxy when outer tiles have stayed unused past the linger threshold, or immediately when force is TRUE.
+/datum/streamed_ground/proc/shrink_grid(force = FALSE)
+	var/min_x = min(width, GROUND_GRID_MIN)
+	var/min_y = min(height, GROUND_GRID_MIN)
+	if (world.maxx <= min_x && world.maxy <= min_y)
+		shrink_since = 0
+		return FALSE
+	var/list/bounds = active_grid_bounds()
+	var/want_x = min(world.maxx, bounds[1])
+	var/want_y = min(world.maxy, bounds[2])
+	if (want_x >= world.maxx && want_y >= world.maxy)
+		shrink_since = 0
+		return FALSE
+	var/to_empty = (want_x <= min_x && want_y <= min_y && is_idle())
+	if (!force)
+		if (!to_empty && (world.maxx * world.maxy - want_x * want_y) < GROUND_GRID_SHRINK_TILES)
+			shrink_since = 0
+			return FALSE
+		if (!shrink_since || want_x > shrink_target_x || want_y > shrink_target_y)
+			shrink_target_x = want_x
+			shrink_target_y = want_y
+			shrink_since = world.time
+			return FALSE
+		shrink_target_x = min(shrink_target_x, want_x)
+		shrink_target_y = min(shrink_target_y, want_y)
+		if (world.time - shrink_since < (to_empty ? GROUND_GRID_EMPTY_DELAY : GROUND_GRID_SHRINK_DELAY))
+			return FALSE
+	shrink_since = 0
+	ground_placing = TRUE
+	try
+		if (want_y < world.maxy)
+			world.maxy = want_y
+		if (want_x < world.maxx)
+			world.maxx = want_x
+	catch (var/exception/E)
+		ground_placing = FALSE
+		throw E
+	ground_placing = FALSE
+	grid_shrinks++
+	if (to_empty)
+		drain_pools()
 	return TRUE
 
 /// Returns the loaded or loading square tile x, y belongs to, or null.
@@ -205,9 +373,9 @@ var/global/ground_placing = FALSE
 	var/datum/ground_square/S = square_at(T.x, T.y)
 	return !S || S.ready
 
-/// Returns TRUE when T is filler: nothing but the loader may put anything there.
+/// Returns TRUE when T is filler (or unallocated beyond the current physical grid): nothing but the loader may put anything there.
 /datum/streamed_ground/proc/is_filler(turf/T)
-	return T.type == world.turf
+	return !T || T.type == world.turf
 
 // ---------------------------------------------------------------- visitors
 
@@ -228,8 +396,15 @@ var/global/ground_placing = FALSE
 	var/x1 = S.left() + GROUND_SQUARE - 1 + range
 	var/y0 = S.bottom() - range
 	var/y1 = S.bottom() + GROUND_SQUARE - 1 + range
-	for (var/atom/V as anything in extra_visitors)
-		var/turf/T = isturf(V) ? V : (isturf(V.loc) ? V.loc : get_turf(V))
+	for (var/V as anything in extra_visitors)
+		if (islist(V) && length(V) >= 2)
+			var/vx = V[1]
+			var/vy = V[2]
+			if (vx >= x0 && vx <= x1 && vy >= y0 && vy <= y1)
+				return TRUE
+			continue
+		var/atom/AV = V
+		var/turf/T = isturf(AV) ? AV : (isturf(AV.loc) ? AV.loc : get_turf(AV))
 		if (T && T.z == z && T.x >= x0 && T.x <= x1 && T.y >= y0 && T.y <= y1)
 			return TRUE
 	for (var/client/C in clients)
@@ -255,12 +430,19 @@ var/global/ground_placing = FALSE
 	var/now = world.time
 	var/list/visitors = visitors()
 	warm_visitors(visitors)
-	for (var/atom/V as anything in visitors)
-		var/turf/T = isturf(V) ? V : (isturf(V.loc) ? V.loc : get_turf(V))
-		if (!T || T.z != z)
-			continue
-		var/tx = T.x
-		var/ty = T.y
+	for (var/V as anything in visitors)
+		var/tx
+		var/ty
+		if (islist(V) && length(V) >= 2)
+			tx = V[1]
+			ty = V[2]
+		else
+			var/atom/AV = V
+			var/turf/T = isturf(AV) ? AV : (isturf(AV.loc) ? AV.loc : get_turf(AV))
+			if (!T || T.z != z)
+				continue
+			tx = T.x
+			ty = T.y
 		seen[V] = list(tx, ty, now)
 		mark(tx, ty, across, up, missing, 0, keep, now)
 		// Someone moving fast also gets the ground they will be on in a few seconds.
@@ -400,6 +582,8 @@ var/global/ground_placing = FALSE
 			var/comma = findtext(best, ",")
 			load_square(text2num(copytext(best, 1, comma)), text2num(copytext(best, comma + 1)), best_dist <= GROUND_HURRY_RANGE)
 		while (world.time < until)
+		if (!missing || !missing.len)
+			shrink_grid(FALSE)
 	catch (var/exception/E)
 		log_game("Streamed ground: [E.name] ([E.file]:[E.line]).")
 		world.log << "Streamed ground: [E.name] ([E.file]:[E.line])."
@@ -513,6 +697,9 @@ var/global/ground_placing = FALSE
 
 /// Loads square cx, cy, or what is left of it when it is being loaded already. With urgent set it does so within this tick.
 /datum/streamed_ground/proc/load_square(cx, cy, urgent = FALSE)
+	if (cx < 0 || cy < 0 || (cx + 1) * GROUND_SQUARE > width || (cy + 1) * GROUND_SQUARE > height)
+		return
+	ensure_grid((cx + 1) * GROUND_SQUARE, (cy + 1) * GROUND_SQUARE)
 	var/key = "[cx],[cy]"
 	var/datum/ground_square/S = squares[key]
 	if (S?.ready)
@@ -653,7 +840,7 @@ var/global/ground_placing = FALSE
 	var/y0 = S.bottom()
 	var/x1 = x0 + GROUND_SQUARE - 1
 	var/y1 = y0 + GROUND_SQUARE - 1
-	for (var/turf/T as anything in block(max(1, x0 - 1), max(1, y0 - 1), z, min(width, x1 + 1), min(height, y1 + 1), z))
+	for (var/turf/T as anything in block(max(1, x0 - 1), max(1, y0 - 1), z, min(world.maxx, x1 + 1), min(world.maxy, y1 + 1), z))
 		if (!T.contents.len)
 			continue
 		var/obj/roof/R = locate(/obj/roof) in T
@@ -671,7 +858,7 @@ var/global/ground_placing = FALSE
 	var/y0 = S.bottom()
 	var/x1 = x0 + GROUND_SQUARE - 1
 	var/y1 = y0 + GROUND_SQUARE - 1
-	for (var/turf/wall/W in block(max(1, x0 - 1), max(1, y0 - 1), z, min(width, x1 + 1), min(height, y1 + 1), z))
+	for (var/turf/wall/W in block(max(1, x0 - 1), max(1, y0 - 1), z, min(world.maxx, x1 + 1), min(world.maxy, y1 + 1), z))
 		if (!istype(W, /turf/wall/rockwall))
 			W.check_relatives(TRUE, FALSE)
 
@@ -683,7 +870,7 @@ var/global/ground_placing = FALSE
 	var/y0 = S.bottom()
 	var/x1 = x0 + GROUND_SQUARE - 1
 	var/y1 = y0 + GROUND_SQUARE - 1
-	for (var/turf/T as anything in block(max(1, x0 - 1), max(1, y0 - 1), z, min(width, x1 + 1), min(height, y1 + 1), z))
+	for (var/turf/T as anything in block(max(1, x0 - 1), max(1, y0 - 1), z, min(world.maxx, x1 + 1), min(world.maxy, y1 + 1), z))
 		if (!T.contents.len)
 			continue
 		for (var/obj/structure/table/TB in T.contents) // any storey
@@ -713,7 +900,7 @@ var/global/ground_placing = FALSE
 
 /// Makes the tile at x, y, number index of S, with its area and what the seed puts on it. A tile with a record gets its things later.
 /datum/streamed_ground/proc/place_tile(datum/ground_square/S, x, y, index)
-	var/turf/T = locate(x, y, z)
+	var/turf/T = turf_at(x, y)
 	var/list/record = S.saved.len ? S.saved[ground_index_keys()[index]] : null
 	var/early = 0
 	var/path = record ? text2path(record["t"]) : null
@@ -785,7 +972,7 @@ var/global/list/ground_floor_edge_flags = null
 	var/x0 = S.left() - 2
 	var/y0 = S.bottom() - 2
 	var/filler = world.turf
-	var/in_bounds = (x0 >= 1 && y0 >= 1 && x0 + across - 1 <= width && y0 + across - 1 <= height)
+	var/in_bounds = (x0 >= 1 && y0 >= 1 && x0 + across - 1 <= world.maxx && y0 + across - 1 <= world.maxy)
 	var/list/grid
 	if (in_bounds)
 		grid = block(x0, y0, z, x0 + across - 1, y0 + across - 1, z)

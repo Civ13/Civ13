@@ -73,6 +73,24 @@
 		if (person in H.people)
 			return name
 
+/// Returns TRUE when any claimed or assigned safehouse currently has a resident online.
+/datum/streamed_ground/proc/has_online_homes()
+	if (!homes.len)
+		return FALSE
+	var/list/online = extra_online.Copy()
+	for (var/client/C in clients)
+		online[C.ckey] = TRUE
+	for (var/mob/M in agent_characters)
+		var/datum/agent_character/discord/play = discord_play_session(M)
+		if (play)
+			online[owner_key_account(play.owner)] = TRUE
+	if (!online.len)
+		return FALSE
+	for (var/name in homes)
+		if (home_wanted(homes[name], online))
+			return TRUE
+	return FALSE
+
 /// Returns TRUE when anyone who lives in H is connected.
 /datum/streamed_ground/proc/home_wanted(datum/ground_home/H, list/online)
 	for (var/person in H.people)

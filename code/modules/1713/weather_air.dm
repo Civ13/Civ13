@@ -67,6 +67,22 @@ var/global/weather_air_sys_severe = FALSE
 	var/settle_busy = FALSE
 	var/min_surface_temp = -999 // coldest cell surface temp from last completed settle
 
+/// Returns the full logical width of the map for weather grids and systems (covers streamed ground even while its physical z-level is smaller).
+/proc/weather_map_maxx()
+	return streamed_ground ? streamed_ground.width : world.maxx
+
+/// Returns the full logical height of the map for weather grids and systems (covers streamed ground even while its physical z-level is smaller).
+/proc/weather_map_maxy()
+	return streamed_ground ? streamed_ground.height : world.maxy
+
+/// Releases the ephemeral weather air and coarse field grids when an empty streamed-ground server hibernates.
+/proc/weather_air_hibernate()
+	weather_air = null
+#ifdef CORE_HAS_ENV_WEATHER
+	if (SSenv_weather && !QDELETED(SSenv_weather) && istype(map))
+		SSenv_weather.unregister_grid(map.ocean_surface_z())
+#endif
+
 /// Returns the side in tiles of the air cells of a wide by tall map: the narrowest that keeps them within WEATHER_AIR_CELLS_MAX.
 /proc/weather_air_cell_for(wide, tall)
 	. = WEATHER_AIR_CELL
@@ -75,9 +91,11 @@ var/global/weather_air_sys_severe = FALSE
 
 /datum/weather_air_grid/New()
 	..()
-	cell = weather_air_cell_for(world.maxx, world.maxy)
-	cols = max(1, ceil(world.maxx / cell))
-	rows = max(1, ceil(world.maxy / cell))
+	var/map_w = weather_map_maxx()
+	var/map_h = weather_map_maxy()
+	cell = weather_air_cell_for(map_w, map_h)
+	cols = max(1, ceil(map_w / cell))
+	rows = max(1, ceil(map_h / cell))
 	var/count = cols * rows
 	climates.len = count
 	water.len = count
@@ -166,10 +184,18 @@ var/global/weather_air_sys_severe = FALSE
 	var/use_heights = map && map.terrain_height_file
 	var/base_x = col * cell
 	var/base_y = row * cell
+	var/map_w = weather_map_maxx()
+	var/map_h = weather_map_maxy()
 	for (var/fx in sample_fracs)
-		var/x = clamp(round(base_x + fx * cell) + 1, 1, world.maxx)
+		var/x = clamp(round(base_x + fx * cell) + 1, 1, map_w)
 		for (var/fy in sample_fracs)
-			var/y = clamp(round(base_y + fy * cell) + 1, 1, world.maxy)
+			var/y = clamp(round(base_y + fy * cell) + 1, 1, map_h)
+			if (streamed_ground && (x > world.maxx || y > world.maxy))
+				seen++
+				var/area/FA = streamed_ground.filler_area
+				if (FA && FA.climate)
+					votes[FA.climate] = (votes[FA.climate] || 0) + 1
+				continue
 			var/turf/T = weather_air_sky_turf(x, y)
 			if (!T)
 				continue
@@ -348,6 +374,8 @@ var/global/weather_air_sys_severe = FALSE
 /// Advances the weather centres and the air grid by one step, then the hail step.
 /proc/weather_air_step()
 	weather_centres_step()
+	if (streamed_ground && streamed_ground.is_idle())
+		return
 	if (!weather_air)
 		weather_air = new
 		if (!weather_air.survey_done)
@@ -355,7 +383,10 @@ var/global/weather_air_sys_severe = FALSE
 			weather_air.settle(TRUE)
 #ifdef CORE_HAS_ENV_WEATHER
 		if (istype(map))
-			env_weather_ss().ensure_grid(map.ocean_surface_z(), csize = weather_air.cell)
+			if (streamed_ground)
+				env_weather_ss().ensure_grid(map.ocean_surface_z(), streamed_ground.width, streamed_ground.height, csize = weather_air.cell)
+			else
+				env_weather_ss().ensure_grid(map.ocean_surface_z(), csize = weather_air.cell)
 #endif
 		return
 	if (!weather_air.survey_done)
@@ -363,13 +394,19 @@ var/global/weather_air_sys_severe = FALSE
 		weather_air.settle(TRUE)
 #ifdef CORE_HAS_ENV_WEATHER
 		if (istype(map))
-			env_weather_ss().ensure_grid(map.ocean_surface_z(), csize = weather_air.cell)
+			if (streamed_ground)
+				env_weather_ss().ensure_grid(map.ocean_surface_z(), streamed_ground.width, streamed_ground.height, csize = weather_air.cell)
+			else
+				env_weather_ss().ensure_grid(map.ocean_surface_z(), csize = weather_air.cell)
 #endif
 		return
 	weather_air.settle()
 #ifdef CORE_HAS_ENV_WEATHER
 	if (istype(map))
-		env_weather_ss().ensure_grid(map.ocean_surface_z(), csize = weather_air.cell)
+		if (streamed_ground)
+			env_weather_ss().ensure_grid(map.ocean_surface_z(), streamed_ground.width, streamed_ground.height, csize = weather_air.cell)
+		else
+			env_weather_ss().ensure_grid(map.ocean_surface_z(), csize = weather_air.cell)
 #endif
 	weather_hail_step() // weather_precip.dm
 	cloud_shadows_step() // cloud_shadows.dm

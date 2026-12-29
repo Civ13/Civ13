@@ -52,10 +52,22 @@
 	if (chart_land || town_i < 0 || !istype(county))
 		return
 	var/datum/outbreak_cell/C = county.cell_at(town_i, town_j)
-	var/turf/T = C ? locate(C.x, C.y, streamed_ground.z) : null
-	if (!T)
+	if (!C)
 		return
-	start_chart(T)
+	var/turf/T = locate(C.x, C.y, streamed_ground.z)
+	if (T)
+		start_chart(T)
+	else
+		chart_x = town_i * OUTBREAK_CELL
+		chart_y = town_j * OUTBREAK_CELL
+		chart_cell = TOWN_MAP_CELL
+		chart_cols = CEILING(OUTBREAK_CELL / chart_cell, 1)
+		chart_rows = CEILING(OUTBREAK_CELL / chart_cell, 1)
+		chart_ink = ""
+		chart_notes = null
+		var/world_id = shard_group && shard_group.enabled && shard_group.region ? shard_group.region : (map ? map.ID : "world")
+		chart_land = "[world_id]:[streamed_ground.z]:[chart_x],[chart_y]"
+		chart_label = C.name
 	name = "map of [C.name]"
 	var/list/cells = new /list(chart_cols * chart_rows)
 	for (var/n in 1 to cells.len)

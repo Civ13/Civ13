@@ -2078,6 +2078,7 @@
 #include "code\modules\agent_control\agent_discord_limbs.dm"
 #include "code\modules\agent_control\agent_discord_link.dm"
 #include "code\modules\agent_control\agent_discord_lobby.dm"
+#include "code\modules\agent_control\agent_discord_map.dm"
 #include "code\modules\agent_control\agent_discord_page.dm"
 #include "code\modules\agent_control\agent_discord_place.dm"
 #include "code\modules\agent_control\agent_discord_plan.dm"

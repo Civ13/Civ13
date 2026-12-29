@@ -36,6 +36,10 @@
 /datum/ground_source/proc/furnish(turf/T)
 	return
 
+/// Releases any optional in-memory caches when an empty streamed-ground server shrinks back to GROUND_GRID_MIN.
+/datum/ground_source/proc/release_caches()
+	current = null
+
 /// A whole number from 0 to 65520 that is always the same for the same four. Every step stays exact below 2^24.
 /proc/ground_hash(seed, a, b, salt = 0)
 	. = seed % 65521

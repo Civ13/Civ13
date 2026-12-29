@@ -443,6 +443,11 @@
 			else
 				A.DblClick(isturf(A) ? A : A.loc, "mapwindow.map", discord_click_params(row))
 		if ("walkto")
+			if (isnum(row["storey"]) && isnum(row["x"]) && isnum(row["y"])) // a leg of a walk over the map, which may go round a corner
+				var/turf/T = locate(round(row["x"]), round(row["y"]), H.z)
+				if (T && get_dist(H, T) <= 8)
+					H.click_route_to(T, round(row["storey"]))
+				return
 			var/atom/A = target(W, row["id"], row["x"], row["y"])
 			if (A)
 				H.click_route_to(A)
