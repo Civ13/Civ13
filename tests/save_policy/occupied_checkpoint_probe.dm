@@ -1,4 +1,4 @@
-// Stubs and checks for occupied_checkpoint.dm; test_occupied_checkpoint.py adds the real file.
+// Stubs and checks for occupied_checkpoint.dm; run_occupied_checkpoint_probe.py adds the real file.
 #define SECONDS *10
 #define MINUTES SECONDS*60
 #define PERSISTENCE_AUTOSAVE_INTERVAL (20 MINUTES)
