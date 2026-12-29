@@ -157,6 +157,9 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 			sources += list(list("file" = path, "line" = line_number, "logged" = S.total_logged, "skipped" = S.total_skipped, "retired" = S.total_retired))
 	var/list/runtime = list("total" = GLOB ? GLOB.total_runtimes : null, "skipped" = GLOB ? GLOB.total_runtimes_skipped : null, "cache_available" = !!cache, "source_total" = cache ? cache.error_sources.len : null, "prefix_limit" = 8, "sources" = sources, "stack_available" = FALSE, "proc_available" = FALSE)
 	var/list/state = list("schema" = 1, "tick" = world.time, "progress" = progress, "runtime" = runtime)
+#ifdef CORE_HAS_ASSETS
+	state["assets"] = civ13_asset_telemetry()
+#endif
 #ifdef CIV13_VARIABLE_OBSERVABILITY
 	// The shared UTC helper rejects midnight rollover; null means unavailable.
 	state["observed_utc"] = variable_observability_utc()

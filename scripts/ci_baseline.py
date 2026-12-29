@@ -1617,7 +1617,8 @@ SUITES = {
                            'tests/gaia_host/test_group_deploy.py',
                            'tests/gaia_host/test_source_modules.py',
                            'tests/gaia_host/test_stream_leftovers.py',
-                           'tests/gaia_host/test_host_games.py'),
+                           'tests/gaia_host/test_host_games.py',
+                           'tests/gaia_host/test_asset_packs.py'),
         'paths': ('docs/hosting/', 'tests/gaia_host/', 'scripts/gaia-host/', 'scripts/shard-group/', 'scripts/windows/host/'),
         'shared_paths': ('scripts/nomads-lifecycle/supervisor.py',)},
     # Farmer's almanac weather table and crop rule projected from production DM.

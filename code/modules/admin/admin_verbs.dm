@@ -227,6 +227,9 @@ var/list/admin_verbs_debug = admin_verbs_debug_table()
 	/client/proc/toggle_ecology_spawning,
 	/client/proc/ecology_spawning_status,
 	/client/proc/pollution_status,
+#ifdef CORE_HAS_ASSETS
+	/client/proc/asset_streaming_stats,
+#endif
 	/client/proc/set_local_pollution,
 	/client/proc/toggle_terrain_heights,
 	/client/proc/orbit_map_turn_debug,
