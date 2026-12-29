@@ -34,6 +34,7 @@ import techtree  # noqa: E402
 import blueprints  # noqa: E402
 import leatherwork  # noqa: E402
 import boats  # noqa: E402
+import deep_mine  # noqa: E402
 import water  # noqa: E402
 import fetch  # noqa: E402
 import gear  # noqa: E402
@@ -396,6 +397,8 @@ def summarize(observation, note="", ignored=(), muted=()):
         "Wearing: " + (", ".join(map(str, self_state.get("worn") or [])) or "nothing"),
         "Carrying: " + (", ".join(map(str, self_state.get("carried") or [])) or "nothing else"),
     ]
+    if prerequisites.underground(observation):
+        lines.insert(1, f"You are at work in your mine, {-observation['here']['storey']} storeys under the ground.")
     if profile := prerequisites.describe(self_state):
         lines.append(profile)
     injuries = [w for w in self_state.get("wounds") or [] if isinstance(w, dict)]
@@ -1854,8 +1857,8 @@ def cold_plan(observation, ignored=(), threshold=COLD_DANGER):
     """When dangerously cold, the step that warms her: put on warm clothes, go to a fire, or build one. None when not needed."""
     me = observation.get("self", {})
     body = me.get("bodytemperature")
-    if not isinstance(body, (int, float)) or isinstance(body, bool) or body >= threshold:
-        return None
+    if not isinstance(body, (int, float)) or isinstance(body, bool) or body >= threshold or prerequisites.underground(observation):
+        return None  # a fire in a mine can set off its gas: she climbs out first (deep_mine.py)
     clothes = _warm_clothes(me)
     if clothes:
         return {"do": "equip", "material": clothes}
@@ -2629,6 +2632,11 @@ def flee(client, character, ref, queue_since, box=None):
                 pace = "run" if (me.get("stance") or {}).get("move") == "run" else "walk"
                 client.request("character_act", {"character": character, "do": "stance", "move": "run"})
                 continue  # the queue wants a look that is newer than her last action
+            if prerequisites.underground(seen) and (out := deep_mine.way_out(box)):
+                status, detail, queue_since = route(client, character, queue_since, out)
+                if status == "arrived":
+                    return True, "climbed out of her mine", queue_since
+                continue
             house = homestead.refuge(seen, box, row) if box and "home" not in shut else None
             if house:
                 _, within, _ = homestead.doorway(house)

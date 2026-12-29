@@ -62,7 +62,7 @@ BATCH = {ways.LOG: 12, ways.STONE: 30, ways.CLAY: 6, ways.ORE + "iron": 40, ways
 # What stays on her when she lays the rest down at the shop.
 KIT = (goods.BY_KEY["axe"].words, goods.BY_KEY["mug"].words, goods.BY_KEY["bucket"].words, ("book",), ("bandage", "yarrow"), ("sharpened flint",))
 METALS = ("copper", "bronze", "iron", "steel")  # what a tool is made of, best last
-SMOKY = (ways.CAMPFIRE, ways.CLAMP)  # seldom used, so they leave the places round the shop to others
+SELDOM = (ways.CAMPFIRE, ways.CLAMP, ways.STEPS)  # these leave the places round the shop to others
 STATIONS = (ways.CAMPFIRE, "kiln", "anvil", ways.BLOOMERY, ways.CLAMP, ways.CARBURIZING_POT, ways.CEMENTATION, ways.TOOLSMITH, ways.MILL, ways.LOOM,
             ways.FURNACE, ways.STEAM_ENGINE, ways.LAMP, ways.BAKELIZER)
 # What works only with another station at its side.
@@ -223,6 +223,7 @@ class Works:
     def __init__(self, sit):
         self.sit, self.me = sit, sit.me
         self.here = scripts.position(sit.me)
+        self.storey = prerequisites.fields(sit.observation, "here").get("storey") or 0  # floors above or below the ground
         self.memo = goods.memo(sit).setdefault("maker", {})
         self.ways = getattr(sit.kit, "ways", None) or ways.load()
         research = prerequisites.fields(sit.me, "research")
@@ -248,7 +249,8 @@ class Works:
         light = (sit.observation.get("here") or {}).get("light")
         self.dark = prerequisites.number(light) and light < DARK
         self._look()
-        self._beasts()
+        if not self.storey:
+            self._beasts()
 
     # What she sees and remembers ------------------------------------------------------------------------------
 
@@ -285,7 +287,11 @@ class Works:
     def _look(self):
         at = self.memo.get("shop")
         self.shop = tuple(at["at"]) if at else None
-        self.at_shop = bool(self.shop) and scripts.away(self.here, self.shop) == 0
+        self.at_shop = bool(self.shop) and not self.storey and scripts.away(self.here, self.shop) == 0
+        if self.storey:  # what stands and lies on the ground is out of sight, not gone
+            for name, empty in (("stands", {}), ("burnt", []), ("fires", [])):
+                self.memo.setdefault(name, empty)
+            return
         if not self.set_out_here():  # what she laid out for a job is hers to pick up again once she has left it
             self.memo.pop("out", None)
         everything = len(self.sit.observation.get("nearby") or []) < 64  # nothing was left out of the list
@@ -779,7 +785,8 @@ class Works:
             self._ground = blueprints.ground_heights(self.sit.observation, self.here) or {}
             for row in self.rows:
                 kind = str(row.get("type", ""))
-                if not row.get("mob") and (flag(row, "dense") or kind.startswith(ways.CAMPFIRE)):  # a barrel is a loose thing, and bars the way all the same
+                # A barrel is a loose thing, and bars the way all the same. A fire burns whoever walks over it, and steps lead under the ground.
+                if not row.get("mob") and (flag(row, "dense") or kind.startswith((ways.CAMPFIRE, ways.STEPS))):
                     self._ground[self.place(row)[:2]] = None
         return self._ground
 
@@ -895,6 +902,7 @@ class Works:
         taken = set()
         for name, site in (self.sit.box.get("prosperity") or {}).get("buildings", {}).items():
             taken |= {(x + sx, y + sy) for x, y in blueprints.footprint(dict(site, name=name)) for sx in (-1, 0, 1) for sy in (-1, 0, 1)}
+        taken |= {tuple(tile) for tile in (self.memo.get("pit") or {}).get("taken", ())}  # the way down into her mine
         partner = self._partner(kind)
         lane = set(self.lanes())
 
@@ -932,7 +940,7 @@ class Works:
             engine = self.standing(ways.STEAM_ENGINE)
             return next(iter(row_of(engine[1][:2])), None) if engine else None, None
 
-        sketch = self.learning and not any(fits(kind, used) for used in STATIONS)  # made only to learn from: the bench looks at what stands near it
+        sketch = self.learning and not any(fits(kind, used) for used in STATIONS + SELDOM)  # made only to learn from: the bench looks at what stands near it
         for aisle in () if sketch else AISLES:
             for step, (x, y) in enumerate(self.lanes(aisle)):
                 if (x, y) not in yard and scripts.away(self.here, (x, y, z)) > SEEN and (walk := self.walk((x, y, z), 1)) not in (None, DONE):
@@ -941,7 +949,7 @@ class Works:
                     break  # the lane ends here
                 for side in (1, -1):
                     tile = (x + dy * side, y + dx * side)
-                    if fine(tile) and not (step < 2 and kind in SMOKY):
+                    if fine(tile) and not (step < 2 and kind in SELDOM):
                         return tile, None
         # No room by the lanes: any place near the shop where it blocks no way.
         bench = (self.sit.box.get("study") or {}).get("bench") or self.shop
