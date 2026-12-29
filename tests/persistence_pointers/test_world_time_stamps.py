@@ -176,6 +176,11 @@ REVIEWED = {
     'next_tactical_callout_at': 'declared var/tmp on hostile human NPCs (tactical_combat.dm), so never saved',
     'unreachable_targets': 'declared var/tmp/list on hostile human NPCs (tactical_combat.dm), so never saved',
     'next_report_at': 'declared var/tmp on station crew assistants (npc_assistants.dm), which have should_save FALSE',
+    'eco_last_harmed_at': 'declared var/tmp on simple animals (simple_animal.dm), so never saved; combat grace before transient wildlife unloads',
+    'eco_last_reachable_at': 'declared var/tmp on simple animals (simple_animal.dm), so never saved; when transient wildlife was last seen or reachable',
+    'predator_charge_until': 'declared var/tmp on simple animals (tactical_ai.dm), so never saved; when a territorial bear warning windup ends',
+    'predator_retreat_until': 'declared var/tmp on simple animals (tactical_ai.dm), so never saved; short cooldown while a predator backs away from a person',
+    'predator_stalk_until': 'declared var/tmp on simple animals (tactical_ai.dm), so never saved; when a starving predator finishes stalking and lunges',
 }
 
 # An optional [key] catches stamps kept in a keyed list, such as next_emote["normal"].
