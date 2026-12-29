@@ -128,10 +128,9 @@ var/global/cloud_shadows_busy = FALSE
 	cloud_shadows_busy = TRUE
 	try
 		if (changed && sun_shadow_casters)
-			for (var/idx = 1, idx <= sun_shadow_casters.len, idx++)
-				if (!sun_tree_angles || weather_air != air || idx > sun_shadow_casters.len)
+			for (var/obj/structure/wild/W in sun_shadow_casters.Copy())
+				if (!sun_tree_angles || weather_air != air)
 					break
-				var/obj/structure/wild/W = sun_shadow_casters[idx]
 				if (!QDELETED(W) && isturf(W.loc) && changed[air.cell_of(W.loc)])
 					W.sun_shadow_update()
 				CHECK_TICK

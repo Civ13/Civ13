@@ -293,9 +293,8 @@
 			C.screen -= V
 			V.on_screen = FALSE
 		return
-	if (!V.on_screen)
-		C.screen |= V
-		V.on_screen = TRUE
+	C.screen |= V
+	V.on_screen = TRUE
 	if (C.free_view)
 		C.free_view.text_plane_use(50) // until the drawing step after the next
 	// A change of thickness fades in 1.5 s; a change of light alone over 5 s.

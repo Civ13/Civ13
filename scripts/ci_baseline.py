@@ -5035,6 +5035,7 @@ SUITES = {
             'code/modules/1713/cloud_shadows.dm',
             'code/modules/1713/sun_wall_shadows.dm',
             'code/modules/naval/sea_surface_fx.dm',
+            'tools/lint/forbidden_patterns_baseline.json',
         ),
     },
 }

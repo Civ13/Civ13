@@ -226,13 +226,22 @@
 		weather_air.cloud[i] = 0.96
 	wpf_check(isnull(weather_air.shadow_cloud_take()) && weather_air.shadow_cloud_changed_count == 0, "super-thick overcast drift (0.82 -> 0.96) marks 0 shadow cells dirty")
 
-	// 6. Sea surface FX zero-allocation sampler matches list-returning state_for_turf.
+	// 6. Sea surface FX zero-allocation sampler: independent expected values + wrapper compatibility.
 #ifdef CORE_HAS_ENV_OCEAN
 	var/datum/env_ocean_grid/OG = env_ocean_grid_for(2, TRUE)
 	if (OG)
 		OG.survey_slice(500)
-		for (var/k in 1 to 4)
-			OG.step_slice(2, 500)
+		for (var/i in 1 to OG.wave_h.len)
+			if (OG.water_frac[i] > 0)
+				OG.wave_h[i] = 3.2
+				OG.cur_x[i] = 0.16
+				OG.cur_y[i] = 0
+				OG.swell_x[i] = 1
+				OG.swell_y[i] = 0
+		// At (75, 35): 75*7 + 35*13 = 525 + 455 = 980, 980 % 4 == 0 -> whitecap "awash", DM 1-arg round(154.8) = floor(154.8) = 154.
+		var/turf/cap_t = locate(75, 35, 2)
+		var/cap_ok = sea_surface_fx_sample_turf(cap_t, OG, TRUE)
+		wpf_check(cap_ok && sea_fx_out_icon == 'icons/effects/hull_awash.dmi' && sea_fx_out_state == "awash" && sea_fx_out_alpha == 154, "sea_surface_fx_sample_turf produces exact whitecap icon, state and alpha=154 ([sea_fx_out_state], [sea_fx_out_alpha])")
 		var/matches = TRUE
 		for (var/sx in 73 to 88)
 			for (var/sy in 33 to 48)

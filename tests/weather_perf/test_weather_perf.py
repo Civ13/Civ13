@@ -466,6 +466,16 @@ class WeatherPerfOfflineTests(unittest.TestCase):
                     self.assertNotEqual(h_swell % 4, 0)
 
     def test_probe_and_ci_baseline_registration(self):
+        fog_clean = strip_comments_and_strings(read_text('code/modules/1713/weather_fog.dm'))
+        fog_set = extract_proc_body(fog_clean, r'^/proc/weather_fog_view_set\s*\(')
+        self.assertIsNotNone(fog_set)
+        self.assertIn('\n\tC.screen |= V\n\tV.on_screen = TRUE', fog_set)
+
+        cloud_clean = strip_comments_and_strings(read_text('code/modules/1713/cloud_shadows.dm'))
+        cloud_step = extract_proc_body(cloud_clean, r'^/proc/cloud_shadows_step\s*\(')
+        self.assertIsNotNone(cloud_step)
+        self.assertIn('sun_shadow_casters.Copy()', cloud_step)
+
         probe_path = ROOT / 'tests/weather_perf/probe_weather_perf.dm'
         self.assertTrue(probe_path.is_file(), 'Missing tests/weather_perf/probe_weather_perf.dm')
         probe_text = probe_path.read_text(encoding='utf-8')
@@ -482,6 +492,7 @@ class WeatherPerfOfflineTests(unittest.TestCase):
         self.assertEqual(entry['paths'], ('tests/weather_perf/',))
         for rel in WEATHER_PERF_FILES:
             self.assertIn(rel, entry['shared_paths'])
+        self.assertIn('tools/lint/forbidden_patterns_baseline.json', entry['shared_paths'])
 
 
 if __name__ == '__main__':

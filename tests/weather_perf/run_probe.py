@@ -131,6 +131,10 @@ def main():
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / rel, dest)
         (output / 'data').mkdir(exist_ok=True)
+        result_path = output / 'result.json'
+        result_path.unlink(missing_ok=True)
+        if result_path.exists():
+            raise SystemExit(f'Could not clear stale receipt {result_path}')
 
         daemon_cmd = [str(daemon), str(output / generated['.dmb'].name)]
         if os.name == 'nt':
