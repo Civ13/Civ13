@@ -29,6 +29,8 @@
 	flammable = TRUE
 
 /obj/structure/loft/wall/built/building_support_tier()
+	if (wall_type) // storey_walls.dm
+		return !QDELETED(src) && storey > 0 ? storey_wall_sample(wall_type)[1] : 0
 	return !QDELETED(src) && storey > 0 ? BUILDING_TIER_WOOD : 0
 
 /obj/structure/loft/wall/built/stone

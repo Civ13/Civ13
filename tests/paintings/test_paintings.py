@@ -113,7 +113,7 @@ class FramedPlansTest(unittest.TestCase):
     def test_mount_uses_one_actual_held_original_after_wall_and_occupancy_checks(self):
         mount = self.painting.split('/proc/wall_frame_mount(', 1)[1].split('/proc/painting_is_wall_turf(', 1)[0]
         boundaries = [
-            'original.loc != user', '!user.item_is_in_hands(original)', '!painting_is_wall(wall)',
+            'original.loc != user', '!user.item_is_in_hands(original)', '!painting_is_wall(wall, user)',
             'get_step(T, dir) != W', '!wall.Adjacent(user)', 'painting_frame_occupies(spot, dir, user)',
             'B.banner_mount_dir == dir', 'B.board_mount_dir == dir', 'new(T)',
             'if (!user.transfer_held_item_to(original, F))', 'F.place(V)',

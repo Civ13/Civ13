@@ -844,6 +844,7 @@ class AcquisitionProjection(Projection):
             # Nobody here learned a recipe from an Outbreak book (outbreak/skill_books.dm).
             ishuman=lambda _value: False,
             # One floor and one wall per tile: a machine takes neither slot.
+            storey_wall_target=lambda *_args: False,
             storey_build_refusal=lambda *_args: None,
             storey_floor_finish_target=lambda *_args: None,
             storey_floor_finish_refusal=lambda *_args: None,

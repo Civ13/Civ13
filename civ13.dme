@@ -2693,6 +2693,7 @@
 #include "code\modules\multiz\storey_hoists.dm"
 #include "code\modules\multiz\storey_plumbing.dm"
 #include "code\modules\multiz\storey_wall_services.dm"
+#include "code\modules\multiz\storey_walls.dm"
 #include "code\modules\naval\anti_submarine.dm"
 #include "code\modules\naval\below_deck.dm"
 #include "code\modules\naval\hull_bilge.dm"

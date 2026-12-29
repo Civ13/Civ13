@@ -132,9 +132,9 @@
 /obj/roof/clay/tilt_texture()
 	return "shingles"
 
-// A wall on an upper storey only knows its icon, which is the plain wood or stone one.
+// A wall on an upper storey looks like the wall it is built like (storey_walls.dm), or plain wood or stone.
 /obj/structure/loft/wall/built/tilt_texture()
-	return "planks"
+	return wall_type ? storey_wall_sample(wall_type)[2] : "planks"
 
 /obj/structure/loft/wall/built/stone/tilt_texture()
 	return "stone"

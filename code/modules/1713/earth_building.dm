@@ -27,6 +27,10 @@
 	var/turf/T = get_turf(A)
 	return T && !home_turf_inside(T) && !storey_covered(A) && weather_at(T) == WEATHER_WET
 
+/// How long a lift of cob needs before it bears the next.
+/proc/cob_lift_dry_time()
+	return COB_LIFT_DRY
+
 /// Mixes a clay lump stack with straw into cob or adobe for user. Returns TRUE when it handled the click.
 /proc/earth_building_mix(obj/item/stack/material/clay/C, obj/item/stack/material/straw/S, mob/user)
 	if (!istype(C) || !istype(S) || !user)
@@ -81,9 +85,15 @@
 		return
 	to_chat(user, SPAN_NOTICE("You start piling the first lift of a cob wall..."))
 	if (do_after(user, 30, src) && wall_foundation_tile_free(user, /obj/covers/cob_wall/incomplete))
-		var/obj/covers/cob_wall/incomplete/W = wall_lay_foundation(src, user, /obj/covers/cob_wall/incomplete)
-		if (W)
-			W.wet_until = world.time + COB_LIFT_DRY
+		var/obj/foundation = wall_lay_foundation(src, user, /obj/covers/cob_wall/incomplete)
+		if (foundation)
+			// On an upper floor it is the works of a storey wall (multiz/storey_walls.dm).
+			if (istype(foundation, /obj/structure/storey_wall_works))
+				var/obj/structure/storey_wall_works/works = foundation
+				works.wet_until = world.time + COB_LIFT_DRY
+			else
+				var/obj/covers/cob_wall/incomplete/W = foundation
+				W.wet_until = world.time + COB_LIFT_DRY
 			to_chat(user, SPAN_NOTICE("You pile the first lift of the cob wall. Let it firm up before the next."))
 
 /obj/item/weapon/adobe_bricks

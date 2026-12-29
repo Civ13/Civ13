@@ -80,12 +80,11 @@
 /obj/structure/light_fixture/electric/proc/feed_cable()
 	var/my_storey = storey_of(src)
 	if (mount == "wall")
-		var/turf/W = get_step(src, dir)
-		for (var/obj/covers/C in W)
-			if (C.wall && C.service_chase)
-				var/obj/structure/cable/chase = C.service_cable()
-				if (chase)
-					return chase
+		var/atom/W = service_wall_at(get_step(src, dir), my_storey) // multiz/storey_plan_fish.dm: a wall of its storey
+		if (W && service_wall_chased(W))
+			var/obj/structure/cable/chase = service_wall_cable(W)
+			if (chase)
+				return chase
 	for (var/obj/structure/cable/C in get_turf(src)) // any storey: the storey is checked below
 		if (!QDELETED(C) && storey_of(C) == my_storey)
 			return C
