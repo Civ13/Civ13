@@ -6267,6 +6267,19 @@ def plan_beside(group, beside, path, port, platform):
     return server, warnings
 
 
+def region_set_up(group, region):
+    """Whether setup finished for this region: its folder and the settings and host key setup writes
+    into it. A folder alone is a setup that broke off: its world runs without knowing its group, and
+    the host cannot ask it anything (Hotel Delphine ran like that from 2026-12-26)."""
+    path = region_dir(group, region['id'])
+    return (path / '.git').exists() and all((path / 'config' / name).is_file() for name in ('shard_region.json', 'lifecycle-token.txt'))
+
+
+def setup_broke_off(group, region):
+    """Whether a region has its folder but not all that setup writes into it."""
+    return (region_dir(group, region['id']) / '.git').exists() and not region_set_up(group, region)
+
+
 def add_beside(group, beside, port=None, apply=False, platform=None):
     """Set up a server of BESIDE (the persistent station, the Outbreak county, ...) next to this group.
 
@@ -6309,7 +6322,9 @@ def add_beside(group, beside, port=None, apply=False, platform=None):
         check_groups_together([group] + [g for g in companions(group) if g['_path'] != server['_path']] + [server])
     except ValueError as error:
         problems.append(str(error))
-    made = all((region_dir(server, r['id']) / '.git').exists() for r in server['regions'])
+    made = all(region_set_up(server, r) for r in server['regions'])
+    problems += ['the setup of %s did not finish, and its world is running: use Force stop on it, then try again' % r['name']
+                 for r in server['regions'] if setup_broke_off(server, r) and platform.listening(r['port'])]
     plan = {'config': server['_path'], 'region': region['id'], 'name': region['name'], 'port': region['port'],
             'already': bool(listed) and made, 'problems': problems, 'warnings': warnings,
             'steps': ['%s is already set up on port %d.' % (region['name'], region['port'])]}
@@ -6328,7 +6343,9 @@ def add_beside(group, beside, port=None, apply=False, platform=None):
         ports = [r['port'] for r in server['regions']]
         steps.append('Write %s: %s as a server of its own on %s, %s in %s.'
                      % (path, region['name'], 'port %d' % ports[0] if len(ports) == 1 else 'ports %d to %d' % (ports[0], ports[-1]), saved, server['root']))
-    if not made:
+    if not made and any(setup_broke_off(server, r) for r in server['regions']):
+        steps.append('Finish its setup, which broke off earlier. What its folder holds stays.')
+    elif not made:
         steps.append('Make its folder there. It is not started; its first start compiles it.' if len(server['regions']) == 1
                      else 'Make a folder there for each of its %d worlds. None is started; a first start compiles it.' % len(server['regions']))
     admins = shared_file(group, 'admins.txt')
