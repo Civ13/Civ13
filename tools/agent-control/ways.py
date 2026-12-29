@@ -25,7 +25,7 @@ BONE, RAWHIDE, LEATHER, ROPE, GLASS = "/material/bone", "/material/rawhide", "/m
 COPPER, TIN, BRONZE, BRASS, ZINC, LEAD = ("/material/" + metal for metal in ("copper", "tin", "bronze", "brass", "zinc", "lead"))
 SILVER, GOLD, IRON, STEEL, BLISTER = "/material/silver", "/material/gold", "/material/iron", "/material/steel", "/material/steel/blister"
 SINEW, TWINE, RUBBER = "/obj/item/stack/sinew", "/obj/item/stack/crude_twine", "/material/rubber"
-COTTON, FLAX, WOOL, CLOTH, WOOLCLOTH = ("/material/" + fibre for fibre in ("cotton", "flax", "wool", "cloth", "woolcloth"))
+COTTON, FLAX, WOOL, CLOTH, WOOLCLOTH, RAGS = ("/material/" + fibre for fibre in ("cotton", "flax", "wool", "cloth", "woolcloth", "rags"))
 PETROLEUM = "petroleum"  # by the unit, in a bucket
 ORE = "/obj/item/stack/ore/"
 SAND, CHARCOAL, SPONGE, PIG, COKE = ORE + "glass", ORE + "charcoal", ORE + "iron_sponge", ORE + "iron_pig", ORE + "coke"
@@ -47,6 +47,7 @@ BUCKET, PENCIL, CABLE = "/obj/item/weapon/reagent_containers/glass/bucket", "/ob
 PLOUGH = "/obj/item/weapon/plough"
 SOLID = ("/obj/structure", "/obj/item/weapon/reagent_containers/glass/barrel")  # nobody walks over these where they stand; fuel tanks are barrels
 SPLINT = "/obj/item/stack/medical/splint/wooden"
+LEAVES_WORN = "/obj/item/clothing/under/leaves_skirt/au_naturel"  # two leaves make it, and it is quickly torn into strips that bind a wound
 BANDAGE, TRAUMA_KIT, YARROW = ("/obj/item/stack/medical/" + dressing for dressing in ("bruise_pack", "advanced/bruise_pack", "wild_herb/yarrow"))
 HEAD = "/obj/item/weapon/material/part/"
 # Clay ware: an unfired piece and the same piece fired.
@@ -226,6 +227,7 @@ def _gathered():
         Way(RAWHIDE, how="hunt", work=16.0),
         Way(FAT, how="hunt", work=16.0),
         Way(ROPE, ((SINEW, 1),), how="twist", work=0.3),
+        Way(RAGS, ((LEAVES_WORN, 1),), 3, how="tear", work=0.4),
         Way(LEATHER, how="tan", work=12.0),
         Way(WHEAT, how="farm", recipe="grain", tools=(PLOUGH, "blade"), work=20.0),
         *(Way(fibre, count=2, how="farm", recipe=fibre.rsplit("/", 1)[-1], tools=(PLOUGH, "blade"), work=12.0) for fibre in (COTTON, FLAX)),

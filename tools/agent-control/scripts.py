@@ -466,14 +466,13 @@ def water(sit):
     if steps:
         memo.pop("fetching", None)
         return [{"do": "boil_water"}]
-    if missing == "mug" and (there := back_to(sit, "mug")):
-        need = _lacking(sit, memo.get("fetching"))
-        if need == DONE:
-            memo.pop("fetching", None)
-            return there
-        return need
-    if missing == "fire" and (there := to_fire(sit)):
-        mug = water_steps.beside(sit.observation)
+    there = back_to(sit, "mug") if missing == "mug" else to_fire(sit) if missing == "fire" else None
+    if there:  # it waits there until she has what she left it for: out of its sight she would only walk to and fro
+        need = _lacking(sit, memo.get("fetching")) if (missing, memo.get("fetching")) != ("fire", "fire") else DONE
+        if need != DONE:
+            return need
+        memo.pop("fetching", None)
+        mug = water_steps.beside(sit.observation) if missing == "fire" else None
         return [{"do": "pick_up", "target": mug["ref"]}] if mug else there
     if missing in ("fire", "fuel", "stone", "stick"):
         memo["fetching"] = missing
@@ -500,7 +499,7 @@ def _lacking(sit, what):
 
 def _prey(sit, wanted=lambda row: True):
     kit = sit.kit
-    return sit.nearest(lambda row: row.get("mob") and row.get("stat") in (None, 0) and _distance(row) <= PREY_RANGE
+    return sit.nearest(lambda row: row.get("mob") and row.get("stat") in (None, 0) and _distance(row) <= PREY_RANGE and "poison" not in _lower(row.get("name"))
                        and str(row.get("type", "")).startswith("/mob/living/simple_animal") and not kit.is_predator(row) and wanted(row))
 
 

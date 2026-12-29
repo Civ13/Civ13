@@ -125,6 +125,7 @@ WAKE_RETRY = 120  # seconds between Wake Up attempts while she stays deeply asle
 STALL_LIMIT = 600  # seconds a turn may take before the run dumps its stack and exits (the watcher restarts it)
 FOOD_WORDS = ("meat", "steak", "berr", "fruit", "apple", "fish", "bread", "mushroom", "egg", "potato", "carrot", "corn", "nut", "organ", "offal", "giblets", "stew", "soup",
               "wild garlic", "nettle", "chanterelle", "morel", "acorn", "cattail root", "fiddlehead")
+NO_FOOD = ("rotten", "mold", "poison", "death cap", "green potato")  # the meat of a poisonous frog kills in ten minutes, roasted or not
 FUEL_WORDS = ("plank", "log", "stick", "branch", "leaf", "leaves", "dung", "charcoal", "coal", "wood chips")
 FIRE_WORDS = ("campfire", "fireplace", "oven", "stove", "furnace")
 # Reflexes: predators are handled by the autopilot itself, without waiting 10-15 s for the model.
@@ -1773,7 +1774,7 @@ def trap_ready(row):
 
 def _is_food(name):
     name = str(name or "").lower()
-    return any(word in name for word in FOOD_WORDS) and "rotten" not in name and "mold" not in name
+    return any(word in name for word in FOOD_WORDS) and not any(word in name for word in NO_FOOD)
 
 
 def _free_active(active, other):
@@ -1962,7 +1963,8 @@ SKILL_TARGETS = {
     "check_trap": (trap_ready, "one of your traps that has caught something or was sprung, or your weir with fish"),
     "fill_vessel": (lambda row: not row.get("item") and not row.get("mob") and _is_water_name(row.get("name")) and not water.is_ice(row), "open water"),
     "empty_vessel": (lambda row: str(row.get("type", "")).startswith("/obj/structure/sink"), "a well or a puddle"),
-    "butcher": (lambda row: row.get("mob") and row.get("stat") == 2 and str(row.get("type", "")).startswith("/mob/living/simple_animal"), "a dead animal"),
+    "butcher": (lambda row: row.get("mob") and row.get("stat") == 2 and str(row.get("type", "")).startswith("/mob/living/simple_animal")
+                and "poison" not in str(row.get("name", "")).lower(), "a dead animal"),
 }
 BINDING_WORDS = ("crude twine", "sinew", "rope")
 # Things that come in stacks the game merges when one is clicked with the other.

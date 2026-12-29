@@ -106,6 +106,18 @@ def twist(work, way, runs):
     return goods.rope(work.sit, runs)
 
 
+@job("tear")
+def tear(work, way, runs):
+    """A garment of leaves torn into strips: they come into her hand."""
+    garment, hands = way.takes[0][0], Hands(work)
+    if not work.at_hand(garment):
+        return work.walk(work.shop) if work.shop and not work.at_shop else None
+    if not work.grip(hands, garment):
+        return None
+    work.attempt(way)
+    return work.work(hands.use_up({"do": "use", "alternate": True}), "tear up leaves for rags", patience=30)
+
+
 @job("hunt")
 def hunt(work, way, runs):
     return scripts.big_game(work.sit)
