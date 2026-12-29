@@ -141,14 +141,16 @@
 	if (!isturf(loc))
 		return null
 	// A built hull's tiller or a turf-built ship's wheel, standing beside it.
-	for (var/obj/structure/hull_tiller/T in range(1, src))
-		var/datum/craft/C = T.craft
-		if (C && !C.anchored && C.speed >= VESSEL_SPEED_HALF && C.speed >= C.max_speed() && !C.ledger?.dived)
-			return T
-	for (var/obj/structure/vessel_helm/W in range(1, src))
-		var/datum/vessel/V = W.vessel
-		if (V && V.placed && !V.anchored && V.speed >= VESSEL_SPEED_HALF && V.speed >= V.max_speed)
-			return W
+	if (length(crafts))
+		for (var/obj/structure/hull_tiller/T in range(1, src))
+			var/datum/craft/C = T.craft
+			if (C && !C.anchored && C.speed >= VESSEL_SPEED_HALF && C.speed >= C.max_speed() && !C.ledger?.dived)
+				return T
+	if (length(naval_vessels))
+		for (var/obj/structure/vessel_helm/W in range(1, src))
+			var/datum/vessel/V = W.vessel
+			if (V && V.placed && !V.anchored && V.speed >= VESSEL_SPEED_HALF && V.speed >= V.max_speed)
+				return W
 	return null
 
 // TRUE when every sample of the water round T, out to CAPTAIN_VIEW_SEA_FAR

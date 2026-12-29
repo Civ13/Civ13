@@ -16,8 +16,8 @@
 
 // How long a player is kept trying before they are offered a manual retry.
 #define GATEWAY_FORWARD_WAIT (2 MINUTES)
-#define GATEWAY_RETRY_DELAY (5 SECONDS)
-#define GATEWAY_ROSTER_RETRY_DELAY (2 SECONDS)
+#define GATEWAY_RETRY_DELAY (0.5 SECONDS)
+#define GATEWAY_ROSTER_RETRY_DELAY (0.3 SECONDS)
 #define GATEWAY_STATUS_INTERVAL (1 MINUTES)
 // The shard board polls once a minute; allow a delayed poll but not a stuck cache.
 #define GATEWAY_POPULATION_MAX_AGE (3 MINUTES)

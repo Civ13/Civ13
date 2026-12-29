@@ -100,6 +100,8 @@ class Wiring(unittest.TestCase):
         self.assertIn('B.axis.currentspeed >= B.axis.speeds', craft)
         self.assertIn('!C.anchored', craft)
         self.assertIn('ledger?.dived', craft)
+        self.assertIn('if (length(crafts))', craft)
+        self.assertIn('if (length(naval_vessels))', craft)
         self.assertIn('range(1, src)', craft)
 
     def test_open_water_excludes_shore_and_seabed(self):

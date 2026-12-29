@@ -99,6 +99,10 @@
 	// The side of a lot in tiles (orbit_lot_size()); fixtures use smaller lots.
 	var/lot_size = ORBIT_LOT_SIZE
 
+/obj/map_metadata/nomads/orbit/New()
+	..()
+	orbit_sky_ensure_timer()
+
 /obj/map_metadata/nomads/orbit/sparse_baselines(z)
 	return list(/datum/sparse_baseline/orbit)
 

@@ -3,14 +3,14 @@
 // (tools/discord_activity/hotel.mjs) reads a room once for everybody in it, and says which player asks for what. The
 // host gives that scope to the dedicated Hotel Delphine world, so the first request opens the hotel there.
 
-/// Agent action: reads something. what = "room" (id, after), "look" (id), "move" (name) or "lists".
+/// Agent action: reads something. what = "room", "look", "move", "lists", "profile", "friends", "whispers", "doorbells", or "modlog".
 /datum/agent_control/proc/act_hotel_read(datum/agent_identity/A, list/req)
 	hotel_open()
 	switch (req["what"])
 		if ("room")
 			var/datum/hotel_room/R = hotel.rooms["[req["id"]]"]
 			if (!R)
-				agent_fail("bad_request", "There is no such room.")
+				agent_fail("not_found", "There is no such room.")
 			for (var/player in req["here"])
 				hotel.guest_of("[player]")?.heard = world.time
 			. = R.news(req["after"])
@@ -24,8 +24,61 @@
 			var/list/rooms = list()
 			for (var/id in hotel.rooms)
 				var/datum/hotel_room/R = hotel.rooms[id]
-				rooms += list(list("id" = id, "name" = R.plan["name"], "guests" = R.guests.len))
-			return list("rooms" = rooms, "dances" = hotel_dances(), "gestures" = hotel_gestures(), "kinds" = hotel_kinds())
+				rooms += list(list(
+					"id" = id,
+					"name" = R.plan["name"],
+					"guests" = R.guests.len,
+					"max_guests" = R.max_guests,
+					"owner" = R.owner,
+					"access" = R.access,
+					"public" = R.is_public,
+					"floor" = R.plan["floor"],
+					"wall" = R.plan["wall"]))
+			return list(
+				"rooms" = rooms,
+				"dances" = hotel_dances(),
+				"gestures" = hotel_gestures(),
+				"kinds" = hotel_kinds(),
+				"outfits" = hotel_outfit_meta(),
+				"hairs" = list("male" = hotel_hairs_male(), "female" = hotel_hairs_female()),
+				"hair_colours" = hotel_hair_colours(),
+				"skins" = hotel_skins(),
+				"badges" = hotel_badges(),
+				"stations" = hotel_stations(),
+				"floors" = hotel_floors(),
+				"wall_colours" = hotel_wall_colours(),
+				"tracks" = hotel_tracks(),
+				"drinks" = hotel_drinks())
+		if ("profile")
+			var/player = "[req["player"]]"
+			if (!length(player))
+				agent_fail("bad_request", "Who asks is missing.")
+			return hotel.profile_view(player)
+		if ("friends")
+			var/player = "[req["player"]]"
+			if (!length(player))
+				agent_fail("bad_request", "Who asks is missing.")
+			return hotel.friends_view(player)
+		if ("whispers")
+			var/player = "[req["player"]]"
+			if (!length(player))
+				agent_fail("bad_request", "Who asks is missing.")
+			return hotel.private_news(player, req["after"])
+		if ("doorbells")
+			var/player = "[req["player"]]"
+			var/datum/hotel_room/R = hotel.rooms["[req["room"]]"]
+			if (!R)
+				agent_fail("bad_request", "There is no such room.")
+			if (!R.can_manage(player, !!req["is_mod"]))
+				agent_fail("forbidden", "Only the room owner can view doorbells.")
+			var/list/reqs = list()
+			for (var/pid in R.doorbells)
+				reqs += list(R.doorbells[pid])
+			return list("requests" = reqs)
+		if ("modlog")
+			if (!req["is_mod"])
+				agent_fail("forbidden", "Moderator access is required.")
+			return hotel.modlog_view()
 	if (!.)
 		agent_fail("absent", "There is no such thing.")
 
@@ -35,13 +88,18 @@
 	var/player = "[req["player"]]"
 	if (!length(player))
 		agent_fail("bad_request", "Who asks is missing.")
+	var/is_mod = !!req["is_mod"]
 	var/datum/hotel_guest/G = hotel.guest_of(player)
 	if (req["do"] == "enter")
-		var/got = hotel.enter(player, req["name"], hotel.rooms["lobby"])
+		var/datum/hotel_room/start_room = hotel.rooms["[req["room"]]"] || hotel.rooms["lobby"]
+		if (!start_room || (!start_room.is_public && start_room.access != "open" && !start_room.can_manage(player, is_mod)))
+			start_room = hotel.rooms["lobby"]
+		var/list/accolades = islist(req["accolades"]) ? req["accolades"] : null
+		var/got = hotel.enter(player, req["name"], start_room, accolades)
 		if (istext(got))
 			return list("said" = got)
 		G = got
-		return list("me" = G.id, "room" = G.room.id)
+		return list("me" = G.id, "room" = G.room.id, "profile" = hotel.profile_view(player), "is_mod" = is_mod)
 	if (!G)
 		agent_fail("absent", "You left the hotel.")
 	G.heard = world.time
@@ -52,7 +110,19 @@
 			hotel.leave(G)
 		if ("room")
 			var/datum/hotel_room/target = hotel.rooms["[req["id"]]"]
-			if (target && target != G.room)
+			if (!target)
+				return list("said" = "There is no such room.", "room" = G.room.id)
+			if (target != G.room)
+				if (target.guests.len >= target.max_guests && !is_mod && target.owner != player)
+					return list("said" = "That room is full.", "room" = G.room.id)
+				if (!target.is_public && !target.can_manage(player, is_mod))
+					if (target.access == "locked")
+						return list("said" = "That room is locked.", "room" = G.room.id)
+					if (target.access == "doorbell" && !(player in target.approved))
+						target.doorbells[player] = list("player" = player, "name" = G.name, "time" = world.realtime)
+						if (target.owner)
+							hotel.tell_private(target.owner, "doorbell", target.id, player, G.name, world.realtime)
+						return list("said" = "You rang the doorbell. Waiting for the host.", "doorbell" = TRUE, "room" = G.room.id)
 				G.move_to(target)
 			return list("room" = G.room.id)
 		if ("walk")
@@ -62,18 +132,138 @@
 			if (T && T.use())
 				if (T.user && T.user != G)
 					said = "Somebody is using it."
-				else if (!G.go_to(T.x, T.y, T))
-					said = "You can't get there."
+				else
+					G.want_drink = istext(req["drink"]) ? req["drink"] : null
+					if (!G.go_to(T.x, T.y, T))
+						said = "You can't get there."
 		if ("say")
 			said = G.say(req["text"])
 		if ("dance")
 			said = G.dance(req["name"])
+			if (!said && istext(req["name"]))
+				G.room.check_dance_match(G, req["name"])
 		if ("gesture")
 			if (req["name"] in hotel_gestures())
 				G.act(req["name"])
 		if ("place")
 			if (T && isnum(req["x"]) && isnum(req["y"]) && isnum(req["dir"]))
-				said = G.room.place(T, req["x"], req["y"], req["dir"])
+				said = G.room.place(T, req["x"], req["y"], req["dir"], player, is_mod)
+		if ("set_look")
+			said = G.set_look(req)
+		if ("mod_mute")
+			if (!is_mod)
+				said = "Moderator access is required."
+			else
+				said = hotel.mod_mute(player, req["target"], req["minutes"], req["reason"])
+		if ("mod_unmute")
+			if (!is_mod)
+				said = "Moderator access is required."
+			else
+				said = hotel.mod_unmute(player, req["target"])
+		if ("mod_kick")
+			if (!is_mod)
+				said = "Moderator access is required."
+			else
+				said = hotel.mod_kick(player, req["target"], req["reason"])
+		if ("mod_ban")
+			if (!is_mod)
+				said = "Moderator access is required."
+			else
+				said = hotel.mod_ban(player, req["target"], req["reason"])
+		if ("mod_unban")
+			if (!is_mod)
+				said = "Moderator access is required."
+			else
+				said = hotel.mod_unban(player, req["target"])
+		if ("report")
+			said = hotel.log_report(G, req["target"], req["reason"])
+		if ("create_room")
+			var/made = hotel.create_personal_room(G, req["name"], req["size"], req["wall"], req["floor"])
+			if (istext(made))
+				return list("said" = made)
+			var/datum/hotel_room/R = made
+			G.move_to(R)
+			return list("room" = R.id, "said" = null)
+		if ("delete_room")
+			said = hotel.delete_personal_room(req["id"], player, is_mod)
+		if ("room_settings")
+			var/datum/hotel_room/target_room = hotel.rooms["[req["id"]]"] || G.room
+			said = hotel.update_room_settings(target_room, req, player, is_mod)
+		if ("doorbell_reply")
+			var/datum/hotel_room/R = hotel.rooms["[req["room"]]"] || G.room
+			if (!R || !R.can_manage(player, is_mod))
+				said = "Only the room owner can answer the doorbell."
+			else
+				var/tplayer = "[req["target"]]"
+				var/allow = !!req["allow"]
+				R.doorbells -= tplayer
+				if (allow)
+					if (!(tplayer in R.approved))
+						R.approved += tplayer
+					var/datum/hotel_guest/visitor = hotel.guest_of(tplayer)
+					if (visitor && visitor.room != R && R.guests.len < R.max_guests)
+						visitor.move_to(R)
+				hotel.tell_private(tplayer, "doorbell_result", R.id, allow)
+		if ("room_kick")
+			if (!G.room.can_manage(player, is_mod))
+				said = "Only the room owner can kick guests from this room."
+			else
+				var/tplayer = hotel.resolve_player_id(req["target"])
+				var/datum/hotel_guest/target_guest = tplayer ? hotel.guest_of(tplayer) : null
+				if (!target_guest || target_guest.room != G.room)
+					said = "That guest is not in this room."
+				else if (target_guest == G)
+					said = "You can't kick yourself."
+				else
+					G.room.approved -= target_guest.player
+					var/datum/hotel_room/lobby = hotel.rooms["lobby"]
+					if (lobby && lobby != G.room)
+						target_guest.move_to(lobby)
+		if ("add_thing")
+			if (isnum(req["x"]) && isnum(req["y"]) && isnum(req["dir"]))
+				said = G.room.add_thing(req["kind"], req["x"], req["y"], req["dir"], player, is_mod)
+			else
+				said = "Choose where to place it."
+		if ("remove_thing")
+			said = G.room.remove_thing(req["thing"], player, is_mod)
+		if ("whisper")
+			said = hotel.send_whisper(G, req["target"], req["text"])
+		if ("typing")
+			G.room.tell("typing", G.id, !!req["active"])
+		if ("friend_add")
+			said = hotel.friend_add(player, req["target"])
+		if ("friend_remove")
+			said = hotel.friend_remove(player, req["target"])
+		if ("radio_station")
+			var/st = "[req["station"]]"
+			if (!(st in hotel_station_ids()))
+				said = "That radio station is not available."
+			else
+				G.room.radio_station = st
+				G.room.tell("radio", st)
+				if (!G.room.is_public)
+					hotel.save_rooms()
+		if ("piano_note")
+			if (G.doing != "keys")
+				said = "Sit at the piano to play notes."
+			else if (!hotel_valid_note(req["note"]))
+				said = "That note is out of range."
+			else
+				G.room.tell("piano", G.id, req["note"])
+		if ("roll_dice")
+			G.room.roll_dice(G, req["sides"])
+		if ("ttt_join")
+			said = G.room.ttt_join(G)
+		if ("ttt_move")
+			said = G.room.ttt_move(G, req["cell"])
+		if ("ttt_reset")
+			said = G.room.ttt_reset()
+		if ("jukebox_add")
+			said = G.room.jukebox_add(G, req["track"])
+		if ("jukebox_skip")
+			said = G.room.jukebox_skip(G)
+		if ("dance_prompt")
+			said = G.room.start_dance_prompt(req["dance"])
 		else
 			agent_fail("bad_request", "There is no such thing to do.")
 	return list("said" = said)

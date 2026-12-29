@@ -8,8 +8,8 @@ const STEP = 5, ACROSS = 7; // tenths of a second a step takes, as in the game (
 const BLEND = 2.5; // tenths of a second from one way of moving to another
 const LINEN = [0.96, 0.93, 0.87];
 /** How high a seat lifts whoever sits on it, and how far it moves them towards its front. */
-const SEATS = { sofa: [5, 2], sofa_left: [5, 2], sofa_right: [5, 2], sofa_one: [5, 2], armchair: [5, 2], dining_chair: [5, 1], office_chair: [6, 1], bar_stool: [11, 0] };
-const GLOWS = { table_lamp: 34, floor_lamp: 50 };
+const SEATS = { sofa: [5, 2], sofa_left: [5, 2], sofa_right: [5, 2], sofa_one: [5, 2], armchair: [5, 2], dining_chair: [5, 1], office_chair: [6, 1], bar_stool: [11, 0], pool_lounger: [4, 2] };
+const GLOWS = { table_lamp: 34, floor_lamp: 50, fireplace: 18, jukebox: 36 };
 const PICTURE = 96, STAND = 30; // furniture pictures are 96 wide and stand 30 up from their lower edge
 const DX = { 1: 0, 2: 0, 4: 1, 8: -1 }, DY = { 1: 1, 2: -1, 4: 0, 8: 0 };
 
@@ -101,7 +101,7 @@ export class Art {
 /** Somebody in the room. */
 class Guest {
   constructor(row, clock) {
-    Object.assign(this, { id: row.id, name: row.name, look: row.look, x: row.x, y: row.y, dir: row.dir, doing: row.doing ?? null, since: row.since ?? 0, on: row.on ?? null });
+    Object.assign(this, { id: row.id, name: row.name, player: row.player ?? null, look: row.look, x: row.x, y: row.y, dir: row.dir, doing: row.doing ?? null, since: row.since ?? 0, on: row.on ?? null, drink: row.drink ?? null, badge: row.badge ?? null, muted: Boolean(row.muted), typing: false });
     Object.assign(this, { walks: [], act: null, tracks: [{ pose: {}, from: {} }, { pose: {}, from: {} }], changed: -100, was: null, off: [0, 0], lift: 0, ahead: 0, idle: clock + 20 + Math.random() * 60, seen: null, walked: 0 });
     if (row.path) this.walk(row.path, row.at, clock);
   }
@@ -176,8 +176,15 @@ export class Room {
     for (const [, what, id, ...rest] of news.events) {
       const guest = this.guests.get(id);
       if (what === 'in') this.guests.set(id.id, new Guest(id, clock));
-      else if (what === 'thing') { this.things.set(id.id, id); this.#note(); }
+      else if (what === 'thing' || what === 'thing_add') { this.things.set(id.id, id); this.#note(); }
+      else if (what === 'thing_remove') { this.things.delete(id); if (this.picked === id) this.picked = null; this.#note(); }
+      else if (what === 'room_meta') { if (this.plan && id) Object.assign(this.plan, id); }
+      else if (what === 'radio') { if (this.plan) this.plan.radio_station = id; }
+      else if (what === 'ttt') { if (this.plan) this.plan.game = { ...(this.plan.game ?? {}), ttt: id }; }
+      else if (what === 'jukebox') { if (this.plan) this.plan.jukebox = id; }
+      else if (what === 'dance_prompt') { if (this.plan) this.plan.dance_prompt = id ? { dance: id, ends_at: rest[0] } : null; }
       else if (what === 'ring') this.bell = { thing: id, time: clock };
+      else if (what === 'piano' || what === 'dice' || what === 'dance_match') { /* handled by page callback */ }
       else if (!guest) continue;
       else if (what === 'out') this.guests.delete(id);
       else if (what === 'walk') guest.walk(rest[0], rest[1], clock);
@@ -185,6 +192,10 @@ export class Room {
       else if (what === 'act') guest.act = { name: rest[0], time: Math.max(rest[1], clock - 3) };
       else if (what === 'look') guest.look = rest[0];
       else if (what === 'name') guest.name = rest[0];
+      else if (what === 'typing') guest.typing = Boolean(rest[0]);
+      else if (what === 'badge') guest.badge = rest[0] ?? null;
+      else if (what === 'drink') guest.drink = rest[0] ?? null;
+      else if (what === 'muted') guest.muted = Boolean(rest[0]);
       on(what, id, ...rest);
     }
   }
@@ -234,8 +245,11 @@ export class Room {
       if (Math.abs(sx - gx) < 9 && sy > gy - 2 && sy < gy + 32) shown.push([guest.depth, { guest }]);
     }
     for (const thing of this.things.values()) {
-      const art = this.art.things[thing.kind], [x, y] = project(thing.x, thing.y), at = [Math.floor(sx - x + PICTURE / 2), Math.floor(art.height - (sy - y + STAND))];
-      if (at[0] >= 0 && at[1] >= 0 && at[0] < art.width && at[1] < art.height && art.kept[art.first[thing.dir]][(at[1] * art.width + at[0]) * 4 + 3] > 60) shown.push([thing.x + thing.y, { thing }]);
+      const art = this.art.things[thing.kind];
+      if (!art) continue;
+      const [x, y] = project(thing.x, thing.y), at = [Math.floor(sx - x + PICTURE / 2), Math.floor(art.height - (sy - y + STAND))];
+      const first = art.first[thing.dir] ?? Object.values(art.first)[0];
+      if (at[0] >= 0 && at[1] >= 0 && at[0] < art.width && at[1] < art.height && art.kept[first][(at[1] * art.width + at[0]) * 4 + 3] > 60) shown.push([thing.x + thing.y, { thing }]);
     }
     shown.sort((a, b) => a[0] - b[0]);
     return shown[0]?.[1] ?? { tile: this.tileAt(px, py) };
@@ -247,7 +261,9 @@ export class Room {
   }
 
   #shell(p, plan) {
-    const [ax, ay] = project(1 / TILE, 0), [bx, by] = project(0, 1 / TILE), floor = this.art.walls[plan.floor].dirs[SOUTH] ?? Object.values(this.art.walls[plan.floor].dirs)[0];
+    const [ax, ay] = project(1 / TILE, 0), [bx, by] = project(0, 1 / TILE);
+    const floorWall = this.art.walls[plan.floor] ?? this.art.walls.boards ?? Object.values(this.art.walls)[0];
+    const floor = floorWall.dirs[SOUTH] ?? Object.values(floorWall.dirs)[0];
     // The edge of the floor, cut open towards the viewer.
     const { width: w, depth: d } = plan;
     for (const [from, to, shade] of [[[0.5, 0.5], [0.5, d + 0.5], 0.42], [[0.5, 0.5], [w + 0.5, 0.5], 0.34]]) {
@@ -258,20 +274,20 @@ export class Room {
       const [ox, oy] = project(x - 0.51, y - 0.51), wide = 1.02;
       p.piece({ ...floor, x: 0, y: 0 }, [ax * wide, bx * wide, ox, ay * wide, by * wide, oy]);
     }
-    for (const [x, y, rw, rd, color, edge] of plan.rugs) {
+    for (const [x, y, rw, rd, color, edge] of plan.rugs ?? []) {
       const [r, g, b] = hex(color).map(v => v / 255), [er, eg, eb] = hex(edge).map(v => v / 255);
       this.#flat(x - 0.42, y - 0.42, rw - 0.16, rd - 0.16, [r * 0.82, g * 0.82, b * 0.82]);
       this.#flat(x - 0.34, y - 0.34, rw - 0.32, rd - 0.32, [er, eg, eb]);
       this.#flat(x - 0.28, y - 0.28, rw - 0.44, rd - 0.44, [r, g, b]);
     }
-    const walls = this.art.painted(plan.wall), on = Object.fromEntries(plan.walls.map(([side, at, name]) => [`${side}${at}`, name])), tall = WALL / 64;
+    const walls = this.art.painted(plan.wall), on = Object.fromEntries((plan.walls ?? []).map(([side, at, name]) => [`${side}${at}`, name])), tall = WALL / 64;
     for (let y = d; y >= 1; y--) {
       const [ox, oy] = project(w + 0.5, y + 0.5);
-      p.piece({ ...walls[on[`e${y}`] ?? 'plain'], x: 0, y: 0 }, [-bx * 1.01, 0, ox, -by * 1.01, tall, oy], 0.84, 0.84, 0.88);
+      p.piece({ ...(walls[on[`e${y}`] ?? 'plain'] ?? walls.plain), x: 0, y: 0 }, [-bx * 1.01, 0, ox, -by * 1.01, tall, oy], 0.84, 0.84, 0.88);
     }
     for (let x = 1; x <= w; x++) {
       const [ox, oy] = project(x - 0.5, d + 0.5);
-      p.piece({ ...walls[on[`n${x}`] ?? 'plain'], x: 0, y: 0 }, [ax * 1.01, 0, ox, ay * 1.01, tall, oy]);
+      p.piece({ ...(walls[on[`n${x}`] ?? 'plain'] ?? walls.plain), x: 0, y: 0 }, [ax * 1.01, 0, ox, ay * 1.01, tall, oy]);
     }
     // The tops of the walls, and where they meet the floor a little shade.
     const lay = (x, y, lw, ld, color, height, alpha = 1) => {
@@ -285,9 +301,13 @@ export class Room {
   }
 
   #thing(p, thing, clock, tint = [1, 1, 1], alpha = 1) {
+    const sprite = this.art.things[thing.kind];
+    if (!sprite) return;
+    const pic = sprite.dirs[thing.dir] ?? Object.values(sprite.dirs)[0];
     const [x, y] = project(thing.x, thing.y), ringing = this.bell?.thing === thing.id ? clock - this.bell.time : 99, shake = ringing < 6 ? Math.sin(ringing * 9) * (1 - ringing / 6) : 0;
-    p.piece(this.art.things[thing.kind].dirs[thing.dir], [1, 0, x - PICTURE / 2 + shake, 0, 1, y - STAND], ...tint, alpha);
-    if (thing.kind === 'radio' && thing.on) for (let i = 0; i < 2; i++) {
+    p.piece(pic, [1, 0, x - PICTURE / 2 + shake, 0, 1, y - STAND], ...tint, alpha);
+    const plays = (thing.kind === 'radio' && thing.on) || (thing.kind === 'jukebox' && (thing.on || this.plan?.jukebox?.current));
+    if (plays) for (let i = 0; i < 2; i++) {
       const t = (clock / 14 + i / 2) % 1, R = p.white; // notes that rise from it
       const nx = x + 5 + Math.sin(t * 6 + i * 2) * 4 + i * 4, ny = y + 24 + t * 20, fade = Math.min(1, (1 - t) * 2) * Math.min(1, t * 6);
       p.piece({ ...R, x: 0, y: 0 }, [1.5, 0, nx, 0, 1, ny], 0.98, 0.85, 0.5, fade);
@@ -388,7 +408,7 @@ export class Room {
       }
       order.sort((a, b) => b[0] - a[0]);
       for (const [, show] of order) show();
-      for (const thing of this.things.values()) if (thing.on && GLOWS[thing.kind]) {
+      for (const thing of this.things.values()) if ((thing.on || thing.kind === 'fireplace') && GLOWS[thing.kind]) {
         const [x, y] = project(thing.x, thing.y, GLOWS[thing.kind]);
         p.piece(p.glow, [2.4, 0, x - 57, 0, 1.9, y - 45], 1, 0.76, 0.42, 0.2, true);
       }

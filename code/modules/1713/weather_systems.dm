@@ -220,8 +220,8 @@ var/global/weather_storm_count = 0
 	. = map ? map.windspeedvar : 1
 	var/turf/T = get_turf(A)
 	if (T && weather_air)
-		var/list/v = weather_wind_vector_at(T)
-		. = weather_wind_strength(sqrt(v[1] * v[1] + v[2] * v[2]))
+		weather_wind_sample_raw(T)
+		. = weather_wind_strength(sqrt(weather_wind_raw_x * weather_wind_raw_x + weather_wind_raw_y * weather_wind_raw_y))
 	if (!T || !weather_storm_count)
 		return
 	var/strength = weather_storm_strength(T.x, T.y)
@@ -317,16 +317,43 @@ var/global/weather_storm_severe = FALSE
 // The strongest storm over a place, 0 to 1, with more on windward hills and
 // less in their rain shadow (weather_precip.dm). Sets weather_storm_severe
 // and weather_storm_convective.
+/// Returns TRUE when at least one active storm's outer 1.1-radius envelope overlaps x1..x2, y1..y2.
+/proc/weather_any_storm_in_box(x1, y1, x2, y2)
+	if (!weather_storm_count)
+		return FALSE
+	var/now = world.time
+	for (var/datum/weather_system/S in weather_systems)
+		if (S.kind != WEATHER_SYSTEM_STORM || S.peak <= 0)
+			continue
+		var/age = now - S.born
+		if (age < 0 || age >= S.lifetime)
+			continue
+		var/dt = now - S.origin_time
+		var/cx = S.origin_x + S.vel_x * dt
+		var/rx = S.radius_x * 1.1
+		if (cx + rx <= x1 || cx - rx >= x2)
+			continue
+		var/cy = S.origin_y + S.vel_y * dt
+		var/ry = S.radius_y * 1.1
+		if (cy + ry <= y1 || cy - ry >= y2)
+			continue
+		return TRUE
+	return FALSE
+
 /// Returns the strongest storm strength at x, y and records whether it is severe or convective.
 /proc/weather_storm_strength(x, y)
 	. = 0
 	weather_storm_severe = FALSE
 	weather_storm_convective = FALSE
+	var/now = world.time
 	for (var/datum/weather_system/S in weather_systems)
 		if (S.kind != WEATHER_SYSTEM_STORM)
 			continue
 		// Most storms on a big land are far off: pass over them without a call.
-		if (abs(x - S.origin_x - S.vel_x * (world.time - S.origin_time)) >= S.radius_x * 1.1)
+		var/dt = now - S.origin_time
+		if (abs(x - S.origin_x - S.vel_x * dt) >= S.radius_x * 1.1)
+			continue
+		if (abs(y - S.origin_y - S.vel_y * dt) >= S.radius_y * 1.1)
 			continue
 		var/strength = S.strength_at(x, y)
 		if (strength > .)
@@ -389,9 +416,33 @@ var/global/weather_sample_intensity = 0
 var/global/weather_sample_kind = null // weather_precip.dm: what falls, when a storm settles it
 var/global/weather_sample_zone_class = null
 var/global/weather_sample_zone_look = null
+var/global/weather_sample_zone_intensity = 0
+var/global/turf/weather_sample_actor_turf = null
+var/global/weather_sample_actor_own = 0
+var/global/weather_sample_actor_epoch = -1
+var/global/weather_sample_actor_tlen = -1
 
 /// Samples the weather at A and stores the class, look and intensity in the sample variables.
 /proc/weather_sample(atom/A)
+	var/turf/T = isturf(A) ? A : get_turf(A)
+	var/area/place = T ? T.loc : null
+	var/has_lofts = length(loft_pieces)
+	if (T && (!has_lofts || isturf(A)) && T == weather_sample_turf && world.time == weather_sample_time && istype(place) && place.weather == weather_sample_zone_class && place.icon_state == weather_sample_zone_look && place.weather_intensity == weather_sample_zone_intensity)
+		return
+	var/actor_cacheable = FALSE
+	var/actor_own = 0
+	if (has_lofts && A && !isturf(A) && !isarea(A))
+		var/mob/M = A
+		if (istype(M))
+			if (!istype(M.loft_floor, /obj/structure/loft/built/roof_top))
+				actor_cacheable = TRUE
+				actor_own = storey_of(M)
+		else
+			actor_own = storey_of(A)
+			if (actor_own <= 0)
+				actor_cacheable = TRUE
+		if (actor_cacheable && T && T == weather_sample_actor_turf && actor_own == weather_sample_actor_own && world.time == weather_sample_time && storey_plan_epoch == weather_sample_actor_epoch && T.contents.len == weather_sample_actor_tlen && istype(place) && place.weather == weather_sample_zone_class && place.icon_state == weather_sample_zone_look && place.weather_intensity == weather_sample_zone_intensity)
+			return
 	// A loft overhead keeps it off (loft_storeys.dm); the tile's cached answer stays for those not under it.
 	if (storey_covered(A))
 		weather_sample_turf = null
@@ -399,17 +450,38 @@ var/global/weather_sample_zone_look = null
 		weather_sample_look = ""
 		weather_sample_intensity = 0
 		weather_sample_kind = null
+		if (actor_cacheable && T && istype(place))
+			weather_sample_actor_turf = T
+			weather_sample_actor_own = actor_own
+			weather_sample_actor_epoch = storey_plan_epoch
+			weather_sample_actor_tlen = T.contents.len
+			weather_sample_time = world.time
+			weather_sample_zone_class = place.weather
+			weather_sample_zone_look = place.icon_state
+			weather_sample_zone_intensity = place.weather_intensity
+		else
+			weather_sample_actor_turf = null
 		return
-	var/turf/T = get_turf(A)
-	var/area/place = T ? T.loc : null
 	// Up on a rooftop the sky is the area the roof was laid in (storey_sky.dm); the roofed tile's cached answer stays for those under it.
 	var/area/rooftop_sky = storey_rooftop_sky(A)
 	if (rooftop_sky)
 		place = rooftop_sky
 	// The zone's own weather is part of the key: a script may repaint it mid-tick.
-	else if (T && T == weather_sample_turf && world.time == weather_sample_time && istype(place) && place.weather == weather_sample_zone_class && place.icon_state == weather_sample_zone_look)
+	else if (T && T == weather_sample_turf && world.time == weather_sample_time && istype(place) && place.weather == weather_sample_zone_class && place.icon_state == weather_sample_zone_look && place.weather_intensity == weather_sample_zone_intensity)
+		if (actor_cacheable)
+			weather_sample_actor_turf = T
+			weather_sample_actor_own = actor_own
+			weather_sample_actor_epoch = storey_plan_epoch
+			weather_sample_actor_tlen = T.contents.len
 		return
 	weather_sample_turf = rooftop_sky ? null : T
+	if (actor_cacheable && !rooftop_sky && T && istype(place))
+		weather_sample_actor_turf = T
+		weather_sample_actor_own = actor_own
+		weather_sample_actor_epoch = storey_plan_epoch
+		weather_sample_actor_tlen = T.contents.len
+	else
+		weather_sample_actor_turf = null
 	weather_sample_time = world.time
 	weather_sample_class = WEATHER_NONE
 	weather_sample_look = ""
@@ -419,6 +491,7 @@ var/global/weather_sample_zone_look = null
 		return
 	weather_sample_zone_class = place.weather
 	weather_sample_zone_look = place.icon_state
+	weather_sample_zone_intensity = place.weather_intensity
 	// Zone weather pinned by a map script or an admin.
 	weather_sample_class = place.weather
 	weather_sample_look = place.icon_state

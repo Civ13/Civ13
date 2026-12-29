@@ -1106,6 +1106,28 @@ class CircleTests(unittest.TestCase):
         many = [{"ref": "[0xthing]", "name": f"thing {number}"} for number in range(12)]
         self.assertFalse(any(self.play(many, quiet(), 12)))
 
+    def test_what_changes_nothing_time_after_time_is_left_alone(self):
+        # Live Gaia: a step for two hands was answered with ok 289 times while her arm was broken.
+        def turns(plan, need="health", levels=lambda turn: 50, states=lambda turn: 1, scheduler=None):
+            scheduler, rests = scheduler or quiet(), []
+            for turn in range(3 * routines.STILL):
+                scheduler.state_now, scheduler.levels = states(turn), {need: levels(turn)}
+                scheduler._stand_still()
+                rests.append(scheduler.resting.get("splint", 0) > time.monotonic() or scheduler.circling)
+                scheduler.record(routines.Choice("splint", plan, 1.0, need), "swap_hand ok (done)")
+            return rests, scheduler
+
+        swap, rest = [{"skill": "knap_axe", "target": 0}], [{"do": "wait", "ticks": 50}]
+        rests, scheduler = turns(swap)
+        self.assertEqual(rests.index(True), routines.STILL)
+        self.assertEqual(scheduler.stills, {"splint": 1})  # it came to nothing twice, and rests twice as long the second time
+        self.assertGreater(scheduler.resting["splint"], time.monotonic() + 1.5 * routines.NEED_REST)
+        self.assertTrue(any(turns(swap, need="work")[0]))
+        pressing = turns(swap, levels=lambda turn: 20)[1]  # what is urgent is tried again sooner
+        self.assertLess(pressing.resting["splint"], time.monotonic() + routines.NEED_REST)
+        for no_harm in (dict(plan=rest), dict(plan=swap, states=lambda turn: turn // 4), dict(plan=swap, need="thirst", levels=lambda turn: 20 + turn)):
+            self.assertFalse(any(turns(**no_harm)[0]), no_harm)
+
     def test_work_that_goes_round_is_given_up(self):
         scheduler, box = routines.Routines(), {"project": {"name": "hut"}, "character": "Ada"}
         scheduler.circling = True

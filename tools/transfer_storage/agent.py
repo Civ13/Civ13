@@ -159,6 +159,9 @@ def _routes(store, radio, lobby=None, travel_refusal=None, vehicle_lock_root=Non
             channels=body.get('channels'),
             relays=body.get('relays'),
             include_status=bool(body.get('status')),
+            ooc_envelopes=body.get('ooc_envelopes'),
+            asay_envelopes=body.get('asay_envelopes'),
+            announce_envelopes=body.get('announce_envelopes'),
         ),
         '/radio/outbox': lambda body: radio.outbox(),
         '/radio/deliver': lambda body: {'queued': radio.deliver(body.get('envelopes', []), body.get('heartbeats')),
@@ -168,12 +171,15 @@ def _routes(store, radio, lobby=None, travel_refusal=None, vehicle_lock_root=Non
                                         'announce': radio.deliver_announce(body.get('announce', []))},
         # Group-wide OOC chat rides the radio agent; no relay station needed.
         '/ooc/send': lambda body: {'id': radio.ooc_send(body.get('envelope'))},
+        '/ooc/send_batch': lambda body: radio.ooc_send_batch(body.get('envelopes')),
         '/ooc/inbox': lambda body: {'envelopes': radio.ooc_inbox()},
         # Group-wide admin chat: its own ring, never shown as OOC (region_asay.dm).
         '/asay/send': lambda body: {'id': radio.asay_send(body.get('envelope'))},
+        '/asay/send_batch': lambda body: radio.asay_send_batch(body.get('envelopes')),
         '/asay/inbox': lambda body: {'envelopes': radio.asay_inbox()},
         # Admin announcements to every region's players (region_announce.dm).
         '/announce/send': lambda body: {'id': radio.announce_send(body.get('envelope'))},
+        '/announce/send_batch': lambda body: radio.announce_send_batch(body.get('envelopes')),
         '/announce/inbox': lambda body: {'envelopes': radio.announce_inbox()},
         # Orbital strikes: a station fires at one named region (orbit_artillery.dm).
         '/strike/send': lambda body: {'id': radio.strike_send(body.get('envelope'))},
@@ -315,12 +321,29 @@ def _transfer_state(store, body):
     return {'region': store.region, 'state': store.transfer_state(source, tid, seq)}
 
 
+_RADIO_ONLY_ROUTES = frozenset({
+    '/radio/send', '/radio/send_batch', '/radio/heartbeat', '/radio/inbox',
+    '/messages/inbox', '/radio/status', '/radio/sync', '/radio/outbox', '/radio/deliver',
+    '/ooc/send', '/ooc/send_batch', '/ooc/inbox',
+    '/asay/send', '/asay/send_batch', '/asay/inbox',
+    '/announce/send', '/announce/send_batch', '/announce/inbox',
+    '/strike/send', '/strike/inbox',
+})
+_DISPATCH_ONLY_ROUTES = frozenset({
+    '/inactive-dispatch/submit', '/inactive-dispatch/status', '/inactive-dispatch/pending',
+    '/inactive-dispatch/publish', '/inactive-dispatch/offer', '/inactive-dispatch/take',
+    '/inactive-dispatch/finish',
+})
+
+
 def make_server(store, token, port=0, radio=None, lobby_gateway=False, travel_refusal=None, vehicle_lock_root=None):
     if not isinstance(token, str) or len(token) < 32:
         raise ValueError('the agent token must be at least 32 characters')
     routes = _routes(store, radio or RadioRelay(store.region, store.group),
                      LobbyMailbox(store) if lobby_gateway else None, travel_refusal, vehicle_lock_root)
-    lock = threading.Lock()
+    store_lock = threading.Lock()
+    radio_lock = threading.Lock()
+    dispatch_lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
         server_version = 'civ13-transfer-agent/1'
@@ -358,11 +381,22 @@ def make_server(store, token, port=0, radio=None, lobby_gateway=False, travel_re
             if not 0 <= length <= MAX_BODY:
                 return self._answer(413, {'error': 'body too large'})
             try:
-                body = json.loads(self.rfile.read(length) or b'{}')
+                raw_body = self.rfile.read(length) if length else b''
+                body = json.loads(raw_body or b'{}')
                 if type(body) is not dict:
                     raise ValueError('body must be an object')
-                with lock:
-                    result = route(body)
+                if self.path in _RADIO_ONLY_ROUTES:
+                    with radio_lock:
+                        result = route(body)
+                elif self.path in _DISPATCH_ONLY_ROUTES:
+                    with dispatch_lock:
+                        result = route(body)
+                elif self.path == '/orbit-actions/inbox':
+                    with store_lock, radio_lock:
+                        result = route(body)
+                else:
+                    with store_lock:
+                        result = route(body)
                 return self._answer(200, {'ok': True, 'result': result})
             # A refusal is a 200 with ok false: rust_g 4.0+ drops the body of
             # any 4xx/5xx answer, and the world needs the reason and the hold.
@@ -415,6 +449,10 @@ class AgentServer(HTTPServer):
                 return
             request, client_address = item
             try:
+                try:
+                    request.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                except OSError:
+                    pass
                 self.finish_request(request, client_address)
             except Exception:
                 self.handle_error(request, client_address)

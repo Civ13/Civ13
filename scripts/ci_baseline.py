@@ -5030,6 +5030,27 @@ SUITES = {
             'code/modules/1713/quarry_blasting.dm',
         ),
     },
+    'weather_perf': {
+        'files': ('tests/weather_perf/test_weather_perf.py',),
+        'paths': ('tests/weather_perf/',),
+        'shared_paths': (
+            'code/modules/1713/weather_ground.dm',
+            'code/modules/1713/weather_chunks.dm',
+            'code/modules/1713/weather_systems.dm',
+            'code/modules/1713/weather_air.dm',
+            'code/modules/multiz/storey_sky.dm',
+            'code/modules/1713/weather_precip.dm',
+            'code/modules/1713/weather_wind.dm',
+            'code/modules/1713/weather_fog.dm',
+            'code/game/mob/mob_movement.dm',
+            'code/game/mob/living/life.dm',
+            'code/datums/core_hooks_civ13.dm',
+            'code/modules/1713/cloud_shadows.dm',
+            'code/modules/1713/sun_wall_shadows.dm',
+            'code/modules/naval/sea_surface_fx.dm',
+            'tools/lint/forbidden_patterns_baseline.json',
+        ),
+    },
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

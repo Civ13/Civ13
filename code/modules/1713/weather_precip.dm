@@ -132,8 +132,8 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 		return state
 	var/intensity = state[3]
 	var/class = state[2]
-	var/warm_aloft = weather_centres_temperature_at(T.x, T.y) >= 1
-	var/humidity = weather_humidity_at(T)
+	var/warm_aloft = temp <= 0 ? (weather_centres_temperature_at(T.x, T.y) >= 1) : FALSE
+	var/humidity = (temp >= WEATHER_RAIN_FROM && intensity <= 1 && !weather_storm_convective) ? weather_humidity_at(T) : 0
 	var/kind = weather_precip_kind(temp, intensity, warm_aloft, weather_storm_convective, weather_storm_severe, strength, humidity)
 	var/heavy = intensity >= 3 || class == WEATHER_EXTREME
 	switch (kind)
@@ -269,15 +269,19 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 	var/area/A = T.loc
 	if (!istype(A) || A.location != AREA_OUTSIDE)
 		return FALSE
-	if (istype(T, /turf/floor/beach/water) || istype(T, /turf/wall))
-		return FALSE
 #ifdef CORE_HAS_ENV_WEATHER
 	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
 	if (EG && EG.survey_done)
+		if (EG.glaze_cells_active <= 0)
+			return FALSE
+		if (istype(T, /turf/floor/beach/water) || istype(T, /turf/wall))
+			return FALSE
 		var/eidx = EG.cell_of(T.x, T.y)
 		return eidx && EG.glaze_epoch[eidx] > 0 && EG.temp_c[eidx] <= WEATHER_SNOW_BELOW
 #endif
-	if (!weather_air || weather_air.glaze_until.len != weather_air.cols * weather_air.rows)
+	if (!weather_air || weather_air.glaze_active_count <= 0 || weather_air.glaze_until.len != weather_air.cols * weather_air.rows)
+		return FALSE
+	if (istype(T, /turf/floor/beach/water) || istype(T, /turf/wall))
 		return FALSE
 	var/datum/weather_air_grid/G = weather_air
 	var/idx = G.cell_of(T)

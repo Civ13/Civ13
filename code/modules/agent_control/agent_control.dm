@@ -345,14 +345,14 @@ var/global/list/agent_characters = list()
 			locked_until.Cut(1, 2)
 		return error("unauthorized", null, request_id)
 	failures -= host
+	var/action = input["action"]
 	var/now = world.timeofday
 	if (now - A.rate_window >= 10 || now < A.rate_window)
 		A.rate_window = now
 		A.rate_count = 0
-	if (++A.rate_count > ((("discord_play" in A.scopes) || ("hotel" in A.scopes)) ? AGENT_CONTROL_RATE_PLAY : AGENT_CONTROL_RATE_PER_SECOND))
+	if (++A.rate_count > ((("discord_play" in A.scopes) || ("hotel" in A.scopes) || action == "panel_watch") ? AGENT_CONTROL_RATE_PLAY : AGENT_CONTROL_RATE_PER_SECOND))
 		return error("rate_limited", null, request_id)
 
-	var/action = input["action"]
 	var/list/req = list()
 	if (istext(input["args"]) && length(input["args"]))
 		try
@@ -489,6 +489,7 @@ var/global/list/agent_characters = list()
 		"hotel_read" = list("scope" = "hotel"),
 		"hotel_do" = list("scope" = "hotel"),
 		"panel_view" = list("scope" = "observe"),
+		"panel_watch" = list("scope" = "observe"),
 	)
 
 // Direct calls, not call(): BYOND does not propagate agent_fail() exceptions
@@ -555,6 +556,7 @@ var/global/list/agent_characters = list()
 		if ("hotel_read") return act_hotel_read(A, req)
 		if ("hotel_do") return act_hotel_do(A, req)
 		if ("panel_view") return act_panel_view(A, req)
+		if ("panel_watch") return act_panel_watch(A, req)
 	agent_fail("unknown_action")
 
 // ---------------------------------------------------------------------------

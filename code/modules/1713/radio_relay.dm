@@ -488,6 +488,14 @@ var/global/list/civ_relay_outbound_queue = list()
 /process/civ_radio_relay/var/legacy_sync_until = 0
 /process/civ_radio_relay/var/busy = FALSE
 
+/proc/civ_relay_dequeue_sent(list/sent_batch)
+	if (!islist(sent_batch))
+		return
+	for (var/list/item in sent_batch)
+		var/idx = civ_relay_outbound_queue.Find(item)
+		if (idx)
+			civ_relay_outbound_queue.Cut(idx, idx + 1)
+
 /process/civ_radio_relay/fire()
 	if (!transfer_bridge.enabled())
 		civ_relay_outbound_queue.Cut()
@@ -499,7 +507,6 @@ var/global/list/civ_relay_outbound_queue = list()
 	if (civ_relay_outbound_queue.len)
 		var/take = min(civ_relay_outbound_queue.len, CIV_RELAY_RATE_LIMIT)
 		batch = civ_relay_outbound_queue.Copy(1, take + 1)
-		civ_relay_outbound_queue.Cut(1, take + 1)
 	// Group-wide chat and announcements do not require a radio relay.
 	var/list/channels = list()
 	if (region_ooc_tick())
@@ -537,6 +544,8 @@ var/global/list/civ_relay_outbound_queue = list()
 		var/list/sync_meta = list()
 		var/list/answer = transfer_bridge.request("/radio/sync", sync_payload, sync_meta)
 		if (islist(answer) && answer["ok"] && islist(answer["result"]))
+			if (batch)
+				civ_relay_dequeue_sent(batch)
 			var/list/res = answer["result"]
 			if (length(channels) && islist(res["inboxes"]))
 				var/list/inboxes = res["inboxes"]
@@ -548,6 +557,8 @@ var/global/list/civ_relay_outbound_queue = list()
 		else if (sync_meta["status"] == 404)
 			legacy_sync_until = world.time + 60 SECONDS
 		else
+			if (batch && isnum(sync_meta["status"]))
+				civ_relay_dequeue_sent(batch)
 			// Avoid double-reading or double-sending after a timeout/non-404 error.
 			synced = TRUE
 
@@ -555,14 +566,22 @@ var/global/list/civ_relay_outbound_queue = list()
 		if (batch)
 			if (world.time >= legacy_send_until)
 				var/list/send_meta = list()
-				civ_relay_send_batch(batch, send_meta)
-				if (send_meta["status"] == 404)
+				var/list/batch_ans = civ_relay_send_batch(batch, send_meta)
+				if (islist(batch_ans) && batch_ans["ok"])
+					civ_relay_dequeue_sent(batch)
+				else if (send_meta["status"] == 404)
 					legacy_send_until = world.time + 60 SECONDS
 					for (var/list/envelope in batch)
-						transfer_bridge.request("/radio/send", list("envelope" = envelope))
+						if (!transfer_bridge.request("/radio/send", list("envelope" = envelope)))
+							break
+						civ_relay_dequeue_sent(list(envelope))
+				else if (isnum(send_meta["status"]))
+					civ_relay_dequeue_sent(batch)
 			else
 				for (var/list/envelope in batch)
-					transfer_bridge.request("/radio/send", list("envelope" = envelope))
+					if (!transfer_bridge.request("/radio/send", list("envelope" = envelope)))
+						break
+					civ_relay_dequeue_sent(list(envelope))
 		if (length(channels))
 			poll_message_inboxes(channels)
 		if (do_heartbeat)

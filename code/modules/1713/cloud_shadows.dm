@@ -25,6 +25,8 @@ var/global/cloud_shadows_busy = FALSE
 /datum/weather_air_grid
 	/// The cloud over each cell that the shadows are drawn for.
 	var/tmp/list/shadow_cloud = null
+	/// Number of coarse cells marked dirty in the latest shadow_cloud_take() pass.
+	var/tmp/shadow_cloud_changed_count = 0
 
 /obj/effect/sun_tree_shadow/var/tmp/list/sun_soft_twins = null // lazy: this shadow at each cloud step
 
@@ -80,19 +82,38 @@ var/global/cloud_shadows_busy = FALSE
 		shadow_cloud = new /list(cloud.len)
 		for (var/i in 1 to cloud.len)
 			shadow_cloud[i] = 0
+	shadow_cloud_changed_count = 0
 	. = null
 	for (var/row = 0, row < rows, row++)
 		for (var/col = 0, col < cols, col++)
 			var/i = index(col, row)
 			if (abs(cloud[i] - shadow_cloud[i]) < CLOUD_SHADOW_CHANGE)
 				continue
+			var/c_lo = max(col - 1, 0)
+			var/c_hi = min(col + 1, cols - 1)
+			var/r_lo = max(row - 1, 0)
+			var/r_hi = min(row + 1, rows - 1)
+			var/all_thin = TRUE
+			var/all_thick = TRUE
+			for (var/c in c_lo to c_hi)
+				for (var/r in r_lo to r_hi)
+					var/j = index(c, r)
+					if (shadow_cloud[j] > CLOUD_THIN || cloud[j] > CLOUD_THIN)
+						all_thin = FALSE
+					if (shadow_cloud[j] < CLOUD_THICK || cloud[j] < CLOUD_THICK)
+						all_thick = FALSE
 			shadow_cloud[i] = cloud[i]
+			if (all_thin || all_thick)
+				continue
 			if (!.)
 				. = new /list(cloud.len)
 			// A tile's cloud is blended from the cells round it (blend_at).
-			for (var/c in max(col - 1, 0) to min(col + 1, cols - 1))
-				for (var/r in max(row - 1, 0) to min(row + 1, rows - 1))
-					.[index(c, r)] = TRUE
+			for (var/c in c_lo to c_hi)
+				for (var/r in r_lo to r_hi)
+					var/j = index(c, r)
+					if (!.[j])
+						.[j] = TRUE
+						shadow_cloud_changed_count++
 
 /// Fades or sharpens the ground shadows where the cloud has changed (weather_air_step() calls it).
 /proc/cloud_shadows_step()
@@ -102,8 +123,8 @@ var/global/cloud_shadows_busy = FALSE
 	cloud_shadows_next = world.time + CLOUD_SHADOW_INTERVAL
 	var/datum/weather_air_grid/air = weather_air
 	var/list/changed = air.shadow_cloud_take()
-	if (!sun_tree_angles)
-		return // no sun: the next one casts its shadows under this cloud
+	if (!sun_tree_angles || (!changed && !length(sun_mast_casters)))
+		return // no sun, or nothing changed: the next one casts its shadows under this cloud
 	cloud_shadows_busy = TRUE
 	try
 		if (changed && sun_shadow_casters)
@@ -131,14 +152,33 @@ var/global/cloud_shadows_busy = FALSE
 /// Shows the wall shadows in the changed cells again under the cloud there now.
 /datum/sun_wall_shadows/proc/cloud_changed(list/changed)
 	var/datum/weather_air_grid/air = weather_air
-	if (!air || !changed || !shown)
+	if (!air || !changed || !shown || !shown.len)
+		return
+	if (air.shadow_cloud_changed_count > 0 && isnum(surface_z) && surface_z >= 1 && surface_z <= world.maxz && air.shadow_cloud_changed_count * 256 < shown.len)
+		for (var/row = 0, row < air.rows, row++)
+			for (var/col = 0, col < air.cols, col++)
+				if (!changed[air.index(col, row)])
+					continue
+				if (weather_air != air || !sun_tree_angles)
+					return
+				var/x1 = col * 16 + 1
+				var/y1 = row * 16 + 1
+				if (x1 > world.maxx || y1 > world.maxy)
+					continue
+				var/x2 = min(world.maxx, (col + 1) * 16)
+				var/y2 = min(world.maxy, (row + 1) * 16)
+				for (var/turf/T in block(locate(x1, y1, surface_z), locate(x2, y2, surface_z)))
+					var/obj/effect/sun_wall_shadow/I = shown[T]
+					if (I && !QDELETED(I) && cloud_shadow_step_at(T) != I.cloud_step)
+						show(T, I.rows)
+				CHECK_TICK
 		return
 	for (var/turf/T in shown.Copy())
 		if (weather_air != air || !sun_tree_angles)
 			return
 		if (T && changed[air.cell_of(T)])
 			var/obj/effect/sun_wall_shadow/I = shown[T]
-			if (I && !QDELETED(I))
+			if (I && !QDELETED(I) && cloud_shadow_step_at(T) != I.cloud_step)
 				show(T, I.rows)
 		CHECK_TICK
 

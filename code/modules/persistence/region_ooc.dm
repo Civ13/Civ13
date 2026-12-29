@@ -31,12 +31,13 @@
 #define REGION_OOC_QUEUE_LIMIT 50
 #define REGION_OOC_SEND_LIMIT 10
 #define REGION_OOC_RECEIVE_LIMIT 50
-#define REGION_OOC_POLL_INTERVAL 30 // deciseconds between inbox polls
+#define REGION_OOC_POLL_INTERVAL 10 // deciseconds between inbox polls
 #define REGION_OOC_MAX_AGE 3000 // deciseconds a queued line may wait for the round to start
 
 var/global/list/region_ooc_outbound_queue = list()
 var/global/region_ooc_busy = FALSE
 var/global/region_ooc_next_poll = 0
+var/global/region_ooc_legacy_batch_until = 0
 
 // The world is in a region group with a transfer agent: OOC lines said here are queued.
 /proc/region_ooc_linked()
@@ -207,6 +208,27 @@ var/global/region_ooc_next_poll = 0
 	region_ooc_busy = FALSE
 
 /proc/region_ooc_exchange()
+	while (region_ooc_outbound_queue.len && world.time - region_ooc_outbound_queue[1]["queued"] > REGION_OOC_MAX_AGE)
+		region_ooc_outbound_queue.Cut(1, 2) // expired before round start
+	if (region_ooc_outbound_queue.len > 1 && world.time >= region_ooc_legacy_batch_until)
+		var/take = min(region_ooc_outbound_queue.len, REGION_OOC_SEND_LIMIT)
+		var/list/items = region_ooc_outbound_queue.Copy(1, take + 1)
+		var/list/envelopes = list()
+		for (var/list/item in items)
+			var/list/copy = item.Copy()
+			copy -= "queued"
+			envelopes += list(copy)
+		var/list/meta = list()
+		var/list/ans = transfer_bridge.request("/ooc/send_batch", list("envelopes" = envelopes), meta)
+		if (islist(ans) && ans["ok"])
+			for (var/list/item in items)
+				var/idx = region_ooc_outbound_queue.Find(item)
+				if (idx)
+					region_ooc_outbound_queue.Cut(idx, idx + 1)
+		else if (meta["status"] == 404)
+			region_ooc_legacy_batch_until = world.time + 600
+		else
+			return
 	var/sent = 0
 	while (region_ooc_outbound_queue.len && ++sent <= REGION_OOC_SEND_LIMIT)
 		var/list/queued = region_ooc_outbound_queue[1]

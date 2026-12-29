@@ -81,7 +81,7 @@ var/global/list/train_edge_rolling_stock = null
 	return TRUE
 
 /obj/structure/region_gate/rail_edge/departure_fast_escrow()
-	return FALSE
+	return TRUE
 
 /obj/structure/region_gate/rail_edge/departure_member_near(mob/living/human/H)
 	return !QDELETED(H) && isturf(H.loc) && H.loc == crew_tiles[H]
@@ -821,15 +821,39 @@ var/global/list/train_edge_railhead_rims_cache = null
 // The checkpoint can precede the first capture. Tag the actual save entry,
 // including an item exported before its car or on a wide car's side deck.
 /obj/before_save_context(map_storage/exporter, datum/save_export_frame/frame)
-	if (train_edge_rolling_stock && !train_edge_source_id)
-		var/atom/where = loc
-		if ((istype(where, /obj/structure/closet) || istype(where, /obj/item/weapon/storage/internal)) && istype(src, /obj/item))
-			where = where.loc
-		if (istype(src, /obj/structure/trains))
-			ensure_train_edge_source_id()
-		else if (isturf(where) && ((locate(/obj/structure/trains) in where) || (locate(/obj/structure/train_part/deck) in where)))
-			if (istype(src, /obj/item) || train_transfer_closet_path("[type]") || train_transfer_fitting_path("[type]"))
+	if (istype(src, /obj/structure/vehicleparts/axis))
+		var/obj/structure/vehicleparts/axis/VA = src
+		if (extraction_vehicle_axis_path(VA.type))
+			VA.ensure_region_vehicle_id()
+	else if (istype(src, /obj/structure/airship_helm))
+		var/obj/structure/airship_helm/AH = src
+		if (AH.craft)
+			AH.airship_voyage_hull_id()
+	if (!train_edge_source_id)
+		if (train_edge_rolling_stock)
+			var/atom/where = loc
+			if ((istype(where, /obj/structure/closet) || istype(where, /obj/item/weapon/storage/internal)) && istype(src, /obj/item))
+				where = where.loc
+			if (istype(src, /obj/structure/trains))
 				ensure_train_edge_source_id()
+			else if (isturf(where) && ((locate(/obj/structure/trains) in where) || (locate(/obj/structure/train_part/deck) in where)))
+				if (istype(src, /obj/item) || train_transfer_closet_path("[type]") || train_transfer_fitting_path("[type]"))
+					ensure_train_edge_source_id()
+		if (!train_edge_source_id && (length(vehicle_axes) || length(air_hull_crafts)))
+			if (istype(src, /obj/item) && istype(loc, /obj/structure/vehicleparts/frame/car/aircraft))
+				ensure_train_edge_source_id()
+			else
+				var/atom/carrier = loc
+				for (var/depth in 1 to 4)
+					if (istype(carrier, /obj/structure/closet) || istype(carrier, /obj/item/weapon/storage))
+						carrier = carrier.loc
+					else
+						break
+				if (isturf(carrier))
+					if ((locate(/obj/structure/vehicleparts/frame) in carrier) && (istype(src, /obj/item) || istype(src, /obj/structure/closet) || istype(src, /obj/structure/turret) || extraction_vehicle_fitting_path(type)))
+						ensure_train_edge_source_id()
+					else if ((locate(/obj/covers/airship_deck) in carrier) && (istype(src, /obj/item) || sea_crossing_closet_ok(type) || airship_voyage_fitting_ok(src)))
+						ensure_train_edge_source_id()
 	return ..()
 
 // The checkpoint may place the original elsewhere or couple a different car.
@@ -900,7 +924,7 @@ var/global/list/train_edge_railhead_rims_cache = null
 			A.forceMove(O.loc)
 
 /proc/train_edge_replayed(mob/living/human/H, list/P)
-	if (!istype(H) || !islist(P) || !train_edge_record_ok(P["train"]))
+	if ((!isnull(H) && !istype(H)) || !islist(P) || !train_edge_record_ok(P["train"]))
 		return
 	var/list/M = P["train"]["manifest"]
 	var/list/cars = train_edge_checkpoint_cars(M["segments"])
