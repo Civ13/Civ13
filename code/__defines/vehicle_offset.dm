@@ -12,3 +12,8 @@
 
 /// Floors drawn turned between quarters are drawn this much larger, so they overlap and nothing shows through the seams between them.
 #define VEHICLE_TILT_SEAM_SCALE TURN_SWING_SEAM_SCALE // the core's (core/core/__defines/vehicles.dm)
+
+// Land weather traction and amphibious swim delays (vehicle_weather_physics.dm).
+#define VEHICLE_GLAZE_COAST_EXTRA 2
+#define VEHICLE_GLAZE_SKID_CHANCE 35
+#define VEHICLE_AMPHIBIOUS_SWIM_DELAY 1.8

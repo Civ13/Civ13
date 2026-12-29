@@ -2,6 +2,7 @@
 /world
 	hub = ""
 	hub_password = ""
+	tick_lag = 0.4
 	maxx = 48
 	maxy = 48
 	maxz = 1
@@ -61,9 +62,9 @@ var/cruise_runtime = FALSE
 	C.speed = VESSEL_SPEED_FULL
 	C.anchored = FALSE
 	var/base = C.sail_interval()
-	cruise_check(base == 50 && C.ocean_sail_interval(base) == 10 && C.sail_tiles() == 1, "clear water at Full Ahead is one second per tile, not a longer hop")
+	cruise_check(base == VESSEL_BASE_DELAY_FULL && C.ocean_sail_interval(base) == 0.8 && C.sail_tiles() == 1, "clear water at Full Ahead is 0.8 ds per tile, not a longer hop ([base], [C.ocean_sail_interval(base)])")
 	C.speed = VESSEL_SPEED_HALF
-	cruise_check(C.ocean_sail_interval(C.sail_interval()) == C.sail_interval() / 5 && C.speed == VESSEL_SPEED_HALF, "cruise preserves the slower telegraph step")
+	cruise_check(C.ocean_sail_interval(C.sail_interval()) == 1.2 && C.speed == VESSEL_SPEED_HALF, "cruise preserves the slower telegraph step ([C.ocean_sail_interval(C.sail_interval())])")
 	C.speed = VESSEL_SPEED_FULL
 	var/turf/T = locate(32, 22, 1)
 	T.ChangeTurf(/turf/floor/beach/water/deep/saltwater/breakers, FALSE, FALSE)
@@ -87,7 +88,7 @@ var/cruise_runtime = FALSE
 	B.px = 9
 	cruise_check(C.ocean_sail_interval(base) == base, "crossing approach stays at normal pace")
 	B.px = 22
-	cruise_check(C.ocean_sail_interval(base) == 10, "moving away invalidates a slow approach result")
+	cruise_check(C.ocean_sail_interval(base) == 0.8, "moving away invalidates a slow approach result")
 	var/datum/weather_system/S = new
 	S.origin_x = 24
 	S.origin_y = 22
@@ -97,23 +98,25 @@ var/cruise_runtime = FALSE
 	S.radius_y = 1
 	weather_systems += S
 	weather_storm_count = 1
-	cruise_check(!S.strength_at(22, 22) && C.ocean_sail_interval(base) == base, "a storm over the bow but not the pivot cancels a cached clear-water bonus")
+	cruise_check(!S.strength_at(22, 22) && C.ocean_sail_interval(base) == 1.2, "a storm over the bow but not the pivot slows to storm cruise instead of full cruise")
 	// Reckoned for a leg of a line, the pace is that of the place, not of where she lies (naval/course_reckoning.dm).
 	var/turf/calm = locate(23, 34, 1)
-	cruise_check(C.ocean_sail_interval(base, calm) == 10 && C.ocean_sail_interval(base, C.centre()) == base, "in a storm here, she is still reckoned at the open sea's pace beyond it")
-	var/list/paces = C.course_paces(list(0, 0), VESSEL_SPEED_SLOW, list(C.centre(), calm))
-	cruise_check(paces[1] > 0 && abs(paces[2] / paces[1] - 5) < 0.01, "each leg of a line has the pace of its own place ([json_encode(paces)])")
+	cruise_check(C.ocean_sail_interval(base, calm) == 0.8 && C.ocean_sail_interval(base, C.centre()) == 1.2, "in a storm here, she is still reckoned at the open sea's calm pace beyond it")
+	var/list/paces = C.course_paces(list(0, 0), VESSEL_SPEED_FULL, list(C.centre(), calm))
+	cruise_check(paces[1] > 0 && abs(paces[2] / paces[1] - 1.25) < 0.05, "each leg of a line has the pace of its own place ([json_encode(paces)])")
 	cruise_check(C.ocean_sail_interval(base, locate(23, 4, 1)) == base, "a place close to the edge of the map is slow")
+	C.speed = VESSEL_SPEED_HALF
+	var/half_base = C.sail_interval()
 	C.offset_tick()
 	var/slow_credit = C.offset_tile_progress
-	cruise_check(slow_credit > 0 && abs(slow_credit - C.offset_period() / base) < 0.0001 && !C.hops, "unwatched ship accrues only normal distance during a storm")
+	cruise_check(slow_credit > 0 && abs(slow_credit - CEILING(C.offset_period(), world.tick_lag) / 1.6) < 0.0001 && !C.hops, "unwatched ship accrues storm cruise distance during a storm ([slow_credit])")
 	S.origin_x = 40
-	cruise_check(C.ocean_sail_interval(base) == 10, "a storm elsewhere does not slow this ship")
+	cruise_check(C.ocean_sail_interval(half_base) == 1.2, "a storm elsewhere does not slow this ship")
 	C.offset_tick()
-	cruise_check(abs(C.offset_tile_progress - slow_credit - CEILING(C.offset_period(), world.tick_lag) / 10) < 0.0001 && !C.hops, "leaving a storm only speeds up subsequent progress")
+	cruise_check(abs(C.offset_tile_progress - slow_credit - CEILING(C.offset_period(), world.tick_lag) / 1.2) < 0.0001 && !C.hops, "leaving a storm speeds up subsequent progress")
 	S.origin_x = 24
 	C.offset_tick()
-	cruise_check(abs(C.offset_tile_progress - slow_credit * 2 - CEILING(C.offset_period(), world.tick_lag) / 10) < 0.0001 && !C.hops, "entering a storm slows an already moving ship")
+	cruise_check(abs(C.offset_tile_progress - slow_credit * 2 - CEILING(C.offset_period(), world.tick_lag) / 1.2) < 0.0001 && !C.hops, "entering a storm slows an already moving ship")
 	S.origin_x = 40
 	for (var/i = 1 to 30)
 		var/old_hops = C.hops
@@ -122,8 +125,22 @@ var/cruise_runtime = FALSE
 		if (C.hops)
 			break
 	cruise_check(C.hops == 1, "clear-water cadence completes a hop")
+	// Turf carrier receives ocean cruise in calm ocean and storm cruise in storms.
+	var/datum/vessel/carrier/CV = new
+	CV.ox = 22
+	CV.oy = 22
+	CV.base_z = 1
+	CV.length = 2
+	CV.beam = 2
+	CV.placed = TRUE
+	CV.speed = VESSEL_SPEED_FULL
+	cruise_check(CV.ocean_vessel_interval(VESSEL_BASE_DELAY_FULL) == 0.8, "carrier receives open-ocean calm cruise speed")
+	S.origin_x = 22
+	cruise_check(CV.ocean_vessel_interval(VESSEL_BASE_DELAY_FULL) == 1.2, "carrier receives open-ocean storm cruise speed")
+	S.origin_x = 40
 	map = new /obj/map_metadata/cruise_land
-	cruise_check(C.ocean_sail_interval(base) == base, "continent waters are unchanged")
+	cruise_check(C.ocean_sail_interval(base) == base && CV.ocean_vessel_interval(VESSEL_BASE_DELAY_FULL) == VESSEL_BASE_DELAY_FULL, "continent waters are unchanged")
+	qdel(CV)
 	map = sea
 	var/datum/craft_body/built/air/A = new
 	A.z = 1

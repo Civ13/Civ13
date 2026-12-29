@@ -32,6 +32,9 @@
 #define SUBMARINE_STRIPE_DEFAULT "#E89628"
 // How long repainting the hull stripes takes.
 #define SUBMARINE_PAINT_TIME (5 SECONDS)
+// Cubic throttle-battery shares while submerged (silent gear 1 vs flank gear 3).
+#define SUB_SILENT_BATTERY_SHARE 0.5
+#define SUB_FLANK_BATTERY_SHARE 1.6
 
 var/global/list/player_submarines = list()
 // The paints kept in a boat's stores for its hull stripes.
@@ -51,7 +54,7 @@ var/global/list/submarine_stripe_paints = list(
 	desc = "The rudder and dive planes of a steel submarine."
 	speeds = 3
 	maxpower = 2500
-	speedlist = alist(1=16,2=12,3=9)
+	speedlist = alist(1=1.4,2=1.0,3=0.6)
 	var/submerged = FALSE
 	// Which layout and hull art the boat has (submarine_layouts).
 	var/hull_class = "scout"
@@ -61,9 +64,29 @@ var/global/list/submarine_stripe_paints = list(
 	// Mobs looking through the periscope. Runtime only.
 	var/tmp/list/periscope_watchers = list()
 	var/tmp/periscope_check_queued = FALSE
+	var/tmp/trim_wash_warned_at = 0
 
 /obj/structure/vehicleparts/axis/ship/submarine/persistence_runtime_var(key)
-	return (key in list("periscope_watchers", "periscope_check_queued", "aloft_aboard")) || ..(key)
+	return (key in list("periscope_watchers", "periscope_check_queued", "aloft_aboard", "trim_wash_warned_at")) || ..(key)
+
+/obj/structure/vehicleparts/axis/ship/submarine/get_speed()
+	if (currentspeed <= 0)
+		currentspeed = 0
+		powerneeded = 0
+		return 0
+	if (currentspeed > speeds)
+		currentspeed = speeds
+	powerneeded = (currentspeed / speeds) * maxpower
+	var/list/surfaced_delays = list(1.4, 1.0, 0.6)
+	var/list/submerged_delays = list(1.8, 1.4, 0.8)
+	var/idx = clamp(currentspeed, 1, 3)
+	return submerged ? submerged_delays[idx] : surfaced_delays[idx]
+
+/obj/structure/vehicleparts/axis/ship/submarine/ship_step_delay(m_dir = null)
+	. = ..(m_dir)
+	// Periscope depth experiences slight trim wash in heavy sea states; deep storeys ignore surface weather.
+	if (submerged && dive_storey == -1 && periscope_heavy_sea(periscope_turf()))
+		. = max(0.2, (. + 1) * 1.1 - 1)
 
 /obj/structure/vehicleparts/axis/ship/submarine/New()
 	..()
@@ -125,6 +148,21 @@ var/global/list/submarine_stripe_paints = list(
 	update_boat_lights()
 	if (submerged)
 		crew_message(SPAN_NOTICE("Water roars into the ballast tanks and [src] slips beneath the waves."))
+		// Open torpedo tubes or open outer hatches in heavy swell admit water while diving.
+		var/turf/surf = periscope_turf()
+		var/heavy_swell = surf && (weather_wind_at(surf) >= 3 || sea_murk_at(surf) >= 2 || sea_swell_at(surf) >= 3)
+		var/open_flood = 0
+		for (var/obj/structure/vehicleparts/frame/F in frames())
+			for (var/obj/structure/torpedo_tube/tube in storey_contents(get_turf(F), F))
+				if (tube.outer_open)
+					open_flood += 12
+			if (heavy_swell && istype(F, /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch))
+				var/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/H = F
+				if (!H.density || H.doors_open())
+					open_flood += 10
+		if (open_flood > 0)
+			add_hull_leak(open_flood)
+			crew_message(SPAN_DANGER("Water surges into the hull through an unsealed outer hatch as the boat dives!"))
 	else
 		end_all_periscopes()
 		crew_message(SPAN_NOTICE("Compressed air blows the ballast tanks and [src] breaks the surface."))
@@ -165,10 +203,30 @@ var/global/list/submarine_stripe_paints = list(
 				return FALSE
 	return ..()
 
+// Submerged submarines sit below surface wind drift and surface wave swell.
+/obj/structure/vehicleparts/axis/ship/submarine/ship_sea_turn()
+	if (submerged)
+		return 0
+	return ..()
+
+/obj/structure/vehicleparts/axis/ship/submarine/ship_sea_speed()
+	if (submerged)
+		var/turf/T = get_turf(src)
+		return T ? water_medium_speed_factor(T, ship_sail_angle(), ship_water_speed(), TRUE) : 1
+	return ..()
+
+/// Returns the battery cost for one submerged tile at the current throttle gear (0.5x silent gear 1, 1.0x gear 2, 1.6x flank gear 3).
+/obj/structure/vehicleparts/axis/ship/submarine/proc/submerged_tile_battery_cost()
+	if (currentspeed == 1)
+		return SUB_BATTERY_PER_TILE * SUB_SILENT_BATTERY_SHARE
+	if (currentspeed >= 3)
+		return SUB_BATTERY_PER_TILE * SUB_FLANK_BATTERY_SHARE
+	return SUB_BATTERY_PER_TILE
+
 /obj/structure/vehicleparts/axis/ship/submarine/do_move()
 	. = ..()
 	if (. && submerged)
-		battery_draw(SUB_BATTERY_PER_TILE)
+		battery_draw(submerged_tile_battery_cost())
 	if (. && periscope_watchers.len)
 		update_periscopes()
 
@@ -186,6 +244,24 @@ var/global/list/submarine_stripe_paints = list(
 	// On the water storeys the surface is her own level (submarine_storeys.dm).
 	return boat_turf()
 
+/// Returns TRUE when heavy surface sea state affects periscope depth (-1).
+/obj/structure/vehicleparts/axis/ship/submarine/proc/periscope_heavy_sea(turf/surface = periscope_turf())
+	if (!surface)
+		return FALSE
+	return weather_wind_at(surface) >= 3 || sea_murk_at(surface) >= 2
+
+/// Returns effective periscope visibility range at surface, degraded by heavy sea state at periscope depth.
+/obj/structure/vehicleparts/axis/ship/submarine/proc/periscope_effective_range(turf/surface = periscope_turf())
+	var/base = SUBMARINE_PERISCOPE_RANGE
+	if (!submerged || dive_storey != -1 || !surface)
+		return base
+	var/wind = weather_wind_at(surface)
+	var/murk = sea_murk_at(surface)
+	if (wind < 3 && murk < 2)
+		return base
+	var/penalty = murk + (wind >= 3 ? (wind - 2) * 4 : 0)
+	return max(6, base - penalty)
+
 /// Lets user look through the periscope at station while submerged. Returns FALSE if they cannot.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/raise_periscope(mob/user, obj/structure/vehicleparts/sub_station/station)
 	if (!user || !user.client)
@@ -201,6 +277,8 @@ var/global/list/submarine_stripe_paints = list(
 	user.client.eye = view
 	periscope_sight(user, view)
 	to_chat(user, SPAN_NOTICE("You put your eyes to the periscope. Step away from it to lower it."))
+	if (dive_storey == -1 && periscope_heavy_sea(view))
+		to_chat(user, SPAN_WARNING("Spray and heavy swell wash across the periscope lens, cutting visibility to [periscope_effective_range(view)] tiles."))
 	queue_periscope_check()
 	return TRUE
 
@@ -271,6 +349,7 @@ var/global/list/submarine_stripe_paints = list(
 	if (!here)
 		return
 	var/turf/surface = submerged ? periscope_turf() : here
+	var/peri_range = submerged ? periscope_effective_range(surface) : SUBMARINE_PERISCOPE_RANGE
 	if (surface)
 		for (var/obj/structure/vehicleparts/axis/ship/S in ship_axes)
 			if (S == src)
@@ -285,12 +364,12 @@ var/global/list/submarine_stripe_paints = list(
 					continue
 				. += "Sonar: a submerged boat [get_dist(T, here)] tiles [submarine_bearing(here, T)], heading [dir2text(S.dir)][S.moving ? "" : ", stopped"]."
 				continue
-			if (T.z != surface.z || get_dist(T, surface) > SUBMARINE_PERISCOPE_RANGE)
+			if (T.z != surface.z || get_dist(T, surface) > peri_range)
 				continue
 			. += "Ship: [S.name], [get_dist(T, surface)] tiles [submarine_bearing(surface, T)], heading [dir2text(S.dir)][S.moving ? "" : ", stopped"]."
 		for (var/obj/structure/vehicleparts/axis/aircraft/A in airborne_aircraft)
 			var/turf/T = get_turf(A)
-			if (!T || abs(T.x - surface.x) > SUBMARINE_PERISCOPE_RANGE || abs(T.y - surface.y) > SUBMARINE_PERISCOPE_RANGE)
+			if (!T || abs(T.x - surface.x) > peri_range || abs(T.y - surface.y) > peri_range)
 				continue
 			// Flying in the sky storey over the surface level (aircraft_surface_flight.dm), or over an open-air level above it.
 			if (multiz_level_below(T.z) != surface.z && !(T.z == surface.z && A.aloft_on_surface()))
@@ -317,6 +396,8 @@ var/global/list/ship_axes = list()
 /obj/structure/vehicleparts/axis/ship/submarine/proc/report_contacts(mob/user)
 	var/list/lines = contacts()
 	to_chat(user, SPAN_NOTICE("<b>[src] contacts</b> ([submerged ? "periscope and sonar" : "lookout"]):"))
+	if (submerged && dive_storey == -1 && periscope_heavy_sea(periscope_turf()))
+		to_chat(user, SPAN_WARNING("Heavy seas obscure the periscope view (range [periscope_effective_range()] tiles)."))
 	if (!lines.len)
 		to_chat(user, "Nothing in range.")
 		return
@@ -424,6 +505,8 @@ var/global/list/ship_axes = list()
 		to_chat(user, SPAN_WARNING("The station is not fitted to a submarine."))
 		return
 	var/list/options = list(B.submerged ? "Surface" : "Dive")
+	if (B.submerged)
+		options += "Emergency blow"
 	if (B.dive_storey < 0) // down the water storeys (submarine_storeys.dm)
 		options += list("Deeper", "Rise")
 	options += list("Contacts", "Status", B.floodlights ? "Floodlights off" : "Floodlights on")
@@ -444,6 +527,8 @@ var/global/list/ship_axes = list()
 			B.order_depth(user, TRUE)
 		if ("Surface")
 			B.order_depth(user, FALSE)
+		if ("Emergency blow")
+			B.emergency_blow(user)
 		if ("Deeper")
 			B.storey_trim(user, -1)
 		if ("Rise")
@@ -587,10 +672,6 @@ var/global/list/ship_axes = list()
 	if (doors.len)
 		var/list/first = doors[1]
 		to_chat(user, SPAN_NOTICE("Its watertight door is [first[7] ? "open" : "shut"]. Use the hull section with an empty hand to work it."))
-
-// Amidships the sides open: the hatches crew and cargo use on the surface,
-// and the lock-out chambers divers use submerged (seabed.dm).
-/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch
 
 // Sets a hull section's walls from a layout code: letters for the sides
 // (F bow side, B stern side, L port, R starboard), each followed by its
@@ -741,7 +822,7 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 	name = "explorer submarine"
 	desc = "The rudder and dive planes of a long steel submarine."
 	hull_class = "explorer"
-	speedlist = alist(1=18,2=14,3=11)
+	speedlist = alist(1=1.4,2=1.0,3=0.6)
 
 /// Returns the hull layout of the submarine, from its draught sheet or its hull class.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/hull_layout()
@@ -910,3 +991,5 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 #undef SUBMARINE_SONAR_RANGE
 #undef SUBMARINE_BALLAST_TIME
 #undef SUBMARINE_PERISCOPE_CHECK
+#undef SUB_SILENT_BATTERY_SHARE
+#undef SUB_FLANK_BATTERY_SHARE

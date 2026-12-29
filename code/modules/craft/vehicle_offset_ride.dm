@@ -101,11 +101,20 @@
 // One tick of pixel driving. Returns the delay before the next one.
 /// Runs one tick of pixel movement for the ridden vehicle.
 /obj/structure/vehicle/proc/vehicle_offset_tick()
+	if (moving && !driver_active_at_controls())
+		moving = FALSE
+		offset_coast = 0
+		if (axis)
+			axis.currentspeed = 0
+		controls_released(driver)
+		vehicle_offset_roll(0)
+		return vehicle_m_delay + 1
 	vehicle_offset_sync()
 	// Timers can fire a little later than one tick: cover the time that really
 	// passed, so the pace matches the tile loop. A first tick after a rest is one tick.
 	var/ticks = vehicle_offset_ticks()
-	if (moving && axis.currentspeed > 0)
+	if (moving && axis && axis.currentspeed > 0)
+		update_step_delay()
 		offset_coast = vehicle_offset_speed(vehicle_m_delay + 1)
 	else if (offset_coast > 0)
 		// Stops within about half a tile at top speed: v*v / 2a = 16 px.
@@ -115,12 +124,21 @@
 		return vehicle_m_delay + 1
 	if (vehicle_offset_roll(offset_coast * ticks))
 		offset_coast = 0
-		axis.currentspeed = 0
+		if (axis)
+			axis.currentspeed = 0
 	return world.tick_lag
 
 /obj/structure/vehicle/movementloop()
 	if (movement_processes || !driver || !(moving || offset_coast > 0))
 		return ..()
+	if (!driver_active_at_controls())
+		moving = FALSE
+		offset_coast = 0
+		if (axis)
+			axis.currentspeed = 0
+		controls_released(driver)
+		vehicle_offset_settle()
+		return
 	if (!axis || !vehicle_offset_drives())
 		vehicle_offset_settle()
 		return ..()
@@ -166,7 +184,7 @@
 /// Sets the vehicle's pixel speed along its heading. Returns TRUE when it is blocked.
 /obj/structure/vehicle/proc/vehicle_offset_roll(speed)
 	var/datum/vehicle_offset/single/O = vehicle_offset_mover()
-	if (!speed || !driver)
+	if (!speed || !driver || !driver_active_at_controls())
 		O.speed_x = 0
 		O.speed_y = 0
 		return FALSE
@@ -301,7 +319,7 @@
 // TRUE while the driver holds a key for the way they face.
 /// Returns TRUE when the driver is awake and holding a direction key toward their facing.
 /obj/structure/vehicle/raft/proc/vehicle_offset_paddle_held()
-	if (!driver || driver.stat != CONSCIOUS || driver.incapacitated())
+	if (!driver_active_at_controls() || driver.incapacitated())
 		return FALSE
 	var/held = 0
 	if (driver.movement_northsouth)
@@ -338,7 +356,7 @@
 	if (vehicle_offset_paddle_held())
 		offset_coast = vehicle_offset_speed(vehicle_offset_paddle_delay())
 	else if (offset_coast > 0)
-		offset_coast = max(0, offset_coast - max(0.25, offset_coast * offset_coast / 32) * ticks)
+		offset_coast = max(0, offset_coast - max(0.25, offset_coast * 0.45) * ticks)
 	if (!offset_coast || vehicle_offset_roll(offset_coast * ticks) || QDELETED(src))
 		offset_coast = 0
 		offset_paddling = FALSE

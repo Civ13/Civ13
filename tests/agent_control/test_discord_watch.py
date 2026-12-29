@@ -15,6 +15,7 @@ ENTRY = (AGENT / "agent_discord_entry.dm").read_text(encoding="utf-8")
 TILT = (AGENT / "agent_discord_tilt.dm").read_text(encoding="utf-8")
 LIMBS = (AGENT / "agent_discord_limbs.dm").read_text(encoding="utf-8")
 LINK = (AGENT / "agent_discord_link.dm").read_text(encoding="utf-8")
+PAGE = (AGENT / "agent_discord_page.dm").read_text(encoding="utf-8")
 LOBBY = (AGENT / "agent_discord_lobby.dm").read_text(encoding="utf-8")
 ADOPTION = (ROOT / "code/modules/accounts/discord_adoption.dm").read_text(encoding="utf-8")
 CONTROL = (AGENT / "agent_control.dm").read_text(encoding="utf-8")
@@ -24,7 +25,7 @@ CORE_ACTIVITY = (ROOT / "core/core/modules/discord/discord_activity.dm").read_te
 class DiscordWatchSource(unittest.TestCase):
     def test_included_once_and_defines_are_local(self):
         dme = (ROOT / "civ13.dme").read_text(encoding="utf-8")
-        for file, source in (("agent_discord_watch", WATCH), ("agent_discord_play", PLAY), ("agent_discord_plan", PLAN), ("agent_discord_entry", ENTRY), ("agent_discord_limbs", LIMBS), ("agent_discord_tilt", TILT), ("agent_discord_link", LINK), ("agent_discord_lobby", LOBBY)):
+        for file, source in (("agent_discord_watch", WATCH), ("agent_discord_play", PLAY), ("agent_discord_plan", PLAN), ("agent_discord_entry", ENTRY), ("agent_discord_limbs", LIMBS), ("agent_discord_tilt", TILT), ("agent_discord_link", LINK), ("agent_discord_lobby", LOBBY), ("agent_discord_page", PAGE)):
             self.assertEqual(dme.count(f'#include "code\\modules\\agent_control\\{file}.dm"'), 1)
             for name in re.findall(r"(?m)^#define (\w+)", source):
                 self.assertIn(f"#undef {name}", source)
@@ -140,6 +141,19 @@ class DiscordWatchSource(unittest.TestCase):
         stands = set(re.search(r"STANDS = new Set\(\[([\d, ]+)\]\)", page).group(1).split(", "))
         self.assertEqual(stands, {shapes[name] for name in ("BOX", "FACE", "SOFA", "CHAIR", "STOOL", "DOOR")} | {re.search(r"DISCORD_TILT_STANDS (\d+)", TILT).group(1)})
         self.assertIn("TABLE = %s," % shapes["TABLE"], page)
+
+    def test_the_side_tabs_ask_the_game_before_they_do_anything(self):
+        for name in ("page_frame", "page_panel", "page_act", "page_dances"):
+            self.assertIn(f"/datum/discord_activity/civ13/{name}(", PAGE)
+            self.assertIn(f"/datum/discord_activity/proc/{name}(", CORE_ACTIVITY)
+        allowed = PAGE.split("/datum/discord_activity/civ13/can_act(", 1)[1].split("\n/", 1)[0]
+        self.assertIn("held_still()", allowed)
+        # A plain page keeps its HUD; the tabs take over only what they show.
+        self.assertIn("var/tabs = !isnull(watch?.panel)", PLAY)
+
+    def test_overlays_and_sight_follow_the_wide_picture(self):
+        self.assertIn("fit_fullscreen_overlays(list(discord_activity().reach_across(watch) * 2 + 1, 15))", PLAY)
+        self.assertIn("across = discord_activity().reach_across(src)", TILT)
 
     def test_what_a_page_stopped_reading_is_let_go(self):
         # The things of the last frame are held by reference, which would keep a deleted one from going.

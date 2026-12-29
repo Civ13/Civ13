@@ -73,7 +73,22 @@
 	var/obj/structure/vehicleparts/movement/sail/M = source
 	return ..() && istype(M) && M.sails && !M.broken
 
-// A sail pushes as the wind stands to her bow.
+/// Returns the wind-strength thrust multiplier for built-hull sails when weather_air is active (1.0 when weather_air is off).
+/proc/sail_wind_strength_push_factor(atom/at)
+	if (!weather_air || !at)
+		return 1
+	switch (weather_wind_at(at))
+		if (0)
+			return 0
+		if (1)
+			return 0.8
+		if (2)
+			return 1
+		if (3)
+			return 1.25
+	return 1.4
+
+// A sail pushes as the wind stands to her bow, scaled by wind strength when live weather runs.
 /datum/craft_drive/fitted/sail/push()
 	if (!ready())
 		return 0
@@ -81,7 +96,8 @@
 	// The wind stands to her course, which may lie at any angle (hull_course.dm),
 	// or to the way and place asked about while her pace there is reckoned (course_reckoning.dm).
 	var/angle = !craft ? 0 : isnum(craft.reckon_angle) ? craft.reckon_angle : craft.course_way_angle()
-	return round(thrust / sail_point_delay_factor(point_of_sail_angle(angle, at ? weather_wind_dir_at(at) : null)))
+	var/wind_scale = sail_wind_strength_push_factor(at)
+	return round((thrust * wind_scale) / sail_point_delay_factor(point_of_sail_angle(angle, at ? weather_wind_dir_at(at) : null)))
 
 /datum/craft_drive/fitted/sail/under_way(state)
 	var/obj/structure/vehicleparts/movement/sail/M = source
@@ -98,6 +114,7 @@
 
 /datum/craft_drive/fitted/engine
 	kind = "engine"
+	var/tmp/wear_accum_ds = 0
 
 /datum/craft_drive/fitted/engine/ready()
 	var/obj/structure/engine/E = source
@@ -113,8 +130,20 @@
 	var/obj/structure/engine/E = source
 	if (!ready())
 		return 0
-	E.craft_hop_wear(craft)
-	return E.craft_burn(share, VESSEL_HOP_INTERVAL / 10)
+	var/fuel_seconds = VESSEL_HOP_INTERVAL / 10
+	var/elapsed_ds = VESSEL_HOP_INTERVAL
+	if (craft)
+		if (isnum(craft.burn_fuel_seconds))
+			fuel_seconds = craft.burn_fuel_seconds
+		if (isnum(craft.burn_elapsed_ds))
+			elapsed_ds = craft.burn_elapsed_ds
+		else if (craft.glides())
+			elapsed_ds = craft.ocean_sail_interval(craft.sail_interval()) * max(1, craft.speed * VESSEL_TILES_PER_STEP)
+	wear_accum_ds += elapsed_ds
+	while (wear_accum_ds >= VESSEL_HOP_INTERVAL)
+		wear_accum_ds -= VESSEL_HOP_INTERVAL
+		E.craft_hop_wear(craft)
+	return E.craft_burn(share, fuel_seconds)
 
 // Loose on a deck, not fitted to a vehicle's frame.
 /obj/structure/engine/craft_drive()
@@ -191,12 +220,19 @@
 	for (var/datum/craft_drive/D in drives)
 		D.under_way(moving && D.ready())
 
-// Every working drive pays for the hop just made, by the telegraph step.
-/// Burns fuel of the craft's drives in proportion to its speed.
-/datum/craft/proc/burn_drives()
+// Every working drive pays for the distance just covered, normalized for smooth stepping.
+/// Burns fuel of the craft's drives in proportion to its speed and tiles moved.
+/datum/craft/proc/burn_drives(tiles_moved = null)
 	var/share = clamp(speed / VESSEL_SPEED_FULL, 0, 1)
+	var/target_tiles = max(1, speed * VESSEL_TILES_PER_STEP)
+	var/actual_tiles = isnum(tiles_moved) ? tiles_moved : target_tiles
+	var/step_interval = glides() ? ocean_sail_interval(sail_interval()) : VESSEL_HOP_INTERVAL
+	burn_fuel_seconds = (VESSEL_HOP_INTERVAL / 10) * (actual_tiles / target_tiles)
+	burn_elapsed_ds = glides() ? (step_interval * actual_tiles) : VESSEL_HOP_INTERVAL
 	for (var/datum/craft_drive/D in drives)
 		D.burn(share)
+	burn_fuel_seconds = null
+	burn_elapsed_ds = null
 
 // What drives she has, for the helm.
 /// Returns text describing the craft's ready drives and the speeds available.

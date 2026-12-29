@@ -424,8 +424,8 @@ A display closes by itself when you leave the cab.
 An engine can only pull as hard as its wheels grip the rails. Open the throttle too far on a heavy train that is standing or crawling and the wheels spin: you are told they are slipping, the train gains no speed, and the engine burns fuel for nothing.
 
 - **Start a heavy train gently.** A train near its engine's full load starts on notch 2 and takes notch 3 once it is rolling. A train much too heavy for its engine has to start on notch 1. A light engine or a short train never slips.
-- **Rain and snow make the rails slippery.** In wet weather use a notch lower than you would in the dry.
-- **Sand the rails** when you need the grip: the wheels hold for the next eight tiles, which is enough to get a heavy train moving. Once the train is rolling at a fair speed it no longer slips.
+- **Rain, snow and iced rails make the track slippery.** In wet weather or on snow-covered rails use a notch lower than you would in the dry; rail-head icing (black ice) cuts grip even further and raises wheel-slip risk until you open the sanders. The engine panel notes iced rails when sanders are off.
+- **Sand the rails** when you need the grip: the wheels hold for the next eight tiles and cut through rain, snow and rail-head ice, which is enough to get a heavy train moving. Once the train is rolling at a fair speed it no longer slips.
 - **The sandbox holds 20 uses.** The engine's controls show how many are left. Use **sand** on the locomotive to fill it up again.
 
 ### Snow on the line

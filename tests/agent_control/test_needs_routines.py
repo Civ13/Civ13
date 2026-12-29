@@ -148,6 +148,24 @@ class RoutineTests(unittest.TestCase):
         self.assertIsNone(scheduler.choose(sit))
         self.assertIn("nothing to do", scheduler.problem)
 
+    def test_a_rest_that_gives_nothing_back_ends(self):
+        # Live Gaia 2026-12-29: with scurvy her stamina never came back, and she stood by her well for hours waiting for it.
+        box, clock = {}, [1000.0]
+
+        def rests(seconds, stamina):
+            clock[0] += seconds
+            with mock.patch.object(routines.time, "time", side_effect=lambda: clock[0]):
+                return routines.plan_rest(situation(observe(me(stamina=stamina)), box=box)[0]) is not None
+        tries = routines.RESTING // 5
+        self.assertEqual([rests(5, 20 + turn % 2) for turn in range(tries + 1)], [True] * tries + [False])
+        self.assertEqual((rests(5, 20), rests(routines.WEARY - 10, 0)), (False, False))  # she goes on with her day
+        self.assertEqual([rests(5, turn // 2) for turn in range(tries * 3)], [True] * tries * 3)  # it comes back slowly
+        self.assertTrue(rests(5, 3))  # a run took it from her
+        self.assertEqual([rests(5, 3) for _ in range(tries)], [True] * (tries - 1) + [False])
+        self.assertTrue(rests(routines.WEARY, 3))
+        self.assertTrue(rests(routines.RESTING * 9, 3))  # what she did meanwhile was no rest
+        self.assertFalse(rests(5, 90))
+
     def test_relieve_uses_the_players_emote_verbs(self):
         sit, _ = situation(observe(me(bladder=420)))
         self.assertEqual(quiet().choose(sit).plan, [{"do": "verb", "name": "pee"}])
@@ -1710,6 +1728,23 @@ class StarvingTests(unittest.TestCase):
         well = {"places": {"clean water": [{"name": "water well", "x": 10, "y": -30, "z": 2}]}}
         self.assertEqual(plan(row(10), [raw], box=well), [{"do": "travel", "x": 10, "y": -28}])
         self.assertEqual(plan(row(-20), [raw], box=well), drink)
+
+    def test_between_two_wells_of_hers_she_drinks_at_the_one_beside_her(self):
+        # Live Gaia 2026-12-29: both were too deep for her hands and her mug held raw water, so for a quarter of an hour each sent her to the other.
+        well = {"ref": "[0xwell]", "name": "timber-lined well", "type": "/obj/structure/sink/well", "dx": 1, "dy": 0, "sickness": 0, "water_down": 3}
+        far = {"places": {"clean water": [{"name": "timber-lined well", "x": 10 + dx, "y": 10, "z": 2} for dx in (1, 9)]}}
+        mug = {"name": "wood mug", "liquids": {"water": 38, "cholera": 2}}
+        row = lambda *things: dict(holding(items=list(things)), nutrition=500, max_nutrition=600, water=150, max_water=500, z=2)  # noqa: E731
+        plan = lambda body, box=far, **kw: self.choose(body, nearby=[well], box=dict(box), **kw)[1].plan  # noqa: E731
+        boil, there = [{"do": "boil_water"}], [{"do": "travel", "x": 17, "y": 10}]
+        for liquids, step in (({"water": 38, "cholera": 2}, "empty_vessel"), ({}, "fill_vessel")):
+            with self.subTest(liquids=liquids):
+                body = row(dict(mug, liquids=liquids))
+                self.assertEqual(plan(body), boil)
+                self.assertEqual(autopilot.water_plan(boil, observe(body, nearby=[well]))[0][0]["skill"], step)
+        self.assertEqual(plan(row()), there)  # with nothing to draw it with the other well may be shallower
+        sit, _ = situation(observe(row(mug), nearby=[well]), box=dict(far), ignored={well["ref"]: 1})
+        self.assertEqual(quiet().choose(sit).plan, there)  # this one let her down a moment ago
 
     def test_dying_of_thirst_by_a_frozen_river_she_makes_an_axe_for_the_ice(self):
         row = dict(holding(), nutrition=500, max_nutrition=600, water=20, max_water=500)

@@ -732,10 +732,12 @@ def wash(sit):
 
 def clean_hands(sit):
     """The next step towards clean hands, which she wants before a meal: dung, waste and blood on them poison it. None once they are clean, or when no water is near."""
-    notes = memo(sit)
-    if not prerequisites.flag(sit.me.get("dirty_hands")) or notes.get("unwashed", 0) > time.time():
+    if not prerequisites.flag(sit.me.get("dirty_hands")):
         return None
-    works, free = maker.works(sit), sit.levels.get("safety", 100) >= 100  # with a beast about she stays where she is
+    notes, works, free = memo(sit), maker.works(sit), sit.levels.get("safety", 100) >= 100  # with a beast about she stays where she is
+    dry = notes.get("unwashed")
+    if isinstance(dry, list) and dry[0] > time.time() and scripts.away(works.here, tuple(dry[1:])) <= HANDS_NEAR:
+        return None  # a moment ago there was no water hereabouts
     source = sit.nearest(sit.kit.skill_targets["drink"][0]) if free else None
     if source and scripts._distance(source) > HANDS_NEAR:
         source = None
@@ -749,7 +751,7 @@ def clean_hands(sit):
         if far and scripts.away(works.here, far) <= HANDS_FAR:
             step = scripts.to_water(sit)
     if step is None and free:
-        notes["unwashed"] = time.time() + UNWASHED
+        notes["unwashed"] = [time.time() + UNWASHED, *works.here]
     return step
 
 

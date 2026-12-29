@@ -54,6 +54,23 @@
 	proc/is_reversed()
 		return src.reversed
 
+	/// Returns surface glaze/damp delay multiplier at turf T, keeping dry/muddy baseline untouched for tracks.
+	proc/glaze_delay_mult(turf/T = get_turf(src))
+		if (!T)
+			return 1
+		var/traction = vehicle_glaze_traction(T, is_track())
+		if (traction == "glaze")
+			return vehicle_glaze_delay_mult(T, is_track())
+		if (traction == "damp" && !is_track())
+			var/turf/floor/FL = T
+			if (!istype(FL) || !FL.muddy)
+				return vehicle_glaze_delay_mult(T, FALSE)
+		return 1
+
+	/// Returns TRUE when this running gear part may traverse water turf T via amphibious hull propulsion.
+	proc/water_traction_ok(turf/T = get_turf(src))
+		return axis && axis.amphibious && !axis.amphibious_flooded && axis.can_enter_water(T)
+
 	proc/load_config(var/datum/wheel_config/new_config = null)
 		if (new_config)
 			wconfig = new_config

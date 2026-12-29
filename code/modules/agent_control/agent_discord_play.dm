@@ -312,17 +312,23 @@
 	if (!length(H.HUDinventory) || !length(H.HUDneed))
 		build_hud() // a new body shape rebuilds its slots
 	H.sync_inventory_screen_locs()
+	if (watch)
+		H.fit_fullscreen_overlays(list(discord_activity().reach_across(watch) * 2 + 1, 15))
 	. = list()
 	for (var/name in H.HUDtech)
 		. += H.HUDtech[name]
-	. += H.HUDfrippery
-	. += H.HUDinventory
+	// The side tabs show what the character holds, wears and means to do (agent_discord_page.dm).
+	var/tabs = !isnull(watch?.panel)
+	if (!tabs)
+		. += H.HUDfrippery
+		. += H.HUDinventory
 	for (var/name in H.HUDneed)
-		if (name != "hover name" && name != "context display" && name != "hud lock")
+		if (name != "hover name" && name != "context display" && name != "hud lock" && !(tabs && discord_page_shows(name)))
 			. += H.HUDneed[name]
-	for (var/obj/item/I in H.contents)
-		if (I.screen_loc)
-			. += I
+	if (!tabs)
+		for (var/obj/item/I in H.contents)
+			if (I.screen_loc)
+				. += I
 	var/obj/item/weapon/storage/bag = H.s_active
 	if (bag)
 		if (QDELETED(bag) || !bag.Adjacent(H))
@@ -350,6 +356,34 @@
 		body.click_route_cancel()
 	return W?.steer(d, discord_activity())
 
+/// Starts the page's steps along the route M has just been given (click_route.dm). Returns FALSE when no page shows M.
+/proc/discord_walk_route(mob/M)
+	var/datum/discord_watch/W = discord_activity().watch_for_mob(M)
+	return W ? W.follow_route(discord_activity()) : FALSE
+
+/// TRUE when a plain click by H on A means "walk there": bare ground out of reach, with nothing in hand that is used from afar.
+/proc/discord_click_walks(mob/living/human/H, atom/A)
+	if (!istype(H) || !isturf(A) || A.density || A.Adjacent(H) || !isturf(H.loc))
+		return FALSE
+	if (H.a_intent != I_HELP || H.in_throw_mode || H.using_object || H.using_drone || H.looking_up_at || H.football || wall_marking_of(H))
+		return FALSE
+	if (H.click_route_refusal())
+		return FALSE
+	var/static/list/from_afar = list(
+		/obj/item/weapon/gun,
+		/obj/item/weapon/flamethrower,
+		/obj/item/weapon/fire_nozzle,
+		/obj/item/weapon/reagent_containers/glass/fire_extinguisher,
+		/obj/item/weapon/harpoon_gun,
+		/obj/item/weapon/grapnel,
+		/obj/item/weapon/attachment/scope,
+		/obj/item/weapon/material/magic,
+		/obj/item/wizard_fire,
+		/obj/item/vehicleparts/wheel,
+		/obj/item/camera,
+	)
+	return !is_type_in_list(H.get_active_hand(), from_afar)
+
 /// The thing or tile an input names, if the page was shown it.
 /datum/agent_character/discord/proc/target(datum/discord_watch/civ13/W, number, x, y)
 	if (number)
@@ -357,7 +391,7 @@
 	if (!isnum(x) || !isnum(y))
 		return null
 	var/turf/T = locate(round(x), round(y), body.z)
-	return T && (T in view(world.view, body)) ? T : null
+	return T && (T in view(W.sight_from(body), body)) ? T : null
 
 /// The parameters a game client's click carries.
 /proc/discord_click_params(list/row)
@@ -401,10 +435,17 @@
 				return
 			if (istype(A, /obj/screen/drop))
 				return press("drop")
+			if (what == "click" && discord_activity_plain_click(row) && discord_click_walks(H, A))
+				H.click_route_to(A)
+				return
 			if (what == "click")
 				A.Click(isturf(A) ? A : A.loc, "mapwindow.map", discord_click_params(row))
 			else
 				A.DblClick(isturf(A) ? A : A.loc, "mapwindow.map", discord_click_params(row))
+		if ("walkto")
+			var/atom/A = target(W, row["id"], row["x"], row["y"])
+			if (A)
+				H.click_route_to(A)
 		if ("drag")
 			var/atom/A = target(W, row["id"], row["x"], row["y"])
 			var/atom/over = target(W, row["to"], row["tx"], row["ty"])
@@ -755,7 +796,7 @@
 /// Opens a quick help window for Discord players using show_browse().
 /datum/agent_character/discord/proc/discord_session_help()
 	var/wiki = config.wikiurl ? "<p>Guides and recipes: [html_encode(config.wikiurl)]</p>" : ""
-	var/html = "<!DOCTYPE html><html><head><title>Help</title></head><body><h3>Controls</h3><ul><li>Move with WASD, arrow keys or the touch pad.</li><li>Right-click or press and hold a tile or person to see its actions.</li><li>Press Tab or choose Commands to see character, item and session commands.</li><li>Press ? to list keyboard shortcuts.</li><li>Use Say or Emote in the chat bar to speak or act, and OOC, LOOC or Adminhelp under Session commands.</li></ul>[wiki]</body></html>"
+	var/html = "<!DOCTYPE html><html><head><title>Help</title></head><body><h3>Controls</h3><ul><li>Move with WASD, arrow keys or the touch pad.</li><li>Click far ground to walk there.</li><li>Right-click or press and hold a tile or person to see its actions.</li><li>Press Tab or choose Commands to see character, item and session commands.</li><li>Press ? to list keyboard shortcuts.</li><li>Use Say or Emote in the chat bar to speak or act, and OOC, LOOC or Adminhelp under Session commands.</li></ul>[wiki]</body></html>"
 	show_browse(body, html, "window=help;size=420x320")
 
 /// Sends an adminhelp message from a Discord play session through the adminhelp helper.
@@ -1108,6 +1149,21 @@
 	var/datum/agent_character/discord/play = discord_play_session(M)
 	return play && play.still_playing() && !travel_hold_input(M)
 
+/datum/discord_activity/civ13/offers_walk_to(datum/discord_watch/civ13/W, mob/M, atom/A)
+	var/mob/living/human/H = M
+	return istype(H) && discord_play_session(H) && (isturf(A) || isturf(A.loc)) && A != H && get_turf(A) != get_turf(H) && !H.click_route_refusal()
+
+/datum/discord_activity/civ13/walk_to_next(datum/discord_watch/civ13/W, mob/M)
+	. = M.click_route ? M.click_route.agent_next_dir() : 0
+	if (. == -1) // on the stairs
+		W.next_move = world.time + 5
+
+/datum/discord_activity/civ13/walk_to_blocked(datum/discord_watch/civ13/W, mob/M, d)
+	M.click_route?.replan("the way is blocked")
+
+/datum/discord_activity/civ13/walk_to_end(datum/discord_watch/civ13/W, mob/M)
+	M?.click_route_cancel()
+
 /datum/discord_activity/civ13/walk_step(datum/discord_watch/civ13/W, mob/M, d)
 	var/datum/agent_character/discord/play = discord_play_session(M)
 	var/mob/living/human/H = M
@@ -1120,7 +1176,9 @@
 				d &= NORTH|SOUTH
 			agent_control.agent_drive_step(play.hands, play, H.driver_vehicle, d)
 		else
-			agent_control.agent_walk_step(play.hands, play, d, TRUE)
+			var/list/result = agent_control.agent_walk_step(play.hands, play, d, TRUE)
+			W.next_move = max(W.next_move, play.next_action) // the character's own pace, not the page's
+			return result["moved"]
 		return TRUE
 	catch (var/exception/E)
 		if (E.name != "agent_control_error")
@@ -1213,6 +1271,10 @@
 
 /datum/discord_activity/civ13/apply_play_input(datum/discord_watch/civ13/W, mob/M, list/row)
 	var/datum/agent_character/discord/play = discord_play_session(M) || discord_lobby_of(W.discord_id)
+	. = page_input(W, M, row)
+	if (!isnull(.))
+		play.busy = TRUE
+		return
 	play.act(W, row)
 	play.busy = TRUE
 	return TRUE

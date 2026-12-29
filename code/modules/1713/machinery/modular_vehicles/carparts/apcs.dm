@@ -9,6 +9,14 @@
 	pixel_w = -32
 	pixel_z = -32
 
+/obj/structure/vehicleparts/frame/mtlb/has_hand_door()
+	return length(opening_walls()) > 0
+
+/obj/structure/vehicleparts/frame/mtlb/update_icon()
+	. = ..()
+	if (axis && axis.amphibious && !axis.amphibious_flooded)
+		axis.check_amphibious_flooding()
+
 /obj/structure/vehicleparts/frame/mtlb/lf
 	icon_state = "mtlb_frame_steel_front_left"
 	w_front = list("mtlb_front_left_frame",TRUE,TRUE,35,50,FALSE,FALSE)
@@ -37,12 +45,12 @@
 
 /obj/structure/vehicleparts/frame/mtlb/lb
 	icon_state = "mtlb_frame_steel_back_left"
-	w_back = list("mtlb_back_left_frame",TRUE,TRUE,35,50,TRUE,TRUE)
+	w_back = list("mtlb_back_left_frame",TRUE,TRUE,35,50,TRUE,FALSE)
 	w_left = list("none",TRUE,TRUE,35,50,FALSE,FALSE)
 
 /obj/structure/vehicleparts/frame/mtlb/rb
 	icon_state = "mtlb_frame_steel_back_right"
-	w_back = list("mtlb_back_right_frame",TRUE,TRUE,35,50,TRUE,TRUE)
+	w_back = list("mtlb_back_right_frame",TRUE,TRUE,35,50,TRUE,FALSE)
 	w_right = list("none",TRUE,TRUE,35,50,FALSE,FALSE)
 
 //M113
@@ -50,6 +58,14 @@
 /obj/structure/vehicleparts/frame/m113
 	icon = 'icons/obj/vehicles/apcparts.dmi'
 	normal_icon = 'icons/obj/vehicles/apcparts.dmi'
+
+/obj/structure/vehicleparts/frame/m113/has_hand_door()
+	return length(opening_walls()) > 0
+
+/obj/structure/vehicleparts/frame/m113/update_icon()
+	. = ..()
+	if (axis && axis.amphibious && !axis.amphibious_flooded)
+		axis.check_amphibious_flooding()
 
 /obj/structure/vehicleparts/frame/m113/lf
 	icon_state = "m113_frame_steel_front_left"
@@ -99,7 +115,7 @@
 
 /obj/structure/vehicleparts/frame/m113/back
 	icon_state = "m113_frame_steel_back"
-	w_back = list("m113_front_middle_frame",TRUE,TRUE,40,50,TRUE,TRUE)
+	w_back = list("m113_front_middle_frame",TRUE,TRUE,40,50,TRUE,FALSE)
 
 //BMD-2 96x96
 
@@ -109,6 +125,14 @@
 	broken_icon = 'icons/obj/vehicles/apcparts96x96_damaged.dmi'
 	pixel_w = -32
 	pixel_z = -32
+
+/obj/structure/vehicleparts/frame/bmd2/has_hand_door()
+	return length(opening_walls()) > 0
+
+/obj/structure/vehicleparts/frame/bmd2/update_icon()
+	. = ..()
+	if (axis && axis.amphibious && !axis.amphibious_flooded)
+		axis.check_amphibious_flooding()
 
 /obj/structure/vehicleparts/frame/bmd2/lf
 	icon_state = "bmd2new_frame_steel_front_left"
@@ -130,12 +154,12 @@
 
 /obj/structure/vehicleparts/frame/bmd2/lb
 	icon_state = "bmd2new_frame_steel_back_left"
-	w_back = list("bmd2new_back_left_frame",TRUE,TRUE,35,50,TRUE,TRUE)
+	w_back = list("bmd2new_back_left_frame",TRUE,TRUE,35,50,TRUE,FALSE)
 	w_left = list("none",TRUE,TRUE,35,50,FALSE,FALSE)
 
 /obj/structure/vehicleparts/frame/bmd2/rb
 	icon_state = "bmd2new_frame_steel_back_right"
-	w_back = list("bmd2new_back_right_frame",TRUE,TRUE,35,50,TRUE,TRUE)
+	w_back = list("bmd2new_back_right_frame",TRUE,TRUE,35,50,TRUE,FALSE)
 	w_right = list("none",TRUE,TRUE,35,50,FALSE,FALSE)
 
 //Campaign 96x96
@@ -146,6 +170,14 @@
 	broken_icon = 'icons/obj/vehicles/apcparts96x96_damaged.dmi'
 	pixel_w = -32
 	pixel_z = -32
+
+/obj/structure/vehicleparts/frame/adrian/has_hand_door()
+	return length(opening_walls()) > 0
+
+/obj/structure/vehicleparts/frame/adrian/update_icon()
+	. = ..()
+	if (axis && axis.amphibious && !axis.amphibious_flooded)
+		axis.check_amphibious_flooding()
 
 /obj/structure/vehicleparts/frame/adrian/lf
 	icon_state = "bmd2new_frame_steel_front_left"
@@ -185,6 +217,14 @@
 	pixel_w = -32
 	pixel_z = -32
 
+/obj/structure/vehicleparts/frame/btr80/has_hand_door()
+	return length(opening_walls()) > 0
+
+/obj/structure/vehicleparts/frame/btr80/update_icon()
+	. = ..()
+	if (axis && axis.amphibious && !axis.amphibious_flooded)
+		axis.check_amphibious_flooding()
+
 /obj/structure/vehicleparts/frame/btr80/lf
 	icon_state = "btr80_frame_steel_front_left"
 	w_front = list("btr80_front_left_frame",TRUE,TRUE,35,50,FALSE,FALSE,TRUE)
@@ -205,11 +245,11 @@
 
 /obj/structure/vehicleparts/frame/btr80/lbc
 	icon_state = "btr80_frame_steel_middle_back_left"
-	w_left = list("btr80_middle_back_left_frame",TRUE,TRUE,35,50,TRUE,TRUE)
+	w_left = list("btr80_middle_back_left_frame",TRUE,TRUE,35,50,TRUE,FALSE)
 
 /obj/structure/vehicleparts/frame/btr80/rbc
 	icon_state = "btr80_frame_steel_middle_back_right"
-	w_right = list("btr80_middle_back_right_frame",TRUE,TRUE,35,50,TRUE,TRUE)
+	w_right = list("btr80_middle_back_right_frame",TRUE,TRUE,35,50,TRUE,FALSE)
 
 /obj/structure/vehicleparts/frame/btr80/lb
 	icon_state = "btr80_frame_steel_back_left"
@@ -279,6 +319,9 @@
 	broken_icon = 'icons/obj/vehicles/apcparts96x96_damaged.dmi'
 	pixel_w = -32
 	pixel_z = -32
+
+/obj/structure/vehicleparts/frame/bradley/has_hand_door()
+	return length(opening_walls()) > 0
 
 /obj/structure/vehicleparts/frame/bradley/lf
 	icon_state = "bradley_frame_steel_front_left"

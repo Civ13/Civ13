@@ -160,6 +160,11 @@
 		return FALSE
 	return TRUE
 
+/obj/structure/vehicleparts/axis/car/traction_engine/terrain_speed_factor()
+	. = ..()
+	if (hitched_cart && on_glaze_surface())
+		. *= 1.1
+
 /obj/structure/vehicleparts/axis/car/traction_engine/do_move()
 	. = ..()
 	if (. && hitched_cart)
@@ -183,6 +188,12 @@
 	if (hitched_cart)
 		lines += "It pulls \the [hitched_cart]."
 	lines += "It has no fuel tank: keep the furnace beside the engine stoked and lit."
+	var/turf/T = get_turf(src)
+	var/temp_c = T ? weather_precip_temp(T) : null
+	if (!isnull(temp_c) && temp_c <= 0)
+		lines += "In freezing weather, keep the firebox stoked."
+	if (on_glaze_surface())
+		lines += "The heavy iron wheels struggle for bite on black ice."
 	return jointext(lines, " ")
 
 // ---- A hand cart behind a traction engine (cart_hitch.dm) ----

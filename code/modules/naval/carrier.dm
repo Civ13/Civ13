@@ -295,6 +295,7 @@
 	not_movable = TRUE
 	not_disassemblable = TRUE
 	var/tmp/datum/vessel/vessel
+	var/tmp/foghorn_at = 0
 	// The ship's save_state() text, written before a save and read on load:
 	// the decks come back as turfs, the vessel datum from this.
 	var/vessel_state = ""
@@ -304,6 +305,9 @@
 	vessel = vessel_at(get_turf(src))
 	if (vessel)
 		set_dir(vessel.dir) // whoever is at the wheel looks to her bow
+
+/obj/structure/vessel_helm/persistence_runtime_var(key)
+	return key == "foghorn_at" || ..()
 
 /obj/structure/vessel_helm/before_save()
 	..()
@@ -324,7 +328,35 @@
 		return "The wheel is not connected to a ship."
 	var/list/speeds = list("all stop", "slow ahead", "half ahead", "full ahead")
 	var/datum/craft/dark_craft = craft_of_vessel(vessel, FALSE)
-	return "[capitalize(vessel.name)]: [speeds[vessel.speed + 1]], bow to the [dir2text(vessel.dir)], anchor [vessel.anchored ? "down" : "up"][(dark_craft && dark_craft.running_dark) ? ", running dark" : ""][(dark_craft && dark_craft.grapple) ? ", held by grappling lines" : ""]."
+	var/turf/here = get_turf(src)
+	var/turf/surface = (here && vessel.base_z) ? locate(here.x, here.y, vessel.base_z) : here
+	var/murk = surface ? sea_murk_at(surface) : 0
+	var/murk_name = (murk > 0 && surface) ? sea_murk_name(surface) : null
+	var/murk_text = murk > 0 ? ", [murk_name ? "[murk_name]" : "murk"] cuts lookout visibility by [murk] tiles" : ""
+	return "[capitalize(vessel.name)]: [speeds[vessel.speed + 1]], bow to the [dir2text(vessel.dir)], anchor [vessel.anchored ? "down" : "up"][(dark_craft && dark_craft.running_dark) ? ", running dark" : ""][(dark_craft && dark_craft.grapple) ? ", held by grappling lines" : ""][murk_text]."
+
+/// Sounds the ship's foghorn and alerts nearby vessels within radar range.
+/obj/structure/vessel_helm/proc/sound_foghorn(mob/living/human/H)
+	if (!vessel)
+		return
+	if (world.time < foghorn_at + 30)
+		if (H)
+			to_chat(H, SPAN_WARNING("The foghorn is still recharging."))
+		return
+	foghorn_at = world.time
+	var/turf/here = get_turf(src)
+	playsound(here, 'sound/effects/blowing_horn.ogg', 100, FALSE, 12)
+	vessel.crew_message(SPAN_NOTICE("[H ? "[H] sounds" : "Someone sounds"] the [vessel.name]'s foghorn."))
+	var/turf/surface = (here && vessel.base_z) ? locate(here.x, here.y, vessel.base_z) : here
+	if (!surface)
+		return
+	for (var/client/C in clients)
+		var/mob/M = C.mob
+		var/turf/there = M ? get_turf(M) : null
+		if (!there || there.z != surface.z || vessel.contains(there))
+			continue
+		if (get_dist(surface, there) <= VESSEL_RADAR_RANGE)
+			to_chat(M, SPAN_NOTICE("A deep foghorn sounds from the [dir2text(get_dir(there, surface))] ([vessel.name])."))
 
 /obj/structure/vessel_helm/examine(mob/user)
 	..()
@@ -335,7 +367,7 @@
 		return ..()
 	var/datum/craft/own = ship_craft()
 	var/dark = own && own.running_dark
-	var/list/options = list("Chart", "Ship's papers", "Hail a ship", "Make for a berth", "Full ahead", "Half ahead", "Slow ahead", "All stop", "Head north", "Head east", "Head south", "Head west", vessel.anchored ? "Weigh anchor" : "Drop anchor", vessel.deck_lights_on ? "Deck lights off" : "Deck lights on", dark ? "Show her lights" : "Run dark", (own && own.grapple) ? (own.grapple.thrower == own ? "Cast off the grapple" : "Cut the grapple") : "Grapple a ship", "Cancel")
+	var/list/options = list("Chart", "Ship's papers", "Hail a ship", "Sound foghorn", "Make for a berth", "Full ahead", "Half ahead", "Slow ahead", "All stop", "Head north", "Head east", "Head south", "Head west", vessel.anchored ? "Weigh anchor" : "Drop anchor", vessel.deck_lights_on ? "Deck lights off" : "Deck lights on", dark ? "Show her lights" : "Run dark", (own && own.grapple) ? (own.grapple.thrower == own ? "Cast off the grapple" : "Cut the grapple") : "Grapple a ship", "Cancel")
 	var/choice = WWinput(H, status_text(), name, "Cancel", options)
 	if (!choice || choice == "Cancel" || !vessel || !within_reach(H, src))
 		return
@@ -352,6 +384,9 @@
 		var/datum/craft/hailing = ship_craft()
 		if (hailing)
 			hailing.hail_menu(H, src)
+		return
+	if (choice == "Sound foghorn")
+		sound_foghorn(H)
 		return
 	// A registered ship answers to her crew (ship_papers.dm).
 	switch (steer_access(H))

@@ -26,7 +26,11 @@
 	var/tmp/list/path_markers = list()
 	var/tmp/path_warned = 0 // People mark_path() last warned to get clear.
 	var/tmp/sailing_at = 0       // The telegraph step the running timer was set for.
+	var/tmp/sailing_interval = 0 // The step interval the running timer was set for.
 	var/tmp/tiles_since_burn = 0 // Tiles glided since her drives last paid.
+	var/tmp/burn_fuel_seconds = null
+	var/tmp/burn_elapsed_ds = null
+	var/tmp/last_coxswain_tick = 0
 	// How many times faster than the sea she makes her way. A battle map sets
 	// it on its ships (map_metadata/broadside.dm); everywhere else it is 1.
 	var/tmp/pace = 1
@@ -71,30 +75,44 @@
 /datum/craft/proc/sail_tiles()
 	return glides() ? 1 : speed * VESSEL_TILES_PER_STEP
 
+/// Returns the base smooth-stepping delay in deciseconds per tile for the given (or current) telegraph step.
+/datum/craft/proc/base_step_delay(for_speed = speed)
+	switch (for_speed)
+		if (VESSEL_SPEED_FULL)
+			return VESSEL_BASE_DELAY_FULL
+		if (VESSEL_SPEED_HALF)
+			return VESSEL_BASE_DELAY_HALF
+		if (VESSEL_SPEED_SLOW)
+			return VESSEL_BASE_DELAY_SLOW
+	return VESSEL_HOP_INTERVAL
+
 /// Returns the time between the craft's hops at its current speed.
 /datum/craft/proc/sail_interval()
 	if (!glides() || speed <= 0)
 		return VESSEL_HOP_INTERVAL
-	return max(1, round(VESSEL_HOP_INTERVAL / (speed * VESSEL_TILES_PER_STEP * max(pace, 1))))
+	var/interval = (base_step_delay() * coxswain_sync_factor()) / (1 * max(pace, 1))
+	return max(world.tick_lag, round(CEILING(interval - 0.001, world.tick_lag), 0.1))
 
 /// Starts the craft sailing, or updates its pace when it is already underway.
 /datum/craft/proc/start_sailing()
 	// Getting under way afresh: the time she lay stopped turns her course no more (naval/hull_course.dm).
 	if (!hop_timer)
 		course_last = null
+	var/next_interval = sail_interval()
 	if (hop_timer)
-		if (sailing_at == speed || !glides())
+		if ((sailing_at == speed && sailing_interval == next_interval) || !glides())
 			return
-		// A new telegraph order changes her pace at once.
+		// A new telegraph order or speed factor changes her pace at once.
 		deltimer(hop_timer)
 		hop_timer = 0
 	sailing_at = speed
+	sailing_interval = next_interval
 	// A hull the players built creeps by pixels (vehicle_offset_hull.dm),
 	// and marks the water ahead as she starts to cover it.
 	if (offset_sails())
 		hop_timer = addtimer(CALLBACK(src, PROC_REF(offset_tick)), offset_period(), TIMER_LOOP | TIMER_STOPPABLE)
 		return
-	hop_timer = addtimer(CALLBACK(src, PROC_REF(sail_tick)), sail_interval(), TIMER_LOOP | TIMER_STOPPABLE)
+	hop_timer = addtimer(CALLBACK(src, PROC_REF(sail_tick)), next_interval, TIMER_LOOP | TIMER_STOPPABLE)
 	schedule_path_warning()
 
 /// Stops the craft sailing and lets its body come to rest.
@@ -105,6 +123,7 @@
 		if (body)
 			body.glide_rest(sail_interval())
 	sailing_at = 0
+	sailing_interval = 0
 	offset_square()
 	if (warn_timer)
 		deltimer(warn_timer)
@@ -194,7 +213,9 @@
 /datum/craft/proc/schedule_path_warning()
 	if (warn_timer)
 		deltimer(warn_timer)
-	warn_timer = addtimer(CALLBACK(src, PROC_REF(warn_tick)), max(1, sail_interval() - VESSEL_PATH_WARNING), TIMER_STOPPABLE)
+	var/interval = ocean_sail_interval(sail_interval())
+	var/lead = max(1, min(VESSEL_PATH_WARNING, round(interval * 0.5)))
+	warn_timer = addtimer(CALLBACK(src, PROC_REF(warn_tick)), max(world.tick_lag, interval - lead), TIMER_STOPPABLE)
 
 /// Timer callback that warns the crew about obstacles on the craft's next hop.
 /datum/craft/proc/warn_tick()
@@ -213,7 +234,10 @@
 /datum/craft/proc/sail_tick()
 	. = sail_hop()
 	if (hop_timer)
-		schedule_path_warning()
+		if (glides() && sail_interval() != sailing_interval)
+			start_sailing()
+		else
+			schedule_path_warning()
 
 // One hop along the heading. TRUE when she moved.
 /// Makes one hop of the craft along its heading. Returns FALSE when it cannot move.
@@ -242,6 +266,7 @@
 			if (hop_way)
 				course_hop_taken(hop_way)
 			sail_paid(sail_tiles())
+			ledger?.step_helm_exposure()
 			strait_notice() // naval/strait_boom.dm
 			sea_approach_notice() // naval/ship_edge_approach.dm
 			return TRUE
@@ -268,9 +293,11 @@
 /// Counts tiles sailed and burns fuel for the drives once enough have passed.
 /datum/craft/proc/sail_paid(tiles)
 	tiles_since_burn += tiles
-	if (tiles_since_burn >= speed * VESSEL_TILES_PER_STEP)
+	var/target = max(1, speed * VESSEL_TILES_PER_STEP)
+	if (tiles_since_burn >= target)
+		var/covered = tiles_since_burn
 		tiles_since_burn = 0
-		burn_drives()
+		burn_drives(covered)
 
 // She cannot go on: all stop, and why.
 /// Handles a refused hop: stops the craft, or departs along the sea chart at the world edge.

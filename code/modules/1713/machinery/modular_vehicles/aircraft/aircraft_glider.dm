@@ -27,6 +27,10 @@
 #define GLIDER_LAUNCH_HEIGHT 6     // Levels above the ground a ground launch reaches.
 #define GLIDER_HILL_HEIGHT 4       // Terrain height a hill launch needs.
 #define GLIDER_HILL_LOOKAHEAD 3    // Tiles ahead that must lie lower for a hill launch.
+#define GLIDER_RIDGE_MIN_WIND 4    // Minimum wind speed (m/s) for upslope ridge lift.
+#define GLIDER_RIDGE_MAX_CLEARANCE 8
+#define GLIDER_THERMAL_MIN_C 18    // Minimum surface temperature (C) for convective thermals over dry land.
+#define GLIDER_THERMAL_MAX_CLEARANCE 10
 
 // ---- Hooks on every aircraft ----
 
@@ -81,7 +85,7 @@
 	// Its own gears, not the ladder's car row: it never taxis.
 	speed_class = null
 	speeds = 3
-	speedlist = alist(1=6, 2=4, 3=2.4)
+	speedlist = alist(1=1.6, 2=1.2, 3=0.6)
 	stall_gear = 1
 	landing_gear = 2
 	// A ground launch: tiles pulled at speed before it lifts.
@@ -92,9 +96,10 @@
 	// Tiles flown for each level of height lost.
 	var/glide_ratio = 4
 	var/tmp/glide_tiles = 0
+	var/tmp/thermal_noticed_at = 0
 
 /obj/structure/vehicleparts/axis/aircraft/glider/persistence_runtime_var(key)
-	return key == "glide_tiles" || ..(key)
+	return (key in list("glide_tiles", "thermal_noticed_at")) || ..(key)
 
 // A troop glider: a pilot and nine soldiers in a long wooden fuselage. It
 // is heavier for its wings and comes down sooner.
@@ -107,6 +112,83 @@
 // In the air it flies on its speed alone; on the ground it cannot move itself.
 /obj/structure/vehicleparts/axis/aircraft/glider/check_engine()
 	return airborne()
+
+/obj/structure/vehicleparts/axis/aircraft/glider/is_metal_airframe()
+	return FALSE
+
+/obj/structure/vehicleparts/axis/aircraft/glider/airspeed_ref_ms()
+	return 22
+
+/obj/structure/vehicleparts/axis/aircraft/glider/wind_ground_min()
+	return 0.65
+
+/obj/structure/vehicleparts/axis/aircraft/glider/wind_ground_max()
+	return 1.45
+
+/obj/structure/vehicleparts/axis/aircraft/glider/crosswind_threshold_ms()
+	return 5
+
+/obj/structure/vehicleparts/axis/aircraft/glider/can_crosswind_drift()
+	if (air_tug())
+		return FALSE
+	return ..()
+
+/obj/structure/vehicleparts/axis/aircraft/glider/aircraft_step_delay()
+	var/interval = vehicle_m_delay + 1
+	if (!airborne())
+		return interval
+	var/flight_dir = reverse ? OPPOSITE_DIR(dir) : dir
+	return max(0.4, round(interval * inflight_wind_factor(flight_dir) * icing_pace_factor(), 0.4))
+
+/// Computes net vertical lift for an airborne glider: +1 for ridge or strong thermal lift, 0 for zero-sink thermal hold, -1 for normal glide, -2 for storm downdraft.
+/obj/structure/vehicleparts/axis/aircraft/glider/proc/glider_atmospheric_lift()
+	if (!weather_air)
+		return -1
+	var/turf/T = aircraft_ground_turf()
+	if (!T)
+		return -1
+	var/sky = weather_at(T)
+	// Heavy rain or storm cells produce convective downdrafts that double sink.
+	if (sky == WEATHER_EXTREME || (weather_storm_count && weather_storm_strength(T.x, T.y) >= WEATHER_BAND_HEAVY))
+		return -2
+	var/ground = ground_level()
+	var/clear = altitude - ground
+	// 1. Ridge lift: wind >= 4 m/s blowing upslope across rising terrain beneath the glider.
+	var/wind_ms = weather_wind_ms_at(T)
+	var/wind_from = weather_wind_dir_at(T)
+	if (wind_ms >= GLIDER_RIDGE_MIN_WIND && wind_from && clear <= GLIDER_RIDGE_MAX_CLEARANCE)
+		var/wind_to = OPPOSITE_DIR(wind_from)
+		var/turf/upwind = get_step(T, wind_from)
+		var/turf/downwind = get_step(T, wind_to)
+		var/h_here = terrain_height_at(T)
+		var/h_up = upwind ? terrain_height_at(upwind) : h_here
+		var/h_down = downwind ? terrain_height_at(downwind) : h_here
+		if ((h_here - h_up >= 1) || (h_down - h_here >= 1))
+			return wind_ms >= 8 ? 1 : 0
+	// 2. Thermal lift: sunny dry land with warm surface air (>= 18 C) generates rising thermals (never over open water).
+	if (sky == WEATHER_NONE && clear <= GLIDER_THERMAL_MAX_CLEARANCE && !is_open_water(T))
+		var/temp = aircraft_ambient_temp_c(T)
+		if (!isnull(temp) && temp >= GLIDER_THERMAL_MIN_C)
+			return temp >= 26 ? 1 : 0
+	return -1
+
+/// Returns the glider's effective glide ratio, increased by daytime thermal or ridge lift.
+/obj/structure/vehicleparts/axis/aircraft/glider/proc/effective_glide_ratio()
+	var/ratio = glide_ratio
+	var/turf/T = aircraft_ground_turf()
+	var/daytime = time_of_day == "Midday" || time_of_day == "Afternoon" || time_of_day == "Morning"
+	if (T && daytime && !(weather_storm_count && weather_storm_strength(T.x, T.y) >= WEATHER_BAND_LIGHT))
+		if (!is_open_water(T) && weather_heat_at(T))
+			ratio = round(glide_ratio * 1.75)
+			if (world.time >= thermal_noticed_at + 15 SECONDS)
+				thermal_noticed_at = world.time
+				pilot_message(SPAN_NOTICE("Rising warm air buoys the wings, stretching your glide."))
+		else if (weather_wind_ms_at(T) >= GLIDER_RIDGE_MIN_WIND && ground_level() >= 3)
+			ratio += 1
+	return max(1, ratio)
+
+/obj/structure/vehicleparts/axis/aircraft/glider/aero_glide_ratio()
+	return effective_glide_ratio()
 
 // The tug the glider hangs behind in the air, or null.
 /// Returns the airborne aircraft towing this glider, or null.
@@ -163,13 +245,23 @@
 	lastmovementloop = 0
 	startmovementloop()
 
-// Off the tow it only sinks: a level for every glide_ratio tiles, and never
-// climbs. At the ground it touches down, or crashes where it cannot land.
+// Off the tow it sinks in still air, soars in ridge or thermal lift, and drops
+// faster in storm downdrafts. At the ground it touches down, or crashes where it cannot land.
 /obj/structure/vehicleparts/axis/aircraft/glider/update_altitude()
 	if (!airborne() || air_tug())
 		return
-	glide_tiles++
-	if (glide_tiles >= glide_ratio)
+	var/lift = glider_atmospheric_lift()
+	if (lift > 0)
+		glide_tiles = 0
+		target_altitude = min(aircraft_ceiling(), altitude + 1)
+		..()
+		return
+	if (lift == 0)
+		target_altitude = altitude
+		..()
+		return
+	glide_tiles += (lift <= -2 ? 2 : 1)
+	if (glide_tiles >= effective_glide_ratio())
 		glide_tiles = 0
 		target_altitude = min(target_altitude, altitude) - 1
 	target_altitude = min(target_altitude, altitude)
@@ -420,6 +512,10 @@
 /proc/build_troop_glider(turf/origin)
 	return build_aircraft(origin, /obj/structure/vehicleparts/axis/aircraft/glider/troop, aircraft_troop_glider_layout(), 3, 6)
 
+#undef GLIDER_THERMAL_MAX_CLEARANCE
+#undef GLIDER_THERMAL_MIN_C
+#undef GLIDER_RIDGE_MAX_CLEARANCE
+#undef GLIDER_RIDGE_MIN_WIND
 #undef GLIDER_HILL_LOOKAHEAD
 #undef GLIDER_HILL_HEIGHT
 #undef GLIDER_LAUNCH_HEIGHT
