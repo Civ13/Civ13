@@ -148,28 +148,44 @@
 	if (!path || !fexists(path))
 		error_out[1] = "the picture file is gone"
 		return null
-	var/content = agent_icon_base64(icon(file(path)))
+	var/content = recording_clean_base64(agent_icon_base64(icon(file(path))))
 	if (!length(content))
 		error_out[1] = "the picture could not be read"
+		log_admin("Bug report #[R.id]: screenshot upload skipped (the picture could not be read).")
 		return null
 	if (!fexists("config/config.txt"))
 		error_out[1] = "BUG_REPORT_SCREENSHOT_TOKEN is not set"
+		log_admin("Bug report #[R.id]: screenshot upload skipped (config/config.txt missing).")
 		return null
 	var/token = bug_report_token_from_lines(file2list("config/config.txt"), "bug_report_screenshot_token")
 	if (!token)
+		// Fall back to BUG_REPORT_GITHUB_TOKEN when the region only configured one GitHub token.
+		token = bug_report_token_from_lines(file2list("config/config.txt"), "bug_report_github_token")
+	if (!token)
 		error_out[1] = "BUG_REPORT_SCREENSHOT_TOKEN is not set"
+		log_admin("Bug report #[R.id]: screenshot upload skipped (neither BUG_REPORT_SCREENSHOT_TOKEN nor BUG_REPORT_GITHUB_TOKEN is set).")
 		return null
 	var/name = "screens/[time2text(world.realtime, "YYYY-MM")]/[time2text(world.realtime, "YYYYMMDD-hhmmss")]-report-[R.id].png"
 	var/list/result = github_request(RUSTG_HTTP_METHOD_PUT, "https://api.github.com/repos/[repo]/contents/[name]", token,
 		list("message" = "Screenshot for in-game bug report #[R.id]", "content" = content))
+	if (result["status"] == 422)
+		// Retry once with a unique suffix in case a file with the same timestamp already exists.
+		name = "screens/[time2text(world.realtime, "YYYY-MM")]/[time2text(world.realtime, "YYYYMMDD-hhmmss")]-report-[R.id]-[rand(1000, 9999)].png"
+		result = github_request(RUSTG_HTTP_METHOD_PUT, "https://api.github.com/repos/[repo]/contents/[name]", token,
+			list("message" = "Screenshot for in-game bug report #[R.id]", "content" = content))
 	token = null
 	var/list/answer = result["answer"]
 	if (result["status"] == 201 && islist(answer) && islist(answer["content"]))
 		var/list/made = answer["content"]
 		var/url = made["download_url"]
+		if (istext(url))
+			var/qmark = findtext(url, "?")
+			if (qmark && findtext(url, "https://raw.githubusercontent.com/") == 1)
+				url = copytext(url, 1, qmark)
 		if (bug_report_screenshot_url_valid(url))
 			return url
 	error_out[1] = result["error"] ? result["error"] : "GitHub gave no picture address"
+	log_admin("Bug report #[R.id]: screenshot upload to [repo] failed ([error_out[1]]).")
 	return null
 
 #undef BUG_REPORT_SHOT_DIR
