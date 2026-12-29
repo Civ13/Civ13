@@ -204,7 +204,7 @@ def _cast():
 # Ore -> (how much work a unit is with a pickaxe, by sifting, the first era it is found in, its name in the sifting menu).
 # Mined under her shop (deep_mine.py), where one face in three shows iron, one in four copper, and three in a hundred lead.
 ORES = {"copper": (0.5, 6.0, 0, "Copper ore"), "tin": (1.2, 6.0, 0, "Tin ore"), "iron": (0.4, 6.0, 1, "Iron ore"), "zinc": (2.0, 6.0, 1, "Calamine (zinc ore)"),
-        "coal": (1.0, 6.0, 2, "Coal"), "saltpeter": (3.5, 6.0, 2, "Saltpeter"), "sulphur": (3.5, 6.0, 2, "Sulphur"), "lead": (3.5, 6.0, 2, "Lead ore"),
+        "coal": (1.0, 6.0, 2, "Coal"), "saltpeter": (2.0, 6.0, 2, "Saltpeter"), "sulphur": (2.0, 6.0, 2, "Sulphur"), "lead": (2.0, 6.0, 2, "Lead ore"),
         "silver": (10.0, None, 0, ""), "gold": (20.0, None, 0, "")}
 
 

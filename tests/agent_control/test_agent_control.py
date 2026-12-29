@@ -1111,6 +1111,8 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(autopilot.reflex({"self": armed, "nearby": [lion], "messages": []})[0], [{"do": "flee", "target": "[0x5]"}])  # back off early
         close_lion = dict(lion, dx=1)
         self.assertEqual(autopilot.reflex({"self": armed, "nearby": [close_lion, wolf], "messages": []})[0], [{"do": "flee", "target": "[0x5]"}])  # each bite takes a quarter of her health
+        fox = {"ref": "[0x7]", "name": "arctic fox", "type": "/mob/living/simple_animal/hostile/fox/arctic", "mob": True, "dx": 1, "dy": 0}
+        self.assertEqual(autopilot.reflex({"self": armed, "nearby": [fox], "messages": []}), (None, ""))  # it bites nobody who leaves it alone
         cornered = {"cornered": time.time() + 5}
         self.assertIn("fought the lion", autopilot.reflex({"self": armed, "nearby": [close_lion], "messages": []}, None, cornered)[1])  # with no way to run she fights
         self.assertEqual(autopilot.reflex({"self": armed, "nearby": [close_lion], "messages": []}, None, {"cornered": time.time() - 1})[0], [{"do": "flee", "target": "[0x5]"}])

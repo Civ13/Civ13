@@ -211,6 +211,27 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(turn(row), [{"do": "screen", "screen": 1, "act": "assign", "value": "primitive_construction"}])
         self.assertEqual(box["study"]["set_aside"], ["basic_tools"])
 
+    def test_a_writing_tool_is_left_on_the_bench_so_that_the_chapter_goes_on_while_she_works(self):
+        slate, stylus = item("writing slate", "/obj/item/weapon/writing_slate"), item("stylus", "/obj/item/weapon/pen/stylus")
+        kinds = ways.Ways([recipe("writing slate", slate["type"], "basic_tools", (ways.LOG, 2)), recipe("reed stylus", stylus["type"], "pottery_storage", (ways.LOG, 1)),
+                           recipe("fire drill", "/obj/item/drill", "basic_tools", (ways.LOG, 2)), recipe("wooden club", "/obj/item/club", "stone_arms", (ways.LOG, 3))], {})
+        trial = [{"do": "screen", "screen": 1, "act": "run_experiment", "value": "1"}]
+
+        def turn(actor, subject="stone_arms", known=("basic_tools",), box=None, near=(), **row):
+            sit = situation(look(dict(actor, research=me(known=known, opened=[subject])["research"]), [BENCH, *near], study_row(subject=subject, **row)), box if box is not None else {})
+            sit.kit.ways = kinds
+            return study.study(sit)
+
+        self.assertEqual(turn(me()), trial)  # an older game doesn't say what lies on the bench
+        self.assertEqual(turn(me(), writing_tool="stylus"), trial)
+        self.assertEqual(turn(me(left=logs(3)), writing_tool="")[-1]["steps"][-1], {"do": "craft", "recipe": "writing slate"})
+        self.assertEqual(turn(me(left=logs(3)), known=("basic_tools", "pottery_storage"), writing_tool="")[-1]["steps"][-1], {"do": "craft", "recipe": "reed stylus"})
+        self.assertEqual(turn(me(left=logs(3)), "basic_tools", (), writing_tool=""), trial)  # its own slate would be taken apart and studied
+        box = {}
+        for _ in range(study.maker.TRIES):
+            self.assertEqual(turn(me(right=slate), box=box, writing_tool="")[-1]["steps"][-1], {"do": "click", "target": BENCH["ref"]})
+        self.assertEqual(turn(me(right=slate), box=box, writing_tool=""), trial)  # the bench doesn't take it
+
     def test_the_last_few_points_come_from_the_easiest_thing_made_again(self):
         sit = situation(look(me(right=AXE), [BENCH]), {})
         for points, chosen in ((96, HANDLE), (84, DRILL)):  # one more handle for the last four, but not four of them when a new kind takes less

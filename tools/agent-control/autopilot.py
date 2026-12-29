@@ -127,6 +127,7 @@ FUEL_WORDS = ("plank", "log", "stick", "branch", "leaf", "leaves", "dung", "char
 FIRE_WORDS = ("campfire", "fireplace", "oven", "stove", "furnace")
 # Reflexes: predators are handled by the autopilot itself, without waiting 10-15 s for the model.
 STRONG_PREDATORS = ("lion", "sabertooth", "bear", "mammoth", "alligator", "crocodile", "troll", "gorilla", "panther", "jaguar", "tiger", "buffalo", "wendigo", "groundsloth", "constrictor", "python")
+SHY = "fox"  # it bites nobody who leaves it alone
 PREDATOR_WORDS = STRONG_PREDATORS + ("wolf", "fox", "snake", "cobra", "boar", "hyena", "jackal", "spider", "scorpion")
 WEAPON_WORDS = ("spear", "sharpened stick", "axe", "hatchet", "sword", "knife", "club", "mace", "pike", "dagger", "machete")
 BANDAGE_WORDS = ("bandage", "gauze", "trauma kit", "yarrow", "silver dressing")
@@ -1012,6 +1013,8 @@ def reflex(observation, previous=None, box=None):
         except (TypeError, ValueError):
             continue
         named = bool(attacker) and attacker in str(row.get("name", "")).lower()
+        if SHY in str(row.get("name", "")).lower() and not named:
+            continue
         flight = is_strong_predator(row) and not cornered
         if distance <= TOO_CLOSE or named or flight and beasts.is_coming(box, row):
             threats.append((0 if flight else 1 if named else 2, distance, named, row))
