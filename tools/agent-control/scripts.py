@@ -10,6 +10,7 @@ import re
 import time
 
 import beasts
+import blueprints
 import leatherwork
 import memory
 import water as water_steps
@@ -388,13 +389,28 @@ def gather(sit, problem):
 
 
 def is_fire(sit, row):
-    """A hearth, which warms, gives light and cooks. The furnaces that work metal or drive an engine are none."""
-    return not row.get("item") and any(word in _lower(row.get("name")) for word in sit.kit.fire_words) \
+    """A hearth, which warms, gives light and cooks. The furnaces that work metal or drive an engine are none, nor is a fire that stands in water."""
+    return not row.get("item") and not prerequisites.drowned(row) and any(word in _lower(row.get("name")) for word in sit.kit.fire_words) \
         and not str(row.get("type", "")).startswith(("/obj/structure/steel_works", "/obj/structure/furnace", "/obj/structure/heatsource"))
 
 
 def _fire(sit):
     return sit.nearest(lambda row: is_fire(sit, row))
+
+
+def out_of_the_water(sit):
+    """The way to ground that no tide and no flood covers, None where she stands on such: a fire down here goes out and won't light again."""
+    here, now = position(sit.me), sit.observation.get("here") or {}
+    ground = blueprints.ground_heights(sit.observation, here)
+    mine, flooded = ground.get(here[:2]), prerequisites.number(now.get("flood_band")) and now["flood_band"] > 0
+    if not flooded and (mine is None or mine >= blueprints.LOW):
+        return None
+    least = max(blueprints.LOW, (mine or 0) + 1 if flooded else 0)
+    high = [tile for tile, level in ground.items() if level is not None and level >= least]
+    if high:
+        spot = min(high, key=lambda tile: (max(abs(tile[0] - here[0]), abs(tile[1] - here[1])), tile))
+        return [{"do": "travel", "x": spot[0], "y": spot[1]}]
+    return explore(sit) if flooded else None
 
 
 def campfire(sit):
@@ -404,7 +420,7 @@ def campfire(sit):
     need = wood(sit, 4)
     if need != DONE:
         return need
-    return [{"do": "craft", "recipe": "campfire", "material": "wood log"}]
+    return out_of_the_water(sit) or [{"do": "craft", "recipe": "campfire", "material": "wood log"}]
 
 
 QUENCHED = 90  # thirst level at which a water order is done

@@ -191,7 +191,8 @@ def _see_things(sit, state, here):
     things, did = state.setdefault("things", {}), state.setdefault("did", [])
     before, had = state.get("near") or {}, state.get("had") or []
     making, dropping = memo.pop("making", ""), memo.pop("dropping", "")
-    rows = [row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and not row.get("mob") and scripts._distance(row) <= 4]
+    rows = [row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and not row.get("mob") and scripts._distance(row) <= 4
+            and not prerequisites.drowned(row)]
     home, inside, lit = scripts.base(sit), room(sit), _lit(sit)
     near, carried = {}, []
     for key, words in TRACKED.items():

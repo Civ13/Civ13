@@ -910,6 +910,8 @@
 				var/obj/structure/oven/O = AM
 				row["lit"] = O.on ? TRUE : FALSE
 				row["fuel"] = round(O.fuel, 0.1)
+				if (flood_douses(O))
+					row["flooded"] = TRUE // a river in flood or the tide stands on it: it won't light before the water goes down
 				if (istype(O, /obj/structure/oven/fireplace))
 					var/obj/structure/oven/fireplace/F = O
 					row["burn_minutes_estimate"] = F.burn_minutes_estimate()

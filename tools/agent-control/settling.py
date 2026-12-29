@@ -26,6 +26,7 @@ ROUND = 24  # tiles round a place that count as its neighbourhood
 YARD, CROWDED = 9, 150  # tiles round it that should be open ground, and what it costs to have none
 WATER_NEAR, WATER_FAR, NO_WATER = 4, 25, 40  # fresh water lies best so many tiles off: near enough to fetch, too far to flood her
 ROCK_NEAR, NO_ROCK = 30, 20
+FLOODS = 200  # what it costs to have nothing but ground in the yard that the tide or a river in flood covers: fires go out there, and wells are fouled
 # What a tile of the way costs, on foot.
 SHALLOW, ICE, PIRANHAS = 3, 1.5, 12
 LIMIT = 400  # the furthest she goes
@@ -56,7 +57,8 @@ def _fresh(turf):
 
 
 def land(region):
-    """{(x, y): (the word of its climate, what the climate costs, what a step there costs, "water", "rock" or "")} of a land, or {}."""
+    """{(x, y): (the word of its climate, what the climate costs, what a step there costs, "water", "rock", "low" for ground that is flooded at times, or "")}
+    of a land, or {}."""
     path = lands.file_of(region)
     if not path:
         return {}
@@ -64,7 +66,8 @@ def land(region):
         def pick(body):
             area, turf = (found.group() if (found := re.search(kind + r"[\w/]+", body)) else "" for kind in ("/area/", "/turf/"))
             return (*_climate(area), _pace(turf), "water" if _fresh(turf) else "rock" if lands.is_rock(turf) else "")
-        _lands[path] = {tile: kind for tile, kind in lands.read(path, pick).items() if kind}
+        low = lands.wet(path)
+        _lands[path] = {tile: (*kind[:3], kind[3] or ("low" if tile in low else "")) for tile, kind in lands.read(path, pick).items() if kind}
     return _lands[path]
 
 
@@ -82,8 +85,9 @@ def lacks(ground, place):
     found = [ground[tile][0] for tile in _square(place, ROUND, 4) if tile in ground]
     share = sum(BEASTLY.get(word, 0) for word in found) / len(found)
     yard = [tile in ground and ground[tile][2] == 1 for tile in _square(place, YARD)]
+    low = sum(tile in ground and ground[tile][2:] == (1, "low") for tile in _square(place, YARD))
     water = _off(ground, place, "water", ROCK_NEAR)
-    return (ground[place][1] + share + CROWDED * (1 - sum(yard) / len(yard)) + (0 if WATER_NEAR <= water <= WATER_FAR else NO_WATER)
+    return (ground[place][1] + share + CROWDED * (1 - sum(yard) / len(yard)) + FLOODS * low / len(yard) + (0 if WATER_NEAR <= water <= WATER_FAR else NO_WATER)
             + (0 if _off(ground, place, "rock", ROCK_NEAR) <= ROCK_NEAR else NO_ROCK))
 
 

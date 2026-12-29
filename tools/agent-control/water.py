@@ -216,8 +216,9 @@ def stick(me):
 
 
 def fire(observation):
-    """The nearest campfire, lit ones with fuel first."""
-    fires = [row for row in observation.get("nearby", []) if any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS) and not row.get("item")]
+    """The nearest campfire, lit ones with fuel first, and none that stands in water."""
+    fires = [row for row in observation.get("nearby", []) if any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS) and not row.get("item")
+             and not prerequisites.drowned(row)]
     return min(fires, key=lambda row: (not _burning(row), _distance(row))) if fires else None
 
 

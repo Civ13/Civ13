@@ -211,7 +211,7 @@ Be ambitious: when you are fed, watered and safe, work on the hardest next step 
 never made (ask the recipe book how). Do not keep repeating a recipe that already gave you enough.
 If something attacks you, deal with it first. Fight a wolf with your best weapon. Run from a bear, an alligator or a big cat, which takes a
 quarter of your health with each bite, and leave its place alone for a while. Your reflexes do both by themselves while you think.
-A fox, a boar, a snake, a buffalo, a gorilla or a mammoth bites nobody who leaves it alone.
+A fox, a boar, a snake, a buffalo, a gorilla or a mammoth bites nobody who leaves it alone. A "bear boar" is a male bear, and hunts.
 Keep a weapon (spear or axe) in hand when not working, wear armor, stay near fire at night, and build walls or fences around your camp.
 Other steps are {"do": one of go|move|face|say|emote|click|use|craft|equip|examine|drop|swap_hand|intent|wait,
  "dir": north|south|east|west (move/face), "text": "..." (say/emote, short),
@@ -962,8 +962,9 @@ def is_predator(row):
 
 
 def is_shy(row):
-    """An animal that only strikes back."""
-    return any(word in str(row.get("name", "")).lower() for word in SHY)
+    """An animal that only strikes back. A male bear is a "bear boar", and hunts."""
+    name = str(row.get("name", "")).lower()
+    return "bear" not in name and any(word in name for word in SHY)
 
 
 def is_strong(row):
@@ -1901,7 +1902,7 @@ def cold_plan(observation, ignored=(), threshold=COLD_DANGER):
     if clothes:
         return {"do": "equip", "material": clothes}
     fires = [row for row in observation.get("nearby", []) if row.get("ref") not in ignored and not row.get("item")
-             and any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS)]
+             and any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS) and not prerequisites.drowned(row)]
     if fires:
         fire = min(fires, key=lambda row: max(abs(_offset(row.get("dx"))), abs(_offset(row.get("dy")))))
         if not adjacent(fire):

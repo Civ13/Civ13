@@ -566,7 +566,7 @@ def _next_site(memo):
 
 
 def _well_site(sit, dry):
-    """(the tile for a well, None), or (None, the step that shows her more ground). Water is nearest under the lowest ground."""
+    """(the tile for a well, None), or (None, the step that shows her more ground). Water is nearest under the lowest ground, but where the tide comes the well is fouled."""
     here, home = scripts.position(sit.me), scripts.base(sit)
     if home and scripts.away(here, home) > goods.YARD:
         return None, scripts.go_home(sit)
@@ -578,7 +578,7 @@ def _well_site(sit, dry):
             if all(scripts.away((*tile, here[2]), place) > WELL_CLEAR for place in foul) and all(scripts.away((*tile, here[2]), place) >= WELL_APART for place in dry)}
     if not free:
         return None, scripts.explore(sit)
-    return min(free, key=lambda tile: (free[tile], scripts.away((*tile, here[2]), here), tile)), None
+    return min(free, key=lambda tile: (free[tile] < blueprints.LOW, free[tile], scripts.away((*tile, here[2]), here), tile)), None
 
 
 def aside(sit, apart=PRIVY):

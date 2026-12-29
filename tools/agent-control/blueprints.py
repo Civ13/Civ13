@@ -249,6 +249,9 @@ def progress(project, observation, ledger=()):
     return done, remaining
 
 
+LOW = 1  # levels above the sea: the tide comes up nearly that high every hour, puts out fires and fouls wells (docs/sea-tides.md)
+
+
 def ground_heights(observation, here):
     """(x, y) -> height of the ground around one who lives in the world, None for water and rock ({} when the game sends none).
 
@@ -320,7 +323,7 @@ def choose_site(name, observation, radius=4):
     """The north-west corner of a clear spot for the blueprint near the character, or None.
 
     Clear means nothing that stays is listed on any of its tiles or before its door, no water or rock terrain is listed
-    there, and no one else's wall, door or fence is within a tile of it. Bushes and grass are no bar, and trees are felled:
+    there, no tide comes there, and no one else's wall, door or fence is within a tile of it. Bushes and grass are no bar, and trees are felled:
     of two spots the one with fewer trees is taken.
     """
     here = _here(observation)
@@ -332,6 +335,9 @@ def choose_site(name, observation, radius=4):
     ground = ground_heights(observation, here)
     trees = {tile for tile, rows in at.items() if any(map(is_tree, rows))}
     taken, buildings = {tile for tile, level in ground.items() if level is None} - trees, set()
+    low = {tile for tile, level in ground.items() if level is not None and level < LOW}
+    if len(low) == len([level for level in ground.values() if level is not None]):
+        low = set()  # there is nothing else here
     for tile, rows in at.items():
         for row in rows:
             text = (str(row.get("name", "")) + " " + str(row.get("type", ""))).lower()
@@ -350,7 +356,7 @@ def choose_site(name, observation, radius=4):
             if any(max(abs(t[0] - here[0]), abs(t[1] - here[1])) > radius for t in tiles):
                 continue  # keep the whole site in view
             front = before_door({"name": name, "x": corner[0], "y": corner[1]})
-            if tiles & taken or front in taken or steep(tiles, ground):
+            if tiles & taken or front in taken or steep(tiles, ground) or tiles & low:
                 continue
             if any(abs(t[0] - b[0]) <= 1 and abs(t[1] - b[1]) <= 1 for t in tiles for b in buildings):
                 continue
