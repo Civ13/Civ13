@@ -104,11 +104,15 @@
 // ---- The body --------------------------------------------------------------------------
 
 // Called from a bite of food (On_Consume).
-/proc/taboo_on_eat(mob/living/human/H, obj/item/F)
-	if (istype(H) && istype(F, /obj/item/weapon/reagent_containers/food/snacks/meat/human) && taboo_enabled("hunger"))
+/proc/taboo_on_eat(mob/living/human/H, obj/item/F, source_type = null)
+	var/human_meat = istype(F, /obj/item/weapon/reagent_containers/food/snacks/meat/human) || ispath(source_type, /obj/item/weapon/reagent_containers/food/snacks/meat/human)
+	if (istype(H) && human_meat && taboo_enabled("hunger"))
 		taboo_record_act(H, "eat_forbidden")
 	if (istype(H) && length(H.taboo_nodes))
-		H.taboo_feast(F) // taboo_powers.dm
+		if (source_type)
+			H.taboo_feast(F, source_type) // taboo_powers.dm
+		else
+			H.taboo_feast(F) // taboo_powers.dm
 	if (istype(H) && H.divine_patron)
 		H.god_conduct_eat(F) // god_might.dm
 

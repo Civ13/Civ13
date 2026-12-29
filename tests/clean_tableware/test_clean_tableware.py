@@ -57,6 +57,42 @@ class CleanTablewareSourceTests(unittest.TestCase):
         for name in re.findall(r'(?m)^#define (\w+)', source):
             self.assertIn('#undef %s' % name, source)
 
+    def test_utensil_scoop_caches_tmp_metadata_clears_and_runs_bite_effects(self):
+        snacks = read('code/modules/reagents/reagent_containers/food/snacks.dm')
+        scoop = snacks[snacks.index('/obj/item/weapon/reagent_containers/food/snacks/attackby('):]
+        scoop = scoop[:scoop.index('\n/obj/')]
+        for field in (
+            'U.loaded_satisfaction', 'U.loaded_biteamount', 'U.loaded_raw', 'U.loaded_radiation',
+            'U.loaded_shellfish', 'U.loaded_source_type', 'U.loaded_value', 'U.loaded_nutrients',
+            'U.loaded_diet_flavours', 'U.loaded_is_prepared', 'U.loaded_meal_quality', 'U.loaded_meal_credit',
+        ):
+            self.assertIn(field, scoop)
+        self.assertLess(scoop.index('U.loaded_meal_credit'), scoop.index('if (!reagents.total_volume)'))
+        self.assertIn('PM.meal_reward_food = max(0, PM.meal_reward_food - food_scooped)', scoop)
+
+        kitchen = read('code/game/objects/items/weapons/material/kitchen.dm')
+        utensil_decl = kitchen[kitchen.index('/obj/item/weapon/material/kitchen/utensil\n'):kitchen.index('/obj/item/weapon/material/kitchen/utensil/on_reagent_change(')]
+        for tmp_var in (
+            'var/tmp/loaded_satisfaction', 'var/tmp/loaded_biteamount', 'var/tmp/loaded_raw',
+            'var/tmp/loaded_radiation', 'var/tmp/loaded_shellfish', 'var/tmp/loaded_source_type',
+            'var/tmp/loaded_value', 'var/tmp/loaded_nutrients', 'var/tmp/list/loaded_diet_flavours',
+            'var/tmp/loaded_is_prepared', 'var/tmp/loaded_meal_quality', 'var/tmp/loaded_meal_credit',
+        ):
+            self.assertIn(tmp_var, utensil_decl)
+
+        reset = kitchen[kitchen.index('/obj/item/weapon/material/kitchen/utensil/on_reagent_change('):kitchen.index('/obj/item/weapon/material/kitchen/utensil/proc/utensil_capture_bite(')]
+        for cleared in (
+            'loaded_satisfaction = 0', 'loaded_biteamount = 0', 'loaded_raw = FALSE',
+            'loaded_radiation = 0', 'loaded_shellfish = FALSE', 'loaded_source_type = null',
+            'loaded_value = 0', 'loaded_nutrients = null', 'loaded_diet_flavours = null',
+            'loaded_is_prepared = FALSE', 'loaded_meal_quality = 0', 'loaded_meal_credit = 0',
+        ):
+            self.assertIn(cleared, reset)
+
+        attack = kitchen[kitchen.index('/obj/item/weapon/material/kitchen/utensil/attack('):kitchen.index('/obj/item/weapon/material/kitchen/utensil/fork')]
+        self.assertEqual(attack.count('utensil_capture_bite(M)'), 2)
+        self.assertEqual(attack.count('utensil_consume_effects(M, user, bite, swallowed)'), 2)
+
 
 if __name__ == '__main__':
     unittest.main()

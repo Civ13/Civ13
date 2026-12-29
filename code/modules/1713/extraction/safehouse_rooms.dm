@@ -174,10 +174,12 @@
 	to_chat(H, "Put a full can of petrol in your room first.")
 	return FALSE
 
-/// Gives H what their rooms do for them on a raid: a full stomach, no thirst and what they have learned.
+/// Gives H what their rooms do for them on a raid: a full stomach, healthy calories, no thirst and what they have learned.
 /obj/map_metadata/extraction_survival/proc/room_raid_benefits(mob/living/human/H)
 	var/list/P = H.extraction_session.profile
-	if (extraction_room_level(P, "kitchen")) H.nutrition = H.max_nutrition
+	if (extraction_room_level(P, "kitchen"))
+		H.nutrition = H.max_nutrition
+		H.calories = max(H.calories, CALORIE_HEALTHY)
 	if (extraction_room_level(P, "water")) H.water = H.max_water
 	start_raid_log(H)
 
