@@ -94,7 +94,6 @@
 /// Starts numbering appearances, icons and things from one again.
 /datum/agent_panel_watch/proc/start_over()
 	dump = new
-	dump.held = list()
 	dump.max_runtime_icons = PANEL_WATCH_MAX_ICONS
 	things = list()
 	thing_refs = list()
@@ -131,16 +130,15 @@
 		var/area/place = T.loc
 		var/area_app = areas[place]
 		if (!area_app)
-			area_app = dump.app_index(place, ref(place.appearance))
+			area_app = dump.app_index(place, place.appearance)
 			areas[place] = area_app
-		var/key = ref(T.appearance)
+		var/key = T.appearance
 		var/list/cell = list(T.x, T.y, area_app, apps[key] || dump.app_index(T, key))
-		for (var/atom/movable/A as anything in T)
+		for (var/atom/movable/A as anything in T) // any storey
 			if (A.loc != T || A.invisibility > see)
 				continue
 			var/look_app = agent_view_look(A)
-			key = ref(look_app)
-			var/app = apps[key] || dump.app_index(look_app, key)
+			var/app = apps[look_app] || dump.app_index(look_app, look_app)
 			var/tid = numbers[ref(A)] || thing_id(A)
 			var/glide = 0
 			if (ishuman(A))
@@ -161,7 +159,7 @@
 	var/see = M ? M.see_invisible : SEE_INVISIBLE_LIVING
 	var/list/masters = list()
 	for (var/obj/screen/plane_master/P in agent_view_masters_for(M))
-		masters += list(list("type" = "[P.type]", "appearance" = dump.app_index(P, ref(P.appearance))))
+		masters += list(list("type" = "[P.type]", "appearance" = dump.app_index(P, P.appearance)))
 	var/label = isturf(center) ? "[here.x], [here.y], [here.z]" : "[center]"
 	var/list/out = list(
 		"region" = list(max(1, here.x - radius), max(1, here.y - radius), min(world.maxx, here.x + radius), min(world.maxy, here.y + radius), here.z),
