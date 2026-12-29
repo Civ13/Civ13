@@ -147,6 +147,28 @@ var/work_p_runtime_error = FALSE
 	work_p_until(W, CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(work_p_lies), logs, locate(14, 14, 1)))
 	work_p_check(logs.loc == locate(14, 14, 1), "the logs are hauled to the wood stockpile")
 
+	// Hungry cats, fed from a food stockpile.
+	map.add_faction_stockpile("Eagles", "Larder", "food", 5, 14, 1, 2, 2)
+	var/obj/item/meat = new /obj/item/weapon/reagent_containers/food/snacks/meat(locate(5, 14, 1))
+	var/mob/living/simple_animal/pet/cat/cat = new(locate(9, 11, 1))
+	var/mob/living/simple_animal/pet/cat/wild/stray = new(locate(8, 11, 1))
+	stray.simplehunger = 100
+	worker.next_pet_look = 0
+	work_p_check(!worker.find_hungry_cat(), "a fed cat and a wildcat are left alone")
+	cat.simplehunger = 200
+	map.set_faction_work_mode("Eagles", "animals", "nobody")
+	worker.next_pet_look = 0
+	work_p_check(!worker.choose_work() || worker.task != "feed", "nobody feeds a cat when the work details say so")
+	map.set_faction_work_mode("Eagles", "animals", "everybody")
+	worker.next_pet_look = 0
+	work_p_check(worker.choose_work() && worker.task == "feed" && worker.work_spot == cat, "a hungry tame cat is work")
+	cat.simplehunger = 200
+	work_p_until(W, CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(work_p_gone), meat))
+	work_p_check(QDELETED(meat) && worker.cats_fed == 1 && cat.simplehunger > 500, "the worker feeds it meat from the stockpile")
+	work_p_check(!worker.pet_food && !worker.find_hungry_cat(), "and then has nothing more to do for it")
+	qdel(cat)
+	qdel(stray)
+
 	time_of_day = "Night"
 	work_p_until(W, CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(work_p_asleep), W))
 	work_p_check(W.inducedSSD && W.loc == B.loc && axe.loc == shelf, "at night the tool is put back and the worker sleeps in their bed")

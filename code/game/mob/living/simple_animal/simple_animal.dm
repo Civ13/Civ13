@@ -238,11 +238,8 @@
 				simplehunger = 1000
 
 		if (simplehunger <= 0)
-			visible_message("\The [src] is starving!")
-			note_harm("starvation")
-			adjustBruteLoss(round(max(1,maxHealth/10)))
 			simplehunger = 60
-			updatehealth()
+			starve()
 	if (npc_subtile_recovery_enabled)
 		npc_subtile_prune_pending()
 		npc_subtile_dispatch_pending()
@@ -309,6 +306,17 @@
 
 	else
 		fire_alert = FALSE
+
+/// Takes a tenth of the animal's health for want of food. The blow that kills gives no warning first: the last one came a step before.
+/mob/living/simple_animal/proc/starve()
+	var/blow = round(max(1, maxHealth / 10))
+	if (health > blow)
+		visible_message("\The [src] is starving!")
+	else
+		visible_message("\The [src] has starved to death.")
+	note_harm("starvation")
+	adjustBruteLoss(blow)
+	updatehealth()
 
 /mob/living/simple_animal/gib()
 	..(icon_gib,1)

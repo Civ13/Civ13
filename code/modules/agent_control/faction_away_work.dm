@@ -2,8 +2,8 @@
 // away and who chose Work (character_away.dm) gets up by day, looks after
 // their own needs, and does the faction's work: carries loose goods to its
 // stockpiles (faction_stockpiles.dm), farms its fields, fells its woodlots
-// (faction_away_jobs.dm) and builds what is pegged out for it
-// (faction_away_building.dm), as its work details allow. At night, or when hungry, hurt or cold, they walk
+// (faction_away_jobs.dm), feeds its cats (faction_away_pets.dm) and builds what is
+// pegged out for it (faction_away_building.dm), as its work details allow. At night, or when hungry, hurt or cold, they walk
 // back to their own bed and sleep as they did before. No language model takes
 // part: it is the needs planner of disconnect protection (disconnect_needs.dm)
 // with work added.
@@ -183,6 +183,7 @@
 	SET_WEAK(meal, null)
 	SET_WEAK(tool, null)
 	SET_WEAK(seeds, null)
+	SET_WEAK(pet_food, null)
 	SET_WEAK(stock, null)
 	SET_WEAK(spare_stock, null)
 	SET_WEAK(work_spot, null)
@@ -192,7 +193,7 @@
 /datum/agent_character/disconnect/away/proc/player_back(mob/living/human/H)
 	var/trip = errand_text()
 	var/done = done_text()
-	var/obj/item/holding = haul_load && haul_load.loc == H ? haul_load : (borrowed && tool && tool.loc == H ? tool : (stock && stock.loc == H ? stock : null))
+	var/obj/item/holding = haul_load && haul_load.loc == H ? haul_load : (borrowed && tool && tool.loc == H ? tool : (stock && stock.loc == H ? stock : (pet_food && pet_food.loc == H ? pet_food : null)))
 	stop()
 	H.away_up = FALSE
 	var/employer = H.civilization && H.civilization != "none" ? H.civilization : "your faction"
@@ -332,7 +333,7 @@
 /datum/agent_character/disconnect/away/proc/claimed(atom/A)
 	for (var/mob/living/human/H in human_mob_list)
 		var/datum/agent_character/disconnect/away/other = H.away_worker
-		if (other && other != src && (A in list(other.haul_load, other.meal, other.tool, other.seeds, other.stock, other.work_spot)))
+		if (other && other != src && (A in list(other.haul_load, other.meal, other.tool, other.seeds, other.pet_food, other.stock, other.work_spot)))
 			return TRUE
 	return FALSE
 
