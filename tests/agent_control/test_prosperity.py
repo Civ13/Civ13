@@ -1,5 +1,4 @@
 """The prosperity score, the job it picks and when it lets a new era begin (tools/agent-control/prosperity.py), without the game."""
-import copy
 import sys
 import unittest
 from pathlib import Path
@@ -20,11 +19,11 @@ import routines  # noqa: E402
 import scripts  # noqa: E402
 import study  # noqa: E402
 
-LEARNED = sorted({thing.chapter for thing in goods.THINGS if thing.chapter} | {"basic_furniture"})
+LEARNED = sorted({thing.chapter for thing in goods.THINGS if thing.chapter} | {"basic_furniture", "stone_arms"})
 SPADE = item("wooden spade", "/obj/item/weapon/material/shovel/spade/wood", condition=100)
 BASKET = item("pack basket", "/obj/item/weapon/storage/backpack/pack_basket", condition=100)
 SANDALS = item("leaf sandals", "/obj/item/clothing/shoes/sandal", condition=100)
-KIT = [dict(AXE, condition=100), SPADE, item("wood spear", "/obj/item/weapon/material/spear", condition=100), item("bucket", "/obj/item/weapon/bucket", condition=100),
+KIT = [dict(AXE, condition=100), SPADE, item("sharpened stick", "/obj/item/weapon/branch/sharpened", condition=100), item("bucket", "/obj/item/weapon/bucket", condition=100),
        item("wood mug", "/obj/item/weapon/mug", condition=100), item("roasted meat", "/obj/item/weapon/reagent_containers/food/snacks/meat")]
 ROOM = [thing.use for thing in goods.THINGS if thing.place == "room" and thing.use != "furniture"] + ["clean", "sound"]
 
@@ -71,9 +70,9 @@ class ScoreTests(unittest.TestCase):
         dig = lambda *spades: value(settled([*KIT[:1], *KIT[2:], *spades]), "equipment", "dig")  # noqa: E731
         self.assertEqual([dig(), dig(SPADE), dig(SPADE, SPADE), dig(dict(SPADE, condition=70))], [0, 1, 1, 0.7])
         self.assertEqual(dig(dict(SPADE, condition=40)), 0)  # worn out: time for another
-        stick = item("sharpened stick", "/obj/item/weapon/stick", condition=100)
-        hunt = value(settled([row for row in KIT if row["name"] != "wood spear"] + [stick]), "equipment", "hunt")
-        self.assertEqual(hunt, prosperity.BEHIND)  # it serves, but she knows how to make better
+        sit = settled()
+        sit.box["prosperity"]["things"].pop("cart")
+        self.assertEqual(value(sit, "equipment", "haul"), prosperity.BEHIND)  # a travois serves, but she knows how to make better
 
     def test_what_she_cannot_get_leaves_the_sum_until_a_new_chapter(self):
         sit = settled()
@@ -139,12 +138,10 @@ class LookTests(unittest.TestCase):
         self.assertTrue(prosperity.has(sit, goods.BY_KEY["travois"]))
         self.turn(box, me(x=60))
         self.assertIn("travois", box["prosperity"]["things"])  # out of sight
-        self.turn(box, me(x=53), light=0.1)
-        self.assertIn("travois", box["prosperity"]["things"])  # too dark to tell
-        for near, light in ((53, 0.6), (52, 0.1)):  # by day, or from close by
-            gone = copy.deepcopy(box)
-            self.turn(gone, me(x=near), light=light)
-            self.assertNotIn("travois", gone["prosperity"]["things"])
+        self.turn(box, me(x=53), light=0.6)
+        self.assertIn("travois", box["prosperity"]["things"])  # the light of a fire beside her may end before it
+        self.turn(box, me(x=52), light=0.1)
+        self.assertNotIn("travois", box["prosperity"]["things"])  # from close by she sees it in any light
 
     def test_what_the_game_refused_was_not_made(self):
         box = {}
@@ -259,7 +256,7 @@ class JobTests(unittest.TestCase):
             names = self.names(sit())
             self.assertLess(names.index("bandages"), names.index("chapter:basic_tools"))
             self.assertNotIn("bandages", self.names(sit(known=["weaving"])))
-            self.assertNotIn("bandages", self.names(sit(item("cloth bandages", "/obj/item/stack/medical/bruise_pack", 2))))
+            self.assertNotIn("bandages", self.names(sit(item("cloth bandages", "/obj/item/stack/medical/bruise_pack", 3))))
         with cheap(20):
             names = self.names(sit())
             self.assertEqual(names.index("bandages"), names.index("chapter:basic_tools") + 1)
@@ -280,16 +277,26 @@ class JobTests(unittest.TestCase):
 
         self.assertEqual(first(), "chapter:pottery_storage")
         self.assertEqual(first(study={"row": {"book": "book", "subject": "weaving", "points": 20}}), "chapter:weaving")  # a chapter begun is finished first
-        self.assertEqual(first(places={"clean water": [{"name": "water well", "x": 60, "y": 50, "z": 1}]}), "chapter:weaving")
+        well = {"clean water": [{"name": "water well", "x": 60, "y": 50, "z": 1}]}
+        self.assertEqual(first(places=well), "chapter:weaving")
+        self.assertEqual(first(places=well, depths={"60,50,1": 3}), "chapter:pottery_storage")  # its water stands too far down for her hands
+
+    def test_a_spade_at_her_shop_is_one_she_has(self):
+        """In a trial climb she had one in her full bag taken out at every trip, and made another."""
+        shop = {"work": {"maker": {"shop": {"at": [50, 50, 1], "dir": [0, 1]}}}}
+        has = lambda *near, box=None: prosperity.has(situation(look(me(known=["basic_tools"]), near), box), goods.SPADE)  # noqa: E731
+        self.assertEqual((has(lay(SPADE, 1), box=shop), has(box=shop), has(lay(dict(SPADE, condition=70), 1), box=shop)), (1, 0, 0.7))
 
     def test_a_basket_for_her_tools_comes_before_the_tools(self):
         self.assertEqual(self.names(situation(look(me(known=["weaving", "basic_tools"], opened=[]))))[0], "pack basket")
 
     def test_no_poorer_tool_is_made_when_a_better_one_is_as_easy(self):
-        sit = situation(look(me(known=["stone_arms"], opened=[])))
-        self.assertIn("spear", self.names(sit))
-        self.assertNotIn("sharpened stick", self.names(sit))
-        self.assertIn("sharpened stick", self.names(situation(look(me(opened=[])))))
+        sit = situation(look(me(known=["primitive_construction", "carts"], opened=[])))
+        self.assertIn("travois", self.names(sit))  # a cart takes far more work
+        with patch.object(prosperity, "_effort", return_value=3):
+            names = self.names(sit)
+        self.assertIn("cart", names)
+        self.assertNotIn("travois", names)
 
     def test_a_chapter_begun_is_finished_first(self):
         box = {"study": {"row": {"book": "book", "subject": "weaving", "points": 20}}}
@@ -320,6 +327,15 @@ class OwnWellTests(unittest.TestCase):
             self.assertEqual(well.call_count, 1)
             for other in (self.thirsty(water=15), self.thirsty(box={}), self.thirsty(box={"study": {"bench": [50, 50, 1]}, "places": WATER})):
                 self.assertNotEqual(routines.plan_drink(other), plan)  # dying, without a home, or with a well
+
+    def test_a_well_too_deep_for_her_hands_is_no_place_to_drink(self):
+        """Live she walked to one again and again, dying of thirst with a river ten tiles off."""
+        well, river = {"name": "timber-lined well", "x": 70, "y": 50, "z": 1}, {"name": "river", "x": 90, "y": 50, "z": 1}
+        box = {"places": {"clean water": [well], "unclean water": [river]}, "depths": {"70,50,1": 3}}
+        place = lambda box, **kw: scripts.known_water(self.thirsty(box=box, **kw))  # noqa: E731
+        self.assertEqual(place(box), (90, 50, 1))
+        self.assertEqual(place(dict(box, depths={"70,50,1": 2})), (70, 50, 1))
+        self.assertEqual(place(box, items=[item("wood mug", "/obj/item/weapon/reagent_containers/food/drinks/bottle/tribal/mug")]), (70, 50, 1))
 
     def test_with_little_water_left_she_drinks_before_she_digs(self):
         # Digging a well costs her some fifty units: on Gaia she dug three holes on thirty and was laid low by a puddle.
@@ -364,7 +380,7 @@ class NewEraTests(unittest.TestCase):
         self.assertEqual(prosperity.ready(settled()), (True, "I have learned and made all I can here"))
         cases = {
             "1 chapter to learn": settled(opened=["weaving", "bronze_working"], known=[name for name in LEARNED if name != "weaving"]),
-            "fed and well": settled(health=65),
+            "fed and well": settled(health=65, feels="fine"),
         }
         cases["1 chapter to learn"].box["prosperity"]["room"]["have"].remove("tidy")  # Weaving brings the basket back
         hungry = settled()
@@ -391,6 +407,12 @@ class NewEraTests(unittest.TestCase):
         self.assertEqual(prosperity.ready(sit), (True, "I am well off, and only small things are left to do here"))
         with patch.object(prosperity, "READY", 101):
             self.assertEqual(prosperity.ready(sit), (False, "there is still 1 thing to make here"))
+
+    def test_poison_that_no_rest_heals_does_not_hold_it_back(self):
+        """In a trial 43 points of poison kept her at 57 health for good, and what cures it is learned in a later era only."""
+        self.assertTrue(prosperity.ready(settled(health=57, feels="very sick"))[0])
+        self.assertFalse(prosperity.ready(settled(health=57, feels="very sick", wounds=[{"zone": "l_leg", "damage": 40}]))[0])  # what heals does
+        self.assertFalse(prosperity.ready(settled(health=57, feels="very sick", blood=400))[0])
 
     def test_a_chapter_that_opens_her_nothing_comes_last_and_holds_nothing_back(self):
         sit = settled(opened=["weaving", "bronze_working"], known=[name for name in LEARNED if name != "weaving"])  # she has all that is woven
@@ -426,7 +448,7 @@ class NewEraTests(unittest.TestCase):
 
     def test_the_director_cannot_begin_one_too_soon(self):
         plan = [{"do": "screen", "screen": 1, "act": "assign", "value": "bronze_working"}]
-        early = settled(health=65)
+        early = settled(health=65, feels="fine")
         held, why = prosperity.hold_back(early, plan)
         self.assertEqual(held, [])
         self.assertIn("too soon: I have to be fed and well first", why)

@@ -253,7 +253,10 @@ cooldown, combat and crafting rules apply.
   `pressed` names the hand (`left` or `right`) that the hurt person holds on
   the wound themselves: grab intent, an empty active hand and a click on
   oneself with the `zone` press on it, which slows the bleeding for as long as
-  that hand stays empty. `salved` tells that herbs or ointment are on it.
+  that hand stays empty. `salved` tells that herbs or ointment are on it, `open`
+  that a wound on the limb is too deep to close until it is bandaged, and
+  `bandaged` that every wound on it which has not closed is. A bandage goes on the
+  deepest of a limb's wounds first, for players too.
 
 - **Host characters without a ckey.** `character_spawn` creates a mob (default
   `/mob/living/human`) owned by that agent, up to `max_characters` (default 4).
@@ -743,7 +746,9 @@ tile each, and the raft recipe. A shut door on the way opens when the character
 walks into it; one that is barred or locked against them is no way through. The
 route goes round a burning campfire, which singes whoever walks over it, and round
 sharp shards for somebody barefoot, and up
-onto the floor of a cart or lorry where no wall stands on it. A tile of a jungle
+onto the floor of a cart or lorry where no wall stands on it. Stairs and cellar steps
+it crosses from the side only: walked onto the way they climb they lead to another
+storey. A tile of a jungle
 river counts as twelve of dry ground (other shallows as two), because of its piranhas. A
 boat leg starts on the launch tile and includes the shallows on either side, so
 a raft built there can take it.
@@ -1270,12 +1275,13 @@ by a wound or a beast close by is not. Exploring step by step keeps to dry groun
 there is any, since the sea carries a wader out into deep water. Water marked
 `(unclean)` (rivers, puddles, dirty wells) gives cholera, so `{"do": "boil_water"}`
 crafts a wood mug, fills it, throws a stone onto a lit campfire, boils the mug with
-the hot stone (mug in the active hand, a stick in the other) and drinks it; the
-thirst override uses it unless the character is close to dying of thirst. The game takes
+the hot stone (mug in the active hand, a stick in the other) and drinks it to the last
+drop while she is thirsty; the thirst override uses it unless the character is close to dying of thirst. The game takes
 only a stick, sharp or not, or a tool's bare handle for the hot stone. Water with anything else
 in it than salt, germs, coffee or pine tea it won't boil either, so a mug with a trace of tannin
 is tipped out first (`tip_out`). What is still missing is brought before the character walks back
-to its fire. The game answers "ok" to a
+to its fire. A fire's row says `flooded` while the tide or a river stands on it, when nothing
+lights it. The game answers "ok" to a
 boil it refuses, for instance with a digging stick, so the autopilot counts them: after
 three goes that leave the mug raw the character lives for ten minutes as one who cannot
 boil. It then goes to clean water it knows, and to raw water once it would die otherwise:
@@ -1321,7 +1327,9 @@ herself like a Sims character, and the model is her director rather than her
 hands. `self` reports a player's needs bars (`nutrition`/`max_nutrition`,
 `water`/`max_water`, `bladder`, `bowels`, `hygiene`, `stamina`/`max_stamina`,
 `bodytemperature`, `resting`, `nude`, plus health, blood, wounds and
-illness). `needs.read` turns them into levels from 0 (empty) to 100 (full) for
+illness), `dirty_hands` while a meal eaten with them could sicken her, and `feels`:
+"fine", "sick all over" or "very sick", which is what looking at oneself tells of
+poison. `needs.read` turns them into levels from 0 (empty) to 100 (full) for
 safety, health, thirst, hunger, warmth, relief, energy, hygiene and social
 (time since she last talked with someone). Each need's urgency is its weight
 times the square of what is missing, and a need under its critical level always

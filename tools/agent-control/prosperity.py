@@ -24,6 +24,7 @@ import gear
 import goods
 import homestead
 import maker
+import needs
 import prerequisites
 import scripts
 import settling
@@ -37,7 +38,7 @@ FLOOR = 0.05  # what a thing she lacks counts as: nothing at all would hide ever
 BEHIND = 0.7  # a thing one step behind the best she knows of
 SEASON = 5400  # seconds of play; Living is judged over one of the game's seasons
 YEAR = 4 * SEASON
-UPKEEP = ("larder", "bench", "visit", "shelve", "book", "repair", "store", "dress", "mend", "bandages")  # jobs that come back, so one that failed is tried again
+UPKEEP = ("larder", "bench", "visit", "shelve", "book", "repair", "store", "dress", "mend", "bandages", "herbs", "antidote")  # jobs that come back, so one that failed is tried again
 REST = 1800  # after this long
 BUCKET = 600  # seconds of play each stored piece of that season covers
 MAX_GAP = 300  # the most one turn may add to her time played: the rest of a longer gap she was not there
@@ -75,6 +76,7 @@ DIET = {"plenty": 1.0, "adequate": 1.0, "low": 0.5, "depleted": 0.1}
 WORKS = (("joinery", ("stool",)), ("weaving", ("woven basket", "pack basket", "sandals")), ("clay work", ("clay jug",)))
 MUG, WELL = goods.BY_KEY["mug"], goods.BY_KEY["well"]
 TOOLS = {"chisel": ("chisel",), "mallet": ("mallet",), "wheel": ("wheel",)}  # what she sets down between jobs
+KEPT = ("spade", "bucket")  # tools that may lie at her shop until a job takes them along: a full bag has no room for them
 TRACKED = dict({thing.key: thing.words for thing in goods.THINGS if not thing.makes}, **TOOLS)  # maker.py knows where the rest is
 
 
@@ -152,7 +154,7 @@ def _share(sit, name, site):
 def _see_buildings(sit, state, here):
     sites = state.setdefault("buildings", {})
     plan = sit.box.get("project")
-    gone = blueprints.note_walls(sit.observation, sit.box.get("structures") or [], plan if isinstance(plan, dict) else None)
+    gone = blueprints.note_walls(sit.observation, sit.box.setdefault("structures", []), plan if isinstance(plan, dict) else None)
     for name, site in sites.items():
         if site["z"] == here[2] and gone & blueprints.footprint(dict(site, name=name)):
             site["share"] = _share(sit, name, site)  # a piece she took for built is not there
@@ -190,8 +192,9 @@ def _see_things(sit, state, here):
     things, did = state.setdefault("things", {}), state.setdefault("did", [])
     before, had = state.get("near") or {}, state.get("had") or []
     making, dropping = memo.pop("making", ""), memo.pop("dropping", "")
-    rows = [row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and not row.get("mob") and scripts._distance(row) <= 4]
-    home, inside, lit = scripts.base(sit), room(sit), _lit(sit)
+    rows = [row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and not row.get("mob") and scripts._distance(row) <= 4
+            and not prerequisites.drowned(row)]
+    home, inside = scripts.base(sit), room(sit)
     near, carried = {}, []
     for key, words in TRACKED.items():
         close = [row for row in rows if goods.named(row.get("name"), words)]
@@ -217,7 +220,7 @@ def _see_things(sit, state, here):
             else:
                 things[key] = list(scripts.place(here, row))
         place = things.get(key)
-        if place and scripts.away(here, place) <= (3 if lit else NIGHT_SIGHT) and indoors(sit, place) == inside \
+        if place and scripts.away(here, place) <= NIGHT_SIGHT and indoors(sit, place) == inside \
                 and not any(scripts.away(scripts.place(here, row), place) <= 1 for row in close):
             things.pop(key)  # she looks at where it was
     fire = sit.nearest(lambda row: scripts.is_fire(sit, row))
@@ -310,6 +313,8 @@ def has(sit, thing):
         return maker.works(sit).shape(thing)
     if thing.place not in ("yard", "shore", "room"):
         row = goods.usable(sit, thing)
+        if not row and thing.key in KEPT:
+            return maker.works(sit).shape(thing)
         return goods.shape(row) if row and goods.in_place(sit, thing) else 0.0
     state = notes(sit)
     if thing.side == "craft":
@@ -431,14 +436,15 @@ def meal(sit):
 
 
 def clean_water(sit):
-    """True when she knows clean water near home, or has a mug to boil other water in."""
-    return bool(goods.usable(sit, MUG)) or water_at_home(sit, scripts.KNOWN_WATER)
+    """True when she knows clean water near home that she can drink, or has a mug to boil other water in."""
+    return bool(goods.usable(sit, MUG)) or water_at_home(sit, scripts.KNOWN_WATER, drinks=True)
 
 
-def water_at_home(sit, near=NEAR_HOME):
-    """True when she knows clean water so near her home."""
+def water_at_home(sit, near=NEAR_HOME, drinks=False):
+    """True when she knows clean water so near her home. With drinks a well whose water she can't reach doesn't count."""
     home = scripts.base(sit) or scripts.position(sit.me)
-    return any(scripts.away(home, (spot.get("x"), spot.get("y"), spot.get("z"))) <= near for spot in (sit.box.get("places") or {}).get("clean water") or [])
+    return any(scripts.away(home, (spot.get("x"), spot.get("y"), spot.get("z"))) <= near and not (drinks and scripts.out_of_reach(sit, spot))
+               for spot in (sit.box.get("places") or {}).get("clean water") or [])
 
 
 # The next job ---------------------------------------------------------------------------------------------------
@@ -548,9 +554,11 @@ def jobs(sit):
     out += [Job("dress", "equipment", 0, True)] if wear and gear.due(sit, wear) else []
     out += [Job(name, "achievements", 0, True) for name, due in (("shelve", study.finished(sit)), ("book", study.book_due(sit))) if due]
     learn = lambda chapters: [Job("chapter:" + (begun or chapter), "living", 40) for chapter in chapters if chapter in able]  # noqa: E731
+    out += [Job(name, "living", 0, True) for name, due in (("herbs", care.wanted(sit)), ("antidote", care.remedy(sit))) if due]
     # Raw water can kill, and what she has drunk lasts her an hour: a well at her door comes before all else, and a mug to boil water in
     # where there is none to be had.
     out += wells(sit, learn) or ([] if clean_water(sit) else learn((MUG.chapter,)))
+    out += learn((care.MEDICINE,)) if care.sick(sit) and not care.remedy(sit) else []
     lacks = ("wear:" + wear.next if wear and wear.pressing else "pack basket", "bandages")  # all else is carried in the bag, and a loincloth is no dress
     first = [job for side in ("equipment", "living") for job in found[side] if job.name in lacks]
     out += [job for job in first if job.effort <= QUICK] + learn(SURVIVAL) + first + learn(ARMOR)
@@ -591,7 +599,7 @@ def ready(sit, left=None):
         return False, f"{low[0].capitalize()} is only {sides[low[0]]:.0f}, and has to be {SOUND}"
     if left and not well_off:  # with nothing left to do about it a weak side holds nothing back
         return False, f"{describe(left[0].name)} comes first"
-    if RESERVE.get(sit.me.get("calorie_reserve"), 1.0) < 1 or sit.levels.get("health", 100) < 70:
+    if RESERVE.get(sit.me.get("calorie_reserve"), 1.0) < 1 or needs.health_level(sit.me, rested=True) < 70:  # some poisons she can only cure in a later era
         return False, "I have to be fed and well first"
     if not study.bench_near_home(sit):
         return False, "the book needs a bench near home"
@@ -631,7 +639,7 @@ def hold_back(sit, plan):
 
 WORDS = {"settle": "walk to a good place to live", "sandals": "make sandals", "well": "dig a well by the house", "door": "fit a bar and a lock to the door", "repair": "mend the house", "store": "put what she has to spare into the chest", "house": "build and mend the house", "visit": "see how the house is", "larder": "put cooked food by", "bench": "build a research bench",
          "shelve": "put the finished book back on the bench", "book": "open the old book again, so it is not forgotten", "dress": "change clothes", "mend": "mend torn clothes",
-         "bandages": "make bandages to carry"}
+         "bandages": "make bandages to carry", "herbs": "take a healing herb along", "antidote": "cure herself of poison"}
 
 
 def describe(job):

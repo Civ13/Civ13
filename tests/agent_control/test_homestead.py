@@ -3,6 +3,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "agent-control"))
@@ -191,6 +192,63 @@ class DoorTests(unittest.TestCase):
         self.assertIsNone(homestead.goal_of({"do": "explore", "dir": "south"}, seen))
 
 
+ALLIGATOR = {"ref": "[0xall]", "name": "alligator", "type": "/mob/living/simple_animal/hostile/alligator", "mob": True, "stat": 0}
+
+
+class Lookout:
+    """The house behind the autopilot's client, with a beast outside: from within she sees only what is straight before the open door."""
+
+    def __init__(self, house, at):
+        self.house, self.beast = house, at
+
+    def request(self, action, args):
+        assert action == "character_observe"
+        seen, here = self.house.observation(), self.house.at
+        if not self.house.inside or self.house.door["open"] and self.beast[0] == here[0]:
+            seen["nearby"].append(dict(ALLIGATOR, dx=self.beast[0] - here[0], dy=self.beast[1] - here[1]))
+        return {"ok": True, "result": seen}
+
+
+class LookOutTests(unittest.TestCase):
+    def walks_out(self, at, weapon=None, start=WITHIN):
+        """(where she ends, whether the door is open, what the walk said, whether it is off) for a walk out with an alligator at a tile."""
+        box, house = standing_house("cabin", door={"brackets": False, "bar": False, "lock": False}), House(start, None, weapon)
+
+        def run(client, character, steps, since, *_):
+            for step in steps:
+                house.set_intent(step) if step["do"] == "intent" else house.run([step])
+            return "ok", since
+
+        with patch.object(autopilot, "execute", run):
+            said, off, _ = autopilot.keep_door(Lookout(house, at), ME, box, {"do": "travel", "x": 40, "y": 40}, 0)
+        return house.at, house.door["open"], said, off, box
+
+    def test_she_looks_round_the_door_and_goes_back_in_from_what_waits_there(self):
+        for at in ((DX + 2, DY - 1), (DX, DY - 4)):  # beside the doorstep, where she sees it only from the door itself, and straight before it
+            here, is_open, said, off, box = self.walks_out(at)
+            self.assertEqual((here, is_open, said, off), (WITHIN, False, "stayed in (the alligator is at the door)", True))
+            self.assertGreater(box["work"]["shelter"]["until"], time.time())
+            self.assertEqual([row["name"] for row in box["beasts"].values()], ["alligator"])
+            self.assertFalse(homestead.door_rests(box))
+
+    def test_she_goes_out_when_it_is_far_off_or_she_can_kill_it(self):
+        for at, weapon in (((DX + 2, DY - 8), None), ((DX + 2, DY - 1), AXE)):
+            here, is_open, said, off, _ = self.walks_out(at, weapon)
+            self.assertEqual((here, is_open, said, off), (FRONT, False, "door out ok (the door is shut)", False))
+
+    def test_a_door_is_not_shut_on_whoever_stands_in_it(self):
+        house = House(WITHIN, open=True)
+        seen = house.observation()
+        for row, shuts in ((dict(ALLIGATOR, dx=0, dy=-1), False), (dict(ALLIGATOR, dx=0, dy=-1, stat=2), True), (dict(ALLIGATOR, dx=0, dy=-2), True)):
+            steps = homestead.passing(dict(seen, nearby=seen["nearby"] + [row]), SITE, "in")
+            self.assertEqual(bool(steps), shuts, row)
+
+    def test_a_walk_out_that_is_off_is_not_taken(self):
+        box = standing_house("cabin", door={})
+        with patch.object(autopilot, "keep_door", lambda *args: ("stayed in (the bear is at the door)", True, 7)):
+            self.assertEqual(autopilot.execute(None, ME, [{"do": "travel", "x": 1, "y": 1}], 0, box), ("stayed in (the bear is at the door); stopped there", 7))
+
+
 def situation(observation, box):
     kit = autopilot.routine_kit()
     kit.tree = object()
@@ -280,6 +338,12 @@ class WellTests(unittest.TestCase):
     def sight(self, box, *near, at=(50, 50), **kw):
         return situation(look(me(**dict({"known": STONE_AGE + ["pottery_storage"], "x": at[0], "y": at[1]}, **kw)), near, light=1), box)
 
+    def test_a_well_is_dug_where_no_tide_comes(self):
+        """The lowest ground has the nearest water, but the sea fouls it."""
+        slope = {"ground": [[dx / 2 + 2 for dx in range(-4, 5)] for _ in range(-4, 5)]}  # from sea level in the west to four levels in the east
+        sit = situation(look(me(known=STONE_AGE, x=50, y=50), light=1, **slope), {})
+        self.assertEqual(homestead._well_site(sit, [])[0][0], 48)  # one level up
+
     def test_dung_beside_a_well_is_carried_off(self):
         box, dung = self.home(), dict(MANURE, dx=3, dy=0)
         plan = homestead.keep_clean(self.sight(box, dung, right=AXE), AT)[0]
@@ -311,7 +375,8 @@ class WellTests(unittest.TestCase):
         turn = lambda *near, **kw: homestead.well(self.sight(box, *near, at=(55, 50), **kw))[0]  # noqa: E731
         well = dict(WELL, dx=1, dy=0)
         self.assertEqual((homestead.well(self.sight(box))[0]["do"], turn(well, dict(MANURE, dx=2, dy=0))["why"]), ("travel", "carry the animal manure away from the well"))
-        self.assertEqual(turn(well, left=WOODEN, right=dict(PAIL, liquids={"water": 40})), {"do": "tip_out", "item": "wooden bucket"})
+        emptied = turn(well, left=WOODEN, right=dict(PAIL, liquids={"water": 40}))
+        self.assertEqual(emptied["steps"], [{"do": "face", "dir": "north"}, {"do": "intent", "intent": "harm"}, {"do": "use", "alternate": True}, {"do": "intent", "intent": "help"}])
         self.assertEqual(turn(well, items=[WOODEN, PAIL])["why"], "take the bucket and the spade in hand")
         for _ in range(homestead.CLEANINGS):
             self.assertEqual(turn(well, left=WOODEN, right=PAIL)["steps"], [{"do": "verb", "name": "Clean Out Well", "target": WELL["ref"]}])
@@ -329,6 +394,8 @@ class WellTests(unittest.TestCase):
             self.assertEqual(homestead.nearly(self.sight(self.home(at=list(AT)), dict(HOLE, earth=earth, dx=0, dy=0))), near)
         self.assertFalse(homestead.nearly(self.sight(self.home(at=[60, 50, 1]), dict(HOLE, earth="wet", dx=0, dy=0))))
         self.assertFalse(homestead.nearly(self.sight(self.home(), dict(HOLE, earth="wet", dx=0, dy=0))))
+        for dug, known, near in ((1, STONE_AGE, True), (2, STONE_AGE, False), (2, STONE_AGE + ["pottery_storage"], True)):  # nobody's hands reach down two spits
+            self.assertEqual(homestead.nearly(self.sight(self.home(at=list(AT)), dict(HOLE, earth="wet", dug=dug, dx=0, dy=0), known=known)), near, (dug, known))
 
 
 if __name__ == "__main__":

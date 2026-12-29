@@ -29,6 +29,7 @@ BOOK = "/obj/item/weapon/book"
 JOBS = {}  # Way.how -> the job that does it: job(works, way, runs) (workshop.py)
 UNDERWAY = {}  # Way.how -> what is left to do of a job already begun, asked before anything is gathered for a new one
 ROUNDS = {}  # Way.recipe -> how many goes one firing takes at most
+STORES = []  # (lies(works, key): how many of hers lie somewhere else, fetch(works, key, count): the step towards them, None when it isn't worth the way)
 GOES = 8  # times a hand recipe is made before she looks around again
 TRIES = 2  # times a way fails before it is left alone
 SAME = 4  # times the same steps bring no change before a way is left alone
@@ -61,7 +62,7 @@ SMALL = 2  # the largest thing a pocket takes
 # How many she brings home from one trip. Fewer would mean walking for each.
 BATCH = {ways.LOG: 12, ways.STONE: 30, ways.CLAY: 6, ways.ORE + "iron": 40, ways.ORE + "copper": 24, ways.ORE + "tin": 12, ways.ORE + "coal": 30}
 # What stays on her when she lays the rest down at the shop.
-KIT = (goods.BY_KEY["axe"].words, goods.BY_KEY["mug"].words, goods.BY_KEY["bucket"].words, ("book",), ("bandage", "yarrow"), ("sharpened flint",))
+KIT = (goods.BY_KEY["axe"].words, goods.BY_KEY["mug"].words, goods.BY_KEY["bucket"].words, ("book",), ("bandage", "yarrow"), ("milk thistle",), ("sharpened flint",))
 METALS = ("copper", "bronze", "iron", "steel")  # what a tool is made of, best last
 SELDOM = (ways.CAMPFIRE, ways.CLAMP, ways.STEPS)  # these leave the places round the shop to others
 STATIONS = (ways.CAMPFIRE, "kiln", "anvil", ways.BLOOMERY, ways.CLAMP, ways.CARBURIZING_POT, ways.CEMENTATION, ways.TOOLSMITH, ways.MILL, ways.LOOM,
@@ -236,6 +237,9 @@ class Works:
         self.lame = any(isinstance(hand, dict) and hand.get("name") in scripts.TAKEN for hand in goods.hands(sit.me))  # the hand she does not work with holds nothing
         self.learning = ""  # a chapter whose recipes the draft she carries opens
         self.equipping = False  # she works on the pickaxe or the shovel for her mine
+        self.asked = ()  # names of things that goods.py is gathering: they stay on her
+        self.leash = ROAMS  # places she looks from at most for this turn's job
+        self.far = {}  # key -> how many of hers lie where STORES tells
         self.doing = ""  # what this turn's step is for, in her log
         self.hands, self.bag = self._carried()
         # What she wears is taken off by its kind (Hands.take), so its ref stays out of these rows.
@@ -316,6 +320,8 @@ class Works:
         if machine := next((row for row in self.rows if fits(row.get("type"), ways.BAKELIZER)), None):
             self.memo["oil"] = 0 if flag(machine, "lit") else oil(machine)  # what is in it while it runs is spoken for
         self._look_at_fires()
+        if self.shop and self._steps_to(self.shop) <= YARD:
+            self.yard()  # what stands there is kept in mind for the hours when she can't see it
 
     def _look_at_fires(self):
         """A fire of hers she sees is done with when what it makes lies there or in it, and has failed when it went out without that."""
@@ -411,8 +417,14 @@ class Works:
 
     def cost(self, way, count, prices):
         """What so many of a thing would cost her by this way, in logs, or None when she cannot make them so."""
-        cost = self.ways.cost(way, count, prices, self.have)
+        cost = self.ways.cost(way, count, prices, self._owns)
         return None if cost is None else cost + dict(self.weary()).get(way.search, 0)
+
+    def _owns(self, key):
+        """How many she has, with those she would have to fetch from where they lie."""
+        if key not in self.far:
+            self.far[key] = sum(lies(self, key) for lies, _ in STORES)
+        return self.have(key) + self.far[key]
 
     def take_up(self, key):
         """A thing of hers from the shop onto her: DONE once she has it."""
@@ -561,7 +573,7 @@ class Works:
         if not depth and (step := self.settle()) != DONE:
             return step
         have, trip = self.have(key), self.memo.get("trip") or ["", 0]
-        if trip[0] == key:
+        if trip[0] == key and not self.equipping:  # what the pickaxe for that trip takes is no more than its parts need
             count = max(count, trip[1])
         if have >= count:
             if trip[0] == key:
@@ -580,6 +592,9 @@ class Works:
             return LATER
         if depth > DEPTH:
             return None
+        for _, fetch in STORES:
+            if step := fetch(self, key, count - have - coming):
+                return step
         for _ in range(6):
             way = self.choose(key, count - have - coming)
             if not way:
@@ -746,11 +761,13 @@ class Works:
     def roam(self, search, middle=None):
         """The walk to the next place to look from: round the shop (or another place) in widening circles, so that a search never leads far away.
 
-        Each kind of search goes on where it found something last. None once she has looked everywhere."""
+        Each kind of search goes on where it found something last. None once she has looked everywhere, or as far out as the job is worth."""
         x, y = (middle or self.shop or self.here)[:2]
         leg, stood, visits = ((self.memo.setdefault("roam", {}).get(search) or [1, None]) + [0])[:3]
+        if leg >= self.leash:  # another job led her farther out than this one is worth
+            leg, stood, visits = 1, None, 0
         now, cut_off = time.time(), self.memo.setdefault("cut off", {})  # the places no way led to, until when
-        while leg < ROAMS:
+        while leg < self.leash:
             goal = tuple(at + ROAM * off for at, off in zip((x, y), spiral(leg)))
             if stood == list(self.here) or visits >= VISITS:
                 cut_off[f"{goal[0]},{goal[1]}"] = now + PAUSE
@@ -773,7 +790,7 @@ class Works:
         return max(abs(tile[0] - self.here[0]), abs(tile[1] - self.here[1]))
 
     def ground(self):
-        """Heights of the tiles round her, None where nobody can walk."""
+        """Heights of the tiles round her, None where nobody can walk. What the dark or her walls hide stands where she last saw it."""
         if not hasattr(self, "_ground"):
             self._ground = blueprints.ground_heights(self.sit.observation, self.here) or {}
             for row in self.rows:
@@ -781,6 +798,11 @@ class Works:
                 # A barrel is a loose thing, and bars the way all the same. A fire burns whoever walks over it, and steps lead under the ground.
                 if not row.get("mob") and (flag(row, "dense") or kind.startswith((ways.CAMPFIRE, ways.STEPS))):
                     self._ground[self.place(row)[:2]] = None
+            sight = 0 if any(self.here[:2] in blueprints.interior(site) for site in self._buildings()) else blueprints.SIGHT
+            for name, height in self.memo.get("yard", {}).items():
+                tile = tuple(map(int, name.split(",")))
+                if height is None and tile in self._ground and self._steps_to(tile) > sight:
+                    self._ground[tile] = None
         return self._ground
 
     def is_open(self, x, y):
@@ -892,7 +914,7 @@ class Works:
         yard, (dx, dy), z = self.yard(), self.memo["shop"]["dir"], self.shop[2]
         near = [yard[tile] for tile in self.lanes() if yard.get(tile) is not None]
         level = near[0] if near else 0  # of the shop, or beside it when a fire burns there
-        taken = self.built()
+        taken = self.built() | {tuple(place[:2]) for place in self.memo.get("stands", {}).values()}
         partner = self._partner(kind)
         lane = set(self.lanes())
 
@@ -951,9 +973,12 @@ class Works:
     def built(self):
         """The tiles of her buildings with those round them, and the ways down into her mines: nothing else is put there."""
         taken = {tuple(tile) for tile in (self.memo.get("pit") or {}).get("taken", ())}
-        for name, site in (self.sit.box.get("prosperity") or {}).get("buildings", {}).items():
-            taken |= {(x + sx, y + sy) for x, y in blueprints.footprint(dict(site, name=name)) for sx in (-1, 0, 1) for sy in (-1, 0, 1)}
+        for site in self._buildings():
+            taken |= {(x + sx, y + sy) for x, y in blueprints.footprint(site) for sx in (-1, 0, 1) for sy in (-1, 0, 1)}
         return taken
+
+    def _buildings(self):
+        return [dict(site, name=name) for name, site in (self.sit.box.get("prosperity") or {}).get("buildings", {}).items()]
 
     def _partner(self, kind):
         """The place of the station that a new one has to stand beside, or None."""
@@ -994,7 +1019,7 @@ class Works:
         return [row for row in list(self.hands) + self.bag if row and row.get("in") not in racked and not self._wanted(row, keep, kit)]
 
     def _wanted(self, row, keep, kit=True):
-        return kit and self.is_kit(row) or any(fits(row.get("type"), key, row.get("name") or "") for key in keep)
+        return kit and self.is_kit(row) or any(fits(row.get("type"), key, row.get("name") or "") for key in keep) or goods.named(row.get("name"), self.asked)
 
     def carries(self, rows, keep):
         """True when she finds room for all these things in her bag, her pockets and her hands beside what she keeps."""

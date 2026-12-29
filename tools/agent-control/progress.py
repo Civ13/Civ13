@@ -33,6 +33,9 @@ import workshop  # noqa: F401 - its jobs enter themselves in maker.JOBS
 DONE = scripts.DONE
 STATE = ("study", "work", "prosperity")  # what the modules named above keep in her memory
 COOKING_LOOKS = 18  # waits of 5 seconds beside a fire: food laid on a burning one can take 90
+AT_LEAST, TIMES = 1200, 3  # seconds a thing to make may take her, and how many times as long as it was reckoned at, before she lets it be for a while
+LOG_TIME, TURN = 30, 300  # seconds one log of effort stands for, and the most one turn adds to the time a job took
+CLOSE = 25  # places she looks from at most for what can wait: two rounds about her shop, some 24 tiles out
 
 
 def walls_beyond(sit):
@@ -194,17 +197,26 @@ def note_fire(box, plan):
 # The job in hand ------------------------------------------------------------------------------------------------
 
 
+def _can_wait(sit, job):
+    """True for what makes life nicer and no more: a second garment, a mat, bandages to have by her."""
+    if job.startswith("wear:"):
+        wear = gear.look(sit)
+        return bool(wear) and not wear.pressing
+    return job in ("mend", "bandages") or job in goods.BY_KEY and goods.BY_KEY[job].place == "room"
+
+
 def do(sit, job):
     """The next step of a job: DONE when there is nothing left of it, study.LATER when it has to wait, None when she cannot do it."""
     kind, _, subject = job.partition(":")
+    maker.works(sit).leash = CLOSE if _can_wait(sit, job) else maker.ROAMS
     if kind in ("chapter", "advance"):
         if kind == "advance":
             prosperity.notes(sit)["advancing"] = subject
         return study.study(sit, subject)
     if kind == "wear":
         return gear.fetch(sit, subject)
-    if job in ("dress", "mend", "bandages"):
-        return {"dress": gear.dress, "mend": gear.mend, "bandages": care.stock}[job](sit)
+    if job in ("dress", "mend", "bandages", "herbs", "antidote"):
+        return {"dress": gear.dress, "mend": gear.mend, "bandages": care.stock, "herbs": care.herbs, "antidote": care.antidote}[job](sit)
     if job in ("house", "visit", "larder"):
         return {"house": house, "visit": visit, "larder": larder}[job](sit)
     if job == "settle":
@@ -233,12 +245,26 @@ def do(sit, job):
     return goods.get(sit, thing)
 
 
-def give_up(sit, job):
+def give_up(sit, job, soon=False):
     """A job that will not work out leaves the list, and the sum, until a new chapter opens another way or some time has passed."""
-    prosperity.give_up(sit, job)
+    prosperity.give_up(sit, job, soon)
     kind, _, subject = job.partition(":")
     if kind in ("chapter", "advance"):
         study.notes(sit)["set_aside"].append(subject)
+
+
+def _clock(memo):
+    """Add the time since her last turn at work to what the job in hand has taken her. {job: seconds}"""
+    now, spent = time.time(), memo.setdefault("spent", {})
+    if job := memo.get("now"):
+        spent[job] = spent.get(job, 0) + min(max(0, now - memo.get("clock", now)), TURN)
+    memo["clock"] = now
+    return spent
+
+
+def _too_long(spent, job, efforts):
+    """True when a thing to make takes her far longer than it was reckoned at: something about it goes wrong."""
+    return job in goods.BY_KEY and spent.get(job, 0) > max(AT_LEAST, TIMES * LOG_TIME * efforts.get(job, 0))
 
 
 def settles(sit):
@@ -254,16 +280,23 @@ def step(sit, stuck=False):
         return step
     memo = goods.memo(sit)
     steps, now, waiting = memo.setdefault("steps", {}), memo.get("now"), memo.get("waiting")
+    spent = _clock(memo)
     if stuck and now:
         give_up(sit, now)
     left = prosperity.jobs(sit)
+    efforts = memo["efforts"] = {job.name: max(job.effort, (memo.get("efforts") or {}).get(job.name, 0) if job.name in spent else 0) for job in left}
+    if _too_long(spent, now, efforts):
+        give_up(sit, now, soon=True)
+        left = [job for job in left if job.name != now]
     names = [job.name for job in left]
     if subject := prosperity.next_era(sit, left):
         names.insert(0, "advance:" + subject)
     if now not in names:
         steps.pop(now, None)  # it is done
-    # One job at a time, then the one that waited for a fire, but a meal before she is starving. To change clothes takes a moment.
-    for name in (waiting, now, "larder" if prosperity.hungry(sit) else now, "dress"):
+        spent.pop(now, None)
+    # One job at a time, then the one that waited for a fire, but a meal before she is starving, and a cure for poison. To change clothes or
+    # pick a herb takes a moment.
+    for name in (waiting, now, "larder" if prosperity.hungry(sit) else now, "antidote", "herbs", "dress"):
         if name in names:
             names.remove(name)
             names.insert(0, name)

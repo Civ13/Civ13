@@ -10,6 +10,7 @@ import re
 import time
 
 import beasts
+import blueprints
 import leatherwork
 import memory
 import water as water_steps
@@ -388,8 +389,8 @@ def gather(sit, problem):
 
 
 def is_fire(sit, row):
-    """A hearth, which warms, gives light and cooks. The furnaces that work metal or drive an engine are none."""
-    return not row.get("item") and any(word in _lower(row.get("name")) for word in sit.kit.fire_words) \
+    """A hearth, which warms, gives light and cooks. The furnaces that work metal or drive an engine are none, nor is a fire that stands in water."""
+    return water_steps.is_fire(row) and not prerequisites.drowned(row) \
         and not str(row.get("type", "")).startswith(("/obj/structure/steel_works", "/obj/structure/furnace", "/obj/structure/heatsource"))
 
 
@@ -397,14 +398,32 @@ def _fire(sit):
     return sit.nearest(lambda row: is_fire(sit, row))
 
 
-def campfire(sit):
-    """A campfire in view: four wood logs, crafted on her own tile."""
-    if _fire(sit):
+def out_of_the_water(sit):
+    """The way to ground that no tide and no flood covers, None where she stands on such: a fire down here goes out and won't light again."""
+    here, now = position(sit.me), sit.observation.get("here") or {}
+    ground = blueprints.ground_heights(sit.observation, here)
+    mine, flooded = ground.get(here[:2]), prerequisites.number(now.get("flood_band")) and now["flood_band"] > 0
+    if not flooded and (mine is None or mine >= blueprints.LOW):
+        return None
+    least = max(blueprints.LOW, (mine or 0) + 1 if flooded else 0)
+    high = [tile for tile, level in ground.items() if level is not None and level >= least]
+    if high:
+        spot = min(high, key=lambda tile: (*blueprints.apart(tile, here), tile))
+        return [{"do": "travel", "x": spot[0], "y": spot[1]}]
+    return explore(sit) if flooded else None
+
+
+FIRE_LOGS = 4  # what a campfire takes
+
+
+def campfire(sit, boils=False):
+    """A fire in view, else a campfire: four wood logs, crafted on her own tile. To boil water (boils) only a campfire will do, no oven or stove."""
+    if water_steps.fire(sit.observation) if boils else _fire(sit):
         return DONE
-    need = wood(sit, 4)
+    need = wood(sit, FIRE_LOGS)
     if need != DONE:
         return need
-    return [{"do": "craft", "recipe": "campfire", "material": "wood log"}]
+    return out_of_the_water(sit) or [{"do": "craft", "recipe": "campfire", "material": "wood log"}]
 
 
 QUENCHED = 90  # thirst level at which a water order is done
@@ -453,13 +472,14 @@ def stone(sit):
     return _lying(sit, lambda name: water_steps.STONE in name) or sift_stone(sit)
 
 
-def water(sit):
+def water(sit, thirsty=True):
     """A drink of boiled water: the boil_water steps while they can run, else the chain that supplies what they lack
     (wood for a mug or fuel, a campfire, a stone block, a stick, or water in view), so thirst never waits on the model.
 
     With water in her mug she goes back to the fire she has, and only without one builds another. When her hands are too
-    full for the mug it waits on the ground: she fetches what the boiling still lacks, and then goes back to it."""
-    if sit.levels.get("thirst", 0) >= QUENCHED:
+    full for the mug it waits on the ground: she fetches what the boiling still lacks, and then goes back to it.
+    She stops once she has drunk enough, but not with thirsty=False: then she wants it for something else (care.py)."""
+    if thirsty and sit.levels.get("thirst", 0) >= QUENCHED:
         return DONE
     memo = sit.box.setdefault("work", {})
     steps, _, missing = water_steps.next_need(sit.observation)
@@ -476,7 +496,7 @@ def water(sit):
         return [{"do": "pick_up", "target": mug["ref"]}] if mug else there
     if missing in ("fire", "fuel", "stone", "stick"):
         memo["fetching"] = missing
-        need = campfire(sit) if missing == "fire" else _lacking(sit, missing)
+        need = campfire(sit, boils=True) if missing == "fire" else _lacking(sit, missing)
     elif missing == "mug":
         need = wood(sit, 1)
     elif missing == "ice":
@@ -533,6 +553,12 @@ WATER_SEEN = 4  # tiles from which she would see it
 SEA_WORDS = ("sea", "ocean", "salt")
 
 
+def out_of_reach(sit, spot):
+    """True for a well she remembers whose water stands too far down for her hands, while she has nothing to draw it with and can make nothing."""
+    down = (sit.box.get("depths") or {}).get(memory.spot_key(spot.get("x"), spot.get("y"), spot.get("z")))
+    return water_steps.too_deep({"water_down": down}) and not water_steps.can_boil(sit.observation)
+
+
 def known_water(sit, kinds=("clean water", "unclean water")):
     """The place of the nearest water she remembers and cannot see from here, clean before unclean, or None."""
     x, y, z = position(sit.me)
@@ -544,7 +570,7 @@ def known_water(sit, kinds=("clean water", "unclean water")):
         for spot in places.get(kind) or []:
             dx, dy = spot["x"] - x, spot["y"] - y
             far = max(abs(dx), abs(dy))
-            if spot.get("z") == z and WATER_SEEN < far <= KNOWN_WATER and (spot["x"], spot["y"], z) not in sit.unreached \
+            if spot.get("z") == z and WATER_SEEN < far <= KNOWN_WATER and (spot["x"], spot["y"], z) not in sit.unreached and not out_of_reach(sit, spot) \
                     and not any(word in str(spot.get("name", "")).lower() for word in SEA_WORDS) and not beasts.about(sit.box, (spot["x"], spot["y"], z)):
                 known.append((far, (spot["x"], spot["y"], z)))
         if known:

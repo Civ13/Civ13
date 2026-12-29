@@ -17,6 +17,7 @@ import collections
 import concurrent.futures
 import datetime
 import faulthandler
+import functools
 import json
 import math
 import os
@@ -32,10 +33,12 @@ import uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from civ13_agent import AgentClient, AgentError, ContractError  # noqa: E402
 import techtree  # noqa: E402
+import arms  # noqa: E402
 import blueprints  # noqa: E402
 import leatherwork  # noqa: E402
 import boats  # noqa: E402
 import beasts  # noqa: E402
+import care  # noqa: E402
 import deep_mine  # noqa: E402
 import water  # noqa: E402
 import fetch  # noqa: E402
@@ -125,15 +128,15 @@ WAKE_RETRY = 120  # seconds between Wake Up attempts while she stays deeply asle
 STALL_LIMIT = 600  # seconds a turn may take before the run dumps its stack and exits (the watcher restarts it)
 FOOD_WORDS = ("meat", "steak", "berr", "fruit", "apple", "fish", "bread", "mushroom", "egg", "potato", "carrot", "corn", "nut", "organ", "offal", "giblets", "stew", "soup",
               "wild garlic", "nettle", "chanterelle", "morel", "acorn", "cattail root", "fiddlehead")
-NO_FOOD = ("rotten", "mold", "poison", "death cap", "green potato")  # the meat of a poisonous frog kills in ten minutes, roasted or not
+# Bad for her, or only named like food. The meat of a poisonous frog kills in ten minutes, roasted or not; what coloured wild berries do differs from land to land.
+NO_FOOD = ("rotten", "mold", "poison", "death cap", "green potato", " berries", "frog egg", "worm egg", "silkworm", "mulberry", "seed", "spore", "psilocybin",
+           "fishing", "knife", "hook", "spike", "grinder", "box", "tricorne", "bicorne", "legging", "beggar", "pegged", "corner", "cornet", "corned powder", "cob pipe")
 FUEL_WORDS = ("plank", "log", "stick", "branch", "leaf", "leaves", "dung", "charcoal", "coal", "wood chips")
-FIRE_WORDS = ("campfire", "fireplace", "oven", "stove", "furnace")
 # Reflexes: predators are handled by the autopilot itself, without waiting 10-15 s for the model.
 STRONG_PREDATORS = ("lion", "sabertooth", "bear", "mammoth", "alligator", "crocodile", "troll", "gorilla", "panther", "jaguar", "tiger", "buffalo", "wendigo", "groundsloth", "constrictor", "python")
 # These bite nobody who leaves them alone ("defends", or only a shove, in code/game/mob/living/simple_animal).
 SHY = ("fox", "boar", "snake", "cobra", "constrictor", "python", "mammoth", "gorilla", "giganthopithecus", "buffalo", "sloth")
 PREDATOR_WORDS = STRONG_PREDATORS + ("wolf", "fox", "snake", "cobra", "boar", "hyena", "jackal", "spider", "scorpion")
-WEAPON_WORDS = ("spear", "sharpened stick", "axe", "hatchet", "sword", "knife", "club", "mace", "pike", "dagger", "machete")
 BANDAGE_WORDS = ("bandage", "gauze", "trauma kit", "yarrow", "silver dressing")
 SALVE_WORDS = ("healing herb", "herbs", "poultice", "ointment", "burn kit", "comfrey")
 # First aid for someone else: herbs are chewed by whoever takes them, so only bandages and splints work on others.
@@ -210,7 +213,7 @@ Be ambitious: when you are fed, watered and safe, work on the hardest next step 
 never made (ask the recipe book how). Do not keep repeating a recipe that already gave you enough.
 If something attacks you, deal with it first. Fight a wolf with your best weapon. Run from a bear, an alligator or a big cat, which takes a
 quarter of your health with each bite, and leave its place alone for a while. Your reflexes do both by themselves while you think.
-A fox, a boar, a snake, a buffalo, a gorilla or a mammoth bites nobody who leaves it alone.
+A fox, a boar, a snake, a buffalo, a gorilla or a mammoth bites nobody who leaves it alone. A "bear boar" is a male bear, and hunts.
 Keep a weapon (spear or axe) in hand when not working, wear armor, stay near fire at night, and build walls or fences around your camp.
 Other steps are {"do": one of go|move|face|say|emote|click|use|craft|equip|examine|drop|swap_hand|intent|wait,
  "dir": north|south|east|west (move/face), "text": "..." (say/emote, short),
@@ -854,7 +857,7 @@ def current_goal(observation):
     """The next step on the survival ladder, from what the character holds and sees."""
     me = observation.get("self", {})
     near = [str(row.get("name", "")).lower() for row in observation.get("nearby", [])]
-    fire = any(any(word in name for word in FIRE_WORDS) for name in near)
+    fire = any(map(water.is_fire, observation.get("nearby", [])))
     wood = _has(me, lambda n: "plank" in n or "log" in n)
     hungry = needs.hungry(me)
     wound = worst_wound(me)
@@ -961,8 +964,9 @@ def is_predator(row):
 
 
 def is_shy(row):
-    """An animal that only strikes back."""
-    return any(word in str(row.get("name", "")).lower() for word in SHY)
+    """An animal that only strikes back. A male bear is a "bear boar", and hunts."""
+    name = str(row.get("name", "")).lower()
+    return "bear" not in name and any(word in name for word in SHY)
 
 
 def is_strong(row):
@@ -978,9 +982,22 @@ def is_strong_predator(row):
 TOO_CLOSE = 4  # tiles: a wild predator goes for whoever comes within 3
 
 
-def look_out(observation, box):
-    """Take down where the strong predators in sight are (beasts.py)."""
-    beasts.note(observation, box, strong_beasts(observation), blind=homestead.inside(box, scripted_tasks.position(observation.get("self") or {})) is not None)
+def look_out(observation, box, also=()):
+    """Take down where the strong predators are that she sees or hears (beasts.py)."""
+    strong = strong_beasts(observation) + list(also)
+    beasts.note(observation, box, strong, homestead.inside(box, scripted_tasks.position(observation.get("self") or {})) is not None, functools.partial(homestead.at_home, box))
+    beasts.hear(observation, box, strong, functools.partial(homestead.at_home, box))
+
+
+LURKS = 4  # tiles from her doorstep within which a beast waits at her door
+
+
+def lurker(observation, site, box):
+    """The beast that waits at the door of a building of hers and that she had better not meet, or None."""
+    here, step = scripted_tasks.position(observation.get("self") or {}), (*homestead.doorway(site)[2], site["z"])
+    rows = [row for row in observation.get("nearby") or [] if isinstance(row, dict) and is_predator(row) and not is_shy(row) and (is_strong(row) or arms.foe(row))
+            and scripted_tasks.away(scripted_tasks.place(here, row), step) <= LURKS and not stands(observation, row, box)]
+    return min(rows, key=_distance) if rows else None
 
 
 def beast_at_hand(observation):
@@ -1003,13 +1020,26 @@ def trouble(observation, health):
     return "you are hurt" if prerequisites.number(health) and prerequisites.number(now) and health - now >= HURT_AT_WORK else ""
 
 
+FIGHT, FOUGHT = 10, 30  # seconds after a blow in which she stays at a fight she began, down to this health
+
+
+def stands(observation, row, box=None):
+    """Whether she fights a strong animal rather than run from it, and goes on with it once she has begun."""
+    me, fight = observation.get("self") or {}, (box or {}).get("fight") or {}
+    if fight.get("ref") == row.get("ref") and time.time() - fight["at"] < FIGHT:
+        return _float(me.get("health"), 0) >= FOUGHT and arms.best(me, observation["nearby"])[0] >= arms.ARMED
+    here = scripted_tasks.position(me)
+    return arms.stands(me, observation["nearby"], row, barred=None not in here[:2] and homestead.at_home(box, scripted_tasks.place(here, row)))
+
+
 def reflex(observation, previous=None, box=None):
     """An immediate plan when she would drown or a predator threatens her: (steps, what) or (None, "").
 
     She swims for the shore without asking anyone: a model can take longer to answer than she can stay afloat.
-    From a strong predator she runs as soon as it is near or comes for her: each of its bites takes a quarter of her
-    health, and one on the hand makes her drop her weapon. Any other pursues her, so she fights it with her best weapon,
-    and a strong one too when there is no way to run (box["cornered"], which flee() notes).
+    From a strong predator she runs as soon as it is near or comes for her, and at sight of one that has bitten her: each of
+    its bites takes a quarter of her health, and one on the hand makes her drop her weapon. One that is as fast as she is, or
+    that stands about her home, she goes for herself when she comes off well (arms.py). Any other pursues her, so she fights
+    it with her best weapon, and a strong one too when there is no way to run (box["cornered"], which flee() notes).
     """
     if isinstance((observation.get("here") or {}).get("swimming"), dict):
         return [{"do": "swim_out"}], "swam for the nearest ground"
@@ -1030,8 +1060,10 @@ def reflex(observation, previous=None, box=None):
         named = bool(attacker) and attacker in str(row.get("name", "")).lower()
         if is_shy(row) and not named:
             continue
-        flight = is_strong(row) and not cornered
-        if distance <= TOO_CLOSE or named or flight and beasts.is_coming(box, row):
+        if named and is_strong(row):
+            beasts.came_for_her(box, row.get("ref"))
+        flight = is_strong(row) and not cornered and not stands(observation, row, box)
+        if distance <= TOO_CLOSE or named or flight and (beasts.is_coming(box, row) or beasts.has_bitten(box, row.get("ref"))):
             threats.append((0 if flight else 1 if named else 2, distance, named, row))
     if not threats:
         return None, ""
@@ -1040,12 +1072,16 @@ def reflex(observation, previous=None, box=None):
         return sickbed.get_up(f"get out of bed, with a {row.get('name')} about"), f"got out of bed because of the {row.get('name')}"
     if first == 0:
         return [{"do": "flee", "target": row["ref"]}], f"ran from the {row.get('name')}" + (", which had bitten you" if named else " before it reached you")
-    left, right = _name(me.get("left_hand")), _name(me.get("right_hand"))
-    active, other = (left, right) if me.get("active_hand") == "left" else (right, left)
-    armed = lambda held: any(word in str(held).lower() for word in WEAPON_WORDS)
-    draw = arm_steps(me, observation.get("nearby", []))  # a better weapon within reach comes first
+    # Knocked down she can do nothing for herself until she is up again; else a better weapon within reach comes first.
+    draw = ([{"do": "resist"}] if needs.is_down(me) else []) + arm_steps(me, observation.get("nearby", []))
+    if arms.foe(row) and not (is_strong(row) or cornered or arms.stands(me, observation["nearby"], row)) and homestead.refuge(observation, box, row):
+        return [{"do": "flee", "target": row["ref"]}], f"ran home from the {row.get('name')}, which was too much for you"
+    if is_strong(row) and box is not None:
+        box["fight"] = {"ref": row["ref"], "at": time.time()}
+    if is_strong(row) and distance > 1 and not cornered:  # the first blow is hers
+        return draw + [{"do": "intent", "intent": "harm"}, {"do": "strike", "target": row["ref"]}], f"went for the {row.get('name')} with your best weapon"
     if not named and distance > 1:
-        if not (armed(active) or armed(other) or draw):
+        if arms.best(me, observation["nearby"])[0] < arms.ARMED:
             return [{"do": "flee", "target": row["ref"]}], f"backed away from the {row.get('name')} before it reached you"
         if draw:
             return draw, f"grabbed your best weapon against the {row.get('name')}"
@@ -1060,37 +1096,19 @@ def reflex(observation, previous=None, box=None):
     return steps, f"fought the {row.get('name')}"
 
 
-# How good a weapon is in a fight, by name (higher is better); 0 is no weapon.
-WEAPON_RANKS = (("spear", 6), ("pike", 6), ("sword", 6), ("mace", 6), ("machete", 5), ("axe", 5), ("hatchet", 5),
-                ("sharpened stick", 4), ("club", 4), ("knife", 3), ("dagger", 3), ("sharpened flint", 2))
-
-
-# Named after a weapon without being one: parts, molds, and the sheaths and helms worn with them.
-NOT_WEAPONS = ("head", "mold", "unfinished", "sheath", "scabbard", "holster", "helm")
-
-
-def weapon_rank(name):
-    lowered = str(name or "").lower()
-    if any(word in lowered for word in NOT_WEAPONS):
-        return 0
-    if "pickaxe" in lowered:
-        return 1  # beats bare hands, but it is not an axe
-    return next((rank for word, rank in WEAPON_RANKS if word in lowered), 0)
-
-
 def arm_steps(me, nearby=()):
     """Steps to get a clearly better weapon than the one in the active hand: from the other hand, a pocket or
     belt, or the ground within reach. [] when the active hand already holds the best one at hand."""
     left, right = _name(me.get("left_hand")), _name(me.get("right_hand"))
     active, other = (left, right) if me.get("active_hand") == "left" else (right, left)
-    have = weapon_rank(active)
-    choices = [(weapon_rank(other), "other", other)]
-    choices += [(weapon_rank(item), "stowed", item) for item in _stowed(me)]
-    choices += [(weapon_rank(row.get("name")), "ground", row) for row in nearby
+    have = arms.power(active)
+    choices = [(arms.power(other), "other", other)]
+    choices += [(arms.power(item), "stowed", item) for item in _stowed(me)]
+    choices += [(arms.power(row.get("name")), "ground", row) for row in nearby
                 if isinstance(row, dict) and row.get("item") and isinstance(row.get("dx"), int) and isinstance(row.get("dy"), int)
                 and max(abs(row["dx"]), abs(row["dy"])) <= 1]
     rank, where, what = max(choices, key=lambda c: (c[0], c[1] == "other", c[1] == "stowed"))
-    if rank <= have:
+    if rank <= have * arms.BETTER:
         return []
     if where == "other":
         return [{"do": "swap_hand"}]
@@ -1100,7 +1118,7 @@ def arm_steps(me, nearby=()):
             steps.append({"do": "swap_hand"})
         else:
             # No time to stow in a fight: drop the less useful of the two (a swap is free) and pick it up afterwards.
-            if (weapon_rank(other), _is_tool(other)) < (weapon_rank(active), _is_tool(active)):
+            if (arms.power(other), _is_tool(other)) < (arms.power(active), _is_tool(active)):
                 steps.append({"do": "swap_hand"})
             steps.append({"do": "drop"})
     if where == "stowed":
@@ -1111,10 +1129,11 @@ def arm_steps(me, nearby=()):
 
 
 def untreated(self_state):
-    """The wounds first aid still does something for, in the order to treat them: what bleeds without a bandage, then limbs that lack a bandage or a salve."""
+    """The wounds first aid still does something for, in the order to treat them: what she can bleed to death from, then the open ones,
+    the deepest first, since a few of them hurt so much that they fell her within minutes, then limbs that only lack a salve."""
     wounds = [w for w in self_state.get("wounds") or [] if isinstance(w, dict) and w.get("zone")]
     wanting = [w for w in wounds if needs.unclosed(w) or (w.get("damage") or 0) >= 10 and not w.get("salved")]
-    return sorted(wanting, key=lambda w: (not _bleeds(w), not w.get("artery_cut"), -(w.get("damage") or 0)))
+    return sorted(wanting, key=lambda w: (not care.grave(w), not needs.unclosed(w), -(w.get("damage") or 0)))
 
 
 def _bleeds(wound):
@@ -1234,7 +1253,9 @@ def aid_plan(self_state, row):
 
 
 def treat_plan(self_state):
-    """Steps that treat the worst wound she carries medicine for: (steps, error). A splint goes on a break once nothing bleeds."""
+    """Steps that treat the worst wound she carries medicine for: (steps, error).
+
+    Open wounds are bandaged first, a moment's work each. A splint takes her several goes: it follows once nothing she can bleed to death from is open."""
     wounds, limb = untreated(self_state), loose_limb(self_state)
     if not wounds and not limb:
         return [], "you have no wound that needs treating"
@@ -1242,12 +1263,13 @@ def treat_plan(self_state):
     active, other = (left, right) if self_state.get("active_hand") == "left" else (right, left)
     names = [active, other] + _stowed(self_state)
     splint = next((name for name in names if any(word in str(name).lower() for word in SPLINT_WORDS)), None)
-    bleeding = [w for w in wounds if _bleeds(w)]
-    if limb and splint and not bleeding:
-        return _medicine_steps(splint, active, other, self_state, self_state.get("ref"), limb["zone"]), ""
-    for wound in bleeding or wounds:
-        if item := _medicine_for(wound, names):
-            return _medicine_steps(item, active, other, self_state, self_state.get("ref"), wound["zone"]), ""
+    aid = [(_medicine_for(w, names), w["zone"]) for w in wounds if needs.unclosed(w)]
+    if limb and splint and not any(map(care.grave, wounds)):
+        aid.append((splint, limb["zone"]))
+    aid += [(_medicine_for(w, names), w["zone"]) for w in wounds if not needs.unclosed(w)]
+    for item, zone in aid:
+        if item:
+            return _medicine_steps(item, active, other, self_state, self_state.get("ref"), zone), ""
     if not wounds:
         return [], "a broken limb needs a splint: a wooden one takes 2 wood logs and the chapter Herbalism"
     need = "bandages (cloth, rags or leather) or healing herbs" if wounds[0].get("bleeding") else "healing herbs or bandages"
@@ -1788,7 +1810,7 @@ def _free_active(active, other):
     if other in scripted_tasks.TAKEN:
         spare_is_other = False
     elif _is_tool(active) and _is_tool(other):
-        spare_is_other = (weapon_rank(other), other) < (weapon_rank(active), active)
+        spare_is_other = (arms.power(other), other) < (arms.power(active), active)
     else:
         spare_is_other = (_is_tool(active) and not _is_tool(other)) or (_is_junk(other) and not _is_junk(active))
     steps = [{"do": "swap_hand"}] if spare_is_other else []
@@ -1828,13 +1850,15 @@ def thirst_plan(observation, explore_dir="north", ignored=(), threshold=200):
     mug, open_ = water.mug(observation), [row for row in rows if not water.too_deep(row)]
     if water.boiled(mug) or water.dying(me) and (water.boils_here(observation) or water.soon(observation) and not open_):
         return {"do": "boil_water"}  # she only has to drink it, or to go on with what is all there
+    if water.parched(me) and water.filled(mug) and not any(_distance(row) <= 1 for row in open_):
+        return {"do": "boil_water"}  # what she has on her, boiled or not: she may faint on the way to any other
     frozen = water.ice(observation)
     if water.dying(me) and (open_ or frozen):
         return {"skill": "drink", "target": min(open_, key=lambda row: (row.get("sickness", 1), _distance(row))).get("ref")} if open_ \
             else {"skill": "break_ice", "target": frozen.get("ref")}
     if (rows or frozen) and water.better_dry(observation):
         return None
-    if (rows or frozen or water.filled(mug)) and water.can_boil(observation) or water.filled(mug) and water.parched(me):
+    if (rows or frozen or water.filled(mug)) and water.can_boil(observation):
         return {"do": "boil_water"}
     return {"do": "explore", "dir": explore_dir}
 
@@ -1886,8 +1910,7 @@ def cold_plan(observation, ignored=(), threshold=COLD_DANGER):
     clothes = _warm_clothes(me)
     if clothes:
         return {"do": "equip", "material": clothes}
-    fires = [row for row in observation.get("nearby", []) if row.get("ref") not in ignored and not row.get("item")
-             and any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS)]
+    fires = [row for row in observation.get("nearby", []) if row.get("ref") not in ignored and water.is_fire(row) and not prerequisites.drowned(row)]
     if fires:
         fire = min(fires, key=lambda row: max(abs(_offset(row.get("dx"))), abs(_offset(row.get("dy")))))
         if not adjacent(fire):
@@ -1895,7 +1918,7 @@ def cold_plan(observation, ignored=(), threshold=COLD_DANGER):
         if prerequisites.flag(fire.get("lit")):
             return {"do": "wait", "ticks": 50}  # it burns: another click would put it out
         return {"skill": "light_fire", "target": fire.get("ref")}
-    if _has(me, lambda n: "log" in n):
+    if scripted_tasks.amount(me, "log") >= scripted_tasks.FIRE_LOGS:
         return {"do": "craft", "recipe": "campfire", "material": "wood log"}
     trees = [row for row in observation.get("nearby", []) if row.get("ref") not in ignored and "branches" in row]
     if trees and _has(me, leatherwork.is_axe):
@@ -1945,9 +1968,9 @@ SKILL_TARGETS = {
     "cut_grass": (lambda row: "grass" in str(row.get("name", "")).lower() and not row.get("item") and not row.get("snow"),
                   "tall grass or a grass tile without snow"),
     "bind_axe": (lambda row: "sharpened stick" in str(row.get("name", "")).lower(), "a sharpened stick"),
-    "fuel_fire": (lambda row: any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS), "a campfire"),
-    "cook": (lambda row: any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS), "a campfire"),
-    "light_fire": (lambda row: any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS), "a campfire"),
+    "fuel_fire": (water.is_fire, "a campfire"),
+    "cook": (water.is_fire, "a campfire"),
+    "light_fire": (water.is_fire, "a campfire"),
     "mine": (lambda row: "underground rock" in str(row.get("name", "")).lower() or "ore" in str(row.get("name", "")).lower().split() or str(row.get("type", "")).startswith(("/turf/floor/dirt/underground", "/turf/floor/mining")), "underground rock or ore"),
     "scrape_hide": (lambda row: row.get("item") and leatherwork.is_raw(row.get("name")), "a raw hide or pelt on the ground"),
     "wash_hide": (lambda row: row.get("item") and "hairless hide" in str(row.get("name", "")).lower(), "a hairless hide on the ground"),
@@ -2145,10 +2168,10 @@ def expand_skill(step, self_state, rows=None):
             steps.append({"do": "click", "target": step["target"]})
             return steps, ""
     if step["skill"] == "attack":
-        spare = max(_stowed(self_state), key=weapon_rank, default="")
-        if weapon_rank(spare) > max(weapon_rank(active), weapon_rank(other)):
+        spare = max(_stowed(self_state), key=arms.power, default="")
+        if arms.power(spare) > max(arms.power(active), arms.power(other)):
             steps += _take_out(active, other, spare)
-        elif weapon_rank(other) > weapon_rank(active):
+        elif arms.power(other) > arms.power(active):
             steps.append({"do": "swap_hand"})
     if need == "any":
         pass
@@ -2363,12 +2386,13 @@ def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=Fa
     """Poll until the queue drains and timed work ends; return its new results. When one step takes longer than limit seconds the
     rest is called off, which counts as a failed step: only work that does not end even then leaves the outcome open.
 
-    Work is broken off by a step to the side, as a player does, when a predator comes for her, and long work also when
-    something else hurts her meanwhile. A wary walk drops the moves it has left, then too and when a strong predator
-    comes into sight that was not there at the start."""
+    Work is broken off by a step to the side, as a player does, when a predator comes for her or something bites her, and long
+    work also when she loses as much health little by little. A wary walk drops the moves it has left, then too and when a
+    strong predator comes into sight that was not there at the start."""
     deadline, done = None, queue_since  # until when the step she is at may take, and the last one that ended
     began, busy, left, late = None, False, False, False  # her health when the work started; whether she has stepped away from it, or called it off
     known = None  # the strong predators in sight when a wary walk began
+    before = None  # her health at the last look
     while True:
         radius = boats.SIGHT if wary else TOO_CLOSE if busy else 1
         reply = client.request("character_observe", {"character": character, "radius": radius, "queue_since": queue_since, "brief": True})
@@ -2395,11 +2419,12 @@ def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=Fa
         elif busy and not left:
             began = health if began is None and prerequisites.number(health) else began
             beast = beast_at_hand(seen)
-            hurt = limit > 30 and began is not None and prerequisites.number(health) and began - health >= HURT_AT_WORK
+            hurt = prerequisites.number(health) and any(was is not None and was - health >= HURT_AT_WORK for was in (before, began if limit > 30 else None))
             aside = ways_from(seen, beast)[:1] if beast else [open_direction(seen)] if hurt else []
             if aside and aside[0]:
                 client.request("character_act", {"character": character, "do": "move", "dir": aside[0], "break_off": True})
                 left = True
+        before = health if prerequisites.number(health) else before
         if now > deadline:
             if late:
                 raise ContractError("queued action timed out; outcome is uncertain")
@@ -2457,10 +2482,6 @@ def route(client, character, queue_since, step, first=(), poll=0.5):
     if not detail or "too far" in detail or "unknown" in detail or "not_found" in detail:
         return "unsupported", detail or "no result", queue_since
     return "stopped", detail.removeprefix("stopped: "), queue_since
-
-
-# The game ends a walk when she is hurt or a beast comes near (click_route.dm danger_reason): the way itself is open.
-STOPPED_SHORT = re.compile(r"go failed \((you are hurt|[^)]* is close)\b")
 
 
 def approach(client, character, ref, queue_since, limit=MAX_APPROACH, reach=1):
@@ -2531,8 +2552,8 @@ def step_to(client, character, ref, queue_since, limit=MAX_APPROACH, reach=1):
         results = wait_for_queue(client, character, queue_since)
         if results:
             queue_since = max(r.get("id", 0) for r in results)
-            if any(not r.get("ok") for r in results):
-                return False, "queued movement failed", queue_since
+            if refused := next((r for r in results if not r.get("ok")), None):
+                return False, str(refused.get("detail") or "queued movement failed"), queue_since
             if any(r.get("detail") == "blocked" for r in results):
                 blocked.setdefault(here, set()).add(direction)
     return False, "still not there after walking", queue_since
@@ -2599,6 +2620,14 @@ def swim_out(client, character, queue_since):
     return False, "still in deep water", queue_since
 
 
+def rise(client, character, queue_since):
+    """Push herself back up after a knockdown, as a player does with Resist: that takes a few seconds, waiting it out takes far longer. Returns queue_since."""
+    if client.request("character_queue", {"character": character, "actions": [{"do": "resist"}]}).get("ok"):
+        results = wait_for_queue(client, character, queue_since, poll=0.2)
+        queue_since = max([queue_since, *(r.get("id", 0) for r in results)])
+    return queue_since
+
+
 CHASE_ROUNDS = 14
 CHASE_HURT = 40  # health lost in one chase before she lets the animal go
 
@@ -2622,9 +2651,12 @@ def chase(client, character, ref, queue_since):
             return True, f"killed the {name}", queue_since
         if began - health >= CHASE_HURT:
             return False, f"hurt by the {name} (health {health:.0f}); let it go", queue_since
+        if needs.is_down(me):
+            queue_since = rise(client, character, queue_since)
+            continue
         if not adjacent(row):
             status, detail, queue_since = route(client, character, queue_since, {"do": "walk_to", "target": ref})
-            if status == "stopped":
+            if status == "stopped" and f"{name} is close" not in detail:
                 return False, f"{detail}; the {name} is out of reach", queue_since
             if status == "unsupported":
                 ok, detail, queue_since = step_to(client, character, ref, queue_since, limit=4)
@@ -2665,6 +2697,7 @@ FLIGHT, SHORT = 18, 7  # tiles she runs before she looks round, and where no way
 FLIGHTS = 4  # such stretches one after another
 LOOKS = 20  # looks round on one flight: a way that leads nowhere costs one
 MAULED = 45  # health lost on one flight, two bites of a bear: she is the slower one, and fights
+FALLS = 3  # times she gets up again on one flight: one that throws her down more often doesn't let her go
 CORNERED = 6  # seconds she fights before she looks for a way out again
 
 
@@ -2679,10 +2712,13 @@ def ways_from(observation, row):
 def flee(client, character, ref, queue_since, box=None):
     """Run from ref: into her own house when that is near, else on until it is out of sight. Returns (ok, detail, queue_since).
 
-    She doesn't stop for a bite, and shuts the door when she stands in her house already. Where there is no way to run, or the
-    beast keeps biting her on it, box["cornered"] says until when she fights."""
-    name, pace, began, bitten = "beast", "", None, False
+    One that has tasted her follows for longer than she can see it, and goes for her again after a minute when she is still about:
+    from that one she runs until it must have given up, and well away from where she saw it last. She doesn't stop for a bite, and
+    shuts the door when she stands in her house already. Where there is no way to run, or the beast keeps biting her on it,
+    box["cornered"] says until when she fights."""
+    name, pace, began, bitten = "beast", "", None, beasts.has_bitten(box, ref)
     ran, length, way, left, shut = 0, FLIGHT, "", None, set()  # left: where the last stretch began, and whether it went on to its end; shut: ways that lead nowhere
+    before, tasted, falls = None, 0, 0  # her health at the last look, how far she had run when it bit her last, and how often it threw her down
 
     def run(goal, since):
         return route(client, character, since, dict(goal, do="walk_to", flee=True), [{"do": "stance", "move": "run"}], poll=0.2)
@@ -2696,7 +2732,7 @@ def flee(client, character, ref, queue_since, box=None):
                 break
             here, health = scripted_tasks.position(me), _float(me.get("health"), 100)
             home = homestead.inside(box, here)
-            beasts.note(seen, box, strong_beasts(seen) + ([row] if row and is_strong(row) and is_shy(row) else []), blind=home is not None)
+            look_out(seen, box, [row] if row and is_strong(row) and is_shy(row) else [])
             began, pace = health if began is None else began, pace or ("run" if (me.get("stance") or {}).get("move") == "run" else "walk")
             bitten = bitten or began - health >= HURT_AT_WORK
             if left:
@@ -2704,12 +2740,17 @@ def flee(client, character, ref, queue_since, box=None):
                 moved = max(abs(here[0] - x), abs(here[1] - y))
                 ran += moved
                 shut = shut | {way} if ended and moved < 3 else shut & {"home", "mine"}
+            if before is not None and before - health >= HURT_AT_WORK:
+                tasted = ran
+            before = health
             if row is None or row.get("stat") not in (None, 0):
+                seen_at = beasts.last_seen(box, ref) or (here[0] - DIR_STEPS[way][0], here[1] - DIR_STEPS[way][1]) if way else here
+                off = seen_at[0] - here[0], seen_at[1] - here[1]
                 if not ran:
                     return True, f"the {name} is gone", queue_since
-                if not bitten or ran >= 2 * FLIGHT:
+                if row or not bitten or ran - tasted >= 2 * FLIGHT and (max(map(abs, off)) >= FLIGHT or ran >= FLIGHTS * FLIGHT):
                     return True, f"ran {ran} tiles from the {name}", queue_since
-                row = {"dx": -DIR_STEPS[way][0], "dy": -DIR_STEPS[way][1]}  # one that has tasted her follows for longer than she can see it
+                row = {"dx": off[0], "dy": off[1]}
             elif ran >= FLIGHTS * FLIGHT:
                 return True, f"ran {ran} tiles, and the {name} is still in sight", queue_since
             name = row.get("name") or name
@@ -2717,8 +2758,12 @@ def flee(client, character, ref, queue_since, box=None):
                 length = SHORT
             if bitten:
                 beasts.came_for_her(box, ref)
-            if began - health >= MAULED and _distance(row) <= 1:
-                break
+            if needs.is_down(me) and falls < FALLS:
+                falls += 1
+                queue_since = rise(client, character, queue_since)
+                continue
+            if began - health >= MAULED and _distance(row) <= 1 or home and scripted_tasks.place(here, row)[:2] in (homestead.doorway(home)[0], *blueprints.interior(home)):
+                break  # she is the slower one, or it stands in her doorway, where no door keeps it out
             if prerequisites.underground(seen) and "mine" not in shut and (out := deep_mine.way_out(box)):
                 status, detail, queue_since = run(out, queue_since)
                 if status == "arrived":
@@ -2726,7 +2771,7 @@ def flee(client, character, ref, queue_since, box=None):
                 shut.add("mine")
                 continue
             if "home" not in shut:
-                house = home if home and scripted_tasks.place(here, row)[:2] not in blueprints.interior(home) else None if home else homestead.refuge(seen, box, row)
+                house = home or (homestead.refuge(seen, box, row) if bitten or not beasts.easy(name) else None)
                 if house and not home:
                     _, within, _ = homestead.doorway(house)
                     status, detail, queue_since = run({"x": within[0], "y": within[1]}, queue_since)
@@ -2911,35 +2956,44 @@ DOOR_ROUNDS = 14  # looks one way through her door may take
 DOOR_REST = 300  # seconds she lets her door be after it would not open or shut
 
 
-def pass_door(client, character, site, side, queue_since):
-    """Through the door of her own house, "in" or "out", and shut behind her. Returns (ok, detail, queue_since)."""
-    summary = ""
+def pass_door(client, character, site, side, queue_since, box=None):
+    """Through the door of her own house, "in" or "out", and shut behind her. Returns (ok, detail, queue_since).
+
+    With box she looks round the door on her way out: with a beast there that she had better not meet she goes back in and stays for a while."""
+    summary, waits = "", ""
     for _ in range(DOOR_ROUNDS):
         look = client.request("character_observe", {"character": character, "radius": 5, "queue_since": queue_since})
-        steps = homestead.passing(look["result"], site, side) if look.get("ok") else None
+        if look.get("ok") and side == "out" and box is not None and (beast := lurker(look["result"], site, box)):
+            look_out(look["result"], box)
+            homestead.hide(box)
+            side, waits = "in", f"the {beast.get('name')} is at the door"
+        steps = homestead.passing(look["result"], site, side, wary=box is not None) if look.get("ok") else None
         if steps == homestead.DONE:
-            return True, "the door is shut", queue_since
+            return not waits, waits or "the door is shut", queue_since
         if not steps:
             return False, "the door did not open", queue_since
         summary, queue_since = execute(client, character, steps, queue_since)
         if "travel failed" in summary:
             break
-    return False, summary or "the door did not shut", queue_since
+    return False, waits or summary or "the door did not shut", queue_since
 
 
 def keep_door(client, character, box, step, queue_since):
-    """Before a walk that leads into or out of her house: through its door, which she shuts behind her. Returns (what she did, queue_since)."""
+    """Before a walk that leads into or out of her house: through its door, which she shuts behind her.
+    Returns (what she did, whether the walk is off, queue_since)."""
     if not homestead.houses(box) or homestead.door_rests(box):
-        return "", queue_since
+        return "", False, queue_since
     look = client.request("character_observe", {"character": character, "radius": 7, "queue_since": queue_since})
     seen = look.get("result", {}) if look.get("ok") else {}
     way = homestead.crossing(box, scripted_tasks.position(seen.get("self") or {}), homestead.goal_of(step, seen))
     if not way:
-        return "", queue_since
-    ok, detail, queue_since = pass_door(client, character, *way, queue_since)
+        return "", False, queue_since
+    ok, detail, queue_since = pass_door(client, character, *way, queue_since, box)
+    if detail.endswith("is at the door"):
+        return f"stayed in ({detail})", True, queue_since
     if not ok:
         homestead.leave_door(box, DOOR_REST)
-    return f"door {way[1]} {'ok' if ok else 'not shut'} ({detail})", queue_since
+    return f"door {way[1]} {'ok' if ok else 'not shut'} ({detail})", False, queue_since
 
 
 def execute(client, character, steps, queue_since, box=None):
@@ -2993,8 +3047,10 @@ def execute(client, character, steps, queue_since, box=None):
             queue_since = flush(queue_since)
             if failed:
                 return "; ".join(parts) + "; stopped there", queue_since
-            minded, queue_since = keep_door(client, character, box, step, queue_since)
+            minded, off, queue_since = keep_door(client, character, box, step, queue_since)
             parts.extend([minded] if minded else [])
+            if off:
+                return "; ".join(parts) + "; stopped there", queue_since
         if step.get("do") == "travel":
             queue_since = flush(queue_since)
             if failed:
@@ -4416,7 +4472,7 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
             wander = next((item.get("dir") for item in steps if item.get("do") == "explore"), None)
             paced = bool(wander) and pacing(trail, wander, self_state)
             summary, queue_since = execute(client, character, steps, queue_since, box)
-            if "go failed" in summary and not STOPPED_SHORT.search(summary):
+            if "go failed" in summary and not routines.STOPPED_SHORT.search(summary):
                 # A target she cannot walk to (behind water, walls or cliffs) is hidden for a while instead of retried.
                 for item in steps:
                     if item.get("do") == "go" and item.get("target") != refs[0]:
@@ -4505,7 +4561,7 @@ def routine_kit():
     """The autopilot helpers need routines use (routines.py cannot import this module)."""
     import types
     return types.SimpleNamespace(
-        target_rows=target_rows, has=_has, is_food=_is_food, fire_words=FIRE_WORDS,
+        target_rows=target_rows, has=_has, is_food=_is_food,
         is_fuel=lambda name: any(word in str(name).lower() for word in FUEL_WORDS),
         thirst_plan=thirst_plan, cold_plan=cold_plan, treat_plan=treat_plan, loose_limb=loose_limb,
         illness_plan=illness_plan, skills=SKILLS, skill_targets=SKILL_TARGETS,
@@ -4765,14 +4821,12 @@ def _expand_water(step, self_state, rows=None):
             return [], f"drinking from the mug: {error}"
         if self_state.get("intent") != "help":
             steps.append({"do": "intent", "intent": "help"})
-        return steps + [{"do": "click", "target": me, "zone": "mouth"}], ""
+        return steps + [{"do": "click", "target": me, "zone": "mouth"}] * water.gulps(self_state), ""
     if step["do"] == "tip_out":
         steps, error = _hold_pair(self_state, step["item"])
         if error:
             return [], f"emptying the mug: {error}"
-        fires = {(row.get("dx"), row.get("dy")) for row in (rows or {}).values() if any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS)}
-        side = next(way for way, place in blueprints.DIRS.items() if place not in fires or way == "west")  # it goes onto the tile before her, and would put a fire out
-        return steps + [{"do": "face", "dir": side}, {"do": "intent", "intent": "harm"}, {"do": "use", "alternate": True}, {"do": "intent", "intent": "help"}], ""
+        return steps + water.pour_out((rows or {}).values()), ""
     if step["do"] == "place_stone":
         # Stepping onto a lit campfire burns; throw the stone onto its tile from beside it instead.
         steps, error = _hold_pair(self_state, water.STONE)

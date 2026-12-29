@@ -1,5 +1,6 @@
 """How Ada finds a place to live on the map of the land (tools/agent-control/settling.py), without the game."""
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -16,13 +17,13 @@ import scripts  # noqa: E402
 import settling  # noqa: E402
 
 
-def country(climate=lambda x, y: ("jungle", 400) if x < 100 else ("", 0), pace=lambda x, y: 1, wide=200, high=60):
+def country(climate=lambda x, y: ("jungle", 400) if x < 100 else ("", 0), pace=lambda x, y: 1, wide=200, high=60, low=lambda x, y: False):
     """A land with a jungle in its west and mild country in its east, a brook down the middle of that and rock beyond it."""
     out = {}
     for x in range(1, wide + 1):
         for y in range(1, high + 1):
             brook, rock = x == 130, x >= 150 and y >= 50
-            out[x, y] = (*climate(x, y), None if rock else settling.SHALLOW if brook else pace(x, y), "water" if brook else "rock" if rock else "")
+            out[x, y] = (*climate(x, y), None if rock else settling.SHALLOW if brook else pace(x, y), "water" if brook else "rock" if rock else "low" if low(x, y) else "")
     return out
 
 
@@ -42,6 +43,12 @@ class PlaceTests(unittest.TestCase):
 
     def test_where_it_is_good_already_she_stays(self):
         self.assertEqual(self.choose((126, 30, 1))[0], [])
+
+    def test_ground_that_the_tide_comes_to_is_no_place_to_settle(self):
+        way, ground = self.choose((126, 30, 1), low=lambda x, y: 100 <= x < 140)
+        self.assertGreater(way[-1][0], 140)
+        self.assertEqual(settling.lacks(ground, (126, 30)) - settling.lacks(country(), (126, 30)), settling.FLOODS * 18 / 19)  # all but the brook itself
+        self.assertEqual(self.choose((126, 30, 1), low=lambda x, y: x > 133)[0], [])  # a strip of it at the edge of her yard does no harm
 
     def test_a_river_nobody_can_wade_is_walked_round_and_piranhas_too(self):
         way, _ = self.choose((60, 30, 1), pace=lambda x, y: None if x == 80 and y > 5 else 1)
@@ -121,6 +128,22 @@ class MapTests(unittest.TestCase):
         jungle, mild = (440, 140), (436, 248)
         self.assertEqual((ground[jungle][0], ground[mild][0]), ("jungle", ""))
         self.assertGreater(settling.lacks(ground, jungle), settling.lacks(ground, mild) + 300)
+
+    def test_the_low_ground_of_gaia_is_read_from_its_heights(self):
+        """Her fire on the beach at (174, 253) went out with each tide; her house at (163, 243) stayed dry."""
+        low = lands.wet(lands.file_of("gaia"))
+        self.assertEqual([place in low for place in ((174, 253), (176, 255), (163, 243))], [True, True, False])
+        self.assertEqual(settling.land("gaia")[174, 253][3], "low")
+
+    def test_low_ground_is_what_the_tide_and_the_floods_reach(self):
+        """North stands first in both files. The rows of numbers of rivers in the flood file come before its heights."""
+        with tempfile.TemporaryDirectory() as folder, patch.object(lands, "HEIGHTS", Path(folder)):
+            place = Path(folder) / "isle.dmm"
+            self.assertEqual(lands.wet(place), set())
+            (Path(folder) / "isle.txt").write_text("heights\nsize 3 2\nz 1\nA12\n220\n")
+            self.assertEqual(lands.wet(place), {(1, 2), (3, 1)})
+            (Path(folder) / "isle.flood.txt").write_text("floods\nsize 3 2\nz 1\nreaches 1\nbrook\n000101\n000001\n.B3\n..2\n")
+            self.assertEqual(lands.wet(place), {(1, 2), (3, 1), (2, 2)})
 
 
 if __name__ == "__main__":

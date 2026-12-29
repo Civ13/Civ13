@@ -667,6 +667,9 @@
 		out["max_nutrition"] = H.max_nutrition
 		out["max_water"] = H.max_water
 		out["hygiene"] = H.hygiene
+		if (H.dirty_hands && !H.gloves) // the hand on a player's hunger icon: a meal eaten with it can poison
+			out["dirty_hands"] = TRUE
+		out["feels"] = H.mfd_sick_word(H.painchecks()) // fine, sick all over or very sick: what looking at oneself tells of poison
 		out["bowels"] = H.bowels
 		out["stamina"] = H.stats["stamina"][1]
 		out["max_stamina"] = H.stats["stamina"][2]
@@ -783,6 +786,8 @@
 		if (!bleeding && !broken && !artery && !out_of_joint && !E.tourniquet && E.get_damage() < 5)
 			continue
 		var/list/row = list("zone" = E.limb_name || E.organ_tag, "name" = E.name, "damage" = round(E.get_damage()), "bleeding" = bleeding, "bandaged" = E.is_bandaged() ? TRUE : FALSE, "broken" = broken)
+		// A deep wound stays open until it is bandaged, a small one closes by itself: "bandaged" alone doesn't tell them apart.
+		row["open"] = E.has_open_wound()
 		// Field-care state: a cut artery wants a bandage tied as a tourniquet
 		// (the first bandage click does it), a break wants a splint.
 		if (artery)
@@ -910,6 +915,8 @@
 				var/obj/structure/oven/O = AM
 				row["lit"] = O.on ? TRUE : FALSE
 				row["fuel"] = round(O.fuel, 0.1)
+				if (flood_douses(O))
+					row["flooded"] = TRUE // a river in flood or the tide stands on it: it won't light before the water goes down
 				if (istype(O, /obj/structure/oven/fireplace))
 					var/obj/structure/oven/fireplace/F = O
 					row["burn_minutes_estimate"] = F.burn_minutes_estimate()

@@ -44,6 +44,11 @@ def underground(observation):
     return type(storey) is int and storey < 0
 
 
+def drowned(row):
+    """True for a fire that a river in flood or the tide stands on: it is out, and won't light before the water has gone down."""
+    return flag(row.get("flooded")) is True
+
+
 def describe(me):
     """One prompt line. Whitelist numeric skills, public diet labels and bounded chapter ids."""
     parts = []

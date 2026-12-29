@@ -2,6 +2,7 @@
 import re
 import sys
 import tempfile
+import time
 import types
 import unittest
 from pathlib import Path
@@ -13,6 +14,8 @@ sys.path.insert(0, str(ROOT / "tools" / "agent-control"))
 
 import autopilot  # noqa: E402
 import blueprints  # noqa: E402
+import care  # noqa: E402
+import gear  # noqa: E402
 import goods  # noqa: E402
 import maker  # noqa: E402
 import memory  # noqa: E402
@@ -21,6 +24,7 @@ import prosperity  # noqa: E402
 import routines  # noqa: E402
 import scripts  # noqa: E402
 import study  # noqa: E402
+import water  # noqa: E402
 import ways  # noqa: E402
 
 ME = "[0xme]"
@@ -440,6 +444,16 @@ class GoodsTests(unittest.TestCase):
         self.assertEqual(turn(me(right=logs(2), left=pegs), ready), [{"do": "craft", "recipe": stool.recipe, "material": "wood log"}])
         self.assertEqual(turn(me(left=boards(1), items=[FLINT]), ready), [{"do": "drop", "material": "sharpened flint"}])
 
+    def test_a_part_that_is_still_to_be_made_comes_before_those_that_lie_ready(self):
+        """In a trial climb she picked her pegs up and laid them down again a dozen times on the way to a chisel."""
+        pegs, away = lay(item("wooden dowels", "/obj/item/dowels"), 3), [{"do": "travel", "x": 60, "y": 50}]
+        sit = situation(look(me(left=boards(2)), [pegs]))
+        sit.works = types.SimpleNamespace(get=lambda key: away, take_up=lambda key: goods.DONE, asked=())
+        self.assertEqual(goods.make(sit, goods.BY_KEY["stool"]), away)
+        sit.works.get = lambda key: goods.DONE
+        self.assertEqual(goods.make(sit, goods.BY_KEY["stool"]), [{"do": "pick_up", "target": pegs["ref"]}])
+        self.assertEqual(sit.works.asked, ("wooden dowel", "chisel", "mallet"))  # those stay on her when she lays things down
+
     def test_the_workshop_knows_the_cheapest_way_to_a_chisel_and_a_mallet(self):
         """Live 2026-12-28 and in a trial climb: eight stones for one chisel, three minutes of sifting each, while a pickaxe breaks as many in half a minute."""
         asked, plan = [], [{"do": "travel", "x": 60, "y": 50}]
@@ -501,6 +515,29 @@ class GoodsTests(unittest.TestCase):
         self.assertEqual(spot(x=53, y=58)[0]["do"], "travel")  # against the wall: a step away
         self.assertEqual(spot(x=100)[0]["do"], "travel")
 
+    def test_things_are_set_up_and_fires_are_lit_above_the_tide(self):
+        shore = lambda level, band=None: {"ground": [[level(dx, dy) for dx in range(-4, 5)] for dy in range(-4, 5)], **({"flood_band": band} if band else {})}  # noqa: E731
+        beach, inland, higher = lambda dx, dy: 0.5 if dx < 3 else 1.5, lambda dx, dy: 1.5, [{"do": "travel", "x": 53, "y": 50}]
+        turn = lambda level, band=None, script=scripts.campfire, near=(): script(situation(look(me(left=logs(4)), near, **shore(level, band)), {}))  # noqa: E731
+        self.assertEqual([turn(level, script=goods.yard) for level in (inland, beach)], ["done", higher])
+        self.assertEqual([turn(level)[0] for level in (inland, beach, lambda dx, dy: 0.5)], [{"do": "craft", "recipe": "campfire", "material": "wood log"}, higher[0],
+                                                                                           {"do": "craft", "recipe": "campfire", "material": "wood log"}])
+        # A river in flood covers what is higher than the tide too: a level more keeps her fire dry, and when there is none she goes to look for it.
+        self.assertEqual(turn(lambda dx, dy: 2 if dx < 3 else 3, 1), higher)
+        self.assertEqual(turn(lambda dx, dy: 2 if dx < 3 else 2.5, 1)[0]["do"], "explore")
+
+    def test_a_fire_that_stands_in_water_is_none(self):
+        drowned = dict(FIRE, flooded=1, lit=0)
+        sit = situation(look(me(left=logs(4)), [drowned]), {})
+        self.assertEqual((scripts.is_fire(sit, drowned), scripts.is_fire(sit, FIRE), water.fire({"nearby": [drowned]})), (False, True, None))
+        self.assertEqual(scripts.campfire(sit)[0]["do"], "craft")  # another one, where it is dry
+        self.assertEqual(scripts.campfire(situation(look(me(left=logs(4)), [dict(drowned, flooded=0)]), {})), "done")
+        box = {"study": {"bench": [51, 50, 1]}}
+        for row, known in ((FIRE, True), (drowned, False), (FIRE, True)):
+            sit = situation(look(me(), [row]), box)
+            prosperity.look(sit)
+            self.assertEqual("campfire" in prosperity.notes(sit)["things"], known)
+
 
 class HouseTests(unittest.TestCase):
     def test_a_better_building_is_planned_once_its_chapters_are_known(self):
@@ -548,6 +585,12 @@ class HouseTests(unittest.TestCase):
         self.assertEqual(turn((62, 50), []), [{"do": "blueprint", "name": "cabin"}])
         self.assertNotIn("ground", box["work"])  # the next building is looked for round the home she has then
         self.assertEqual(progress.house(situation(look(me(known=STONE_AGE), rocks), {"home": {"x": 90, "y": 50, "z": 1}})), [{"do": "travel", "x": 88, "y": 50}])
+
+    def test_no_building_goes_where_the_tide_comes(self):
+        shore = lambda level: dict(look(me(), []), here={"ground": [[level(dx, dy) for dx in range(-4, 5)] for dy in range(-4, 5)]})  # noqa: E731
+        self.assertIsNone(blueprints.choose_site("hut", shore(lambda dx, dy: 0.5 if dx < 2 else 1)))  # three columns above it are too narrow
+        self.assertEqual(blueprints.choose_site("hut", shore(lambda dx, dy: 0.5 if dx < 1 else 1))[0], 51)
+        self.assertIsNotNone(blueprints.choose_site("hut", shore(lambda dx, dy: 0.5)))  # she knows no other ground
 
     def test_a_roof_waits_for_a_stack_large_enough(self):
         project = blueprints.start("hut", look(me()))
@@ -668,6 +711,37 @@ class StepTests(unittest.TestCase):
         self.assertTrue(prosperity.given_up(turn(), job))
         prosperity.look(turn(("weaving", "basic_tools")), now=10)
         self.assertFalse(prosperity.given_up(turn(), job))
+
+    def test_a_thing_that_takes_far_longer_than_reckoned_is_let_be_for_a_while(self):
+        """In a trial climb she sifted soil for an hour for the stone of one stool, a new step every three minutes."""
+        box, start = {}, time.time()
+
+        def turn(after):
+            sit = situation(look(me(right=AXE, known=("weaving",), opened=[]), [FIRE]), box)
+            with patch.object(progress.time, "time", return_value=start + after):
+                progress.step(sit)
+            return box["work"]["now"]
+
+        prosperity.look(situation(look(me(right=AXE, known=("weaving",), opened=[]), [FIRE]), box), now=0)
+        job = turn(0)
+        self.assertIn(job, goods.BY_KEY)
+        self.assertEqual([turn(after) for after in (progress.TURN, 9 * progress.TURN, 10 * progress.TURN)], [job] * 3)  # a turn counts for no more than TURN
+        self.assertEqual(box["work"]["spent"][job], 3 * progress.TURN)
+        self.assertEqual([turn((10 + more) * progress.TURN) for more in (1, 2)] + [job], [job, box["work"]["now"], job])
+        self.assertNotEqual(box["work"]["now"], job)
+        self.assertLess(box["work"]["out"][job], prosperity.YEAR)
+
+    def test_she_goes_far_only_for_what_cannot_wait(self):
+        """The live Ada walked 35 tiles from home for the sinew of a headband, and met a bear there."""
+        def leash(job, pressing=False):
+            sit = situation(look(me(), [FIRE]), {})
+            with patch.object(gear, "look", return_value=types.SimpleNamespace(pressing=pressing)), patch.object(gear, "fetch"), patch.object(gear, "mend"), \
+                    patch.object(care, "stock"), patch.object(progress, "furnish"), patch.object(goods, "get"), patch.object(goods, "make"):
+                progress.do(sit, job)
+            return maker.works(sit).leash
+
+        self.assertEqual({leash(job) for job in ("wear:head", "mend", "bandages", "stool")}, {progress.CLOSE})
+        self.assertEqual({leash("wear:suit", pressing=True), leash("campfire"), leash("spade")}, {maker.ROAMS})
 
     def test_a_job_that_has_to_wait_stays_on_the_list(self):
         box = {"study": {"row": study_row(points=20), "bench": [51, 50, 1], "pause": 4e9}}

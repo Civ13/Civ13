@@ -297,7 +297,8 @@ class WaterAndHuntTests(unittest.TestCase):
         self.assertEqual(drawn(left_hand=basket, right_hand=axe), [{"do": "swap_hand"}])
         self.assertEqual(drawn(left_hand=axe, right_hand=basket), [])
         self.assertEqual(drawn(left_hand=basket, worn=["flint hatchet"]), [{"do": "swap_hand"}, {"do": "take", "item": "flint hatchet"}])
-        self.assertEqual(drawn(left_hand=axe, carried=["wood spear (in bag)"]), [{"do": "swap_hand"}, {"do": "take", "item": "wood spear"}])
+        self.assertEqual(drawn(left_hand=axe, carried=["iron machete (in bag)"]), [{"do": "swap_hand"}, {"do": "take", "item": "iron machete"}])
+        self.assertEqual(drawn(left_hand=axe, carried=["wood spear (in bag)"]), [])  # an axe hits harder
         self.assertEqual(drawn(left_hand=basket), [])  # nothing better: with what she has
 
     def test_an_animal_is_struck_until_it_falls(self):
@@ -307,6 +308,12 @@ class WaterAndHuntTests(unittest.TestCase):
         self.assertTrue(ok)
         self.assertIn("killed the deer", detail)
         self.assertEqual(queued, [{"do": "click", "target": "[0x5]"}] * 2)
+
+    def test_thrown_down_in_a_hunt_she_gets_up_before_the_next_blow(self):
+        near = {"self": {"health": 100}, "nearby": [self.DEER]}
+        client, queued = self.game([near, dict(near, self={"health": 90, "can_move": False}), near, {"self": {"health": 90}, "nearby": [dict(self.DEER, stat=2)]}])
+        self.assertTrue(autopilot.chase(client, "[0x1]", "[0x5]", 0)[0])
+        self.assertEqual(queued, [{"do": "click", "target": "[0x5]"}, {"do": "resist"}, {"do": "click", "target": "[0x5]"}])
 
     def test_a_losing_fight_is_left(self):
         client, _queued = self.game([{"self": {"health": 100}, "nearby": [self.DEER]}, {"self": {"health": 55}, "nearby": [self.DEER]}])

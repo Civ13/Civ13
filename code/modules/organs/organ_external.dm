@@ -956,18 +956,31 @@ Note that amputating the affected organ does in fact remove the infection from t
 			"\The [holder.legcuffed.name] falls off you.")
 		holder.drop_from_inventory(holder.legcuffed)
 
-// checks if all wounds on the organ are bandaged
+// checks if all wounds on the organ are bandaged, apart from those that have closed without a bandage
 /obj/item/organ/external/proc/is_bandaged()
+	var/dressed = FALSE
+	var/closed = FALSE
 	for (var/datum/wound/W in wounds)
 		if (W.internal) continue
-		if (!W.bandaged)
+		if (W.bandaged)
+			dressed = TRUE
+		else if (W.damage > 0)
 			return FALSE
-	return TRUE
+		else
+			closed = TRUE
+	return dressed || !closed
 
-// checks if all wounds on the organ are salved
+/// Returns TRUE when the limb has a wound that can't close until it is bandaged.
+/obj/item/organ/external/proc/has_open_wound()
+	for (var/datum/wound/W in wounds)
+		if (!W.internal && !W.bandaged && W.damage > 0 && W.damage_type != BURN && !W.can_autoheal())
+			return TRUE
+	return FALSE
+
+// checks if all wounds on the organ that have not closed yet are salved
 /obj/item/organ/external/proc/is_salved()
 	for (var/datum/wound/W in wounds)
-		if (W.internal) continue
+		if (W.internal || W.damage <= 0) continue
 		if (!W.salved)
 			return FALSE
 	return TRUE

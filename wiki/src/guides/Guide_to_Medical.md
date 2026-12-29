@@ -234,7 +234,9 @@ preferable. Can be gathered from bushes with a knife.
 **Bandages:** Quick and effective, most people should carry some all
 times, reduces the pain on most wounds and helps to treat bleeding as
 well. A bandaged wound also halves arterial bleeding. Cloth, leather,
-gauze and gelatin bandage rolls all work.
+gauze and gelatin bandage rolls all work. On a limb with several wounds
+the deepest is bandaged first, with one bandage for each wound. Cuts that
+have already closed take none.
 
 **Silver dressings:** Bandages woven with silver thread, crafted from 1
 silver with no research. Each one dresses and disinfects a wound like a

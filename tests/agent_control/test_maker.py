@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_progress import AXE, boards, item, lay, logs, look, me, recipe, situation  # noqa: E402
 
 import beasts  # noqa: E402
+import blueprints  # noqa: E402
 import engines  # noqa: E402
 import maker  # noqa: E402
 import ways  # noqa: E402
@@ -193,6 +194,24 @@ class SearchTests(unittest.TestCase):
         self.assertEqual([goals.count(goal) for goal in goals], [maker.VISITS] * 6)
         self.assertEqual(works(box=box).memo["sought"]["game"][0], 2)  # two places, however often she set out
 
+    def test_what_can_wait_is_looked_for_close_to_home(self):
+        def search(leash):
+            at, seen = (50, 50), []
+            while True:
+                work = works(box=box, at=at)
+                work.leash = leash
+                step = work.roam("game")
+                if not step:
+                    return seen
+                at = (step[0]["x"], step[0]["y"])
+                seen.append(at)
+
+        box = {}
+        far, near = (max(max(abs(x - 50), abs(y - 50)) for x, y in search(leash)) for leash in (maker.ROAMS, 25))
+        self.assertEqual((far, near), (36, 24))
+        box["work"]["maker"]["roam"] = {"game": [40, None]}  # another job led her far out
+        self.assertEqual(search(25)[0], (62, 50))
+
     def test_she_looks_for_nothing_near_a_strong_beast_she_saw(self):
         first = works(box={}).roam("game")[0]
         beast = {"ref": "[0xcroc]", "name": "alligator", "type": "/mob/living/simple_animal/hostile/alligator", "mob": True, "dx": first["x"] - 50, "dy": first["y"] - 50}
@@ -229,6 +248,43 @@ class SearchTests(unittest.TestCase):
             with patch.dict(maker.JOBS, {"tan": lambda work, way, runs: "hunting"}):
                 self.assertEqual(works([goat], **held).follow(tan, 1), "hunting")
 
+    def test_where_a_hide_and_her_tanning_rack_are_is_not_forgotten_out_of_sight(self):
+        """In a trial climb she laid a wet hide down for logs and the logs for the hide some 25 times: her rack stood out of sight."""
+        box, tan = {}, next(way for way in WAYS.by_key[ways.LEATHER] if way.how == "tan")
+        rack = {"ref": "[0xrack]", "name": "tanning rack", "type": "/obj/structure/tanning_rack", "holds": "nothing", "dx": 3, "dy": 0}
+        wet = item("wet hide", "/obj/item/stack/material/wethide", 2)
+        turn = lambda *near, **kw: maker.JOBS["tan"](works(near, box=box, **kw), tan, 1)  # noqa: E731
+        self.assertEqual(turn(rack, lay(wet, 1)), [{"skill": "pick_up", "target": wet["ref"]}])
+        self.assertEqual((box["work"]["maker"]["rack"], box["work"]["maker"]["hide"]), ([53, 50, 1], [51, 50, 1]))
+        plan = turn(right=wet, at=(70, 50))
+        self.assertEqual((plan[0]["do"], abs(plan[0]["x"] - 53) <= 1), ("travel", True))
+        with patch.object(workshop.scripts, "big_game", return_value="hunts"):
+            plan = turn(at=(70, 50))  # she looks for the hide where it lay before she hunts for another
+            self.assertEqual((plan[0]["do"], abs(plan[0]["x"] - 51) <= 1), ("travel", True))
+            self.assertEqual(turn(at=(51, 51)), "hunts")
+        turn(right=wet, at=(53, 51))
+        self.assertNotIn("rack", box["work"]["maker"])  # somebody took it
+
+    def test_what_she_gathers_for_a_piece_of_furniture_stays_on_her(self):
+        work = works(items=[item("wooden dowels", "/obj/item/dowels", size=1)])
+        self.assertEqual([row["name"] for row in work.needless()], ["wooden dowels"])
+        work.asked = ("wooden dowel",)
+        self.assertEqual(work.needless(), [])
+
+    def test_sifting_brings_home_no_more_than_is_wanted(self):
+        """A trip for thirty stones by pickaxe went on as thirty goes with a sieve, three minutes each."""
+        box = {"work": {"maker": {"trip": [ways.STONE, 30]}}}
+        sift = next(way for way in WAYS.by_key[ways.STONE] if way.how == "sift")
+        maker.JOBS["sift"](works(box=box), sift, 4)
+        self.assertEqual(box["work"]["maker"]["trip"], [ways.STONE, 0])
+
+    def test_the_stone_for_a_pickaxe_is_no_more_than_its_parts_need(self):
+        box = {"work": {"maker": {"trip": [ways.STONE, 30]}}}
+        work = works(items=[item("stone blocks", "/obj/item/stack/material/stone", 2)], box=box)
+        self.assertNotEqual(work.get(ways.STONE, 2), maker.DONE)
+        work.equipping = True
+        self.assertEqual(work.get(ways.STONE, 2), maker.DONE)
+
     def test_a_flint_is_made_before_grass_is_cut_for_cord(self):
         grass = {"ref": "[0xgrass]", "name": "tall grass", "type": "/obj/structure/wild/tallgrass", "dx": 1, "dy": 0}
         flint = item("sharpened flint", "/obj/item/weapon/flint/sharpened", size=1)
@@ -242,6 +298,22 @@ class ShopTests(unittest.TestCase):
         for light, away, seen in ((1, 3, True), (0.1, 1, True), (0.1, 2, False)):
             work = works([lay(boards(8), -away, 0)], at=(50 + away, 50), here={"light": light})
             self.assertEqual(work.have(ways.PLANK), 8 if seen else 0, (light, away))
+
+    def test_what_stands_in_her_yard_stays_in_mind_when_it_is_out_of_sight(self):
+        # Fifth trial: for minutes she walked from her loom to her kiln and back, since each seemed a free place as soon as she stood at the other.
+        stand = lambda name, kind, dx: {"ref": f"[0x{name}]", "name": name, "type": kind, "dense": 1, "dx": dx, "dy": 0}  # noqa: E731
+        loom, tree = stand("loom", ways.LOOM, 1), stand("fern", "/obj/structure/wild/fern", -1)
+        plot = lambda *rows, **kw: works(rows, box=box, **kw).plot("/obj/structure/stove")[0]  # noqa: E731
+        box = {}
+        self.assertEqual(plot(loom, tree), (51, 51))
+        self.assertEqual(plot(at=(50, 53), here={"light": 0.1}), (51, 51))
+        self.assertEqual(works(box=box, at=(50, 53), here={"light": 0.1}).is_open(49, 50), False)
+        cabin = {"x": 48, "y": 55, "z": 1}
+        self.assertIn((50, 53), blueprints.interior(dict(cabin, name="cabin")))
+        for buildings, gone in (({"cabin": cabin}, False), ({}, True)):  # from indoors her wall hides it, from the open she sees that it has gone
+            box["work"]["maker"]["yard"]["49,52"] = None
+            self.assertEqual(works(box=dict(box, prosperity={"buildings": buildings}), at=(50, 53)).is_open(49, 52), gone)
+        self.assertEqual(plot(loom), (49, 50))  # the fern has been cut
 
     def test_she_picks_up_what_lies_about_before_she_makes_more(self):
         work = works([lay(boards(8), 3, 0)])

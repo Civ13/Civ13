@@ -82,6 +82,13 @@ class NeedsTests(unittest.TestCase):
             with self.subTest(store=store, stomach=stomach):
                 self.assertEqual(needs.hungry(me(nutrition=stomach, calories=store)), hungry)
 
+    def test_a_poor_diet_calls_for_a_meal_while_much_is_in_store(self):
+        words = lambda low, word="low": dict(zip(("carbohydrate", "protein", "fat", "vitamins"), [word] * low + ["adequate"] * (4 - low)))  # noqa: E731
+        for diet, stomach, hungry in ((words(0), 0, False), (words(2), 0, False), (words(3), 0, True), (words(4, "depleted"), 0, True), (words(4), 100, False), (None, 0, False)):
+            with self.subTest(diet=diet, stomach=stomach):
+                body = me(nutrition=stomach, calories=10000, diet=diet)
+                self.assertEqual((needs.hungry(body), needs.read(body)["hunger"] < needs.CRITICAL["hunger"]), (hungry, False))
+
     def test_levels_follow_the_players_bars(self):
         levels = needs.read(me(water=175, nutrition=100, bladder=250, hygiene=125, stamina=40))
         self.assertEqual(levels["thirst"], 50.0)
@@ -104,7 +111,8 @@ class NeedsTests(unittest.TestCase):
         self.assertGreater(needs.warmth_level(290), needs.warmth_level(275))
 
     def test_bleeding_and_serious_illness_cap_health(self):
-        self.assertEqual(needs.health_level(me(wounds=[{"zone": "chest", "bleeding": True}])), 30.0)
+        self.assertEqual(needs.health_level(me(wounds=[{"zone": "chest", "bleeding": True, "damage": 20}])), 30.0)
+        self.assertEqual(needs.health_level(me(wounds=[{"zone": "chest", "bleeding": True, "damage": 6}])), 80.0)  # it closes by itself
         self.assertEqual(needs.health_level(me(illness={"type": "cholera", "severe": True, "remedy": 0})), 20.0)
         self.assertEqual(needs.health_level(me(illness={"type": "cholera", "severe": True, "remedy": 5})), 50.0)
 
@@ -433,6 +441,15 @@ class ScriptTests(unittest.TestCase):
         self.assertIsNone(routines.plan_eat(situation(observe(holding("roasted poisonous frog meat")))[0]))
         self.assertEqual([autopilot._is_food(name) for name in ("frog meat", "roasted meat", "potato", "death cap", "green potato", "Poisonous Frog Meat")], [True] * 3 + [False] * 3)
 
+    def test_what_is_only_named_like_food_is_none(self):
+        # A trial climb of 2026-12-29: she put frog eggs into the woven basket in her room, took it for an oven, and waited for them to roast.
+        names = ("berries", "amar berries", "nightshade berries", "frog eggs", "berry seeds", "meat knife", "fishing rod", "pegged wooden stool", "black tricorne", "turkey egg")
+        self.assertEqual([name for name in names if autopilot._is_food(name)], ["berries", "turkey egg"])
+        basket = {"ref": "[0xbasket]", "name": "woven basket", "type": "/obj/structure/storage_container/basket", "dx": 1, "dy": 0}
+        self.assertEqual([water.is_fire(dict(basket, name=name)) for name in ("woven basket", "woven strip wood floor", "Oven", "cast iron stove", "campfire")], [False] * 2 + [True] * 3)
+        self.assertFalse(water.is_fire(dict(FIRE, item=True)))
+        self.assertNotEqual(next_step(scripts.cook, holding("raw meat"), [basket]), [{"do": "cook", "target": "[0xbasket]"}])
+
     def test_raw_meat_is_fetched_once_there_is_a_fire(self):
         meat = {"ref": "[0xmeat]", "name": "raw meat", "item": True, "dx": 2, "dy": 0}
         armed = dict(holding("flint axe"), z=1)
@@ -497,6 +514,10 @@ class ScriptTests(unittest.TestCase):
         # Water in the mug but no campfire: the campfire chain.
         mug = thirsty("flint axe", items=[{"name": "wood mug", "liquids": {"water": 20, "cholera": 1}}])
         self.assertEqual(scripts.water(sit(mug, [TREE])), [{"do": "chop", "target": "[0xtree]"}])
+        # No stove takes the hot stone, and a woven basket is no oven: with one beside her she asked for the boiling over and over.
+        for name in ("potbelly stove", "woven basket"):
+            beside = {"ref": "[0xbeside]", "name": name, "type": "/obj/structure/oven", "dx": 1, "dy": 0}
+            self.assertEqual(scripts.water(sit(mug, [TREE, beside])), [{"do": "chop", "target": "[0xtree]"}])
         # A lit fire but no stone block: sift soil for one, standing on dirt.
         lit = dict(FIRE, lit=True)
         on_dirt = situation(dict(observe(mug, nearby=[lit], terrain=unclean), here={"turf": "dirt", "type": "/turf/floor/dirt"}))[0]
@@ -1183,13 +1204,19 @@ class HelplessTests(unittest.TestCase):
                     mock.patch.object(scheduler, "_work", return_value=("work: build", [{"do": "explore", "dir": "north"}])):
                 return scheduler.choose(sit)
 
-        scheduler, by_hand, afoot = quiet(), [{"do": "work", "steps": [{"do": "click", "target": "[0xme]"}]}], [{"do": "work", "steps": [{"do": "walk_to", "x": 3, "y": 4}]}]
-        choice = choose(False)
-        self.assertEqual(choice.name, "work: build")
-        scheduler.record(choice, "explore failed (cannot_move:the character cannot move right now); stopped there")
-        self.assertEqual(scheduler.failures.get("work", 0), 0)
-        self.assertEqual((choose(False).name, choose(False, afoot).name, choose(False, by_hand).name), ("lie still", "lie still", "treat"))
-        self.assertEqual((choose(True).name, choose(False).name), ("work: build", "work: build"))
+        work = lambda *steps: [{"do": "work", "steps": list(steps)}]  # noqa: E731
+        scheduler, afoot, tearing = quiet(), work({"do": "walk_to", "x": 3, "y": 4}), work({"do": "take", "item": "tunic"}, {"do": "use", "alternate": True})
+        by_hand = work({"do": "intent", "intent": "grab"}, {"do": "click", "target": "[0xme]", "zone": "chest"}, {"do": "intent", "intent": "help"})
+        scheduler.record(choose(True), "go failed (you cannot move right now)")  # knocked down on the way: the work is no worse for it
+        self.assertEqual((scheduler.helpless, scheduler.failures.get("work", 0)), (True, 0))
+        up = choose(False)
+        self.assertEqual((up.name, up.plan[0]["steps"]), ("get up", [{"do": "resist"}]))
+        self.assertEqual([choose(False, plan).name for plan in (None, afoot, tearing, by_hand)], ["lie still", "lie still", "lie still", "treat"])
+        with mock.patch.object(routines.time, "monotonic", return_value=time.monotonic() + routines.RISES + 1):
+            self.assertEqual((choose(False).name, choose(False).name), ("get up", "lie still"))
+        with mock.patch.object(routines.time, "monotonic", return_value=time.monotonic() + 2 * routines.RISES + 2):
+            self.assertEqual(choose(False).name, "lie still")  # each vain try makes her wait longer for the next
+        self.assertEqual((choose(True).name, choose(False).name), ("work: build", "get up"))
 
 
 class PiranhaTests(unittest.TestCase):
@@ -1214,6 +1241,8 @@ class LeadTests(unittest.TestCase):
         self.assertEqual(lead.director_reason(sit), "")  # not for a first look
         self.assertEqual(lead.director_reason(sit, talk="Eve says hello"), routines.TALKING)
         self.assertEqual(lead.director_reason(sit, prompted=True), "a question is open")
+        lead.record(lead.choose(sit), "craft ok (done)")
+        self.assertEqual(lead.director_reason(sit, prompted=True), "")  # her scripts' own step raised it, and it has had its answer
         self.assertEqual(lead.director_reason(sit, alarm="DANGER: tall man is attacking you (health 80)."), "danger")
         for alarm in ("DANGER: wolf is attacking you (health 80).", "WARNING: you lost health (now 60)."):
             self.assertEqual(lead.director_reason(sit, alarm=alarm), "")  # reflexes and needs meet those
@@ -1659,6 +1688,29 @@ class StarvingTests(unittest.TestCase):
         self.assertEqual(self.choose(dict(row, water=20), box=box)[1].plan, there)
         self.assertEqual(self.choose(row, box={"places": {"unclean water": [raw], "clean water": [dict(raw, name="water well")]}})[1].plan, there)
 
+    def test_thirst_about_to_kill_her_leaves_room_for_nothing_else(self):
+        # Live Gaia 2026-12-29: at water -30 she changed her clothes and saw to her food, because drinking had just failed twice.
+        row = dict(holding(), nutrition=500, max_nutrition=600, max_water=500)
+        for level, name in ((10, "drink"), (60, "hunt")):
+            scheduler = quiet()
+            scheduler.failures["drink"], scheduler.resting["drink"] = routines.FAIL_LIMIT, time.monotonic() + 60
+            choice = scheduler.choose(situation(observe(dict(row, water=level, nutrition=0), nearby=[DEER], terrain=[RIVER]))[0])
+            self.assertEqual(choice.name, name, level)
+
+    def test_harmed_by_thirst_she_drinks_what_is_nearest(self):
+        # The same life: two tiles from the river she fainted with a full mug in her basket, and turned back to a clean well far off.
+        mug, raw = {"name": "wood mug", "liquids": {"water": 38, "cholera": 2}}, dict(RIVER, sickness=1, dx=3)
+        row = lambda level, *things: dict(holding(items=list(things)), nutrition=500, max_nutrition=600, water=level, max_water=500, z=2)  # noqa: E731
+        plan = lambda body, terrain, **kw: self.choose(body, terrain=terrain, **kw)[1].plan  # noqa: E731
+        drink, boil = [{"do": "drink", "target": 1}], [{"do": "boil_water"}]
+        self.assertEqual(plan(row(10, mug), [raw]), drink)
+        self.assertEqual(plan(row(-20, mug), [raw]), boil)
+        self.assertEqual(autopilot.water_plan(boil, observe(row(-20, mug), terrain=[raw]))[0], [{"do": "drink_mug", "item": "wood mug", "water": True}])
+        self.assertEqual(plan(row(-20, mug), [dict(raw, dx=1)]), drink)  # from her hands raw water is the smaller risk
+        well = {"places": {"clean water": [{"name": "water well", "x": 10, "y": -30, "z": 2}]}}
+        self.assertEqual(plan(row(10), [raw], box=well), [{"do": "travel", "x": 10, "y": -28}])
+        self.assertEqual(plan(row(-20), [raw], box=well), drink)
+
     def test_dying_of_thirst_by_a_frozen_river_she_makes_an_axe_for_the_ice(self):
         row = dict(holding(), nutrition=500, max_nutrition=600, water=20, max_water=500)
         ice = {"ref": "turf:12,10,1", "name": "frozen water", "type": "/turf/floor/beach/water/ice/deep", "dx": 2, "dy": 0, "sickness": 1}
@@ -1703,6 +1755,14 @@ class StarvingTests(unittest.TestCase):
             water.tally(box, [{"do": "drink_mug"}])
             self.assertNotIn("boils", box["work"])
 
+    def test_a_mug_is_drunk_in_one_go(self):
+        # A gulp slakes little: at two a turn she was back at her mug every seven minutes.
+        held = lambda level, **liquids: dict(holding(items=[{"name": "wood mug", "liquids": liquids}]), water=level, max_water=300)  # noqa: E731
+        for level, liquids, gulps in ((0, {"water": 40}, 8), (0, {"water": 12}, 3), (190, {"water": 40}, 3), (300, {"water": 40}, 1), (0, {"water": 38, "cholera": 2}, 1),
+                                      (300, {"water": 30, water.TEA: 10}, 8), (0, {}, 1)):
+            with self.subTest(level=level, liquids=liquids):
+                self.assertEqual(water.gulps(held(level, **liquids)), gulps)
+
     def test_the_stick_is_taken_not_what_only_sounds_like_it(self):
         body = dict(me(), left_hand={"name": "wood mug"}, right_hand={"name": "digging stick"}, carried=["stick (pocket)"])
         steps, error = autopilot._hold_pair(body, "wood mug", "stick")
@@ -1715,6 +1775,9 @@ class StarvingTests(unittest.TestCase):
         box = {"places": {"clean water": [{"name": "sea", "x": x + 9, "y": y, "z": z}, {"name": "river", "x": x - 5, "y": y - 60, "z": z}]}}
         scheduler, choice = self.choose(row, box=box)
         self.assertEqual((choice.name, choice.plan), ("drink", [{"do": "travel", "x": x - 3, "y": y - 58}]))
+        for why in ("the wolf is close", "you are hurt", "cannot_move:the character cannot move right now"):
+            scheduler.record(choice, f"travel failed ({why}); stopped there")
+            self.assertEqual(scheduler.unreached, set(), why)  # nothing is wrong with the way there
         scheduler.record(choice, "travel failed (there is no way there)")
         self.assertEqual(scheduler.unreached, {(x - 5, y - 60, z)})
         self.assertEqual(self.choose(row, box=box, unreached=scheduler.unreached)[1].plan, [{"do": "explore", "dir": "north"}])

@@ -13,6 +13,7 @@ through the same parsing, expansion and execution as the model's plans: the same
 
 import copy
 import json
+import re
 import time
 import traceback
 import zlib
@@ -48,6 +49,8 @@ SCRIPT_BUDGET = 30  # steps a script order may take before the director reviews 
 FAIL_LIMIT = 2  # failed runs in a row before a routine is dropped and the director asked
 NEED_REST = 60  # seconds a need's routine is left alone when it fails like that again right after the director's turn
 BLOCKED = "move ok (blocked)"  # what a turn says whose one step was a step against something: it came to nothing
+# Walks that the game ends for her sake (click_route.dm danger_reason) or that her own body did not begin: the way itself is open.
+STOPPED_SHORT = re.compile(r"(?:go|travel) failed \((?:cannot_move|you cannot move|you are hurt|[^)]* is close)\b")
 STUCK_LIMIT = 6  # turns in a row that came to nothing at all before the job in hand is given up (progress.py)
 CIRCLES, CIRCLED = 4, 40  # times she comes back to the very same state within so many turns before what led her round is left alone
 STILL, STILLED = 8, 4  # turns in a row that the same thing may change nothing at all before it is left alone, and how often that rest doubles
@@ -103,6 +106,8 @@ def numbered(plan, refs):
 
 
 WALKS = ("go", "explore", "travel", "walk_to", "move", "build_next")  # steps that take her somewhere, as each skill does
+LYING = ("intent", "swap_hand", "drop", "equip", "wait", "resist")  # all that somebody on the ground can do, besides holding a hand on their own wound
+RISES, RISEN = 5, 3  # seconds between her tries to get up, twice as many after each vain one, and how often that doubles
 BEAST_GROUND = 5  # tiles round a strong predator she keeps out of: it goes for whoever comes within 3
 
 
@@ -242,7 +247,7 @@ def plan_drink(sit):
     if well and _distance(well) <= 2 and not dying and (sweep := homestead.keep_clean(sit, scripts.place(scripts.position(sit.me), well))) != scripts.DONE:
         return sweep  # dung beside it would foul what she draws
     if (not drink or water_steps.is_unclean(drink) and not immune) and not boiling:
-        if clean and scripts.away(scripts.position(sit.me), clean) <= CLEAN_NEAR:
+        if clean and scripts.away(scripts.position(sit.me), clean) <= CLEAN_NEAR and not (drink and water_steps.parched(sit.me)):
             return scripts.to_water(sit, ("clean water",))  # nothing to boil there
         low = prerequisites.number(sit.me.get("water")) and sit.me["water"] < TO_DIG
         boils = water_steps.can_boil(sit.observation) and _has_stone(sit)
@@ -267,7 +272,7 @@ def plan_drink(sit):
 def plan_eat(sit):
     kit = sit.kit
     if sit.carrying(lambda n: kit.is_food(n) and scripts.is_ready(n)):
-        return [{"skill": "eat", "target": 0}]
+        return (gear.clean_hands(sit) if sit.levels.get("hunger", 100) >= STARVING else None) or [{"skill": "eat", "target": 0}]
     reserve = sit.me.get("calorie_reserve")  # an empty stomach harms nobody while the body has something stored; raw meat makes her very ill
     if (reserve == "starving" if reserve else sit.levels.get("hunger", 100) < STARVING) and sit.carrying(kit.is_food):
         return [{"skill": "eat", "target": 0}]  # raw food beats none
@@ -555,6 +560,7 @@ class Routines:
         self.failures = {}
         self.rounds = {}  # how often a need's routine was dropped since it last worked
         self.resting = {}  # and until when it is then left alone
+        self.broken = {}  # the same for one whose script had a fault
         self.box = {}  # her memory, as the last situation showed it
         self.log = []
         self.since_director = 0
@@ -562,6 +568,7 @@ class Routines:
         self.working = None  # the order the last work step came from, also when she chose it herself
         self.problem = ""  # why the director must decide next turn ("" when routines may run)
         self.helpless = False  # she lies there and can't walk: badly hurt, stunned or bound
+        self.falls, self.rises = 0, 0.0  # her vain tries to get up, and when she tries again
         self.fruitless = 0  # turns of work in a row in which not one step could be done
         self.trail, self.state_now = [], 0  # (state she stood in, routine that ran then) of her last turns
         self.circling = False  # her work led her round and round, or came to nothing time after time
@@ -688,7 +695,7 @@ class Routines:
             return "danger"
         if talk:
             return TALKING
-        if prompted:
+        if prompted and not (self.leads and self.since_director):  # what a step of her scripts was asked is answered: each piece of a roof raises a menu
             return "a question is open"
         if self.leads:
             self.look_past()
@@ -865,11 +872,12 @@ class Routines:
     def _ranked(self, sit):
         """What pulls at her, strongest first: (critical, score, name, need, plan function), and her work without a function.
 
-        An empty bar comes before a low one and before work, whatever the director's priorities say."""
+        An empty bar comes before a low one and before work, whatever the director's priorities say. With thirst about to
+        harm her she goes on looking for a drink, however often that has failed."""
         pulls, now, rows = needs.urgencies(sit.levels, self.priorities), time.monotonic(), []
         for name, need, share, plan_for in NEED_ROUTINES:
-            pull = pulls.get(need, 0.0)
-            if pull < MIN_NEED or self.failures.get(name, 0) >= FAIL_LIMIT or self.resting.get(name, 0) > now:
+            pull, tired = pulls.get(need, 0.0), self.failures.get(name, 0) >= FAIL_LIMIT or self.resting.get(name, 0) > now
+            if pull < MIN_NEED or self.broken.get(name, 0) > now or tired and not (name == "drink" and water_steps.desperate(sit.me)):
                 continue
             critical = sit.levels.get(need, 100) < needs.CRITICAL.get(need, 0)
             rows.append((critical, pull * share / 100.0 + (STICKY if name == self.last else 0.0), name, need, plan_for))
@@ -882,8 +890,9 @@ class Routines:
             plan = plan_for(sit)
         except Exception:  # a fault in one routine must not end her life: it is noted, and the routine rests
             print(f"fault in the routine {name}:\n{traceback.format_exc()}")
-            self.resting[name], plan = time.monotonic() + NEED_REST, None
-        if plan and self.helpless and any("skill" in step or step.get("do") in WALKS for part in plan for step in [part, *(part.get("steps") or [])]):
+            self.broken[name], plan = time.monotonic() + NEED_REST, None
+        if plan and self.helpless and not all(step.get("do") in LYING or step.get("do") == "click" and step.get("target") == sit.me.get("ref")
+                                              for part in plan for step in part.get("steps") or [part]):
             return None, ""
         beast = beasts.awaits(sit.box, plan, sit.observation) if plan else ""
         return (None, beast) if beast else (numbered(plan, sit.refs) if plan else None, "")
@@ -919,12 +928,17 @@ class Routines:
             return None
         sit.last, sit.unreached, self.box = self.last, self.unreached, sit.box
         self.water_place = None
-        self.helpless = self.helpless and sit.me.get("can_move") is False
+        self.helpless = needs.is_down(sit.me) or self.helpless and sit.me.get("can_move") is False
+        self.falls = self.falls if self.helpless else 0
         self._look_round(sit)
         if plan := sickbed.abed(sit):
             return Choice("lie in bed", plan, 1.0, "health")
         if (climb := lorry.leave(sit)) and self.failures.get("climb out", 0) < FAIL_LIMIT:
             return Choice("climb out", climb, 1.0, "safety")
+        if self.helpless and (self.rises <= time.monotonic() or not self.falls):  # knocked down, bound or held: a player presses Resist
+            self.rises = time.monotonic() + RISES * 2 ** min(self.falls, RISEN)
+            self.falls += 1
+            return Choice("get up", sickbed.get_up("push herself back up"), 1.0, "safety")
         if (plan := self._get_out(sit)) and self.failures.get("get out", 0) < FAIL_LIMIT:
             return Choice("get out", plan, 1.0, "safety")
         if plan := self._mine(sit):
@@ -1128,11 +1142,11 @@ class Routines:
             self.record_balanced(choice, summary)
             return
         self.since_director += 1
-        if "cannot_move" in summary:  # her body fails her, not the routine
+        if "cannot_move" in summary or "cannot move right now" in summary:  # her body fails her, not the routine
             self.helpless = True
             return
         failed = "failed" in summary or "not possible" in summary or "refused" in summary or summary == BLOCKED
-        if failed and choice.name == "drink" and self.water_place:
+        if failed and choice.name == "drink" and self.water_place and not STOPPED_SHORT.search(summary):
             self.unreached.add(self.water_place)
         self.before = choice, self.failures.get(_key(choice), 0), self.rounds.get(_key(choice), 0), self.fruitless
         self._count(choice, failed, failed and (" ok" not in summary or summary == BLOCKED), summary)

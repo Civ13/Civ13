@@ -17,6 +17,7 @@ what she still wants from there she looks for in another mine, some way off.
 
 What she sees of the rock she remembers by storeys: the floors she made, the faces with what they hold, and what she left lying.
 """
+import math
 import time
 
 import blueprints
@@ -206,6 +207,22 @@ def opens(work):
     return bool(work.shop) and "ground" in prerequisites.fields(work.sit.observation, "here") and _pit(work).get("closed", 0) < time.time()
 
 
+def _lying(pit, key):
+    """{storey: how much of a thing she left lying there} as far as she can still get at it."""
+    now, found = time.time(), {}
+    for level, left in pit["left"].items():
+        if int(level) > pit.get("wet", DEEPEST - 1) and pit.get("aired", {}).get(level, 0) < now:
+            if amount := sum(amount for heap in left.values() for kind, amount in heap.items() if fits(kind, key)):
+                found[int(level)] = amount
+    return found
+
+
+def lies(work, key):
+    """How much of a thing lies in her mine for her to fetch."""
+    pit = _pit(work)
+    return math.floor(sum(_lying(pit, key).values())) if pit.get("head") and pit["stairs"] and pit.get("rest", 0) < time.time() and opens(work) else 0
+
+
 def in_earth(work):
     """True while her steps do not reach the rock yet: that takes a shovel."""
     return _bottom(_pit(work)) > SPADED
@@ -273,13 +290,15 @@ def _site(work, pit):
 
 
 def go_down(work, way, runs):
-    """Into the mine for so much of an ore or of stone. Her tools are on her."""
-    pit, now = _pit(work), time.time()
+    """Into the mine for so much of an ore or of stone. Her tools are on her. To haul up what lies there takes none."""
+    pit, now, haul = _pit(work), time.time(), way.how == "haul"
     if pit.get("rest", 0) > now:
         return LATER
     _see_steps(work, pit)
     if pit.get("head") and pit["stairs"] and scripts.away(work.here, pit["head"]) < (2 if work.dark else maker.SEEN) and not work.row_at(pit["head"], ways.STEPS):
         pit = _anew(work)  # somebody has filled it in
+    if haul and not pit.get("head"):
+        return None
     if not pit.get("head"):
         if len(pit["taken"]) >= SHAFTS:
             work.memo["pit"] = {"closed": now + CLOSED}
@@ -292,9 +311,10 @@ def go_down(work, way, runs):
         pit["taken"].append(list(tile))
     if in_earth(work) and not work.on_her(ways.SHOVEL):
         return [{"do": "wait", "ticks": 5}]  # her last mine was no use, and for a new one she needs the shovel first
-    head, bottom, level = tuple(pit["head"]), _bottom(pit), _level(work, pit, way.makes, _many(way, runs))
+    many = runs if haul else _many(way, runs)
+    head, bottom, level = tuple(pit["head"]), _bottom(pit), max(_lying(pit, way.makes), default=0) if haul else _level(work, pit, way.makes, many)
     pit.update(health=work.me.get("health"), climbs=0, order={
-        "key": way.makes, "goal": work.on_her(way.makes) + _many(way, runs), "since": now, "faces": 0, "low": _low(work.sit)})
+        "key": way.makes, "goal": work.on_her(way.makes) + many, "since": now, "faces": 0, "low": _low(work.sit), "haul": haul})
     step = None  # worked out, unless there is a storey to look on
     if level and bottom:
         step = work.walk(head, 1) if scripts.away(work.here, head) > 2 else DONE
@@ -307,6 +327,9 @@ def go_down(work, way, runs):
             step = _cut(work, pit)
     if step:
         return step
+    if haul:
+        pit["rest"] = now + AIR  # there is no way down just now
+        return None
     pit.pop("head")  # nobody can dig here, or something bars the way down
     return go_down(work, way, runs)
 
@@ -415,7 +438,7 @@ def _done(work, order):
         return "carry up what she has"
     if time.time() - order["since"] > SHIFT or order["faces"] >= FACES:
         return "that is enough for one shift"
-    return "" if _picks(work) else "she has no pickaxe any more"
+    return "" if order.get("haul") or _picks(work) else "she has no pickaxe any more"
 
 
 def _worth(work, kind, key=""):
@@ -537,9 +560,9 @@ def _on(work, pit, order):
     many = order["goal"] - work.on_her(key)
     if work.here[:2] in foul and (clear := [tile for tile in _walks(work, pit) if tile not in foul]):
         return work.work([_to(clear[0], storey)], "step back from the bad air", patience=30)
-    taken = _gather(work, pit, hands, key)
-    cell = _next(work, pit, key, sure=True)
-    level = storey if cell else _level(work, pit, key, many)
+    taken, haul = _gather(work, pit, hands, key), order.get("haul")
+    cell = None if haul else _next(work, pit, key, sure=True)
+    level = storey if cell else max(_lying(pit, key), default=None) if haul else _level(work, pit, key, many)
     if level != storey:
         return _pick_up(work, hands, taken) if hands.steps else level and _go(work, pit, level)
     floors = _walks(work, pit)
@@ -547,6 +570,10 @@ def _on(work, pit, order):
     heaps = [tile for name, heap in left.items() if any(fits(kind, key) for kind in heap) and floors.get(tile := _tile(name), 0) > 1]
     if heaps and not hands.steps:
         return work.work([_to(min(heaps, key=floors.get), storey)], "fetch what she left lying", patience=60)
+    if haul:
+        if not hands.steps:  # what lies here is out of her reach: she forgets it
+            pit["left"][str(storey)] = {name: heap for name, heap in left.items() if not any(fits(kind, key) for kind in heap)}
+        return _pick_up(work, hands, taken) if hands.steps else None
     cell = cell or _next(work, pit, key)
     if not cell:
         if hands.steps:
