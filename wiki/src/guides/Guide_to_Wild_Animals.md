@@ -15,6 +15,7 @@ Examining an animal tells you what it is, and its **View in Crafting Atlas** lin
 - Animals do not turn up in places people have been using recently, so the land around a busy camp stays empty of game.
 - Hunting leaves its mark. Where people have killed several animals, game stays scarce for a few hours before it comes back.
 - An animal you have tamed, are taming, have named, lead, ride or keep as a friend is yours for good: it never wanders off when you leave.
+- A wild animal that nobody has tamed is not kept when the land restarts, even inside a fence. Tame it to keep it. Chickens, turkeys and camels stay.
 - Grazing animals eat grass and move on to fresh pasture; seed eaters forage in grass and bushes. A hungry animal that finds nothing to eat grows weak and in time starves.
 
 ## Temper

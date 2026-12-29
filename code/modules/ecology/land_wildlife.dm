@@ -11,7 +11,8 @@
 // young born beside them) are temporary, and an animal stops being temporary
 // for good the moment anyone claims it: hand feeding toward taming, a friend,
 // a lead, a rider, a buckle, a name, a homing loft, or a domestic animal that
-// is no longer wild. Temporary animals are never saved. Animals already in a
+// is no longer wild. Temporary animals are never saved, nor is any other wild
+// animal nobody has a stake in (untamed_wildlife). Animals already in a
 // save, or placed by the map, are adopted once after the world starts when
 // they are plainly wild; anything else is left alone.
 //
@@ -43,17 +44,62 @@
 /mob/living/simple_animal/proc/on_demand_claimed()
 	if (!on_demand_transient)
 		return TRUE
-	var/claimed = client || key || length(friends) || rider || following_mob || buckled || tame_trust > 0 || (domesticable && !wild) || !isturf(loc)
-	if (!claimed && name != initial(name))
-		claimed = TRUE // given a name
-	if (!claimed && istype(src, /mob/living/simple_animal/pigeon))
-		var/mob/living/simple_animal/pigeon/P = src
-		claimed = P.pigeon_home_id ? TRUE : FALSE
-	if (!claimed && istype(src, /mob/living/simple_animal/pet/cat) && !wild)
-		claimed = TRUE
-	if (claimed)
-		on_demand_transient = FALSE
-	return claimed
+	if (!someones_animal())
+		return FALSE
+	on_demand_transient = FALSE
+	return TRUE
+
+/// Returns TRUE when somebody has a stake in this animal: it is tame or being tamed, befriended, ridden, led, named, trained to come home, or kept inside something.
+/mob/living/simple_animal/proc/someones_animal()
+	if (client || key || length(friends) || rider || following_mob || buckled || tame_current_trust() > 0 || (domesticable && !wild) || !isturf(loc))
+		return TRUE
+	return animal_given_name(type, name, own_colour_name())
+
+/mob/living/simple_animal/pigeon/someones_animal()
+	return pigeon_home_id || ..()
+
+/mob/living/simple_animal/pet/cat/someones_animal()
+	return !wild || ..()
+
+/// Returns the colour word this animal's own name starts with, or null for a kind whose name never changes.
+/mob/living/simple_animal/proc/own_colour_name()
+	return null
+
+/mob/living/simple_animal/hostile/wolf/own_colour_name()
+	return btype
+
+/mob/living/simple_animal/hostile/bear/own_colour_name()
+	return btype
+
+/// Returns TRUE when an animal of type path called name was named by somebody. Wolves and bears change their own name as they grow up.
+/proc/animal_given_name(path, name, colour)
+	var/atom/A = path
+	if (!name || name == initial(A.name))
+		return FALSE
+	if (ispath(path, /mob/living/simple_animal/hostile/wolf))
+		return !(name in list("[colour] wolf", "[colour] she-wolf", "male [colour] wolf cub", "female [colour] wolf cub"))
+	if (ispath(path, /mob/living/simple_animal/hostile/bear))
+		return !(name in list("[colour] bear boar", "[colour] bear sow", "male [colour] bear cub", "female [colour] bear cub"))
+	return TRUE
+
+/// Returns TRUE for a kind people keep but the game has no taming for, so a kept one looks just like a wild one.
+/proc/animal_kept_untamed(path)
+	return ispath(path, /mob/living/simple_animal/chicken) || ispath(path, /mob/living/simple_animal/rooster) || ispath(path, /mob/living/simple_animal/chick) || ispath(path, /mob/living/simple_animal/turkey_m) || ispath(path, /mob/living/simple_animal/turkey_f) || ispath(path, /mob/living/simple_animal/turkeychick) || ispath(path, /mob/living/simple_animal/camel)
+
+/// Returns TRUE when path is a wild kind this land brings forth again by itself, so no save has to keep one.
+/proc/wildlife_returns(path)
+	if (!map || !map.ecology_wildlife || !ecology_spawner || !ecology_spawner.enabled || animal_kept_untamed(path))
+		return FALSE
+	if (ispath(path, /mob/living/simple_animal/mouse))
+		return TRUE // mouse_nests.dm
+	var/datum/ecology_species/S = ecology_spawner.species_for_type(path)
+	return S && S.target > 0
+
+/// Returns TRUE when A is a living wild animal nobody has a stake in, of a kind that returns by itself. World saves leave these out.
+/proc/untamed_wildlife(mob/living/simple_animal/A)
+	if (!istype(A) || A.stat == DEAD || A.pulledby || A.hitched_cart || A.someones_animal())
+		return FALSE
+	return wildlife_returns(A.type)
 
 // A temporary wild animal nobody has claimed: removed when unwatched, never saved.
 /// Returns TRUE when this animal is a transient spawn that nobody has claimed.
@@ -310,19 +356,15 @@
 			continue
 		A.on_demand_transient = TRUE
 		.++
+	npc_lod_drop_wildlife()
 	if (.)
 		log_game("Ecology: [.] standing wild animals now live on demand.")
 
 /// Returns TRUE when A is a wild land animal that can be adopted as an on demand spawn.
 /proc/land_wildlife_adoptable(mob/living/simple_animal/A)
-	if (!ecology_wild_animal(A) || A.buckled || A.tame_trust > 0 || A.name != initial(A.name))
+	if (!ecology_wild_animal(A) || A.someones_animal() || animal_kept_untamed(A.type))
 		return FALSE
 	if (istype(A, /mob/living/simple_animal/hostile/human))
-		return FALSE
-	if (A.domesticable && !A.wild)
-		return FALSE
-	var/mob/living/simple_animal/pigeon/P = A
-	if (istype(P) && P.pigeon_home_id)
 		return FALSE
 	if (!isturf(A.loc) || !ecology_outdoor_climate(A.loc))
 		return FALSE
