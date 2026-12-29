@@ -65,6 +65,9 @@ var/global/ecology_admin_disabled = FALSE
 	var/herd_max = 1
 	var/habitat_tiles = 0
 	var/list/habitat_keys = list()
+	var/trophic_role = ECO_TROPHIC_HERBIVORE
+	var/forage_weight = 1.0
+	var/predation_vulnerability = 1.0
 
 /datum/ecology_species/New(_name, list/_types, _target, list/_biomes, _grounds = ECO_GRASS | ECO_DIRT, _density = 0, _max = 0, _herd_min = 1, _herd_max = 1, list/_covers = null, list/_excludes = null)
 	..()
@@ -79,6 +82,98 @@ var/global/ecology_admin_disabled = FALSE
 	herd_max = max(herd_min, _herd_max)
 	covers = _covers ? _covers : _types.Copy()
 	excludes = _excludes ? _excludes : list()
+	ecology_species_trophic(src)
+
+/// Classifies trophic role, forage weight, and predation vulnerability for species S.
+/proc/ecology_species_trophic(datum/ecology_species/S)
+	if (!istype(S))
+		return ECO_TROPHIC_HERBIVORE
+	switch (S.name)
+		if ("fox", "arctic fox")
+			S.trophic_role = ECO_TROPHIC_PREDATOR
+			S.forage_weight = 0
+			S.predation_vulnerability = 0.15
+		if ("wolf", "white wolf", "panther", "jaguar", "lion", "constrictor", "alligator")
+			S.trophic_role = ECO_TROPHIC_PREDATOR
+			S.forage_weight = 0
+			S.predation_vulnerability = 0
+		if ("black bear", "brown bear", "polar bear")
+			S.trophic_role = ECO_TROPHIC_PREDATOR
+			S.forage_weight = 0.2
+			S.predation_vulnerability = 0
+		if ("snake", "cobra")
+			S.trophic_role = ECO_TROPHIC_PREDATOR
+			S.forage_weight = 0
+			S.predation_vulnerability = 0.4
+		if ("wild boar", "pig")
+			S.trophic_role = ECO_TROPHIC_OMNIVORE
+			S.forage_weight = 0.7
+			S.predation_vulnerability = 0.85
+		if ("monkey")
+			S.trophic_role = ECO_TROPHIC_OMNIVORE
+			S.forage_weight = 0.6
+			S.predation_vulnerability = 0.9
+		if ("wildcat")
+			S.trophic_role = ECO_TROPHIC_OMNIVORE
+			S.forage_weight = 0.25
+			S.predation_vulnerability = 0.5
+		if ("crab", "blue crab", "shore crab")
+			S.trophic_role = ECO_TROPHIC_OMNIVORE
+			S.forage_weight = 0.25
+			S.predation_vulnerability = 0.7
+		if ("lizard")
+			S.trophic_role = ECO_TROPHIC_OMNIVORE
+			S.forage_weight = 0.25
+			S.predation_vulnerability = 1.1
+		if ("rabbit", "arctic hare")
+			S.trophic_role = ECO_TROPHIC_GRANIVORE
+			S.forage_weight = 0.45
+			S.predation_vulnerability = 1.6
+		if ("turkey", "junglefowl", "pigeon", "parrot")
+			S.trophic_role = ECO_TROPHIC_GRANIVORE
+			S.forage_weight = 0.5
+			S.predation_vulnerability = 1.4
+		if ("gorilla")
+			S.trophic_role = ECO_TROPHIC_GRANIVORE
+			S.forage_weight = 0.9
+			S.predation_vulnerability = 0.35
+		if ("cattle", "bison", "buffalo", "horse", "camel", "elk")
+			S.trophic_role = ECO_TROPHIC_HERBIVORE
+			S.forage_weight = 1.5
+			S.predation_vulnerability = 0.7
+		if ("deer", "reindeer", "sheep", "goat")
+			S.trophic_role = ECO_TROPHIC_HERBIVORE
+			S.forage_weight = 1.0
+			S.predation_vulnerability = 1.15
+		if ("dik-dik")
+			S.trophic_role = ECO_TROPHIC_HERBIVORE
+			S.forage_weight = 0.7
+			S.predation_vulnerability = 1.35
+		if ("poison frog")
+			S.trophic_role = ECO_TROPHIC_HERBIVORE
+			S.forage_weight = 0.2
+			S.predation_vulnerability = 0.2
+		if ("sea turtle", "frog", "leech", "seagull", "pelican", "penguin")
+			S.trophic_role = ECO_TROPHIC_HERBIVORE
+			S.forage_weight = 0.3
+			S.predation_vulnerability = 0.8
+		else
+			if (S.spawn_types && S.spawn_types.len)
+				var/mob/living/simple_animal/sample = S.spawn_types[1]
+				if (ispath(sample, /mob/living/simple_animal))
+					if (initial(sample.predatory_carnivore))
+						S.trophic_role = ECO_TROPHIC_PREDATOR
+						S.forage_weight = 0
+						S.predation_vulnerability = 0
+					else if (initial(sample.granivore) && !initial(sample.herbivore))
+						S.trophic_role = ECO_TROPHIC_GRANIVORE
+						S.forage_weight = 0.5
+						S.predation_vulnerability = 1.4
+					else
+						S.trophic_role = ECO_TROPHIC_HERBIVORE
+						S.forage_weight = 1.0
+						S.predation_vulnerability = 1.0
+	return S.trophic_role
 
 // Living wild animals of this species. Counts the whole world each call; the
 // spawner itself uses one shared census per cycle instead.
@@ -243,6 +338,7 @@ var/global/list/ecology_species_table = null
 	var/tmp/total_target = 0
 	var/tmp/list/last_census
 	var/tmp/list/type_cache
+	var/tmp/datum/eco_population_sim/active_sim = null
 
 /datum/ecology_spawner/New()
 	..()
@@ -262,7 +358,7 @@ var/global/list/ecology_species_table = null
 	return S
 
 /datum/ecology_spawner/persistence_runtime_var(key)
-	if (key in list("enabled", "heatmap", "species", "started_at", "loop_generation", "spawned_total", "last_report", "habitat_cells", "habitat_hits", "indexed_at", "total_target", "last_census", "type_cache"))
+	if (key in list("enabled", "heatmap", "species", "started_at", "loop_generation", "spawned_total", "last_report", "habitat_cells", "habitat_hits", "indexed_at", "total_target", "last_census", "type_cache", "active_sim"))
 		return TRUE
 	return ..()
 
@@ -295,6 +391,7 @@ var/global/list/ecology_species_table = null
 	if (heatmap)
 		qdel(heatmap)
 	heatmap = null
+	active_sim = null
 	return TRUE
 
 /// Returns the heatmap cell row for turf T as z, x cell, y cell, or null.
@@ -621,6 +718,8 @@ var/global/list/ecology_species_table = null
 	sample_activity()
 	wildlife_deaths.tick()
 	if (world.time - started_at < ECOLOGY_WARMUP)
+		if (active_sim && length(active_sim.zone_keys))
+			active_sim.step_slice(world.time)
 		last_report = "warming up activity history"
 		return 0
 	if (indexed_at < 0 || world.time - indexed_at > ECOLOGY_INDEX_REFRESH)
@@ -670,7 +769,8 @@ var/global/list/ecology_species_table = null
 	var/burrow_report = mouse_burrow_cycle()
 	var/datum/on_demand_population/land = on_demand ? on_demand_population(/datum/on_demand_population/land_wildlife) : null
 	var/land_text = land ? "On demand: [land.last_report]. " : ""
-	last_report = "[land_text][total]/[total_target] wild animals, +[spawned - on_demand_spawned] this cycle: [jointext(notes, ", ")]. [burrow_report]"
+	var/offworld_text = (on_demand && active_sim) ? " Off-world: [active_sim.status_summary()]." : ""
+	last_report = "[land_text][total]/[total_target] wild animals, +[spawned - on_demand_spawned] this cycle: [jointext(notes, ", ")].[offworld_text] [burrow_report]"
 	return spawned
 
 // Far from every player, wild animals live at a slower pace: the mob process
@@ -887,6 +987,8 @@ var/global/ecology_world_unwatched = FALSE
 		to_chat(src, SPAN_NOTICE("Ecology spawning is off."))
 		return
 	to_chat(src, SPAN_NOTICE("Ecology spawning is on. Spawned so far: [ecology_spawner.spawned_total]. Last cycle: [ecology_spawner.last_report]."))
+	if (ecology_spawner.active_sim)
+		to_chat(src, SPAN_NOTICE("Off-world wildlife: [ecology_spawner.active_sim.status_summary()]."))
 	if (flora_regrowth && flora_regrowth.enabled)
 		to_chat(src, SPAN_NOTICE("Flora regrowth: [flora_regrowth.last_report]."))
 	to_chat(src, SPAN_NOTICE("Wildlife deaths: [wildlife_deaths.summary()] this hour so far. Last hourly report: [wildlife_deaths.last_report]."))

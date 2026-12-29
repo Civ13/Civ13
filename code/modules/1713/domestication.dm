@@ -94,6 +94,8 @@
 			accolade_meet_mob(user, "herder")
 	else
 		to_chat(user, SPAN_NOTICE("\The [src] is getting used to you ([tame_trust] of [TAME_FEEDINGS]). Feed it again later."))
+	if (on_demand_transient)
+		on_demand_claimed()
 	return TRUE
 
 /// Returns the text describing what a newly tamed animal can be used for.

@@ -25,6 +25,7 @@
 	mob_size = MOB_MEDIUM
 	predatory_carnivore = 1
 	carnivore = 1
+	hostilesounds = list('sound/animals/wolf/wolfgrowl.ogg', 'sound/animals/wolf/wolfsnarl.ogg', 'sound/animals/wolf/wolfsnarl2.ogg')
 	fat_penalty = 1
 
 

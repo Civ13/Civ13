@@ -26,6 +26,7 @@
 	mob_size = MOB_MEDIUM
 	predatory_carnivore = 1
 	carnivore = 1
+	hostilesounds = list('sound/animals/panther/panthergrowl1.ogg', 'sound/animals/panther/panthergrowl2.ogg', 'sound/animals/panther/pantherroar.ogg')
 	faction = "neutral"
 
 /mob/living/simple_animal/hostile/panther/jaguar
