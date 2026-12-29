@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_progress import AXE, boards, item, lay, logs, look, me, recipe, situation  # noqa: E402
 
 import beasts  # noqa: E402
+import blueprints  # noqa: E402
 import engines  # noqa: E402
 import maker  # noqa: E402
 import ways  # noqa: E402
@@ -297,6 +298,22 @@ class ShopTests(unittest.TestCase):
         for light, away, seen in ((1, 3, True), (0.1, 1, True), (0.1, 2, False)):
             work = works([lay(boards(8), -away, 0)], at=(50 + away, 50), here={"light": light})
             self.assertEqual(work.have(ways.PLANK), 8 if seen else 0, (light, away))
+
+    def test_what_stands_in_her_yard_stays_in_mind_when_it_is_out_of_sight(self):
+        # Fifth trial: for minutes she walked from her loom to her kiln and back, since each seemed a free place as soon as she stood at the other.
+        stand = lambda name, kind, dx: {"ref": f"[0x{name}]", "name": name, "type": kind, "dense": 1, "dx": dx, "dy": 0}  # noqa: E731
+        loom, tree = stand("loom", ways.LOOM, 1), stand("fern", "/obj/structure/wild/fern", -1)
+        plot = lambda *rows, **kw: works(rows, box=box, **kw).plot("/obj/structure/stove")[0]  # noqa: E731
+        box = {}
+        self.assertEqual(plot(loom, tree), (51, 51))
+        self.assertEqual(plot(at=(50, 53), here={"light": 0.1}), (51, 51))
+        self.assertEqual(works(box=box, at=(50, 53), here={"light": 0.1}).is_open(49, 50), False)
+        cabin = {"x": 48, "y": 55, "z": 1}
+        self.assertIn((50, 53), blueprints.interior(dict(cabin, name="cabin")))
+        for buildings, gone in (({"cabin": cabin}, False), ({}, True)):  # from indoors her wall hides it, from the open she sees that it has gone
+            box["work"]["maker"]["yard"]["49,52"] = None
+            self.assertEqual(works(box=dict(box, prosperity={"buildings": buildings}), at=(50, 53)).is_open(49, 52), gone)
+        self.assertEqual(plot(loom), (49, 50))  # the fern has been cut
 
     def test_she_picks_up_what_lies_about_before_she_makes_more(self):
         work = works([lay(boards(8), 3, 0)])

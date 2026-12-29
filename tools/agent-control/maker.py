@@ -320,6 +320,8 @@ class Works:
         if machine := next((row for row in self.rows if fits(row.get("type"), ways.BAKELIZER)), None):
             self.memo["oil"] = 0 if flag(machine, "lit") else oil(machine)  # what is in it while it runs is spoken for
         self._look_at_fires()
+        if self.shop and self._steps_to(self.shop) <= YARD:
+            self.yard()  # what stands there is kept in mind for the hours when she can't see it
 
     def _look_at_fires(self):
         """A fire of hers she sees is done with when what it makes lies there or in it, and has failed when it went out without that."""
@@ -788,7 +790,7 @@ class Works:
         return max(abs(tile[0] - self.here[0]), abs(tile[1] - self.here[1]))
 
     def ground(self):
-        """Heights of the tiles round her, None where nobody can walk."""
+        """Heights of the tiles round her, None where nobody can walk. What the dark or her walls hide stands where she last saw it."""
         if not hasattr(self, "_ground"):
             self._ground = blueprints.ground_heights(self.sit.observation, self.here) or {}
             for row in self.rows:
@@ -796,6 +798,11 @@ class Works:
                 # A barrel is a loose thing, and bars the way all the same. A fire burns whoever walks over it, and steps lead under the ground.
                 if not row.get("mob") and (flag(row, "dense") or kind.startswith((ways.CAMPFIRE, ways.STEPS))):
                     self._ground[self.place(row)[:2]] = None
+            sight = 0 if any(self.here[:2] in blueprints.interior(site) for site in self._buildings()) else blueprints.SIGHT
+            for name, height in self.memo.get("yard", {}).items():
+                tile = tuple(map(int, name.split(",")))
+                if height is None and tile in self._ground and self._steps_to(tile) > sight:
+                    self._ground[tile] = None
         return self._ground
 
     def is_open(self, x, y):
@@ -907,7 +914,7 @@ class Works:
         yard, (dx, dy), z = self.yard(), self.memo["shop"]["dir"], self.shop[2]
         near = [yard[tile] for tile in self.lanes() if yard.get(tile) is not None]
         level = near[0] if near else 0  # of the shop, or beside it when a fire burns there
-        taken = self.built()
+        taken = self.built() | {tuple(place[:2]) for place in self.memo.get("stands", {}).values()}
         partner = self._partner(kind)
         lane = set(self.lanes())
 
@@ -966,9 +973,12 @@ class Works:
     def built(self):
         """The tiles of her buildings with those round them, and the ways down into her mines: nothing else is put there."""
         taken = {tuple(tile) for tile in (self.memo.get("pit") or {}).get("taken", ())}
-        for name, site in (self.sit.box.get("prosperity") or {}).get("buildings", {}).items():
-            taken |= {(x + sx, y + sy) for x, y in blueprints.footprint(dict(site, name=name)) for sx in (-1, 0, 1) for sy in (-1, 0, 1)}
+        for site in self._buildings():
+            taken |= {(x + sx, y + sy) for x, y in blueprints.footprint(site) for sx in (-1, 0, 1) for sy in (-1, 0, 1)}
         return taken
+
+    def _buildings(self):
+        return [dict(site, name=name) for name, site in (self.sit.box.get("prosperity") or {}).get("buildings", {}).items()]
 
     def _partner(self, kind):
         """The place of the station that a new one has to stand beside, or None."""
