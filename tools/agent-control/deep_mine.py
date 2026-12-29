@@ -40,7 +40,7 @@ VEINS = {"copper ore": "copper", "tin ore": "tin", "iron ore": "iron", "calamine
 SPARE = {"copper": 150, "tin": 60, "iron": 200, "zinc": 60, "coal": 120, "saltpeter": 60, "sulphur": 60, "lead": 80, "silver": 60, "gold": 60, "diamond": 20,
          "uranium": 0, "bauxite": 200}
 ODD, STONES, CLAYS = 20, 60, 20
-SOFT = ("clay", "shale", "sandstone")
+SOFT = ("clay", "shale", "sandstone", "dark sandstone")
 STONY = ("limestone", "shale", "granite", "basalt")  # beds that break into plain stone
 SPADED, TOP, DEEPEST = -2, -3, -24  # the last storey of earth, the first of rock, and the last she digs
 # Of a hundred faces of limestone so many hold an ore: from the top, from -9 and from -17 down (rock_face_vein_chances(), continent_resources.dm).
@@ -54,8 +54,9 @@ GIVES = {"coal": 28, "saltpeter": 8, "sulphur": 8, "lead": 8, "silver": 4, "gold
 USUAL, BLOCKS = 18, 9
 # How many times as much of an ore the other stones hold ("*": of all the rest), and how many times as long a face of them takes (storey_rock_strata.dm).
 HOLDS = {"clay": {"*": 0.3}, "sandstone": {"*": 0.7}, "limestone": {"lead": 1.5, "zinc": 1.5}, "shale": {"*": 0.6, "coal": 3}, "marble": {"*": 0.8},
+         "hard sandstone": {"lead": 1.5, "zinc": 1.5}, "dark sandstone": {"*": 0.6, "coal": 3},  # limestone and shale under a desert
          "granite": {"copper": 1.5, "tin": 1.5, "silver": 1.5, "gold": 1.5, "uranium": 1.5, "coal": 0, "bauxite": 0.5}, "basalt": {"copper": 1.2, "coal": 0, "bauxite": 0}}
-HARD = {"clay": 0.6, "sandstone": 0.8, "shale": 0.8, "marble": 1.3, "granite": 1.5, "basalt": 1.4}
+HARD = {"clay": 0.6, "sandstone": 0.8, "shale": 0.8, "dark sandstone": 0.8, "marble": 1.3, "granite": 1.5, "basalt": 1.4}
 BASEMENT = ("granite", "basalt")  # below the first storey of these there is nothing else
 FACE_TIME, FLIGHT_TIME = 46.6, 73.5  # seconds a face of limestone and a flight of steps take with a pickaxe of speed 1
 MET = 2.3  # new faces she sees for each one she breaks

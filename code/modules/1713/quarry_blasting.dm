@@ -60,7 +60,7 @@ var/global/npc_quarry_blast_next_at = 0
 		if (rock_storey_dig_refusal(RFT, storey))
 			continue
 		rock_storey_open(RFT, storey)
-		rock_storey_drop(RFT, storey, /obj/item/stack/material/stone, rand(2, 4))
+		rock_storey_drop(RFT, storey, rock_storey_spoil_type(RFT, storey), rand(2, 4))
 		cleared++
 	playsound(center, 'sound/effects/explosion1.ogg', 90, TRUE)
 	to_chat(H, SPAN_NOTICE("The quarry charge clears [cleared] rock face[cleared == 1 ? "" : "s"]."))
