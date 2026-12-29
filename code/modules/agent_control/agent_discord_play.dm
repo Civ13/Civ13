@@ -584,7 +584,7 @@
 	// An item's verbs are for whoever holds it unless they say otherwise; these do
 	// (tests/agent_control/test_discord_watch.py keeps the list whole).
 	var/static/loose = " arm arm1 check_seals churn_butter deal_card disassemble draw_card hiding name_radio name_storage name_telephone open open_storage_window patch_verb recover_hemp_bundle remember_this retrieve rotate_left rotate_right set_APTFT smell take_out_food toggle_open turn_on verb_pickup write_label "
-	var/static/other_people = " check_pulse desecrate_body faction_perms fist_bump high_five karma_remember recruit spirit_pray_for take_dog_tags triage_tag_verb name_pet remove_leash unfit_animal_tack remove_from_storage friend "
+	var/static/other_people = " check_pulse desecrate_body faction_perms fist_bump high_five karma_remember recruit spirit_pray_for take_dog_tags triage_tag_verb name_pet remove_leash unfit_animal_tack remove_from_storage friend trade_with "
 	if (ismob(A))
 		return findtextEx(other_people, " [discord_verb_id(P)] ") ? TRUE : FALSE
 	return !isitem(A) || findtextEx(loose, " [discord_verb_id(P)] ") ? TRUE : FALSE

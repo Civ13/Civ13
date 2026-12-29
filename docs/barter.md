@@ -28,3 +28,10 @@ tools already serve as goods.
   back onto the mat's tile.
 - Traders, offers and agreements are runtime only. After a load, anything on the mat drops onto
   its tile.
+
+## Trading without a mat
+
+The **Trade** verb on a person (`code/game/mob/living/carbon/trade.dm`) needs only two players next to
+each other. The core's `/datum/trade_table` keeps it: offers stay on their owners until both have agreed
+to the same two offers, any change clears both agreements, and all of it changes hands or none. Each
+trade is logged as "Trade at". It shows in the browser page's Trade tab, or else in a window.
