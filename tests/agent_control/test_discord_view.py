@@ -89,3 +89,17 @@ class PanelViewSource(unittest.TestCase):
         view = (ROOT / "code/modules/agent_control/agent_view.dm").read_text(encoding="utf-8")
         self.assertIn("/proc/agent_view_dump(atom/center, radius, list/extra_screen, no_hud = FALSE, datum/agent_view_dump/D = null)", view)
         self.assertIn("var/list/shown = no_hud ? null : (hud ? M.client.screen : extra_screen)", view)
+
+    def test_panel_watch_observe_scope_incremental_without_hud(self):
+        control = (ROOT / "code/modules/agent_control/agent_control.dm").read_text(encoding="utf-8")
+        self.assertIn('"panel_watch" = list("scope" = "observe")', control)
+        self.assertIn('if ("panel_watch") return act_panel_watch(A, req)', control)
+        act = self.body("/datum/agent_control/proc/act_panel_watch(datum/agent_identity/A, list/req)")
+        self.assertIn("agent_panel_view_center(target)", act)
+        self.assertIn("audit_read(A, \"panel_watch\"", act)
+        self.assertIn('agent_fail("watch_gone"', act)
+        self.assertIn("copytext_char(", act)
+        frame = self.body("/datum/agent_panel_watch/proc/next_frame(atom/center, radius)")
+        self.assertIn('out["delta"] = 1', frame)
+        self.assertNotIn("client.screen", frame)
+        self.assertNotIn("hud_rows", frame)
