@@ -240,21 +240,61 @@
 
 // ---- per-tile readers ----------------------------------------
 
-// The open-sky wind over A as list(east, north) in m/s, before any storm gust.
-/// Returns the wind vector at A from the air grid.
-/proc/weather_wind_vector_at(atom/A)
-	var/turf/T = get_turf(A)
+// Flat scalar scratch outputs for zero-allocation open-sky wind sampling.
+var/global/weather_wind_raw_x = 0
+var/global/weather_wind_raw_y = 0
+
+/// Writes the map's background wind speed vector in metres per second into weather_wind_raw_x and weather_wind_raw_y.
+/proc/weather_background_wind_raw()
+	var/from_dir = weather_wind_from_dir(map?.winddirection)
+	var/wx = 0
+	var/wy = 0
+	if (from_dir & WEST)
+		wx = 1
+	else if (from_dir & EAST)
+		wx = -1
+	if (from_dir & SOUTH)
+		wy = 1
+	else if (from_dir & NORTH)
+		wy = -1
+	if (!wx && !wy)
+		weather_wind_raw_x = 0
+		weather_wind_raw_y = 0
+		return
+	var/speed = weather_wind_ms(map ? map.windspeedvar : 1)
+	if (wx && wy)
+		var/diag = speed * 0.70710678
+		weather_wind_raw_x = wx * diag
+		weather_wind_raw_y = wy * diag
+	else
+		weather_wind_raw_x = wx * speed
+		weather_wind_raw_y = wy * speed
+
+/// Samples the open-sky wind at T into weather_wind_raw_x and weather_wind_raw_y without allocating a list.
+/proc/weather_wind_sample_raw(turf/T)
 	if (!T)
-		return weather_background_wind()
+		weather_background_wind_raw()
+		return
 #ifdef CORE_HAS_ENV_WEATHER
 	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
 	if (EG && EG.survey_done)
-		return list(EG.bilinear(EG.wind_x, T.x, T.y), EG.bilinear(EG.wind_y, T.x, T.y))
+		weather_wind_raw_x = EG.bilinear(EG.wind_x, T.x, T.y)
+		weather_wind_raw_y = EG.bilinear(EG.wind_y, T.x, T.y)
+		return
 #endif
 	if (!weather_air || weather_air.wind_x.len != weather_air.cols * weather_air.rows)
-		return weather_background_wind()
+		weather_background_wind_raw()
+		return
 	var/datum/weather_air_grid/G = weather_air
-	return list(G.value_at(G.wind_x, T.x, T.y), G.value_at(G.wind_y, T.x, T.y))
+	weather_wind_raw_x = G.value_at(G.wind_x, T.x, T.y)
+	weather_wind_raw_y = G.value_at(G.wind_y, T.x, T.y)
+
+// The open-sky wind over A as list(east, north) in m/s, before any storm gust.
+/// Returns the wind vector at A from the air grid.
+/proc/weather_wind_vector_at(atom/A)
+	var/turf/T = isturf(A) ? A : get_turf(A)
+	weather_wind_sample_raw(T)
+	return list(weather_wind_raw_x, weather_wind_raw_y)
 
 // Exposed land gusts are directional. Keep the raw grid reader separate so
 // weather admission, advection and sea mechanics never feed on these gusts.
@@ -263,12 +303,16 @@
 	var/list/v = weather_wind_vector_at(A)
 	if (!weather_storm_count)
 		return v
-	var/turf/T = get_turf(A)
+	if (!isnull(storm_strength) && !severe_convection && !weather_tornado)
+		return v
+	var/turf/T = isturf(A) ? A : get_turf(A)
 	if (!T || T.z != underground_surface_z() || !weather_tornado_land(T) || home_turf_inside(T))
 		return v
 	if (isnull(storm_strength))
 		storm_strength = weather_storm_strength(T.x, T.y)
 		severe_convection = weather_storm_severe && weather_storm_convective
+		if (!severe_convection && !weather_tornado)
+			return v
 	if (severe_convection && weather_tornado_rain_sky(T, storm_strength))
 		var/phase = sin((world.time % 180) * 2 + T.x * 11 + T.y * 7)
 		var/speed = sqrt(v[1] * v[1] + v[2] * v[2])
@@ -292,7 +336,7 @@
 // Wind speed over A in m/s, with the gale under a storm.
 /// Returns the wind speed in metres per second at A, raised in heavy storms.
 /proc/weather_wind_ms_at(atom/A)
-	var/turf/T = get_turf(A)
+	var/turf/T = isturf(A) ? A : get_turf(A)
 	var/strength = 0
 	var/severe = FALSE
 	var/severe_convection = FALSE
@@ -300,8 +344,12 @@
 		strength = weather_storm_strength(T.x, T.y)
 		severe = weather_storm_severe
 		severe_convection = severe && weather_storm_convective
-	var/list/v = weather_effective_wind_vector_at(T, strength, severe_convection)
-	. = sqrt(v[1] * v[1] + v[2] * v[2])
+	if (T && weather_storm_count && (severe_convection || weather_tornado))
+		var/list/v = weather_effective_wind_vector_at(T, strength, severe_convection)
+		. = sqrt(v[1] * v[1] + v[2] * v[2])
+	else
+		weather_wind_sample_raw(T)
+		. = sqrt(weather_wind_raw_x * weather_wind_raw_x + weather_wind_raw_y * weather_wind_raw_y)
 	if (strength >= WEATHER_BAND_HEAVY)
 		. = max(., severe ? 20 : 14)
 	else if (strength >= WEATHER_BAND_STEADY)

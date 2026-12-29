@@ -24,6 +24,10 @@ var/global/list/sea_surface_fx_images // lazy: "x,y,z" = image, held by at least
 var/global/list/sea_surface_fx_counts // lazy: "x,y,z" = active client holder count
 var/global/list/sea_surface_fx_pool // lazy: recycled surface effect images awaiting reuse
 var/global/sea_surface_fx_last_clients = 0
+var/global/sea_fx_out_kind
+var/global/sea_fx_out_icon
+var/global/sea_fx_out_state
+var/global/sea_fx_out_alpha
 
 /client/var/tmp/list/sea_surface_fx_shown // "x,y,z" = image this client holds
 /client/var/tmp/sea_surface_fx_last_x = 0
@@ -47,24 +51,29 @@ var/global/sea_surface_fx_last_clients = 0
 		dirs = list(NORTH, NORTHEAST, EAST, SOUTHEAST, SOUTH, SOUTHWEST, WEST, NORTHWEST)
 	return dirs[compass + 1]
 
-/// Returns the ocean surface visual state spec for saltwater turf T on grid G, or null when calm or inapplicable.
-/// When sparse is TRUE, applies deterministic stride hashing for open-water whitecaps and streaks.
-/proc/sea_surface_fx_state_for_turf(turf/T, datum/env_ocean_grid/G = null, sparse = FALSE)
+/// Evaluates the ocean surface visual state for saltwater turf T on grid G into flat scratch globals without allocating a list.
+/proc/sea_surface_fx_sample_turf(turf/T, datum/env_ocean_grid/G = null, sparse = FALSE)
 #ifdef CORE_HAS_ENV_OCEAN
 	if (!istype(T, /turf/floor/beach/water))
-		return null
+		return FALSE
 	if (istype(T, /turf/floor/beach/water/ice) || istype(T, /turf/floor/beach/water/deep/saltwater/underwater))
-		return null
+		return FALSE
 	var/turf/floor/beach/water/W = T
 	if (!W.salty || sea_flats_bare(W))
-		return null
+		return FALSE
 	if (!G)
 		G = env_ocean_grid_for(T.z, FALSE)
 	if (!istype(G) || QDELETED(G))
-		return null
+		return FALSE
+
+	var/is_shallow = !istype(W, /turf/floor/beach/water/deep)
+	if (sparse && !is_shallow)
+		var/h_swell = (T.x * 3 + T.y * 5) % 4
+		var/h_cap = T.x * 7 + T.y * 13
+		if (h_swell != 0 && (h_cap % 3) != 0 && (h_cap % 4) != 0)
+			return FALSE
 
 	var/wave_h = G.wave_height_at(T.x, T.y)
-	var/is_shallow = !istype(W, /turf/floor/beach/water/deep)
 
 	// Coastal breaking surf along shore-adjacent shallow saltwater.
 	if (is_shallow && wave_h >= SEA_FX_SURF_WAVE && W.flats_shore_distance() <= 1)
@@ -73,14 +82,11 @@ var/global/sea_surface_fx_last_clients = 0
 			surf_state = "seashallow_over3"
 		else if (wave_h >= SEA_FX_SURF_MID_WAVE)
 			surf_state = "seashallow_over2"
-		var/surf_alpha = clamp(round(125 + (wave_h - SEA_FX_SURF_WAVE) * 40), 125, 240)
-		return list(
-			"kind" = "surf",
-			"icon" = 'icons/turf/beach.dmi',
-			"icon_state" = surf_state,
-			"state" = surf_state,
-			"alpha" = surf_alpha,
-		)
+		sea_fx_out_kind = "surf"
+		sea_fx_out_icon = 'icons/turf/beach.dmi'
+		sea_fx_out_state = surf_state
+		sea_fx_out_alpha = clamp(round(125 + (wave_h - SEA_FX_SURF_WAVE) * 40), 125, 240)
+		return TRUE
 
 	// Open-water whitecaps in rough seas.
 	if (wave_h >= SEA_FX_WHITECAP_WAVE)
@@ -89,23 +95,20 @@ var/global/sea_surface_fx_last_clients = 0
 			var/stride = wave_h >= 4.5 ? 3 : (wave_h >= 3.0 ? 4 : 6)
 			whitecap_hit = ((T.x * 7 + T.y * 13) % stride) == 0
 		if (whitecap_hit)
-			var/cap_alpha = clamp(round(110 + (wave_h - SEA_FX_WHITECAP_WAVE) * 32), 110, 235)
-			return list(
-				"kind" = "whitecap",
-				"icon" = 'icons/effects/hull_awash.dmi',
-				"icon_state" = "awash",
-				"state" = "awash",
-				"alpha" = cap_alpha,
-			)
+			sea_fx_out_kind = "whitecap"
+			sea_fx_out_icon = 'icons/effects/hull_awash.dmi'
+			sea_fx_out_state = "awash"
+			sea_fx_out_alpha = clamp(round(110 + (wave_h - SEA_FX_WHITECAP_WAVE) * 32), 110, 235)
+			return TRUE
 
 	// Directional swell or surface current streaks.
 	if (sparse && ((T.x * 3 + T.y * 5) % 4) != 0)
-		return null
+		return FALSE
 	var/cur_x = G.bilinear(G.cur_x, T.x, T.y)
 	var/cur_y = G.bilinear(G.cur_y, T.x, T.y)
 	var/cur_spd = sqrt(cur_x * cur_x + cur_y * cur_y)
 	if (wave_h < SEA_FX_SWELL_WAVE && cur_spd < SEA_FX_CURRENT_STREAK)
-		return null
+		return FALSE
 
 	var/vx = cur_x
 	var/vy = cur_y
@@ -117,24 +120,34 @@ var/global/sea_surface_fx_last_clients = 0
 			vy = sy
 	var/flow_dir = sea_surface_fx_dir_from_vector(vx, vy)
 	if (!flow_dir)
-		return null
+		return FALSE
 	var/dir_name = dir2text(flow_dir)
 	if (!dir_name)
-		return null
+		return FALSE
 	var/strong = wave_h >= SEA_FX_STRONG_WAVE || cur_spd >= SEA_FX_STRONG_CURRENT
 	var/flow_state = strong ? "flow_[dir_name]2" : "flow_[dir_name]"
 	var/intensity = max(wave_h / 2.5, cur_spd / 0.25)
-	var/flow_alpha = clamp(round(75 + intensity * 95), 75, 195)
-	return list(
-		"kind" = "swell",
-		"icon" = 'icons/turf/water_flow.dmi',
-		"icon_state" = flow_state,
-		"state" = flow_state,
-		"alpha" = flow_alpha,
-	)
+	sea_fx_out_kind = "swell"
+	sea_fx_out_icon = 'icons/turf/water_flow.dmi'
+	sea_fx_out_state = flow_state
+	sea_fx_out_alpha = clamp(round(75 + intensity * 95), 75, 195)
+	return TRUE
 #else
-	return null
+	return FALSE
 #endif
+
+/// Returns the ocean surface visual state spec for saltwater turf T on grid G, or null when calm or inapplicable.
+/// When sparse is TRUE, applies deterministic stride hashing for open-water whitecaps and streaks.
+/proc/sea_surface_fx_state_for_turf(turf/T, datum/env_ocean_grid/G = null, sparse = FALSE)
+	if (!sea_surface_fx_sample_turf(T, G, sparse))
+		return null
+	return list(
+		"kind" = sea_fx_out_kind,
+		"icon" = sea_fx_out_icon,
+		"icon_state" = sea_fx_out_state,
+		"state" = sea_fx_out_state,
+		"alpha" = sea_fx_out_alpha,
+	)
 
 /// Returns TRUE when any active ocean grid exists with live ocean cells.
 /proc/sea_surface_fx_about()
@@ -148,22 +161,26 @@ var/global/sea_surface_fx_last_clients = 0
 #endif
 	return FALSE
 
-/// Returns a surface effect image for T configured from spec, reusing a pooled image when available.
-/proc/sea_surface_fx_image(turf/T, list/spec)
+/// Returns a surface effect image for T configured from icon_ref, state_name and alpha_val, reusing a pooled image when available.
+/proc/sea_surface_fx_image_raw(turf/T, icon_ref, state_name, alpha_val)
 	var/image/I
 	if (length(sea_surface_fx_pool))
 		I = sea_surface_fx_pool[sea_surface_fx_pool.len]
 		sea_surface_fx_pool.len--
 		I.loc = T
-		I.icon = spec["icon"]
-		I.icon_state = spec["icon_state"]
+		I.icon = icon_ref
+		I.icon_state = state_name
 	else
-		I = image(spec["icon"], T, spec["icon_state"], SEA_FX_LAYER)
+		I = image(icon_ref, T, state_name, SEA_FX_LAYER)
 		I.plane = FLOOR_PLANE
 		I.mouse_opacity = 0
 		I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
-	I.alpha = spec["alpha"]
+	I.alpha = alpha_val
 	return I
+
+/// Returns a surface effect image for T configured from spec, reusing a pooled image when available.
+/proc/sea_surface_fx_image(turf/T, list/spec)
+	return sea_surface_fx_image_raw(T, spec["icon"], spec["icon_state"], spec["alpha"])
 
 /// Recycles an unused surface effect image into the bounded pool, clearing its turf reference.
 /proc/sea_surface_fx_recycle(image/I)
@@ -374,23 +391,22 @@ var/global/sea_surface_fx_last_clients = 0
 					var/area/A = ground.loc
 					if (!istype(A) || A.location != AREA_OUTSIDE)
 						continue
-					var/list/spec = sea_surface_fx_state_for_turf(ground, G, TRUE)
-					if (!spec || ground.iscovered())
+					if (!sea_surface_fx_sample_turf(ground, G, TRUE) || ground.iscovered())
 						continue
 					var/key = "[ground.x],[ground.y],[ground.z]"
 					var/image/fx = sea_surface_fx_images ? sea_surface_fx_images[key] : null
 					if (!fx)
-						fx = sea_surface_fx_image(ground, spec)
+						fx = sea_surface_fx_image_raw(ground, sea_fx_out_icon, sea_fx_out_state, sea_fx_out_alpha)
 						if (!sea_surface_fx_images)
 							sea_surface_fx_images = list()
 						sea_surface_fx_images[key] = fx
 					else
-						if (fx.icon != spec["icon"])
-							fx.icon = spec["icon"]
-						if (fx.icon_state != spec["icon_state"])
-							fx.icon_state = spec["icon_state"]
-						if (fx.alpha != spec["alpha"])
-							fx.alpha = spec["alpha"]
+						if (fx.icon != sea_fx_out_icon)
+							fx.icon = sea_fx_out_icon
+						if (fx.icon_state != sea_fx_out_state)
+							fx.icon_state = sea_fx_out_state
+						if (fx.alpha != sea_fx_out_alpha)
+							fx.alpha = sea_fx_out_alpha
 					want[key] = fx
 				if (++cells_scanned >= SEA_FX_CELL_STEP_SLICE)
 					cells_scanned = 0

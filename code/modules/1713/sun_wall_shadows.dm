@@ -17,6 +17,7 @@ var/global/datum/sun_wall_shadows/wall_sun
 	should_save = FALSE
 	var/stamp_key
 	var/list/rows // the mask it shows
+	var/cloud_step = 0
 	var/users = 0
 
 /proc/sun_wall_casting_structure(atom/movable/A)
@@ -267,6 +268,7 @@ var/global/datum/sun_wall_shadows/wall_sun
 		I = new /obj/effect/sun_wall_shadow(null)
 		I.stamp_key = key
 		I.rows = mask
+		I.cloud_step = cloud
 		I.alpha = cloud_shadow_alpha(255, cloud)
 		I.overlays = sun_wall_stamp(mask)
 		stamps[key] = I

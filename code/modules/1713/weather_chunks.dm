@@ -108,6 +108,18 @@ var/global/list/weather_chunk_images = list() // image key = image
 /proc/weather_chunk_state(cx, cy, z, list/corner_cache = null)
 	var/x = cx * WEATHER_CHUNK + 1
 	var/y = cy * WEATHER_CHUNK + 1
+	// Prefer the middle or a corner for the chunk's climate before evaluating storm trig.
+	// Indoor, underground and unloaded streamed-ground filler chunks return immediately.
+	var/area/place
+	var/static/list/sample_offsets = weather_chunks_sample_offsets_table()
+	for (var/list/at in sample_offsets)
+		var/turf/T = locate(min(x + at[1], world.maxx), min(y + at[2], world.maxy), z)
+		var/area/here = T ? T.loc : null
+		if (istype(here, /area/caribbean) && here.location == AREA_OUTSIDE)
+			place = here
+			break
+	if (!place)
+		return null
 	// Tiles are centred on whole numbers, so the piece's edges lie half a tile out.
 	var/s_sw = weather_chunk_corner_strength(cx, cy, corner_cache)
 	var/s_se = weather_chunk_corner_strength(cx + 1, cy, corner_cache)
@@ -127,18 +139,6 @@ var/global/list/weather_chunk_images = list() // image key = image
 		weather_rain_level_from_strength(s_ne))
 	var/strength = weather_storm_strength(x + WEATHER_CHUNK / 2, y + WEATHER_CHUNK / 2)
 	var/severe = weather_storm_severe
-	// Prefer the middle or a corner for the chunk's climate. A narrow gap
-	// in the roofs can leave any other tile as the only open ground.
-	var/area/place
-	var/static/list/sample_offsets = weather_chunks_sample_offsets_table()
-	for (var/list/at in sample_offsets)
-		var/turf/T = locate(min(x + at[1], world.maxx), min(y + at[2], world.maxy), z)
-		var/area/here = T ? T.loc : null
-		if (istype(here, /area/caribbean) && here.location == AREA_OUTSIDE)
-			place = here
-			break
-	if (!place)
-		return null
 	var/shadow = round(190 * min(1, strength / WEATHER_BAND_STEADY))
 	var/turf/middle = locate(min(x + 2, world.maxx), min(y + 2, world.maxy), z)
 	var/list/state = isnull(rain_mask) ? null : weather_precip_adjust(weather_storm_state(place.climate, max(strength, WEATHER_BAND_LIGHT), severe), middle, strength)
@@ -222,10 +222,6 @@ var/global/weather_chunks_plane_active = FALSE // TRUE while storm chunk planes 
 	if (!T)
 		return
 	var/datum/free_view/civ13/V = weather_on_ground() ? free_view : null
-	if (V)
-		if (!V.weather_anchor_place())
-			return
-		V.weather_window = V.weather_window_now(T)
 	var/list/size = getviewsize(view)
 	var/reach_x = round(size[1] / 2) + WEATHER_CHUNK
 	var/reach_y = round(size[2] / 2) + WEATHER_CHUNK
@@ -233,6 +229,38 @@ var/global/weather_chunks_plane_active = FALSE // TRUE while storm chunk planes 
 	var/cx_high = min(round((world.maxx - 1) / WEATHER_CHUNK), round((T.x + reach_x - 1) / WEATHER_CHUNK))
 	var/cy_low = max(0, round((T.y - reach_y - 1) / WEATHER_CHUNK))
 	var/cy_high = min(round((world.maxy - 1) / WEATHER_CHUNK), round((T.y + reach_y - 1) / WEATHER_CHUNK))
+	if (!weather_any_storm_in_box(cx_low * WEATHER_CHUNK + 0.5, cy_low * WEATHER_CHUNK + 0.5, (cx_high + 1) * WEATHER_CHUNK + 0.5, (cy_high + 1) * WEATHER_CHUNK + 0.5))
+		if (V)
+			V.weather_culled_chunks = null
+			V.weather_window = null
+		return
+	var/list/los_hidden = null
+	if (V)
+		V.weather_culled_chunks = null
+		if (!V.weather_anchor_place())
+			return
+		var/turf/anchor_t = V.weather_anchor ? V.weather_anchor.loc : T
+		V.weather_window = V.weather_window_now(anchor_t)
+		V.weather_los_rev = V.fv_los_rev()
+		var/list/cand_los = V.fv_los_hidden()
+		if (length(cand_los))
+			los_hidden = cand_los
+		var/list/win = V.weather_window
+		var/wspare = WEATHER_CHUNK * 0.71 + 2.5
+		var/wbearing = win[5]
+		var/wex = wspare + win[3]
+		var/wey = wspare + win[4]
+		if (!isnull(wbearing))
+			var/wcb = win.len >= 7 ? abs(win[6]) : abs(cos(wbearing))
+			var/wsb = win.len >= 7 ? abs(win[7]) : abs(sin(wbearing))
+			var/hw = win[3] + wspare
+			var/hu = win[4] + wspare
+			wex = wcb * hw + wsb * hu
+			wey = wsb * hw + wcb * hu
+		cx_low = max(cx_low, round((win[1] - wex - 1) / WEATHER_CHUNK))
+		cx_high = min(cx_high, round((win[1] + wex - 1) / WEATHER_CHUNK))
+		cy_low = max(cy_low, round((win[2] - wey - 1) / WEATHER_CHUNK))
+		cy_high = min(cy_high, round((win[2] + wey - 1) / WEATHER_CHUNK))
 	for (var/cx = cx_low, cx <= cx_high, cx++)
 		for (var/cy = cy_low, cy <= cy_high, cy++)
 			if (V && !V.weather_chunk_seen(cx, cy))
@@ -245,7 +273,7 @@ var/global/weather_chunks_plane_active = FALSE // TRUE while storm chunk planes 
 			if (!state)
 				continue
 			if (V)
-				V.weather_ground_wanted(., cx, cy, T.z, state, known, live, shadow_look)
+				V.weather_ground_wanted(., cx, cy, T.z, state, known, live, shadow_look, los_hidden)
 				continue
 			if (state[1])
 				var/rain_key = "[key]:[state[5]]"

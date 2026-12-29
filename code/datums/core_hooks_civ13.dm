@@ -778,22 +778,30 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	if (G.cols <= 0 || G.rows <= 0)
 		return null
 	var/csize = (isnum(cell_size) && cell_size >= 1) ? round(cell_size) : ENV_OCEAN_CELL_SIZE
-	var/tx = clamp((cx - 0.5) * csize + 0.5, 1, max(1, world.maxx))
-	var/ty = clamp((cy - 0.5) * csize + 0.5, 1, max(1, world.maxy))
+	var/ux = (cx - 0.5) * csize + 0.5
+	var/uy = (cy - 0.5) * csize + 0.5
+	var/tx = clamp(ux, 1, max(1, world.maxx))
+	var/ty = clamp(uy, 1, max(1, world.maxy))
 	var/count = G.cols * G.rows
+	var/icx = round(cx)
+	var/icy = round(cy)
+	var/direct_gi = (csize == 16 && icx == cx && icy == cy && icx >= 1 && icx <= G.cols && icy >= 1 && icy <= G.rows && ux == tx && uy == ty) ? ((icy - 1) * G.cols + icx) : 0
 	var/wx = 0
 	var/wy = 0
 	if (islist(G.wind_x) && islist(G.wind_y) && G.wind_x.len == count && G.wind_y.len == count)
-		wx = G.value_at(G.wind_x, tx, ty)
-		wy = G.value_at(G.wind_y, tx, ty)
+		if (direct_gi)
+			wx = G.wind_x[direct_gi]
+			wy = G.wind_y[direct_gi]
+		else
+			wx = G.value_at(G.wind_x, tx, ty)
+			wy = G.value_at(G.wind_y, tx, ty)
 	else
-		var/list/bw = weather_background_wind()
-		if (islist(bw) && bw.len >= 2)
-			wx = bw[1]
-			wy = bw[2]
+		weather_background_wind_raw()
+		wx = weather_wind_raw_x
+		wy = weather_wind_raw_y
 	var/p = ENV_OCEAN_REF_PRESSURE_HPA
 	if (islist(G.pressure) && G.pressure.len == count)
-		var/pv = G.value_at(G.pressure, tx, ty)
+		var/pv = direct_gi ? G.pressure[direct_gi] : G.value_at(G.pressure, tx, ty)
 		if (isnum(pv) && pv > 0)
 			p = pv
 	return list(
@@ -856,20 +864,40 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	var/ty = clamp(round((cy - 0.5) * csize + 0.5), 1, max(1, world.maxy))
 	var/count = G.cols * G.rows
 	var/gi = G.index(clamp(round((tx - 1) / 16), 0, G.cols - 1), clamp(round((ty - 1) / 16), 0, G.rows - 1))
-	var/temp_c = (islist(G.temp) && G.temp.len == count) ? G.value_at(G.temp, tx, ty) : 20
-	var/dew_c = (islist(G.dew) && G.dew.len == count) ? min(temp_c, G.value_at(G.dew, tx, ty)) : min(temp_c, 10)
-	var/pressure_hpa = (islist(G.pressure) && G.pressure.len == count) ? G.value_at(G.pressure, tx, ty) : ENV_WEATHER_SEA_LEVEL_HPA
-	var/cloud = (islist(G.cloud) && G.cloud.len == count) ? clamp(G.value_at(G.cloud, tx, ty), 0, 1) : 0
+	// Precompute the 4 bilinear cell indices and weights at (tx, ty) once across all 6 grid fields.
+	var/fx = clamp((tx - 0.5) / 16 - 0.5, 0, G.cols - 1)
+	var/fy = clamp((ty - 0.5) / 16 - 0.5, 0, G.rows - 1)
+	var/c0 = floor(fx)
+	var/r0 = floor(fy)
+	var/c1 = min(c0 + 1, G.cols - 1)
+	var/r1 = min(r0 + 1, G.rows - 1)
+	var/ax = fx - c0
+	var/ay = fy - r0
+	var/ia = 1 - ax
+	var/ib = 1 - ay
+	var/w00 = ia * ib
+	var/w10 = ax * ib
+	var/w01 = ia * ay
+	var/w11 = ax * ay
+	var/row0 = r0 * G.cols + 1
+	var/row1 = r1 * G.cols + 1
+	var/i00 = row0 + c0
+	var/i10 = row0 + c1
+	var/i01 = row1 + c0
+	var/i11 = row1 + c1
+	var/temp_c = (islist(G.temp) && G.temp.len == count) ? (G.temp[i00] * w00 + G.temp[i10] * w10 + G.temp[i01] * w01 + G.temp[i11] * w11) : 20
+	var/dew_c = (islist(G.dew) && G.dew.len == count) ? min(temp_c, G.dew[i00] * w00 + G.dew[i10] * w10 + G.dew[i01] * w01 + G.dew[i11] * w11) : min(temp_c, 10)
+	var/pressure_hpa = (islist(G.pressure) && G.pressure.len == count) ? (G.pressure[i00] * w00 + G.pressure[i10] * w10 + G.pressure[i01] * w01 + G.pressure[i11] * w11) : ENV_WEATHER_SEA_LEVEL_HPA
+	var/cloud = (islist(G.cloud) && G.cloud.len == count) ? clamp(G.cloud[i00] * w00 + G.cloud[i10] * w10 + G.cloud[i01] * w01 + G.cloud[i11] * w11, 0, 1) : 0
 	var/wx = 0
 	var/wy = 0
 	if (islist(G.wind_x) && islist(G.wind_y) && G.wind_x.len == count && G.wind_y.len == count)
-		wx = G.value_at(G.wind_x, tx, ty)
-		wy = G.value_at(G.wind_y, tx, ty)
+		wx = G.wind_x[i00] * w00 + G.wind_x[i10] * w10 + G.wind_x[i01] * w01 + G.wind_x[i11] * w11
+		wy = G.wind_y[i00] * w00 + G.wind_y[i10] * w10 + G.wind_y[i01] * w01 + G.wind_y[i11] * w11
 	else
-		var/list/bw = weather_background_wind()
-		if (islist(bw) && bw.len >= 2)
-			wx = bw[1]
-			wy = bw[2]
+		weather_background_wind_raw()
+		wx = weather_wind_raw_x
+		wy = weather_wind_raw_y
 	var/water_frac = (islist(G.water) && G.water.len == count && G.water[gi]) ? 1 : 0
 	var/elevation = (islist(G.heights) && G.heights.len == count && isnum(G.heights[gi])) ? G.heights[gi] : 0
 	var/precip_rate = 0
@@ -883,9 +911,9 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 				precip_kind = ENV_PRECIP_SANDSTORM
 			else
 				var/intensity = storm >= WEATHER_BAND_HEAVY ? 3 : (storm >= WEATHER_BAND_STEADY ? 2 : 1)
-				var/warm_aloft = weather_centres_temperature_at(tx, ty) >= 1
-				var/rh = weather_relative_humidity(temp_c, dew_c)
 				var/p_temp = temp_c - (G.has_heights ? elevation * 0.325 : 0)
+				var/warm_aloft = p_temp <= 0 ? (weather_centres_temperature_at(tx, ty) >= 1) : FALSE
+				var/rh = (p_temp >= 3 && intensity <= 1 && !weather_storm_convective) ? weather_relative_humidity(temp_c, dew_c) : 0
 				var/kind_text = weather_precip_kind(p_temp, intensity, warm_aloft, weather_storm_convective, weather_storm_severe, storm, rh)
 				switch (kind_text)
 					if ("drizzle")

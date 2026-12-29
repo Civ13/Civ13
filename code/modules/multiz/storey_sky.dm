@@ -30,8 +30,11 @@ var/global/list/storey_sky_areas = null
 		if (!istype(top))
 			return null
 	else
+		var/own = storey_of(A)
+		if (own <= 0)
+			return null
 		top = storey_roof_top_at(get_turf(A))
-		if (!top || storey_of(A) != top.storey)
+		if (!top || own != top.storey)
 			return null
 	if (QDELETED(top) || storey_covered(A))
 		return null

@@ -227,8 +227,12 @@ var/global/weather_air_sys_severe = FALSE
 	weather_air_sys_storm = 0
 	weather_air_sys_heat = 0
 	weather_air_sys_severe = FALSE
+	var/now = world.time
 	for (var/datum/weather_system/S in near)
-		if (abs(x - S.origin_x - S.vel_x * (world.time - S.origin_time)) >= S.radius_x * 1.1)
+		var/dt = now - S.origin_time
+		if (abs(x - S.origin_x - S.vel_x * dt) >= S.radius_x * 1.1)
+			continue
+		if (abs(y - S.origin_y - S.vel_y * dt) >= S.radius_y * 1.1)
 			continue
 		var/strength = S.strength_at(x, y)
 		if (S.kind == WEATHER_SYSTEM_HEAT)

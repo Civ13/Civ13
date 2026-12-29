@@ -779,14 +779,19 @@
 		if (F && ishuman(H) && F_is_valid_floor && isnull(H.riding_mob))
 
 			var/area/F_area = get_area(F)
-			var/snow = TRUE
-			for (var/obj/covers/CV in get_turf(F))
-				snow = FALSE
+			var/snow = !(locate(/obj/covers) in F)
 			// Puddles, a flooded deck or river floodwater (flood_effects.dm).
 			standing_on_snow = standing_water_delay(F)
 			standing_on_snow *= footwear_terrain_mult(H, "wade")
 			var/soil_moisture = F.may_become_muddy ? weather_soil_moisture_at(F) : 0
-			if ((weather_at(F) == WEATHER_WET && findtext(weather_look_at(F),"rain")) || weather_at(F) == WEATHER_EXTREME || soil_moisture >= 0.35)
+			var/w_class = WEATHER_NONE
+			var/w_look = ""
+			if (F.may_become_muddy || F.muddy)
+				w_class = weather_at(F)
+				w_look = weather_look_at(F)
+			if (!snow)
+				F.muddy = FALSE
+			else if ((w_class == WEATHER_WET && findtext(w_look, "rain")) || w_class == WEATHER_EXTREME || soil_moisture >= 0.35)
 				if (F.may_become_muddy)
 					if (rain_soaks_ground(F_area))
 						F.muddy = TRUE
@@ -796,12 +801,11 @@
 					F.muddy = FALSE
 			else
 				F.muddy = FALSE
-			for (var/obj/covers/CV in get_turf(F))
-				F.muddy = FALSE
 			var/snow_message = ""
 			var/snow_span = "warning"
+			var/has_snow = F.has_snow_cover()
 
-			if (F.has_snow_cover() && snow && !H.lizard)
+			if (has_snow && snow && !H.lizard)
 				standing_on_snow = 1
 				if (prob(50))
 					standing_on_snow = 1.25
@@ -865,10 +869,10 @@
 					to_chat(mob, "<span class = '[snow_span]'>[snow_message]</span>")
 					mob.next_snow_message = world.time+100
 
-			else if (F.muddy && !H.lizard && (weather_look_at(F) != "" || soil_moisture >= 0.35))
-				if (weather_at(F) == WEATHER_EXTREME && findtext(weather_look_at(F),"monsoon"))
+			else if (F.muddy && !H.lizard && (w_look != "" || soil_moisture >= 0.35))
+				if (w_class == WEATHER_EXTREME && findtext(w_look, "monsoon"))
 					standing_on_snow = rand(4,5)
-				else if (weather_look_at(F) != "")
+				else if (w_look != "")
 					standing_on_snow = rand(2,3)
 				else
 					// Lingering mud after rain eases off smoothly as the soil dries toward 0.35.
@@ -911,26 +915,26 @@
 				standing_on_snow = rand(2,3) * footwear_terrain_mult(H, "wade")
 				mob.next_mud_message = world.time+100
 			// Snowshoes are clumsy anywhere but on snow.
-			if (!(F.has_snow_cover() && snow))
+			if (!(has_snow && snow))
 				standing_on_snow += footwear_offsnow_slowdown(H, F)
 			// Outdoor gale headwind slows movement; tailwind gives a modest push.
-			if (F_area && F_area.location == AREA_OUTSIDE && !door_turf_indoors(F) && !(locate(/obj/roof) in F))
+			if (F_area && F_area.location == AREA_OUTSIDE)
 				var/wind_ms = weather_wind_ms_at(F)
-				if (wind_ms >= 14)
+				if (wind_ms >= 14 && !door_turf_indoors(F) && !(locate(/obj/roof) in F))
 					var/mx = (direct & EAST) ? 1 : ((direct & WEST) ? -1 : 0)
 					var/my = (direct & NORTH) ? 1 : ((direct & SOUTH) ? -1 : 0)
 					if (mx || my)
-						var/list/wv = weather_wind_vector_at(F)
-						if (islist(wv) && wv.len >= 2)
-							var/wlen = sqrt(wv[1] * wv[1] + wv[2] * wv[2])
-							if (wlen >= 0.1)
-								var/mlen = (mx && my) ? 1.4142 : 1
-								var/align = (mx * wv[1] + my * wv[2]) / (mlen * wlen)
-								var/gale = clamp((wind_ms - 14) / 10, 0.25, 1.5)
-								if (align < 0)
-									standing_on_snow += (-align) * gale * 1.5
-								else if (align > 0)
-									standing_on_snow -= min(0.5, align * gale * 0.4)
+						var/wvx = weather_wind_raw_x
+						var/wvy = weather_wind_raw_y
+						var/wlen = sqrt(wvx * wvx + wvy * wvy)
+						if (wlen >= 0.1)
+							var/mlen = (mx && my) ? 1.4142 : 1
+							var/align = (mx * wvx + my * wvy) / (mlen * wlen)
+							var/gale = clamp((wind_ms - 14) / 10, 0.25, 1.5)
+							if (align < 0)
+								standing_on_snow += (-align) * gale * 1.5
+							else if (align > 0)
+								standing_on_snow -= min(0.5, align * gale * 0.4)
 			footwear_ice_slip_check(H, F, distance_fraction)
 		if (mob.velocity_lastdir != -1)
 			if (direct != mob.velocity_lastdir)
