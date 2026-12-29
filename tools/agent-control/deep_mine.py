@@ -26,7 +26,7 @@ import needs
 import prerequisites
 import scripts
 import ways
-from maker import DONE, LATER, Hands, click, flag, much, short
+from maker import DONE, LATER, Hands, click, flag, short, whole
 from ways import fits
 
 FACE, FLOOR, CAVERN = "/obj/structure/rock_face", "/obj/structure/loft/cellar", "/obj/structure/loft/cellar/rock/cavern"
@@ -393,7 +393,7 @@ def _see(work, pit):
             rock[name] = CAVE if kind.startswith(CAVERN) else DUG
         elif row.get("item") and _worth(work, kind) is not None:
             heap = lying.setdefault(name, {})
-            heap[kind] = heap.get(kind, 0) + much(row)
+            heap[kind] = heap.get(kind, 0) + whole(row)
     if len(rock) > NOTES:
         pit["rock"][level] = {name: word for name, word in rock.items() if _vein(word) != ""}
     _see_steps(work, pit)

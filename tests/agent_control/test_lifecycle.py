@@ -307,13 +307,13 @@ class WaterAndHuntTests(unittest.TestCase):
         ok, detail, _since = autopilot.chase(client, "[0x1]", "[0x5]", 0)
         self.assertTrue(ok)
         self.assertIn("killed the deer", detail)
-        self.assertEqual(queued, [{"do": "click", "target": "[0x5]"}] * 2)
+        self.assertEqual(queued, [{"do": "click", "target": "[0x5]", "alive": True}] * 2)  # a dead one would be butchered on the spot
 
     def test_thrown_down_in_a_hunt_she_gets_up_before_the_next_blow(self):
         near = {"self": {"health": 100}, "nearby": [self.DEER]}
         client, queued = self.game([near, dict(near, self={"health": 90, "can_move": False}), near, {"self": {"health": 90}, "nearby": [dict(self.DEER, stat=2)]}])
         self.assertTrue(autopilot.chase(client, "[0x1]", "[0x5]", 0)[0])
-        self.assertEqual(queued, [{"do": "click", "target": "[0x5]"}, {"do": "resist"}, {"do": "click", "target": "[0x5]"}])
+        self.assertEqual(queued, [{"do": "click", "target": "[0x5]", "alive": True}, {"do": "resist"}, {"do": "click", "target": "[0x5]", "alive": True}])
 
     def test_a_losing_fight_is_left(self):
         client, _queued = self.game([{"self": {"health": 100}, "nearby": [self.DEER]}, {"self": {"health": 55}, "nearby": [self.DEER]}])

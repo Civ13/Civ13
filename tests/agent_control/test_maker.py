@@ -325,9 +325,12 @@ class ShopTests(unittest.TestCase):
             works([clamp], box=box).yard()
             rows = [*litter, last] if full else [last]
             self.assertEqual(works(rows, box=box, at=(51, 52)).is_open(51, 50), gone, full)
-        # A newer game names all that stands, whatever lies about, and tells how many loose things it left out.
-        self.assertEqual(blueprints.sight_of({"nearby": [*litter, last], "here": {"unlisted": 7}}), blueprints.SIGHT)
+        # A newer game names what stands whatever lies about, and tells how much it left out of either.
+        here = {"unlisted": 7, "unlisted_standing": 0}
+        self.assertEqual(blueprints.sight_of({"nearby": [*litter, last], "here": here}), blueprints.SIGHT)
         self.assertEqual(blueprints.sight_of({"nearby": [*litter, last], "here": {}}), 1)
+        forest = [{"ref": f"[0x{number}]", "name": "tree", "type": "/obj/structure/wild/tree", "dx": dx, "dy": 0} for number, dx in enumerate((0, 1, 1))]
+        self.assertEqual(blueprints.sight_of({"nearby": [*forest, last], "here": dict(here, unlisted_standing=3)}), 0)
 
     def test_what_a_wall_or_a_full_list_hides_is_not_gone(self):
         # Fifth trial: from her cabin she forgot the kiln and the mill three tiles off, and built them a second time.
@@ -341,8 +344,58 @@ class ShopTests(unittest.TestCase):
         self.assertEqual(notes((50, 48)), (False, 0, 9))
         litter = [dict(lay(item("branch", "/obj/item/weapon/branch"), 1, 0), ref=f"[0x{number}]") for number in range(blueprints.LISTING_CAP - 1)]
         for unlisted, logs_seen in ((None, 9), (5, 9), (0, 4)):  # cut off in the ring where her shop's things lie, it tells her nothing about them
-            here = {} if unlisted is None else {"unlisted": unlisted}
+            here = {} if unlisted is None else {"unlisted": unlisted, "unlisted_standing": 0}
             self.assertEqual(notes((52, 50), [*litter, lay(logs(4), -2, 0)], here)[2], logs_seen, unlisted)
+
+    def test_a_heap_too_big_for_one_look_is_counted_whole(self):
+        # Fifth trial: 23 piles of stone and 13 of copper ore on her shop's tile filled the list, so nothing else about the shop was named.
+        shop = {"shop": {"at": [*SHOP], "dir": [0, -1]}, "stock": [[row["type"], row["name"], row["amount"], None, 0] for row in (logs(9), boards(5))]}
+        for unlisted, near, planks in ((0, 0, 0), (3, 0, 0), (3, 2, 5)):  # only what a look had to leave out within her reach lies there still for all she knows
+            box = {"work": {"maker": dict(shop)}}
+            work = works([dict(lay(logs(50), 0, 0), more={"piles": 20, "amount": 974.5})], box=box,
+                         here={"unlisted": unlisted, "unlisted_standing": 0, **({"unlisted_near": near} if near else {})})
+            self.assertEqual((work.stock(ways.LOG), work.stock(ways.PLANK)), (1024, planks), (unlisted, near))
+
+    def test_what_bars_her_shop_is_dragged_away(self):
+        # Fifth trial: a mine fan she had made only to learn from stood on her shop's tile, and for an hour she set out for it again and again.
+        fan = {"name": "mine fan", "ref": "[0xfan]", "type": "/obj/structure/mine_fan", "dense": 1}
+        bench = {"name": "research bench", "ref": "[0xbench]", "type": "/obj/structure/research_bench", "dense": 1}
+        def shop(here, box, *stands, thing=fan):
+            rows = [dict(row, dx=x - here[0], dy=y - here[1]) for row, (x, y) in ((thing, (50, 50)), (bench, (50, 49)), *stands)]
+            return works(rows, box=box, at=here)
+        box = {"study": {"bench": [50, 49, 1]}}
+        for plan in (shop((51, 50), box).settle(), shop((51, 50), box).walk((50, 50, 1))):  # it stands on the tile she has just left: one step more than its new place takes
+            self.assertEqual((plan[0]["why"], [step.get("dir") or step.get("intent") or step.get("name") or step.get("modifier") for step in plan[0]["steps"]]),
+                             ("drag the mine fan out of the way", ["grab", "ctrl", "east", "north", "Stop Pulling"]))
+        work = shop((51, 50), box)
+        self.assertEqual((work.settle(), work.shop), (maker.DONE, (51, 49, 1)))  # twice in vain: her shop comes to another side of the bench
+        self.assertEqual(shop((49, 51), {"study": {"bench": [50, 49, 1]}}).settle(), [{"do": "travel", "x": 49, "y": 50}])
+        # What she works with stays where it is, and what she can't see barred is free.
+        kiln = {"name": "stone kiln", "ref": "[0xkiln]", "type": ways.KILN, "dense": 1}
+        work = shop((51, 50), {"study": {"bench": [50, 49, 1]}, "work": {"maker": {"stands": {ways.KILN: [50, 50, 1]}}}}, thing=kiln)
+        self.assertEqual((work.settle(), work.shop), (maker.DONE, (51, 49, 1)))
+        self.assertIsNone(shop((53, 50), {}).free_shop())
+        # A tile with no way out for the thing: nothing to be done.
+        walls = [(dict(kiln, ref=f"[0x{number}]", type="/obj/structure/wall"), place) for number, place in enumerate(((52, 50), (51, 51), (51, 49), (50, 51), (49, 50)))]
+        self.assertIsNone(shop((51, 50), {}, *walls).drag_off(dict(fan, dx=-1, dy=0)))
+
+    def test_what_stands_round_it_goes_first(self):
+        fan = {"name": "mine fan", "ref": "[0xfan]", "type": "/obj/structure/mine_fan", "dense": 1}
+        kiln = {"name": "stone kiln", "ref": "[0xkiln]", "type": ways.KILN, "dense": 1}
+        cart = {"name": "wooden cart", "ref": "[0xcart]", "type": maker.CARTS + "/wooden", "dense": 1}
+        here, goes = (49, 51), lambda plan: next(step["target"] for step in plan[0]["steps"] if step["do"] == "click")  # noqa: E731
+        for other, waste, first in ((dict(fan, ref="[0xother]"), [fan["type"]], "[0xother]"), (cart, [], "[0xcart]"), (dict(fan, ref="[0xother]"), [], None)):
+            with self.subTest(other=other["name"], waste=waste):
+                rows = [dict(row, dx=x - here[0], dy=y - here[1]) for row, (x, y) in ((fan, (50, 50)), (other, (49, 50)), (kiln, (51, 50)), (kiln, (50, 51)), (kiln, (50, 49)))]
+                plan = works(rows, box={"work": {"maker": {"waste": waste}}}, at=here).drag_off(rows[0])
+                self.assertEqual(plan and goes(plan), first)
+
+    def test_what_she_made_to_learn_from_leaves_the_lane(self):
+        cart = {"name": "wooden cart", "ref": "[0xcart]", "type": "/obj/structure/cart", "dense": 1, "dx": 0, "dy": 2}
+        for waste, moved in ((["/obj/structure/cart"], True), ([], False)):
+            plan = works([cart], box={"work": {"maker": {"waste": waste}}}, at=(50, 51)).clear_out()
+            self.assertEqual(plan != maker.DONE, moved)
+        self.assertEqual(plan, maker.DONE)
 
     def test_she_picks_up_what_lies_about_before_she_makes_more(self):
         work = works([lay(boards(8), 3, 0)])
@@ -414,6 +467,24 @@ class FittingTests(unittest.TestCase):
         self.assertEqual(workshop.fit(works(items=[head, handle]), way, 1)[0]["why"], "set out what she needs")
         plan = workshop.fit(works([lay(dict(head, ref="[0xhead]")), lay(dict(handle, ref="[0xhandle]"))]), way, 1)
         self.assertEqual(steps(plan), ["click [0xhead]", "swap_hand", "click [0xhandle]", "click [0xhead]"])
+
+    def test_the_lacing_comes_to_her_own_tile(self):
+        # Live Gaia 2026-12-29: twine on the next tile bound nothing, the click said "ok", and four stone heads stayed heads.
+        head, handle, twine = (item(name, kind, size=2, ref=f"[0x{name[-4:]}]") for name, kind in
+                               (("stone pickaxe head", ways.HEAD + "pickaxe"), ("wood handle", ways.HANDLE), ("crude twine", ways.TWINE)))
+        way = ways.Way(ways.PICKAXE, ((head["type"] + "#stone", 1), (ways.HANDLE, 1), ("lacing", 1)), how="fit")
+        fit = lambda dx, **kw: steps(workshop.fit(works([lay(head), lay(handle), lay(dict(twine, amount=3), dx, 0)], **kw), way, 1))  # noqa: E731
+        bound = ["click [0xhead]", "swap_hand", "click [0xndle]", "click [0xhead]"]
+        self.assertEqual(fit(0), bound)
+        self.assertEqual(fit(1), ["click [0xwine] alt 1", "drop"] + bound)
+
+    def test_nothing_is_forged_from_what_only_her_memory_knows(self):
+        bench = {"ref": "[0xsmith]", "name": "toolsmith's bench", "type": ways.TOOLSMITH, "dense": 1, "dx": 1, "dy": 0}
+        way = ways.Way(ways.HATCHET + "#iron", ((ways.IRON, 3), (ways.LOG, 1)), how="toolsmith", recipe="Hatchet", stations=(ways.TOOLSMITH,))
+        bars = item("iron bars", "/obj/item/stack/material/iron", 5)
+        forge = lambda *near, stock=(): workshop.toolsmith(works([bench, *near], box={"work": {"maker": {"stock": list(stock)}}}), way, 1)  # noqa: E731
+        self.assertEqual(steps(forge(lay(bars), lay(logs(2))))[0], "click [0xsmith] ['Select recipe', 'Hatchet']")
+        self.assertIsNone(forge(lay(logs(2)), stock=[[bars["type"], bars["name"], 5, None, None]]))
 
 
 class FarmTests(unittest.TestCase):

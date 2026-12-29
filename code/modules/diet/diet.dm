@@ -53,7 +53,7 @@ var/global/list/diet_group_sources = list(
 	"carbohydrate" = "bread, grain, potatoes, corn or honey",
 	"protein" = "meat, eggs, beans or mushrooms",
 	"fat" = "meat, eggs, cheese, coconut or cooking oil",
-	"vitamins" = "vegetables, fruit, citrus juice, berries, turnips, mushrooms or pine bark tea")
+	"vitamins" = "vegetables, fruit, citrus juice, berries, wild greens, turnips, mushrooms or pine bark tea")
 
 // Flavour descriptors carried in nutriment data (ingredient lineage) to nutrient shares.
 var/global/list/diet_descriptor_profiles = diet_descriptor_profiles_table()
@@ -74,6 +74,9 @@ var/global/list/diet_descriptor_profiles = diet_descriptor_profiles_table()
 	"fruit" = list("vitamins" = 0.7, "carbohydrate" = 0.3), "apple" = list("vitamins" = 0.7, "carbohydrate" = 0.3),
 	"beans" = list("protein" = 0.5, "carbohydrate" = 0.5),
 	"mushroom" = list("vitamins" = 0.5, "protein" = 0.5), "mushrooms" = list("vitamins" = 0.5, "protein" = 0.5),
+	"earthy mushroom" = list("vitamins" = 0.5, "protein" = 0.5),
+	"greens" = list("vitamins" = 1), "stinging greens" = list("vitamins" = 1), "bitter greens" = list("vitamins" = 1),
+	"garlic" = list("vitamins" = 0.8, "carbohydrate" = 0.2),
 	"meat" = list("protein" = 0.7, "fat" = 0.3), "canned meat" = list("protein" = 0.7, "fat" = 0.3),
 	"fish" = list("protein" = 0.8, "fat" = 0.2), "salmon" = list("protein" = 0.7, "fat" = 0.3),
 	"egg" = list("protein" = 0.6, "fat" = 0.4), "tofu" = list("protein" = 0.8, "fat" = 0.2),
@@ -382,7 +385,8 @@ var/global/list/diet_validated_category_cache
 
 /// Recovers some stamina, scaled by the recovery factor and limited by the diet stamina cap.
 /mob/living/human/proc/diet_recover_stamina()
-	stats["stamina"][1] = min(stats["stamina"][1] + round(stats["stamina"][2] * 0.02 * diet_recovery_factor()), diet_stamina_cap())
+	// Not rounded: scurvy and a one-sided diet together leave a low maximum less than a point a tick.
+	stats["stamina"][1] = min(stats["stamina"][1] + stats["stamina"][2] * 0.02 * diet_recovery_factor(), diet_stamina_cap())
 
 // Called from metabolism with the amount actually removed this tick, so splitting,
 // sharing or diluting food cannot add nutrients that were not eaten.

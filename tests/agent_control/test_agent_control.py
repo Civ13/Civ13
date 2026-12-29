@@ -1104,7 +1104,7 @@ class AutopilotTests(unittest.TestCase):
         wolf = {"ref": "[0x5]", "name": "grey wolf", "type": "/mob/living/simple_animal/hostile/wolf", "dx": 1, "dy": 0, "mob": True, "stat": 0}
         armed = {"name": "Ada", "health": 90, "max_health": 100, "active_hand": "right", "right_hand": {"name": "sharpened stick"}, "left_hand": None, "intent": "help"}
         steps, what = autopilot.reflex({"self": armed, "nearby": [wolf], "messages": []})
-        self.assertEqual(steps, [{"do": "intent", "intent": "harm"}] + [{"do": "click", "target": "[0x5]"}] * 3)
+        self.assertEqual(steps, [{"do": "intent", "intent": "harm"}] + [{"do": "click", "target": "[0x5]", "alive": True}] * 3)
         self.assertIn("fought", what)
         # Unarmed and already caught: still fight, since it would chase her down.
         unarmed = dict(armed, right_hand=None)
@@ -1125,7 +1125,9 @@ class AutopilotTests(unittest.TestCase):
                 self.assertIn(bitten if bitten == "flee" else "harm", str(autopilot.reflex(hurt)[0]), name)
         cornered, tired = {"cornered": time.time() + 5}, dict(armed, health=60)
         self.assertIn("fought the lion", autopilot.reflex({"self": tired, "nearby": [close_lion], "messages": []}, None, cornered)[1])  # with no way to run she fights
-        self.assertEqual(autopilot.reflex({"self": tired, "nearby": [close_lion], "messages": []}, None, {"cornered": time.time() - 1})[0], [{"do": "flee", "target": "[0x5]"}])
+        bare = dict(tired, right_hand=None)
+        self.assertEqual(autopilot.reflex({"self": bare, "nearby": [close_lion], "messages": []}, None, {"cornered": time.time() - 1})[0], [{"do": "flee", "target": "[0x5]"}])
+        self.assertIn("fought the lion", autopilot.reflex({"self": tired, "nearby": [close_lion], "messages": []})[1])  # hurt as she is, it is the faster one
         far_wolf = dict(wolf, dx=3)
         self.assertEqual(autopilot.reflex({"self": dict(armed, active_hand="left"), "nearby": [far_wolf], "messages": []})[0], [{"do": "swap_hand"}])
         self.assertEqual(autopilot.reflex({"self": armed, "nearby": [dict(wolf, stat=2)], "messages": []}), (None, ""))
@@ -2238,7 +2240,7 @@ class ArmingTest(unittest.TestCase):
         me = {"active_hand": "right", "right_hand": {"name": "sharpened flint"}, "left_hand": None, "intent": "harm"}
         steps, what = autopilot.reflex({"self": me, "nearby": [self.wolf, self.spear], "messages": []})
         self.assertEqual(steps[:3], [{"do": "swap_hand"}, {"do": "intent", "intent": "help"}, {"do": "click", "target": "[0x7]"}])
-        self.assertEqual(steps[3:], [{"do": "intent", "intent": "harm"}] + [{"do": "click", "target": "[0x5]"}] * 3)
+        self.assertEqual(steps[3:], [{"do": "intent", "intent": "harm"}] + [{"do": "click", "target": "[0x5]", "alive": True}] * 3)
         full = dict(me, left_hand={"name": "wood logs"})
         # No time to stow: the logs go down (a swap is free), not the flint that was in the active hand.
         self.assertEqual(autopilot.arm_steps(full, [self.spear])[:2], [{"do": "swap_hand"}, {"do": "drop"}])
@@ -2256,7 +2258,7 @@ class ArmingTest(unittest.TestCase):
         knife = dict(flint, active_hand="left", left_hand={"name": "bone knife"})
         self.assertEqual(autopilot.reflex({"self": knife, "nearby": [far_wolf], "messages": []})[0], [{"do": "swap_hand"}])
         steps, _ = autopilot.reflex({"self": flint, "nearby": [self.wolf], "messages": []})
-        self.assertEqual(steps, [{"do": "intent", "intent": "harm"}] + [{"do": "click", "target": "[0x5]"}] * 3)  # fights with the flint
+        self.assertEqual(steps, [{"do": "intent", "intent": "harm"}] + [{"do": "click", "target": "[0x5]", "alive": True}] * 3)  # fights with the flint
         sheathed = {"active_hand": "right", "right_hand": {"name": "sharpened flint"}, "left_hand": None, "worn": ["sword sheath"]}
         self.assertEqual(autopilot.arm_steps(sheathed), [])  # an empty sheath is not a sword
 
@@ -2885,6 +2887,9 @@ class LeatherworkTest(unittest.TestCase):
         self.assertEqual(box["leather"], "leather belt satchel")
         plan, _ = autopilot.leather_plan([{"do": "leather_next", "make": "leather"}], self.obs(nearby=[hide]), box)
         self.assertEqual(plan[0]["leather"], "leather belt satchel")  # a bare leather_next keeps the chosen product
+        plan, note = autopilot.leather_plan([{"do": "leather_next"}], self.obs(), box)
+        self.assertEqual((plan, box["leather"]), ([], None))  # nothing to make it from: the wish is dropped instead of asked again at once
+        self.assertIn("raw hide", note)
         me = {"ref": "[0x1]", "active_hand": "right", "right_hand": {"name": "sharpened stick"}, "left_hand": None,
               "carried": ["knife (pocket)", "wood mug (pocket)"], "intent": "harm"}
         rows = {"[0xa]": hide, "turf:5,5,1": {"ref": "turf:5,5,1", "name": "river", "dx": 3, "dy": 0}}

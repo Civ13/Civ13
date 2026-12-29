@@ -434,15 +434,31 @@ life. Assigned-bed re-entry uses the local path.
 nutrition, water, worn and carried items, and `craftable` recipes when the
 active hand holds a material stack), the nearest tile of each kind of terrain
 (`terrain`, clickable as `turf:x,y,z`), the four neighbouring turfs, the visible
-objects with `dx`/`dy` offsets and refs, nearest first: 64 of any kind, then up to 128
-with what lies within arm's reach, stands or lives there (`here.unlisted` counts the
-rest; trees and plants add `branches`, the
-branches harm intent can break off now; fallen branches add `branch` as
-`leafy` or `cleared`; loose items that can be picked up add `item`, and `size`, the room they take in a bag), and the messages the character saw or
+objects with `dx`/`dy` offsets and refs, nearest first,
+and the messages the character saw or
 heard (after normal language scrambling) since the `since` id.
+
+One look names everything that lives, up to 96 things that stand or grow and up to 96
+loose ones, so that no heap of stone or logs hides a machine or a wolf behind it. Of the
+piles of one stuff on one tile the first three get a row, and the third counts the rest as
+`more` (`piles` and `amount`). `here.unlisted` says how many loose things were left out, and
+`here.unlisted_standing` how many standing ones: always the furthest. What lies within arm's reach
+is named however much there is. A reply that would still be too long to send loses its furthest
+rows, but no animal and no person, and counts them there too; `here.unlisted_near` says how many
+of them lay within arm's reach. So a thing that is not named beside the character is not there,
+unless that count says otherwise.
+Trees and plants add `branches`, the branches harm intent can break off now, and
+`climbable` when the Climb Tree verb goes up them; fallen branches add `branch` as
+`leafy` or `cleared`; loose items that can be picked up add `item`, and `size`, the room
+they take in a bag. The verbs `Remember This` and `Pick up`, which nearly everything has, are not listed.
+
 `character_act` takes `do`: `move` and `face` (`dir`), `say` and `emote`
 (`text`), `wake` (the Wake Up verb for a character in deep sleep, `asleep` in
-its state; it wakes after 30 seconds), `click` (`target` ref the character can see, optional `modifier`),
+its state; it wakes after 30 seconds), `click` (`target` ref the character can see, optional `modifier`;
+with `"alive": true` it is skipped once that animal or person is dead, since a blow with a blade at a dead
+animal butchers it, which takes seconds in the middle of a fight; with `modifier` `ctrl` the character
+takes hold of a loose thing right beside it and drags it one tile behind, until the verb `Stop Pulling`;
+what stands by its own weight, such as an anvil, comes loose with grab intent and an empty hand),
 `use` (the held item), `craft` (`recipe` from the held stack, optional
 `amount`, never more than the recipe makes at once, which is one for most),
 `equip` (the held item, as the quick-equip key does; `no_slot`
@@ -582,7 +598,8 @@ refuse it. While prone or lying the step is a crawl, which runs only from
 delay (run, walk, sneak) plus ground (snow, mud, flood, the floor's own delay),
 hills, drowsiness, a deployed sarissa, pulling and speed traits, and it costs
 food, water, stamina and warmth the same way. A runner out of stamina drops to
-walking. Riding a mount moves at the mount's pace.
+walking. Riding a mount moves at the mount's pace. A step up in a tree climbs down first,
+as a movement key does.
 
 <a id="stance"></a>`stance` sets what players change with HUD buttons: `move` (`run`, `walk`,
 `sneak`, `crawl`), `defense` (`dodge`, `parry`), `tactic` (`charge`, `aim`,
@@ -600,6 +617,8 @@ carried by it. `here` reports the tile's terrain `height` and `light` (0-1).
 For a lasting character `here.ground` is a 9 by 9 grid of the heights around it,
 rows from south to north, null for water and rock, so it can choose where to
 build. `here.on_roof` says it stands on a rooftop, which only Climb Down leaves.
+`self.up_tree` is the ref of the tree it sits in, out of reach of all animals but those that climb
+(panthers, snakes and gorillas). Climb Down or any step takes it back to the ground.
 
 <a id="windows"></a>Menu windows (research, trade posts, suppliers, faction and recruitment
 desks, books and other HTML windows a player sees) are listed under `windows`
@@ -1323,9 +1342,9 @@ launch, or crafts a raft there from 10 carried wood logs, refuels a motor
 boat from a carried fuel container and starts its engine, paddles across,
 disembarks and walks on. The boat it leaves moored is remembered as the
 `boat` place, so the way back takes it again. Before each stretch on foot it
-looks round and plans round the strong animals in sight (`shun`), and it ends
-the trip when the only way leads past one. A walk under way is broken off when a
-strong animal comes into sight, a beast is at hand or she is losing health; the
+looks round and plans round the animals in sight that she could not well stand up to (`shun`), and
+it ends the trip when the only way leads past one. A walk under way is broken off when such
+an animal comes into sight, a beast is at hand or she is losing health; the
 rest of the way is then planned afresh. A `BOAT` line in the prompt
 says what boat she is on or sees and what it needs. `--minutes` caps the run time. It shows the
 model only names and offsets (refs stay local), marks game text as untrusted,

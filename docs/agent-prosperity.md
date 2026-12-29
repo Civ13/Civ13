@@ -21,7 +21,8 @@ actions and under a player's rules.
 | `deep_mine.py` | the mine under her shop: steps, galleries, what the rock faces hold |
 | `gear.py` | clothes, armor, bags, belts and harnesses: what to wear, make, mend and wash |
 | `care.py` | first aid for her own wounds, rest while she is weak, bandages and healing herbs to carry, a cure for poison, shards out of her way |
-| `arms.py` | which weapon hits hardest, and what a fight with an animal costs her |
+| `arms.py`, `trees.py` | which weapon hits hardest, what a fight with an animal costs her, and what a climb out of its reach does |
+| `greens.py` | mushrooms, wild plants and pine bark tea against scurvy |
 | `sickbed.py` | water and a bed while she is gravely ill |
 | `settling.py` | the walk to a mild and open place before she builds anything |
 | `homestead.py` | a shut, barred and locked door, a chest, a well kept clean, repairs |
@@ -85,6 +86,10 @@ What keeps one person alive goes before all that, whatever side is weakest:
 Things that stand in the yard are made within 12 tiles of home, and never against
 a door. Upkeep (food, the bench, a look at the house, putting the book back and
 opening it) comes back after half an hour when it fails.
+
+Machines made only to learn from can end up on the tile she works at, or in the lanes to it.
+She takes hold of such a thing, drags it out of the yard and lets go. When it is hemmed in on
+every side, what bars it goes first.
 
 ## Where she settles
 
@@ -187,15 +192,23 @@ count, since no rest gives it back.
   back to her fire. A mug with a trace of anything the game won't boil, such as tannin, is
   tipped out first. Raw water she drinks only when thirst is about to harm her, and while
   she is gravely ill: then she catches nothing more from it.
-- A mug is drunk to the last drop as long as she is thirsty.
+- A mug is drunk to the last drop as long as she is thirsty. With one in hand she drinks from the
+  clean well beside her, also when its water stands too deep for her hands, and walks to no other.
 - Thirst that is about to kill her leaves room for nothing else: she drinks from the
   nearest water, clean or not.
-- Meat brings no vitamins, and without any she gets scurvy after about an hour. When they
-  run low she looks for plants and mushrooms before she hunts.
+- Meat brings no vitamins. Somebody who eats nothing else runs low on them after some 40 minutes
+  and has scurvy after two hours and a half: strength hardly returns, and wounds open again. When
+  they run low she eats what she carries of mushrooms, berries and wild greens, picks the plants
+  in sight, or searches the ground for mushrooms, half a minute each (`greens.py`). Once
+  they are used up that goes before all other work. In winter and in a dry season nothing of
+  the kind grows, so then she strips a pine and boils its needles and bark into a tea.
+- Rest that does not bring back three points of stamina in a minute she gives up for ten
+  minutes, and works on meanwhile.
 - She neither hunts, butchers nor eats a poisonous frog, and leaves death caps and green
   potatoes alone.
 - Hands that are dirty from butchering or dung make a meal sicken her now and then, so she
-  washes them before she eats when water is within 8 tiles, or 25 with dung on them.
+  washes them before she eats when water is within 8 tiles, or 25 with dung on them. Without any
+  near a meal waits while she is well fed; hungry, she eats all the same.
 - Poison (a bad meal, bad water, thirst) never leaves a body by itself. From 15 points on
   she takes a cure: a head of milk thistle steeped in ten units of clean water, which clears
   up to 60 points within some seven minutes. Only a handful of patches grow on a whole land,
@@ -311,19 +324,29 @@ digging stick, which two logs make, in five.
 what the best weapon within reach does in a second. A stone hatchet does 50, a hand axe 40, a
 wooden spear 31 before it breaks, a sharpened flint 24, bare hands 4. That held in fights
 on a private land: with a hand axe one wolf cost 9 health, two 28 and three 61, and with bare
-hands one wolf cost half and two killed.
+hands one wolf cost half and two killed. `trees.py` reckons the same for the five
+seconds it takes to climb the nearest tree.
 
-- She takes the weapon that hits hardest, not the first one at hand.
+- She takes the weapon that hits hardest, not the first one at hand. One worn below a fifth
+  counts for a third of its worth: a flint axe worn by chopping falls apart at the first blow.
 - An animal as fast as she is (wolf, jaguar, panther, lion) she fights when she keeps 40
-  health or loses no more than a third, and strikes the first blow. From a pack that is too
-  much for her she runs home.
+  health or loses no more than a third, and strikes the first blow. She keeps at the one she
+  began with until it is dead, and strikes only at living ones.
+- A pack that is too much for her she counts among the strong animals: she keeps away from
+  where she saw it, and runs home when it comes. Without a house near she climbs a tree
+  within 4 tiles, if that costs her less than the fight.
+- Up there wolves, bears, lions and alligators can't reach her and lose interest, while a panther
+  or a jaguar comes after her, so from those she climbs nowhere. She dresses her wounds, drinks and eats what
+  she has on her, and comes down when she has seen none of them for 40 seconds (two minutes
+  by night), or when she could stand up to what is left.
 - A bear or an alligator is slower, so she runs: as soon as it is within 4 tiles, comes
   nearer or has bitten her. When it stands about her door or her shop she fights it if she
-  keeps 60 health. A gorilla or a buffalo strikes only back and is left alone.
+  keeps 60 health. Too hurt or too thirsty to outrun it (60 health, or water under 192) she
+  climbs a tree or, where there is none, strikes back. A gorilla or a buffalo strikes only back and is left alone.
 - She runs 18 tiles at a stretch, up to four times, also past a bite, until it is out of
   sight. From one that has bitten her she runs until it is 18 tiles away and has not bitten
   her for 36, before she stops to see to her wounds.
-- A bite of ten points or more ends whatever work she is at.
+- A bite of ten points or more ends whatever work she is at, but no climb.
 - If her house is near she goes in and shuts the door, for a minute the first time and
   twice as long each time the animal is still there when she comes out. An alligator grunts,
   so she also stays in while she hears one near her door, and she looks round it before she
@@ -341,5 +364,5 @@ Progress is kept in the character's memory file under `work`, `study` and
 `prosperity`. Tests, all in `tests/agent_control/`: `test_prosperity.py` for the
 score, `test_progress.py` for the work, `test_maker.py`, `test_gear.py`, `test_care.py`,
 `test_sickbed.py`, `test_homestead.py`, `test_lorry.py`, `test_deep_mine.py`, `test_shut_in.py`,
-`test_settling.py`, `test_arms.py` and `test_beasts.py` for the modules of these names.
+`test_settling.py`, `test_arms.py`, `test_trees.py`, `test_greens.py` and `test_beasts.py` for the modules of these names.
 `test_needs_routines.py` holds the order of needs and work.

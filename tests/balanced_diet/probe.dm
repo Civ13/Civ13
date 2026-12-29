@@ -136,6 +136,11 @@
 			ordinary.diet_recover_stamina()
 		diet_assert(ordinary.stats["stamina"][1] >= ordinary.stats["stamina"][2], "ordinary meals keep at least the base capacity")
 
+		// Wild greens are greens, not bread.
+		var/mob/living/human/forager = diet_subject(site)
+		diet_eat(forager, "nutriment", 1, list("bitter greens" = 1))
+		diet_assert(diet_close(forager.diet_reserves["vitamins"], 30) && forager.diet_reserves["carbohydrate"] == 0, "wild greens feed the vitamin reserve")
+
 		// Splitting and dilution conserve nutrients; tiny bites only add what they contain.
 		var/mob/living/human/whole = diet_subject(site)
 		var/mob/living/human/split = diet_subject(site)
@@ -334,6 +339,13 @@
 		diet_assert(drift.diet_imbalance_ticks >= DIET_FATIGUE_TICKS && drift.diet_recovery_factor() == 1, "penalties stay off on maps without the diet gate")
 		map.diet_penalties = TRUE
 		diet_assert(drift.diet_recovery_factor() == 0.75, "enabled fatigue is mild")
+		// Scurvy on top leaves a low maximum less than a point a tick, which must not be rounded away.
+		drift.scurvy = 5000
+		drift.stats["stamina"] = list(20, 85)
+		drift.diet_recover_stamina()
+		diet_assert(diet_close(drift.stats["stamina"][1], 20 + 85 * 0.02 * 0.75 * 0.75), "stamina still comes back with scurvy and a narrow diet")
+		drift.scurvy = 0
+		drift.stats["stamina"] = list(100, 100)
 		drift.calories = 0 // starvation is an empty calorie store (diet/calories.dm), with its own slower recovery
 		diet_assert(drift.diet_recovery_factor() == drift.malnourish_recovery_factor() && drift.diet_recovery_factor() == 0.75, "fatigue never stacks with starvation")
 		drift.nutrition = 200

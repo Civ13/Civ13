@@ -51,8 +51,7 @@ BLUEPRINTS = {
 
 # Material key -> (what to call it, words that match the stack's in-game name). The game names stacks
 # "wood logs", "stone blocks" and "leaf bundles" (material use_name + sheet name), singular when one is left.
-LISTING_CAP = 64  # character_observe lists at most this many nearby things
-MOST = 128  # a newer game goes on to this many with what stands, lives or lies within reach (`unlisted` then tells how many it left out)
+LISTING_CAP = 64  # an older game lists at most this many nearby things. A newer one tells how many it left out: `unlisted`, `unlisted_standing`
 SIGHT = 2  # tiles round her it lists them from for certain: at night no more is made out, and a fire where she stands tells nothing about the dark beyond it
 MATERIALS = {
     "wood": ("wood logs", ("wood log", "wooden plank")),
@@ -211,11 +210,13 @@ def _between(here, tile):
 
 
 def sight_of(observation):
-    """How many tiles round her nothing that stands is left out of her look: SIGHT, less where so much is about that the list is full."""
-    listed = [row for row in observation.get("nearby") or [] if isinstance(row, dict)]
-    if len(listed) < (MOST if "unlisted" in (observation.get("here") or {}) else LISTING_CAP):
+    """How many tiles round her nothing that stands is left out of her look: SIGHT, less where so much is about that the list is cut short."""
+    listed, left_out = [row for row in observation.get("nearby") or [] if isinstance(row, dict)], (observation.get("here") or {}).get("unlisted_standing")
+    if left_out == 0 or left_out is None and len(listed) < LISTING_CAP:
         return SIGHT
-    return min(SIGHT, max(max(abs(row.get("dx") or 0), abs(row.get("dy") or 0)) for row in listed) - 1)  # the nearest come first: only the last ring is cut short
+    if left_out:
+        listed = [row for row in listed if not row.get("item") and not row.get("mob")]
+    return min(SIGHT, max((max(abs(row.get("dx") or 0), abs(row.get("dy") or 0)) for row in listed), default=0) - 1)  # the nearest come first: only the last ring is cut short
 
 
 def _in_view(observation, here, at, ledger):

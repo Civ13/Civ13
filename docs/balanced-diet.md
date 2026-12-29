@@ -63,7 +63,7 @@ here causes damage, disease or death.
 | Hunger | `/mob/living/human/var/nutrition`, burned in `human_life.dm` at `0.27 * 0.32` per Life tick, raised by `nutriment_factor * removed` in `/datum/reagent/nutriment/affect_ingest` | Unchanged. Diet reads the same metabolized amount after hunger is credited. |
 | Thirst, bladder, bowels | drink and nutriment `affect_ingest` | Unchanged. |
 | Digestion | `/datum/reagents/metabolism` removes `metabolism` units per tick from `ingested` | Diet is credited per tick from the removed amount, so only eaten food counts. |
-| Stamina | `stats["stamina"]` = (current, maximum); spent by running (`mob_movement.dm`), work (`production.dm`), combat; refilled 2% of maximum per tick | Refill now targets `diet_stamina_cap()` (maximum plus diet bonus) through `diet_recover_stamina()`. Stat growth still changes only the maximum. |
+| Stamina | `stats["stamina"]` = (current, maximum); spent by running (`mob_movement.dm`), work (`production.dm`), combat; refilled 2% of maximum per tick | Refill now targets `diet_stamina_cap()` (maximum plus diet bonus) through `diet_recover_stamina()`, never rounded, so a low maximum with scurvy still gets a little back each tick. Stat growth still changes only the maximum. |
 | Flavour lineage | `/datum/reagent/nutriment` `data` holds flavour descriptors (`nutriment_desc`), merged by `mix_data` when foods are combined or cooked, with flavours under 10% culled | Used as the ingredient lineage for both nutrient profile and tastes. No name matching. |
 | Prepared meals | `cooked_meals.dm` mood floor with finite `meal_reward_food` credit per bowl | Dish bonus uses the same finite paid credit. |
 | Discoveries | `/datum/mind/proc/learn_discovery`, rendered in Notes | Tastes are recorded as category `food_taste`, identity the flavour, context the character's taste token. |
@@ -74,7 +74,8 @@ here causes damage, disease or death.
 
 - `diet_descriptor_profiles`: flavour to group shares, for example `carrot` 80%
   vitamins and 20% carbohydrate, `meat` 70% protein and 30% fat, `beans` half
-  protein and half carbohydrate, `mushroom` half vitamins and half protein.
+  protein and half carbohydrate, `mushroom` half vitamins and half protein, and
+  the wild greens (`greens`, `bitter greens`, `stinging greens`, `garlic`) vitamins.
 - `diet_reagent_profiles`: reagents whose identity fixes the profile (`protein`,
   `egg`, `cornoil`, `lard`, `honey`, flours, `coconutmilk`, `apricotjuice`,
   `lemonjuice`, `limejuice`, `orangejuice`). Raw animal fat contains lard and

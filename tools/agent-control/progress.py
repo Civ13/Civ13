@@ -7,6 +7,7 @@ a turn, and keeps at it until it is done or has failed for good:
   goods.py     things to carry and set up in the yard
   gear.py      clothes, armor and bags: making, changing and mending them
   care.py      bandages to carry, for the wounds it treats
+  greens.py    mushrooms, wild plants and pine bark tea against scurvy
   study.py     chapters written at the research bench
   here         the house, what goes into it, food put by, and small things made to learn crafting
 
@@ -21,6 +22,7 @@ import blueprints
 import care
 import gear
 import goods
+import greens
 import homestead
 import maker
 import prerequisites
@@ -202,7 +204,7 @@ def _can_wait(sit, job):
     if job.startswith("wear:"):
         wear = gear.look(sit)
         return bool(wear) and not wear.pressing
-    return job in ("mend", "bandages") or job in goods.BY_KEY and goods.BY_KEY[job].place == "room"
+    return job in ("mend", "bandages", "greens") or job in goods.BY_KEY and goods.BY_KEY[job].place == "room"
 
 
 def do(sit, job):
@@ -215,8 +217,8 @@ def do(sit, job):
         return study.study(sit, subject)
     if kind == "wear":
         return gear.fetch(sit, subject)
-    if job in ("dress", "mend", "bandages", "herbs", "antidote"):
-        return {"dress": gear.dress, "mend": gear.mend, "bandages": care.stock, "herbs": care.herbs, "antidote": care.antidote}[job](sit)
+    if job in ("dress", "mend", "bandages", "herbs", "antidote", "greens"):
+        return {"dress": gear.dress, "mend": gear.mend, "bandages": care.stock, "herbs": care.herbs, "antidote": care.antidote, "greens": greens.step}[job](sit)
     if job in ("house", "visit", "larder"):
         return {"house": house, "visit": visit, "larder": larder}[job](sit)
     if job == "settle":
@@ -294,9 +296,9 @@ def step(sit, stuck=False):
     if now not in names:
         steps.pop(now, None)  # it is done
         spent.pop(now, None)
-    # One job at a time, then the one that waited for a fire, but a meal before she is starving, and a cure for poison. To change clothes or
-    # pick a herb takes a moment, and a chapter somebody else has written is read in a minute.
-    for name in (waiting, now, "larder" if prosperity.hungry(sit) else now, "antidote", "read", "herbs", "dress"):
+    # One job at a time, then the one that waited for a fire, but a meal before she is starving, and a cure for poison or against scurvy. To
+    # change clothes or pick a herb takes a moment, and a chapter somebody else has written is read in a minute.
+    for name in (waiting, now, "larder" if prosperity.hungry(sit) else now, "greens" if greens.lacks(sit) == greens.DEPLETED else now, "antidote", "read", "herbs", "dress"):
         if name in names:
             names.remove(name)
             names.insert(0, name)
