@@ -22,6 +22,7 @@ var/global/ground_light_looks_for = null // that daylight
 	var/ground_light_on = FALSE // the light plane rests
 	var/ground_light_for = null // what the pictures were last worked out for
 	var/ground_light_wait = 0
+	var/ground_light_quarter = 0
 	var/list/ground_lit = null // tile = its look
 	var/list/ground_lit_images = null // tile = its picture, or a list of two
 
@@ -96,7 +97,7 @@ var/global/ground_light_looks_for = null // that daylight
 	var/list/day = ground_light_day()
 	if (!day)
 		return // the lighting process calls again (ground_lights_settled())
-	var/key = "[middle.x],[middle.y],[middle.z],[owner.view],[ground_light_rev],[ground_light_looks_for],[owner.los_presenter?.last_refresh]"
+	var/key = "[middle.x],[middle.y],[middle.z],[owner.view],[quarter],[ground_light_rev],[ground_light_looks_for],[owner.los_presenter?.last_refresh]"
 	if (ground_light_for == key)
 		return
 	ground_light_for = key
@@ -151,8 +152,9 @@ var/global/ground_light_looks_for = null // that daylight
 	var/list/gone = list()
 	var/list/fresh = list()
 	var/list/images = list()
+	var/turned = quarter != ground_light_quarter
 	for (var/turf/T as anything in ground_lit)
-		if (next[T] == ground_lit[T])
+		if (next[T] == ground_lit[T] && !(turned && islist(next[T])))
 			images[T] = ground_lit_images[T]
 		else
 			gone += ground_lit_images[T]
@@ -173,6 +175,7 @@ var/global/ground_light_looks_for = null // that daylight
 		owner.images += fresh
 	ground_lit = next
 	ground_lit_images = images
+	ground_light_quarter = quarter
 
 /// Returns the picture that darkens what plane has on tile T.
 /datum/free_view/civ13/proc/ground_light_image(turf/T, look, plane)
@@ -182,6 +185,8 @@ var/global/ground_light_looks_for = null // that daylight
 		I.dir = T.lighting_overlay.dir
 		I.color = look
 		I.blend_mode = BLEND_MULTIPLY
+		if (quarter)
+			I.transform = turn(matrix(), -quarter)
 	else
 		// Black that lets the ground through darkens both planes at once, as this one lies over the floor's.
 		I = image('icons/turf/areas.dmi', T, "black", GROUND_LIGHT_LAYER)
