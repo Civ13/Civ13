@@ -395,5 +395,99 @@ class MultiHostDeployTests(unittest.TestCase):
         self.assertFalse(any('--region=' in call for call in flat))
 
 
+class DeployR2GateTests(unittest.TestCase):
+    setUp = DeployTests.setUp
+    tearDown = DeployTests.tearDown
+    deploy = DeployTests.deploy
+    run_worker = DeployTests.run_worker
+
+    def _write_r2_cfg(self, **extra):
+        cfg = {
+            'group': 'tdm',
+            'root': str(self.root),
+            'repository': str(self.source),
+            'regions': [
+                {'id': 'gateway', 'kind': 'GATEWAY', 'port': 1714},
+                {'id': 'barracks', 'kind': 'BARRACKS', 'port': 1716},
+            ],
+        }
+        cfg.update(extra)
+        self.config.write_text(json.dumps(cfg), encoding='utf-8')
+
+    def test_deploy_blocks_region_restarts_when_r2_publish_fails(self):
+        from unittest import mock
+        sys.path.insert(0, str(ROOT / 'scripts/gaia-host'))
+        import asset_packs
+
+        out_dir = Path(self.folder.name) / 'packed-assets'
+        self._write_r2_cfg(
+            asset_pack_out_dir=str(out_dir),
+            asset_pack_base_url='https://assets.example.com/tdm',
+            asset_pack_r2={
+                'enabled': True,
+                'prefix': 'tdm',
+                'credentials_file': '/etc/civ13/r2.env',
+                'max_gib': 8.5,
+                'keep_generations': 3,
+            },
+        )
+        machine = FakeMachine()
+        deploy = self.deploy(machine)
+        with mock.patch.object(
+            asset_packs,
+            'build_and_sync_packs',
+            side_effect=asset_packs.AssetPackError('R2 publish failed: HTTP 503'),
+        ):
+            rc = self.run_worker(deploy)
+        self.assertEqual(rc, 1)
+        status = deploy.status()
+        self.assertEqual(status['phase'], 'failed')
+        self.assertIn('R2 publish failed', status['error'])
+        flat = [' '.join(call) for call in machine.calls]
+        self.assertFalse(any('--region=' in call for call in flat), 'no live region may restart when R2 publish fails')
+
+    def test_deploy_forwards_r2_config_and_syncs_region_manifests(self):
+        from unittest import mock
+        sys.path.insert(0, str(ROOT / 'scripts/gaia-host'))
+        import asset_packs
+
+        out_dir = Path(self.folder.name) / 'packed-assets'
+        r2_cfg = {
+            'enabled': True,
+            'prefix': 'tdm',
+            'credentials_file': '/etc/civ13/r2.env',
+            'max_gib': 8.5,
+            'keep_generations': 3,
+        }
+        self._write_r2_cfg(
+            asset_pack_out_dir=str(out_dir),
+            asset_pack_base_url='https://assets.example.com/tdm',
+            asset_pack_r2=r2_cfg,
+        )
+        (self.root / 'barracks/data').mkdir(parents=True, exist_ok=True)
+        captured = {}
+
+        def fake_build(repo, out, **kwargs):
+            captured['kwargs'] = kwargs
+            Path(out).mkdir(parents=True, exist_ok=True)
+            manifest = Path(out) / 'manifest.json'
+            manifest.write_text('{"schema": 1, "generation": "r2-ok"}\n', encoding='utf-8')
+            dest = Path(repo) / kwargs['manifest_dest']
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text('{"schema": 1, "generation": "r2-ok"}\n', encoding='utf-8')
+            return {'ok': True, 'manifest_out': str(manifest), 'manifest_dest': str(dest), 'warnings': []}
+
+        machine = FakeMachine()
+        deploy = self.deploy(machine)
+        with mock.patch.object(asset_packs, 'build_and_sync_packs', side_effect=fake_build):
+            rc = self.run_worker(deploy)
+        self.assertEqual(rc, 0)
+        self.assertEqual(captured['kwargs']['r2_config'], r2_cfg)
+        self.assertEqual(captured['kwargs']['default_game'], 'civ13')
+        region_manifest = self.root / 'barracks/data/assets/manifest.json'
+        self.assertTrue(region_manifest.is_file())
+        self.assertEqual(json.loads(region_manifest.read_text(encoding='utf-8'))['generation'], 'r2-ok')
+
+
 if __name__ == '__main__':
     unittest.main()

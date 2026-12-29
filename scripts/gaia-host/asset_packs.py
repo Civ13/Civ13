@@ -30,9 +30,25 @@ import time
 DEFAULT_CONFIG_REL = 'config/assets.json'
 DEFAULT_MANIFEST_DEST_REL = 'data/assets/manifest.json'
 PACKER_REL = 'core/tools/assets/build_packs.py'
+PUBLISHER_REL = 'core/tools/assets/publish_r2.py'
 BASE_URL_RE = re.compile(r'^https?://[^/?#\\"\'<>\s:][^?#\\"\'<>\s]*$', re.IGNORECASE)
+GAME_SLUG_RE = re.compile(r'^[a-z0-9][a-z0-9_-]{0,63}$')
+MAX_FREE_TIER_GIB = 9.9
 IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable'
 MANIFEST_CACHE_CONTROL = 'no-cache'
+
+_FORBIDDEN_INLINE_SECRET_KEYS = frozenset({
+    'access_key_id', 'secret_access_key', 'r2_access_key_id', 'r2_secret_access_key',
+    'aws_access_key_id', 'aws_secret_access_key',
+})
+_ALLOWED_R2_KEYS = frozenset({
+    'enabled', 'game', 'prefix', 'credentials_file', 'creds_file', 'bucket', 'account_id',
+    'endpoint_url', 'region', 'expect_base_url', 'keep_generations',
+    'max_bucket_gib', 'max_gib', 'max_bucket_bytes', 'timeout', 'timeout_seconds', 'dry_run',
+})
+_SECRET_REDACT_RE = re.compile(
+    r'(?i)((?:r2_|aws_)?(?:secret_access_key|access_key_id|authorization)\s*[:=]\s*)([^\s,"\']+)'
+)
 
 
 class AssetPackError(RuntimeError):
@@ -146,6 +162,172 @@ def sync_manifest_file(source: str | Path, destination: str | Path) -> str:
     return str(dest)
 
 
+def _redact_secrets(text: str) -> str:
+    return _SECRET_REDACT_RE.sub(r'\1[REDACTED]', text or '')
+
+
+def validate_r2_config(r2_config: dict | bool | None, default_game: str | None = None) -> dict | None:
+    """Validate and normalize an asset_pack_r2 mapping; return None when disabled."""
+    if r2_config is None or r2_config is False:
+        return None
+    if not isinstance(r2_config, dict):
+        raise AssetPackError('asset_pack_r2 must be an object')
+    for key in r2_config:
+        if str(key).lower() in _FORBIDDEN_INLINE_SECRET_KEYS:
+            raise AssetPackError(
+                f'asset_pack_r2 must not store inline secret {key!r}; use credentials_file outside the repository or environment variables'
+            )
+        if key not in _ALLOWED_R2_KEYS:
+            raise AssetPackError(f'asset_pack_r2 has unknown key {key!r}')
+    enabled = r2_config.get('enabled', True)
+    if type(enabled) is not bool:
+        raise AssetPackError('asset_pack_r2 enabled must be true or false')
+    if not enabled:
+        return None
+    raw_game = r2_config.get('game')
+    if raw_game is None and r2_config.get('prefix') is not None:
+        if not isinstance(r2_config['prefix'], str):
+            raise AssetPackError('asset_pack_r2 prefix must be a non-empty game slug')
+        raw_game = r2_config['prefix'].strip().strip('/')
+    if raw_game is None:
+        raw_game = default_game
+    if not isinstance(raw_game, str) or not GAME_SLUG_RE.fullmatch(raw_game.strip()):
+        raise AssetPackError(f'asset_pack_r2 game/prefix must match {GAME_SLUG_RE.pattern}: {raw_game!r}')
+    norm: dict = {'enabled': True, 'game': raw_game.strip()}
+    raw_creds = r2_config.get('credentials_file', r2_config.get('creds_file'))
+    if raw_creds is not None:
+        if not isinstance(raw_creds, str) or not raw_creds.strip():
+            raise AssetPackError('asset_pack_r2 credentials_file must be a non-empty string')
+        norm['credentials_file'] = raw_creds.strip()
+    for str_key in ('bucket', 'account_id', 'region'):
+        val = r2_config.get(str_key)
+        if val is not None:
+            if not isinstance(val, str) or not val.strip():
+                raise AssetPackError(f'asset_pack_r2 {str_key} must be a non-empty string')
+            norm[str_key] = val.strip()
+    if r2_config.get('endpoint_url') is not None:
+        endpoint = normalize_base_url(r2_config['endpoint_url'])
+        if not endpoint:
+            raise AssetPackError('asset_pack_r2 endpoint_url must be a non-empty http(s):// URL')
+        norm['endpoint_url'] = endpoint
+    if r2_config.get('expect_base_url') is not None:
+        expect_url = normalize_base_url(r2_config['expect_base_url'])
+        if not expect_url:
+            raise AssetPackError('asset_pack_r2 expect_base_url must be a non-empty http(s):// URL')
+        norm['expect_base_url'] = expect_url
+    if r2_config.get('keep_generations') is not None:
+        keep = r2_config['keep_generations']
+        if type(keep) is not int or not 1 <= keep <= 100:
+            raise AssetPackError('asset_pack_r2 keep_generations must be an integer from 1 to 100')
+        norm['keep_generations'] = keep
+    raw_gib = r2_config.get('max_bucket_gib', r2_config.get('max_gib'))
+    if raw_gib is not None:
+        if type(raw_gib) not in (int, float) or raw_gib <= 0 or raw_gib > MAX_FREE_TIER_GIB:
+            raise AssetPackError(f'asset_pack_r2 max_bucket_gib must be > 0 and <= {MAX_FREE_TIER_GIB}')
+        norm['max_bucket_gib'] = float(raw_gib)
+    if r2_config.get('max_bucket_bytes') is not None:
+        max_bytes = r2_config['max_bucket_bytes']
+        if type(max_bytes) is not int or max_bytes <= 0:
+            raise AssetPackError('asset_pack_r2 max_bucket_bytes must be a positive integer')
+        norm['max_bucket_bytes'] = max_bytes
+    raw_timeout = r2_config.get('timeout', r2_config.get('timeout_seconds'))
+    if raw_timeout is not None:
+        if type(raw_timeout) is not int or not 1 <= raw_timeout <= 3600:
+            raise AssetPackError('asset_pack_r2 timeout must be an integer from 1 to 3600')
+        norm['timeout'] = raw_timeout
+    if r2_config.get('dry_run') is not None:
+        if type(r2_config['dry_run']) is not bool:
+            raise AssetPackError('asset_pack_r2 dry_run must be true or false')
+        norm['dry_run'] = r2_config['dry_run']
+    return norm
+
+
+def _parse_json_output(output: str) -> dict:
+    for line in reversed((output or '').splitlines()):
+        text = line.strip()
+        if text.startswith('{'):
+            try:
+                parsed = json.loads(text)
+            except ValueError:
+                continue
+            if isinstance(parsed, dict):
+                return parsed
+    start = (output or '').find('{')
+    if start != -1:
+        try:
+            parsed = json.loads(output[start:])
+            if isinstance(parsed, dict):
+                return parsed
+        except ValueError:
+            pass
+    return {}
+
+
+def publish_packs_to_r2(
+    repo: str | Path,
+    out_dir: str | Path,
+    r2_config: dict | bool | None,
+    check: bool = False,
+    run=None,
+    python: str = sys.executable,
+    timeout: int = 600,
+    default_game: str | None = None,
+) -> dict | None:
+    """Publish built packs and manifest.json in out_dir to Cloudflare R2 via core's publish_r2.py."""
+    cfg = validate_r2_config(r2_config, default_game=default_game)
+    if cfg is None:
+        return None
+    repo_root = Path(repo).resolve()
+    publisher = repo_root / PUBLISHER_REL
+    if not publisher.is_file():
+        raise AssetPackError(f'missing core R2 publisher at {publisher} (is the core submodule initialized?)')
+    out_root = Path(out_dir)
+    if not out_root.is_absolute():
+        out_root = (repo_root / out_root).resolve()
+
+    argv = [
+        python,
+        '-I',
+        '-B',
+        str(publisher),
+        '--dist-dir',
+        str(out_root),
+        '--game',
+        cfg['game'],
+        '--json',
+    ]
+    for flag, key in (
+        ('--credentials-file', 'credentials_file'),
+        ('--bucket', 'bucket'),
+        ('--account-id', 'account_id'),
+        ('--endpoint-url', 'endpoint_url'),
+        ('--region', 'region'),
+        ('--expect-base-url', 'expect_base_url'),
+    ):
+        if cfg.get(key) is not None:
+            argv.extend([flag, str(cfg[key])])
+    for flag, key in (
+        ('--keep-generations', 'keep_generations'),
+        ('--max-bucket-gib', 'max_bucket_gib'),
+        ('--max-bucket-bytes', 'max_bucket_bytes'),
+        ('--timeout', 'timeout'),
+    ):
+        if cfg.get(key) is not None:
+            argv.extend([flag, str(cfg[key])])
+    if check:
+        argv.append('--check')
+    elif cfg.get('dry_run'):
+        argv.append('--dry-run')
+
+    runner = run or _default_run
+    code, output = runner(argv, cwd=repo_root, timeout=timeout)
+    summary = _parse_json_output(output)
+    if code != 0 or summary.get('ok') is False:
+        detail = _redact_secrets(str(summary.get('error') or output or '').strip())[-400:]
+        raise AssetPackError(f'publish_r2.py failed (exit {code}): {detail}')
+    return summary
+
+
 def build_and_sync_packs(
     repo: str | Path,
     out_dir: str | Path,
@@ -157,8 +339,10 @@ def build_and_sync_packs(
     run=None,
     python: str = sys.executable,
     timeout: int = 600,
+    r2_config: dict | bool | None = None,
+    default_game: str | None = None,
 ) -> dict:
-    """Run core's build_packs.py and atomically sync manifest.json into the server tree."""
+    """Run core's build_packs.py, optionally publish to R2, and atomically sync manifest.json."""
     repo_root = Path(repo).resolve()
     packer = repo_root / PACKER_REL
     if not packer.is_file():
@@ -167,6 +351,12 @@ def build_and_sync_packs(
     cfg = _resolve_repo_relative(repo_root, config_path, 'config_path')
     if not cfg.is_file():
         raise AssetPackError(f'missing asset pack config at {cfg}')
+
+    validated_r2 = validate_r2_config(r2_config, default_game=default_game)
+    if validated_r2 is not None and not (repo_root / PUBLISHER_REL).is_file():
+        raise AssetPackError(
+            f'missing core R2 publisher at {repo_root / PUBLISHER_REL} (is the core submodule initialized?)'
+        )
 
     out_root = Path(out_dir)
     if not out_root.is_absolute():
@@ -203,34 +393,28 @@ def build_and_sync_packs(
     if code != 0:
         raise AssetPackError(f'build_packs.py failed (exit {code}): {output.strip()[-400:]}')
 
-    summary: dict = {}
-    for line in reversed(output.splitlines()):
-        text = line.strip()
-        if text.startswith('{'):
-            try:
-                parsed = json.loads(text)
-            except ValueError:
-                continue
-            if isinstance(parsed, dict):
-                summary = parsed
-                break
-    if not summary:
-        # Handle multi-line pretty-printed JSON from build_packs.py --json.
-        start = output.find('{')
-        if start != -1:
-            try:
-                parsed = json.loads(output[start:])
-                if isinstance(parsed, dict):
-                    summary = parsed
-            except ValueError:
-                pass
+    summary = _parse_json_output(output)
+
+    if not check and not manifest_out.is_file():
+        raise AssetPackError(f'build_packs.py succeeded without writing {manifest_out}')
+
+    r2_summary = None
+    if validated_r2 is not None:
+        r2_summary = publish_packs_to_r2(
+            repo_root,
+            out_root,
+            validated_r2,
+            check=check,
+            run=runner,
+            python=python,
+            timeout=timeout,
+            default_game=default_game,
+        )
 
     if not check:
-        if not manifest_out.is_file():
-            raise AssetPackError(f'build_packs.py succeeded without writing {manifest_out}')
         sync_manifest_file(manifest_out, dest)
 
-    return {
+    result = {
         'ok': True,
         'mode': 'check' if check else 'build',
         'out_dir': str(out_root),
@@ -249,6 +433,9 @@ def build_and_sync_packs(
             'manifest.json': MANIFEST_CACHE_CONTROL,
         },
     }
+    if r2_summary is not None:
+        result['r2'] = r2_summary
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -264,8 +451,32 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument('--no-clean', action='store_true', help='Keep stale pack/UI files in managed subdirectories')
     parser.add_argument('--check', action='store_true', help='Verify existing outputs without writing or syncing')
+    parser.add_argument('--r2-game', default=None, help='Publish built packs to Cloudflare R2 under this game slug')
+    parser.add_argument('--r2-credentials-file', default=None, help='Private R2 credentials JSON/.env file outside repo')
+    parser.add_argument('--r2-bucket', default=None, help='Cloudflare R2 bucket name')
+    parser.add_argument('--r2-account-id', default=None, help='Cloudflare R2 account ID')
+    parser.add_argument('--r2-endpoint-url', default=None, help='Optional Cloudflare R2 endpoint URL override')
+    parser.add_argument('--r2-keep-generations', type=int, default=None, help='Recent manifest generations to keep in R2')
+    parser.add_argument('--r2-max-bucket-gib', type=float, default=None, help='Shared R2 bucket ceiling in GiB')
+    parser.add_argument('--r2-dry-run', action='store_true', help='Plan R2 upload/prune without writing to R2')
     parser.add_argument('--json', action='store_true', help='Print machine-readable JSON result')
     args = parser.parse_args(argv)
+
+    r2_config = None
+    if args.r2_game:
+        r2_config = {'enabled': True, 'game': args.r2_game}
+        for key, val in (
+            ('credentials_file', args.r2_credentials_file),
+            ('bucket', args.r2_bucket),
+            ('account_id', args.r2_account_id),
+            ('endpoint_url', args.r2_endpoint_url),
+            ('keep_generations', args.r2_keep_generations),
+            ('max_bucket_gib', args.r2_max_bucket_gib),
+        ):
+            if val is not None:
+                r2_config[key] = val
+        if args.r2_dry_run:
+            r2_config['dry_run'] = True
 
     try:
         result = build_and_sync_packs(
@@ -276,6 +487,7 @@ def main(argv: list[str] | None = None) -> int:
             manifest_dest=args.manifest_dest,
             clean=not args.no_clean,
             check=args.check,
+            r2_config=r2_config,
         )
     except AssetPackError as exc:
         if args.json:

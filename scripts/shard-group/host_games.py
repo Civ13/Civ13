@@ -291,6 +291,12 @@ def turn_on(sg, group, game, port=None, apply=False, platform=None):
         code, out = platform.run([group['git'], 'clone', repo_url, str(clone_path)], cwd=str(clone_path.parent), timeout=3600)
         if code != 0:
             raise Refused('%s could not be downloaded: %s' % (repo_label, out.strip()[-300:]))
+        if (clone_path / '.gitmodules').is_file():
+            try:
+                sg.source_modules.populate(clone_path, platform.run, group['git'],
+                                           sleep=getattr(platform, 'sleep', None))
+            except sg.source_modules.ModulesUnavailable as error:
+                raise Refused('%s submodules could not be downloaded: %s' % (repo_label, str(error)[:250])) from error
     if not ready:
         sg.add_beside(group, game, port, True, platform)
         other, _served = game_group(sg, sg.load_group(group['_path']), game)

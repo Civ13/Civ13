@@ -47,12 +47,14 @@ import argparse
 import ctypes
 from datetime import datetime
 import hashlib
+import inspect
 import json
 import os
 from pathlib import Path
 import re
 import secrets
 import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -61,6 +63,8 @@ import threading
 import time
 import traceback
 
+if __name__ in sys.modules:
+    sys.modules.setdefault('gaia_host', sys.modules[__name__])
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'nomads-lifecycle'))
 from supervisor import LifecycleRefused, byond_text_md5, query  # noqa: E402
@@ -163,7 +167,7 @@ FREEZE_DEFAULTS = {'freeze_idle_minutes': 15, 'freeze_trim_memory': False, 'wake
                    'evict_below_free_mb': 1024,
                    # dd.exe -public needs the host's BYOND account signed in, which on Windows
                    # lives in the BYOND pager (byond.exe) of the same logon session
-                   'start_requires_byond_pager': True,
+                   'start_requires_byond_pager': os.name == 'nt',
                    # When the pager is not running the host starts it (byond_pager, default byond.exe
                    # beside the daemon or compiler; it signs in by itself with "remember me") at most
                    # once per byond_pager_retry_seconds, and counts a pager it saw start as signed in
@@ -180,6 +184,10 @@ FREEZE_DEFAULTS = {'freeze_idle_minutes': 15, 'freeze_trim_memory': False, 'wake
                    # region groups: every this many minutes, build the latest revision beside the
                    # running world (stage); it is installed once the world is empty. 0 = only on request.
                    'auto_stage_minutes': 0,
+                   # Opt-in zero-admin continuous auto-updating across serve/watch: fetch upstream,
+                   # fast-forward clean checkouts + submodules, stage + pack + publish R2 before cutover,
+                   # and cut over when empty or after auto_update_max_defer_minutes when occupied.
+                   'auto_update': False, 'auto_update_interval_minutes': 5, 'auto_update_max_defer_minutes': 120,
                    # region groups: handover (scripts/shard-group) boots the staged build beside the running
                    # world and waits this long for it to load the save before giving up and leaving the old
                    # world running
@@ -211,6 +219,203 @@ PAGER = {}
 PAGER_BOOT_SECONDS = 600
 
 
+def _is_windows():
+    return os.name == 'nt'
+
+
+def default_requires_byond_pager(public=True):
+    """Linux DreamDaemon has no byond.exe logon-session pager; Windows -public worlds do."""
+    return bool(public) and _is_windows()
+
+
+def byond_env(config, work_dir=None, extra_env=None):
+    """Environment overrides for DreamMaker/DreamDaemon on POSIX (LD_LIBRARY_PATH and PATH).
+
+    On Windows answers extra_env (or None) unchanged. On Linux prepends optional
+    ld_library_path, work_dir (so librust_g.so, libdflib.so and libsavestream.so beside the
+    world resolve cleanly), byond_bin, and the daemon/compiler folders to LD_LIBRARY_PATH,
+    and prepends byond_bin to PATH."""
+    if _is_windows():
+        return dict(extra_env) if extra_env else None
+    cfg = config if isinstance(config, dict) else {}
+    merged = dict(extra_env or {})
+    ld_dirs = []
+
+    def add_ld(raw):
+        if not raw:
+            return
+        for part in str(raw).split(os.pathsep):
+            cleaned = part.strip()
+            if cleaned and cleaned not in ld_dirs:
+                ld_dirs.append(cleaned)
+
+    has_explicit_byond = bool(
+        cfg.get('ld_library_path')
+        or cfg.get('byond_bin')
+        or any(isinstance(cfg.get(k), str) and '/' in cfg.get(k) for k in ('daemon', 'compiler'))
+    )
+    work_has_so = False
+    if work_dir is not None:
+        try:
+            work_path = Path(work_dir)
+            work_has_so = work_path.is_dir() and any(work_path.glob('*.so'))
+        except OSError:
+            work_has_so = False
+    if has_explicit_byond or work_has_so:
+        add_ld(cfg.get('ld_library_path'))
+        if work_dir is not None:
+            add_ld(str(Path(work_dir).resolve()))
+        add_ld(cfg.get('byond_bin'))
+        for tool_key in ('daemon', 'compiler'):
+            tool = cfg.get(tool_key)
+            if isinstance(tool, str) and '/' in tool:
+                parent = str(Path(tool).parent)
+                if parent and parent != '.':
+                    add_ld(parent)
+        add_ld(merged.get('LD_LIBRARY_PATH'))
+        add_ld(os.environ.get('LD_LIBRARY_PATH'))
+        if ld_dirs:
+            merged['LD_LIBRARY_PATH'] = os.pathsep.join(ld_dirs)
+    byond_bin = cfg.get('byond_bin')
+    if isinstance(byond_bin, str) and byond_bin.strip():
+        cur_path = merged.get('PATH', os.environ.get('PATH', ''))
+        parts = [p for p in cur_path.split(os.pathsep) if p]
+        if byond_bin.strip() not in parts:
+            merged['PATH'] = byond_bin.strip() + (os.pathsep + cur_path if cur_path else '')
+    return merged or None
+
+
+def run_with_env(run_fn, argv, env=None, **kwargs):
+    """Call platform.run(argv, ..., env=env) while remaining compatible with 4-arg test stubs."""
+    if not env:
+        return run_fn(argv, **kwargs)
+    try:
+        params = inspect.signature(run_fn).parameters
+        accepts_env = 'env' in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+    except (TypeError, ValueError):
+        accepts_env = True
+    if accepts_env:
+        try:
+            return run_fn(argv, env=env, **kwargs)
+        except TypeError as exc:
+            if 'unexpected keyword argument' in str(exc) and "'env'" in str(exc):
+                return run_fn(argv, **kwargs)
+            raise
+    return run_fn(argv, **kwargs)
+
+
+def host_scripts_fingerprint(extra_repos=()):
+    """SHA-256 over scripts/gaia-host/*.py and scripts/shard-group/*.py so serve can self-reload."""
+    here = Path(__file__).resolve().parent
+    roots = [here, here.parent / 'shard-group']
+    for repo in extra_repos or ():
+        if not repo:
+            continue
+        base = Path(repo)
+        for sub in ('scripts/gaia-host', 'scripts/shard-group'):
+            cand = base / sub
+            if cand.is_dir():
+                roots.append(cand)
+    seen = set()
+    files = []
+    for folder in roots:
+        try:
+            resolved_dir = folder.resolve()
+        except OSError:
+            continue
+        if resolved_dir in seen or not resolved_dir.is_dir():
+            continue
+        seen.add(resolved_dir)
+        for item in sorted(resolved_dir.glob('*.py')):
+            if item.is_file():
+                files.append(item)
+    digest = hashlib.sha256()
+    for item in sorted(files, key=lambda p: (p.parent.name, p.name)):
+        try:
+            digest.update(f'{item.parent.name}/{item.name}\0'.encode('utf-8'))
+            digest.update(item.read_bytes())
+            digest.update(b'\0')
+        except OSError:
+            continue
+    return digest.hexdigest()
+
+
+def sync_auto_update_source(repo_path, git='git', remote='origin', branch=None, platform=None):
+    """Fetch upstream and fast-forward a clean source checkout + submodules (civ13-core).
+
+    Never overwrites dirty tracked edits or diverged local commits, and rolls back HEAD if
+    submodule sync fails so the checkout and core/ never desynchronize."""
+    plat = platform or Platform()
+    repo = Path(repo_path)
+    if not (repo / '.git').exists():
+        return {'ok': False, 'updated': False, 'phase': 'precheck', 'error': f'{repo} is not a git checkout'}
+    clean_branch = None
+    if isinstance(branch, str) and branch.strip() and branch.strip() != 'HEAD':
+        raw_b = branch.strip()
+        if raw_b.startswith(remote + '/'):
+            clean_branch = raw_b[len(remote) + 1:]
+        elif not HEX40.fullmatch(raw_b):
+            clean_branch = raw_b
+    fetch_argv = [git, 'fetch', remote] + ([clean_branch] if clean_branch else [])
+    code, out = plat.run(fetch_argv, cwd=repo, timeout=600)
+    if code != 0:
+        return {'ok': False, 'updated': False, 'phase': 'fetch', 'error': (out or '').strip()[-300:]}
+
+    upstream_ref = None
+    if clean_branch:
+        upstream_ref = f'{remote}/{clean_branch}'
+    else:
+        code, sym = plat.run([git, 'symbolic-ref', '--quiet', '--short', f'refs/remotes/{remote}/HEAD'],
+                             cwd=repo, timeout=60)
+        if code == 0 and sym.strip():
+            upstream_ref = sym.strip().splitlines()[-1]
+        else:
+            for cand in (f'{remote}/master', f'{remote}/main'):
+                c_code, c_out = plat.run([git, 'rev-parse', '--verify', cand], cwd=repo, timeout=60)
+                if c_code == 0 and HEX40.fullmatch(c_out.strip().splitlines()[-1] if c_out.strip() else ''):
+                    upstream_ref = cand
+                    break
+    if not upstream_ref:
+        return {'ok': False, 'updated': False, 'phase': 'resolve', 'error': f'could not determine {remote} default branch'}
+
+    code_b, out_b = plat.run([git, 'rev-parse', 'HEAD'], cwd=repo, timeout=60)
+    code_t, out_t = plat.run([git, 'rev-parse', upstream_ref], cwd=repo, timeout=60)
+    before = out_b.strip().splitlines()[-1] if code_b == 0 and out_b.strip() else ''
+    target = out_t.strip().splitlines()[-1] if code_t == 0 and out_t.strip() else ''
+    if not HEX40.fullmatch(before) or not HEX40.fullmatch(target):
+        return {'ok': False, 'updated': False, 'phase': 'rev-parse', 'error': f'could not resolve HEAD or {upstream_ref}'}
+
+    if before == target:
+        if (repo / '.gitmodules').is_file() and (repo / 'core').is_dir() and not (repo / 'core' / '.git').exists():
+            try:
+                source_modules.populate(repo, plat.run, git, force=False, sleep=getattr(plat, 'sleep', time.sleep))
+            except Exception as exc:
+                return {'ok': False, 'updated': False, 'phase': 'submodules', 'error': str(exc)[:300]}
+        return {'ok': True, 'updated': False, 'revision': target, 'upstream': upstream_ref}
+
+    anc_code, _ = plat.run([git, 'merge-base', '--is-ancestor', before, target], cwd=repo, timeout=60)
+    if anc_code != 0:
+        return {'ok': True, 'updated': False, 'diverged': True, 'before': before, 'target': target, 'upstream': upstream_ref}
+
+    st_code, st_out = plat.run([git, 'status', '--porcelain', '--untracked-files=no', '--ignore-submodules=all'],
+                               cwd=repo, timeout=60)
+    if st_code != 0 or st_out.strip():
+        return {'ok': True, 'updated': False, 'dirty': True, 'before': before, 'target': target, 'upstream': upstream_ref}
+
+    ff_code, ff_out = plat.run([git, 'merge', '--ff-only', target], cwd=repo, timeout=600)
+    if ff_code != 0:
+        return {'ok': False, 'updated': False, 'phase': 'merge', 'error': (ff_out or '').strip()[-300:]}
+
+    if (repo / '.gitmodules').is_file():
+        try:
+            source_modules.populate(repo, plat.run, git, force=False, sleep=getattr(plat, 'sleep', time.sleep))
+        except Exception as exc:
+            plat.run([git, 'reset', '--hard', before], cwd=repo, timeout=120)
+            return {'ok': False, 'updated': False, 'phase': 'submodules', 'error': str(exc)[:300]}
+
+    return {'ok': True, 'updated': True, 'before': before, 'revision': target, 'upstream': upstream_ref}
+
+
 def load_config(path):
     config = json.loads(Path(path).read_text(encoding='utf-8-sig'))
     required = {'repository': str, 'port': int, 'task': str, 'compiler': str, 'git': str, 'state_dir': str}
@@ -227,8 +432,29 @@ def load_config(path):
     config.setdefault('branch', 'master')
     config.setdefault('shutdown_warning_seconds', DEFAULT_SHUTDOWN_WARNING_SECONDS)
     check_shutdown_warning(config['shutdown_warning_seconds'])
+    if 'start_requires_byond_pager' not in config:
+        config['start_requires_byond_pager'] = default_requires_byond_pager(config.get('public', True))
     for key, value in FREEZE_DEFAULTS.items():
         config.setdefault(key, value)
+    if type(config['auto_update']) is not bool:
+        raise ValueError('config auto_update must be true or false')
+    if type(config['auto_update_interval_minutes']) is not int or not 1 <= config['auto_update_interval_minutes'] <= 1440:
+        raise ValueError('config auto_update_interval_minutes must be an integer from 1 to 1440')
+    if type(config['auto_update_max_defer_minutes']) is not int or not 0 <= config['auto_update_max_defer_minutes'] <= 10080:
+        raise ValueError('config auto_update_max_defer_minutes must be an integer from 0 to 10080')
+    for opt_str in ('byond_bin', 'ld_library_path', 'asset_pack_out_dir', 'asset_pack_config', 'asset_pack_manifest_dest'):
+        if config.get(opt_str) is not None and (type(config[opt_str]) is not str or not config[opt_str].strip()):
+            raise ValueError('config %s must be a non-empty string' % opt_str)
+    if config.get('asset_pack_base_url') is not None:
+        try:
+            asset_packs.normalize_base_url(config['asset_pack_base_url'])
+        except asset_packs.AssetPackError as error:
+            raise ValueError('config asset_pack_base_url: %s' % error) from error
+    if config.get('asset_pack_r2') is not None:
+        try:
+            asset_packs.validate_r2_config(config['asset_pack_r2'], default_game=config.get('game', 'civ13'))
+        except asset_packs.AssetPackError as error:
+            raise ValueError('config asset_pack_r2: %s' % error) from error
     return config
 
 
@@ -586,7 +812,7 @@ class Platform:
 
     def suspend(self, pid, trim=True):
         if os.name != 'nt':
-            os.kill(pid, 19)  # SIGSTOP
+            os.kill(pid, getattr(signal, 'SIGSTOP', 19))
             return
         # PROCESS_SUSPEND_RESUME | PROCESS_SET_QUOTA | PROCESS_QUERY_INFORMATION
         handle = self._open(pid, 0x0800 | 0x0100 | 0x0400)
@@ -613,7 +839,7 @@ class Platform:
 
     def resume(self, pid):
         if os.name != 'nt':
-            os.kill(pid, 18)  # SIGCONT
+            os.kill(pid, getattr(signal, 'SIGCONT', 18))
             return
         handle = self._open(pid, 0x0800)
         if not handle:
@@ -1064,6 +1290,8 @@ def world_all_saved(world):
 class Host:
     def __init__(self, config, platform=None, script=None):
         self.config = config
+        if 'start_requires_byond_pager' not in config:
+            config['start_requires_byond_pager'] = default_requires_byond_pager(config.get('public', True))
         for key, value in FREEZE_DEFAULTS.items():
             config.setdefault(key, value)
         self.platform = platform or Platform()
@@ -1099,6 +1327,8 @@ class Host:
         self.next_stage = 0.0
         self.next_install_check = 0.0
         self.next_update_check = 0.0
+        self._standalone_failed_rev = None
+        self._standalone_next_cutover = 0.0
 
     # -- state -------------------------------------------------------------
     def record(self, **values):
@@ -2044,11 +2274,179 @@ class Host:
         return {'thawed': True, 'pid': state['pid'], 'reason': reason,
                 'frozen_seconds': int(self.platform.now()) - state.get('frozen_at', 0)}
 
+    def park_cold_unsaved(self, world, reason='idle: this world sleeps on disk'):
+        """Shut down an idle unsaved or own_records world and leave a cold.json marker (0 MB RAM)."""
+        if self.lock.exists():
+            raise Refused('another action is still running: %s' % self.read_state().get('action'))
+        port = self.config['port']
+        pid = self.platform.server_pid(port)
+        if not pid:
+            raise Refused('could not find the process listening on the port')
+        own = (world or {}).get('own_records') is not None
+        backup = None
+        if own:
+            session = (world or {}).get('session', '')
+            if not HEX32.match(session or ''):
+                raise Refused('the world gave no valid session')
+            operation = 'cold-' + secrets.token_hex(8)
+            self.finish_own_records(operation, dict(world, clients=0), session)
+            remove_file(self.running_file)
+            try:
+                self.platform.kill_tree(pid, expect=self.world_expect())
+            except Unverified as error:
+                raise Refused('the idle world was not stopped: %s' % error)
+            self.release_save_locks(pid)
+            backup = self.backup_own_records(operation)
+        else:
+            remove_file(self.running_file)
+            try:
+                self.platform.kill_tree(pid, expect=self.world_expect())
+            except Unverified as error:
+                raise Refused('the idle world was not stopped: %s' % error)
+            self.release_save_locks(pid)
+        cold = {'pid': pid, 'detected_at': int(self.platform.now()), 'evicted': reason, 'saved': bool(own)}
+        if backup:
+            cold['backup'] = backup
+        self.write_json(self.cold_file, cold)
+        remove_file(self.freeze_file)
+        return {'evicted': True, 'pid': pid, 'cold': True, 'saved': bool(own), 'reason': reason}
+
+    def standalone_staged_file(self):
+        return self.state_dir / 'standalone-staged.json'
+
+    def standalone_stage_dir(self):
+        return self.state_dir / 'staging'
+
+    def standalone_staged_record(self):
+        record = self.read_json(self.standalone_staged_file())
+        if not record or not HEX40.fullmatch(str(record.get('revision') or '')):
+            return None
+        stage_dir = self.standalone_stage_dir()
+        try:
+            stat = (stage_dir / 'civ13.dmb').stat()
+        except OSError:
+            return None
+        if record.get('dmb') != [stat.st_size, stat.st_mtime_ns]:
+            return None
+        return record
+
+    def stage_standalone_update(self, latest):
+        """Pre-verify submodule sync, compile, asset packing, and R2 publish in <state_dir>/staging
+        before an unattended standalone auto-update stops the running server."""
+        git = self.config['git']
+        stage_dir = self.standalone_stage_dir()
+        stage_dir.parent.mkdir(parents=True, exist_ok=True)
+        if not (stage_dir / '.git').exists():
+            if stage_dir.exists() and any(stage_dir.iterdir()):
+                shutil.rmtree(stage_dir)
+            code, out = self.platform.run([git, 'worktree', 'add', '--force', '--detach', str(stage_dir), latest],
+                                          cwd=self.repo, timeout=600)
+        else:
+            code, out = self.platform.run([git, 'checkout', '--force', '--detach', latest],
+                                          cwd=stage_dir, timeout=600)
+        if code != 0:
+            raise RuntimeError('staging checkout failed: ' + (out or '').strip()[-300:])
+        source_modules.populate(stage_dir, self.platform.run, git, sleep=self.platform.sleep)
+        env = byond_env(self.config, work_dir=stage_dir)
+        code, out = run_with_env(self.platform.run, [self.config['compiler'], 'civ13.dme'],
+                                 env=env, cwd=stage_dir, timeout=1800, low_priority=True)
+        if code != 0 or not re.search(r'(?<!\d)0 errors\b', out or ''):
+            raise RuntimeError('compile failed: ' + (out or '').strip()[-300:])
+        out_dir = self.config.get('asset_pack_out_dir')
+        staged_manifest = stage_dir / 'assets_manifest.json'
+        if out_dir:
+            out_root = Path(out_dir)
+            if not out_root.is_absolute():
+                out_root = (self.repo / out_root).resolve()
+            try:
+                asset_packs.build_and_sync_packs(
+                    stage_dir,
+                    out_root,
+                    base_url=self.config.get('asset_pack_base_url'),
+                    config_path=self.config.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
+                    manifest_dest=staged_manifest,
+                    run=self.platform.run,
+                    r2_config=self.config.get('asset_pack_r2'),
+                    default_game=self.config.get('game', 'civ13'),
+                )
+            except asset_packs.AssetPackError as error:
+                raise RuntimeError('asset packing failed: %s' % error) from error
+        stat = (stage_dir / 'civ13.dmb').stat()
+        record = {'revision': latest, 'staged_at': int(self.platform.now()), 'dmb': [stat.st_size, stat.st_mtime_ns]}
+        if out_dir and staged_manifest.is_file():
+            record['assets_manifest'] = staged_manifest.name
+        self.write_json(self.standalone_staged_file(), record)
+        return record
+
+    def maybe_auto_update_standalone(self, world=None):
+        """Unattended auto-update loop for standalone Host configs (RegionHost uses shard_group)."""
+        if not self.config.get('auto_update') or 'group_config' in self.config or self.lock.exists():
+            return False
+        now = self.platform.now()
+        interval_s = max(1, int(self.config.get('auto_update_interval_minutes', 5))) * 60
+        record = self.standalone_staged_record()
+        if now >= self.next_update_check:
+            self.next_update_check = now + interval_s
+            try:
+                latest = self.latest_revision()
+            except Exception as error:
+                self.log({'auto_update_check_failed': str(error)[:300]})
+                latest = None
+            if (latest and HEX40.fullmatch(latest) and latest != self.built_revision()
+                    and (not record or record.get('revision') != latest)
+                    and self._standalone_failed_rev != latest):
+                try:
+                    record = self.stage_standalone_update(latest)
+                    self._standalone_failed_rev = None
+                    self.log({'auto_update_staged': latest})
+                except Exception as error:
+                    self._standalone_failed_rev = latest
+                    self.log({'auto_update_stage_failed': str(error)[:300], 'revision': latest})
+                    return False
+        if not record or record.get('revision') == self.built_revision() or now < self._standalone_next_cutover:
+            return False
+        asleep = self.frozen() is not None
+        listening = self.platform.listening(self.config['port'])
+        if asleep or not listening:
+            if not asleep and not self.cold() and not self.running_file.exists():
+                return False  # left stopped by operator
+            try:
+                if asleep:
+                    self.log(self.evict('installing the staged auto-update'))
+                self.log(dict(self.request('update'), reason='auto_update while world is down',
+                              revision=record['revision']))
+                return True
+            except Refused as refusal:
+                self._standalone_next_cutover = now + interval_s
+                self.log({'auto_update_refused': str(refusal)})
+                return False
+        if not world or world.get('busy') or not world.get('ready'):
+            return False
+        clients = world.get('clients') or 0
+        if clients == 0:
+            if world_saves(world) and not (self.saved_since_last_client() or world_all_saved(world) or world_unplayed(world)):
+                return False
+            reason = 'auto_update while world is empty'
+        else:
+            max_defer = int(self.config.get('auto_update_max_defer_minutes', 120))
+            if max_defer <= 0 or now - int(record.get('staged_at', now)) < max_defer * 60:
+                return False
+            reason = 'auto_update after max defer (%d min)' % max_defer
+        self._standalone_next_cutover = now + interval_s
+        try:
+            self.log(dict(self.request('restart'), reason=reason, revision=record['revision']))
+            return True
+        except Refused as refusal:
+            self.log({'auto_update_refused': str(refusal)})
+            return False
+
     def watch_step(self, idle_since):
         """One pass of the watch loop; returns (idle_since, seconds until the next pass)."""
         self.maybe_stage()
         if self.frozen():
             self.forget_answers()  # a thawed world gets a fresh hang allowance
+            if self.maybe_auto_update_standalone():
+                return None, 30
             # With update_when_empty the build waits for the next empty, saved spell awake, when a
             # handover loads the save on it before the old world lets go (RegionHost.update_while_empty).
             if not self.update_when_empty() and self.install_check_due() and self.install_staged_while_down():
@@ -2065,6 +2463,8 @@ class Host:
             return None, 30
         if not self.platform.listening(self.config['port']):
             self.forget_answers()
+            if self.maybe_auto_update_standalone():
+                return None, 30
             if self.cold():
                 if self.install_check_due() and self.install_staged_while_down():
                     return None, 30
@@ -2078,6 +2478,8 @@ class Host:
             return None, hung
         if world and world.get('clients'):
             self.write_json(self.activity_file, {'last_client': int(self.platform.now())})
+        if self.maybe_auto_update_standalone(world):
+            return None, 30
         if (world and world.get('clients') and not world.get('busy') and self.update_when_empty()
                 and not world_saves(world)):
             # Asked before readiness: a round server is not ready between its rounds.
@@ -2110,7 +2512,7 @@ class Host:
             return now, 30
         if now - idle_since < self.config['freeze_idle_minutes'] * 60:
             return idle_since, 30
-        if self.config['freeze_requires_save'] and not self.saved_since_last_client() and not world_all_saved(world):
+        if world_saves(world) and self.config['freeze_requires_save'] and not self.saved_since_last_client() and not world_all_saved(world):
             return idle_since, 60  # the world saves itself once it is empty; freeze after that
         if self.update_pending() and not self.update_when_empty():
             # Empty and saved: the moment to swap in a staged build without kicking anyone.
@@ -2130,6 +2532,12 @@ class Host:
             # Stays awake (the mainland, a gateway, the tutorial): an idle update above still
             # goes in, but the world is never frozen.
             return idle_since, 30
+        if self.config['freeze_cold'] and not world_saves(world):
+            try:
+                self.log(self.park_cold_unsaved(world))
+            except Refused as refusal:
+                self.log({'freeze_refused': str(refusal)})
+            return None, 1
         try:
             self.log(self.freeze())
             # Only a world with a save can start again from it; one never played stays frozen.
@@ -2790,6 +3198,23 @@ class Host:
                     raise RuntimeError('the world reported a save error: %s' % status['error'])
             self.platform.sleep(5)
 
+    def install_standalone_staged(self, revision):
+        self.record(phase='installing the staged build', revision=revision)
+        stage_dir = self.standalone_stage_dir()
+        for name in ('civ13.dmb', 'civ13.rsc'):
+            src = stage_dir / name
+            if src.is_file():
+                tmp = self.repo / (name + '.staged')
+                shutil.copy2(src, tmp)
+                replace_file(tmp, self.repo / name)
+        if self.config.get('asset_pack_out_dir'):
+            staged_manifest = stage_dir / 'assets_manifest.json'
+            dest = asset_packs.resolve_manifest_dest(self.repo, self.config.get('asset_pack_manifest_dest'))
+            if staged_manifest.is_file():
+                asset_packs.sync_manifest_file(staged_manifest, dest)
+            else:
+                self.ensure_packed_manifest()
+
     def do_update(self, operation):
         git, repo = self.config['git'], self.repo
         self.record(phase='pulling')
@@ -2801,20 +3226,31 @@ class Host:
         source_modules.populate(repo, self.platform.run, git, sleep=self.platform.sleep)
         if self.platform.listening(self.config['port']):
             raise RuntimeError('the server started during the update; not compiling')
-        self.record(phase='compiling')
-        code, out = self.platform.run([self.config['compiler'], 'civ13.dme'], cwd=repo, timeout=1800)
-        if code != 0 or not re.search(r'(?<!\d)0 errors\b', out):
-            raise RuntimeError('compile failed: ' + out.strip()[-300:])
         code, out = self.platform.run([git, 'rev-parse', 'HEAD'], cwd=repo, timeout=60)
         if code != 0:
-            raise RuntimeError('git rev-parse failed after the compile: ' + out.strip()[-200:])
+            raise RuntimeError('git rev-parse failed before the compile: ' + out.strip()[-200:])
         revision = out.strip()[-40:]
-        self.pack_assets()
+        staged = self.standalone_staged_record()
+        used_staged = bool(staged and staged.get('revision') == revision)
+        if used_staged:
+            self.install_standalone_staged(revision)
+        else:
+            self.record(phase='compiling')
+            env = byond_env(self.config, work_dir=repo)
+            code, out = run_with_env(self.platform.run, [self.config['compiler'], 'civ13.dme'],
+                                     env=env, cwd=repo, timeout=1800)
+            if code != 0 or not re.search(r'(?<!\d)0 errors\b', out):
+                raise RuntimeError('compile failed: ' + out.strip()[-300:])
+            code, out = self.platform.run([git, 'rev-parse', 'HEAD'], cwd=repo, timeout=60)
+            if code != 0:
+                raise RuntimeError('git rev-parse failed after the compile: ' + out.strip()[-200:])
+            revision = out.strip()[-40:]
+            self.pack_assets()
         self.record_build(revision)
-        self.record(phase='compiled', revision=revision)
+        self.record(phase='compiled', revision=revision, **({'staged': True} if used_staged else {}))
 
     def pack_assets(self):
-        """Opt-in asset pack build + manifest sync when asset_pack_out_dir is configured."""
+        """Opt-in asset pack build + optional R2 publish + manifest sync when asset_pack_out_dir is configured."""
         out_dir = self.config.get('asset_pack_out_dir')
         if not out_dir:
             return None
@@ -2827,6 +3263,8 @@ class Host:
                 config_path=self.config.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
                 manifest_dest=self.config.get('asset_pack_manifest_dest', asset_packs.DEFAULT_MANIFEST_DEST_REL),
                 run=self.platform.run,
+                r2_config=self.config.get('asset_pack_r2'),
+                default_game=self.config.get('game', 'civ13'),
             )
             for warning in result.get('warnings', ()):
                 self.log({'asset_packs_warning': warning})
@@ -3255,8 +3693,12 @@ def main(argv=None):
             each.via = 'service'
         start_pager_first(hosts)
         platform = hosts[0].platform if hosts else Platform()
+        serve_argv = sys.argv[1:] if argv is None else list(argv)
         try:
-            Doorman(hosts, platform, supervisors=supervisors, groups=watches).run()
+            door = Doorman(hosts, platform, supervisors=supervisors, groups=watches)
+            door.raw_argv = list(serve_argv)
+            door.script_path = str(Path(__file__).resolve())
+            door.run()
         except (OSError, ValueError) as error:
             print(json.dumps({'ok': False, 'error': 'doorman: %s' % error}))
             return 2
