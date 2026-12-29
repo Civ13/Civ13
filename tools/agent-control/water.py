@@ -155,9 +155,9 @@ def can_boil(observation):
 
 
 def dying(me):
-    """True once drinking unboiled water beats dying of thirst."""
-    level = me.get("water")
-    return isinstance(level, (int, float)) and level < needs.scaled(me, "water", EMERGENCY)
+    """True once drinking unboiled water beats dying of thirst, and while a grave illness runs: nobody catches a second one from it."""
+    ill, level = me.get("illness"), me.get("water")
+    return isinstance(ill, dict) and bool(ill.get("severe")) or isinstance(level, (int, float)) and level < needs.scaled(me, "water", EMERGENCY)
 
 
 def parched(me):

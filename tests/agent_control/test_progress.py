@@ -243,7 +243,9 @@ class StudyTests(unittest.TestCase):
         row = study_row(points=20)
         box = {"study": {"bench": [80, 50, 1], "row": row}}
         self.assertEqual(study.study(situation(look(me()), box)), [{"do": "travel", "x": 80, "y": 50}])
-        for far in ({"study": {"bench": [450, 50, 1], "row": row}}, {"study": {"bench": [80, 50, 1], "row": row}, "home": {"x": 50, "y": 50, "z": 1}}):
+        camp = dict(box, home={"x": 20, "y": 50, "z": 1})  # a fire she made on the way does not make her build another bench
+        self.assertEqual(study.study(situation(look(me()), camp)), [{"do": "travel", "x": 80, "y": 50}])
+        for far in ({"study": {"bench": [450, 50, 1], "row": row}}, {"study": {"bench": [80, 50, 1], "row": row}, "prosperity": {"home": [50, 50, 1]}}):
             with self.subTest(bench=far["study"]["bench"]):
                 self.assertEqual(study.study(situation(look(me(left=boards(8))), far)), [{"do": "craft", "recipe": "research bench", "material": "plank"}])
 

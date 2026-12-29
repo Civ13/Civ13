@@ -116,6 +116,7 @@ def look(sit, now=None):
     if home and home[2] == here[2] and scripts.away(here, home) > HOME_RANGE:
         for key in ("home", "buildings", "room", "things", "had"):
             state.pop(key, None)
+        study.notes(sit).pop("bench", None)
         sit.box["home"] = None
     chapters = [len(study.known(sit)), prerequisites.fields(sit.me, "research").get("era") or 0]
     # Each chapter, and each era, may open a way to what was out of reach. What failed is also tried again after a season.
@@ -297,7 +298,8 @@ def _open(sit, thing, wider=False):
 
 def _effort(sit, thing):
     """How much work a thing is now, in logs."""
-    price = maker.works(sit).price(thing.makes) if thing.makes else goods.effort(thing)
+    works = maker.works(sit)
+    price = works.price(thing.makes) if thing.makes else goods.effort(thing, lambda key: 0.0 if works.have(key) else works.price(key))
     return FAR if price is None else price
 
 
@@ -395,7 +397,7 @@ def parts(sit):
         for name, weight in (("clothes", 2), ("armor", 1), ("carry", 1)):
             add("equipment", name, weight, plan.shares[name])
     # Achievements
-    known, able = len(study.known(sit)), len(study.chapters(sit)[0])
+    known, able = len(study.known(sit)), sum(map(bool, _promises(sit).values()))  # a chapter that opens her nothing is no lack
     add("achievements", "chapters", 3, known / max(1, known + able))
     add("achievements", "firsts", 1, (bool(owned) + min(1.0, state.get("played", 0) / YEAR)) / 2)
     return out
@@ -478,6 +480,22 @@ def _opens(sit, chapter):
     return out
 
 
+def _promises(sit):
+    """{chapter she could begin: what it would open to her}. The road to the last era is learned on the way, whatever else it opens."""
+    if getattr(sit, "promises", None) is None:
+        sit.promises = {chapter: _opens(sit, chapter) for chapter in study.chapters(sit)[0]}
+    return sit.promises
+
+
+def wells(sit, learn=lambda chapters: []):
+    """The jobs that lead to a clean well at her home: the chapters it takes, then the digging. [] when she has one, or can get none."""
+    if water_at_home(sit) or given_up(sit, WELL.key):
+        return []
+    known = study.known(sit)
+    lacks = [chapter for chapter in (goods.SPADE.chapter, WELL.chapter) if chapter not in known]
+    return learn(lacks) if lacks else [Job(WELL.key, "living", _effort(sit, WELL))] if scripts.base(sit) else []
+
+
 def jobs(sit):
     """What would make her life better, most useful first: the weakest side leads, and in it the least work."""
     if study.scholar(sit) is None:
@@ -523,20 +541,24 @@ def jobs(sit):
     able, _ = study.chapters(sit)
     begun = study.writing(sit) if study.writing(sit) in able else ""
     rank = lambda chapter: ORDER.index(chapter) if chapter in ORDER else len(ORDER) + able.index(chapter)  # noqa: E731
-    opens = {chapter: _opens(sit, chapter) for chapter in able}
+    opens = _promises(sit)
     sides, _ = score(sit)
     out = [Job("dress", "equipment", 0, True)] if wear and gear.due(sit, wear) else []
     out += [Job(name, "achievements", 0, True) for name, due in (("shelve", study.finished(sit)), ("book", study.book_due(sit))) if due]
-    if MUG.chapter in able and not clean_water(sit):  # raw water can kill, and what she has drunk lasts about two hours
-        out.append(Job("chapter:" + (begun or MUG.chapter), "living", 40))
+    learn = lambda chapters: [Job("chapter:" + (begun or chapter), "living", 40) for chapter in chapters if chapter in able]  # noqa: E731
+    # Raw water can kill, and what she has drunk lasts her an hour: a well at her door comes before all else, and a mug to boil water in
+    # where there is none to be had.
+    out += wells(sit, learn) or ([] if clean_water(sit) else learn((MUG.chapter,)))
     lacks = ("wear:" + wear.next if wear and wear.pressing else "pack basket", "bandages")  # all else is carried in the bag, and a loincloth is no dress
     first = [job for side in ("equipment", "living") for job in found[side] if job.name in lacks]
-    learn = lambda chapters: [Job("chapter:" + (begun or chapter), "living", 40) for chapter in chapters if chapter in able]  # noqa: E731
     out += [job for job in first if job.effort <= QUICK] + learn(SURVIVAL) + first + learn(ARMOR)
     for side in sorted(SIDES, key=lambda side: sides[side]):
         out += sorted(found[side], key=lambda job: job.effort)
-        wanted = [chapter for chapter in able if side == "achievements" or opens[chapter].get(side)]
+        wanted = [chapter for chapter in able if opens[chapter] and side == "achievements" or opens[chapter].get(side)]
         out += [Job("chapter:" + (begun or chapter), side, 40) for chapter in sorted(wanted, key=lambda chapter: (-opens[chapter].get(side, 0), rank(chapter)))]
+    # What opens her nothing comes last, and of that the road to the later eras first.
+    idle = sorted((chapter for chapter in able if not opens[chapter]), key=lambda chapter: (chapter not in study.ROAD, rank(chapter)))
+    out += [Job("chapter:" + (begun or chapter), "achievements", 40) for chapter in idle]
     listed = {}
     for job in out:
         if not given_up(sit, job.name):
@@ -548,27 +570,30 @@ def jobs(sit):
 
 
 def ready(sit, left=None):
-    """(True, why now) when she may begin the chapter that opens the next era, else (False, what it waits for)."""
+    """(True, why now) when she may begin the chapter that opens the next era, else (False, what it waits for).
+
+    She goes on once nothing here would still make her life much better: she has learned all that opens her something, and has made all of it
+    or is so well off that what is left are small things."""
     left = jobs(sit) if left is None else left
     sides, whole = score(sit)
-    gains = [job for job in left if not job.upkeep]
-    if gains:
-        chapters = sum(job.name.startswith("chapter:") for job in gains)
-        others = len(gains) - chapters
+    idle = {"chapter:" + chapter for chapter, opened in _promises(sit).items() if not opened}
+    left, well_off = [job for job in left if job.name not in idle], whole >= READY and min(sides.values()) >= WEAK
+    chapters = sum(job.name.startswith("chapter:") for job in left)
+    others = sum(not job.upkeep for job in left) - chapters
+    if chapters or others and not well_off:
         what = [f"{chapters} chapter{'s' if chapters > 1 else ''} to learn"] if chapters else []
         what += [f"{others} thing{'s' if others > 1 else ''} to make"] if others else []
         return False, f"there is still {' and '.join(what)} here"
     low = [side for side in ("living", "home") if sides[side] < SOUND]
     if low:
         return False, f"{low[0].capitalize()} is only {sides[low[0]]:.0f}, and has to be {SOUND}"
-    weak = [side for side in SIDES if sides[side] < WEAK]
-    if (whole < READY or weak) and left:  # with nothing left to do about it a weak side holds nothing back
+    if left and not well_off:  # with nothing left to do about it a weak side holds nothing back
         return False, f"{describe(left[0].name)} comes first"
     if RESERVE.get(sit.me.get("calorie_reserve"), 1.0) < 1 or sit.levels.get("health", 100) < 70:
         return False, "I have to be fed and well first"
     if not study.bench_near_home(sit):
         return False, "the book needs a bench near home"
-    return True, "I have learned and made all I can here"
+    return True, "I am well off, and only small things are left to do here" if others else "I have learned and made all I can here"
 
 
 def advancing(sit):

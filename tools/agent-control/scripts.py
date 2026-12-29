@@ -56,8 +56,8 @@ def away(here, there):
 
 
 def base(sit):
-    """Where she lives: before the door of her house, or at the camp she made home. None before she has one."""
-    if home := (sit.box.get("prosperity") or {}).get("home"):
+    """Where she lives: before the door of her house, else at her research bench, else at the camp she made home. None before she has one."""
+    if home := (sit.box.get("prosperity") or {}).get("home") or (sit.box.get("study") or {}).get("bench"):
         return tuple(home)
     camp = sit.box.get("home") or {}
     return (camp["x"], camp["y"], camp.get("z")) if "x" in camp and "y" in camp else None

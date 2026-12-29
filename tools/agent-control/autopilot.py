@@ -15,6 +15,7 @@ come from the environment exactly as for civ13_agent.py.
 import argparse
 import collections
 import concurrent.futures
+import datetime
 import faulthandler
 import json
 import math
@@ -48,6 +49,7 @@ import needs  # noqa: E402
 import prosperity  # noqa: E402
 import routines  # noqa: E402
 import scripts as scripted_tasks  # noqa: E402
+import sickbed  # noqa: E402
 import prerequisites  # noqa: E402
 from action_contract import QueueClient, DecisionSlot, ModelWorker, targets_current  # noqa: E402
 from memory import CharacterMemory, campfire, observation_scope  # noqa: E402
@@ -1033,6 +1035,8 @@ def reflex(observation, previous=None, box=None):
     if not threats:
         return None, ""
     first, distance, named, row = min(threats, key=lambda item: item[:2])
+    if sickbed.in_bed(me):
+        return sickbed.get_up(f"get out of bed, with a {row.get('name')} about"), f"got out of bed because of the {row.get('name')}"
     if first == 0:
         return [{"do": "flee", "target": row["ref"]}], f"ran from the {row.get('name')}" + (", which had bitten you" if named else " before it reached you")
     left, right = _name(me.get("left_hand")), _name(me.get("right_hand"))
@@ -2341,6 +2345,12 @@ def _clock(seen):
     """Seconds by the world's own clock, which runs slow with everything else when the server is busy, else by this machine's."""
     ticks = seen.get("time")
     return ticks / 10 if isinstance(ticks, (int, float)) else time.monotonic()
+
+
+def game_time(observation):
+    """" at h:mm:ss" by the world's own clock, for the log: how long her work takes there. Nothing where the reply tells no time."""
+    ticks = observation.get("time")
+    return f" at {datetime.timedelta(seconds=int(ticks // 10))}" if isinstance(ticks, (int, float)) and not isinstance(ticks, bool) else ""
 
 
 def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=False):
@@ -3898,6 +3908,7 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
     offered = {}  # hurt person -> monotonic time help was last offered to them
     made_recent = []  # (step, recipe) for recent successful crafts and builds
     asked_recently = {}  # recipe-book item -> step it was last looked up
+    working = ""  # the job whose start the log has told
     memory = None  # loaded only after the first authenticated observation
     memory_scope = None
     local_project = {"project": None}  # where the blueprint lives when memory is off
@@ -4128,7 +4139,11 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
                 continue
             answer = choice.answer(note)
             current = observation
-            print(f"step {step}: routine {choice.name} (score {choice.score:.2f}, {needs.describe(situation.levels, scheduler.priorities)})")
+            print(f"step {step}: routine {choice.name} (score {choice.score:.2f}, {needs.describe(situation.levels, scheduler.priorities)}){game_time(observation)}")
+            if choice.name.startswith("work: ") and choice.name != working:
+                working = choice.name
+                if standing := prosperity.line(situation):
+                    print(f"  {standing}")
         else:
             routine_report = scheduler.report(situation) if scheduler.enabled else ""
             if scheduler.enabled:

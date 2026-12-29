@@ -26,6 +26,9 @@ KIT = [dict(AXE, condition=100), SPADE, item("wood spear", "/obj/item/weapon/mat
 ROOM = [thing.use for thing in goods.THINGS if thing.place == "room" and thing.use != "furniture"] + ["clean", "sound"]
 
 
+WATER = {"clean water": [{"name": "timber-lined well", "x": 54, "y": 50, "z": 1}]}  # beside the place where these tests happen
+
+
 def settled(items=KIT, study_row=None, near=(), box=None, played=2 * prosperity.YEAR, **kw):
     """Someone who has learned and made all there is in the Stone Age, standing by her fire."""
     state = dict({"known": LEARNED, "opened": ["bronze_working"], "advances": ["bronze_working"], "worn_slots": {"back": BASKET, "shoes": SANDALS}}, **kw)
@@ -34,7 +37,7 @@ def settled(items=KIT, study_row=None, near=(), box=None, played=2 * prosperity.
         door = box["prosperity"]["home"]
         box["prosperity"].update(played=played, chapters=len(LEARNED), did=[thing.key for thing in goods.THINGS],
                                  things={"campfire": door, "travois": door, "cart": door, "raft": [door[0] + 60, door[1], 1]},
-                                 room={"in": "cabin", "have": ROOM, "at": played})
+                                 room={"in": "cabin", "have": list(ROOM), "at": played})
         box.update(study={"bench": door}, made={"roasted meat": 1}, places={"clean water": [{"name": "timber-lined well", "x": door[0] + 4, "y": door[1], "z": 1}]})
     return situation(look(me(items=list(items), **state), near, study_row), box)
 
@@ -218,9 +221,25 @@ class JobTests(unittest.TestCase):
     def test_what_keeps_her_alive_is_learned_before_the_weakest_side_has_its_say(self):
         opened = ["basic_furniture", "padded_armor", "herbalism", "primitive_construction", "weaving", "basic_tools"]
         with patch.object(study, "within_her", return_value=True):
-            chapters = [name for name in self.names(situation(look(me(right=AXE, opened=opened), [FIRE]))) if name.startswith("chapter:")]
+            chapters = [name for name in self.names(situation(look(me(right=AXE, opened=opened), [FIRE]), {"places": WATER})) if name.startswith("chapter:")]
         self.assertEqual(chapters[:4], ["chapter:" + chapter for chapter in prosperity.SURVIVAL + prosperity.ARMOR])
         self.assertEqual(set(chapters[4:]), {"chapter:primitive_construction", "chapter:basic_furniture"})
+
+    def test_a_well_at_her_door_comes_before_all_else(self):
+        opened = ["weaving", "herbalism", "pottery_storage", "primitive_construction", "basic_tools"]
+
+        def first(known=(), **box):
+            still = [chapter for chapter in opened if chapter not in known]
+            with patch.object(study, "within_her", return_value=True):
+                return self.names(situation(look(me(right=AXE, opened=still, known=list(known)), [FIRE]), dict({"study": {"bench": [51, 50, 1]}}, **box)))[0]
+        self.assertEqual(first(), "chapter:basic_tools")  # for the spade
+        self.assertEqual(first(["basic_tools"]), "chapter:primitive_construction")  # and for the lining
+        self.assertEqual(first(["basic_tools", "primitive_construction"]), "well")  # beside the bench, before there is a house
+        self.assertEqual(first(["basic_tools", "primitive_construction"], places=WATER), "chapter:weaving")
+        # Where there is no water to be found under the ground she learns to boil what there is.
+        dry = {"work": {"out": {"well": 99999}}}
+        self.assertEqual(first(["basic_tools", "primitive_construction"], **dry), "chapter:pottery_storage")
+        self.assertEqual(first(**dry), "chapter:pottery_storage")
 
     def test_she_dresses_before_she_learns_about_armor(self):
         robe, chapters = "wear:/obj/item/clothing/under/customtribalrobe", ["chapter:weaving", "chapter:herbalism"]
@@ -232,7 +251,7 @@ class JobTests(unittest.TestCase):
 
     def test_bandages_are_made_once_she_knows_how_and_before_a_house_when_they_are_cheap(self):
         cheap = lambda price: patch.object(prosperity.care, "cost", return_value=price)  # noqa: E731
-        sit = lambda *items, **kw: situation(look(me(items=list(items), **dict({"known": ["herbalism", "weaving"], "opened": ["basic_tools"]}, **kw))))  # noqa: E731
+        sit = lambda *items, **kw: situation(look(me(items=list(items), **dict({"known": ["herbalism", "weaving"], "opened": ["basic_tools"]}, **kw))), {"places": WATER})  # noqa: E731
         with cheap(3):
             names = self.names(sit())
             self.assertLess(names.index("bandages"), names.index("chapter:basic_tools"))
@@ -290,10 +309,7 @@ class NewEraTests(unittest.TestCase):
             "1 chapter to learn": settled(opened=["weaving", "bronze_working"], known=[name for name in LEARNED if name != "weaving"]),
             "fed and well": settled(health=65),
         }
-        lacking = settled()
-        lacking.box["prosperity"]["things"].pop("cart")
-        lacking.box["prosperity"]["did"].remove("cart")
-        cases["1 thing to make"] = lacking
+        cases["1 chapter to learn"].box["prosperity"]["room"]["have"].remove("tidy")  # Weaving brings the basket back
         hungry = settled()
         hungry.box["prosperity"]["living"] = [[0, 600.0, 600.0 * 40]]
         cases["Living is only 40"] = hungry
@@ -309,6 +325,24 @@ class NewEraTests(unittest.TestCase):
                 self.assertFalse(may)
                 self.assertIn(reason, why)
                 self.assertEqual(prosperity.next_era(sit, prosperity.jobs(sit)), "")
+
+    def test_what_she_has_not_made_holds_it_back_until_she_is_well_off(self):
+        sit = settled()
+        sit.box["prosperity"]["things"].pop("cart")
+        sit.box["prosperity"]["did"].remove("cart")
+        self.assertGreater(prosperity.score(sit)[1], prosperity.READY)
+        self.assertEqual(prosperity.ready(sit), (True, "I am well off, and only small things are left to do here"))
+        with patch.object(prosperity, "READY", 101):
+            self.assertEqual(prosperity.ready(sit), (False, "there is still 1 thing to make here"))
+
+    def test_a_chapter_that_opens_her_nothing_comes_last_and_holds_nothing_back(self):
+        sit = settled(opened=["weaving", "bronze_working"], known=[name for name in LEARNED if name != "weaving"])  # she has all that is woven
+        sit.box["prosperity"]["things"].pop("cart")
+        with patch.object(prosperity, "SURVIVAL", ()):
+            self.assertEqual([job.name for job in prosperity.jobs(sit)][-1], "chapter:weaving")
+            self.assertEqual(value(sit, "achievements", "chapters"), 1)
+            self.assertTrue(prosperity.ready(sit)[0])
+            self.assertEqual(prosperity.next_era(sit, prosperity.jobs(sit)), "bronze_working")
 
     def test_keeping_things_up_does_not_hold_it_back_but_a_weak_side_does(self):
         self.assertTrue(prosperity.ready(settled(KIT[:-1]))[0])  # only a meal to cook again

@@ -627,6 +627,8 @@
 	if (istype(held_stack) && held_stack.recipes)
 		out["craftable"] = agent_stack_recipes(held_stack, TRUE)
 	out["can_move"] = M.canmove && !M.restrained() && !M.buckled && M.stat == CONSCIOUS
+	if (M.buckled)
+		out["buckled"] = agent_encode(M.buckled) // the bed, chair or saddle that holds the character: the resist step leaves it
 	// walk_to: the route being walked, and how the last one ended.
 	if (M.click_route)
 		var/datum/click_route/R = M.click_route
