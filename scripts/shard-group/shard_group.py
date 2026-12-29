@@ -1601,6 +1601,7 @@ class RegionPlatform(Platform):
 
     def __init__(self, config):
         self.config = config
+        self._listening_ports = config.get('_listening_ports')
 
     def listening(self, port):
         declared = self.config.get('tunnel_ports') or ()
@@ -2953,12 +2954,19 @@ class RegionHost(Host):
         return bool(authority) and self.config['region'] != authority
 
     def mainland_ancestor(self, group, older, newer):
+        cache = group.get('_check_cache')
+        key = ('ancestor', older, newer)
+        if cache is not None and key in cache:
+            return cache[key]
         try:
             code, _ = self.platform.run([group['git'], 'merge-base', '--is-ancestor', older, newer],
                                         cwd=group['repository'], timeout=10)
-            return code == 0
+            ok = code == 0
         except (OSError, RuntimeError, subprocess.SubprocessError):
-            return False
+            ok = False
+        if cache is not None:
+            cache[key] = ok
+        return ok
 
     def offline(self):
         """Not serving players: stopped, cold or asleep. Such a region's build can be
@@ -2969,6 +2977,26 @@ class RegionHost(Host):
 
     def current_mainland_revision(self, group, ask=None):
         """The authority's installed build: the build this region may run."""
+        cache = group.get('_check_cache') if ask is None else None
+        if cache is not None:
+            authority = version_authority(group)
+            offline_flag = False if (gateway_authority(group) or not group['persistent']) else self.offline()
+            key = ('mainland_rev', authority, offline_flag)
+            if key in cache:
+                ok, value = cache[key]
+                if ok:
+                    return value
+                raise MainlandUpdateDeferred(value)
+            try:
+                rev = self._resolve_mainland_revision(group, ask=None, offline_override=offline_flag)
+            except MainlandUpdateDeferred as delay:
+                cache[key] = (False, str(delay))
+                raise
+            cache[key] = (True, rev)
+            return rev
+        return self._resolve_mainland_revision(group, ask=ask)
+
+    def _resolve_mainland_revision(self, group, ask=None, offline_override=None):
         authority = version_authority(group)
         authority_region = next((r for r in group['regions'] if r['id'] == authority), None)
         if authority_region is not None and is_remote_region(group, authority_region):
@@ -2984,7 +3012,8 @@ class RegionHost(Host):
             try:
                 revision = _live_revision_from_record(rec)
             except MainlandUpdateDeferred:
-                revision = _recorded_revision_from_record(rec) if self.offline() else None
+                is_offline = self.offline() if offline_override is None else offline_override
+                revision = _recorded_revision_from_record(rec) if is_offline else None
                 if not revision:
                     raise
             if not self.mainland_ancestor(group, revision, revision):
@@ -3007,7 +3036,8 @@ class RegionHost(Host):
         except MainlandUpdateDeferred:
             # A running region keeps waiting for the live answer before it hands over;
             # an offline one follows the mainland's installed build instead.
-            revision = recorded_mainland_revision(mainland) if self.offline() else None
+            is_offline = self.offline() if offline_override is None else offline_override
+            revision = recorded_mainland_revision(mainland) if is_offline else None
             if not revision:
                 raise
         if not self.mainland_ancestor(group, revision, revision):
@@ -7616,10 +7646,13 @@ def group_check_update(group, only=None, platform=None):
                 'can_update': False, 'reason': 'no local regions on this host', 'regions': {}}
     if any(not host.bounded_by_mainland(group) for _region, host in selected):
         fetch_remote(group, platform)
-    group = dict(group, fetch=None)  # no more fetches for this check
+    group = dict(group, fetch=None, _check_cache={})  # no more fetches; memoize repeated checks in this call
+    listening_ports = Platform().listening_ports() if platform is None else None
     regions = {}
     for region, host in selected:
         host.config['_group'] = group
+        if listening_ports is not None and isinstance(host.platform, Platform):
+            host.platform._listening_ports = listening_ports
         regions[region['id']] = host.check_update()
     # The furthest-behind region is the group's line, so "current" is that region's
     # build: a region already updated must not show as "x -> x" beside its count.
@@ -8956,7 +8989,13 @@ def group_status(group, only=None, view=region_view, platform=None, observations
     selected = [r for r in group['regions'] if only in (None, r['id'])]
     if not selected:
         raise Refused('no region %s in the group' % only)
-    pairs = [(r, RegionHost(region_config(group, r), platform)) for r in selected if not is_remote_region(group, r)]
+    listening_ports = Platform().listening_ports() if platform is None and len(selected) > 1 else None
+    def make_host(region):
+        cfg = region_config(group, region)
+        if listening_ports is not None:
+            cfg['_listening_ports'] = listening_ports
+        return RegionHost(cfg, platform)
+    pairs = [(r, make_host(r)) for r in selected if not is_remote_region(group, r)]
     if platform is None and len(pairs) > 1:
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(16, len(pairs))) as pool:
             entries = list(pool.map(one, pairs))
