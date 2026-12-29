@@ -29,6 +29,7 @@
 	if (.)
 		var/list/added = .
 		added["alarm"] = key
+		crew_assistants_tick()
 
 /// Takes the task of a fault that is over off the board of the department that speaks on channel. Returns how many it took.
 /proc/crew_alarm_over(channel, key)

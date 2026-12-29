@@ -2,6 +2,8 @@
 // their posts, moves them between departments and keeps the task board; any
 // member can read the board, mark a task done and see the crew manifest.
 
+var/global/list/crew_department_consoles = null
+
 /obj/structure/department_console
 	name = "department console"
 	desc = "A terminal for a department's posts, task board and the crew manifest."
@@ -12,6 +14,23 @@
 	light_range = 2
 	// The department this console serves; blank lets the user pick.
 	var/department_id = null
+
+/obj/structure/department_console/New()
+	..()
+	if (!crew_department_consoles)
+		crew_department_consoles = list()
+	crew_department_consoles |= src
+
+/obj/structure/department_console/after_load()
+	..()
+	if (!crew_department_consoles)
+		crew_department_consoles = list()
+	crew_department_consoles |= src
+
+/obj/structure/department_console/Destroy()
+	if (crew_department_consoles)
+		crew_department_consoles -= src
+	return ..()
 
 /obj/structure/department_console/attack_hand(mob/living/human/user)
 	if (!istype(user) || !user.mind || !within_reach(user, src))

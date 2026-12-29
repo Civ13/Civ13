@@ -42,6 +42,7 @@
 		send_word()
 	if (settings.events != "yes" || !dead.people.len)
 		return
+	work_npc_encounters()
 	if (world.time > next_far)
 		next_far = world.time + rand(60, 180) MINUTES
 		far_noise(pick(dead.people))

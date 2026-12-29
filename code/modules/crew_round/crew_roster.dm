@@ -66,6 +66,7 @@
 	if (H.roster)
 		qdel(H.roster)
 	H.roster = new /datum/crew_roster(department_types)
+	crew_assistants_start()
 	return H.roster
 
 /datum/crew_roster
@@ -126,6 +127,7 @@
 	crew_issue_badge(M) // access.dm
 	crew_access_refresh(M)
 	crew_issue_headset(M) // crew_comms.dm
+	crew_retire_assistant(id, TRUE)
 	return M
 
 /// Takes mind off the roster (they left the round or the department).

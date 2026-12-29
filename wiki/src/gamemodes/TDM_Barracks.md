@@ -6,7 +6,7 @@ The TDM server opens in the **Barracks**, a training base that is always running
 
 1. Connect to the TDM server as usual. You arrive in the Barracks arrival hall.
 2. When a battle forms, the Barracks announces it with a join link. Click the link, the **deployment gate** in the arrival hall, or **Join Battle** in the **Barracks** tab. During a round the same link joins late.
-3. On the battle world, ready up and pick a job on the usual pregame screen, then read [Team Combat](Team_Combat.md) for the round itself.
+3. On the battle world, ready up and pick a job on the usual pregame screen, then read [Team Combat](Team_Combat.md) for the round itself. While a side has fewer than four live players, era-matched squad bots fill out its ranks and step aside one by one as players deploy.
 4. When the round ends, the battle world shows its end screen and runs the map vote. After that it sends everyone back to the Barracks.
 
 To leave a battle early, use **Return to Barracks** in the **OOC** tab. Turn on **Auto-join Battle** in the **Barracks** tab (or click the deployment gate) if you want to be sent to every new battle as it forms.

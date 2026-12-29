@@ -94,7 +94,7 @@ Guns are rare. Look in police stations, gun shops and the houses of people who h
 
 ## As the weeks pass
 
-Streets grow over, others pick the shops clean, and there are more of the dead than in the first days. Seasons change every twelve days of the world. Before winter, put food by, find warm clothes and stack firewood.
+Streets grow over, others pick the shops clean, and there are more of the dead than in the first days. While county events are on, you may meet wandering survivors who fight the dead, shelter indoors at night and spare a bandage or a tin of food when approached on **Help**. On worlds where survivor fighting is allowed, hostile looters also prowl town outskirts after the second day. Seasons change every twelve days of the world. Before winter, put food by, find warm clothes and stack firewood.
 
 ## The view
 

@@ -5056,6 +5056,21 @@ SUITES = {
             'tools/lint/forbidden_patterns_baseline.json',
         ),
     },
+    'round_npc_fillers': {
+        'files': ('tests/round_npc_fillers/test_round_npc_fillers.py',),
+        'paths': (
+            'tests/round_npc_fillers/',
+            'code/modules/tdm_barracks/battle_bots.dm',
+            'code/modules/outbreak/npc_encounters.dm',
+            'code/modules/crew_round/npc_assistants.dm',
+        ),
+        'shared_paths': (
+            'code/modules/tdm_barracks/battle.dm',
+            'code/modules/outbreak/events.dm',
+            'code/modules/crew_round/crew_roster.dm',
+            'code/modules/crew_round/alarm_tasks.dm',
+        ),
+    },
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.
