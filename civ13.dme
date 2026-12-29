@@ -1332,6 +1332,7 @@
 #include "code\modules\1713\immunization_clinic.dm"
 #include "code\modules\1713\dentistry.dm"
 #include "code\modules\1713\dentistry_modern.dm"
+#include "code\modules\1713\desert_stone.dm"
 #include "code\modules\1713\elevation_climate.dm"
 #include "code\modules\1713\equip_box.dm"
 #include "code\modules\1713\exchange_board.dm"

@@ -83,7 +83,7 @@ Mining into a mountain leaves the rock above you in place, so a dug-out hall sta
 
 On Gaia and on every continent, the ground left behind once a mountain has been mined away is still worth working. Use a pickaxe on that bare floor in any intent but harm. Each job takes twice as long as breaking a rock wall.
 
-- Most of the old floor is bedrock and gives **6-10 stone** every time. It never runs out.
+- Most of the old floor is bedrock and gives **6-10 stone** every time (sandstone in the desert). It never runs out.
 - About one tile in twelve is an **ore seam**. Mining the rock above a seam reveals it ("A vein of copper runs on down into the floor here."), and a faint ore mark stays on the tile. Each job on a seam gives **4-8 ore** and some stone. Coal gives 8-12, saltpeter, sulphur and lead 3-4, and silver and gold 1-2.
 - A seam holds **six loads**. When it is worked out it gives stone only, and one load comes back every **20 minutes**. Examine a seam to see whether it is rich, thinning or worked out.
 - Seams of the same ore cluster together, so one hillside may be a copper district and the next an iron district. Iron and calamine seams can be worked from age 1, and coal, saltpeter, sulphur and lead seams from age 2. Until then such a seam gives only stone.
