@@ -227,6 +227,12 @@
 
 	dir = new_dir
 	GLOB.dir_set_event.raise_event(src, old_dir, new_dir)
+#ifdef CORE_HAS_FOG_VIEW
+	if (ismob(src))
+		var/mob/M = src
+		if (M.client && M.client.fog_view)
+			fog_view_refresh_beam(M)
+#endif
 	return TRUE
 
 /// Explosion damage. Does nothing by default.
