@@ -259,7 +259,7 @@ class JobTests(unittest.TestCase):
             names = self.names(sit())
             self.assertLess(names.index("bandages"), names.index("chapter:basic_tools"))
             self.assertNotIn("bandages", self.names(sit(known=["weaving"])))
-            self.assertNotIn("bandages", self.names(sit(item("cloth bandages", "/obj/item/stack/medical/bruise_pack", 2))))
+            self.assertNotIn("bandages", self.names(sit(item("cloth bandages", "/obj/item/stack/medical/bruise_pack", 3))))
         with cheap(20):
             names = self.names(sit())
             self.assertEqual(names.index("bandages"), names.index("chapter:basic_tools") + 1)

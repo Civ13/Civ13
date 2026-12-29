@@ -1,8 +1,8 @@
 """What a wild animal costs Ada in a fight, by the weapon she has at hand, and which weapon that should be.
 
 The numbers are the game's own: an animal's health, bite and pause (code/game/mob/living/simple_animal), a weapon's force and pause.
-They held in test fights on a private land: with a stone axe an alligator died within four seconds and got one bite in, bare hands
-lost half of her health to a wolf and all of it to an alligator.
+They held in test fights on a private land: with a stone axe a bear or an alligator got one bite in before it died, two wolves together
+cost a quarter of her health and three of them half, while bare hands lost half of it to one wolf and all of it to an alligator.
 """
 import prerequisites
 
@@ -15,12 +15,14 @@ FISTS = 3
 NOT_WEAPONS = ("head", "mold", "unfinished", "sheath", "scabbard", "holster", "helm", "training")
 BETTER = 1.2  # times as hard a weapon must hit before she takes the time to change to it
 DRAW = 1.5  # seconds that takes
+LATE = 0.3  # seconds by which an animal's next bite comes later than its pause
 
 # Words in an animal's name: its health, what a bite costs, the seconds between two of them, and whether it is as fast as she is.
 FOES = (("wolf", 80, 9, 3, True), ("jaguar", 45, 18, 3, True), ("panther", 45, 18, 3, True), ("lion", 75, 30, 3, True),
         ("sabertooth", 75, 33, 3, True), ("tiger", 75, 33, 3, True), ("bear", 160, 25, 4, False), ("alligator", 120, 25, 4, False),
         ("crocodile", 120, 25, 4, False))
 LEFT, SPARED = 40, 60  # health she keeps in any fight she chooses, and in one with an animal she could run from
+SHARE = 1 / 3  # of the health she has that a fight may cost her however little that is: no lone wolf is worth running from
 ARMED = 20  # damage a second from which something counts as a weapon
 
 
@@ -59,13 +61,14 @@ def cost(me, nearby):
             continue
         health, bite, pause, _ = numbers
         clock += health / max(hits, FISTS)
-        lost += bite * (1 + int(clock / pause))
+        lost += bite * (1 + int(max(0, clock - LATE) / pause))
     return lost
 
 
 def stands(me, nearby, row, barred=False):
     """Whether she had better fight an animal than run from it: when it is as fast as she is, or stands in her way (barred), and she comes off well."""
     numbers, health = foe(row), me.get("health")
-    if not numbers or not (numbers[3] or barred) or not prerequisites.number(health):
+    if not numbers or not (numbers[3] or barred) or not prerequisites.number(health) or best(me, nearby)[0] < ARMED:
         return False
-    return best(me, nearby)[0] >= ARMED and health - cost(me, nearby) >= (LEFT if numbers[3] else SPARED)
+    lost = cost(me, nearby)
+    return health - lost >= (LEFT if numbers[3] else SPARED) or bool(numbers[3]) and lost <= health * SHARE

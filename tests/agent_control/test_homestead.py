@@ -3,6 +3,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "agent-control"))
@@ -189,6 +190,63 @@ class DoorTests(unittest.TestCase):
         self.assertEqual(homestead.goal_of({"do": "go", "target": "[0xgone]"}, seen), ())
         self.assertEqual(homestead.goal_of({"do": "travel", "x": 7, "y": 9}, seen), (7, 9))
         self.assertIsNone(homestead.goal_of({"do": "explore", "dir": "south"}, seen))
+
+
+ALLIGATOR = {"ref": "[0xall]", "name": "alligator", "type": "/mob/living/simple_animal/hostile/alligator", "mob": True, "stat": 0}
+
+
+class Lookout:
+    """The house behind the autopilot's client, with a beast outside: from within she sees only what is straight before the open door."""
+
+    def __init__(self, house, at):
+        self.house, self.beast = house, at
+
+    def request(self, action, args):
+        assert action == "character_observe"
+        seen, here = self.house.observation(), self.house.at
+        if not self.house.inside or self.house.door["open"] and self.beast[0] == here[0]:
+            seen["nearby"].append(dict(ALLIGATOR, dx=self.beast[0] - here[0], dy=self.beast[1] - here[1]))
+        return {"ok": True, "result": seen}
+
+
+class LookOutTests(unittest.TestCase):
+    def walks_out(self, at, weapon=None, start=WITHIN):
+        """(where she ends, whether the door is open, what the walk said, whether it is off) for a walk out with an alligator at a tile."""
+        box, house = standing_house("cabin", door={"brackets": False, "bar": False, "lock": False}), House(start, None, weapon)
+
+        def run(client, character, steps, since, *_):
+            for step in steps:
+                house.set_intent(step) if step["do"] == "intent" else house.run([step])
+            return "ok", since
+
+        with patch.object(autopilot, "execute", run):
+            said, off, _ = autopilot.keep_door(Lookout(house, at), ME, box, {"do": "travel", "x": 40, "y": 40}, 0)
+        return house.at, house.door["open"], said, off, box
+
+    def test_she_looks_round_the_door_and_goes_back_in_from_what_waits_there(self):
+        for at in ((DX + 2, DY - 1), (DX, DY - 4)):  # beside the doorstep, where she sees it only from the door itself, and straight before it
+            here, is_open, said, off, box = self.walks_out(at)
+            self.assertEqual((here, is_open, said, off), (WITHIN, False, "stayed in (the alligator is at the door)", True))
+            self.assertGreater(box["work"]["shelter"]["until"], time.time())
+            self.assertEqual([row["name"] for row in box["beasts"].values()], ["alligator"])
+            self.assertFalse(homestead.door_rests(box))
+
+    def test_she_goes_out_when_it_is_far_off_or_she_can_kill_it(self):
+        for at, weapon in (((DX + 2, DY - 8), None), ((DX + 2, DY - 1), AXE)):
+            here, is_open, said, off, _ = self.walks_out(at, weapon)
+            self.assertEqual((here, is_open, said, off), (FRONT, False, "door out ok (the door is shut)", False))
+
+    def test_a_door_is_not_shut_on_whoever_stands_in_it(self):
+        house = House(WITHIN, open=True)
+        seen = house.observation()
+        for row, shuts in ((dict(ALLIGATOR, dx=0, dy=-1), False), (dict(ALLIGATOR, dx=0, dy=-1, stat=2), True), (dict(ALLIGATOR, dx=0, dy=-2), True)):
+            steps = homestead.passing(dict(seen, nearby=seen["nearby"] + [row]), SITE, "in")
+            self.assertEqual(bool(steps), shuts, row)
+
+    def test_a_walk_out_that_is_off_is_not_taken(self):
+        box = standing_house("cabin", door={})
+        with patch.object(autopilot, "keep_door", lambda *args: ("stayed in (the bear is at the door)", True, 7)):
+            self.assertEqual(autopilot.execute(None, ME, [{"do": "travel", "x": 1, "y": 1}], 0, box), ("stayed in (the bear is at the door); stopped there", 7))
 
 
 def situation(observation, box):

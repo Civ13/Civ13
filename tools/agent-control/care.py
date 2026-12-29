@@ -29,7 +29,7 @@ from maker import click
 DONE = scripts.DONE
 TEACHES = "herbalism"  # the chapter for bandages and splints
 ENDLESS = 30  # damage above which a wound bleeds until it is bandaged
-KEPT = 2  # dressings she carries
+KEPT = 3  # dressings she carries: a pair of wolves leaves her two or three wounds that never close by themselves
 CHEAP = 5  # logs a dressing may cost while nothing is at stake but a wound that does not close
 FIRST, MORE = 40, 12  # logs the first dressing she carries, and any after it, may cost before she needs it
 CLOSE = 7  # tiles she goes for yarrow, or for grass to twist into a cord

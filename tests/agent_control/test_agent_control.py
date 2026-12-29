@@ -1110,7 +1110,9 @@ class AutopilotTests(unittest.TestCase):
         unarmed = dict(armed, right_hand=None)
         self.assertIn("fought", autopilot.reflex({"self": unarmed, "nearby": [wolf], "messages": []})[1])
         lion = dict(wolf, name="lion", type="/mob/living/simple_animal/hostile/sabertooth/lion", dx=3)
-        self.assertEqual(autopilot.reflex({"self": armed, "nearby": [lion], "messages": []})[0], [{"do": "flee", "target": "[0x5]"}])  # back off early
+        self.assertEqual(autopilot.reflex({"self": armed, "nearby": [lion], "messages": []})[0][-1], {"do": "strike", "target": "[0x5]"})  # as fast as she is, and soon dead
+        for worse in (dict(armed, health=60), dict(armed, right_hand={"name": "bone knife"})):
+            self.assertEqual(autopilot.reflex({"self": worse, "nearby": [lion], "messages": []})[0], [{"do": "flee", "target": "[0x5]"}])  # back off early
         close_lion = dict(lion, dx=1)
         self.assertEqual(autopilot.reflex({"self": armed, "nearby": [close_lion, wolf], "messages": []})[0], [{"do": "flee", "target": "[0x5]"}])  # each bite takes a quarter of her health
         for name, bitten in (("arctic fox", "fight"), ("pig boar", "fight"), ("mammoth", "flee")):  # they bite nobody who leaves them alone
@@ -1121,9 +1123,9 @@ class AutopilotTests(unittest.TestCase):
             hurt = {"self": dict(armed, health=60), "nearby": [shy], "messages": [{"text": f"The {name} bites you!"}]}
             with mock.patch.object(autopilot, "danger", return_value=f"DANGER: {name} is attacking you"):
                 self.assertIn(bitten if bitten == "flee" else "harm", str(autopilot.reflex(hurt)[0]), name)
-        cornered = {"cornered": time.time() + 5}
-        self.assertIn("fought the lion", autopilot.reflex({"self": armed, "nearby": [close_lion], "messages": []}, None, cornered)[1])  # with no way to run she fights
-        self.assertEqual(autopilot.reflex({"self": armed, "nearby": [close_lion], "messages": []}, None, {"cornered": time.time() - 1})[0], [{"do": "flee", "target": "[0x5]"}])
+        cornered, tired = {"cornered": time.time() + 5}, dict(armed, health=60)
+        self.assertIn("fought the lion", autopilot.reflex({"self": tired, "nearby": [close_lion], "messages": []}, None, cornered)[1])  # with no way to run she fights
+        self.assertEqual(autopilot.reflex({"self": tired, "nearby": [close_lion], "messages": []}, None, {"cornered": time.time() - 1})[0], [{"do": "flee", "target": "[0x5]"}])
         far_wolf = dict(wolf, dx=3)
         self.assertEqual(autopilot.reflex({"self": dict(armed, active_hand="left"), "nearby": [far_wolf], "messages": []})[0], [{"do": "swap_hand"}])
         self.assertEqual(autopilot.reflex({"self": armed, "nearby": [dict(wolf, stat=2)], "messages": []}), (None, ""))

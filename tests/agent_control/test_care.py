@@ -30,7 +30,7 @@ WAYS = ways.Ways([
     recipe("tribal robe", ROBE, "weaving", (ways.CLOTH, 3)),
     recipe("loom", ways.LOOM, "weaving", (ways.PLANK, 8)),
 ], {})
-BANDAGE, SPLINT = item("cloth bandages", ways.BANDAGE, 2, size=1), item("wooden splint", ways.SPLINT, size=2)
+BANDAGE, SPLINT = item("cloth bandages", ways.BANDAGE, care.KEPT, size=1), item("wooden splint", ways.SPLINT, size=2)
 FLINT, DRAFT = item("sharpened flint", "/obj/item/weapon/flint/sharpened", size=1), item("research book", "/obj/item/weapon/book/research", size=4)
 SELF = "[0xme]"
 
@@ -181,12 +181,14 @@ class TendTests(unittest.TestCase):
 class RestTests(unittest.TestCase):
     def test_weak_and_without_a_house_she_waits_where_she_is_until_she_is_well(self):
         box = {}
-        self.assertEqual(care.rest(hurt(health=40, box=box)), [{"do": "wait", "ticks": 50}])
-        self.assertEqual(care.rest(hurt(health=70, box=box)), [{"do": "wait", "ticks": 50}])
-        self.assertIsNone(care.rest(hurt(health=homestead.WELL, box=box)))
-        self.assertIsNone(care.rest(hurt(health=70, box={})))
-        box["work"]["shelter"]["until"] = time.time() - 1  # it does not go on for ever
-        self.assertIsNone(care.rest(hurt(health=40, box=box)))
+        waits = lambda health, **kw: care.rest(hurt(health=health, box=box, **kw)) == [{"do": "wait", "ticks": 50}]  # noqa: E731
+        self.assertEqual([waits(health) for health in (40, 70, homestead.WELL, 70)], [True, True, False, False])
+        self.assertTrue(waits(40))  # the next wound is a new one
+        box["work"]["shelter"]["until"] = time.time() - 1
+        self.assertFalse(waits(41))  # waiting did not help
+        self.assertTrue(waits(40 + homestead.HELPS))  # as long as it helps she goes on
+        box.clear()
+        self.assertEqual([waits(90, blood=blood) for blood in (430, 480, 510, 480)], [True, True, False, False])  # too little blood makes her faint
 
     def test_her_wounds_come_first_and_the_house_is_better_than_open_ground(self):
         self.assertEqual(care.rest(hurt(wound(), right=BANDAGE, health=40)), [{"skill": "treat", "target": 0}])
@@ -207,7 +209,7 @@ class DressingTests(unittest.TestCase):
     def test_she_keeps_some_on_her_once_she_knows_how(self):
         rags = item("rags", RAGS, 4)
         self.assertEqual([care.due(hurt(**kw)) for kw in (dict(right=rags), dict(right=BANDAGE), dict(right=rags, known=[]))], [True, False, False])
-        self.assertEqual([care.short(hurt(**kw)) for kw in ({}, dict(right=dict(BANDAGE, amount=1)), dict(right=BANDAGE))], [2, 1, 0])
+        self.assertEqual([care.short(hurt(**kw)) for kw in ({}, dict(right=dict(BANDAGE, amount=1)), dict(right=BANDAGE))], [3, 2, 0])
         self.assertEqual(said(progress.do(hurt(right=rags), "bandages"))[-1], "craft rag bandages")
         self.assertEqual(care.stock(hurt(right=BANDAGE)), care.DONE)
 

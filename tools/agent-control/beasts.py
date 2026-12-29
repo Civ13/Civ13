@@ -3,7 +3,7 @@
 A bear or a big cat goes for whoever comes within 3 tiles of it. It gives up a person more than 6 tiles away, one that has been hurt or
 is starving at 10, and stays about the place. So she keeps away from there for a while and does something else meanwhile. The notes
 stand in box["beasts"], one for each animal: {ref: {"name", "at": [x, y, z, storey], "seen", "far", "coming", "angry", "looks", "until",
-"weaker"}}.
+"weaker", "home", "heard"}}. One she only hears has "heard <name>" for its ref.
 """
 import time
 
@@ -21,6 +21,10 @@ QUIET = 60  # seconds after which she goes to look whether it has: twice as long
 DARK = 0.2
 COMING, LATELY = 2, 6  # so many tiles nearer than at a look not longer ago than this many seconds: it is after her
 BARRED = 90  # seconds a place counts as out of reach once the only way there led past one of them
+CALLS = ("alligator",)  # those that call while they are after somebody, every other second. The rest are silent
+HEARD = "heard "
+SILENT = 30  # seconds without a call after which such a one has given up
+SAME = 12  # tiles within which a call comes from the one she saw last
 STEPS = {"north": (0, 1), "east": (1, 0), "south": (0, -1), "west": (-1, 0)}
 
 
@@ -43,7 +47,9 @@ def easy(name):
 
 
 def _ground(row, reach=NEAR):
-    """The tiles round the animal of a note that she leaves to it."""
+    """The tiles round the animal of a note that she leaves to it: none about her own home, where she goes for it when she comes off well."""
+    if row.get("weaker") and row.get("home"):
+        return -1
     return min(reach, EASY_NEAR) if easy(row["name"]) or row.get("weaker") else reach
 
 
@@ -51,22 +57,48 @@ def _apart(one, other):
     return max(abs(one[0] - other[0]), abs(one[1] - other[1])) if list(one[2:4]) == list(other[2:4]) else 999
 
 
-def note(observation, box, strong, blind=False):
-    """Take down the strong animals in sight, and strike out those that have gone from where they were (blind: walls hide that from her)."""
+def note(observation, box, strong, blind=False, home=lambda place: False):
+    """Take down the strong animals in sight, and strike out those that have gone from where they were (blind: walls hide that from her).
+
+    home(place) tells whether a place is about her house or her shop."""
     now, here = time.time(), _place(observation)
     if box is None or not all(type(part) is int for part in here[:3]):
         return
     light = prerequisites.fields(observation, "here").get("light")
     reach = CLEAR_DARK if prerequisites.number(light) and light < DARK else CLEAR
-    notes = {ref: row for ref, row in _notes(box).items() if blind or _apart(here, row["at"]) > reach}
+    seen = [str(row.get("name")).lower() for row in strong]
+    notes = {ref: row for ref, row in _notes(box).items() if (blind or _apart(here, row["at"]) > reach) and not (ref.startswith(HEARD) and any(row["name"] in name for name in seen))}
     for row in strong:
         old, at = _notes(box).get(row["ref"], {}), _place(observation, row)
-        far, angry = _apart(here, at), bool(old.get("angry"))
+        far, angry, barred = _apart(here, at), bool(old.get("angry")), bool(home(at[:3]))
         notes[row["ref"]] = {"name": row.get("name"), "at": list(at), "seen": now, "far": far, "angry": angry, "looks": old.get("looks", 0), "until": now + (ANGRY if angry else STAYS),
                              "coming": bool(old) and now - old["seen"] <= LATELY and old["far"] - far >= COMING,
-                             "weaker": arms.stands(observation.get("self") or {}, observation.get("nearby") or [], row)}
+                             "weaker": arms.stands(observation.get("self") or {}, observation.get("nearby") or [], row, barred), "home": barred}
     if notes or box.get("beasts"):
         box["beasts"] = notes
+
+
+def hear(observation, box, strong, home=lambda place: False):
+    """Take down where the animals are that call without being in sight: behind a door, a wall or in the dark."""
+    here, now, me = _place(observation), time.time(), observation.get("self") or {}
+    if box is None or not all(type(part) is int for part in here[:3]):
+        return
+    for sound in prerequisites.fields(observation, "news").get("sounds") or []:
+        name = next((name for name in CALLS if name in str(sound.get("sound") or "").lower()), "") if sound.get("kind") == "animal" else ""
+        if not name or not prerequisites.number(sound.get("dx")) or not prerequisites.number(sound.get("dy")) or any(name in str(row.get("name")).lower() for row in strong):
+            continue
+        at, notes = [here[0] + int(sound["dx"]), here[1] + int(sound["dy"]), *here[2:]], _notes(box)
+        ref = min((ref for ref, row in notes.items() if name in row["name"].lower() and _apart(at, row["at"]) <= SAME), key=lambda ref: _apart(at, notes[ref]["at"]), default=HEARD + name)
+        old, caller, barred = notes.get(ref) or {"name": name, "angry": False, "looks": 0}, dict(sound, name=name, mob=True), bool(home(at[:3]))
+        notes[ref] = dict(old, at=at, seen=now, far=_apart(here, at), coming=False, heard=now, until=max(now + SILENT, 0 if ref.startswith(HEARD) else old["until"]),
+                          weaker=arms.stands(me, [*(observation.get("nearby") or []), caller], caller, barred), home=barred)
+        box["beasts"] = notes
+
+
+def lurks(box, place, reach):
+    """The name of an animal that called near a place (x, y, z) a moment ago, one that she had better not meet, or ""."""
+    now, place = time.time(), [*place, 0][:4]
+    return next((row["name"] for row in _notes(box).values() if now - row.get("heard", 0) < SILENT and not row.get("weaker") and _apart(place, row["at"]) <= reach), "")
 
 
 def is_coming(box, row):

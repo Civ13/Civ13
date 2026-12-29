@@ -17,6 +17,7 @@ import collections
 import concurrent.futures
 import datetime
 import faulthandler
+import functools
 import json
 import math
 import os
@@ -978,9 +979,22 @@ def is_strong_predator(row):
 TOO_CLOSE = 4  # tiles: a wild predator goes for whoever comes within 3
 
 
-def look_out(observation, box):
-    """Take down where the strong predators in sight are (beasts.py)."""
-    beasts.note(observation, box, strong_beasts(observation), blind=homestead.inside(box, scripted_tasks.position(observation.get("self") or {})) is not None)
+def look_out(observation, box, also=()):
+    """Take down where the strong predators are that she sees or hears (beasts.py)."""
+    strong = strong_beasts(observation) + list(also)
+    beasts.note(observation, box, strong, homestead.inside(box, scripted_tasks.position(observation.get("self") or {})) is not None, functools.partial(homestead.at_home, box))
+    beasts.hear(observation, box, strong, functools.partial(homestead.at_home, box))
+
+
+LURKS = 4  # tiles from her doorstep within which a beast waits at her door
+
+
+def lurker(observation, site, box):
+    """The beast that waits at the door of a building of hers and that she had better not meet, or None."""
+    here, step = scripted_tasks.position(observation.get("self") or {}), (*homestead.doorway(site)[2], site["z"])
+    rows = [row for row in observation.get("nearby") or [] if isinstance(row, dict) and is_predator(row) and not is_shy(row) and (is_strong(row) or arms.foe(row))
+            and scripted_tasks.away(scripted_tasks.place(here, row), step) <= LURKS and not stands(observation, row, box)]
+    return min(rows, key=_distance) if rows else None
 
 
 def beast_at_hand(observation):
@@ -2692,7 +2706,7 @@ def flee(client, character, ref, queue_since, box=None):
                 break
             here, health = scripted_tasks.position(me), _float(me.get("health"), 100)
             home = homestead.inside(box, here)
-            beasts.note(seen, box, strong_beasts(seen) + ([row] if row and is_strong(row) and is_shy(row) else []), blind=home is not None)
+            look_out(seen, box, [row] if row and is_strong(row) and is_shy(row) else [])
             began, pace = health if began is None else began, pace or ("run" if (me.get("stance") or {}).get("move") == "run" else "walk")
             bitten = bitten or began - health >= HURT_AT_WORK
             if left:
@@ -2907,35 +2921,44 @@ DOOR_ROUNDS = 14  # looks one way through her door may take
 DOOR_REST = 300  # seconds she lets her door be after it would not open or shut
 
 
-def pass_door(client, character, site, side, queue_since):
-    """Through the door of her own house, "in" or "out", and shut behind her. Returns (ok, detail, queue_since)."""
-    summary = ""
+def pass_door(client, character, site, side, queue_since, box=None):
+    """Through the door of her own house, "in" or "out", and shut behind her. Returns (ok, detail, queue_since).
+
+    With box she looks round the door on her way out: with a beast there that she had better not meet she goes back in and stays for a while."""
+    summary, waits = "", ""
     for _ in range(DOOR_ROUNDS):
         look = client.request("character_observe", {"character": character, "radius": 5, "queue_since": queue_since})
-        steps = homestead.passing(look["result"], site, side) if look.get("ok") else None
+        if look.get("ok") and side == "out" and box is not None and (beast := lurker(look["result"], site, box)):
+            look_out(look["result"], box)
+            homestead.hide(box)
+            side, waits = "in", f"the {beast.get('name')} is at the door"
+        steps = homestead.passing(look["result"], site, side, wary=box is not None) if look.get("ok") else None
         if steps == homestead.DONE:
-            return True, "the door is shut", queue_since
+            return not waits, waits or "the door is shut", queue_since
         if not steps:
             return False, "the door did not open", queue_since
         summary, queue_since = execute(client, character, steps, queue_since)
         if "travel failed" in summary:
             break
-    return False, summary or "the door did not shut", queue_since
+    return False, waits or summary or "the door did not shut", queue_since
 
 
 def keep_door(client, character, box, step, queue_since):
-    """Before a walk that leads into or out of her house: through its door, which she shuts behind her. Returns (what she did, queue_since)."""
+    """Before a walk that leads into or out of her house: through its door, which she shuts behind her.
+    Returns (what she did, whether the walk is off, queue_since)."""
     if not homestead.houses(box) or homestead.door_rests(box):
-        return "", queue_since
+        return "", False, queue_since
     look = client.request("character_observe", {"character": character, "radius": 7, "queue_since": queue_since})
     seen = look.get("result", {}) if look.get("ok") else {}
     way = homestead.crossing(box, scripted_tasks.position(seen.get("self") or {}), homestead.goal_of(step, seen))
     if not way:
-        return "", queue_since
-    ok, detail, queue_since = pass_door(client, character, *way, queue_since)
+        return "", False, queue_since
+    ok, detail, queue_since = pass_door(client, character, *way, queue_since, box)
+    if detail.endswith("is at the door"):
+        return f"stayed in ({detail})", True, queue_since
     if not ok:
         homestead.leave_door(box, DOOR_REST)
-    return f"door {way[1]} {'ok' if ok else 'not shut'} ({detail})", queue_since
+    return f"door {way[1]} {'ok' if ok else 'not shut'} ({detail})", False, queue_since
 
 
 def execute(client, character, steps, queue_since, box=None):
@@ -2989,8 +3012,10 @@ def execute(client, character, steps, queue_since, box=None):
             queue_since = flush(queue_since)
             if failed:
                 return "; ".join(parts) + "; stopped there", queue_since
-            minded, queue_since = keep_door(client, character, box, step, queue_since)
+            minded, off, queue_since = keep_door(client, character, box, step, queue_since)
             parts.extend([minded] if minded else [])
+            if off:
+                return "; ".join(parts) + "; stopped there", queue_since
         if step.get("do") == "travel":
             queue_since = flush(queue_since)
             if failed:
