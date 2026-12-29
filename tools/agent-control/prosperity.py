@@ -123,7 +123,7 @@ def look(sit, now=None):
         state["chapters"], state["afresh"] = chapters, state["played"]
         goods.memo(sit).update(tries={}, steps={}, out={}, looks=0)
         study.start_over(sit)
-    if None in here:
+    if None in here or prerequisites.underground(sit.observation):
         return
     _see_buildings(sit, state, here)
     _see_things(sit, state, here)

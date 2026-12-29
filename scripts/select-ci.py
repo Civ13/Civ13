@@ -85,6 +85,7 @@ AGENT_CONTROL_OFFLINE_TESTS = frozenset({
     'tests/agent_control/test_prosperity.py',
     'tests/agent_control/test_homestead.py',
     'tests/agent_control/test_lorry.py',
+    'tests/agent_control/test_deep_mine.py',
     'tests/agent_control/test_maker.py',
     'tests/agent_control/test_gear.py',
     'tests/agent_control/test_care.py',

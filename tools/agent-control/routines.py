@@ -19,6 +19,7 @@ import zlib
 
 import blueprints
 import care
+import deep_mine
 import gear
 import goods
 import homestead
@@ -756,6 +757,15 @@ class Routines:
         row = sit.nearest(lambda row: check(row) and (not word or word in str(row.get("name", "")).lower()))
         return name, [{"skill": skill, "target": row["ref"]}] if row else None
 
+    def _mine(self, sit):
+        """The next step while she is under the ground, where none of her other plans holds."""
+        try:
+            return deep_mine.below(sit, weary=self.rounds.get("mine", 0) > 0)
+        except Exception:  # a fault must not keep her down there
+            print(f"fault in the mine:\n{traceback.format_exc()}")
+            step = deep_mine.way_out(sit.box)
+            return [{"do": "work", "steps": [step], "patience": 120, "why": "climb out of the ground"}] if step else None
+
     def _look_round(self, sit):
         """Leave alone what leads her round in a circle: two steps that undo each other bring her back to the same place with the same things."""
         near = [[row.get("type"), row.get("dx"), row.get("dy"), row.get("amount")] for row in sit.observation.get("nearby") or []
@@ -784,6 +794,8 @@ class Routines:
         self._look_round(sit)
         if (climb := lorry.leave(sit)) and self.failures.get("climb out", 0) < FAIL_LIMIT:
             return Choice("climb out", climb, 1.0, "safety")
+        if plan := self._mine(sit):
+            return Choice("mine", plan, 1.0, "safety")
         pulls = needs.urgencies(sit.levels, self.priorities)
         best, best_rank = None, None
         for name, need, share, plan_for in NEED_ROUTINES:

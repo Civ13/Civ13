@@ -38,6 +38,12 @@ def number(value):
     return type(value) in (int, float) and 0 <= value <= 10000 and math.isfinite(value)
 
 
+def underground(observation):
+    """True in a cellar or in the rock, where a look shows nothing of the land above."""
+    storey = fields(observation, "here").get("storey")
+    return type(storey) is int and storey < 0
+
+
 def describe(me):
     """One prompt line. Whitelist numeric skills, public diet labels and bounded chapter ids."""
     parts = []

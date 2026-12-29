@@ -61,6 +61,7 @@ CLAMP, CARBURIZING_POT, CEMENTATION = "/obj/structure/charcoal_clamp", "/obj/str
 TOOLSMITH, MILL, LOOM = "/obj/structure/component_workbench/toolsmith", "/obj/structure/mill", "/obj/structure/loom"
 FURNACE, STEAM_ENGINE, LAMP = "/obj/structure/heatsource", "/obj/structure/engine/external/steam", "/obj/structure/lamp/lamp_small"
 BAKELIZER = "/obj/structure/bakelizer"
+STEPS = "/obj/structure/loft_stairs/cellar"  # down into her mine (deep_mine.py)
 FRAME = "/obj/item/machine_frame"  # what heavy machines are built on
 PART = "/obj/item/machine_part/"  # shafts, gears, bearings
 # The lorry (lorry.py).
@@ -201,9 +202,10 @@ def _cast():
 
 
 # Ore -> (how much work a unit is with a pickaxe, by sifting, the first era it is found in, its name in the sifting menu).
-ORES = {"copper": (0.5, 6.0, 0, "Copper ore"), "tin": (1.5, 6.0, 0, "Tin ore"), "iron": (0.4, 6.0, 1, "Iron ore"), "zinc": (4.0, 6.0, 1, "Calamine (zinc ore)"),
-        "coal": (2.5, 6.0, 2, "Coal"), "saltpeter": (25.0, 6.0, 2, "Saltpeter"), "sulphur": (25.0, 6.0, 2, "Sulphur"), "lead": (25.0, 6.0, 2, "Lead ore"),
-        "silver": (15.0, None, 0, ""), "gold": (40.0, None, 0, "")}
+# Mined under her shop (deep_mine.py), where one face in three shows iron, one in four copper, and three in a hundred lead.
+ORES = {"copper": (0.5, 6.0, 0, "Copper ore"), "tin": (1.2, 6.0, 0, "Tin ore"), "iron": (0.4, 6.0, 1, "Iron ore"), "zinc": (2.0, 6.0, 1, "Calamine (zinc ore)"),
+        "coal": (1.0, 6.0, 2, "Coal"), "saltpeter": (3.5, 6.0, 2, "Saltpeter"), "sulphur": (3.5, 6.0, 2, "Sulphur"), "lead": (3.5, 6.0, 2, "Lead ore"),
+        "silver": (10.0, None, 0, ""), "gold": (20.0, None, 0, "")}
 
 
 def _gathered():
