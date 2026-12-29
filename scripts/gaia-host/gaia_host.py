@@ -494,7 +494,10 @@ class Platform:
         return None
 
     def free_memory_mb(self):
-        """Physical memory available to a new demand, in MB, or None if unknown."""
+        """Memory available to a new demand, in MB, or None if unknown.
+
+        On Windows the smaller of free physical memory and what the system can still promise
+        (its commit limit): a process dies when that runs out, however much physical memory is free."""
         try:
             if os.name == 'nt':
                 class MemoryStatus(ctypes.Structure):
@@ -507,7 +510,7 @@ class Platform:
                 status.dwLength = ctypes.sizeof(MemoryStatus)
                 if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
                     return None
-                return status.ullAvailPhys // (1024 * 1024)
+                return min(status.ullAvailPhys, status.ullAvailPageFile) // (1024 * 1024)
             return parse_meminfo(Path('/proc/meminfo').read_text())
         except (OSError, AttributeError, ValueError):
             return None
