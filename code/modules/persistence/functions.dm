@@ -1407,6 +1407,9 @@ var/global/world_save_notice_started = null
 			world.log << "Player activity save note unavailable."
 	var/hook = text2path("/proc/webhook_send_world_save")
 	if(!hook) return
+	// Three saves an hour in every land would bury the channel: of the checkpoint's own only a failure is
+	// posted. Read through vars: fixtures compile without occupied_checkpoint.dm.
+	if(event != "failed" && !shutdown && ("persistence_checkpoint_running" in global.vars) && global.vars["persistence_checkpoint_running"]) return
 	try
 		call(hook)(event, shutdown, started)
 	catch
