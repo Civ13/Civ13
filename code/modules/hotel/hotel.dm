@@ -197,6 +197,7 @@ var/global/datum/hotel/hotel = null
 	G.stop()
 	G.room?.tell("out", G.id)
 	G.room?.guests -= G
+	G.room?.cards_left()
 	G.room = null
 	guests -= G.id
 
@@ -272,6 +273,7 @@ var/global/datum/hotel/hotel = null
 	if (room)
 		room.tell("out", id)
 		room.guests -= src
+		room.cards_left()
 	room = target
 	var/list/at = target.free_door()
 	x = at[1]

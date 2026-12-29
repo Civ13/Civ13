@@ -6,6 +6,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { GameError } from './topic.mjs';
+import { knowGuest } from './guest_names.mjs';
 import { spriteOf } from './sprites.mjs';
 
 const LOOK_MS = 100;       // between two looks at a room somebody is in
@@ -57,6 +58,7 @@ const DOES = {
   ttt_join: { thing: 'text' },
   ttt_move: { cell: 'number' },
   ttt_reset: {},
+  cards_sit: { thing: 'text', game: 'text' },
   jukebox_add: { track: 'text' },
   jukebox_skip: {},
   dance_prompt: { dance: 'text' },
@@ -332,6 +334,7 @@ export class Hotel {
         const args = hotelRequest(body, user, { isMod, accolades });
         if (!args) return [400, { error: 'bad_request' }];
         const reply = await this.game.ask(await this.#port(), 'hotel_do', args);
+        if (args.do === 'enter' && typeof reply?.profile?.name === 'string') knowGuest(user, reply.profile.name);
         if (args.do === 'create_room' && typeof reply?.room === 'string' && ROOM.test(reply.room)) {
           this.#knownRooms.add(reply.room);
         } else if (args.do === 'delete_room' && !reply?.error && !reply?.said && typeof args.id === 'string') {

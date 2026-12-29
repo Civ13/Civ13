@@ -3366,6 +3366,18 @@ class RegionHost(Host):
             return 30
         return 30 if self.stage_if_behind() else None
 
+    def between_rounds(self, world):
+        try:
+            group = load_group(self.config['group_config'])
+        except (OSError, ValueError):
+            return False
+        region = self.restarting_region(group)
+        if not region or region['kind'] not in ROUND_KINDS:
+            return False
+        # A build older than the status' gamestate says nothing: one that has run for hours and
+        # still is not ready is no longer starting, so it waits in its lobby.
+        return world['gamestate'] in BETWEEN_ROUNDS if 'gamestate' in world else self.occupied_wait_over(group)
+
     def restarting_region(self, group):
         """This region's entry when it takes updates by a restart on its own port, else None."""
         region = next((r for r in group['regions'] if r['id'] == self.config['region']), None)

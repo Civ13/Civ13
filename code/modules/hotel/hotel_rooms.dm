@@ -181,6 +181,9 @@
 	var/on = FALSE
 	/// Who sits on it, lies in it or plays it.
 	var/datum/hotel_guest/user = null
+	/// The last card game begun at this table: list(its id at the card game's server, the names of its players), and who they are.
+	var/list/cards = null
+	var/list/card_players = null
 
 /datum/hotel_thing/proc/row()
 	return list("id" = id, "kind" = kind, "x" = x, "y" = y, "z" = z, "dir" = dir, "on" = on)
@@ -421,7 +424,7 @@
 		"public" = is_public,
 		"radio_station" = radio_station,
 		"jukebox" = ensure_jukebox(),
-		"game" = list("ttt" = ensure_ttt()),
+		"game" = list("ttt" = ensure_ttt(), "cards" = card_games()),
 		"dance_prompt" = active_prompt,
 		"rugs" = plan["rugs"],
 		"walls" = plan["walls"],

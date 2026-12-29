@@ -103,6 +103,11 @@
 	var/called = divine_fog_at(T.x, T.y)
 	if (called)
 		return clamp(called, 0, 1)
+	var/midday = time_of_day == "Midday" || time_of_day == "Afternoon"
+	var/sun = weather_fog_night() ? 1 : (time_of_day == "Morning" ? 0.7 : 0)
+#ifdef CORE_HAS_FOG_VIEW
+	return EG.fog_at(T.x, T.y, sun, midday)
+#else
 	var/t = EG.temp_at(T.x, T.y)
 	var/d = EG.bilinear(EG.dew_c, T.x, T.y)
 	var/c = clamp(EG.bilinear(EG.cloud, T.x, T.y), 0, 1)
@@ -112,9 +117,7 @@
 	if (wind >= WEATHER_FOG_WIND_CLEAR || c >= 0.8)
 		return 0
 	var/spread = t - d
-	var/midday = time_of_day == "Midday" || time_of_day == "Afternoon"
 	. = 0
-	var/sun = weather_fog_night() ? 1 : (time_of_day == "Morning" ? 0.7 : 0)
 	if (sun && c < 0.4 && wind < WEATHER_FOG_WIND_LIGHT && spread <= 2)
 		var/calm = clamp((WEATHER_FOG_WIND_LIGHT - wind) / (WEATHER_FOG_WIND_LIGHT - WEATHER_FOG_WIND_CALM), 0, 1)
 		. = clamp((1 - spread / 2) * calm, 0, 1) * sun
@@ -128,6 +131,7 @@
 		. = max(., sea)
 	. *= 1 - clamp(c - 0.4, 0, 0.4) / 0.4
 	return clamp(., 0, 1)
+#endif
 #endif
 
 // Fog density 0 to 1 over A, outdoors; 0 under a roof or with no air grid.
@@ -245,29 +249,74 @@
 /client/var/tmp/obj/screen/weather_fog/weather_fog_view // owned
 /client/var/tmp/obj/screen/weather_fog/mist/weather_mist_view // owned
 
-// The haze tinted for the light: grey by day, dim at dusk, dark at night. It
-// is drawn above the lighting, so it carries the darkness itself.
+// The haze tinted for the light: silvery-blue by day, cool slate-lavender at dusk and night
+// so drifting mist and volumetric light beams stay clearly legible.
 /// Returns the colour tint for fog at the current time of day.
 /proc/weather_fog_tint()
 	switch (time_of_day)
 		if ("Dark Night")
-			return "#0c0e10"
+			return "#4e566e"
 		if ("Night")
-			return "#1e2226"
+			return "#6c748c"
 		if ("Evening")
-			return "#54585e"
+			return "#9298ac"
 		if ("Early Morning")
-			return "#7c8086"
-	return "#ffffff"
+			return "#aeb6c8"
+	return "#dce2ec"
+
+/// Returns the active carried/worn light beam descriptor for mob M in fog, or null.
+/proc/weather_fog_light_beam(mob/M)
+	if (!isliving(M))
+		return null
+	var/obj/item/flashlight/best = null
+	var/best_directional = FALSE
+	var/best_score = 0
+	var/list/candidates = null
+	if (ishuman(M))
+		var/mob/living/human/H = M
+		candidates = list(H.l_hand, H.r_hand, H.head, H.wear_suit, H.belt)
+	else
+		candidates = M.contents
+	for (var/obj/item/flashlight/F in candidates)
+		if (!F || !F.on)
+			continue
+		var/is_dir = !F.open_flame && !istype(F, /obj/item/flashlight/lantern) && !istype(F, /obj/item/flashlight/flare)
+		var/score = max(1, F.brightness_on) + (is_dir ? 10 : 0)
+		if (score > best_score)
+			best = F
+			best_directional = is_dir
+			best_score = score
+	if (!best)
+		return null
+	var/beam_color = best.light_color ? best.light_color : (best_directional ? "#dff6f0" : "#ffdfb4")
+	var/beam_range = clamp(best.brightness_on + (best_directional ? 2 : 0), 3, 11)
+	var/beam_power = clamp(best.brightness_on / 5, 0.5, 1.3)
+	return list(
+		"dir" = M.dir,
+		"power" = beam_power,
+		"range" = beam_range,
+		"color" = beam_color,
+		"directional" = best_directional,
+	)
 
 // Alphas for list(mist, fog) at a fog density.
 /// Returns the alpha values for the fog and mist view overlays at fog amount f.
 /proc/weather_fog_view_alphas(f)
+#ifdef CORE_HAS_FOG_VIEW
+	var/list/a = fog_view_layer_alphas(f)
+	return list(a["mist"], a["fog"])
+#else
 	return list(round(255 * clamp((f - 0.25) / 0.2, 0, 1)), round(255 * clamp((f - 0.55) / 0.25, 0, 1)))
+#endif
 
 // Each drawing step (2 s), haze the view of everyone living out in fog or mist.
 /// Updates every client's fog and mist screen overlays for the fog at their mob.
 /proc/weather_fog_view_step()
+#ifdef CORE_HAS_FOG_VIEW
+	for (var/client/C in clients)
+		fog_view_step_client(C)
+	return
+#endif
 	var/tint = weather_fog_tint()
 	for (var/client/C in clients)
 		var/f = 0

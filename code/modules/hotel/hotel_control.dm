@@ -259,6 +259,8 @@
 			said = G.room.ttt_move(G, req["cell"])
 		if ("ttt_reset")
 			said = G.room.ttt_reset()
+		if ("cards_sit")
+			said = G.room.cards_sit(G, T, req["game"])
 		if ("jukebox_add")
 			said = G.room.jukebox_add(G, req["track"])
 		if ("jukebox_skip")
