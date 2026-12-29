@@ -41,7 +41,8 @@ OVERDUE = 5  # half minutes a fire may take longer than it should
 WAIT = 45  # seconds she waits for a fire before she turns to other work
 DEPTH = 12  # a thing made of things made of things
 FAITH = 1.5  # how much cheaper another way must be before she leaves the one she is at
-SEEN = 4  # tiles round her in which nothing is missed
+SEEN = 4  # tiles round her in which she finds what lies about
+BESIDE = 1  # and in which nothing hides a thing: further off a wall may stand between
 DARK = 0.2  # light in which only what lies next to her is seen
 AFLOAT = ("/obj/covers", "/obj/structure/vehicleparts", "/obj/structure/vehicle")  # a bridge, a raft or a boat keeps her dry over water
 LANE = 7  # length of the lane, in tiles
@@ -298,10 +299,9 @@ class Works:
             return
         if not self.set_out_here():  # what she laid out for a job is hers to pick up again once she has left it
             self.memo.pop("out", None)
-        everything = len(self.sit.observation.get("nearby") or []) < 64  # nothing was left out of the list
         if self.shop and scripts.away(self.here, self.shop) < (2 if self.dark else SEEN):  # by night she sees things two tiles off
             lying = [[row.get("type"), row.get("name"), much(row), row.get("condition"), oil(row)] for row in self.loose if self.reaches(self.shop, self.place(row))]
-            if everything or lying:
+            if self._all_told(scripts.away(self.here, self.shop) + 1) and (lying or scripts.away(self.here, self.shop) <= BESIDE):
                 self.memo["stock"] = lying
         standing, burnt = self.memo.setdefault("stands", {}), self.memo.setdefault("burnt", [])
         for row in self.rows:  # a lamp whose bulb is broken gives no light any more: another takes over beside it
@@ -315,7 +315,7 @@ class Works:
         if standing.get(ways.LAMP) in burnt:
             standing.pop(ways.LAMP)
         for kind, place in list(standing.items()):
-            if everything and scripts.away(self.here, place) <= (1 if self.dark else SEEN) and not self.row_at(place, kind):
+            if self._sees(place) and not self.row_at(place, kind):
                 standing.pop(kind)
         if machine := next((row for row in self.rows if fits(row.get("type"), ways.BAKELIZER)), None):
             self.memo["oil"] = 0 if flag(machine, "lit") else oil(machine)  # what is in it while it runs is spoken for
@@ -323,15 +323,27 @@ class Works:
         if self.shop and self._steps_to(self.shop) <= YARD:
             self.yard()  # what stands there is kept in mind for the hours when she can't see it
 
+    def _all_told(self, reach):
+        """True when her look names every loose thing so many tiles round her: the nearest come first, and where much lies about the list ends."""
+        listed, unlisted = self.sit.observation.get("nearby") or [], prerequisites.fields(self.sit.observation, "here").get("unlisted")
+        if unlisted is None:  # an older game doesn't tell what it left out
+            return len(listed) < blueprints.LISTING_CAP or reach <= BESIDE
+        ring = max((self._steps_to(self.place(row)) for row in self.rows if row.get("item")), default=0)  # the last one may be cut short
+        return unlisted == 0 or reach < ring or reach <= BESIDE and len(listed) < blueprints.MOST
+
+    def _sees(self, place):
+        """True for a place she is so close to that no wall hides what stands there."""
+        return scripts.away(self.here, place) <= min(BESIDE, blueprints.sight_of(self.sit.observation))
+
     def _look_at_fires(self):
         """A fire of hers she sees is done with when what it makes lies there or in it, and has failed when it went out without that."""
         kept = []
         for fire in self.memo.get("fires") or []:
             place = tuple(fire["at"])
-            if scripts.away(self.here, place) > (1 if self.dark else SEEN):
+            station = self.row_at(place, fire["station"]) or {}
+            if scripts.away(self.here, place) > (1 if self.dark else SEEN) or not station and not self._sees(place):
                 kept.append(fire)
                 continue
-            station = self.row_at(place, fire["station"]) or {}
             if sum(much(row) for row in self.lying(fire["makes"], place)) > fire["had"] or station.get("ready") and not flag(station, "lit"):
                 continue
             if flag(station, "lit"):
@@ -798,7 +810,7 @@ class Works:
                 # A barrel is a loose thing, and bars the way all the same. A fire burns whoever walks over it, and steps lead under the ground.
                 if not row.get("mob") and (flag(row, "dense") or kind.startswith((ways.CAMPFIRE, ways.STEPS))):
                     self._ground[self.place(row)[:2]] = None
-            sight = 0 if any(self.here[:2] in blueprints.interior(site) for site in self._buildings()) else blueprints.SIGHT
+            sight = 0 if any(self.here[:2] in blueprints.interior(site) for site in self._buildings()) else blueprints.sight_of(self.sit.observation)
             for name, height in self.memo.get("yard", {}).items():
                 tile = tuple(map(int, name.split(",")))
                 if height is None and tile in self._ground and self._steps_to(tile) > sight:

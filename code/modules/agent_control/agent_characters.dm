@@ -19,6 +19,8 @@
 #define AGENT_CHARACTER_REPEAT_MAX 30
 #define AGENT_SCREEN_VALUE 2000 // characters one screen press may carry: a paragraph on paper
 #define AGENT_QUEUE_GUARD_TTL 300 // one observed queue ticket is valid for at most 30 seconds
+#define AGENT_SIGHT_ROWS 64 // things one look names, the nearest first
+#define AGENT_SIGHT_MOST 128 // with what else lies within arm's reach, stands or lives there, however much litters the ground
 
 /datum/agent_character
 	var/mob/living/body
@@ -844,6 +846,7 @@
 	// Up in a loft or down in a cellar or the rock: what a player there would see (agent_storeys.dm). Null on the ground.
 	var/datum/agent_storey_sight/sight = agent_storey_sight(M, radius)
 	var/list/nearby = list()
+	var/unlisted = 0 // things in view past the list
 	if (here)
 		for (var/atom/movable/AM in view(radius, M))
 			if (AM == M || !isturf(AM.loc) || AM.invisibility > M.see_invisible || !AM.name)
@@ -853,8 +856,9 @@
 			// A trapdoor hidden under a rug or furniture, unless it knows (trapdoor_covers.dm).
 			if (trapdoor_cover_hidden_from(AM, M))
 				continue
-			if (nearby.len >= 64)
-				break
+			if (nearby.len >= AGENT_SIGHT_ROWS && (nearby.len >= AGENT_SIGHT_MOST || istype(AM, /obj/item) && get_dist(M, AM) > 1))
+				unlisted++
+				continue
 			var/turf/T = get_turf(AM)
 			var/list/row = list("ref" = agent_ref(AM), "name" = AM.name, "type" = "[AM.type]", "dx" = T.x - here.x, "dy" = T.y - here.y)
 			if (AM.density)
@@ -1116,6 +1120,8 @@
 			var/mob/living/human/HM = M
 			if (istype(HM.loft_floor, /obj/structure/loft/built/roof_top))
 				here_row["on_roof"] = TRUE // it ends at the edge: Climb Down is the way off
+		if (!brief)
+			here_row["unlisted"] = unlisted // loose things further off than arm's reach, too many to name
 		if (shore)
 			here_row["swimming"] = shore // dx, dy to the nearest ground that holds a walker, null when none is near
 		var/here_flood = sight ? FLOOD_BAND_NONE : flood_band_at(here)
@@ -2065,6 +2071,8 @@
 
 #undef AGENT_CHARACTER_MESSAGES
 #undef AGENT_ITEM_ROWS
+#undef AGENT_SIGHT_ROWS
+#undef AGENT_SIGHT_MOST
 #undef AGENT_SCREEN_VALUE
 #undef AGENT_WATCH_WINDOW
 

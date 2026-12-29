@@ -315,6 +315,35 @@ class ShopTests(unittest.TestCase):
             self.assertEqual(works(box=dict(box, prosperity={"buildings": buildings}), at=(50, 53)).is_open(49, 52), gone)
         self.assertEqual(plot(loom), (49, 50))  # the fern has been cut
 
+    def test_a_yard_full_of_things_hides_what_stands_two_tiles_off(self):
+        # Fifth trial: her clamp fell off the end of the game's full list as soon as she stood two tiles away, and its place seemed free.
+        clamp = {"ref": "[0xclamp]", "name": "charcoal clamp", "type": ways.CLAMP, "dense": 1, "dx": 1, "dy": 0}
+        litter = [dict(lay(item("branch", "/obj/item/weapon/branch"), 0, 0), ref=f"[0x{number}]") for number in range(blueprints.LISTING_CAP - 1)]
+        last = dict(lay(item("branch", "/obj/item/weapon/branch"), 2, 0), ref="[0xlast]")
+        for full, gone in ((True, False), (False, True)):
+            box = {}
+            works([clamp], box=box).yard()
+            rows = [*litter, last] if full else [last]
+            self.assertEqual(works(rows, box=box, at=(51, 52)).is_open(51, 50), gone, full)
+        # A newer game names all that stands, whatever lies about, and tells how many loose things it left out.
+        self.assertEqual(blueprints.sight_of({"nearby": [*litter, last], "here": {"unlisted": 7}}), blueprints.SIGHT)
+        self.assertEqual(blueprints.sight_of({"nearby": [*litter, last], "here": {}}), 1)
+
+    def test_what_a_wall_or_a_full_list_hides_is_not_gone(self):
+        # Fifth trial: from her cabin she forgot the kiln and the mill three tiles off, and built them a second time.
+        def notes(at, rows=(), here=None):
+            box = {"work": {"maker": {"shop": {"at": [*SHOP], "dir": [0, -1]}, "stands": {ways.KILN: [50, 47, 1]}, "stock": [[ways.LOG, "wood logs", 9, None, 0]],
+                                      "fires": [{"at": [50, 47, 1], "station": ways.KILN, "way": "x", "makes": ways.LOG, "count": 1, "until": time.time() + 99, "had": 0}]}}}
+            works(rows, box=box, at=at, here=here)
+            return ways.KILN in box["work"]["maker"]["stands"], len(box["work"]["maker"]["fires"]), sum(row[2] for row in box["work"]["maker"]["stock"])
+        self.assertEqual(notes((50, 50)), (True, 1, 0))  # nothing lies at the shop any more: that she sees
+        self.assertEqual(notes((53, 50)), (True, 1, 9))
+        self.assertEqual(notes((50, 48)), (False, 0, 9))
+        litter = [dict(lay(item("branch", "/obj/item/weapon/branch"), 1, 0), ref=f"[0x{number}]") for number in range(blueprints.LISTING_CAP - 1)]
+        for unlisted, logs_seen in ((None, 9), (5, 9), (0, 4)):  # cut off in the ring where her shop's things lie, it tells her nothing about them
+            here = {} if unlisted is None else {"unlisted": unlisted}
+            self.assertEqual(notes((52, 50), [*litter, lay(logs(4), -2, 0)], here)[2], logs_seen, unlisted)
+
     def test_she_picks_up_what_lies_about_before_she_makes_more(self):
         work = works([lay(boards(8), 3, 0)])
         self.assertEqual(work.get(ways.PLANK, 8), [{"do": "travel", "x": 52, "y": 50}])
