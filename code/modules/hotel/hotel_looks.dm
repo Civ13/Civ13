@@ -273,7 +273,7 @@
 		qdel(R)
 		return null
 	. = list("icon" = agent_icon_base64(O.icon), "hem" = R.hem, "wide" = R.wide)
-	var/image/held = R.held_images["r"]
+	var/image/held = R.held_images?["r"]
 	if (istype(held))
 		var/list/holds = list()
 		for (var/way in list(NORTH, SOUTH, EAST, WEST))

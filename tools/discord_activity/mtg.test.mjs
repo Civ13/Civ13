@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import vm from 'node:vm';
+import { knowGuest } from './guest_names.mjs';
 import { MtgGateway, ScryfallImageCache, clientBridgeJs, isOwnOrigin, parseCardImageRequest } from './mtg.mjs';
 
 const VALID_ID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
@@ -208,7 +209,7 @@ describe('MtgGateway (auth enforcement, browser bridge, TGUI assets, API proxy, 
       sidecarToken: 'test-sidecar-secret-token-32bytes',
       cacheDir: dir,
       tguiDir,
-      authResolver: req => (req.headers['x-test-user'] ? { user: req.headers['x-test-user'], ckey: 'ada', name: 'Bräm 智' } : null),
+      authResolver: req => (req.headers['x-test-nameless'] ? { user: req.headers['x-test-user'] } : req.headers['x-test-user'] ? { user: req.headers['x-test-user'], ckey: 'ada', name: 'Bräm 智' } : null),
       fetchImpl: (url, opts) => {
         if (String(url).startsWith('https://cards.scryfall.io/')) {
           return Promise.resolve({
@@ -298,6 +299,24 @@ describe('MtgGateway (auth enforcement, browser bridge, TGUI assets, API proxy, 
       const pocket401 = await fetch(`http://127.0.0.1:${frontPort}/api/v1/pocket`, { method: 'POST', body: '{"playerId":"someone","request":{"do":"home"}}' });
       assert.equal(pocket401.status, 401);
 
+      // 5c. The page asks under /mtg, which the core's service passes on whole
+      assert.match(html, /data-mtg-api="\/mtg\/api\/v1"/);
+      for (const [method, asked] of [['POST', '/api/v1/pocket'], ['GET', '/api/v1/matches'], ['GET', '/api/v1/matches/match-7/view'], ['POST', '/api/v1/matches/match-7/command']]) {
+        const there = await fetch(`http://127.0.0.1:${frontPort}/mtg${asked}`, { method, headers: { 'x-test-user': '123456789012345678' }, ...(method === 'POST' ? { body: '{}' } : {}) });
+        assert.equal(there.status, 200);
+        assert.equal(sidecarCalls.at(-1).url, asked);
+      }
+      assert.equal((await fetch(`http://127.0.0.1:${frontPort}/mtg/api/v1/matches`)).status, 401);
+      assert.equal((await fetch(`http://127.0.0.1:${frontPort}/mtg/api/internal`)).status, 404);
+
+      // 5d. Somebody Discord gives no name for goes by the one they have in the hotel
+      const nameless = { headers: { 'x-test-user': '223456789012345678', 'x-test-nameless': '1' } };
+      await fetch(`http://127.0.0.1:${frontPort}/mtg/api/v1/matches`, nameless);
+      assert.equal(sidecarCalls.at(-1).headers['x-civ13-name'], '');
+      knowGuest('223456789012345678', 'Zoë');
+      await fetch(`http://127.0.0.1:${frontPort}/mtg/api/v1/matches`, nameless);
+      assert.equal(decodeURIComponent(sidecarCalls.at(-1).headers['x-civ13-name']), 'Zoë');
+
       const listRes = await fetch(`http://127.0.0.1:${frontPort}/api/v1/matches`, {
         headers: { 'x-test-user': '123456789012345678' },
       });
@@ -368,10 +387,11 @@ describe('isOwnOrigin', () => {
 describe('clientBridgeJs', () => {
   /** Runs the page's script against made-up answers, and tells what it asked and showed. */
   function page(answer, search = '') {
-    const asked = [];
+    const asked = [], told = [];
     let shown = null;
     const location = new URL(`https://play.example/mtg${search}`);
     const window = { receiveUpdateData: payload => { shown = JSON.parse(payload).data; } };
+    window.parent = { postMessage: (message, origin) => told.push([message.mtg, origin]) };
     vm.runInNewContext(clientBridgeJs(), {
       window, location, URL, URLSearchParams,
       history: { replaceState: (_state, _title, url) => { location.href = url; } },
@@ -387,7 +407,7 @@ describe('clientBridgeJs', () => {
       window.Civ13Tgui.send(`act/${action}`, params);
       await new Promise(resolve => setTimeout(resolve, 5));
     };
-    return { asked, send, bridge: window.Civ13Tgui, location, shown: () => shown };
+    return { asked, told, send, bridge: window.Civ13Tgui, location, shown: () => shown };
   }
   const table = { matchId: 'open1', stage: 'waiting', joinable: true, players: [{ name: 'Bram' }] };
 
@@ -404,6 +424,30 @@ describe('clientBridgeJs', () => {
     await send('leave');
     assert.equal(shown().view, null);
     assert.equal(location.searchParams.get('match'), null);
+  });
+
+  it('tells the hotel which game is on in its window, and opens or joins one as asked', async () => {
+    const answer = async (method, url) => (method === 'GET' ? [200, { ok: true, matches: [] }]
+      : [200, { ok: true, matchId: 'open1', view: { matchId: 'open1', seq: 1, stage: 'waiting', practice: false, viewerSeat: 0 } }]);
+    const settle = () => new Promise(resolve => setTimeout(resolve, 5));
+    const opened = page(answer, '?in=hotel&do=table');
+    opened.bridge.ready();
+    await settle();
+    assert.deepEqual(opened.asked[0], ['POST', '/api/v1/matches/create', { practice: false, rulesStrict: true }]);
+    assert.equal(JSON.stringify(opened.told.at(-1)), JSON.stringify([{ match: 'open1', seat: 0, practice: false }, 'https://play.example']));
+    assert.equal(opened.location.search, '?in=hotel&match=open1'); // loaded again, it only shows the game
+    await opened.send('leave');
+    assert.equal(opened.told.at(-1)[0].match, null);
+
+    const joined = page(answer, '?in=hotel&match=open1&do=join');
+    joined.bridge.ready();
+    await settle();
+    assert.equal(joined.asked[0][1], '/api/v1/matches/open1/join');
+
+    const alone = page(answer, '?do=table'); // not in the hotel: whoever frames it is told nothing
+    alone.bridge.ready();
+    await settle();
+    assert.deepEqual(alone.told, []);
   });
 
   it('opens a practice game or a table for two, and sends moves as they are', async () => {

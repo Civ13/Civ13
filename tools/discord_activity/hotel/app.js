@@ -292,6 +292,7 @@ function leave(message) {
   $('top').hidden = $('bar').hidden = true;
   $('doorbell-banner').hidden = $('dance-banner').hidden = true;
   closeOverlays();
+  closeCards();
   shut();
   arrange(false);
   $('entry-said').textContent = message;
@@ -424,6 +425,15 @@ function heard(what, id, ...rest) {
     toast(msg);
   }
   if (what === 'ttt') renderTTT();
+  if (what === 'cards') {
+    const [thing, game] = rest;
+    if (game) {
+      const [, names] = game, msg = names.length > 1 ? `${names[1]} joined ${names[0]}'s card game.` : `${names[0]} opened a card game. Click the table to play or watch.`;
+      if (id !== me) toast(msg);
+      addSystemHistory(msg);
+    }
+    if (!$('game-overlay').hidden && thing === activeGameThing) refreshCards();
+  }
   if (what === 'jukebox') renderJukebox();
   if (what === 'dance_prompt') renderDanceBanner();
   if (what === 'dance_match') {
@@ -1299,6 +1309,9 @@ function openGameOverlay(thingId) {
   activeGameThing = thingId;
   $('game-overlay').hidden = false;
   $('jukebox-overlay').hidden = true;
+  $('game-title').textContent = room.things.get(thingId)?.kind === 'card_table' ? 'Card Table' : 'Game Table';
+  $('cards-section').hidden = true;
+  refreshCards();
   renderTTT();
 }
 $('game-close').onclick = () => { $('game-overlay').hidden = true; };
@@ -1325,6 +1338,79 @@ function renderTTT() {
     return btn;
   }));
 }
+
+// ---- The card game (mtg.mjs), in a window over the room ----
+
+const CARDS_LOOK_MS = 5000;
+let cardsAt = null, cardsGame = null;
+
+/** Asks the card game which games go on, and shows those of this table and the guest's own. */
+async function refreshCards() {
+  const table = activeGameThing;
+  const answer = await fetch('/mtg/api/v1/matches').then(async r => ({ status: r.status, ...(await r.json()) })).catch(() => ({ status: 0 }));
+  if (table !== activeGameThing || $('game-overlay').hidden) return;
+  $('cards-section').hidden = answer.status === 404; // this host has no card game
+  const games = answer.matches ?? [], [here] = room?.plan?.game?.cards?.[table] ?? [];
+  const isMine = game => typeof game.yourSeat === 'number';
+  const names = game => (game.players ?? []).map(p => p.name).join(' against ');
+  const rows = games.filter(isMine).map(game => {
+    const other = (game.players ?? []).find(p => p.seat !== game.yourSeat);
+    return [game.stage === 'waiting' ? 'You are waiting for an opponent.' : `Your game against ${other?.name ?? 'somebody'}`, 'Go back', game, here ? null : table];
+  });
+  const live = games.find(game => game.matchId === here && !isMine(game));
+  if (live) rows.push(live.joinable ? [`${names(live)} is waiting for an opponent.`, 'Play', live, table] : [names(live), 'Watch', live, null]);
+  $('cards-list').replaceChildren(...(rows.length ? rows : [[Array.isArray(answer.matches) ? 'Nobody is playing here.' : "The card game isn't answering right now."]]).map(([text, label, game, at]) => {
+    const li = document.createElement('li'), said = document.createElement('span');
+    said.textContent = text;
+    li.append(said);
+    if (label) {
+      const btn = document.createElement('button');
+      btn.className = 'sm main';
+      btn.textContent = label;
+      btn.onclick = () => openCards(at, { match: game.matchId, ...(label === 'Watch' ? {} : { do: 'join' }) });
+      li.append(btn);
+    }
+    return li;
+  }));
+  $('cards-new').hidden = Boolean(live) || games.some(game => isMine(game) && !game.practice && (game.matchId === here || game.stage !== 'waiting')); // a new table replaces one that waits elsewhere
+}
+setInterval(() => { if (me && !$('game-overlay').hidden && !$('cards-section').hidden) refreshCards(); }, CARDS_LOOK_MS);
+
+function openCards(table, query = {}) {
+  cardsAt = table;
+  cardsGame = null;
+  $('cards-frame').src = `/mtg?${new URLSearchParams({ in: 'hotel', ...query })}`;
+  showCards();
+}
+function showCards() {
+  closeOverlays();
+  $('cards-back').hidden = true;
+  $('cards-window').hidden = false;
+  $('cards-frame').focus();
+}
+function closeCards() {
+  cardsGame = null;
+  $('cards-window').hidden = $('cards-back').hidden = true;
+  $('cards-frame').removeAttribute('src');
+}
+/** Back to the room. A game the guest has a seat in goes on behind it, and a button leads back to it. */
+$('cards-hide').onclick = () => {
+  if (!cardsGame) { closeCards(); return; }
+  $('cards-window').hidden = true;
+  $('cards-back').hidden = false;
+};
+$('cards-back').onclick = showCards;
+$('cards-new').onclick = () => openCards(activeGameThing, { do: 'table' });
+$('cards-solo').onclick = () => openCards(activeGameThing);
+
+/** The window says which game is on in it; one against another guest is noted at the table, for the others there. */
+addEventListener('message', event => {
+  const told = event.data?.mtg;
+  if (event.origin !== location.origin || event.source !== $('cards-frame').contentWindow || !told || !me) return;
+  const game = typeof told.match === 'string' && typeof told.seat === 'number' ? told.match : null;
+  if (game && game !== cardsGame && !told.practice && room?.things.has(cardsAt)) ask('do', { do: 'cards_sit', thing: cardsAt, game }).catch(() => {});
+  cardsGame = game;
+});
 
 function openJukeboxOverlay() {
   $('jukebox-overlay').hidden = false;

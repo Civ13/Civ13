@@ -10,6 +10,10 @@ have never held these cards before.
 - Click a card table. There is one in the tavern of the
   [TDM Barracks](../gamemodes/TDM_Barracks.md), in the arcade of the space station
   and in the bar of [The Art of the Deal](../gamemodes/The_Art_of_the_Deal.md).
+- In Hotel Delphine, in Discord, click a card table or a game table, for example in the
+  games room on the first floor of the Rave Hall. **Start a game** waits there for an
+  opponent. Other guests who click the table can play against you, or watch once the
+  game is on. **Back to the room** leaves the game open, so you can chat meanwhile.
 - Anywhere else, use the **Open MTGPocket Arena** verb.
 
 Your cards, decks and points are the same at every table. Guests can only play

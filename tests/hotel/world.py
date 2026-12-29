@@ -68,7 +68,9 @@ def start(stage, byond, port):
 def note_awake(stage, port):
     """What the host service would say of the world now."""
     regions = {'gaia': {'state': 'awake', 'port': port}}
-    (stage / 'launcher-host-status.json').write_text(json.dumps({'schema': 1, 'sampled_at': time.time(), 'status': {'regions': regions}}))
+    status, fresh = stage / 'launcher-host-status.json', stage / 'launcher-host-status.new'
+    fresh.write_text(json.dumps({'schema': 1, 'sampled_at': time.time(), 'status': {'regions': regions}}))
+    fresh.replace(status)  # the page's service never reads half of it
 
 
 def main():
