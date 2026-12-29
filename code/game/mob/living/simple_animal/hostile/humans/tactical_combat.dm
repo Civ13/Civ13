@@ -22,14 +22,23 @@
 /mob/living/simple_animal/hostile/human/npc_opens_doors()
 	return stat == CONSCIOUS && !client && !istype(src, /mob/living/simple_animal/hostile/human/zombie)
 
+/mob/living/simple_animal/hostile/human/LoseTarget()
+	pursuit_target_ref = ""
+	pursuit_stalled_ticks = 0
+	pursuit_last_x = 0
+	pursuit_last_y = 0
+	..()
+
 /// TRUE when this NPC is mid-reload on a sidearm or ranged weapon.
 /mob/living/simple_animal/hostile/human/proc/npc_is_reloading()
 	if (istype(src, /mob/living/simple_animal/hostile/human/nomad_raider))
 		var/mob/living/simple_animal/hostile/human/nomad_raider/NR = src
 		if (NR.reload_at > world.time)
 			return TRUE
-	if (gun && islist(gun.loaded) && !length(gun.loaded))
-		return TRUE
+	if (istype(gun, /obj/item/weapon/gun/projectile))
+		var/obj/item/weapon/gun/projectile/PG = gun
+		if (PG.getAmmo() <= 0)
+			return TRUE
 	return FALSE
 
 /// TRUE when this NPC is an actively assaulting nomad raider.
@@ -38,6 +47,22 @@
 		return FALSE
 	var/mob/living/simple_animal/hostile/human/nomad_raider/NR = src
 	return NR.party && NR.party.hostile && NR.party.state == "assault"
+
+/// Side-effect-free door passability check for cover evaluation (never drains arcane ward charges).
+/mob/living/simple_animal/hostile/human/proc/npc_door_passable_readonly(obj/structure/simple_door/D)
+	if (!istype(D))
+		return FALSE
+	if (D.state)
+		return TRUE
+	if (!npc_opens_doors() || D.isSwitchingStates || D.locked || D.door_lock?.blocks())
+		return FALSE
+	if (boards_over(get_turf(D), storey_of(D)) || D.door_barred() || D.door_braced_against(src))
+		return FALSE
+	if (D.arcane_ward_charges >= 1 && islist(D.arcane_ward_owners) && arcane_wardable(D))
+		return FALSE
+	if (D.brig_held || D.req_access || D.escape_dock || D.airlock_id)
+		return FALSE
+	return D.door_route_passable(src)
 
 /// TRUE when T on this NPC's storey can actually be stood on in combat.
 /mob/living/simple_animal/hostile/human/proc/npc_tile_walkable(turf/T)
@@ -49,8 +74,7 @@
 		if (istype(O, /obj/structure/window/barrier))
 			continue
 		if (istype(O, /obj/structure/simple_door))
-			var/obj/structure/simple_door/D = O
-			if (D.locked || D.door_lock?.blocks() || !D.door_route_passable(src) || !D.canOpen(src))
+			if (!npc_door_passable_readonly(O))
 				return FALSE
 			continue
 		if (istype(O, /obj/covers))
@@ -149,7 +173,7 @@
 		return FALSE
 	if (D.state || D.isSwitchingStates || D.locked || D.door_lock?.blocks())
 		return FALSE
-	if (boards_over(get_turf(D), storey_of(D)) || D.door_barred())
+	if (boards_over(get_turf(D), storey_of(D)) || D.door_barred() || D.arcane_ward_refuses(src))
 		return FALSE
 	if (!D.door_route_passable(src) || !D.canOpen(src))
 		return FALSE
@@ -257,6 +281,7 @@
 	target_obj = null
 	found_path = list()
 	moving = FALSE
+	pathfind_target = null
 	if (!explicit_target)
 		var/atom/alt = FindTarget()
 		if (alt)
