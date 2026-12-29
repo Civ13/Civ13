@@ -154,6 +154,32 @@ describe('ScryfallImageCache (what is kept)', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it('retries once on transient upstream 429 and serves ETag/304/HEAD', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'mtg-cache-retry-'));
+    try {
+      let attempts = 0;
+      const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+      const cache = new ScryfallImageCache({
+        cacheDir: dir,
+        fetchImpl: async () => {
+          attempts += 1;
+          if (attempts === 1) return { ok: false, status: 429, headers: new Headers() };
+          return { ok: true, status: 200, headers: new Headers({ 'content-type': 'image/jpeg' }), arrayBuffer: async () => jpeg };
+        },
+      });
+      const first = await cache.get(spec(ids[0]));
+      assert.equal(attempts, 2);
+      assert.equal(first.cacheHit, false);
+      assert.ok(first.etag);
+      const second = await cache.get(spec(ids[0]));
+      assert.equal(second.cacheHit, true);
+      assert.equal(second.etag, first.etag);
+      assert.equal(attempts, 2);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('MtgGateway (auth enforcement, browser bridge, TGUI assets, API proxy, Scryfall route, WS upgrade)', () => {

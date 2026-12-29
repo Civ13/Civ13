@@ -90,7 +90,7 @@ export function CardTile({
       data-card={tracked ? card.id : undefined}
       aria-pressed={selected || undefined}
     >
-      {art.src && <img key={art.src} className="mtg-card-art" src={art.src} alt="" decoding="async" draggable={false} onLoad={art.onLoad} onError={art.onError} />}
+      {art.src && <img ref={art.imgRef} key={art.imgKey} className="mtg-card-art" src={art.src} alt="" decoding="async" draggable={false} onLoad={art.onLoad} onError={art.onError} />}
       {(!art.shown || size === 'art_crop') && (
         <div className="mtg-card-fallback">
           <div className="mtg-card-name">{cardName(card)}</div>
