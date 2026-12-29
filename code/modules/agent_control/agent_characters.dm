@@ -1643,6 +1643,9 @@
 			if (!isnum(storey) || storey != round(storey) || abs(storey) > 99)
 				agent_fail("bad_args", "walk_to storey must be a whole number")
 			out["storey"] = storey
+		// A flight: she runs on when bitten or when another beast comes near, as somebody holding the key does.
+		if (step["flee"])
+			out["flee"] = TRUE
 	if (action in list("say", "emote", "ooc"))
 		agent_text_arg(step, "text", 256)
 	if (action == "bug_report")

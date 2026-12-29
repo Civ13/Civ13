@@ -508,6 +508,9 @@ stood on. The queue takes one step per movement delay through the same rules as
 `stopped: <reason>` such as `stopped: you are hurt`, `stopped: the wolf is
 close` (a hostile animal that came within 5 tiles) or `stopped: there is no way
 to get there`; a stopped route fails the step, so `stop_on_failure` applies.
+With `"flee": true` the walk goes on when the character is bitten or another
+beast comes near, as it does for a player who holds the movement key; every
+walk goes round hunting beasts in sight at more than 4 tiles where it can.
 While it walks, `character_observe` `self.route` gives the `goal` and
 `steps_left`; `self.route_last` keeps how the last route ended. For longer
 trips, or across deep water, plan legs with `character_route` first.

@@ -10,6 +10,7 @@ import socket
 import struct
 import sys
 import threading
+import time
 import unittest
 from unittest import mock
 import urllib.parse
@@ -1109,8 +1110,10 @@ class AutopilotTests(unittest.TestCase):
         lion = dict(wolf, name="lion", type="/mob/living/simple_animal/hostile/sabertooth/lion", dx=3)
         self.assertEqual(autopilot.reflex({"self": armed, "nearby": [lion], "messages": []})[0], [{"do": "flee", "target": "[0x5]"}])  # back off early
         close_lion = dict(lion, dx=1)
-        self.assertIn("fought", autopilot.reflex({"self": armed, "nearby": [close_lion], "messages": []})[1])
-        self.assertIn("ran", autopilot.reflex({"self": dict(armed, health=71), "nearby": [close_lion], "messages": []})[1])  # one bite is enough
+        self.assertEqual(autopilot.reflex({"self": armed, "nearby": [close_lion, wolf], "messages": []})[0], [{"do": "flee", "target": "[0x5]"}])  # each bite takes a quarter of her health
+        cornered = {"cornered": time.time() + 5}
+        self.assertIn("fought the lion", autopilot.reflex({"self": armed, "nearby": [close_lion], "messages": []}, None, cornered)[1])  # with no way to run she fights
+        self.assertEqual(autopilot.reflex({"self": armed, "nearby": [close_lion], "messages": []}, None, {"cornered": time.time() - 1})[0], [{"do": "flee", "target": "[0x5]"}])
         far_wolf = dict(wolf, dx=3)
         self.assertEqual(autopilot.reflex({"self": dict(armed, active_hand="left"), "nearby": [far_wolf], "messages": []})[0], [{"do": "swap_hand"}])
         self.assertEqual(autopilot.reflex({"self": armed, "nearby": [dict(wolf, stat=2)], "messages": []}), (None, ""))
@@ -1432,42 +1435,60 @@ class AutopilotTests(unittest.TestCase):
         walls = {side: {"turf": "wall", "blocked": True} for side in ("north", "east", "west")}
         self.assertIn(first_step(dict(walls, **river)), ("south", "southeast", "southwest"))
 
+    class Chase:
+        """Open land with a bear to the east. ways: the directions a route can be found in, and how far; gives_up: tiles run after which the bear is out of sight."""
+
+        def __init__(self, *ways, length=99, bites=(), gives_up=1, dx=2, walls=()):
+            self.ways, self.length, self.bites, self.gives_up, self.dx, self.walls = ways, length, list(bites), gives_up, dx, walls
+            self.asked, self.flights, self.last, self.looked, self.at, self.health, self.pace = [], [], [], False, (50, 50), 100, "walk"
+
+        def request(self, action, args):
+            looked, self.looked = self.looked, action == "character_observe"
+            if action == "character_act":
+                self.pace = args["move"]
+                return {"ok": True}
+            if action == "character_queue":
+                assert looked, "an action is taken only on a fresh look"
+                stance, step = args["actions"]
+                assert stance == {"do": "stance", "move": "run"}
+                self.pace = "run"
+                way = (step["x"] - self.at[0], step["y"] - self.at[1])
+                self.asked.append(way)
+                self.flights.append(step.get("flee"))
+                there = tuple((part > 0) - (part < 0) for part in way) in self.ways and max(map(abs, way)) <= self.length
+                if there:
+                    self.at = (step["x"], step["y"])
+                    self.health -= self.bites.pop(0) if self.bites else 0
+                self.last = [{"id": len(self.asked), "do": "walk_to", "ok": there, "detail": "arrived" if there else "stopped: there is no way to get there"}]
+                return {"ok": True}
+            ran = max(abs(self.at[0] - 50), abs(self.at[1] - 50))
+            bear = {"ref": "[0x2]", "name": "brown bear", "type": "/mob/living/simple_animal/hostile/bear", "mob": True, "dx": self.dx, "dy": 0}
+            return {"ok": True, "result": {"self": {"x": self.at[0], "y": self.at[1], "z": 1, "health": self.health, "stance": {"move": self.pace}},
+                                           "surroundings": {side: {"turf": "wall", "blocked": True} for side in self.walls},
+                                           "nearby": [] if self.gives_up <= ran else [bear], "queue": {"results": self.last}}}
+
     def test_she_runs_far_enough_for_a_predator_to_give_up(self):
-        class Plain:
-            """Open land with an alligator to the east; ways lists the directions a route can be found in."""
-            def __init__(self, *ways, bites=0):
-                self.ways, self.bites, self.asked, self.pace, self.last, self.looked = ways, bites, [], [], [], False
+        def run(world, box=None):
+            ok, detail, _ = autopilot.flee(world, "[0x9]", "[0x2]", 0, box)
+            return ok, detail, world.asked
 
-            def request(self, action, args):
-                looked, self.looked = self.looked, action == "character_observe"
-                if action == "character_act":
-                    self.pace.append(args["move"])
-                    return {"ok": True}
-                if action == "character_queue":
-                    assert looked, "an action is taken only on a fresh look"
-                    step = args["actions"][0]
-                    way = (step.get("x", 0) - 50, step.get("y", 0) - 50) if step["do"] == "walk_to" else step["dir"]
-                    self.asked.append(way)
-                    there, self.bites = step["do"] == "move" or way in self.ways and not self.bites, max(0, self.bites - 1)
-                    why = "arrived" if there else "stopped: you are hurt" if way in self.ways else "stopped: no way there"
-                    self.last = [{"id": len(self.asked), "do": step["do"], "ok": there, "detail": why}]
-                    return {"ok": True}
-                gator = {"ref": "[0x2]", "name": "alligator", "mob": True, "dx": 2, "dy": 0}
-                return {"ok": True, "result": {"self": {"x": 50, "y": 50, "stance": {"move": "walk"}}, "surroundings": {}, "nearby": [gator],
-                                               "queue": {"results": self.last}}}
+        world = self.Chase((-1, 0))
+        self.assertEqual(run(world), (True, "ran 18 tiles from the brown bear", [(-18, 0)]))
+        self.assertEqual((world.pace, world.flights), ("walk", [True]))  # she runs on past a bite, and walks again afterwards
+        self.assertEqual(run(self.Chase((-1, 1)))[2], [(-18, 0), (-18, 18)])  # rock to the west
+        self.assertEqual(run(self.Chase((-1, 0), length=10))[2][-1], (-7, 0))  # no way leads so far: a shorter one
+        self.assertEqual(run(self.Chase((-1, 0), gives_up=50))[2], [(-18, 0)] * 3)  # it is still in sight: she runs on
+        self.assertEqual(run(self.Chase((-1, 0), gives_up=999))[1], "ran 72 tiles, and the brown bear is still in sight")
+        box = {}
+        self.assertEqual(run(self.Chase((-1, 0), bites=[25]), box)[2], [(-18, 0)] * 2)  # bitten, she runs on for a while after it is out of sight
+        self.assertTrue(box["beasts"] == {} or all(row["angry"] for row in box["beasts"].values()))
 
-        world = Plain((-12, 0))
-        ok, detail, _ = autopilot.flee(world, "[0x9]", "[0x2]", 0)
-        self.assertEqual((ok, detail, world.asked, world.pace), (True, "ran 12 tiles west", [(-12, 0)], ["run", "walk"]))
-        world = Plain((-12, 12))  # rock to the west
-        ok, detail, _ = autopilot.flee(world, "[0x9]", "[0x2]", 0)
-        self.assertEqual((ok, detail), (True, "ran 12 tiles northwest"))
-        world = Plain((-12, 0), bites=2)  # caught twice on the way, she runs on
-        ok, detail, _ = autopilot.flee(world, "[0x9]", "[0x2]", 0)
-        self.assertEqual((ok, detail, world.asked), (True, "ran 12 tiles west", [(-12, 0)] * 3))
-        world = Plain()  # no route at all: tile by tile
-        ok, detail, _ = autopilot.flee(world, "[0x9]", "[0x2]", 0)
-        self.assertEqual((ok, detail, world.asked[-12:], world.pace), (True, "walked 12 tiles", ["west"] * 12, ["run", "walk"]))
+    def test_with_no_way_to_run_she_fights(self):
+        for world in (self.Chase(), self.Chase((-1, 0), bites=[25, 25], gives_up=99, dx=1), self.Chase((-1, 0), walls=autopilot.DIR_STEPS)):
+            box = {}
+            ok, detail, _ = autopilot.flee(world, "[0x9]", "[0x2]", 0, box)
+            self.assertEqual((ok, detail), (False, "there is no way to run from the brown bear"))
+            self.assertGreater(box["cornered"], time.time())
 
     def test_exploring_a_dead_end_does_not_count_as_getting_somewhere(self):
         class Pocket:

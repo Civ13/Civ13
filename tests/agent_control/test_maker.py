@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_progress import AXE, boards, item, lay, logs, look, me, recipe, situation  # noqa: E402
 
+import beasts  # noqa: E402
 import engines  # noqa: E402
 import maker  # noqa: E402
 import ways  # noqa: E402
@@ -195,13 +196,12 @@ class SearchTests(unittest.TestCase):
         first = works(box={}).roam("game")[0]
         beast = {"ref": "[0xcroc]", "name": "alligator", "type": "/mob/living/simple_animal/hostile/alligator", "mob": True, "dx": first["x"] - 50, "dy": first["y"] - 50}
         box = {}
-        works([beast], box=box)
+        beasts.note(works([beast], box=box).sit.observation, box, [beast])
         later = works(box=box)  # out of sight, not out of mind
         goal = later.roam("game")[0]
         self.assertGreater(max(abs(goal["x"] - first["x"]), abs(goal["y"] - first["y"])), 4)
         self.assertTrue(later.in_lair((first["x"], first["y"])))
-        with patch.object(maker.time, "time", return_value=time.time() + maker.PAUSE + 60):
-            works([dict(beast, dx=-60, dy=-60)], box=box)
+        with patch.object(beasts.time, "time", return_value=time.time() + beasts.STAYS + 60):
             self.assertFalse(works(box=box).in_lair((first["x"], first["y"])))
 
     def test_what_she_looks_for_in_vain_becomes_dearer_until_she_finds_some(self):

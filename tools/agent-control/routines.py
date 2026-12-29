@@ -17,6 +17,7 @@ import time
 import traceback
 import zlib
 
+import beasts
 import blueprints
 import care
 import deep_mine
@@ -116,6 +117,7 @@ class Situation:
         self.last = ""  # the routine that ran last turn
         self.unreached = frozenset()  # remembered water she failed to walk to
         self.water_place = None  # the remembered water plan_drink heads for
+        self.kept_off = ""  # the strong beast that a job of hers lies beside (progress.py)
         self.levels = needs.read(self.me, social_age, threatened)
         if water_steps.in_vain(self.box):
             self.me["boils_in_vain"] = True
@@ -133,11 +135,12 @@ class Situation:
             self.levels["health"] = min(self.levels.get("health", 100.0), BROKEN_HEALTH)
 
     def rows(self):
-        """What she can turn to: nothing that lies beside a strong predator."""
+        """What she can turn to: nothing that lies beside a strong predator, in sight or lately seen there."""
         rows = [row for row in self.kit.target_rows(self.observation).values()
                 if row.get("ref") not in self.ignored and row.get("ref") in self.refs]
-        beasts = [_offset(row) for row in self.observation.get("nearby") or [] if isinstance(row, dict) and self.kit.is_strong_predator(row)]
-        return [row for row in rows if not any(max(abs(at[0] - x), abs(at[1] - y)) <= BEAST_GROUND for at in [_offset(row)] for x, y in beasts)]
+        strong = [_offset(row) for row in self.observation.get("nearby") or [] if isinstance(row, dict) and self.kit.is_strong_predator(row)]
+        rows = [row for row in rows if not any(max(abs(at[0] - x), abs(at[1] - y)) <= BEAST_GROUND for at in [_offset(row)] for x, y in strong)]
+        return [row for row in rows if not beasts.lies_by(self.box, self.observation, row, BEAST_GROUND)] if self.box.get("beasts") else rows
 
     def nearest(self, test):
         rows = [row for row in self.rows() if test(row)]
@@ -808,7 +811,7 @@ class Routines:
         if plan := self._mine(sit):
             return Choice("mine", plan, 1.0, "safety")
         pulls = needs.urgencies(sit.levels, self.priorities)
-        best, best_rank = None, None
+        best, best_rank, kept_off = None, None, ""  # kept_off: the beast that something she would do lies beside
         for name, need, share, plan_for in NEED_ROUTINES:
             pull = pulls.get(need, 0.0)
             if pull < MIN_NEED or self.failures.get(name, 0) >= FAIL_LIMIT or self.resting.get(name, 0) > time.monotonic():
@@ -818,6 +821,9 @@ class Routines:
             except Exception:  # a fault in one routine must not end her life: it is noted, and the routine rests
                 print(f"fault in the routine {name}:\n{traceback.format_exc()}")
                 self.resting[name], plan = time.monotonic() + NEED_REST, None
+            if plan and (beast := beasts.awaits(sit.box, plan, sit.observation)):
+                kept_off = beast
+                continue
             plan = numbered(plan, sit.refs) if plan else None
             if not plan:
                 continue
@@ -844,6 +850,9 @@ class Routines:
                 return None
         if work_plan == scripts.DONE:
             work_name, work_plan = "", None
+        if work_plan and work_plan != scripts.DONE and (beast := beasts.awaits(sit.box, work_plan, sit.observation)):
+            kept_off, work_plan = beast, progress.step(sit)  # it lies beside a strong beast: another job, if there is one
+            work_name = "work: " + prosperity.describe(goods.memo(sit)["now"]) if work_plan else ""
         if work_name and self.failures.get("work", 0) < FAIL_LIMIT:
             plan = numbered(work_plan, sit.refs) if work_plan else None
             if plan:
@@ -858,6 +867,8 @@ class Routines:
             for key in progress.STATE:
                 sit.box.pop(key, None)
             sit.box.update(place)
+        if best is None and (kept_off := kept_off or sit.kept_off):
+            return Choice(f"wait: the {kept_off} is about", [{"do": "wait", "ticks": 50}], 0.0, "idle")
         if best is None:
             if self.leads and self.silent > time.monotonic():
                 return Choice("rest", [{"do": "wait", "ticks": 50}], 0.0, "idle")

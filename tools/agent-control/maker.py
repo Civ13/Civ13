@@ -16,6 +16,7 @@ import math
 import time
 import zlib
 
+import beasts
 import blueprints
 import goods
 import prerequisites
@@ -249,8 +250,6 @@ class Works:
         light = (sit.observation.get("here") or {}).get("light")
         self.dark = prerequisites.number(light) and light < DARK
         self._look()
-        if not self.storey:
-            self._beasts()
 
     # What she sees and remembers ------------------------------------------------------------------------------
 
@@ -765,16 +764,9 @@ class Works:
         self.memo["cut off"] = {place: until for place, until in cut_off.items() if until > now}
         return None
 
-    def _beasts(self):
-        """Remember where the strong beasts in sight are, by squares of eight tiles."""
-        strong, now = getattr(self.sit.kit, "is_strong_predator", None), time.time()
-        seen = {f"{x // 8 * 8 + 4},{y // 8 * 8 + 4}": now + PAUSE for row in self.rows if strong and strong(row) for x, y, _ in [self.place(row)]}
-        if seen or self.memo.get("beasts"):
-            self.memo["beasts"] = dict({place: until for place, until in (self.memo.get("beasts") or {}).items() if until > now}, **seen)
-
     def in_lair(self, tile):
         """True near a place where she has seen a strong beast lately."""
-        return any(max(abs(tile[0] - int(x)), abs(tile[1] - int(y))) <= LAIR for x, y in (place.split(",") for place in self.memo.get("beasts") or {}))
+        return bool(beasts.about(self.sit.box, (tile[0], tile[1], self.here[2]), LAIR))
 
     def _steps_to(self, tile):
         return max(abs(tile[0] - self.here[0]), abs(tile[1] - self.here[1]))

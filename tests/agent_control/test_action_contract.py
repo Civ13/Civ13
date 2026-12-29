@@ -345,7 +345,7 @@ class DecisionTests(unittest.TestCase):
         expansion = source.index('steps, error = expand_plan(plan, self_state', final_look)
         self.assertLess(source.index('observation = current', final_look), expansion)
         self.assertLess(source.index('self_state = current.get("self", {})', final_look), expansion)
-        self.assertLess(source.index('reflex(current, self_state)', final_look), expansion)
+        self.assertLess(source.index('reflex(current, self_state, box)', final_look), expansion)
 
     def test_continuous_needs_and_positive_oven_fuel_do_not_starve_actions(self):
         before = {"self": {"ref": "[0x1]", "health": 90, "blood": 400, "wounds": [{"damage": 3}]},

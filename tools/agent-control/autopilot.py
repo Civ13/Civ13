@@ -34,6 +34,7 @@ import techtree  # noqa: E402
 import blueprints  # noqa: E402
 import leatherwork  # noqa: E402
 import boats  # noqa: E402
+import beasts  # noqa: E402
 import deep_mine  # noqa: E402
 import water  # noqa: E402
 import fetch  # noqa: E402
@@ -202,9 +203,9 @@ Material you cannot stow (like leaf bundles) can stay on the ground where you wo
 Hands are limited. Do not drop what you gathered or made: skills free a hand themselves (stowing items first), and dropped items are left behind.
 Be ambitious: when you are fed, watered and safe, work on the hardest next step of your goal and try things you have
 never made (ask the recipe book how). Do not keep repeating a recipe that already gave you enough.
-If something attacks you, deal with it first. Animals chase you, so running rarely works once they reach you: fight with your best weapon.
-Your reflexes fight by themselves while you think. Keep a weapon (spear or axe) in hand when not working, keep away from predators,
-wear armor, stay near fire at night, and build walls or fences around your camp.
+If something attacks you, deal with it first. Fight a wolf, a fox or a boar with your best weapon. Run from a bear or a big cat, which takes a
+quarter of your health with each bite, and leave its place alone for a while. Your reflexes do both by themselves while you think.
+Keep a weapon (spear or axe) in hand when not working, wear armor, stay near fire at night, and build walls or fences around your camp.
 Other steps are {"do": one of go|move|face|say|emote|click|use|craft|equip|examine|drop|swap_hand|intent|wait,
  "dir": north|south|east|west (move/face), "text": "..." (say/emote, short),
  "target": a number from the lists (go/click/examine; 0 is yourself), "recipe": a name from "You can craft" (craft),
@@ -961,6 +962,11 @@ def is_strong_predator(row):
 TOO_CLOSE = 4  # tiles: a wild predator goes for whoever comes within 3
 
 
+def look_out(observation, box):
+    """Take down where the strong predators in sight are (beasts.py)."""
+    beasts.note(observation, box, strong_beasts(observation), blind=homestead.inside(box, scripted_tasks.position(observation.get("self") or {})) is not None)
+
+
 def beast_at_hand(observation):
     """The predator that ends whatever she is doing, or None: a strong one a few tiles off, any other right beside her."""
     close = [row for row in observation.get("nearby") or []
@@ -981,12 +987,13 @@ def trouble(observation, health):
     return "you are hurt" if prerequisites.number(health) and prerequisites.number(now) and health - now >= HURT_AT_WORK else ""
 
 
-def reflex(observation, previous=None):
+def reflex(observation, previous=None, box=None):
     """An immediate plan when she would drown or a predator threatens her: (steps, what) or (None, "").
 
     She swims for the shore without asking anyone: a model can take longer to answer than she can stay afloat.
-    Animals pursue, so once one is on her she fights with her best weapon; only from a strong predator she
-    runs, after its first bite. A predator a few tiles off that is not attacking yet is avoided early.
+    From a strong predator she runs as soon as it is near or comes for her: each of its bites takes a quarter of her
+    health, and one on the hand makes her drop her weapon. Any other pursues her, so she fights it with her best weapon,
+    and a strong one too when there is no way to run (box["cornered"], which flee() notes).
     """
     if isinstance((observation.get("here") or {}).get("swimming"), dict):
         return [{"do": "swim_out"}], "swam for the nearest ground"
@@ -995,6 +1002,7 @@ def reflex(observation, previous=None):
         return [{"do": "swim_out"}], "got out of the water, where the piranhas bite"
     alarm = danger(observation, previous)
     attacker = alarm.split(" is attacking", 1)[0].removeprefix("DANGER: ") if alarm.startswith("DANGER: ") else ""
+    cornered = ((box or {}).get("cornered") or 0) > time.time()
     threats = []
     for row in observation.get("nearby", []):
         if not is_predator(row):
@@ -1004,28 +1012,24 @@ def reflex(observation, previous=None):
         except (TypeError, ValueError):
             continue
         named = bool(attacker) and attacker in str(row.get("name", "")).lower()
-        if distance <= TOO_CLOSE or named:
-            threats.append((0 if named else 1, distance, named, row))
+        flight = is_strong_predator(row) and not cornered
+        if distance <= TOO_CLOSE or named or flight and beasts.is_coming(box, row):
+            threats.append((0 if flight else 1 if named else 2, distance, named, row))
     if not threats:
         return None, ""
-    _, distance, named, row = min(threats, key=lambda item: item[:2])
-    name = str(row.get("name", "")).lower()
+    first, distance, named, row = min(threats, key=lambda item: item[:2])
+    if first == 0:
+        return [{"do": "flee", "target": row["ref"]}], f"ran from the {row.get('name')}" + (", which had bitten you" if named else " before it reached you")
     left, right = _name(me.get("left_hand")), _name(me.get("right_hand"))
     active, other = (left, right) if me.get("active_hand") == "left" else (right, left)
     armed = lambda held: any(word in str(held).lower() for word in WEAPON_WORDS)
-    health, most = me.get("health"), me.get("max_health") or 100
-    hurt = isinstance(health, (int, float)) and health < 0.85 * most  # a big one takes a quarter of her health with each bite
-    strong = is_strong_predator(row)
-    engaged = named or distance <= 1
     draw = arm_steps(me, observation.get("nearby", []))  # a better weapon within reach comes first
-    if not engaged:
-        if strong or not (armed(active) or armed(other) or draw):
+    if not named and distance > 1:
+        if not (armed(active) or armed(other) or draw):
             return [{"do": "flee", "target": row["ref"]}], f"backed away from the {row.get('name')} before it reached you"
         if draw:
             return draw, f"grabbed your best weapon against the {row.get('name')}"
         return None, ""  # the best weapon at hand is already in the active hand: let it come
-    if strong and hurt:
-        return [{"do": "flee", "target": row["ref"]}], f"ran from the {row.get('name')}, which had bitten you"
     # Only arm_steps decides which hand fights: a second rule (any weapon word) swapped back and forth
     # between a sharpened flint and a pickaxe every poll while a predator hovered nearby.
     steps = list(draw)
@@ -2338,9 +2342,9 @@ def wait_for_queue(client, character, queue_since, limit=30.0, poll=0.5, wary=Fa
             return queue.get("results", [])
         health = seen.get("self", {}).get("health")
         if wary and not left:
-            beasts = {row.get("ref") for row in strong_beasts(seen)}
-            began, known = (health, beasts) if known is None else (began, known)
-            if queue.get("pending") and (beasts - known or trouble(seen, began)):
+            strong = {row.get("ref") for row in strong_beasts(seen)}
+            began, known = (health, strong) if known is None else (began, known)
+            if queue.get("pending") and (strong - known or trouble(seen, began)):
                 client.request("character_queue", {"character": character, "clear": True})
                 left = True
         elif busy and not left:
@@ -2383,17 +2387,17 @@ ROUTE_STEPS = {"north": (0, 1), "south": (0, -1), "east": (1, 0), "west": (-1, 0
 EXPLORE_TILES = 10  # how far one routed explore step aims
 
 
-def route(client, character, queue_since, step):
-    """One walk_to step through the queue, the route a player gets with Ctrl+click (docs/agent-control.md#walk-to).
+def route(client, character, queue_since, step, first=(), poll=0.5):
+    """One walk_to step through the queue, the route a player gets with Ctrl+click (docs/agent-control.md#walk-to), after any first steps.
 
     Returns (status, detail, queue_since): status is "arrived", "stopped" (the game ended the route: hurt, a
     predator close, no way there) or "unsupported" (an older server without walk_to, or too far to plan),
     where the caller falls back to stepping tile by tile.
     """
-    queued = client.request("character_queue", {"character": character, "actions": [step]})
+    queued = client.request("character_queue", {"character": character, "actions": [*first, step]})
     if not queued.get("ok"):
         return "unsupported", f"{queued.get('error')} {queued.get('detail', '')}".strip(), queue_since
-    results = wait_for_queue(client, character, queue_since, limit=ROUTE_TIMEOUT)
+    results = wait_for_queue(client, character, queue_since, limit=ROUTE_TIMEOUT, poll=poll)
     if results:
         queue_since = max(r.get("id", 0) for r in results)
     detail = next((str(r.get("detail", "")) for r in results if r.get("do") == "walk_to"), "")
@@ -2606,8 +2610,12 @@ def explore_route(client, character, queue_since, direction):
     return walk(client, character, queue_since, direction=direction)
 
 
-FLIGHT = 12  # tiles she runs from a predator: it gives up the chase at 10
-FLIGHTS = 5  # stretches of a flight: a bite ends one, and so does a way that leads nowhere
+# A beast gives up a person more than 6 tiles away, one that is starving or was hurt at 10, or after 30 tiles without a bite.
+FLIGHT, SHORT = 18, 7  # tiles she runs before she looks round, and where no way leads so far
+FLIGHTS = 4  # such stretches one after another
+LOOKS = 20  # looks round on one flight: a way that leads nowhere costs one
+MAULED = 45  # health lost on one flight, two bites of a bear: she is the slower one, and fights
+CORNERED = 6  # seconds she fights before she looks for a way out again
 
 
 def ways_from(observation, row):
@@ -2619,49 +2627,85 @@ def ways_from(observation, row):
 
 
 def flee(client, character, ref, queue_since, box=None):
-    """Run from ref: into her own house when that is near, else far enough for it to give up the chase. Returns (ok, detail, queue_since)."""
-    pace, shut = "", set()
+    """Run from ref: into her own house when that is near, else on until it is out of sight. Returns (ok, detail, queue_since).
+
+    She doesn't stop for a bite, and shuts the door when she stands in her house already. Where there is no way to run, or the
+    beast keeps biting her on it, box["cornered"] says until when she fights."""
+    name, pace, began, bitten = "beast", "", None, False
+    ran, length, way, left, shut = 0, FLIGHT, "", None, set()  # left: where the last stretch began, and whether it went on to its end; shut: ways that lead nowhere
+
+    def run(goal, since):
+        return route(client, character, since, dict(goal, do="walk_to", flee=True), [{"do": "stance", "move": "run"}], poll=0.2)
+
     try:
-        for _ in range(FLIGHTS):
+        for _ in range(LOOKS):
             look = client.request("character_observe", {"character": character, "radius": 7, "queue_since": queue_since})
             seen = look.get("result", {}) if look.get("ok") else {}
-            row, me = target_rows(seen).get(ref), seen.get("self", {})
-            if not row or not isinstance(me.get("x"), int) or not isinstance(me.get("y"), int):
+            me, row = seen.get("self", {}), target_rows(seen).get(ref)
+            if type(me.get("x")) is not int or type(me.get("y")) is not int:
                 break
-            if not pace:
-                pace = "run" if (me.get("stance") or {}).get("move") == "run" else "walk"
-                client.request("character_act", {"character": character, "do": "stance", "move": "run"})
-                continue  # the queue wants a look that is newer than her last action
-            if prerequisites.underground(seen) and (out := deep_mine.way_out(box)):
-                status, detail, queue_since = route(client, character, queue_since, out)
+            here, health = scripted_tasks.position(me), _float(me.get("health"), 100)
+            home = homestead.inside(box, here)
+            beasts.note(seen, box, strong_beasts(seen), blind=home is not None)
+            began, pace = health if began is None else began, pace or ("run" if (me.get("stance") or {}).get("move") == "run" else "walk")
+            bitten = bitten or began - health >= HURT_AT_WORK
+            if left:
+                (x, y, ended), left = left, None
+                moved = max(abs(here[0] - x), abs(here[1] - y))
+                ran += moved
+                shut = shut | {way} if ended and moved < 3 else shut & {"home", "mine"}
+            if row is None or row.get("stat") not in (None, 0):
+                if not ran:
+                    return True, f"the {name} is gone", queue_since
+                if not bitten or ran >= 2 * FLIGHT:
+                    return True, f"ran {ran} tiles from the {name}", queue_since
+                row = {"dx": -DIR_STEPS[way][0], "dy": -DIR_STEPS[way][1]}  # one that has tasted her follows for longer than she can see it
+            elif ran >= FLIGHTS * FLIGHT:
+                return True, f"ran {ran} tiles, and the {name} is still in sight", queue_since
+            name = row.get("name") or name
+            if bitten:
+                beasts.came_for_her(box, ref)
+            if began - health >= MAULED and _distance(row) <= 1:
+                break
+            if prerequisites.underground(seen) and "mine" not in shut and (out := deep_mine.way_out(box)):
+                status, detail, queue_since = run(out, queue_since)
                 if status == "arrived":
                     return True, "climbed out of her mine", queue_since
+                shut.add("mine")
                 continue
-            house = homestead.refuge(seen, box, row) if box and "home" not in shut else None
-            if house:
-                _, within, _ = homestead.doorway(house)
-                status, detail, queue_since = route(client, character, queue_since, {"do": "walk_to", "x": within[0], "y": within[1]})
-                if status == "arrived":
+            if "home" not in shut:
+                house = home if home and scripted_tasks.place(here, row)[:2] not in blueprints.interior(home) else None if home else homestead.refuge(seen, box, row)
+                if house and not home:
+                    _, within, _ = homestead.doorway(house)
+                    status, detail, queue_since = run({"x": within[0], "y": within[1]}, queue_since)
+                    if status != "arrived":
+                        shut |= set() if "hurt" in detail else {"home"}
+                        continue
+                if house:
                     homestead.hide(box)
                     ok, _, queue_since = pass_door(client, character, house, "in", queue_since)
-                    return True, "ran into her house" + (" and shut the door" if ok else ""), queue_since
-                if "hurt" not in detail:
+                    if ok or not home:
+                        return True, ("shut the door of her house" if home else "ran into her house" + (" and shut the door" if ok else "")), queue_since
                     shut.add("home")
-                continue
-            ways = [direction for direction in ways_from(seen, row) if direction not in shut]
-            if not ways:
+                    continue
+            ways = ways_from(seen, row)
+            if ways and not set(ways) - shut and length == FLIGHT:
+                length, shut = SHORT, shut & {"home", "mine"}
+            if not set(ways) - shut:
                 break
-            sx, sy = DIR_STEPS[ways[0]]
-            goal = {"do": "walk_to", "x": me["x"] + sx * FLIGHT, "y": me["y"] + sy * FLIGHT}
-            status, detail, queue_since = route(client, character, queue_since, goal)
-            if status == "arrived":
-                return True, f"ran {FLIGHT} tiles {ways[0]}", queue_since
-            if "hurt" not in detail:  # bitten on the way she runs on, from where she is now
-                shut.add(ways[0])
+            goal = {side: (here[0] + DIR_STEPS[side][0] * length, here[1] + DIR_STEPS[side][1] * length) for side in ways if side not in shut}
+            way = min(goal, key=lambda side: bool(beasts.about(box, (*goal[side], here[2]))))  # not into the arms of another  # noqa: B023
+            status, detail, queue_since = run({"x": goal[way][0], "y": goal[way][1]}, queue_since)
+            if status == "arrived" or "hurt" in detail or "close" in detail:  # an older server ends the walk at a bite: she runs on from there
+                left = (*here[:2], status == "arrived")
+            else:
+                shut.add(way)
     finally:
-        if pace:
+        if pace == "walk":
             client.request("character_act", {"character": character, "do": "stance", "move": pace})
-    return walk(client, character, queue_since, away_from=ref, moves=FLIGHT)
+    if box is not None:
+        box["cornered"] = time.time() + CORNERED
+    return False, f"there is no way to run from the {name}", queue_since
 
 
 def walk(client, character, queue_since, direction=None, away_from=None, moves=6):
@@ -4005,6 +4049,8 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
         how = tree.describe(item, carried(self_state), limit=4) if item else ""
         recalled = memory.recall(observation) if memory is not None else ""
         box = memory.data if memory is not None else local_project
+        look_out(observation, box)
+        explore_dir = beasts.bearing(box, observation, search.dir)
         ledger = memory.data.get("structures", []) if memory is not None else []
         avoid = shunned(observation, memory)
         aid = help_line(observation, refs, avoid)
@@ -4036,7 +4082,7 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
             director_why = scheduler.problem or routines.IDLE
         if choice is not None:
             # A routine runs without the model; a threat still comes first, exactly as while the model thinks.
-            fresh_reflex, fresh_reason = reflex(observation, previous_self)
+            fresh_reflex, fresh_reason = reflex(observation, previous_self, box)
             if fresh_reflex:
                 summary, queue_since = execute(client, character, fresh_reflex, queue_since, box)
                 print(f"step {step}: reflex {fresh_reason} -> {summary}")
@@ -4065,7 +4111,7 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
             decision_id = decisions.begin(observation, float(args.timeout) + MODEL_GRACE)
             future = model_pool.submit(ask_ollama, args.ollama_url, args.model, list(model_window(history)), token, timeout=args.timeout, num_ctx=args.num_ctx, think=args.think, keep_alive=getattr(args, "keep_alive", DEFAULT_KEEP_ALIVE), stats=stats,
                                         reply_format="json" if scheduler.balanced else director_format(len(refs), scheduler.dropped))
-            pending = dict(zip(("steps", "what"), reflex(observation, previous_self)))
+            pending = dict(zip(("steps", "what"), reflex(observation, previous_self, box)))
 
             def tick():
                 """One reflex poll while the model thinks: act on a threat, or say why the run should stop."""
@@ -4083,7 +4129,9 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
                 stat = seen.get("self", {}).get("stat") if seen else None
                 if stat == 2:
                     return "the character is dead"
-                pending["steps"], pending["what"] = reflex(seen, self_state) if seen and stat in (None, 0) else (None, "")
+                if seen:
+                    look_out(seen, box)
+                pending["steps"], pending["what"] = reflex(seen, self_state, box) if seen and stat in (None, 0) else (None, "")
                 if scheduler.balanced and seen and stat in (None, 0) and not pending["steps"]:
                     seen_refs = all_refs(seen, summarize(seen, note, ignored, muted)[1], ignored)
                     seen_situation = routines.Situation(seen, seen_refs, kit, ignored, explore_dir, box)
@@ -4140,7 +4188,7 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
                 feedback = "\nThe situation changed while you were deciding. Nothing from that answer was executed. Plan again."
                 previous_self = self_state
                 continue
-            fresh_reflex, fresh_reason = reflex(current, self_state) if current.get("self", {}).get("stat") in (None, 0) else (None, "")
+            fresh_reflex, fresh_reason = reflex(current, self_state, box) if current.get("self", {}).get("stat") in (None, 0) else (None, "")
             if fresh_reflex:
                 summary, queue_since = execute(client, character, fresh_reflex, queue_since, box)
                 feedback = f"\nWhile you were deciding, {fresh_reason} required a reflex: {summary}. Plan again."
@@ -4223,7 +4271,7 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
                     memory.save()  # a plan just started or dropped must outlive a crash before the next turn
                 continue
         scripted = scheduler.balanced and choice is not None
-        care, _ = treat_plan(self_state) if not scripted and not reflex(observation, previous_self)[0] else ([], "")
+        care, _ = treat_plan(self_state) if not scripted and not reflex(observation, previous_self, box)[0] else ([], "")
         wound = worst_wound(self_state)
         if care and wound and wound.get("bleeding") and not any(item.get("skill") == "treat" for item in plan):
             print(f"  bleeding from the {wound.get('name')}: treating it instead")
