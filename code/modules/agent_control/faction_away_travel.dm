@@ -99,9 +99,9 @@
 /proc/away_crossing_account(mob/living/human/H, id)
 	return agent_travel_account(H) || (away_travel_peer_ready(id, TRUE) ? away_travel_account(H) : null)
 
-/// How many characters are travelling through this land while their players are away. The host keeps such a land awake.
+/// How many characters are travelling through this land while their players are away, or live here played by an agent. The host keeps such a land awake.
 /proc/away_travellers()
-	. = 0
+	. = agent_awake_characters()
 	for (var/mob/living/human/H in human_mob_list)
 		if (length(H.away_errand) && H.away_worker && world.time - H.away_worker.started_at < AWAY_TRIP_WAKE_MAX)
 			.++

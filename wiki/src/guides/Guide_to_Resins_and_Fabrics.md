@@ -100,7 +100,7 @@ Use pellets in the [plastics molding machine](Guide_to_Factory_Automation.md#pla
 
 ## Resin laminate
 
-The **hot press** (12 steel, production category, needs Combustion Engine) bonds cloth and resin into hard **resin laminate**.
+The **hot press** (4 steel and a [machine frame](Guide_to_Metallurgy.md#sand-casting), production category, needs Combustion Engine) bonds cloth and resin into hard **resin laminate**.
 
 1. Pour at least 10 units of phenolic resin, or plain pine resin, into the press from a container.
 2. Click the press with 4 sheets of plain cloth or silk.

@@ -363,6 +363,9 @@ checkout. Selected, roof-labelled or manual evidence retains the same blobless
 full history with a 12-minute checkout limit. These
 exceptions keep historic fixture dependencies and label-based admission intact;
 they do not prove that full history is inherently necessary.
+A download that receives nothing for 30 seconds is given up (`GIT_HTTP_LOW_SPEED_*`
+in these workflows), so the checkout action's own retry runs inside the two-minute
+limit of the depth-one checkouts.
 Each producer names its artifact with the attempt it actually ran in. A re-run
 of failed jobs reuses earlier successful jobs, so baseline, build and the
 aggregate download by the producing job's `attempt` output, not their own

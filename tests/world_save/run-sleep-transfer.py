@@ -14,6 +14,14 @@ LAZY_FIELDS = '''
 #define SET_LAZY(field, value) field = value
 #define SET_LAZY_ON(owner, field, value) owner.field = value
 '''
+# The probe has no creature index: forceMove() only tells it where a mob went.
+MOVEMENT_FIELDS = '''
+#define isliving(A) istype(A, /mob/living)
+/proc/npc_spatial_index_mob(mob/living/M)
+	return
+/proc/npc_spatial_unindex_mob(mob/living/M)
+	return
+'''
 HELPERS = (
     '/mob/living/human/proc/release_protected_sleep_buckle',
     '/mob/living/human/proc/enter_protected_sleep',
@@ -131,7 +139,7 @@ def prepare(output, control=None, root=ROOT):
     if environment.count(shared) > 1:
         raise RuntimeError('Expected at most one shared presentation default')
     environment = default + environment.replace(shared, '', 1)
-    environment += LAZY_FIELDS
+    environment += LAZY_FIELDS + MOVEMENT_FIELDS
     environment += '\n' + '\n'.join(f'#include "{name}"' for name in (
         'sleep_helpers.dm', 'buckling.dm', 'force_move.dm', 'sleep_transfer_probe.dm')) + '\n'
     (output / 'probe.dme').write_text(environment, encoding='utf-8')

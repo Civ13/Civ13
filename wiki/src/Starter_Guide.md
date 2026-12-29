@@ -446,4 +446,4 @@ OOC chat (**O**) is linked with the OOC channel of the community Discord: what y
 
 ### Settings for slower computers
 
-If the game runs slowly, two options in **Settings** can raise your FPS: **Ambient occlusion** and **Root-lit tree shading**. Both are on by default; turning them off makes the game look slightly plainer.
+If the game runs slowly, three options in **Settings** can raise your FPS: **Ambient occlusion** (a soft shadow, only in the flat view), **Water reflections** (only in the 2.5D view) and **Root-lit tree shading**. All are on by default; turning them off makes the game look slightly plainer.

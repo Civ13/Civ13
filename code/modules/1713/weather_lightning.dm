@@ -22,6 +22,7 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 	mouse_opacity = 0
 	alpha = 0
 	should_save = FALSE
+	var/tmp/over = 0 // when the last flash has gone clear
 
 /client/var/tmp/obj/screen/weather_flash/weather_flash // owned
 
@@ -144,6 +145,7 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 		animate(alpha = round(flash / 3), time = 1)
 		animate(alpha = flash, time = 1)
 		animate(alpha = 0, time = 5)
+		weather_flash_clear(C, C.weather_flash)
 		// The bolt itself, if it lands where this player can see.
 		var/list/size = getviewsize(C.view)
 		if (abs(dx) <= round(size[1] / 2) + 1 && abs(dy) <= round(size[2] / 2) + 5)
@@ -159,10 +161,21 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 				animate(alpha = 0, time = 4)
 				bolts["[T.z]"] = bolt
 			C.images += bolt
+			if (C.free_view)
+				C.free_view.text_plane_use()
 			weather_bolt_clear(C, bolt)
 		if (outside && distance <= 6 && isliving(M) && !M.stat)
 			to_chat(M, "<span class='danger'>Lightning strikes close by!</span>")
 		weather_thunder(M, distance, outside)
+
+/// Takes the flash off C's screen once the last one is over: the client draws it over the whole window also while it is clear.
+/proc/weather_flash_clear(client/C, obj/screen/weather_flash/F)
+	set waitfor = FALSE
+	var/over = world.time + 9
+	F.over = over
+	sleep(9)
+	if (C && F.over == over)
+		C.screen -= F
 
 /// Removes the lightning bolt image from client C after a short delay.
 /proc/weather_bolt_clear(client/C, image/bolt)

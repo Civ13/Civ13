@@ -171,6 +171,8 @@
 	handle_look_stuff()
 	if (prob(3) || (water_overlay && limb_afloat()))
 		limb_idle()
+	else if (!dance_rig && limb_stands_about())
+		limbs_breathe()
 	if (client)
 		update_directional_cover()
 	if (map && !map.civilizations && !map.nomads && !map.is_RP)

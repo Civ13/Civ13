@@ -11,13 +11,12 @@
 #define NEWCOMER_GROUP_RADIUS 30
 #define NEWCOMER_ATTEMPTS 60
 
-// Awake, connected people standing outdoors on the starting level.
+// Awake people, in the game or playing from Discord, standing outdoors on the starting level.
 /// Returns the list of conscious outdoor humans on the new player start level who could host a newcomer start.
 /obj/map_metadata/nomads/proc/newcomer_hosts()
 	var/list/hosts = list()
-	for (var/client/C in clients)
-		var/mob/living/human/H = C.mob
-		if (!istype(H) || H.stat != CONSCIOUS || istype(H, /mob/living/human/practice))
+	for (var/mob/living/human/H in people_mobs())
+		if (H.stat != CONSCIOUS || istype(H, /mob/living/human/practice))
 			continue
 		var/turf/T = get_turf(H)
 		if (!T || T.z != new_player_start_z)

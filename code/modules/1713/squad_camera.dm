@@ -138,9 +138,9 @@
 
 /// Shows copy M of A although a limb rig (dancing.dm) hides A under pieces that a copy doesn't have.
 /proc/squad_camera_show_body(mutable_appearance/M, atom/A)
-	var/mob/living/human/H = A
-	if (istype(H) && H.dance_rig)
-		M.alpha = H.dance_rig.kept_alpha
+	var/mob/living/L = A
+	if (istype(L) && L.limb_rig)
+		M.alpha = L.limb_rig.kept_alpha
 
 /// Returns a copy of A's look for the picture, ox and oy pixels from the picture's bottom left corner.
 /proc/squad_camera_copy(atom/A, ox, oy, layer)

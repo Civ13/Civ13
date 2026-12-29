@@ -55,6 +55,9 @@
 		return turn(facing, 180)
 	return facing
 
+/obj/effect/dance_rig/held_rests(s)
+	return !held_moving(s)
+
 /// Returns TRUE when the picture in a hand is turned over left to right.
 /obj/effect/dance_rig/held_over(s)
 	if (!held_moving(s))
@@ -63,12 +66,12 @@
 		return facing == NORTH || facing == (s == "r" ? EAST : WEST) // the string towards the archer
 	return facing == NORTH || facing == (s == "r" ? WEST : EAST)
 
-/// Returns TRUE while an act or a stance moves what is in a hand, until the arms are down again, and for whoever rests on the ground, whose body hides other parts of it.
+/// Returns TRUE while an act, a stance or timed work moves what is in a hand, until the arms are down again, and for whoever rests on the ground, whose body hides other parts of it.
 /obj/effect/dance_rig/proc/held_moving(s)
-	return dancer && (acting || holding || on_ground || world.time < lowered || (mode == LIMBS_WORK && dance && findtext(dance, "forms ") == 1)) && !(s in strapped)
+	return dancer && (acting || holding || on_ground || world.time < lowered || (mode == LIMBS_WORK && !work_over)) && !(s in strapped)
 
-/// Returns the transform of a held thing pointed at an angle, part of the way from the turn the arm gives it.
-/obj/effect/dance_rig/held_pointed(s, list/hold, list/at, turn, amount, angle, sign)
+/// Returns the transform of a held thing pointed at an angle, part of the way from the turn the arm gives it. slide is how many pixels farther it reaches out of the hand.
+/obj/effect/dance_rig/held_pointed(s, list/hold, list/at, turn, amount, angle, sign, slide)
 	var/image/I = dancer ? held_images[s] : null
 	if (!istype(I) || !holds[s])
 		return limb_joint_matrix(hold[1], hold[2], at, turn)
@@ -111,6 +114,8 @@
 		length = 1 - (kind == "gun" && thing.w_class >= ITEM_SIZE_LARGE ? 0.5 : 0.3) * amount * max(0, cos(angle))
 		if (istype(thing, /obj/item/weapon/gun/projectile/bow) && !istype(thing, /obj/item/weapon/gun/projectile/bow/sling))
 			width = 1 - 0.4 * amount
+	if (slide && read[3])
+		length *= 1 + slide * amount / read[3] // drawn longer, so that no gap opens where the hand was
 	if (width == 1 && length == 1)
 		return limb_joint_matrix(hold[1], hold[2], at, turn)
 	var/matrix/M = matrix()
@@ -171,9 +176,17 @@
 		for (var/obj/effect/dance_rig/R in rigs())
 			if (R.seat_pose)
 				R.strike(R.seat_pose, 3, "out", "upper")
+		held_lowered()
 	else if (mode == LIMBS_ONCE)
 		lowered = world.time + 3
 		rest(3)
+
+/// Shows what a sitter holds the way it lies in a hand at rest again, once the arms are down.
+/obj/effect/dance_rig/proc/held_lowered()
+	set waitfor = FALSE
+	sleep(3)
+	if (dancer && mode == LIMBS_SEAT && !arms_busy() && world.time >= lowered)
+		held_again()
 
 /// Remembers how the sitter sits, for when the arms are done with something else.
 /obj/effect/dance_rig/proc/keep_seat()
@@ -263,7 +276,7 @@
 // The acts any game's people make are the core's (core/core/modules/limbs/limb_moves*.dm,
 // which also say how a movement is written). These are Civ13's own.
 /datum/core_hooks/civ13/limb_act_moves(act)
-	return limb_drill_moves(act) || limb_struck_moves(act)
+	return limb_drill_moves(act) || limb_struck_moves(act) || limb_dead_moves(act)
 
 /// Plays a named act with the active hand, or the hand asked for. hold is the grip on held things. Returns TRUE when it plays.
 /mob/living/human/proc/limb_act(act, left = hand, hold = 1)

@@ -54,6 +54,8 @@ var/global/list/orbit_freighters = list()
 /obj/structure/crewed_lander/freighter
 	name = "cargo freighter"
 	desc = "An uncrewed rocket with a cargo hold and no seats. Load the hold, fill it with rocket propellant or methalox beside a launch pad that is set for its destination and launch it: the cargo lands at your party's station in orbit, or by your launch complex office on another world."
+	icon_state = "freighter"
+	tilt_state = "freighter"
 	seats = 0
 	cargo_max = LANDER_CARGO_MAX
 	propellant_needed = ORBIT_FREIGHT_PROPELLANT

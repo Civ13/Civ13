@@ -19,6 +19,8 @@
 #define HAND_CLIMB_KEEP 10 // most deciseconds between the first part and what follows it: until then they stay where they got to
 #define HAND_CLIMB_PULL 7 // deciseconds the second part takes over the edge,
 #define HAND_CLIMB_DROP 8 // or down to the ground,
+#define HAND_CLIMB_FALL 5 // or to fall there from the storey over it,
+#define HAND_CLIMB_FALL_MORE 2 // and from each one more,
 #define HAND_CLIMB_LOW_TIME 5 // or either way at something low
 #define HAND_CLIMB_BACK 3 // deciseconds they take back if they give up
 #define HAND_CLIMB_FADE 2.5 // deciseconds a body fades in or out that goes to another level
@@ -35,6 +37,7 @@
 	/// How far the body was from where it began when this part did: list(pixels east, north, up).
 	var/list/reached = null
 	var/first_part = FALSE
+	var/falls = FALSE // whether they let go: outside from the first moment, and seen from down there all the way
 	var/off_x = 0 // where on its tile the body stood when it began, in pixels
 	var/off_y = 0
 
@@ -127,6 +130,37 @@
 	C.time = kind == HAND_CLIMB_LOW ? HAND_CLIMB_LOW_TIME : stairs_first ? HAND_CLIMB_PULL : HAND_CLIMB_DROP
 	return C
 
+/// Returns the second part of this climb over an edge for somebody who lets go there and falls to storey.
+/datum/storey_climb/by_hand/proc/let_go(storey = 0)
+	var/datum/storey_climb/by_hand/C = next_part(storey)
+	C.fall_to(storey)
+	return C
+
+/// Has this climb end in a fall to storey.
+/datum/storey_climb/by_hand/proc/fall_to(storey)
+	var/far = max(1, from_storey - storey)
+	falls = TRUE
+	appears = TRUE
+	fades_out = FALSE
+	fades_in = FALSE
+	height = TILT_STOREY * far
+	time = HAND_CLIMB_FALL + HAND_CLIMB_FALL_MORE * (far - 1)
+
+/// Returns the fall of M over an edge to tile dest on storey, for a body that does not climb by hand, or null when no player is near enough to see it.
+/proc/storey_fall_drawn(mob/living/M, turf/dest, storey = 0)
+	var/turf/from = get_turf(M)
+	if (!from || !storey_climb_watched(from))
+		return null
+	var/datum/storey_climb/by_hand/C = new
+	C.direction = get_dir(from, dest)
+	C.way = C.direction
+	C.start = from
+	C.from_storey = storey_of(M)
+	C.to_storey = storey
+	C.reached = list(0, 0, 0)
+	C.fall_to(storey)
+	return C
+
 /// Begins the second part of the climb. dx, dy: how many pixels off the end of it the body stood when it began the first.
 /datum/storey_climb/by_hand/begin(dx, dy)
 	started = world.time
@@ -137,13 +171,13 @@
 		path = list(list(0, dx, dy, up), list(time * 0.5, dx * 0.6, dy * 0.6, 0), list(time, 0, 0, 0))
 	else
 		path = list(list(0, dx, dy, up), list(time * 0.7, dx * 0.6, dy * 0.6, 0), list(time, 0, 0, 0))
-	turn = kind == HAND_CLIMB_STOREY ? time * 0.35 : 0
+	turn = kind == HAND_CLIMB_STOREY && !falls ? time * 0.35 : 0
 	passes = path[2][1]
 	if (turn)
 		path.Insert(2, list(list(turn) + at(turn)))
 	if (kind == HAND_CLIMB_LEVEL)
 		keys = list(list(0, 0, shows(up)), list(HAND_CLIMB_FADE, 1, shows(at(HAND_CLIMB_FADE)[3])), list(time, 1, 0))
-	else if (kind == HAND_CLIMB_SHOWN)
+	else if (kind == HAND_CLIMB_SHOWN || falls)
 		keys = list()
 		for (var/list/point as anything in path)
 			keys += list(list(point[1], 1, shows(point[4])))
@@ -281,6 +315,8 @@
 #undef HAND_CLIMB_KEEP
 #undef HAND_CLIMB_PULL
 #undef HAND_CLIMB_DROP
+#undef HAND_CLIMB_FALL
+#undef HAND_CLIMB_FALL_MORE
 #undef HAND_CLIMB_LOW_TIME
 #undef HAND_CLIMB_BACK
 #undef HAND_CLIMB_FADE

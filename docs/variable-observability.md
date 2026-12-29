@@ -23,6 +23,10 @@ permissions for the actual engine/operator account and administrator recovery.
 Protect the opt-in file too. This does not require changing all of `data/` or
 `config/`. The collector never creates directories, configures ACLs or attests
 that existing ACLs are private; those remain the operator's responsibility.
+`<python> -B scripts/nomads-lifecycle/check_variable_observability_setup.py --root <runtime>`
+reports which of these files and folders are missing or invalid. It writes
+nothing, never prints the token and exits 0 only when all are in place; run it
+as the engine account.
 
 No listener, Topic action, parameter or credential is added. The new status data
 is reached only after existing IPv4 loopback/token/revision authentication.

@@ -53,6 +53,18 @@ class SavePayloadOmissions(unittest.TestCase):
         self.assertIn('/obj/item/weapon/reagent_containers/food/snacks', self.functions)
         self.assertIn('if (key != "attack_verb" && key != "armor" && key != "basematerials" && key != "item_state_slots")', self.functions)
 
+    def test_filters_are_saved_from_a_plain_copy(self):
+        # A live filter list refuses the lookup by member that the stream
+        # encoder makes, so one person standing in water stopped every save.
+        self.assertIn(
+            'else if(v == "filters")\n'
+            '\t\t\t\t\t// The live filter list is no /list to istype() and refuses a lookup by member,\n'
+            '\t\t\t\t\t// which stops the stream encoder ("bad index"): save a plain copy of it.\n'
+            '\t\t\t\t\tvar/list/live_filters = raw\n'
+            '\t\t\t\t\tvalue = encode_saved_value(savefile, live_filters.Copy())',
+            self.saving,
+        )
+
     def test_fast_scalar_path_skips_per_field_frame_and_work_checks(self):
         loop = self.saving[self.saving.index('var/plain_written = 0'):]
         loop = loop[:loop.index('drain_save_transfers(frame)')]
@@ -60,13 +72,16 @@ class SavePayloadOmissions(unittest.TestCase):
         self.assertIn('if(!fast_scalar)\n\t\t\t\t\trequire_export_frame(frame)', loop)
         self.assertIn('else if(++plain_written >= 32)', loop)
 
-    def test_get_saved_vars_caches_per_type_field_table(self):
+    def test_get_saved_vars_uses_the_per_type_field_table(self):
         body = self.functions[self.functions.index('/datum/proc/get_saved_vars()'):]
         body = body[:body.index('\n// Set around a comparison')]
-        self.assertIn('#ifndef CIV13_VARIABLE_OBSERVABILITY', body)
-        self.assertIn('var/static/list/field_tables = null', body)
-        self.assertIn('var/list/table = field_tables[type]', body)
-        self.assertIn('to_save |= "name"\n\t\tfor (var/key in table)', body)
+        # Only a save that counts what it skips walks every var of every thing.
+        self.assertIn('else if (!persistence_counts_skips())\n\t\tto_save = persistence_changed_fields(src)', body)
+        table = self.functions[self.functions.index('/proc/persistence_changed_fields(datum/D)'):]
+        table = table[:table.index('\n// Fields a running map')]
+        self.assertIn('var/list/table = tables[D.type]', table)
+        self.assertIn('. = list("name")\n\tfor (var/key in table)', table)
+        self.assertIn('if (persistence_native_reader)', table)
 
 
 if __name__ == '__main__':

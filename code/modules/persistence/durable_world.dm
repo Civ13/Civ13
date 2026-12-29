@@ -144,9 +144,12 @@
 			// once instead of building a key for all of a world's cells.
 			var/list/checked = list()
 			var/cells = world.maxx * world.maxy * save_validation_maxz()
+			var/last
 			for(var/i = 1, i <= cells, i++)
-				var/id = "[validated_zone_grid[i]]"
-				TICK_CHECK
+				if(!(i % 512)) TICK_CHECK
+				if(validated_zone_grid[i] == last) continue
+				last = validated_zone_grid[i]
+				var/id = "[last]"
 				if(checked[id]) continue
 				checked[id] = TRUE
 				if(!seen["zone:[id]"]) throw EXCEPTION("Missing prospective durable area")
@@ -267,6 +270,9 @@
 /map_storage/proc/suspend_durable_world()
 	if(!durable_state) return
 	require_durable_world_idle()
+	stop_durable_timers()
+
+/map_storage/proc/stop_durable_timers()
 	map.durable_timer_queue().cancel_all()
 	map.season_epoch++
 	map.season_loop_scheduled = FALSE

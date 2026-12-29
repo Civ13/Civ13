@@ -2,8 +2,9 @@
 
 The game plans the route (character_route, code/modules/agent_control/agent_boats.dm): walking legs, and boat legs
 where deep water is in the way, with the launch tile (the last dry tile), the landing tile, boats near the launch and
-the raft recipe (10 wood logs, crafted where she stands). A travel step then:
-  walk legs        queue a few moves at a time; a blocked move plans the route again
+the raft recipe (10 wood logs and 2 rope, crafted where she stands). A travel step then:
+  walk legs        queue a few moves at a time; a blocked move plans the route again, and so does a beast that comes
+                   into sight: the way then goes round it, and the trip ends when there is none or trouble is upon her
   boat leg, aboard steer one tile per move (a raft is paddled; a motor boat needs fuel and its engine running)
   boat leg, ashore board a boat near the launch, or craft a raft on the launch tile and board it
   landing          disembark onto the raft's tile, then walk on; the boat stays moored and is remembered
@@ -11,21 +12,29 @@ Maintenance: a motor boat with an empty tank is refuelled from a carried fuel co
 with the rudder; a boat that cannot move is reported instead of being steered into the bank.
 
 travel(client, character, step, queue_since, hooks) returns (ok, detail, queue_since). hooks gives the autopilot's
-own helpers so this module stays independent of it: run(steps, queue_since) -> (summary, queue_since) and
-craft_steps(step, self_state) -> steps that hold the right stack and craft.
+own helpers so this module stays independent of it: run(steps, queue_since) -> (summary, queue_since),
+craft_steps(step, self_state) -> steps that hold the right stack and craft, and, where she looks out for herself,
+beasts(observation) -> the rows of beasts to go round and trouble(observation, health) -> why to stop, or "".
 """
 
 import re
 
 RAFT_LOGS = 10
+RAFT_ROPE = 2
+ROPE = "/obj/item/stack/material/rope"
 MOVES = {"n": "north", "s": "south", "e": "east", "w": "west"}
 DIRS = {"north": (0, 1), "south": (0, -1), "east": (1, 0), "west": (-1, 0)}
 FUEL_WORDS = ("diesel", "gasoline", "petrol", "fuel", "ethanol", "biodiesel", "kerosene")
 WALK_CHUNK = 10  # moves queued at once; a blocked one re-plans
+SIGHT = 7  # tiles she looks round before each stretch of a trip
+BROKEN_OFF = "cancelled: queue cleared"  # what the game says of the steps left when a walk is broken off
 SAIL_CHUNK = 8
 MAX_ROUNDS = 12  # route requests per travel step
 MAX_TILES = 150  # the game plans at most this far ahead
 BLOCKED_REPLANS = 1  # one fresh route after a confirmed zero-progress blockage
+WAITS = 3  # times she waits for an animal to leave the only way
+WAIT_TICKS = 50
+DOOR_TICKS = 13  # what a door takes to open, and a little
 MOORED = re.compile(r"left the (.+?) moored at \((\d+),(\d+),(\d+)\)")
 
 
@@ -128,15 +137,15 @@ def _observe(client, character, queue_since, radius=1):
     return reply.get("result", {}) if reply.get("ok") else {}
 
 
-def _route(client, character, x, y):
-    reply = client.request("character_route", {"character": character, "x": x, "y": y})
+def _route(client, character, x, y, shun=()):
+    reply = client.request("character_route", {"character": character, "x": x, "y": y, **({"shun": list(shun)} if shun else {})})
     if not reply.get("ok"):
         return None, f"{reply.get('error')} {reply.get('detail', '')}".strip()
     return reply["result"], ""
 
 
-def _moves(letters):
-    return [{"do": "move", "dir": MOVES[ch]} for ch in letters if ch in MOVES]
+def _moves(letters, **marks):
+    return [{"do": "move", "dir": MOVES[ch], **marks} for ch in letters if ch in MOVES]
 
 
 def _ran(summary, word="move"):
@@ -160,6 +169,15 @@ def _can_replan(summary, replans):
     return replans < BLOCKED_REPLANS and _confirmed_blockage(summary)
 
 
+def _standing(client, character, queue_since, move):
+    """The living creature or the door on the next tile in a direction ("n"), or None: the game plans its ways as if they were not there."""
+    if move not in MOVES:
+        return None
+    ahead = DIRS[MOVES[move]]
+    return next((row for row in _observe(client, character, queue_since).get("nearby") or [] if (row.get("mob") and row.get("stat") != 2 or row.get("door"))
+                 and row.get("ref") and (row.get("dx"), row.get("dy")) == ahead), None)
+
+
 def _refuel_steps(boat, self_state):
     """Steps that pour a carried fuel container into a boat next to her, or None."""
     item = fuel_item(self_state, boat.get("fuels") or ())
@@ -175,12 +193,29 @@ def travel(client, character, step, queue_since, hooks, budget=60):
     travelled = 0
     blocked_replans = 0
     notes = []
+    beasts, health = [], None  # health: what she set out with
+    standing, waits = None, 0  # the animal she walked into, for the next plan only
     for _ in range(MAX_ROUNDS):
         if travelled >= budget:
             break
-        route, error = _route(client, character, x, y)
+        if "beasts" in hooks:
+            seen = _observe(client, character, queue_since, SIGHT)
+            health = seen.get("self", {}).get("health") if health is None else health
+            if trouble := hooks["trouble"](seen, health):
+                return False, trouble, queue_since
+            beasts = hooks["beasts"](seen)
+        in_the_way, standing = standing, None
+        route, error = _route(client, character, x, y, [row["ref"] for row in [*beasts, *([in_the_way] if in_the_way else [])]])
         if route is None:
             return travelled > 0, f"could not plan the way: {error}", queue_since
+        if route.get("past_shunned") and beasts:
+            return False, f"the only way leads past the {beasts[0].get('name')}", queue_since
+        if route.get("past_shunned") and in_the_way:
+            if waits >= WAITS:
+                return travelled > 0, f"the {in_the_way.get('name')} stands in the only way", queue_since
+            waits += 1
+            queue_since = run([{"do": "wait", "ticks": WAIT_TICKS}], queue_since)[1]
+            continue
         if not route.get("reachable"):
             return travelled > 0, route.get("reason") or "there is no way there", queue_since
         legs = route.get("legs") or []
@@ -198,12 +233,18 @@ def travel(client, character, step, queue_since, hooks, budget=60):
                 if "disembark ok" not in summary:
                     return travelled > 0, f"could not get off the {aboard.get('name')} ({summary})", queue_since
                 notes.append(f"left the {aboard.get('name')} moored at ({aboard.get('x')},{aboard.get('y')},{aboard.get('z')})")
-            summary, queue_since = run(_moves(leg["moves"][:WALK_CHUNK]), queue_since)
+            summary, queue_since = run(_moves(leg["moves"][:WALK_CHUNK], wary=True), queue_since)
             went, stopped = _ran(summary)
             travelled += went
+            if BROKEN_OFF in summary and "beasts" in hooks:
+                continue  # look again, and plan from here
             if stopped and not _confirmed_blockage(summary):
                 return False, f"movement stopped ({summary[-120:] or 'no movement receipt'})", queue_since
-            if stopped and not went:
+            if stopped:
+                standing = _standing(client, character, queue_since, leg["moves"][went:went + 1])
+            if standing and standing.get("door"):  # it opens when walked into, which takes a moment
+                standing, queue_since = None, run([{"do": "wait", "ticks": DOOR_TICKS}], queue_since)[1]
+            if stopped and not went and not standing:
                 if _can_replan(summary, blocked_replans):
                     blocked_replans += 1
                     continue
@@ -253,9 +294,11 @@ def travel(client, character, step, queue_since, hooks, budget=60):
         # No boat: build a raft on the launch tile.
         wood, logs = raft_wood(me)
         launch = route.get("launch")
-        if logs < RAFT_LOGS:
-            return travelled > 0, (f"deep water ahead: you need {RAFT_LOGS} wood logs to build a raft at the shore "
-                                   f"({launch[0]},{launch[1]}) and have {logs}; chop trees for logs first") if launch else "deep water ahead and no boat", queue_since
+        rope = sum(row.get("amount") or 1 for row in me.get("items") or [] if isinstance(row, dict) and str(row.get("type", "")).startswith(ROPE))
+        if logs < RAFT_LOGS or rope < RAFT_ROPE:
+            return travelled > 0, (f"deep water ahead: you need {RAFT_LOGS} wood logs and {RAFT_ROPE} rope to build a raft at the shore "
+                                   f"({launch[0]},{launch[1]}) and have {logs} and {rope}; chop trees for logs, and twist rope from the sinew "
+                                   "of a large animal") if launch else "deep water ahead and no boat", queue_since
         steps = craft_steps({"do": "craft", "recipe": "raft", "material": wood}, me)
         summary, queue_since = run(steps, queue_since)
         if "craft ok" not in summary:

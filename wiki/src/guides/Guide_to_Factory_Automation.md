@@ -58,6 +58,7 @@ Arms can load and unload:
 - the **powered saw mill**, which holds up to 20 logs and cuts one log a second into planks while powered;
 - the **tanning drum** (see [Tanning drum](#tanning-drum)), which takes hides and bark and leaves leather;
 - the **powered stamp mill** (see [Stone crushing](#stone-crushing));
+- the **casting foundry**, which takes soft wood and pots or jugs of molten metal and gives back the finished pieces and the empty vessels. Set it to **Cast by itself** and turn it with an engine or a wheel. For cast iron gear sets, wheels and pipes, put a [cupola](Guide_to_Metallurgy.md#cupola-and-cast-iron) right beside it and feed the cupola with pig iron and coke;
 - **train wagons and shopping carts**, with the same limits as a person filling them by hand;
 - **barrels**, to and from oil wells, refineries, engines and barrel stations.
 
@@ -178,6 +179,7 @@ Each hide costs **5 tannin**, plus **5 water** if the hide has not been washed y
 
 Pipes move liquids and gases between machines. There is no separate gas pipe: hydrogen, helium and oxygen travel through the same pipes, pumps and valves as water or oil. A pipe network does nothing until a **powered pump** on it is switched on, or a hand pump on it is being worked; then, every two seconds, machines that want a liquid or gas pull it from machines that offer it.
 
+- **Laying them:** a steel pipe takes 1 steel by hand. A [rolling mill](Guide_to_Metallurgy.md#rolling-mill) makes 3 from the same steel.
 - **Sources** offer liquid or gas: oil wells, water intakes (set beside open water; on a [river running low](Guide_to_Floods.md#aqueducts) an intake draws half as much, and a quarter in a drought), refinery output, barrel stations set to drain, steel barrels fitted to a pipe, and the hydrogen generator, electrolysis tank, water-gas retort and helium separator.
 - **Holding tanks** store liquid or gas, and a **gas holder** stores a large amount of one gas. Hold a container and use **Set Tank Filter** to keep a tank to one reagent. Tanks never feed other tanks.
 - **Sinks** take liquid or gas: gas compressors, fabricators set to a recipe that takes liquids, refinery feed, engine fuel tanks, barrel stations set to fill, bottlers, reaction vessels, the automatic tablet press, water taps, piped showers and piped washing machines.
@@ -203,6 +205,7 @@ Pipe does not have to be steel. From **Basic Toolmaking** you can make pipe by h
 | Lead pipe | 1 lead | 45% of a pump's flow |
 | Bamboo pipe | 1 bamboo | 55% |
 | Bored log pipe | 2 wood | 65% |
+| Cast iron pipe | 10 from 8 pig iron, [cast in sand](Guide_to_Metallurgy.md#cupola-and-cast-iron) | 65% |
 | Copper pipe | 1 copper | 75% |
 | Iron pipe | 1 iron | 90% |
 | Fluid pipe (steel) | 1 steel | 100% |

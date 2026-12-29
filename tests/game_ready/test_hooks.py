@@ -45,7 +45,7 @@ def load_order(functions):
     if offsets!=sorted(offsets):raise AssertionError('load readiness precedes exact release/restoration')
     gate=body[body.index('if(operation.finish(TRUE) != TRUE)'):body.index('persistence_startup_recovery_status = null')]
     if 'return FALSE' not in gate:raise AssertionError('release refusal fell through')
-    if body.count('call(game_ready_hook)("load_failed", ready_ticket, operation)')!=2:
+    if body.count('call(game_ready_hook)("load_failed", ready_ticket, operation)')!=3: # a followed save's fault, a load's fault, a refused release
         raise AssertionError('load failure observer cleanup missing')
 
 
@@ -72,7 +72,7 @@ class HookContracts(unittest.TestCase):
         setup=read('code/setup.dm')
         context=require_once(setup,'call(game_ready_hook)("setup_context", startup)')
         reserve=require_once(setup,'call(game_ready_hook)("reserve_restore", startup_context, null)')
-        spawn=setup.index('spawn(50)',reserve)
+        spawn=setup.index('spawn(5)\n\t\t\t\t\t\tpersistence_await_setup()',reserve)
         load=require_once(setup,'ticker.loadmap(null, null, ready_ticket)')
         self.assertLess(context,reserve);self.assertLess(reserve,spawn);self.assertLess(spawn,load)
         self.assertIn('if(!startup_round_pending)\n\t\tannounce_round_start_once()\n\t\tif(game_ready_hook) call(game_ready_hook)("fresh", startup_context, game_id)',setup)
@@ -83,7 +83,7 @@ class HookContracts(unittest.TestCase):
 
     def test_restart_completion_follows_intent_consumption_and_actual_player_return(self):
         source=read('code/modules/persistence/restart_transaction.dm')
-        body=source.split('/datum/persistence_restart_transaction/proc/resume_startup()',1)[1]
+        body=source.split('/datum/persistence_restart_transaction/proc/resume_startup(',1)[1]
         calls=('consume(I)','startup_hold = FALSE','\n\t\tbusy = FALSE\n',
                'players_ready = map_storage.finish_player_restoration()',
                'call(game_ready_hook)("restart_completed", src, players_ready)')

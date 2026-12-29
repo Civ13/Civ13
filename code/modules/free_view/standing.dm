@@ -9,6 +9,7 @@
 /// Returns the types that turn with the ground although their parent type stands.
 /proc/view_flat_types()
 	return list(
+		/obj/item/weapon/bedsheet,
 		/obj/machinery/conveyor,
 		/obj/structure/air_alarm,
 		/obj/structure/airlock_panel,
@@ -20,6 +21,7 @@
 		/obj/structure/barter_mat,
 		/obj/structure/bed,
 		/obj/structure/berth,
+		/obj/structure/boards,
 		/obj/structure/boathouse,
 		/obj/structure/broken_ice,
 		/obj/structure/cable,
@@ -69,6 +71,7 @@
 		/obj/structure/lift_platform,
 		/obj/structure/loft,
 		/obj/structure/loft_stairs,
+		/obj/structure/loose_liquid,
 		/obj/structure/medical_divider,
 		/obj/structure/mosaic_floor,
 		/obj/structure/multiz,

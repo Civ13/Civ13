@@ -54,6 +54,8 @@
 	var/obj/structure/driven = src
 	if (istype(driven) && driven.drive_draw > 0)
 		mechanical_drive_examine(driven, user) // mechanical_power.dm: torque, power and stalls of its drive
+	if (istype(driven))
+		driven.examine_standing(user) // firm_hold.dm
 	return distance == -1 || within_reach(src, user, distance)
 
 /// Lets what M rides take a facing key (Ctrl+direction) for itself. Returns TRUE when it was used.

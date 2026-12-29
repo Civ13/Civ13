@@ -123,12 +123,11 @@
 
 /// Alerts nearby crew and crew carrying radios or pressure helmets on non-station worlds without requiring a station Engineering channel.
 /proc/air_alarm_notify_crew(list/sources, notice)
-	if (!length(sources) || !length(clients))
+	if (!length(sources))
 		return
 	var/list/notified = list()
-	for (var/client/C in clients)
-		var/mob/living/human/H = C.mob
-		if (!istype(H) || H.stat == DEAD)
+	for (var/mob/living/human/H in people_mobs())
+		if (H.stat == DEAD)
 			continue
 		var/turf/HT = get_turf(H)
 		if (!HT)

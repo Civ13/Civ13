@@ -9,8 +9,8 @@
 	for (var/obj/item/organ/external/organ in contents)
 		if (organ.children && organ.children.len)
 			for (var/obj/item/organ/external/child in organ.children)
-				overlays += child.mob_icon
-		overlays += organ.mob_icon
+				overlays += child.mob_icon || child.icon
+		overlays += organ.mob_icon || organ.icon
 
 /// Copies skin tone and colours from human_mob onto the limb when species match.
 /obj/item/organ/external/proc/sync_colour_to_human(var/mob/living/human/human_mob)

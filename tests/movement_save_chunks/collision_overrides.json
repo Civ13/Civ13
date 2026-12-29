@@ -433,6 +433,16 @@
       ]
     },
     {
+      "path": "code/modules/1713/complex_production.dm",
+      "declarations": [
+        {
+          "owner": "/obj/item/weapon/pigleg",
+          "declaration": "parent_type = /obj/item/weapon/reagent_containers/food",
+          "sha256_body": "d303d35964003cc149a6ccde14affc710721be2687da860c24f56ecf3e2c606f"
+        }
+      ]
+    },
+    {
       "path": "code/modules/1713/dressmaking.dm",
       "declarations": [
         {
@@ -624,6 +634,16 @@
           "owner": "",
           "declaration": "/obj/item/weapon/gun/projectile/automatic/stationary/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)",
           "sha256_body": "0eea3001cf791772c44da634b27e1ada30e3139e5d4f8a15cff05974d48b3948"
+        }
+      ]
+    },
+    {
+      "path": "code/modules/1713/weather_ground.dm",
+      "declarations": [
+        {
+          "owner": "/atom/movable/weather_anchor",
+          "declaration": "parent_type = /atom/movable/lighting_fullbright",
+          "sha256_body": "69f9befd9585da44d24d136fa8756d0a8b0aad0b1f9509b9e2c96615f1a19cf9"
         }
       ]
     },

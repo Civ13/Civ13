@@ -59,7 +59,7 @@
 	if (!streamed_ground || !streamed_ground.source || !ground_stock_matches(src))
 		return FALSE
 	var/rng = rand(1, 16777215)
-	rand_seed(ground_hash(streamed_ground.seed, x, y, 173))
+	rand_seed(ground_hash(streamed_ground.seed, x, y, 173 + storey_fitting * 8))
 	try
 		streamed_ground.source.stock(src)
 	catch (var/exception/E)

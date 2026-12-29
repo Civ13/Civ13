@@ -372,6 +372,21 @@ class TailoringTests(unittest.TestCase):
         for owner in ('/obj/item/sewing_pattern', '/obj/item/tailoring_project'):
             self.assertIn('tailoring_named_items -= src', adapter.extract(SOURCE, owner + '/Destroy'))
 
+    def test_modern_underwear(self):
+        body = adapter.extract(SOURCE, '/proc/tailoring_bodies')
+        info = SOURCE.split('/proc/tailoring_piece_info_table()', 1)[1].split('\n)', 1)[0]
+        for body_id, first in (('made_briefs', ['Pattern', 'Edging']), ('made_boxers', ['Pattern', 'Hem', 'Front'])):
+            line = re.search(r'C\["%s"\] = list\((.*)\)\n' % body_id, body)[1]
+            with self.subTest(body=body_id):
+                labels = re.findall(r'"(\w[\w ]*)" = (?:list\(|\w+\.Copy\(\))', line.split('"options" = ', 1)[1].split('"node"')[0])
+                self.assertEqual(labels, first + ['Waistband', 'Top'])
+                self.assertIn('"slot" = "under"', line)
+                self.assertIn('"node" = "ready_made", "cost" = 1, "covers" = LOWER_TORSO', line)
+        # A top over the chest takes a sheet and covers it; a bra does neither.
+        for state in ('tl_under_tank', 'tl_under_tee'):
+            self.assertIn('"%s" = list("ready_made", 1, UPPER_TORSO)' % state, info)
+        self.assertNotIn('tl_under_bra', info)
+
     def test_ruffled_sleeves_sleeve_trim_neck_scarf_and_silk_sheen(self):
         body = adapter.extract(SOURCE, '/proc/tailoring_bodies')
         self.assertIn('"Ruffled" = "tl_sleeve_ruffled"', body)

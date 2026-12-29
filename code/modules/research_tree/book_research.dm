@@ -184,8 +184,8 @@
 		return FALSE
 	if (N.mode == RESEARCH_MODE_PROTOTYPE && !entry[2])
 		return FALSE
-	// Late capstones also need their bill of materials (era_bills.dm).
-	if (!bill_complete(node_id))
+	// Late capstones also need their bill of materials (era_bills.dm), as large as the one that contributor was asked for.
+	if (!bill_complete(node_id, contributor))
 		return FALSE
 	if (!writer && ishuman(contributor) && map?.book_research_enabled() && !contributor.knows_recipe_node(node_id))
 		if (contributor.learn_recipe_node(node_id))
@@ -340,10 +340,6 @@
 /obj/structure/research_bench/proc/book_mode()
 	return map && map.book_research_enabled()
 
-// Up to two books sit on a bench (Val, 2026-11-10). The first one is where
-// research is written; Swap books changes which.
-#define BENCH_MAX_BOOKS 2
-
 /// Returns a list of the books currently placed on the bench.
 /obj/structure/research_bench/proc/placed_books()
 	var/list/books = list()
@@ -359,11 +355,8 @@
 /obj/structure/research_bench/proc/book_analysis_tick()
 	if (book_advance_queue())
 		book_refresh_ui()
-	// Passive 10-second bench ticker is retired on book-research worlds;
-	// advancement is driven by active deeds, experiments, reverse-engineering,
-	// and physical demonstrations (research_tasks.dm / research_trials.dm).
-	if (book_mode())
-		return
+	// Passive bench ticks run alongside active deeds, experiments,
+	// reverse-engineering and demonstrations (research_tasks.dm / research_trials.dm).
 	var/obj/item/weapon/book/B = placed_book()
 	if (!B || !assigned_node)
 		return
@@ -532,7 +525,7 @@
 			to_chat(user, SPAN_WARNING("<b>[N.name]</b> needs a working demonstration: [demonstration_text(assigned_node)]. Record it with Record a Demonstration on paper or in a book."))
 			return
 		if (capstone_bill_replaces_prototype(assigned_node))
-			to_chat(user, SPAN_WARNING("<b>[N.name]</b> needs its bill of materials delivered to the bench instead: [bill_left_text(B.bill_left(assigned_node))]."))
+			to_chat(user, SPAN_WARNING("<b>[N.name]</b> needs its bill of materials delivered to the bench instead: [bill_left_text(B.bill_left(assigned_node, user))]."))
 			return
 		if (bench_tier() < N.min_bench_tier)
 			to_chat(user, SPAN_WARNING("This prototype belongs to a later era than your civilization has reached."))
@@ -557,7 +550,7 @@
 			return
 		studied_samples += W.type
 		// The first kinds of thing taken apart teach the most.
-		var/boost = max(1, round(N.cost_ticks * (studied_samples.len <= BOOK_SAMPLE_FIRST_KINDS ? BOOK_SAMPLE_FIRST_FRACTION : RESEARCH_SAMPLE_BOOST_FRACTION)))
+		var/boost = max(1, round(chapter_points_needed(assigned_node) * (studied_samples.len <= BOOK_SAMPLE_FIRST_KINDS ? BOOK_SAMPLE_FIRST_FRACTION : RESEARCH_SAMPLE_BOOST_FRACTION)))
 		var/done = B.add_research_work(assigned_node, boost, FALSE, user)
 		user.gain_active_scholarship(assigned_node, boost, "sample:[assigned_node]:[W.type]")
 		to_chat(user, SPAN_NOTICE("You dismantle and study \the [W], advancing <b>[N.name]</b> by [boost] points[done ? " and finishing the chapter" : ""]."))
@@ -752,7 +745,7 @@
 	for (var/node_id in progress)
 		var/datum/research_node/N = get_research_node(node_id)
 		var/list/entry = progress[node_id]
-		to_chat(user, "An unfinished chapter on [N.name] ([round(entry[1] / N.cost_ticks * 100)]%).[bill_status_text(src, node_id)]")
+		to_chat(user, "An unfinished chapter on [N.name] ([chapter_points_text(entry[1], chapter_points_needed(node_id))] discovery points).[bill_status_text(src, node_id, user)]")
 
 /// Fills data with the book-mode bench state for H's research interface.
 /obj/structure/research_bench/proc/book_ui_data(mob/living/human/H, list/data)
@@ -774,6 +767,7 @@
 	data["can_swap"] = books.len >= 2
 	data["can_copy"] = any_copy
 	data["can_study"] = any_chapter
+	data["studying"] = length(H.study_queue) ? 1 : 0
 	data["viewer"] = book_viewer_ui(H)
 	data["lit"] = research_lit() ? 1 : 0
 	data["assigned"] = book_assigned_ui(H)
@@ -791,10 +785,10 @@
 		data["assigned_done"] = TRUE
 		return
 	var/ticks = B ? B.research_ticks(assigned_node) : 0
-	var/text = "Written into the book: [round((ticks / AN.cost_ticks) * 100)]% ([ticks]/[AN.cost_ticks]). Work only goes on while someone who knows the groundwork stays within [BOOK_RESEARCH_NEAR] tiles and in sight of the bench, with a pencil, pen or writing slate in hand or resting on the bench."
+	var/text = "Written into the book: [chapter_points_text(ticks, chapter_points_needed(assigned_node))] discovery points. Work only goes on while someone who knows the groundwork stays within [BOOK_RESEARCH_NEAR] tiles and in sight of the bench, with a pencil, pen or writing slate in hand or resting on the bench."
 	if (AN.mode == RESEARCH_MODE_PROTOTYPE)
 		text += " It also needs [lowertext(copytext(prototype_need_label(AN), 1, 2))][copytext(prototype_need_label(AN), 2)][B && B.research_prototype_installed(assigned_node) ? " (recorded)" : ""]."
-	text += bill_status_text(B, assigned_node)
+	text += bill_status_text(B, assigned_node, H)
 	if (!H.knows_research_prereqs(assigned_node))
 		text += " You don't know its groundwork yet."
 	if (!H.meets_scholar_requirement(assigned_node))
@@ -836,7 +830,7 @@
 	to_chat(user, "[B] lies open on it.")
 	var/datum/research_node/N = assigned_node ? get_research_node(assigned_node) : null
 	if (N && !B.has_research_chapter(assigned_node))
-		to_chat(user, "It is set to research <b>[N.name]</b> ([round(B.research_ticks(assigned_node) / N.cost_ticks * 100)]%).")
+		to_chat(user, "It is set to research <b>[N.name]</b> ([chapter_points_text(B.research_ticks(assigned_node), chapter_points_needed(assigned_node))] discovery points).")
 
 /obj/structure/research_bench/AltClick(mob/user)
 	if (book_mode() && ishuman(user) && placed_book() && in_range(src, user))

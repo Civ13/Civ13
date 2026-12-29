@@ -25,7 +25,7 @@
 //
 // Whoever marks a plan out (house_plan_pegs.dm marks a house) calls
 // build_marker_place() for each tile with a list of "kind=label" and pulls
-// the pegs with build_markers_pull(). A new kind of work is a row of
+// the pegs with build_markers_pull(). wall_marks.dm marks walls with no sheet. A new kind of work is a row of
 // build_marker_kinds() and a line of build_marker_built().
 // ============================================================
 
@@ -102,6 +102,10 @@
 		if ("stairs")
 			for (var/obj/covers/C in T)
 				if (C.stairs && !QDELETED(C))
+					return TRUE
+			// Where houses go up in storeys, loft stairs are the stairs to build (storey_levels_retired.dm).
+			for (var/obj/structure/loft_stairs/S in T) // any storey: the storey is checked below
+				if (S.from_storey == 0 && S.storey == 1 && !QDELETED(S))
 					return TRUE
 		if ("ladder")
 			return (locate(/obj/structure/multiz/ladder) in T) ? TRUE : FALSE // any storey: a ladder holds the whole tile
@@ -229,6 +233,21 @@
 	M.show()
 	return M
 
+/// Whose pegs H drives and sees: their ckey, or for somebody playing from Discord, who has no client, the account their character belongs to.
+/proc/build_marker_key(mob/H)
+	if (!H)
+		return ""
+	if (H.ckey)
+		return H.ckey
+	var/mob/living/human/person = H
+	return istype(person) && istext(person.persistence_owner_ckey) ? ckey(owner_key_account(person.persistence_owner_ckey)) : ""
+
+/// Whether H is shown a peg: their own, or one shared with their faction.
+/proc/build_marker_shown_to(obj/effect/build_marker/M, mob/living/human/H, key = build_marker_key(H))
+	if (length(M.owner) && M.owner == key)
+		return TRUE
+	return length(M.share_civ) && istype(H) && H.stat != DEAD && H.civilization == M.share_civ
+
 /// The ckey in a set_id ("house-<ckey>-<time>-<n>"), or "" for one with none.
 /proc/build_marker_set_owner(set_id)
 	var/list/parts = splittext("[set_id]", "-")
@@ -320,6 +339,93 @@
 		return copytext(want, cut + 1)
 	var/list/row = build_marker_kinds()[build_marker_want_kind(want)]
 	return row ? row["name"] : "something"
+
+/// The picture of a piece given its row of house_plan_pieces(), as list(icon, icon state), or null.
+/proc/build_marker_picture(list/row)
+	var/obj/path = row ? row["type"] : null
+	if (!ispath(path, /obj))
+		return null
+	if (ispath(path, /obj/structure/simple_door)) // a door takes its look from its material when it is made
+		var/obj/structure/simple_door/D = path
+		return list(initial(D.icon), "[initial(D.material)]")
+	return list(initial(path.icon), initial(path.icon_state))
+
+/// An amount of a recipe's material as players name it: 5 of "/material/wood/soft/" is "5 planks".
+/proc/build_marker_material(text, units)
+	var/material/M = text2path(copytext(text, 1, length(text)))
+	if (!ispath(M, /material))
+		return "[units] [text]"
+	var/called = initial(M.display_name) || initial(M.name)
+	var/piece = units == 1 ? initial(M.sheet_singular_name) : initial(M.sheet_plural_name)
+	if (!piece || piece == "sheet" || piece == "sheets")
+		return "[units] [called]"
+	return initial(M.sheet_singular_name) == "block" ? "[units] [called] [piece]" : "[units] [piece]"
+
+/// The recipe that makes result, as list(name, units, material), from H's own crafting list, or null.
+/proc/build_marker_recipe(mob/living/human/H, result)
+	var/static/list/found
+	if (!found)
+		found = list()
+	var/catalog = crafting_catalog_key(H)
+	var/key = "[catalog]|[result]"
+	if (!(key in found))
+		found[key] = null
+		for (var/list/line in craftlist_lists[catalog])
+			if (line.len >= 4 && line[3] == "[result]")
+				found[key] = list(line[2], build_marker_material(line[1], text2num(line[4])))
+				break
+	return found[key]
+
+/// The next thing to do by hand for want on storey of T, such as "craft a door (5 planks)", or null when no recipe makes it. With no T it is the first step.
+/proc/build_marker_next_step(mob/living/human/H, want, turf/T, storey = 0)
+	var/list/row = away_build_row(want, storey)
+	if (!istype(H) || !row || !row["type"])
+		return null
+	var/result = away_build_result(row)
+	if (T && !storey && build_marker_want_kind(want) == "wall")
+		if (T.density)
+			return "clear the [T.name]"
+		var/obj/covers/half = away_half_built(T)
+		if (istype(half, /obj/covers/wood_wall/log_build))
+			var/obj/covers/wood_wall/log_build/L = half
+			return "add a log to the [half.name] ([L.stage] laid so far)"
+		if (istype(half, /obj/covers/cement_wall/incomplete))
+			return "add cement bricks to the [half.name]"
+		if (half)
+			return "finish the [half.name]"
+	if (result == /obj/covers/cement_wall)
+		return "use cement bricks in your hand"
+	var/list/recipe = build_marker_recipe(H, result)
+	return recipe ? "craft \a [recipe[1]] ([recipe[2]])" : null
+
+/// What the pegs H can see on T ask for, for the label under the pointer, or null.
+/proc/build_marker_label(mob/living/human/H, turf/T)
+	if (!istype(H) || !isturf(T))
+		return null
+	for (var/obj/effect/build_marker/M in T) // any storey: the storey is checked below
+		if (QDELETED(M) || M.storey != storey_of(H) || !length(M.wants) || !build_marker_shown_to(M, H))
+			continue
+		var/want = M.want_list()[1]
+		var/step = build_marker_next_step(H, want, T, M.storey)
+		return "[build_marker_want_label(want)][step ? ": [step]" : ""]"
+	return null
+
+/// Tells somebody who looks at a pegged tile what it is marked for and what to do next.
+/proc/build_marker_examine(mob/user, turf/T)
+	var/mob/living/human/H = user
+	if (!istype(H) || !isturf(T))
+		return
+	for (var/obj/effect/build_marker/M in T) // any storey: the storey is checked below
+		if (QDELETED(M) || M.storey != storey_of(H) || !build_marker_shown_to(M, H))
+			continue
+		M.look()
+		if (QDELETED(M))
+			continue
+		if (length(M.wants))
+			var/step = build_marker_next_step(H, M.want_list()[1], T, M.storey)
+			to_chat(H, SPAN_NOTICE("Marked out here: [M.wants_text()].[step ? " Next step: [step]." : ""]"))
+		if (length(M.note))
+			to_chat(H, "<i>Note:</i> [M.note]")
 
 /// What the pegs of a marking-out still ask for: label = how many.
 /proc/build_markers_left(set_id)
@@ -445,6 +551,14 @@
 		tag_image.mouse_opacity = 0
 	else
 		tag_image.icon_state = icon_state
+	// The piece itself, faint under the string: walls, doors, windows and pillars.
+	tag_image.underlays.Cut()
+	if (left.len && (build_marker_want_kind(left[1]) in list("wall", "door", "window", "pillar")))
+		var/list/look = build_marker_picture(away_build_row(left[1], storey))
+		if (look)
+			var/image/faint = image(look[1], look[2])
+			faint.alpha = BUILD_MARKER_PICTURE_ALPHA
+			tag_image.underlays += faint
 	// A peg of a loft storey is shown lifted off the floor, higher for each storey up.
 	tag_image.pixel_y = min(max(storey, 0), 3) * 5
 

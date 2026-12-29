@@ -25,7 +25,7 @@ class PersistenceResearchPhase2Tests(unittest.TestCase):
         team = read('code/modules/research_tree/team_research.dm')
         practice = read('code/modules/research_tree/scholar_practice.dm')
         tools = read('code/modules/research_tree/scholar_tools.dm')
-        self.assertIn('if (book_mode())\n\t\treturn', book_research)
+        self.assertNotIn('if (book_mode())\n\t\treturn', book_research)
         self.assertIn('if (PN.mode == RESEARCH_MODE_PROTOTYPE && !(map && map.book_research_enabled()))', node)
         self.assertIn('if (map?.book_research_enabled())\n\t\t\treturn round(1 + helper_bonus(node_id, lead), 0.01)', team)
         self.assertIn('works as a passive desk prop near a research bench', practice)
@@ -58,6 +58,21 @@ class PersistenceResearchPhase2Tests(unittest.TestCase):
         self.assertIn('/obj/structure/research_bench/proc/log_findings_to_bench(', trials)
         self.assertIn('/obj/structure/research_bench/proc/inspect_nearby_structure(', trials)
         self.assertIn('/mob/living/human/proc/note_reference_craft(', trials)
+
+    def test_drafts_are_measured_against_their_point_target(self):
+        # A chapter finishes on milestone_dp_target(); a share of the old tick
+        # cost read 161% and put late prototypes and demonstrations out of reach.
+        tasks = read('code/modules/research_tree/research_tasks.dm')
+        self.assertIn('/proc/chapter_points_needed(', tasks)
+        self.assertIn('var/needed = milestone_dp_target(node_id)', tasks)
+        self.assertNotIn('cost_ticks', read('code/modules/research_tree/book_interface.dm'))
+        book = read('code/modules/research_tree/book_research.dm')
+        self.assertNotIn('/ N.cost_ticks', book)
+        self.assertNotIn('AN.cost_ticks', book)
+        self.assertIn('max(1, chapter_points_needed(node_id)) * DEMO_KIT_SHARE', read('code/modules/research_tree/demonstrations.dm'))
+        protos = read('code/modules/research_tree/subject_prototypes.dm')
+        self.assertNotIn('N.cost_ticks * SUBJECT_PROTO_SHARE', protos)
+        self.assertEqual(protos.count('max(1, chapter_points_needed(node_id)) * SUBJECT_PROTO_SHARE'), 2)
 
     def test_inspired_charges_and_rebalanced_bills(self):
         mood = read('code/game/mob/living/carbon/human/mood_living.dm')
@@ -101,6 +116,15 @@ class PersistenceResearchPhase2Tests(unittest.TestCase):
         self.assertIn('milestone_bill_scale(node_id, H)', bills)
         self.assertIn('"run_experiment"', bench)
         self.assertLess(trials.index('if (room <= 0)\n\t\t\tcontinue'), trials.index('H.field_findings -= ev'))
+
+    def test_stone_age_fieldwork_and_trial_limit_warning(self):
+        tasks = read('code/modules/research_tree/research_tasks.dm')
+        trials = read('code/modules/research_tree/research_trials.dm')
+        self.assertIn('"basic_furniture"', tasks)
+        self.assertIn('"stone_arms"', tasks)
+        self.assertNotIn('"stone_age_arms"', tasks)
+        self.assertIn('research_inspectable(H, O, assigned_node)', trials)
+        self.assertIn('trial limit', trials)
 
 
 if __name__ == '__main__':

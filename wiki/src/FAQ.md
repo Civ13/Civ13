@@ -40,6 +40,14 @@ Open **Settings > Controls and HUD** and choose the key bindings. The default ke
 
 Press **Esc** and choose **Leave practice room**, or use **Leave Practice Room** in the Practice group at the top of the IC tab. See [How to Play](New_Player_Guide.md).
 
+### Can I still play when BYOND's login is down?
+
+Yes, on a computer you had remembered beforehand. While you are signed in to BYOND, use **Remembered Computers** in the OOC tab and choose **Remember this computer**.
+
+If BYOND later fails to sign you in and you join as a guest, a window offers **Continue as** with your key, and you get your own character back. It works for 30 days after your last BYOND sign-in on that computer.
+
+Anyone who uses a remembered computer could play as you, so leave a shared one out. **Forget this computer** and **Forget every computer** are in the same window. Staff accounts always need BYOND's own login.
+
 ## Help and bug reports
 
 ### Where do I see the answers from Ask for help?
@@ -131,7 +139,7 @@ Rest in a bed to recover faster and keep away from people who are coughing. See 
 ### How do I climb up, climb down or get out of a hole?
 
 - **Up:** face a wall with a free hand and use **IC > Climb Up**, or click the wall with grab intent.
-- **Down:** stand at the edge of an upper floor with a free hand and click the open air beside you with grab intent, or use **IC > Climb Down**. **IC > Jump Down** drops you at once and lands better than a plain fall.
+- **Down:** stand at the edge of an upper floor with a free hand and click the open air beside you with grab intent, or use **IC > Climb Down**. **IC > Jump Down** drops you at once and lands better than a plain fall. You can also leave by an upstairs window with no glass in it: step into the frame, then move outwards twice.
 - **Stepping off an edge:** if you walk or get shoved off an upper floor with a hand free, you try to catch the edge and hang from it. With both hands full you just fall. While hanging, move toward the edge (or use **Climb Up**) to pull yourself up, or move away (or use **IC > Let Go**) to drop down with control. Your grip gives out after a while, faster when you're tired, and you let go if you're stunned or fill both hands.
 - **Across a gap:** face open air from an upper floor or a loft and use **IC > Jump Across** to leap to the same floor on the other side. A standing jump clears one open tile and a running jump two. Each jump costs stamina, and you can't jump on a broken leg. If you come up one tile short, a free hand may catch the far edge. Miss it and you fall. A railing on your side blocks the jump.
 - **Ladder:** craft a wooden ladder (4 wood) and use it on the open air next to an upper floor, or on the ground under open space. Click either end to climb.

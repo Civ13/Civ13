@@ -1,7 +1,10 @@
 # Snapshot broker candidate architecture
 
-Source proposal for automated architecture review. No broker, protocol, database,
-service account or production adapter is implemented or installed. This is the
+Source proposal for automated architecture review. No separate broker process or
+service account is implemented. The game itself keeps the journal described below
+(`snapshot_broker.dm` for the rules, `snapshot_custody.dm` for the SQLite file and
+the hooks): see [the save record](snapshot-custody.md) for what it does and does
+not protect. Statements below about a host broker are still a proposal. This is the
 next candidate after the native reader probe demonstrated same-world mutability.
 The selected goal is same-server faction save/restore with interrupted recovery;
 cross-server transfer follows only after that boundary is established.

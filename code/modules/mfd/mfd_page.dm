@@ -5,7 +5,7 @@
 // and the vehicle; the soft keys under it turn the pages (one key a page, the
 // shown one lit, the number keys do the same) and open the other display.
 // The bottom line of the screen is the page's status line, where a refusal
-// from the server shows for a few seconds.
+// from the server shows for a few seconds, and in green what an order did.
 //
 // The context display (context_mfd.dm; its readings carry "ctx") follows the
 // character between vehicles and their own status. Its strip reads CONTEXT
@@ -433,7 +433,8 @@
 //
 // One block of data where the server puts the first reading: REF, this
 // display's ref for the links, and FIRST (mfd.dm reading()). The server calls
-// mfdData(json) with each later reading and mfdSay(text) with a refusal.
+// mfdData(json) with each later reading and mfdSay(text) with a refusal
+// or mfdDone(text) (mfd_done()) with what an order did.
 // Raw string: no DM interpolation inside, and never a double quote followed
 // by a closing brace. Plain ES5 for the embedded browser.
 // ============================================================

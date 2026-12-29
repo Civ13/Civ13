@@ -132,6 +132,9 @@ NO_DEAD_VOTE
 ## Uncomment this to stop people connecting to your server without a registered ckey. (i.e. guest-* are all blocked from connecting)
 GUEST_BAN
 
+## Uncomment this to stop players having a computer remembered, which signs them in to their own key when BYOND's login is down.
+#NO_DEVICE_LOGIN
+
 ## Comment to disable checking for the cid randomizer dll. (disabled if database isn't enabled or connected)
 CHECK_RANDOMIZER
 
@@ -285,6 +288,9 @@ PERSISTENCE_MEMORY_LIMIT_MB 3072
 #savefile levels: segmented (format 4) under the low-memory plan, otherwise one
 #full file per level (format 3). Uncomment to always use savefiles.
 #PERSISTENCE_NO_STREAM_SAVES
+#the same library reads things' changed fields straight from the engine, about twice
+#as fast for a whole save. Uncomment to read them in DM instead (same save, slower).
+#PERSISTENCE_NO_NATIVE_FIELDS
 
 #if uncommented, a save's candidate check re-reads every stream level from disk
 #(several minutes on a large world) instead of checking the objects it just wrote.
@@ -365,9 +371,9 @@ LANGUAGE english
 
 ## Asset streaming (core/core_assets.dme, config/assets.json):
 ## Build content-hashed .zip preload packs and UI webroot files with:
-##   python3 core/tools/assets/build_packs.py --config config/assets.json --root . --out-dir dist/assets --clean
+##   py -3 scripts/gaia-host/asset_packs.py --repo . --out-dir dist/assets --base-url https://cdn.example.invalid/civ13
 ## Leave commented for default local BYOND delivery (preload_rsc = 1, lazy browse_rsc).
 #ASSET_CDN_BASE_URL https://cdn.example.invalid/civ13
-#ASSET_MANIFEST_PATH config/assets_manifest.json
+#ASSET_MANIFEST_PATH data/assets/manifest.json
 #ASSET_PRELOAD_POLICY 1
 #ASSET_UI_MODE auto

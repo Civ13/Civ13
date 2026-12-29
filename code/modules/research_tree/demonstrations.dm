@@ -432,7 +432,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	for (var/obj/item/weapon/book/B in get_demonstration_carried())
 		if (istype(B, /obj/item/weapon/book/research/tree_book) || B.has_research_chapter(node_id))
 			continue
-		if (B.research_ticks(node_id) >= N.cost_ticks * DEMO_KIT_SHARE)
+		if (B.research_ticks(node_id) >= max(1, chapter_points_needed(node_id)) * DEMO_KIT_SHARE)
 			return B
 	return null
 
@@ -578,6 +578,8 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		hidden_run_loaded() // hidden_runs.dm
 	if (storey_fitting)
 		storey_fitting_loaded() // storey_fittings.dm
+	if (firm_hold_time)
+		offer_set_in_place() // firm_hold.dm
 	if (experimental_node)
 		schedule_experimental_decay()
 
@@ -739,6 +741,13 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		else
 			to_chat(src, SPAN_WARNING("You don't know enough to make sense of any demonstration yet."))
 		return FALSE
+	// A book takes only some chapters: a lamp lit by a steam engine asks nothing in a book on Electricity.
+	var/list/fitting = list()
+	for (var/id in found)
+		if (demonstration_carrier_ok(carrier, id))
+			fitting[id] = found[id]
+	if (fitting.len)
+		found = fitting
 	var/node_id = found[1]
 	if (found.len > 1)
 		var/list/names = list()

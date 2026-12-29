@@ -256,6 +256,45 @@
 // leaves its place in a cockpit, and the bent legs hang from the hips.
 /// Returns the pose of a person at a control. The angle runs 0 to 360 through a looping movement.
 /proc/limb_seat_pose(kind, angle, way, going, turn_now, lift, shot, armed)
+	. = limb_seat_written(kind, angle, way, going, turn_now, lift, shot, armed)
+	if (way & (EAST | WEST))
+		return
+	// The hands are as high and as far ahead as they are side on, and the elbows hang below them.
+	var/list/seen_side = limb_seat_written(kind, angle, EAST, going, turn_now, lift, shot, armed)
+	var/list/apart = limb_seat_hands(kind)
+	if (apart)
+		limb_hands_apart(., seen_side, armed && findtext(armed, "r") ? null : apart[1], armed && findtext(armed, "l") ? null : apart[2], way == NORTH)
+	return limb_arms_rounded(., seen_side, TRUE, FALSE, inward = (kind == "sit" || kind == "passenger") ? 2 : 0)
+
+/// Returns how many pixels to the right and to the left of the middle of the body this control has the hands, or null when they are where the pose is written.
+/proc/limb_seat_hands(kind)
+	switch (kind)
+		if ("wheel")
+			return list(5.5, 5.5)
+		if ("levers")
+			return list(6, 6)
+		if ("column", "periscope")
+			return list(4, 4)
+		if ("cyclic") // the stick is between the knees, the lever beside the seat
+			return list(1.5, 8)
+		if ("handlebars")
+			return list(8, 8)
+		if ("pedal", "scoot")
+			return list(7, 7)
+		if ("mount", "gun")
+			return list(2.5, 2.5)
+		if ("reins")
+			return list(3, 3)
+		if ("paddle") // the left hand on top of it, the right one down over the side
+			return list(8, 1)
+		if ("oars", "sight")
+			return list(5, 5)
+		if ("helm")
+			return list(7, 7)
+	return null
+
+/// Returns that pose as it is written.
+/proc/limb_seat_written(kind, angle, way, going, turn_now, lift, shot, armed)
 	var/s = sin(angle)
 	var/c = cos(angle)
 	var/side = way & (EAST | WEST)

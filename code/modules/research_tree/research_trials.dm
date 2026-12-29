@@ -18,7 +18,7 @@
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N)
 		return 0
-	var/base = 10 * max(0, N.era_tier)
+	var/base = SCHOLAR_EXPECTED_PER_ERA * max(0, N.era_tier)
 	switch (milestone_state_for(node_id, H))
 		if (MILESTONE_SPREADING, MILESTONE_COMMON)
 			return 0
@@ -28,11 +28,46 @@
 			return max(0, base - 20)
 	return base
 
+/// Returns this human's highest trained body skill that teaches discipline, or 100 when none is above average.
+/mob/living/human/proc/best_body_skill(discipline)
+	. = 100
+	if (!islist(stats))
+		return
+	for (var/statname in skill_mastery_disciplines)
+		if (skill_mastery_disciplines[statname] != discipline || !islist(stats[statname]))
+			continue
+		var/value = stats[statname][1]
+		if (isnum(value))
+			. = max(., value)
+
 /// Returns H's effective competence for node_id (max of scholarship and body-skill floor capped at 30).
-/mob/living/human/proc/effective_competence_for(node_id, body_skill = 100)
+/mob/living/human/proc/effective_competence_for(node_id)
 	var/disc = node_discipline(node_id)
-	var/floor_val = clamp(round((body_skill - 100) / 5), 0, BODY_SKILL_FLOOR_CAP)
+	var/floor_val = clamp(round((best_body_skill(disc) - 100) / 5), 0, BODY_SKILL_FLOOR_CAP)
 	return max(scholar_level(disc), floor_val)
+
+/// Returns the key H's next bench experiment on node_id is recorded under. Failures keep the key, so their lessons count.
+/proc/trial_record_key(mob/living/human/H, node_id)
+	var/trial_num = islist(H.exp_recipes_credited) ? length(H.exp_recipes_credited[node_id]) + 1 : 1
+	return "trial:[node_id]:[trial_num]"
+
+/// Returns how many points this human's scholarship adds to (or takes from) the odds of an experiment on node_id.
+/mob/living/human/proc/scholar_odds_shift(node_id)
+	return clamp(effective_competence_for(node_id) - expected_competence_for(node_id, src), -SCHOLAR_ODDS_PENALTY, SCHOLAR_ODDS_BONUS)
+
+/// Warns H and returns TRUE when they can't add to the bench's draft now: its groundwork is unknown to them, or the bench is dark.
+/obj/structure/research_bench/proc/draft_work_refused(mob/living/human/H)
+	if (!H.knows_research_prereqs(assigned_node))
+		to_chat(H, SPAN_WARNING("You don't know the groundwork for <b>[get_research_node(assigned_node).name]</b> yet."))
+		return TRUE
+	return bench_too_dark(H)
+
+/// Warns H and returns TRUE when the bench is too dark to work at.
+/obj/structure/research_bench/proc/bench_too_dark(mob/living/human/H)
+	if (research_lit())
+		return FALSE
+	to_chat(H, SPAN_WARNING("It's too dark to work at the bench. Bring a candle, lamp or torch, or wait for daylight."))
+	return TRUE
 
 /// Returns the passive trial-odds bonus (percent) from practice props within 2 tiles of the bench.
 /obj/structure/research_bench/proc/practice_prop_bonus()
@@ -54,9 +89,7 @@
 	var/target = max(1, milestone_dp_target(node_id, H))
 	var/dp = (B && B.placed_book()) ? B.placed_book().research_ticks(node_id) : 0
 	odds += round(40 * clamp(dp / target, 0, 1))
-	var/expected = expected_competence_for(node_id, H)
-	var/eff = H.effective_competence_for(node_id)
-	odds += clamp(eff - expected, -15, 20)
+	odds += H.scholar_odds_shift(node_id)
 	if (istype(B))
 		if (length(B.library_chapters(node_id)))
 			odds += 10
@@ -95,6 +128,8 @@
 	if (!B || !assigned_node || B.has_research_chapter(assigned_node))
 		to_chat(H, SPAN_WARNING("Place a book on the bench and choose an unfinished subject before logging findings."))
 		return 0
+	if (draft_work_refused(H))
+		return 0
 	if (!islist(H.field_findings) || !H.field_findings.len)
 		to_chat(H, SPAN_NOTICE("You have no unlogged field findings right now."))
 		return 0
@@ -130,30 +165,54 @@
 	if (!B || !assigned_node || B.has_research_chapter(assigned_node))
 		to_chat(H, SPAN_WARNING("Place a book on the bench and choose an unfinished subject to inspect for."))
 		return FALSE
-	var/list/paths = get_node_recipe_paths(assigned_node)
+	if (draft_work_refused(H))
+		return FALSE
 	var/obj/target = null
+	var/already = FALSE
 	for (var/obj/O in range(4, src))
-		if (O == src || QDELETED(O) || storey_out_of_reach(src, O))
+		if (O == src || QDELETED(O) || storey_out_of_reach(src, O) || !research_node_makes(assigned_node, O))
 			continue
-		for (var/ptype in paths)
-			if (istype(O, ptype))
-				target = O
-				break
-		if (target)
+		if (research_inspectable(H, O, assigned_node))
+			target = O
 			break
+		already = TRUE
 	if (!target)
-		to_chat(H, SPAN_WARNING("No matching built structure or device is within 4 tiles to inspect."))
+		to_chat(H, SPAN_WARNING(already ? "You have already inspected every matching kind of thing within 4 tiles." : "No matching built structure or device is within 4 tiles to inspect. Drag the bench onto yourself to fold it up and carry it to one."))
 		return FALSE
 	var/started_node = assigned_node
-	to_chat(H, SPAN_NOTICE("You begin inspecting \the [target] closely..."))
-	if (!do_after(H, INSPECT_STRUCTURE_TIME, src) || QDELETED(src) || QDELETED(target) || !H.Adjacent(src) || H.incapacitated())
+	if (!research_inspection_wait(H, target, src) || QDELETED(src) || !H.Adjacent(src))
 		return FALSE
 	if (placed_book() != B || assigned_node != started_node || B.has_research_chapter(started_node) || get_dist(src, target) > 4 || storey_out_of_reach(src, target))
 		return FALSE
-	var/dp = note_physical_contact(H, B, started_node, "inspect:[target.type]")
-	to_chat(H, SPAN_NOTICE("You sketch notes from \the [target][dp > 0 ? ", gaining [dp] discovery point\s" : ""]."))
+	if (bench_too_dark(H))
+		return FALSE
+	var/dp = research_inspection_record(H, target, B, started_node)
 	book_refresh_ui()
 	return dp > 0
+
+/// Returns TRUE when O is one of the things subject node_id makes.
+/proc/research_node_makes(node_id, obj/O)
+	for (var/ptype in get_node_recipe_paths(node_id))
+		if (istype(O, ptype))
+			return TRUE
+	return FALSE
+
+/// Returns TRUE when O is a thing subject node_id makes, of a kind H has not inspected for it yet.
+/proc/research_inspectable(mob/living/human/H, obj/O, node_id)
+	if (!research_node_makes(node_id, O))
+		return FALSE
+	var/list/seen = islist(H.contact_nodes) ? H.contact_nodes[node_id] : null
+	return !islist(seen) || !("inspect:[O.type]" in seen)
+
+/// Has H look target over for 15 seconds, the wait tied to anchor. Returns TRUE when they finished and target is still there.
+/proc/research_inspection_wait(mob/living/human/H, obj/target, atom/anchor)
+	to_chat(H, SPAN_NOTICE("You begin inspecting \the [target] closely..."))
+	return do_after(H, INSPECT_STRUCTURE_TIME, anchor) && !QDELETED(target) && !H.incapacitated()
+
+/// Writes H's inspection of target into book B. Returns the discovery points gained.
+/proc/research_inspection_record(mob/living/human/H, obj/target, obj/item/weapon/book/B, node_id)
+	. = note_physical_contact(H, B, node_id, "inspect:[target.type]")
+	to_chat(H, SPAN_NOTICE("You sketch notes from \the [target][. > 0 ? ", gaining [.] discovery point\s" : ""]."))
 
 /// Active Pillar B bench experiment unlocking Discovery Points from 0 DP on any Frontier node.
 /obj/structure/research_bench/proc/run_experimental_trial(mob/living/human/H)
@@ -163,14 +222,23 @@
 	if (!B || !assigned_node || B.has_research_chapter(assigned_node))
 		to_chat(H, SPAN_WARNING("Place a book on the bench and choose an unfinished subject to experiment on."))
 		return FALSE
+	if (draft_work_refused(H))
+		return FALSE
 	var/started_node = assigned_node
-	var/odds = research_trial_odds(H, src, started_node)
-	var/trial_num = islist(H.exp_recipes_credited) ? length(H.exp_recipes_credited[started_node]) + 1 : 1
-	var/rkey = "trial:[started_node]:[trial_num]"
+	var/list/task = research_task_for_node(started_node)
+	var/b_cap = task ? task["pillar_b_cap"] : 50
+	var/b_used = islist(H.exp_pillar_b_dp) ? (H.exp_pillar_b_dp[started_node] || 0) : 0
+	if (b_used >= b_cap)
+		to_chat(H, SPAN_WARNING("You have reached the [b_cap]-point trial limit for <b>[get_research_node(started_node).name]</b>. Use Log Findings, Inspect Nearby Structure, samples or prototypes for the rest."))
+		return FALSE
+	var/rkey = trial_record_key(H, started_node)
+	var/odds = research_trial_odds(H, src, started_node, rkey)
 	to_chat(H, SPAN_NOTICE("You begin an experimental trial for <b>[get_research_node(started_node).name]</b> ([odds]% odds)..."))
 	if (!do_after(H, 60, src) || QDELETED(src) || !H.Adjacent(src) || H.incapacitated())
 		return FALSE
 	if (placed_book() != B || assigned_node != started_node || B.has_research_chapter(started_node))
+		return FALSE
+	if (bench_too_dark(H))
 		return FALSE
 	var/ok = prob(odds)
 	var/dp = note_experimental_craft(H, B, started_node, rkey, ok)

@@ -3,6 +3,7 @@
 // by the same rules as the tilted view of a game client (code/modules/free_view), and what each wall is built of.
 
 #define DISCORD_TILT_VIEW "15x23" // a tilted tile is only 0.625 as deep, so more rows fit on the screen
+#define DISCORD_TILT_VIEW_WIDE "17x25" // the same and one tile around it
 #define DISCORD_TILT_ROWS 11
 #define DISCORD_TILT_STANDS 100 // a thing without a shape of its own that stands up
 
@@ -25,8 +26,17 @@
 	sight = on ? DISCORD_TILT_VIEW : 7
 	start_over()
 
+/// Returns what view() takes to reach every tile shown around eye. Around somebody standing between tiles view() is a
+/// tile off to one side, so it reads one more all around, and look() leaves out what is past the edge.
+/datum/discord_watch/civ13/proc/sight_from(atom/movable/eye)
+	if (!ismovable(eye) || (!eye.step_x && !eye.step_y))
+		return sight
+	return tilted ? DISCORD_TILT_VIEW_WIDE : sight + 1
+
 /// Returns how A stands on a tilted screen: one of the TILT_SHAPE_ numbers, DISCORD_TILT_STANDS, or 0 when it lies on the ground.
 /proc/discord_tilt_kind(atom/movable/A)
+	if (A.view_overhead() || istype(A, /obj/structure/vehicleparts/movement/sail))
+		return 0 // the page has only its picture from above, which would stand on its nose
 	return tilt_solid(A) || (A.view_stands() || tilt_model(A) ? DISCORD_TILT_STANDS : 0)
 
 /// Returns what is raised on T at the storey they look at, as list(x, y, material, colour, the number of the door or window in it, whether that is a door), or null.
@@ -83,5 +93,6 @@
 		out["walls"] = news
 
 #undef DISCORD_TILT_VIEW
+#undef DISCORD_TILT_VIEW_WIDE
 #undef DISCORD_TILT_ROWS
 #undef DISCORD_TILT_STANDS

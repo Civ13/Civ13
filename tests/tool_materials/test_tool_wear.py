@@ -18,6 +18,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / 'code/modules/materials/tool_wear.dm').read_text(encoding='utf-8')
+WEAR = (ROOT / 'code/_helpers/item_wear.dm').read_text(encoding='utf-8')
 PROPERTIES = (ROOT / 'code/modules/materials/material_properties.dm').read_text(encoding='utf-8')
 MATERIALS = (ROOT / 'code/modules/materials/materials.dm').read_text(encoding='utf-8', errors='ignore')
 ATTACK = (ROOT / 'code/_onclick/item_attack.dm').read_text(encoding='utf-8')
@@ -95,12 +96,21 @@ class ToolWearTests(unittest.TestCase):
     def test_wear_is_lazy_and_breaks_at_zero(self):
         wear = SOURCE.split('/proc/tool_job_wear(', 1)[1].split('\n// A worn-out plain tool', 1)[0]
         self.assertIn('if (amount <= 0)\n\t\treturn FALSE', wear)
-        self.assertLess(wear.index('if (amount <= 0)'), wear.index('I.health = TOOL_WEAR_LIFE'))
+        self.assertLess(wear.index('if (amount <= 0)'), wear.index('I.apply_wear('))
         self.assertIn('I.apply_wear(amount, WEAR_WORK)', wear)
         broke = SOURCE.split('/obj/item/check_health(consumed)', 1)[1].split('/obj/item/examine', 1)[0]
         self.assertIn('. = ..()', broke)
         self.assertIn('!tool_noun', broke)
         self.assertIn('qdel(src)', broke)
+
+    def test_every_wear_starts_from_full_health(self):
+        # Sawing logs calls apply_wear() without tool_job_wear(): null health less any wear broke the saw at once.
+        start = SOURCE.split('/obj/item/proc/start_tool_wear()', 1)[1].split('\n\n', 1)[0]
+        self.assertIn('if (tool_noun && isnull(health))', start)
+        self.assertIn('health = TOOL_WEAR_LIFE', start)
+        self.assertIn('maxhealth = TOOL_WEAR_LIFE', start)
+        apply = WEAR.split('/obj/item/proc/apply_wear(', 1)[1].split('\n\n', 1)[0]
+        self.assertLess(apply.index('start_tool_wear()'), apply.index('health -= amount'))
 
     def test_soft_wear_outlasts_a_few_jobs_only(self):
         life = float(re.search(r'#define TOOL_WEAR_LIFE (\d+)', SOURCE).group(1))

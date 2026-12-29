@@ -7,6 +7,31 @@
 /// Hook to set up the backdrop for mymob. Does nothing by default.
 /obj/screen/plane_master/proc/backdrop(mob/mymob)
 
+/// Returns TRUE while this master is needed on its client's screen.
+/obj/screen/plane_master/proc/wanted()
+	return TRUE
+
+// The client draws every plane that has a master on a hidden picture of its own, at least as big as the whole view,
+// also when the plane is empty. Enlarged this much, all of the plane that fits in the view is a few pixels, and those
+// are taken from far outside the map, so nothing of the plane shows.
+#define PLANE_REST_SCALE 64
+#define PLANE_REST_AWAY (4096 * PLANE_REST_SCALE)
+/obj/screen/plane_master/var/tmp/resting = FALSE
+
+/// Rests this master while its plane has nothing to show, so it costs the client next to nothing, or wakes it. Returns TRUE when that changed.
+/obj/screen/plane_master/proc/rest(on)
+	if(resting == on)
+		return FALSE
+	resting = on
+	transform = own_matrix()
+	return TRUE
+
+/// Returns this master's transform while the view doesn't turn it.
+/obj/screen/plane_master/proc/own_matrix()
+	return resting ? matrix(PLANE_REST_SCALE, 0, PLANE_REST_AWAY, 0, PLANE_REST_SCALE, 0) : matrix()
+#undef PLANE_REST_SCALE
+#undef PLANE_REST_AWAY
+
 /obj/screen/plane_master/game_world
 	name = "game world plane master"
 	plane = GAME_PLANE
@@ -16,10 +41,15 @@
 
 /obj/screen/plane_master/game_world/backdrop(mob/mymob)
 	filters = list()
-	if(istype(mymob) && mymob.client && mymob.client.ambient_occlusion_enabled())
+	// The 2.5D view draws walls, furniture and people on a plane of their own, so nothing is left here for the shadow
+	// to show under, and the filter would cost the client more than all the rest of the picture.
+	if(istype(mymob) && mymob.client && mymob.client.view_squash == 1 && mymob.client.ambient_occlusion_enabled())
 		// Filters can spill past the visible silhouette. Shade without tint so
 		// that spill stays black on the black line-of-sight background.
-		filters += filter(type="drop_shadow", x=sun_ambient_shadow_x(), y=-2, size=4, color="#000000AA")
+		// A sharp shadow with a soft rim round it looks like a blurred shadow (size 1 or more), which would take
+		// a client without a graphics card longer than all the rest of the flat view.
+		filters += filter(type="drop_shadow", x=sun_ambient_shadow_x(), y=-2, size=0, color="#00000046")
+		filters += filter(type="outline", size=2, color="#0000002D")
 
 // Default on; preferences that are not loaded yet keep the usual look.
 /// Returns TRUE when this client has ambient occlusion enabled.
@@ -73,6 +103,10 @@
 	#if !LIGHTING_COMPOSITION_V2
 	return TRUE
 	#endif
+	// The 2.5D view draws the weather on the ground (GROUND_WEATHER_LAYER). It needs the plane only while it still
+	// holds pieces of a storm that were made for the flat view.
+	if(C && C.weather_on_ground() && !(C.root_tree_presenter && !C.root_tree_presenter.retired && C.root_tree_presenter.scene_active))
+		return C.weather_chunks_over
 	if(weather_anywhere() || weather_zones_wet() || weather_chunk_images.len || weather_chunks_fading || global_radiation >= 300)
 		return TRUE
 	if(C)
@@ -83,7 +117,7 @@
 			return TRUE
 	return FALSE
 
-/// Gates LIGHTING_PLANE (weather) and WEATHER_ROOF_PLANE (*weather_roof) off when no weather is active, reattaching immediately whenever weather or root tree presentation needs them.
+/// Rests LIGHTING_PLANE (weather) and WEATHER_ROOF_PLANE (*weather_roof) when no weather is active, waking them immediately whenever weather or root tree presentation needs them.
 /client/proc/sync_weather_planes(force_active = FALSE)
 	#if !LIGHTING_COMPOSITION_V2
 	return
@@ -94,26 +128,33 @@
 	var/obj/screen/plane_master/weather_roof_mask/WPM = mob.hud_used.plane_masters["[WEATHER_ROOF_PLANE]"]
 	if(!LPM || !WPM || LPM.render_target)
 		return
-	var/want = force_active || weather_plane_needed(src)
+	var/want = (force_active && !weather_on_ground()) || weather_plane_needed(src)
 	if(want)
-		if(WPM.invisibility != 0 || WPM.render_target != "*weather_roof" || WPM.alpha != 255)
-			WPM.invisibility = 0
+		if(WPM.render_target != "*weather_roof" || WPM.alpha != 255)
 			WPM.render_target = "*weather_roof"
 			WPM.alpha = 255
-		if(LPM.invisibility != 0)
-			LPM.invisibility = 0
+		WPM.rest(FALSE)
+		if(LPM.rest(FALSE))
+			map_turn_forget_plane(LPM)
 		if(!length(LPM.filters))
 			LPM.filters = list(filter(type = "alpha", render_source = "*weather_roof", flags = MASK_INVERSE))
 	else
 		if(length(LPM.filters))
 			LPM.filters = list()
-		if(LPM.invisibility != 101)
-			LPM.invisibility = 101
-		// Keep WPM.invisibility = 0 so BYOND still masters WEATHER_ROOF_PLANE at alpha 0 (invisibility = 101 un-masters the plane and leaks white los_presenter roof-mask quads onto the screen).
-		if(WPM.invisibility != 0 || WPM.render_target || WPM.alpha)
-			WPM.invisibility = 0
+		// Rested, never hidden: without its master a plane is drawn straight onto the screen, the weather as
+		// a blank tile for each tile outdoors and the roof mask as the white tiles of los_presenter.
+		if(LPM.rest(TRUE))
+			map_turn_forget_plane(LPM)
+		if(WPM.render_target || WPM.alpha)
 			WPM.render_target = null
 			WPM.alpha = 0
+		WPM.rest(TRUE)
+
+/// Has the view's turn lay plane master P again at its next drawing, after its transform was set from outside.
+/client/proc/map_turn_forget_plane(obj/screen/plane_master/P)
+	var/datum/map_turn/T = map_turn
+	if(istype(T) && T.turned)
+		T.turned -= P
 
 /// Updates weather plane gating for every connected client and syncs active free_view turned planes.
 /proc/sync_all_weather_planes(force_active = FALSE)
@@ -164,6 +205,8 @@ var/global/free_view_concert_light_count = 0
 	var/tmp/list/last_sun_tint
 
 /obj/screen/plane_master/light_mask/backdrop(mob/mymob)
+	if(resting) // the 2.5D view draws the light on the ground (ground_light.dm)
+		return
 	#if LIGHTING_COMPOSITION_V2
 	var/bypass = mymob && mymob.see_invisible >= INVISIBILITY_LEVEL_TWO
 	// With daylight on the client (lighting_overlay.dm) the mask's alpha is the
@@ -198,3 +241,8 @@ var/global/free_view_concert_light_count = 0
 	plane = HUD_PLANE
 	blend_mode = BLEND_OVERLAY
 	appearance_flags = NO_CLIENT_COLOR | PLANE_MASTER
+
+// The buttons look the same drawn straight on the screen, also while the whole screen is tinted, and the client is spared a
+// hidden picture as big as the view. Only a film camera needs this master, to hide them by its alpha (film_camera_hud_plane()).
+/obj/screen/plane_master/hud/wanted()
+	return alpha != 255

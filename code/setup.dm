@@ -192,7 +192,8 @@
 					persistence_startup_recovery_status = "pending"
 					nextsave = world.realtime + persistence_idle_save_interval() // don't immediately resave what we are about to load
 					var/datum/ready_ticket = game_ready_hook ? call(game_ready_hook)("reserve_restore", startup_context, null) : null
-					spawn(50)
+					spawn(5)
+						persistence_await_setup()
 						if (ticker)
 							to_chat(world, "<big><b>Restoring the world from the last persistent save...</b></big>")
 							try
@@ -231,7 +232,8 @@
 			persistence_restart.standby_boot_ready = TRUE
 			map_storage.prepare_standby_world()
 		else
-			spawn(50)
+			spawn(5)
+				persistence_await_setup()
 				if(ticker && persistence_restart.resume_startup() && persistence_restart.players_ready)
 					announce_restored_round_once()
 	if(!startup_round_pending)

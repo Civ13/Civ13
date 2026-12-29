@@ -267,7 +267,7 @@
 	human_tile_slide_owned = FALSE
 	human_tile_slide_start = null
 	human_tile_slide_turf = null
-	if (animate_movement == NO_STEPS)
+	if (animate_movement == NO_STEPS && !loft_slide_claimed) // a storey's steps give it back themselves (loft_slide_release)
 		animate_movement = human_tile_slide_previous_movement
 
 /// Turns off the engine's step drawing for this clientless body. Dream Seeker applies
@@ -278,7 +278,7 @@
 	if (client)
 		return
 	if (!human_tile_slide_owned)
-		human_tile_slide_previous_movement = animate_movement
+		human_tile_slide_previous_movement = loft_slide_claimed ? SLIDE_STEPS : animate_movement // not what a storey's steps have made of it (loft_slide_claim)
 		human_tile_slide_owned = TRUE
 	animate_movement = NO_STEPS
 
@@ -395,6 +395,11 @@ var/global/list/human_tile_slides_pending = null
 	for (var/mob/living/M as anything in pending)
 		if (QDELETED(M))
 			continue
+		var/list/turned = M.turned_slide_pending
+		if (turned)
+			M.turned_slide_pending = null
+			if (!M.client)
+				M.step_lag_drawn(turned[1], turned[2], turned[3], TRUE)
 		var/mob/living/simple_animal/animal = M
 		if (istype(animal))
 			if (animal.npc_smooth_pending_time > 0)
@@ -440,6 +445,8 @@ var/global/list/human_tile_slides_pending = null
 	human_tile_slides_flush()
 	if (free_view_straights)
 		free_view_straight_tick()
+	if (free_view_put)
+		free_view_put_flush() // free_view/passing.dm
 	..()
 
 // The lag comes in as arguments: animate() leaves its end values on the rider at once, so his pixel_w already reads 0 here.
@@ -514,14 +521,24 @@ var/global/list/human_tile_slides_pending = null
 /mob/living/human/pull_step_moving()
 	return human_tile_walking_step
 
-/// Draws A (lag_x, lag_y) pixels from its place and slides it there over time.
-/proc/tile_slide_draw(atom/movable/A, lag_x, lag_y, time)
+/// Draws A, which has moved by x, y pixels, (lag_x, lag_y) pixels from its place and slides it there over time.
+/proc/tile_slide_draw(atom/movable/A, x, y, lag_x, lag_y, time)
 	// animate() leaves the end values on the server, so these are its own offsets.
-	var/base_w = A.pixel_w
-	var/base_z = A.pixel_z
-	A.pixel_w = base_w + round(lag_x, 0.01)
-	A.pixel_z = base_z + round(lag_y, 0.01)
-	animate(A, pixel_w = base_w, pixel_z = base_z, time = time)
+	if (core_hooks().maps_turned())
+		// pixel_w and pixel_z keep to the screen, so with the map turned it would slide the wrong way.
+		var/base_x = A.pixel_x
+		var/base_y = A.pixel_y
+		A.pixel_x = base_x + round(lag_x, 0.01)
+		A.pixel_y = base_y + round(lag_y, 0.01)
+		animate(A, pixel_x = base_x, pixel_y = base_y, time = time)
+	else
+		var/base_w = A.pixel_w
+		var/base_z = A.pixel_z
+		A.pixel_w = base_w + round(lag_x, 0.01)
+		A.pixel_z = base_z + round(lag_y, 0.01)
+		animate(A, pixel_w = base_w, pixel_z = base_z, time = time)
+	for (var/client/C in clients)
+		C.free_view?.straight_glide(A, x, y, lag_x, lag_y, time) // or a turned view throws it back at each step (free_view/straight.dm)
 
 // Dream Seeker does not glide a whole-tile step, so a loose crate that someone
 // walked into, rammed or hit with a throw hopped a tile in one frame (all modes
@@ -537,7 +554,7 @@ var/global/list/human_tile_slides_pending = null
 		by.human_tile_drag_slide(AM, from, HUMAN_TILE_PUSH_SLIDE)
 	else
 		AM.animate_movement = NO_STEPS
-		tile_slide_draw(AM, (from.x - AM.x) * 32, (from.y - AM.y) * 32, HUMAN_TILE_PUSH_SLIDE + HUMAN_TILE_SLIDE_BUFFER * world.tick_lag)
+		tile_slide_draw(AM, (AM.x - from.x) * 32, (AM.y - from.y) * 32, (from.x - AM.x) * 32, (from.y - AM.y) * 32, HUMAN_TILE_PUSH_SLIDE + HUMAN_TILE_SLIDE_BUFFER * world.tick_lag)
 	if (old_movement != NO_STEPS)
 		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(shove_step_done), AM, old_movement), HUMAN_TILE_PUSH_SLIDE + (HUMAN_TILE_SLIDE_BUFFER + 1) * world.tick_lag)
 
@@ -584,7 +601,7 @@ var/global/list/human_tile_slides_pending = null
 	// 11-36 px back and forth). Dream Seeker does not glide whole-tile steps
 	// anyway, so a dragged object keeps NO_STEPS.
 	dragged.animate_movement = NO_STEPS
-	tile_slide_draw(dragged, lag_x, lag_y, time)
+	tile_slide_draw(dragged, dx, dy, lag_x, lag_y, time)
 	human_tile_drag_ref = ref
 	human_tile_drag_start = world.time
 	human_tile_drag_start_tod = world.timeofday

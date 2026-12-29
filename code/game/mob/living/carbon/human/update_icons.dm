@@ -188,6 +188,8 @@ Please contact me on #coderbus IRC. ~Carn x
 //this proc is messy as I was forced to include some old laggy cloaking code to it so that I don't break cloakers
 //I'll work on removing that stuff by rewriting some of the cloaking stuff at a later date.
 /mob/living/human/update_icons()
+	if (lying != lying_prev)
+		free_views_lying_changed(src)
 	lying_prev = lying	//so we don't update overlays for lying/standing unless our stance changes again
 	overlays_dirty = FALSE
 	overlays.Cut()
@@ -1539,6 +1541,9 @@ var/global/list/human_face_icon_cache = list()
 	if (water_line_slide_apply())
 		return
 	var/icon/mask_icon = get_water_mask_icon()
+	// A body drawn to a hidden picture (creature_depth.dm) is one group there, which one filter cuts. The client
+	// makes three small pictures for each filter, over twenty for somebody dressed when every image has its own.
+	var/as_one = creature_depth_hidden
 	if (mask_icon)
 		filters = null
 		// Each owner receives its own copy of the unattached filter.
@@ -1548,15 +1553,25 @@ var/global/list/human_face_icon_cache = list()
 			var/image/img = over
 			if(img)
 				img.filters = null
-				img.filters += mask_filter
+				if(!as_one)
+					img.filters += mask_filter
 		turn_out_raise_mask(mask_icon) // crew in a turret hatch show from the chest up (vehicle_turn_out.dm)
 	else
 		filters = null
 		clear_overlay_filters()
 		if (plane==FLOOR_PLANE)
 			plane=GAME_PLANE
-	apply_footwear_water_mask(mask_icon)
+	apply_footwear_water_mask(as_one ? null : mask_icon)
 	set_water_click_area(mask_icon ? TRUE : FALSE)
+
+/// Cuts a wading body at the water as one picture while depth images show it, and image by image again after that.
+/mob/living/human/creature_depth_hid()
+	..()
+	if (!water_line_last)
+		return
+	apply_water_mask()
+	if (icon_update)
+		update_icons()
 
 // The water mask filter also hides the submerged body from the mouse, so a
 // swimmer was missing from the right-click menu and hard to click. While masked,

@@ -65,6 +65,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'nomads-lifecycle'))
 from supervisor import LifecycleRefused, byond_text_md5, query  # noqa: E402
 import player_changelog  # noqa: E402
+import asset_packs  # noqa: E402
 import process_safety  # noqa: E402
 import source_modules  # noqa: E402
 import spawn_relay  # noqa: E402
@@ -946,7 +947,8 @@ def copy_save(saves, destination):
     destination.mkdir(parents=True)
     receipt = {}
     for item in sorted(saves.iterdir()):
-        if item.is_file():
+        # A standby loading the save drops its checkpoints and value files while this copies.
+        if item.is_file() and not item.name.endswith('.live') and not STREAM_VALUE_SCRATCH.match(item.name):
             copy_shared(item, destination / item.name)
             receipt[item.name] = sha256(item)
             if sha256(destination / item.name) != receipt[item.name]:
@@ -2752,8 +2754,49 @@ class Host:
         if code != 0:
             raise RuntimeError('git rev-parse failed after the compile: ' + out.strip()[-200:])
         revision = out.strip()[-40:]
+        self.pack_assets()
         self.record_build(revision)
         self.record(phase='compiled', revision=revision)
+
+    def pack_assets(self):
+        """Opt-in asset pack build + manifest sync when asset_pack_out_dir is configured."""
+        out_dir = self.config.get('asset_pack_out_dir')
+        if not out_dir:
+            return None
+        self.record(phase='packing assets')
+        try:
+            result = asset_packs.build_and_sync_packs(
+                self.repo,
+                out_dir,
+                base_url=self.config.get('asset_pack_base_url'),
+                config_path=self.config.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
+                manifest_dest=self.config.get('asset_pack_manifest_dest', asset_packs.DEFAULT_MANIFEST_DEST_REL),
+                run=self.platform.run,
+            )
+            for warning in result.get('warnings', ()):
+                self.log({'asset_packs_warning': warning})
+            return result
+        except asset_packs.AssetPackError as error:
+            raise RuntimeError('asset packing failed: %s' % error)
+
+    def ensure_packed_manifest(self):
+        """Ensure the configured manifest destination exists when a build is already current."""
+        out_dir = self.config.get('asset_pack_out_dir')
+        if not out_dir:
+            return None
+        try:
+            dest = asset_packs.resolve_manifest_dest(self.repo, self.config.get('asset_pack_manifest_dest'))
+            if dest.is_file():
+                return None
+            out_root = Path(out_dir)
+            if not out_root.is_absolute():
+                out_root = (self.repo / out_root).resolve()
+            built_manifest = out_root / 'manifest.json'
+            if built_manifest.is_file():
+                return asset_packs.sync_manifest_file(built_manifest, dest)
+        except asset_packs.AssetPackError as error:
+            raise RuntimeError('asset packing failed: %s' % error)
+        return self.pack_assets()
 
     # -- build record ----------------------------------------------------------
     # build.json names the revision the current .dmb was compiled from, so start
@@ -2861,6 +2904,7 @@ class Host:
         if not HEX40.match(latest):
             raise RuntimeError('could not read the latest revision')
         if self.built_revision() == latest:
+            self.ensure_packed_manifest()
             self.record(phase='build is current', revision=latest)
             return
         self.do_update(operation)

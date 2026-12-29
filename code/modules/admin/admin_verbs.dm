@@ -227,6 +227,9 @@ var/list/admin_verbs_debug = admin_verbs_debug_table()
 	/client/proc/toggle_ecology_spawning,
 	/client/proc/ecology_spawning_status,
 	/client/proc/pollution_status,
+#ifdef CORE_HAS_ASSETS
+	/client/proc/asset_streaming_stats,
+#endif
 	/client/proc/set_local_pollution,
 	/client/proc/toggle_terrain_heights,
 	/client/proc/orbit_map_turn_debug,
@@ -265,6 +268,7 @@ var/list/admin_verbs_debug = admin_verbs_debug_table()
 	/client/proc/change_wind_spd,
 	/client/proc/randomly_change_weather,
 	/client/proc/randomly_modify_weather,
+	/client/proc/start_crater_eruption,
 	/client/proc/change_season,
 	/client/proc/toggle_season,
 	/client/proc/change_colour_filter,
@@ -579,11 +583,11 @@ var/list/admin_verbs_magic = list(
 		if (mob.invisibility == INVISIBILITY_OBSERVER)
 			mob.invisibility = initial(mob.invisibility)
 			to_chat(mob, "<span class = 'red'><b>Invisimin off. Invisibility reset.</b></span>")
-			mob.alpha = max(mob.alpha + 100, 255)
+			mob.alpha = max(limbs_own_alpha(mob) + 100, 255)
 		else
 			mob.invisibility = INVISIBILITY_OBSERVER
 			to_chat(mob, "\green <b>Invisimin on. You are now as invisible as a ghost.</b>")
-			mob.alpha = max(mob.alpha - 100, 0)
+			mob.alpha = max(limbs_own_alpha(mob) - 100, 0)
 
 /client/var/visible_in_who = TRUE
 /client/proc/who_invisimin()

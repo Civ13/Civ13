@@ -12,6 +12,17 @@ EUROPE = {
     'lon': (-10.0, 52.0),
     'lat': (72.0, 46.0),
     'ice': (69.5, -90.0),
+    'coast_detail': 0.32,   # coves and points along the drawn shore
+    'ice_wander': 5.0,
+    # Arms of the sea, mouth first: (points, width at the mouth, at the head).
+    'fjords': [
+        # Norway, south to north, and the western lochs of the great island.
+        ([(5, 59.2), (6.2, 59.4)], 4.5, 2.5), ([(5, 60.1), (6.2, 60.2), (6.9, 60.6)], 4.5, 2.5),
+        ([(4.6, 61.05), (6.2, 61.1), (7.6, 61.25)], 5, 2.5), ([(5.6, 62.3), (7.2, 62.3)], 4.5, 2.5),
+        ([(8.3, 63.6), (10.2, 63.5), (11.2, 63.8)], 5, 3), ([(12, 66.2), (13.8, 66.3)], 4, 2.5),
+        ([(13.8, 67.3), (15.4, 67.3)], 4, 2.5), ([(16, 68.6), (17.5, 68.4)], 4, 2.5), ([(20.2, 70.2), (20.6, 69.5)], 4, 2.5),
+        ([(-6.2, 56.6), (-4.9, 56.7)], 3.5, 2),
+    ],
     'dry_biomes': ('desert',),
     'land': [
         # The mainland, from the north cape down the west coasts, round the

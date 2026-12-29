@@ -43,6 +43,13 @@ class HomeMfdSources(unittest.TestCase):
             self.assertIn('"%s"' % name, order)
             self.assertIn("'%s" % name, PAGE)
 
+    def test_good_news_is_not_a_refusal(self):
+        order = body(HOME, '/datum/home_survey/mfd_order(')
+        for text in ('This is your safehouse now.', 'Asked.', 'You live there now.'):
+            self.assertIn('return mfd_done(view, "%s")' % text, order)
+        self.assertIn("function mfdSay(t){if(!t&&DONE)return;", PAGE)
+        self.assertRegex(PAGE, r'#status\.done\{color:#7be495\}')
+
     def test_what_takes_away_asks_twice(self):
         for name in ('hmGo', 'hmRow', 'hmFight'):
             line = next(l for l in PAGE.splitlines() if l.startswith('function %s(' % name))

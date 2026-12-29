@@ -361,7 +361,7 @@ var/global/list/research_benches = list()
 // clickable Assign links wherever the viewer's role + node status allow it.
 // ------------------------------------------------------------
 /obj/structure/research_bench/ui_actions(ui_key)
-	return list("assign", "queue", "clear_queue", "write_book", "write_notes", "claim", "appoint_director", "dismiss_director", "set_director_title", "appoint_researcher", "dismiss_researcher", "take_book", "swap_books", "copy_chapter", "study_shelf", "study", "copy", "copy_all", "write", "unqueue", "stop_research", "toggle_rush", "log_findings", "inspect_structure", "run_experiment")
+	return list("assign", "queue", "clear_queue", "write_book", "write_notes", "claim", "appoint_director", "dismiss_director", "set_director_title", "appoint_researcher", "dismiss_researcher", "take_book", "swap_books", "copy_chapter", "study_shelf", "study", "study_all", "copy", "copy_all", "write", "unqueue", "stop_research", "toggle_rush", "log_findings", "inspect_structure", "run_experiment")
 
 /obj/structure/research_bench/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
 	if (!ishuman(user))
@@ -512,8 +512,9 @@ var/global/list/research_benches = list()
 				if (book_mode)
 					var/obj/item/weapon/book/PB = placed_book()
 					ticks = PB ? PB.research_ticks(node_id) : 0
-				progress_percent = round((ticks / N.cost_ticks) * 100)
-				detail = "[progress_percent]% ([ticks]/[N.cost_ticks])"
+				var/needed = chapter_points_needed(node_id)
+				progress_percent = chapter_percent(ticks, needed)
+				detail = "[progress_percent]% ([round(min(ticks, needed), 0.1)]/[needed])"
 			if (RNODE_AVAILABLE)
 				status_text = "Available"
 				status_class = "linkOff"
@@ -604,6 +605,8 @@ var/global/list/research_benches = list()
 			book_study_shelf(H)
 		else if (href_list["study"])
 			book_study_node(H, href_list["study"])
+		else if (href_list["study_all"])
+			book_study_all(H, text2num(href_list["study_all"]))
 		else if (href_list["copy"])
 			book_copy_node(H, href_list["copy"])
 		else if (href_list["copy_all"])
@@ -906,6 +909,7 @@ var/global/list/research_benches = list()
 
 /obj/structure/research_bench/examine(mob/user, distance = -1)
 	..()
+	to_chat(user, "Drag it onto yourself, or right-click it and choose Fold Up, to carry it as a field research kit. What lies on it goes along, if a research bench can use it.")
 	if (book_mode())
 		book_examine(user)
 		return
@@ -1001,7 +1005,7 @@ var/global/list/research_benches = list()
 			blocked = "It needs the right instrument."
 	return list(
 		"job" = "Writing up [N.name]",
-		"progress" = B && N.cost_ticks > 0 ? clamp(B.research_ticks(assigned_node) / N.cost_ticks, 0, 1) : -1,
+		"progress" = B ? chapter_percent(B.research_ticks(assigned_node), chapter_points_needed(assigned_node)) / 100 : -1,
 		"left" = -1,
 		"blocked" = blocked,
 		"menu" = TRUE)

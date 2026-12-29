@@ -154,6 +154,9 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 /datum/core_hooks/civ13/free_view_chat_plane()
 	return CHAT_PLANE
 
+/datum/core_hooks/civ13/free_view_edge_plane()
+	return VIEW_COVER_PLANE
+
 /datum/core_hooks/civ13/free_view_tiles_icon()
 	return 'core/core/icons/free_view_tiles.dmi'
 
@@ -168,6 +171,10 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 		var/obj/structure/bed/B = A
 		return B.base_icon
 	return A.icon_state
+
+/datum/core_hooks/civ13/free_view_on_tilt_changed(client/C, on)
+	C.weather_ground_changed()
+	C.refresh_ambient_occlusion()
 
 /datum/core_hooks/civ13/free_view_new_view(client/C)
 	if (C && !free_view_allowed(C))
@@ -186,7 +193,10 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 
 /datum/core_hooks/civ13/film_camera_hud_plane(client/C)
 	var/datum/hud/H = C && C.mob ? C.mob.hud_used : null
-	return H ? H.plane_masters["[HUD_PLANE]"] : null
+	var/obj/screen/plane_master/P = H ? H.plane_masters["[HUD_PLANE]"] : null
+	if (P)
+		C.screen |= P // plane_master/hud/wanted()
+	return P
 
 /datum/core_hooks/civ13/creature_depth_band(own)
 	if (abs(own - LOFT_WALKER_LAYER) <= CREATURE_DEPTH_BAND)
@@ -336,6 +346,9 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 		return TRUE
 	return FALSE
 
+/datum/core_hooks/civ13/env_zone_starts_aired(turf/T, storey = 0)
+	return istype(map) ? map.rooms_start_aired() : TRUE
+
 /datum/core_hooks/civ13/env_cell_has_floor(turf/T, storey = 0)
 	if (!istype(T))
 		return FALSE
@@ -444,8 +457,8 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 		if (istype(R, /obj/roof/concrete))
 			shield = max(shield, 0.8)
 		else if (istype(R, /obj/roof/printed))
-			shield = max(shield, 0.7)
-		else if (istype(R, /obj/roof/sandstone) || istype(R, /obj/roof/mayan) || istype(R, /obj/roof/clay))
+			shield = max(shield, 1.0)
+		else if (istype(R, /obj/roof/sandstone) || istype(R, /obj/roof/mayan) || istype(R, /obj/roof/clay) || istype(R, /obj/roof/sheet_metal))
 			shield = max(shield, 0.6)
 		else if (istype(R, /obj/roof/wood))
 			shield = max(shield, 0.35)

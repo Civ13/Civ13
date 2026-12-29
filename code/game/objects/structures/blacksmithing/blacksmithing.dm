@@ -1,6 +1,6 @@
 /obj/structure/anvil
 	name = "iron anvil"
-	desc = "A heavy iron anvil. The blacksmith's main work tool. It has 0 hot iron bars on it."
+	desc = "A heavy iron anvil. The blacksmith's main work tool."
 	icon = 'icons/obj/metallurgy.dmi'
 	icon_state = "iron_anvil"
 	density = TRUE
@@ -139,8 +139,8 @@
 
 /obj/structure/anvil/attackby(obj/item/P as obj, mob/user as mob)
 	var/mob/living/human/H = user
-	if (is_tool(P, TOOL_WRENCH))
-		toggle_anchor(user)
+	if (handle_anvil_tool(P, user)) // anvil_breaking.dm
+		return
 	var/crafting_coefficient = H.getStatCoeff("crafting")
 	if (crafting_coefficient < 1.2)
 		to_chat(user, "This anvil requires an effective Crafting coefficient of at least 1.20x; yours is [num2text(crafting_coefficient, 9)]x. Check IC > Skill Progress for Crafting progress; mood and traits affect the effective coefficient.")
@@ -160,6 +160,9 @@
 			// Steel sheets on a plain iron anvil weld on a steel face.
 			if (istype(P, /obj/item/stack/material/steel) && type == /obj/structure/anvil)
 				forge_steel_face(P, H)
+				return
+			if (istype(P, /obj/item/stack/material/steel) && istype(src, /obj/structure/anvil/cast))
+				to_chat(user, SPAN_WARNING("A steel face won't weld to cast iron. It takes a forged iron anvil."))
 				return
 			if (!(MTR.default_type in accepted_materials))
 				to_chat(user, "<span class='warning'>You can't use this material on this anvil.</span>")
@@ -461,8 +464,6 @@
 		optlist += "flintlock parts"
 	return optlist
 
-// Steel sheets an iron anvil needs to have a steel face forge-welded on.
-#define ANVIL_STEEL_FACE_COST 5
 // Knowing any one of these research nodes lets a smith forge-weld a steel face.
 var/global/list/anvil_steel_face_nodes = list("steelmaking", "tatara_smelting", "crucible_steel")
 
@@ -490,11 +491,11 @@ var/global/list/anvil_steel_face_nodes = list("steelmaking", "tatara_smelting", 
 	var/obj/structure/anvil/steel_faced/F = new(loc)
 	F.dir = dir
 	F.anchored = anchored
+	F.wrenched_down = wrenched_down
 	to_chat(H, SPAN_NOTICE("The steel face takes. The anvil can now work steel."))
 	qdel(src)
 	return TRUE
 
-#undef ANVIL_STEEL_FACE_COST
 
 // A solid steel anvil is gated by Steelmaking on Persistence. Other
 // game modes keep the Industrial Age cutoff and the steel-faced alternative.
@@ -532,7 +533,7 @@ var/global/list/anvil_steel_face_nodes = list("steelmaking", "tatara_smelting", 
 
 /obj/structure/anvil/stone
 	name = "stone anvil"
-	desc = "A crude stone anvil. The blacksmith's main work tool."
+	desc = "A crude stone anvil. The blacksmith's main work tool. A hammer can break it up for some of its stone."
 	icon_state = "stone_anvil"
 	base_icon = "stone"
 	accepted_materials = list("copper", "tin", "bronze", "brass", "zinc")

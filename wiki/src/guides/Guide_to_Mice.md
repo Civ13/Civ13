@@ -38,6 +38,16 @@ A crop eaten by mice loses its harvest, but the plant lives and grows again. Exa
 - **Baited deadfall.** A [deadfall](Guide_to_Trapping.md) can also be set on any indoor floor. Bait the set deadfall with a bit of food and it falls on a mouse from a nest nearby. Indoors it catches nothing else.
 - **Poison bait.** Use grain (wheat, oat, barley or rice) with a **green potato**, **poisonous frog meat**, or a container holding at least 5 units of **arsenic**, **cyanide** or **solanine**. Put the bait on the floor within 5 tiles of the nest. Each bait kills a few mice at a time, three times over. It is real poison, so keep it away from people and pets.
 
+## Feeding a tame cat
+
+A tame cat needs meat or fish. Click it with the food in your hand, or leave meat on the floor near it. Examine it to see if it is hungry.
+
+- One piece lasts about seven minutes, and a full cat about a quarter of an hour.
+- A cat with nothing to eat shows that it is **starving** about every five minutes. It dies about 50 minutes after the first time.
+- One meal gives back all the health that hunger took.
+- Dead mice and other dead animals feed it too.
+- Faction members who [work while they are away](Guide_to_Factions.md#work-details) feed the cats from your stockpiles.
+
 ## Fleas and plague
 
 In the Medieval and Imperial Ages, a house nest kept full of mice for a long time becomes **flea-ridden**; examining the nest says so.

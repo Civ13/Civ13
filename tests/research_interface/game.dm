@@ -109,7 +109,6 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 			if(!far && N.min_bench_tier >= 2 && N.mode == RESEARCH_MODE_ANALYSIS)
 				far = node_id
 		interface_check(root && child && far && root != child, "the tree has a root, a follow-up and a high-tier subject ([root], [child], [far])")
-		var/datum/research_node/RN = get_research_node(root)
 		var/datum/research_node/CN = get_research_node(child)
 
 		var/mob/living/human/interface_fixture/H = new(locate(3,2,1))
@@ -157,31 +156,36 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		bench.book_analysis_tick()
 		bench.analysis_scale = 1
 		assigned = bench.book_assigned_ui(H)
-		interface_check(abs(assigned["ticks"] - ticks_before - 1.5) < 0.01, "three intervals of unsupplied work write three ticks' worth ([assigned["ticks"] - ticks_before])")
+		interface_check(abs(assigned["ticks"] - ticks_before - 3) < 0.01, "three intervals of book-mode work write three ticks' worth ([assigned["ticks"] - ticks_before])")
 		var/discipline = node_discipline(root)
 		var/list/supplies = list()
 		supplies[discipline] = 2
 		bench.set_supply_map(supplies)
+		interface_check(bench.use_research_supply(root, 3) == 1 && bench.supply_points(discipline) == 2, "book-mode research skips the supply penalty and keeps stored supplies")
+		map.book_research = FALSE
 		interface_check(abs(bench.use_research_supply(root, 3) - (2.5 / 3)) < 0.01 && !bench.supply_points(discipline), "catch-up work uses one supply point per interval and runs unsupplied once they run out")
+		map.book_research = TRUE
 		bench.fixture_lit = FALSE
 		assigned = bench.book_assigned_ui(H)
 		interface_check(!assigned["working"] && !interface_check_named(assigned["checks"], "Light")["ok"], "a dark bench is reported as not working")
 		bench.fixture_lit = TRUE
 		data = bench.bench_ui_data(H)
 		node = interface_node(data, root)
-		interface_check(node["state"] == "progress" && findtext(node["state_label"], "% written") && data["books"][1]["unfinished"][1]["id"] == root, "the subject shows as in progress on the tree and in the book")
+		interface_check(node["state"] == "progress" && findtext(node["state_label"], " points written") && node["points_needed"] == chapter_points_needed(root) && data["books"][1]["unfinished"][1]["id"] == root, "the subject shows as in progress on the tree and in the book")
 		interface_check(data["viewer"]["tool"] == pencil.name && data["assigned"]["id"] == root, "the viewer's tool and the current subject are in the data")
 
 		// --- Finished chapter: study with one click ---
-		journal.add_research_work(root, RN.cost_ticks)
+		journal.add_research_work(root, chapter_points_needed(root))
 		interface_check(journal.has_research_chapter(root), "the chapter is finished")
 		data = bench.bench_ui_data(H)
 		node = interface_node(data, root)
 		interface_check(node["state"] == "study" && node["can_study"] && node["holder"] == 1 && node["study_minutes"] > 0 && !node["can_copy"], "the finished chapter is ready to study from the bench")
 		interface_check(data["assigned"]["done"] && data["assigned"]["can_study"], "the finished subject offers studying")
 		node = interface_node(data, child)
-		var/skill_needed = node_scholar_requirement(child)
-		interface_check(!skill_needed || (node["research_needs"][1]["ok"] == 0 && findtext(node["research_needs"][1]["label"], "(you have 0)")), "a subject past the scholar's skill lists the level needed and the level held")
+		var/list/expects = expected_competence_for(child, H) ? node["research_needs"][1] : null
+		interface_check(!expects || (expects["note"] && findtext(expects["label"], "(you have 0)") && findtext(expects["label"], "lower experiment odds")), "a subject past the scholar's level notes the level expected, the level held and the odds")
+		var/list/far_expects = interface_check_named(interface_node(data, far)["research_needs"], "Expects")
+		interface_check(far_expects && far_expects["note"] && findtext(far_expects["label"], "15% lower"), "a later subject expects scholarship without requiring it")
 		H.scholarship = list("engineering" = 30, "mathematics" = 30, "natural_science" = 30, "agriculture" = 30, "medicine" = 30, "military" = 30)
 		interface_wait_result = FALSE
 		interface_check(!bench.book_study_node(H, root) && !H.knows_recipe_node(root), "an interrupted study teaches nothing")
@@ -200,6 +204,50 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		interface_check(interface_node(data, root)["state"] == "known" && interface_node(data, child)["state"] == "ready" && interface_node(data, child)["groundwork"][1]["known"], "the chapter is known and its follow-up opens")
 		var/list/tree = tech_tree_view.tree_data(H)
 		interface_check(tree && tree["tech_tree"] && interface_node(tree, root)["state"] == "known" && interface_node(tree, child)["state"] == "ready" && interface_node(tree, child)["groundwork"][1]["known"] && interface_node(tree, far)["state"] != "known", "the tech tree marks only the character's own knowledge")
+
+		// --- Experiments and findings need light and groundwork ---
+		bench.book_try_assign_node(H, child)
+		H.known_recipe_nodes -= root
+		waits_before = interface_wait_count
+		interface_check(!bench.run_experimental_trial(H) && interface_wait_count == waits_before, "an experiment can't start without the groundwork")
+		H.known_recipe_nodes += root
+		H.scholarship = list()
+		H.field_findings = list()
+		for(var/event in research_task_for_node(child)["events"])
+			H.field_findings[event] = 1
+		var/findings = H.field_findings.len
+		bench.fixture_lit = FALSE
+		interface_check(!bench.run_experimental_trial(H) && interface_wait_count == waits_before, "an experiment can't start at a dark bench")
+		interface_check(!bench.inspect_nearby_structure(H) && interface_wait_count == waits_before, "nor can an inspection")
+		interface_check(!bench.log_findings_to_bench(H) && H.field_findings.len == findings && !journal.research_ticks(child), "findings stay unlogged in the dark")
+		bench.fixture_lit = TRUE
+		interface_check(bench.run_experimental_trial(H) && journal.research_ticks(child) > 0, "in the light an untrained scholar earns points")
+		interface_check(!findings || bench.log_findings_to_bench(H), "and logs findings")
+		H.scholarship = list()
+		var/untrained = research_trial_odds(H, bench, child)
+		var/child_discipline = node_discipline(child)
+		var/child_skill = null
+		for(var/statname in skill_mastery_disciplines)
+			if(skill_mastery_disciplines[statname] == child_discipline)
+				child_skill = statname
+				break
+		var/old_skill = H.stats[child_skill][1]
+		H.stats[child_skill][1] = 150
+		interface_check(H.effective_competence_for(child) == 10 && research_trial_odds(H, bench, child) == untrained + 10, "a body skill of 150 counts as 10 levels toward an experiment")
+		H.stats[child_skill][1] = 250
+		interface_check(H.effective_competence_for(child) == 30, "and a mastered one as 30")
+		H.stats[child_skill][1] = old_skill
+		var/trial_key = trial_record_key(H, child)
+		note_experimental_craft(H, journal, child, trial_key, FALSE)
+		interface_check(trial_record_key(H, child) == trial_key && H.scholar_lessons["fail:[trial_key]"] >= 1 && research_trial_odds(H, bench, child, trial_key) - research_trial_odds(H, bench, child) == 10 * H.scholar_lessons["fail:[trial_key]"], "a failed experiment raises the odds of the next try by 10")
+		var/list/kept_lessons = clean_scholar_lessons(json_decode(json_encode(H.scholar_lessons)))
+		interface_check(kept_lessons["fail:[trial_key]"] == H.scholar_lessons["fail:[trial_key]"], "and the lesson survives a save")
+		H.field_findings = null
+		var/list/child_progress = journal.research_progress_map()
+		child_progress -= child
+		journal.set_research_progress_map(child_progress)
+		H.scholarship = list("engineering" = 30, "mathematics" = 30, "natural_science" = 30, "agriculture" = 30, "medicine" = 30, "military" = 30)
+		bench.book_stop_research(H)
 
 		// --- Queue ---
 		bench.book_queue_node(H, far)
@@ -285,7 +333,8 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		// craftable recipes of its own, so the row is checked for being known.
 		interface_check(chapter && chapter["state"] == "known" && islist(chapter["recipe_names"]) && !!chapter["discipline"], "the window lists a chapter the scholar knows")
 		var/list/unfinished = interface_row(window["unfinished"], child)
-		interface_check(unfinished && unfinished["ticks"] == 10 && unfinished["cost"] == CN.cost_ticks, "the window lists unfinished research with its progress")
+		interface_check(unfinished && unfinished["ticks"] == 10 && unfinished["cost"] == chapter_points_needed(child) && unfinished["percent"] == chapter_percent(10, chapter_points_needed(child)), "the window lists unfinished research with its progress")
+		interface_check(chapter_percent(97, 100) == 97 && chapter_percent(97, 65) == 100 && chapter_percent(0, 0) == 0 && chapter_points_text(97, 100) == "97 of 100", "a draft is measured against its points and never reads past the whole chapter")
 		var/list/writable = interface_row(window["writable"], extra[1])
 		interface_check(writable && writable["write_minutes"] > 0 && writable["stamina"] > 0 && !interface_row(window["writable"], root), "the window offers known chapters the book lacks for writing")
 		H.hold(pencil)
@@ -334,6 +383,7 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		var/obj/item/weapon/book/second_stock_book = new(supply_tester)
 		desk.book_place(first_stock_book, supply_tester)
 		desk.book_place(second_stock_book, supply_tester)
+		map.book_research = FALSE
 		desk.book_try_assign_node(supply_tester, "early_economy")
 		interface_check(desk.assigned_node == "early_economy" && desk.use_research_supply(desk.assigned_node, 3) == 1 && desk.supply_points("engineering") == 6, "mathematics draws only from its own stock")
 		desk.book_try_assign_node(supply_tester, "iron_tools")
@@ -342,6 +392,7 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		interface_check(desk.assigned_node == "basic_tools" && desk.use_research_supply(desk.assigned_node) == 1 && desk.supply_points("engineering") == 4, "subjects in the same discipline use the same stock")
 		desk.book_try_assign_node(supply_tester, "early_economy")
 		interface_check(desk.assigned_node == "early_economy" && desk.use_research_supply(desk.assigned_node) == 1 && desk.supply_points("mathematics") == 11, "switching back uses the original reserves")
+		map.book_research = TRUE
 		var/saved_stock = desk.research_supplies
 		desk.book_swap(supply_tester)
 		interface_check(desk.placed_book() == second_stock_book && desk.research_supplies == saved_stock, "swapping the research book leaves the bench's stock intact")
@@ -475,6 +526,42 @@ var/interface_dark_after = 0 // the reader's light goes out once this many waits
 		var/list/name_window = namebook.research_book_ui_data(H)
 		interface_check(!missing && ("archery" in name_ids) && ("school_archery" in name_ids) && name_ids.len == expected_ids.len, "two subjects that share a name are both offered ([name_ids.len] of [expected_ids.len], [missing] missing)")
 		interface_check(length(name_window["writable"]) == expected_ids.len && name_window["write_all"]["count"] == expected_ids.len, "the window lists both, not one under the other's name")
+
+		// --- Studying a whole book ---
+		for(var/obj/item/weapon/book/old in bench.placed_books())
+			old.forceMove(locate(1,1,1))
+		var/obj/item/weapon/book/coursebook = new(H)
+		coursebook.name = "coursebook"
+		// The child is written first, so the run has to put its groundwork before it.
+		coursebook.add_research_chapter(child)
+		coursebook.add_research_chapter(root)
+		var/stranded = null
+		for(var/node_id in research_nodes)
+			var/datum/research_node/SN = get_research_node(node_id)
+			if(!length(SN.prereqs) || (root in SN.prereqs) || (child in SN.prereqs))
+				continue
+			stranded = node_id
+			break
+		coursebook.add_research_chapter(stranded)
+		var/mob/living/human/interface_fixture/reader = new(locate(3,2,1))
+		reader.known_recipe_nodes = list()
+		H.hold(coursebook)
+		bench.book_place(coursebook, H)
+		var/list/course = coursebook.chapters_to_study(reader)
+		interface_check(course.len == 2 && course[1] == root && course[2] == child, "a whole book is read groundwork first, without the chapter that lacks its groundwork ([jointext(course, ", ")])")
+		var/list/course_ui = coursebook.study_all_ui(reader)
+		interface_check(course_ui["count"] == 2 && course_ui["minutes"] > 0, "the window offers both chapters and their time")
+		interface_check(coursebook.study_book_stays(bench, FALSE) && !coursebook.study_book_stays(reader, FALSE) && coursebook.study_book_stays(reader, TRUE), "taking the book away stops the reading and keeps the part read")
+		reader.study_queue = list(root)
+		interface_check(coursebook.study_all_chapters(reader) == 0 && length(reader.study_queue) == 1, "a run under way refuses a second one")
+		reader.study_queue = null
+		interface_wait_result = FALSE
+		interface_check(coursebook.study_all_chapters(reader) == 0 && !reader.study_queue && !reader.study_queue_book && !reader.knows_recipe_node(root), "a stopped chapter ends the run and clears the queue")
+		interface_wait_result = TRUE
+		interface_check(bench.book_study_all(reader, 2) == 0 && bench.book_study_all(reader, null) == 0, "a book that isn't on the bench can't be studied")
+		interface_check(bench.book_study_all(reader, 1) == 2 && reader.knows_recipe_node(root) && reader.knows_recipe_node(child) && !reader.knows_recipe_node(stranded) && !reader.study_queue, "one press learns every chapter the reader can follow")
+		interface_check(coursebook.study_all_chapters(reader) == 0, "nothing is left to study")
+		qdel(reader)
 
 		// Screen data for cloud previews of the two windows.
 		bench.book_take(H, 1)

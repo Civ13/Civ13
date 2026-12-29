@@ -440,6 +440,10 @@ var/global/list/agent_characters = list()
 		"logs" = list("scope" = "observe"),
 		"job" = list("scope" = "observe"),
 		"get_vars" = list("scope" = "vars_read"),
+		"extract" = list("scope" = "vars_read"),
+		"extract_read" = list("scope" = "vars_read"),
+		"save_record" = list("scope" = "observe"),
+		"processes" = list("scope" = "observe"),
 		"set_var" = list("scope" = "vars_write"),
 		"call_proc" = list("scope" = "call_proc"),
 		"list_verbs" = list("scope" = "admin_verbs"),
@@ -455,6 +459,7 @@ var/global/list/agent_characters = list()
 		"delete_atom" = list("scope" = "spawn"),
 		"character_spawn" = list("scope" = "characters"),
 		"character_list" = list("scope" = "characters"),
+		"land_wake" = list("scope" = "characters"),
 		"character_session" = list("scope" = "characters"),
 		"character_join" = list("scope" = "characters"),
 		"character_observe" = list("scope" = "characters"),
@@ -462,6 +467,7 @@ var/global/list/agent_characters = list()
 		"character_act" = list("scope" = "characters"),
 		"character_queue" = list("scope" = "characters"),
 		"character_route" = list("scope" = "characters"),
+		"gear_sheet" = list("scope" = "characters"),
 		"character_release" = list("scope" = "characters"),
 		"visit_status" = list("scope" = "visits"),
 		"visit_order" = list("scope" = "visits"),
@@ -500,6 +506,10 @@ var/global/list/agent_characters = list()
 		if ("logs") return act_logs(A, req)
 		if ("job") return act_job(A, req)
 		if ("get_vars") return act_get_vars(A, req)
+		if ("extract") return act_extract(A, req)
+		if ("extract_read") return act_extract_read(A, req)
+		if ("save_record") return act_save_record(A, req)
+		if ("processes") return act_processes(A, req)
 		if ("set_var") return act_set_var(A, req)
 		if ("call_proc") return act_call_proc(A, req)
 		if ("list_verbs") return act_list_verbs(A, req)
@@ -515,6 +525,7 @@ var/global/list/agent_characters = list()
 		if ("delete_atom") return act_delete_atom(A, req)
 		if ("character_spawn") return act_character_spawn(A, req)
 		if ("character_list") return act_character_list(A, req)
+		if ("land_wake") return act_land_wake(A, req)
 		if ("character_session") return act_character_session(A, req)
 		if ("character_join") return act_character_join(A, req)
 		if ("character_observe") return act_character_observe(A, req)
@@ -522,6 +533,7 @@ var/global/list/agent_characters = list()
 		if ("character_act") return act_character_act(A, req)
 		if ("character_queue") return act_character_queue(A, req)
 		if ("character_route") return act_character_route(A, req)
+		if ("gear_sheet") return act_gear_sheet(A, req)
 		if ("character_release") return act_character_release(A, req)
 		if ("visit_status") return act_visit_status(A, req)
 		if ("visit_order") return act_visit_order(A, req)
@@ -598,7 +610,7 @@ var/global/list/agent_characters = list()
 				assoc_value = L[key]
 			if (!isnull(assoc_value))
 				assoc = TRUE
-			items += list(list(agent_encode(key, depth + 1), agent_encode(assoc_value, depth + 1)))
+			items += list(list(agent_encode(key, depth + 1), agent_conceals(key, assoc_value) ? list("protected" = TRUE) : agent_encode(assoc_value, depth + 1)))
 		var/list/out = list("list_len" = L.len, "truncated" = L.len > AGENT_CONTROL_MAX_LIST)
 		var/list/flat = list()
 		for (var/list/pair in items)

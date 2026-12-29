@@ -39,6 +39,7 @@
 	ticker.process()
 	ecology_autostart_check()
 	terrain_shading_check()
+	floor_icons_after_load_check()
 	flora_autostart_check()
 	willow_seed_check()
 	wild_herb_seed_check()

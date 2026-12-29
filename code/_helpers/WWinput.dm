@@ -37,13 +37,13 @@
 					var/said = agent.answer_prompt(message, title, default, choices ? "anything" : toc1, choices, TRUE)
 					return isnull(said) ? FALSE : (said == "Cancel" ? null : said)
 				if (agent.pending_choice && world.time > agent.pending_choice_until)
-					agent.pending_choice = null // a stale answer never reaches a later, unrelated prompt
+					agent.drop_answers() // a stale answer never reaches a later, unrelated prompt
 				if (agent.pending_choice)
 					var/answer = agent.pending_choice
 					if (toc1 == "num")
 						answer = text2num(answer)
 					if (choices ? (answer in choices) : !isnull(answer))
-						agent.pending_choice = null // one answer per step
+						agent.next_answer()
 						return answer
 				var/taken = (choices && !(default in choices)) ? FALSE : (default ? default : FALSE)
 				agent.note_prompt(message, title, choices, toc1, taken) // observe lists it so the step can be repeated with choose

@@ -466,7 +466,7 @@ var/global/processScheduler/processScheduler
 		return
 	. += "<p><big>Processes: [processes.len] (R [running.len] / Q [queued.len] / I [idle.len])</big></p>"
 	for (var/process/p in processes)
-		. += "<p><b>[p.name]</b>: [p.htmlProcess()]</p>"
+		. += "<p><b>[p.name]</b>: [p.htmlProcess()][p.cost_text()]</p>"
 	. += "</body></html>"
 
 /// Returns the process with the given name, or null.

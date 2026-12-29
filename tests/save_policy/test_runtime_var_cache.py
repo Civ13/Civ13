@@ -102,15 +102,29 @@ class RuntimeVarCache(unittest.TestCase):
         body = body[:body.index('return cached')]
         self.assertIn('if (persistence_runtime_var_instance_keys[key])\n\t\treturn D.persistence_runtime_var(key)', body)
         self.assertIn('cache[key] = cached', body)
-        # The import's default reset and the sparse checks ask through it. The
-        # Load_Entry field gate stays a direct call: native controls patch it.
+        # The import's default reset and the sparse checks ask through it. So
+        # does the field gate, a line that native controls patch.
         self.assertIn('!persistence_type_vars(object)[v] || persistence_runtime_field(object, v))', loading)
-        self.assertIn('if(object.persistence_runtime_var(v))\n#ifdef', loading)
+        self.assertIn('if(persistence_runtime_field(object, v))\n#ifdef', loading)
         self.assertIn('if(persistence_runtime_field(T, v)) continue', functions)
         # Variable observability classifies every field, through the cache.
         observed = functions[functions.index('#ifdef CIV13_VARIABLE_OBSERVABILITY\n\t\t\t// Every field'):]
         observed = observed[:observed.index('#endif')]
         self.assertIn('observed = runtime_cache[key]', observed)
+
+    def test_map_rebuilt_fields_are_listed(self):
+        # The export asks persistence_map_rebuilt_var() about the listed fields only.
+        functions = (ROOT / 'code/modules/persistence/functions.dm').read_text(encoding='utf-8')
+        body = functions[functions.index('/proc/persistence_map_rebuilt_fields()'):]
+        listed = set(re.findall(r'"(\w+)"', body[:body.index('return persistence_map_rebuilt_keys')]))
+        named = set()
+        for path in (ROOT / 'code').rglob('*.dm'):
+            text = path.read_text(encoding='utf-8', errors='replace')
+            for match in re.finditer(r'^/[\w/]+/persistence_map_rebuilt_var\(key\)\n((?:\t.*\n|\n(?=\t))+)', text, re.M):
+                named |= set(re.findall(r'"(\w+)"', match.group(1)))
+        self.assertGreater(len(named), 10)
+        self.assertEqual(named - listed, set(), 'add these to persistence_map_rebuilt_fields()')
+
 
 if __name__ == '__main__':
     unittest.main()

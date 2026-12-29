@@ -2098,7 +2098,26 @@ var/global/orbit_failures = 0
 	qdel(receiver)
 	qdel(user)
 
+// Every satellite, survey probe and orbital shell has a flat picture and one from every side, and one saved with the casing's gets its own.
+/proc/orbit_payload_look_checks()
+	var/list/named = icon_states('icons/obj/space_payloads.dmi')
+	var/list/seen = list()
+	for (var/T in typesof(/obj/item/satellite) + typesof(/obj/item/space_probe) + /obj/item/orbital_shell)
+		var/obj/item/I = new T(locate(26, 5, 1))
+		var/look = I.icon_state
+		I.icon = 'icons/obj/ammo.dmi'
+		I.icon_state = "rocketcasing_booster"
+		I.color = "#c8e0ff"
+		I.after_load()
+		var/list/model = tilt_model(I)
+		orbit_check("[T] has its own picture", (I.icon == 'icons/obj/space_payloads.dmi' && I.icon_state == look && !I.color && (look in named) && model && model[2] == look && held_shown_small(I)) ? 1 : 0, 1)
+		if (T != /obj/item/satellite)
+			orbit_check("[T] looks like no other", (look in seen) ? 1 : 0, 0)
+			seen += look
+		qdel(I)
+
 /proc/orbit_satellite_checks()
+	orbit_payload_look_checks()
 	var/obj/map_metadata/orbit_map = map
 	shard_group.region = "gaia"
 	map = new /obj/map_metadata/nomads/flight_tester

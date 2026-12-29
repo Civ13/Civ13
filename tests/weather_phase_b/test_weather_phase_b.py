@@ -411,7 +411,7 @@ class WeatherPhaseBOfflineTests(unittest.TestCase):
             'fish_shoals.dm must bias shoals/upwelling from active SSenv_ocean currents',
         )
 
-    def test_durable_schema_v9_has_140_fields_including_ocean_and_weather_state(self):
+    def test_durable_schema_v10_has_141_fields_including_ocean_and_weather_state(self):
         contract = read_text('code/modules/persistence/durable_contract.dm')
         body = contract.split('/proc/durable_metadata_map_schema()', 1)[1].split('/proc/durable_metadata_area_schema()', 1)[0]
         actual = {
@@ -419,13 +419,13 @@ class WeatherPhaseBOfflineTests(unittest.TestCase):
             for kind, keys in re.findall(r'"([a-z_]+)" = list\(([^\n]+)\)', body)
             for key in re.findall(r'"([a-zA-Z0-9_]+)"', keys)
         }
-        self.assertEqual(len(actual), 140, f'Expected 140 durable map schema v9 fields, got {len(actual)}')
+        self.assertEqual(len(actual), 141, f'Expected 141 durable map schema v10 fields, got {len(actual)}')
         self.assertEqual(actual.get('ocean_state'), 'list')
         self.assertEqual(actual.get('weather_state'), 'list')
 
         read_schema = extract_proc_body(contract, r'^/proc/durable_metadata_map_read_schema\s*\(')
         self.assertIsNotNone(read_schema)
-        self.assertIn('schema.len != 140', read_schema)
+        self.assertIn('schema.len != 141', read_schema)
         self.assertIn('9', read_schema)
         self.assertIn('schema -= "ocean_state"', read_schema)
         self.assertIn('schema -= "weather_state"', read_schema)
@@ -436,15 +436,15 @@ class WeatherPhaseBOfflineTests(unittest.TestCase):
         self.assertIn('result["weather_state"] = list()', defaults_body)
 
         dworld = read_text('code/modules/persistence/durable_world.dm')
-        self.assertIn('"schema" = 2, "map_fields_version" = 9', dworld)
+        self.assertIn('"schema" = 2, "map_fields_version" = 10', dworld)
         self.assertIn('#ifdef CORE_HAS_ENV_OCEAN', dworld)
         self.assertIn('ocean_state', dworld)
 
-        v9_path = ROOT / 'tests/durable_map_migration/map-schema-v9.json'
-        self.assertTrue(v9_path.is_file(), 'Missing tests/durable_map_migration/map-schema-v9.json')
-        v9 = json.loads(v9_path.read_text(encoding='utf-8'))
-        self.assertEqual(len(v9), 140)
-        self.assertEqual(v9, actual)
+        v10_path = ROOT / 'tests/durable_map_migration/map-schema-v10.json'
+        self.assertTrue(v10_path.is_file(), 'Missing tests/durable_map_migration/map-schema-v10.json')
+        v10 = json.loads(v10_path.read_text(encoding='utf-8'))
+        self.assertEqual(len(v10), 141)
+        self.assertEqual(v10, actual)
 
     def test_probe_uses_probe_guard_and_ci_baseline_registered(self):
         probe_path = ROOT / 'tests/weather_phase_b/probe_weather_phase_b.dm'

@@ -118,7 +118,7 @@
 		half_size = 0
 	if(!los_footprint_hits_cell(0, 0, tx - ex, ty - ey, half_size, cx, cy))
 		return TRUE
-	if((!A.opacity && !los_open_doorway(A)) || root_tree_family(A))
+	if((!A.opacity && !los_open_doorway(A, los_upstairs_storey(context.body))) || root_tree_family(A))
 		return FALSE
 	// A wall, or a doorway in it, is seen from the open ground beside it (opaque_borders_visible()).
 	for(var/way in alldirs)
@@ -142,6 +142,9 @@
 	if(istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright) || istype(A, /obj/screen))
 		return FALSE
 	if(owner.root_tree_presenter && !owner.root_tree_presenter.retired && owner.root_tree_presenter.scene_active && owner.root_tree_presenter.owns_tree(A))
+		return FALSE
+	// Drawn above the roofs in a tilted view, whatever its tile is behind.
+	if(owner.view_squash != 1 && A.view_overhead())
 		return FALSE
 	// Only world roots; carried items and HUD appearances retain their normal
 	// owner-specific visibility and must not be blanked through their loc chain.
@@ -176,13 +179,30 @@
 	if(black)
 		I.icon = 'icons/turf/areas.dmi'
 		I.icon_state = "black"
-		I.plane = A.plane
-		I.layer = A.layer
+		lay_black(I, A)
 		I.alpha = 255
 		I.color = "#000000"
 	// A blank override keeps the real atom's interaction identity, but removes
 	// its icon and all nested appearances for this viewer only.
 	return I
+
+/// Puts the black I of hidden ground A over the weather in the 2.5D view, which draws that on the ground, and else where A itself is drawn.
+/datum/los_presenter/proc/lay_black(image/I, atom/A)
+	if(owner && owner.weather_on_ground())
+		I.plane = GAME_PLANE
+		I.layer = GROUND_UNSEEN_LAYER
+		I.transform = matrix(33 / 32, 0, 0, 0, 33 / 32, 0) // in a turned view the rain would show between two tiles else
+	else
+		I.plane = A.plane
+		I.layer = A.layer
+		I.transform = null
+
+/// Lays the black of all hidden ground again, after the 2.5D view was turned on or off.
+/datum/los_presenter/proc/lay_blacks()
+	for(var/atom/A in images)
+		var/image/I = images[A]
+		if(I && I.icon)
+			lay_black(I, A)
 
 /// Returns the shared piece of the weather roof mask laid over a hidden tile.
 /proc/los_weather_cut()
@@ -369,6 +389,9 @@
 				H.limbs_revealed()
 			if(owner.free_view)
 				owner.free_view.show_thing(I.loc)
+	if(stale_images && owner.free_view)
+		var/datum/free_view/civ13/V = owner.free_view
+		V.ground_light_look() // so are the floors that a lamp lights
 	return TRUE
 
 // Re-decide only these atoms against a fresh capture: transparent movers,

@@ -138,7 +138,7 @@ class CurtainLightingTests(unittest.TestCase):
         }
         previous = source_adapter.FIELDS
         try:
-            source_adapter.FIELDS += ('opacity', 'refresh_nearby_roofs', 'refresh_nearby_lighting_overlays')
+            source_adapter.FIELDS += ('opacity', 'hang_right', 'refresh_nearby_roofs', 'refresh_nearby_lighting_overlays')
             refresh_roofs = source_adapter.project(source, '/obj/structure/curtain/proc/refresh_nearby_roofs',
                                                    'src, transparent, recheck_openings=False', env.copy(), method=True)
             refresh_overlays = source_adapter.project(source, '/obj/structure/curtain/proc/refresh_nearby_lighting_overlays',
@@ -158,6 +158,7 @@ class CurtainLightingTests(unittest.TestCase):
 
         curtain.refresh_nearby_roofs = refresh_roofs.__get__(curtain)
         curtain.refresh_nearby_lighting_overlays = refresh_overlays.__get__(curtain)
+        curtain.hang_right = lambda: None  # tested below; what it hangs on is native (tests/outbreak, part "windows")
         overlay_updates = [('overlay', 'first'), ('overlay', 'second')]
         new(curtain)
         self.assertEqual(events, [('parent',), ('delay', 1), ('roof', False, False), ('roof', False, False)])
@@ -231,7 +232,7 @@ class CurtainLightingTests(unittest.TestCase):
         }
         previous = source_adapter.FIELDS
         try:
-            source_adapter.FIELDS += ('opacity', 'toggle', 'draw_curtain', 'storey_fitting', 'refresh_nearby_roofs', 'refresh_nearby_lighting_overlays')
+            source_adapter.FIELDS += ('opacity', 'toggle', 'draw_curtain', 'hang_right', 'is_drawn', 'on_door', 'storey_fitting', 'refresh_nearby_roofs', 'refresh_nearby_lighting_overlays')
             curtain.refresh_nearby_lighting_overlays = lambda: None
             curtain.refresh_nearby_roofs = source_adapter.project(
                 source, '/obj/structure/curtain/proc/refresh_nearby_roofs',
@@ -242,6 +243,17 @@ class CurtainLightingTests(unittest.TestCase):
             ).__get__(curtain)
             curtain.draw_curtain = source_adapter.project(
                 source, '/obj/structure/curtain/proc/draw_curtain', 'src', env.copy(), method=True,
+            ).__get__(curtain)
+            # A curtain on no door: Python has no DM ternary, and only a door gives it another picture.
+            hang = source_adapter.extract(source, '/obj/structure/curtain/proc/hang_right')
+            hang = hang.replace('drawn ? "closed" : "open"', '("closed" if drawn else "open")')
+            hang = re.sub(r'\n\tif \(door\)\n.*', '', hang)
+            curtain.on_door = lambda: None
+            curtain.hang_right = source_adapter.project('/curtain/hang_right()\n' + hang + '\n', '/curtain/hang_right',
+                                                        'src, drawn', env.copy(), method=True).__get__(curtain)
+            curtain.is_drawn = source_adapter.project(
+                source, '/obj/structure/curtain/proc/is_drawn', 'src',
+                {**env, 'findtext': lambda text, part: part in text}, method=True,
             ).__get__(curtain)
             hand_body = source_adapter.extract(source, '/obj/structure/curtain/attack_hand').replace('..()', 'parent()')
             click_curtain = source_adapter.project('/curtain/attack_hand()\n' + hand_body + '\n',

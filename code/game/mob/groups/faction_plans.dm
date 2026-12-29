@@ -506,14 +506,14 @@
 	qdel(D)
 	if (blocked)
 		return "That plan cannot be built as drawn. Examine the sheet for what is wrong."
-	var/id = "[kind]-[H.ckey]-[world.realtime]-[rand(1000, 9999)]"
+	var/id = "[kind]-[build_marker_key(H)]-[world.realtime]-[rand(1000, 9999)]"
 	var/x = 0
 	var/y = 0
 	var/z = 0
 	var/seek = FALSE
 	if (kind == "building" && find_site && design_code_kind(S.draught_code) == "HOUSE" && !length(build_markers_of(S.peg_set)))
 		seek = TRUE
-		id = "house-[H.ckey]-[world.realtime]-[rand(1000, 9999)]"
+		id = "house-[build_marker_key(H)]-[world.realtime]-[rand(1000, 9999)]"
 		S.peg_set = id
 		S.peg_z = 0
 	else if (kind == "building")

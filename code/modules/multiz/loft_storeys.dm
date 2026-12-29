@@ -159,7 +159,9 @@ var/global/loft_wall_epoch = 0
 
 /// Lists this piece among the world's loft pieces (and walls).
 /obj/structure/loft/proc/loft_register()
-	LAZYDISTINCTADD(loft_pieces, src)
+	// Kept by key: a town's upper floors are thousands of pieces, and adding one must not look through them all.
+	LAZYINITLIST(loft_pieces)
+	loft_pieces[src] = TRUE
 	// An old cellar dug into the rock before there was rock there counts as dug for sight too.
 	if (earth_bound && isturf(loc))
 		rock_index_dug(loc, storey, TRUE)
@@ -168,7 +170,8 @@ var/global/loft_wall_epoch = 0
 	if (storey > 0 && isturf(loc))
 		storey_shadow_refresh(loc)
 	if (blocks)
-		LAZYDISTINCTADD(loft_wall_pieces, src)
+		LAZYINITLIST(loft_wall_pieces)
+		loft_wall_pieces[src] = TRUE
 		loft_wall_epoch++
 	compartment_barrier_changed(loc) // compartments.dm: a storey's floor or wall changes its rooms
 
@@ -384,7 +387,7 @@ var/global/loft_wall_epoch = 0
 
 /// Returns how solid this figure is drawn, out of 255.
 /obj/effect/loft_tread/proc/figure_alpha()
-	return walker ? round(walker.alpha * LOFT_TREAD_ALPHA / 255) : LOFT_TREAD_ALPHA
+	return walker ? round(limbs_own_alpha(walker) * LOFT_TREAD_ALPHA / 255) : LOFT_TREAD_ALPHA
 
 // An appearance copy brings the walker's name, layer, invisibility and the
 // rest with it: everything that is not the picture is put back.
@@ -675,6 +678,8 @@ var/global/list/loft_treads = null
 // solid. The blanks are worked out again after each step and each Life tick.
 
 /mob/living/human/var/tmp/list/loft_wall_blanks = null
+// Loft walls over opaque ground, shown by an image: turf = image.
+/mob/living/human/var/tmp/list/loft_wall_faces = null
 // Where, on which storey and with which walls the blanks were last worked out.
 /mob/living/human/var/tmp/loft_wall_key = null
 /mob/living/human/var/tmp/loft_wall_keyed_at = 0
@@ -725,7 +730,15 @@ var/global/list/loft_treads = null
 	var/list/walls = null
 	// The world's loft walls, not every tile's contents in view.
 	var/nearest = INFINITY
-	for (var/obj/structure/loft/P in loft_wall_pieces)
+	// Unless there are more of them than tiles: a town with upper floors.
+	if (length(loft_wall_pieces) > (half_x * 2 + 1) * (half_y * 2 + 1))
+		for (var/turf/T in block(locate(max(1, here.x - half_x), max(1, here.y - half_y), here.z), locate(min(world.maxx, here.x + half_x), min(world.maxy, here.y + half_y), here.z)))
+			if (!loft_wall_on(T, loft_floor.storey))
+				continue
+			LAZYINITLIST(walls)
+			walls[T] = TRUE
+			nearest = min(nearest, get_dist(here, T))
+	else for (var/obj/structure/loft/P in loft_wall_pieces)
 		if (P.z != here.z || P.storey != loft_floor.storey || QDELETED(P) || !isturf(P.loc))
 			continue
 		if (abs(P.x - here.x) > half_x || abs(P.y - here.y) > half_y)
@@ -766,13 +779,22 @@ var/global/list/loft_treads = null
 		// In the rock, digs near count instead of the world's walls (storey_rock_index.dm).
 		if (seer_floor.earth_bound && rock_storey(seer_floor.storey))
 			key += ",[rock_sight_epochs_text(here.z, here.x - half[1], here.x + half[1], here.y - half[2], here.y + half[2])]"
+		// A turned or tilted view draws the walls by itself.
+		var/by_itself = client.free_view && !client.free_view.flat()
+		key += by_itself ? ",turned" : ""
 		if (key == loft_wall_key && world.time < loft_wall_keyed_at + LOFT_WALL_SIGHT_REFRESH)
 			return
 		loft_wall_key = key
 		loft_wall_keyed_at = world.time
 		hidden = seer.loft_walls_hidden_turfs(half[1], half[2])
+		if (by_itself)
+			loft_wall_faces_clear()
+		else
+			loft_wall_faces_show(here, seer_floor.storey, half, hidden)
 	if (!hidden || !hidden.len)
-		loft_wall_sight_clear()
+		loft_wall_blanks_clear()
+		if (!hidden)
+			loft_wall_faces_clear()
 		return
 	if (!loft_wall_blanks)
 		loft_wall_blanks = list()
@@ -792,13 +814,60 @@ var/global/list/loft_treads = null
 		blank.color = "#000000"
 		blank.mouse_opacity = 0
 		blank.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
-		// Keeps the rain and snow off the blanked tile too (los_presenter.dm).
+		// Keeps the rain and snow off the blanked tile too (los_presenter.dm). The 2.5D view draws them on the ground.
 		blank.overlays += los_weather_cut()
+		if (client.weather_on_ground())
+			blank.plane = GAME_PLANE
+			blank.layer = GROUND_UNSEEN_LAYER
+			blank.transform = matrix(33 / 32, 0, 0, 0, 33 / 32, 0)
 		loft_wall_blanks[T] = blank
 		client.images += blank
 
-/// Takes away this human's loft wall blanks.
+/// Shows the loft walls round here that stand over walls of the ground floor by images of them.
+/// Past the nearest ones a client draws no object on an opaque tile, only the tile: the wall of the ground floor.
+/mob/living/human/proc/loft_wall_faces_show(turf/here, storey, list/half, list/hidden)
+	if (storey <= 0)
+		loft_wall_faces_clear()
+		return
+	var/list/hidden_set = list()
+	for (var/turf/T in hidden)
+		hidden_set[T] = TRUE
+	var/list/faces = list()
+	for (var/turf/T in view("[half[1] * 2 + 1]x[half[2] * 2 + 1]", here))
+		if (!T.opacity || hidden_set[T])
+			continue
+		for (var/obj/structure/loft/L in T)
+			if (L.blocks && L.storey == storey && !QDELETED(L))
+				var/image/face = loft_wall_faces ? loft_wall_faces[T] : null
+				if (!face || face.icon_state != L.icon_state || face.icon != L.icon)
+					if (face)
+						client.images -= face
+					face = image(L.icon, T, L.icon_state, LOFT_WALL_LAYER, L.dir)
+					face.color = L.color
+					client.images += face
+				faces[T] = face
+				break
+	for (var/turf/T in loft_wall_faces)
+		if (!faces[T])
+			client.images -= loft_wall_faces[T]
+	loft_wall_faces = faces.len ? faces : null
+
+/// Takes away this human's images of loft walls.
+/mob/living/human/proc/loft_wall_faces_clear()
+	if (!loft_wall_faces)
+		return
+	if (client)
+		for (var/turf/T in loft_wall_faces)
+			client.images -= loft_wall_faces[T]
+	loft_wall_faces = null
+
+/// Takes away this human's loft wall blanks and images.
 /mob/living/human/proc/loft_wall_sight_clear()
+	loft_wall_faces_clear()
+	loft_wall_blanks_clear()
+
+/// Takes away this human's loft wall blanks.
+/mob/living/human/proc/loft_wall_blanks_clear()
 	loft_wall_key = null
 	if (!loft_wall_blanks)
 		return
@@ -1416,7 +1485,7 @@ var/global/list/loft_treads = null
 	L.storey_stepped(src)
 
 /mob/living/human/persistence_runtime_var(key)
-	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "loft_under_blanks" || key == "loft_under_seen" || key == "aim_into_floor" || ..()
+	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "loft_wall_faces" || key == "loft_under_blanks" || key == "loft_under_seen" || key == "aim_into_floor" || key == "drop_asked" || key == "drop_asked_until" || ..()
 
 // A tile can hold a loft over the room and a crawlspace under it: give the
 // storey to ask about one of them (null: whichever piece comes first).
@@ -1683,15 +1752,13 @@ var/global/list/loft_treads = null
 
 // Glides this person from where they stand to dest over time deciseconds,
 // moving the camera with them so the view slides instead of cutting.
-/// Moves this human to dest with a smooth glide of sprite and camera, or by climb, up or down stairs (storey_climbing.dm).
-/mob/living/human/proc/loft_glide_to(turf/dest, time, datum/storey_climb/climb = null)
+/// Moves this human to dest with a smooth glide of sprite and camera, or by climb, up or down stairs (storey_climbing.dm). step: they walk there, and their legs show it.
+/mob/living/human/proc/loft_glide_to(turf/dest, time, datum/storey_climb/climb = null, step = FALSE)
 	var/turf/start = get_turf(src)
 	if (!dest || !start)
 		return
 	var/dx = (start.x - dest.x) * world.icon_size + step_x
 	var/dy = (start.y - dest.y) * world.icon_size + step_y
-	var/base_x = pixel_x
-	var/base_y = pixel_y
 	// The slide below draws the whole step. Dream Seeker would also move the
 	// body a tick ahead on its own (animate_movement), which jerked each step.
 	loft_slide_claim()
@@ -1709,9 +1776,21 @@ var/global/list/loft_treads = null
 		return
 	if (!time || (!dx && !dy))
 		return
+	if (step)
+		if (!client)
+			// As on the ground: the next step goes on from where this one is drawn, and the legs and arms move.
+			human_tile_step_slide(-dx, -dy, time)
+			return
+		limb_moved(-dx, -dy, time) // before the slide, as a change of picture can cut one short
+	loft_slide_draw(dx, dy, time)
+
+/// Draws this human, who has just come to this tile from dx, dy pixels off, sliding here over time with their player's camera.
+/mob/living/human/proc/loft_slide_draw(dx, dy, time)
 	// In a craft's swing or a turned or tilted view it is drawn as a step on the ground is.
 	if (step_lag_drawn(dx, dy, time))
 		return
+	var/base_x = pixel_x
+	var/base_y = pixel_y
 	pixel_x = base_x + dx
 	pixel_y = base_y + dy
 	animate(src, pixel_x = base_x, pixel_y = base_y, time = time)
@@ -1996,11 +2075,24 @@ var/global/list/loft_treads = null
 			stop_pulling()
 			return FALSE
 		M.loft_floor = floor
+	if (H)
+		H.loft_slide_claim() // drawn by loft_dragged_slide()
 	AM.forceMove(to_turf)
 	if (H)
 		H.loft_moved_at = world.time
 		H.loft_floor.storey_stepped(H)
 	return TRUE
+
+/// Draws the tile from from that this human was just pulled over on a storey as a slide over time, the time their puller's step takes.
+/mob/living/human/proc/loft_dragged_slide(turf/from, time)
+	if (!isturf(from) || !isturf(loc) || from.z != z)
+		return
+	var/dx = (from.x - x) * world.icon_size
+	var/dy = (from.y - y) * world.icon_size
+	if (client)
+		loft_slide_draw(dx, dy, time)
+	else
+		human_tile_step_slide(-dx, -dy, time)
 
 /// Hides this human from the room below once they are up on the loft.
 /mob/living/human/proc/loft_hide_from_below()
@@ -2146,7 +2238,7 @@ var/global/list/loft_treads = null
 		return FALSE
 	var/turf/here = get_turf(src)
 	var/turf/dest = get_step(here, direct)
-	dir = direct
+	set_dir(direct) // turns the limbs too
 	if (!dest)
 		return FALSE
 	for (var/obj/structure/loft_stairs/S in dest)
@@ -2181,9 +2273,16 @@ var/global/list/loft_treads = null
 		var/atom/movable/dragged = pulling
 		loft_floor = L
 		var/step_time = max(1, isnull(delay) ? loft_step_delay() : delay)
-		loft_glide_to(dest, step_time)
+		loft_glide_to(dest, step_time, step = TRUE)
 		if (dragged)
-			loft_drag_pulled(dragged, here)
+			var/turf/dragged_from = dragged.loc
+			// It moves by forceMove, which Dream Seeker draws as a jump of a whole tile.
+			if (loft_drag_pulled(dragged, here) && dragged.loc != dragged_from)
+				if (ishuman(dragged))
+					var/mob/living/human/hauled = dragged
+					hauled.loft_dragged_slide(dragged_from, step_time)
+				else
+					human_tile_drag_slide(dragged, dragged_from, step_time)
 		// Their step can be heard faintly through boards, without revealing its tile.
 		if (m_intent != "stealth" && m_intent != "proning" && !carried_by_vehicle())
 			playsound(dest, "woodfootsteps", L.step_volume, TRUE, footstep_storey = L.storey)
@@ -2209,6 +2308,10 @@ var/global/list/loft_treads = null
 	// Off the storey's edge onto a hillside at its height (storey_building.dm).
 	if (storey_step_off_to_hill(here, dest, delay))
 		return TRUE
+	// Out of a broken window, and down (window_drop.dm).
+	var/turf/outside = window_way_out(direct)
+	if (outside)
+		return window_drop_step(outside)
 	if (world.time >= loft_warned_at + 20)
 		loft_warned_at = world.time
 		var/obj/structure/loft/on = loft_floor
@@ -2433,7 +2536,7 @@ var/global/list/loft_treads = null
 	var/h = world.icon_size / 2
 	client.pixel_x = (dir & EAST) ? -h : ((dir & WEST) ? h : 0)
 	client.pixel_y = (dir & NORTH) ? -h : ((dir & SOUTH) ? h : 0)
-	animate(client, pixel_x = 0, pixel_y = 0, time = LOFT_STAIRS_GLIDE, easing = SINE_EASING | EASE_OUT)
+	client.free_view_pan(0, 0, LOFT_STAIRS_GLIDE, SINE_EASING | EASE_OUT)
 
 //////// Admin demo ////////
 

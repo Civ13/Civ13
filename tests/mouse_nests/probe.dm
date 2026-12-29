@@ -47,6 +47,7 @@ var/mouse_runtime_error = FALSE
 		mouse_burrow_target_checks()
 		mouse_food_checks()
 		mouse_cat_checks()
+		mouse_cat_hunger_checks()
 		mouse_pet_storey_checks()
 		mouse_litter_cap_checks()
 		mouse_trap_checks()
@@ -288,6 +289,49 @@ var/mouse_runtime_error = FALSE
 	qdel(feeder)
 	qdel(H)
 	qdel(B)
+
+/// Lets C go hungry one warning step at a time: 5 rounds of 60 for a tame cat.
+/proc/mouse_starve_steps(mob/living/simple_animal/pet/cat/C, steps)
+	for (var/i in 1 to steps)
+		C.starve()
+
+/proc/mouse_cat_hunger_checks()
+	mouse_clear(1, 1, 20, 20)
+	var/mob/feeder = new /mob(locate(16, 15, 1))
+	var/mob/living/simple_animal/pet/cat/C = new(locate(15, 15, 1))
+	mouse_check(!C.wants_food() && C.tame_state_text() == "It is tame.", "a fed cat asks for nothing")
+	C.simplehunger = 300
+	mouse_check(C.wants_food() && findtext(C.tame_state_text(), "hungry"), "a hungry cat says so when examined")
+	C.adjustBruteLoss(C.maxHealth - 1)
+	mouse_starve_steps(C, 5)
+	mouse_check(C.stat == CONSCIOUS && C.health == 1, "a badly hurt cat lives through the first warning and the five minutes after it")
+	mouse_starve_steps(C, 1)
+	mouse_check(C.stat == DEAD, "and dies when nobody feeds it")
+	qdel(C)
+
+	C = new(locate(15, 15, 1))
+	mouse_starve_steps(C, 50)
+	mouse_check(C.stat == CONSCIOUS && C.health == C.maxHealth * 0.1, "a sound cat lives 50 minutes on nothing (health [C.health])")
+	mouse_check(findtext(C.tame_state_text(), "starving") || C.simplehunger >= 400, "a starving cat says so when examined")
+	C.simplehunger = 60
+	C.attackby(new /obj/item/weapon/reagent_containers/food/snacks/meat(feeder.loc), feeder)
+	mouse_check(C.health == C.maxHealth && !C.starve_steps && C.simplehunger == 460, "one meal gives back what hunger took")
+	mouse_starve_steps(C, 51)
+	mouse_check(C.stat == DEAD, "a cat nobody feeds still starves")
+	qdel(C)
+
+	C = new(locate(15, 15, 1))
+	C.simplehunger = 1
+	C.Life() // far from any player it now lives in longer steps (npc_lod.dm)
+	C.npc_lod_last_bio = world.time - 20
+	C.Life()
+	mouse_check(C.starve_steps == 1 && C.simplehunger == 60 && C.health == C.maxHealth, "hunger runs out in Life() as for any animal")
+	qdel(C)
+	var/mob/living/simple_animal/pet/cat/wild/W = new(locate(15, 15, 1))
+	mouse_starve_steps(W, 10)
+	mouse_check(W.stat == DEAD, "a wildcat starves as fast as other wild animals")
+	qdel(W)
+	qdel(feeder)
 
 // A loft and its room below share one BYOND turf.
 /proc/mouse_pet_storey_checks()

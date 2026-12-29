@@ -1,6 +1,6 @@
 // People in a room seen from its corner mostly face halfway between two of the four ways the game's pictures show. That
-// view is made here from the two next to it: the pictures are wrapped round each other as if every part of a body were
-// round, and the joints go where the two views together put them in space. No new sprites are needed for any clothes.
+// view is made here from the two next to it: every part of a body gets the outline of something round, and the joints go
+// where the two views together put them in space. No new sprites are needed for any clothes.
 import { CROWN, EAST, ELBOW, FIST, FOOT, HAND, HIP, jointsOf, KNEE, NECK, NORTH, SHOULDER, SOUTH, WAIST, WEST, work } from './limbs.js';
 
 const HALF = Math.SQRT1_2;
@@ -26,24 +26,59 @@ function span(rgba, width, y) {
   return [from, to];
 }
 
-/** One part of a body between two views: ahead is its picture from the front or back, aside the one from the side. */
-export function turnedPicture(ahead, aside, width, height, front, side) {
+/** How far the middle of a trunk or a head moves, as a share of where something round would have it. */
+const SLIDE = 0.62;
+/** Columns of the side picture left out before the strip a turned head shows of it: the back of the head, and the brow, eye and nose. */
+const NAPE = 1, BROW = 3;
+/** A row of a trunk or a head with fewer columns than this grows no wider. On the back of a head it hangs, as a ponytail does. */
+const HANGING = 5;
+
+const middleOf = (row, width) => (row[0] + row[1] + 1 - width) / 2, rounded = v => Math.sign(v) * Math.round(Math.abs(v));
+
+/**
+ * One part of a body between two views: ahead is its picture from the front or back, aside the one from the side. The two
+ * together give the outline, but the colours are those of ahead alone, since each is shaded for itself: half a leg of the one
+ * beside half a leg of the other looks like two legs. On a trunk and a head what is in the middle moves to the side the body is
+ * turned to, and a head shows a strip of its side there. As the game does it (core/core/modules/limbs/limb_between_cuts.dm).
+ */
+export function turnedPicture(ahead, aside, width, height, front, side, piece) {
   const out = new Uint8Array(ahead.length), mid = jointsOf(front).mid, k = (front === SOUTH) === (side === EAST) ? 1 : -1;
-  for (let y = 0; y < height; y++) {
-    const A = span(ahead, width, y), B = span(aside, width, y);
-    if (!A && !B) continue;
-    // A row that shows in one view only is as deep as it is wide.
-    const a = A ? (A[1] - A[0] + 1) / 2 : (B[1] - B[0] + 1) / 2, b = B ? (B[1] - B[0] + 1) / 2 : a, R = Math.hypot(a, b), lean = Math.atan2(b, a);
-    const mid1 = A ? (A[0] + A[1] + 1 - width) / 2 : mid, mid2 = B ? (B[0] + B[1] + 1 - width) / 2 : 0, at = HALF * (mid1 - mid + mid2);
-    for (let x = Math.max(0, Math.round(at - HALF * R + width / 2)); x < Math.min(width, Math.max(Math.round(at + HALF * R + width / 2), Math.round(at + width / 2) + 1)); x++) {
-      const turn = Math.acos(Math.min(1, Math.max(-1, (x + 0.5 - width / 2 - at) / (HALF * R))));
-      let best = null;
-      for (const angle of [lean + turn, lean - turn]) { const x1 = a * Math.cos(angle), x2 = b * Math.sin(angle), near = k * (x2 - x1); if (!best || near > best[2]) best = [x1, x2, near]; }
-      const [x1, x2] = best, fromAhead = A && (!B || k * x2 / (b * b) >= -k * x1 / (a * a));
-      const [row, middle, off] = fromAhead ? [A, mid1, x1] : [B, mid2, x2], px = Math.min(row[1], Math.max(row[0], Math.floor(middle + off + width / 2))), from = (y * width + px) * 4;
-      out.set((fromAhead ? ahead : aside).subarray(from, from + 4), (y * width + x) * 4);
+  const head = piece === 'head' || piece === 'gear', round = head || piece === 'torso' || piece === 'fill', behind = head && front === NORTH;
+  const rows = Array.from({ length: height }, (_, y) => [span(ahead, width, y), span(aside, width, y)]), both = rows.filter(([A, B]) => A && B);
+  // The same for every row, or a face would come apart.
+  const slide = round && both.length ? k * Math.round(HALF * both.reduce((sum, [, B]) => sum + B[1] - B[0] + 1, 0) / both.length / 2 * SLIDE) : 0;
+  const moved = behind && both.length ? rounded(both.reduce((sum, [A, B]) => sum + HALF * (middleOf(A, width) - mid + middleOf(B, width)) - middleOf(A, width), 0) / both.length) : 0;
+  rows.forEach(([A, B], y) => {
+    if (!A && (!B || round)) return; // what hangs in front of a head is not seen from behind it
+    const row = A ?? B, picture = A ? ahead : aside, last = row[1] - row[0], narrow = round && last + 1 < HANGING, hanging = behind && narrow;
+    let from, upto;
+    if (behind) { // the brow and the nose of the side picture would stick out beside the hair, so this keeps the outline of the back
+      from = row[0] + moved + (hanging ? slide : 0);
+      upto = from + last;
+    } else {
+      // A row that shows in one view only is as deep as it is wide.
+      const deep = B ?? A, a = (last + 1) / 2, b = (deep[1] - deep[0] + 1) / 2, at = width / 2 + HALF * ((A ? middleOf(A, width) - mid : 0) + (B ? middleOf(B, width) : 0)), R = narrow ? a : HALF * Math.hypot(a, b);
+      from = -Math.round(R - at + 0.01);
+      upto = Math.max(Math.round(at + R), Math.round(at) + 1) - 1;
     }
-  }
+    const wide = upto - from, plain = !round || hanging || wide < 2 || last < 2, spare = (wide - last) / 2, stripWide = B ? B[1] - B[0] + 1 : 0;
+    const strip = head && slide && !plain && B && !narrow && Math.abs(stripWide - last - 1) <= 2 ? (behind ? BROW : NAPE) : 0;
+    for (let x = Math.max(0, from); x <= Math.min(width - 1, upto); x++) {
+      const column = x - from;
+      let of = picture, px;
+      if (plain) px = row[0] + Math.min(last, Math.floor((column + 0.5) * (last + 1) / (wide + 1)));
+      else {
+        const slid = slide >= 0 ? Math.floor(column - slide - spare + 0.5) : -Math.floor(0.5 - (column - slide - spare)), off = strip + (slide > 0 ? column : wide - column);
+        if (strip && off < stripWide && (slide > 0 ? slid < 1 : slid >= last)) { of = aside; px = slide > 0 ? B[0] + off : B[1] - off; }
+        if (of !== aside || !of[(y * width + px) * 4 + 3]) {
+          of = picture;
+          px = row[0] + (behind ? Math.max(0, Math.min(last, slid)) : !column ? 0 : column === wide ? last : Math.max(1, Math.min(last - 1, slid))); // the edges keep their shade
+        }
+      }
+      const pixel = (y * width + px) * 4;
+      out.set(of.subarray(pixel, pixel + 4), (y * width + x) * 4);
+    }
+  });
   return out;
 }
 
@@ -52,7 +87,7 @@ export function turnedPieces(pieces, kept, front, side) {
   const out = {}, skirts = ['l_skirt', 'r_skirt'].filter(name => pieces[name]);
   for (const [name, { width, height }] of Object.entries(pieces)) {
     const both = way => skirts.includes(name) ? laid(skirts.map(skirt => kept(skirt, way))) : kept(name, way); // a skirt's halves are each a whole one from the side
-    out[name] = { rgba: turnedPicture(both(front), both(side), width, height, front, side), width, height };
+    out[name] = { rgba: turnedPicture(both(front), both(side), width, height, front, side, name), width, height };
   }
   return out;
 }

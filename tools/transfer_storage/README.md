@@ -366,6 +366,12 @@ On Linux it needs the i686 `librust_g.so` from rust-g 7.1.0 (SHA-256 checked).
 On Windows it uses the repository's `rust_g.dll`. The "Transfer storage"
 workflow runs it when dispatched by hand. `--workdir` keeps the run directory.
 
+`tests/transfer_storage/pilot/lost_reply.py` (same arguments) sends characters
+from one region to the other while a proxy loses a share of the agents'
+answers, and fails unless every character ends up in exactly one region. It
+prints how long each departure took; `--source-root` runs another checkout of
+the game for comparison.
+
 Not here yet: envelope signing for agents on different hosts.
 
 ## Tests
@@ -431,6 +437,11 @@ temporary name and a rename. Records are never edited: a `revoke` record names
 the target id. A record sent twice, or copied on two regions with the same id,
 is stored once. Other features may keep their own folders inside
 `shared-records/` (the karma ledger uses `karma/`).
+
+A coordinator whose table is empty (after a fresh world, or a lost store) first
+takes the account's records back from `players/`, with their ids and times.
+Records about characters of the old world are left out (`outlives_world`): a new
+kind that should end with the world needs its prefix in `WORLD_KIND_PREFIXES`.
 
 Playtime comes from the host's player activity database
 (`player-activity.sqlite` beside the coordinator database, written by

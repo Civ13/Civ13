@@ -129,6 +129,8 @@
 		return FALSE
 	if (!(dir in cardinal))
 		return FALSE
+	if (loft_floor)
+		return storey_drop(get_step(src, dir)) // window_drop.dm
 	var/turf/here = loc
 	var/turf/edge = get_step(here, dir)
 	if (!edge_open_air(edge) || edge_open_air(here) || (!istype(edge, /turf/sky/building) && !istype(edge, /turf/floor/broken_floor)))
@@ -445,7 +447,9 @@
 		problem = "You can't climb while the world is saving."
 	var/level = (!problem && T) ? multiz_level_above(T.z) : 0
 	var/turf/well = level ? locate(T.x, T.y, level) : null
-	if (!problem && !well)
+	if (!problem && !well && !S.ramp_sections && storeys_replace_levels()) // storey_levels_retired.dm
+		problem = "These stairs lead nowhere. Take them up with a hammer and build loft stairs instead."
+	else if (!problem && !well)
 		problem = "These stairs don't lead anywhere: there is no level above."
 	else if (!problem && trapdoor_shut_at(well))
 		problem = "The trapdoor over these stairs is shut."
@@ -483,7 +487,8 @@
 	var/list/why = list()
 	var/turf/destination = stairs_destination(src, S, why)
 	if (!destination)
-		if (wait)
+		// Stairs that can never lead anywhere say so to whoever walks onto them too.
+		if (wait || (!well_turf && !S.ramp_sections && storeys_replace_levels()))
 			to_chat(src, SPAN_WARNING(why.len && why[1] ? why[1] : "You can't climb these stairs."))
 		return FALSE
 	var/turf/start = get_turf(src)

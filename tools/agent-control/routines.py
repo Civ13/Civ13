@@ -11,27 +11,49 @@ Routines only produce the same plan steps the model would write, with list numbe
 through the same parsing, expansion and execution as the model's plans: the same verbs and clicks a player has.
 """
 
+import copy
 import json
+import time
+import traceback
+import zlib
 
 import blueprints
+import care
+import gear
+import goods
+import homestead
+import leatherwork
+import lorry
 import needs
 import prerequisites
+import progress
+import prosperity
 import scripts
+import water as water_steps
 from memory import campfire, fire_seconds
 
+IDLE_DOS = ("intent", "swap_hand", "face")  # plan steps that only get her ready: a plan of nothing else brings nothing about
+HOLD = 120  # seconds her own work waits when the director stops it for somebody who talks to her
+REVIEWS_APART = 5  # how much rarer the model reviews her while her scripts lead
+SPOKEN = ("say", "emote", "ooc")  # all that such a review may do itself
 WORK_DRIVE = 0.25  # what a standing order is worth against a need's urgency
 MIN_NEED = 0.08  # needs pulling less than this are left alone even when idle
 STICKY = 0.05  # bonus that keeps the last routine going rather than flip-flopping
 MAX_TIMES = 40  # most repeats a director may order at once
 SCRIPT_BUDGET = 30  # steps a script order may take before the director reviews it
 FAIL_LIMIT = 2  # failed runs in a row before a routine is dropped and the director asked
+NEED_REST = 60  # seconds a need's routine is left alone when it fails like that again right after the director's turn
+BLOCKED = "move ok (blocked)"  # what a turn says whose one step was a step against something: it came to nothing
+STUCK_LIMIT = 6  # turns in a row that came to nothing at all before the job in hand is given up (progress.py)
+CIRCLES, CIRCLED = 4, 40  # times she comes back to the very same state within so many turns before what led her round is left alone
 LOG_KEEP = 8
-WORK_DOS = ("build_next", "leather_next", "explore", "boil_water")
+WORK_DOS = ("build_next", "leather_next", "explore", "boil_water", "journey")
 SELF_SKILLS = ("twist_twine", "eat", "treat", "dig_down")
 DIRS = ("north", "south", "east", "west")
-READY_WORDS = ("roasted", "cooked", "berr", "fruit", "bread", "apple")
 MILESTONES = ("flint", "campfire", "basic_toolmaking", "pickaxe")
 SURVIVAL_NEEDS = ("safety", "health", "thirst", "hunger", "warmth", "energy")
+STARVING = 12  # level below which she no longer waits for her food to cook: raw meat makes her ill
+HUNGRY = 50  # level below which a need is seen to without asking: she looks for food and makes the fire to cook it
 STALL_LIMIT = 3  # attempts without a new milestone checkpoint or effective emergency response
 RETRY_COOLDOWN = 6  # observed turns before trying a stalled routine again
 
@@ -75,23 +97,45 @@ def numbered(plan, refs):
     return out
 
 
+BEAST_GROUND = 5  # tiles round a strong predator she keeps out of: it goes for whoever comes within 3
+
+
+def _offset(row):
+    return tuple(row[axis] if type(row.get(axis)) is int else 99 for axis in ("dx", "dy"))
+
+
 class Situation:
     """What one turn's routines may look at."""
 
     def __init__(self, observation, refs, kit, ignored=(), explore_dir="north", box=None, social_age=None, threatened=False):
         self.observation, self.refs, self.kit = observation, refs, kit
         self.me = observation.get("self", {}) or {}
-        self.ignored, self.explore_dir, self.box = ignored, explore_dir, box or {}
+        self.ignored, self.explore_dir, self.box = ignored, explore_dir, {} if box is None else box
         self.last = ""  # the routine that ran last turn
+        self.unreached = frozenset()  # remembered water she failed to walk to
+        self.water_place = None  # the remembered water plan_drink heads for
         self.levels = needs.read(self.me, social_age, threatened)
+        if water_steps.in_vain(self.box):
+            self.me["boils_in_vain"] = True
         # Floodwater where she stands (the observation's here.flood_band, 1 ankle to 4 over her head) is a danger too.
         band = flood_band(observation.get("here"))
+        if isinstance((observation.get("here") or {}).get("swimming"), dict):
+            band = 4  # out of her depth in a lake, a river or the sea
         if band >= FLOOD_LEAVE and "safety" in self.levels:
             self.levels["safety"] = min(self.levels["safety"], FLOOD_SAFETY.get(band, 0.0))
+        if on_roof(observation) and "safety" in self.levels:
+            self.levels["safety"] = min(self.levels["safety"], ROOF_SAFETY)
+        if self.box and homestead.staying(self):
+            self.levels["safety"] = min(self.levels.get("safety", 100.0), HIDING_SAFETY)
+        if getattr(kit, "loose_limb", None) and kit.loose_limb(self.me):
+            self.levels["health"] = min(self.levels.get("health", 100.0), BROKEN_HEALTH)
 
     def rows(self):
-        return [row for row in self.kit.target_rows(self.observation).values()
+        """What she can turn to: nothing that lies beside a strong predator."""
+        rows = [row for row in self.kit.target_rows(self.observation).values()
                 if row.get("ref") not in self.ignored and row.get("ref") in self.refs]
+        beasts = [_offset(row) for row in self.observation.get("nearby") or [] if isinstance(row, dict) and self.kit.is_strong_predator(row)]
+        return [row for row in rows if not any(max(abs(at[0] - x), abs(at[1] - y)) <= BEAST_GROUND for at in [_offset(row)] for x, y in beasts)]
 
     def nearest(self, test):
         rows = [row for row in self.rows() if test(row)]
@@ -104,6 +148,9 @@ class Situation:
 # Need routines: (name, need, share of the need it restores, plan function). A plan function returns plan
 # steps (targets as refs or 0) or None when the routine cannot run here.
 
+ROOF_SAFETY = 30.0  # stranded on a rooftop: nothing else can be reached from there
+BROKEN_HEALTH = 20.0  # a bone that nothing holds still: that arm drops things, that leg limps, and it never heals so
+HIDING_SAFETY = 45.0  # indoors with a beast about, or too weak to meet one: only what cannot wait comes first
 FLOOD_LEAVE = 3  # waist-deep: slow, and one step from swimming
 FLOOD_SAFETY = {3: 25.0, 4: 0.0}  # safety level while standing in that much floodwater
 
@@ -113,6 +160,19 @@ def flood_band(row):
         return int((row or {}).get("flood_band") or 0)
     except (TypeError, ValueError, AttributeError):
         return 0
+
+
+def plan_swim_out(sit):
+    return [{"do": "swim_out"}] if isinstance((sit.observation.get("here") or {}).get("swimming"), dict) else None
+
+
+def on_roof(observation):
+    return prerequisites.flag((observation.get("here") or {}).get("on_roof")) is True
+
+
+def plan_climb_down(sit):
+    """Off a rooftop, which only Climb Down leaves."""
+    return [{"do": "verb", "name": "Climb Down"}] if on_roof(sit.observation) else None
 
 
 def plan_leave_flood(sit):
@@ -137,75 +197,70 @@ def plan_leave_flood(sit):
 def plan_relieve(sit):
     bladder, bowels = sit.me.get("bladder") or 0, sit.me.get("bowels") or 0
     if isinstance(bowels, (int, float)) and bowels >= 250:
-        return [{"do": "verb", "name": "poop"}]
+        return homestead.aside(sit) or [{"do": "verb", "name": "poop"}]
     if isinstance(bladder, (int, float)) and bladder >= 100:
         return [{"do": "verb", "name": "pee"}]
     return None
 
 
+CLEAN_NEAR = 60  # tiles: water that needs no boiling is worth that walk
+
+
 def plan_drink(sit):
     step = sit.kit.thirst_plan(sit.observation, sit.explore_dir, sit.ignored, threshold=float("inf"))
+    clean = scripts.known_water(sit, ("clean water",))
+    drink = next((row for row in sit.rows() if row.get("ref") == step.get("target")), {}) if step and step.get("skill") == "drink" else {}
+    boiling = water_steps.boiled(water_steps.mug(sit.observation)) or water_steps.boils_here(sit.observation)
+    dying = water_steps.dying(sit.me)
+    if clean and (not drink or water_steps.is_unclean(drink)) and not boiling and scripts.away(scripts.position(sit.me), clean) <= CLEAN_NEAR:
+        return scripts.to_water(sit, ("clean water",))  # nothing to boil there
+    if step and (step.get("do") == "explore" or step.get("do") == "boil_water" and dying and not boiling):
+        if water_steps.better_dry(sit.observation) and scripts.known_water(sit):
+            return scripts.to_water(sit, ("clean water",))  # when she knows none she knows at least where to go once she has to
+        if dying or not water_steps.can_boil(sit.observation):
+            if there := scripts.to_water(sit):
+                return there  # back to water she has seen, not on into the unknown
+        else:
+            step = {"do": "boil_water"}  # the mug comes first: at the water she would only leave again to look for a log
+    if step and step.get("skill") == "break_ice":
+        return scripts.open_ice(sit)  # with an axe, which she makes first if she has none
     if step and step.get("do") == "boil_water":
         plan = scripts.water(sit)  # boiling, or fetching the mug, fire, stone or stick it still lacks
         return None if plan == scripts.DONE else plan
     return [step] if step else None
 
 
-def _ready(name):
-    name = str(name).lower()
-    return any(word in name for word in READY_WORDS)
-
-
 def plan_eat(sit):
     kit = sit.kit
-    if sit.carrying(lambda n: kit.is_food(n) and _ready(n)):
+    if sit.carrying(lambda n: kit.is_food(n) and scripts.is_ready(n)):
         return [{"skill": "eat", "target": 0}]
-    if sit.levels.get("hunger", 100) < needs.CRITICAL["hunger"] and sit.carrying(kit.is_food):
-        return [{"skill": "eat", "target": 0}]  # starving: raw food beats none
+    reserve = sit.me.get("calorie_reserve")  # an empty stomach harms nobody while the body has something stored; raw meat makes her very ill
+    if (reserve == "starving" if reserve else sit.levels.get("hunger", 100) < STARVING) and sit.carrying(kit.is_food):
+        return [{"skill": "eat", "target": 0}]  # raw food beats none
     return None
-
-
-def _is_fire(sit, row):
-    return not row.get("item") and any(word in str(row.get("name", "")).lower() for word in sit.kit.fire_words)
 
 
 def plan_cook(sit):
     kit = sit.kit
-    cooked = sit.nearest(lambda row: row.get("item") and kit.is_food(row.get("name")) and _ready(row.get("name")) and _distance(row) <= 3)
-    if cooked:
-        return [{"skill": "pick_up", "target": cooked["ref"]}]
-    fire = sit.nearest(lambda row: _is_fire(sit, row))
-    if not fire:
-        return None
-    raw = sit.carrying(lambda n: kit.is_food(n) and not _ready(n))
-    lit = fire.get("lit")
-    fuel = fire.get("fuel")
-    if raw and not lit and isinstance(fuel, (int, float)) and fuel < 1 and sit.carrying(kit.is_fuel):
-        return [{"skill": "fuel_fire", "target": fire["ref"]}]
-    if raw:
-        return [{"skill": "cook", "target": fire["ref"]}]
-    if lit is False and sit.last == "cook":
-        return [{"skill": "light_fire", "target": fire["ref"]}]  # the food she just put in cooks once it burns
-    return None
+    fire = sit.nearest(lambda row: scripts.is_fire(sit, row))
+    if prosperity.meal(sit) or sit.carrying(kit.is_food) and not fire and sit.levels.get("hunger", 100) >= HUNGRY:
+        return scripts.cook(sit)  # no hurry: only what lies here ready is taken along
+    step = progress.cooking(sit)
+    return None if step == scripts.DONE else step
 
 
 def plan_warm(sit):
     body = sit.me.get("bodytemperature")
     if not isinstance(body, (int, float)) or body >= needs.COMFORT_LOW:
         return None  # too hot is the director's problem: shade and clothes need judgement
+    if (step := gear.dress(sit)) != scripts.DONE:  # warmer clothes she has go on first
+        return step
     step = sit.kit.cold_plan(sit.observation, sit.ignored, threshold=float("inf"))
     if step:
         return [step]
     # No clothes, fire or logs to hand: make what a campfire needs (flint, spear, axe, logs) rather than freeze.
     plan = scripts.campfire(sit)
     return None if plan == scripts.DONE else plan
-
-
-def plan_treat(sit):
-    if not sit.kit.worst_wound(sit.me):
-        return None
-    steps, error = sit.kit.treat_plan(sit.me)
-    return [{"skill": "treat", "target": 0}] if steps and not error else None
 
 
 def plan_cure(sit):
@@ -215,7 +270,7 @@ def plan_cure(sit):
 
 
 def plan_hunt(sit):
-    if sit.levels.get("hunger", 100) >= 50 or sit.levels.get("safety", 100) < 100:
+    if sit.levels.get("hunger", 100) >= HUNGRY or sit.levels.get("safety", 100) < 100:
         return None
     step = scripts.hunt(sit)
     return None if step == scripts.DONE else step
@@ -255,7 +310,7 @@ def milestone_step(sit, goal):
         progress = research.get("basic_tools_studied")
         return progress if prerequisites.number(progress) else 0, prerequisites.basic_toolmaking(sit)
     sharpened = sit.carrying(lambda name: "sharpened flint" in name)
-    raw = sit.carrying(lambda name: name in ("flint", "flint stone"))
+    raw = sit.carrying(scripts.is_raw_flint)
     if goal == "flint":
         # Searching for raw flint is available before the Stone Arms research gate.
         return (1, scripts.DONE) if raw or sharpened else (0, scripts.raw_flint(sit))
@@ -263,7 +318,7 @@ def milestone_step(sit, goal):
            for row in sit.observation.get("nearby") or []):
         return 17, scripts.DONE
     logs = min(4, scripts.amount(sit.me, "wood log"))
-    axe = sit.carrying(lambda name: ("axe" in name and "pickaxe" not in name) or "hatchet" in name)
+    axe = sit.carrying(leatherwork.is_axe)
     spear = sit.carrying(lambda name: "sharpened stick" in name or "spear" in name)
     binding = sit.carrying(lambda name: any(word in name for word in sit.kit.binding_words))
     toolkit = 2 * int(sharpened) + int(raw)
@@ -294,7 +349,7 @@ def need_evidence(sit, name, need):
     if name in ("warm up", "eat", "cook", "hunt", "drink", "tend traps"):
         items = sorted(json.dumps(item, sort_keys=True) for item in sit.me.get("items") or [])
         local = {row["ref"]: (row.get("lit"), row.get("trap"), row.get("fish")) for row in sit.rows()
-                 if row.get("ref") and (row.get("mine") or _is_fire(sit, row))}
+                 if row.get("ref") and (row.get("mine") or scripts.is_fire(sit, row))}
         return level, (items, local)
     return level, ()
 
@@ -307,7 +362,7 @@ def plan_home_firewood(sit):
         return None
     if max(abs(home["x"] - x), abs(home["y"] - y)) > 3 or scripts.amount(sit.me, "wood log"):
         return None
-    if not sit.carrying(lambda name: "hatchet" in name or ("axe" in name and "pickaxe" not in name)):
+    if not sit.carrying(leatherwork.is_axe):
         return None
     for row in sit.rows():
         if campfire(row) and (row.get("dx"), row.get("dy")) == (home["x"] - x, home["y"] - y):
@@ -322,22 +377,27 @@ def plan_home_firewood(sit):
 
 
 NEED_ROUTINES = (
+    ("swim out", "safety", 100, plan_swim_out),
     ("leave flood", "safety", 95, plan_leave_flood),
+    ("climb down", "safety", 90, plan_climb_down),
     ("cure", "health", 90, plan_cure),
-    ("treat", "health", 60, plan_treat),
+    ("treat", "health", 100, care.tend),
+    ("splint", "health", 55, care.splint),
     ("drink", "thirst", 70, plan_drink),
     ("warm up", "warmth", 70, plan_warm),
-    ("eat", "hunger", 60, plan_eat),
+    ("eat", "hunger", 130, plan_eat),  # a moment's work, so an empty stomach is enough for it
     ("cook", "hunger", 45, plan_cook),
     ("hunt", "hunger", 30, plan_hunt),
     ("relieve", "relief", 85, plan_relieve),
     ("rest", "energy", 40, plan_rest),
+    ("wash", "hygiene", 160, gear.wash),  # half a minute's work beside water, so it goes before a job once she or her clothes are filthy
+    ("stay in", "safety", 10, care.rest),
 )
 
 # Needs no routine can meet safely by itself: the director gets a hint instead.
 HINTS = {
-    "hygiene": "hygiene is low: undress, stand in water or a shower and use soap on yourself (or splash yourself with "
-               "30+ water from a container), then dress; filth stops sleep and breeds fleas",
+    "hygiene": "hygiene is low: undress beside a clean well or a river, click the water with each garment in your hand and then "
+               "with an empty hand, then dress; filth stops sleep and breeds fleas",
     "social": "you have been alone a long time: talk with someone nearby",
     "warmth": "you are too hot: get into shade or under a roof, drink, and take off heavy clothes",
 }
@@ -347,7 +407,7 @@ def parse_order(raw):
     """A director's standing order from its reply: {"skill"|"do": ..., "times": n, "word": ...}, "none", or None."""
     if isinstance(raw, str):
         text = raw.strip().lower()
-        if text in ("none", "stop", ""):
+        if text in ("none", "stop"):
             return "none"
         raw = {"do": text} if text in WORK_DOS else {"script": text} if scripts.name_of(text) else {"skill": text}
     if not isinstance(raw, dict):
@@ -384,6 +444,11 @@ def parse_order(raw):
             order["dir"] = str(raw.get("dir", "")).strip().lower() if str(raw.get("dir", "")).strip().lower() in DIRS else ""
         if action == "leather_next":
             order["make"] = str(raw.get("make", "")).strip().lower()[:24]
+        if action == "journey":
+            order["to"] = str(raw.get("to") or "").strip().lower()[:40]
+            order["times"] = MAX_TIMES  # a land is wide; the walk ends by itself at its edge
+            if not order["to"]:
+                return None
     else:
         return None
     return order
@@ -405,27 +470,60 @@ def describe_order(order):
     if not order:
         return "none"
     what = ("make " + order["script"]) if order.get("script") else order.get("skill") or order.get("do")
-    extra = f" on {order['word']}" if order.get("word") else f" {order['dir']}" if order.get("dir") else ""
+    extra = f" on {order['word']}" if order.get("word") else f" {order['dir']}" if order.get("dir") else f" to {order['to']}" if order.get("to") else ""
     left = order.get("times")
     return f"{what}{extra}" + (f" ({left} more)" if left else "")
+
+
+def _key(choice):
+    """The name a routine's failures are counted under: all work counts as one."""
+    return "work" if choice.need == "work" else choice.name
+
+
+TALKING, IDLE = "someone is talking", "nothing to do by routine"  # two of the reasons to ask the model
+
+
+def is_person(row):
+    return bool(row.get("mob")) and str(row.get("type", "")).startswith("/mob/living/human")
+
+
+def attacked(sit, alarm):
+    """Whether it is a person who attacks her: what to do about people is the model's to say, animals are met by reflex."""
+    name = alarm.removeprefix("DANGER: ").split(" is attacking", 1)[0].lower() if alarm.startswith("DANGER: ") else ""
+    return bool(name) and any(is_person(row) and name in str(row.get("name", "")).lower() for row in sit.observation.get("nearby") or [])
 
 
 class Routines:
     """The scheduler: needs, the director's priorities and standing order, and a log of what ran without the model."""
 
-    def __init__(self, enabled=True, director_every=8, balanced=False):
+    def __init__(self, enabled=True, director_every=8, balanced=False, leads=False):
         self.enabled = enabled
+        self.leads = leads  # her scripts decide: the model talks, answers questions, and is asked what to do only when they know nothing
+        self.wish = None  # the order it gave meanwhile, for when they have nothing left
+        self.silent = 0.0  # until when it is not asked, because it did not answer
         self.director_every = max(1, int(director_every or 1))
         self.priorities = {}
         self.order = None
         self.last = ""
+        self.unreached = set()  # (x, y, z) of remembered water she failed to walk to
+        self.water_place = None
         self.failures = {}
+        self.rounds = {}  # how often a need's routine was dropped since it last worked
+        self.resting = {}  # and until when it is then left alone
+        self.box = {}  # her memory, as the last situation showed it
         self.log = []
         self.since_director = 0
+        self.dropped = ()  # the routine that just failed out, which the director's next accepted reply may not order again
+        self.working = None  # the order the last work step came from, also when she chose it herself
         self.problem = ""  # why the director must decide next turn ("" when routines may run)
+        self.fruitless = 0  # turns of work in a row in which not one step could be done
+        self.trail, self.state_now = [], 0  # (state she stood in, routine that ran then) of her last turns
+        self.circling = False  # her work led her round and round
+        self.before = None  # (choice, its failures, its rounds, fruitless) as they stood before the last routine ran
         self.routine_steps = 0
         self.director_calls = 0
         self.implicit = True  # with no order, follow the active project or the early survival ladder
+        self.held = 0.0  # until when that waits, because somebody asked her to stop
         self.balanced = enabled and balanced
         self.turn = 0
         self.last_review = 0
@@ -439,8 +537,13 @@ class Routines:
 
     # The director -------------------------------------------------------------------------------------
 
-    def directed(self, answer):
-        """Read priorities and a standing order from the model's reply; returns a short note of what changed."""
+    def directed(self, answer, sit=None, why=""):
+        """Read priorities and a standing order from the model's reply; returns a short note of what changed. why: what it was asked for.
+
+        Her own work goes on without an order. An order for something she has already is not taken, and "none" only ends the
+        order: a small model answers it at every review. Her own work waits, for a moment, when somebody talked to her. While
+        her scripts lead, an order nobody asked for is a wish."""
+        asked = why == TALKING
         self.director_calls += 1
         self.since_director = 0
         self.problem = ""
@@ -458,15 +561,33 @@ class Routines:
         if "routine" in data:
             order = parse_order(data.get("routine"))
             if order == "none":
-                self.order = None
-                self.implicit = False  # she idles (needs only) until the director gives work again
-                notes.append("routine stopped")
+                stopped, self.order = self.order, None
+                if asked:
+                    self.held = time.monotonic() + HOLD
+                if asked or stopped:
+                    notes.append("routine stopped")
+            elif order and self.leads and not asked and not why.startswith((IDLE, "your routine")):
+                self.wish = order
+                notes.append("wish, for when there is nothing else to do: " + describe_order(order))
             elif order:
-                self.order = order
-                self.implicit = True
-                self.failures.pop("work", None)
-                notes.append("routine " + describe_order(order))
+                notes.append(self._take(order, sit))
         return "; ".join(notes)
+
+    def _take(self, order, sit=None):
+        """Make an order the standing one, unless its product is in her hands already. Returns what became of it."""
+        self.implicit, self.held = True, 0.0
+        if sit is not None and order.get("script") and self._script(sit, order) == scripts.DONE:
+            self.order = None
+            return f"routine {describe_order({'script': order['script']})} is done already, own work goes on"
+        self.order = order
+        self.failures.pop("work", None)
+        return "routine " + describe_order(order)
+
+    @staticmethod
+    def _script(sit, order):
+        """The next step of an ordered script; scripts.DONE once the product is in hand."""
+        script = scripts.SCRIPTS[order["script"]]
+        return script(sit, order.get("logs", 4)) if order["script"] == "wood" else script(sit)
 
     def set_priorities(self, raw):
         if not isinstance(raw, dict):
@@ -478,9 +599,10 @@ class Routines:
                 self.priorities[name] = value
         return True
 
-    def adopt_text_plan(self, answer):
+    def adopt_text_plan(self, answer, sit=None):
         """A plan written as plain sentences ("Chop tree for wood logs") becomes the standing order for the first
-        sentence that names a script, so a small model's direction still runs. Returns the order's description or ""."""
+        sentence that names a script, so a small model's direction still runs. Returns the order's description or "".
+        So does the note beside a plan that only gets her ready, such as a change of intent."""
         try:
             data = json.loads(answer)
         except (TypeError, ValueError):
@@ -492,6 +614,8 @@ class Routines:
         if "routine" in data and parse_order(data.get("routine")) == "none":
             return ""
         for item in data["plan"]:
+            if isinstance(item, dict) and item.get("do") in IDLE_DOS:
+                item = data.get("note")
             if not isinstance(item, str):
                 continue
             words = item.lower().split()
@@ -501,56 +625,89 @@ class Routines:
                 script = scripts.from_text(item)
                 order = parse_order({"script": script}) if script else None
             if order:
-                self.order = order
-                self.implicit = True
-                self.failures.pop("work", None)
-                return describe_order(order)
+                self._take(order, sit)
+                return describe_order(self.order) if self.order else ""
         return ""
 
     def director_reason(self, sit, talk="", alarm="", prompted=False):
         """Why the model must decide this turn, or "" when routines may carry on."""
         if not self.enabled:
             return "routines off"
-        if alarm:
+        if self.leads and self.silent > time.monotonic():
+            self.look_past()
+            return ""
+        if alarm and (not self.leads or attacked(sit, alarm)):
             return "danger"
         if talk:
-            return "someone is talking"
+            return TALKING
         if prompted:
             return "a question is open"
+        if self.leads:
+            self.look_past()
+            due = self.since_director >= self.director_every * REVIEWS_APART
+            return "time to review" if due else "lonely, and someone is near" if self.since_director >= self.director_every and self._lonely(sit) else ""
         if self.problem:
             return self.problem
         if self.director_calls == 0:
             return "first look"
         if self.since_director >= self.director_every:
             return "time to review"
+        return "lonely, and someone is near" if self._lonely(sit) else ""
+
+    @staticmethod
+    def _lonely(sit):
         social = sit.levels.get("social")
-        if social is not None and social < 30 and any(row.get("mob") and str(row.get("type", "")).startswith("/mob/living/human")
-                                                      and row.get("stat") in (None, 0) for row in sit.rows()):
-            return "lonely, and someone is near"
-        return ""
+        return social is not None and social < 30 and any(is_person(row) and row.get("stat") in (None, 0) for row in sit.rows())
+
+    def look_past(self):
+        """What came to nothing is tried again, without asking the model about it."""
+        if self.problem:
+            self.problem = ""
+            self.failures.clear()
 
     # Choosing ---------------------------------------------------------------------------------------------
+
+    def _home_fire(self, sit):
+        """True while she has a home within a walk, though not in sight: one camp is enough."""
+        home = scripts.base(sit)
+        return home is not None and scripts.away(scripts.position(sit.me), home) <= prosperity.HOME_RANGE
 
     def _work(self, sit):
         """The standing order's next step (or the active project's), as (name, plan) or (name, None)."""
         order = self.order
         if not order:
-            rung = scripts.ladder(sit) if self.implicit else ""
             if not self.implicit:
                 return "", None
+            if self.held > time.monotonic():
+                return "wait: somebody asked", [{"do": "wait", "ticks": 50}]
+            rung = scripts.ladder(sit) if self.resting.get("rung", 0) <= time.monotonic() else ""
+            circling, self.circling = self.circling, False
+            if rung and (circling or self.fruitless >= STUCK_LIMIT):  # it cannot be had here and now: get on with the rest of her life
+                self.resting["rung"], self.fruitless, rung = time.monotonic() + NEED_REST, 0, ""
+            if circling and sit.box.get("project"):
+                sit.box["project"], circling = None, False
+                prosperity.give_up(sit, "house", soon=True)
             if sit.box.get("leather"):
                 order = {"do": "leather_next", "make": sit.box["leather"]}
-            elif sit.box.get("project"):
+            elif sit.box.get("project") and not progress.walls_beyond(sit):
                 order = {"do": "build_next"}
-            elif rung:
+            elif rung and not (rung == "campfire" and self._home_fire(sit)):
                 order = {"script": rung}
             else:
-                return "", None
+                # Tools and a fire: from here on her prosperity picks the work (prosperity.py).
+                stuck, self.fruitless = self.fruitless >= STUCK_LIMIT, 0 if self.fruitless >= STUCK_LIMIT else self.fruitless
+                plan = progress.step(sit, stuck or circling)
+                if not plan:
+                    if not self.wish:
+                        return "", None
+                    self.order, self.wish = self.wish, None
+                    return self._work(sit)
+                self.working = {"script": "progress"}
+                return "work: " + prosperity.describe(goods.memo(sit)["now"]), plan
+        self.working = order
         name = "work: " + describe_order({k: v for k, v in order.items() if k not in ("times", "logs")})
         if order.get("script"):
-            script = scripts.SCRIPTS[order["script"]]
-            step = script(sit, order.get("logs", 4)) if order["script"] == "wood" else script(sit)
-            return name, step  # scripts.DONE once the product is in hand
+            return name, self._script(sit, order)
         action = order.get("do")
         if action == "build_next":
             project = sit.box.get("project")
@@ -560,14 +717,25 @@ class Routines:
                 # A plan from another level, land or life cannot be walked to: drop it rather than walk at it forever.
                 sit.box["project"] = None
                 return name, None
-            # A piece short of material gathers it (leaves for the roof, logs, stone) instead of failing every turn.
+            # A piece short of material gathers it (leaves for the roof, logs, stone) instead of failing every turn,
+            # and logs and leaves by the load: a house takes sixty logs, and a tree gives seven.
+            ledger, load = sit.box.get("structures", []), project.get("load")
+            if load and scripts.amount(sit.me, load[0]) < load[1] and (fetch := scripts.gather(sit, load[0])):
+                return name, fetch
+            project.pop("load", None)
             try:
-                steps, piece, problem = blueprints.next_steps(json.loads(json.dumps(project)), sit.observation, sit.box.get("structures", []))
+                tree = blueprints.to_fell(project, sit.observation)
+                steps, piece, problem = blueprints.next_steps(json.loads(json.dumps(project)), sit.observation, ledger)
             except (KeyError, TypeError, ValueError):
-                steps, piece, problem = [], None, ""  # a project the planner cannot read: build_next reports it
+                tree, steps, piece, problem = None, [], None, ""  # a project the planner cannot read: build_next reports it
+            if tree:
+                return name, scripts.fell(sit, tree)
             if not steps and piece is not None and problem.startswith("gather"):
-                fetch = scripts.gather(sit, problem)
+                planks = "finished plank" in problem
+                fetch = goods.material(sit, goods.PLANK, blueprints.COST["bed"]) if planks else scripts.gather(sit, problem)
                 if fetch and fetch != scripts.DONE:
+                    if not planks:
+                        project["load"] = blueprints.load(project, sit.observation, ledger, problem)
                     return name, fetch
             return name, [{"do": "build_next"}]
         if action == "leather_next":
@@ -576,6 +744,8 @@ class Routines:
             return name, [{"do": "explore", "dir": order.get("dir") or sit.explore_dir}]
         if action == "boil_water":
             return name, [{"do": "boil_water"}]
+        if action == "journey":
+            return name, [{"do": "journey", "to": order["to"]}]
         skill = order.get("skill", "")
         if skill not in sit.kit.skills:
             return name, None
@@ -586,45 +756,90 @@ class Routines:
         row = sit.nearest(lambda row: check(row) and (not word or word in str(row.get("name", "")).lower()))
         return name, [{"skill": skill, "target": row["ref"]}] if row else None
 
+    def _look_round(self, sit):
+        """Leave alone what leads her round in a circle: two steps that undo each other bring her back to the same place with the same things."""
+        near = [[row.get("type"), row.get("dx"), row.get("dy"), row.get("amount")] for row in sit.observation.get("nearby") or []
+                if isinstance(row, dict) and row.get("item")]
+        things = [[row.get("type"), row.get("amount"), row.get("in")] for row in sit.me.get("items") or [] if isinstance(row, dict)]
+        hands = [(sit.me.get(side) or {}).get("name") if isinstance(sit.me.get(side), dict) else None for side in ("left_hand", "right_hand")]
+        points = prerequisites.fields(sit.box.get("study") or {}, "row").get("points")
+        self.state_now = zlib.crc32(json.dumps([[sit.me.get(axis) for axis in "xyz"], hands, points, sorted(map(str, things)), sorted(map(str, near))]).encode())
+        states = [state for state, _ in self.trail] + [self.state_now]
+        left = [index for index, state in enumerate(states[:-1]) if state == self.state_now != states[index + 1]]  # she was in it, and went out of it
+        if len(left) < CIRCLES:
+            return
+        for name in {name for _, name in self.trail[left[0]:]}:
+            if name == "work":
+                self.circling = True
+            else:
+                self.resting[name] = time.monotonic() + NEED_REST
+        self.trail.clear()
+
     def choose(self, sit):
         """The best routine for this turn as a Choice, or None (with self.problem set when the director must step in)."""
         if not self.enabled:
             return None
-        sit.last = self.last
+        sit.last, sit.unreached, self.box = self.last, self.unreached, sit.box
+        self.water_place = None
+        self._look_round(sit)
+        if (climb := lorry.leave(sit)) and self.failures.get("climb out", 0) < FAIL_LIMIT:
+            return Choice("climb out", climb, 1.0, "safety")
         pulls = needs.urgencies(sit.levels, self.priorities)
-        best = None
+        best, best_rank = None, None
         for name, need, share, plan_for in NEED_ROUTINES:
             pull = pulls.get(need, 0.0)
-            if pull < MIN_NEED or self.failures.get(name, 0) >= FAIL_LIMIT:
+            if pull < MIN_NEED or self.failures.get(name, 0) >= FAIL_LIMIT or self.resting.get(name, 0) > time.monotonic():
                 continue
-            plan = plan_for(sit)
+            try:
+                plan = plan_for(sit)
+            except Exception:  # a fault in one routine must not end her life: it is noted, and the routine rests
+                print(f"fault in the routine {name}:\n{traceback.format_exc()}")
+                self.resting[name], plan = time.monotonic() + NEED_REST, None
             plan = numbered(plan, sit.refs) if plan else None
             if not plan:
                 continue
             score = pull * share / 100.0 + (STICKY if name == self.last else 0.0)
-            if best is None or score > best.score:
-                best = Choice(name, plan, score, need)
+            # An empty bar comes before a low one, whatever the director's priorities say. Between two empty bars,
+            # something to act on here comes before looking for it: the search passes the time for both.
+            critical = sit.levels.get(need, 100) < needs.CRITICAL.get(need, 0)
+            search = critical and need != "safety" and all(step.get("do") == "explore" for step in plan)
+            rank = (critical, not search, score)
+            if best is None or rank > best_rank:
+                best, best_rank = Choice(name, plan, score, need), rank
+        if best is not None and best.name == "drink":
+            self.water_place = sit.water_place
+        # Planning work notes what was tried; when a need goes first instead, nothing was.
+        place = {key: copy.deepcopy(sit.box[key]) for key in progress.STATE if key in sit.box}
+        need_choice = best
         work_name, work_plan = self._work(sit)
+        if work_plan == scripts.DONE and self.order:  # an order carried out: her own work goes on until the next review
+            done = f"your routine ({describe_order({'script': self.order['script']})}) is done"
+            self.order = None
+            work_name, work_plan = self._work(sit)
+            if best is None and (not work_plan or work_plan == scripts.DONE):
+                self.problem = done
+                return None
         if work_plan == scripts.DONE:
-            if self.order:
-                self.problem = f"your routine ({describe_order({'script': self.order['script']})}) is done"
-                self.order = None
-                if best is None or best.score < needs.CRITICAL_URGENCY:
-                    return None
             work_name, work_plan = "", None
         if work_name and self.failures.get("work", 0) < FAIL_LIMIT:
             plan = numbered(work_plan, sit.refs) if work_plan else None
             if plan:
                 score = WORK_DRIVE + (STICKY if work_name == self.last else 0.0)
-                if best is None or score > best.score:
+                if best is None or (score > best.score and not best_rank[0]):
                     best = Choice(work_name, plan, score, "work")
             elif self.order and (best is None or best.score < WORK_DRIVE):
                 self.problem = f"your routine ({describe_order(self.order)}) has nothing to work on here"
                 self.order = None
-                return None
+                return self.choose(sit) if self.leads else None
+        if best is need_choice:
+            for key in progress.STATE:
+                sit.box.pop(key, None)
+            sit.box.update(place)
         if best is None:
+            if self.leads and self.silent > time.monotonic():
+                return Choice("rest", [{"do": "wait", "ticks": 50}], 0.0, "idle")
             hint = self.hint(sit)
-            self.problem = "nothing to do by routine" + (f" ({hint})" if hint else "")
+            self.problem = IDLE + (f" ({hint})" if hint else "")
             return None
         return best
 
@@ -690,7 +905,7 @@ class Routines:
 
     def balanced_needs(self, sit):
         """Score available survival and maintenance work. Critical needs ignore optional model weights."""
-        sit.last = self.last
+        sit.last, sit.unreached, self.box = self.last, self.unreached, sit.box
         critical = {name for name in SURVIVAL_NEEDS if sit.levels.get(name, 100) < needs.CRITICAL[name]}
         candidates = []
         for name, need, share, plan_for in NEED_ROUTINES + (("seek shade", "warmth", 95, plan_seek_shade),):
@@ -772,24 +987,51 @@ class Routines:
         """Bookkeeping after a routine ran: repeats left, failures and the log the director reads next."""
         self.routine_steps += 1
         self.last = choice.name
+        self.trail = self.trail[1 - CIRCLED:] + [(self.state_now, _key(choice))]
         self.log.append(f"{choice.name}: {summary[:160]}")
         del self.log[:-LOG_KEEP]
+        if choice.name == "cook":
+            progress.note_fire(self.box, choice.plan)
         if self.balanced:
             self.record_balanced(choice, summary)
             return
         self.since_director += 1
-        failed = "failed" in summary or "not possible" in summary or "refused" in summary
-        key = "work" if choice.need == "work" else choice.name
-        self.failures[key] = self.failures.get(key, 0) + 1 if failed else 0
-        if self.failures[key] >= FAIL_LIMIT:
-            self.problem = f"the {choice.name} routine failed {FAIL_LIMIT} times in a row ({summary[:120]})"
-            if key == "work":
-                self.order = None
+        failed = "failed" in summary or "not possible" in summary or "refused" in summary or summary == BLOCKED
+        if failed and choice.name == "drink" and self.water_place:
+            self.unreached.add(self.water_place)
+        self.before = choice, self.failures.get(_key(choice), 0), self.rounds.get(_key(choice), 0), self.fruitless
+        self._count(choice, failed, failed and (" ok" not in summary or summary == BLOCKED), summary)
         if choice.need == "work" and self.order and not failed:
             self.order["times"] = self.order.get("times", 1) - 1
             if self.order["times"] <= 0:
                 self.problem = f"your routine ({describe_order({k: v for k, v in self.order.items() if k != 'times'})}) is done"
                 self.order = None
+
+    def _count(self, choice, failed, nothing, why):
+        """Failures in a row by routine, and turns of work that came to nothing at all."""
+        key = _key(choice)
+        if key == "work":
+            self.fruitless = self.fruitless + 1 if nothing else 0
+        self.failures[key] = self.failures.get(key, 0) + 1 if failed else 0
+        if not failed:
+            self.rounds[key] = 0
+        if self.failures[key] >= FAIL_LIMIT:
+            self.problem = f"the {choice.name} routine failed {FAIL_LIMIT} times in a row ({why[:120]})"
+            if key == "work":
+                order = self.order or self.working or {}
+                self.dropped = tuple(order[key] for key in ("script", "do", "skill") if order.get(key))
+                self.order = None
+            else:  # nothing changed since it was last dropped: the rest of her life goes on meanwhile
+                self.rounds[key] = self.rounds.get(key, 0) + 1
+                if self.rounds[key] >= FAIL_LIMIT:
+                    self.resting[key] = time.monotonic() + NEED_REST
+
+    def refused(self):
+        """The last routine's craft used nothing up: the game refused it, though the queue's receipt says ok. It counts as a failure."""
+        if self.before:
+            choice, failures, rounds, self.fruitless = self.before
+            self.failures[_key(choice)], self.rounds[_key(choice)], self.before = failures, rounds, None
+            self._count(choice, True, True, "the game refused the craft")
 
     def report(self, sit):
         """Lines for the director's prompt: needs, standing order, and what routines did since it last decided."""
@@ -800,6 +1042,8 @@ class Routines:
             lines.append(f"MILESTONE: {active or 'none'} | options: {', '.join(options) or 'none'}")
         else:
             lines.append("ROUTINE: " + describe_order(self.order))
+            if living := prosperity.line(sit):
+                lines.append(living)
         if self.log:
             label = "RECENT ROUTINES: " if self.balanced else "ON ROUTINES SINCE YOU LAST DECIDED: "
             lines.append(label + " | ".join(self.log))

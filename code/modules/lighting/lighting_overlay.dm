@@ -124,6 +124,7 @@
 		T.luminosity = TRUE
 
 	lighting_update_overlays -= src
+	ground_light_rev++
 
 	..()
 
@@ -221,6 +222,10 @@
 
 	var/matrix_len = L.len
 	if (matrix_len >= 20)
+		// Daylight goes in with the corners. A streamed tile starts in the colour of its area, which holds it here (ground_daylight.dm).
+		L[17] = 0
+		L[18] = 0
+		L[19] = 0
 		L[20] = client_tint ? T.get_window_coeff() : 1
 
 	light_lit = anylums > 0
@@ -248,4 +253,5 @@
 	color = L
 	color_committed = TRUE
 	changed_at = world.time
+	ground_light_rev++
 	luminosity = new_luminosity

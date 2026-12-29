@@ -398,7 +398,7 @@
 	..()
 	if (slot == slot_wear_suit && ishuman(user))
 		wearer = user
-		normal_alpha = wearer.alpha
+		normal_alpha = limbs_own_alpha(wearer)
 		processing_objects |= src
 
 /obj/item/clothing/suit/chameleon_mac/dropped(var/mob/user)
@@ -433,6 +433,9 @@
 
 	if (world.time - stand_still_time >= 50 && !hidden)
 		hidden = TRUE
+		// The limbs of whoever stands and breathes are drawn beside the body.
+		if (wearer.limb_rig)
+			qdel(wearer.limb_rig)
 		wearer.alpha = 0
 
 // ============================================================

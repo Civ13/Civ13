@@ -282,7 +282,6 @@
 /obj/structure/computer/nopower mainbody
 /obj/structure/grille/broken health
 /obj/structure/props/barrel icon_state
-/obj/structure/props/junk icon_state
 /obj/structure/props/marketstall icon_state
 /obj/structure/religious/animal_statue icon_state
 /obj/structure/safe tumbler_1_open
@@ -386,8 +385,6 @@
 /obj/item/clothing/shoes/fur colorn
 /obj/item/clothing/shoes/fur icon_state
 /obj/item/clothing/shoes/fur item_state
-/obj/item/clothing/under/loinleather icon_state
-/obj/item/clothing/under/loinleather item_state
 /obj/item/stack/material/fossil icon_state
 /obj/item/stack/money/gems icon_state
 /obj/item/stack/money/goldvaluables icon_state

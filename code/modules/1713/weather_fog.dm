@@ -291,6 +291,8 @@
 			C.screen -= V
 		return
 	C.screen |= V
+	if (C.free_view)
+		C.free_view.text_plane_use(50) // until the drawing step after the next
 	// A change of thickness fades in 1.5 s; a change of light alone over 5 s.
 	if (V.alpha != alpha)
 		animate(V, alpha = alpha, color = tint, time = 15)

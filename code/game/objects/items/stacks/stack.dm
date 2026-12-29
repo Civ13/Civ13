@@ -24,7 +24,7 @@
 	var/customcolor2 = "#FFFFFF"
 	var/customname = ""
 	var/tmp/landing_sequence = 0
-	var/tmp/put_away = FALSE // on its way from a hand into something: it passes piles on the floor
+	var/tmp/let_go = FALSE // leaving a hand, often into something else: it takes no pile along from the floor
 
 /obj/item/stack/New(var/loc, var/_amount=0, var/merge = can_stack)
 	..()
@@ -47,7 +47,7 @@
 	if(istype(AM, /obj/item/stack))
 		var/obj/item/stack/S = AM
 		//Checking if stack types match and if it isn't thrown to avoid scooping up stacks in flight.
-		if(amount > 0 && S.amount > 0 && istype(S, stacktype) && !S.throwing && !S.put_away)
+		if(amount > 0 && S.amount > 0 && istype(S, stacktype) && !S.throwing && !S.let_go)
 			var/turf/T = get_turf(src)
 			var/obj/structure/vehicleparts/axis/moving_axis = T?.vehicle_transforming
 			// Aircraft cargo moves before its frame reaches the new tile.
@@ -57,10 +57,25 @@
 	. = ..()
 
 // A successful pickup or relocation cancels the old landing, even if the stack comes back before the timer.
+// What leaves a hand passes the holder's tile first, also on its way into a crate or a machine: a pile there joins it only once it stays.
 /obj/item/stack/forceMove(atom/destination, special_event, list/throw_hop_token = null)
+	var/from_hand = special_event == MOVED_DROP
+	let_go = from_hand
 	. = ..()
-	if (.)
-		landing_sequence++
+	let_go = FALSE
+	if (!.)
+		return
+	landing_sequence++
+	if (from_hand && amount > 0 && isturf(loc))
+		addtimer(CALLBACK(src, PROC_REF(join_pile), loc, landing_sequence), 1)
+
+/// The pile on this tile joins the stack that was let go here and hasn't moved since.
+/obj/item/stack/proc/join_pile(turf/landing, sequence)
+	if (QDELETED(src) || loc != landing || sequence != landing_sequence)
+		return
+	for (var/obj/item/stack/pile in storey_contents(landing, src))
+		if (pile != src)
+			pile.Crossed(src)
 
 /obj/item/stack/finished_throwing()
 	var/was_in_flight = (src in thrown_list)
@@ -1053,36 +1068,32 @@
 				return
 
 	else if (findtext(recipe.title, "primitive wood armor"))
+		// The wood is the pile it is made from: planks, or logs in some peoples' lists.
 		var/needed = 3 * quantity
-		if (!istype(H.l_hand, /obj/item/stack/material/wood) && !istype(H.r_hand, /obj/item/stack/material/wood))
-			to_chat(user, SPAN_WARNING("Hold at least 15 wood in one hand."))
-			secondary_refund(H)
-			return
-		else
-			if (istype(H.l_hand, /obj/item/stack/material/rope))
-				var/obj/item/stack/material/rope/NB = H.l_hand
-				if (NB.amount >= needed)
-					secondary_take(NB, needed, H)
-					if (NB.amount <= 0)
-						qdelHandReturn(H.l_hand, H)
-				else
-					to_chat(user, SPAN_WARNING("Hold at least [needed] rope in one hand."))
-					secondary_refund(H)
-					return
-			else if (istype(H.r_hand, /obj/item/stack/material/rope))
-				var/obj/item/stack/material/rope/NB = H.r_hand
-				if (NB.amount >= needed)
-					secondary_take(NB, needed, H)
-					if (NB.amount <= 0)
-						qdelHandReturn(H.r_hand, H)
-				else
-					to_chat(user, SPAN_WARNING("Hold at least [needed] rope in one hand."))
-					secondary_refund(H)
-					return
+		if (istype(H.l_hand, /obj/item/stack/material/rope))
+			var/obj/item/stack/material/rope/NB = H.l_hand
+			if (NB.amount >= needed)
+				secondary_take(NB, needed, H)
+				if (NB.amount <= 0)
+					qdelHandReturn(H.l_hand, H)
 			else
 				to_chat(user, SPAN_WARNING("Hold at least [needed] rope in one hand."))
 				secondary_refund(H)
 				return
+		else if (istype(H.r_hand, /obj/item/stack/material/rope))
+			var/obj/item/stack/material/rope/NB = H.r_hand
+			if (NB.amount >= needed)
+				secondary_take(NB, needed, H)
+				if (NB.amount <= 0)
+					qdelHandReturn(H.r_hand, H)
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] rope in one hand."))
+				secondary_refund(H)
+				return
+		else
+			to_chat(user, SPAN_WARNING("Hold at least [needed] rope in one hand."))
+			secondary_refund(H)
+			return
 
 	else if (findtext(recipe.title, "primitive bone hair-pipe armor"))
 		var/needed = 3 * quantity
@@ -1696,6 +1707,10 @@
 	// Vertically paired sleeves and their sewer pieces may overlap in x/y
 	// on different built storeys, but remain unique on the builder's floor.
 	var/sewer_stack_piece = sewer_stack_recipe_piece(recipe.result_type)
+	// A curtain covers the window or the door panes in front of whoever makes it (curtains.dm).
+	var/turf/curtain_over = null
+	if (!ship_craft && ispath(recipe.result_type, /obj/structure/curtain))
+		curtain_over = curtain_spot(user)
 
 	if (!can_use(required))
 		if (produced>1)
@@ -1705,8 +1720,12 @@
 		secondary_refund(H)
 		return
 
-	if (!ship_craft && recipe.one_per_turf && ((sewer_stack_piece && sewer_stack_piece_already_here(H, recipe.result_type)) || (!sewer_stack_piece && (storey_locate(recipe.result_type, user.loc, H)))) && !well_relining(recipe.result_type, user.loc))
+	if (!ship_craft && recipe.one_per_turf && !curtain_over && ((sewer_stack_piece && sewer_stack_piece_already_here(H, recipe.result_type)) || (!sewer_stack_piece && one_per_tile_taken(recipe.result_type, user.loc, H))) && !well_relining(recipe.result_type, user.loc))
 		to_chat(user, "<span class='warning'>There is another [recipe.title] here!</span>")
+		secondary_refund(H)
+		return
+	if (curtain_over && storey_locate(/obj/structure/curtain, curtain_over, H))
+		to_chat(user, SPAN_WARNING("A curtain hangs there already."))
 		secondary_refund(H)
 		return
 
@@ -1982,6 +2001,11 @@
 	// Anything else is built where the builder stands now.
 	if (!stairs_down && !ship_craft)
 		build_loc = user.loc
+	if (curtain_over)
+		if (curtain_spot(user) != curtain_over || storey_locate(/obj/structure/curtain, curtain_over, H))
+			to_chat(user, SPAN_WARNING("Keep facing the window or door until the curtain hangs."))
+			return
+		build_loc = curtain_over
 	if (stairs_down)
 		var/list/stairs_why = list()
 		var/list/stairs_now = stairs_down_spot(user, recipe.result_type, stairs_why)
@@ -2195,13 +2219,14 @@
 					T.icon_state = "m16"
 			return
 
-		if (istype(O, /obj/structure/curtain) && !istype(O,/obj/structure/curtain/leather))
-			var/input = WWinput(user, "Choose the color:", "Color" , "#FFFFFF", "color")
-			if (input == null || input == "")
-				return
-			else
-				O.color = input
-				return
+		if (istype(O, /obj/structure/curtain))
+			var/obj/structure/curtain/hung = O
+			hung.add_fingerprint(user)
+			storey_fitting_settle(hung, user)
+			hung.hung_by(user)
+			if (!istype(hung, /obj/structure/curtain/leather))
+				hung.color = WWinput(user, "Choose the color:", "Color" , "#FFFFFF", "color") || hung.color
+			return
 
 		if (istype(O, /obj/structure/closet/crate/wall_mailbox) && !istype(O, /obj/structure/closet/crate/wall_mailbox/wood_mailbox))
 			var/input = WWinput(user, "Choose the color:", "Color" , "#FFFFFF", "color")

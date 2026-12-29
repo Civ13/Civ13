@@ -90,9 +90,8 @@
 /// Sends message to everyone in party's station lots.
 /proc/orbit_station_announce(party, message)
 	var/list/lots = orbit_station_lots(party)
-	for (var/client/C in clients)
-		var/mob/living/human/H = C.mob
-		if (istype(H) && (orbit_lot_of(H) in lots))
+	for (var/mob/living/human/H in people_mobs())
+		if (orbit_lot_of(H) in lots)
 			to_chat(H, message)
 
 // ---------------------------------------------------------------- upkeep
@@ -150,12 +149,22 @@
 /obj/structure/orbit_thruster
 	name = "reboost thruster"
 	desc = "A rocket engine on a short truss, pointed along the orbit. Fill it with rocket propellant and fire it to lift the station back into a higher orbit."
-	icon = 'icons/obj/decals_wider.dmi'
-	icon_state = "rocket"
+	icon = 'icons/obj/rocket_ships.dmi' // tests/sprites/create_rocket_ships.py
+	icon_state = "thruster" // its engine points in its dir
+	pixel_x = -32
+	pixel_y = -26
+	tilt_icon = 'icons/obj/rocket_ships_tilt.dmi'
+	tilt_state = "thruster"
+	tilt_foot = 42
+	tilt_turns = TRUE
 	anchored = TRUE
 	density = TRUE
 	flammable = FALSE
 	var/propellant = 0
+
+/obj/structure/orbit_thruster/after_load()
+	..()
+	rocket_ship_look(src)
 
 /obj/structure/orbit_thruster/examine(mob/user)
 	..()

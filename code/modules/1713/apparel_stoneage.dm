@@ -16,11 +16,10 @@
 	icon_state = "leatherloincloth1"
 	item_state = "leatherloincloth1"
 
-/obj/item/clothing/under/loinleather/New()
+/obj/item/clothing/under/loinleather/on_runtime_spawn() // Before /obj/item/clothing/under/New() copies icon_state to the worn look.
 	..()
-	var/randcloth = pick(1,2,3,4)
-	icon_state = "leatherloincloth[randcloth]"
-	item_state = "leatherloincloth[randcloth]"
+	icon_state = "leatherloincloth[rand(1, 4)]"
+	item_state = icon_state
 
 /obj/item/clothing/under/loincotton
 	name = "cotton loincloth"

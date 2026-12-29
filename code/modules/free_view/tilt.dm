@@ -4,6 +4,7 @@
 
 #define TILT_UNSEEN -1
 #define TILT_SEEN 1
+#define TILT_STUB 8 // how tall a wall is that is cut low for the viewer, as in the core's tilt.dm
 
 /datum/free_view
 	var/datum/side_view/reader = null // owned
@@ -137,7 +138,14 @@
 // /datum/free_view/civ13 tilted hooks & hot-path overrides
 
 /datum/free_view/civ13/lift_of(atom/A)
-	return (!owner || owner.view_squash == 1) ? 0 : TILT_FOOT + (!isnull(ground_base) ? fv_hill_lift(A) : 0) + civ_storey_fast(A) * TILT_STOREY + A.view_flies() + tilt_on_table(A) + tilt_on_seat(A) + tilt_on_deck(A) + tilt_hang(A) + (climbs.len ? fv_on_climb(A) : 0) - tilt_in_pit(A)
+	return (!owner || owner.view_squash == 1) ? 0 : TILT_FOOT + (!isnull(ground_base) ? fv_hill_lift(A) : 0) + civ_storey_fast(A) * TILT_STOREY + A.view_flies() + tilt_on_table(A) + tilt_on_seat(A) + tilt_on_deck(A) + tilt_aloft(A) + tilt_hang(A) + (climbs.len ? fv_on_climb(A) : 0) + (sills ? sills["\ref[A]"]?[3] : 0) - tilt_in_pit(A)
+
+/// Nothing hides what flies over the roofs but a roof over the viewer.
+/datum/free_view/civ13/left_out(atom/A, turf/T)
+	if (!A.view_overhead())
+		return ..()
+	var/area/place = get_area(owner.eye)
+	return place?.location == AREA_INSIDE
 
 /datum/free_view/civ13/look_cut(list/tiles, bearing)
 	if (!reader)
@@ -170,6 +178,72 @@
 
 /datum/free_view/civ13/fv_is_window_frame(atom/A)
 	return istype(A, /obj/structure/window_frame)
+
+/// Returns whether A is a window frame without any glass left in it.
+/proc/tilt_frame_empty(atom/A)
+	var/obj/structure/window_frame/F = A
+	return istype(F) && !F.jagged
+
+// The core draws every frame with shards in it. One without gets an icon in which that picture has none (tests/sprites/create_wall_sides.py).
+/datum/free_view/civ13/tilt_opening_overlay(atom/opening, tall, light, walls_ic = null)
+	return ..(opening, tall, light, tilt_frame_empty(opening) ? 'icons/effects/tilt_empty_window.dmi' : walls_ic)
+
+// Glass that is knocked out changes nothing on the frame's own icon.
+/datum/free_view/civ13/site_stamp(turf/T, list/parts)
+	. = ..()
+	for (var/obj/structure/window_frame/F in T) // any storey
+		. += "[F.jagged]"
+
+// ---- Windows in a wall cut low ----
+
+/datum/free_view/civ13/raised_pieces(turf/T, cut, skip_blanks = FALSE, seen_sides = 0)
+	. = ..()
+	var/list/parts = site_parts(T)
+	var/atom/opening = parts ? parts[2]["[cut]"] : null
+	if (opening && !fv_is_door_atom(opening))
+		. += low_window_pieces(T, opening, cut)
+
+/// Returns whether the wall on storey s of T runs north and south.
+/datum/free_view/proc/wall_upright(turf/T, s)
+	var/turf/north = get_step(T, NORTH)
+	var/turf/south = get_step(T, SOUTH)
+	var/turf/east = get_step(T, EAST)
+	var/turf/west = get_step(T, WEST)
+	return (north && walled(north, s)) + (south && walled(south, s)) > (east && walled(east, s)) + (west && walled(west, s))
+
+/// Returns the pieces that show the window or empty frame opening on top of its wall, which is cut low on storey s: the sill, and the foot of the glass (icons/effects/tilt_low_windows.dmi).
+/datum/free_view/civ13/proc/low_window_pieces(turf/T, atom/opening, s)
+	var/upright = wall_upright(T, s)
+	var/kind = !fv_is_window_frame(opening) ? "window" : (tilt_frame_empty(opening) ? "empty" : "broken")
+	var/atom/hung = s ? fv_carrier(T) : opening
+	var/up = s * TILT_STOREY + TILT_STUB
+	var/list/sill = solid_piece(hung, 'icons/effects/tilt_low_windows.dmi', "[kind]_[upright ? "ns" : "ew"]", "#ffffff", flat_place(0, 0), up, 0, s, -0.02)
+	var/list/pane = solid_piece(hung, 'icons/effects/tilt_low_windows.dmi', "[kind]_edge", "#ffffff", upright ? upright_place(0, 0, 0, 1) : upright_place(0, 0, 1, 0), up, 32, s, -0.01)
+	return list(sill, pane)
+
+/// Draws the walls on and round T at once, where a window was set in, broken or taken out. Until then they would hang on the one that is gone, and leave a gap.
+/datum/free_view/proc/walls_show(turf/T)
+	if (!scanned[T])
+		return
+	tile_changed(T)
+	if (!owner || !centre || T.z != centre.z || raised_for != order_key())
+		return
+	var/list/hidden = fv_los_hidden()
+	var/list/round_it = list()
+	for (var/turf/N in list(T, get_step(T, NORTH), get_step(T, SOUTH), get_step(T, EAST), get_step(T, WEST)))
+		if (raised[N] && (!hidden || fv_tile_sight(N, hidden) != TILT_UNSEEN))
+			round_it += N
+	if (round_it.len)
+		var/list/angles = leg_angles()
+		look_raised(round_it, reach, angles, leg_each(angles))
+
+/// Tells every tilted view that a window or window frame on T came or went.
+/proc/free_views_window_changed(turf/T)
+	if (!T || !clients.len)
+		return
+	for (var/client/C in clients)
+		if (C.view_squash != 1 && C.free_view)
+			C.free_view.walls_show(T)
 
 /datum/free_view/civ13/fv_door_closed_state(atom/A)
 	if (istype(A, /obj/structure/simple_door))
@@ -378,6 +452,9 @@
 	var/on = !tilt_on()
 	tilt_tip(on ? 1 : 0, TIP_TIME)
 	tilt_chosen(on)
+	if (on && tilt_on())
+		to_chat(src, SPAN_NOTICE(view_turn_keys()))
 
 #undef TILT_UNSEEN
 #undef TILT_SEEN
+#undef TILT_STUB

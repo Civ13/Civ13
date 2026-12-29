@@ -16,8 +16,9 @@
 	not_disassemblable = TRUE
 	flammable = TRUE
 	health = 60
-	/// Which of the three builds it has, its missing parts and its clothes, as text: a record keeps them.
+	/// Which of the three builds it has, its hair and skin, the parts it has and its clothes, as text: a record keeps them.
 	var/build = 1
+	var/face = ""
 	var/limbs_left = ""
 	var/outfit = ""
 	/// ground_minute() it fell.
@@ -29,7 +30,8 @@
 /// Takes over the looks and belongings of Z, which has just died.
 /obj/structure/outbreak_body/proc/take_from(mob/living/simple_animal/hostile/human/zombie/walker/Z)
 	name = Z.once ? "body of [Z.name]" : "body"
-	build = Z.icon == 'icons/mob/zombie2.dmi' ? 2 : (Z.icon == 'icons/mob/zombie3.dmi' ? 3 : 1)
+	build = Z.build
+	face = Z.face
 	limbs_left = jointext(Z.bodyparts, ";")
 	outfit = jointext(Z.outfit, ";")
 	fell = ground_minute()
@@ -39,6 +41,9 @@
 		searched = TRUE // it holds what they carried and nothing else
 	dir = Z.dir
 	draw()
+	if (Z.pose == WALKER_STANDING && Z.body_motion_watched())
+		transform = null
+		body_motion_topple(src, matrix(), turn(matrix(), 90), 1)
 
 /obj/structure/outbreak_body/after_load()
 	. = ..()
@@ -46,7 +51,7 @@
 
 /// Draws the body from what it keeps of its looks.
 /obj/structure/outbreak_body/proc/draw()
-	icon = build == 2 ? 'icons/mob/zombie2.dmi' : (build == 3 ? 'icons/mob/zombie3.dmi' : 'icons/mob/zombie1.dmi')
+	icon = outbreak_body_icon(build)
 	overlays.Cut()
 	// It goes on rotting where it lies, faster than those who walk, down to the bones.
 	var/lain = (ground_minute() - fell) / GROUND_DAY_MINUTES
@@ -54,10 +59,8 @@
 	if (lain >= BODY_BONES_DAYS)
 		overlays += image('icons/mob/human.dmi', "skeleman")
 	else
-		for (var/part in splittext(limbs_left, ";"))
-			var/image/limb = image(icon, part)
-			limb.color = outbreak_rot_colour(rot)
-			overlays += limb
+		overlays += outbreak_skin(build, splittext(limbs_left, ";"), face, rot)
+		overlays += outbreak_head(face, rot)
 	overlays += outbreak_worn(splittext(outfit, ";"), outbreak_dirt_colour(rot))
 	transform = turn(matrix(), 90)
 
@@ -77,8 +80,15 @@
 		I.forceMove(loc)
 		if (storey_of(src))
 			storey_put_new(I, storey_of(src))
+		take_off(I.type)
 		found++
-	if (!found)
+	var/cloth = length(cloth_left()) // torn_clothes.dm
+	if (found)
+		if (cloth)
+			to_chat(user, SPAN_NOTICE("The clothes left on it are only good for cloth. Click it again to tear them up."))
+	else if (cloth && user.survivor)
+		tear_clothes(user)
+	else
 		to_chat(user, SPAN_NOTICE("There is nothing left on it."))
 
 /// Decides what it had on it, the first time somebody looks.
@@ -100,10 +110,11 @@
 /obj/structure/outbreak_body/proc/from_before(datum/ground_source/outbreak/county)
 	var/roll = ground_hash(county.seed, x, y, 93)
 	fell = (outbreak()?.began_at || ground_minute()) - 3 * GROUND_DAY_MINUTES
-	build = roll % 3 + 1
-	var/list/clothes = list(/obj/item/clothing/under/modern1, /obj/item/clothing/under/modern3, /obj/item/clothing/under/modern7, /obj/item/clothing/under/industrial1, /obj/item/clothing/under/sundress/blue)
-	outfit = "[clothes[round(roll / 3) % clothes.len + 1]]"
-	limbs_left = "head;chest;groin;l_arm;r_arm;l_hand;r_hand;l_leg;r_leg;l_foot;r_foot"
+	var/datum/outbreak_look/L = outbreak_look(roll)
+	build = L.build
+	face = L.face
+	outfit = jointext(county.outfit_at(x, y, roll), ";")
+	limbs_left = jointext(outbreak_body_parts() - L.lacks, ";")
 	draw()
 
 /obj/structure/outbreak_body/attackby(obj/item/W, mob/living/human/user)

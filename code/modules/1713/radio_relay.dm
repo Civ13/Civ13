@@ -209,7 +209,7 @@ var/global/list/civ_relay_outbound_queue = list()
 // the world has players, so a sleeping or empty world never catches up.
 /// Periodic tick that wears down relay masts according to the weather over each.
 /proc/civ_relay_tick()
-	if (!length(clients))
+	if (!people_playing())
 		return
 	if (++civ_relay_wear_seconds < CIV_RELAY_WEAR_SECONDS)
 		return

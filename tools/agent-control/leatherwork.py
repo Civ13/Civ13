@@ -15,6 +15,9 @@ set the hand and intent. One stage per turn: what a step makes appears on the gr
 
 import re
 
+import prerequisites
+import water as water_steps
+
 PRODUCTS = {"leather belt satchel": 3, "leather backpack": 6, "leather": 1}
 ALIASES = {"belt": "leather belt satchel", "leather belt": "leather belt satchel", "belt satchel": "leather belt satchel",
            "backpack": "leather backpack", "bag": "leather backpack"}
@@ -96,7 +99,7 @@ def _vessel(me):
 
 def _water(observation):
     rows = [row for row in observation.get("terrain", []) + observation.get("nearby", [])
-            if isinstance(row, dict) and not row.get("item") and not row.get("mob")
+            if isinstance(row, dict) and not row.get("item") and not row.get("mob") and not water_steps.is_ice(row)
             and any(word in str(row.get("name", "")).lower() for word in WATER_WORDS)
             and not any(re.search(rf"\b{word}\b", str(row.get("name", "")).lower()) for word in ("oil", "petroleum", "tar", "fuel", "acid"))]
     return min(rows, key=_distance) if rows else None
@@ -126,7 +129,8 @@ def _tool_nearby(observation, test, reach=3):
     return min(rows, key=_distance) if rows else None
 
 
-def _is_axe(name):
+def is_axe(name):
+    """True for an axe to fell and cut with: neither a pickaxe nor the head or the mold of an axe."""
     name = str(name or "").lower()
     return ("axe" in name or "hatchet" in name) and "pickaxe" not in name and "head" not in name
 
@@ -142,15 +146,14 @@ def _locked(me, material, recipe):
 
 
 def _has_axe(me):
-    return any(("axe" in str(row.get("name", "")).lower() or "hatchet" in str(row.get("name", "")).lower())
-               and "pickaxe" not in str(row.get("name", "")).lower() for row in _details(me))
+    return any(is_axe(row.get("name")) for row in _details(me))
 
 
 def _fill(observation, vessel):
     water = _water(observation)
     if water is None:
         return [], f"your {vessel} needs water: go to a river, lake or well"
-    return [{"skill": "fill_vessel", "target": water.get("ref")}], ""
+    return [{"skill": "fill_vessel", "target": water.get("ref"), "item": vessel}], ""
 
 
 def _vessel_or_make(me, observation):
@@ -158,6 +161,8 @@ def _vessel_or_make(me, observation):
     loose = _ground(observation, "mug", reach=3) or _ground(observation, "bucket", reach=3)
     if loose:
         return [{"skill": "pick_up", "target": loose.get("ref")}], ""
+    if not prerequisites.knows(me, water_steps.MUG_CHAPTER):
+        return [], "the wood mug recipe is not available yet (it needs more research); keep the hides"
     if _count(me, "log") >= 1:
         return [{"do": "craft", "recipe": "wood mug", "material": "wood log"}], ""
     return [], "you need a wood mug (1 wood log) or a bucket to carry water and tannin"
@@ -176,7 +181,7 @@ def _tannin(me, observation, vessel):
     logs = _ground(observation, "log", reach=3)
     if logs is not None and int(logs.get("amount") or 2) >= 2:
         if not _has_axe(me):
-            axe = _tool_nearby(observation, _is_axe)
+            axe = _tool_nearby(observation, is_axe)
             if axe is not None:
                 return [{"skill": "pick_up", "target": axe.get("ref")}], ""
             return [], "cutting logs for bark needs a hatchet or axe"
@@ -231,11 +236,11 @@ def next_steps(observation, product="leather"):
         return [{"skill": "pick_up", "target": wet.get("ref")}], ""
     if _count(me, "wet hide"):
         if rack is None:
+            if _count(me, "log") < RACK_LOGS:  # the game lists only what the held stack is enough for
+                return [], f"a tanning rack needs {RACK_LOGS} wood logs: chop a tree"
             if _locked(me, "log", "tanning rack"):
                 return [], "the tanning rack recipe is not available yet (it needs more research); keep the wet hides"
-            if _count(me, "log") >= RACK_LOGS:
-                return [{"do": "craft", "recipe": "tanning rack", "material": "wood log"}], ""
-            return [], f"a tanning rack needs {RACK_LOGS} wood logs: chop a tree"
+            return [{"do": "craft", "recipe": "tanning rack", "material": "wood log"}], ""
         if str(rack.get("holds", "nothing")) in ("nothing", ""):
             return [{"skill": "rack_hide", "target": rack.get("ref")}], ""
         return [{"do": "wait", "ticks": 50}], "the rack is still drying hides"

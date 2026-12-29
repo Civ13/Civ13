@@ -10,7 +10,7 @@ North America and South America are two of the [regions of the world](../regions
 | --- | --- | --- |
 | Size | 1132 x 920 tiles, about 300,000 tiles of land | 848 x 1224 tiles, about 400,000 tiles of land |
 | North | Tundra and sea ice, then a wide belt of taiga | The isthmus, joining North America |
-| West | Mountain chains with passes through them, dry plains and a desert in the south-west | A mountain chain down the whole coast, with a coastal desert and a high, cold plateau |
+| West | Mountain chains with passes through them, fjords in the north-west, dry plains and a desert in the south-west | A mountain chain down the whole coast, with a coastal desert, a high, cold plateau and fjords in the far south |
 | Middle and east | Temperate forest, the great lakes and a long river system draining the middle | Jungle along the great river basin, then savanna and dry scrub |
 | South | Jungle down the narrowing land to the isthmus, and islands in the warm sea | Temperate grassland and a cold cape with ice at the bottom |
 | Local time | 7 hours behind the reference time; northern seasons | 4 hours behind the reference time; southern seasons, so its summer is the north's winter |

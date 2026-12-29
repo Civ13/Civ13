@@ -52,7 +52,7 @@ var/global/orbit_day_last_advance = -1
 	var/now = world.time
 	var/last = orbit_day_last_advance
 	orbit_day_last_advance = now
-	if (last < 0 || !clients.len)
+	if (last < 0 || !people_playing())
 		return FALSE
 	return orbit_day_step(min(ORBIT_DAY_MAX_STEP, max(0, (now - last) / 10)))
 
@@ -88,9 +88,8 @@ var/global/orbit_day_last_advance = -1
 
 /// Sends message to every player in the orbit world.
 /proc/orbit_day_announce(message)
-	for (var/client/C in clients)
-		var/mob/living/human/H = C.mob
-		if (istype(H) && H.z && orbit_world())
+	for (var/mob/living/human/H in people_mobs())
+		if (H.z && orbit_world())
 			to_chat(H, message)
 
 // ---------------------------------------------------------------- heat

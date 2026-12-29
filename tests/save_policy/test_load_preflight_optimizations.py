@@ -60,8 +60,10 @@ class LoadPreflightOptimizationsTest(unittest.TestCase):
         self.assertIn('if(lazy_field_saved_raw(object, v, saved_fields))', body)
         self.assertIn('var/raw_value = savefile[v]', body)
         self.assertIn('if(islist(raw_value))\n\t\t\t\t\tsavefile.cd = entry_dir', body)
-        self.assertIn('if(object.persistence_runtime_var(v))\n#ifdef', body)
-        self.assertIn('!persistence_type_vars(object)[v] || persistence_runtime_field(object, v))', body)
+        self.assertIn('if(persistence_runtime_field(object, v))\n#ifdef', body)
+        # What both ways of restoring fields end with resets the defaults.
+        finish = proc_body(LOADING, '/map_storage/proc/finish_entry_fields(')
+        self.assertIn('!persistence_type_vars(object)[v] || persistence_runtime_field(object, v))', finish)
 
     def test_same_type_turf_skips_changeturf_and_double_activation(self):
         load_entry = proc_body(LOADING, '/map_storage/proc/Load_Entry(')

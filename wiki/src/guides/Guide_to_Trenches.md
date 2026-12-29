@@ -39,6 +39,8 @@ On Nomads, Civilizations and colony maps, a trench dug next to water, or next to
 
 A dry trench beside an [aqueduct](Guide_to_Floods.md#aqueducts) channel also floods, if the channel's water is at least as high, so you can feed a canal from higher ground.
 
+To hold a canal's water back, build a [sluice gate](Guide_to_Floods.md#keeping-dry) in the trench and keep it shut. A trench dug beside a volcano's crater fills with [lava](Guide_to_Volcanoes_Lava.md) instead.
+
 ### Pound locks
 
 Where the ground steps up or down, a canal's water sits at two levels and no boat can cross the step. Build a **pound lock** (12 stone, Construction, needs **Wagons & Ships**) on the flooded canal tile at the step. The chamber stands at the lower or the upper level, and boats move between it and the side it matches. Click the lock and wait ten seconds to fill or empty it to the other level. Examine it to see which side it is open to. Several locks in a row climb several steps.

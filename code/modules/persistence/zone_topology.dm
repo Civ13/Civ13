@@ -248,13 +248,16 @@ var/global/datum/persistence_area_startup/persistence_area_startup_token
 /map_storage/proc/capture_zone_turf(savefile/F, datum/save_export_frame/frame)
 	if(!zone_export_state || !isturf(frame.source)) return
 	require_export_frame(frame)
-	var/turf/T = frame.source
+	capture_zone_cell(F, frame.source, frame.entry)
+
+/map_storage/proc/capture_zone_cell(savefile/F, turf/T, entry)
+	if(!zone_export_state) return
 	if(T.z != saving_z || world.maxz != zone_export_maxz) throw EXCEPTION("Zone capture dimensions changed")
 	// Segmented levels keep the per-turf membership grid in the level index.
 	var/writer = ("saving_segments" in vars) ? vars["saving_segments"] : null
 	if(writer) F = writer:index
 	var/id = capture_zone_descriptor(T.loc)
-	var/path = "/zone_capture/[frame.entry]"
+	var/path = "/zone_capture/[entry]"
 	F["[path]/index"] << zone_index(T.x, T.y, T.z)
 	F["[path]/id"] << id
 	if(!zone_export_anchors[id]) zone_export_anchors[id] = list("x" = T.x, "y" = T.y, "z" = T.z)
@@ -411,7 +414,7 @@ var/global/datum/persistence_area_startup/persistence_area_startup_token
 					var/plain_template = plain_cells ? plain_cells[(y - 1) * world.maxx + x] : 0
 					if(!columns || next_column > columns.len || columns[next_column] != x)
 						validated_zone_grid += plain_template ? plain_zones[plain_template] : (base.keeps_map ? base.cell_zone(x, y) : baseline_zone)
-						TICK_CHECK
+						if(base.keeps_map) TICK_CHECK
 						continue
 					if(plain_template) throw EXCEPTION("Plain cell is also saved at [x],[y],[z]")
 					next_column++
@@ -425,6 +428,7 @@ var/global/datum/persistence_area_startup/persistence_area_startup_token
 				if(F["index"] != zone_index(x, y, z) || !istext(id) || !validated_zones[id]) throw EXCEPTION("Captured zone membership differs")
 				validated_zone_grid += id
 				TICK_CHECK
+			TICK_CHECK
 	if(kept_level_cells) state["spawns"] = spawns_on_kept_levels(state["spawns"])
 	var/list/spawns = state["spawns"]
 	G.check_fields(spawns, list("latejoin", "start", "join", "paradrop", "supply"))

@@ -413,7 +413,7 @@ def build():
     g.put(66, 10, '/obj/structure/table/modern/billiard')
     g.put(67, 10, '/obj/structure/table/modern/billiard')
     for x, y in itertools.product((54, 59), (6, 10)):
-        g.put(x, y, WOODTABLE)
+        g.put(x, y, '/obj/structure/mtg_table' if (x, y) == (59, 6) else WOODTABLE)
         g.put(x - 1, y, CHAIR + '{dir = 4}')
         g.put(x + 1, y, CHAIR + '{dir = 8}')
     g.put(71, 4, '/obj/structure/oven/fireplace')

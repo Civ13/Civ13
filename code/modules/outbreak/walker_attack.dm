@@ -3,6 +3,8 @@
 
 /// A person counts as mobbed by everyone who struck them within this long.
 #define MAUL_MEMORY 35
+/// Deciseconds longer than a step that one takes to get up into a broken window.
+#define SILL_TIME 8
 
 /mob/living/human
 	/// Walkers that struck this person lately -> world.time.
@@ -48,6 +50,7 @@
 	if (H.m_intent == "run")
 		hit -= 10
 	if (!prob(hit))
+		limb_act("dead miss")
 		H.visible_message(SPAN_WARNING("[src] grabs at [H] and misses."), SPAN_DANGER("[src] grabs at you and misses."))
 		return
 	H.outbreak_held_until = world.time + 12
@@ -62,6 +65,8 @@
 	var/kind = roll <= bites ? "bite" : (roll <= bites + 32 ? "cut" : "scratch")
 	if (kind == "scratch" && H.survivor?.has("Thin-skinned") && prob(45))
 		kind = "cut"
+	limb_act(kind == "bite" ? "dead bite" : "dead claw")
+	limb_hold(16)
 	var/zone
 	if (behind || kind == "bite")
 		zone = pick("head", "chest", "l_arm", "r_arm", "l_hand", "r_hand")
@@ -98,7 +103,7 @@
 	LAZYINITLIST(outbreak_maulers)
 	outbreak_maulers[Z] = world.time
 	for (var/mob/living/simple_animal/hostile/human/zombie/walker/other as anything in outbreak_maulers)
-		if (QDELETED(other) || world.time - outbreak_maulers[other] > MAUL_MEMORY || get_dist(other, src) > 1)
+		if (QDELETED(other) || world.time - outbreak_maulers[other] > MAUL_MEMORY || !within_reach(other, src))
 			outbreak_maulers -= other
 	return length(outbreak_maulers)
 
@@ -113,7 +118,7 @@
 		var/obj/structure/thing = in_the_way(T)
 		if (!thing)
 			continue
-		if (outbreak_low(thing) && pose != WALKER_CRAWLING && !(T.density))
+		if (outbreak_low(thing) && pose != WALKER_CRAWLING && !(loft_floor ? !loft_at(T, loft_floor.storey) : T.density))
 			climb_over(thing, T)
 		else
 			beat(thing)
@@ -121,12 +126,14 @@
 	return FALSE
 
 /// Returns what on T it has to break or climb, or null.
-/mob/living/simple_animal/hostile/human/zombie/walker/proc/in_the_way(turf/T)
-	var/obj/structure/boards/nailed = boards_over(T, storey_of(src))
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/in_the_way(turf/T, storey = storey_of(src))
+	var/obj/structure/boards/nailed = boards_over(T, storey)
 	if (nailed)
 		return nailed
-	for (var/obj/structure/S in storey_contents_at(T, storey_of(src)))
-		if (S.density && !istype(S, /obj/structure/closet) && !istype(S, /obj/structure/props))
+	for (var/obj/structure/S in storey_contents_at(T, storey))
+		if (istype(S, /obj/structure/railing) && !(S.dir & get_dir(T, src)))
+			continue // it runs along another side
+		if ((S.density || S.fills_tile()) && !istype(S, /obj/structure/closet) && !istype(S, /obj/structure/props))
 			return S
 	return null
 
@@ -136,19 +143,41 @@
 		return FALSE
 	return S.climbable || istype(S, /obj/structure/grille/fence/picket) || istype(S, /obj/structure/window_frame)
 
-/// Tumbles over thing onto T and lies there a moment. Someone right behind it is knocked off balance.
-/mob/living/simple_animal/hostile/human/zombie/walker/proc/climb_over(obj/structure/thing, turf/T)
-	visible_message(SPAN_WARNING("[src] tumbles over [thing]."))
-	forceMove(T)
-	set_pose(WALKER_DOWN, 18)
-	next_act = up_at
-	if (prey && get_dist(prey, src) <= 1 && prob(35))
+/// Takes a step in way, slowly up into a broken window and headlong out of it. Returns TRUE when it moved.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/tread(way)
+	var/turf/was = loc
+	var/storey = storey_of(src)
+	if (!way || !step(src, way) || loc == was)
+		return FALSE
+	if (window_frame_on(was, storey))
+		visible_message(SPAN_WARNING(pose == WALKER_CRAWLING ? "[src] drags itself through the window." : "[src] tumbles through the window."))
+		playsound(src, 'sound/effects/thud.ogg', 45, TRUE)
+		sprawl(18)
+	else if (window_frame_on(loc, storey_of(src)))
+		next_act += SILL_TIME
+	return TRUE
+
+/// Lies where it fell for time deciseconds. Someone right beside it can be knocked off balance.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/sprawl(time)
+	set_pose(WALKER_DOWN, time)
+	next_act = max(next_act, world.time + time)
+	if (prey && within_reach(prey, src) && prob(35))
 		prey.Weaken(1)
 		to_chat(prey, SPAN_DANGER("[src] falls against you and you lose your balance!"))
+
+/// Tumbles over thing onto T and lies there a moment.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/climb_over(obj/structure/thing, turf/T)
+	visible_message(SPAN_WARNING("[src] tumbles over [thing]."))
+	var/obj/structure/loft/floor = loft_floor ? loft_at(T, loft_floor.storey) : null
+	forceMove(T)
+	if (floor)
+		npc_loft_land_on(floor)
+	sprawl(18)
 
 /// Beats on thing until it gives.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/beat(obj/structure/thing)
 	next_act = world.time + 13
+	deaf = TRUE // to its own banging, or it would forget where it was going
 	dir = get_dir(src, thing) || dir
 	do_attack_animation(thing)
 	var/damage = rand(5, 10) * strength()
@@ -180,10 +209,11 @@
 		if (thing.health <= 0)
 			thing.visible_message(SPAN_DANGER("[thing] gives way!"))
 			qdel(thing)
+	deaf = FALSE
 	// The banging brings others.
 	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z in range(7, src))
 		if (Z != src && !Z.prey && Z.goal_until < world.time && prob(30))
-			Z.hear(loc, 7)
+			Z.hear(loc, 7, storey_of(src))
 	if (!prey && prob(3))
 		goal_until = 0
 
@@ -207,6 +237,7 @@
 		if (I_HARM)
 			if (pose != WALKER_STANDING)
 				M.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
+				M.limb_blow_next = "stomp"
 				M.do_attack_animation(src)
 				stomped(M)
 				return
@@ -256,11 +287,14 @@
 		if (pose == WALKER_STANDING && prob(O.sharp ? 15 : 30))
 			set_pose(WALKER_DOWN, rand(15, 30))
 		else
+			limb_struck(user)
 			next_act = max(next_act, world.time + 6)
 	notice(user)
 
 /mob/living/simple_animal/hostile/human/zombie/walker/bullet_act(obj/item/projectile/P)
 	. = ..()
+	if (!QDELETED(src) && stat != DEAD)
+		limb_struck(P?.firer)
 	if (!QDELETED(src) && stat != DEAD && ishuman(P?.firer))
 		hear(get_turf(P.firer), 60)
 
@@ -287,3 +321,4 @@
 	qdel(src)
 
 #undef MAUL_MEMORY
+#undef SILL_TIME

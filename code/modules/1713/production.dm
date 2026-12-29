@@ -132,12 +132,15 @@
 		to_chat(H, SPAN_NOTICE("Remove the cables first."))
 		return
 	if(!not_movable)
+		if (bolts_down(H)) // firm_hold.dm
+			return
 		playsound(src.loc, 'sound/items/Ratchet.ogg', 100, TRUE)
 		H.visible_message(
 			"<span class='notice'>You can see how [H.name] [anchored ? "un" : ""]fasten [src].</span>",
 			"<span class='notice'>You [anchored ? "un" : ""]fasten [src].</span>",
 			"<span class='notice'>Somebody fasten or unfasten something.</span>")
 		anchored = !anchored
+		anchor_toggled()
 	else
 		to_chat(H, "<span class='warning'>\The [src] is not movable.</span>")
 

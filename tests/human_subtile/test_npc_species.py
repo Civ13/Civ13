@@ -224,10 +224,10 @@ class SpeciesContracts(unittest.TestCase):
                 self.assertNotRegex(prior,pattern,'old single-flag branch must fail')
                 unguarded=match.group().replace(' || npc_subtile_continuous_legacy_ready("'+kind+'")','',1)
                 self.assertNotRegex(unguarded,pattern,'unguarded native fallback must fail')
-        for path in ('friendly/cat.dm','friendly/dogs.dm'):
-            source=(base/path).read_text(encoding='utf-8')
-            self.assertIn('turns_since_scan > 5 && (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("pet"))',source)
         cat=(base/'friendly/cat.dm').read_text(encoding='utf-8')
+        self.assertIn('turns_since_scan > 5 && (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("pet"))',cat)
+        dog=(base/'friendly/dogs.dm').read_text(encoding='utf-8')
+        self.assertIn('\n\t\tif (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("pet"))\n\t\t\tif (npc_subtile_pet_enabled)\n\t\t\t\tnpc_subtile_stop_pet_walk()',dog)
         self.assertEqual(cat.count('if (!npc_subtile_enabled && !npc_subtile_continuous_legacy_ready("pet"))'),2)
 
 

@@ -32,7 +32,7 @@
 	var/burn_dam = FALSE
 	var/blunt_dam = FALSE // not sharp and not edged. More likely to break bones. Won't bleed.
 	var/last_dam = -1
-	var/icon/mob_icon
+	var/tmp/icon/mob_icon // drawn anew from the limb; a save keeps its icon, the same picture
 //	var/gendered_icon = FALSE
 	var/limb_name
 	var/disfigured = FALSE
@@ -1139,6 +1139,17 @@ Note that amputating the affected organ does in fact remove the infection from t
 				return TOURNIQUET_FULL
 			. = TOURNIQUET_MAKESHIFT
 		E = E.parent
+
+// The heart and handle_blood() (blood.dm) both take blood for a wound, so what
+// holds it is reckoned here for both. A hand leaves a small wound a few drops.
+/// Returns how much of W's damage still bleeds past a hand on the wound and a tourniquet above it.
+/obj/item/organ/external/proc/bleeding_damage(datum/wound/W)
+	var/grade = tourniquet_grade()
+	if (grade == TOURNIQUET_FULL || (grade == TOURNIQUET_MAKESHIFT && applied_pressure))
+		return 0
+	. = applied_pressure ? max(max(0, W.damage - 10) / 6, W.damage - 30) : W.damage
+	if (grade == TOURNIQUET_MAKESHIFT)
+		. /= 2
 
 // A tourniquet stops all bleeding below it. A small (severity 1) artery under
 // a tourniquet and a bandage clots closed after a while. Left on too long the

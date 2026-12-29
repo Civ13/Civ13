@@ -4,3 +4,5 @@
 #define TILT_PLANE ROOT_SCENE_PLANE
 /// The plane the height of the ground is drawn on, which bends the ground's own planes and is never seen itself (hills.dm).
 #define TILT_HILL_PLANE -21
+/// The shape of a bedsheet (bedsheets.dm), beside the TILT_SHAPE_... of the core.
+#define TILT_SHAPE_SHEET 101

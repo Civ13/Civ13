@@ -260,6 +260,10 @@
 /map_storage/proc/rejuvenate_unowned_human_on_load()
 	return TRUE
 
+// TRUE when this load restored the level's parts while the old world was still saving them
+// (stream/live_handoff.dm). A load over the finished files then keeps what it finds.
+/map_storage/var/tmp/load_followed_save = FALSE
+
 // Entries left out because their type was removed from the code since the save.
 /map_storage/var/removed_type_entries = 0
 
@@ -272,12 +276,20 @@
 				A.loc = starting_loc
 			return existing_references["[ind]"]
 		var/savefile/level_file = savefile
-		// A segmented level keeps this entry in one of its segment files.
-		savefile = level_entry_file(savefile, ind)
-		var/entry_dir = entry_path(savefile, ind)
-		savefile.cd = entry_dir
-		var/type = savefile["type"]
-		var/format_version = savefile["/format_version"]
+		var/entry_dir
+		var/type
+		var/format_version
+		// The save library may hold the entry (stream/native_fields.dm).
+		var/list/native_fields = native_entry(savefile, ind)
+		if(native_fields)
+			type = native_fields[1]
+		else
+			// A segmented level keeps this entry in one of its segment files.
+			savefile = level_entry_file(savefile, ind)
+			entry_dir = entry_path(savefile, ind)
+			savefile.cd = entry_dir
+			type = savefile["type"]
+			format_version = savefile["/format_version"]
 		if(!ispath(type, /datum))
 			// A type removed from the code since the save reads back as null. An
 			// object of it is left out (the fishing spots removed in #5620 stopped
@@ -388,8 +400,10 @@
 		// A field reached past PERSISTENCE_IMPORT_DEFER_DEPTH is registered now
 		// and its own fields decode once the chain unwinds (decode_saved_value).
 		if(defer_fields && !isturf(object))
-			loading_deferred_entries += list(list(level_file, ind, object, entry_dir, format_version, nocontents, lag_fix))
+			loading_deferred_entries += list(list(level_file, ind, object, entry_dir, format_version, nocontents, lag_fix, native_fields))
 			return object
+		if(native_fields)
+			return load_native_entry_fields(ind, object, native_fields, nocontents, lag_fix)
 		return load_entry_fields(savefile, ind, object, entry_dir, format_version, nocontents, lag_fix)
 	catch(var/exception/e)
 		throw e
@@ -418,7 +432,7 @@ var/global/list/persistence_removed_fields_logged = list()
 			if(lazy_field_saved_raw(object, v, saved_fields))
 				legacy_lazy_fields = (legacy_lazy_fields || list()) + v
 				object.set_lazy_field(v, null) // drops a link its New() made
-			else if(object.persistence_runtime_var(v))
+			else if(persistence_runtime_field(object, v))
 #ifdef CIV13_VARIABLE_OBSERVABILITY
 				variable_observability_skipped(null, TRUE)
 #endif
@@ -434,18 +448,7 @@ var/global/list/persistence_removed_fields_logged = list()
 			var/raw_value = savefile[v]
 			if(v == "content")
 				if(nocontents != 2)
-					var/list/refs = saved_content_refs(raw_value, format_version)
-					var/atom/container = object
-					if(container)
-						for(var/obj/ob in container.contents.Copy())
-							if(istype(ob, /obj/map_metadata) || istype(ob, /atom/movable/lighting_overlay) || istype(ob, /atom/movable/lighting_fullbright))
-								continue
-							// A recursive field may have already imported this roof.
-							// Do not delete the validated owner before reusing its ref.
-							if(is_loaded_validated_roof(ob))
-								continue
-							if(ob.loc == container)
-								qdel(ob)
+					var/list/refs = clear_for_saved_contents(object, raw_value, format_version)
 					for(var/x in refs)
 						Load_Entry(savefile, x, null, object, nocontents = nextContents, lag_fix = lag_fix)
 					savefile.cd = entry_dir
@@ -490,6 +493,38 @@ var/global/list/persistence_removed_fields_logged = list()
 			else
 				object.vars[v] = raw_value
 			TICK_CHECK
+		finish_entry_fields(object, saved_fields, saved_fields, legacy_lazy_fields)
+		if (ishuman(object))
+			var/mob/living/human/H = object
+			// A saved corpse must stay dead; do not replay death hooks on import.
+			if (H.stat != DEAD && !H.persistence_owner_ckey && rejuvenate_unowned_human_on_load())
+				H.rejuvenate()
+			if (!H.name && savefile["name"])
+				H.name = savefile["name"]
+		savefile.cd = ".."
+		return object
+	catch(var/exception/e)
+		throw e
+
+// Deletes what its constructor put in a restored container and returns the
+// refs of its saved contents, given as saved.
+/map_storage/proc/clear_for_saved_contents(atom/container, saved, format_version)
+	. = saved_content_refs(saved, format_version)
+	if(container)
+		for(var/obj/ob in container.contents.Copy())
+			if(istype(ob, /obj/map_metadata) || istype(ob, /atom/movable/lighting_overlay) || istype(ob, /atom/movable/lighting_fullbright))
+				continue
+			// A recursive field may have already imported this roof.
+			// Do not delete the validated owner before reusing its ref.
+			if(is_loaded_validated_roof(ob))
+				continue
+			if(ob.loc == container)
+				qdel(ob)
+
+// What follows an entry's saved fields. linked_fields: those that may hold a
+// lazy reference.
+/map_storage/proc/finish_entry_fields(datum/object, list/saved_fields, list/linked_fields, list/legacy_lazy_fields)
+	try
 		// The saver omits map_storage_saved_vars scalars still at their compiled
 		// default. Constructors may have changed them (random turf states), so
 		// restore the default the save recorded by omission.
@@ -504,25 +539,16 @@ var/global/list/persistence_removed_fields_logged = list()
 		// Let a type rebuild state its saved fields describe only by presence.
 		object.persistence_reset_omitted_fields(saved_fields)
 		object.persistence_import_fields(saved_fields)
-		lazy_ref_guard_restore_fields(object, saved_fields)
+		lazy_ref_guard_restore_fields(object, linked_fields)
 		if(legacy_lazy_fields)
 			lazy_fields_adopt(object, legacy_lazy_fields)
 		lazy_ref_note_restored(object)
 		if(istype(object, /datum/wound/lost_limb))
 			var/datum/wound/lost_limb/restored_wound = object
 			restored_wound.validate_restored_state()
-		if (ishuman(object))
-			var/mob/living/human/H = object
-			// A saved corpse must stay dead; do not replay death hooks on import.
-			if (H.stat != DEAD && !H.persistence_owner_ckey && rejuvenate_unowned_human_on_load())
-				H.rejuvenate()
-			if (!H.name && savefile["name"])
-				H.name = savefile["name"]
-		savefile.cd = ".."
 		if(isturf(object))
 			var/turf/coverage_turf = object
 			coverage_turf.sync_fullbright_coverage()
-		return object
 	catch(var/exception/e)
 		throw e
 
@@ -554,6 +580,9 @@ var/global/list/persistence_removed_fields_logged = list()
 		var/datum/object = entry[3]
 		if(!object || existing_references["[entry[2]]"] != object)
 			throw EXCEPTION("Deferred saved entry changed before its fields loaded")
+		if(entry[8])
+			load_native_entry_fields(entry[2], object, entry[8], entry[6], entry[7])
+			continue
 		// Reopen the segment: a stream reader may have recycled the handle.
 		load_entry_fields(level_entry_file(entry[1], entry[2]), entry[2], object, entry[4], entry[5], entry[6], entry[7])
 
@@ -720,7 +749,7 @@ var/global/list/persistence_removed_fields_logged = list()
 					TICK_CHECK
 		// References may precede the roof object in the saved graph. Rebuild only
 		// the roof topology proven by preflight, before any object fields decode.
-		materialize_saved_roof_areas()
+		if(!load_followed_save) materialize_saved_roof_areas()
 		begin_level_link_import()
 		persistence_load_phase_log("allocating every level's turfs", allocation_started)
 	catch(var/exception/allocation_error)
@@ -735,9 +764,10 @@ var/global/list/persistence_removed_fields_logged = list()
 			// rebuilds every floor of the level once, then after_load and the
 			// next level's work refresh neighbours as they change turfs.
 			set_floor_icon_updates_deferred(TRUE)
-			existing_references = alist()
-			all_loaded = list()
-			loaded_lists = alist()
+			if(!load_followed_save) // else its entries are here already: only what is missing is read
+				existing_references = alist()
+				all_loaded = list()
+				loaded_lists = alist()
 			if(!fexists("map_saves/[B].sav"))
 				throw EXCEPTION("Missing saved level [B]")
 			var/savefile/savefile = open_saved_level(B)
@@ -761,6 +791,7 @@ var/global/list/persistence_removed_fields_logged = list()
 						savefile.cd = "/map/[B]/[ty]"
 						var/ref = savefile["[tx]"]
 						saved_turfs["[ref]"] = locate(tx, ty, B)
+			start_native_load(savefile)
 			savefile.cd = "/map"
 			TICK_CHECK
 			for(var/z in savefile.dir)
@@ -777,6 +808,7 @@ var/global/list/persistence_removed_fields_logged = list()
 						savefile.cd = "/map/[z]/[y]"
 						TICK_CHECK
 			drain_deferred_load_entries()
+			stop_native_load()
 			// A ground level's unsaved cells were plain turfs: restore them the way
 			// Load_Entry restores a turf entry that holds only its type.
 			var/datum/sparse_baseline/base = sparse_level ? sparse_file_baseline(sparse_level, B) : null
@@ -832,6 +864,7 @@ var/global/list/persistence_removed_fields_logged = list()
 					if(!operation.current(src, "load") || all_loaded != lighting_entries || loading_z != B) throw EXCEPTION("Load ownership changed during lighting restoration")
 			report_load_memory(B, stop_watch(watch))
 		catch(var/exception/e)
+			stop_native_load()
 			set_floor_icon_updates_deferred(FALSE)
 			if (surface_inventory) surface_inventory.discovery_fail()
 			clear_saved_roof_areas()
@@ -937,13 +970,17 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 /map_storage/proc/current_build_identity()
 	return save_build_identity ? save_build_identity : persistence_boot_build_identity
 
-/map_storage/proc/validation_record_checksums(maxz)
+// The names of every file of the generation in directory that a load reads.
+/map_storage/proc/saved_generation_files(directory, maxz)
 	var/list/names = list("map.txt", "round.json")
 	for(var/z = 1, z <= maxz, z++)
 		names += "[z].sav"
-		names += level_segment_files("map_saves/", z)
+		names += level_segment_files(directory, z)
+	return names
+
+/map_storage/proc/validation_record_checksums(maxz)
 	var/list/sums = list()
-	for(var/name in names)
+	for(var/name in saved_generation_files("map_saves/", maxz))
 		if(!fexists("map_saves/[name]")) return null
 		var/digest = md5(file("map_saves/[name]"))
 		if(!digest) return null
@@ -1200,10 +1237,12 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 			if(structure)
 				if(F["/format_version"] != 5 || !isnum(structure["entries"])) throw EXCEPTION("Candidate structure record does not match the saved level")
 				continue
+			var/helper_proved = FALSE
 			if(F["/format_version"] == 5)
 				var/list/stream_preflight = stream_level_preflight(F, round_state["generation"])
 				if(islist(stream_preflight) && (!stream_preflight["ok"] || !stream_preflight["valid"] || !stream_preflight["generation_ok"]))
 					throw EXCEPTION("Stream level [z] failed helper preflight: [stream_preflight["first_error"] ? stream_preflight["first_error"] : json_encode(stream_preflight)]")
+				helper_proved = islist(stream_preflight)
 			var/project_roofs = roof_root && validated_roof_walk_levels["[z]"]
 			var/list/validated_lists = alist()
 			// Grid turf entry -> y * 4096 + x. The entry's type, irrigation
@@ -1263,6 +1302,9 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 						throw EXCEPTION("Missing or duplicate turf at [x],[y],[z]")
 					turf_refs["[ref]"] = y * 4096 + x
 				TICK_CHECK
+			// The save helper can vouch for a stream level without the walk below.
+			if(helper_proved && !candidate && version == 3 && judge_stream_level(F, z, turf_refs, turf_grid, player_owners, level_links, durable_targets, pending_areas, project_roofs))
+				continue
 			var/list/entries
 			if(F["/format_version"] == 4 || F["/format_version"] == 5)
 				entries = level_segment_entries(F)
@@ -2193,6 +2235,19 @@ var/global/persistence_memory_probe_error
 /map_storage/proc/stream_level_writer_type()
 	return null
 
+// Hooks of the save library's restore (stream/native_fields.dm).
+/map_storage/proc/start_native_load(savefile/F)
+	return
+
+/map_storage/proc/stop_native_load()
+	return
+
+/map_storage/proc/native_entry(savefile/F, ref)
+	return null
+
+/map_storage/proc/load_native_entry_fields(ind, datum/object, list/saved_fields, nocontents, lag_fix)
+	return object
+
 /map_storage/proc/new_stream_level_reader(savefile/F, cache_limit)
 	throw EXCEPTION("Stream-backed levels need the stream save module")
 
@@ -2201,6 +2256,11 @@ var/global/persistence_memory_probe_error
 
 /map_storage/proc/stream_level_preflight(savefile/F, expected_generation = null)
 	return null
+
+// TRUE when the save helper's facts prove level z as the entry walk would
+// (stream/level_facts.dm); FALSE leaves it to the walk.
+/map_storage/proc/judge_stream_level(savefile/F, z, list/turf_refs, list/turf_grid, list/player_owners, list/level_links, list/durable_targets, list/pending_areas, project_roofs)
+	return FALSE
 
 /map_storage/proc/drop_segment_reader()
 	var/datum/level_segment_reader/R = segment_reader

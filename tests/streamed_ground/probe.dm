@@ -569,8 +569,7 @@ var/global/datum/ground_probe/ground_probe = new
 		var/atom/movable/lighting_overlay/O = R.lighting_overlay
 		if (O?.needs_update)
 			waiting++
-			var/image/day = G.daylit[R.loc]
-			if (json_encode(O.color) != json_encode(day?.color) || !O.luminosity)
+			if (json_encode(O.color) != json_encode(list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0) + area_daylight(R.loc)) || !O.luminosity)
 				patches++
 	check(waiting > 20 && !patches, "tiles the lamp has just reached wait to change together ([waiting] wait, [patches] drawn half way)")
 	shine()
@@ -616,8 +615,25 @@ var/global/datum/ground_probe/ground_probe = new
 		if (shade[17] > 0.6 || shade[17] < 0.04)
 			white++
 	qdel(view)
+	// The evening reaches the tiles with a light of their own too, not only the ground round them.
+	G.follow_daylight()
+	var/behind = 0
+	var/noon = 0
+	for (var/turf/R in range(12, lamp))
+		var/atom/movable/lighting_overlay/O = R.lighting_overlay
+		if (!O)
+			continue
+		if (!O.needs_update)
+			behind++
+		O.update_overlay()
+		var/list/drawn = O.color
+		if (drawn[17] || drawn[18] || drawn[19])
+			noon++
+	check(!behind, "tiles near a lamp follow the daylight ([behind] do not)")
+	check(!noon, "and keep nothing of the noon they were first drawn in ([noon] do)")
 	time_of_day2luminosity[time_of_day] = was_day
 	daylight_level_key = null
+	G.follow_daylight()
 	check(walls && !white, "a wall without a light of its own beside a lit tile is as dark as the evening ([white] of [walls] are not)")
 	// Take the lit square away under the lamp and bring it back.
 	G.busy = TRUE

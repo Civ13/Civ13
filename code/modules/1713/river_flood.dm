@@ -481,9 +481,16 @@ var/global/next_river_flood_tick = 0
 	var/r = F.reach_at(T.x, T.y)
 	return r ? F.stage[r] : 0
 
-// Depth of river floodwater on a land tile, in levels (0 when dry).
-/// Returns the depth of flood water at T, including seepage below, or 0.
+// Depth of standing water on a land tile, in levels (0 when dry): floodwater,
+// or water let loose there (liquids/loose_liquid.dm), whichever is deeper.
+/// Returns the depth of flood water or loose water at T, including seepage below, or 0.
 /proc/flood_depth_at(turf/T)
+	. = river_flood_depth_at(T)
+	if (length(loose_liquids))
+		. = max(., liquid_water_levels(T))
+
+/// Returns the depth of the river's, the sea's and the rain's water at T, including seepage below, or 0.
+/proc/river_flood_depth_at(turf/T)
 	if (!T || !map)
 		return 0
 	var/datum/river_flood/F = map.river_flood()

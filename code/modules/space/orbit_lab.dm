@@ -153,7 +153,7 @@ var/global/list/orbit_lab_feeds = list(
 	return TRUE
 
 /obj/structure/zero_g_lab/process()
-	if (!clients.len)
+	if (!people_playing())
 		release_power()
 		return
 	step_work()

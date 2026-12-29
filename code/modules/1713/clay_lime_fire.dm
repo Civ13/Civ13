@@ -364,14 +364,21 @@ var/global/list/brick_bench_batches = list(
 			found += F
 	return found
 
+/// Returns the cupolas next to the bellows.
+/obj/structure/workshop_machine/bellows/proc/cupolas_in_reach()
+	. = list()
+	for (var/obj/structure/steel_works/cupola/C in range(1, src))
+		if (storey_same_actual_floor(src, C))
+			. += C
+
 /obj/structure/workshop_machine/bellows/attack_hand(mob/living/human/H)
 	if (!istype(H) || busy)
 		return
 	if (!anchored)
 		to_chat(H, SPAN_WARNING("Fasten \the [src] down first."))
 		return
-	if (!length(furnaces_in_reach()))
-		to_chat(H, SPAN_WARNING("\The [src] must stand beside a bloomery, blast furnace or kiln."))
+	if (!length(furnaces_in_reach()) && !length(cupolas_in_reach()))
+		to_chat(H, SPAN_WARNING("\The [src] must stand beside a bloomery, blast furnace, kiln or cupola."))
 		return
 	busy = TRUE
 	icon_state = "bellows_pump"
@@ -386,6 +393,9 @@ var/global/list/brick_bench_batches = list(
 	var/blown = 0
 	for (var/obj/structure/furnace/F in furnaces_in_reach())
 		F.bellows_until = world.time + BELLOWS_BLAST_TIME
+		blown++
+	for (var/obj/structure/steel_works/cupola/C in cupolas_in_reach())
+		C.take_blast() // cupola.dm
 		blown++
 	if (blown)
 		to_chat(H, SPAN_NOTICE("The fire roars. A firing started in the next minute and a half will run hotter."))

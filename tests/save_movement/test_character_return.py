@@ -175,6 +175,7 @@ class ReturnFixture:
                         # Mirrors tile_has_floor: a floor turf, or a floor cover (upper storeys).
                         tile_has_floor=lambda T: T is not None and (getattr(T, 'kind', '').startswith('/turf/floor') or any(
                             getattr(A, 'kind', '').startswith('/obj/covers') and not getattr(A, 'wall', False) for A in T)),
+                        liquid_lava_at=lambda T, storey=0: getattr(T, 'loose_lava', False),
                         IsGuestKey=lambda key: key.startswith('Guest'), DEAD=2,
                         typed_iter=lambda values, kind: [v for v in values if
                             (getattr(v, 'kind', '').startswith(('/obj', '/mob')) if kind == '/atom/movable'
@@ -366,6 +367,7 @@ class CharacterReturnTests(unittest.TestCase):
                    initial_var=lambda value, key: value.defaults.get(key),
                    persistence_runtime_var=lambda key: False, type='/mob/living/human',
                    persistence_reads_changes=False,
+                   persistence_counts_skips=lambda: True,  # the field by field way
                    persistence_runtime_var_cache=Assoc(), persistence_runtime_var_instance_keys=Assoc(),
                    isnull=lambda value: value is None)
         saved = adapter.project('/datum/proc/get_saved_vars()\n' + fields + '\n',

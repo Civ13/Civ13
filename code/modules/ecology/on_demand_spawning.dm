@@ -123,9 +123,8 @@
 /datum/on_demand_population/proc/visitors()
 	. = list()
 	var/z = level()
-	for (var/client/C in clients)
-		var/mob/living/M = C.mob
-		if (!istype(M) || M.stat == DEAD || istype(M, mob_root))
+	for (var/mob/living/M in people_mobs())
+		if (M.stat == DEAD || istype(M, mob_root))
 			continue
 		var/turf/T = visitor_at(M)
 		if (T && (!z || T.z == z))

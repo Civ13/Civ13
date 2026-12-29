@@ -89,7 +89,7 @@ A saved plan can be marked out on the ground, so that you build from pegs and no
 <img src="../images/house_plan_pegs.png" alt="The ground floor of a two-storey house pegged out on grass: string round every tile, with tags for walls, windows, a door, stairs, a roof support and floors">
 
 1. Stand where the **south-west corner** of the drawing should go. North on the sheet is north on the ground.
-2. Use the house plan and choose **Peg it out on the ground**. After a few seconds every tile of the ground floor with something drawn on it has a peg, with string round the tile and a tag showing what to build there.
+2. Use the house plan and choose **Peg it out on the ground**. After a few seconds every tile of the ground floor with something drawn on it has a peg, with string round the tile and a tag showing what to build there. Walls, doors, windows and roof supports also show a faint picture of the piece.
 3. Build. A tile's tag shows the piece first, then the floor, then the roof, then the furniture. A peg comes out by itself once everything it asks for stands on its tile. Any wall counts as the wall, any roofing as the roof and any table as the table, so you can build with what you have.
 4. For the next storey, lay the roof below it, climb up, stand on that storey and choose **Peg out the storey I stand on**. It lands exactly over the ground floor. Tiles with no floor under them yet get no peg, so peg the storey again as more of the roof below is laid.
 
@@ -102,6 +102,21 @@ A saved plan can be marked out on the ground, so that you build from pegs and no
 - You can have up to 3,000 pegs in the ground at once, across all your plans. Pull up an old plan to peg out more.
 - A plan that would run off the edge of the land is not pegged. Pegs on rock or water are counted in the message so you know to clear or move.
 - **Loft storeys:** climb up onto the loft and choose **Peg out the storey I stand on**. Its pegs stand up on the loft and only come out for what is built on that loft.
+
+### Marking walls without a sheet
+
+For a simple hut or a fence line you need no drawing. Use **IC > Mark Out Walls** and pick a piece: a timber, stone or concrete wall, a door, or a timber or stone window.
+
+1. **Walls:** click two tiles in a row for a straight wall, or two opposite corners for the outline of a room. You can also drag from one to the other. A side can be up to 20 tiles long.
+2. **Doors and windows:** click each tile that should have one. It takes the place of the wall marked there.
+3. Click yourself to stop. Marking also stops after a minute without a click.
+
+Each mark shows a faint picture of the piece. Point at the tile to read the next step and what it takes, for example **timber wall: craft a log wall (1 log)**. You build every piece by hand as usual, and its mark goes when the piece is finished.
+
+- Use **Mark Out Walls** again to rub out marks, pull them all up, or show them to your faction. Members who [work while they are away](Guide_to_Factions.md#building-while-away) build to shared marks too.
+- Only you can see your marks until you show them to your faction. They count towards the same 3,000 as pegs.
+- Marks can go on the ground or on a loft you stand on, not underground.
+- The same command works when you play from Discord.
 
 ### The building plan display
 
@@ -972,7 +987,7 @@ How far each support reaches, counted in tiles from the support to the roof tile
 
 - **A wall or a window** (a window frame or glazed window) holds the roof on its own tile and every tile touching it.
 - **A door** holds only the roof on its own tile.
-- **A stone, marble, sandstone or concrete pillar** holds the roof up to 2 tiles away.
+- **A stone, marble, sandstone, concrete or metal pillar** holds the roof up to 2 tiles away.
 - **A wooden or bamboo roof support** holds the roof up to 3 tiles away.
 
 Fences, palisades, sandbags, snow walls, empty wall frames and walls that are still being built do not hold a roof. In a room more than two tiles across, the middle of the room is too far from the walls: put a roof support or pillar in the middle first. If the game refuses a roof, it tells you how far away the nearest support is and how far that support reaches.
@@ -1016,7 +1031,8 @@ A worn building gives fair warning before anything falls:
 <b>Thick Solomonic column</b></td>
 <td><img src="../images/roof_support_aztec.png">
 <b>Aztec column</b></td>
-<td></td>
+<td><img src="../images/metal_pillar.png">
+<b>Metal pillar</b></td>
 <td></td>
 </tr>
 </tbody>
@@ -1040,11 +1056,13 @@ if there is a suitable support nearby.
 outside the roof, so you can see it, or hold Alt and click the tile with
 the roof. An additional "Turf" tab will appear in the upper right corner - click the roof there with the hammer in the active hand.
 
+A **metal pillar** (6 iron, or 1 [metal beam](Guide_to_Metallurgy.md#rolling-mill)) and **sheet metal roofing** need Rail & Steam. Neither burns or wears out in the weather.
+
 **If roof supports are removed with the roof still present, the roof
 will collapse! Collapsing roof may severely injure and even kill those
 in the roofed area, or even standing next to it.**
 
-**To take down a roof support, pillar or column, click it with a hammer** (not on harm intent, which strikes it instead). A wooden or bamboo support takes a few seconds, a stone one longer, and you get back the 2 wood, bamboo, stone, marble, sandstone or obsidian it cost; a concrete pillar gives nothing back. The game will not let you take down a support while a roof near it, or a storey above it, stands on it alone: put up another support or a wall nearby first, or take the roof down.
+**To take down a roof support, pillar or column, click it with a hammer** (not on harm intent, which strikes it instead). A wooden or bamboo support takes a few seconds, a stone one longer, and you get back the 2 wood, bamboo, stone, marble, sandstone or obsidian it cost; a concrete pillar gives nothing back, and a metal one 2 iron. The game will not let you take down a support while a roof near it, or a storey above it, stands on it alone: put up another support or a wall nearby first, or take the roof down.
 
 **To take down a wall, click it with a hammer** the same way. A wooden wall takes a few seconds, a stone, brick, clay or concrete wall longer and a metal wall longest; you get back what a broken wall would give, never more than it cost. A wall that a roof, or a storey above, still rests on will not come down: the game tells you how much roof would fall, so put up a pillar or another wall nearby first. Walls that hold nothing up, such as garden walls or an inner wall under a roof that other walls already carry, come down freely.
 
@@ -1087,6 +1105,7 @@ How high a building may go depends on its weakest support:
 | Clay brick walls | 6 storeys |
 | Stone, brick, sandstone and marble walls, stone pillars, columns | 10 storeys |
 | Concrete walls (cement bricks) and concrete pillars | 20 storeys |
+| Metal walls and metal pillars | 36 storeys |
 
 - **Foundations:** a third storey or higher needs ground-floor supports that stand on rock or on a stone, brick, marble, sandstone, slate, concrete or steel floor. Lay that floor first, then build the wall or pillar on it. Supports on soil, sand, grass or a wood floor carry two storeys at most, whatever they are made of: a fortress brick wall built straight on grass still stops at two.
 - **Supports above supports:** a wall or pillar on an upper floor only counts when a support strong enough for that storey stands on the floor below it, on the same tile or right next to it, all the way down to the ground. A stone wall above a wooden one is only as strong as the wood.
@@ -1101,7 +1120,7 @@ A concrete tower goes up to twenty storeys the same way: lay a concrete or stone
 #### Getting between storeys
 
 - **Climb up:** face a wall with a free hand and use **IC > Climb Up**, or click the wall with grab intent. You climb onto the floor above it.
-- **Climb down:** stand at the edge of an upper floor with a free hand and click the open air next to you with grab intent, or use **IC > Climb Down**. You lower yourself over the edge, and after a few seconds you are on the ground or the floor below that spot. It only works for a single storey onto a clear floor, clear ground or shallow water. Walking off the edge instead is a hard fall.
+- **Climb down:** stand at the edge of an upper floor with a free hand and click the open air next to you with grab intent, or use **IC > Climb Down**. You lower yourself over the edge, and after a few seconds you are on the ground or the floor below that spot. It only works for a single storey onto a clear floor, clear ground or shallow water. Walking off the edge instead is a hard fall. An upstairs window with no glass in it is a way out too: step into the frame, then use **Climb Down**, or move outwards twice to drop to the ground, which hurts your legs. To drop out of an open casement, drag yourself onto it twice.
 - **Wooden ladder:** craft a wooden ladder (4 wood) and use it on the open air next to an upper floor, or on the ground under open space. It stands between the two levels: click either end to climb, and walking onto the top end doesn't make you fall. Click an end with grab intent and a free hand to take the ladder down again.
 - **Stairs:** see Stairs under [Floors](#floors) below. Leave the space above them open. You can build them from below, or from the upper floor by facing an opening in it.
 - **Ramps:** a longer, gentler way up that takes carts and wheelchairs. See Ramps under [Floors](#floors) below.
@@ -1161,8 +1180,8 @@ Cellars go two storeys down. Under them lies solid rock, and you dig it with a *
 - **Temperature:** down to about the fifth storey under the ground, the rock holds the land's yearly average temperature. Deeper down it grows slowly warmer. Under hot ground (where springs and wells run warm) every storey is warmer still, and the deeper you dig the hotter it gets, down to about the eighth storey under the ground. The rock faces there feel warm, hot or scalding to the touch.
 - **Props:** soft rock needs holding up. In clay, shale and sandstone, a gallery wider than a tunnel needs a **mine support** (2 wood) or **stone pillar** built on the same storey within 2 tiles. Examining a soft rock face warns you. Without one, the roof may come down as you break a face: everyone within a tile is hurt and knocked down, and the tile fills back in with **fallen rock**, which breaks out quickly. What you broke out lands at your feet. A tunnel with rock on most sides holds its own roof, and hard rock (limestone, marble, granite and basalt) stands unpropped.
 - **Sinking ground:** a wide hall dug unpropped in clay, shale or sandstone in the top three storeys of rock can let the land above it settle. As you break faces there, the ground over the hall may crack, and then sink into a shallow hollow. A building standing on that ground takes the damage instead: its walls and floors crack and can break, and the roof or storey they held may come down. The ground itself never caves in, and tunnels and two-wide passages never move it. Props stop it the same way they stop roof falls. Examine cracked ground to see whether the workings under it are still unpropped; once they are held, a **shovel** levels it.
-- **Natural caverns:** now and then a face you break gives way into a natural cavern. The whole cavern opens at once, with its own rock faces all around it. Some caverns hold an **underground pool** you can drink and fill containers from. The water isn't clean, so boil it first. A pool slowly seeps back up after you take from it. Very deep down, a cavern may hold **lava** instead: it lights the cavern but blocks the way, and you can't dig through it.
-- **Flooded passages:** part of some caverns is under water. Examine the rock faces as you dig: a face that **weeps water from its cracks** has standing water behind it. When you break in, the flooded part stays as it is: the water doesn't spread into your galleries, but it can stand chest-deep or up to the ceiling, and where it fills the passage you can't breathe. You can't swing a pick while you stand knee-deep or deeper, so the rock around a flooded passage stays shut until you drain it. Set up a cellar pump (see [Floods](Guide_to_Floods.md)) on the same storey beside the water: a hand pump lifts water while you work its lever, a steam pump while it has fuel, and a sump pump on power or its battery. You can also bail it out a bucket at a time. The water level falls across the whole passage together, and once drained it doesn't come back.
+- **Natural caverns:** now and then a face you break gives way into a natural cavern. The whole cavern opens at once, with its own rock faces all around it. Some caverns hold an **underground pool** you can drink and fill containers from. The water isn't clean, so boil it first. A pool slowly seeps back up after you take from it. Very deep down, a cavern may hold **lava** instead: it lights the cavern but blocks the way, and you can't dig through it. A rock face that is **too hot to lean on** has lava behind it. Dig a gallery right beside the lava and some of it runs in, so keep a way out behind you. See [Volcanoes & Lava](Guide_to_Volcanoes_Lava.md).
+- **Flooded passages:** part of some caverns is under water. Examine the rock faces as you dig: a face that **weeps water from its cracks** has standing water behind it. It can stand chest-deep or up to the ceiling, and where it fills the passage you can't breathe. Dig a gallery right beside the water and it runs in, until it stands equally high on both sides. The passage loses what your gallery takes. You can't swing a pick while you stand knee-deep or deeper, so the rock around a flooded passage stays shut until you drain it. Set up a cellar pump (see [Floods](Guide_to_Floods.md)) on the same storey beside the water: a hand pump lifts water while you work its lever, a steam pump while it has fuel, and a sump pump on power or its battery. You can also bail it out a bucket at a time. The water level falls across the whole passage together, and once drained it doesn't come back.
 - **Gas in the rock:** some rock holds natural gas, in pockets here and there and in the rock a few storeys above an oil field. Examine the rock faces as you dig: a face where **gas hisses from its cracks** has a pocket behind it. Breaking it lets **firedamp** out over the gallery around you, in any age. From the Early Modern age, breaking ordinary rock can also let out firedamp or blackdamp, as in any mine. Bad air in a gallery stays on its own storey, and safety lamps, canaries and mine fans work there as they do in mines (see [Bad air](Guide_to_Mines.md#bad-air)). A mine fan on the same storey stops new pockets forming near it. An open flame in firedamp down here doesn't blow the rock open, but the flash burns and knocks down everyone within a few tiles on that storey.
 - **Cave animals:** bats roost in caverns, and some shallow caverns hide a bear's den. See [Caves and dens](Guide_to_Wild_Animals.md#caves-and-dens).
 - **Cave life:** caverns hold things worth gathering, and each grows back about an hour after you take from it.
@@ -1363,6 +1382,11 @@ A wooden pier or trestle bridge can cross shallow water once you have a **pile d
 <td><b>Concrete roof builder</b></td>
 <td><img src="../images/roof_cement.png"></td>
 <td><b>Concrete roof</b></td>
+</tr><tr>
+<td>1.5 iron, or 2 <a href="Guide_to_Metallurgy.md#rolling-mill">metal sheets</a></td><td><img src="../images/roof_builder_sheet_metal.png"></td>
+<td><b>Sheet metal roofing</b></td>
+<td><img src="../images/roof_sheet_metal.png"></td>
+<td><b>Sheet metal roof</b></td>
 </tr>
 </tbody>
 </table>
@@ -1474,7 +1498,7 @@ A roof keeps off the rain, but on its own it only breaks the wind, a few degrees
 
 - **Line the walls.** Use 2 of a lining material on a built wall, not on Harm intent, to line it. A wall takes one lining, and examining it shows what it is lined with. From least to most warmth: leaves (leaf matting), straw or cloth, pelts (fur), wool, fiberglass sheets (needs Modern Construction; made at a layup table, see [Resins and Fabrics](Guide_to_Resins_and_Fabrics.md#fiberglass-and-aramid-laminate)) and plastic sheets (needs Synthetic Fabrics). Fiberglass and plastic only do half their work until they are plastered over.
 - **Plaster the walls.** Use 2 clay (daub), 1 quicklime (lime plaster, needs Stone Masonry) or 1 particle board (wallboard, needs Modern Construction) on a built wall, not on Harm intent. Plaster keeps in a little more warmth, seals the gaps of an unchinked log wall, and gives a smooth face for paint, wallpaper or tiles (see **[Making a Home](Guide_to_Homes.md)**). Lime plaster also keeps the rain off cob and adobe. Line a wall before you plaster it: a crowbar, not on Harm intent, strips the plaster and anything on it.
-- **Curtains.** A closed curtain over a window keeps in more than glass alone, and one hung in a doorway or an empty frame stops most of the draught. An open curtain does not.
+- **Curtains.** A closed curtain over a window keeps in more than glass alone, and one hung in a doorway or an empty frame stops most of the draught. An open curtain does not. Face the window or the frame when you make a curtain and it hangs there.
 - **Tapestries and floors.** A tapestry on a wall, and rugs, boards or carpet over most of the floor, help a little.
 
 **Fires.** A lit brazier, heat source, fireplace, big oven or running engine heats the room it stands in. A small, well-built room is warmed by one hearth; a large or draughty hall needs several fires, and a brazier in a barn with open doors does little. Out in the open, a fire only warms people within two tiles of it.
@@ -1842,7 +1866,11 @@ home. It burns. Right-click it and choose **Take Up Rug** to get both pelts back
 
 <u><b>Stairs</b></u>
 
-Stairs lead up to the storey above when the space right above them is left
+On every Nomads land, build [loft stairs](#lofts) instead: these stairs lead
+nowhere there and the game refuses to build them. Any already standing can be
+taken up with a hammer.
+
+On other maps, stairs lead up to the storey above when the space right above them is left
 open (no floor or roof over them) and there is a floor at the top to step onto.
 Walk onto the stairs in the direction you faced when you built them, or click
 them, to climb up; you come out on the floor just past the stairwell. To come
@@ -2455,6 +2483,18 @@ barrier with the rolls themselves. Could be cut with the wirecutters.
 </table>
 
 ## Fortifications
+
+## Moving furniture
+Chairs, beds, tables, bookcases, looms, spinning wheels, compost bins, braziers, anvils and other furniture and hand benches stand by their own weight. You can move them without a tool.
+
+1. Choose **grab intent** and empty your hand.
+2. **Pull** the piece (Ctrl+click it) and stand still while you get a firm hold. Chairs and mats take a second and a half, most furniture three seconds, and anvils, great bells and pianos five.
+3. Drag it where you want it.
+4. Right-click it and choose **Set in Place**. Until then it slides when somebody walks into it, and some benches can't be used.
+
+You can't take hold of a piece while somebody sits on it or works at it, or while it is [fixed to a wall](Guide_to_Crafting.md#fixing-furniture-to-a-wall).
+
+A **wrench** bolts a piece down, so that nobody drags it off by hand. After that it takes a wrench to free it. Pipes, engines, wall lamps, hammocks and machines that run on a drive are always fastened and need a wrench.
 
 ## Lighting
 It is not a proper Civilization until you can see city lights from space!

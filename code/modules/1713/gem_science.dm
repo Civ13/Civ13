@@ -406,15 +406,6 @@
 		return
 	..()
 
-/// Returns TRUE when the radio original has a crystal matching the source frequencies.
-/proc/radio_crystal_matches(obj/original, source_freq, source_multifreq, list/source_multifreqlist)
-	var/obj/item/weapon/radio/R = original
-	if (!istype(R) || !R.crystal_freq)
-		return FALSE
-	if (source_multifreq)
-		return (R.crystal_freq in source_multifreqlist)
-	return R.crystal_freq == source_freq
-
 /obj/item/weapon/radio/examine(mob/user)
 	..()
 	if (crystal_freq)

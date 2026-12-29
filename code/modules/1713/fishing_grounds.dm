@@ -500,7 +500,19 @@ var/global/list/fishing_grounds_published = null
 /proc/fish_cast_water_open(turf/T)
 	return !T.iscovered() && !(locate(/obj/structure/vehicleparts/frame) in T) && !(locate(/obj/structure/vehicleparts/axis) in T) // any storey: a deck or frame over the water covers the whole tile
 
-/turf/floor/beach/water/proc/fish_cast(obj/item/W, mob/living/human/H)
+// The chance a line, net or spear has in this water, in percent. noisy: an
+// engine runs aboard the ship under the fisher.
+/proc/fish_line_chance(list/profile, baited, datum/fishing_ground/G, turf/water, kind, noisy)
+	. = fish_tool_chance(profile, baited, G)
+	if (fish_water_deep(water) && kind == FISH_WATER_SALT)
+		. *= FISH_DEEP_SEA_SHARE
+	. = min(95, . * fish_condition_factor_at(water, kind))
+	if (noisy)
+		. *= fish_ship_factor(TRUE, VESSEL_SPEED_STOP)
+
+// sit: wait out a plain cast, though the fisher could have the fishing window
+// (fishing_window.dm). Returns the number of fish landed.
+/turf/floor/beach/water/proc/fish_cast(obj/item/W, mob/living/human/H, sit = FALSE)
 	var/list/profile = fishing_tool_profile(W)
 	if (!profile)
 		return
@@ -547,6 +559,8 @@ var/global/list/fishing_grounds_published = null
 	var/noisy = ship && fish_craft_engines(ship)
 	if (noisy)
 		to_chat(H, SPAN_WARNING("The engine's thump carries through the hull. The fish will be wary."))
+	if (line && !sit && profile[4] == 1 && angling_open(H, line, src))
+		return
 	H.ocean_fishing = TRUE
 	if (spear)
 		H.visible_message("[H] stands ready to spear a fish.")
@@ -564,22 +578,18 @@ var/global/list/fishing_grounds_published = null
 		return
 	if (baited && line.bait_uses > 0)
 		line.bait_uses--
-	var/chance = fish_tool_chance(profile, baited, G)
-	if (deep && kind == FISH_WATER_SALT)
-		chance *= FISH_DEEP_SEA_SHARE
-	chance = min(95, chance * fish_condition_factor_at(src, kind))
-	if (noisy)
-		chance *= fish_ship_factor(TRUE, VESSEL_SPEED_STOP)
-	fish_land(H, src, G, kind, chance, profile[4], baited, spear)
+	var/chance = fish_line_chance(profile, baited, G, src, kind, noisy)
+	return fish_land(H, src, G, kind, chance, profile[4], baited, spear)
 
-// Land one successful bite from a shoal or the ground beneath it.
-/proc/fish_land_one(mob/living/human/H, turf/water, datum/fishing_ground/G, kind, baited, towed, shoal, list/debit_out = null)
+// Land one successful bite from a shoal or the ground beneath it. path: the
+// fish that was hooked, or null for whatever comes up.
+/proc/fish_land_one(mob/living/human/H, turf/water, datum/fishing_ground/G, kind, baited, towed, shoal, list/debit_out = null, path = null)
 	var/took_ground = !(shoal && prob(FISH_SHOAL_FREE))
 	if (took_ground && !G.take(1))
 		return null
 	if (islist(debit_out))
 		debit_out["took_ground"] = took_ground
-	var/catch_path = fish_catch_type(water, kind, baited, towed, shoal)
+	var/catch_path = path || fish_catch_type(water, kind, baited, towed, shoal)
 	var/obj/item/fish = new catch_path(get_turf(H))
 	river_mercury_taint_catch(fish, water) // amalgam.dm
 	return fish

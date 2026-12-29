@@ -131,10 +131,60 @@ var/boat_runtime_error = FALSE
 		river.ChangeTurf(/turf/floor/beach/water/deep, FALSE, FALSE)
 	route = boat_route(C, 10, 39)
 	boat_check(islist(route) && route["reachable"], "an open goal on this bank is reachable")
+	boat_shun_checks(C)
+	boat_fire_checks(C)
+	boat_deck_checks(C)
 	route = boat_route(C, 200, 20)
 	boat_check(islist(route) && route["goal"][1] == 40, "a goal off the map is clamped to its edge")
 	agent_characters -= C.body
 	qdel(C.body)
+
+// A walk keeps four tiles off the creatures it is asked to go round, and says when it cannot.
+/proc/boat_shun_checks(datum/agent_character/C)
+	var/mob/living/simple_animal/S = new(locate(10, 30, 1))
+	var/list/req = list("character" = agent_ref(C.body), "x" = 10, "y" = 39, "shun" = list(agent_ref(S), "\[0x0]"))
+	var/list/route = agent_control.act_character_route(boat_identity(), req)
+	var/nearest = boat_route_clearance(C, route, S)
+	boat_check(!route["past_shunned"] && nearest == 5, "a route goes round a creature it shuns ([nearest] tiles off)")
+	S.loc = locate(10, 22, 1)
+	route = agent_control.act_character_route(boat_identity(), req)
+	nearest = boat_route_clearance(C, route, S)
+	boat_check(!route["past_shunned"] && nearest == 2, "it comes no nearer than the traveller already is ([nearest] tiles off)")
+	S.loc = locate(10, 38, 1)
+	route = agent_control.act_character_route(boat_identity(), req)
+	boat_check(route["reachable"] && route["past_shunned"], "a goal beside the creature is reported")
+	S.stat = DEAD
+	route = agent_control.act_character_route(boat_identity(), req)
+	boat_check(route["reachable"] && !route["past_shunned"], "a dead one is in nobody's way")
+	qdel(S)
+
+// A campfire singes whoever walks over it while it burns, and only then.
+/proc/boat_fire_checks(datum/agent_character/C)
+	var/obj/structure/oven/fireplace/fire = new(locate(10, 30, 1))
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), fire) == 0, "a walk leads over a cold campfire")
+	fire.on = TRUE
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), fire) == 1, "it goes round a burning one")
+	fire.on = FALSE
+	qdel(fire)
+
+// The floor of a lorry or a cart bars the way only on the sides where a wall stands on it.
+/proc/boat_deck_checks(datum/agent_character/C)
+	var/obj/structure/vehicleparts/frame/wood/deck = new(locate(10, 30, 1))
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 30), deck) == 0, "a walk leads up onto a frame without walls")
+	deck.w_left = list("wood_wall", TRUE, TRUE, 0, 0, FALSE, FALSE, FALSE)
+	var/list/route = boat_route(C, 10, 30)
+	boat_check(route["reachable"] && boat_route_clearance(C, route, deck) == 1, "it ends beside one with a wall")
+	qdel(deck)
+
+/// Returns how near a planned walk of C comes to S.
+/proc/boat_route_clearance(datum/agent_character/C, list/route, atom/S)
+	. = get_dist(C.body, S)
+	var/turf/T = get_turf(C.body)
+	var/static/list/sides = list("n" = NORTH, "s" = SOUTH, "e" = EAST, "w" = WEST)
+	for (var/list/leg in route["legs"])
+		for (var/i = 1, i <= length(leg["moves"]), i++)
+			T = get_step(T, sides[copytext(leg["moves"], i, i + 1)])
+			. = min(., get_dist(T, S))
 
 /proc/boat_raft_checks()
 	var/datum/agent_character/C = boat_character(17, 20, "Rafter")

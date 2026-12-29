@@ -111,12 +111,14 @@ var/global/rock_cavern_flood_share = 1
 	var/feature = rock_cavern_feature(T, storey)
 	// Part of some caverns is under water (storey_rock_floods.dm).
 	if (feature != "lava" && rock_flood_cell(T, storey))
-		rock_flood_lay(T, storey, rock_cavern_passage, rock_cavern_flood_share)
+		var/obj/structure/cave_floodwater/W = rock_flood_lay(T, storey, rock_cavern_passage, rock_cavern_flood_share)
+		W.runs_out = TRUE
 		return R
 	switch (feature)
 		if ("lava")
 			var/obj/structure/cave_lava/L = new(T)
 			L.storey_fitting_put(storey)
+			L.molten_fill() // liquids/liquid_feeds.dm
 		if ("pool")
 			var/obj/structure/sink/puddle/nomosquitoes/cave/P = new(T)
 			P.storey_fitting_put(storey)

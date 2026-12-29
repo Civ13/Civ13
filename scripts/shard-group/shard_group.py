@@ -1139,6 +1139,9 @@ def check_group(group, path):
             raise ValueError('player_help needs a config path')
         # An older "regions" list chose which regions got help; every region does now.
         settings.pop('regions', None)
+        games = settings.get('games', {})
+        if type(games) is not dict or any(type(path) is not str or not Path(path).is_absolute() for path in games.values()):
+            raise ValueError('player_help games must map a game to the absolute path of its checkout')
     # Chat translator: the host service keeps tools/edge-translator running and every
     # region's config gets CHAT_TRANSLATE_URL (code/modules/chat/chat_translate.dm).
     settings = group.get('chat_translator')
@@ -2701,6 +2704,23 @@ class RegionHost(Host):
                 else:
                     stat = (path / 'region.dmb').stat()
                     artifact['dmb'] = [stat.st_size, stat.st_mtime_ns]
+                pack_out_dir = group.get('asset_pack_out_dir')
+                if pack_out_dir:
+                    self.stage_record(phase='packing assets')
+                    import asset_packs
+                    staged_manifest = self.staged_output_dir(artifact) / 'assets_manifest.json'
+                    try:
+                        asset_packs.build_and_sync_packs(
+                            path,
+                            pack_out_dir,
+                            base_url=group.get('asset_pack_base_url'),
+                            config_path=group.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
+                            manifest_dest=staged_manifest,
+                            run=self.platform.run,
+                        )
+                    except asset_packs.AssetPackError as error:
+                        raise RuntimeError('asset packing failed: %s' % error)
+                    artifact['assets_manifest'] = staged_manifest.name
                 self.write_json(self.staged_file, artifact)
             self.stage_record(phase='ready', revision=latest)
             ready = True
@@ -3332,6 +3352,7 @@ class RegionHost(Host):
                 if not publish_compile_outputs(source, self.repo, validate=still_ready):
                     return False
                 copy_prebuilt(group, source, self.repo)
+                self.sync_staged_manifest(group, source)
                 return True
             if not still_ready():
                 return False
@@ -3355,6 +3376,7 @@ class RegionHost(Host):
             for name, temporary in copies:
                 os.replace(temporary, self.repo / name)
             copy_prebuilt(group, source, self.repo)
+            self.sync_staged_manifest(group, source)
         finally:
             for _name, temporary in copies:
                 temporary.unlink(missing_ok=True)
@@ -3424,9 +3446,48 @@ class RegionHost(Host):
             raise Refused('fresh-world archive blocks wake until it finishes or is recovered')
         return super().thaw(*args, **kwargs)
 
+    def region_manifest_dest(self, group):
+        """Live region destination for manifest.json (relative paths always resolve against self.repo)."""
+        import asset_packs
+        return asset_packs.resolve_manifest_dest(self.repo, group.get('asset_pack_manifest_dest'))
+
+    def sync_staged_manifest(self, group, source_dir=None):
+        """Install the manifest for a staged or already-packed build into this region's live tree."""
+        pack_out_dir = group.get('asset_pack_out_dir')
+        if not pack_out_dir:
+            return None
+        import asset_packs
+        try:
+            dest = self.region_manifest_dest(group)
+            candidates = []
+            if source_dir is not None:
+                candidates.append(Path(source_dir) / 'assets_manifest.json')
+            out_root = Path(pack_out_dir)
+            if not out_root.is_absolute():
+                out_root = (Path(group['repository']).resolve() / out_root).resolve()
+            candidates.append(out_root / 'manifest.json')
+            for candidate in candidates:
+                if candidate.is_file():
+                    return asset_packs.sync_manifest_file(candidate, dest)
+            result = asset_packs.build_and_sync_packs(
+                self.repo,
+                out_root,
+                base_url=group.get('asset_pack_base_url'),
+                config_path=group.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
+                manifest_dest=dest,
+                run=self.platform.run,
+            )
+            return result['manifest_dest']
+        except asset_packs.AssetPackError as error:
+            raise RuntimeError('asset packing failed: %s' % error)
+
     def do_start(self, operation):
         if fresh_world.pending(self).exists():
             raise Refused('interrupted fresh-world archive: manual recovery required')
+        if 'group_config' in self.config:
+            group = load_group(self.config['group_config'], persist_ports=False)
+            if group.get('asset_pack_out_dir') and not self.region_manifest_dest(group).is_file():
+                self.sync_staged_manifest(group)
         return super().do_start(operation)
 
     def precheck(self, action):
@@ -3825,6 +3886,30 @@ class RegionHost(Host):
                 except OSError:
                     pass  # still loaded; the next handover deletes it
 
+    def boot_standby(self, spare, spare_port, token):
+        """Start the staged build and wait until it waits for a save: its pid, its session and
+        whether it can load a save while the old world still writes it."""
+        standby_pid = self.platform.start_standby(spare, spare_port)
+        # A standby prepares the whole map before it waits, so a large land
+        # (North America, 2026-11-16) can need longer than an empty boot. A
+        # standby that never comes up is stopped here: left running, it holds
+        # region.rsc and the next build fails on locked icons.
+        boot_timeout = max(self.config['start_timeout_seconds'], self.config.get('load_timeout_seconds', 0))
+        self._standby_pid = standby_pid
+        try:
+            standby = self.wait_world(spare_port, token, lambda s: s.get('standby') == 'waiting',
+                                     boot_timeout, 'the standby world did not boot', standby=True)
+        except BaseException:
+            self.stop_standby(spare_port, standby_pid)
+            raise
+        finally:
+            self._standby_pid = None
+        standby_session = standby.get('session', '')
+        if not gaia_host.HEX32.match(standby_session or ''):
+            self.stop_standby(spare_port, standby_pid)
+            raise RuntimeError('the standby world gave no valid session')
+        return standby_pid, standby_session, bool(standby.get('live_handover'))
+
     def handover_work(self, operation, group, region, revision, port, spare_port, token, before, session, automatic=False):
         try:
             self.require_mainland_update_ready(group, revision)
@@ -3858,27 +3943,10 @@ class RegionHost(Host):
                  and self.read_json(self.staged_file) != staged_record))):
             self.record(retryable=True)
             raise RuntimeError('the staged build changed before the standby boot')
+        self.sync_staged_manifest(group, source)
         self.renew_natives(operation, revision, '*.dll')  # before the standby loads them
         self.record(phase='booting the standby')
-        standby_pid = self.platform.start_standby(spare, spare_port)
-        # A standby prepares the whole map before it waits, so a large land
-        # (North America, 2026-11-16) can need longer than an empty boot. A
-        # standby that never comes up is stopped here: left running, it holds
-        # region.rsc and the next build fails on locked icons.
-        boot_timeout = max(self.config['start_timeout_seconds'], self.config.get('load_timeout_seconds', 0))
-        self._standby_pid = standby_pid
-        try:
-            standby = self.wait_world(spare_port, token, lambda s: s.get('standby') == 'waiting',
-                                     boot_timeout, 'the standby world did not boot', standby=True)
-        except BaseException:
-            self.stop_standby(spare_port, standby_pid)
-            raise
-        finally:
-            self._standby_pid = None
-        standby_session = standby.get('session', '')
-        if not gaia_host.HEX32.match(standby_session or ''):
-            self.stop_standby(spare_port, standby_pid)
-            raise RuntimeError('the standby world gave no valid session')
+        standby_pid, standby_session, standby_live = self.boot_standby(spare, spare_port, token)
         generation = None
         backup = None
         try:
@@ -3911,22 +3979,30 @@ class RegionHost(Host):
                 # (Val, 2026-12-02). A player arriving first makes the world save after all.
                 fields = {**(fields or {}), 'skip_save_if_unplayed': '1'}
                 self.record(phase='moving the last save (nobody has played since the world started)')
+            # Both worlds' builds can: the standby then loads each part as the old world saves it.
+            live = standby_live and bool(before.get('live_handover')) and 'skip_save_if_unplayed' not in (fields or {})
+            if live:
+                fields = {**(fields or {}), 'live': '1'}
             answer = (self.platform.query(port, token, 'handover_save', operation, session, extra=fields) if fields
                       else self.platform.query(port, token, 'handover_save', operation, session))
             if answer.get('operation') != operation:
                 raise RuntimeError('the world did not accept the save: %s' % (answer.get('error') or 'no operation in its reply'))
+            if live:
+                live = self.follow_save(operation, spare_port, token, standby_session)
             self.wait_world(port, token, lambda s: s.get('handover') == 'saved', self.config['save_timeout_seconds'],
                             'the save did not finish in time; the world was left running')
             self.record(phase='backing up')
             saves = self.repo / 'map_saves'
             for _ in range(120):
-                if not any(p.name.endswith('.lk') for p in saves.iterdir()):
+                if not self.held_saves(saves):
                     break
                 self.platform.sleep(0.5)
             else:
-                if any(p.name.endswith('.lk') for p in saves.iterdir()):
+                if self.held_saves(saves):
                     raise RuntimeError('the save still has BYOND lock files after waiting')
             generation = gaia_host.check_save(saves)
+            intent = saves / 'restart_intent.json'
+            checked_intent = intent.read_bytes() if live and intent.exists() else None
             # The old world saved with its own helper programs; the standby loads with the new ones.
             self.renew_natives(operation, revision, '*.exe')
             backups = self.state_dir / 'backups'
@@ -3934,14 +4010,29 @@ class RegionHost(Host):
             # load added to the pause). Both only read map_saves; the switch waits for it.
             backup = self.start_backup(saves, backups, operation)
             self.record(phase='loading the standby', generation=generation, backup=str(backups / operation))
-            answer = self.ask_world(spare_port, token, 'standby_load', operation, standby_session,
-                                    taken=lambda s: s.get('operation') == operation,
-                                    untaken=lambda s: s.get('standby') == 'waiting')
-            if answer.get('operation') != operation:
-                raise RuntimeError('the standby world did not accept the load: %s' % (answer.get('error') or 'no operation in its reply'))
-            self.wait_world(spare_port, token, lambda s: s.get('ready') and not s.get('restart_hold'),
-                            self.config['load_timeout_seconds'], 'the standby world did not load the save in time',
-                            standby=True)
+            if live:
+                live = self.finish_following(operation, spare_port, token, standby_session)
+            if not live:
+                # A standby that began to follow the save has changed: a fresh one loads it.
+                if self.standby_used(spare_port, token):
+                    self.stop_standby(spare_port, standby_pid)
+                    self.wait_port_free(spare_port)
+                    if checked_intent and not intent.exists():
+                        # The standby ended after its load used up the intent, which allows one.
+                        temporary = intent.with_name('%s.%d.tmp' % (intent.name, os.getpid()))
+                        temporary.write_bytes(checked_intent)
+                        gaia_host.replace_file(temporary, intent)
+                        if gaia_host.check_save(saves) != generation:
+                            raise RuntimeError('the save changed while the standby loaded it')
+                    self.record(phase='booting another standby')
+                    standby_pid, standby_session, _ = self.boot_standby(spare, spare_port, token)
+                    self.record(phase='loading the standby')
+                answer = self.ask_world(spare_port, token, 'standby_load', operation, standby_session,
+                                        taken=lambda s: s.get('operation') == operation,
+                                        untaken=lambda s: s.get('standby') == 'waiting')
+                if answer.get('operation') != operation:
+                    raise RuntimeError('the standby world did not accept the load: %s' % (answer.get('error') or 'no operation in its reply'))
+                self.wait_loaded(spare_port, token)
             self.finish_backup(backup)
             self.require_loaded_build_still_wanted(group, revision)
             if region.get('kind') == 'OCEANIC':
@@ -4054,7 +4145,58 @@ class RegionHost(Host):
             self.record(checkout_warning=str(error)[:300])
         self.record(phase='handed over', revision=revision, generation=generation, build=spare, staged=True)
 
-    def ask_world(self, port, token, action, operation, session, taken, untaken, gone_is_taken=False):
+    def held_saves(self, saves):
+        """BYOND's lock files in the save. A standby reading it makes value files of its own there."""
+        return [p.name for p in saves.iterdir() if p.name.endswith('.lk') and not gaia_host.STREAM_VALUE_SCRATCH.match(p.name)]
+
+    def wait_loaded(self, spare_port, token):
+        self.wait_world(spare_port, token, lambda s: s.get('ready') and not s.get('restart_hold'),
+                        self.config['load_timeout_seconds'], 'the standby world did not load the save in time', standby=True)
+
+    def follow_save(self, operation, spare_port, token, session):
+        """Have the standby load the save while the old world writes it. False when it will not:
+        it then loads the finished save, as a standby of any older build does."""
+        try:
+            answer = self.ask_world(spare_port, token, 'standby_load', operation, session,
+                                    taken=lambda s: s.get('operation') == operation,
+                                    untaken=lambda s: s.get('standby') == 'waiting', extra={'live': '1'})
+            if answer.get('operation') == operation:
+                return True
+            error = answer.get('error') or 'no operation in its reply'
+        except (OSError, RuntimeError, ValueError) as failure:
+            error = str(failure)
+        self.record(live_load_warning=error[:300])
+        return False
+
+    def finish_following(self, operation, spare_port, token, session):
+        """The save is whole and checked: let the standby that followed it finish and wait for
+        that. False when it could not, which costs time and never the save."""
+        try:
+            self.ask_world(spare_port, token, 'standby_finish', operation, session,
+                           taken=lambda s: s.get('following') == 'checked' or s.get('ready'),
+                           untaken=lambda s: not s.get('error'))
+            self.wait_loaded(spare_port, token)
+            return True
+        except (OSError, RuntimeError, ValueError) as error:
+            self.stop_if_killed(operation)
+            self.record(live_load_warning=str(error)[:300])
+            return False
+
+    def standby_used(self, spare_port, token):
+        """Whether the standby can no longer take an ordinary load."""
+        try:
+            return self.platform.query(spare_port, token).get('standby') != 'waiting'
+        except (OSError, RuntimeError, ValueError):
+            return True
+
+    def wait_port_free(self, port):
+        deadline = self.platform.now() + SWITCH_SECONDS
+        while self.platform.listening(port):
+            if self.platform.now() > deadline:
+                raise RuntimeError('port %d (the standby port) is still in use' % port)
+            self.platform.sleep(0.25)
+
+    def ask_world(self, port, token, action, operation, session, taken, untaken, gone_is_taken=False, extra=None):
         """Send a handover request that a busy world may answer late. A request that gets no
         reply in time (OSError: a timeout or reset, not a refusal) is checked through status:
         taken(status) means the world took it, untaken(status) that it did not, so it is sent
@@ -4062,6 +4204,8 @@ class RegionHost(Host):
         deadline = self.platform.now() + ASK_SECONDS
         while True:
             try:
+                if extra:
+                    return self.platform.query(port, token, action, operation, session, extra=extra)
                 return self.platform.query(port, token, action, operation, session)
             except OSError as error:
                 self.record(phase='%s got no reply in time (%s); checking the world' % (action, error))
@@ -4354,6 +4498,24 @@ class RegionHost(Host):
                     raise RuntimeError('the region started during the compile; not installing')
                 publish_compile_outputs(build, path)
                 copy_prebuilt(group, build, path)
+            pack_out_dir = group.get('asset_pack_out_dir')
+            if pack_out_dir:
+                self.record(phase='packing assets', revision=revision)
+                import asset_packs
+                out_root = Path(pack_out_dir)
+                if not out_root.is_absolute():
+                    out_root = (Path(group['repository']).resolve() / out_root).resolve()
+                try:
+                    asset_packs.build_and_sync_packs(
+                        build,
+                        out_root,
+                        base_url=group.get('asset_pack_base_url'),
+                        config_path=group.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
+                        manifest_dest=self.region_manifest_dest(group),
+                        run=self.platform.run,
+                    )
+                except asset_packs.AssetPackError as error:
+                    raise RuntimeError('asset packing failed: %s' % error)
         self.record_build(revision, DMB_SLOTS[0])
         self.record(phase='compiled', revision=revision, map=region.get('map'))
 
@@ -7237,14 +7399,66 @@ def help_legacy_markers(group):
     return [folder / ('%s.%s' % (region['id'], kind)) for region in group['regions'] for kind in ('off', 'on')]
 
 
-def help_spool(group, region_id):
-    return region_dir(group, region_id) / 'SQL' / 'player-help'
+def help_spool(group, region_id, folder=None):
+    return (folder or region_dir(group, region_id)) / 'SQL' / 'player-help'
 
 
-def help_pid(group, region_id, now=time.time):
+def help_worlds(group):
+    """{id: game folder} of every world the shared service answers in: this group's own, first, then
+    those of the Civ13 servers beside it (Sol Zero, Outbreak, ...), which have no service of their own.
+    A server that is switched off or not set up yet is left out."""
+    worlds = {region['id']: region_dir(group, region['id']) for region in local_regions(group)}
+    if group.get('served_by'):
+        return worlds
+    for other in companions(group):
+        if other.get('game', 'civ13') != 'civ13' or other.get('player_help') or dormant(other):
+            continue
+        for region in local_regions(other):
+            folder = region_dir(other, region['id'])
+            name = region['id'] if region['id'] not in worlds else '%s-%s' % (other['group'], region['id'])
+            if name not in worlds and re.fullmatch(r'[a-z0-9_-]{1,32}', name) and folder.is_dir():
+                worlds[name] = folder
+    return worlds
+
+
+def help_games(group):
+    """{game: checkout} of the other games whose wiki and code Help may read on this host.
+
+    player_help.games names one outright. Otherwise it is the front world's folder of that game's
+    group, which holds the build people play, or else the game's checkout (that one can be older)."""
+    named = (group.get('player_help') or {}).get('games') or {}
+    others = companions(group)
+    if group.get('switch_to'):
+        try:
+            others.append(load_group(group['switch_to'], persist_ports=False))
+        except (OSError, ValueError, Refused):
+            pass
+    found = {}
+    for game, checkout, repository in (('ps13', ps13_checkout, PS13_REPOSITORY), ('kepler', kepler_checkout, KEPLER_REPOSITORY)):
+        places = [Path(named[game])] if game in named else []
+        for other in others:
+            if other.get('game') == game:
+                places += [region_dir(other, front_region(other)), Path(other['repository'])]
+        # A developer's own copy beside the main game's, under the repository's name.
+        places += [checkout(group), Path(group['repository']).resolve().parent / repository.rsplit('/', 1)[-1]]
+        place = next((place for place in places if (place / 'wiki' / 'src').is_dir()), None)
+        if place:
+            found[game] = str(place.absolute())
+    return found
+
+
+def help_cards(group):
+    """{'spool': folder} where the card game's server beside this group asks Help about decks, or {}."""
+    if group.get('served_by'):
+        return {}
+    other = next((other for other in companions(group) if other.get('game') == 'mtgpocket' and not dormant(other)), None)
+    return {'spool': str(mtgpocket_service.help_spool(other))} if other else {}
+
+
+def help_pid(group, region_id, now=time.time, folder=None):
     """The process serving this region's spool, or None: the shared service, or an older
     standalone bridge. A standalone bridge we started recently may still be loading."""
-    pid = recorded_pid(help_spool(group, region_id) / 'worker.lock' / 'pid')
+    pid = recorded_pid(help_spool(group, region_id, folder) / 'worker.lock' / 'pid')
     if pid:
         return pid
     started = help_dir(group) / ('%s.pid' % region_id)
@@ -7282,9 +7496,29 @@ def help_shared_starting_pid(group):
     return None
 
 
+def write_changed_json(path, data):
+    """Write data to path in one step, unless it holds that already. Supervise and an operator's
+    help-start can run at the same time."""
+    try:
+        if json.loads(path.read_text(encoding='utf-8')) == data:
+            return
+    except (OSError, ValueError):
+        pass
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=path.parent, prefix=path.stem + '-', delete=False) as handle:
+            temp = Path(handle.name)
+            json.dump(data, handle)
+        gaia_host.replace_file(temp, path)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+
+
 def ensure_help(group, start=detach):
-    """Keep one Player Help service running for the whole group. It serves every region's
-    own spool; the regions.json manifest tells it where they are."""
+    """Keep one Player Help service running for the whole group and the servers beside it. It serves
+    every region's own spool; the regions.json manifest tells it where they are, games.json
+    where the other games' wikis are and cards.json where the card game asks about decks."""
     settings = group.get('player_help')
     folder = help_dir(group)
     manifest = folder / 'regions.json'
@@ -7292,28 +7526,14 @@ def ensure_help(group, start=detach):
         return [], {}
     try:
         folder.mkdir(parents=True, exist_ok=True)
+        worlds = help_worlds(group) if settings else {}
         # "listed" stays in the manifest for a service started by older host scripts.
-        regions = {region['id']: {'game_root': str(region_dir(group, region['id']).absolute()), 'listed': True}
-                   for region in local_regions(group)} if settings else {}
-        try:
-            current = json.loads(manifest.read_text(encoding='utf-8'))
-        except (OSError, ValueError):
-            current = None
-        if current != regions:
-            # Supervise and an operator's help-start can run at the same time.
-            temp = None
-            try:
-                with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=folder,
-                                                 prefix='regions-', delete=False) as handle:
-                    temp = Path(handle.name)
-                    json.dump(regions, handle)
-                gaia_host.replace_file(temp, manifest)
-            finally:
-                if temp is not None:
-                    temp.unlink(missing_ok=True)
+        write_changed_json(manifest, {region_id: {'game_root': str(place.absolute()), 'listed': True} for region_id, place in worlds.items()})
+        write_changed_json(folder / 'games.json', help_games(group) if settings else {})
+        write_changed_json(folder / 'cards.json', help_cards(group) if settings else {})
         if not help_wanted(group):
             return [], {}
-        wanted = [region_id for region_id in regions if not help_pid(group, region_id)]
+        wanted = [region_id for region_id, place in worlds.items() if not help_pid(group, region_id, folder=place)]
         if not wanted or help_shared_pid(group) or help_shared_starting_pid(group):
             return [], {}
         shared = folder / 'shared'
@@ -7343,11 +7563,10 @@ def help_status(group, now=time.time):
     regions = {}
     ages = []
     answering = 0
-    for region in local_regions(group):
-        region_id = region['id']
-        owner = help_pid(group, region_id, now)
+    for region_id, place in help_worlds(group).items():
+        owner = help_pid(group, region_id, now, place)
         entry = {'pid': owner, 'enabled': False}
-        health = help_spool(group, region_id) / 'health.json'
+        health = help_spool(group, region_id, place) / 'health.json'
         try:
             answer = json.loads(health.read_text(encoding='utf-8'))
             age = max(0, int(now() - health.stat().st_mtime))
@@ -8303,6 +8522,8 @@ def supervise(group, start=detach):
     # Player activity (docs/player-activity.md) is read into the host database every
     # PLAYER_ACTIVITY_MINUTES, beside this pass so a slow disk holds nothing else up.
     start_player_activity(group)
+    # AI characters that look after themselves (docs/agent-control.md): their program is started again when it stopped.
+    agent_runs.start_keeping([region_dir(group, r['id']) / 'data' / 'agent-control' for r in owned])
     # Daily maintenance (daily_maintenance.py): today's run starts at its time; a side job too.
     if owned:
         try:

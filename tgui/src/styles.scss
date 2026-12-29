@@ -1188,4 +1188,69 @@ div.computer-prompt { margin: 6px 0; } div.computer-prompt .computer-field { mar
 .dp-code-box { width: 100%; font-family: monospace; resize: vertical; }
 .dp-modal-actions { display: flex; gap: 8px; margin-top: 10px; }
 @media (max-width: 960px) { .dp-workspace { grid-template-columns: 1fr; } .dp-stack-body, .dp-graph-lists { grid-template-columns: 1fr; } }
+// Fishing (Fishing/index.tsx): the water is drawn on a canvas of its own pixels, shown larger.
+.fishing-water { cursor: pointer; touch-action: none; user-select: none; }
+.fishing-water canvas { display: block; width: 100%; image-rendering: pixelated; border: 2px solid var(--civ-line-soft); }
+.fishing-advice { text-align: center; color: var(--civ-dim); margin: 6px 0 0; }
+.fishing-said { min-height: 1.5em; margin: 2px 0 6px; text-align: center; font-size: 16px; color: var(--civ-highlight); }
+.fishing-under { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fishing-facts { text-align: right; color: var(--civ-faint); }
 
+// Outbreak (Survivor.tsx): choosing a survivor on one page, and their sheet in play.
+.sv { display: flex; flex-direction: column; gap: 6px; height: calc(100vh - 56px); min-height: 300px; font-size: 12px; }
+header + .sv { height: calc(100vh - 70px); }
+.sv h2 { margin: 0; font-size: 12px; font-weight: bold; color: var(--civ-highlight); }
+.sv h2 small { font-size: 11px; font-weight: normal; color: var(--civ-dim); }
+.sv ul { list-style: none; margin: 0; padding: 0; }
+.sv-head { display: flex; align-items: center; gap: 8px; }
+.sv-head .Button { margin: 0; }
+.sv-who { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.sv-who strong { margin-right: 4px; font-size: 14px; }
+.sv-chip { font: inherit; padding: 1px 6px; color: var(--civ-text); background: var(--civ-chip); border: 1px solid var(--civ-line); border-radius: 3px; }
+button.sv-chip { cursor: pointer; }
+button.sv-chip:hover:not(:disabled) { border-color: var(--civ-highlight); }
+.sv-link { flex: none; font: inherit; padding: 2px 4px; color: var(--civ-link); background: none; border: 0; text-decoration: underline; cursor: pointer; }
+// Always there, so that the lists stay put while the pointer moves over them.
+.sv-about { flex: none; min-height: 24px; margin: 0; padding: 3px 8px; line-height: 16px; background: var(--civ-inset); border: 1px solid var(--civ-line-soft); }
+.sv-about em { font-style: normal; color: var(--civ-warn); }
+.sv-problem { color: var(--civ-warn); border-color: var(--civ-warn-line); }
+.sv-columns { display: grid; grid-template-columns: 180px minmax(0, 1fr) minmax(0, 1fr); gap: 6px; flex: 1; min-height: 0; }
+.sv-column { display: flex; flex-direction: column; min-height: 0; background: var(--civ-panel); border: 1px solid var(--civ-line); }
+.sv-column h2 { flex: none; padding: 3px 8px; border-bottom: 1px solid var(--civ-line); }
+.sv-column ul { flex: 1; min-height: 0; overflow-y: auto; }
+.sv-line { display: flex; align-items: center; gap: 6px; width: 100%; height: 20px; padding: 0 8px 0 4px; font: inherit; text-align: left; white-space: nowrap; color: var(--civ-text); background: none; border: 0; cursor: pointer; }
+.sv-line:hover { background: var(--civ-chip); }
+.sv-line:focus-visible { outline-offset: -2px; }
+.sv-line[aria-disabled] { cursor: default; }
+.sv-line.sv-picked { color: var(--civ-good); background: var(--civ-good-bg); }
+.sv-line.sv-refused .sv-name { color: var(--civ-faint); text-decoration: line-through; }
+.sv-mark { flex: 0 0 10px; }
+.sv-line .sv-name { flex: none; }
+.sv-column-work .sv-name { flex: 1; }
+.sv-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11px; line-height: 20px; color: var(--civ-dim); }
+.sv-points { flex: none; min-width: 22px; text-align: right; font-variant-numeric: tabular-nums; }
+.sv-rules { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 10px; background: var(--civ-panel); border: 1px solid var(--civ-line); }
+.sv-rules p { margin: 4px 0; }
+.sv-rules dl { columns: 2 280px; column-gap: 20px; margin: 8px 0 0; }
+.sv-rules dl > div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; break-inside: avoid; border-bottom: 1px solid var(--civ-line-soft); }
+.sv-rules dt { color: var(--civ-dim); } .sv-rules dd { flex: none; margin: 0; }
+.sv-now { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 5px 8px; background: var(--civ-inset); border: 1px solid var(--civ-line-soft); }
+.sv-how { display: flex; flex: 1 1 200px; flex-wrap: wrap; gap: 4px; }
+.sv-sheet { display: grid; grid-template-columns: minmax(0, 1fr) 210px; align-items: start; gap: 6px; flex: 1; min-height: 0; overflow-y: auto; }
+.sv-skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; padding: 4px 8px; background: var(--civ-panel); border: 1px solid var(--civ-line); }
+.sv-skills section { padding-bottom: 6px; }
+.sv-skills li { display: flex; align-items: center; gap: 6px; min-height: 20px; }
+.sv-skills .sv-name { flex: 1; min-width: 0; line-height: 14px; }
+.sv-skills small, .sv-clothes small { display: block; font-size: 11px; font-weight: normal; color: var(--civ-dim); }
+.sv-skills small { display: inline; margin-left: 6px; }
+.sv-clothes small { color: var(--civ-warn); }
+.sv-untrained { color: var(--civ-faint); }
+.sv-bar { flex: 0 0 40px; height: 6px; background: var(--civ-bg); border: 1px solid var(--civ-line-soft); }
+.sv-bar i { display: block; height: 100%; background: var(--civ-accent); }
+.sv-clothes { width: 100%; border-collapse: collapse; background: var(--civ-panel); border: 1px solid var(--civ-line); }
+.sv-clothes caption { padding: 4px 8px; text-align: left; font-weight: bold; color: var(--civ-highlight); background: var(--civ-panel); border: 1px solid var(--civ-line); border-bottom: 0; }
+.sv-clothes th, .sv-clothes td { padding: 2px 8px; text-align: right; font-weight: normal; }
+.sv-clothes th:first-child { text-align: left; }
+.sv-clothes thead th { font-size: 11px; color: var(--civ-dim); border-bottom: 1px solid var(--civ-line-soft); }
+@media (max-width: 760px) { .sv-about { min-height: 40px; } .sv-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sv-line .sv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .sv-text { display: none; } .sv-head { flex-wrap: wrap; } }
+@media (max-width: 520px) { .sv-who { flex-basis: 100%; } .sv, header + .sv { height: auto; } .sv-columns, .sv-sheet { display: flex; flex-direction: column; align-items: stretch; } .sv-skills { grid-template-columns: 1fr; } }

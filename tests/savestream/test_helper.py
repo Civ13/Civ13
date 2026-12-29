@@ -168,6 +168,108 @@ class HelperTest(unittest.TestCase):
         _, forced = self.write("broken.stream", [batch], force=True)
         self.assertTrue(forced["published"])
 
+    def facts(self, name: str, records: list[str], needed: str = "", parents: str = "") -> tuple[list[str], str]:
+        out, _ = self.write(name, ["".join(records)], force=True)
+        h = Helper(self.exe, "read", out)
+        lines = h.request("P", f"facts={needed}").decode().split("\n")
+        held = h.request("P", f"parents={parents}").decode() if parents else ""
+        h.close()
+        return lines, held
+
+    LEVEL = [
+        record("/entries/0/1/type", Path_("/turf/grass")),
+        record("/entries/0/1/content", ["2;3"]),
+        record("/entries/0/2/type", Path_("/obj/chest")),
+        record("/entries/0/2/content", ["4"]),
+        record("/entries/0/3/type", Path_("/obj/chest")),
+        record("/entries/0/4/type", Path_("/obj/coin")),
+        record("/entries/0/7/type", Path_("/turf/grass")),
+        record("/entries/0/8/type", Path_("/turf/grass")),
+        record("/entries/0/4/owner", {"kind": "value", "value": "someone"}),
+        record("/entries/0/4/kept", {"kind": "value", "value": 1}),
+        record("/entries/0/3/kept", 0),
+        record("/entries/0/3/base", Path_("/area/shore")),
+        record("/entries/0/3/seen", {"kind": "turf", "x": 9, "y": 40, "z": 2}),
+        record("/entries/0/2/home", {"kind": "area", "x": 3, "y": 4, "z": 1, "type": Path_("/area/shore")}),
+        record("/entries/0/4/home", {"kind": "area", "x": 3, "y": 4, "z": 1, "type": Path_("/area/shore")}),
+        record("/entries/0/4/zone", {"kind": "zone", "id": "z:1", "type": Path_("/area/town")}),
+        record("/entries/0/4/link", {"kind": "level_link", "id": 5}),
+        record("/entries/0/4/items", {"kind": "list", "ref": 1}),
+        record("/lists/1/length", 1),
+        record("/lists/1/1/key", {"kind": "turf", "x": 12, "y": 1, "z": 1}),
+        record("/lists/2", {"kind": "scalars", "length": 2, "keys": ["a", 1], "values": [None, "b"]}),
+    ]
+
+    def test_facts_name_each_thing_once(self):
+        lines, held = self.facts("facts.stream", self.LEVEL, "kept,owner,base,absent", "4,3,99,x")
+        self.assertEqual(lines[0], "X\t12\t40\t2")
+        types = [line.split("\t")[1:] for line in lines if line[0] == "T"]
+        self.assertEqual(sorted(types), [["0", "/turf/grass"], ["1", "/obj/chest"], ["1", "/obj/coin"]])
+        self.assertEqual([line for line in lines if line[0] in "AZL"],
+                         ["A\t3\t4\t1\t/area/shore", "Z\tz:1\t/area/town", "L\t5"])
+        self.assertEqual(sorted(line for line in lines if line[0] == "F"),
+                         ["F\tbase\t3=/area/shore", "F\tkept\t3=0,4=1", "F\towner\t4"])
+        number = {name: str(i + 1) for i, (_, name) in enumerate(types)}
+        grass, chest, coin = (number[name] for name in ("/turf/grass", "/obj/chest", "/obj/coin"))
+        self.assertEqual(lines[-1], f"E\t{grass},{chest}*2,{coin},0*2,{grass}*2")
+        self.assertEqual(held, "4,2;2,1;1,0;3,1;99,0;")
+
+    def test_facts_of_a_level_that_breaks_the_format(self):
+        broken = {
+            "raw value": record("/entries/0/4/bad", Raw("matrix(1,0,0,0,1,0)")),
+            "bad coordinate": record("/entries/0/4/bad", {"kind": "turf", "x": 1.5, "y": 1, "z": 1}),
+            "bad area": record("/entries/0/4/bad", {"kind": "area", "x": 1, "y": 1, "z": 1, "type": "text"}),
+            "bad zone": record("/entries/0/4/bad", {"kind": "zone", "id": "a\tb", "type": Path_("/area")}),
+            "bad level link": record("/entries/0/4/bad", {"kind": "level_link", "id": 0}),
+            "bad entry reference": record("/entries/0/4/bad", {"kind": "entry", "ref": -1}),
+            "bad list reference": record("/entries/0/4/bad", {"kind": "list"}),
+            "unknown value": record("/entries/0/4/bad", {"kind": "bogus"}),
+            "level link in a list": record("/lists/1/1/value", {"kind": "level_link", "id": 5}),
+            "bad scalar list": record("/lists/2", {"kind": "scalars", "length": 3, "keys": ["a"], "values": [None]}),
+            "bad list length": record("/lists/1/length", -1),
+            "bad contents": record("/entries/0/3/content", ["4x"]),
+            "contents are no list": record("/entries/0/3/content", "4"),
+            "entry held twice": record("/entries/0/3/content", ["4"]),
+            "entry without a type": record("/entries/0/9/name", "nameless"),
+            "unexpected node": record("/entries/0/4/bad/deeper", 1),
+        }
+        for why, change in broken.items():
+            with self.subTest(why):
+                lines, _ = self.facts("broken-facts.stream", [*self.LEVEL, change])
+                self.assertEqual(len(lines), 1)
+                self.assertTrue(lines[0].startswith(f"B\t{why}"), lines[0])
+
+    def test_shelf_gives_entries_as_the_library_reads_them(self):
+        extra = [
+            record("/entries/0/2/items", {"kind": "list", "ref": 2}),
+            record("/entries/0/2/more", {"kind": "list", "ref": 3}),
+            record("/entries/0/2/owner", {"kind": "entry", "ref": 1}),
+            record("/entries/0/2/name", "chest;5:"),
+            record("/entries/0/2/size", -0.125),
+            record("/entries/0/2/gone", None),
+            record("/entries/0/2/odd", Raw("matrix(1,0,0,0,1,0)")),
+            record("/entries/0/2/kept", {"kind": "value", "value": 1}),
+            record("/entries/1/513/type", Path_("/obj/coin")),
+            record("/lists/3", {"kind": "scalars", "length": 1, "keys": ["a", 1], "values": [None]}),
+        ]
+        out, _ = self.write("shelf.stream", ["".join([*self.LEVEL, *extra])], force=True)
+        h = Helper(self.exe, "read", out)
+        shelf = h.request("P", "shelf=0").decode()
+        # Each entry with its fields in path order; what the library can't put
+        # into a thing itself is a "?".
+        chest = ("E2;7:contentC1;S1:44:goneN4:home?5:itemsG2;2;S1:aNF1;S1:b4:kept?4:moreK3;"
+                 "4:nameS8:chest;5:3:odd?5:ownerH1;4:sizeF-0.125;4:typeP10:/obj/chest")
+        self.assertTrue(shelf.startswith("E1;7:contentC1;S3:2;34:typeP11:/turf/grass" + chest + "E3;"), shelf)
+        self.assertIn("5:itemsK1;", shelf)  # a list with more than plain values
+        self.assertEqual(h.request("P", "shelf=1").decode(), "E513;4:typeP9:/obj/coin")
+        self.assertEqual(h.request("P", "shelf=2").decode(), "")
+        self.assertEqual(h.request("P", "shelf=x").decode(), "ERR:bad shelf")
+        h.close()
+        out, _ = self.write("deep-shelf.stream", ["".join([*self.LEVEL, record("/entries/0/4/kept/deeper", 1)])], force=True)
+        h = Helper(self.exe, "read", out)
+        self.assertEqual(h.request("P", "shelf=0").decode(), "ERR:unexpected node on the shelf")
+        h.close()
+
     def test_savefile_subtree_text(self):
         text = (
             "\ntype = /obj/item\nname = list(\"kind\" = \"value\",\"value\" = \"knife\")\n"
@@ -283,6 +385,117 @@ class HelperTest(unittest.TestCase):
             self.assertEqual(v, 1)
         finally:
             r.close()
+
+    def follow_next(self, reader) -> tuple[str, list[str], str]:
+        """One "@next" reply as (kind, rewritten paths, note)."""
+        reply = reader.request("G", "@next").decode()
+        if reply == "W":
+            return "W", [], ""
+        self.assertNotIn("ERR:", reply)
+        head, rest = reply.split("\n", 1)
+        lines = rest.split("\n", int(head[1:]))
+        return head[0], lines[:-1], lines[-1]
+
+    def test_follow_reads_a_stream_while_it_is_written(self):
+        out = self.tmp / "live.stream"
+        plain, _ = self.write("live-plain.stream", [
+            record("/generation", "g1") + record("/entries/0/2/type", "b") + record("/entries/0/10/type", "j")
+            + tok_str("T", "/entries/0/2/icon|. = " + ICON_TEXT),
+            record("/entries/0/3/type", "c") + tok_str("T", "/entries/0/3/icon|. = " + ICON_TEXT.replace("AAEC", "AAEE")),
+            record("/entries/0/2/content", ["late"]) + record("/entries/0/2/type", "b2"),
+        ])
+        w = Helper(self.exe, "write", out)
+        live = Path(str(out) + ".live")
+        first = record("/generation", "g1") + record("/entries/0/2/type", "b") + record("/entries/0/10/type", "j")
+        first += tok_str("T", "/entries/0/2/icon|. = " + ICON_TEXT)
+        self.assertEqual(w.request("W", first), b"OK")
+        self.assertFalse(live.exists(), "a save nobody follows wrote a checkpoint file")
+        self.assertEqual(w.request("W", tok_str("C", '{"tiles":[1,2]}\nsecond line')), b"OK")
+        r = Helper(self.exe, "read", live)
+        self.assertEqual(r.request("G", "/entries/0/2/type"), b"?", "nothing is readable before its checkpoint is taken in")
+        self.assertEqual(self.follow_next(r), ("C", [], '{"tiles":[1,2]}\nsecond line'))
+        self.assertEqual(self.follow_next(r)[0], "W")
+        self.assertEqual(parse_token(r.request("G", "/entries/0/2/type"))[0], "b")
+        # Written but not checkpointed: still unknown to the reader.
+        self.assertEqual(w.request("W", record("/entries/0/3/type", "c") + tok_str("T", "/entries/0/3/icon|. = " + ICON_TEXT.replace("AAEC", "AAEE"))), b"OK")
+        self.assertEqual(self.follow_next(r)[0], "W")
+        self.assertEqual(r.request("G", "/entries/0/3/type"), b"?")
+        self.assertEqual(w.request("W", tok_str("C", "")), b"OK")
+        self.assertEqual(self.follow_next(r), ("C", [], ""))
+        self.assertIn(b"AAEE", r.request("T", "/entries/0"))
+        self.assertTrue(r.request("P", "").startswith(b"ERR:"), "an unfinished stream cannot be validated")
+        # A late write to an earlier node replaces it and is named.
+        self.assertEqual(w.request("W", record("/entries/0/2/content", ["late"]) + record("/entries/0/2/type", "b2") + tok_str("C", "late")), b"OK")
+        self.assertEqual(self.follow_next(r), ("C", ["/entries/0/2/type"], "late"))
+        self.assertEqual(parse_token(r.request("G", "/entries/0/2/type"))[0], "b2")
+        summary = json.loads(w.request("F", ""))
+        self.assertTrue(summary["published"], summary)
+        w.close()
+        kind, _, note = self.follow_next(r)
+        self.assertEqual((kind, json.loads(note)["nodes"]), ("F", summary["nodes"]))
+        self.assertTrue(r.request("G", "@next").startswith(b"ERR:"))
+        # The published file is the one a save without checkpoints writes, and both read alike.
+        self.assertEqual(out.read_bytes(), plain.read_bytes())
+        done = Helper(self.exe, "read", out)
+        for op, payload in (("I", "0;100"), ("T", "/entries/0"), ("T", "/entries/0\n2\n3"), ("D", "/entries/0"), ("K", "/entries/0/3")):
+            self.assertEqual(r.request(op, payload), done.request(op, payload), (op, payload))
+        done.close()
+        r.close()
+        # A reader that starts after the publish still reads every checkpoint.
+        late = Helper(self.exe, "read", live)
+        self.assertEqual([self.follow_next(late)[0] for _ in range(4)], ["C", "C", "C", "F"])
+        self.assertEqual(parse_token(late.request("G", "/entries/0/2/type"))[0], "b2")
+        late.close()
+        self.write("live.stream", [record("/a", 1)])
+        self.assertFalse(live.exists(), "the next save left the earlier one's checkpoints behind")
+
+    def test_follow_sees_an_abandoned_save_and_ignores_a_torn_checkpoint(self):
+        out = self.tmp / "torn.stream"
+        live = Path(str(out) + ".live")
+        w = Helper(self.exe, "write", out)
+        self.assertEqual(w.request("W", record("/a", 1) + tok_str("C", "one")), b"OK")
+        r = Helper(self.exe, "read", live)
+        self.assertEqual(self.follow_next(r)[2], "one")
+        whole = live.read_bytes()
+        self.assertEqual(w.request("W", record("/b", 2) + tok_str("C", "two")), b"OK")
+        grown = live.read_bytes()
+        for cut in range(len(whole), len(grown)):  # every way the second chunk can be half there
+            live.write_bytes(grown[:cut])
+            self.assertEqual(self.follow_next(r)[0], "W", cut)
+        live.write_bytes(grown)
+        self.assertEqual(self.follow_next(r)[2], "two")
+        self.assertEqual(w.request("A"), b"OK")
+        self.assertEqual(self.follow_next(r)[0], "X")
+        w.close()
+        r.close()
+        self.assertFalse(out.exists())
+        for damage in (b"C13LIVE\0" + b"\xff\xff\xff\xff" + b"C", b"C13LIVE\0" + b"\x05\0\0\0C\xff\xff\xff\x7f", b"C13LIVE\0" + b"\x04\0\0\0Q\0\0\0"):
+            out.with_name("torn.stream.tmp").write_bytes(b"C13STRM\0" + b"\x01\0\0\0\0\0\0\0")
+            live.write_bytes(damage)
+            bad = Helper(self.exe, "read", live)
+            reply = bad.request("G", "@next")
+            self.assertTrue(reply.startswith(b"ERR:"), (damage, reply))
+            bad.close()
+
+    def test_follow_index_matches_the_finished_one_whatever_the_write_order(self):
+        import random
+        rng = random.Random(7)
+        out = self.tmp / "shuffled.stream"
+        w = Helper(self.exe, "write", out)
+        r = None
+        for part in range(12):
+            batch = "".join(record(f"/entries/{rng.randrange(6)}/{rng.randrange(400)}/{rng.choice('abc')}", rng.random()) for _ in range(300))
+            self.assertEqual(w.request("W", batch + tok_str("C", str(part))), b"OK")
+            r = r or Helper(self.exe, "read", Path(str(out) + ".live"))
+            if part % 3 == 2:
+                for _ in range(3):
+                    self.assertEqual(self.follow_next(r)[0], "C")
+        self.assertTrue(json.loads(w.request("F", "force"))["published"])
+        w.close()
+        done = Helper(self.exe, "read", out)
+        self.assertEqual(r.request("I", "0;100000"), done.request("I", "0;100000"))
+        done.close()
+        r.close()
 
     def test_bad_record_reports_error(self):
         out = self.tmp / "bad.stream"

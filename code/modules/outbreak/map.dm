@@ -31,11 +31,16 @@
 	songs = list()
 	respawn_delay = 600
 	tilted_view = TRUE
+	tilted_bearing = 45
 	foraging_enabled = TRUE
 	fish_fights = TRUE
 	streamed_width = OUTBREAK_CELL * OUTBREAK_CELLS_X
 	streamed_height = OUTBREAK_CELL * OUTBREAK_CELLS_Y
 	streamed_source = /datum/ground_source/outbreak
+
+/// The upper floors of its houses are whole ceilings to the rooms under them.
+/obj/map_metadata/nomads/outbreak/decks_hidden_from_below()
+	return TRUE
 
 /// A scenario is thrown away with its round.
 /obj/map_metadata/nomads/outbreak/keeps_own_records()

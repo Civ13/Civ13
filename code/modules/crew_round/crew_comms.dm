@@ -57,6 +57,7 @@
 	// Tuning offers the crew channel by name, so it can always be set back.
 	multifreq = TRUE
 	multifreqlist = list(CREW_COMMON_CHANNEL)
+	multifreqlist_selectable = list(CREW_COMMON_CHANNEL, 150)
 	// Department channels it hears and may send on, beside its own frequency.
 	var/list/channels = list()
 	var/tmp/datum/mind/owner = null

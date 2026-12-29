@@ -31,8 +31,8 @@ cancellation and operator pause.
 
   | Scope | Actions |
   | --- | --- |
-  | `observe` | `discover`, `status`, `players`, `inspect`, `look`, `find`, `logs`, `job`, `panel_view` |
-  | `vars_read` | `get_vars` |
+  | `observe` | `discover`, `status`, `players`, `inspect`, `look`, `find`, `logs`, `job`, `save_record` ([save record](snapshot-custody.md)), `processes`, `panel_view` |
+  | `vars_read` | `get_vars`, `extract`, `extract_read` ([memory extraction](memory-extraction.md)) |
   | `vars_write` | `set_var` |
   | `call_proc` | `call_proc` |
   | `admin_verbs` | `list_verbs`, `call_verb` (further limited by the agent's rights) |
@@ -40,7 +40,7 @@ cancellation and operator pause.
   | `moderation` | `kick` |
   | `server` | `start_round`, `restart` |
   | `spawn` | `spawn_atom`, `delete_atom` |
-  | `characters` | `character_spawn`, `character_list`, `character_observe`, `character_act`, `character_queue`, `character_release` |
+  | `characters` | `character_spawn`, `character_list`, `character_observe`, `character_act`, `character_queue`, `character_route`, `gear_sheet`, `character_release` |
   | `visits` | `visit_status`, `visit_order`, `visit_start` |
   | `ooc` | the `ooc` character action (with `characters`) |
   | `bug_report` | the `bug_report` character action (with `characters`) |
@@ -62,9 +62,21 @@ cancellation and operator pause.
   through long-range radio relays (speaker key, region and relay).
 - **Protected state.** Agent control's own objects (the controller, agent
   identities, proxies and their admin holders, jobs) cannot be read, edited or
-  have procs called on them, and `get_vars`/`set_var` never touch the globals
+  have procs called on them, and `get_vars`, `extract` and `set_var` never touch the globals
   `agent_control` and `agent_characters` or any `token`, `address`,
   `computer_id` or `lastKnownIP` variable, whatever scopes an agent holds.
+- **Secrets.** Text and lists under a name that says they are a secret (a
+  token, password, webhook, API key or service key, such as `webhook_key`)
+  answer `{"protected": true}` in `get_vars` and `extract`, also as list
+  entries, and `set_var` refuses them. `call_proc` is not limited this way.
+- **Long variable lists.** `get_vars` without `names` can be too large for one
+  answer, as it is for `global`. `offset` and `limit` (500 at most) read it in
+  pages; each answers `total` and `next_offset`, which is null on the last one.
+- **Process costs.** `processes` lists what each background process cost in the
+  last full minute, dearest first. `tick_percent` is its share of every tick,
+  `average` and `highest` are percent of a tick per run. Runs that slept are
+  counted in `slept` and not in the cost. Admins see the same figures in See
+  Processes.
 - **Guards kept.** `set_var` refuses `VVlocked` variables plus `type`,
   `parent_type`, `vars`, `ckey`, `key`, `computer_id` and `lastKnownIP`.
   `kick` refuses admins. `delete_atom` refuses mobs with a connected player.
@@ -84,7 +96,8 @@ ill human also gets `illness`: `type`, `severe`, `stage` (`mild`, `early`,
 On maps with personal research knowledge (persistent worlds), each human also
 gets `research`: `known` (research node ids the character has learned),
 `studying` (node id to percent read, for chapters or manuals they stopped
-part-way through) and `exempt` (agent characters craft without books). Admins
+part-way through) and `exempt` (agent characters craft without books, except an
+agent's own lasting character, which learns as a player does). Admins
 see this in game with **Special > Check Research Knowledge** (everyone, plus
 who knows each node, including sleeping offline characters) and right-click
 **Show Research Knowledge** on one character.
@@ -237,6 +250,10 @@ cooldown, combat and crafting rules apply.
   held item at `target`. Both run only from `character_queue`. Wound rows
   (`self.wounds` and nearby people's `wounds`) name the limb by its
   zone-selector name (`l_arm`), so `click` with that `zone` aims at it.
+  `pressed` names the hand (`left` or `right`) that the hurt person holds on
+  the wound themselves: grab intent, an empty active hand and a click on
+  oneself with the `zone` press on it, which slows the bleeding for as long as
+  that hand stays empty. `salved` tells that herbs or ointment are on it.
 
 - **Host characters without a ckey.** `character_spawn` creates a mob (default
   `/mob/living/human`) owned by that agent, up to `max_characters` (default 4).
@@ -257,6 +274,14 @@ cooldown, combat and crafting rules apply.
   leaves legacy agent-only saves with their existing owner. The direct
   `character_spawn` action remains available to separately configured
   synthetic agents.
+- **New life.** `character_spawn` with `start: true` (and no `target`) starts the
+  agent's own lasting character the way a new Nomad starts: on ground the map
+  picks, after the land's respawn delay, at an own home bed when there is one,
+  and with the knowledge a player would keep after death. The body is saved under
+  the agent's account, so it is still there after a restart. An agent has one such
+  life at a time: when its character is alive in this land, the same call returns
+  that one. It fails with `respawn_delay`, `not_ready` or `no_start` when a life
+  cannot start now. See [Autonomous characters](#autonomous).
 - **Player handover.** With `allow_handover` in the config, players get a
   **Toggle AI Control** verb (OOC). A player needs a current link recorded by
   **Verify Discord** and must confirm handover for that character. An agent
@@ -408,15 +433,17 @@ active hand holds a material stack), the nearest tile of each kind of terrain
 (`terrain`, clickable as `turf:x,y,z`), the four neighbouring turfs, up to 64 visible
 objects with `dx`/`dy` offsets and refs (trees and plants add `branches`, the
 branches harm intent can break off now; fallen branches add `branch` as
-`leafy` or `cleared`; loose items that can be picked up add `item`), and the messages the character saw or
+`leafy` or `cleared`; loose items that can be picked up add `item`, and `size`, the room they take in a bag), and the messages the character saw or
 heard (after normal language scrambling) since the `since` id.
 `character_act` takes `do`: `move` and `face` (`dir`), `say` and `emote`
 (`text`), `wake` (the Wake Up verb for a character in deep sleep, `asleep` in
 its state; it wakes after 30 seconds), `click` (`target` ref the character can see, optional `modifier`),
 `use` (the held item), `craft` (`recipe` from the held stack, optional
-`amount`), `equip` (the held item, as the quick-equip key does; `no_slot`
-when nothing can take it), `take` (`item`: a stowed item's name, into the
-empty active hand), `examine`
+`amount`, never more than the recipe makes at once, which is one for most),
+`equip` (the held item, as the quick-equip key does; `no_slot`
+when nothing can take it), `take` (`item`: the name or type path of a stowed or
+worn item, or the `ref` of a worn one, into the empty active hand; a type path
+gives the biggest of several piles), `examine`
 (`target`), `drop`, `swap_hand`, `intent` (`help`, `disarm`, `grab`, `harm`)
 and `resist`. Crafting goes through the stack's own recipe handler, so costs,
 tools and research gates apply. Click, use and craft can start timed work; a
@@ -443,7 +470,10 @@ the bug report queue."}'`.
 A direct `character_act` that is still cooling down fails with `cooldown` and
 the ticks to wait. Cooldowns are the character's movement delay, the mob's own
 click cooldowns (`next_move`, `next_click`) and one second between `say`,
-`emote`, `ooc` or `bug_report`.
+`emote`, `ooc` or `bug_report`. While timed work goes on (`self.busy`) every
+action that would end it fails the same way. A direct `move` with `break_off`
+ends it on purpose, as walking off does for a player. The autopilot does that
+when something hurts the character during long work, such as sifting for stone.
 
 `character_queue` takes a plan of up to 32 `actions` (64 pending per
 character), each shaped like `character_act` arguments, plus
@@ -471,10 +501,10 @@ Controlled characters are not treated as SSD.
 the character's level, up to 32 tiles away: the route a player gets with
 Ctrl+click (`code/modules/1713/click_route.dm`). The planner weighs each step by
 what Check Movement says it costs (pace, snow, mud, flood, wading and hills),
-goes round walls, locked doors, deep water, lava, open air and fire, never cuts
-a corner, and ends next to a goal that cannot be stood on. The queue takes one
-step per movement delay through the same rules as `move`, and plans again (at
-most three times) when a step is blocked. The step's receipt is `arrived`, or
+goes round walls, locked doors, deep water, lava, open air and fire (a burning
+campfire included), never cuts a corner, and ends next to a goal that cannot be
+stood on. The queue takes one step per movement delay through the same rules as
+`move`, and plans again (at most three times) when a step is blocked. The step's receipt is `arrived`, or
 `stopped: <reason>` such as `stopped: you are hurt`, `stopped: the wolf is
 close` (a hostile animal that came within 5 tiles) or `stopped: there is no way
 to get there`; a stopped route fails the step, so `stop_on_failure` applies.
@@ -490,6 +520,13 @@ makes `nearby` list only the rows that appeared or changed since that observe
 everything changed), with `nearby_removed` refs and a `nearby_unchanged`
 count. When the baseline is gone (another observe ran in between) the full
 list comes back without `changes_since`.
+
+`brief` is for asking often while the character works, walks or drives. It
+returns `self` with health, `busy` and the vehicle it drives (`driving`),
+`here`, `surroundings`, the queue, and only the mobs, walls and fires of
+`nearby`: a full observe also reads every item, recipe and verb, which costs
+the server far more. A brief observe has no `rev`, so it leaves the baseline
+alone.
 
 <a id="prompts"></a>Game prompts reach agent characters through `WWinput` and through
 `player_input`/`player_alert`, which gameplay code uses instead of raw `input()`
@@ -529,6 +566,9 @@ dragging the item onto that inventory slot does. A storage container next to
 the character lists its `contents` (refs and names, as opening it shows), and
 `click` reaches an item inside a container that is next to the character or
 carried by it. `here` reports the tile's terrain `height` and `light` (0-1).
+For a lasting character `here.ground` is a 9 by 9 grid of the heights around it,
+rows from south to north, null for water and rock, so it can choose where to
+build. `here.on_roof` says it stands on a rooftop, which only Climb Down leaves.
 
 <a id="windows"></a>Menu windows (research, trade posts, suppliers, faction and recruitment
 desks, books and other HTML windows a player sees) are listed under `windows`
@@ -591,11 +631,49 @@ blanks), or blanked for their client (an override image with `mouse_opacity`
 0). It works for players, ghosts and agent characters, so a headless world can
 be checked. It models the game's rules, not the Dream Seeker menu itself.
 
+### Clothes, armor and bags
+
+What a character wears, and what a kind of garment does
+(`code/modules/agent_control/agent_gear.dm`):
+
+- `self.worn_slots` lists each worn thing by slot: `ref`, `type`, `name`,
+  `condition`, what a look at it tells (`dirt` 0-100, `fleas`) and `accessories`,
+  the things that hang from it. Each of those has its `ref`, the accessory `slot`
+  it takes, and for a pouch, sheath, loop or harness its `contents` and how much
+  still goes in (`room`, `places`).
+- `self.dress` tells how the weather feels: `feel` is the word a player reads
+  (bitter, freezing, cold, cool, mild, warm, hot), `degrees` is there only while a
+  thermometer is carried. `skin` says how wet the character is, `suits` whether the
+  clothes suit the weather, as the mood judges it, and `fleas` that it has them.
+- An `items` row names in `in` the bag, pouch or harness the thing is in; one
+  without `in` is in a hand or a pocket.
+- `gear_sheet` (`types`: 1 to 64 type paths) tells what each kind does when worn:
+  the `slots` it fits, by the names `equip` takes, its `size`, how much it slows
+  (`slow`), what it holds (`holds`: `places`, `size`, `space`, `only`), the body
+  parts it `covers` and `warms`, the coldest air in degrees C it still warms in
+  (`warm_to`), `armor` (`melee`, `arrow`, `gun`), the percent of `wind`, `sun` and
+  `rain` it keeps off, its `health`, whether rags and cloth mend it (`patched`),
+  which accessories it `takes` (`takes_one`: only one of that slot), and the slot it
+  hangs in itself (`hangs`). Kinds that cannot be worn are left out. It is the same
+  for every garment of a kind, so ask once.
+
+They are changed with a player's own actions:
+
+- `equip` puts the held thing on, `take` takes a worn one off into the empty hand.
+  What is in the pockets falls to the ground with the uniform.
+- `click` a garment with an accessory in the hand to hang it on. The verb "Remove
+  Accessory" on the garment takes it off, with its contents still in it; when
+  several hang there, `choose` names the one.
+- A held thing goes into a pouch, loop, sheath or harness that takes it before it
+  goes into the bag.
+- `use` with `alternate` tears a garment in the hand into rags. A click on a worn
+  garment with rags or cloth in the hand patches it.
+
 ### Boats
 
 Characters use the same boats players do (`code/modules/agent_control/agent_boats.dm`):
-a raft (10 wood logs, crafted where the character stands, research-gated like
-any recipe), and outrigger, sail and motor boats.
+a raft (10 wood logs and 2 rope, crafted where the character stands,
+research-gated like any recipe), and outrigger, sail and motor boats.
 
 - `board` (`target`: a raft or boat within one tile) climbs on, as dragging
   yourself onto it does. The first one aboard drives; a boat with a rudder
@@ -618,14 +696,33 @@ fuel and accepted fuels, engine, sails, `stalled` reason) and `can_steer`;
 nearby boats carry the same details, and `surroundings` marks `deep_water`,
 which is `blocked` for a walker without a lifejacket and open for a driver.
 
+`here.deep_sides` lists the directions, corners included, that lead into deep
+water: the four sides in `surroundings` do not show the corners, and a corner
+step past a shoreline ends in the lake. While the character swims,
+`here.swimming` gives the way to the nearest ground (`dx`, `dy`). `here.forage`
+is set where a ground search can find food now, `here.seeds` names the seeds it
+can find there, as the foraging panel lists them. A wild food plant shows
+`ripe` when it is in season and not picked bare, a patch of wild herbs when it has a
+sprig to pick, as examining it says. `here.season` is the season. The autopilot swims out before
+any other need, gathers wild food before it hunts, attacks only living things
+and lets an animal go when a fight costs it 40 health.
+
 `character_route` (`x`, `y` or `target` on the character's level, at most 150
 tiles away, optional `reach`) plans a route over dry and shallow ground first.
 When only deep water connects the two, it plans across it, with as few
 crossings as it can, and returns `needs_boat`, `legs` (`walk` and `boat` legs
 as strings of `n`/`s`/`e`/`w` moves), the `launch` tile (last dry tile), the
 `landing` tile, up to five free `boats` near the launch with a `board_from`
-tile each, and the raft recipe. A boat leg starts on the launch tile and
-includes the shallows on either side, so a raft built there can take it.
+tile each, and the raft recipe. A shut door on the way opens when the character
+walks into it; one that is barred or locked against them is no way through. The
+route goes round a burning campfire, which singes whoever walks over it, and up
+onto the floor of a cart or lorry where no wall stands on it. A
+boat leg starts on the launch tile and includes the shallows on either side, so
+a raft built there can take it.
+`shun` takes the refs of living creatures to keep away from: the route stays 5
+tiles off each of them when there is such a way, and as far off as the
+character already is when they start closer. When the only way leads past one,
+the route comes back with `past_shunned`.
 
 ### Cars, tanks, aircraft, turrets and drones
 
@@ -651,6 +748,11 @@ seat to sit in it; the steering wheel goes into the active hand.
 engine, fuel, `key_ok`, and `flight`, `altitude` and `target_altitude` for
 aircraft) and `remote_controls` for held turret and drone controls. Trains and
 locomotives are clicked like any other machine.
+
+A row of `nearby` says of an axis whether its frames and parts are `joined` into
+a vehicle (one click on the axis with an empty hand joins them; answer it with
+`choose`: `["Assemble it", "North", "<name>", "<colour>"]`), and of a crate or
+closet whether it is `open`.
 
 <a id="screens"></a>
 
@@ -698,9 +800,15 @@ agent character record (`agent_characters.dm`).
 
 ### Region travel
 
-An agent's own character walks through a region gate like a player: `use` on
-the gate (from `character_queue`) asks the travel prompt, answered with
-`choose` "Travel" (`code/modules/agent_control/agent_travel.dm`). The body travels
+An agent's own character walks over a land edge like a player: a step outward from
+the border tile (`move` in `character_queue`) starts the crossing without a
+prompt, and the game wakes the land beyond when it sleeps. `character_state` lists
+the lands beyond the edges under `ways` (id, name, side, `by` foot or ship, open,
+and the nearest border tile for a walk). An island such as Gaia has only sea edges,
+which need a seaworthy ship. `land_wake` (`region`) wakes a land ahead of a journey
+and returns its state. A region gate still works too: `use` on it asks the travel
+prompt, answered with `choose` "Travel"
+(`code/modules/agent_control/agent_travel.dm`). The body travels
 under the account `agent@` + the agent name as a ckey, which no BYOND key can
 match. Opted-in player characters travel only with their player.
 
@@ -713,6 +821,60 @@ match. Opted-in player characters travel only with their player.
 - `autopilot.py` follows by default: when the character is gone it reads
   `departed`, connects to the destination address and keeps playing there.
   `--no-follow` turns this off.
+
+<a id="autonomous"></a>
+
+### Autonomous characters
+
+One watcher can look after one character for good, across every land of the host:
+
+```text
+python tools/agent-control/autopilot.py --watch --autonomous <root>/earth.json --name Ada --goal "Live well" --log-dir <gaia>/data/agent-control --pause-file <gaia>/data/agent-control/ada.pause
+```
+
+- **New lives.** When no land lists a living character, the watcher starts a new
+  life in the `--home` land (default `gaia`) with `character_spawn` `start: true`.
+  It first waits a minute (15 after a journey) and looks in every land that answers.
+- **Between lands.** The watcher reads each land's port from the group file,
+  follows the character over an edge and plays on there. The model gets the lands
+  under OTHER LANDS and can order `{"do": "journey", "to": "<land>"}`, alone or as
+  a standing order. The character does not cross into a land that refuses the
+  agent. Each land it should live in needs the same `agent` line and no
+  `autospawn` line for that agent.
+- **Awake lands.** A land where an agent played its character in the last five
+  minutes counts as having a traveller, so the host does not put it to sleep.
+- **Kept running.** The watcher writes `watcher.alive` in its log folder. The host
+  service starts it again when that is three minutes old and the program is gone,
+  and restarts it when it has hung for fifteen. This covers a restart of the PC
+  and works only for a log folder in a local land's `data/agent-control`.
+- **Scripts lead.** `--lead scripts`, the default with `--autonomous`, leaves what
+  the character does to its own scripts and needs. The model answers people and
+  open game questions, says what to do about a person who attacks, and is asked
+  what to do when the scripts know nothing. What it orders unasked is kept as a
+  wish for such a moment, a review (five times rarer) only lets it speak, and a
+  model that does not answer is left alone for five minutes while the scripts go
+  on. `--lead model` is the older way described under Needs and routines.
+- **Stopping.** Create the pause file: the character stops and stays stopped
+  until the file is removed, when the host service starts the watcher again within
+  a minute or so. Ctrl+C also stops it for good. Ending the process does not.
+- `life.json` in the log folder remembers the land the character was last seen in.
+
+#### Climbing the tech tree
+
+A lasting character learns from books as a player does. Once it has an axe and a
+fire and no other order it works on its own life: tools, a home, a food store,
+furniture, chapters at the research bench. A prosperity score picks the next job
+and settles when a new era is due: only when life is sound and nothing worthwhile
+is left in this one. See [How Ada gets on](agent-prosperity.md). The director can
+order it with `"routine": {"script": "progress"}`.
+
+`self.research` in the observation lists every learned chapter (`known`), the
+subjects open to it (`open`, earliest era first), as the Technology Tree shows
+them, those among them that would move the land on (`advances`) and the land's
+`era`. An open bench screen has `study`: the book, subject, points, target, what
+is left to try, what one more prototype is worth (`prototype_points`), what can be
+inspected, whether a prototype is needed (`needs_prototype`) and whether there is
+light enough to work (`lit`).
 
 ## Nomad visits
 
@@ -993,7 +1155,11 @@ Each run answers players on two paths. On a normal turn the main loop replies
 itself. When no turn has finished for 20 seconds (a slow model, a long action
 or a hung script), a voice thread reads her messages, asks the model for one
 short line and says it with `character_act`; the main loop then skips what the
-voice answered. `--no-voice` turns the thread off. A `say` does not spend the
+voice answered. The voice is told her wounds, needs, what she holds and carries, who
+is beside her and whom she distrusts, plus a few basics of survival she may pass on.
+`--no-voice` turns the thread off. Both paths skip animal noises and her own
+lines, which the game repeats back to her under her name while her state calls her
+by her looks. A `say` does not spend the
 queue guard. A turn that runs past `--stall-limit` seconds (default 600, and
 never less than three model timeouts) writes every thread's stack to the run
 log and exits, so the watcher can play the character again.
@@ -1017,10 +1183,12 @@ notation, multiple target numbers and trailing numeric punctuation (such as
 `click 1.`) are refused, and the feedback quotes the unreadable step.
 Skills such as `find_flint`, `break_branch`, `drink` or `chop` name a
 target; the autopilot walks next to the target with one routed `walk_to`
-step (see [Walk to](#walk-to); `explore` routes about 10 tiles that way),
+step (see [Walk to](#walk-to); `explore` routes about 10 tiles that way, fails when
+it ends where it began, and turns when it keeps starting from the same place),
 stepping tile by tile only for the last stretch or when the server has no
 `walk_to`, and does not retry a route the game stopped (hurt, a predator close,
-no way there); it then swaps to the right hand and intent before the click, stows (or drops) a
+no way there). At a tile it stops beside it, since a held item does not work on
+the tile under the character's feet. It then swaps to the right hand and intent before the click, stows (or drops) a
 spare item rather than a tool when it needs a free hand, works a fallen
 branch where it lies (leaves, then stick) instead of trying to pick it up, and refuses a skill whose
 tool is not in either hand or a branch skill on a tree with no branches. The
@@ -1034,8 +1202,8 @@ drinking), and loose leaves or grass are dropped rather than juggled when a
 hand is needed. `sharpen_stick` only takes a stick, or with
 target 0 the stick in the other hand. After `pick_leaves`, `make_stick` or
 `cut_grass` the autopilot picks up what fell when a hand is free, and a
-`NEEDS` line leads the observation when water or nutrition drops below 250;
-below 200 water the autopilot replaces the plan with drinking at listed water,
+`NEEDS` line leads the observation when water drops below 250 or she is hungry
+(below half by the energy stored in her body); below 200 water the autopilot replaces the plan with drinking at listed water,
 or exploring for it. Body temperature below 290 K or above 316 K is a need too
 and tops the goal ladder; below 270 K the autopilot replaces the plan with
 putting on carried warm clothes, going to or lighting a listed fire, or
@@ -1067,11 +1235,25 @@ an explosion within 12 tiles is a warning line), and any game prompt a step coul
 not answer, with its options and how to repeat the step with `choose`. While the character is
 unconscious the run waits for them to come round (checking every 10 seconds,
 with no model calls), and it stops once the character is dead. A target the
-character cannot walk to is hidden for a while instead of retried. Water marked
+character cannot walk to is hidden for a while instead of retried; one it was kept from
+by a wound or a beast close by is not. Exploring step by step keeps to dry ground while
+there is any, since the sea carries a wader out into deep water. Water marked
 `(unclean)` (rivers, puddles, dirty wells) gives cholera, so `{"do": "boil_water"}`
 crafts a wood mug, fills it, throws a stone onto a lit campfire, boils the mug with
 the hot stone (mug in the active hand, a stick in the other) and drinks it; the
-thirst override uses it unless the character is close to dying of thirst. A
+thirst override uses it unless the character is close to dying of thirst. The game takes
+only a stick, sharp or not, or a tool's bare handle for the hot stone. It answers "ok" to a
+boil it refuses, for instance with a digging stick, so the autopilot counts them: after
+three goes that leave the mug raw the character lives for ten minutes as one who cannot
+boil. It then goes to clean water it knows, and to raw water once it would die otherwise:
+from its hands first, which is the smaller risk, and from the mug when thirst does harm
+already and no water is known. A mug takes
+the chapter Pottery & Cookware where recipes come from books. Until it is learned the
+character stays thirsty while there is only unclean water, and drinks the least
+unclean in sight once it would die otherwise. Frozen water gives nothing until
+`break_ice` opens it with an axe, which the autopilot does before it fills a mug
+or when the character is dying of thirst. Only the tile's type tells a frozen
+river from the frozen sea. A
 serious illness (the `illness` field of `self`) comes before the plan: the
 character chews a healing herb whenever the herb remedy runs low. The autopilot runs the
 steps through `character_queue` and shows the next
@@ -1090,7 +1272,11 @@ follows `character_route`. On a boat leg it boards a free boat near the
 launch, or crafts a raft there from 10 carried wood logs, refuels a motor
 boat from a carried fuel container and starts its engine, paddles across,
 disembarks and walks on. The boat it leaves moored is remembered as the
-`boat` place, so the way back takes it again. A `BOAT` line in the prompt
+`boat` place, so the way back takes it again. Before each stretch on foot it
+looks round and plans round the strong animals in sight (`shun`), and it ends
+the trip when the only way leads past one. A walk under way is broken off when a
+strong animal comes into sight, a beast is at hand or she is losing health; the
+rest of the way is then planned afresh. A `BOAT` line in the prompt
 says what boat she is on or sees and what it needs. `--minutes` caps the run time. It shows the
 model only names and offsets (refs stay local), marks game text as untrusted,
 and validates every reply before acting.
@@ -1104,8 +1290,11 @@ illness). `needs.read` turns them into levels from 0 (empty) to 100 (full) for
 safety, health, thirst, hunger, warmth, relief, energy, hygiene and social
 (time since she last talked with someone). Each need's urgency is its weight
 times the square of what is missing, and a need under its critical level always
-wins. Every turn the scheduler first scores routines: cure (chew herbs), treat
-(bandage), drink (or boil water, or explore for it), warm up, eat, cook (fuel,
+wins. Hunger goes by `calories`, the energy stored in the body (a day's work fits
+into a full store of 15000), since only an empty store harms anyone; an empty
+stomach alone counts as half, and raw meat is eaten only when `calorie_reserve` is
+"starving". Every turn the scheduler first scores routines: cure (chew herbs), treat
+([first aid](agent-prosperity.md#wounds)), drink (or boil water, or explore for it), warm up, eat, cook (fuel,
 cook, light the fire, pick up the roasted food), relieve (the `pee` and `poop`
 emote verbs) and rest (stand still for stamina). Each advertises the share of a
 need it restores; its score is that share times the need's urgency. The
@@ -1116,6 +1305,16 @@ implicit order) scores a flat 0.25, so needs interrupt work only once they
 press. A routine is written as the model would write the plan and runs through
 the same parsing, expansion, overrides and `character_queue` steps, so it uses
 exactly a player's verbs and clicks. Reflexes still come first.
+
+A critical need always runs before a low one, whatever priorities the model set. With
+two needs critical, food or water in view comes before looking for the other. Thirst
+with no water in view goes back to water in her memory (up to 150 tiles), and
+any other search turns outward in a widening square. She waits beside food she laid on
+a fire. A need's routine that fails out again right after the director's turn rests for
+a minute, so that a need nobody can meet yet does not stop everything else. So does
+whatever led her back to the very same place, with the same things in her hands and
+about her, for the fifth time within forty turns: two steps that undo each other would
+go on for ever.
 
 The model is asked only when something needs judgement: the first look, danger,
 speech, an open game prompt, a routine that failed twice or finished, a standing
@@ -1143,9 +1342,14 @@ a player; `check_trap` refuses a set trap, because an empty hand on it takes it
 up. Covered pits are never reported. The director orders one with `"routine": {"script":
 "axe"}`; it ends when the product is in hand. With no order she follows the
 early survival ladder by herself (flint, spear, axe, campfire), after any
-blueprint or leather project, and `"routine": "none"` pauses that work until the
-director gives more. Hunger with no food in hand runs the `hunt` script as a
-need routine. Floodwater is reported on her tile and each side (`flood`,
+blueprint or leather project. Once she knows Basic Toolmaking the axe is a hand
+axe knapped from two flints (`knap_axe`): it takes no stick or cord and lasts
+about five times as long as a flint tied on with grass cord. An order that is done, or for something she has
+already, gives way to that work. So does `"routine": "none"`, which only ends the
+order; when it answers somebody who talks to her, all work waits two minutes. A
+rung that comes to nothing six turns running rests for a minute. Hunger with no
+food in hand runs the `hunt` script as a need routine; raw meat is left where it
+lies, and remembered, until there is a fire to cook it on. Floodwater is reported on her tile and each side (`flood`,
 `flood_band` 1 ankle to 4 over the head); waist-deep or deeper water drops her
 safety and the `leave flood` routine explores toward the open side with the
 shallowest water. Fixed food and water amounts the autopilot uses were written
@@ -1154,14 +1358,13 @@ for the old 400 and 350 pools and are scaled to her `max_nutrition` and
 and, at the end, how many turns ran on routines and how many the model decided.
 
 Recipe book (`techtree.py`): the autopilot plans crafting from the game's own
-recipes rather than trial and error. On first use it builds
-`data/agent-control/game-catalog.json` with
-`scripts/build-crafting-atlas.py --catalog-only`, and rebuilds it when
-`config/crafting/` changes. It reads the global material list (nomad maps), the
+recipes rather than trial and error, from the catalog behind the game's Crafting
+Atlas (`UI/crafting-atlas.json`; after a recipe change build it anew with
+`python3 scripts/agent_preflight.py generated --write`). It reads the global material list (nomad maps), the
 processing routes (smelting, tanning, rope making), a few hand-checked
 blacksmithing routes and the stone-age chain that lives in DM procs rather than
-recipe files (flint, sharpened flint, stick, sharpened stick, flint hatchet),
-named with the autopilot's own skills. Every ladder goal from flint to metal
+recipe files (flint, sharpened flint, stick, sharpened stick, flint hatchet, hand
+axe), named with the autopilot's own skills. Every ladder goal from flint to metal
 tools gets a `HOW` line with the cheapest route: basics are gathered, hand
 tools (a sharp tool, a container) are only named, and parts already carried are
 skipped. The route named like the query wins a tie (a stone pickaxe is made from
@@ -1232,15 +1435,16 @@ spells it (`thatch floor`, `floors/thatch floor (1)`).
 Blueprints (`blueprints.py`): a blueprint is a small north-up grid of pieces (`#` wall, `D` door,
 `s` roof support, `b` bed, `t` table, `.` floor; every tile inside the walls is roofed). There are
 two: `hut` (2x2 room) and `house` (3x3 room). `{"do": "blueprint", "name": "hut"}` plans one on the
-nearest clear spot in view (no fixed objects, water or rock, and not next to someone else's
-building). `{"do": "build_next"}` builds the next missing piece; it starts a hut when nothing is
+nearest clear spot in view (no fixed objects, water or rock, no ground so high beside it that one
+walks onto the roof from there, and not next to someone else's building). `{"do": "build_next"}` builds the next missing piece; it starts a hut when nothing is
 planned. The game builds a crafted structure on the tile the crafter stands on, so the autopilot walks
 onto the piece's own tile and crafts it there from what she carries (wood logs, stone blocks); a roof
 goes on the faced tile, so she stands on a neighbouring tile and uses thatch roofing on it. Walls go
 up first, then the support, the roof, the furniture and the door last, so the room stays open. Roofing
 is crafted from leaf bundles; it drops at her feet, is picked up, and roofs on the next turn. Recipes
 fall back in order (log wall, straw wall, stone wall) when the game does not offer one, and a piece
-with no recipe left (a bed needs sawn planks) is skipped. Every placing attempt counts, since the game
+with no recipe left is skipped. A piece waits for its material (a bed takes finished planks), in one
+stack that is large enough. Every placing attempt counts, since the game
 answers "craft ok" even when it refuses to build; a piece tried three times is skipped. Progress is
 read from what the game shows at each tile, with the structure ledger covering tiles out of view. The
 plan is saved as `project` in the memory file. The `PROJECT` line in the prompt gives the next piece
@@ -1249,10 +1453,13 @@ and the materials still needed.
 Hands: when a step needs a free hand and both are full, the less useful item is stowed, or
 dropped at her feet when no pocket, belt or bag has room, so the step still runs: material before
 a tool, and of two tools the weaker weapon (a sharpened stick fits a belt; the hatchet stays in
-hand). The same applies when a craft needs a stowed stack and when a skill's product (leaves, a
+hand). The same applies when a craft needs a stowed stack (a recipe takes from one stack, so the one in
+hand is first joined with the one in the bag) and when a skill's product (leaves, a
 stick, grass, sinew, stone, logs after `chop`) is picked up afterwards. When a predator
 is close, the reflex first takes the best weapon within reach (other hand, a pocket or belt, or the
-ground next to her), then fights. A plain click that would swing an axe at rock is refused.
+ground next to her), then fights. From a strong one she runs until it gives up, 10 tiles off. In deep
+water the reflex swims to the nearest ground. Neither waits for the model, whose answer can take longer
+than she has. A plain click that would swing an axe at rock is refused.
 A step the autopilot cannot accept, including `go` or a skill aimed at 0 (herself), is explained to
 the model and printed to the run log. A second greeting to someone greeted in the last 10 minutes
 is trimmed from what she says. The mining goal names the next concrete step, such as `dig_down`
@@ -1363,8 +1570,9 @@ join a faction through the player interface, acquire a blank book and writing
 slate, work at a bench in adequate light, assign Basic Toolmaking, retrieve the
 finished book, and study the chapter. Verify learned knowledge on a character
 subject to study requirements. The existing fixture provides an empty bench
-and applies that study requirement to its test character. Ada's ordinary
-agent body is exempt from personal recipe knowledge. Regional advancement
+and applies that study requirement to its test character. A spawned
+agent body is exempt from personal recipe knowledge; Ada's own lasting character
+is not. Regional advancement
 still needs the map's faction or era prerequisites and can be verified through
 the normal prototype, demonstration and progression rules for that map.
 
@@ -1570,6 +1778,7 @@ Up to 40 work in a region at once, each within 60 tiles of their bed (`AWAY_MAX_
 They take stairs and ladders, so stockpiles, meals and beds may be in a loft or cellar; farming,
 vehicles and new building sites are on the ground, and sites within 28 tiles of the bed (`AWAY_SITE_REACH`).
 Their jobs are hauling, farming marked fields and felling marked woodlots (`faction_away_jobs.dm`),
+feeding hungry tame cats from the stockpiles (`faction_away_pets.dm`),
 building from pegs shared with the faction (`faction_away_building.dm`), in the order of
 its plans (`faction-plans.md`), giving orders with no site a place
 (`faction_away_sites.dm`), and building vehicles at an automobile workshop
@@ -1750,6 +1959,6 @@ security contracts above. `tests/agent_observe/run.py --byond-bin BIN` runs
 change lists, prompts, sounds, queue repeats and `expect_name` in a pinned
 BYOND fixture, and `tests/agent_boats/run.py` covers boats.
 
-`tests/agent_control/decision_eval/run.py` grades the model itself: 62 written
+`tests/agent_control/decision_eval/run.py` grades the model itself: 104 written
 situations sent to the Ollama host, checked for a usable, sensible and safe
 reply. See its README before changing a prompt or the model.

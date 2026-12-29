@@ -831,7 +831,7 @@ class AcquisitionProjection(Projection):
             get_recipe_node_req=lambda value: self.run('/proc/get_recipe_node_req', Record(), result_path_string=value),
             # The circuits' level now lives in the skill table (recipe_skill_needs.dm).
             recipe_skill_short=lambda actor, _recipe: actor.getStatCoeff('crafting') < CIRCUIT_SKILL,
-            locate=lambda kind: kind, storey_locate=lambda kind, site, _who: kind if kind in site else None, isfloor=lambda site: site.floor, usr=None,
+            locate=lambda kind: kind, storey_locate=lambda kind, site, _who: kind if kind in site else None, one_per_tile_taken=lambda kind, site, _who: kind in site, isfloor=lambda site: site.floor, usr=None,
             # Footing: the ground or a floor cover on an upper storey (tile_occupancy.dm).
             tile_has_floor=lambda site: bool(site and site.floor),
             exercise_can_build=lambda *_args: True, civ_telecom_can_build=lambda *_args: True,
@@ -851,6 +851,8 @@ class AcquisitionProjection(Projection):
             railing_build_refusal=lambda *_args: None,
             # Stairs alone may be built down through an opening (edge_climbing.dm).
             cover_type_is_stairs=lambda *_args: False,
+            # Only a curtain is hung on the window or door in front of its maker (curtains.dm).
+            curtain_over=None,
             # Only a new lining on a dug well may replace what stands on the tile (dug_wells.dm).
             well_relining=lambda *_args: False,
             # Mirrors /proc/recipe_age_allowed: max era 8 (RECIPE_OPEN_ENDED_AGE) never retires a row.

@@ -25,6 +25,8 @@
 /obj/item/clothing/secondary_attack_self(mob/living/human/user)
 	if (!secondary_action || !ripable || rag_amount <= 0 || user?.get_active_hand() != src)
 		return
+	if (outbreak_tear_up(src, user)) // outbreak/torn_clothes.dm
+		return
 	var/turf/T = get_turf(user)
 	if (!T)
 		return

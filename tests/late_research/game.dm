@@ -296,12 +296,12 @@ var/late_wait_result = TRUE
 	late_check(seen.len == 1 && seen["steam_power"] == engine, "someone who knows the groundwork sees the steam engine demonstration")
 	late_check(find_demonstration_machine(watcher, "steam_power") == engine, "the running engine is found within reach")
 	// Experimental builds need a half-written chapter on the builder.
-	var/datum/research_node/SN = get_research_node("steam_power")
+	var/steam_need = chapter_points_needed("steam_power")
 	late_check(!demonstration_kit_allowed(watcher, "/obj/structure/engine/external/steam") && !crafting_recipe_allowed(watcher, "/obj/structure/engine/external/steam"), "no book, no experimental engine")
 	var/obj/item/weapon/book/draft = new(watcher)
-	draft.add_research_work("steam_power", round(SN.cost_ticks * 0.4))
+	draft.add_research_work("steam_power", round(steam_need * 0.4))
 	late_check(!demonstration_kit_allowed(watcher, "/obj/structure/engine/external/steam"), "less than half a chapter is not enough")
-	draft.add_research_work("steam_power", SN.cost_ticks)
+	draft.add_research_work("steam_power", steam_need)
 	late_check(!draft.has_research_chapter("steam_power"), "study alone does not finish the capstone")
 	late_check(demonstration_kit_allowed(watcher, "/obj/structure/engine/external/steam") && crafting_recipe_allowed(watcher, "/obj/structure/engine/external/steam"), "half a chapter on you lets you build an experimental engine")
 	late_check(!demonstration_kit_allowed(watcher, "/obj/structure/lamp/lamp_small"), "but not another capstone's machine")
@@ -423,6 +423,16 @@ var/late_wait_result = TRUE
 	for (var/key in node_bill("rocketry"))
 		rk.deliver_bill("rocketry", key, 1000)
 	late_check(rk.add_research_work("rocketry", 0) && rk.has_research_chapter("rocketry"), "with its bill paid, the studied subject is finished")
+	// Someone who has handled the machines owes half of the bill, and that half finishes the chapter.
+	var/mob/living/human/late_fixture/handler = new(locate(5,6,1))
+	handler.contact_nodes = list("rocketry" = list("a rocket"))
+	var/obj/item/weapon/book/half = new(locate(1,1,1))
+	late_check(!half.add_research_work("rocketry", RK.cost_ticks, FALSE, null, handler), "a smaller bill still has to be paid")
+	var/list/owed = half.bill_left("rocketry", handler)
+	for (var/key in owed)
+		late_check(owed[key] == max(1, round(node_bill("rocketry")[key] * 0.5)), "someone who handled the machines owes half of the [key]")
+		half.deliver_bill("rocketry", key, owed[key])
+	late_check(half.add_research_work("rocketry", 0, FALSE, null, handler) && half.has_research_chapter("rocketry"), "the bill that person was asked for finishes the chapter")
 	map.book_research = FALSE
 	var/obj/item/weapon/book/plain = new(locate(1,1,1))
 	late_check(!node_bill("steam_power") && plain.bill_complete("steam_power"), "bills apply only on book-research worlds")
@@ -633,16 +643,17 @@ var/late_wait_result = TRUE
 	maker.teach("iron_smithing")
 	late_check(!subject_prototype_allowed(maker, item_path) && !crafting_recipe_allowed(maker, item_path), "no book, no prototypes")
 	late_check(findtext(subject_prototype_refusal(maker, item_path), "a third of it written") && !subject_in_carried_book(maker, "iron_tools"), "without a book the refusal says a third of the chapter is needed")
+	var/iron_need = chapter_points_needed("iron_tools")
 	var/obj/item/weapon/book/notebook = new(maker)
-	notebook.add_research_work("iron_tools", round(IN.cost_ticks * 0.2))
+	notebook.add_research_work("iron_tools", round(iron_need * 0.2))
 	late_check(!subject_prototype_allowed(maker, item_path), "a fifth of the chapter is too little")
 	late_check(findtext(subject_prototype_refusal(maker, item_path), "points of <b>[IN.name]</b> needed"), "a fifth of the chapter: the refusal names the points still needed")
-	notebook.add_research_work("iron_tools", round(IN.cost_ticks * 0.2))
+	notebook.add_research_work("iron_tools", round(iron_need * 0.2))
 	late_check(subject_prototype_allowed(maker, item_path) && crafting_recipe_allowed(maker, item_path), "a third of the chapter lets you make its things as prototypes")
 	late_check(reference_build_mult(maker, item_path) == 2, "the first piece made from a book takes twice as long")
 	var/before = notebook.research_ticks("iron_tools")
 	var/points = record_subject_prototype(maker, item_path)
-	late_check(points == round(IN.cost_ticks * 0.08) && notebook.research_ticks("iron_tools") == before + points && notebook.prototypes_made("iron_tools") == 1, "a prototype writes [points] points into the book")
+	late_check(points == round(iron_need * 0.08) && notebook.research_ticks("iron_tools") == before + points && notebook.prototypes_made("iron_tools") == 1, "a prototype writes [points] points into the book")
 	for(var/i = 2 to 5)
 		record_subject_prototype(maker, item_path)
 	late_check(notebook.prototypes_made("iron_tools") == 5 && subject_prototype_allowed(maker, item_path) && crafting_recipe_allowed(maker, item_path), "after five prototypes the book is still a reference, with no limit on uses")
@@ -866,7 +877,8 @@ var/late_wait_result = TRUE
 	qdel(third)
 	qdel(fourth)
 	second.scholarship = list()
-	late_check(bench.team_rate("selfloading_firearms", lead) == 1, "a bystander without the skill is no second scholar")
+	second.known_recipe_nodes = list()
+	late_check(bench.team_rate("selfloading_firearms", lead) == 1, "a bystander without the groundwork is no second scholar")
 	// Early subjects are unchanged.
 	lead.teach("basic_tools")
 	second.prepare("iron_tools", 100)
@@ -884,6 +896,8 @@ var/late_wait_result = TRUE
 	bench.assigned_node = "nuclear_power"
 	second.scholarship = list("engineering" = big_science_assistant_level("nuclear_power") - 1)
 	late_check(big_science_assistant_level("nuclear_power") == 42 && is_big_science("nuclear_power") && !is_big_science("automation"), "Nuclear Power is big science and wants Engineering 42 from its second scholar")
+	late_check(bench.team_rate("nuclear_power", lead) == 1, "in book mode, solo and missing-facility big science penalties are retired")
+	map.book_research = FALSE
 	late_check(bench.team_rate("nuclear_power", lead) == 0.125, "alone and without a laboratory, big science crawls at an eighth speed but still moves")
 	var/crawl = late_tick_gain(bench, B, "nuclear_power")
 	late_check(crawl > 0, "a lone scholar still makes progress on big science ([crawl] a tick)")
@@ -893,13 +907,17 @@ var/late_wait_result = TRUE
 	late_check(bench.has_research_facility("nuclear_power") && bench.team_rate("nuclear_power", lead) == 1, "a laboratory within three tiles brings it to full speed")
 	var/full = late_tick_gain(bench, B, "nuclear_power")
 	late_check(abs(full - crawl * 8) <= 0.5, "full speed is eight times the crawl ([full] against [crawl])")
-	var/list/rows = bench.team_rows("nuclear_power", lead)
+	var/list/rows = null
+	map.book_research = TRUE
+	rows = bench.team_rows("nuclear_power", lead)
 	late_check(rows.len == 2 && rows[1]["ok"] && rows[2]["ok"] && findtext(rows[1]["label"], "Engineering 42") && findtext(rows[2]["label"], "laboratory"), "the window lists the second scholar and the facility")
 	second.stat = UNCONSCIOUS
 	lab.loc = locate(1,1,1)
 	rows = bench.team_rows("nuclear_power", lead)
+	map.book_research = FALSE
 	late_check(bench.team_rate("nuclear_power", lead) == 0.125 && !rows[1]["ok"] && !rows[2]["ok"], "an unconscious assistant and a distant laboratory do not count")
 	late_check(bench.big_science_assistant("nuclear_power", lead) != lead, "the lead cannot be their own second scholar")
+	map.book_research = TRUE
 	second.stat = CONSCIOUS
 	for(var/node_id in big_science_nodes)
 		var/list/need = big_science_nodes[node_id]
@@ -916,20 +934,22 @@ var/late_wait_result = TRUE
 	lead.scholarship["natural_science"] = 100
 	lead.scholarship["military"] = node_scholar_requirement("cartridge_ammo") + 40
 	late_check(rush_accident_chance(lead, "cartridge_ammo") == 0.2 && rush_accident_chance(null, "cartridge_ammo") == 0, "forty levels of spare skill cut the chance to a fifth")
-	late_check(rush_accident_kind("nuclear_power") == "radiation" && rush_accident_kind("rocketry") == "blast" && rush_accident_kind("modern_medicine") == "poison" && rush_accident_kind("power_tools") == "injury" && rush_accident_kind("digital_computing") == "error", "accidents fit their subject")
+	late_check(rush_accident_kind("nuclear_power") == "radiation" && rush_accident_kind("rocketry") == "blast" && rush_accident_kind("modern_medicine") == "poison" && rush_accident_kind("power_tools") == "injury" && rush_accident_kind("digital_computing") == "injury" && rush_accident_kind("orbital_flight") == "error", "accidents fit their subject")
 	// A mathematical error costs work, not blood.
-	var/datum/research_node/DC = get_research_node("digital_computing")
-	var/half = round(DC.cost_ticks / 2)
-	B.add_research_work("digital_computing", half)
+	var/datum/research_node/OF = get_research_node("orbital_flight")
+	var/of_need = chapter_points_needed("orbital_flight")
+	var/half = round(of_need / 2)
+	B.add_research_work("orbital_flight", half)
 	lead.fixture_hurt = list()
-	var/kind = bench.research_accident(lead, DC, B)
-	late_check(kind == "error" && !lead.fixture_hurt.len && B.research_ticks("digital_computing") == half - round(DC.cost_ticks * 0.1), "an error hurts nobody and throws out a tenth of the subject ([B.research_ticks("digital_computing")] of [half] left)")
-	late_check(B.lose_research_work("digital_computing", 100000) > 0 && B.research_ticks("digital_computing") == 0 && B.lose_research_work("digital_computing", 5) == 0, "lost work never goes below nothing")
+	var/kind = bench.research_accident(lead, OF, B)
+	late_check(kind == "error" && !lead.fixture_hurt.len && B.research_ticks("orbital_flight") == half - round(of_need * 0.1), "an error hurts nobody and throws out a tenth of the subject ([B.research_ticks("orbital_flight")] of [half] left)")
+	late_check(B.lose_research_work("orbital_flight", 100000) > 0 && B.research_ticks("orbital_flight") == 0 && B.lose_research_work("orbital_flight", 5) == 0, "lost work never goes below nothing")
 	var/datum/research_node/MM = get_research_node("modern_medicine")
-	half = round(MM.cost_ticks / 2)
+	var/mm_need = chapter_points_needed("modern_medicine")
+	half = round(mm_need / 2)
 	B.add_research_work("modern_medicine", half)
 	kind = bench.research_accident(lead, MM, B)
-	late_check(kind == "poison" && lead.fixture_hurt[TOX] >= 8 && B.research_ticks("modern_medicine") == half - round(MM.cost_ticks * 0.05), "a bad drug trial poisons the researcher and undoes a twentieth")
+	late_check(kind == "poison" && lead.fixture_hurt[TOX] >= 8 && B.research_ticks("modern_medicine") == half - round(mm_need * 0.05), "a bad drug trial poisons the researcher and undoes a twentieth")
 	second.loc = locate(6,5,1)
 	second.fixture_hurt = list()
 	lead.fixture_hurt = list()
@@ -941,6 +961,10 @@ var/late_wait_result = TRUE
 	late_check(kind == "injury" && lead.fixture_hurt[BRUTE] >= 8, "a slipped build crushes a hand")
 	bench.book_toggle_rush(lead)
 	late_check(!bench.rushed, "the bench can be told to work carefully again")
+	qdel(lead)
+	qdel(second)
+	qdel(lab)
+	qdel(bench)
 /mob/living/human/late_fixture/scholar
 	var/obj/item/weapon/pen/fixture_pen = null
 /mob/living/human/late_fixture/scholar/held_writing_pen()
@@ -1172,7 +1196,7 @@ var/late_wait_result = TRUE
 	// A working piece made early.
 	late_check(maker.trial_count("iron_tools") == 0, "no early pieces yet")
 	var/made = record_subject_prototype(maker, item_path)
-	late_check(made == max(1, round(IN.cost_ticks * 0.08)) && maker.trial_count("iron_tools") == 1 && maker.trial_count("iron_tools![item_path]") == 1, "a working piece writes its prototype share and is counted on its maker")
+	late_check(made == max(1, round(chapter_points_needed("iron_tools") * 0.08)) && maker.trial_count("iron_tools") == 1 && maker.trial_count("iron_tools![item_path]") == 1, "a working piece writes its prototype share and is counted on its maker")
 	late_check(!maker.note_trial_success("iron_tools", item_path) && maker.trial_count("iron_tools") == 2, "only the first of each thing is a breakthrough")
 	// One character's early pieces are limited across books.
 	maker.trial_work["iron_tools"] = 5
@@ -1440,7 +1464,6 @@ var/late_wait_result = TRUE
 	bench.tier = 8
 	for(var/mob/living/human/other in range(2, bench))
 		other.loc = locate(1,1,1)
-	var/datum/research_node/N = get_research_node("selfloading_firearms")
 	var/obj/item/weapon/book/ours = new(bench)
 	ours.name = "our book"
 	var/mob/living/human/late_fixture/scholar/lead = new(locate(7,2,1))
@@ -1451,12 +1474,13 @@ var/late_wait_result = TRUE
 	visitor.name = "Bede"
 	visitor.real_name = "Bede"
 	visitor.prepare("selfloading_firearms", 100)
-	ours.add_research_work("selfloading_firearms", round(N.cost_ticks * 0.6))
+	var/sf_need = chapter_points_needed("selfloading_firearms")
+	ours.add_research_work("selfloading_firearms", round(sf_need * 0.6))
 	late_check(!bench.comparable_subjects().len && !bench.compare_notes(lead), "one book has nothing to compare with")
 	var/obj/item/weapon/book/theirs = new(bench)
 	theirs.name = "their book"
 	late_check(!bench.comparable_subjects().len, "the other book must hold part of the same chapter")
-	theirs.add_research_work("selfloading_firearms", round(N.cost_ticks * 0.3))
+	theirs.add_research_work("selfloading_firearms", round(sf_need * 0.3))
 	late_check(bench.comparable_subjects().len == 1 && bench.comparable_subjects()[1] == "selfloading_firearms", "two part-written chapters on one subject can be compared")
 	late_check(findtext(bench.compare_notes_problem(lead, "selfloading_firearms"), "takes two") && !bench.compare_notes_commit(lead, "selfloading_firearms"), "a lone scholar cannot compare notes")
 	visitor.loc = locate(8,3,1)
@@ -1467,19 +1491,19 @@ var/late_wait_result = TRUE
 	lead_before = 90
 	late_check(isnull(bench.compare_notes_problem(lead, "selfloading_firearms")), "with a second scholar at the bench it can be done")
 	var/points = bench.compare_notes(lead)
-	var/expected = round(round(N.cost_ticks * 0.3) * 0.5)
-	late_check(points == expected && ours.research_ticks("selfloading_firearms") == before + expected && theirs.research_ticks("selfloading_firearms") == round(N.cost_ticks * 0.3), "the fuller chapter gains half of the other's points ([points]) and the other keeps its own")
+	var/expected = 15
+	late_check(points == expected && ours.research_ticks("selfloading_firearms") == before + expected && theirs.research_ticks("selfloading_firearms") == round(sf_need * 0.3), "the fuller chapter gains the union bonus ([points]) and the other keeps its own")
 	late_check(lead.scholar_level(node_discipline("selfloading_firearms")) > lead_before && visitor.scholar_level(node_discipline("selfloading_firearms")) > 90, "both scholars learn from it")
 	late_check(ours.has_compared("selfloading_firearms") && theirs.has_compared("selfloading_firearms") && !bench.comparable_subjects().len && !bench.compare_notes_commit(lead, "selfloading_firearms"), "a book is compared on a subject once")
 	// A third book cannot be milked by a book already compared.
 	theirs.loc = locate(1,1,1)
 	var/obj/item/weapon/book/third = new(bench)
-	third.add_research_work("selfloading_firearms", round(N.cost_ticks * 0.3))
+	third.add_research_work("selfloading_firearms", round(sf_need * 0.3))
 	late_check(!bench.comparable_subjects().len, "nor again with a fresh book")
 	// The lesser book may lie first; the gain never passes the chapter's cost.
 	ours.loc = locate(1,1,1)
 	var/obj/item/weapon/book/nearly = new(bench)
-	nearly.add_research_work("selfloading_firearms", N.cost_ticks - 3)
+	nearly.add_research_work("selfloading_firearms", sf_need - 3)
 	late_check(bench.placed_books()[1] == third && bench.compare_notes_commit(lead, "selfloading_firearms") == 3 && nearly.has_research_chapter("selfloading_firearms"), "the fuller book gains whichever lies first, up to a finished chapter")
 	map.book_research = FALSE
 	late_check(!bench.compare_notes(lead), "no comparing where book research is off")
@@ -1502,7 +1526,7 @@ var/late_wait_result = TRUE
 			var/had = samples.research_ticks("selfloading_firearms")
 			bench.book_attackby(sample, lead)
 			gains += samples.research_ticks("selfloading_firearms") - had
-		late_check(gains[1] == round(N.cost_ticks * 0.2) && gains[2] == gains[1] && gains[3] == round(N.cost_ticks * 0.12), "the first two kinds of sample write a fifth each, the third the usual share ([gains[1]], [gains[2]], [gains[3]])")
+		late_check(gains[1] == round(sf_need * 0.2) && gains[2] == gains[1] && gains[3] == round(sf_need * 0.12), "the first two kinds of sample write a fifth each, the third the usual share ([gains[1]], [gains[2]], [gains[3]])")
 	else
 		late_check(FALSE, "Self-loading Firearms has three kinds of thing to sample")
 /world/New()

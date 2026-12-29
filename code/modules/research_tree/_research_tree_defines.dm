@@ -61,6 +61,11 @@
 // Scholarship skills (scholarship.dm): level needed per era tier, the cap,
 // and the skill gained per bench tick worked and per chapter studied.
 #define SCHOLAR_LEVEL_PER_TIER 12
+// Level a subject expects per era on book-research worlds. It moves the odds
+// of an experiment, between the penalty and the bonus, and blocks nothing.
+#define SCHOLAR_EXPECTED_PER_ERA 10
+#define SCHOLAR_ODDS_PENALTY 15
+#define SCHOLAR_ODDS_BONUS 20
 #define SCHOLAR_MAX_LEVEL 100
 #define SCHOLAR_RELATED_SHARE 0.5 // what a subject teaches its related discipline (scholar_node_related)
 #define SCHOLAR_RESEARCH_GAIN 0.02 // per bench tick the researcher works

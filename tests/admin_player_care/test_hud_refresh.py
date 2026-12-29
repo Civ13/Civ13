@@ -72,6 +72,10 @@ class Screen:
         self.deleted = False
         self.invisibility = 0
         self.backdrops = 0
+        self.needed = True
+
+    def wanted(self):
+        return self.needed
 
     def backdrop(self, mob):
         self.backdrops += 1
@@ -191,7 +195,7 @@ class OwnedHUD(unittest.TestCase):
         env = dict(qdel=lambda obj: setattr(obj, 'deleted', True), new_hud=new_hud,
                    log_debug=lambda value: None, to_chat=lambda *args: None,
                    # Slot realignment has its own test (persistence_pointers).
-                   sync_inventory_screen_locs=lambda: None)
+                   sync_inventory_screen_locs=lambda: None, hud_lock_refresh=lambda: None)
         methods = [(LIVING, living_source, 'remove_HUD_element', 'self, HUDelement'),
                    (LIVING, living_source, 'destroy_HUD', 'self'),
                    (LIVING, living_source, 'show_HUD', 'self'),
@@ -268,6 +272,15 @@ class OwnedHUD(unittest.TestCase):
         self.assertEqual(tuple(m.client.screen), first)
         for item in [*self.owned(m), m.vehicle, m.spell]:
             self.assertIn(item, m.client.screen)
+
+    def test_show_leaves_out_a_plane_master_that_is_not_wanted(self):
+        m = self.model()
+        idle = m.hud_used.plane_masters['mask']
+        idle.needed = False
+        m.client.screen -= idle
+        m.show_HUD()
+        self.assertNotIn(idle, m.client.screen)
+        self.assertIn(m.game, m.client.screen)
 
     def test_missing_collections_recover_but_do_not_replace_planes(self):
         for missing in ('HUDneed', 'HUDinventory'):

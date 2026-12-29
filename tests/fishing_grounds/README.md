@@ -23,8 +23,7 @@ salt, kept-open channels, cracking under a load and the batched sweep.
 `ice_front_perf_probe.dm` measures the sweep's tick cost on a 100,000-tile
 water sheet in a thaw, in hard frost and while melting (run it with a 900 s
 timeout); it is a measurement, not a CI job. It moves a
-ground's clock back instead of waiting. It does not run a cast: `do_after`, the
-messages and the catch landing in a hand are not covered natively.
+ground's clock back instead of waiting.
 
 This replaces `tests/fishing_stock`, which pinned the removed fishing spot
 object and the 8x8 open-sea stock.
@@ -38,3 +37,14 @@ python3 tests/ecology_spawning/run_linux.py . tests/fishing_grounds/longline_hau
 It sets a longline from dry shore and hauls it through the buoy interaction. A
 depleted fishing ground should give the depletion warning. A freshly set line
 over stocked water can come up bare without that warning.
+
+`window_probe.dm` plays the rules of the fishing window
+(`code/modules/1713/fishing_window.dm`) without a client: which fish show, what
+a cast, a strike, a landing and a snapped line do to the bait and the stock, an
+ice hole, an underground pool, walking off, and the plain cast for a person
+without a window. The page has its own tests in
+`tgui/src/interfaces/Fishing/`.
+
+```sh
+python3 tests/ecology_spawning/run_linux.py . tests/fishing_grounds/window_probe.dm
+```

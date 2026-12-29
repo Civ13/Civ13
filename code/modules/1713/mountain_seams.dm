@@ -12,6 +12,10 @@
 // and yields about half, so fresh mountains stay the better dig; rare finds
 // (gems, flint, obsidian, diamonds, bauxite, uranium) stay fresh rock only.
 //
+// A pickaxe in harm intent leaves the floor alone and breaks away the rock
+// overhead instead (open_cave_roof.dm), which takes the tile out of the caves
+// area and so ends its quarry.
+//
 // Nothing here is saved: seam, ore and marker come from position, stocks live
 // in a runtime table and restart full with the server, like flint rocks.
 
@@ -189,7 +193,7 @@ var/global/mountain_seam_marked = FALSE
 
 // ---------------------------------------------------------------- working
 /turf/floor/dirt/attackby(obj/item/C, mob/user)
-	if (istype(C, /obj/item/weapon/material/pickaxe) && ishuman(user) && mountain_seam_ground(src))
+	if (istype(C, /obj/item/weapon/material/pickaxe) && ishuman(user) && user.a_intent != I_HARM && mountain_seam_ground(src))
 		mountain_seam_work(user, C, src)
 		return TRUE
 	return ..()
@@ -198,6 +202,8 @@ var/global/mountain_seam_marked = FALSE
 	. = ..()
 	if (!mountain_seam_ground(src))
 		return
+	if (!open_cave_roof_refusal(user))
+		to_chat(user, "A pickaxe in harm intent breaks away the rock overhead here. That opens the spot to the sky and ends its stone and ore.")
 	if (!mountain_seam_is_seam(x, y))
 		to_chat(user, "Bare bedrock of an old mountain. A pickaxe can still quarry stone from it.")
 		return

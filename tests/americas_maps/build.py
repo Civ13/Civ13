@@ -314,6 +314,20 @@ def build(name, width=None, height=None):
         near_shore = np.clip(5.0 * soft * (1.0 - soft), 0.0, 1.0)
         bays = soft + near_shore * (spec['ragged_coast'] * 0.20 * fbm(rng, w, h, 30 * scale, 4) + 0.09 * value_noise(rng, w, h, 6))
         land = np.where(islet, land, bays > 0.5)
+    # What coast_detail lands draw late gets a generator of its own, so their
+    # rivers, climates and ranges stay where they were.
+    late = rng
+    if spec.get('coast_detail'):
+        # Coves and points a few tiles deep, only close to the drawn shore, so
+        # narrow seas and necks of land hold. Near the frame the shore is kept:
+        # it runs on over the edge into the next land.
+        late = np.random.default_rng(spec['seed'] * 53)
+        soft = blur(drawn, 3.2 * scale)
+        near_shore = np.clip(4.0 * soft * (1.0 - soft), 0.0, 1.0)
+        ty, tx = np.mgrid[0:h, 0:w]
+        inside = np.minimum(np.minimum(tx, w - 1 - tx), np.minimum(ty, h - 1 - ty))
+        near_shore *= np.clip((inside - 6) / 14.0, 0.0, 1.0)
+        land = coast + near_shore * spec['coast_detail'] * (fbm(late, w, h, 17 * scale, 3) + 0.35 * value_noise(late, w, h, 5)) > 0.5
     p = Painter(w, h)
     for pts, width_tiles in spec.get('land_strokes', []):
         p.stroke(fr.pts(pts), width_tiles)
@@ -328,12 +342,12 @@ def build(name, width=None, height=None):
         # to its head, with steep ground along both sides.
         p, walls = Painter(w, h), Painter(w, h)
         for pts, w0, w1 in spec['fjords']:
-            line = meander(rng, fr.pts(pts), amplitude=4.5, wavelength=30.0)
+            line = meander(late, fr.pts(pts), amplitude=4.5, wavelength=30.0)
             p.stroke(line, w0, w1)
             walls.stroke(line, w0 + 15, w1 + 9)
-        arms = (p.field() + 0.16 * value_noise(rng, w, h, 5)) > 0.45
+        arms = (p.field() + 0.16 * value_noise(late, w, h, 5)) > 0.45
         land &= ~arms
-        fjord_walls = blur(walls.field(), 2) * 0.62 + 0.42 * fbm(rng, w, h, 12, 3)
+        fjord_walls = blur(walls.field(), 2) * 0.62 + 0.42 * fbm(late, w, h, 12, 3)
         fjord_walls[grow(arms, 1)] = 0.0
     # Drop specks of land and fill specks of water.
     labels, sizes = components(land)
@@ -576,7 +590,7 @@ def build(name, width=None, height=None):
     put(shallows, T_SHALLOW)
     lat = fr.lat_n - yy / fr.dy
     if spec.get('ice_wander'):  # degrees the edge of the pack wanders by
-        lat = lat + spec['ice_wander'] * fbm(rng, w, h, 60 * scale, 4)
+        lat = lat + spec['ice_wander'] * fbm(late, w, h, 60 * scale, 4)
     ice_n, ice_s = spec['ice']  # sea ice only north / south of these latitudes
     polar = sea & b['tundra'] & ((lat > ice_n) | (lat < ice_s))
     ice = polar & ((d_land <= 7) | (n_a > 0.3)) & (n_b > -0.72)

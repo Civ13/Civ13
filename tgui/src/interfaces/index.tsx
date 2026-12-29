@@ -26,11 +26,13 @@ import { StorageWindow } from './StorageWindow';
 import { SpawnMenu } from './SpawnMenu';
 import { WiremodCircuit } from './WiremodCircuit';
 import { Haircut } from './Haircut';
+import { Fishing } from './Fishing';
 import { Computer } from './Computer';
 import { PeopleRemembered } from './PeopleRemembered';
 import { BodyStatus } from './BodyStatus';
 import { WeaponInspect } from './WeaponInspect';
 import { MtgArena } from './MtgArena';
+import { SurvivorChoice, SurvivorSheet } from './Survivor';
 import { DesignPlanner } from './DesignPlanner';
 import { ToolWorkbench } from './ToolWorkbench';
 import { GunsmithBench } from './GunsmithBench';
@@ -42,6 +44,7 @@ export const readers: ReadonlySet<string> = new Set(['character_notes.tmpl', 'fa
 export const interfaces: Record<string, ComponentType<ScreenProps>> = {
   'appearance_changer.tmpl': Appearance,
   'chem_disp.tmpl': Chemistry,
+  'fishing.tmpl': Fishing,
   'faction_creation.tmpl': Faction,
   'faction_symbol.tmpl': Faction,
   'research_bench.tmpl': Research,
@@ -72,6 +75,8 @@ export const interfaces: Record<string, ComponentType<ScreenProps>> = {
   'character_setup.tmpl': CharacterSetup,
   'storage_window.tmpl': StorageWindow,
   'spawn_menu.tmpl': SpawnMenu,
+  'survivor_choice.tmpl': SurvivorChoice,
+  'survivor_sheet.tmpl': SurvivorSheet,
   'people_remembered.tmpl': PeopleRemembered,
   'wiremod_circuit.tmpl': WiremodCircuit,
   'haircut.tmpl': Haircut,

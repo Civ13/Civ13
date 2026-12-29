@@ -43,6 +43,7 @@
 		/obj/structure/bed/chair/comfy/diner_booth = TILT_SHAPE_SOFA,
 		/obj/structure/bed/chair/comfy/fancy_sofa = TILT_SHAPE_SOFA,
 		/obj/structure/medicalbed = TILT_SHAPE_TABLE,
+		/obj/structure/optable = TILT_SHAPE_TABLE,
 		/obj/structure/toilet = TILT_SHAPE_STOOL,
 		/obj/structure/toilet/outhouse = 0,
 		/obj/structure/toilet/pit_latrine = 0,
@@ -51,6 +52,7 @@
 		/obj/structure/vehicleparts/movement = TILT_SHAPE_CAR,
 		/obj/structure/vehicleparts/license_plate = TILT_SHAPE_CAR,
 		/obj/structure/bedsheetbin = TILT_SHAPE_BOX,
+		/obj/item/weapon/bedsheet = TILT_SHAPE_SHEET,
 		/obj/structure/modular_computer/desktop = TILT_SHAPE_BOX,
 		/obj/structure/bed/sofa = TILT_SHAPE_SOFA,
 		/obj/structure/bed/custsofa = TILT_SHAPE_SOFA,
@@ -63,6 +65,7 @@
 		/obj/covers = TILT_SHAPE_CLIMB,
 		/turf/floor/trench = TILT_SHAPE_PIT,
 		/obj/structure/railing = TILT_SHAPE_EDGE,
+		/obj/structure/boards = TILT_SHAPE_FACE,
 		/obj/structure/simple_door = TILT_SHAPE_DOOR,
 		/obj/structure/lift_platform = TILT_SHAPE_LIFT,
 		/obj/structure/barricade/velvet_rope = TILT_SHAPE_FACE,
@@ -216,7 +219,10 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 /proc/tilt_one_front(atom/A)
 	var/list/model = tilt_model(A)
 	if (model)
-		return !model[5] && (istype(A, /obj/structure/reagent_dispensers/fountain) || istype(A, /obj/structure/table/rack/shelf/store) || istype(A, /obj/structure/modular_computer/desktop) || istype(A, /obj/structure/props/slot_machine))
+		var/obj/structure/S = A
+		if (istype(S) && S.tilt_one_sided)
+			return TRUE
+		return !model[5] && (istype(A, /obj/structure/reagent_dispensers/fountain) || istype(A, /obj/structure/table/rack/shelf/store) || istype(A, /obj/structure/modular_computer/desktop) || istype(A, /obj/structure/props/slot_machine) || istype(A, /obj/machinery/washing_machine))
 	return tilt_solid(A) == TILT_SHAPE_BOX
 
 // ---------------------------------------------------------------------------
@@ -274,6 +280,12 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 		. += shaft_key(A)
 	if (shape == TILT_SHAPE_LIFT)
 		. += ",[civ_storey_fast(A)],[!!lift_ride_of(A)]"
+	if (istype(A, /obj/structure/curtain))
+		. += curtain_key(A)
+	else if (istype(A, /obj/structure/boards))
+		. += boards_key(A)
+	if (shape == TILT_SHAPE_SHEET)
+		. += sheet_key(A)
 
 /datum/free_view/civ13/fv_solid_extra_pieces(atom/A, shape, seen, lift, storey)
 	switch (shape)
@@ -283,6 +295,8 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 			return car_pieces(A, seen, lift, storey)
 		if (TILT_SHAPE_LIFT)
 			return lift_pieces(A, seen, lift, storey)
+		if (TILT_SHAPE_SHEET)
+			return sheet_pieces(A, seen, lift, storey)
 	return list()
 
 /datum/free_view/civ13/fv_solid_box_extra_pieces(atom/A, front, seen, lift, storey, y, deep, top_h)
@@ -296,11 +310,8 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 /datum/free_view/civ13/fv_solid_on_seat(atom/A)
 	return tilt_on_seat(A)
 
-/datum/free_view/civ13/fv_seat_offset(mob/M)
-	return tilt_seat_offset(M)
-
 /datum/free_view/civ13/fv_seat_pixel_y(mob/M)
-	return tilt_seat_pixel_y(M)
+	return tilt_seat_pixel_y(M) + (tilt_aloft(M) ? M.pixel_y : 0) // up a mast, tilt_aloft() has all of its lift
 
 #undef SOLID_TABLE_UP
 #undef SOLID_LEGS

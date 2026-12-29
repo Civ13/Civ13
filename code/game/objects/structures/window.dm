@@ -92,58 +92,85 @@
 	playsound(get_turf(src), "shatter", 70, TRUE)
 	if (display_message)
 		visible_message("<span class = 'warning'>[src] shatters!</span>")
-		new/obj/item/weapon/material/shard/glass(loc)
+		drop_shard()
 	if (glassed)
+		var/obj/structure/window_frame/frame = null
 		if (istype(src, /obj/structure/window/classic/shoji))
-			new/obj/structure/window_frame/shoji(loc)
+			frame = new/obj/structure/window_frame/shoji(loc)
 		else if (istype(src, /obj/structure/window/classic/metal))
-			var/obj/structure/window_frame/metal/frame = new/obj/structure/window_frame/metal(loc)
+			frame = new/obj/structure/window_frame/metal(loc)
 			if (streamed_ground)
 				frame.jagged = TRUE // outbreak/homes.dm
 		else if (istype(src, /obj/structure/window/classic/portholefull))
-			new/obj/structure/window_frame/portholefull(loc)
+			frame = new/obj/structure/window_frame/portholefull(loc)
 		else if (istype(src, /obj/structure/window/classic/medieval))
-			new/obj/structure/window_frame/medieval(loc)
+			frame = new/obj/structure/window_frame/medieval(loc)
 		else if (istype(src, /obj/structure/window/classic/oriental))
-			new/obj/structure/window_frame/oriental(loc)
+			frame = new/obj/structure/window_frame/oriental(loc)
 		else if (istype(src, /obj/structure/window/classic/bamboo))
-			new/obj/structure/window_frame/bamboo(loc)
+			frame = new/obj/structure/window_frame/bamboo(loc)
 		else if (istype(src, /obj/structure/window/classic/clay))
-			new/obj/structure/window_frame/clay(loc)
+			frame = new/obj/structure/window_frame/clay(loc)
 		else if (istype(src, /obj/structure/window/classic/redearth))
-			new/obj/structure/window_frame/redearth(loc)
+			frame = new/obj/structure/window_frame/redearth(loc)
 		else if (istype(src, /obj/structure/window/classic/villa))
-			new/obj/structure/window_frame/villa(loc)
+			frame = new/obj/structure/window_frame/villa(loc)
 		else if (istype(src, /obj/structure/window/classic/villafull))
-			new/obj/structure/window_frame/villafull(loc)
+			frame = new/obj/structure/window_frame/villafull(loc)
 		else if (istype(src, /obj/structure/window/classic/brick))
-			new/obj/structure/window_frame/brick(loc)
+			frame = new/obj/structure/window_frame/brick(loc)
 		else if (istype(src, /obj/structure/window/classic/brickfull))
-			new/obj/structure/window_frame/brickfull(loc)
+			frame = new/obj/structure/window_frame/brickfull(loc)
 		else if (istype(src, /obj/structure/window/classic/stone))
-			new/obj/structure/window_frame/stone(loc)
+			frame = new/obj/structure/window_frame/stone(loc)
 		else if (istype(src, /obj/structure/window/classic/stonefull))
-			new/obj/structure/window_frame/stonefull(loc)
+			frame = new/obj/structure/window_frame/stonefull(loc)
 		else if (istype(src, /obj/structure/window/classic/marble))
-			new/obj/structure/window_frame/marble(loc)
+			frame = new/obj/structure/window_frame/marble(loc)
 		else if (istype(src, /obj/structure/window/classic/marblefull))
-			new/obj/structure/window_frame/marblefull(loc)
+			frame = new/obj/structure/window_frame/marblefull(loc)
 		else if (istype(src, /obj/structure/window/classic/sandstone))
-			new/obj/structure/window_frame/sandstone(loc)
+			frame = new/obj/structure/window_frame/sandstone(loc)
 		else if (istype(src, /obj/structure/window/classic/sandstonefull))
-			new/obj/structure/window_frame/sandstonefull(loc)
+			frame = new/obj/structure/window_frame/sandstonefull(loc)
 		else if (istype(src, /obj/structure/window/classic/redsandstone))
-			new/obj/structure/window_frame/redsandstone(loc)
+			frame = new/obj/structure/window_frame/redsandstone(loc)
 		else if (istype(src, /obj/structure/window/classic/redsandstonefull))
-			new/obj/structure/window_frame/redsandstonefull(loc)
+			frame = new/obj/structure/window_frame/redsandstonefull(loc)
 		else if (istype(src, /obj/structure/window/classic/sumerian))
-			new/obj/structure/window_frame/sumerian(loc)
+			frame = new/obj/structure/window_frame/sumerian(loc)
 		else if (istype(src, /obj/structure/window/classic/abashiri))
-			new/obj/structure/window_frame/abashiri(loc)
+			frame = new/obj/structure/window_frame/abashiri(loc)
 		else
-			new/obj/structure/window_frame(loc)
+			frame = new/obj/structure/window_frame(loc)
+		leave_behind(frame)
 	qdel(src)
 	return
+
+/// Drops a shard on the floor beside the window: in its own tile it would lie inside the wall.
+/obj/structure/window/proc/drop_shard()
+	var/list/beside = list()
+	for (var/way in cardinal)
+		var/turf/T = get_step(src, way)
+		if (!T)
+			continue
+		var/obj/structure/loft/floor = storey_fitting ? loft_at(T, storey_fitting) : null
+		if (storey_fitting ? !floor || floor.blocks : T.density)
+			continue
+		var/blocked = FALSE
+		for (var/obj/O in storey_contents_at(T, storey_fitting))
+			if ((O.density && !storey_fitting) || istype(O, /obj/structure/window) || istype(O, /obj/structure/window_frame))
+				blocked = TRUE
+				break
+		if (!blocked)
+			beside += T
+	var/obj/item/weapon/material/shard/glass/G = new(beside.len ? pick(beside) : loc)
+	leave_behind(G)
+
+/// Puts O, left on the tile when this window broke, on the storey the window was built on.
+/obj/structure/window/proc/leave_behind(obj/O)
+	if (storey_fitting)
+		storey_put_new(O, storey_fitting) // storey_world_queries.dm
 
 /obj/structure/window/bullet_act(var/obj/item/projectile/Proj)
 
@@ -174,6 +201,9 @@
 /// Returns TRUE when the window covers the whole tile.
 /obj/structure/window/proc/is_full_window()
 	return (dir == SOUTHWEST || dir == SOUTHEAST || dir == NORTHWEST || dir == NORTHEAST)
+
+/obj/structure/window/fills_tile()
+	return is_full_window() || ..()
 
 /obj/structure/window/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)
 	if (istype(mover) && mover.checkpass(PASSGLASS))
@@ -379,6 +409,8 @@
 
 	if (!ground_placing)
 		update_nearby_icons()
+		if (isturf(loc))
+			free_views_window_changed(loc)
 	else if (!is_fulltile() && basestate)
 		icon_state = "[basestate]"
 
@@ -386,8 +418,10 @@
 	if (density)
 		power_point_barrier_changed(get_turf(src))
 	density = FALSE
+	var/turf/stood = isturf(loc) ? loc : null
 	loc = null
 	..()
+	free_views_window_changed(stood)
 
 
 /obj/structure/window/Move()

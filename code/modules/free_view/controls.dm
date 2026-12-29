@@ -97,21 +97,61 @@
 			H.update_posture_transform()
 	return TRUE
 
+// ---- Putting the view straight ----
+/// Turns this client's view straight at once: north up, or the bow up while it goes round with a vehicle.
+/client/proc/view_straighten()
+	if (!free_view)
+		return
+	var/bow = free_view.follow ? free_view.fv_follow_bearing() : null
+	if (isnull(bow) && !free_view.north_known())
+		free_view_square() // north is not to be given away here
+		return
+	free_view.held = 0
+	free_view.own_turn = TRUE
+	free_view.turn_to(bow || 0)
+
+/client/verb/view_straighten_verb()
+	set name = "Reset View Rotation"
+	set category = "OOC"
+	set desc = "Turn your view back to north, or to the front of the vehicle it follows."
+	if (!free_view_allowed(src))
+		to_chat(src, SPAN_NOTICE("You can't turn the view here."))
+		return
+	view_straighten()
+	to_chat(src, SPAN_NOTICE(view_turn_keys()))
+
+/// Returns a line naming the player's own keys for turning the view.
+/client/proc/view_turn_keys()
+	var/list/bindings = prefs ? prefs.action_keybinding_map(prefs.action_keybindings) : null
+	var/list/keys = list()
+	for (var/action in list("view_left", "view_right", "view_square"))
+		var/list/bound = bindings ? bindings["hotkeymode/[action]"] : action_keybinding_defaults("hotkeymode", action)
+		if (!length(bound))
+			return "Set keys for turning the view under OOC > Keybindings."
+		keys += bound[1]
+	return "Hold [keys[1]] or [keys[2]] to turn your view, and press [keys[3]] to straighten it."
+
 // ---- Which way north is ----
-/// A needle at the top of a turned view whose red end points north.
+/// A needle at the top of a turned view whose red end points north. Clicking it straightens the view.
 /obj/screen/free_view_north
 	name = "north"
 	icon = 'icons/mob/screen/orbit_sky_small.dmi'
 	icon_state = "compass_needle"
 	plane = HUD_PLANE
 	layer = HUD_LAYER
-	mouse_opacity = 0
+	mouse_opacity = 2
 	should_save = FALSE
 	screen_loc = "CENTER:-16,CENTER:-16"
 	alpha = 220
 
+/obj/screen/free_view_north/Click()
+	if (usr && usr.client)
+		usr.client.view_straighten()
+	return TRUE
+
 /obj/screen/free_view_north/letter
 	icon = null
+	mouse_opacity = 0
 	screen_loc = "CENTER,CENTER"
 	maptext = "<span style='font-family: Arial; font-size: 8pt; font-weight: bold; color: #ffffff; text-align: center; vertical-align: middle; -dm-text-outline: 1px #000000'>N</span>"
 
@@ -141,6 +181,8 @@
 		var/matrix/B = matrix()
 		B.Translate(sin(a) * 32, up + cos(a) * 32)
 		letter += B
+	// On a view that ends up straight there is nothing to click for, and it lets clicks through to the ground.
+	north.mouse_opacity = quarter || angles[angles.len] ? 2 : 0
 	free_view_run(north, needle, each)
 	free_view_run(north_letter, letter, each)
 

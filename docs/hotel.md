@@ -72,14 +72,15 @@ page (tools/discord_activity/hotel/) -> hotel.mjs in the page's service -> the w
   `work_out_pose()` does, `room.js` tracks guests, furniture, and draw order, `paint.js` draws with WebGL 2 in one go,
   `audio.js` synthesizes room audio, and `app.js` runs the interface.
 - **People face the way the room goes.** Somebody who faces along a wall is seen from halfway between two of the
-  game's four views. `quarter.js` makes that view from those two by wrapping each limb's sprites and placing joints
-  where both views agree, so every outfit and movement works without extra sprites.
-- **Answers to the page should not sleep**, as each holds one of the service's connections until it is there. Outfits
-  are cut in the background and polled until ready.
+  game's four views. `quarter.js` makes that view from those two, as the game does at such an angle: a limb gets the
+  outline of something round and the colours of the front or back alone, and the joints go where both views together
+  place them. So every outfit and movement has it without a sprite of its own.
+- **Answers to the page should not sleep**, as each holds one of the service's connections until it is there. So outfits
+  are cut in the background and asked for again until they are ready.
 - **Furniture** is drawn for its four directions by `tests/sprites/create_hotel_models.py` into
   `icons/effects/hotel_models.dmi` and `icons/effects/hotel_walls.dmi`. `hotel_kinds()` says how each is used, with the
-  movements of [the game's furniture](../code/game/objects/furniture_use.dm). A seat must face into the room, both in a
-  plan and when a guest arranges theirs.
+  movements of [the game's furniture](../code/game/objects/furniture_use.dm): its own from the front, a plain reach
+  from elsewhere. A seat must face into the room, both in a plan and when a guest arranges theirs.
 
 ## Keys
 

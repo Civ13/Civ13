@@ -40,6 +40,8 @@ Using a research book in hand opens its window. Alt-click does the same for a bo
 
 **Death and forgetting.** What you lose on death follows a Tier 0-5 matrix based on how you died and what happens to your body: Tier 0 (natural/accidental) loses no subjects, Tier 1 (routine combat kill) loses your last 2-3 subjects (10% floor even after a full funeral), Tier 2 (severe brain trauma, hanging, heavy combat burns) loses 15% of non-common subjects (3-8) and unfinished reading, Tier 3 (decapitation) loses 35% plus 1 capstone, Tier 4 (cremation, stake, desecration) loses 60% plus capstones with no burial reduction, and Tier 5 (gibbing, execution, suicide, expired/out-of-range) wipes everything. Violent deaths wait **3 minutes** before settling your knowledge into your next body, and non-lethal brain trauma (`40+`) causes temporary **amnesia fog** (clears below `20`) that blocks writing, teaching, and reading aloud while halving discovery points. On persistent worlds, any separate non-alt player or clergy member can bury an undesecrated corpse. Keep your books safe and your scholars alive.
 
+**Reading a whole book.** When a book holds two or more chapters you can study, press **Study all** above its chapter list, or under the book in the research bench window. You read them one after another, groundwork first, so a chapter whose groundwork is in the same book is included. The window marks the chapter you are **Studying now** and the ones **Queued**. Each takes its usual time. Moving away or losing the light stops the run and keeps what you have read; press **Study all** again to carry on, or **Continue** beside the chapter if only one is left.
+
 **Can't study a chapter?** Check **Needs groundwork** for missing prerequisites. You'll also need enough light and at least Broken proficiency in the chapter's language. If you can't read a coded copy, look for a readable one. You do not need a scholarship level just to read.
 
 ### Inspired sleep charges
@@ -51,13 +53,14 @@ Sleeping at least one full real minute in a proper bed inside a furnished, roofe
 A **research bench** costs 8 soft wood. Benches belong to nobody: anyone can use any bench, and a bench holds only the work in progress.
 
 1. Put a book on the bench, click a subject in the bench window and press **Research this here**. The research is written into that book. Take the book away and the unfinished work goes with it.
-2. **Earn active Discovery Points (DP) — zero passive timers.** Book-research benches do not advance on an idle clock. Open a draft and fill it with the **4 Active Pillars**:
+2. **Work at the bench and earn Discovery Points (DP).** Standing near a lit bench with a writing tool advances the draft steadily, and you can accelerate it with the **4 Active Pillars**:
    - **Deeds & Fieldwork:** Activities in the world (foraging, mining, smelting, firing, hunting, crops, surgery, reactions, flights, radio, reactors) credit a carried draft immediately or bank into your **unlogged findings** for 1-click **Log Findings** at a bench (capped at `60-75` DP on standard subjects / `50-70` DP on capstones).
-   - **Experimental Trials:** Press **Run Experiment** at the bench (or craft from a draft) to earn distinct-recipe DP (`+15` DP per recipe, `+5` DP trivial/failed capped at `15` failure DP, `50` Std / `60` Capstone total cap). Trial odds scale with DP progress, soft competence, nearby **library** chapters (`+10%`), **instruments** (`+15%`), **desk props** (`+10-15%`, formerly practice tools), **Inspired charges** (`+10%`), and recipe-scoped failure lessons (`+10%` each, max `+20%`).
-   - **Reverse-Engineering & Compare Notes:** Press **Inspect Nearby Structure (15s)** or dismantle a matching sample at the bench for **+35 DP per distinct kind** (unlocking **Physical Contact**). Use **Compare Notes** with a second scholar on two partial drafts to take the set-union of progress plus **+15 DP**.
+   - **Experimental Trials:** Press **Run Experiment** at a lit bench (or craft from a draft) to earn distinct-recipe DP (`+15` DP per recipe, `+5` DP trivial/failed capped at `15` failure DP, `50` Std / `60` Capstone total cap). Trial odds scale with DP progress, soft competence, nearby **library** chapters (`+10%`), **instruments** (`+15%`), **desk props** (`+10-15%`, formerly practice tools), **Inspired charges** (`+10%`), and failure lessons (`+10%` for each failed try at the same experiment, max `+20%`, until it succeeds).
+   - **Reverse-Engineering & Compare Notes:** Press **Inspect Nearby Structure (15s)** or dismantle a matching sample at the bench for **+35 DP per distinct kind** (unlocking **Physical Contact**). The structure must be within 4 tiles of the bench; for one farther off, fold the bench into a [field research kit](#field-research-kit) and carry it there. Use **Compare Notes** with a second scholar on two partial drafts to take the set-union of progress plus **+15 DP**.
    - **Capstone Physical Proof:** Capstones require their bill of materials (if any) and live demonstration or prototype.
-3. **Soft competence.** Expected competence is `10 * era`, reduced by **Physical Contact** (`-20`), **Regional Diffusion** (`-10`), and waived on **Spreading** subjects. Your effective competence is the higher of your scholarship or your body-skill floor (capped at `30`), and there is no hard Basic Mathematics brick wall.
-4. When the draft reaches its DP target and proof checks, the chapter is written into the book and **the inventor learns it immediately**. Everyone else studies the book or crafts from it.
+3. **Scholarship changes your odds.** It never blocks a subject. Below what the subject expects, your experiments succeed up to 15% less often; above it, up to 20% more often. Expected competence is `10 * era`, reduced by **Physical Contact** (`-20`), **Regional Diffusion** (`-10`), and waived on **Spreading** subjects. If a body skill that [teaches the discipline](#scholarship) is better than your scholarship, it counts instead: 1 level for every 5 points above 100, up to `30`. Basic Mathematics is not needed on top. The bench window shows what each subject expects, your level and what that does to your odds.
+4. **Know how much it takes.** Every subject you can research shows how many discovery points it needs, normally **100**, or **150** for a capstone, and fewer once it has [spread](#how-knowledge-spreads). Unfinished chapters show a count such as "97 of 100 discovery points", in the bench window, in the book and when you examine either.
+5. When the draft reaches its DP target and proof checks, the chapter is written into the book and **the inventor learns it immediately**. Everyone else studies the book or crafts from it.
 
 The first time anyone finishes a capstone chapter, the land moves into the next age (at most **+1 age** per discovery). Imported copies wait on the two-hour settling clock (see [Epochs](Guide_to_Epochs.md)).
 
@@ -67,6 +70,24 @@ The first time anyone finishes a capstone chapter, the land moves into the next 
 - **Rough-draft recollected capstones:** Writing a lost capstone (higher than the land's current age) from memory creates a **rough draft** instead of verified canon. Rough drafts cannot raise the land's age, cannot be mass-printed, cap studying at **75%**, and need a **35% Re-Proof bill** plus proof at a bench to become verified canon.
 - **Archive staleness:** A written capstone sustains the land only when it saw substantive use (studying, writing, copying, printing, benching, or reading aloud) within **14 days** (or **30 days** shelved in a bookcase within 3 tiles of an active bench). Examining or picking up a book does not refresh it. Books inside protected offline sleepers do not sustain an age.
 - **Printing press ink:** Whole-book printing consumes both blank sheets and **ink charges** (`1` charge per `5` chapters, loaded from coal, charcoal, carbon, or paint).
+
+### Field research kit
+
+<img src="../images/field_research_kit.png" alt="A field research kit: a wooden case with a handle">
+
+Any research bench folds into a **field research kit**, a big wooden case worn on your back in place of a backpack. It is too big to go inside one.
+
+1. **Fold it.** Drag the bench onto yourself, or right-click it and choose **Fold Up**. The books, writing tool, subject, queue and supplies stay inside, and what a bench can use from on top of it goes in as far as there is room.
+2. **Wear it and fill it.** Open it like a backpack. It holds only what a research bench takes:
+   - books research can be written into, pens, pencils and slates
+   - blank paper, field notes and other research supplies
+   - prototypes, samples and bill materials for the subject it is set to
+3. **Inspect on the spot.** With the kit in hand, click a structure or device that belongs to the subject. After 15 seconds its **+35 DP** go into the first book in the kit. Each kind counts once for you, as with **Inspect Nearby Structure**.
+4. **Set it up again.** Use the kit in hand. The bench goes on the free tile in front of you, with up to two books and a writing tool in place and everything else lying on top.
+
+Put a book on the bench and choose a subject before you fold it, or the kit has nothing to write in. Deeds you do while wearing or holding the kit also go into its book when they suit the subject. The kit and its books come with you when you travel to another region.
+
+On maps with faction research, only members of the faction that owns the bench can fold it.
 
 ### Moving or taking down a bench
 
@@ -96,7 +117,7 @@ You don't have to wait at the bench for the whole time. From the Stone Age on, t
   - On a sheet it becomes naturalist's notes. Use them on a bench researching any subject of that discipline, or one that also teaches it.
   - A book takes each kind of find once, and finds can fill three tenths of a chapter at most, so look for different animals, plants and stones.
   - A **preserved specimen** on an **anatomy table** counts for Medicine. To make one, hold a whole raw organ in one hand and an open preserve jar holding at least 10 units of spirits or vinegar in the other, then use the organ on the anatomy table. The specimen can't be eaten or transplanted afterwards. Each specimen can be recorded three times. Every kind of organ is a different find, and an animal's heart is the same find as a human heart.
-- **Compare notes.** When two books on the same bench each hold part of the same chapter, two scholars who could both research that subject can stand beside the bench and use **Compare Notes** (right-click the bench). The fuller book gains half of what the other one holds, and the other book keeps its own work. You need light, and both of you must be able to read both books. Each book can be compared once per subject. Both scholars learn from it.
+- **Compare notes.** When two books on the same bench each hold part of the same chapter, two scholars who both know that subject's groundwork can stand beside the bench and use **Compare Notes** (right-click the bench). The fuller book gains half of what the other one holds, and the other book keeps its own work. You need light, and both of you must be able to read both books. Each book can be compared once per subject. Both scholars learn from it.
 
 Later subjects have their own [field work](#field-work).
 
@@ -141,9 +162,9 @@ Everything you pick up this way counts toward the same progress as reading the c
 
 - **Books on the bench** shows both books and their chapters. A chapter you can study is marked, and clicking any chapter opens its details.
 - **You have** lists what you are holding (writing tool and blank sheets) and your scholarship.
-- **Currently researching** shows the progress bar, a checklist of what the work still needs (a book, a researcher near the bench, light, an instrument), a warning when supplies have run out, and roughly how long is left at the current pace. **Speed right now** lists everything that sets the pace: the scholar's skill, the writing tool, supplies, related chapters shelved nearby and any helper. Supplies keep the bench at full speed and never add a bonus; without them it runs at half speed. One scholar standing between two benches drives both at once. **Stop researching** halts it; the unfinished work stays in the book.
+- **Currently researching** shows the progress bar, how many of the needed discovery points are written, a checklist of what the work still needs (a book, a researcher near the bench, light, an instrument), a warning when supplies have run out, and roughly how long is left at the current pace. **Speed right now** lists everything that sets the pace: the scholar's skill, the writing tool, supplies, related chapters shelved nearby and any helper. Supplies keep the bench at full speed and never add a bonus; without them it runs at half speed. One scholar standing between two benches drives both at once. **Stop researching** halts it; the unfinished work stays in the book.
 - **Find technology** searches by subject, recipe or discipline. The buttons under it show only what is **Ready to study**, what you **Can research**, what is **In progress**, what is **Known** or what is **Not yet** open to you. Switch between **Tree** and **List** to see the subjects as rows or as the tree.
-- Click a subject for its details: the groundwork it needs (click one to jump to it), what researching it needs and whether you meet each point, how long studying, researching and writing it take, what it leads to and the recipes it unlocks.
+- Click a subject for its details: the groundwork it needs (click one to jump to it), what researching it needs and whether you meet each point, how your scholarship changes your experiments, how many discovery points it needs, how long studying and writing it take, what it leads to and the recipes it unlocks.
 - The buttons in the details do the work in one click: **Study this chapter**, **Research this here**, **Add to queue**, **Copy into the other book** and **Write it from memory**. In the list view each row has its own **Study** or **Write** button.
 - **Queue** up to 12 subjects. When one is finished the bench starts the next one that is ready.
 
@@ -300,12 +321,13 @@ A bench holds up to two books. Research goes into the first one; **Write researc
 
 ## Scholarship
 
-Research trains six disciplines, from 0 to 100: **Basic Mathematics, Engineering, Natural Science, Medicine, Agriculture** and **Military Science**. The **Scholarship** tab in the side panel shows your level in each discipline, the latest age you can research in it, your title, your master and your apprentices; the bench shows what each chapter needs.
+Research trains six disciplines, from 0 to 100: **Basic Mathematics, Engineering, Natural Science, Medicine, Agriculture** and **Military Science**. The **Scholarship** tab in the side panel shows your level in each discipline, the latest age it is enough for, your title, your master and your apprentices; the bench shows what each chapter expects.
 
-- Stone Age research needs no training. Each later age needs 12 more levels in the chapter's discipline, plus half that in Basic Mathematics. A Bronze Age chapter needs 12 and 6; an Imperial Age chapter needs 36 and 18.
-- Skill above the requirement makes research faster, up to twice as fast.
+- You can research any subject whose groundwork you know, whatever your scholarship.
+- Stone Age research expects no training. Each later age expects 10 more levels in the chapter's discipline: 10 for a Bronze Age chapter, 30 for an Imperial Age one.
+- Your level changes how often [experiments](#research-benches) succeed, from 15% less often when you are far below what the subject expects to 20% more often when you are well above it.
 - You gain skill by working at a bench, by studying chapters, by writing them and by [hands-on work](#learning-by-doing) that goes into a book. Work far below your level teaches you less, and half of what you learn also goes to Basic Mathematics.
-- **Some subjects also teach Natural Science.** Work on them teaches their own discipline as usual and half as much again in Natural Science. They are Pottery & Cookware, Herbalism, Stone Masonry, Resource Processing, Bronze Working, Brickmaking, Ore Dressing, Iron Smithing, Crucible Steel, Tatara Smelting, Apothecary, Irrigation, Amalgamation, Blast Furnaces & Coke, Pharmacology, Germ Theory, Open Hearth Steel, Aluminium Refining, Soil Science, Crop Breeding, Planetary Survey, Off-world Mining and Local Resources. Researching them still needs only their own discipline. Natural Science finds can go into their books too.
+- **Some subjects also teach Natural Science.** Work on them teaches their own discipline as usual and half as much again in Natural Science. They are Pottery & Cookware, Herbalism, Stone Masonry, Resource Processing, Bronze Working, Brickmaking, Ore Dressing, Iron Smithing, Crucible Steel, Tatara Smelting, Apothecary, Irrigation, Amalgamation, Blast Furnaces & Coke, Pharmacology, Germ Theory, Open Hearth Steel, Aluminium Refining, Soil Science, Crop Breeding, Planetary Survey, Off-world Mining and Local Resources. Their experiments still go by their own discipline only. Natural Science finds can go into their books too.
 - **Mastering a body skill teaches its discipline.** When one of your skills reaches 150 you become skilled and gain 4 levels; at 200 you become an expert and gain 8; at 250, the most a skill can reach, you are a master and gain 12. Medical teaches Medicine, crafting teaches Engineering, farming and hunting teach Agriculture, philosophy teaches Basic Mathematics, and swords, bows, rifles, pistols, machine guns and throwing teach Military Science. Each step pays a discipline once, so a second weapon skill does not pay Military Science again.
 
 ### Fields of study
@@ -325,7 +347,7 @@ You can also train a discipline by hand. Hold its practice tool and use it in ha
 | Agriculture | **Seed tray** | 2 soft wood (Basic Toolmaking) |
 | Military Science | **War game board** | 2 soft wood (Basic Toolmaking) |
 
-Practice is a way to get started, not a way to the top. Practice teaches a little, less as you improve, and practice stops at level 24, enough to research two ages past a discipline's first and to earn the Apprentice title. Beyond that, only research, hands-on work, study and tutoring teach you more, plus [investigations](#natural-science-investigations) for Natural Science.
+Practice is a way to get started, not a way to the top. Practice teaches a little, less as you improve, and practice stops at level 24, enough for what Medieval Age subjects expect and to earn the Apprentice title. Beyond that, only research, hands-on work, study and tutoring teach you more, plus [investigations](#natural-science-investigations) for Natural Science.
 
 ### Natural Science investigations
 
@@ -340,7 +362,7 @@ From Natural Science 24 to 60 you can keep learning by studying real samples. Yo
 | Need | Details |
 | --- | --- |
 | **Writing tool** | You must hold one to research. A **writing slate** (2 stone, no knowledge needed) or a pencil works at normal speed, a crayon at half speed, and a quill or pen 25% faster. Writing and copying need a pencil or pen, and a better pen writes faster. |
-| **Light** | A bench makes no progress in the dark. Studying, writing and copying need light where you stand too: evening daylight is enough, but at night or in a dark room bring a candle, lamp or torch. If the light goes out you stop, and a chapter you were studying keeps the part you already read. |
+| **Light** | Nothing can be done at a dark bench: experiments, logging findings and inspections all need it lit, and stop if it goes dark. Inspecting with a [field research kit](#field-research-kit) needs light where you stand. Studying, writing and copying need light where you stand too: evening daylight is enough, but at night or in a dark room bring a candle, lamp or torch. If the light goes out you stop, and a chapter you were studying keeps the part you already read. |
 | **Supplies** | Use supplies on a bench to stock it (up to 200 per discipline). Each bit of progress uses one. Without them, the bench works at half speed. |
 | **Instruments** | From the Imperial Age on, a chapter needs its discipline's instrument on or next to the bench, or in a researcher's hands. Without it the bench makes no progress. |
 | **Writing desk** | 6 soft wood (Basic Furniture). Studying, writing and copying beside one are 25% faster. |
@@ -382,7 +404,7 @@ Books are still the only way to send knowledge to another land or to keep it aft
 - A scribe doesn't need to be a scholar: anyone can copy chapters at a bench.
 - Got a newcomer and no spare books? Have them stand by while you work, then let them try. A few pieces later they know the trade.
 - New to a discipline? Practise with its tool between study sessions, then rest while your stamina recovers.
-- Short on scholarship for the next age? Do the subject's deeds, prototypes and field studies yourself instead of waiting at the bench. They teach more.
+- Short on the scholarship the next age expects? Do the subject's deeds, prototypes and field studies yourself instead of waiting at the bench. They teach more.
 - Keep a bench lit, stocked and next to your bookcases, and research with a pen at a desk nearby.
 - Rip out single chapters to lend or sell, and keep the master book at home.
 

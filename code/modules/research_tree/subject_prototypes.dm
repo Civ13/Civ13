@@ -106,7 +106,7 @@
 			continue
 		// A third written: a reference with no limit on uses. Prefer a book
 		// that can still take a prototype's research.
-		if (B.research_ticks(node_id) >= N.cost_ticks * SUBJECT_PROTO_SHARE)
+		if (B.research_ticks(node_id) >= max(1, chapter_points_needed(node_id)) * SUBJECT_PROTO_SHARE)
 			if (B.prototypes_made(node_id) < SUBJECT_PROTO_MAX)
 				return B
 			if (!reference)
@@ -184,7 +184,7 @@
 	var/obj/item/weapon/book/B = H.prototype_book(node_id)
 	H.add_trial_count(reference_build_key(node_id), REFERENCE_SLOW_BUILDS)
 	// Made before the chapter is a third written: trial and error paid off.
-	if (B.research_ticks(node_id) < N.cost_ticks * SUBJECT_PROTO_SHARE)
+	if (B.research_ticks(node_id) < max(1, chapter_points_needed(node_id)) * SUBJECT_PROTO_SHARE)
 		H.note_trial_success(node_id, result_path_string)
 	// The book has had all the prototypes it can learn from: still a
 	// reference, but nothing more is written.
@@ -192,7 +192,7 @@
 		to_chat(H, SPAN_NOTICE("You work from [B] as a reference. It has nothing more to learn from prototypes of <b>[N.name]</b>; finish the chapter and read it to work at full speed."))
 		return 0
 	B.add_prototype_made(node_id)
-	var/points = max(1, round(N.cost_ticks * SUBJECT_PROTO_POINTS))
+	var/points = subject_prototype_points(N)
 	var/finished = B.add_research_work(node_id, points, FALSE, H)
 	H.gain_active_scholarship(node_id, points, "prototype:[node_id]:[B.prototypes_made(node_id)]")
 	to_chat(H, SPAN_NOTICE("You note how the prototype came out in [B]: <b>[N.name]</b> advances by [points] points[finished ? " and the chapter is finished" : ""]. ([B.prototypes_made(node_id)] of [SUBJECT_PROTO_MAX] prototypes for this book.)"))
@@ -200,10 +200,13 @@
 	if (finished)
 		to_chat(H, SPAN_NOTICE("Read the finished chapter in [B] to learn <b>[N.name]</b>."))
 	else
-		var/written = round(B.research_ticks(node_id) / N.cost_ticks * 100)
 		var/left = SUBJECT_PROTO_MAX - B.prototypes_made(node_id)
-		to_chat(H, SPAN_NOTICE("The chapter is [written]% written. [left > 0 ? "[left] more prototype\s can add to it; the rest" : "Prototypes can add no more; the rest"] needs work at a research bench or other field work."))
+		to_chat(H, SPAN_NOTICE("The chapter has [chapter_points_text(B.research_ticks(node_id), chapter_points_needed(node_id))] discovery points. [left > 0 ? "[left] more prototype\s can add to it; the rest" : "Prototypes can add no more; the rest"] needs work at a research bench or other field work."))
 	return points
+
+/// Returns the discovery points one prototype brings the chapter N.
+/proc/subject_prototype_points(datum/research_node/N)
+	return max(1, round(chapter_points_needed(N.id) * SUBJECT_PROTO_POINTS))
 
 // Prototypes a book has recorded for a subject, and the most that count.
 /// Returns a list of prototypes made and the maximum counted for node_id.
@@ -242,7 +245,8 @@
 			missing += "<b>[R ? R.name : req]</b>"
 	if (missing.len)
 		return "You don't know <b>[N.name]</b>, and you can't try its work early until you know [english_list(missing)]."
-	var/need = ceil(N.cost_ticks * SUBJECT_PROTO_SHARE)
+	var/whole = chapter_points_needed(node_id)
+	var/need = ceil(whole * SUBJECT_PROTO_SHARE)
 	var/obj/item/weapon/book/best = null
 	for (var/obj/item/weapon/book/B in H.get_demonstration_carried())
 		if (istype(B, /obj/item/weapon/book/research/tree_book))
@@ -252,12 +256,12 @@
 		if (!best || B.research_ticks(node_id) > best.research_ticks(node_id) || (B.trial_subject == node_id && best.trial_subject != node_id && B.research_ticks(node_id) == best.research_ticks(node_id)))
 			best = B
 	if (!best || (!best.research_ticks(node_id) && best.trial_subject != node_id))
-		return "You don't know <b>[N.name]</b> yet. Study its chapter, carry a book with at least a third of it written ([need] of [N.cost_ticks] points) to make prototypes, or set a book to Attempt a Subject."
+		return "You don't know <b>[N.name]</b> yet. Study its chapter, carry a book with at least a third of it written ([need] of [whole] points) to make prototypes, or set a book to Attempt a Subject."
 	var/written = best.research_ticks(node_id)
 	if (written < need && best.trial_subject == node_id && H.trial_count(node_id) >= TRIAL_CHARACTER_MAX)
 		return "You have made all [TRIAL_CHARACTER_MAX] early pieces of <b>[N.name]</b> you can before a book holds a third of the chapter. [best] has [written] of the [need] points needed."
 	if (written < need)
-		return "[best] has only [written] of the [need] points of <b>[N.name]</b> needed to make prototypes (a third of [N.cost_ticks]). Write more at a research bench, or set the book to Attempt a Subject."
+		return "[best] has only [written] of the [need] points of <b>[N.name]</b> needed to make prototypes (a third of [whole]). Write more at a research bench, or set the book to Attempt a Subject."
 	return null
 
 // ---------- Trial and error ----------
@@ -385,7 +389,7 @@
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || !istype(B))
 		return 100
-	var/share = B.research_ticks(node_id) / max(1, N.cost_ticks)
+	var/share = B.research_ticks(node_id) / max(1, chapter_points_needed(node_id))
 	if (share >= SUBJECT_PROTO_SHARE)
 		return 100
 	var/margin = clamp(scholar_level(node_discipline(node_id)) - node_scholar_requirement(node_id), -TRIAL_SKILL_PENALTY, TRIAL_SKILL_BONUS)

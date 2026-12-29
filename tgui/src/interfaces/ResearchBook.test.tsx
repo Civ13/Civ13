@@ -52,13 +52,13 @@ describe('research book window', () => {
   });
   it('shows unfinished work and what a prototype chapter still needs', () => {
     render(<ResearchBook {...book()} />);
-    expect(screen.getByText(/30% \(30\/100\) - working copper pickaxe still needed/)).toBeTruthy();
+    expect(screen.getByText(/30 of 100 discovery points - working copper pickaxe still needed/)).toBeTruthy();
     expect(screen.getByRole('progressbar', { name: 'Stone Masonry progress' }).getAttribute('aria-valuenow')).toBe('30');
   });
   it('counts the prototypes a book has recorded for an unfinished chapter', () => {
     const ui = book();
     render(<ResearchBook {...ui} data={{ ...ui.data, unfinished: [{ id: 'bronze', name: 'Bronze Working', percent: 45, ticks: 45, cost: 100, protos_made: 3, protos_max: 5 }] }} />);
-    expect(screen.getByText(/45% \(45\/100\) - prototypes made 3 of 5/)).toBeTruthy();
+    expect(screen.getByText(/45 of 100 discovery points - prototypes made 3 of 5/)).toBeTruthy();
   });
   it('writes a known chapter only with a pen, a sheet and the stamina for it', () => {
     const ui = book(); const view = render(<ResearchBook {...ui} />);
@@ -87,6 +87,24 @@ describe('research book window', () => {
     expect((screen.getByText('Write all') as HTMLButtonElement).disabled).toBe(true);
     view.rerender(<ResearchBook {...ui} data={data} />);
     expect((screen.getByText('Write all') as HTMLButtonElement).disabled).toBe(false);
+  });
+  it('queues every chapter the reader can follow and shows the run', () => {
+    const ui = book({ study_all: { count: 2, minutes: 3 } });
+    const view = render(<ResearchBook {...ui} />);
+    expect(screen.getByText('Study all 2 chapters')).toBeTruthy();
+    expect(screen.getByText(/about 3 minutes, one after another/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Study all'));
+    expect(ui.act).toHaveBeenLastCalledWith('study_all', { value: 1 });
+    const queued: Record<string, number> = { pottery: 1, bronze: 2 };
+    const chapters = ui.data.chapters.map((row: any) => ({ ...row, queued: queued[row.id] ?? 0 }));
+    view.rerender(<ResearchBook {...ui} data={{ ...ui.data, chapters, studying: 1 }} />);
+    expect(screen.getByText('Studying now')).toBeTruthy();
+    expect(screen.getByText('Queued #1')).toBeTruthy();
+    expect((screen.getByText('Studying') as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByText('Study') as HTMLButtonElement).disabled).toBe(true);
+    // One chapter is just its own Study button.
+    view.rerender(<ResearchBook {...ui} data={{ ...ui.data, study_all: { count: 1, minutes: 1 } }} />);
+    expect(screen.queryByText(/Study all/)).toBeNull();
   });
   it('blocks writing with occupied hands and restores it when the refreshed book permits it', () => {
     const ui = book(); const view = render(<ResearchBook {...ui} />);

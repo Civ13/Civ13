@@ -678,7 +678,7 @@ class DistanceCamera(unittest.TestCase):
             S.index_blockers=lambda:None  # Derived acceleration; flat cells remain authoritative.
             S.blocks_target=lambda tx,ty,tile_x,tile_y,opacity:any(env['los_target_blocked'](tx,ty,b.cell_x,b.cell_y,tile_x,tile_y,b.tile_x,b.tile_y,opacity) for b in S.blockers)
             return S
-        env.update(locate=locate,new_snapshot=snapshot,new_cell=lambda:N(),los_open_doorway=lambda A:getattr(A,'doorway',False))
+        env.update(locate=locate,new_snapshot=snapshot,new_cell=lambda:N(),los_open_doorway=lambda A,storey=0:getattr(A,'doorway',False))
         capture=method('capture','presentation=False, focus=None',['body','revision','policy_key','viewport_radii'])
         decision=method('decision_snapshot','target, S, operation="visual"',['body','revision','policy_key','verified_snapshot_time','verified_snapshot'])
         def target(x,y):
@@ -1072,11 +1072,13 @@ class DistanceCamera(unittest.TestCase):
         look=P.fragment(self.HUMAN,'/mob/living/human/proc/look_into_distance(')
         self.assertEqual(look.count('los_prepare_camera_pan('),3)
         self.assertLess(look.index('var/old_camera_view = user.client.view'),look.index('user.client.widen_view('))
+        self.assertEqual(look.count('user.client.free_view_pan('),3)
+        self.assertNotIn('animate(user.client,',look)
         for line in look.splitlines():
-            if 'animate(user.client,' in line:
+            if 'user.client.free_view_pan(' in line:
                 previous=look[:look.index(line)].rstrip().splitlines()[-1]
                 self.assertIn('los_prepare_camera_pan(',previous)
-                duration=re.search(r'time = (\d+)',line)[1]
+                duration=re.search(r', (\d+)\)$',line)[1]
                 self.assertIn(', '+duration+', old_camera_view)',previous)
 
     def test_growing_view_combines_previous_pan_and_active_lease_with_new_viewport(self):

@@ -192,6 +192,26 @@ var/list/global/wall_cache = list()
 
 var/global/wall_bulk_placement = FALSE
 
+// While the compiled map is placed, walls only note that they want joining. Each
+// new wall used to rejoin all its neighbours, about nine joins for every wall.
+var/global/wall_joins_deferred = TRUE
+var/global/list/wall_joins_waiting = null // wall turf = TRUE
+
+/// Joins every wall that waited while the map was placed, once each, and ends the wait. Returns how many.
+/proc/release_wall_joins()
+	. = 0
+	wall_joins_deferred = FALSE
+	var/list/waiting = wall_joins_waiting
+	wall_joins_waiting = null
+	for (var/turf/wall/W in waiting)
+		W.check_relatives(TRUE, FALSE)
+		.++
+		// A wall that never asks for itself, such as rock, still joins the ones that do.
+		for (var/checkdir in cardinal)
+			var/turf/wall/T = get_step(W, checkdir)
+			if (istype(T) && !waiting[T] && W.can_join_with(T))
+				T.check_relatives(TRUE, FALSE)
+
 /turf/wall/New(var/newloc, var/materialtype)
 	..(newloc)
 	turf_base_new()

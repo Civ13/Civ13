@@ -18,6 +18,7 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 	var/operation
 	var/operation_is_maintenance = FALSE
 	var/handover_skip_unplayed_save = FALSE
+	var/handover_live = FALSE
 	var/expected_persistence
 	// Seconds of warning the host asked players to get (save_shutdown/handover_save "warn").
 	var/warn_seconds
@@ -90,7 +91,7 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 	// the launcher kept showing Europe's 11:09 failure after its 15:33 save worked.
 	if(retryable && error && persistence_restart.save_failure_generation && generation != persistence_restart.save_failure_generation)
 		error = null
-	return list("ok" = ok, "revision" = read_revision(), "session" = boot_session(), "map" = map ? map.ID : null, "mine_empty" = map ? map.mine_empty_report() : null, "persistence_mode" = map && ticker ? !!persistence_round_active() : null, "maxx" = world.maxx, "maxy" = world.maxy, "maxz" = world.maxz, "ready" = ready ? TRUE : FALSE, "busy" = locked ? TRUE : FALSE, "operation" = operation ? operation : standby_operation, "maintenance_operation" = maintenance_announcing ? null : maintenance_operation, "error" = error, "generation" = generation, "clients" = clients.len + discord_players(), "away_travellers" = away_travellers(), "restart_hold" = persistence_restart.startup_hold, "restart_import_complete" = persistence_restart.import_complete, "restart_intent" = persistence_restart.exists(), "standby" = standby_state(), "handover" = persistence_restart.handover_state, "handover_empty_guard" = TRUE, "played_since_load" = persistence_played_since_load ? TRUE : FALSE, "unplayed_handover" = TRUE, "port" = world.port, "debug" = agent_diagnostic_state(), "shutdown_warning" = TRUE, "shutdown_in" = planned_shutdown_remaining(), "sleeper_seen_seconds" = sleeper_seen_seconds(), "own_records" = own_records_state(), "planned_notice" = TRUE)
+	return list("ok" = ok, "revision" = read_revision(), "session" = boot_session(), "map" = map ? map.ID : null, "mine_empty" = map ? map.mine_empty_report() : null, "persistence_mode" = map && ticker ? !!persistence_round_active() : null, "maxx" = world.maxx, "maxy" = world.maxy, "maxz" = world.maxz, "ready" = ready ? TRUE : FALSE, "busy" = locked ? TRUE : FALSE, "operation" = operation ? operation : standby_operation, "maintenance_operation" = maintenance_announcing ? null : maintenance_operation, "error" = error, "generation" = generation, "clients" = clients.len + discord_players(), "away_travellers" = away_travellers(), "restart_hold" = persistence_restart.startup_hold, "restart_import_complete" = persistence_restart.import_complete, "restart_intent" = persistence_restart.exists(), "standby" = standby_state(), "handover" = persistence_restart.handover_state, "handover_empty_guard" = TRUE, "played_since_load" = persistence_played_since_load ? TRUE : FALSE, "unplayed_handover" = TRUE, "live_handover" = map_storage.live_handoff_possible() ? TRUE : FALSE, "following" = map_storage.live_load ? map_storage.live_load.progress() : null, "port" = world.port, "debug" = agent_diagnostic_state(), "shutdown_warning" = TRUE, "shutdown_in" = planned_shutdown_remaining(), "sleeper_seen_seconds" = sleeper_seen_seconds(), "own_records" = own_records_state(), "planned_notice" = TRUE)
 
 // planned_notice: the players' countdown before the daily maintenance hands this world over to the
 // day's build (kind "update"). It only counts down; the host's handover_save follows when it ends,
@@ -156,6 +157,9 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 			sources += list(list("file" = path, "line" = line_number, "logged" = S.total_logged, "skipped" = S.total_skipped, "retired" = S.total_retired))
 	var/list/runtime = list("total" = GLOB ? GLOB.total_runtimes : null, "skipped" = GLOB ? GLOB.total_runtimes_skipped : null, "cache_available" = !!cache, "source_total" = cache ? cache.error_sources.len : null, "prefix_limit" = 8, "sources" = sources, "stack_available" = FALSE, "proc_available" = FALSE)
 	var/list/state = list("schema" = 1, "tick" = world.time, "progress" = progress, "runtime" = runtime)
+#ifdef CORE_HAS_ASSETS
+	state["assets"] = civ13_asset_telemetry()
+#endif
 #ifdef CIV13_VARIABLE_OBSERVABILITY
 	// The shared UTC helper rejects midnight rollover; null means unavailable.
 	state["observed_utc"] = variable_observability_utc()
@@ -193,7 +197,9 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 	if(action == "handover_save" && ("only_if_empty" in input)) allowed += "only_if_empty"
 	// Skip the save when nobody has played since this world started (unplayed_since_load.dm).
 	if(action == "handover_save" && ("skip_save_if_unplayed" in input)) allowed += "skip_save_if_unplayed"
-	if(input["nomads_lifecycle"] != "1" || input.len != allowed.len || !(action in list("status", "save_idle", "save_shutdown", "maintenance_save_shutdown", "maintenance_failed", "diagnose", "handover_save", "handover_release", "handover_cancel", "standby_load", "standby_open", "reload_group", "planned_notice", "write_records", "set_epoch", "players", "send_players")))
+	// The standby loads while this world saves (stream/live_handoff.dm).
+	if((action == "handover_save" || action == "standby_load") && ("live" in input)) allowed += "live"
+	if(input["nomads_lifecycle"] != "1" || input.len != allowed.len || !(action in list("status", "save_idle", "save_shutdown", "maintenance_save_shutdown", "maintenance_failed", "diagnose", "handover_save", "handover_release", "handover_cancel", "standby_load", "standby_finish", "standby_open", "reload_group", "planned_notice", "write_records", "set_epoch", "players", "send_players")))
 		return json_encode(snapshot(FALSE, "malformed_request"))
 	for(var/key in input)
 		if(!(key in allowed)) return json_encode(snapshot(FALSE, "malformed_request"))
@@ -232,12 +238,21 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 	if(action == "standby_load")
 		if(standby_state() != "waiting" || (input["operation"] in used_operations))
 			return json_encode(snapshot(FALSE, "standby_not_waiting"))
-		if(!persistence_restart.exists())
+		var/live = ("live" in input)
+		if(live && (input["live"] != "1" || !map_storage.live_handoff_possible()))
+			return json_encode(snapshot(FALSE, "live_handover_unavailable"))
+		if(!live && !persistence_restart.exists())
 			return json_encode(snapshot(FALSE, "no_restart_intent"))
 		standby_operation = input["operation"]
 		used_operations += standby_operation
 		last_error = null
-		standby_run() // returns to the reply at the load's first yield
+		standby_run(live ? standby_operation : null) // returns to the reply at the load's first yield
+		return json_encode(snapshot())
+	if(action == "standby_finish")
+		// The host has checked the finished save this standby followed.
+		if(input["operation"] != standby_operation || !map_storage.live_load || last_error)
+			return json_encode(snapshot(FALSE, "standby_not_following"))
+		map_storage.live_load.save_checked = TRUE
 		return json_encode(snapshot())
 	if(action == "standby_open")
 		if(standby_state() != "loaded" || input["operation"] != standby_operation)
@@ -298,6 +313,9 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 		return json_encode(snapshot(FALSE, "malformed_request"))
 	if(("skip_save_if_unplayed" in input) && input["skip_save_if_unplayed"] != "1")
 		return json_encode(snapshot(FALSE, "malformed_request"))
+	if(("live" in input) && (input["live"] != "1" || !map_storage.live_handoff_possible()))
+		return json_encode(snapshot(FALSE, "live_handover_unavailable"))
+	handover_live = handover && ("live" in input)
 	handover_skip_unplayed_save = handover && ("skip_save_if_unplayed" in input)
 	operation = input["operation"]
 	expected_persistence = ("expected_persistence" in input) ? text2num(input["expected_persistence"]) : null
@@ -365,24 +383,25 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 
 /datum/nomads_lifecycle_control/proc/run_operation(handover = FALSE)
 	try
-		persistence_restart.execute(!handover, operation, boot_session(), operation_is_maintenance, expected_persistence, handover, warn_seconds = warn_seconds, skip_unplayed_save = handover_skip_unplayed_save)
+		persistence_restart.execute(!handover, operation, boot_session(), operation_is_maintenance, expected_persistence, handover, warn_seconds = warn_seconds, skip_unplayed_save = handover_skip_unplayed_save, live = handover_live)
 		last_error = persistence_restart.last_error ? persistence_restart.last_error : (handover ? "handover_returned" : "shutdown_returned")
 	catch(var/exception/e)
 		last_error = "[e]"
 	busy = FALSE
 	expected_persistence = null
 	handover_skip_unplayed_save = FALSE
+	handover_live = FALSE
 	warn_seconds = null
 
 // The standby's load: the restart-intent restore a held boot would run from setup.dm, started
 // once the host says the save is complete. Its failure is the handover's failure: the host
 // reads it in "error" and leaves the old world running.
-/datum/nomads_lifecycle_control/proc/standby_run()
+/datum/nomads_lifecycle_control/proc/standby_run(live = null)
 	set waitfor = FALSE
 	try
 		// The wait's preparation must be finished before the load touches the map.
 		if(hascall(map_storage, "stop_standby_prepare")) call(map_storage, "stop_standby_prepare")()
-		if(persistence_restart.resume_startup())
+		if(persistence_restart.resume_startup(live))
 			if(persistence_restart.players_ready) announce_restored_round_once()
 		else
 			last_error = persistence_restart.last_error ? persistence_restart.last_error : "standby_load_failed"

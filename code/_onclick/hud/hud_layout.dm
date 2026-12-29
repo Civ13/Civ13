@@ -595,6 +595,7 @@ var/global/list/hud_icon_px_cache = list()
 		open_storage.orient2hud(src)
 	if (client.hud_edit_mode)
 		hud_edit_tint()
+	hud_lock_refresh()
 	client.hud_laid_out()
 
 // Full-screen overlays (damage, blindness, gas mask, field of vision) are
@@ -708,9 +709,9 @@ var/global/list/hud_icon_px_cache = list()
 		F = list(defaultHUD, S.hud_layout_key, "D", "0", "D", "0", "1", "0")
 	return F
 
-/// Moves tile S to follow the mouse position and saves its new place.
+/// Moves tile S to follow the mouse position, counted from the corner of shown_view(), and saves its new place.
 /mob/living/human/proc/hud_move_tile(obj/screen/S, list/mouse)
-	var/list/V = getviewsize(client.view)
+	var/list/V = getviewsize(client.shown_view())
 	var/w = V[1] * 32
 	var/h = V[2] * 32
 	var/g = client.prefs.hud_scale
@@ -765,6 +766,34 @@ var/global/list/hud_icon_px_cache = list()
 			S.color = null
 	// Restores each action button's availability colour.
 	update_action_buttons()
+	hud_lock_refresh()
+
+////////////////////////// padlock key //////////////////////////
+
+// The quarter-tile padlock in every HUD style (datums/hud.dm): the same switch
+// as the Edit HUD Layout verb. Open while the HUD can be dragged about.
+/obj/screen/hud_lock
+	name = "unlock HUD"
+	desc = "Unlock your HUD to drag its parts around, then lock it again to keep them there."
+	icon_state = "hud_locked"
+
+// Drawn as a 16px button in the lower-left corner of its tile.
+/obj/screen/hud_lock/hud_footprint()
+	return list(16, 16)
+
+/obj/screen/hud_lock/Click()
+	if (usr != parentmob || !usr.client)
+		return TRUE
+	usr.client.edit_hud_layout()
+	return TRUE
+
+/// Shows on the padlock key whether the HUD can be dragged about now.
+/mob/living/human/proc/hud_lock_refresh()
+	var/obj/screen/hud_lock/key = HUDneed["hud lock"]
+	if (!istype(key) || !client)
+		return
+	key.icon_state = client.hud_edit_mode ? "hud_unlocked" : "hud_locked"
+	key.name = client.hud_edit_mode ? "lock HUD" : "unlock HUD"
 
 ////////////////////////// mouse hooks //////////////////////////
 
@@ -777,14 +806,22 @@ var/global/list/hud_icon_px_cache = list()
 		return null
 	return mob
 
+/// Returns the mouse position in pixels from the corner of shown_view(), where HUD tiles are placed, or null.
+/client/proc/hud_shown_mouse(params)
+	var/list/mouse = hud_mouse_pixels(params)
+	if (!mouse)
+		return null
+	var/list/pad = shown_view_pad()
+	return list(mouse[1] - pad[1], mouse[2] - pad[2])
+
 /client/MouseDown(object, location, control, params)
 	agent_human_input()
 	var/mob/living/human/H = hud_edit_human()
 	if (H)
 		var/obj/screen/S = H.hud_layout_target(object)
 		if (S)
-			var/list/mouse = hud_mouse_pixels(params)
-			var/list/V = getviewsize(view)
+			var/list/mouse = hud_shown_mouse(params)
+			var/list/V = getviewsize(shown_view())
 			if (mouse && S.hud_ax)
 				hud_grab_x = mouse[1] - (hud_anchor_origin(S.hud_ax, V[1] * 32) + S.hud_ox)
 				hud_grab_y = mouse[2] - (hud_anchor_origin(S.hud_ay, V[2] * 32) + S.hud_oy)
@@ -824,9 +861,11 @@ var/global/list/hud_icon_px_cache = list()
 			if (H.hud_tile_locked(S))
 				to_chat(H, SPAN_WARNING("[hud_tile_name(S)] is locked. Click it to unlock it."))
 				return
-			var/list/mouse = hud_mouse_pixels(params)
+			var/list/mouse = hud_shown_mouse(params)
 			if (mouse)
 				H.hud_move_tile(S, mouse)
+				// A player may leave the game with the HUD still unlocked.
+				prefs.save_preferences()
 			return
 	return ..()
 
@@ -836,7 +875,8 @@ var/global/list/hud_icon_px_cache = list()
 	var/mob/living/human/H = hud_edit_human()
 	if (H)
 		var/obj/screen/S = H.hud_layout_target(object)
-		if (S)
+		// The padlock key ends the editing; it has no lock of its own.
+		if (S && !istype(S, /obj/screen/hud_lock))
 			H.hud_toggle_lock(S)
 			return
 	return ..()
@@ -877,7 +917,8 @@ var/global/list/hud_icon_px_cache = list()
 		return
 	hud_edit_mode = TRUE
 	H.hud_edit_tint()
-	to_chat(src, SPAN_NOTICE("<b>Editing your HUD.</b> Drag a tile to move it. Scroll the mouse wheel over a tile to resize it. Click a tile to lock or unlock it; locked tiles are red and stay put. Action buttons move and resize together as one bar. Open a bag first to drag its storage window. Use <b>Edit HUD Layout</b> again to save and finish."))
+	H.hud_lock_refresh()
+	to_chat(src, SPAN_NOTICE("<b>Editing your HUD.</b> Drag a tile to move it. Scroll the mouse wheel over a tile to resize it. Click a tile to lock or unlock it; locked tiles are red and stay put. Action buttons move and resize together as one bar. Open a bag first to drag its storage window. Click the <b>padlock</b> or use <b>Edit HUD Layout</b> again to save and finish."))
 
 /// Verb that sets how large the whole HUD is.
 /client/verb/set_hud_scale()

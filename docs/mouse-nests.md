@@ -58,6 +58,10 @@ Each settle takes one look 5 tiles around the nest (`forage_scan()`).
   minutes apart; `domestication.dm`) and then leaves the wild census.
 - Two tame adult cats within 3 tiles can raise a kitten, at most once every
   2 real hours each, while there are fewer than 12 living cats in the world.
+- A tame cat starves slower than other animals (`starve()` in `mouser_cats.dm`): a
+  harmless first warning, then a tenth of its health every 5 minutes, about 50
+  minutes in all. A meal gives back what hunger took. Away workers feed hungry
+  tame cats (`faction_away_pets.dm`).
 - Each conscious cat within 7 tiles of a nest takes one mouse per settle step,
   a dog half of one, and a nest with any hunter near never spreads. Emitted
   mice still run home from people, cats and dogs, and cats still pounce on

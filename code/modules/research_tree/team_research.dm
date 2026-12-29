@@ -33,7 +33,7 @@ var/global/list/big_science_nodes = big_science_nodes_table()
 /proc/big_science_nodes_table()
 	return list(
 	"nuclear_power" = list("engineering", "laboratory"),
-	"digital_computing" = list("engineering", "machine_shop"),
+	"digital_computing" = list("mathematics", "machine_shop"),
 	"rocketry" = list("engineering", "machine_shop"),
 	"orbital_flight" = list("natural_science", "launch_range"),
 	"modern_medicine" = list("natural_science", "operating_theatre"),
@@ -268,7 +268,7 @@ var/global/list/research_facilities = research_facilities_table()
 		else
 			loss *= 2
 			to_chat(researcher, SPAN_DANGER("You find a mistake in the rushed work and have to throw part of it out."))
-	var/lost = B.lose_research_work(N.id, round(N.cost_ticks * loss))
+	var/lost = B.lose_research_work(N.id, round(chapter_points_needed(N.id) * loss))
 	if (lost)
 		to_chat(researcher, SPAN_WARNING("[lost] points of work on <b>[N.name]</b> are lost."))
 	return kind

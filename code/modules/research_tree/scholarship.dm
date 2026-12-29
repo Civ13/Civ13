@@ -247,8 +247,13 @@ var/global/list/scholar_entry_tiers = null
 	scholar_master = null
 	scholar_master_life_id = null
 
-/// Returns text describing the scholarship needed for node_id.
+/// Returns text describing the scholarship needed for node_id, or expected of it on book-research worlds.
 /mob/living/human/proc/scholar_requirement_text(node_id)
+	if (map?.book_research_enabled())
+		var/discipline = node_discipline(node_id)
+		var/level = round(scholar_level(discipline))
+		var/effective = round(effective_competence_for(node_id))
+		return "Expects [scholar_disciplines[discipline]] [expected_competence_for(node_id, src)] (you have [level][effective > level ? ", and your body skills count as [effective]" : ""])"
 	var/req = node_scholar_requirement(node_id)
 	if (!req)
 		return "No scholarship needed"
@@ -270,22 +275,11 @@ var/global/list/scholar_entry_tiers = null
 // Scholarship tab
 // ------------------------------------------------------------
 
-// The latest era a character can research in discipline, mirroring
-// node_scholar_requirement(): each tier past the discipline's first needs
-// SCHOLAR_LEVEL_PER_TIER more levels (capped at the maximum), plus Basic
-// Mathematics at half that.
-/// Returns the highest era tier this human can research in discipline given their scholarship.
-/mob/living/human/proc/scholar_research_reach(discipline)
-	var/entry = scholar_entry_tier(discipline)
-	var/level = scholar_level(discipline)
-	var/math = scholar_level("mathematics")
-	var/reach = entry
-	for (var/tier = entry + 1, tier <= 9, tier++)
-		var/req = min(SCHOLAR_MAX_LEVEL, (tier - entry) * SCHOLAR_LEVEL_PER_TIER)
-		if (level < req || math < req / 2)
-			break
-		reach = tier
-	return reach
+// The latest era whose subjects expect no more than this level. Below what a
+// subject expects its experiments fail more often; nothing is blocked.
+/// Returns the highest era tier whose expected scholarship this human meets in discipline.
+/mob/living/human/proc/scholar_expected_reach(discipline)
+	return min(9, floor(scholar_level(discipline) / SCHOLAR_EXPECTED_PER_ERA))
 
 // Rows for the Scholarship tab: list(label, value) pairs.
 /// Returns the rows of the scholarship section for the character panel.
@@ -293,7 +287,7 @@ var/global/list/scholar_entry_tiers = null
 	var/list/rows = list()
 	rows[++rows.len] = list("<h3>Scholarship</h3>", "")
 	for (var/discipline in scholar_disciplines)
-		rows[++rows.len] = list("<b>[scholar_disciplines[discipline]]:</b>", "[round(scholar_level(discipline))] / [SCHOLAR_MAX_LEVEL], research up to the [ordinal_age_name(scholar_research_reach(discipline))]")
+		rows[++rows.len] = list("<b>[scholar_disciplines[discipline]]:</b>", "[round(scholar_level(discipline))] / [SCHOLAR_MAX_LEVEL], enough for the [ordinal_age_name(scholar_expected_reach(discipline))]")
 	rows += study_field_panel_rows()
 	var/title = scholar_title()
 	rows[++rows.len] = list("<b>Title:</b>", title ? title : "None yet (reach [SCHOLAR_TITLE_APPRENTICE] in a discipline)")

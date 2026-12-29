@@ -16,6 +16,7 @@
 /client/proc/login_images_reset()
 	weather_chunk_shown = null
 	weather_chunk_fading = null
+	weather_chunks_over = FALSE
 	weather_tornado_shown = null
 	creature_depth_shown = null
 	if (free_view)

@@ -289,9 +289,11 @@
 	for (var/way in list(NORTH, SOUTH, EAST, WEST))
 		var/list/steps = list()
 		if (name == "walk")
-			.["ground"] = limb_gait_size(name)[2]
+			// A foot is down for half the round, and stays where it is on the floor.
+			var/down = LIMB_KEYS / 2
+			.["ground"] = limb_step_size(name)["ground"] * LIMB_KEYS / down
 			for (var/i = 0 to LIMB_KEYS - 1)
-				steps += list(list(1, "line", way, limb_gait_pose(name, i * 360 / LIMB_KEYS, way)))
+				steps += list(list(1, "line", way, limb_step_pose(name, i * 360 / LIMB_KEYS, way, down, core_hooks().limb_joints(model))))
 		else if (name == "sit")
 			steps += list(list(3, "ease", way, limb_seat_pose(name, 0, way)))
 		else if (name == "keys")

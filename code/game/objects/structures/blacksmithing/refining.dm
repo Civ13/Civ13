@@ -17,6 +17,16 @@
 	var/blown_firing = FALSE // the firing under way started under a bellows blast
 	not_movable = TRUE
 	not_disassemblable = FALSE
+	tilt_icon = 'icons/effects/tilt_furnaces.dmi'
+	tilt_state = "*"
+	tilt_one_sided = TRUE
+
+// In the 2.5D view it is a solid (tests/sprites/create_furnace_models.py), with its fire in it and smoke over it when lit.
+/obj/structure/furnace/tilt_look()
+	return (base_state in list("stone_kiln", "sandstone_kiln", "clay_kiln", "bloomery", "blast_furnace", "lime_kiln")) ? icon_state : null
+
+/obj/structure/furnace/tilt_over()
+	return on && (base_state in list("bloomery", "lime_kiln")) ? "[base_state]_smoke" : null
 
 /obj/structure/furnace/update_icon()
 	if (on)
@@ -38,7 +48,7 @@
 		fuel += furnace_fuel
 		to_chat(H, "You place \the [I] in \the [src], refueling it.")
 
-	else if (istype(I, /obj/item/stack/ore/iron))
+	else if (istype(I, /obj/item/stack/ore/iron) || remelts(I))
 		iron += I.amount
 		to_chat(H, "You place \the [I] in \the [src].")
 
@@ -94,6 +104,8 @@
 			return /obj/item/stack/material/iron
 		if ("steel")
 			return /obj/item/stack/material/steel
+		if ("pig iron")
+			return /obj/item/stack/ore/iron_pig
 	return null
 
 /obj/structure/furnace/attackby(var/obj/item/I, var/mob/living/human/H)
@@ -126,7 +138,7 @@
 			if (!on)
 				burn_structure_fuel(1)
 			to_chat(H, "You smelt \the [MT] into [mat_name] [mat_name == "steel" ? "sheets" : "ingots"].")
-			new stack_path(src.loc)
+			spawn_stack(stack_path, src.loc, melted_bars(I.type)) // melting.dm
 			qdel(I)
 		else if (istype(I, /obj/item) && I.basematerials && I.basematerials.len)
 			var/base_mat = I.basematerials[1]
@@ -141,7 +153,7 @@
 				burn_structure_fuel(1)
 			var/unit_word = base_mat == "steel" ? "sheets" : "ingots"
 			to_chat(H, "You recycle \the [I] into [base_mat] [unit_word].")
-			new stack_path(src.loc)
+			spawn_stack(stack_path, src.loc, melted_bars(I.type))
 			qdel(I)
 		else
 			..()
@@ -183,6 +195,7 @@
 	blown_firing = FALSE
 
 /obj/structure/furnace/process()
+	melt_load() // melting.dm
 	if (iron > 0)
 		// A hard blast lets the bloom soak up carbon: some comes out steely.
 		var/steely = blown_firing ? steely_bloom_count(iron) : 0
@@ -196,6 +209,7 @@
 	set category = null
 	set name = "Empty"
 	set src in range(1)
+	unload_melting() // melting.dm
 	if (iron > 0)
 		spawn_stack(/obj/item/stack/ore/iron, src.loc, iron)
 		iron = 0
@@ -230,7 +244,16 @@
 	else
 		..()
 
+/// Returns TRUE when the furnace melts this back into the pig iron it was cast from.
+/obj/structure/furnace/proc/remelts(obj/item/I)
+	return FALSE
+
+/obj/structure/furnace/blast_furnace/remelts(obj/item/I)
+	return istype(I, /obj/item/stack/ore/casting_scrap/iron)
+
 /obj/structure/furnace/blast_furnace/process()
+	if (iron > 0)
+		iron -= tap_into_molds(iron) // sand_casting.dm
 	if (iron > 0)
 		spawn_stack(/obj/item/stack/ore/iron_pig, src.loc, iron)
 		iron = 0

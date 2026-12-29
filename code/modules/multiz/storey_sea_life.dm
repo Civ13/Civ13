@@ -767,9 +767,8 @@ var/global/list/sea_noises
 /// Returns the players down in the sea as list(turf, storey) each.
 /datum/on_demand_population/sea_life/proc/sea_visitors()
 	. = list()
-	for (var/client/C in clients)
-		var/mob/living/M = C.mob
-		if (!istype(M) || M.stat == DEAD || istype(M, /mob/living/simple_animal))
+	for (var/mob/living/M in people_mobs())
+		if (M.stat == DEAD || istype(M, /mob/living/simple_animal))
 			continue
 		var/storey = sea_life_visitor_storey(M)
 		var/turf/T = get_turf(M)

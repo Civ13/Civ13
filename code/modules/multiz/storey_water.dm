@@ -37,6 +37,11 @@
 		var/flooded = rock_flood_share(T, storey)
 		if (flooded > 0)
 			return flooded
+	// Water let loose there (1713/liquids/loose_liquid.dm).
+	if (length(loose_liquids))
+		var/loose = liquid_water_share(T, storey)
+		if (loose > 0)
+			return loose
 	var/datum/hull_ledger/L = hull_ledgers.len ? hull_ledger_at(T) : null
 	if (L)
 		if (storey < 0)

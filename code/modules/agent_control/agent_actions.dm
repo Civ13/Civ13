@@ -25,6 +25,9 @@
 	out["time_of_day"] = time_of_day
 	out["calendar"] = world_calendar_summary()
 	out["persistence"] = list("save_in_progress" = persistence_save_in_progress ? TRUE : FALSE, "restart_busy" = persistence_restart.busy ? TRUE : FALSE)
+#ifdef CORE_HAS_ASSETS
+	out["assets"] = civ13_asset_telemetry()
+#endif
 	out["agent_characters"] = agent_characters.len
 	return out
 
@@ -209,6 +212,22 @@
 		jobs -= J.id
 	return J.report()
 
+/// Agent action that reports what each process costs, dearest first: the last full minute, or the time
+/// since the start in the first one.
+/datum/agent_control/proc/act_processes(datum/agent_identity/A, list/req)
+	audit_read(A, "processes", null)
+	var/window = processScheduler.cost_window()
+	var/list/shares = list()
+	for (var/process/P in processScheduler.processes)
+		var/datum/process_cost/C = P.cost_in(window)
+		shares[P] = C ? C.share() : 0
+	sortTim(shares, /proc/cmp_numeric_dsc, TRUE)
+	var/list/rows = list()
+	for (var/process/P in shares)
+		var/datum/process_cost/C = P.cost_in(window)
+		rows += list(list("name" = P.name, "type" = "[P.type]", "tick_percent" = shares[P], "runs" = C ? C.runs : 0, "average" = C ? C.average() : 0, "highest" = C ? C.highest : 0, "stopped_early" = C ? C.stopped_early : 0, "slept" = C ? C.slept : 0, "interval" = P.schedule_interval, "status" = P.getStatusText(), "disabled" = P.disabled))
+	return list("seconds" = processScheduler.cost_window_length(window) / 10, "tick_lag" = world.tick_lag, "cpu" = world.cpu, "map_cpu" = world.map_cpu, "processes" = rows)
+
 // ---------------------------------------------------------------------------
 // Variables
 
@@ -229,6 +248,31 @@
 /proc/agent_protected_var(name)
 	return name in list("agent_control", "agent_characters", "address", "computer_id", "lastKnownIP", "token")
 
+/// Returns TRUE when agents may not read the variable name on target: a protected name, or a key or
+/// account list of the services that link this world to Discord.
+/proc/agent_protected_field(target, name)
+	if (agent_protected_var(name))
+		return TRUE
+	if (istype(target, /datum/discord_bridge))
+		return name == "key" || name == "queue"
+	if (istype(target, /datum/discord_link))
+		return name == "key"
+	if (istype(target, /datum/discord_voice))
+		return name in list("roster_key", "last_roster", "clients_by_key", "keys_by_client", "virtual_by_key", "virtual_keys_by_mob", "poll_ids", "poll_next", "answers", "generations")
+	return FALSE
+
+/// Returns TRUE when a variable or list key called name says that it holds a secret, such as a token,
+/// password, webhook or service key. Matches whole words, so "author" and "keyboard" stay readable.
+/proc/agent_secret_name(name)
+	var/static/regex/secret
+	if (!secret)
+		secret = regex(@"(^|_)(tokens?|secrets?|passwords?|passwd|passphrases?|credentials?|webhooks?|api_?keys?|(access|bot|comms|presence|private|relay|roster|session|topic)_keys?)(_|$)", "i")
+	return istext(name) && secret.Find(name) ? TRUE : FALSE
+
+/// Returns TRUE when value must not be shown under name. Counters, flags, objects and empty values may be.
+/proc/agent_conceals(name, value)
+	return ((istext(value) || islist(value)) && length(value) && agent_secret_name(name)) ? TRUE : FALSE
+
 /// Returns the variable list of target for an agent, or fails if target is protected or has none.
 /proc/agent_vars_of(target)
 	if (target == "global")
@@ -243,30 +287,52 @@
 	agent_fail("bad_target", "target has no variables")
 
 /// Agent action that reads the named variables (at most 100) of a target, hiding protected ones.
+/// Without names it answers with a summary of every variable, which offset and limit split into pages.
 /datum/agent_control/proc/act_get_vars(datum/agent_identity/A, list/req)
 	var/target = agent_resolve_target(req["target"])
 	var/list/V = agent_vars_of(target)
 	var/list/names = req["names"]
 	audit_read(A, "get_vars", "[req["target"]] [islist(names) ? jointext(names, ",") : "all"]")
 	var/list/out = list()
+	var/list/answer = list("target" = target == "global" ? "global" : agent_encode(target), "vars" = out)
 	if (islist(names))
 		if (names.len > 100)
 			agent_fail("bad_args", "at most 100 names")
 		for (var/name in names)
-			if (agent_protected_var(name))
+			if (agent_protected_field(target, name))
 				out[name] = list("protected" = TRUE)
 			else if (!(name in V))
 				out[name] = list("missing" = TRUE)
 			else
-				out[name] = agent_encode(V[name])
-	else
-		// Every variable, with lists and objects summarised to stay bounded.
-		for (var/name in V)
-			if (agent_protected_var(name))
-				continue
-			var/value = V[name]
+				var/value = V[name]
+				out[name] = agent_conceals(name, value) ? list("protected" = TRUE) : agent_encode(value)
+		return answer
+	// Every variable, with lists and objects summarised to stay bounded.
+	var/first = 0
+	var/last = length(V)
+	if (!isnull(req["offset"]) || !isnull(req["limit"]))
+		var/offset = isnull(req["offset"]) ? 0 : req["offset"]
+		var/limit = isnull(req["limit"]) ? 200 : req["limit"]
+		if (!isnum(offset) || !isnum(limit) || offset < 0 || limit < 1 || limit > 500)
+			agent_fail("bad_args", "offset must be 0 or more and limit 1 to 500")
+		first = round(offset)
+		last = min(last, first + round(limit))
+		answer["total"] = length(V)
+		answer["next_offset"] = last < length(V) ? last : null
+	var/at = 0
+	for (var/name in V)
+		if (++at <= first)
+			continue
+		if (at > last)
+			break
+		if (agent_protected_field(target, name))
+			continue
+		var/value = V[name]
+		if (agent_conceals(name, value))
+			out[name] = list("protected" = TRUE)
+		else
 			out[name] = islist(value) ? list("list_len" = length(value)) : agent_encode(value, 2)
-	return list("target" = target == "global" ? "global" : agent_encode(target), "vars" = out)
+	return answer
 
 /// Returns TRUE when the variable name may not be changed by agents.
 /proc/agent_locked_var(name)
@@ -281,12 +347,17 @@
 	if (agent_locked_var(name) || agent_protected_var(name))
 		agent_fail("locked_var", "[name] cannot be edited by agents")
 	var/list/V = agent_vars_of(target)
+	if (agent_protected_field(target, name))
+		agent_fail("locked_var", "[name] cannot be edited by agents")
 	if (!(name in V))
 		agent_fail("missing_var", "no variable [name]")
 	if (!("value" in req))
 		agent_fail("bad_args", "value is required (null is allowed)")
 	var/value = agent_decode(req["value"])
 	var/old = V[name]
+	// The answer and the log carry both values.
+	if (agent_conceals(name, old) || agent_conceals(name, value))
+		agent_fail("locked_var", "[name] cannot be edited by agents")
 	var/target_text = target == "global" ? "global" : "[target] ([agent_ref(target)])"
 	if (target == "global")
 		global.vars[name] = value

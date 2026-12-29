@@ -18,11 +18,13 @@ Credentials come from the environment, never from arguments or MCP calls:
 import base64
 import json
 import os
+import select
 import socket
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.parse
 import uuid
@@ -81,15 +83,46 @@ def decode_topic(packet):
     raise AgentError("unknown reply type")
 
 
+def _ask(sock, query, timeout):
+    sock.settimeout(timeout)
+    sock.sendall(encode_topic(query))
+    header = _recv_exact(sock, 4)
+    if header[:2] != b"\x00\x83":
+        raise AgentError("malformed reply")
+    length = struct.unpack(">H", header[2:4])[0]
+    return decode_topic(header + _recv_exact(sock, length))
+
+
 def topic(host, port, query, timeout=15.0):
     with socket.create_connection((host, port), timeout=timeout) as sock:
-        sock.settimeout(timeout)
-        sock.sendall(encode_topic(query))
-        header = _recv_exact(sock, 4)
-        if header[:2] != b"\x00\x83":
-            raise AgentError("malformed reply")
-        length = struct.unpack(">H", header[2:4])[0]
-        return decode_topic(header + _recv_exact(sock, length))
+        return _ask(sock, query, timeout)
+
+
+class Line:
+    """world/Topic over one connection that stays open.
+
+    Every connection that opens and closes costs a large world about 70 ms of its own time, a question on an open one
+    under 10. A failed question closes the line, so that a late reply is never read as the next one."""
+
+    def __init__(self):
+        self.sock, self.place, self.lock = None, None, threading.Lock()
+
+    def __call__(self, host, port, query, timeout=15.0):
+        with self.lock:
+            if self.sock and (self.place != (host, port) or select.select([self.sock], [], [], 0)[0]):
+                self.close()  # another world, or this one hung up
+            if not self.sock:
+                self.sock, self.place = socket.create_connection((host, port), timeout=timeout), (host, port)
+            try:
+                return _ask(self.sock, query, timeout)
+            except BaseException:
+                self.close()
+                raise
+
+    def close(self):
+        sock, self.sock = self.sock, None
+        if sock:
+            sock.close()
 
 
 def _recv_exact(sock, size):
@@ -103,12 +136,12 @@ def _recv_exact(sock, size):
 
 
 class AgentClient:
-    def __init__(self, agent, token, host="127.0.0.1", port=1714, timeout=15.0, transport=topic, correlated=False, actor=None):
+    def __init__(self, agent, token, host="127.0.0.1", port=1714, timeout=15.0, transport=None, correlated=False, actor=None):
         if not agent or not token:
             raise AgentError("set CIV13_AGENT_NAME and CIV13_AGENT_TOKEN (or CIV13_AGENT_TOKEN_FILE)")
         self.agent, self.token = agent, token
         self.host, self.port, self.timeout = host, int(port), timeout
-        self.transport = transport
+        self.transport = transport or Line()
         self.correlated = correlated
         self.last_request_id = None
         # Who this client acts for; the world adds it to the agent's admin log lines.
@@ -314,7 +347,8 @@ def _observe_has_news(result, args):
 # Tool annotations (MCP hints for clients deciding what needs a confirmation).
 READ_ONLY_ACTIONS = frozenset({
     "discover", "status", "players", "inspect", "look", "context_menu", "find", "logs", "job", "get_vars", "list_verbs",
-    "character_list", "character_observe", "character_view", "character_route", "visit_status",
+    "extract", "extract_read", "save_record", "processes",
+    "character_list", "character_observe", "character_view", "character_route", "gear_sheet", "visit_status",
 })
 DESTRUCTIVE_ACTIONS = frozenset({"set_var", "call_proc", "call_verb", "kick", "restart", "delete_atom", "character_release"})
 

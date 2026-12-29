@@ -172,6 +172,7 @@
 		var/ash_amnt = I.reagents.get_reagent_amount("ash")
 		I.reagents.del_reagent("ash")
 		I.reagents.add_reagent("lye", ash_amnt/5)
+	paper_pulp_notice(I.reagents, src, I.reagents.boil_paper_pulp()) // lye_work.dm
 	if (I.reagents.get_reagent_amount("lard") > 0)
 		var/lard_amnt = I.reagents.get_reagent_amount("lard")
 		I.reagents.del_reagent("lard")

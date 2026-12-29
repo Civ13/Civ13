@@ -173,6 +173,8 @@
 	arrow.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM
 	var/client/C = user.client
 	C.images += arrow
+	if (C.free_view)
+		C.free_view.text_plane_use()
 	spawn (50)
 		if (C)
 			C.images -= arrow

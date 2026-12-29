@@ -481,6 +481,8 @@ var/datum/agent_control/agent_control = new
 	throw EXCEPTION("Topology needs the full-source fixture")
 /map_storage/proc/capture_zone_turf(savefile/F, datum/save_export_frame/frame)
 	return
+/map_storage/proc/capture_zone_cell(savefile/F, turf/T, entry)
+	return
 /map_storage/proc/encode_zone_reference(area/A)
 	throw EXCEPTION("Topology needs the full-source fixture")
 /map_storage/proc/capture_zone_descriptor(area/A)

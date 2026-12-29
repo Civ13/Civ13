@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, rm, writeFile, utimes } from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { MtgGateway, ScryfallImageCache, clientBridgeJs, parseCardImageRequest } from './mtg.mjs';
+import vm from 'node:vm';
+import { MtgGateway, ScryfallImageCache, clientBridgeJs, isOwnOrigin, parseCardImageRequest } from './mtg.mjs';
 
 const VALID_ID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 
@@ -36,7 +37,7 @@ describe('ScryfallImageCache (disk caching & upstream validation)', () => {
         cacheDir: dir,
         fetchImpl: async (url, opts) => {
           fetchCalls += 1;
-          assert.equal(url, `https://cards.scryfall.io/small/front/a/a/${VALID_ID}.webp`);
+          assert.equal(url, `https://cards.scryfall.io/small/front/a/a/${VALID_ID}.jpg`);
           assert.match(opts.headers['User-Agent'], /Civ13-MTGPocket-Proxy/);
           return {
             ok: true,
@@ -56,6 +57,99 @@ describe('ScryfallImageCache (disk caching & upstream validation)', () => {
       assert.equal(second.cacheHit, true);
       assert.deepEqual(second.body, fakeWebp);
       assert.equal(fetchCalls, 1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('ScryfallImageCache (card backs)', () => {
+  it('fetches the back of cards from the host that has them, and keeps it apart from the sides of a card', async () => {
+    assert.deepEqual(parseCardImageRequest(`/mtg/cards/small/cardback/${VALID_ID}.webp`), { size: 'small', face: 'cardback', id: VALID_ID });
+    const cache = new ScryfallImageCache({ cacheDir: os.tmpdir() });
+    assert.equal(cache.upstreamUrl({ size: 'small', face: 'cardback', id: VALID_ID }), `https://backs.scryfall.io/small/a/a/${VALID_ID}.jpg`);
+    assert.equal(cache.upstreamUrl({ size: 'small', face: 'back', id: VALID_ID }), `https://cards.scryfall.io/small/back/a/a/${VALID_ID}.jpg`);
+    assert.notEqual(cache.diskPath({ size: 'small', face: 'cardback', id: VALID_ID }), cache.diskPath({ size: 'small', face: 'back', id: VALID_ID }));
+  });
+});
+
+describe('ScryfallImageCache (what is kept)', () => {
+  const ids = [1, 2, 3, 4].map(n => `${n}aaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee`);
+  const upstream = calls => async url => {
+    calls.push(url);
+    return { ok: true, status: 200, headers: new Headers({ 'content-type': 'image/jpeg' }), arrayBuffer: async () => Buffer.alloc(100, 1) };
+  };
+  const spec = id => ({ size: 'small', face: 'front', id });
+
+  it('fetches a picture once for two pages that want it together', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'mtg-cache-'));
+    try {
+      const calls = [];
+      const cache = new ScryfallImageCache({ cacheDir: dir, fetchImpl: upstream(calls) });
+      await Promise.all([cache.get(spec(ids[0])), cache.get(spec(ids[0]))]);
+      assert.equal(calls.length, 1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps count right when pictures arrive together, and trims a full folder on its first use', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'mtg-cache-'));
+    try {
+      const options = { cacheDir: dir, fetchImpl: upstream([]), maxCacheBytes: 100 };
+      const on = async cache => (await Promise.all(ids.map(id => access(cache.diskPath(spec(id))).then(() => 1, () => 0)))).reduce((a, b) => a + b);
+      const cache = new ScryfallImageCache(options);
+      await Promise.all(ids.map(id => cache.get(spec(id))));
+      assert.equal(cache.keptBytes, 100);
+      assert.equal(await on(cache), 1);
+
+      const larger = new ScryfallImageCache({ ...options, maxCacheBytes: 1000 });
+      for (const id of ids) await larger.get(spec(id));
+      assert.equal(await on(larger), 4);
+      const restarted = new ScryfallImageCache(options);
+      assert.equal((await restarted.get(spec(ids[0]))).cacheHit, true);
+      assert.equal(await on(restarted), 1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('still counts a picture that could not be removed', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'mtg-cache-'));
+    try {
+      const cache = new ScryfallImageCache({ cacheDir: dir, fetchImpl: upstream([]), maxCacheBytes: 100 });
+      await cache.get(spec(ids[0]));
+      // A folder in its place can't be removed as a file, whoever runs this.
+      await rm(cache.diskPath(spec(ids[0])));
+      await mkdir(cache.diskPath(spec(ids[0])));
+      await cache.get(spec(ids[1]));
+      assert.equal(cache.keptBytes, 200);
+      await rm(cache.diskPath(spec(ids[0])), { recursive: true });
+      await cache.get(spec(ids[2]));
+      assert.equal(cache.keptBytes, 100);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('removes the pictures unused the longest once there are too many, also after a restart', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'mtg-cache-'));
+    try {
+      const calls = [];
+      const options = { cacheDir: dir, fetchImpl: upstream(calls), maxCacheBytes: 300 };
+      const cache = new ScryfallImageCache(options);
+      for (const id of ids.slice(0, 3)) await cache.get(spec(id));
+      assert.equal((await cache.get(spec(ids[0]))).cacheHit, true); // now the second is unused the longest
+      await cache.get(spec(ids[3]));
+      const kept = await Promise.all(ids.map(id => access(cache.diskPath(spec(id))).then(() => true, () => false)));
+      assert.deepEqual(kept, [true, false, true, true]);
+
+      const past = new Date(Date.now() - 60_000);
+      await utimes(cache.diskPath(spec(ids[3])), past, past);
+      const restarted = new ScryfallImageCache(options);
+      await restarted.get(spec(ids[1]));
+      assert.equal(await access(restarted.diskPath(spec(ids[3]))).then(() => true, () => false), false);
+      assert.equal(restarted.keptBytes, 300);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -88,7 +182,7 @@ describe('MtgGateway (auth enforcement, browser bridge, TGUI assets, API proxy, 
       sidecarToken: 'test-sidecar-secret-token-32bytes',
       cacheDir: dir,
       tguiDir,
-      authResolver: req => (req.headers['x-test-user'] ? { user: req.headers['x-test-user'], ckey: 'ada' } : null),
+      authResolver: req => (req.headers['x-test-user'] ? { user: req.headers['x-test-user'], ckey: 'ada', name: 'Bräm 智' } : null),
       fetchImpl: (url, opts) => {
         if (String(url).startsWith('https://cards.scryfall.io/')) {
           return Promise.resolve({
@@ -164,6 +258,19 @@ describe('MtgGateway (auth enforcement, browser bridge, TGUI assets, API proxy, 
       assert.equal(sidecarCalls[0].headers['x-auth-user'], '123456789012345678');
       assert.equal(sidecarCalls[0].headers['x-civ13-user'], '123456789012345678');
       assert.equal(sidecarCalls[0].headers['x-auth-ckey'], 'ada');
+      assert.equal(decodeURIComponent(sidecarCalls[0].headers['x-civ13-name']), 'Bräm 智');
+
+      // 5b. The page cannot ask for another player's hand, and can join a table
+      await fetch(`http://127.0.0.1:${frontPort}/api/v1/matches/match-7/view?seat=1&playerId=someone`, {
+        headers: { 'x-test-user': '123456789012345678' },
+      });
+      assert.equal(sidecarCalls.at(-1).url, '/api/v1/matches/match-7/view');
+      await fetch(`http://127.0.0.1:${frontPort}/api/v1/matches/match-7/join`, { method: 'POST', headers: { 'x-test-user': '123456789012345678' }, body: '{}' });
+      assert.equal(sidecarCalls.at(-1).url, '/api/v1/matches/match-7/join');
+      await fetch(`http://127.0.0.1:${frontPort}/api/v1/pocket`, { method: 'POST', headers: { 'x-test-user': '123456789012345678' }, body: '{"request":{"do":"home"}}' });
+      assert.equal(sidecarCalls.at(-1).url, '/api/v1/pocket');
+      const pocket401 = await fetch(`http://127.0.0.1:${frontPort}/api/v1/pocket`, { method: 'POST', body: '{"playerId":"someone","request":{"do":"home"}}' });
+      assert.equal(pocket401.status, 401);
 
       const listRes = await fetch(`http://127.0.0.1:${frontPort}/api/v1/matches`, {
         headers: { 'x-test-user': '123456789012345678' },
@@ -198,11 +305,138 @@ describe('MtgGateway (auth enforcement, browser bridge, TGUI assets, API proxy, 
         sock.on('end', () => resolve(data));
       });
       assert.match(ws101, /^HTTP\/1\.1 101 Switching Protocols/);
+
+      // 8. Another site's page cannot open the socket with the visitor's sign-in
+      const foreign = await new Promise((resolve, reject) => {
+        const request = http.request({
+          host: '127.0.0.1', port: frontPort, path: '/ws/v1/matches/match-7',
+          headers: { Connection: 'Upgrade', Upgrade: 'websocket', Origin: 'https://evil.example', 'x-test-user': '123456789012345678' },
+        }, res => { res.resume(); resolve(res.statusCode); });
+        request.on('error', reject);
+        request.end();
+      });
+      assert.equal(foreign, 403);
     } finally {
       front.close();
       fakeSidecar.close();
       await rm(dir, { recursive: true, force: true });
       await rm(tguiDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('isOwnOrigin', () => {
+  const from = (origin, host, forwarded) => isOwnOrigin({ headers: { origin, host, 'x-forwarded-host': forwarded } });
+
+  it('takes our own page, also behind a proxy and inside Discord, and nothing else', () => {
+    assert.equal(from(undefined, 'play.example'), true);
+    assert.equal(from('https://play.example', 'play.example'), true);
+    assert.equal(from('https://play.example', '127.0.0.1:47302', 'play.example'), true);
+    assert.equal(from('https://1234.discordsays.com', 'play.example'), true);
+    assert.equal(from('https://evil.example', 'play.example'), false);
+    assert.equal(from('https://discordsays.com.evil.example', 'play.example'), false);
+    assert.equal(from('null', 'play.example'), false);
+  });
+});
+
+describe('clientBridgeJs', () => {
+  /** Runs the page's script against made-up answers, and tells what it asked and showed. */
+  function page(answer, search = '') {
+    const asked = [];
+    let shown = null;
+    const location = new URL(`https://play.example/mtg${search}`);
+    const window = { receiveUpdateData: payload => { shown = JSON.parse(payload).data; } };
+    vm.runInNewContext(clientBridgeJs(), {
+      window, location, URL, URLSearchParams,
+      history: { replaceState: (_state, _title, url) => { location.href = url; } },
+      document: { body: { dataset: {} }, getElementById: () => null },
+      fetch: async (url, options) => {
+        const body = options.body && JSON.parse(options.body);
+        asked.push([options.method, url, body]);
+        const [status, data] = await answer(options.method, url, body);
+        return { ok: status < 400, status, json: async () => data };
+      },
+    });
+    const send = async (action, params) => {
+      window.Civ13Tgui.send(`act/${action}`, params);
+      await new Promise(resolve => setTimeout(resolve, 5));
+    };
+    return { asked, send, bridge: window.Civ13Tgui, location, shown: () => shown };
+  }
+  const table = { matchId: 'open1', stage: 'waiting', joinable: true, players: [{ name: 'Bram' }] };
+
+  it('lists the tables, joins the one that was picked and goes back', async () => {
+    const { asked, send, shown, location } = page(async (method, url) => (method === 'GET' ? [200, { ok: true, matches: [table] }]
+      : [200, { ok: true, matchId: 'open1', view: { matchId: 'open1', seq: 1, stage: 'mulligan' } }]));
+    await send('refresh');
+    assert.deepEqual(shown().tables, [table]);
+    await send('join_match', { value: 'open1' });
+    assert.deepEqual(asked.at(-1), ['POST', '/api/v1/matches/open1/join', {}]);
+    assert.equal(shown().view.stage, 'mulligan');
+    assert.equal(shown().wsUrl, 'wss://play.example/ws/v1/matches/open1');
+    assert.equal(location.searchParams.get('match'), 'open1');
+    await send('leave');
+    assert.equal(shown().view, null);
+    assert.equal(location.searchParams.get('match'), null);
+  });
+
+  it('opens a practice game or a table for two, and sends moves as they are', async () => {
+    const { asked, send, shown } = page(async (_method, url) => (url.endsWith('/command')
+      ? [400, { error: 'You cannot play that card now.' }] : [200, { ok: true, matchId: 'm1', view: { matchId: 'm1', seq: 1, stage: 'mulligan' } }]));
+    await send('create_match', { value: 'table' });
+    assert.deepEqual(asked.at(-1)[2], { practice: false, rulesStrict: true });
+    await send('create_match', { value: 'practice' });
+    assert.deepEqual(asked.at(-1)[2], { practice: true, rulesStrict: true });
+    await send('command', { payload: '{"type":"pass","expectedSeq":1}' });
+    assert.deepEqual(asked.find(([, url]) => url.endsWith('/command')), ['POST', '/api/v1/matches/m1/command', { command: { type: 'pass', expectedSeq: 1 } }]);
+    assert.equal(shown().statusMessage, 'You cannot play that card now.');
+    assert.equal(shown().view.matchId, 'm1');
+    assert.equal(shown().offline, 0);
+  });
+
+  it('asks for packs, cards and decks, numbers the answers and starts solo battles', async () => {
+    const { asked, send, shown } = page(async (_method, url, body) => {
+      if (url.endsWith('/matches')) return [200, { ok: true, matches: [] }];
+      if (url.endsWith('/create')) return [200, { ok: true, matchId: 'm1', view: { matchId: 'm1', seq: 1, stage: 'mulligan' } }];
+      return body.request.do === 'buy' ? [400, { error: 'You need 90 points.' }] : [200, { ok: true, home: { points: 5 }, ...(body.request.do === 'open_pack' ? { pack: { cards: [] } } : {}) }];
+    });
+    await send('refresh');
+    assert.deepEqual(asked.at(-1), ['POST', '/api/v1/pocket', { request: { do: 'home' } }]);
+    assert.equal(shown().pocket.home.points, 5);
+    const before = shown().pocket.nr;
+    await send('pocket', { payload: '{"do":"open_pack","with":"free"}' });
+    assert.deepEqual(asked.at(-1)[2], { request: { do: 'open_pack', with: 'free' } });
+    assert.ok(shown().pocket.pack && shown().pocket.nr > before);
+    await send('pocket', { payload: '{"do":"buy","card":"x"}' });
+    assert.equal(shown().statusMessage, 'You need 90 points.');
+    assert.equal(shown().pocket.home.points, 5);
+    await send('create_match', { value: 'battle:goblins' });
+    assert.deepEqual(asked.at(-1)[2], { practice: true, rulesStrict: true, battle: 'goblins' });
+  });
+
+  it('shows the tables alone when the game server knows nothing of cards yet', async () => {
+    const { send, shown } = page(async (_method, url) => (url.endsWith('/matches') ? [200, { ok: true, matches: [table] }] : [404, { error: 'Not found' }]));
+    await send('refresh');
+    assert.deepEqual([shown().tables.length, shown().pocket, shown().statusMessage], [1, null, null]);
+  });
+
+  it('drops a late answer for a game that was left, and says when nothing answers', async () => {
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    const slow = page(async (_method, url) => {
+      if (!url.includes('/view')) return [200, { ok: true, matches: [] }];
+      await held;
+      return [200, { matchId: 'busy1', seq: 5, stage: 'playing' }];
+    });
+    await slow.send('spectate', { value: 'busy1' });
+    await slow.send('leave');
+    release();
+    await new Promise(resolve => setTimeout(resolve, 5));
+    assert.equal(slow.shown().view, null);
+
+    const down = page(async () => { throw new Error('refused'); });
+    await down.send('refresh');
+    assert.equal(down.shown().offline, 1);
+    assert.match(down.shown().statusMessage, /did not answer/);
   });
 });

@@ -114,7 +114,7 @@ with `browse_rsc` as `stad_<name>.png`:
 | `mod_P` | `doors/material_doors.dmi` `blast` with a docking collar drawn by the script |
 | `keel_truss` | `structures.dmi` `grille` |
 | `keel_wing` | `solar_panels.dmi` `solar_wing` |
-| `keel_thruster` | `decals_wider.dmi` `rocket`, scaled to one tile |
+| `keel_thruster` | `rocket_ships.dmi` `thruster`, scaled to one tile |
 
 ## Drawing a station at her console
 

@@ -19,6 +19,7 @@ DESIGNER = (OBJECTS / 'house_designer.dm').read_text(encoding='utf-8')
 DEFINES = (ROOT / 'code/__defines/house_plans.dm').read_text(encoding='utf-8')
 PEGS = (OBJECTS / 'house_plan_pegs.dm').read_text(encoding='utf-8')
 MARKERS = (OBJECTS / 'build_markers.dm').read_text(encoding='utf-8')
+WALL_MARKS = (OBJECTS / 'wall_marks.dm').read_text(encoding='utf-8')
 MARKER_DEFINES = (ROOT / 'code/__defines/build_markers.dm').read_text(encoding='utf-8')
 DME = (ROOT / 'civ13.dme').read_text(encoding='utf-8', errors='replace')
 RECIPES = (ROOT / 'config/crafting/material_recipes_global.txt').read_text(encoding='utf-8', errors='replace')
@@ -142,6 +143,20 @@ class BuildersPegs(unittest.TestCase):
         self.assertIn('modifiers["shift"] || modifiers["alt"]', click)
         self.assertIn('return T.Click(location, control, params)', click)
         self.assertIn('density = FALSE', MARKERS)
+
+    def test_walls_are_marked_without_a_sheet(self):
+        self.assertIn('#include "code\\game\\objects\\wall_marks.dm"', DME)
+        click = (ROOT / 'code/_onclick/click.dm').read_text(encoding='utf-8')
+        drag = (ROOT / 'code/_onclick/drag_drop.dm').read_text(encoding='utf-8')
+        self.assertIn('if (wall_marking_click(', click)
+        self.assertIn('if (wall_marking_drag(', drag)
+        pieces = set(re.findall(r'"(\w)"', WALL_MARKS.split('/proc/wall_mark_pieces(', 1)[1].split('\n\n', 1)[0]))
+        self.assertLessEqual(pieces, set(table('house_plan_pieces')))
+        self.assertNotIn('var/global', WALL_MARKS)
+
+    def test_a_mark_builds_nothing(self):
+        for made in ('new /obj/covers', 'new /obj/structure', 'new row['):
+            self.assertNotIn(made, WALL_MARKS)
 
     def test_the_sheet_offers_pegging(self):
         menu = PLAN.split('/obj/item/ship_draught/proc/house_sheet_menu(', 1)[1]

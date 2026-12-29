@@ -28,8 +28,9 @@
 /mob/living/human/proc/recipe_knowledge_exempt()
 	// Agent-controlled Nomads remain subject to faction/era research, but do
 	// not need a player's personal book collection. NPC traders are structures.
+	// An agent's own lasting character lives as a player does, so it learns as one.
 	var/datum/agent_character/C = agent_character_for(src)
-	return !!C?.owner_agent && !C.handover_ckey
+	return C?.owner_agent && !C.handover_ckey && !C.lasting() ? TRUE : FALSE
 
 // The chapters H can write down: personal knowledge only, and only subjects
 // that are studied and written into books, never the book-only ones.

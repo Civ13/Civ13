@@ -348,7 +348,7 @@
 		return
 	if (!do_after(H, 30 + D.route.len, src) || !waterworks_context(H, actor, identity, current) || get_turf(H) != origin)
 		return
-	var/set_id = length(waterworks_peg_set) ? waterworks_peg_set : "waterworks-[H.ckey]-[world.realtime]-[rand(1000, 9999)]"
+	var/set_id = length(waterworks_peg_set) ? waterworks_peg_set : "waterworks-[build_marker_key(H)]-[world.realtime]-[rand(1000, 9999)]"
 	var/n = D.peg_out(origin, set_id, cartography_visible_turfs(H), H)
 	if (isnull(n))
 		to_chat(H, SPAN_WARNING("The route no longer fits or you have too many pegs in the ground. Preview the site again."))

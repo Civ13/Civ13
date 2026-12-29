@@ -38,3 +38,7 @@
 
 // Crew lives per Sol Zero round.
 #define SOL_ZERO_LIVES 3
+
+// Multi-lander competing crew drops (max simultaneous squads and minimum touchdown separation in tiles).
+#define SOL_ZERO_MAX_LANDERS 3
+#define DESCENT_LANDER_SEPARATION 14

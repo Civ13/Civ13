@@ -369,9 +369,7 @@ var/global/list/tree_canopy_tops = list()
 	var/px = direct == EAST ? reach : (direct == WEST ? -reach : 0)
 	var/py = direct == NORTH ? reach : (direct == SOUTH ? -reach : 0)
 	client.los_prepare_camera_pan(px, py, 3, client.view)
-	animate(client, pixel_x = px, pixel_y = py, time = 3, easing = SINE_EASING)
-	client.pixel_x = px
-	client.pixel_y = py
+	client.free_view_pan(px, py, 3)
 	return TRUE
 
 /// Refreshes the line of sight of this climber's client.

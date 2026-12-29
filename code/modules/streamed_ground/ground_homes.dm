@@ -112,6 +112,10 @@
 	var/list/online = extra_online.Copy()
 	for (var/client/C in clients)
 		online[C.ckey] = TRUE
+	for (var/mob/M in agent_characters)
+		var/datum/agent_character/discord/play = discord_play_session(M)
+		if (play)
+			online[owner_key_account(play.owner)] = TRUE
 	count_away(online)
 	for (var/name in homes)
 		var/datum/ground_home/H = homes[name]

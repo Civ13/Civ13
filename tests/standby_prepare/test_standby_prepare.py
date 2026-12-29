@@ -30,9 +30,9 @@ class StandbyPrepareSources(unittest.TestCase):
         setup = read('code/setup.dm')
         self.assertIn('if(persistence_restart.standby)\n\t\t\tpersistence_restart.standby_boot_ready = TRUE\n\t\t\tmap_storage.prepare_standby_world()', setup)
         lifecycle = read('code/modules/persistence/nomads_lifecycle.dm')
-        run = lifecycle[lifecycle.index('/datum/nomads_lifecycle_control/proc/standby_run()'):]
+        run = lifecycle[lifecycle.index('/datum/nomads_lifecycle_control/proc/standby_run('):]
         # The lifecycle fixture compiles without standby_prepare.dm.
-        self.assertLess(run.index('call(map_storage, "stop_standby_prepare")()'), run.index('persistence_restart.resume_startup()'))
+        self.assertLess(run.index('call(map_storage, "stop_standby_prepare")()'), run.index('persistence_restart.resume_startup(live)'))
 
     def test_standby_waits_only_once_its_setup_reached_the_hold(self):
         # world/New yields and answers the host before setup_everything makes the ticker.

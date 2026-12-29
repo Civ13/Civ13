@@ -12,6 +12,8 @@ var/list/count_samples = list()
 var/list/failure_samples = list()
 var/save_comparisons = 0
 var/save_failures = 0
+var/deferred_walls = 0
+var/deferred_failures = 0
 
 /material
 	var/display_name = "fixture"
@@ -165,6 +167,48 @@ var/save_failures = 0
 	qdel(map)
 	map = null
 
+// A field of mixed walls that all stand before any of them joins, as in a compiled
+// map: joined wall by wall with its neighbours, and joined once at the end.
+/proc/place_field(seed)
+	var/list/types = list(/turf/wall/candidate, /turf/wall/candidate, /turf/wall/candidate/sub_bulkhead, /turf/wall/candidate/abashiri, /turf/wall/candidate/old_stone, /turf/wall/candidate/rockwall, null)
+	rand_seed(seed)
+	for (var/turf/T in block(locate(2,2,1), locate(31,31,1)))
+		var/typepath = pick(types)
+		if (typepath)
+			new typepath(T)
+
+/proc/clear_field()
+	for (var/turf/T in block(locate(2,2,1), locate(31,31,1)))
+		new /turf(T)
+
+/proc/field_snapshot()
+	. = list()
+	for (var/turf/T in block(locate(2,2,1), locate(31,31,1)))
+		. += istype(T, /turf/wall) ? "[T.type] [snapshot(T)]" : ""
+
+/proc/deferred_scene(seed)
+	wall_joins_deferred = TRUE
+	place_field(seed)
+	wall_joins_deferred = FALSE
+	var/list/asking = wall_joins_waiting
+	wall_joins_waiting = null
+	for (var/turf/wall/W in asking)
+		W.check_relatives(TRUE, TRUE)
+	var/list/at_once = field_snapshot()
+	clear_field()
+	wall_joins_deferred = TRUE
+	place_field(seed)
+	release_wall_joins()
+	var/list/after = field_snapshot()
+	clear_field()
+	for (var/i in 1 to at_once.len)
+		if (at_once[i])
+			deferred_walls++
+		if (at_once[i] != after[i])
+			deferred_failures++
+			if (failure_samples.len < 4)
+				failure_samples += list(list("at_once"=at_once[i], "after"=after[i]))
+
 // This fixture has only the surface level, with no upper storey.
 /proc/building_upper_z(z)
 	if (world.maxz > 1)
@@ -195,6 +239,8 @@ var/save_failures = 0
 							run_scene(btypes[k],ctypes[k],mask,dense,injury,facing)
 		for (var/k=1,k<=4,k++)
 			save_scene(btypes[k],ctypes[k])
-		var/list/result = list("scenes"=scenes,"comparisons"=comparisons,"appearance_failures"=appearance_failures,"count_failures"=count_failures,"count_samples"=count_samples,"cache_entries"=wall_cache.len,"failure_samples"=failure_samples,"save_comparisons"=save_comparisons,"save_failures"=save_failures)
+		for (var/seed in 1 to 3)
+			deferred_scene(seed)
+		var/list/result = list("deferred_walls"=deferred_walls,"deferred_failures"=deferred_failures,"scenes"=scenes,"comparisons"=comparisons,"appearance_failures"=appearance_failures,"count_failures"=count_failures,"count_samples"=count_samples,"cache_entries"=wall_cache.len,"failure_samples"=failure_samples,"save_comparisons"=save_comparisons,"save_failures"=save_failures)
 		text2file(json_encode(result),"result.json")
 		del(world)

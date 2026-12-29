@@ -1,7 +1,7 @@
 # Shared extraction instance contract v1
 
-Status: inactive foundation extracted from the legacy PR #3082 proposal. `instances.dm` is deliberately
-not included in `civ13.dme` yet. No runtime activation, world resizing, disk
+Status: inactive foundation extracted from the legacy PR #3082 proposal. `civ13.dme` compiles
+`instances.dm`, but nothing in the game creates or calls it. No runtime activation, world resizing, disk
 durability, map projection, or serializer integration is implemented here.
 
 The logical record has exactly six fields: `schema` (1), `instance_id`,

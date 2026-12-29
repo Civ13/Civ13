@@ -123,10 +123,16 @@
 		rows += list(list("id" = req, "name" = RN ? RN.name : req, "known" = H.knows_recipe_node(req) ? 1 : 0))
 	return rows
 
-// Scholarship a node needs to be researched: list(list("label", "ok")).
-/// Returns display rows for the scholar skill a node requires, with H's level.
+// What H's scholarship does for a node: list(list("label", "ok")). On
+// book-research worlds it is a note about experiment odds, not a need to meet.
+/// Returns display rows comparing H's scholarship with what a node requires or expects.
 /proc/node_scholar_rows(mob/living/human/H, node_id)
 	var/list/rows = list()
+	if (map?.book_research_enabled())
+		var/shift = H.scholar_odds_shift(node_id)
+		if (shift || expected_competence_for(node_id, H))
+			rows += list(list("label" = "[H.scholar_requirement_text(node_id)]: [shift < 0 ? "[-shift]% lower" : (shift ? "[shift]% higher" : "normal")] experiment odds", "ok" = 1, "note" = 1))
+		return rows
 	var/req = node_scholar_requirement(node_id)
 	if (!req)
 		return rows
@@ -166,7 +172,7 @@
 		else if (!lacking)
 			lacking = i
 	var/ticks = target ? target.research_ticks(node_id) : 0
-	var/percent = N.cost_ticks ? round(ticks / N.cost_ticks * 100) : 0
+	var/needed = chapter_points_needed(node_id)
 	var/state
 	var/label
 	if (known)
@@ -177,7 +183,7 @@
 		label = groundwork ? (H.study_fraction(node_id) > 0 ? "Chapter here, [H.study_percent(node_id)]% read" : "Chapter ready to study") : "Chapter here, needs groundwork"
 	else if (ticks > 0)
 		state = "progress"
-		label = "[percent]% written"
+		label = "[chapter_points_text(ticks, needed)] points written"
 	else if (!groundwork)
 		state = "locked"
 		label = "Needs groundwork"
@@ -195,6 +201,8 @@
 		label = "Can be researched"
 	out["state"] = state
 	out["state_label"] = label
+	out["points"] = round(min(ticks, needed), 0.1)
+	out["points_needed"] = needed
 	out["era_name"] = research_era_label(N)
 	var/discipline = node_discipline(node_id)
 	out["discipline"] = scholar_disciplines[discipline]
@@ -209,7 +217,7 @@
 		needs += list(list("label" = "[capitalize(scholar_instrument_text(discipline))] on or next to the bench", "ok" = instruments[discipline]))
 	if (N.mode == RESEARCH_MODE_PROTOTYPE)
 		needs += list(list("label" = prototype_need_label(N), "ok" = target && target.research_prototype_installed(node_id) ? 1 : 0))
-	needs += bill_rows(target, node_id)
+	needs += bill_rows(target, node_id, H)
 	if (is_big_science(node_id))
 		needs += team_rows(node_id, null)
 	out["research_needs"] = needs
@@ -220,7 +228,7 @@
 	var/supplied = islist(supplies) ? (supplies[discipline] || 0) >= 1 : TRUE
 	var/pace = base_tick_rate * H.scholar_research_rate(node_id) * max(cache["tool_rate"], 1) * late_bench_rate(N) * knowledge_rediscovery_rate(node_id) * (supplied ? 1 : SCHOLAR_UNSUPPLIED_RATE)
 	out["field_work"] = field_work_rows(H, node_id)
-	out["research_minutes"] = pace > 0 ? ui_minutes((N.cost_ticks - ticks) / pace * RESEARCH_TICK_INTERVAL) : 0
+	out["research_minutes"] = pace > 0 ? ui_minutes(max(0, needed - ticks) / pace * RESEARCH_TICK_INTERVAL) : 0
 	out["write_minutes"] = ui_minutes(BOOK_WRITE_TIME(N.era_tier) / max(cache["pen_rate"], 1) / desk)
 	out["holder"] = holder
 	out["can_study"] = state == "study" ? 1 : 0
@@ -289,9 +297,10 @@
 		out["can_study"] = chapter_reader_state(H, assigned_node) == "study"
 		return out
 	var/ticks = B ? B.research_ticks(assigned_node) : 0
-	out["ticks"] = ticks
-	out["cost"] = N.cost_ticks
-	out["percent"] = N.cost_ticks ? round(ticks / N.cost_ticks * 100) : 0
+	var/needed = chapter_points_needed(assigned_node)
+	out["ticks"] = round(min(ticks, needed), 0.1)
+	out["cost"] = needed
+	out["percent"] = chapter_percent(ticks, needed)
 	var/discipline = node_discipline(assigned_node)
 	var/supply = supply_points(discipline)
 	var/list/worker = book_working_researcher(assigned_node)
@@ -305,8 +314,8 @@
 	else
 		checks += list(list("label" = "A scholar within [BOOK_RESEARCH_NEAR] tiles and in sight of the bench", "ok" = 0))
 		checks += list(list("label" = "You know its groundwork", "ok" = H.knows_research_prereqs(assigned_node) ? 1 : 0))
-		checks += node_scholar_rows(H, assigned_node)
 		checks += list(list("label" = "A pencil, pen or writing slate in your hand or resting on the bench", "ok" = lead_tool_rate(H) > 0 ? 1 : 0))
+	checks += node_scholar_rows(H, assigned_node)
 	if (N.min_bench_tier > 0)
 		checks += list(list("label" = "Bench tier [N.min_bench_tier] (this bench is tier [bench_tier()])", "ok" = bench_tier() >= N.min_bench_tier ? 1 : 0))
 	checks += list(list("label" = "Light to work by", "ok" = lit ? 1 : 0))
@@ -314,7 +323,7 @@
 		checks += list(list("label" = "[capitalize(scholar_instrument_text(discipline))] on or next to the bench", "ok" = instrument_ok ? 1 : 0))
 	if (N.mode == RESEARCH_MODE_PROTOTYPE)
 		checks += list(list("label" = prototype_need_label(N), "ok" = B && B.research_prototype_installed(assigned_node) ? 1 : 0))
-	checks += bill_rows(B, assigned_node)
+	checks += bill_rows(B, assigned_node, H)
 	checks += team_rows(assigned_node, researcher)
 	out["checks"] = checks
 	out["rushed"] = rushed ? 1 : 0
@@ -322,8 +331,8 @@
 	out["field_work"] = field_work_rows(H, assigned_node)
 	out["milestone_state"] = milestone_state_for(assigned_node, H)
 	out["milestone_label"] = milestone_state_label(out["milestone_state"])
-	out["dp_target"] = milestone_dp_target(assigned_node, H)
-	out["trial_odds"] = research_trial_odds(H, src, assigned_node)
+	out["dp_target"] = needed
+	out["trial_odds"] = research_trial_odds(H, src, assigned_node, trial_record_key(H, assigned_node))
 	out["prop_bonus"] = practice_prop_bonus()
 	out["supply"] = supply
 	out["supply_cap"] = SCHOLAR_SUPPLY_CAP
@@ -337,8 +346,8 @@
 		out["factors"] = book_pace_factors(N, researcher, worker[2], supply, library)
 		var/per_tick = round(base_tick_rate * worker[2] * late_bench_rate(N) * knowledge_rediscovery_rate(assigned_node) * team_rate(assigned_node, researcher) * rush_rate(N) * library * (supply >= 1 ? 1 : SCHOLAR_UNSUPPLIED_RATE), 0.1)
 		out["pace"] = per_tick
-		if (per_tick > 0 && ticks < N.cost_ticks)
-			out["eta_minutes"] = ui_minutes((N.cost_ticks - ticks) / per_tick * RESEARCH_TICK_INTERVAL)
+		if (per_tick > 0 && ticks < needed)
+			out["eta_minutes"] = ui_minutes((needed - ticks) / per_tick * RESEARCH_TICK_INTERVAL)
 	return out
 
 // One book on the bench: its chapters marked for the viewer, its unfinished
@@ -358,7 +367,7 @@
 		var/other_lacks = other && !other.has_research_chapter(node_id)
 		if (other_lacks)
 			missing++
-		chapters += list(list("id" = node_id, "name" = name, "state" = chapter_reader_state(H, node_id), "can_copy" = other_lacks ? 1 : 0))
+		chapters += list(list("id" = node_id, "name" = name, "state" = chapter_reader_state(H, node_id), "can_copy" = other_lacks ? 1 : 0, "queued" = H.study_queue_place(B, node_id)))
 	var/list/unfinished = list()
 	var/list/progress = B.research_progress_map()
 	for (var/node_id in progress)
@@ -366,8 +375,9 @@
 		var/list/entry = progress[node_id]
 		if (!N || entry[1] <= 0)
 			continue
-		unfinished += list(list("id" = node_id, "name" = N.name, "percent" = round(entry[1] / N.cost_ticks * 100)))
-	return list("name" = "[B.name]", "idx" = index, "is_target" = index == 1 ? 1 : 0, "chapters" = chapters, "unfinished" = unfinished, "copy_missing" = missing, "other_name" = other ? "[other.name]" : null)
+		var/needed = chapter_points_needed(node_id)
+		unfinished += list(list("id" = node_id, "name" = N.name, "percent" = chapter_percent(entry[1], needed), "ticks" = round(min(entry[1], needed), 0.1), "cost" = needed))
+	return list("name" = "[B.name]", "idx" = index, "is_target" = index == 1 ? 1 : 0, "chapters" = chapters, "unfinished" = unfinished, "copy_missing" = missing, "study_all" = B.study_all_ui(H), "other_name" = other ? "[other.name]" : null)
 
 // What the viewer brings to the bench.
 /// Returns the data for the book viewer window for H, including skills and tools.
@@ -473,6 +483,15 @@
 			return study_research_source(H, B, node_id)
 	to_chat(H, SPAN_WARNING("No book on the bench holds that chapter."))
 	return FALSE
+
+/// Has H study every chapter they can follow in the book at source_index on the bench. Returns the number learned.
+/obj/structure/research_bench/proc/book_study_all(mob/living/human/H, source_index)
+	var/list/books = placed_books()
+	if (!(source_index in 1 to books.len))
+		to_chat(H, SPAN_WARNING("That book is no longer on the bench."))
+		return 0
+	var/obj/item/weapon/book/B = books[source_index]
+	return B.study_all_chapters(H)
 
 // The pair of books to copy node_id between: list(source, dest), or null.
 /// Returns the pair of source and destination books for copying node_id, or null.
@@ -628,6 +647,7 @@
 			"groundwork" = node_groundwork_rows(H, N),
 			"read_problem" = read_problem,
 			"read_percent" = state == "study" ? H.study_percent(node_id) : 0,
+			"queued" = H.study_queue_place(src, node_id),
 			"recipe_names" = get_node_recipe_names(node_id),
 			"effect" = research_node_effect_text(node_id))
 		if (state == "study")
@@ -638,6 +658,8 @@
 				row["tutor"] = "[tutor.name]"
 		chapters += list(row)
 	data["chapters"] = chapters
+	data["study_all"] = study_all_ui(H)
+	data["studying"] = length(H.study_queue) ? 1 : 0
 	var/list/unfinished = list()
 	var/list/progress = research_progress_map()
 	for (var/node_id in progress)
@@ -645,7 +667,8 @@
 		var/list/entry = progress[node_id]
 		if (!N)
 			continue
-		unfinished += list(list("id" = node_id, "name" = N.name, "percent" = round(entry[1] / N.cost_ticks * 100), "ticks" = entry[1], "cost" = N.cost_ticks, "prototype" = N.mode == RESEARCH_MODE_PROTOTYPE ? (node_needs_demonstration(node_id) ? "demonstration" : N.prototype_display_name()) : null, "prototype_done" = entry[2] ? 1 : 0, "protos_made" = prototype_progress(node_id)[1], "protos_max" = prototype_progress(node_id)[2]))
+		var/needed = chapter_points_needed(node_id)
+		unfinished += list(list("id" = node_id, "name" = N.name, "percent" = chapter_percent(entry[1], needed), "ticks" = round(min(entry[1], needed), 0.1), "cost" = needed, "prototype" = N.mode == RESEARCH_MODE_PROTOTYPE ? (node_needs_demonstration(node_id) ? "demonstration" : N.prototype_display_name()) : null, "prototype_done" = entry[2] ? 1 : 0, "protos_made" = prototype_progress(node_id)[1], "protos_max" = prototype_progress(node_id)[2]))
 	data["unfinished"] = unfinished
 	var/list/writable = list()
 	var/list/write_all = list()
@@ -674,7 +697,7 @@
 
 /obj/item/weapon/book/ui_actions(ui_key)
 	if (ui_key == "research_book")
-		return list("study", "write", "write_all", "rip", "read", "aloud")
+		return list("study", "study_all", "write", "write_all", "rip", "read", "aloud")
 	return ..()
 
 /obj/item/weapon/book/ui_interact(mob/user, ui_key = "research_book", var/datum/nanoui/ui = null, var/force_open = TRUE, var/datum/nanoui/master_ui = null, var/datum/topic_state/state = default_state)
@@ -686,7 +709,7 @@
 	open_tgui(user, ui_key, "research_book.tmpl", "Book", 620, 660, data, ui, force_open, research_book_state, keep_interaction = TRUE)
 
 /obj/item/weapon/book/Topic(href, href_list, var/datum/topic_state/state = default_state)
-	if (!href_list["study"] && !href_list["write"] && !href_list["write_all"] && !href_list["rip"] && !href_list["read"] && !href_list["aloud"])
+	if (!href_list["study"] && !href_list["study_all"] && !href_list["write"] && !href_list["write_all"] && !href_list["rip"] && !href_list["read"] && !href_list["aloud"])
 		return ..()
 	var/mob/living/human/H = usr
 	if (!istype(H) || research_book_state.can_use_topic(src, H) != STATUS_INTERACTIVE)
@@ -699,6 +722,8 @@
 		read_chapter_aloud(H, href_list["aloud"])
 	else if (href_list["study"])
 		study_research_source(H, src, href_list["study"])
+	else if (href_list["study_all"])
+		study_all_chapters(H)
 	else if (href_list["write"])
 		var/obj/item/weapon/pen/pen = H.held_writing_pen()
 		var/hands_problem = research_book_write_hands_problem(H)

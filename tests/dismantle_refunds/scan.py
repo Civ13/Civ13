@@ -21,6 +21,11 @@ STACK = '/obj/item/stack/material/'
 WOOD_VALUE = {'wood': 4, 'woodplank': 1}
 
 
+# Bars of iron or steel rolled into one beam or sheet (rolled_units in
+# code/modules/1713/rolled_metal.dm). They count as either metal.
+ROLLED_VALUE = {'metal_beam': 4, 'sheet_metal': 0.5}
+
+
 def uncomment(text):
     text = re.sub(r'/\*.*?\*/', lambda m: '\n' * m[0].count('\n'), text, flags=re.S)
     out = []
@@ -123,8 +128,12 @@ def crafted_refund_rule(costs):
         if not rows:
             return fallback
         families, cheapest, cheapest_stack, planks = set(), None, None, False
+        rolled = min((n * ROLLED_VALUE[s] for _, _, cost in rows for s, n in cost.items() if s in ROLLED_VALUE),
+                     default=None)
         for _, _, cost in rows:
             stack, amount = next(iter(cost.items()))  # the recipe's own material comes first
+            if stack in ROLLED_VALUE:
+                continue
             if stack.startswith('/'):
                 return None  # a material with no stack: the DM proc treats it as mixed
             value = amount * WOOD_VALUE[stack] if stack in WOOD_VALUE else amount
@@ -134,6 +143,10 @@ def crafted_refund_rule(costs):
                 cheapest, cheapest_stack = value, stack
         if len(families) > 1:
             return None
+        if not families:
+            return fallback
+        if rolled is not None:
+            cheapest = min(cheapest, rolled)
         if families == {'wood'}:
             if not planks and cheapest >= 4:
                 return STACK + 'wood'
@@ -517,11 +530,13 @@ def compare(cost, drops):
     wood_back = sum(drops.get(s, 0) * v for s, v in WOOD_VALUE.items())
     if wood_back > wood_cost + 1e-9:
         problems.append(f'wood worth {wood_back:g} planks back for {wood_cost:g} spent')
+    rolled = sum(cost.get(s, 0) * v for s, v in ROLLED_VALUE.items())
     for stack, amount in drops.items():
         if stack in WOOD_VALUE:
             continue
-        if amount > cost.get(stack, 0) + 1e-9:
-            problems.append(f'{amount:g} {stack} back for {cost.get(stack, 0):g} spent')
+        spent = cost.get(stack, 0) + (rolled if stack in ('iron', 'steel') else 0)
+        if amount > spent + 1e-9:
+            problems.append(f'{amount:g} {stack} back for {spent:g} spent')
     return problems
 
 

@@ -298,16 +298,25 @@
 	set category = "Crafting"
 	foraging_show_panel()
 
-// Classic fallback and macro target: "forage-for seeds" searches without the window.
-/// Forages for the chosen focus (any, stone, wood, seeds or food).
+// Classic fallback and macro target: "forage-for seeds" searches without the window,
+// "forage-for wheat seeds" for one crop, by its name in the seed picker.
+/// Forages for the chosen focus (any, stone, wood, seeds or food) or for one kind of seed that grows here.
 /mob/living/human/verb/forage_for(focus as text)
 	set name = "Forage For"
 	set hidden = TRUE
 	focus = lowertext(trim(focus))
-	if (!(focus in foraging_focuses()))
-		to_chat(src, SPAN_WARNING("Forage for one of: [english_list(foraging_focuses(), and_text = " or ")]."))
+	if (focus in foraging_focuses())
+		forage(focus)
 		return
-	forage(focus)
+	var/list/choices = foraging_focuses()
+	if (map && map.foraging_active() && isturf(loc) && foraging_connected() && !incapacitated(INCAPACITATION_DEFAULT))
+		for (var/list/row in foraging_seed_options(loc))
+			var/seed_name = lowertext(row["name"])
+			if (seed_name == focus)
+				forage(FORAGE_SEEDS, row["value"])
+				return
+			choices += seed_name
+	to_chat(src, SPAN_WARNING("Forage for one of: [english_list(choices, and_text = " or ")]."))
 
 /// Returns the button text of each thing to forage for.
 /proc/foraging_labels()
@@ -396,7 +405,7 @@
 // Seams for the native probe; production keeps the real client and do_after.
 /// Returns TRUE when this human has a connected client.
 /mob/living/human/proc/foraging_connected()
-	return window_viewer(src)
+	return window_viewer(src) || agent_character_for(src) ? TRUE : FALSE
 
 /// Waits delay while the human keeps still, returning whether the search was not interrupted.
 /mob/living/human/proc/foraging_wait(delay, turf/T)

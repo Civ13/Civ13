@@ -184,6 +184,7 @@
 		if (islist(data))
 			if (row["template"] == "research_bench.tmpl" && data["book_mode"] && ui.status == STATUS_INTERACTIVE)
 				row["basic_toolmaking"] = agent_basic_toolmaking_screen(data)
+				row["study"] = agent_study_row(A, M)
 			var/text = json_encode(data)
 			var/pages = ceil(length(text) / AGENT_SCREEN_DATA)
 			if (pages > 1)

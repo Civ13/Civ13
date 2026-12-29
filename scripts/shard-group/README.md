@@ -1015,7 +1015,8 @@ without stopping it for the load:
    beside it, as a stop would (both only read the save; the switch waits for the
    copy, and a failed copy rolls back). Its preflight and load are the
    validation of both the save and the new build; while it loads, the old world
-   is still up.
+   is still up. A land of one level whose two builds both can does steps 2 and 3
+   at once: see [Loading while the old world saves](#loading-while-the-old-world-saves).
 4. The old world is released (`handover_release`): it reboots out (DreamDaemon
    exits with `-close`), and once its port is free the standby opens the
    region's port too (`standby_open`, `world.OpenPort`). Players' clients
@@ -1034,6 +1035,28 @@ or no longer advertising the capability) before the save still defers the update
 for a later retry. Hosts from before 2026-12-09 sent `only_if_empty`; worlds
 still accept the field but no longer refuse or cancel for arriving players.
 Manual handovers behave the same way.
+
+### Loading while the old world saves
+
+When both worlds report `live_handover` in their status (one level, the stream
+save helper present and new enough), the host sends `handover_save` and
+`standby_load` with `live=1`, one right after the other. The old world saves to
+disk as always, and after each finished part of its level its save helper lists
+that part in `map_saves/1.stream.sav.live`. The standby follows that file and
+restores each part as it comes (`code/modules/persistence/stream/live_handoff.dm`).
+When the save is complete the host checks it as before and sends
+`standby_finish`; only then does the standby check the finished files, load
+whatever it does not have yet, and report ready. So:
+
+- the switch still waits for a complete, checked and backed-up save on disk;
+- an old world that dies or fails while saving leaves the standby closed, and
+  the last completed save is the one that counts, as in any failed save;
+- a standby that turns the live load down, fails or dies costs only time: the
+  host loads the finished save the ordinary way, in a fresh standby if the first
+  had begun, and notes the reason in the state as `live_load_warning`.
+
+An unplayed world whose last save is moved as it is has nothing to follow, so it
+uses the ordinary load. `tests/live_handoff/run.py` runs it between two real worlds.
 
 A failure before step 4 (the standby does not boot, the save fails, the load is
 rejected or times out after `load_timeout_seconds`, default 1800) stops the
@@ -1118,7 +1141,12 @@ shared Python service for this group, answering in every region:
 
 `config` names one private config for the group; a relative path is resolved
 next to the group JSON. An older `regions` list is ignored: every region of the
-group gets help. The service watches each region's private `SQL/player-help`
+group gets help, and so do the Civ13 servers beside it (Sol Zero, Outbreak, Deep Crew, the station).
+Beside `regions.json` it writes `games.json`, the checkouts whose wikis answer questions about Pocket
+Stronghold and Kepler Station; `"games": {"ps13": "<absolute path>"}` in `player_help` names one outright
+([how they are used](../../docs/player-help.md#the-new-modes-and-the-other-games)).
+With a Magic card game beside the group it also writes `cards.json`, the folder where that server asks for help
+with decks ([decks for the card game](../../docs/player-help.md#decks-for-the-card-game)). The service watches each region's private `SQL/player-help`
 folder independently. Requests, replies, limits,
 heartbeats, and knowledge for different game builds stay separate; identical
 knowledge indexes can share memory. `workers` limits total concurrent model

@@ -52,6 +52,8 @@
 		return
 	var/raised = filter(type="alpha", icon=mask_icon, y=TURN_OUT_MASK_RAISE, flags=MASK_INVERSE)
 	filters += raised
+	if (creature_depth_hidden) // one group, cut as one (apply_water_mask())
+		return
 	for (var/image/img in overlays_standing)
 		img.filters += raised
 

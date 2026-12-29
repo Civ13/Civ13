@@ -103,7 +103,7 @@
 			most = 130
 		if (ZC_SIDEWALK, ZC_YARD_PAVED, ZC_PARKING, ZC_ALLEY)
 			most = 70
-		if (ZC_ROAD, ZC_ROAD_CENTER)
+		if (ZC_ROAD, ZC_ROAD_CENTER, ZC_ROAD_CENTER_UP)
 			most = 35
 	var/roll = ground_hash(seed, T.x, T.y, 133)
 	if (roll % 1000 >= most * wild)

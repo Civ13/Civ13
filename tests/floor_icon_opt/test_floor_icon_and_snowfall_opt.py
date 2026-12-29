@@ -156,6 +156,14 @@ class FloorIconOptimizationTests(unittest.TestCase):
             for suffix in ('ne', 'nw', 'se', 'sw'):
                 self.assertIn(f'mask = "{prefix}_{suffix}"', body)
 
+    def test_batch_refresh_never_skips_tier_zero_ground(self):
+        # Tier 0 ground (cave floor) draws edges against its own kind, so eight
+        # equal neighbours do not mean there is nothing to draw.
+        floor = (ROOT / 'code/game/turfs/floor.dm').read_text(encoding='utf-8')
+        self.assertIn('if ((FL.tier || (FL.flags & SMOOTH_ONLY_WITH_ITSELF)) && k_w == FL', floor)
+        icon = (ROOT / 'code/game/turfs/floor_icon.dm').read_text(encoding='utf-8')
+        self.assertIn('else if (FTF.tier == 0)\n\t\t\t\t\t\t\tTF = FL', icon)
+
     def test_water_join_overlay_checks_cache_before_icon_states(self):
         body = extract_proc(self.floor_icon, '/turf/floor/proc/water_join_overlay(var/turf/floor/W, var/mask)')
         self.assertLess(body.index('flooring_cache[cache_key]'), body.index('icon_states(water_icon)'))

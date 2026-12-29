@@ -1831,6 +1831,7 @@ RECIPE: /material/stone/,low stone window,/obj/structure/window_frame/joined/sto
 
 RECIPE: /material/stone/,stone kiln,/obj/structure/furnace/kiln/stone,10,150,1,1,production,26,0,0,8,null
 RECIPE: /material/stone/,lime kiln,/obj/structure/furnace/lime_kiln,20,200,1,1,production,26,0,0,8,null
+RECIPE: /material/stone/,cupola furnace,/obj/structure/steel_works/cupola,30,300,1,1,production,0,0,0,8,null
 RECIPE: /material/stone/,grindstone,/obj/structure/repair/grindstone,18,180,1,1,production,25,0,0,8,null
 RECIPE: /material/stone/,stone anvil,/obj/structure/anvil/stone,25,150,1,1,production,0,16,0,8,null
 
@@ -2545,7 +2546,7 @@ RECIPE: /material/steel/,steel anvil,/obj/structure/anvil/steel,25,150,1,1,produ
 RECIPE: /material/steel/,wood stove,/obj/structure/oven/woodstove,8,250,1,1,production,86,0,0,8,null
 
 RECIPE: /material/steel/,bakelizer,/obj/structure/bakelizer,18,300,1,1,production,120,0,0,8,null
-RECIPE: /material/steel/,hot press,/obj/structure/hot_press,12,240,1,1,production,120,0,0,8,null
+RECIPE: /material/steel/,hot press,/obj/structure/hot_press,4,240,1,1,production,120,0,0,8,null
 RECIPE: /material/steel/,industrial acidic bath,/obj/structure/converter/acid_bath,12,200,1,1,production,175,0,180,8,null
 
 RECIPE: /material/steel/,petroleum refinery,/obj/structure/refinery,22,230,1,1,production,110,0,0,8,null
@@ -2560,7 +2561,7 @@ RECIPE: /material/steel/,offshore platform kit,/obj/item/weapon/bridge_span/offs
 RECIPE: /material/steel/,offshore oil tank,/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore,12,120,0,1,production,100,0,0,8,null
 RECIPE: /material/steel/,offshore drilling rig,/obj/structure/oilwell/offshore,45,400,1,1,production,120,0,0,8,null
 
-RECIPE: /material/steel/,steam engine,/obj/structure/engine/external/steam,15,250,1,1,production,95,0,0,8,null
+RECIPE: /material/steel/,steam engine,/obj/structure/engine/external/steam,7,250,1,1,production,95,0,0,8,null
 RECIPE: /material/iron/,fire-tube boiler,/obj/structure/steam_boiler,20,300,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,water-tube boiler,/obj/structure/steam_boiler/water_tube,20,300,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,steam condenser,/obj/structure/steam_condenser,10,200,1,1,production,0,0,0,8,null
@@ -2853,7 +2854,7 @@ RECIPE: /material/wood/,shear legs,/obj/structure/workshop_machine/shear_legs,10
 RECIPE: /material/iron/,cement mixer,/obj/structure/workshop_machine/cement_mixer,8,150,1,1,economy & production,103,0,0,8,null
 RECIPE: /material/wood/,pile driver,/obj/structure/workshop_machine/pile_driver,14,180,1,1,economy & production,70,0,0,8,null
 RECIPE: /material/wood/,pole lathe,/obj/structure/workshop_machine/lathe/pole,8,150,1,1,economy & production,0,0,0,8,null
-RECIPE: /material/iron/,engine lathe,/obj/structure/workshop_machine/lathe/engine,12,200,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/iron/,engine lathe,/obj/structure/workshop_machine/lathe/engine,4,200,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/,timber pier span,/obj/item/weapon/bridge_span/timber,8,100,0,1,construction,70,0,0,8,null
 RECIPE: /material/wood/,treadwheel,/obj/structure/workshop_machine/mover/treadwheel,12,200,1,1,economy & production,60,0,0,8,null
 RECIPE: /material/wood/,horse gin,/obj/structure/workshop_machine/mover/horse_gin,10,200,1,1,economy & production,60,0,0,8,null
@@ -2914,14 +2915,15 @@ RECIPE: /material/steel/,animal trailer,/obj/structure/closet/crate/rover_traile
 RECIPE: /material/steel/,combine harvester,/obj/structure/closet/crate/rover_trailer/combine,30,250,1,1,logistics,0,0,0,8,null
 RECIPE: /material/iron/,steam shovel,/obj/structure/workshop_machine/steam_site/steam_shovel,20,250,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/,wire drawing bench,/obj/structure/workshop_machine/wire_bench,8,150,1,1,economy & production,0,0,0,8,null
-RECIPE: /material/iron/,rolling mill,/obj/structure/workshop_machine/rolling_mill,16,250,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/iron/,machine frame,/obj/item/machine_frame,8,300,0,1,economy & production,0,0,0,8,null
+RECIPE: /material/iron/,rolling mill,/obj/structure/workshop_machine/rolling_mill,6,250,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/,trip hammer,/obj/structure/workshop_machine/trip_hammer,10,200,1,1,economy & production,90,0,0,8,null
-RECIPE: /material/iron/,steam hammer,/obj/structure/workshop_machine/trip_hammer/steam,16,250,1,1,economy & production,0,0,0,8,null
-RECIPE: /material/iron/,stationary steam engine,/obj/structure/workshop_machine/mover/steam_engine,16,250,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/iron/,steam hammer,/obj/structure/workshop_machine/trip_hammer/steam,6,250,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/iron/,stationary steam engine,/obj/structure/workshop_machine/mover/steam_engine,6,250,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,sewing machine,/obj/structure/workshop_machine/sewing_machine,6,150,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/,threshing machine,/obj/structure/workshop_machine/hopper/threshing_machine,15,250,1,1,economy & production,0,0,0,8,null
-RECIPE: /material/iron/,drill press,/obj/structure/workshop_machine/fitting/drill_press,10,200,1,1,economy & production,0,0,0,8,null
-RECIPE: /material/iron/,hydraulic press,/obj/structure/workshop_machine/fitting/hydraulic_press,14,250,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/iron/,drill press,/obj/structure/workshop_machine/fitting/drill_press,2,200,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/iron/,hydraulic press,/obj/structure/workshop_machine/fitting/hydraulic_press,6,250,1,1,economy & production,0,0,0,8,null
 
 RECIPE: /material/wood/soft/,market stall,/obj/structure/vending/sales/market_stall,25,150,1,1,economy & production,24,0,0,8,null
 RECIPE: /material/wood/soft/,supply stall,/obj/structure/supplier,25,150,1,1,economy & production,24,0,0,8,null
@@ -3174,6 +3176,25 @@ RECIPE: /material/wood/soft/,shell rack,/obj/structure/shellrack,6,90,1,1,furnit
 RECIPE: /material/wood/soft/,large crate,/obj/structure/closet/crate/empty/large,8,80,1,1,furniture,95,0,0,8,null
 RECIPE: /material/wood/soft/,military crate,/obj/structure/closet/crate/ww2,5,50,1,1,furniture,105,0,0,8,null
 RECIPE: /material/wood/soft/,standing clock,/obj/structure/wallclock,6,150,1,1,furniture,110,0,0,8,null
+//**| ROLLED METAL |** (code/modules/1713/rolled_metal.dm: a beam holds 4 bars and a sheet half a bar)
+RECIPE: /material/metal_beam/,metal pillar,/obj/structure/mine_support/stone/metal,1,130,1,1,construction,0,0,0,8,null
+RECIPE: /material/metal_beam/,fire escape stairs,/obj/structure/loft_stairs/built/fire_escape,1,80,0,1,construction,0,0,0,8,null
+RECIPE: /material/metal_beam/,Bailey bridge section,/obj/item/weapon/bridge_span/bailey,1,100,0,1,vehicle parts,0,0,0,8,null
+RECIPE: /material/metal_beam/,Bailey bridge set,/obj/item/weapon/bridge_span/bailey_set,6,300,0,1,vehicle parts,0,0,0,8,null
+RECIPE: /material/metal_beam/,offshore platform kit,/obj/item/weapon/bridge_span/offshore,4,220,0,1,production,110,0,0,8,null
+RECIPE: /material/metal_beam/,tower crane,/obj/structure/workshop_machine/shear_legs/crane/steam/tower,5,300,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/metal_beam/,transmission pylon,/obj/structure/power_point/pole/pylon,2,200,1,1,none,105,0,0,8,null
+RECIPE: /material/sheet_metal/,sheet metal roofing,/obj/item/weapon/roofbuilder/sheet_metal,2,40,0,1,construction,0,0,0,8,null
+RECIPE: /material/sheet_metal/,metal sheet fence,/obj/structure/grille/metalsheetfence,4,80,1,1,construction,145,0,0,8,null
+RECIPE: /material/sheet_metal/,locker,/obj/structure/closet,5,80,1,1,furniture,105,0,0,8,null
+RECIPE: /material/sheet_metal/,bin,/obj/structure/closet/crate/bin,5,80,1,1,furniture,105,0,0,8,null
+RECIPE: /material/sheet_metal/,metal crate,/obj/structure/closet/crate,4,80,1,1,storage,115,0,0,8,null
+RECIPE: /material/sheet_metal/,footlocker,/obj/structure/closet/crate/footlocker,2,50,0,1,storage,95,0,0,8,null
+RECIPE: /material/sheet_metal/,parts bin,/obj/structure/closet/crate/factory_bin,8,150,1,1,production,95,0,0,8,null
+RECIPE: /material/sheet_metal/,air duct section,/obj/item/hvac_duct_section,3,40,0,1,construction,0,0,0,8,null
+RECIPE: /material/sheet_metal/,air duct riser,/obj/item/hvac_duct_section/riser,3,50,0,1,construction,0,0,0,8,null
+RECIPE: /material/sheet_metal/,crawlway duct section,/obj/item/hvac_duct_section/crawlway,5,60,0,1,construction,0,0,0,8,null
+RECIPE: /material/sheet_metal/,crawlway riser,/obj/item/hvac_duct_section/crawlway/riser,7,80,0,1,construction,0,0,0,8,null
 //**| PARTICLE BOARD |** (code/modules/1713/particle_board.dm: indoor builds only)
 RECIPE: /material/particle_board/,particle board shelf,/obj/structure/table/rack/shelf/wooden/particle_board,4,60,1,1,furniture,0,0,0,8,null
 RECIPE: /material/particle_board/,particle board table,/obj/structure/table/modern/table/particle_board,4,35,1,1,furniture,0,0,0,8,null
@@ -3241,6 +3262,17 @@ RECIPE: /material/wood/soft/,gong,/obj/structure/gong,5,100,1,1,entertainment & 
 RECIPE: /material/wood/soft/,gong mallet,/obj/item/weapon/gongmallet,3,50,0,1,entertainment & other,26,0,0,8,null
 
 RECIPE: /material/wood/soft/,bell stand,/obj/structure/bell_stand,3,100,0,1,entertainment & other,40,0,0,8,null
+RECIPE: /material/wood/soft/,molding box,/obj/structure/molding_box,6,120,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/soft/,bell pattern,/obj/item/weapon/casting_pattern/bell,3,150,0,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/soft/,cannon pattern,/obj/item/weapon/casting_pattern/cannon,6,300,0,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/soft/,anvil pattern,/obj/item/weapon/casting_pattern/anvil,3,200,0,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/soft/,machine frame pattern,/obj/item/weapon/casting_pattern/machine_frame,5,250,0,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/soft/,stove pattern,/obj/item/weapon/casting_pattern/stove,4,200,0,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/soft/,lamp post pattern,/obj/item/weapon/casting_pattern/lamp_post,4,200,0,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/soft/,pipe pattern,/obj/item/weapon/casting_pattern/pipe,3,150,0,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/soft/,cannon ball pattern,/obj/item/weapon/casting_pattern/cannon_ball,2,100,0,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/soft/,gear pattern,/obj/item/weapon/casting_pattern/gear,3,200,0,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/soft/,wheel pattern,/obj/item/weapon/casting_pattern/wheel,3,200,0,1,economy & production,0,0,0,8,null
 
 RECIPE: /material/wood/soft/,cigar case,/obj/item/weapon/storage/fancy/cigar,2,80,1,1,entertainment & other,65,0,0,8,null
 RECIPE: /material/wood/soft/,deck of cards,/obj/item/weapon/deck/cards,2,80,1,1,entertainment & other,65,0,0,8,null
@@ -3514,6 +3546,7 @@ RECIPE: /material/iron/,engine maker,/obj/item/weapon/enginemaker,5,80,0,1,tools
 
 RECIPE: /material/iron/,iron blast furnace,/obj/structure/furnace/blast_furnace,25,220,1,1,production,0,45,0,8,null
 RECIPE: /material/iron/,finery forge,/obj/structure/steel_works/finery,15,200,1,1,production,0,0,0,8,null
+RECIPE: /material/iron/,foundry ladle,/obj/item/weapon/foundry_ladle,4,120,0,1,tools,0,0,0,8,null
 RECIPE: /material/iron/,Bessemer converter,/obj/structure/steel_works/bessemer,40,300,1,1,production,0,0,0,8,null
 RECIPE: /material/iron/,iron furnace,/obj/structure/heatsource,15,140,1,1,production,0,87,0,8,null
 RECIPE: /material/iron/,mercury retort,/obj/structure/workshop_machine/mercury_retort,10,150,1,1,production,25,0,0,8,null
@@ -3643,6 +3676,8 @@ RECIPE: /material/iron/,key,/obj/item/weapon/key,2,35,0,1,none,28,0,0,8,null
 
 RECIPE: /material/iron/,iron plate floor,/obj/covers/iron_plate,1,40,1,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,iron grating,/obj/covers/iron_grating,1,40,1,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,metal pillar,/obj/structure/mine_support/stone/metal,6,130,1,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,sheet metal roofing,/obj/item/weapon/roofbuilder/sheet_metal,1.5,40,0,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,fire escape landing,/obj/structure/loft/built/fire_escape,4,60,0,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,fire escape stairs,/obj/structure/loft_stairs/built/fire_escape,6,80,0,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,drop ladder,/obj/structure/loft_stairs/built/fire_escape/drop_ladder,4,80,0,1,construction,0,0,0,8,null
@@ -4209,6 +4244,10 @@ RECIPE: /material/iron/,kitchen timer,/obj/item/alarm_device,2,80,0,1,tools,90,0
 RECIPE: /material/copper/,shore power outlet,/obj/structure/civ_generator/shore_port/outlet,4,65,1,1,electrical,105,0,0,8,null
 RECIPE: /material/copper/,vehicle power inlet,/obj/structure/civ_generator/shore_port/inlet,4,65,1,1,electrical,105,0,0,8,null
 
+RECIPE: /material/wood/,crude wooden handle,/obj/item/weapon/material/handle/crude,1,25,0,0,basic_tools,0,0,0,0,wood
+RECIPE: /material/wood/,seasoned hardwood,/obj/item/stack/material/hardwood,2,90,0,1,woodworking,20,0,0,1,wood
+RECIPE: /material/steel/,operating table,/obj/structure/optable,8,140,1,1,furniture,40,0,0,8,steel
+
 //**| GENERATED TOOL MATERIAL VARIANTS: edit config/recipe_variants.json, then run scripts/recipe_variants.py --write |**
 RECIPE: /material/copper/,copper hammer,/obj/item/weapon/hammer,3,75,0,1,tools,0,0,0,8,copper
 RECIPE: /material/bronze/,bronze hammer,/obj/item/weapon/hammer,3,75,0,1,tools,0,0,0,8,bronze
@@ -4235,7 +4274,3 @@ RECIPE: /material/bronze/,bronze hoe,/obj/item/weapon/plough/hoe,2,60,0,1,tools,
 RECIPE: /material/iron/,iron hoe,/obj/item/weapon/plough/hoe,2,60,0,1,tools,0,0,0,8,iron
 RECIPE: /material/steel/,steel hoe,/obj/item/weapon/plough/hoe,2,60,0,1,tools,0,0,0,8,steel
 //**| END GENERATED TOOL MATERIAL VARIANTS |**
-
-RECIPE: /material/wood/,crude wooden handle,/obj/item/weapon/material/handle/crude,1,25,0,0,basic_tools,0,0,0,0,wood
-RECIPE: /material/wood/,seasoned hardwood,/obj/item/stack/material/hardwood,2,90,0,1,woodworking,20,0,0,1,wood
-RECIPE: /material/steel/,operating table,/obj/structure/optable,8,140,1,1,furniture,40,0,0,8,steel

@@ -1,0 +1,474 @@
+// What cards on the table show about themselves, and how they move.
+// Everything is slow and soft: a change glows once and fades, and nothing flashes.
+
+.mtg-arena {
+  --mtg-turn: 360ms;
+}
+
+// A tapped card lies on its side in a wider place, a land only leans.
+.mtg-card {
+  --mtg-glow: 0 0 0 transparent;
+  --mtg-lift: 0 0 0 transparent;
+  box-shadow: var(--mtg-glow), var(--mtg-lift);
+  top: 0;
+  margin-top: 0;
+}
+
+.mtg-moving .mtg-board-row .mtg-card {
+  transition: transform var(--mtg-turn) ease-in-out, margin var(--mtg-turn) ease-in-out, top var(--mtg-turn) ease-in-out, opacity var(--mtg-turn) ease-in-out,
+    box-shadow 240ms ease, border-color 240ms ease;
+}
+
+.mtg-board-row .mtg-card-turned {
+  margin: 0 6px;
+  transform: rotate(90deg);
+}
+
+.mtg-board-row .mtg-card-turned.mtg-card-pictured {
+  margin: 0 13.5px;
+}
+
+.mtg-board-row .mtg-card-turned:hover {
+  transform: translateY(-4px) rotate(90deg);
+}
+
+.mtg-board-row .mtg-card-land.mtg-card-tapped {
+  transform: rotate(-5deg);
+}
+
+// Dimmed inside its edge, so that the land below it in a pile does not show through.
+.mtg-board-row .mtg-card-land.mtg-card-tapped .mtg-card-art,
+.mtg-board-row .mtg-card-land.mtg-card-tapped .mtg-card-fallback {
+  opacity: 0.68;
+}
+
+// Lands that are alike lie in one pile. Each card after the first takes no room in the row, and is shifted from there (see index.tsx).
+.mtg-board-row .mtg-card-atop {
+  margin-left: -94px;
+}
+
+.mtg-board-row .mtg-card-piled:hover {
+  z-index: auto;
+}
+
+// Only the land on top shows its name and what can be done, so that the edges below it stay quiet.
+.mtg-board-row .mtg-card-under:not(.mtg-card-selected) {
+  --mtg-glow: 0 0 0 transparent;
+  border-color: #40362a;
+}
+
+.mtg-board-row .mtg-card-under .mtg-card-name,
+.mtg-board-row .mtg-card-under .mtg-card-marks {
+  visibility: hidden;
+}
+
+// Where a land lies is changed at once, and its way there is played by stage.tsx.
+.mtg-moving .mtg-board-row .mtg-card-land {
+  transition: transform var(--mtg-turn) ease-in-out, box-shadow 240ms ease, border-color 240ms ease;
+}
+
+.mtg-moving .mtg-board-row .mtg-card-land .mtg-card-art,
+.mtg-moving .mtg-board-row .mtg-card-land .mtg-card-fallback {
+  transition: opacity var(--mtg-turn) ease-in-out;
+}
+
+.mtg-pile-count {
+  position: absolute;
+  bottom: 3px;
+  left: 3px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #f3e4c3;
+  background: rgba(16, 14, 11, 0.88);
+  border: 1px solid #6c5b43;
+  border-radius: 9px;
+}
+
+// Marks. They cover the card as it lies, and stay upright while it turns.
+.mtg-card-marks {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.mtg-card-marks > *,
+.mtg-card-marks [title] {
+  pointer-events: auto;
+}
+
+.mtg-moving .mtg-board-row .mtg-card-marks {
+  transition: transform var(--mtg-turn) ease-in-out, width var(--mtg-turn) ease-in-out, height var(--mtg-turn) ease-in-out;
+}
+
+.mtg-board-row .mtg-card-turned .mtg-card-marks {
+  width: 94px;
+  height: 82px;
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+.mtg-board-row .mtg-card-turned.mtg-card-pictured .mtg-card-marks {
+  width: 94px;
+  height: 67px;
+}
+
+// The line with the artist is at the left end of a card that lies on its side.
+.mtg-board-row .mtg-card-turned .mtg-card-chips {
+  top: 3px;
+  bottom: auto;
+  left: 10px;
+}
+
+.mtg-board-row .mtg-card-turned.mtg-card-pictured .mtg-card-numbers {
+  bottom: 3px;
+}
+
+.mtg-board-row .mtg-card-land.mtg-card-tapped .mtg-card-marks {
+  transform: translate(-50%, -50%) rotate(5deg);
+}
+
+.mtg-card-chips {
+  align-items: flex-start;
+  max-width: calc(100% - 6px);
+}
+
+.mtg-board-row .mtg-card-turned .mtg-card-chips {
+  max-width: 64px;
+}
+
+.mtg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.mtg-mark-icon {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  fill: currentColor;
+}
+
+.mtg-chip-new {
+  border-color: #82a3ba;
+  color: #bfe0f5;
+}
+
+.mtg-chip-stunned {
+  border-color: #c9b3e6;
+  color: #e9defa;
+  background: rgba(47, 37, 66, 0.92);
+}
+
+.mtg-chip-frozen {
+  border-color: #a5d3e6;
+  color: #dff4fb;
+  background: rgba(28, 54, 68, 0.92);
+}
+
+.mtg-chip-goaded,
+.mtg-chip-suspected {
+  border-color: #d98a5f;
+  color: #ffd9c2;
+}
+
+.mtg-chip-shield,
+.mtg-chip-regenerates {
+  border-color: #b9c4a0;
+  color: #eaf2d6;
+}
+
+.mtg-chip-counter {
+  border-color: #d6a244;
+  color: #ffe299;
+}
+
+// A soft edge inside the card, so that it reads at a glance beside the green, red and blue of what can be done.
+.mtg-card-stunned .mtg-card-marks::before,
+.mtg-card-frozen .mtg-card-marks::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px rgba(201, 179, 230, 0.75), inset 0 0 10px rgba(201, 179, 230, 0.45);
+}
+
+.mtg-card-frozen .mtg-card-marks::before {
+  box-shadow: inset 0 0 0 2px rgba(165, 211, 230, 0.8), inset 0 0 12px rgba(198, 236, 250, 0.5);
+}
+
+.mtg-stars {
+  position: absolute;
+  right: 5px;
+  top: 34%;
+  display: flex;
+  gap: 1px;
+  color: #e6d6fb;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7));
+}
+
+.mtg-stars .mtg-mark-icon {
+  display: block;
+  width: 10px;
+  height: 10px;
+}
+
+.mtg-stars > span:nth-child(2) { translate: 0 -5px; }
+
+.mtg-moving .mtg-stars > span {
+  animation: mtg-sway 6s ease-in-out infinite alternate;
+}
+
+.mtg-moving .mtg-stars > span:nth-child(2) { animation-delay: -2s; }
+.mtg-moving .mtg-stars > span:nth-child(3) { animation-delay: -4s; }
+
+@keyframes mtg-sway {
+  from { transform: translate(-2px, 1px); }
+  to { transform: translate(2px, -2px); }
+}
+
+.mtg-tap-mark {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: flex;
+  padding: 2px;
+  color: #f3e4c3;
+  background: rgba(16, 14, 11, 0.88);
+  border: 1px solid #6c5b43;
+  border-radius: 50%;
+}
+
+.mtg-tap-mark .mtg-mark-icon {
+  width: 10px;
+  height: 10px;
+}
+
+.mtg-board-row .mtg-card-land .mtg-tap-mark {
+  top: auto;
+  bottom: 3px;
+}
+
+// How strong it is in the corner, and above that, or beside it on a card that lies on its side, its counters.
+.mtg-card-numbers {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.mtg-card-numbers > .mtg-card-extras {
+  display: flex;
+  gap: 2px;
+}
+
+.mtg-board-row .mtg-card-turned .mtg-card-numbers {
+  flex-direction: row;
+  align-items: center;
+}
+
+.mtg-card-pictured .mtg-card-numbers {
+  bottom: 9px;
+}
+
+.mtg-disc {
+  min-width: 18px;
+  padding: 1px 3px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  color: #10210f;
+  background: radial-gradient(circle at 40% 30%, #cfe6b2 0%, #86b06a 75%);
+  border: 1px solid #38552c;
+  border-radius: 9px;
+}
+
+.mtg-disc-down {
+  color: #f8e6e2;
+  background: radial-gradient(circle at 40% 30%, #8c5a55 0%, #583230 75%);
+  border-color: #c08a82;
+}
+
+.mtg-token-mark {
+  padding: 1px 4px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #dfe3e6;
+  background: rgba(39, 43, 47, 0.92);
+  border: 1px solid #8b949b;
+  border-radius: 9px;
+}
+
+.mtg-card-pt-up { color: #bfe6a4; }
+.mtg-card-pt-down { color: #e3b7ef; }
+.mtg-card-pt-damaged { color: #ff927d; }
+
+.mtg-card-pt-arrow {
+  margin-right: 2px;
+  font-size: 8px;
+  vertical-align: 1px;
+}
+
+.mtg-preview-note {
+  margin-top: 4px;
+  color: #cbdcc3;
+}
+
+// States of play. A flying creature has its shadow further below it.
+.mtg-card-playable { --mtg-glow: 0 0 8px rgba(83, 199, 122, 0.55); }
+.mtg-card-attacking { --mtg-glow: 0 0 10px rgba(227, 93, 66, 0.65); }
+.mtg-card-blocking { --mtg-glow: 0 0 10px rgba(94, 163, 232, 0.65); }
+.mtg-card-selected { --mtg-glow: 0 0 10px rgba(244, 206, 99, 0.8); }
+.mtg-card-flying { --mtg-lift: 0 7px 7px rgba(0, 0, 0, 0.55); }
+.mtg-card-flying.mtg-card-turned { --mtg-lift: 7px 0 7px rgba(0, 0, 0, 0.55); }
+
+// Whoever fights steps towards the middle.
+.mtg-board-row .mtg-card-attacking { top: -10px; }
+.mtg-board-row .mtg-card-blocking { top: -8px; }
+.mtg-board-far .mtg-card-attacking { top: 10px; }
+.mtg-board-far .mtg-card-blocking { top: 8px; }
+
+// What changes fades in, or glows once.
+.mtg-moving .mtg-board-row .mtg-chip,
+.mtg-moving .mtg-board-row .mtg-disc,
+.mtg-moving .mtg-board-row .mtg-tap-mark {
+  animation: mtg-appear 420ms ease-out backwards;
+}
+
+@keyframes mtg-appear {
+  from { opacity: 0; scale: 0.7; }
+}
+
+.mtg-moving .mtg-changed {
+  animation: mtg-change 1100ms ease-in-out;
+}
+
+@keyframes mtg-change {
+  35% { background-color: #6b5426; scale: 1.12; }
+}
+
+.mtg-moving .mtg-card-over-1 { animation: mtg-turn-over-a 520ms ease-in-out; }
+.mtg-moving .mtg-card-over-0 { animation: mtg-turn-over-b 520ms ease-in-out; }
+
+@keyframes mtg-turn-over-a {
+  from { scale: 0.08 1; }
+}
+
+@keyframes mtg-turn-over-b {
+  from { scale: 0.08 1; }
+}
+
+// What is played over the table; see stage.tsx.
+.mtg-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.mtg-layer .mtg-flyer,
+.mtg-shown,
+.mtg-ring,
+.mtg-float,
+.mtg-orb {
+  position: absolute;
+  display: block;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.mtg-layer .mtg-flyer > .mtg-card {
+  transition: none;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+
+.mtg-shown {
+  opacity: 0;
+}
+
+.mtg-shown > .mtg-card {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+}
+
+.mtg-ring {
+  opacity: 0;
+  border-radius: 9px;
+}
+
+.mtg-ring-use,
+.mtg-ring-made { box-shadow: 0 0 0 2px rgba(226, 190, 110, 0.75), 0 0 14px 3px rgba(226, 190, 110, 0.45); }
+.mtg-ring-aim { box-shadow: 0 0 0 2px rgba(222, 170, 96, 0.85), 0 0 14px 3px rgba(222, 150, 80, 0.45); }
+.mtg-ring-hurt { box-shadow: 0 0 0 2px rgba(200, 92, 72, 0.8), 0 0 16px 4px rgba(190, 74, 56, 0.45); }
+
+.mtg-float {
+  opacity: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 30px;
+  text-align: center;
+  color: #ffb3a1;
+  text-shadow: 0 0 3px #000, 0 1px 4px #000, 0 0 8px rgba(0, 0, 0, 0.8);
+}
+
+.mtg-float-gain { color: #c3e8a8; }
+
+.mtg-orb {
+  opacity: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(250, 226, 170, 0.9) 0%, rgba(226, 160, 84, 0.55) 45%, transparent 72%);
+}
+
+// Who attacks, blocks or aims at whom; see arrows.tsx.
+.mtg-arrows {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 15;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mtg-arrow { --mtg-arrow: #e2be6e; }
+.mtg-arrow-attack { --mtg-arrow: #ec8a70; }
+.mtg-arrow-block { --mtg-arrow: #85b9ee; }
+
+.mtg-arrow path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mtg-arrow .mtg-arrow-edge {
+  stroke: rgba(12, 10, 8, 0.7);
+  stroke-width: 7;
+}
+
+.mtg-arrow .mtg-arrow-line {
+  stroke: var(--mtg-arrow);
+  stroke-width: 3.5;
+}
+
+.mtg-arrow .mtg-arrow-head {
+  fill: var(--mtg-arrow);
+  stroke: rgba(12, 10, 8, 0.7);
+  stroke-width: 1.5;
+}

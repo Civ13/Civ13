@@ -16,6 +16,7 @@ What hurts you and how to deal with it: wounds and illness first, then cold, wea
 - **[Environments & Life Support](../guides/Guide_to_Environments_and_Life_Support.md)**: Sealed rooms, life-support machines, airlock controllers, breathing tanks, artificial gravity and personal dosimeters.
 - **[Pollution](../guides/Guide_to_Pollution.md)**: How industry soils the ground and what that does to crops.
 - **[Needs & Focus](../guides/Guide_to_Needs_and_Focus.md)**: Nine personal needs, what meets each one, and how focus changes your skills.
+- **[Volcanoes & Lava](../guides/Guide_to_Volcanoes_Lava.md)**: Craters that erupt, what lava does, and how to stop it or lead it away.
 <!-- /nav -->
 
 Related: [Food & Farming](Food_and_Farming.md) for hunger and thirst, [Building & Homes](Building_and_Homes.md) for shelter, [Hunting](../guides/Guide_to_Hunting.md) for dangerous wildlife, and [Your First Day](../guides/Guide_to_Your_First_Day.md#your-first-night) for the first-night list.

@@ -179,7 +179,8 @@ class BaselinePolicyTests(unittest.TestCase):
                                           'tests/gaia_host/test_group_deploy.py',
                                           'tests/gaia_host/test_source_modules.py',
                                           'tests/gaia_host/test_stream_leftovers.py',
-                                          'tests/gaia_host/test_host_games.py'))
+                                          'tests/gaia_host/test_host_games.py',
+                                          'tests/gaia_host/test_asset_packs.py'))
         for path in suite['files'] + suite['paths'] + suite['shared_paths'] + ('scripts/gaia-host/gaia_host.py',
                                                                                'scripts/gaia-host/doorman.py', 'scripts/shard-group/shard_group.py',
                                                                                'scripts/windows/host/wait_group.py', 'scripts/windows/host/deploy.bat'):
@@ -390,7 +391,15 @@ class BaselinePolicyTests(unittest.TestCase):
             'tests/agent_control/test_visibility.py',
             'tests/agent_control/test_action_contract.py',
             'tests/agent_control/test_navigation_replay.py',
+            'tests/agent_control/test_lifecycle.py',
             'tests/agent_control/test_needs_routines.py',
+            'tests/agent_control/test_progress.py',
+            'tests/agent_control/test_prosperity.py',
+            'tests/agent_control/test_homestead.py',
+            'tests/agent_control/test_lorry.py',
+            'tests/agent_control/test_maker.py',
+            'tests/agent_control/test_gear.py',
+            'tests/agent_control/test_care.py',
             'tests/agent_control/test_voice.py',
             'tests/agent_control/test_inactive_jobs.py',
             'tests/agent_control/test_discord_view.py',
@@ -772,7 +781,9 @@ class BaselinePolicyTests(unittest.TestCase):
     def test_help_wiki_guides_are_required_offline_for_exact_and_shared_inputs(self):
         suite = ci.SUITES['help_wiki_guides']
         self.assertEqual(suite['files'], ('tests/player_help/test_wiki_guides.py', 'tests/player_help/test_wiki_answers.py',
-                                          'tests/player_help/test_hillclimb_eval.py', 'tests/player_help/test_reviewed_notes.py'))
+                                          'tests/player_help/test_hillclimb_eval.py', 'tests/player_help/test_reviewed_notes.py',
+                                          'tests/player_help/test_game_wikis.py',
+                                          'tests/player_help/test_card_help.py'))
         self.assertEqual(suite['paths'], ('wiki/src/', 'tests/player_help/wiki_eval/'))
         for path in ('wiki/src/guides/Guide_to_Chat.md', 'tests/player_help/wiki_eval/questions.json'):
             self.assertEqual(ci.impact([path])['fallback_reasons'], [])
@@ -793,7 +804,7 @@ class BaselinePolicyTests(unittest.TestCase):
             output = Path(directory) / 'wiki.json'
             self.assertEqual(ci.run_unit('help_wiki_guides', output), 0)
             result = json.loads(output.read_text())
-        self.assertEqual(result, dict(status='passed', tests=30, failures=0, errors=0, skipped=0))
+        self.assertEqual(result, dict(status='passed', tests=46, failures=0, errors=0, skipped=0))
         plan, baseline, compiler, jobs = fixtures(('tests/player_help/test_wiki_guides.py',))
         baseline['suites']['help_wiki_guides']['counts'] = result
         self.assertEqual(ci.aggregate(plan, baseline, compiler, jobs, False), [])

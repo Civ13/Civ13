@@ -41,8 +41,8 @@ takes it.
   wool and won't go into a trailer until it calms down or somebody pets it.
 - **Tracks and droppings** lie where animals went, point their way and say how old they are. Hunting skill tells more.
 - **Foraging** is the [search mode](foraging.md#search-mode) of all maps. Streets and yards have rubbish (`forage_rubbish()`).
-- **Fishing** is the [fishing](../code/modules/1713/fishing_grounds.dm) of all maps. Here a fish fights on the line
-  (`fishing_line.dm`, map var `fish_fights`), and shots and engines keep fish down for two minutes (`fish_noise.dm`).
+- **Fishing** is the [fishing](../code/modules/1713/fishing_grounds.dm) of all maps. Here a fish that bites
+  while you sit and wait fights on the line (`fishing_line.dm`, map var `fish_fights`), and shots and engines keep fish down for two minutes (`fish_noise.dm`).
 - **Weeds and slugs** (`garden_pests.dm`) come up in gardens: weeds eat what the soil feeds the crop, slugs come when it
   is wet or dark and eat it. An empty hand clears both, salt kills slugs and pesticide keeps them off.
 - **Tents** stand at camps in the woods. Under one a sleeper is dry and harder to notice.
@@ -69,12 +69,32 @@ difference for the squares where something happened, and is all that is saved.
 Within 28 tiles of a person they stand for real (`walker.dm`), at most 45 around one person and 300 in all. They appear
 where nobody can see and are a number again once nobody is within 44 tiles.
 
+- **Looks** (`looks.dm`). There are 48 people the dead once were: build, hair, beard, skin, shoes and what they lost.
+  `outfit_for(place, n)` dresses number `n` for the kind of place it stands in, always the same way, so the pieces their
+  limbs are cut from stay few. A body keeps the face and clothes of who fell, and whoever turns keeps their own.
+- **Movement** (`walker_limbs.dm`). While a player watches, they are drawn in the same pieces as people
+  (`core/docs/limbs.md`): `/obj/effect/limb_rig/person/walker` has their walks (shamble, stalk, run, drag), blows, falls and
+  meals. A new movement is a line in `limb_dead_moves()`, played with `limb_act()`. Unwatched ones, and all of them once
+  most of the round's cuts are used up, are plain pictures. `limb_bodies.dm` holds what any mob with a `limb_rig_type` needs.
+- **Hordes** (`hordes.dm`). `roam()` moves numbers a square on every 40 seconds, half the time to where people have been, and sends
+  those who stand about near a person off together: one heading, one pace, everybody in their place. A crowded square
+  brings several out side by side, still going the way it drifted.
+
+- **Floors** (`walker_storeys.dm`). Through a window they also see people on another storey (`outbreak_sees_who()`): the line of
+  sight runs from their eyes to a head up there (`los_between_storeys()`, `code/modules/visibility/los_storeys.dm`), so
+  somebody one tile inside shows from about four tiles off the house, somebody further in only from further away, and nobody
+  who lies down or has drawn the curtain. They hear on which storey a noise was. Then they
+  take the nearest stairs (`change_floor()`), find a way across the upper floor (`floor_way()`), and pull down whoever
+  holds the top of the stairs. In a building with an upper floor some stand up there from the start.
+  Down to somebody in the street they also go out of a broken window (`leave_by_window()`), when that is shorter than the
+  stairs, and hit the ground hard.
 - **Senses.** They see about 10 tiles by day and a third of that in the dark. Crouching, crawling and staying behind
   them help. They hear steps, doors, voices and guns: `outbreak_noise(source, reach)` is what new noises call, and
   `playsound()` calls it for everything loud. A noise that carries past 28 tiles also draws the ones that are only a number
   a square nearer.
 - **What is in their way.** They take an open way when there is one. Otherwise they climb over low things and beat on
-  doors, windows, fences and barricades until those give (`walker_attack.dm`).
+  doors, windows, fences and barricades until those give (`walker_attack.dm`). A broken window slows each of them: it takes
+  a moment to get up into the frame, and they fall in headlong and have to get up (`tread()`). Crawlers drag themselves through.
 - **Attacks.** A scratch, a cut or a bite. More of them, and those behind a person, do worse, and three or more can drag
   someone down. Shoving (disarm) knocks one over, stamping (harm) on one that lies finishes it, and a blow from behind
   before it noticed does far more.
@@ -96,6 +116,13 @@ Measured on Windows x64 (`dd.exe` 516.1694) at full 19,968 x 16,128 with 20 peop
 decides what happened to each building: about a third are locked, some have an alarm, and in every town survivors held a
 few houses, boarded them up and died there with what they had gathered.
 
+- **Upper floors** (`upper_floors.dm`). Hospitals, police stations, most flats and offices and about a third of houses
+  have one (`upper_chance()`). It is planned after the ground floor with a generator of its own, over the same inner walls,
+  so the ground floor comes out as in older worlds. `find_flight()` puts the stairs where they shut nothing off. Railings
+  stand round the stairwell, on the tiles beside it, but not where one steps off the stairs. In the
+  world it is storey 1 (`code/modules/multiz/loft_storeys.dm`): loft pieces and fittings on the same tiles, written down with them. A world begun
+  before there were any (no `floors` in `map.json`) decides once for each building: one that somebody changed or claimed
+  keeps its one floor (`has_upstairs()`, kept in `floors.json`).
 - **Loot** (`loot.dm`). `outbreak_loot_table(name)` is a list of type to weight. A container's table follows what it is
   and the building around it (`outbreak_loot_for()`); it fills when somebody first opens it (`docs/streamed-ground.md`).
 - **Which building.** `building_at(x, y)` on the ground source returns the planned building over a tile with its marks,
@@ -106,6 +133,15 @@ few houses, boarded them up and died there with what they had gathered.
   the life of the world, for 75 seconds, and is heard 55 tiles away. A claimed safehouse has none.
 - **Boards** (`code/game/objects/structures/boards.dm`) work on every map. The dead have to break them first.
 - **Glass** stays in a broken window's frame and cuts whoever climbs through, until a tool knocks it out.
+  A shard falls on the floor beside the window (`drop_shard()`). In the 2.5D view whoever is in the frame is drawn up in the opening
+  (`code/modules/free_view/sills.dm`).
+  The dead see through a whole pane, and the panes of a shut door, and break them (`in_the_way()`).
+- **Out of an upstairs window** (`code/modules/multiz/window_drop.dm`), on every map: who stands in a frame without glass and
+  moves outwards is told how far down it is, and drops when they move there again. It hurts the legs, more with each storey.
+  Climb Down takes longer and doesn't hurt. Jump Down goes off any open edge at once.
+- **Curtains** (`code/game/objects/structures/curtains.dm`) hang over windows, empty frames and doors with panes, on every map:
+  `pane_kind()` says what has panes, and a curtain made in front of one goes on it (`curtain_spot()`). A drawn one hides who is
+  behind it (`hides()`), but not while its door stands open.
 - **Town maps** (`town_maps.dm`) are printed from the plan of the county when somebody first looks at one. Some have a
   survivor house marked on them.
 
@@ -129,13 +165,16 @@ other map). It is written down with the person.
   silent after 9 days, and tapes go on working.
 - **Clothes** (`mending.dm`). Each layer over a part of the body stops some nails and half as many teeth, up to 85% and
   60%. Hits tear holes. A sewing kit closes them and adds patches; paper tied round a limb adds 25%.
+- **Cloth** (`torn_clothes.dm`). The secondary action key tears held clothes into cloth here, not rags: half of what
+  `outbreak_seams()` says is in them. What one of the dead still wears is torn up on the body, by clicking it again once its
+  pockets are empty. Bandages and curtains are the game's own cloth recipes.
 - **Salvage** (`workshop.dm`). Wrecks, junk and appliances come apart with ordinary tools into iron, steel, springs,
   leather, wire and electronics. `outbreak_salvage()` says what gives what. It is how weapons and armour are made here: the
   gun, armour and toolsmith benches are the game's own, and some shops have one. A workshop has the benches, tools and
   materials of one trade: metal, joinery, pottery, glass or weaving (`workshop_trade()` in `buildings.dm`).
 - `outbreak_work_on()` is the one hook in `resolve_attackby()` for sewing and salvage.
 - **Rules** (`settings.dm`, `settings_presets.dm`). The host sets them under Admin > Outbreak Settings, one by one or from
-  one of six presets. Players read them on the "This world's rules" page of the survivor sheet.
+  one of six presets. Players read them on the "World rules" page of the survivor sheet.
 - **Fights over a safehouse** (`home_wars.dm`) are off unless the host turns them on. The keeper of one safehouse declares
   the fight on the Safehouse display inside the other. After 30 minutes' notice the people of both may hurt each other
   around the place for an hour, and holding it for five minutes ends the claim on it.
@@ -180,8 +219,8 @@ What the days do to the county. Nearly all of it is worked out from the seed and
 - **Fire.** The dead burn when fire touches them, walk on while they do, and set light to people and to each other. Rain
   and water put them out.
 - **Rot.** Skin and clothes darken over 120 days (`rot()`), and a body left lying is bones after 30.
-- **Events** (`events.dm`). Once, about day 5 to 9, a helicopter follows whoever is out of doors for four minutes, and
-  the dead for 100 tiles follow it. Every hour or three something is heard far off. An emergency station on 2182 kHz
+- **Events** (`events.dm`). Once, about day 5 to 9, a helicopter circles over whoever is out of doors for four minutes, and
+  the dead for 100 tiles follow it. It flies over roofs and trees in the Tilted View, and lower where it picks people up. Every hour or three something is heard far off. An emergency station on 2182 kHz
   gives the time, the weather and warnings until day 45.
 - **Storms** (`storms.dm`) are 220 to 380 tiles from the middle to the edge and aimed at somebody, since the game's own would miss everyone on
   a map this size. Rain and fog shorten what the dead see and hear, and lightning draws them.
@@ -205,13 +244,36 @@ round starts.
 A scenario is a `/datum/outbreak_scenario` in `scenarios.dm`; `scenario_round.dm` runs it. Give it `words`, `minutes`, `day`,
 `season_from`, `hour` and `least` (players), and override what differs: `settings()`, `find_base()`, `equip()`, `second()`, `done()`,
 `won()` and `goal_words()`. With `pickup` set, a flare burns 130 to 190 tiles from the start, a helicopter hovers there for the
-last two minutes, and whoever is within 6 tiles at the end is out. The goal and the time left stand at the top of the words on
+last two minutes, and at the end it takes up whoever is within 6 tiles. The goal and the time left stand at the top of the words on
 the left edge of the map.
+
+### The rope
+
+`rope_rescue.dm` takes people up. `finish()` starts an `/datum/outbreak_rescue`, and `conclude()` says how it went and ends the
+round only 3 seconds after the helicopter has left. It keeps still over a tile beside the flare (`hold_over()`), and for each
+person a rope comes down, they walk to it, take hold and are wound in with it, in about 3 seconds each. Whoever can't walk there
+has the rope come to them. A player is walked there as if they had clicked the place (`walk_player()`), since whole tile steps throw
+their view about. Everybody else takes tile steps that the server draws: `human_tile_slide_claim()` has to be called two ticks before
+the first one, or they jump back a tile at it, and the last slide ends a little after the last step. Whoever dies before they are inside is not saved; the dead leave alone who is on the rope. Inside, people
+are in an `/obj/effect/outbreak_cabin` where the rope was, so their view stays and they see the helicopter go.
+
+The helicopter draws its own steps (`glide_to()`): each slide starts where the last one has got to. In a tilted view the picture's
+matrix has to run along with the slide, or the picture is thrown back at every step: `straight_glide()` in `free_view/straight.dm`
+does that for anything that isn't a mob and slides for longer than a tick. It also tells the view that the picture is up to date,
+since one made anew at a step ends the slide, and the helicopter bounces. To check a film of it, compare its body with its shadow,
+picture by picture: how far apart they are changes only as it goes up or down.
+
+For a film, `outbreak_rope_rescue(T, people, looks, holds)` does the same with named people in that order, anywhere in the county.
+In `looks` a person may have something to look back at before they go up, and in `holds` how many deciseconds they stay on the
+ground with the rope in their hands. Fill both with `looks[person] = thing`: `list(person = thing)` takes the variable's name for the
+key. It sends for a helicopter unless one is there; to have it wait over the place, call `outbreak().send_copter(person)` and
+`hold_over(T)` on `outbreak().copter` first. `gone` is TRUE once it leaves. The rope's pictures come from
+`tests/sprites/create_outbreak_rope.py`, whose times must stay the same as those in the code.
 
 ## The view
 
-The mode is made to be played in 2.5D: everybody starts in the [Tilted View](tilted-view.md) (`tilted_view` on the map) and can
-turn it off with **OOC > Tilted View**. What a building is built of inside and out comes from its kind (`outbreak_wall_looks()` in
+The mode is made to be played in 2.5D: everybody starts in the [Tilted View](tilted-view.md) (`tilted_view` on the map), turned 45
+degrees (`tilted_bearing`), and can turn it off with **OOC > Tilted View**. What a building is built of inside and out comes from its kind (`outbreak_wall_looks()` in
 `homes.dm`).
 
 ## The world
@@ -269,5 +331,5 @@ details):
     python3 tests/outbreak/run.py --byond-bin ~/byond-516.1694/byond/bin --output /fresh/dir
 
 `county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
-returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `lessons` checks the tutorial's lessons, `survivors` checks trades, condition, sleep, books, clothes and salvage; `ways_out` checks that furniture shuts off no part of a building (`open_ways()`); `pumps` checks petrol pumps; `making` checks that common crafts are open to anybody; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `rules` checks engines, exhausts, manuals, presets, music and fights over a safehouse; `seasons` checks the year; `scenarios` checks all eight scenarios and `one_day` plays one as a round on its own map (run it alone); `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_cars`, `look_boarding` (people getting in, all four headings), `look_doors`, `look_walls`, `look_country`, `look_yard`, `look_scenarios` and `look_trades` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
+returning, death and the world's record; `rope` checks the helicopter's rope; `dead` checks what the dead do; `limbs` checks their looks, movements and hordes; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `lessons` checks the tutorial's lessons, `survivors` checks trades, condition, sleep, books, clothes and salvage; `ways_out` checks that furniture shuts off no part of a building (`open_ways()`); `upstairs` checks upper floors on paper, `floors` in the world, with the dead on the stairs, and `old_county` a world from before them; `pumps` checks petrol pumps; `making` checks that common crafts are open to anybody; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `rules` checks engines, exhausts, manuals, presets, music and fights over a safehouse; `seasons` checks the year; `scenarios` checks all eight scenarios and `one_day` plays one as a round on its own map (run it alone); `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_copter`, `look_cars`, `look_boarding` (people getting in, all four headings), `look_doors`, `look_floors`, `look_walls`, `look_country`, `look_yard`, `look_scenarios` and `look_trades` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county
 --params draw=1` also writes the middle town as letters.

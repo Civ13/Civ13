@@ -333,7 +333,7 @@ var/global/list/ecology_species_table = null
 		return FALSE
 	return heatmap.sample(now_seconds(), rows, TRUE, heatmap.epoch)
 
-// No client's eye or body may be close enough to see the spawn happen.
+// No client's eye or body, nor anyone playing from Discord, may be close enough to see the spawn happen.
 /// Returns TRUE when a player can see or stands within margin tiles of T.
 /proc/ecology_visible_to_players(turf/T, margin = ECOLOGY_VIEW_MARGIN)
 	for (var/client/C in clients)
@@ -342,6 +342,10 @@ var/global/list/ecology_species_table = null
 		if (eye && eye.z == T.z && get_dist(eye, T) <= margin)
 			return TRUE
 		if (body && body != eye && body.z == T.z && get_dist(body, T) <= margin)
+			return TRUE
+	for (var/mob/M in agent_characters)
+		var/turf/body = get_turf(M)
+		if (body && body.z == T.z && get_dist(body, T) <= margin)
 			return TRUE
 	return FALSE
 
@@ -538,6 +542,12 @@ var/global/list/ecology_species_table = null
 		if (!ecology_wild_animal(A))
 			continue
 		var/datum/ecology_species/S = species_for_type(A.type)
+		if (S && (S in counts))
+			counts[S] += 1
+	// Animals nobody is near are put away until someone comes back (npc_lod.dm). They still live here.
+	for (var/id in npc_lod_actors)
+		var/datum/npc_actor/actor = npc_lod_actors[id]
+		var/datum/ecology_species/S = species_for_type(text2path(actor.actor_type))
 		if (S && (S in counts))
 			counts[S] += 1
 	last_census = counts
