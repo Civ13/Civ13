@@ -19,6 +19,66 @@ var/global/datum/sun_wall_shadows/wall_sun
 	var/list/rows // the mask it shows
 	var/cloud_step = 0
 	var/users = 0
+	var/tmp/list/sun_turned_images = null // lazy: "degrees" = override image for a view turned that far
+
+/client/var/tmp/list/sun_wall_turned_shown = null // lazy: turned wall shadow override images sent
+
+/// Returns the override image drawing this wall shadow turned back by a degrees clockwise, or null.
+/obj/effect/sun_wall_shadow/proc/sun_turned_image(a)
+	if (!a)
+		return null
+	var/key = "[a]"
+	var/image/I = sun_turned_images ? sun_turned_images[key] : null
+	if (I)
+		return I
+	I = new
+	I.appearance = appearance
+	I.loc = src
+	I.override = TRUE
+	I.plane = FLOOR_PLANE
+	I.transform = turn(matrix(), -a)
+	LAZYINITLIST(sun_turned_images)
+	sun_turned_images[key] = I
+	return I
+
+/// Sends this client the turned picture of wall shadow S for its map's turn.
+/client/proc/sun_wall_turned_give(obj/effect/sun_wall_shadow/S)
+	if (!sun_shadow_turn || !S || QDELETED(S))
+		return
+	var/image/I = S.sun_turned_image(sun_shadow_turn)
+	if (!I)
+		return
+	LAZYINITLIST(sun_wall_turned_shown)
+	if (I in sun_wall_turned_shown)
+		return
+	sun_wall_turned_shown += I
+	images |= I
+
+/// Takes turned wall shadow override pictures off this client.
+/client/proc/sun_wall_turned_take()
+	if (sun_wall_turned_shown)
+		images -= sun_wall_turned_shown
+	sun_wall_turned_shown = null
+
+/// Clears turned wall shadow overrides from every turned client (called when sun phase changes).
+/proc/sun_wall_turned_reset()
+	if (!sun_shadow_turned_clients)
+		return
+	sun_shadow_turned_prune()
+	if (!sun_shadow_turned_clients)
+		return
+	for (var/client/C in sun_shadow_turned_clients)
+		C.sun_wall_turned_take()
+
+/// Sends wall shadow stamp S to every client whose map is turned.
+/proc/sun_wall_turned_shown_now(obj/effect/sun_wall_shadow/S)
+	if (!S || !sun_shadow_turned_clients)
+		return
+	sun_shadow_turned_prune()
+	if (!sun_shadow_turned_clients)
+		return
+	for (var/client/C in sun_shadow_turned_clients)
+		C.sun_wall_turned_give(S)
 
 /proc/sun_wall_casting_structure(atom/movable/A)
 	if (!A.opacity || !A.density || !A.anchored || QDELETED(A))
@@ -120,6 +180,7 @@ var/global/datum/sun_wall_shadows/wall_sun
 	offsets = list()
 	offsets_by_height = list()
 	surface_z = multiz_top_z()
+	sun_wall_turned_reset()
 	for (var/turf/T in shown)
 		dirty[T] = TRUE
 	if (angles && sources.len)
@@ -275,6 +336,7 @@ var/global/datum/sun_wall_shadows/wall_sun
 	I.users++
 	shown[T] = I
 	T.vis_contents += I
+	sun_wall_turned_shown_now(I)
 
 // The shadow's rectangles as overlays from a ready-made sheet
 // (tests/sprites/create_sun_wall_shadow.py). Never build an /icon here: BYOND
