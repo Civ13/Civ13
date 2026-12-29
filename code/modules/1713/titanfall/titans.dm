@@ -333,7 +333,7 @@
 	var/turf/next_t = get_step(src, direction)
 	if (!next_t)
 		return
-	var/obj/structure/titan/blocking = locate() in next_t
+	var/obj/structure/titan/blocking = storey_locate(/obj/structure/titan, next_t, src)
 	if (blocking && blocking.doomed)
 		execute_termination(blocking)
 		return
