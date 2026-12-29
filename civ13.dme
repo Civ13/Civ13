@@ -3512,7 +3512,12 @@
 #include "code\modules\1713\extraction\modern_city.dm"
 #include "code\modules\1713\extraction\city_zombies.dm"
 #include "code\modules\1713\extraction\mall.dm"
+#include "code\modules\1713\extraction\factory_raid.dm"
+#include "code\modules\1713\extraction\safehouse_region.dm"
+#include "code\modules\1713\extraction\safehouse_tgui.dm"
 #include "code\modules\1713\extraction\instances.dm"
+#include "code\modules\1713\titanfall\pilot_mobility.dm"
+#include "code\modules\1713\titanfall\dagger_safehouse.dm"
 // BEGIN_SELECTED_MAP
 #ifdef EXTRACTION_MODERN_CITY_MAP
 #include "maps\extraction\modern_city_extraction.dmm"

@@ -6,7 +6,7 @@
 
 /// Returns the raid maps a road can lead to, each with its name.
 /proc/extraction_road_maps()
-	var/static/list/maps = list(MAP_EXTRACTION_SURVIVAL = "Industrial District", MAP_EXTRACTION_CITY = "Modern City", MAP_EXTRACTION_MALL = "Interchange Mall")
+	var/static/list/maps = list(MAP_EXTRACTION_SURVIVAL = "Industrial District", MAP_EXTRACTION_CITY = "Modern City", MAP_EXTRACTION_MALL = "Interchange Mall", MAP_EXTRACTION_FACTORY = "Factory")
 	return maps
 
 /// Returns TRUE when profile P has no journey recorded, or a well formed one.

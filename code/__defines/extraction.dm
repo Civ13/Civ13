@@ -8,3 +8,10 @@
 
 // Jobs worth of fuel the safe house generator holds.
 #define EXTRACTION_GENERATOR_TANK 30
+
+// Completed rounds after arrival before unclaimed insurance mail expires.
+#define EXTRACTION_INSURANCE_EXPIRE_ROUNDS 6
+
+// TGUI window keys for the EFT Safehouse and Dagger Shuttle terminals.
+#define EFT_SAFEHOUSE_TGUI_KEY "eft_safehouse_terminal"
+#define DAGGER_SHUTTLE_TGUI_KEY "dagger_shuttle_terminal"

@@ -38,6 +38,8 @@ import { ToolWorkbench } from './ToolWorkbench';
 import { GunsmithBench } from './GunsmithBench';
 import { GodConsole } from './GodConsole';
 import { SpellworkComposer } from './SpellworkComposer';
+import { EftSafehouseTerminal } from './EftSafehouseTerminal';
+import { DaggerShuttleTerminal } from './DaggerShuttleTerminal';
 // Windows made only for reading: read-only is their normal state, so the app
 // shows no read-only warning above them. Every other window keeps it.
 export const readers: ReadonlySet<string> = new Set(['character_notes.tmpl', 'farmers_almanac.tmpl']);
@@ -89,4 +91,6 @@ export const interfaces: Record<string, ComponentType<ScreenProps>> = {
   'gunsmith_bench.tmpl': GunsmithBench,
   'god_console.tmpl': GodConsole,
   'spellwork_composer.tmpl': SpellworkComposer,
+  'eft_safehouse_terminal.tmpl': EftSafehouseTerminal,
+  'dagger_shuttle_terminal.tmpl': DaggerShuttleTerminal,
 };
