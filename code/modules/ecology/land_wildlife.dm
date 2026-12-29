@@ -49,9 +49,9 @@
 	on_demand_transient = FALSE
 	return TRUE
 
-/// Returns TRUE when somebody has a stake in this animal: it is tame or being tamed, befriended, ridden, led, named, trained to come home, or kept inside something.
+/// Returns TRUE when somebody has a stake in this animal: it is tame, has ever been fed towards taming (even if its trust has faded since), befriended, ridden, led, named, trained to come home, or kept inside something.
 /mob/living/simple_animal/proc/someones_animal()
-	if (client || key || length(friends) || rider || following_mob || buckled || tame_current_trust() > 0 || (domesticable && !wild) || !isturf(loc))
+	if (client || key || length(friends) || rider || following_mob || buckled || tame_trust > 0 || (domesticable && !wild) || !isturf(loc))
 		return TRUE
 	return animal_given_name(type, name, own_colour_name())
 

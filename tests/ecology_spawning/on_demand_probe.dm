@@ -238,7 +238,7 @@ var/land_od_runtime_error = FALSE
 	goat.tame_fed = trap_minutes_text(trap_now_minutes())
 	land_od_check(!map_storage.save_skips_wildlife(goat), "a goat being tamed is saved")
 	goat.tame_fed = trap_minutes_text(trap_now_minutes() - 3000)
-	land_od_check(map_storage.save_skips_wildlife(goat), "a goat that has forgotten people again is not")
+	land_od_check(!map_storage.save_skips_wildlife(goat) && !land_wildlife_adoptable(goat), "and so is one whose trust has faded since")
 
 	var/mob/living/simple_animal/pigeon/homing = land_od_standing(/mob/living/simple_animal/pigeon)
 	homing.pigeon_home_id = "loft"

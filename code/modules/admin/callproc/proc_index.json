@@ -9644,7 +9644,7 @@
 "/mob/living/simple_animal:seek_wild_forage": ["range = 6", "Steps toward the nearest wild food within range. Returns TRUE when it moved toward some."],
 "/mob/living/simple_animal:set_juvenile_sprites": ["living_state, dead_state", "Applies the young animal's living and dead sprites when its delayed age setup runs."],
 "/mob/living/simple_animal:set_npc_subtile": ["enabled", "Turns sub-tile movement on or off for this animal. Returns FALSE when it cannot change right now."],
-"/mob/living/simple_animal:someones_animal": ["", "Returns TRUE when somebody has a stake in this animal: it is tame or being tamed, befriended, ridden, led, named, trained to come home, or kept inside something."],
+"/mob/living/simple_animal:someones_animal": ["", "Returns TRUE when somebody has a stake in this animal: it is tame, has ever been fed towards taming (even if its trust has faded since), befriended, ridden, led, named, trained to come home, or kept inside something."],
 "/mob/living/simple_animal:soothe": ["mob/user", "Calms an upset animal down a little. Returns TRUE when it was upset."],
 "/mob/living/simple_animal:startle": ["turf/from", "Startles the animal by something at from: it runs, stays upset for a while and may call out."],
 "/mob/living/simple_animal:startle_from": ["mob/living/human/M", "Makes a skittish herbivore flee from M. Returns TRUE if it started to run."],
