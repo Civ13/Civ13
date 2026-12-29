@@ -19,7 +19,7 @@ Settlements are sometimes visited by a band of nomads from the wandering clans: 
 
 ### Defending against raids
 
-- Keep valuables in locked or welded storage, and lock your doors.
+- Keep valuables in locked or welded storage, and lock your doors. Raiders open unlocked doors during an assault and batter nailed boards or wooden field barricades blocking their way.
 - Keep a few cheap tools, food or coins handy to pay a small tribute.
 - Raiders prefer armed targets. Put your fighters in front.
 

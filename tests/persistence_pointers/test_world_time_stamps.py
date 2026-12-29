@@ -172,6 +172,9 @@ REVIEWED = {
     'depart_at': 'declared var/tmp on waystone caravans and shrine pilgrims (npc_society.dm), which have should_save FALSE',
     'leave_at': 'declared var/tmp on frontier raiders (npc_society.dm), which have should_save FALSE',
     'shift_until': 'declared var/tmp on hired contract laborers (npc_society.dm), which have should_save FALSE',
+    'next_breach_at': 'declared var/tmp on hostile human NPCs (tactical_combat.dm), so never saved',
+    'next_tactical_callout_at': 'declared var/tmp on hostile human NPCs (tactical_combat.dm), so never saved',
+    'unreachable_targets': 'declared var/tmp/list on hostile human NPCs (tactical_combat.dm), so never saved',
 }
 
 # An optional [key] catches stamps kept in a keyed list, such as next_emote["normal"].
