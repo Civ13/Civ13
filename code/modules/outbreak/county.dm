@@ -122,6 +122,13 @@
 	for (var/code in 1 to ZC_CODES)
 		paths += G.turf_path(code)
 
+/datum/ground_source/outbreak/release_caches()
+	cells.Cut()
+	plans.Cut()
+	drawn.Cut()
+	dead_counts.Cut()
+	here = null
+
 // ---------------------------------------------------------------- cells
 
 /// Returns a whole number from low to high that is always the same for these.

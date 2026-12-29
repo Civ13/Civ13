@@ -70,7 +70,10 @@
 /datum/outbreak/proc/send_copter(mob/living/human/H)
 	var/turf/T = get_turf(H)
 	var/way = pick(1, -1)
-	SET_WEAK(copter, new /obj/effect/outbreak_copter(locate(clamp(T.x + 100 * way, 10, streamed_ground.width - 10), clamp(T.y + rand(-60, 60), 10, streamed_ground.height - 10), T.z)))
+	var/cx = clamp(T.x + 100 * way, 10, streamed_ground.width - 10)
+	var/cy = clamp(T.y + rand(-60, 60), 10, streamed_ground.height - 10)
+	streamed_ground.ensure_grid(cx, cy)
+	SET_WEAK(copter, new /obj/effect/outbreak_copter(locate(cx, cy, T.z)))
 	copter.follow(H)
 	copter_been = TRUE
 	write_world()
@@ -192,13 +195,15 @@
 			pick_goal()
 		return
 	var/leaves = !isnull(left_for)
-	var/drifts = hovers && !holding && far <= 3
+	var/drifts = hovers && !holding && far <= 4
 	if ((drifts || holding || leaves) && world.time < next_drift)
 		return
 	var/step = min(far, drifts || (hovers && far <= 10) || (leaves && left_for < COPTER_GETS_AWAY) ? 1 : COPTER_STEP)
 	var/dx = (goal_x - true_x) * step / far
 	var/dy = (goal_y - true_y) * step / far
-	var/turf/next = locate(round(true_x + dx, 1), round(true_y + dy, 1), z)
+	var/nx = round(true_x + dx, 1)
+	var/ny = round(true_y + dy, 1)
+	var/turf/next = (!leaves && world.time <= until && streamed_ground) ? streamed_ground.turf_at(nx, ny) : locate(nx, ny, z)
 	if (!next || world.time > until + 45 SECONDS)
 		qdel(src)
 		return
@@ -252,6 +257,7 @@
 
 /// Makes it stay over x, y.
 /obj/effect/outbreak_copter/proc/hover(x, y)
+	streamed_ground?.ensure_grid(x, y)
 	SET_WEAK(followed, null)
 	hovers = list(x, y)
 	until = max(until, world.time + COPTER_STAYS)
@@ -327,7 +333,9 @@
 	var/turf/T = get_turf(H)
 	var/angle = rand(0, 359)
 	var/far = rand(FAR_NEAREST, FAR_FURTHEST)
-	var/turf/there = locate(clamp(round(T.x + far * cos(angle)), 1, streamed_ground.width), clamp(round(T.y + far * sin(angle)), 1, streamed_ground.height), T.z)
+	var/nx = clamp(round(T.x + far * cos(angle)), 1, streamed_ground.width)
+	var/ny = clamp(round(T.y + far * sin(angle)), 1, streamed_ground.height)
+	var/turf/there = streamed_ground.turf_at(nx, ny)
 	var/list/kinds = list(
 		list("A shot", list('sound/weapons/WW2/explo_distant02.ogg', 'sound/weapons/WW2/explo_distant04.ogg')),
 		list("Several shots", list('sound/weapons/WW2/explo_distant06.ogg', 'sound/weapons/WW2/explo_distant08.ogg')),

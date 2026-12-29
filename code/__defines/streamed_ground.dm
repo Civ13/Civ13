@@ -62,3 +62,15 @@
 #define GROUND_SIDECAR_COMPACT_EVERY (30 MINUTES)
 /// Minimum WAL size (bytes) before automatic compaction runs when dead bytes >= 50%.
 #define GROUND_SIDECAR_COMPACT_MIN_BYTES (16 * 1024 * 1024)
+/// Smallest physical z-level edge while no streamed squares are loaded (preserves compiled 32 x 32 map corner).
+#define GROUND_GRID_MIN 32
+/// Tile step for growing or partially shrinking world.maxx and world.maxy (16 squares).
+#define GROUND_GRID_STEP 512
+/// Filler rim kept east and north of active squares so nearby lookups stay in bounds.
+#define GROUND_GRID_RIM 256
+/// Quiet window with zero loaded squares and zero visitors before shrinking back to GROUND_GRID_MIN and draining pools.
+#define GROUND_GRID_EMPTY_DELAY (10 SECONDS)
+/// Quiet window before partially shrinking excess high-water grid tiles while squares remain loaded closer to the southwest corner.
+#define GROUND_GRID_SHRINK_DELAY (60 SECONDS)
+/// Minimum reclaimable filler tiles (~108 MiB) required before a partial shrink runs while squares remain loaded.
+#define GROUND_GRID_SHRINK_TILES 16777216

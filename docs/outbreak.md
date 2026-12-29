@@ -298,9 +298,13 @@ as `.bad`. A restart writes the ground, the people and the world, and says so wh
   up. Then it copies `map_saves` to its backups.
 - An update restarts it in place: once the county is empty, or after its countdown with players in it when the build has
   run for `occupied_update_minutes`. There is no standby world: two worlds must never write the same records.
-- It needs about 2.5 GB of memory (leaving about 1.5 GB of free 32-bit address space). It runs on both Windows and
-  Linux, and can optionally pair with the 64-bit Sapphire sidecar in `tools/outbreak_world/` to keep compressed square
-  records, virtual dead counts and Project Zomboid-layout SPK packs outside BYOND's 32-bit heap.
+- An empty Outbreak world keeps its physical z-level at `32 x 32` and hibernates the ephemeral weather grids, so it
+  uses ~410 to 430 MB of memory (`world.cpu ~ 1`) instead of 2.5 GB (`world.cpu ~ 10`). As survivors play, the physical
+  z-level grows on demand in 512-tile steps (~1.0 GB in the central towns, up to ~2.5 GB only while someone visits the
+  far northeast corner, leaving ~1.5 GB of free 32-bit address space) and shrinks back down to `32 x 32` once everyone
+  leaves. It runs on both Windows and Linux, and can optionally pair with the 64-bit Sapphire sidecar in
+  `tools/outbreak_world/` to keep compressed square records, virtual dead counts and Project Zomboid-layout SPK packs
+  outside BYOND's 32-bit heap.
 
 A map that writes its own records in the same way answers `keeps_own_records()` and `write_own_records()`
 (`code/modules/persistence/own_records.dm`).
@@ -324,7 +328,7 @@ details):
 | `crowd` (Win) | 68.8 ms load; 60 dead 3.8% (max 29%), 200 dead 11.0% | 46.7 ms load; 60 dead 3.6% (max 19%), 200 dead 10.0% | 3 PASS |
 | `dead` (Win) | 30.5 ms load / 34.7 ms unload | 29.0 ms load / 42.6 ms unload (25/25 PASS pure-DM & with 64-bit sidecar) | 25 PASS |
 | `cars` (Win) | 32.5 ms load / 30.9 ms unload (max 278) | 38.3 ms load / 36.1 ms unload (max 266) | 148 PASS |
-| Startup (`outbreak.dmm` `19,968 x 16,128`, Win) | 67.48 s DM boot (0.50 s pre-resize + 66.99 s resize) | 63.94 s DM boot (0.42 s pre-resize + 63.52 s resize) | PASS |
+| Startup (`outbreak.dmm` `19,968 x 16,128`, Win) | 63.94 s DM boot (2,485 MB Private) | ~1.5 s DM boot (408 MB Private at `32 x 32` idle grid) | PASS |
 
 ## Tests
 

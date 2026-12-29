@@ -107,7 +107,7 @@
 		if (T in burnt)
 			continue
 		if (!burnt.len)
-			if (get_dist(T, locate(base[1], base[2], T.z)) >= 4)
+			if (max(abs(T.x - base[1]), abs(T.y - base[2])) >= 4)
 				next = T
 				break
 		else
@@ -175,6 +175,8 @@
 	next_bang = world.time + 20 SECONDS
 	bangs++
 	var/turf/T = locate(base[1], base[2], streamed_ground.z)
+	if (!T)
+		return
 	playsound(T, 'sound/effects/doorknock3.ogg', 60, TRUE)
 	world_state.dead.noise(T, 35)
 
@@ -331,6 +333,8 @@
 	if (!next_wave)
 		next_wave = world.time + 3 MINUTES
 	var/turf/T = locate(base[1], base[2], streamed_ground.z)
+	if (!T)
+		return
 	if (world.time >= next_wave)
 		next_wave = world.time + STAND_EVERY MINUTES
 		wave++

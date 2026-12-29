@@ -94,7 +94,7 @@ var/global/datum/ground_probe/ground_probe = new
 			finish()
 			return
 		sleep(5)
-	say("grown to [world.maxx]x[world.maxy] [memory()]")
+	say("ready [streamed_ground.width]x[streamed_ground.height] (grid [world.maxx]x[world.maxy]) [memory()]")
 	try
 		call(src, world.params["part"] || "untouched")()
 	catch (var/exception/E)
@@ -111,19 +111,20 @@ var/global/datum/ground_probe/ground_probe = new
 
 /// Loads the ground around a far corner and returns the tile the visitor stands on.
 /datum/ground_probe/proc/visit()
-	var/turf/T = locate(world.maxx - 120, world.maxy - 120, 1)
+	var/turf/T = streamed_ground.turf_at(streamed_ground.width - 120, streamed_ground.height - 120)
 	streamed_ground.extra_visitors = list(T)
 	settle()
 	return T
 
 /datum/ground_probe/proc/untouched()
 	var/datum/streamed_ground/G = streamed_ground
-	var/x = world.maxx - 120
-	var/y = world.maxy - 120
+	check(world.maxx == min(G.width, GROUND_GRID_MIN) && world.maxy == min(G.height, GROUND_GRID_MIN), "empty streamed ground keeps physical grid at [GROUND_GRID_MIN]x[GROUND_GRID_MIN] ([world.maxx]x[world.maxy])")
+	var/x = G.width - 120
+	var/y = G.height - 120
+	check(G.is_filler(locate(x, y, 1)), "far ground starts unallocated / filler")
+	G.extra_visitors = list(list(x, y))
+	check(settle(), "ground loads around a visitor and grows the grid on demand")
 	var/turf/T = locate(x, y, 1)
-	check(G.is_filler(T), "far ground starts as filler")
-	G.extra_visitors = list(T)
-	check(settle(), "ground loads around a visitor")
 	say("one visitor: [G.status()] [memory()]")
 	check(!G.is_filler(T) && T.plain_daylight() && !T.lighting_overlay, "loaded ground is in plain daylight")
 	var/datum/ground_square/S = G.square_at(x, y)
@@ -160,6 +161,8 @@ var/global/datum/ground_probe/ground_probe = new
 			if (different++ < 3)
 				say("different: [before[index]] / [json_encode(G.tile_record(P))]")
 	check(!different, "the seed makes the same ground again ([different] tiles differ)")
+	check(empty() && G.shrink_grid(TRUE) && world.maxx == min(G.width, GROUND_GRID_MIN) && world.maxy == min(G.height, GROUND_GRID_MIN), "idle streamed ground shrinks physical grid back to [GROUND_GRID_MIN]x[GROUND_GRID_MIN] ([world.maxx]x[world.maxy])")
+	say("after shrink: [world.maxx]x[world.maxy] [memory()]")
 
 /datum/ground_probe/proc/changed()
 	var/datum/streamed_ground/G = streamed_ground
@@ -468,7 +471,7 @@ var/global/datum/ground_probe/ground_probe = new
 	// Making a square fails halfway.
 	rows_read = 0
 	country.each_row = CALLBACK(src, PROC_REF(break_down))
-	G.extra_visitors = list(locate(1200, 1200, 1))
+	G.extra_visitors = list(G.turf_at(1200, 1200))
 	G.busy = FALSE
 	G.work()
 	G.busy = TRUE
@@ -958,9 +961,13 @@ var/global/datum/ground_probe/ground_probe = new
 	var/base_grass = grass_turf_list.len
 	var/base_water = water_turf_list.len
 	var/base_snow = snowfall_ground.len
+	// Pre-size the physical envelope covering all soak waves so wave3 - wave2 isolates per-tile retention from grid growth.
+	var/max_cx = 10 + min(per_wave, 25)
+	var/max_cy = 10 + (waves - 1) * 15 + CEILING(per_wave / 25, 1)
+	G.ensure_grid(max_cx * GROUND_SQUARE, max_cy * GROUND_SQUARE)
 	var/list/after_kb = list()
 	var/baseline_kb = kilobytes()
-	say("soak start ([world.maxx]x[world.maxy], waves=[waves], squares=[per_wave], bare=[bare_only]): kb=[baseline_kb] grass=[base_grass] water=[base_water] snow=[base_snow]")
+	say("soak start ([G.width]x[G.height], grid=[world.maxx]x[world.maxy], waves=[waves], squares=[per_wave], bare=[bare_only]): kb=[baseline_kb] grass=[base_grass] water=[base_water] snow=[base_snow]")
 	for (var/wave in 1 to waves)
 		var/list/loaded = list()
 		var/cy_base = 10 + (wave - 1) * 15
@@ -1015,13 +1022,13 @@ var/global/datum/ground_probe/ground_probe = new
 	check(outbreak_shim_values_equal(v1, v2) && !outbreak_shim_values_equal(v1, v3), "byond:values_equal compares nested lists accurately")
 	var/list/vp = outbreak_va_pressure()
 	say("va_pressure: [json_encode(vp)]")
-	check(islist(vp) && vp["free_mb"] > 400 && vp["used_mb"] > 1000, "live 32-bit VA pressure telemetry is sane ([vp?["free_mb"]] MB free)")
+	check(islist(vp) && vp["free_mb"] > 400 && vp["used_mb"] > 200, "live 32-bit VA pressure telemetry is sane ([vp?["free_mb"]] MB free, [vp?["used_mb"]] MB used)")
 	check(G.sidecar_open, "64-bit Sapphire sidecar opened automatically")
 	if (!G.sidecar_open)
 		return
 
 	// 1. Modify a tile on 19,968x16,128 ground, unload through 64-bit KKV WAL (no loose JSON file), reload and verify.
-	var/turf/T = locate(world.maxx - 120, world.maxy - 120, 1)
+	var/turf/T = G.turf_at(G.width - 120, G.height - 120)
 	G.extra_visitors = list(T)
 	check(settle(), "far corner loads for sidecar round-trip")
 	var/datum/ground_square/S = G.square_at(T.x, T.y)
@@ -1239,10 +1246,10 @@ var/global/datum/ground_probe/ground_probe = new
 	var/datum/ground_source/open_country/country = G.source
 	var/turf/T = null
 	for (var/back = 3; !T && back < 40; back++)
-		var/datum/ground_square/S = new(world.maxx / GROUND_SQUARE - back, world.maxy / GROUND_SQUARE - 3)
+		var/datum/ground_square/S = new(G.width / GROUND_SQUARE - back, G.height / GROUND_SQUARE - 3)
 		country.turn_to(S)
 		if (country.house_x)
-			T = locate(country.house_x + 5, country.house_y - 2, 1)
+			T = G.turf_at(country.house_x + 5, country.house_y - 2)
 	G.extra_visitors = list(T)
 	settle(3000)
 	var/client/C = clients[1]
@@ -1294,7 +1301,7 @@ var/global/datum/ground_probe/ground_probe = new
 	var/list/walkers = list()
 	for (var/i in 1 to people)
 		var/obj/effect/ground_walker/W = new(null)
-		W.loc = locate(rand(100, world.maxx - 100), rand(100, world.maxy - 100), 1)
+		W.loc = G.turf_at(rand(100, G.width - 100), rand(100, G.height - 100))
 		walkers += W
 	G.extra_visitors = walkers
 	var/started = REALTIMEOFDAY
@@ -1341,13 +1348,13 @@ var/global/datum/ground_probe/ground_probe = new
 			var/turf/T = get_turf(W)
 			var/x = T.x + W.step_x_tiles / 2
 			var/y = T.y + W.step_y_tiles / 2
-			if (x < 20 || x > world.maxx - 20)
+			if (x < 20 || x > G.width - 20)
 				W.step_x_tiles = -W.step_x_tiles
 				x = T.x
-			if (y < 20 || y > world.maxy - 20)
+			if (y < 20 || y > G.height - 20)
 				W.step_y_tiles = -W.step_y_tiles
 				y = T.y
-			T = locate(round(x), round(y), 1)
+			T = G.turf_at(round(x), round(y))
 			W.loc = T
 			steps++
 			if (G.is_filler(T))

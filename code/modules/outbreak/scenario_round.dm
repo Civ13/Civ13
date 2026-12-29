@@ -345,7 +345,7 @@
 
 /// Has the helicopter take everybody at the pick-up out of the county (rope_rescue.dm). Returns FALSE when nobody is there.
 /datum/outbreak_scenario/proc/board()
-	var/turf/flare = goal ? locate(goal[1], goal[2], streamed_ground.z) : null
+	var/turf/flare = goal ? streamed_ground.turf_at(goal[1], goal[2]) : null
 	var/list/there = at_pickup(flare)
 	if (!there.len)
 		return FALSE

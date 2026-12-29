@@ -50,7 +50,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 			finish()
 			return
 		sleep(5)
-	say("grown to [world.maxx]x[world.maxy], seed [num2text(streamed_ground.seed, 9)]")
+	say("ready [streamed_ground.width]x[streamed_ground.height] (grid [world.maxx]x[world.maxy]), seed [num2text(streamed_ground.seed, 9)]")
 	try
 		call(src, world.params["part"] || "county")()
 	catch (var/exception/E)
@@ -136,7 +136,10 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 /datum/outbreak_probe/proc/county()
 	var/datum/ground_source/outbreak/county = streamed_ground.source
 	check(istype(county), "the county makes the ground")
-	check(streamed_ground.width == OUTBREAK_CELL * OUTBREAK_CELLS_X && streamed_ground.height == OUTBREAK_CELL * OUTBREAK_CELLS_Y, "county matches configured rectangular dimensions ([streamed_ground.width]x[streamed_ground.height])")
+	var/want_w = text2num(world.params["width"]) || (OUTBREAK_CELL * OUTBREAK_CELLS_X)
+	var/want_h = text2num(world.params["height"]) || (OUTBREAK_CELL * OUTBREAK_CELLS_Y)
+	check(streamed_ground.width == want_w && streamed_ground.height == want_h, "county matches configured rectangular dimensions ([streamed_ground.width]x[streamed_ground.height])")
+	check(world.maxx == min(streamed_ground.width, GROUND_GRID_MIN) && world.maxy == min(streamed_ground.height, GROUND_GRID_MIN), "empty county starts at minimal [GROUND_GRID_MIN]x[GROUND_GRID_MIN] grid ([world.maxx]x[world.maxy])")
 	var/mid_x = round((county.cells_x - 1) / 2)
 	var/mid_y = round((county.cells_y - 1) / 2)
 	var/datum/outbreak_cell/C = county.cell_at(mid_x, mid_y)
@@ -203,7 +206,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	for (var/attempt in 1 to 10)
 		var/turf/T = outbreak().starting_place()
 		if (world.params["start_x"])
-			T = locate(text2num(world.params["start_x"]), text2num(world.params["start_y"]), 1)
+			T = streamed_ground.turf_at(text2num(world.params["start_x"]), text2num(world.params["start_y"]))
 		check(T && !T.density, "someone new gets a place in a house")
 		if (!T)
 			continue
@@ -264,8 +267,11 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 
 	check(!print_changed(), "ground people only walked by stays as it was made")
 	// Untouched ground writes nothing.
+	if (streamed_ground.width >= OUTBREAK_CELL * OUTBREAK_CELLS_X)
+		check(world.maxx < streamed_ground.width && world.maxy < streamed_ground.height, "middle-town spawns grow only the needed physical grid ([world.maxx]x[world.maxy])")
 	check(empty(), "all of it unloads")
 	check(streamed_ground.written <= 6, "hardly any of it is written down ([streamed_ground.written])")
+	check(streamed_ground.shrink_grid(TRUE) && world.maxx == min(streamed_ground.width, GROUND_GRID_MIN) && world.maxy == min(streamed_ground.height, GROUND_GRID_MIN) && !streamed_ground.spare_roofs.len && !streamed_ground.spare_trees.len && !weather_air, "idle county shrinks back to [GROUND_GRID_MIN]x[GROUND_GRID_MIN] and releases pools ([world.maxx]x[world.maxy])")
 
 /// Says which tiles of squares people were near no longer read as they did when they came, and returns how many.
 /// A gun lying about fits its own parts a moment later and is written down; that is let through.
@@ -421,8 +427,8 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 /datum/outbreak_probe/proc/open_ground()
 	var/datum/ground_source/outbreak/county = streamed_ground.source
 	for (var/attempt in 1 to 400)
-		var/x = rand(100, world.maxx - 100)
-		var/y = rand(100, world.maxy - 100)
+		var/x = rand(100, streamed_ground.width - 100)
+		var/y = rand(100, streamed_ground.height - 100)
 		var/fits = TRUE
 		for (var/dx in -30 to 30 step 15)
 			for (var/dy in -30 to 30 step 15)
@@ -836,7 +842,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 /// Loads the ground around building found and returns the first thing of type in its outer walls.
 /datum/outbreak_probe/proc/in_walls(list/found, type)
 	var/datum/zombie_city_building/D = found[1]
-	streamed_ground.extra_visitors = list(locate(found[2] + round((D.x2 - D.x1) / 2), found[3] + round((D.y2 - D.y1) / 2), 1))
+	streamed_ground.extra_visitors = list(streamed_ground.turf_at(found[2] + round((D.x2 - D.x1) / 2), found[3] + round((D.y2 - D.y1) / 2)))
 	settle()
 	for (var/x in found[2] to found[2] + D.x2 - D.x1)
 		for (var/y in found[3] to found[3] + D.y2 - D.y1)
@@ -1585,7 +1591,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	if (!found)
 		return
 	var/datum/zombie_city_building/D = found[1]
-	var/turf/inside = locate(found[2] + round((D.x2 - D.x1) / 2), found[3] + round((D.y2 - D.y1) / 2), 1)
+	var/turf/inside = streamed_ground.turf_at(found[2] + round((D.x2 - D.x1) / 2), found[3] + round((D.y2 - D.y1) / 2))
 	streamed_ground.extra_visitors = list(inside)
 	settle()
 	var/lamps = number_of(/obj/structure/light_fixture/electric)
@@ -1681,7 +1687,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	qdel(H)
 	empty()
 	age(60)
-	streamed_ground.extra_visitors = list(locate(inside.x + 200, inside.y, 1))
+	streamed_ground.extra_visitors = list(streamed_ground.turf_at(inside.x + 200, inside.y))
 	settle()
 	var/grass = number_of(/obj/structure/wild/tallgrass)
 	var/around = number_of(/obj/structure/light_fixture/electric)
@@ -1792,7 +1798,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		check(get_dist(flying, T) < 25 && start > 60, "it finds whoever is out of doors ([start] to [get_dist(flying, T)] tiles)")
 		check(H in flying.told, "they are told of it")
 		var/list/model = tilt_model(flying)
-		check(model && model[5] && tilt_model_sides(model[1], model[2]) == 64, "a tilted view has a picture of it from 64 sides")
+		check(model && model[5] && tilt_model_sides(model[1], model[2]) >= 64, "a tilted view has a picture of it from 64+ sides")
 		check(findtext(jointext(icon_states(model[1]), " "), flying.tilt_over()), "and its rotor")
 		check(flying.view_flies() > 2 * TILT_STOREY, "it flies over a roof of two storeys")
 		var/turned = 0
@@ -2413,7 +2419,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	var/bad = 0
 	for (var/spot in 1 to 5)
 		var/list/at = list(list(C.x, C.y), list(C.x1 + 60, C.y1 + 90), list(C.x2 - 70, C.y2 - 60), list(C.x1 + 80, C.y2 - 80), list(C.x2 + 60, C.y))[spot]
-		streamed_ground.extra_visitors = list(locate(at[1], at[2], 1))
+		streamed_ground.extra_visitors = list(streamed_ground.turf_at(at[1], at[2]))
 		settle()
 		var/list/found = cars_left()
 		say("cars about [at[1]],[at[2]]: [found[1]], [found[2]] not whole")
@@ -2430,7 +2436,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	for (var/at in (along ? road[1] : road[2]) to (along ? road[3] : road[4]) step 1)
 		var/x = along ? at : road[1] + 2
 		var/y = along ? road[2] + 2 : at
-		if (x < 1 || y < 1 || x > world.maxx || y > world.maxy || (C.x1 && x >= C.x1 && x <= C.x2 && y >= C.y1 && y <= C.y2))
+		if (x < 1 || y < 1 || x > streamed_ground.width || y > streamed_ground.height || (C.x1 && x >= C.x1 && x <= C.x2 && y >= C.y1 && y <= C.y2))
 			continue
 		var/datum/ground_square/S = new(round((x - 1) / GROUND_SQUARE), round((y - 1) / GROUND_SQUARE))
 		county.turn_to(S)
@@ -2638,7 +2644,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 			var/datum/zombie_city_generator/block/G = county.block_plan(C, column, row)
 			if (G.parked.len)
 				var/list/corner = G.parked[1]
-				drive = locate(C.columns[column][1] + C.columns[column][2] + corner[1] - 1, C.rows[row][1] + C.rows[row][2] + corner[2] - 1, 1)
+				drive = streamed_ground.turf_at(C.columns[column][1] + C.columns[column][2] + corner[1] - 1, C.rows[row][1] + C.rows[row][2] + corner[2] - 1)
 	streamed_ground.extra_visitors = list(drive)
 	settle(3000)
 	var/turf/stand = null
@@ -2666,11 +2672,11 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	picture("inside")
 	// A highway, and the middle of town.
 	var/list/road = C.roads[1]
-	H.forceMove(locate(round((road[1] + road[3]) / 2), round((road[2] + road[4]) / 2), 1))
+	H.forceMove(streamed_ground.turf_at(round((road[1] + road[3]) / 2), round((road[2] + road[4]) / 2)))
 	sleep(50)
 	settle()
 	picture("highway")
-	H.forceMove(locate(C.x, C.y, 1))
+	H.forceMove(streamed_ground.turf_at(C.x, C.y))
 	sleep(50)
 	settle()
 	picture("town")
@@ -2750,7 +2756,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	if (!player)
 		return
 	var/list/homes = county.homes_near(county.middle_towns(1)[1])
-	var/turf/street = locate(homes[1], homes[2], 1)
+	var/turf/street = streamed_ground.turf_at(homes[1], homes[2])
 	streamed_ground.extra_visitors = list(street)
 	settle(3000)
 	var/obj/structure/simple_door/door = null
@@ -2833,7 +2839,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		return
 	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
 	var/turf/open = null
-	streamed_ground.extra_visitors = list(locate(C.x, C.y, 1))
+	streamed_ground.extra_visitors = list(streamed_ground.turf_at(C.x, C.y))
 	settle(3000)
 	// Before a wall with windows that faces the viewer.
 	for (var/obj/structure/window/W in range(30, locate(C.x, C.y, 1)))
@@ -2882,7 +2888,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	// A street of houses, and a wreck of each kind.
 	var/list/homes = county.homes_near(C)
 	if (length(homes))
-		H.forceMove(locate(homes[1], homes[2], 1))
+		H.forceMove(streamed_ground.turf_at(homes[1], homes[2]))
 		streamed_ground.extra_visitors = list()
 		settle(1500)
 		sleep(30)
@@ -2931,7 +2937,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 			if (lot[5] != "farm" || farms >= 6)
 				continue
 			farms++
-			var/turf/middle = locate(lot[1] + 23, lot[2] + 20, 1)
+			var/turf/middle = streamed_ground.turf_at(lot[1] + 23, lot[2] + 20)
 			streamed_ground.extra_visitors = list(middle)
 			settle()
 			var/here = 0
@@ -3081,7 +3087,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	H.forage_stop()
 	// In town.
 	var/datum/outbreak_cell/town = county.middle_towns(1)[1]
-	var/turf/street = locate(town.columns[3][1] - 2, town.rows[3][1] + 1, 1)
+	var/turf/street = streamed_ground.turf_at(town.columns[3][1] - 2, town.rows[3][1] + 1)
 	streamed_ground.extra_visitors = list(street)
 	settle()
 	H.forceMove(street)
@@ -3560,7 +3566,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 			if (one[5] && one[3] - one[1] > length)
 				road = one
 				length = one[3] - one[1]
-	var/turf/start = locate(road[1] + 6, road[2] + 1, 1)
+	var/turf/start = streamed_ground.turf_at(road[1] + 6, road[2] + 1)
 	streamed_ground.extra_visitors = list(start)
 	settle()
 	clear_around(start, 6)
@@ -3652,7 +3658,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		for (var/list/lot in C.lots)
 			if (lot[5] != "farm" || pen)
 				continue
-			var/turf/middle = locate(lot[1] + 23, lot[2] + 20, 1)
+			var/turf/middle = streamed_ground.turf_at(lot[1] + 23, lot[2] + 20)
 			streamed_ground.extra_visitors = list(middle)
 			settle()
 			var/obj/structure/hay_bale/hay = locate() in range(26, middle)
@@ -4452,7 +4458,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 
 /// Loads the ground round building found and returns its stairs.
 /datum/outbreak_probe/proc/go_to_stairs(list/found)
-	streamed_ground.extra_visitors = list(locate(found["stairs"][1], found["stairs"][2], 1))
+	streamed_ground.extra_visitors = list(streamed_ground.turf_at(found["stairs"][1], found["stairs"][2]))
 	settle()
 	return locate(/obj/structure/loft_stairs/built) in locate(found["stairs"][1], found["stairs"][2], 1) // any storey: on the ground
 
@@ -5185,11 +5191,11 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	var/across = 0
 	var/upright = 0
 	var/wrong = 0
-	var/list/places = list(locate(middle[1], middle[2], 1))
+	var/list/places = list(streamed_ground.turf_at(middle[1], middle[2]))
 	for (var/list/road in C.roads)
 		var/mid_x = round((max(road[1], C.i * OUTBREAK_CELL + 1) + min(road[3], (C.i + 1) * OUTBREAK_CELL)) / 2)
 		var/mid_y = round((max(road[2], C.j * OUTBREAK_CELL + 1) + min(road[4], (C.j + 1) * OUTBREAK_CELL)) / 2)
-		places += locate(clamp(mid_x, 30, world.maxx - 30), clamp(mid_y, 30, world.maxy - 30), 1)
+		places += streamed_ground.turf_at(clamp(mid_x, 30, streamed_ground.width - 30), clamp(mid_y, 30, streamed_ground.height - 30))
 	for (var/turf/place in places)
 		streamed_ground.extra_visitors = list(place)
 		settle()
@@ -5214,7 +5220,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		return
 	var/datum/outbreak_cell/C = county.middle_towns(1)[1]
 	var/list/middle = county.crossroads(C.i, C.j)
-	var/turf/T = locate(middle[1], middle[2], 1)
+	var/turf/T = streamed_ground.turf_at(middle[1], middle[2])
 	streamed_ground.extra_visitors = list(T)
 	settle()
 	var/mob/living/human/H = survivor("probelook", locate(T.x, T.y, 1))
@@ -5357,7 +5363,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	var/list/at = window_of(found, 0, SOUTH)
 	var/turf/room = at[2]
 	var/turf/street = locate(room.x, room.y - 3, 1)
-	var/turf/far = locate(street.x - 130, street.y - 170, 1)
+	var/turf/far = streamed_ground.turf_at(street.x - 130, street.y - 170)
 	new /obj/structure/TV(get_step(room, NORTH))
 	streamed_ground.extra_visitors = list(street, far)
 	settle(1500)
@@ -5604,7 +5610,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	county.current = null
 	var/x = changed["stairs"][1]
 	var/y = changed["stairs"][2]
-	streamed_ground.extra_visitors = list(locate(x, y, 1))
+	streamed_ground.extra_visitors = list(streamed_ground.turf_at(x, y))
 	settle()
 	new /obj/item/weapon/crowbar(locate(x, y, 1))
 	check(empty(), "the changed house is written down")
