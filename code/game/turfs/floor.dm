@@ -124,7 +124,7 @@ var/global/floor_icon_updates_deferred = TRUE
 					if (F.floor_icon_settled && !F.decals && !F.overlays.len && F.icon_state == F.base_icon_state)
 						continue
 					if (!istype(F, /turf/floor/broken_floor) && !istype(F, /turf/floor/dirt/dust/regolith/asteroid) \
-						&& !(F.decals && F.decals.len) && !F.overlays.len \
+						&& !(F.decals && F.decals.len) \
 						&& !F.weather_snow && !F.weather_snow_overlay && !F.snowfall_snowy_index \
 						&& isnull(F.broken) && isnull(F.burnt) && F.radiation <= 15 \
 						&& !F.terrain_shade_overlay && !F.terrain_terrace_overlay \
@@ -134,7 +134,7 @@ var/global/floor_icon_updates_deferred = TRUE
 							if (!F.initial_flooring)
 								continue
 						else if (F.icon == FL.icon && F.name == FL.name && (isnull(F.set_update_icon) || F.icon_state == F.set_update_icon))
-							if (!(FL.flags & TURF_HAS_EDGES))
+							if (!(FL.flags & TURF_HAS_EDGES) && !F.overlays.len)
 								continue
 							if (y_inner && x > 1 && x < mx)
 								var/decl/flooring/k_w = kinds[idx - 1]
@@ -144,22 +144,58 @@ var/global/floor_icon_updates_deferred = TRUE
 								// Tier 0 ground (cave floor) edges against its own kind too (floor_icon.dm).
 								if ((FL.tier || (FL.flags & SMOOTH_ONLY_WITH_ITSELF)) && k_w == FL && k_e == FL && k_s == FL && k_n == FL \
 									&& kinds[idx - mx - 1] == FL && kinds[idx - mx + 1] == FL \
-									&& kinds[idx + mx - 1] == FL && kinds[idx + mx + 1] == FL)
+									&& kinds[idx + mx - 1] == FL && kinds[idx + mx + 1] == FL && !F.overlays.len)
 									continue
 								if (!(FL.flags & SMOOTH_ONLY_WITH_ITSELF) && isnull(F.set_update_icon) && FL.tier > 0 && k_w && k_e && k_s && k_n)
 									var/ft = FL.tier
 									if (k_w.tier > 0 && k_e.tier > 0 && k_s.tier > 0 && k_n.tier > 0 \
 										&& k_w.tier <= ft && k_e.tier <= ft && k_s.tier <= ft && k_n.tier <= ft \
 										&& (ft != 3 || (k_w.tier != 2 && k_e.tier != 2 && k_s.tier != 2 && k_n.tier != 2)) \
-										&& (FL.liquid || !((k_n.liquid || k_s.liquid) && (k_e.liquid || k_w.liquid))))
+										&& (FL.liquid || !((k_n.liquid || k_s.liquid) && (k_e.liquid || k_w.liquid))) && !F.overlays.len)
 										continue
-								// What is drawn on a floor follows from its flooring and those of its eight
-								// neighbours, except where water joins across a corner.
-								if (isnull(F.set_update_icon))
-									look_key = "[F.layer]"
-									for (var/near in list(FL, drawn[idx - 1], drawn[idx + 1], drawn[idx - mx], drawn[idx + mx], drawn[idx - mx - 1], drawn[idx - mx + 1], drawn[idx + mx - 1], drawn[idx + mx + 1]))
-										var/decl/flooring/N = near
-										look_key += N ? "|[N.look_number || N.number_look()]" : "|"
+								// What is drawn on a floor follows from its flooring and how those of its eight
+								// neighbours meet it, except where water joins across a corner.
+								if (isnull(F.set_update_icon) && (FL.flags & TURF_HAS_EDGES))
+									k_w = drawn[idx - 1]
+									k_e = drawn[idx + 1]
+									k_s = drawn[idx - mx]
+									k_n = drawn[idx + mx]
+									var/decl/flooring/k_sw = drawn[idx - mx - 1]
+									var/decl/flooring/k_se = drawn[idx - mx + 1]
+									var/decl/flooring/k_nw = drawn[idx + mx - 1]
+									var/decl/flooring/k_ne = drawn[idx + mx + 1]
+									var/alist/meets = FL.look_meets || FL.start_look_meets()
+									var/w = k_w ? (meets[k_w] || FL.look_meeting(k_w)) : FLOOR_LOOK_NONE
+									var/e = k_e ? (meets[k_e] || FL.look_meeting(k_e)) : FLOOR_LOOK_NONE
+									var/s = k_s ? (meets[k_s] || FL.look_meeting(k_s)) : FLOOR_LOOK_NONE
+									var/n = k_n ? (meets[k_n] || FL.look_meeting(k_n)) : FLOOR_LOOK_NONE
+									// Another floor's edge on this one turns its corner where a floor of its name is there too;
+									// else only whether there is ground or water in the corners matters.
+									var/sw = k_sw ? (meets[k_sw] || FL.look_meeting(k_sw)) : FLOOR_LOOK_NONE
+									var/se = k_se ? (meets[k_se] || FL.look_meeting(k_se)) : FLOOR_LOOK_NONE
+									var/nw = k_nw ? (meets[k_nw] || FL.look_meeting(k_nw)) : FLOOR_LOOK_NONE
+									var/ne = k_ne ? (meets[k_ne] || FL.look_meeting(k_ne)) : FLOOR_LOOK_NONE
+									if (k_sw)
+										if (sw >= FLOOR_LOOK_NAMED && k_sw.tier)
+											sw = k_sw.liquid ? FLOOR_LOOK_WATER : FLOOR_LOOK_GROUND
+										if ((w > FLOOR_LOOK_NAMED && k_w.name == k_sw.name) || (e > FLOOR_LOOK_NAMED && k_e.name == k_sw.name) || (s > FLOOR_LOOK_NAMED && k_s.name == k_sw.name) || (n > FLOOR_LOOK_NAMED && k_n.name == k_sw.name))
+											sw = "[k_sw.name][sw]"
+									if (k_se)
+										if (se >= FLOOR_LOOK_NAMED && k_se.tier)
+											se = k_se.liquid ? FLOOR_LOOK_WATER : FLOOR_LOOK_GROUND
+										if ((w > FLOOR_LOOK_NAMED && k_w.name == k_se.name) || (e > FLOOR_LOOK_NAMED && k_e.name == k_se.name) || (s > FLOOR_LOOK_NAMED && k_s.name == k_se.name) || (n > FLOOR_LOOK_NAMED && k_n.name == k_se.name))
+											se = "[k_se.name][se]"
+									if (k_nw)
+										if (nw >= FLOOR_LOOK_NAMED && k_nw.tier)
+											nw = k_nw.liquid ? FLOOR_LOOK_WATER : FLOOR_LOOK_GROUND
+										if ((w > FLOOR_LOOK_NAMED && k_w.name == k_nw.name) || (e > FLOOR_LOOK_NAMED && k_e.name == k_nw.name) || (s > FLOOR_LOOK_NAMED && k_s.name == k_nw.name) || (n > FLOOR_LOOK_NAMED && k_n.name == k_nw.name))
+											nw = "[k_nw.name][nw]"
+									if (k_ne)
+										if (ne >= FLOOR_LOOK_NAMED && k_ne.tier)
+											ne = k_ne.liquid ? FLOOR_LOOK_WATER : FLOOR_LOOK_GROUND
+										if ((w > FLOOR_LOOK_NAMED && k_w.name == k_ne.name) || (e > FLOOR_LOOK_NAMED && k_e.name == k_ne.name) || (s > FLOOR_LOOK_NAMED && k_s.name == k_ne.name) || (n > FLOOR_LOOK_NAMED && k_n.name == k_ne.name))
+											ne = "[k_ne.name][ne]"
+									look_key = "[F.layer]|[FL.look_number]|[w]|[e]|[s]|[n]|[sw]|[se]|[nw]|[ne]"
 									look = looks[look_key]
 					if (look)
 						// What update_icon() drew on a floor like it.
