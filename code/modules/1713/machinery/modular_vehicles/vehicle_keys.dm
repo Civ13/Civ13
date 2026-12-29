@@ -24,18 +24,30 @@
 /obj/structure/vehicleparts/axis
 	var/keyed_vehicle_id
 	var/key_generation = 0
+	var/region_vehicle_id = null
 	var/tmp/key_service_busy = FALSE
 	var/tmp/key_travel_pending = FALSE
 	get_saved_vars()
 		. = ..()
 		if (keyed_vehicle_id) . |= list("keyed_vehicle_id", "key_generation")
+		if (region_vehicle_id) . |= "region_vehicle_id"
 	persistence_runtime_var(key)
 		return key == "key_service_busy" || key == "key_travel_pending" || ..(key)
 	after_load()
 		..()
 		key_service_busy = FALSE
 		key_travel_pending = FALSE
+		if (keyed_vehicle_id)
+			region_vehicle_id = keyed_vehicle_id
+		else if (!region_vehicle_id && extraction_vehicle_axis_path(type))
+			region_vehicle_id = "edge-[md5("legacy-axis|[x],[y],[z]|[type]|[name]")]"
 		if (engine) SET_LAZY_ON(engine, key_axis, src)
+	proc/ensure_region_vehicle_id()
+		if (keyed_vehicle_id)
+			region_vehicle_id = keyed_vehicle_id
+		else if (!train_edge_source_id_valid(region_vehicle_id))
+			region_vehicle_id = "edge-[md5("[world.realtime]-[rand(1, 1000000000)]-\ref[src]")]"
+		return region_vehicle_id
 	proc/key_access(mob/living/human/H)
 		if (!keyed_vehicle_id) return ignition_access(H)
 		if (key_service_busy || !vehicle_key_binding_valid(keyed_vehicle_id, key_generation) || !vehicle_key_service.ready_vehicle(src)) return FALSE

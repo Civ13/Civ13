@@ -11,12 +11,13 @@
 #define REGION_ANNOUNCE_QUEUE_LIMIT 20
 #define REGION_ANNOUNCE_SEND_LIMIT 5
 #define REGION_ANNOUNCE_RECEIVE_LIMIT 20
-#define REGION_ANNOUNCE_POLL_INTERVAL 30 // deciseconds between inbox polls
+#define REGION_ANNOUNCE_POLL_INTERVAL 10 // deciseconds between inbox polls
 #define REGION_ANNOUNCE_MAX_AGE 3000 // deciseconds a queued announcement may wait for the round to start
 
 var/global/list/region_announce_outbound_queue = list()
 var/global/region_announce_busy = FALSE
 var/global/region_announce_next_poll = 0
+var/global/region_announce_legacy_batch_until = 0
 
 // Shows one admin announcement to every player here, in the Announce style.
 // name and msg are already html-safe; newlines in msg become line breaks.
@@ -66,6 +67,27 @@ var/global/region_announce_next_poll = 0
 	region_announce_busy = FALSE
 
 /proc/region_announce_exchange()
+	while (region_announce_outbound_queue.len && world.time - region_announce_outbound_queue[1]["queued"] > REGION_ANNOUNCE_MAX_AGE)
+		region_announce_outbound_queue.Cut(1, 2) // expired before round start
+	if (region_announce_outbound_queue.len > 1 && world.time >= region_announce_legacy_batch_until)
+		var/take = min(region_announce_outbound_queue.len, REGION_ANNOUNCE_SEND_LIMIT)
+		var/list/items = region_announce_outbound_queue.Copy(1, take + 1)
+		var/list/envelopes = list()
+		for (var/list/item in items)
+			var/list/copy = item.Copy()
+			copy -= "queued"
+			envelopes += list(copy)
+		var/list/meta = list()
+		var/list/ans = transfer_bridge.request("/announce/send_batch", list("envelopes" = envelopes), meta)
+		if (islist(ans) && ans["ok"])
+			for (var/list/item in items)
+				var/idx = region_announce_outbound_queue.Find(item)
+				if (idx)
+					region_announce_outbound_queue.Cut(idx, idx + 1)
+		else if (meta["status"] == 404)
+			region_announce_legacy_batch_until = world.time + 600
+		else
+			return
 	var/sent = 0
 	while (region_announce_outbound_queue.len && ++sent <= REGION_ANNOUNCE_SEND_LIMIT)
 		var/list/queued = region_announce_outbound_queue[1]

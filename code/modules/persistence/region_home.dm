@@ -44,10 +44,10 @@
 // often over time, until the agent has it (the agent keeps it from then on).
 /proc/region_home_note(account, op, region = null, list/death_record = null)
 	if(!region_home_enabled() || !istext(account) || !length(account)) return FALSE
-	var/delay = 100
+	var/delay = 10
 	for(var/attempt = 1, TRUE, attempt++)
 		if(region_home_ask(account, op, region, death_record = death_record)) return TRUE
-		if(attempt == 6)
+		if(attempt == 8)
 			log_game("Region home: still cannot record [op] for [account]; retrying every few minutes.")
 		sleep(delay)
 		delay = min(delay * 2, 3000)
@@ -123,6 +123,7 @@ var/global/list/region_home_summoned = list()
 	// Guests own no durable character and cannot travel.
 	if(IsGuestKey(C.key)) return TRUE
 	var/deadline = world.time + REGION_HOME_WAIT
+	var/tell_after = world.time + 10
 	var/told = FALSE
 	while(TRUE)
 		var/list/result = region_home_ask(C.owner_key())
@@ -143,7 +144,7 @@ var/global/list/region_home_summoned = list()
 					if(!told)
 						to_chat(lobby, SPAN_NOTICE("You have no character or bed here any more, so your next character starts in the start land..."))
 						told = TRUE
-					sleep(20)
+					sleep(2)
 					continue
 				// While the agent here is on hold nobody can arrive: a character sent
 				// here waits in the land it left. Joining now would start a second
@@ -161,6 +162,14 @@ var/global/list/region_home_summoned = list()
 				return FALSE
 			if("TRAVELLING")
 				// The escrow still holds the character or an arrival is pending.
+				if(wait && !result["source_escrow"] && !transfer_bridge.held() && world.time < deadline)
+					transfer_bridge.poll_now()
+					if(!lobby || lobby.client != C) return FALSE
+					if(!told && world.time >= tell_after)
+						to_chat(lobby, SPAN_NOTICE("Checking which land your character belongs to..."))
+						told = TRUE
+					sleep(2)
+					continue
 				if(wait)
 					if(result["source_escrow"])
 						to_chat(lobby, SPAN_NOTICE("Your character is still travelling. Wait for the crossing to finish or be turned back, then press Join again."))
@@ -172,10 +181,10 @@ var/global/list/region_home_summoned = list()
 		if(world.time >= deadline)
 			to_chat(lobby, SPAN_WARNING("The world directory has not answered yet. Try Join again in a moment."))
 			return FALSE
-		if(!told)
+		if(!told && world.time >= tell_after)
 			to_chat(lobby, SPAN_NOTICE("Checking which land your character belongs to..."))
 			told = TRUE
-		sleep(20)
+		sleep(2)
 
 // TRUE when the account's home is this land but nothing of theirs is here: no
 // living character and no bed. This land is not where new characters start (the

@@ -58,10 +58,10 @@ var/global/list/air_crossing_planes = list()
 	return H == pilot ? list("flight" = flight_id, "pilot" = 1, "plane" = plane_record) : list("flight" = flight_id)
 
 /obj/structure/region_gate/air_crossing/departure_fast_escrow()
-	return FALSE
+	return TRUE
 
 /obj/structure/region_gate/air_crossing/departure_deferred_agent_notice()
-	return TRUE
+	return FALSE
 
 /obj/structure/region_gate/air_crossing/departure_whole_party()
 	return TRUE
@@ -104,8 +104,12 @@ var/global/list/air_crossing_planes = list()
 	if (!record)
 		return "She cannot make the flight: [codec.last_error]."
 	air_crossing_charge_fuel(record, fuel, need)
+	var/list/carried_ids = vehicle_crossing_collect_source_ids(capture)
 	plane_record = list("v" = 1, "record" = record, "name" = airframe.name, "dir" = airframe.dir, "gear" = airframe.currentspeed,
-		"state" = airframe.flight_state, "from" = list(capture.origin.x, capture.origin.y, capture.origin.z))
+		"state" = airframe.flight_state, "from" = list(capture.origin.x, capture.origin.y, capture.origin.z),
+		"source_id" = airframe.ensure_region_vehicle_id())
+	if (carried_ids.len)
+		plane_record["carried_ids"] = carried_ids
 	if (isnum(airframe.air_edge_along))
 		plane_record["along"] = airframe.air_edge_along
 	// The autopilot's flight plan flies on in the next land (aircraft_autopilot.dm).
@@ -403,6 +407,10 @@ var/global/list/air_crossing_planes = list()
 		return FALSE
 	if (!isnull(plane["plan"]) && !flight_plan_ok(plane["plan"]))
 		return FALSE
+	if (!isnull(plane["source_id"]) && !vehicle_crossing_source_id_ok(plane["source_id"]))
+		return FALSE
+	if (!vehicle_crossing_carried_ids_ok(plane["carried_ids"]))
+		return FALSE
 	var/list/from = plane["from"]
 	if (!islist(from) || from.len != 3)
 		return FALSE
@@ -452,6 +460,7 @@ var/global/list/air_crossing_planes = list()
 	for (var/obj/O in vehicle_storage_objects(codec.built))
 		O.should_save = initial(O.should_save)
 	A.should_save = initial(A.should_save)
+	A.ensure_region_vehicle_id()
 	// On the surface she boards only what she brought: not whatever stands on the ground under her.
 	if (on_surface)
 		A.aloft_board_only = codec.built
@@ -599,6 +608,20 @@ var/global/list/air_crossing_planes = list()
 	H.forceMove(get_turf(best))
 	best.buckle_mob(H)
 	return H.buckled == best
+
+/// Replays a journaled aircraft crossing departure against an older checkpoint save.
+/proc/air_crossing_replayed(mob/living/human/H, list/P)
+	if (!islist(P) || !islist(P["plane"]) || !air_crossing_plane_ok(P["plane"]))
+		return
+	var/list/plane = P["plane"]
+	var/source_id = plane["source_id"] || plane["record"]?["nodes"]?[1]?["scalars"]?["keyed_vehicle_id"]
+	var/expected_type = text2path(plane["record"]?["nodes"]?[1]?["type"])
+	var/obj/structure/vehicleparts/axis/aircraft/A = vehicle_crossing_find_checkpoint_axis(source_id, expected_type)
+	if (!istype(A))
+		log_game("Air crossing: skipped departure cleanup for flight [P["flight"]]; checkpoint aircraft [source_id || "untagged"] was not present.")
+		return
+	if (vehicle_crossing_replay_strip(A, plane["carried_ids"], H))
+		log_game("Air crossing: replayed [plane["name"]]'s departure (flight [P["flight"]]); she leaves again.")
 
 #undef AIR_CROSSING_EDGE
 #undef AIR_CROSSING_SECONDS_PER_TILE

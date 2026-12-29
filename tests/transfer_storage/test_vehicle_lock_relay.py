@@ -138,7 +138,7 @@ class VehicleLockRelayTests(unittest.TestCase):
         self.assertEqual('pending', request('gaia', '/vehicle-lock/request', body)['state'])
         self.coordinator.relay_once()
         self.assertEqual('ready', request('gaia', '/vehicle-lock/request', body)['state'])
-        start = request('gaia', '/escrow', dict(body, vehicle_lock_trip=body['trip'], fast=1))
+        start = request('gaia', '/escrow', dict(body, vehicle_lock_trip=body['trip'], fast=0))
         self.assertEqual(tentative['transfer_id'], start['transfer_id'])
         self.assertEqual(0, self.coordinator.relay_once())
         self.assertEqual(('gaia', 1), self.relay.owner(self.binding.vehicle))
@@ -154,9 +154,9 @@ class VehicleLockRelayTests(unittest.TestCase):
         self.assertFalse(list(profiles['africa'].iterdir()))
         request('africa', '/import', {'transfer_id': start['transfer_id']}, ok=False)
         write_profile('africa', 1, proof['issued_key'])
-        credit = request('africa', '/import', {'transfer_id': start['transfer_id'], 'fast': 1})
+        credit = request('africa', '/import', {'transfer_id': start['transfer_id'], 'fast': 0})
         self.assertEqual(self.items, credit['payloads'])
-        self.assertEqual(credit, request('africa', '/import', {'transfer_id': start['transfer_id'], 'fast': 1}))
+        self.assertEqual(credit, request('africa', '/import', {'transfer_id': start['transfer_id'], 'fast': 0}))
         self.assertFalse(request('africa', '/outbox')['envelopes'])
         request('africa', '/save', {'generation': 'africa-arrival', 'ledger_seq': 1,
                                     'effects': [credit['effect_id']]})
@@ -173,11 +173,15 @@ class VehicleLockRelayTests(unittest.TestCase):
         self.coordinator.relay_once()
         self.assertEqual('ready', request('africa', '/vehicle-lock/request', back)['state'])
         self.assertEqual(('africa', 2), self.relay.owner(self.binding.vehicle))
-        returned = request('africa', '/escrow', dict(back, vehicle_lock_trip=back['trip']))
-        request('africa', '/save', {'generation': 'africa-return', 'ledger_seq': 2,
-                                    'effects': [returned['effect_id']]})
-        for _ in range(4):
-            self.coordinator.relay_once()
+        returned = request('africa', '/escrow', dict(back, vehicle_lock_trip=back['trip'], fast=1))
+        # Fast journaled escrow advances custody in one relay_until_quiet pass without waiting for /save.
+        self.assertGreater(self.coordinator.relay_until_quiet(), 0)
         self.assertEqual(('gaia', 2), self.relay.owner(self.binding.vehicle))
         proof = request('gaia', '/status')['pending_vehicle_locks'][returned['transfer_id']]
         self.assertEqual((2, 'c' * 32), (proof['generation'], proof['issued_key']))
+        write_profile('gaia', 2, proof['issued_key'], revision=2)
+        fast_credit = request('gaia', '/import', {'transfer_id': returned['transfer_id'], 'fast': 1})
+        self.assertEqual(fast_credit, request('gaia', '/import', {'transfer_id': returned['transfer_id'], 'fast': 1}))
+        self.assertGreater(self.coordinator.relay_until_quiet(), 0)
+        for name in clients:
+            self.assertEqual([], request(name, '/status')['active'])

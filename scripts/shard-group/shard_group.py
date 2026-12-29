@@ -5507,7 +5507,7 @@ def write_region_files(group, region, path):
         if not secret.exists():
             secret.write_text(secrets.token_hex(24) + '\n', encoding='utf-8')
         peers = [r['id'] for r in group['regions'] if r['id'] != region['id']]
-        agent = {'port': region['transfer_port'], 'token_file': 'config/transfer-token.txt', 'peers': peers, 'poll_seconds': 5}
+        agent = {'port': region['transfer_port'], 'token_file': 'config/transfer-token.txt', 'peers': peers, 'poll_seconds': 0.5}
         (config / 'transfer_agent.json').write_text(json.dumps(agent, indent=1) + '\n', encoding='utf-8')
     host = region_config(group, region)
     Path(host['state_dir']).mkdir(parents=True, exist_ok=True)

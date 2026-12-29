@@ -172,17 +172,15 @@ var/aircraft_save_ack = FALSE
 		var/list/lead = region_travel_decode(aircraft_sent_party[1])
 		var/list/follower = region_travel_decode(aircraft_sent_party[2])
 		aircraft_check(lead?["pilot"] && islist(lead["plane"]) && !follower?["plane"] && lead["flight"] == follower?["flight"], "the pilot carries the plane and the passenger shares the flight")
-	aircraft_check(!length(agent_departure_rows("probepilot")) && !length(agent_departure_rows("probepassenger")), "escrow alone sends no departure notice before the removal is durable")
+	var/list/pilot_notices = agent_departure_rows("probepilot")
+	var/list/passenger_notices = agent_departure_rows("probepassenger")
+	aircraft_check(length(pilot_notices) == 1 && length(passenger_notices) == 1 && pilot_notices[1]["destination"] == "asia" && passenger_notices[1]["destination"] == "asia", "fast journaled escrow publishes each crew departure immediately")
 	transfer_bridge.ledger_base = 0
 	var/list/capture = transfer_bridge.capture("aircraft-fixture-save")
-	transfer_bridge.saved(capture)
-	aircraft_check(!length(agent_departure_rows("probepilot")) && !length(agent_departure_rows("probepassenger")), "a failed save acknowledgement sends no departure notice")
 	aircraft_save_ack = TRUE
 	transfer_bridge.saved(capture)
 	transfer_bridge.saved(capture)
-	var/list/pilot_notices = agent_departure_rows("probepilot")
-	var/list/passenger_notices = agent_departure_rows("probepassenger")
-	aircraft_check(length(pilot_notices) == 1 && length(passenger_notices) == 1 && pilot_notices[1]["destination"] == "asia" && passenger_notices[1]["destination"] == "asia", "the saved handoff publishes each ordinary crew departure once")
+	aircraft_check(length(agent_departure_rows("probepilot")) == 1 && length(agent_departure_rows("probepassenger")) == 1, "subsequent save acknowledgements do not duplicate crew departure notices")
 
 	var/obj/structure/vehicleparts/axis/aircraft/B = build_aircraft_model("Cargo plane", locate(8, 25, 3))
 	B.set_flight_state(AIRCRAFT_CRUISE)

@@ -193,9 +193,9 @@ class VehicleLockQueue:
                             (record['trip'],))
 
     def committed_vehicle_lock(self, tid):
-        from tools.transfer_storage.region import COMMIT_RECEIVED, IN
+        from tools.transfer_storage.region import COMMIT_RECEIVED, IMPORTED, IN
         active = self._active_by_id(tid)
-        if not active or active[0] != IN or active[4] != COMMIT_RECEIVED:
+        if not active or active[0] != IN or active[4] not in (COMMIT_RECEIVED, IMPORTED):
             return None
         row = self.db.execute("SELECT record FROM vehicle_lock_inbound WHERE tid=? AND state='committed'", (tid,)).fetchone()
         if row:

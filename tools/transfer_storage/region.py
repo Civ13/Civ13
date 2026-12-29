@@ -760,8 +760,6 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
         if vehicle_lock_trip:
             if not keyed:
                 raise TransferError('a lock reservation cannot be used by unkeyed cargo')
-            # A physical keyed removal must be part of the next world save.
-            fast = False
         if safehouse:
             # The shipment is still recallable at the source if the reply is
             # lost. Wait for the depot to confirm removal, even if an older
@@ -963,24 +961,25 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
             self._require_open()
             self._check_request(request)
             row = self._active_by_id(tid)
-            if row is None or row[0] != IN or row[4] != COMMIT_RECEIVED:
+            if row is None or row[0] != IN or row[4] not in (COMMIT_RECEIVED, IMPORTED):
                 raise TransferError('transfer is not ready to import')
             effect_id = tid + ':' + CREDIT
             if self.db.execute('SELECT 1 FROM ship_import_attempt WHERE transfer_id = ?', (tid,)).fetchone():
                 raise TransferError('ship import must retry using its placement claim')
             payloads = json.loads(row[3])['items']
             keyed = wire_lock_identity(payloads)
-            if keyed:
-                if not self.committed_vehicle_lock(tid):
-                    raise TransferError('the committed vehicle ignition lock is not available')
-                fast = False
+            if keyed and not self.committed_vehicle_lock(tid):
+                raise TransferError('the committed vehicle ignition lock is not available')
             existing = self.db.execute('SELECT state FROM effect WHERE effect_id = ?', (effect_id,)).fetchone()
             if existing:
                 # A lost reply may only recover the identical uncredited keyed
                 # import. DM checks its applied-effect list before rebuilding it.
-                if keyed and existing == (TENTATIVE,):
+                if keyed and ((row[4] == COMMIT_RECEIVED and existing == (TENTATIVE,))
+                              or (row[4] == IMPORTED and existing == (JOURNALED,))):
                     return effect_id, payloads
                 raise TransferError('import is already applied and waiting for a world save')
+            if row[4] != COMMIT_RECEIVED:
+                raise TransferError('transfer is not ready to import')
             if fast:
                 _require_characters(payloads)
             self.db.execute('INSERT INTO effect VALUES (?, ?, ?, ?)', (effect_id, tid, CREDIT, TENTATIVE))
@@ -1685,7 +1684,16 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
                     return {'verdict': 'PENDING', 'home': home}
             if op == 'colony_used':
                 self.db.execute('DELETE FROM colony_grant WHERE ckey = ?', (ckey,))
-            self._enqueue_account_request(ckey, op, target, faction, death_record)
+            skip_dup = False
+            if op in ('arrive', 'depart') and death_record is None:
+                last = self.db.execute(
+                    'SELECT op, region FROM account_request WHERE ckey = ? ORDER BY id DESC LIMIT 1',
+                    (ckey,),
+                ).fetchone()
+                if last == (op, target):
+                    skip_dup = True
+            if not skip_dup:
+                self._enqueue_account_request(ckey, op, target, faction, death_record)
             if op == 'arrive' and _MANAGED_DEATH_OWNER.fullmatch(ckey):
                 # Ordinary resuscitation sends arrive. Stop reporting this
                 # observation as soon as the source records the notification.
@@ -1818,6 +1826,66 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
             result['managed_source_deaths'] = snapshot
         return result
 
+    def _homes_unchanged(self, epoch, rev, rows, done, reset, mainland, train_locks, train_decisions,
+                         lands, land_done, chart, chart_done, colony_grants, nations, nation_results,
+                         start_region, travelling, chart_pass_results, mines, mine_results,
+                         mine_stores_keep, managed_returns):
+        """Read-only check for an idle /homes heartbeat that matches stored state."""
+        if (reset or rows or done or train_decisions or land_done or chart is not None
+                or chart_pass_results or chart_done or nation_results or mine_results):
+            return False
+        if epoch != self._meta('homes_epoch') or rev != int(self._meta('homes_rev')):
+            return False
+        if managed_returns or self._meta('managed_returns') != '{}':
+            return False
+        if self.db.execute('SELECT 1 FROM train_home_wait LIMIT 1').fetchone():
+            return False
+        if (mainland if isinstance(mainland, str) else '') != self._meta('mainland'):
+            return False
+        if (start_region if isinstance(start_region, str) else '') != self._meta('start_region'):
+            return False
+        if travelling is not None and not (type(travelling) is dict and all(
+                account_key_valid(k) and isinstance(v, str) and 0 < len(v) <= 64 for k, v in travelling.items())):
+            return False
+        if json.dumps(travelling or {}, sort_keys=True) != self._meta('travelling'):
+            return False
+        if train_locks is not None:
+            if not isinstance(train_locks, list) or not all(account_key_valid(k) for k in train_locks):
+                return False
+            if set(train_locks) != {k for (k,) in self.db.execute('SELECT ckey FROM train_home_lock')}:
+                return False
+        if lands is not None:
+            if type(lands) is not dict or not all(land_id_valid(k) and land_stage_valid(v) for k, v in lands.items()):
+                return False
+            if json.dumps(lands, sort_keys=True) != self._meta('lands'):
+                return False
+        if colony_grants is not None:
+            if type(colony_grants) is not list or not all(
+                    type(g) is dict and account_key_valid(g.get('ckey')) and faction_id_valid(g.get('faction'))
+                    for g in colony_grants):
+                return False
+            if {(g['ckey'], g['faction']) for g in colony_grants} != set(
+                    self.db.execute('SELECT ckey, faction FROM colony_grant')):
+                return False
+        if nations is not None:
+            if type(nations) is not dict or len(nations) > MAX_NATIONS:
+                return False
+            if json.dumps(nations, sort_keys=True) != self._meta('nations'):
+                return False
+        if mines is not None:
+            if type(mines) is not dict or len(mines) > MAX_MINES or not all(
+                    mine_id_valid(k) and type(v) is dict for k, v in mines.items()):
+                return False
+            if json.dumps(mines, sort_keys=True) != self._meta('mines'):
+                return False
+        if mine_stores_keep is not None:
+            if type(mine_stores_keep) is not list or not all(mine_id_valid(m) for m in mine_stores_keep):
+                return False
+            keep = set(mine_stores_keep)
+            if any(m not in keep for (m,) in self.db.execute('SELECT DISTINCT mine FROM mine_store')):
+                return False
+        return True
+
     def apply_homes(self, epoch, rev, rows, done, reset=False, mainland=None, train_locks=None, train_decisions=None,
                     lands=None, land_done=None, chart=None, chart_done=None, colony_grants=None,
                     nations=None, nation_results=None, start_region=None, travelling=None, chart_pass_results=None,
@@ -1826,6 +1894,13 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
         None removes a home) and the request ids it has decided."""
         if not isinstance(epoch, str) or not epoch or not isinstance(rev, int) or rev < 0:
             raise TransferError('bad home ledger version')
+        if self._homes_unchanged(
+                epoch, rev, rows, done, reset, mainland, train_locks, train_decisions,
+                lands, land_done, chart, chart_done, colony_grants, nations, nation_results,
+                start_region, travelling, chart_pass_results, mines, mine_results,
+                mine_stores_keep, managed_returns):
+            self._homes_received_at = time.monotonic()
+            return {'rev': rev}
         with self._tx():
             if epoch == self._meta('homes_epoch') and rev < int(self._meta('homes_rev')):
                 raise TransferError('stale home ledger snapshot')

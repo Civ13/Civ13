@@ -83,7 +83,8 @@ It stays closed while the bridge is off or `peers` is empty in the config:
   gold; exact types only, up to one full stack) and names the recipient's key. The post
   holds the stack while the agent records the escrow, then deletes it. If the
   agent refuses, or a save starts meanwhile, the stack is put back.
-- Every 30 seconds the world asks its agent for committed arrivals and
+- Every second (or `poll_seconds`, 0.2-300 in `config/transfer_agent.json`) the
+  world asks its agent for committed arrivals and
   refused shipments. It imports them into the first trade post, under the
   recipient's key (or the sender's for a return). If that post was deleted
   during the request, a new one is built on the same tile.

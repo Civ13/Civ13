@@ -138,7 +138,7 @@ var/rail_audit_hold_blocks_controls
 	rail_audit_check(rail_audit_escrows == 1 && length(rail_audit_payloads) == 2, "escrow was called for both riders in one request")
 	var/list/leading = length(rail_audit_payloads) ? region_travel_decode(rail_audit_payloads[1]) : null
 	rail_audit_check(length(leading?["train"]?["manifest"]?["segments"]) == 2 && length(leading?["train"]?["manifest"]?["entities"]) == 1, "the refused payload had both segments and the load")
-	rail_audit_check(!rail_audit_fast && rail_audit_originals_at_escrow && rail_audit_passenger_seated, "original consist, cargo and buckled riders stay in place while waiting on escrow")
+	rail_audit_check(rail_audit_fast == 1 && rail_audit_originals_at_escrow && rail_audit_passenger_seated, "original consist, cargo and buckled riders stay in place while waiting on escrow")
 	rail_audit_check(rail_audit_hold_blocks_controls, "cab controls cannot move the held consist during escrow")
 	if (!rail_audit_check(!QDELETED(E) && !QDELETED(W) && !QDELETED(C) && !QDELETED(bar) && E.connected == W && C.loc == rear && bar.loc == C && C.anchored && (C in W.transporting), "escrow refusal keeps original cab, consist, crate and secured cargo"))
 		return

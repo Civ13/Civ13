@@ -133,20 +133,36 @@ class RadioRelay:
         self._outbox.append(clean)
         return clean['id']
 
-    def send_batch(self, envelopes):
-        """Record several messages in one call. Each envelope is checked on its own,
-        so one bad envelope does not drop the rest. Returns the ids in order, with
-        None where an envelope was refused, and the refusals by index."""
+    @staticmethod
+    def _batch_send(envelopes, sender):
         if not isinstance(envelopes, list) or len(envelopes) > MAX_BATCH:
             raise RadioError('envelopes must be a list of at most %d entries' % MAX_BATCH)
         ids, errors = [], []
         for index, envelope in enumerate(envelopes):
             try:
-                ids.append(self.send(envelope))
+                ids.append(sender(envelope))
             except RadioError as error:
                 ids.append(None)
                 errors.append({'index': index, 'error': str(error)})
         return {'ids': ids, 'errors': errors}
+
+    def send_batch(self, envelopes):
+        """Record several messages in one call. Each envelope is checked on its own,
+        so one bad envelope does not drop the rest. Returns the ids in order, with
+        None where an envelope was refused, and the refusals by index."""
+        return self._batch_send(envelopes, self.send)
+
+    def ooc_send_batch(self, envelopes):
+        """Record several OOC lines in one call."""
+        return self._batch_send(envelopes, self.ooc_send)
+
+    def asay_send_batch(self, envelopes):
+        """Record several admin chat lines in one call."""
+        return self._batch_send(envelopes, self.asay_send)
+
+    def announce_send_batch(self, envelopes):
+        """Record several admin announcements in one call."""
+        return self._batch_send(envelopes, self.announce_send)
 
     def heartbeat(self, relays):
         """The world's operational relays: a list of {key, condition}."""
@@ -264,11 +280,18 @@ class RadioRelay:
     def inbox(self):
         return self.message_inbox(['radio'])['radio']
 
-    def sync(self, envelopes=None, channels=None, relays=None, include_status=False):
+    def sync(self, envelopes=None, channels=None, relays=None, include_status=False,
+             ooc_envelopes=None, asay_envelopes=None, announce_envelopes=None):
         """Consolidated loopback sync: send_batch + heartbeat + message_inbox + status in one call."""
         result = {}
         if envelopes is not None:
             result['sent'] = self.send_batch(envelopes)
+        if ooc_envelopes is not None:
+            result['ooc_sent'] = self.ooc_send_batch(ooc_envelopes)
+        if asay_envelopes is not None:
+            result['asay_sent'] = self.asay_send_batch(asay_envelopes)
+        if announce_envelopes is not None:
+            result['announce_sent'] = self.announce_send_batch(announce_envelopes)
         if relays is not None:
             result['relays'] = self.heartbeat(relays)
         if channels is not None:

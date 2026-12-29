@@ -22,8 +22,10 @@ Where one land carries on into the next over a map edge (the walk links of
    sleeps, and the whole train goes as one party: every rider as an ordinary
    region traveller in one transfer (`depart_party()`), the driver carrying the
    train record. The crew, train and loads stay in place while escrow is
-   pending. The source train is removed after acceptance and arrival waits
-   for the source checkpoint.
+   pending. The source train is removed after journaled acceptance and forwarded
+   immediately; if an older source checkpoint reloads before the next save,
+   `train_edge_replayed()` removes the identified train and captured cargo while
+   setting down items loaded after that checkpoint.
 4. On the far side the train is built on the line nearest the matching place,
    tail one tile in from the border, with each section following the track and
    the train standing still, and
