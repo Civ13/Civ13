@@ -849,10 +849,15 @@ handover (and any empty-region update meanwhile) uses that commit once the
 mainland is running it. Maintenance stages and hands over the mainland first.
 Its players get the configured warning (`planned_notice`, `warning_minutes`);
 if its build or handover fails, or an admin cancels it, no other region is
-updated. Once the mainland confirms its live build, maintenance stages the
-remaining regions, warns their players and hands them over. An asleep, cold
-or stopped region installs without waking. An admin's **Cancel Planned
-Restart** keeps that region on its current build. The Gateway is never
+updated. Once the mainland confirms its live build, the other running regions
+follow one straight after the other: the Atlantic Ocean, then outward by their
+distance from the mainland in the world-links table, those with players first
+among regions as far out as each other. The next region's build is made while
+the one before it hands over, one build at a time. A busy region, or one whose
+build fails, is passed over and holds nobody back. Asleep, cold and stopped
+regions come last and install without waking. Every occupied region shares one
+countdown (`warning_minutes`), and builds go on during it. An admin's **Cancel
+Planned Restart** keeps that region on its current build. The Gateway is never
 staged or moved by the bulk action. The result per
 region is in `<root>/.maintenance/state.json`, `maintenance-status` and the
 group status; the launcher's **Daily maintenance...** sets it and **Run daily
@@ -883,9 +888,11 @@ its existing bulk/automatic exclusions; a named Gateway update obeys the
 same ceiling. TDM groups have no Gaia ceiling.
 
 **Compile priority:** The configured mainland (Gaia in the Earth group) and
-the Gateway share first priority for the next free compile slot, then surface
-and underground lands, then oceans, then expeditions and other specialty
-worlds. A compile already in progress finishes normally. Requested stages
+the Gateway share first priority for the next free compile slot (the Gateway
+ahead), then the mainland's own neighbours (the Atlantic Ocean), the tutorial,
+and the rest outward by link distance. Regions the world-links table does not
+join to the mainland follow: lands, then oceans, then expeditions and other
+specialty worlds. A compile already in progress finishes normally. Requested stages
 go before background stages within the same tier. The Gateway's existing exclusions
 from bulk updates and maintenance do not change.
 
@@ -926,11 +933,10 @@ the ocean). A cold or stopped land does not hold the ocean back, because it is
 brought current before it next runs. Other oceans, the gateway and unconfigured lands do not count. A
 source checkout or staged artifact is not an installed build. A blocked ocean
 keeps its current build, including when it wakes or recovers after a stop;
-ordinary land updates do not wait on oceans. After updating the mainland, daily
-maintenance stages the remaining regions and admits each ocean once its coastal
-land updates finish. If
-a coastal update is cancelled or fails, maintenance reports why that ocean
-stayed on its current build.
+ordinary land updates do not wait on oceans. Daily maintenance does not wait for
+the coasts: it takes the Atlantic Ocean straight after the mainland and brings
+every coast to the same commit in the same run. Until a coast has had its turn,
+the travel check refuses a crossing to it from a newer build.
 
 Asleep regions are staged the same way. A cold region is not: it has no players
 next door, so its update is built when it next starts, or by the daily maintenance.

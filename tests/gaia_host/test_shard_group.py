@@ -3378,12 +3378,12 @@ class StagedBuildTests(unittest.TestCase):
         ]
         group = self.priority_group()
         tier = shard_group.RegionHost.compile_tier
-        # Val (2026-11-30): the order players reach them: gateway, tutorial, mainland, then by link
-        # distance from the mainland; regions not linked to it follow, land before sea before the rest.
-        self.assertEqual([0, 1, 2, 101, 101, 102, 103], [tier(group, id, links={})
+        # Val (2026-12-28): gateway, mainland, its own neighbours (the Atlantic), the tutorial, then by
+        # link distance from the mainland; regions not linked to it follow, land before sea before the rest.
+        self.assertEqual([0, 4, 2, 101, 101, 102, 103], [tier(group, id, links={})
                          for id in ('lobby', 'school', 'gaia', 'deep', 'shore', 'sea', 'yard')])
         links = {'gaia': {'sea'}, 'sea': {'gaia', 'shore'}, 'shore': {'sea'}}
-        self.assertEqual([0, 1, 2, 3, 4, 101, 103], [tier(group, id, links=links)
+        self.assertEqual([0, 4, 2, 3, 5, 101, 103], [tier(group, id, links=links)
                          for id in ('lobby', 'school', 'gaia', 'sea', 'shore', 'deep', 'yard')])
         self.assertTrue(self.host(group, 'gaia').has_compile_priority(group))
         self.assertTrue(self.host(group, 'lobby').has_compile_priority(group))
@@ -4317,6 +4317,16 @@ class OceanBuildOrderingTests(unittest.TestCase):
             (hosts['greenland'].repo / 'region.b.dmb').write_bytes(b'manually replaced')
             self.assertEqual(['greenland'], ocean.ocean_update_blockers(group, NEWER),
                              'a staging record or a source checkout cannot attest a replaced DMB')
+
+    def test_a_maintenance_run_takes_the_ocean_before_its_coasts(self):
+        # Val (2026-12-28): the Atlantic follows Gaia directly; the run brings the coasts right after it.
+        group, hosts = self.configured_coasts()
+        ocean = hosts['atlantic']
+        with mock.patch.object(self.machine, 'run', return_value=(1, '')):
+            self.assertTrue(ocean.ocean_update_blockers(group, NEWER))
+            run = dict(group, revision=NEWER, unpinned_revision='origin/master')
+            self.assertEqual([], ocean.ocean_update_blockers(run, NEWER))
+            self.assertTrue(ocean.ocean_update_blockers(run, 'f' * 40), 'only for the commit of the run')
 
     def test_a_coastal_land_that_is_down_does_not_hold_the_ocean_back(self):
         # 2026-12-22: Atlantic was refused all night over stopped Mediterranean.

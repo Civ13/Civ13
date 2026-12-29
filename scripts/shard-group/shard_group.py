@@ -2449,11 +2449,11 @@ class RegionHost(Host):
         with self.group_slot('handover.lock', 'handover', self.record, wait_seconds):
             yield
 
-    # Val (2026-11-30): after an update, regions compile in the order players reach them: the
-    # gateway every player enters through, the tutorial, the mainland (Gaia), then the lands and
-    # oceans by their link distance from the mainland over the world links table (Atlantic Ocean
-    # first). A region the table does not join to the mainland follows every reachable one,
-    # land before sea before the specialty worlds.
+    # Val (2026-12-28): regions update in the order gateway, mainland (Gaia), Atlantic Ocean, then
+    # outward by their link distance from the mainland over the world links table. The tutorial,
+    # which has no links, follows the mainland's own neighbours. A region the table does not join
+    # to the mainland follows every reachable one, land before sea before the specialty worlds.
+    # daily_maintenance.py hands them over in this order too.
     MAINLAND_COMPILE_TIER = 2
     UNREACHED_COMPILE_TIER = 100
 
@@ -2463,14 +2463,14 @@ class RegionHost(Host):
         mainland = group['mainland']
         if kind == 'GATEWAY':
             return 0
-        if kind == 'TUTORIAL':
-            return 1
         tier = RegionHost.MAINLAND_COMPILE_TIER
         if region_id in (mainland, group.get('start_region')):
             return tier
+        if kind == 'TUTORIAL':
+            return tier + 2
         distance = link_distances(mainland, world_neighbours() if links is None else links).get(region_id)
         if distance:
-            return tier + distance
+            return tier + distance + (distance > 1)
         base = RegionHost.UNREACHED_COMPILE_TIER
         if kind in ('SURFACE', 'UNDERGROUND'):
             return base + 1
@@ -2515,8 +2515,7 @@ class RegionHost(Host):
             if tier == 0:
                 yield_to = None  # the gateway, which every player enters through, yields to nobody
             else:
-                # The tutorial and the mainland yield only to a compile ahead of them in the access
-                # order, never to another region's requested build.
+                # The mainland yields only to a compile ahead of it in the access order, never to another region's requested build.
                 ordinary_yield = yield_to if tier > self.MAINLAND_COMPILE_TIER else None
                 def priority_first():
                     if self.higher_compile_waiting(directory, tier):
@@ -2790,6 +2789,11 @@ class RegionHost(Host):
         if not isinstance(revision, str) or not HEX40.fullmatch(revision):
             return ['unknown candidate build']
         if self.built_revision() == revision:
+            return []
+        if group.get('unpinned_revision') and group['revision'] == revision:
+            # A maintenance run takes every land to this commit within minutes, the oceans in their
+            # own turn: the Atlantic follows Gaia (Val, 2026-12-28). Until a coast has its turn, the
+            # travel check keeps ships off it.
             return []
         try:
             links = world_neighbours()
