@@ -2,6 +2,10 @@
 // must come out as the ones restored in DM, from the save as written and from
 // copies with a value changed. Stream fixture only; roundtrip.dm reaches it
 // through text2path.
+/obj/item/test/filled/New()
+	..()
+	if(!istype(loc, /obj/item/test/filled)) new /obj/item/test(src)
+
 /proc/check_stream_restore_matches_dm()
 	var/list/nodes = stream_facts_nodes(1)
 	var/list/things = list()
@@ -22,6 +26,10 @@
 		"one list in two things" = list("[thing]/items" = shared, "[other]/items" = shared, "/lists/9001" = list("kind" = "scalars", "length" = 5, "keys" = list("a", 2, null, "a", /obj/item/test), "values" = list(1, null, null, null, "path"))),
 		"an empty list" = list("[thing]/items" = shared, "/lists/9001" = list("kind" = "scalars", "length" = 0, "keys" = list(), "values" = list())),
 		"a list of things" = list("[thing]/items" = shared, "/lists/9001/length" = 2, "/lists/9001/1/key" = list("kind" = "entry", "ref" = things[3]), "/lists/9001/1/value" = shared, "/lists/9001/2/key" = 7, "/lists/9001/2/value" = null),
+		"a list of everything" = list("[thing]/items" = shared, "/lists/9001/length" = 5, "/lists/9001/1/key" = list("kind" = "value", "value" = "a"), "/lists/9001/1/value" = list("kind" = "value", "value" = 'icons/turf/floors.dmi'), "/lists/9001/2/key" = list("kind" = "turf", "x" = 2, "y" = 2, "z" = 1), "/lists/9001/3/key" = list("kind" = "list", "ref" = 9002), "/lists/9001/4/key" = list("kind" = "list", "ref" = 9003), "/lists/9001/5/key" = "\the end", "/lists/9001/5/value" = 1.#INF, "/lists/9002" = list("kind" = "scalars", "length" = 2, "keys" = list("b", 3), "values" = list(/obj/item/test, null)), "/lists/9003/length" = 1, "/lists/9003/1/key" = shared, "/lists/9003/1/value" = null),
+		"a list that holds nothing" = list("[thing]/items" = shared, "[other]/items" = shared, "/lists/9001/length" = 0),
+		"one picture in two things" = list("[thing]/icon" = list("kind" = "value", "value" = 'icons/turf/floors.dmi'), "[other]/icon" = list("kind" = "value", "value" = 'icons/turf/floors.dmi')),
+		"saved empty, made with something inside" = list("[thing]/type" = /obj/item/test/filled, "[thing]/content" = list(), "[other]/type" = /obj/item/test/filled),
 		"links ahead, back and to itself" = list("[thing]/reference" = list("kind" = "entry", "ref" = things[3]), "[other]/reference" = list("kind" = "entry", "ref" = things[1]), "[thing]/other_z" = list("kind" = "entry", "ref" = things[1])),
 		"places" = list("[thing]/reference" = list("kind" = "turf", "x" = 2, "y" = 2, "z" = 1), "[other]/reference" = list("kind" = "map")),
 		"a field that is never restored" = list("[thing]/x" = 4, "[thing]/loc" = 4, "[thing]/appearance" = 4),

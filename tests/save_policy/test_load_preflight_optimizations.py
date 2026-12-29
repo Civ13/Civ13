@@ -63,7 +63,10 @@ class LoadPreflightOptimizationsTest(unittest.TestCase):
         self.assertIn('if(persistence_runtime_field(object, v))\n#ifdef', body)
         # What both ways of restoring fields end with resets the defaults.
         finish = proc_body(LOADING, '/map_storage/proc/finish_entry_fields(')
-        self.assertIn('!persistence_type_vars(object)[v] || persistence_runtime_field(object, v))', finish)
+        self.assertIn('restore_omitted_defaults(object, saved_fields)', finish)
+        defaults = proc_body(LOADING, '/map_storage/proc/restore_omitted_defaults(')
+        self.assertIn('if(!persistence_type_vars(object)[v]) continue', defaults)
+        self.assertIn('!(v in saved_fields) && !persistence_runtime_field(object, v))', defaults)
 
     def test_same_type_turf_skips_changeturf_and_double_activation(self):
         load_entry = proc_body(LOADING, '/map_storage/proc/Load_Entry(')

@@ -104,7 +104,7 @@ class RuntimeVarCache(unittest.TestCase):
         self.assertIn('cache[key] = cached', body)
         # The import's default reset and the sparse checks ask through it. So
         # does the field gate, a line that native controls patch.
-        self.assertIn('!persistence_type_vars(object)[v] || persistence_runtime_field(object, v))', loading)
+        self.assertIn('!(v in saved_fields) && !persistence_runtime_field(object, v))', loading)
         self.assertIn('if(persistence_runtime_field(object, v))\n#ifdef', loading)
         self.assertIn('if(persistence_runtime_field(T, v)) continue', functions)
         # Variable observability classifies every field, through the cache.
