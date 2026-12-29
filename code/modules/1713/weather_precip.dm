@@ -217,7 +217,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 		var/i = precip_settle_cursor++
 		var/row = round((i - 1) / cols)
 		var/col = (i - 1) % cols
-		var/y = row * 16 + 8
+		var/y = (row + 0.5) * cell
 		// Air pushed up a slope drops more; air coming down the far side dries out.
 		if (has_heights && slope_x.len == count)
 			var/up = wind_x[i] * slope_x[i] + wind_y[i] * slope_y[i]
@@ -229,7 +229,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 		if (temp[i] > WEATHER_SNOW_BELOW || (prev_until && prev_until <= now))
 			new_until = 0
 		else if (weather_storm_count)
-			var/x = col * 16 + 8
+			var/x = (col + 0.5) * cell
 			if (temp[i] <= 0 && weather_centres_temperature_at(x, y) >= 1 && weather_storm_strength(x, y) >= WEATHER_BAND_LIGHT)
 				new_until = now + WEATHER_GLAZE_TIME
 		if (new_until != prev_until)
