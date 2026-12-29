@@ -139,6 +139,8 @@ def server_entry(sg, group, game, platform=None):
         state, problem = describe(enabled, worlds)
         if state == 'off' and not served and not sg.dormant(other):
             problem = 'It is set up, but the host service does not run it. Switch it on to add it.'
+        elif enabled and state in ('running', 'asleep') and any(sg.setup_broke_off(other, r) for r in other['regions']):
+            problem = 'Its setup did not finish, so the host cannot ask or update it. Use Force stop on it, then switch it on again.'
         elif enabled and state in ('running', 'asleep') and not problem and not watched(sg, other, platform):
             problem = 'It runs, but the host service does not watch it. Use Restart host service on the Host server tab.'
         elif game == 'hotel' and enabled and state in ('running', 'asleep') and not problem:
@@ -239,7 +241,7 @@ def turn_on(sg, group, game, port=None, apply=False, platform=None):
             else:
                 clone = (checkout, repo_url, repo_label)
                 plan['steps'].append('Download %s from %s to %s.' % (repo_label, repo_url, checkout))
-    made = bool(other) and all((sg.region_dir(other, r['id']) / '.git').exists() for r in other['regions'])
+    made = bool(other) and all(sg.region_set_up(other, r) for r in other['regions'])
     ready = served and made
     if ready and port is not None and port != next(r['port'] for r in other['regions'] if r['kind'] == spec['kind']):
         raise Refused('%s is already set up; use set-port on %s to move it' % (plan['name'], other['_path']))

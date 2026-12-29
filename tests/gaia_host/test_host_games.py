@@ -102,6 +102,42 @@ class HostGamesTests(unittest.TestCase):
                 self.assertTrue(self.on(game)['plan']['already'])
                 self.assertIsNone(self.games()[game]['problem'])
 
+    def test_a_setup_that_broke_off_after_making_the_folder_is_finished(self):
+        self.live()
+        with mock.patch.object(shard_group, 'write_region_files', side_effect=OSError('the disk is full')):
+            with self.assertRaisesRegex(OSError, 'full'):
+                self.on('deep-crew')
+        folder = next(iter((self.base / 'deep-crew').rglob('.git'))).parent
+        token = folder / 'config' / 'lifecycle-token.txt'
+        self.assertFalse(token.exists())
+        plan = self.on('deep-crew', apply=False)['plan']
+        self.assertIn('Finish its setup', ' '.join(plan['steps']))
+        self.assertEqual([], plan['problems'])
+        self.assertTrue(self.on('deep-crew')['starting'])
+        self.assertRegex(token.read_text(), '^[0-9a-f]{32}$')
+        self.assertTrue((folder / 'config' / 'shard_region.json').is_file())
+
+    def test_a_game_running_on_a_setup_that_broke_off_says_what_to_do(self):
+        self.live()
+        self.on('deep-crew')
+        other = self.finish('deep-crew', up=True)
+        self.restart_host_service()
+        self.assertTrue(self.on('deep-crew')['plan']['already'])
+        folder = shard_group.region_dir(other, other['regions'][0]['id'])
+        (folder / 'data').mkdir(exist_ok=True)
+        (folder / 'data' / 'kept.json').write_text('{}')
+        for name in ('shard_region.json', 'lifecycle-token.txt'):
+            (folder / 'config' / name).unlink()
+        self.assertIn('Force stop', self.games()['deep-crew']['problem'])
+        self.assertIn('Force stop', ' '.join(self.on('deep-crew', apply=False)['plan']['problems']))
+        with self.assertRaisesRegex(Refused, 'Force stop'):
+            self.on('deep-crew')
+        self.assertFalse((folder / 'config' / 'lifecycle-token.txt').exists(), 'a running world keeps its files')
+        self.machine.up.discard(other['regions'][0]['port'])
+        self.on('deep-crew')
+        self.assertTrue((folder / 'config' / 'lifecycle-token.txt').is_file())
+        self.assertEqual('{}', (folder / 'data' / 'kept.json').read_text())
+
     def test_a_running_game_the_service_does_not_watch_is_shown_and_put_right(self):
         self.live()
         self.on('deep-crew')
