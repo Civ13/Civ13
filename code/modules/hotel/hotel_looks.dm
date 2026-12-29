@@ -296,9 +296,14 @@
 				steps += list(list(1, "line", way, limb_step_pose(name, i * 360 / LIMB_KEYS, way, down, core_hooks().limb_joints(model))))
 		else if (name == "sit")
 			steps += list(list(3, "ease", way, limb_seat_pose(name, 0, way)))
-		else if (name == "keys")
-			for (var/list/P in limb_music_poses(name, way))
+		else if (name in list("keys", "drums"))
+			for (var/list/P in limb_music_poses(name == "drums" ? "kit" : name, way))
 				steps += list(list(4, "ease", way, P))
+		else if (name in list("decks", "mic", "arcade"))
+			// One movement of the hands after the other, over and over.
+			for (var/act in (name == "decks" ? list("turn knob", "press", "turn knob", "look round") : (name == "mic" ? list("talk", "shout", "talk") : list("tap key", "tap key", "press"))))
+				for (var/list/step in limb_act_moves(act, way, FALSE))
+					steps += list(list(step[1], step[2], way, step[3]))
 		else if (findtext(name, "dance:") == 1)
 			var/dance = copytext(name, 7)
 			if (!(dance in hotel_dances()))
@@ -314,7 +319,7 @@
 			.["wrist"] = 0.3
 			.["grip"] = 0.45
 		else
-			if (!(name in hotel_gestures()) && !(name in list("press", "reach", "open door", "pull on", "browse", "turn knob", "read", "sip", "talk", "shout", "breathe", "shift weight", "look round")))
+			if (!(name in hotel_gestures()) && !(name in list("press", "reach", "open door", "pull on", "browse", "turn knob", "read", "sip", "eat", "wash", "talk", "shout", "breathe", "shift weight", "look round")))
 				return null
 			.["loop"] = 0
 			for (var/list/step in limb_act_moves(name, way, FALSE))

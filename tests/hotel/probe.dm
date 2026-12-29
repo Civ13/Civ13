@@ -59,6 +59,43 @@
 	text2file(json_encode(found), "poses.json")
 	qdel(R)
 
+/// Walks from the door of every room to each of its tiles and to all that is of use in it, and back from there. Writes what
+/// can't be reached, for tests/hotel/world.py --rooms.
+/proc/hotel_probe_rooms()
+	var/list/found = list()
+	for (var/id in hotel.rooms)
+		var/datum/hotel_room/R = hotel.rooms[id]
+		var/list/door = R.free_door()
+		var/tiles = 0
+		var/uses = 0
+		var/longest = 0
+		var/list/shut = list()
+		var/began = world.timeofday
+		for (var/number = 1 to R.taken.len)
+			if (R.taken[number])
+				continue
+			tiles++
+			var/list/at = R.tile_of(number)
+			var/list/way = R.way(door[1], door[2], 0, at[1], at[2], at[3])
+			if (!way)
+				shut += "tile [at[1]], [at[2]], [at[3]]"
+			else
+				longest = max(longest, way.len)
+		for (var/thing_id in R.things)
+			var/datum/hotel_thing/T = R.things[thing_id]
+			if (!T.use())
+				continue
+			uses++
+			var/list/way = R.way(door[1], door[2], 0, T.x, T.y, T.z, T)
+			if (!way)
+				shut += "[T.kind] [T.x], [T.y], [T.z]"
+				continue
+			var/list/end = way.len ? way[way.len] : door
+			if (!R.way(end[1], end[2], T.z, door[1], door[2], 0))
+				shut += "back from [T.kind] [T.x], [T.y], [T.z]"
+		found[id] = list("tiles" = tiles, "things" = R.things.len, "uses" = uses, "longest" = longest, "shut" = shut, "bytes" = length(json_encode(R.news(0))), "took" = world.timeofday - began)
+	text2file(json_encode(found), "rooms.json")
+
 /proc/hotel_probe_run()
 	set waitfor = FALSE
 	config = new
@@ -76,6 +113,9 @@
 	if (fexists("poses.txt"))
 		hotel_open()
 		hotel_probe_poses()
+	if (fexists("rooms.txt"))
+		hotel_open()
+		hotel_probe_rooms()
 	text2file("ready", "ready.txt")
 	while (TRUE)
 		timer_subsystem().fire() // no scheduler runs here

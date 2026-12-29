@@ -7,10 +7,12 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { Hotel, hotelRequest } from '../../tools/discord_activity/hotel.mjs';
 import { checkConfig, createApp } from '../../tools/discord_activity/server.mjs';
 import { GameError } from '../../tools/discord_activity/topic.mjs';
 
+const root = fileURLToPath(new URL('../..', import.meta.url));
 const icon = { width: 1, height: 1, states: [{ name: '', dirs: 1, frames: 1 }], sheet: { width: 1, height: 1 }, findState: name => name === '' ? icon.states[0] : null, frameIndex: (s, dir) => dir === 2 ? 0 : -1, frame: () => new Uint8Array([1, 2, 3, 255]) };
 
 /** A game with one room, whose events are the list `events`. */
@@ -36,7 +38,18 @@ function pretend() {
 
 test('the game is asked only for what a guest can do, always as the player who asks', () => {
   assert.deepEqual(hotelRequest({ do: 'walk', x: 3, y: 4, player: 'somebody', more: 1 }, 'me'), { player: 'me', do: 'walk', x: 3, y: 4 });
+  assert.deepEqual(hotelRequest({ do: 'walk', x: 3, y: 4, z: 2 }, 'me'), { player: 'me', do: 'walk', x: 3, y: 4, z: 2 });
   for (const body of [null, {}, { do: 'constructor' }, { do: 'walk', x: 'a' }, { do: 'walk', x: 1.5 }, { do: 'say', text: 'x'.repeat(201) }, { do: 'say', text: ['x'] }]) assert.equal(hotelRequest(body, 'me'), null);
+});
+
+test('the furniture of a hall comes as one picture with the names of what is on it', async () => {
+  const names = [], hotel = new Hotel({ lands: async () => [] }, { load: async (root, { source }) => { names.push(source); return { ...icon, width: 112, height: 144, states: [{ name: 'decks' }, { name: 'wedge' }] }; } }, 'delphine', root);
+  const get = () => hotel.answer('me', 'GET', new URL('http://x/api/hotel/hall'), null, new EventEmitter());
+  const [[status, hall]] = await Promise.all([get(), get()]);
+  assert.equal(status, 200);
+  assert.deepEqual([hall.width, hall.height, hall.foot, hall.states], [112, 144, 40, ['decks', 'wedge']]);
+  assert.equal(Buffer.from(hall.png, 'base64').subarray(1, 4).toString(), 'PNG');
+  assert.deepEqual(names, ['icons/effects/hotel_hall.dmi']);
 });
 
 test('forty pages in a room cost the game no more than one', async () => {

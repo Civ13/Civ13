@@ -2726,8 +2726,10 @@ SUITES = {
     # tests/hotel/world.py, the native test world, runs by hand.
     'hotel': {'files': ('tests/hotel/test_hotel.py',),
         'paths': ('tests/hotel/', 'code/modules/hotel/', 'tools/discord_activity/hotel.mjs', 'tools/discord_activity/hotel/',
-                  'tests/discord_activity/hotel.test.mjs', 'icons/effects/hotel_models.dmi', 'icons/effects/hotel_walls.dmi'),
-        'shared_paths': ('tools/discord_activity/', 'tests/sprites/create_hotel_models.py')},
+                  'tests/discord_activity/hotel.test.mjs', 'icons/effects/hotel_models.dmi', 'icons/effects/hotel_walls.dmi',
+                  'icons/effects/hotel_hall.dmi'),
+        'shared_paths': ('tools/discord_activity/', 'tests/sprites/create_hotel_models.py', 'tests/sprites/create_hotel_hall_models.py',
+                  'tests/rave_venue/build_map.py')},
     # Agent control client/MCP/catalog and DM source contracts; loopback fake
     # Topic server only, no BYOND runtime.
     'agent_control': {'timeout': 90, 'files': ('tests/agent_control/test_agent_control.py',
