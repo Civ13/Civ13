@@ -938,3 +938,41 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 		"water_frac" = water_frac,
 		"elevation" = elevation,
 	)
+
+// ---------------------------------------------------------------- gameplay recording & TDM deathcams
+
+/datum/core_hooks/civ13/recording_deathcam_enabled(mob/victim, mob/killer)
+	if (!config || !config.tdm_deathcam_enabled)
+		return FALSE
+	if (tdm_battle_active())
+		return TRUE
+	if (map && istext(map.gamemode) && findtext(map.gamemode, "TDM"))
+		return TRUE
+	return FALSE
+
+/datum/core_hooks/civ13/recording_deathcam_seconds(mob/victim, mob/killer)
+	return config ? clamp(round(config.tdm_deathcam_seconds || 10), 3, 30) : 10
+
+/datum/core_hooks/civ13/recording_viewer_url(clip_id)
+	if (!config || !istext(config.recording_viewer_base_url) || !length(config.recording_viewer_base_url))
+		return null
+	if (copytext(lowertext(config.recording_viewer_base_url), 1, 9) != "https://")
+		return null
+	var/sep = findtext(config.recording_viewer_base_url, "?") ? "&" : "?"
+	return "[config.recording_viewer_base_url][sep]id=[url_encode(clip_id)]"
+
+/datum/core_hooks/civ13/recording_should_include_movable(atom/movable/A, atom/center, see_invis, mode)
+	if (!istype(A) || !isturf(A.loc))
+		return FALSE
+	var/effective_see = (mode == RECORDING_MODE_PLAYER || mode == RECORDING_MODE_DEATHCAM) ? 0 : see_invis
+	if (A.invisibility > effective_see)
+		return FALSE
+	if (istype(A, /atom/movable/lighting_overlay))
+		return FALSE
+	return TRUE
+
+/datum/core_hooks/civ13/recording_on_deathcam_ready(victim_ckey, list/manifest)
+	civ13_deathcam_ui().offer_clip(victim_ckey, manifest)
+
+/datum/core_hooks/civ13/recording_on_deathcam_saved(victim_ckey, list/result)
+	civ13_deathcam_ui().notify_saved(victim_ckey, result)
