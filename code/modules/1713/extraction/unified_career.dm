@@ -72,6 +72,7 @@
 
 /// Returns the lazy singleton Shared Warzone Black Market ledger.
 /proc/warzone_shared_market()
+	RETURN_TYPE(/datum/warzone_shared_market)
 	var/static/datum/warzone_shared_market/market
 	if (!market)
 		market = new

@@ -472,3 +472,188 @@
   stroke: rgba(12, 10, 8, 0.7);
   stroke-width: 1.5;
 }
+
+.mtg-arrow-preview .mtg-arrow-line {
+  stroke-dasharray: 6 4;
+}
+
+.mtg-arrow-dim {
+  opacity: 0.2;
+}
+
+.mtg-arrow-focus .mtg-arrow-line {
+  stroke-width: 5;
+}
+
+.mtg-arrow-focus .mtg-arrow-edge {
+  stroke-width: 9;
+}
+
+// Drag-and-drop & hover-link visual states.
+.mtg-card-dimmed {
+  opacity: 0.35;
+}
+
+.mtg-card-drop-target {
+  --mtg-glow: 0 0 0 2px #f4ce63, 0 0 14px rgba(244, 206, 99, 0.85);
+  border-color: #f4ce63;
+}
+
+.mtg-card-dragging {
+  opacity: 0.72;
+  scale: 1.05;
+  z-index: 12;
+}
+
+.mtg-hand-card,
+.mtg-board-row .mtg-card,
+.mtg-order-zone .mtg-card,
+.mtg-stack-item {
+  touch-action: none;
+}
+
+.mtg-card-linked {
+  --mtg-glow: 0 0 0 2px #85b9ee, 0 0 12px rgba(133, 185, 238, 0.75);
+  border-color: #85b9ee;
+}
+
+.mtg-hud-drop-target {
+  border-color: #f4ce63;
+  box-shadow: 0 0 0 2px rgba(244, 206, 99, 0.65);
+}
+
+.mtg-battlefield-drop-play {
+  border-color: #53c77a;
+  box-shadow: inset 0 0 20px rgba(83, 199, 122, 0.25);
+}
+
+.mtg-board-attack-target {
+  border-radius: 4px;
+  box-shadow: inset 0 0 18px rgba(227, 93, 66, 0.25);
+}
+
+// Evergreen keyword strip on creatures.
+.mtg-kw-strip {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-width: 56%;
+  pointer-events: auto;
+}
+
+.mtg-card-pictured .mtg-kw-strip {
+  bottom: 9px;
+}
+
+.mtg-card-piled .mtg-kw-strip {
+  bottom: 22px;
+}
+
+.mtg-kw-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: rgba(16, 14, 11, 0.9);
+  border: 1px solid #75634a;
+  color: #f3e4c3;
+}
+
+.mtg-kw-icon svg {
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
+}
+
+.mtg-kw-flying { border-color: #8ab8e6; color: #c7e2ff; }
+.mtg-kw-deathtouch { border-color: #6ab572; color: #b5f0ba; }
+.mtg-kw-lifelink { border-color: #e6c678; color: #fff0be; }
+.mtg-kw-trample { border-color: #7eb55e; color: #d1f2bc; }
+.mtg-kw-firststrike,
+.mtg-kw-doublestrike { border-color: #e37b5b; color: #ffd0bf; }
+.mtg-kw-indestructible { border-color: #e6c86e; color: #fff2b8; }
+.mtg-kw-hexproof,
+.mtg-kw-ward { border-color: #6ab8d6; color: #c2edff; }
+
+// Combat & permanent state chips.
+.mtg-chip-menace {
+  border-color: #e35d42;
+  color: #ffc2b5;
+  background: rgba(74, 24, 18, 0.92);
+}
+
+.mtg-chip-menace-ok {
+  border-color: #53c77a;
+  color: #c8f7d6;
+  background: rgba(20, 56, 32, 0.92);
+}
+
+.mtg-chip-order {
+  border-color: #5ea3e8;
+  color: #d4ebff;
+  background: rgba(18, 42, 68, 0.92);
+}
+
+.mtg-chip-outcome-good {
+  border-color: #53c77a;
+  color: #d0fce0;
+  background: rgba(18, 62, 34, 0.94);
+}
+
+.mtg-chip-outcome-trade {
+  border-color: #e6bc6a;
+  color: #fff0c2;
+  background: rgba(68, 52, 18, 0.94);
+}
+
+.mtg-chip-outcome-bad {
+  border-color: #e35d42;
+  color: #ffd0c4;
+  background: rgba(76, 22, 16, 0.94);
+}
+
+.mtg-chip-outcome-neutral {
+  border-color: #8c98a4;
+  color: #e2e8ed;
+  background: rgba(34, 38, 44, 0.94);
+}
+
+.mtg-chip-commander {
+  border-color: #e6bc6a;
+  color: #fff2c2;
+  background: rgba(64, 48, 18, 0.92);
+}
+
+.mtg-chip-veil,
+.mtg-chip-chosen,
+.mtg-chip-doors {
+  border-color: #9e8cb8;
+  color: #ebe0fa;
+  background: rgba(42, 32, 56, 0.92);
+}
+
+// Attached Auras/Equipment tucked behind their host.
+.mtg-attached-group {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+}
+
+.mtg-card-attached {
+  margin-right: -46px;
+  opacity: 0.92;
+  z-index: 1;
+}
+
+.mtg-attached-group > .mtg-card:last-child {
+  z-index: 2;
+}
+
+.mtg-card-attached:hover {
+  z-index: 6;
+}

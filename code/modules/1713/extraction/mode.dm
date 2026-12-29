@@ -434,6 +434,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 
 /// Returns the items directly carried by H, excluding organs.
 /obj/map_metadata/extraction_survival/proc/player_roots(mob/living/human/H)
+	RETURN_TYPE(/list)
 	var/list/items = list()
 	if (!H) return items
 	for (var/obj/item/I in H.contents)

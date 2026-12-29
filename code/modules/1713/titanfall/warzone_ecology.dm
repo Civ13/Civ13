@@ -194,6 +194,7 @@
 
 /// Returns the lazy singleton living warzone director datum (no eager global lists).
 /proc/warzone_director()
+	RETURN_TYPE(/datum/warzone_director)
 	var/static/datum/warzone_director/director
 	if (!director)
 		director = new

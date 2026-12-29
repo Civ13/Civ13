@@ -107,6 +107,7 @@
 var/global/datum/frontier_mission/active_frontier_mission
 
 /proc/frontier_current_mission()
+	RETURN_TYPE(/datum/frontier_mission)
 	if (!active_frontier_mission)
 		active_frontier_mission = new("sabotage")
 	return active_frontier_mission

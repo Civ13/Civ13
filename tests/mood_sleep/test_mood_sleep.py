@@ -299,10 +299,35 @@ class LivingConditions(unittest.TestCase):
         self.assertEqual(living.count('adjust_mood('), 1)  # only the gated small pleasure
         for part in ('"being clean"', '"being filthy"', '"fleas"', '"being sick"', '"being seriously ill"',
                      '"being in pain"', 'sleep_comfort_name()', '"a varied diet"', '"being warm and dry"',
-                     '"going hungry"', '"going thirsty"', 'shelter', '"animal company"', '"art around you"',
+                     '"going hungry"', '"being malnourished"', '"being severely malnourished"', '"scurvy"',
+                     '"going thirsty"', 'shelter', '"animal company"', '"art around you"',
                      '"being dressed for the weather"'):
             self.assertEqual(living.count('parts[' + part + '] = '), 1, part)
+        self.assertIn('if (calories < CALORIE_LEAN)', living)
         self.assertIn('#include "code\\game\\mob\\living\\carbon\\human\\mood_living.dm"', source('civ13.dme'))
+
+    def test_negative_fraction_satisfaction_adjusts_mood(self):
+        snacks = source('code/modules/reagents/reagent_containers/food/snacks.dm')
+        consume = A.extract(snacks, '/obj/item/weapon/reagent_containers/food/snacks/proc/On_Consume')
+        start = consume.index('\t\tif (H.orc || H.crab || H.wolfman)')
+        end = consume.index('\t\tif (H.find_trait("Shellfish Allergy")', start)
+        block = re.sub(r'^\t', '', consume[start:end], flags=re.M)
+        block = block.replace('(H.orc || H.crab || H.wolfman) ? 1 : -1', '(1 if (H.orc or H.crab or H.wolfman) else -1)')
+        fn = A.project('/check()\n' + block + '\treturn H.mood\n', '/check', 'H, satisfaction, biteamount', {'abs': abs, 'ceil': math.ceil})
+
+        def make_eater(orc=False, crab=False, wolfman=False):
+            mob = actor(mood=50)
+            mob.orc = orc
+            mob.crab = crab
+            mob.wolfman = wolfman
+            return mob
+
+        self.assertEqual(fn(make_eater(), -1, 3), 49)
+        self.assertEqual(fn(make_eater(orc=True), -1, 3), 51)
+        self.assertEqual(fn(make_eater(crab=True), -1, 3), 51)
+        self.assertEqual(fn(make_eater(wolfman=True), -1, 3), 51)
+        self.assertEqual(fn(make_eater(), -6, 3), 48)
+        self.assertEqual(fn(make_eater(), 1, 3), 51)
 
     def test_seasonal_clothes_count_only_after_being_worn_a_while(self):
         living = uncomment(source(self.LIVING))

@@ -380,17 +380,27 @@ class Platform:
             return TIMED_OUT, ((out or '') + (err or '') + '\n' + note)[-4000:]
         return process.returncode, ((out or '') + (err or ''))[-4000:]
 
+    def listening_ports(self):
+        """Snapshot of all local LISTENING TCP ports on Windows, or None when unavailable."""
+        cached = getattr(self, '_listening_ports', None)
+        if cached is not None:
+            return cached
+        if os.name == 'nt':
+            try:
+                return frozenset(row[0] for row in windows_tcp_rows() if row[2] == 'LISTENING')
+            except (OSError, ValueError, AttributeError):
+                pass
+        return None
+
     def listening(self, port):
         # On Windows a loopback connect to a closed port is retried for about 2 s before it is
         # refused, and the doorman asks this several times per cold region for every status
         # request it serves under one lock. With three cold regions each host_status took ~20 s
         # and the doorman stopped answering at all (2026-11-08). The listening table answers
         # at once; the connect stays as the fallback and for other systems.
-        if os.name == 'nt':
-            try:
-                return any(row[0] == port and row[2] == 'LISTENING' for row in windows_tcp_rows())
-            except (OSError, ValueError, AttributeError):
-                pass
+        ports = self.listening_ports()
+        if ports is not None:
+            return port in ports
         try:
             with socket.create_connection(('127.0.0.1', port), timeout=2):
                 return True
@@ -1547,7 +1557,17 @@ class Host:
     def update_answer(self, current, available, repo):
         if not HEX40.match(current) or not HEX40.match(available):
             raise RuntimeError('could not read the commits')
-        behind = int(self.git_text(['rev-list', '--count', current + '..' + available], repo) or 0)
+        if current == available:
+            behind = 0
+        else:
+            cache = (self.config.get('_group') or {}).get('_check_cache')
+            key = ('rev_list', current, available)
+            if cache is not None and key in cache:
+                behind = cache[key]
+            else:
+                behind = int(self.git_text(['rev-list', '--count', current + '..' + available], repo) or 0)
+                if cache is not None:
+                    cache[key] = behind
         reason = None
         if not behind:
             reason = 'up to date'

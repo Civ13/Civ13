@@ -25,6 +25,7 @@
 	mob_size = MOB_MEDIUM
 	predatory_carnivore = 1
 	carnivore = 1
+	hostilesounds = list('sound/animals/panther/panthergrowl1.ogg', 'sound/animals/panther/panthergrowl2.ogg', 'sound/animals/panther/pantherroar.ogg')
 
 	faction = "hostile"
 
@@ -56,3 +57,4 @@
 	health = 75
 	melee_damage_lower = 22
 	melee_damage_upper = 44
+	predator_avoids_humans = FALSE

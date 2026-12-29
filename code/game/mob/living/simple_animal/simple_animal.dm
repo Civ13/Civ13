@@ -135,6 +135,13 @@
 	var/predator_sated_hunger = 950 // a predator eating its kill stops once its hunger reaches this
 	var/predator_feed_bite = 150 // hunger each bite of a kill restores
 	var/tmp/mob/living/feeding_on // the kill it is eating
+	var/tmp/datum/eco_population_sim/eco_sim_owner = null
+	var/tmp/eco_zone_key = null
+	var/tmp/eco_species_key = null
+	var/tmp/eco_counted_loaded = FALSE
+	var/tmp/eco_unloading = FALSE
+	var/tmp/eco_last_reachable_at = 0
+	var/tmp/eco_last_harmed_at = 0
 
 // Invalidate deferred work at the mutation, even if the link later returns to
 // its old value between worker checks. Save restoration has no pending worker.
@@ -168,6 +175,8 @@
 	update_action_buttons()
 
 /mob/living/simple_animal/adjustBruteLoss(var/amount)
+	if (amount > 0)
+		eco_last_harmed_at = world.time
 	. = ..()
 	updatehealth()
 
@@ -789,12 +798,41 @@
 		rider.riding = FALSE
 		SET_LAZY_ON(rider, riding_mob, null)
 	unregisterSpawner()
+	npc_spatial_unindex_mob(src)
+	stop_pulling()
+	npc_set_following(null)
+	if (following_ref)
+		following_ref.unbind()
+		following_ref = null
+	if (islist(found_path))
+		found_path.Cut()
+	else
+		found_path = list()
+	SET_WEAK(provoked_by, null)
+	SET_WEAK(chase_target, null)
+	SET_WEAK(chase_given_up_on, null)
+	feeding_on = null
+	distracted_by = null
+	lastattacker = null
+	LAssailant = null
+	target_obj = null
+	npc_set_combat_target(null)
+	if (eco_counted_loaded && !eco_unloading && eco_sim_owner)
+		eco_sim_owner.record_loaded_removed(eco_zone_key, eco_species_key, FALSE)
+		eco_counted_loaded = FALSE
+	eco_sim_owner = null
+	eco_zone_key = null
+	eco_species_key = null
 	return ..()
 
 /mob/living/simple_animal/death(gibbed, deathmessage = "dies!")
 	npc_subtile_pending_intent = null
 	if (stat == DEAD)
 		return FALSE // Matches the parent guard; a corpse never schedules a second decay.
+	if (eco_counted_loaded && !eco_unloading && eco_sim_owner)
+		eco_sim_owner.record_loaded_removed(eco_zone_key, eco_species_key, TRUE)
+		eco_counted_loaded = FALSE
+	eco_sim_owner = null
 	gait_stop()
 	icon_state = icon_dead
 	density = FALSE

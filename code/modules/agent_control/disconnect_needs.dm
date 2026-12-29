@@ -203,7 +203,7 @@
 
 /datum/agent_character/disconnect/proc/tend_hunger()
 	var/mob/living/human/H = body
-	if (H.nutrition >= H.max_nutrition * hungry_at)
+	if (H.calories >= CALORIE_HEALTHY || H.nutrition >= H.max_nutrition * hungry_at)
 		return FALSE
 	var/obj/item/I = carried_item(/obj/item/weapon/reagent_containers/food/snacks)
 	return I ? consume(I) : FALSE
