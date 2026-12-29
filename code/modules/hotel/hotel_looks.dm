@@ -224,6 +224,10 @@
 	if (to_draw.len > 1)
 		return
 	sleep(0)
+	draw_waiting()
+
+/// Draws the looks that wait, one after the other.
+/datum/hotel/proc/draw_waiting()
 	while (to_draw.len)
 		var/datum/hotel_guest/next = to_draw[1]
 		var/id = next.look
@@ -231,6 +235,26 @@
 			drawn[id] = draw_look(next)
 		if (next.look == id) // they didn't change again meanwhile
 			to_draw -= next
+
+/// Wears every outfit once while the world starts, so their pictures are read from the disk before the first guest comes.
+/// A busy disk would otherwise hold up the whole world then. Stops after half a minute; the rest is read when it is worn.
+/datum/hotel/proc/try_on_outfits()
+	var/started = world.timeofday
+	var/datum/hotel_guest/G = new
+	to_draw += G // there is one model: a guest who comes meanwhile waits for it
+	for (var/i = 1 to length(hotel_outfits()))
+		G.dress_at_random()
+		G.outfit = i
+		G.woman = length(hotel_outfits()[i]) > 2
+		try
+			draw_look(G)
+		catch (var/exception/E)
+			world.log << "Hotel Delphine: outfit [i] could not be drawn: [E] ([E.file]:[E.line])"
+		if (world.timeofday - started > 300)
+			break
+	to_draw -= G
+	draw_waiting()
+	world.log << "Hotel Delphine: open, with its pictures read in [round((world.timeofday - started) / 10, 0.1)] s."
 
 /// Dresses the model as a guest and cuts that into limbs.
 /datum/hotel/proc/draw_look(datum/hotel_guest/G)
