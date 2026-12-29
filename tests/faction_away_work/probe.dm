@@ -114,9 +114,13 @@ var/away_p_runtime_error = FALSE
 	W.last_played_realtime = world.realtime
 	away_p_check(!away_work_start(W), "nobody gets up right after their player leaves")
 	W.last_played_realtime = 0
-	W.nutrition = W.max_nutrition * 0.4
-	away_p_check(!away_work_start(W), "a hungry sleeper stays in bed")
+	W.nutrition = 0
+	W.calories = CALORIE_START
+	away_p_check(away_fit(W, 0.5), "an empty stomach with healthy calories stays fit for away work")
 	W.nutrition = W.max_nutrition
+	W.calories = CALORIE_HEALTHY * 0.4
+	away_p_check(!away_work_start(W), "a hungry sleeper stays in bed")
+	W.calories = CALORIE_START
 	D.door_lock = new
 	D.door_lock.locked = TRUE
 	var/datum/agent_character/disconnect/away/worker = away_work_start(W)
@@ -144,6 +148,12 @@ var/away_p_runtime_error = FALSE
 
 	// Hungry at work: a meal from the larder.
 	var/obj/item/weapon/reagent_containers/food/snacks/cookie/F = new(locate(12, 14, 1))
+	W.nutrition = 0
+	W.calories = CALORIE_START
+	worker.think()
+	sleep(5)
+	away_p_check(!QDELETED(F) && F.bitecount == 0, "an empty stomach with healthy calories does not eat from the food stockpile")
+	W.calories = CALORIE_HEALTHY - 1
 	W.nutrition = W.max_nutrition * 0.45
 	for (var/i in 1 to 40)
 		worker.think()
@@ -153,6 +163,7 @@ var/away_p_runtime_error = FALSE
 	away_p_check(QDELETED(F) || F.bitecount > 0, "a hungry worker eats from the food stockpile")
 	qdel(F)
 	W.nutrition = W.max_nutrition
+	W.calories = CALORIE_START
 
 	// An animal hunting them: run, never strike.
 	var/mob/living/simple_animal/hostile/wolf/wolf = new(get_step(W, EAST))
