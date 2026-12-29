@@ -2224,6 +2224,7 @@
 #include "code\modules\hotel\hotel.dm"
 #include "code\modules\hotel\hotel_control.dm"
 #include "code\modules\hotel\hotel_games.dm"
+#include "code\modules\hotel\hotel_hall.dm"
 #include "code\modules\hotel\hotel_looks.dm"
 #include "code\modules\hotel\hotel_moderation.dm"
 #include "code\modules\hotel\hotel_persist.dm"
