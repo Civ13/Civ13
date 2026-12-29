@@ -5353,11 +5353,28 @@ class HandoverTests(unittest.TestCase):
             host.watch_step(None)
         self.assertEqual([], self.handovers())
 
-    def test_only_the_mainland_updates_with_players_online(self):
+    def test_every_land_that_hands_over_updates_with_players_online(self):
+        # Val (2026-12-29): "servers don't wait to be emptied before updating".
         host = self.occupied()
         group = shard_group.load_group(str(self.path))
-        self.assertTrue(host.occupied_update_due(group))
-        self.assertFalse(host.occupied_update_due(dict(group, mainland='elsewhere')))
+        self.assertTrue(host.occupied_update_due(dict(group, mainland='elsewhere')))
+        with mock.patch.object(host, 'always_up', return_value=True):
+            self.assertFalse(host.occupied_update_due(group), 'a restart in place would disconnect its players')
+        self.assertFalse(host.occupied_update_due(dict(group, persistent=False)))
+
+    def test_a_fortress_updates_with_players_online_by_saving_and_restarting(self):
+        host = self.occupied()
+        host.config['game'] = 'ps13'
+        with mock.patch.object(host, 'request', return_value={'accepted': True}) as request:
+            host.update_while_occupied()
+        request.assert_called_once_with('update-handover')
+
+    def test_an_ocean_waits_for_its_coasts_with_players_online(self):
+        host = self.occupied()
+        with mock.patch.object(host, 'require_ocean_update_ready', side_effect=shard_group.OceanUpdateDeferred('coasts')):
+            host.watch_step(None)
+        self.assertEqual([], self.handovers())
+        self.assertGreater(host.next_install_attempt, self.machine.clock)
 
     def test_occupied_update_minutes_must_be_minutes(self):
         for value in (-1, True, '60', 10081):

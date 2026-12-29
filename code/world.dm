@@ -278,6 +278,16 @@ var/world_is_open = TRUE
 	return world_topic_router().route(T, addr)
 
 
+/// A chat link back to this server's address (the front door in a group with a relay), or null.
+/world/proc/rejoin_link()
+	var/rejoin_address = shard_group.relay_on() ? shard_group.gate_address() : null
+	if(!rejoin_address && internet_address && port)
+		rejoin_address = "[internet_address]:[port]"
+	if(!rejoin_address)
+		return null
+	var/rejoin_url = html_encode("byond://[rejoin_address]")
+	return "<a href=\"[rejoin_url]\">[rejoin_url]</a>"
+
 /world/Reboot(var/reason, recovery_generation)
 	if(recovery_generation)
 		if(!persistence_restart.busy || persistence_restart.startup_hold || recovery_generation != persistence_restart.expected_generation || trim(file2text("map_saves/save_complete.txt")) != recovery_generation)
@@ -303,12 +313,9 @@ var/world_is_open = TRUE
 		if(tdm_battle_active())
 			tdm_battle.before_reboot()
 		else
-			var/rejoin_address = shard_group.relay_on() ? shard_group.gate_address() : null
-			if(!rejoin_address && world.internet_address && port)
-				rejoin_address = "[world.internet_address]:[port]"
-			if(rejoin_address)
-				var/rejoin_url = html_encode("byond://[rejoin_address]")
-				to_chat(world, "[SPAN_DANGER("Rebooting!")] [SPAN_NOTICE("<a href=\"[rejoin_url]\">Click here to rejoin</a> (it may take a minute or two): [rejoin_url]")]")
+			var/rejoin = rejoin_link()
+			if(rejoin)
+				to_chat(world, "[SPAN_DANGER("Rebooting!")] [SPAN_NOTICE("You can rejoin in a minute or two: [rejoin]")]")
 			else
 				to_chat(world, "[SPAN_DANGER("Rebooting!")] [SPAN_NOTICE("Reconnect from the BYOND pager in a minute or two.")]")
 

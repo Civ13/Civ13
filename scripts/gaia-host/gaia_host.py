@@ -2055,6 +2055,10 @@ class Host:
             return None, hung
         if world and world.get('clients'):
             self.write_json(self.activity_file, {'last_client': int(self.platform.now())})
+        if (world and world.get('clients') and not world.get('busy') and self.update_when_empty()
+                and not world_saves(world)):
+            # Asked before readiness: a round server is not ready between its rounds.
+            return None, self.update_unsaved_while_occupied(world)
         if not world or world.get('busy') or not world.get('ready'):
             return None, 30
         if world.get('clients'):
@@ -2397,7 +2401,12 @@ class Host:
         return None
 
     def update_while_occupied(self):
-        """Move a world with players online onto a new build (RegionHost: the mainland only)."""
+        """Move a world with players online onto a new build (RegionHost)."""
+
+    def update_unsaved_while_occupied(self, world):
+        """Restart a world that does not save onto a new build with players online, after their
+        countdown (RegionHost). The next wait."""
+        return 30
 
     def may_sleep(self):
         """Whether an empty world may freeze (RegionHost: never the gateway)."""
