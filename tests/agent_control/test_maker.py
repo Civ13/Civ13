@@ -229,6 +229,43 @@ class SearchTests(unittest.TestCase):
             with patch.dict(maker.JOBS, {"tan": lambda work, way, runs: "hunting"}):
                 self.assertEqual(works([goat], **held).follow(tan, 1), "hunting")
 
+    def test_where_a_hide_and_her_tanning_rack_are_is_not_forgotten_out_of_sight(self):
+        """In a trial climb she laid a wet hide down for logs and the logs for the hide some 25 times: her rack stood out of sight."""
+        box, tan = {}, next(way for way in WAYS.by_key[ways.LEATHER] if way.how == "tan")
+        rack = {"ref": "[0xrack]", "name": "tanning rack", "type": "/obj/structure/tanning_rack", "holds": "nothing", "dx": 3, "dy": 0}
+        wet = item("wet hide", "/obj/item/stack/material/wethide", 2)
+        turn = lambda *near, **kw: maker.JOBS["tan"](works(near, box=box, **kw), tan, 1)  # noqa: E731
+        self.assertEqual(turn(rack, lay(wet, 1)), [{"skill": "pick_up", "target": wet["ref"]}])
+        self.assertEqual((box["work"]["maker"]["rack"], box["work"]["maker"]["hide"]), ([53, 50, 1], [51, 50, 1]))
+        plan = turn(right=wet, at=(70, 50))
+        self.assertEqual((plan[0]["do"], abs(plan[0]["x"] - 53) <= 1), ("travel", True))
+        with patch.object(workshop.scripts, "big_game", return_value="hunts"):
+            plan = turn(at=(70, 50))  # she looks for the hide where it lay before she hunts for another
+            self.assertEqual((plan[0]["do"], abs(plan[0]["x"] - 51) <= 1), ("travel", True))
+            self.assertEqual(turn(at=(51, 51)), "hunts")
+        turn(right=wet, at=(53, 51))
+        self.assertNotIn("rack", box["work"]["maker"])  # somebody took it
+
+    def test_what_she_gathers_for_a_piece_of_furniture_stays_on_her(self):
+        work = works(items=[item("wooden dowels", "/obj/item/dowels", size=1)])
+        self.assertEqual([row["name"] for row in work.needless()], ["wooden dowels"])
+        work.asked = ("wooden dowel",)
+        self.assertEqual(work.needless(), [])
+
+    def test_sifting_brings_home_no_more_than_is_wanted(self):
+        """A trip for thirty stones by pickaxe went on as thirty goes with a sieve, three minutes each."""
+        box = {"work": {"maker": {"trip": [ways.STONE, 30]}}}
+        sift = next(way for way in WAYS.by_key[ways.STONE] if way.how == "sift")
+        maker.JOBS["sift"](works(box=box), sift, 4)
+        self.assertEqual(box["work"]["maker"]["trip"], [ways.STONE, 0])
+
+    def test_the_stone_for_a_pickaxe_is_no_more_than_its_parts_need(self):
+        box = {"work": {"maker": {"trip": [ways.STONE, 30]}}}
+        work = works(items=[item("stone blocks", "/obj/item/stack/material/stone", 2)], box=box)
+        self.assertNotEqual(work.get(ways.STONE, 2), maker.DONE)
+        work.equipping = True
+        self.assertEqual(work.get(ways.STONE, 2), maker.DONE)
+
     def test_a_flint_is_made_before_grass_is_cut_for_cord(self):
         grass = {"ref": "[0xgrass]", "name": "tall grass", "type": "/obj/structure/wild/tallgrass", "dx": 1, "dy": 0}
         flint = item("sharpened flint", "/obj/item/weapon/flint/sharpened", size=1)

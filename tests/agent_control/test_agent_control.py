@@ -2008,6 +2008,19 @@ class CharacterMemoryTest(unittest.TestCase):
         self.assertIn("Bob: acquaintance, met 1 time(s)", text)
         self.assertIn("I promised Bob five logs", text)
 
+    def test_how_far_down_a_wells_water_stands_is_remembered(self):
+        """It shows only within two tiles: live she walked nine times to a well too deep for her hands."""
+        memory = self.Memory.load("Ada", self.dir)
+        well = lambda dx, **kw: dict({"ref": "[0xwell]", "name": "timber-lined well", "type": "/obj/structure/sink/well/dug", "dx": dx, "dy": 0, "sickness": 0}, **kw)  # noqa: E731
+        memory.observe(self.observation(nearby=[well(2, water_down=3)]))
+        far = well(6)
+        memory.observe(self.observation(x=96, nearby=[far]))
+        self.assertEqual(far["water_down"], 3)
+        memory.save()
+        self.assertEqual(self.Memory.load("Ada", self.dir).data["depths"], {"102,100,2": 3})
+        memory.observe(self.observation(nearby=[well(2, water_down=1)]))
+        self.assertEqual(memory.data["depths"], {"102,100,2": 1})
+
     def test_attacks_make_a_person_hostile_but_animals_are_not_people(self):
         memory = self.Memory.load("Ada", self.dir)
         bob = {"name": "Bob", "mob": True, "stat": 0, "type": "/mob/living/human", "dx": 1, "dy": 0}

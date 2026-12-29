@@ -387,6 +387,8 @@ class WellTests(unittest.TestCase):
             self.assertEqual(homestead.nearly(self.sight(self.home(at=list(AT)), dict(HOLE, earth=earth, dx=0, dy=0))), near)
         self.assertFalse(homestead.nearly(self.sight(self.home(at=[60, 50, 1]), dict(HOLE, earth="wet", dx=0, dy=0))))
         self.assertFalse(homestead.nearly(self.sight(self.home(), dict(HOLE, earth="wet", dx=0, dy=0))))
+        for dug, known, near in ((1, STONE_AGE, True), (2, STONE_AGE, False), (2, STONE_AGE + ["pottery_storage"], True)):  # nobody's hands reach down two spits
+            self.assertEqual(homestead.nearly(self.sight(self.home(at=list(AT)), dict(HOLE, earth="wet", dug=dug, dx=0, dy=0), known=known)), near, (dug, known))
 
 
 if __name__ == "__main__":

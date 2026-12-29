@@ -2,6 +2,7 @@
 import re
 import sys
 import tempfile
+import time
 import types
 import unittest
 from pathlib import Path
@@ -440,6 +441,16 @@ class GoodsTests(unittest.TestCase):
         self.assertEqual(turn(me(right=logs(2), left=pegs), ready), [{"do": "craft", "recipe": stool.recipe, "material": "wood log"}])
         self.assertEqual(turn(me(left=boards(1), items=[FLINT]), ready), [{"do": "drop", "material": "sharpened flint"}])
 
+    def test_a_part_that_is_still_to_be_made_comes_before_those_that_lie_ready(self):
+        """In a trial climb she picked her pegs up and laid them down again a dozen times on the way to a chisel."""
+        pegs, away = lay(item("wooden dowels", "/obj/item/dowels"), 3), [{"do": "travel", "x": 60, "y": 50}]
+        sit = situation(look(me(left=boards(2)), [pegs]))
+        sit.works = types.SimpleNamespace(get=lambda key: away, take_up=lambda key: goods.DONE, asked=())
+        self.assertEqual(goods.make(sit, goods.BY_KEY["stool"]), away)
+        sit.works.get = lambda key: goods.DONE
+        self.assertEqual(goods.make(sit, goods.BY_KEY["stool"]), [{"do": "pick_up", "target": pegs["ref"]}])
+        self.assertEqual(sit.works.asked, ("wooden dowel", "chisel", "mallet"))  # those stay on her when she lays things down
+
     def test_the_workshop_knows_the_cheapest_way_to_a_chisel_and_a_mallet(self):
         """Live 2026-12-28 and in a trial climb: eight stones for one chisel, three minutes of sifting each, while a pickaxe breaks as many in half a minute."""
         asked, plan = [], [{"do": "travel", "x": 60, "y": 50}]
@@ -668,6 +679,25 @@ class StepTests(unittest.TestCase):
         self.assertTrue(prosperity.given_up(turn(), job))
         prosperity.look(turn(("weaving", "basic_tools")), now=10)
         self.assertFalse(prosperity.given_up(turn(), job))
+
+    def test_a_thing_that_takes_far_longer_than_reckoned_is_let_be_for_a_while(self):
+        """In a trial climb she sifted soil for an hour for the stone of one stool, a new step every three minutes."""
+        box, start = {}, time.time()
+
+        def turn(after):
+            sit = situation(look(me(right=AXE, known=("weaving",), opened=[]), [FIRE]), box)
+            with patch.object(progress.time, "time", return_value=start + after):
+                progress.step(sit)
+            return box["work"]["now"]
+
+        prosperity.look(situation(look(me(right=AXE, known=("weaving",), opened=[]), [FIRE]), box), now=0)
+        job = turn(0)
+        self.assertIn(job, goods.BY_KEY)
+        self.assertEqual([turn(after) for after in (progress.TURN, 9 * progress.TURN, 10 * progress.TURN)], [job] * 3)  # a turn counts for no more than TURN
+        self.assertEqual(box["work"]["spent"][job], 3 * progress.TURN)
+        self.assertEqual([turn((10 + more) * progress.TURN) for more in (1, 2)] + [job], [job, box["work"]["now"], job])
+        self.assertNotEqual(box["work"]["now"], job)
+        self.assertLess(box["work"]["out"][job], prosperity.YEAR)
 
     def test_a_job_that_has_to_wait_stays_on_the_list(self):
         box = {"study": {"row": study_row(points=20), "bench": [51, 50, 1], "pause": 4e9}}

@@ -1197,6 +1197,8 @@ class HelplessTests(unittest.TestCase):
         self.assertEqual(scheduler.failures.get("work", 0), 0)
         self.assertEqual((choose(False).name, choose(False, afoot).name, choose(False, by_hand).name), ("lie still", "lie still", "treat"))
         self.assertEqual((choose(True).name, choose(False).name), ("work: build", "work: build"))
+        scheduler.record(choose(True), "go failed (you cannot move right now)")  # fainted on the way: the work is no worse for it
+        self.assertEqual((scheduler.helpless, scheduler.failures.get("work", 0)), (True, 0))
 
 
 class PiranhaTests(unittest.TestCase):

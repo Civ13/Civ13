@@ -356,6 +356,39 @@ class NotesTests(unittest.TestCase):
         self.assertEqual(deep_mine.below(under(near, notes).sit)[0]["steps"], [{"do": "walk_to", "x": 57, "y": 50, "storey": -3}])
 
 
+class HaulTests(unittest.TestCase):
+    """In a trial climb she sifted soil for an hour for the stone of one stool, while 64 blocks lay in her own mine."""
+    BLOCKS = "/obj/item/stack/material/stone"
+    LEFT = {"-3": {"57,50": {BLOCKS: 64}}}
+
+    def test_what_lies_down_there_counts_and_is_fetched_without_a_pickaxe(self):
+        work = works([flight(2, 0, 0, "north")], box=box(pit(left=self.LEFT)))
+        self.assertEqual((deep_mine.lies(work, STONE), work.have(STONE)), (64, 0))
+        plan = work.get(STONE, 8)
+        self.assertEqual((plan[0]["why"], plan[0]["steps"]), ("go down into her mine", [{"do": "walk_to", "x": 53, "y": 50, "storey": -3}]))
+        self.assertTrue(work.memo["pit"]["order"]["haul"])
+        self.assertEqual((work._owns(STONE), work._owns(IRON)), (64, 0))  # what she makes of it is reckoned with it
+        for notes in (pit(left=self.LEFT, wet=-3), pit(left=self.LEFT, aired={"-3": time.time() + 60}), pit(left=self.LEFT, rest=time.time() + 60), pit()):
+            self.assertEqual(deep_mine.lies(works(box=box(notes)), STONE), 0)
+
+    def test_a_block_or_two_are_not_worth_the_way(self):
+        work = works([flight(2, 0, 0, "north")], box=box(pit(left=self.LEFT)))
+        with mock.patch.object(work, "price", return_value=workshop.HAUL / 4):
+            self.assertIsNone(workshop._haul(work, STONE, 3))
+            self.assertIsNotNone(workshop._haul(work, STONE, 4))
+
+    def test_she_takes_it_up_and_breaks_no_rock_for_it(self):
+        order = {"key": STONE, "goal": 40, "since": time.time(), "faces": 0, "low": [], "haul": True}
+        near = [floor(1, 0), floor(2, 0), floor(3, 0), floor(4, 0), face(0, -1)]
+        self.assertEqual(turn(under(near, pit(left=self.LEFT, order=order), right=None))[1], ["walk_to"])
+        stones, here = lay(item("stone blocks", self.BLOCKS, 64, size=4)), {"-3": {"53,50": {self.BLOCKS: 64}}}
+        self.assertIn("click [0xstone blocks]", turn(under([*near, stones], pit(left=dict(here), order=order), right=None))[1])
+        notes = pit(left=dict(here), order=order)
+        plan = deep_mine.below(under(near, notes, right=None).sit)  # it is gone: she comes up again
+        self.assertEqual([(step["do"], step["storey"]) for step in plan[0]["steps"]], [("walk_to", 0)])
+        self.assertEqual(notes["left"]["-3"], {})
+
+
 class PickaxeTests(unittest.TestCase):
     """Whether a better pickaxe pays for what she is after."""
 
