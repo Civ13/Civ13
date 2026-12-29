@@ -194,6 +194,18 @@ class GaiaHostTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'could not read the commits'):
             self.host.check_update()  # origin/master did not resolve
 
+    def test_update_answer_short_circuits_identical_revision(self):
+        self.machine.calls.clear()
+        answer = self.host.update_answer(REVISION, REVISION, str(self.repo))
+        self.assertEqual({'component': 'server', 'current': REVISION, 'available': REVISION,
+                          'behind': 0, 'can_update': False, 'reason': 'up to date'}, answer)
+        self.assertEqual([], [call for call in self.machine.calls if call[1:3] == ['rev-list', '--count']])
+
+        platform = gaia_host.Platform()
+        platform._listening_ports = frozenset({1714})
+        self.assertTrue(platform.listening(1714))
+        self.assertFalse(platform.listening(1715))
+
     def test_status_changes_nothing(self):
         report = self.host.status()
         self.assertEqual((report['listening'], report['busy'], report['operation']), (False, False, None))
