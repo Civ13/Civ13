@@ -54,6 +54,10 @@
 		return
 	return ..()
 
+/// Returns TRUE if user sees what is in S now: its storage window is open, or a player on the browser page carries it, whose Bag tab shows every bag.
+/proc/inventory_drag_shows(obj/item/weapon/storage/S, mob/living/human/user)
+	return user.s_active == S || (discord_play_session(user) && (S in storage_window_carried_holders(user)))
+
 /// Handles dragging this item onto over by user. Returns TRUE when the drag was handled.
 /obj/item/proc/inventory_drag_transfer(atom/over, mob/user)
 	if (!over || over == src || !ishuman(user))
@@ -66,7 +70,7 @@
 	if (!inventory_drag_in_reach(src, H))
 		return FALSE
 	// An item inside storage can only be dragged out of the storage window being shown.
-	if (istype(loc, /obj/item/weapon/storage) && H.s_active != loc)
+	if (istype(loc, /obj/item/weapon/storage) && !inventory_drag_shows(loc, H))
 		return FALSE
 	// Resolve the destination before waiting so reaches into the world keep
 	// their stationary timer. A carried bag must still be carried afterward.
@@ -225,7 +229,7 @@
 		return TRUE
 
 	var/obj/item/weapon/storage/S = source
-	if (istype(S) && (user.s_active != S || !S.storage_contents_accessible()))
+	if (istype(S) && (!inventory_drag_shows(S, user) || !S.storage_contents_accessible()))
 		return TRUE
 	var/atom/origin = inventory_drag_take_out(user)
 	if (!origin)

@@ -75,7 +75,9 @@ Clicks in **Bag** and **Worn** do what clicks on your hands and slots do in BYON
 
 - Click a thing to use what you hold on it: a magazine on the gun in your other hand, or bread on the bag on your back. With an empty hand, the click opens a bag and takes off anything else.
 - To put something on, hold it and click a slot marked **Here**. To change hands, press **X** or click the empty hand.
-- Right-click a worn thing and choose **Take off** when the hand you use holds something and the other is free. With a mouse you can also drag it to a free hand, or drag things into a bag.
+- Right-click a worn thing and choose **Take off** when the hand you use holds something and the other is free.
+- Drag things between your hands, slots, pockets and bags, and between them and the picture. On a touch screen, drag with a finger; if the tab scrolls, rest the finger on the thing for a moment first.
+- To wire a machine, stand next to it and drag a laid cable beside you onto it. You don't have to hit the thin wire exactly: start close to it, on its tile.
 - Shift+click examines, in the tabs and on the picture. **Interact** in the right-click menu does the same as a click.
 
 **Alt+1** to **Alt+9** open the tabs.

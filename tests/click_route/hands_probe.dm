@@ -1,6 +1,6 @@
 // Headless probe for the browser page's clicks on what a character holds and wears, by a player with no game client:
 // a click uses what is in hand on the thing, Shift+click examines, a drag moves it, and the Worn tab names the thing, the hand
-// and the slot for them.
+// and the slot for them. Drags go out of a shut bag, onto an empty hand, from tile to tile, and take a cable to a machine.
 // Run: python3 tests/ecology_spawning/run_linux.py . tests/click_route/hands_probe.dm
 /world
 	maxx = 40
@@ -83,7 +83,7 @@ var/page_hands_runtime_error = FALSE
 	play.hands.name = "discord"
 	play.hands.scripted = TRUE
 	agent_characters[H] = play
-	var/datum/discord_activity/page = discord_activity()
+	var/datum/discord_activity/civ13/page = discord_activity()
 	var/datum/discord_watch/civ13/W = page.new_watch()
 	W.set_target(H)
 	W.playing = TRUE
@@ -118,4 +118,40 @@ var/page_hands_runtime_error = FALSE
 	page_hands_check(H.l_hand == gloves && !H.r_hand, "a drag onto the other hand's slot moves the gloves there")
 	page_hands_send(W, H, list("do" = "set", "part" = "wear", "value" = slot_l_hand))
 	page_hands_check(H.hand && H.l_hand == gloves, "a press on a hand's slot takes that hand into use")
+
+	// Drags: out of a bag nobody opened, as the Bag tab shows it, onto an empty place there, between tiles, and of a cable.
+	H.hand = FALSE
+	if (H.s_active)
+		H.s_active.close(H)
+	var/list/free = page.page_free(W, H, list(slot_r_hand, slot_l_hand))
+	page_hands_check(length(free) == 1 && W.resolve_thing(free[1])?:slot_id == slot_r_hand, "the Bag tab names the hand that is empty")
+	page_hands_send(W, H, list("do" = "drag", "id" = W.menu_id(cutters), "to" = free[1]))
+	page_hands_check(H.r_hand == cutters && !H.s_active, "a drag takes the wirecutters out of the shut satchel into it")
+	page_hands_send(W, H, list("do" = "drag", "id" = W.menu_id(cutters), "to" = W.menu_id(satchel)))
+	page_hands_check(cutters.loc == satchel, "and back into the satchel")
+	var/obj/item/weapon/evidencebag/evidence = new(H)
+	H.equip_to_slot_if_possible(evidence, slot_r_hand)
+	page_hands_send(W, H, list("do" = "drag", "id" = W.menu_id(evidence), "to" = W.menu_id(cutters)))
+	page_hands_check(cutters.loc == evidence, "an evidence bag takes a thing out of the satchel")
+	var/mob/living/human/other = new(locate(4, 10, 1))
+	var/obj/item/weapon/storage/backpack/satchel/theirs = new(other)
+	other.equip_to_slot_if_possible(theirs, slot_back)
+	var/obj/item/weapon/wirecutters/their_cutters = new(theirs)
+	qdel(evidence)
+	page_hands_send(W, H, list("do" = "drag", "id" = W.menu_id(their_cutters), "to" = free[1]))
+	page_hands_check(their_cutters.loc == theirs, "nothing comes out of somebody else's shut satchel")
+
+	var/obj/structure/cable/cable = new(locate(5, 9, 1))
+	var/obj/structure/smart_heater/heater = new(locate(6, 9, 1))
+	page_hands_send(W, H, list("do" = "drag", "id" = W.menu_id(cable), "to" = W.menu_id(heater)))
+	page_hands_check(heater.powersource == cable, "a cable dragged onto a heater powers it")
+	H.persistence_owner_ckey = "handsprobe"
+	wall_marking_start(H, "T")
+	page_hands_send(W, H, list("do" = "drag", "x" = 3, "y" = 12, "tx" = 7, "ty" = 12))
+	var/marks = 0
+	for (var/x in 3 to 7)
+		if (locate(/obj/effect/build_marker) in locate(x, 12, 1))
+			marks++
+	page_hands_check(marks == 5, "a drag from tile to tile marks out a wall ([marks] of 5 marks)")
+	wall_marking_stop(build_marker_key(H), TRUE)
 	agent_characters -= H
