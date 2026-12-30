@@ -98,7 +98,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 
 #panel { position: fixed; right: 12px; bottom: 88px; width: 360px; max-height: calc(100% - 104px); padding: 18px; background: var(--shell); border-radius: 16px; overflow-y: auto; scrollbar-width: thin; box-shadow: 0 10px 36px #0007; z-index: 5; }
 #panel.look-open { width: min(860px, calc(100% - 24px)); right: 12px; bottom: 88px; max-height: calc(100% - 102px); border-top: 5px solid var(--brass); }
-#panel.look-from-entry { inset: 0; margin: auto; right: auto; bottom: auto; height: max-content; max-height: calc(100% - 24px); box-shadow: 0 20px 64px #000a; }
+#panel.look-from-entry { inset: 0; margin: auto; height: max-content; max-height: calc(100% - 24px); box-shadow: 0 20px 64px #000a; }
 .shut { position: absolute; top: 8px; right: 8px; background: none; color: var(--ink); font-size: 26px; font-weight: 400; padding: 0; width: 40px; min-height: 40px; }
 .shut:hover { background: #e4d8c6; }
 .sm-shut { position: static; width: 32px; min-height: 32px; font-size: 22px; }

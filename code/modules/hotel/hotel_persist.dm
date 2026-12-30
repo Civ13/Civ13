@@ -188,7 +188,13 @@
 			return null
 	if (saved.len >= HOTEL_MAX_SAVED_LOOKS)
 		return "You can save up to [HOTEL_MAX_SAVED_LOOKS] looks. Delete one first."
-	var/slot_id = "look_[world.realtime]_[saved.len + 1]"
+	var/list/ids = list()
+	for (var/list/entry in saved)
+		ids += entry["id"]
+	var/number = 1
+	while ("look_[number]" in ids)
+		number++
+	var/slot_id = "look_[number]"
 	saved += list(list("id" = slot_id, "name" = clean_name, "look" = spec))
 	save_profiles()
 	return null
