@@ -7,8 +7,9 @@
 // same way roasting scales it), its germs are killed and its age carries over.
 // The Crafting Atlas (scripts/atlas/interactions.py) reads the rows below.
 //
-// Seasoning: use salt, pepper, vinegar or a cooking oil (a container whose main
-// contents are that seasoning, 1 unit) or a dried herb on cooked food. Garnish:
+// Seasoning: use salt, pepper (including a fresh red pepper or ground paprika),
+// vinegar or a cooking oil (a container whose main contents are that seasoning,
+// 1 unit) or a dried herb on cooked food. Garnish:
 // fresh mint, parsley, a pickle, roasted seeds or jam (2 units). A dish takes
 // each seasoning once and one garnish. Food cooked from salted meat is already
 // salted.
@@ -301,7 +302,7 @@ var/global/list/station_dishes = null
 	switch (reagent_id)
 		if ("sodiumchloride")
 			return DISH_SALT
-		if ("blackpepper")
+		if ("blackpepper", "paprika", "capsaicin")
 			return DISH_PEPPER
 		if ("vinegar")
 			return DISH_VINEGAR
@@ -311,8 +312,13 @@ var/global/list/station_dishes = null
 
 /// Returns the seasoning flag that item W provides, or 0.
 /proc/dish_item_seasoning(obj/item/W)
-	if (istype(W, /obj/item/weapon/reagent_containers/food/snacks/grown/dried_mint))
+	var/obj/item/weapon/reagent_containers/food/snacks/S = W
+	if (!istype(S) || S.rotten)
+		return 0
+	if (istype(S, /obj/item/weapon/reagent_containers/food/snacks/grown/dried_mint))
 		return DISH_HERBS
+	if (istype(S, /obj/item/weapon/reagent_containers/food/snacks/grown/redpepper) && !S.pickled)
+		return DISH_PEPPER
 	return 0
 
 /// Returns the garnish name item W provides, or null if it is not a garnish.
@@ -377,8 +383,17 @@ var/global/list/station_dishes = null
 	else
 		var/obj/item/weapon/reagent_containers/food/snacks/S = W
 		if (S.reagents && S.reagents.total_volume > 0)
-			reagents.maximum_volume = max(reagents.maximum_volume, reagents.total_volume + S.reagents.total_volume)
-			S.reagents.trans_to_holder(reagents, S.reagents.total_volume)
+			if (istype(S, /obj/item/weapon/reagent_containers/food/snacks/grown/redpepper) && !S.pickled)
+				var/food = S.reagents.get_reagent_amount("nutriment")
+				var/spice = min(DISH_SEASON_UNITS, S.reagents.get_reagent_amount("capsaicin"))
+				reagents.maximum_volume = max(reagents.maximum_volume, reagents.total_volume + food + spice)
+				if (food > 0)
+					reagents.add_reagent("nutriment", food, S.reagents.get_data("nutriment"))
+				if (spice > 0)
+					reagents.add_reagent("capsaicin", spice)
+			else
+				reagents.maximum_volume = max(reagents.maximum_volume, reagents.total_volume + S.reagents.total_volume)
+				S.reagents.trans_to_holder(reagents, S.reagents.total_volume)
 		user.drop_from_inventory(S)
 		qdel(S)
 	if (!disgusting)

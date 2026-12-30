@@ -6,6 +6,7 @@
 // - shelled sunflower seeds: 5 sunflower oil
 // - one flax seed: 2 linseed oil
 // - olives: 6 olive oil
+// - red pepper: 5 paprika
 // - charcoal, iron ore, clay or bone: a painting pigment (paintings.dm)
 // Sunflower and linseed oil burn in lamps and torches like other plant oils.
 
