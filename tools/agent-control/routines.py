@@ -973,6 +973,8 @@ class Routines:
             return Choice("get up", sickbed.get_up("push herself back up"), 1.0, "safety")
         if (plan := self._get_out(sit)) and self.failures.get("get out", 0) < FAIL_LIMIT:
             return Choice("get out", plan, 1.0, "safety")
+        if self.failures.get("bare her mouth", 0) < FAIL_LIMIT and (plan := gear.bare_mouth(sit)):
+            return Choice("bare her mouth", plan, 1.0, "thirst")
         if plan := self._mine(sit):
             return Choice("mine", plan, 1.0, "safety")
         # The most urgent thing that something can be done about. What comes after it is not even planned: planning notes what was tried.

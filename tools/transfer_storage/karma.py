@@ -4,11 +4,13 @@ Karma is a set of record kinds in the shared player records table
 (records.py), tied to ckeys:
 
     karma_rating    about the rated ckey; body {giver, rating: kindly|poorly, note, faction, shared_cid,
-                    name, portrait}. name and portrait are the person as the giver saw them, shown
-                    only in the giver's own list.
-                    A giver's latest rating of a ckey replaces their earlier ones; when
-                    staff revoke that latest one the pair has no rating (an older one
-                    never comes back).
+                    name, portrait, who}. name and portrait are the person as the giver saw them, shown
+                    only in the giver's own list. who tells the ckey's characters apart in that
+                    list; records from before it have none.
+                    A giver's latest rating of a character replaces their earlier ones of that
+                    character. For staff a giver counts once per ckey, with their newest rating
+                    of any of its characters: one the giver took back is passed over, and one
+                    staff revoked leaves the pair with no rating.
     karma_standing  about a ckey; body {value: -2..2, reason}. Set by staff; the latest counts.
     karma_bar       about a ckey; body {reason}. The ckey may not give karma until it is revoked.
 
@@ -51,6 +53,7 @@ NAME_LIMIT = 400  # an html-encoded name of up to 64 characters
 PORTRAIT_EDGE = 32
 PORTRAIT_PALETTE = re.compile(r'#[0-9a-f]{6}(,#[0-9a-f]{6}){0,15}')
 PORTRAIT_PIXELS = re.compile(r'([0-9a-f]|~[0-9]+\.)+')
+WHO = re.compile(r'[0-9a-z]{12}')
 BAN_SCOPES = ('game', 'play')  # a server ban or a playing ban; OOC and job bans do not count
 
 
@@ -86,17 +89,23 @@ def seen_portrait(body):
     return [PORTRAIT_EDGE, PORTRAIT_EDGE, palette, pixels]
 
 
+def seen_who(body):
+    """Which of the ckey's characters the giver saw, or '' (older records)."""
+    who = body.get('who')
+    return who if isinstance(who, str) and WHO.fullmatch(who) else ''
+
+
 def _date(at):
     return time.strftime('%Y-%m-%d', time.gmtime(at))
 
 
 def ledger(db, now):
     """Everything karma needs from the record table, as plain dicts:
-    ratings[target][giver] (latest live rating), standing[ckey], barred set,
-    notes[ckey] (live admin notes), banned[ckey] (latest end of an active game
-    ban, 0 for never)."""
+    ratings[target][giver] (the one live rating that counts), given[giver] (their
+    live rating of each character), standing[ckey], barred set, notes[ckey] (live
+    admin notes), banned[ckey] (latest end of an active game ban, 0 for never)."""
     revoked = records.revocations(db)
-    ratings, standing, barred, notes, banned = {}, {}, set(), {}, {}
+    latest, standing, barred, notes, banned = {}, {}, set(), {}, {}
     for row in records._rows(db, 'WHERE kind IN (?, ?, ?, ?, ?)',
                              ('karma_rating', 'karma_standing', 'karma_bar', 'note', 'ban')):
         body, ckey = row['body'], row['ckey']
@@ -119,18 +128,28 @@ def ledger(db, now):
             giver = body.get('giver')
             if body.get('rating') not in RATINGS or not records.ckey_valid(giver) or giver == ckey:
                 continue
-            # Rows come in table order, so a later rating replaces an earlier one.
-            ratings.setdefault(ckey, {})[giver] = {
+            # Rows come in table order, so a later rating of a character replaces an earlier one.
+            key, gone = (giver, seen_who(body)), revoked.get(row['id'])
+            latest.setdefault(ckey, {}).pop(key, None)
+            latest[ckey][key] = {
                 'giver': giver, 'kind': body['rating'], 'at_unix': row['at'], 'at': _date(row['at']),
                 'note': str(body.get('note', ''))[:NOTE_LIMIT], 'faction': str(body.get('faction', ''))[:64],
-                'shared_cid': body.get('shared_cid') in (True, 1), 'id': row['id'], 'revoked': row['id'] in revoked,
-                'region': row['region'], 'name': seen_name(body), 'portrait': seen_portrait(body)}
-    # A revoked latest rating leaves the pair with none: an older one never comes back.
-    for target in list(ratings):
-        ratings[target] = {g: r for g, r in ratings[target].items() if not r['revoked']}
-        if not ratings[target]:
-            del ratings[target]
-    return ratings, standing, barred, notes, banned
+                'shared_cid': body.get('shared_cid') in (True, 1), 'id': row['id'], 'revoked': gone is not None,
+                'forgotten': gone is not None and gone['author'] == giver, 'who': key[1], 'region': row['region'], 'name': seen_name(body), 'portrait': seen_portrait(body)}
+    ratings, given = {}, {}
+    for target, characters in latest.items():
+        counted = {}
+        for (giver, _who), r in characters.items():
+            if not r['revoked']:
+                given.setdefault(giver, []).append(dict(r, target=target))
+            # The newest one counts. One the giver took back is passed over, and one
+            # staff revoked leaves the pair with none: an older one never comes back.
+            if not r['forgotten'] and (giver not in counted or r['at_unix'] >= counted[giver]['at_unix']):
+                counted[giver] = r
+        counted = {g: r for g, r in counted.items() if not r['revoked']}
+        if counted:
+            ratings[target] = counted
+    return ratings, given, standing, barred, notes, banned
 
 
 def label(ckey, standing, ratings):
@@ -149,16 +168,15 @@ def snapshots(db, now, hours=None):
     set any karma."""
     now = int(now)
     hours = hours or {}
-    ratings, standing, barred, notes, banned = ledger(db, now)
+    ratings, lists, standing, barred, notes, banned = ledger(db, now)
     given = {}
-    for target, by_giver in ratings.items():
-        for giver, r in by_giver.items():
-            row = {'target': target, 'kind': r['kind'], 'at': r['at'], 'note': r['note']}
-            # Only the giver's own list carries who they saw; the staff rows above do not.
-            if r['name']:
-                row['name'] = r['name']
-            if r['portrait']:
-                row['portrait'] = r['portrait']
+    for giver, entries in lists.items():
+        for r in entries:
+            row = {'target': r['target'], 'kind': r['kind'], 'at': r['at'], 'note': r['note']}
+            # Only the giver's own list carries who they saw; the staff rows below do not.
+            for key in ('name', 'portrait', 'who'):
+                if r[key]:
+                    row[key] = r[key]
             given.setdefault(giver, []).append(row)
     files = {}
     for ckey in set(ratings) | set(given) | set(standing) | barred:
@@ -198,7 +216,7 @@ def snapshots(db, now, hours=None):
             'standing': standing.get(ckey), 'barred': ckey in barred, 'hours': hours.get(ckey, 0),
             'summary': {'kindly': len(kindly), 'poorly': len(poorly), 'kindly_weighted': kw, 'poorly_weighted': pw,
                         'per10h': round((kw - pw) / max(hours.get(ckey, 0), 1.0) * 10, 2)},
-            'ratings': rows, 'given': sorted(given.get(ckey, []), key=lambda g: g['target'])}
+            'ratings': rows, 'given': sorted(given.get(ckey, []), key=lambda g: (g['target'], g.get('who', '')))}
     return files
 
 

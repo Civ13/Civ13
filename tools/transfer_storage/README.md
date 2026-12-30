@@ -461,8 +461,9 @@ Read-only look: `python3 tools/transfer_storage/records.py --db coordinator.sqli
 ### Karma
 
 `karma.py` reads three record kinds from the same table: `karma_rating`
-(about the rated ckey; the giver's latest rating of a ckey counts, and
-revoking it leaves the pair with none), `karma_standing` (staff's -2..+2
+(about the rated ckey; the giver's latest rating of each of its characters
+stays in the giver's own list, the newest of them counts for staff, and staff
+revoking that one leaves the pair with none), `karma_standing` (staff's -2..+2
 standing, latest counts) and `karma_bar` (no giving while live). Each rating's
 weight is the giver's standing factor x playtime factor (share of 100 hours,
 at least 0.05) x age factor (0.5 after 90 days); a giver under an active game

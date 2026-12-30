@@ -16,7 +16,7 @@ To remember someone:
 2. Choose **Kindly** or **Poorly**.
 3. Optionally enter a private note for staff (up to 1,000 characters).
 
-Each entry saves the name as you currently know that character (based on [knowing people](Guide_to_Knowing_People.md)) and a small front portrait from that moment. Later name or clothing changes do not alter what you saved. Remembering the same player again replaces your earlier entry and its note.
+Each entry saves the name as you currently know that character (based on [knowing people](Guide_to_Knowing_People.md)) and a small front portrait from that moment. Later name or clothing changes do not alter what you saved. Remembering the same character again replaces your earlier entry and its note. Each character you meet has their own entry.
 
 ## How it works
 
@@ -24,7 +24,7 @@ To review or update everyone you have remembered, open **OOC → People I Rememb
 
 - Switch an entry between **Kindly** and **Poorly**.
 - Edit or clear your private note (up to 1,000 characters).
-- **Forget** a player to remove your rating completely.
+- **Forget** a character to remove that entry completely.
 
 | Rule | Detail |
 | --- | --- |
