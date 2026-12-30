@@ -20,6 +20,7 @@ BODY = ["chest", "groin", "legs", "arms"]
 UNDER = {"slots": ["uniform"], "covers": BODY, "warms": BODY, "warm_to": -34, "patched": 1, "takes": ["utility", "decor", "cape", "armor"], "takes_one": ["utility", "armor"]}
 LOINCLOTH, ROBE, SANDALS = ("/obj/item/clothing/under/loinleather", "/obj/item/clothing/under/customtribalrobe", "/obj/item/clothing/shoes/sandal")
 WARPLATE, HEADBAND = "/obj/item/clothing/suit/armor/plate", "/obj/item/clothing/head/helmet/hatchigane"
+CLOSED = "/obj/item/clothing/head/helmet/dragoon"
 SHEATH = "/obj/item/clothing/accessory/storage/knifesheath"
 HARNESS, POUCH, CAPE = "/obj/item/clothing/accessory/storage/harness", "/obj/item/clothing/accessory/storage/belt_pouch", "/obj/item/clothing/suit/straw_rain_cape"
 BASKET, FRAME, COAT = "/obj/item/weapon/storage/backpack/pack_basket", "/obj/item/weapon/storage/backpack/pack_frame", "/obj/item/clothing/suit/storage/coat"
@@ -29,6 +30,7 @@ SHEET = {  # as the game answers gear_sheet
     SANDALS: {"name": "sandals", "slots": ["shoes"], "slow": -0.2, "covers": []},
     WARPLATE: {"name": "bone armor", "slots": ["suit"], "slow": 0.5, "covers": BODY, "armor": {"melee": 39, "arrow": 52}, "rain": 10, "takes": ["cape"], "takes_one": ["cape"]},
     HEADBAND: {"name": "hatchigane headband", "slots": ["head"], "covers": ["head"], "warms": ["head"], "warm_to": -114, "armor": {"melee": 26, "arrow": 27}},
+    CLOSED: {"name": "dragoon helmet", "slots": ["head"], "covers": ["head", "face"], "warms": ["head", "face"], "warm_to": -114, "armor": {"melee": 60, "arrow": 60, "gun": 20}},
     HARNESS: {"name": "leather harness", "slots": [], "hangs": "utility", "covers": [], "holds": {"places": 4, "size": 3, "space": 12, "only": ["/obj/item/weapon/material/hatchet", "/obj/item/weapon/hammer"]}},
     SHEATH: {"name": "knife sheath", "slots": [], "hangs": "utility", "covers": [], "holds": {"places": 1, "size": 3, "space": 4}},
     POUCH: {"name": "leather belt pouch", "slots": ["belt"], "hangs": "decor", "covers": [], "holds": {"places": 6, "size": 2, "space": 12}},
@@ -155,6 +157,41 @@ class OutfitTests(unittest.TestCase):
 
     def test_a_coat_is_left_for_the_heat_of_a_house(self):
         self.assertEqual(outfit(0, 0, COAT, uniform=ROBE)[0], {"uniform": "tribal robe"})
+
+
+class MouthTests(unittest.TestCase):
+    """On the live land she forged a dragoon helmet, put it on, and could neither eat nor drink: every bite and gulp ended with "is in the way!"."""
+
+    def test_a_helmet_over_the_face_is_neither_worn_nor_made(self):
+        self.assertEqual(outfit(0, 0, CLOSED, HEADBAND, ROBE)[0]["head"], "hatchigane headband")
+        self.assertNotIn("head", outfit(0, 0, CLOSED, ROBE)[0])
+        self.assertNotIn("head", outfit(0, 0, uniform=ROBE, head=CLOSED)[0])
+        forge = ways.Ways([recipe("dragoon helmet", CLOSED, "", (ways.LOG, 2)), recipe("hatchigane headband", HEADBAND, "", (ways.LOG, 2))], {})
+        sit = dressed([dict(BENCH, dx=3)], worn={"uniform": ROBE, "back": BASKET, "shoes": SANDALS, "suit": WARPLATE})
+        sit.kit.ways = forge
+        self.assertEqual(gear.look(sit).next, HEADBAND)
+
+    def test_the_one_she_wears_comes_off_before_anything_else(self):
+        beside = dict(RIVER, dx=1, ref="turf:51,50,1", sickness=0)
+
+        def turn(head, **kw):
+            sit = dressed(terrain=[beside], worn={"uniform": ROBE, "head": head} if head else {"uniform": ROBE}, water=20, **kw)
+            return routines.Routines().choose(sit)
+        step = turn(CLOSED)
+        self.assertEqual((step.name, step.plan[0]["why"]), ("bare her mouth", "take off the dragoon helmet to eat and drink"))
+        self.assertEqual(said(step.plan[0]["steps"]), ["take [0xhead]", "drop"])
+        held = turn(CLOSED, left=item("stone blocks", "/obj/item/stack/material/stone", 3), right=AXE)
+        self.assertEqual(said(held.plan[0]["steps"])[-2:], ["take [0xhead]", "drop"])
+        self.assertGreater(len(held.plan[0]["steps"]), 2)  # a hand is made free first
+        for head in (HEADBAND, None):
+            self.assertEqual(turn(head).name, "drink")
+
+    def test_an_open_one_takes_its_place(self):
+        sit = dressed([on_ground(HEADBAND)], worn={"uniform": ROBE, "head": CLOSED})
+        step = gear.dress(sit)[0]
+        self.assertEqual((step["why"], said(step["steps"])), ("put on the hatchigane headband", ["take [0xhead]", "drop", "click [0xghatchigane headband]", "equip head"]))
+        self.assertIsNone(gear.bare_mouth(dressed(worn={"uniform": ROBE, "head": HEADBAND})))
+        self.assertIsNone(gear.bare_mouth(situation(look(me()))))  # a game that tells nothing about clothes
 
 
 class DressTests(unittest.TestCase):
