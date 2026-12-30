@@ -383,7 +383,7 @@ var/global/list/station_dishes = null
 	else
 		var/obj/item/weapon/reagent_containers/food/snacks/S = W
 		if (S.reagents && S.reagents.total_volume > 0)
-			if (istype(S, /obj/item/weapon/reagent_containers/food/snacks/grown/redpepper))
+			if (istype(S, /obj/item/weapon/reagent_containers/food/snacks/grown/redpepper) && !S.pickled)
 				var/food = S.reagents.get_reagent_amount("nutriment")
 				var/spice = min(DISH_SEASON_UNITS, S.reagents.get_reagent_amount("capsaicin"))
 				reagents.maximum_volume = max(reagents.maximum_volume, reagents.total_volume + food + spice)

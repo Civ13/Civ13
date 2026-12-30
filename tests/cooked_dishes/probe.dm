@@ -162,7 +162,7 @@ var/dish_runtime_error = FALSE
 	dish_check(!BP2.dish_attackby(rotten_pepper, H) && !QDELETED(rotten_pepper) && BP2.dish_quality() == 0, "a rotten red pepper does not season")
 	var/obj/item/weapon/reagent_containers/food/snacks/grown/redpepper/pickled_pepper = new(T)
 	pickle_food(pickled_pepper)
-	dish_check(BP2.dish_attackby(pickled_pepper, H) && BP2.dish_garnish == "pickles" && !(BP2.dish_seasoning & DISH_PEPPER) && QDELETED(pickled_pepper), "a pickled red pepper garnishes instead of seasoning")
+	dish_check(BP2.dish_attackby(pickled_pepper, H) && BP2.dish_garnish == "pickles" && !(BP2.dish_seasoning & DISH_PEPPER) && BP2.reagents.get_reagent_amount("vinegar") == 1 && QDELETED(pickled_pepper), "a pickled red pepper garnishes and keeps its brine vinegar")
 	var/obj/item/weapon/reagent_containers/glass/mortar/mortar = new(T)
 	var/obj/item/weapon/reagent_containers/food/snacks/grown/redpepper/grind_pepper = new(T)
 	dish_check(mortar_grind_result(grind_pepper) ~= list("paprika" = 5), "a red pepper grinds into five paprika in a mortar")
