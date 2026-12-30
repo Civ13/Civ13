@@ -60,6 +60,7 @@
 	if (!ground_unstocked)
 		return FALSE
 	ground_unstocked = FALSE
+	ground_mark_turf_dirty(src)
 	if (!streamed_ground || !streamed_ground.source || !ground_stock_matches(src))
 		return FALSE
 	var/wx = streamed_ground.world_x(src)
@@ -76,6 +77,7 @@
 
 /// Called as someone opens it.
 /obj/proc/ground_open()
+	ground_mark_turf_dirty(src)
 	ground_ensure_stocked()
 	streamed_ground?.refill(src)
 	if (isnull(ground_opened))
@@ -113,9 +115,11 @@
 /obj/structure/closet/Exited(atom/movable/gone)
 	..()
 	if (ground_stock)
+		ground_mark_turf_dirty(src)
 		ground_opened = ground_day()
 
 /obj/item/weapon/storage/Exited(atom/movable/gone)
 	..()
 	if (ground_stock)
+		ground_mark_turf_dirty(src)
 		ground_opened = ground_day()

@@ -32,7 +32,10 @@ maps of at least 150,000 tiles), `weather_air`, `SSenv_weather`, and
 `SSenv_ocean` hibernate (`0` solver ticks) whenever `SSsparse_atlas` reports
 zero active interest bubbles (`sparse_atlas_should_hibernate_env(z)`), and step
 dormant wilderness cells outside active 128-tile player/bed/craft bubbles at
-`1/8` cadence (`SPARSE_ATLAS_DORMANT_STRIDE`).
+`1/8` cadence (`SPARSE_ATLAS_DORMANT_STRIDE`). Ambient fixed-map world processes
+(`river_current`, `self_cleaning`, `cleanable_piles`, `mouse_nests`, and
+`ambient_dormant_ok` objects on `obj`) consult `sparse_atlas_atom_active()` and
+`sparse_atlas_should_tick_ambient()` under the same `OVERLAY` dormancy schedule.
 
 ## Each weather tick
 

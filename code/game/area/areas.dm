@@ -179,6 +179,8 @@
 		warvolume = max(warvolume, 2)
 
 		L << sound(null, channel = SOUND_CHANNEL_AMBIENCE)
+		if (istext(sound))
+			sound = civ13_sound_file(sound)
 		var/sound/S = sound(sound, repeat = TRUE, wait = FALSE, volume = override_volume ? override_volume : warvolume, channel = SOUND_CHANNEL_AMBIENCE)
 		S.environment = 22
 		L << S

@@ -54,6 +54,8 @@ var/global/list/underground_live_levels = list()
 		old_dmm_preloader.load(W)
 	if (istype(W, /turf/sky) && !istype(W, /turf/sky/building/unformed) && !ground_placing && !(building_allocating_z && W.z == building_allocating_z))
 		W.turf_base_new()
+	if (!ground_placing && streamed_ground)
+		ground_mark_turf_dirty(W)
 
 	W.levelupdate()
 	// Graded ground stays at its height when the turf on it changes.

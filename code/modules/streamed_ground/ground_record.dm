@@ -548,6 +548,22 @@ var/global/list/ground_index_keys_cache = null
 		var/x0 = S.left()
 		var/y0 = S.bottom()
 		square_turfs = block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z)
+	if (!S.possibly_dirty && !S.saved.len && !S.parked.len)
+		// Fast O(N) C contents-count check (or 1-pass DM count without turf_path/laid) catches direct raw .loc = T assignments too!
+		var/cnt = 0
+		for (var/turf/T as anything in square_turfs)
+			if (T.contents.len)
+				for (var/atom/movable/AM as anything in T.contents) // any storey
+					if (AM.loc == T && !ground_ignores(AM))
+						if (!AM.ground_mark)
+							S.possibly_dirty = TRUE
+							return FALSE
+						cnt++
+		if (cnt == S.things)
+			clean_unloads++
+			return TRUE
+		S.possibly_dirty = TRUE
+		return FALSE
 	if (outbreak_shim_has_v4)
 		if (!expected_types)
 			expected_types = expected_square_types(S)

@@ -9,6 +9,7 @@ var/global/outbreak_shim_ok = FALSE
 var/global/outbreak_shim_has_batch = FALSE
 var/global/outbreak_shim_has_bridge = FALSE
 var/global/outbreak_shim_has_v4 = FALSE
+var/global/outbreak_shim_has_v5 = FALSE
 
 /// Returns the path to the 32-bit outbreak_shim native library if present on disk, or null.
 /proc/outbreak_shim_dll()
@@ -86,12 +87,14 @@ var/global/outbreak_shim_has_v4 = FALSE
 				outbreak_shim_has_batch = ("batch_sim" in feats) ? TRUE : FALSE
 				outbreak_shim_has_bridge = ("byond_bridge" in feats) ? TRUE : FALSE
 				outbreak_shim_has_v4 = ("bulk_v4" in feats) ? TRUE : FALSE
+				outbreak_shim_has_v5 = ("sim_v5" in feats) ? TRUE : FALSE
 			return TRUE
 	catch
 		outbreak_shim_ok = FALSE
 		outbreak_shim_has_batch = FALSE
 		outbreak_shim_has_bridge = FALSE
 		outbreak_shim_has_v4 = FALSE
+		outbreak_shim_has_v5 = FALSE
 	return FALSE
 
 /// Recursively hashes a DM value tree in-process via byondapi.h without interning json_encode() strings.
@@ -667,3 +670,24 @@ var/global/outbreak_shim_has_v4 = FALSE
 		return istext(raw) && length(raw) ? json_decode(raw) : null
 	catch
 		return null
+
+/// Computes a batch of ground_hash(seed_v, a, b, salt_v) values via the 64-bit Sapphire ow_ground_hash_batch kernel in 1 RPC (ab_pairs = list(a1, b1, a2, b2, ...)).
+/datum/streamed_ground/proc/sidecar_hash_batch(seed_v, salt_v, list/ab_pairs)
+	if (!sidecar_open || !outbreak_shim_has_v5 || !length(ab_pairs))
+		return null
+	try
+		return call_ext(outbreak_shim_dll(), "byond:sim_hash_batch")(seed_v, salt_v, ab_pairs)
+	catch
+		return null
+
+/// Populates 1,024-tile country codes and flora props lists in-place in C via byond:country_square. Returns TRUE on success.
+/proc/outbreak_shim_country_square(seed_v, cx, cy, left_v, bottom_v, list/codes_out, list/props_out, list/palette)
+	if (!outbreak_shim_has_v5)
+		return FALSE
+	var/dll = outbreak_shim_dll()
+	if (!dll)
+		return FALSE
+	try
+		return call_ext(dll, "byond:country_square")(seed_v, cx, cy, left_v, bottom_v, codes_out, props_out, palette) ? TRUE : FALSE
+	catch
+		return FALSE

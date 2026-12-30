@@ -526,7 +526,7 @@ var/global/list/splintable_organs = list("chest", "head", "groin", "l_arm", "r_a
 	if (!M.ckey && M.lastKnownCkey)
 		M.ckey = M.lastKnownCkey
 	user.visible_message("<font size=4>[user] delivers a message from the GODS by reviving from [M] the dead!</font>", "<font size=4>You did something only a GOD could achieve by reviving [M]!</font>")
-	playsound(get_turf(M), 'sound/hallelujah!.ogg', 120, FALSE)
+	playsound(get_turf(M), "sound/hallelujah!.ogg", 120, FALSE)
 	if (M.ckey == user.ckey)
 		to_chat(user, SPAN_DANGER("You were greedy and now you don't feel so good..."))
 		spawn(30)

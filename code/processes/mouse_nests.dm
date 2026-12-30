@@ -26,9 +26,13 @@
 				continue
 			N.settle(now)
 	// Emerging is a cheap check per nest: observers are bucketed by area.
+	if (ecology_world_unwatched || (world.maxz == 1 && sparse_atlas_should_hibernate_env(1)))
+		return
 	for (var/obj/structure/mouse_nest/N in mouse_nest_list)
 		if (mouse_out_list.len >= MOUSE_PROCESS_OUT_CAP)
 			break
+		if (!sparse_atlas_atom_active(N, 24))
+			continue
 		N.try_emerge()
 
 /process/mouse_nests/reset_current_list()

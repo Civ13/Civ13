@@ -91,7 +91,7 @@ var/global/list/cleanable_cells
 
 	for (current in current_list)
 		if (!isDeleted(current))
-			if (weather_at(current) == WEATHER_WET)
+			if (sparse_atlas_should_tick_ambient(current) && weather_at(current) == WEATHER_WET)
 				qdel(current)
 				++deleted
 				if (deleted >= 100)

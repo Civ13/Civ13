@@ -195,9 +195,6 @@
 			"zone_ocean" = list(
 				'icons/turf/beach.dmi',
 				'icons/turf/water_flow.dmi',
-				'sound/ambience/deepwater.ogg',
-				'sound/ambience/ship1.ogg',
-				'sound/ambience/shore.ogg',
 			),
 			"zone_space" = list(
 				'icons/mob/screen/orbit_panel.dmi',
@@ -205,18 +202,13 @@
 				'icons/turf/sky.dmi',
 			),
 			"era_early" = list(
-				'sound/ambience/woodland1.ogg',
 				'sound/weapons/arrow_fly.ogg',
 			),
 			"era_modern" = list(
-				'sound/ambience/ww2_battle_distant.ogg',
-				'sound/machines/ambulance_siren.ogg',
 				'sound/machines/autoloader.ogg',
 			),
 			"ruleset_outbreak" = list(
 				'icons/turf/roads.dmi',
-				'sound/ambience/alarm4.ogg',
-				'sound/ambience/rain.ogg',
 			),
 		)
 	return pack_refs[pack_id]

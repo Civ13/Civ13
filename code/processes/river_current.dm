@@ -22,15 +22,17 @@
 	if (river_scan_index > RIVER_SCAN_PER_TICK)
 		river_initial_scan.Cut(1, river_scan_index)
 		river_scan_index = 1
+	if (sparse_atlas_should_hibernate_env(underground_surface_z()) && !sea_motion_on())
+		return
 	for (current in current_list)
 		var/turf/floor/beach/water/T = current
 		if (!istype(T))
 			river_active_water -= current
-		else
+		else if (sparse_atlas_should_tick_ambient(T))
 			T.river_current_step()
 		PROCESS_LIST_CHECK
 		PROCESS_TICK_CHECK
-	if (sea_motion_on())
+	if (sea_motion_on() && !sparse_atlas_should_hibernate_env(open_sea_world() ? open_sea_level() : underground_surface_z()))
 		sea_flotsam_drift_step()
 
 #undef RIVER_SCAN_PER_TICK

@@ -1162,6 +1162,7 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 			"logical" = list(A.logical_width, A.logical_height),
 			"recenters" = A.recenters,
 			"expansions" = A.expansions,
+			"compactions" = A.compactions,
 			"merges" = A.merges,
 		)
 	return list(
@@ -1171,3 +1172,40 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 		"physical" = list(world.maxx, world.maxy),
 		"atlases" = by_z,
 	)
+
+// ---------------------------------------------------------------- area-driven lazy daylight (core/modules/lighting/lazy_daylight.dm)
+
+/datum/core_hooks/civ13/lazy_daylight_enabled(z = 1)
+	return civ13_lazy_daylight_enabled_for_z(z)
+
+/datum/core_hooks/civ13/lazy_daylight_state_key()
+	var/list/tint = sun_daylight_tint()
+	return "[time_of_day],[daylight_level()],[daylight_on_client()],[tint ? tint.Join(",") : ""]"
+
+/datum/core_hooks/civ13/lazy_daylight_area_dynamic(area/A)
+	return civ13_lazy_daylight_area_is_dynamic(A)
+
+/datum/core_hooks/civ13/lazy_daylight_make_area_image(area/A)
+	return civ13_lazy_daylight_make_image(A)
+
+/datum/core_hooks/civ13/lazy_daylight_update_area_image(area/A, image/I)
+	civ13_lazy_daylight_draw_image(A, I)
+
+/datum/core_hooks/civ13/lazy_daylight_light_turf(turf/T, datum/controller)
+	var/datum/lazy_daylight/LD = controller
+	return civ13_lazy_light_turf(T, LD)
+
+/datum/core_hooks/civ13/lazy_daylight_unlight_turf(turf/T, datum/controller)
+	var/datum/lazy_daylight/LD = controller
+	return civ13_lazy_unlight_turf(T, LD)
+
+/datum/core_hooks/civ13/lazy_daylight_active_visitors()
+	var/count = 0
+	for (var/client/C as anything in clients)
+		if (C.mob && !istype(C.mob, /mob/new_player))
+			count++
+	if (length(agent_characters))
+		for (var/mob/living/L in agent_characters)
+			if (L.stat != DEAD && discord_play_session(L))
+				count++
+	return count

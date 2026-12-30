@@ -8,7 +8,7 @@
 	
 	var/none_state = "lever_none" // Icon for when the transport object is not being used
 	var/pushed_state = "lever_pulled" // Icon for when the transport object is used
-	var/depart_sound = 'sound/landing_craft.ogg' // Sound for when the transport leaves
+	var/depart_sound = "sound/landing_craft.ogg" // Sound for when the transport leaves
 
 	var/position = "docked" // Where the transport is
 	var/next_activation = -1;
@@ -81,7 +81,7 @@
 					if (z == 1)
 						visible_message("The Landing Craft is returning!</span>")
 						for (var/mob/M in range(14, src))
-							M.playsound_local(get_turf(M), 'sound/landing_craft.ogg', 100 - get_dist(M, src))
+							M.playsound_local(get_turf(M), "sound/landing_craft.ogg", 100 - get_dist(M, src))
 						for (var/mob/M in range(5, src))
 							if (M.z == 1)
 								if (!M.persistence_set_z(2)) return cancel_save_transfer(position)
@@ -131,7 +131,7 @@
 					if (z == 1)
 						visible_message("The Landing Craft is returning!</span>")
 						for (var/mob/M in range(14, src))
-							M.playsound_local(get_turf(M), 'sound/landing_craft.ogg', 100 - get_dist(M, src))
+							M.playsound_local(get_turf(M), "sound/landing_craft.ogg", 100 - get_dist(M, src))
 						for (var/mob/M in range(5, src))
 							if (M.z == 1)
 								if (!M.persistence_set_z(2)) return cancel_save_transfer(position)

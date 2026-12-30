@@ -1028,9 +1028,9 @@ var/global/datum/ground_probe/ground_probe = new
 	var/list/info = outbreak_shim_info()
 	say("shim_info: [json_encode(info)]")
 	check(islist(info) && info["abi"] == "civ13-outbreak-world-v1" && info["byond_major"] == 516, "shim reports BYOND 516 ABI")
-	check(islist(info) && info["protocol_rev"] >= 4 && info["max_payload_bytes"] >= 4194304, "shim reports protocol_rev >= 4 and 4 MiB payload limit")
-	check(islist(info?["features"]) && ("compact" in info["features"]) && ("sim_v2" in info["features"]) && ("pzmc" in info["features"]) && ("batch_sim" in info["features"]) && ("byond_bridge" in info["features"]) && ("bulk_v4" in info["features"]), "shim advertises compact, sim_v2, pzmc, batch_sim, byond_bridge, and bulk_v4 features")
-	check(outbreak_shim_has_v4, "outbreak_shim_has_v4 enabled")
+	check(islist(info) && info["protocol_rev"] >= 5 && info["max_payload_bytes"] >= 4194304, "shim reports protocol_rev >= 5 and 4 MiB payload limit")
+	check(islist(info?["features"]) && ("compact" in info["features"]) && ("sim_v2" in info["features"]) && ("pzmc" in info["features"]) && ("batch_sim" in info["features"]) && ("byond_bridge" in info["features"]) && ("bulk_v4" in info["features"]) && ("sim_v5" in info["features"]), "shim advertises compact, sim_v2, pzmc, batch_sim, byond_bridge, bulk_v4, and sim_v5 features")
+	check(outbreak_shim_has_v4 && outbreak_shim_has_v5, "outbreak_shim_has_v4 and outbreak_shim_has_v5 enabled")
 	check(!outbreak_shim_register_turf_schema(0, list("name" = "x")) && !outbreak_shim_register_turf_schema(254, list("" = 1)), "register_turf_schema fails closed on invalid id or empty field")
 	check(!outbreak_shim_register_obj_schema(0, list("name")) && !outbreak_shim_register_obj_schema(510, list("")), "register_obj_schema fails closed on invalid id or empty field")
 	// 0. Direct byondapi.h bridge (zero-string-table hashing, equality, and batch heat/warm)
@@ -1244,6 +1244,29 @@ var/global/datum/ground_probe/ground_probe = new
 	var/list/st = G.sidecar_stats()
 	say("sidecar_stats: [json_encode(st)]")
 	check(islist(st) && st["opened"] == 1 && st["live_squares"] >= 3 && st["dead_total"] >= 60 && st["compactions"] >= 1, "sidecar stats report live KKV, dead sum, and compaction")
+
+	// 7. Protocol rev 5 64-bit Sapphire ow_ground_hash_batch & in-process C byond:country_square bit-exact parity
+	var/list/hb_pairs = list(0, 0, 17, 29, 311, 240, 623, 503, 19967, 16127)
+	var/list/hb_out = G.sidecar_hash_batch(G.seed, 92, hb_pairs)
+	var/hb_ok = islist(hb_out) && hb_out.len == 5
+	if (hb_ok)
+		for (var/hi in 1 to 5)
+			if (hb_out[hi] != ground_hash(G.seed, hb_pairs[hi * 2 - 1], hb_pairs[hi * 2], 92))
+				hb_ok = FALSE
+				break
+	check(hb_ok, "Sapphire ow_ground_hash_batch matches DM ground_hash bit-for-bit ([json_encode(hb_out)])")
+	var/datum/ground_source/outbreak/ob_test = new(G.seed, 2048, 2048)
+	var/datum/ground_square/sq_test = new(13, 19)
+	ob_test.left = sq_test.world_left() - 1
+	ob_test.bottom = sq_test.world_bottom() - 1
+	ob_test.here = new
+	ob_test.draw_country(sq_test, FALSE)
+	var/list/c_codes = ob_test.here.codes.Copy()
+	var/list/c_props = ob_test.here.props.Copy()
+	ob_test.here = new
+	ob_test.draw_country(sq_test, TRUE)
+	check(outbreak_shim_values_equal(c_codes, ob_test.here.codes) && outbreak_shim_values_equal(c_props, ob_test.here.props), "byond:country_square matches pure-DM draw_country codes & flora 100%")
+
 	G.close_sidecar()
 
 /// Asks whoever runs the client for a picture and waits for it (tests/streamed_ground/README.md).
@@ -1326,9 +1349,9 @@ var/global/datum/ground_probe/ground_probe = new
 	var/mem_mb = round(mem_kb / 1024, 0.1)
 	say("4-corner simultaneous ([G.width]x[G.height]): physical grid=[world.maxx]x[world.maxy], bubbles=[G.atlas.bubble_count()], squares=[G.squares.len], PrivateMB=[mem_mb], [G.status()]")
 	check(G.atlas.bubble_count() == 4, "4 disconnected corners allocate 4 distinct bubbles ([G.atlas.bubble_count()])")
-	check(world.maxx <= 2048 && world.maxy <= 2048, "4 corners pack inside <= 2048x2048 physical grid ([world.maxx]x[world.maxy])")
+	check(world.maxx <= 1024 && world.maxy <= 1024, "4 corners pack inside <= 1024x1024 physical grid via 10x10 micro-slots ([world.maxx]x[world.maxy])")
 	if (world.system_type == MS_WINDOWS && mem_mb > 0)
-		check(mem_mb < 550, "4-corner simultaneous 19,968x16,128 memory stays well under 550 MB ([mem_mb] MB vs 2,500 MB 1:1)")
+		check(mem_mb < 450, "4-corner simultaneous 19,968x16,128 memory stays under 450 MB ([mem_mb] MB vs 2,500 MB 1:1)")
 	for (var/i in 1 to pts.len)
 		var/list/pt = pts[i]
 		var/mob/living/human/H = mobs[i]

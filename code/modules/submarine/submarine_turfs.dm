@@ -366,7 +366,7 @@
 
 	// Sound on first ignition
 	if(prob(30))
-		playsound(src, 'sound/machines/submarine/fire.ogg', 50, 1)
+		playsound(src, "sound/machines/submarine/fire.ogg", 50, 1)
 
 /// Puts out the fire on this deck.
 /turf/floor/sub_deck/proc/extinguish_fire()

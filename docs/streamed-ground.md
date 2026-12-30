@@ -10,18 +10,21 @@ players and taken away after they leave. The goal is Project Zomboid's size: 19,
 
 - The compiled map is small (`32 x 32`). By default (`use_bubble_atlas = TRUE`, backed by `core/core_sparse_atlas.dme`
   in `SPARSE_ATLAS_MODE_VIRTUAL`; set `bubble_atlas=0` in `world.params` to fall back to `1:1` elastic grid sizing),
-  `streamed_ground` packs disconnected active player clusters into `20 x 20`-square (`640 x 640`-tile) physical bubble
-  slots separated by impassable `2`-square (`64`-tile) void gutters, with a `1`-square (`32 x 32`) reserved origin box
-  at `(1..32, 1..32)` for map metadata and staging. Within each bubble, a constant integer square offset preserves exact
-  local Euclidean tile geometry (`block()`, `range()`, `get_dist()`, multi-tile vehicles, lighting, and 2.5D views work
-  unchanged), while wandering bubbles re-center in place inside their slot once trailing squares unload and approaching
-  players merge bubbles off-screen before entering visual range. Four players standing at all four opposite corners of a
-  `19,968 x 16,128` county at once occupy a `2,048 x 2,048` physical z-level (`452.9 MB` PrivateMB instead of `2.5 GB`,
-  leaving `3,572 MB` of free 32-bit virtual address space). Once all squares unload and nobody is online for 10 seconds
-  (`GROUND_GRID_EMPTY_DELAY`), `shrink_grid()` prunes empty bubbles, shrinks `world.maxx` and `world.maxy` back to
-  `32 x 32`, drains parked roof/tree/lighting-overlay pools and source caches, and hibernates the ephemeral weather
-  grids. Unloaded tiles inside active physical slots and gutters are bare filler (`world.turf`), which costs the engine
-  ~6.75 bytes each and runs zero DM code.
+  `streamed_ground` packs disconnected active player clusters into adaptive `10 x 10`-square (`320 x 320`-tile) micro-slots
+  (promoting clusters or safehouses to multi-slot `22 x 22`+ spans on demand and compacting oversized spans back to `1 x 1`
+  once trailing squares unload) separated by impassable `2`-square (`64`-tile) void gutters, with a `1`-square (`32 x 32`)
+  reserved origin box at `(1..32, 1..32)` for map metadata and staging. Within each bubble, a constant integer square offset
+  preserves exact local Euclidean tile geometry (`block()`, `range()`, `get_dist()`, multi-tile vehicles, lighting, and 2.5D
+  views work unchanged), while wandering bubbles re-center in place inside their slot once trailing squares unload and
+  approaching players merge bubbles off-screen before entering visual range. Four players standing at all four opposite
+  corners of a `19,968 x 16,128` county at once occupy a `1,024 x 1,024` physical z-level (`428.1 MB` PrivateMB instead of
+  `2.5 GB`, leaving `3,572 MB` of free 32-bit virtual address space). Parked overlay, tree, roof, and block-plan pools
+  scale dynamically with active visitor count, and per-square mutation dirty-bits (`possibly_dirty`) skip unnecessary
+  1,024-tile pass-through `print_square()` fingerprinting and clean-unload scans. Once all squares unload and nobody is
+  online for 10 seconds (`GROUND_GRID_EMPTY_DELAY`), `shrink_grid()` prunes empty bubbles, shrinks `world.maxx` and
+  `world.maxy` back to `32 x 32`, drains parked pools and source caches, and hibernates the ephemeral weather grids.
+  Unloaded tiles inside active physical slots and gutters are bare filler (`world.turf`), which costs the engine ~6.75 bytes
+  each and runs zero DM code.
 - The map is cut into squares of 32 x 32 tiles. A process looks for visitors (living players who are not idle)
   and loads the squares within 40 tiles of them, the nearest first. People moving fast also get the ground they
   will reach in a few seconds.
@@ -123,7 +126,11 @@ is down does not count, and what stands in it stays.
 
 A lighting overlay with its corners was three quarters of a tile's memory. Here the area draws plain daylight for all
 its tiles, and a tile gets an overlay and corners only when a lamp reaches it (`ground_daylight.dm`). A tile that changes area
-in play, under a new roof or a tent, needs `light_new_area()`; `area_take_turf()` calls it.
+in play, under a new roof or a tent, needs `light_new_area()`; `area_take_turf()` calls it. The same Area-Driven Lazy
+Daylight architecture (`core/core_lazy_daylight.dme` and `code/modules/lighting/civ13_lazy_daylight.dm`) also runs on fixed
+`1:1` maps including Persistence continents (`maps/nomads/nomads_gaia.dmm`), Ocean/Open Sea regions, Extended Station, and
+maps of at least 150,000 tiles, cutting upfront `lighting_overlay_list` allocations on `nomads_gaia.dmm` (`175,000` turfs)
+down to `0` at boot and reducing time-of-day transitions to `< 1 ms` (`O(#areas)`).
 
 Someone who outruns the loader is held at the edge of the loaded ground until the next square stands.
 
@@ -137,15 +144,16 @@ and pre-packed tile archives outside Dream Daemon's 32-bit address space:
   Sapphire contracts) reports live 32-bit virtual address pressure (`byond:va_pressure()`) with hysteresis via
   `VirtualQuery` (Windows) or `/proc/self/maps` (Linux) and streams up to 4 MiB square payloads zero-copy over local
   pipes (with `SIGPIPE` ignore, `FD_CLOEXEC`, and single-retry reopen failover without loose-JSON split-brain).
-- **64-bit Sapphire sidecar** (`outbreak_world.exe` / `outbreak_world`; `world_store.asm` 260 proven Sapphire contracts
+- **64-bit Sapphire sidecar** (`outbreak_world.exe` / `outbreak_world`; `world_store.asm` 261 proven Sapphire contracts
   linking `std/ds/hashmap.asm`, `std/compress/lz4.asm`, `std/hash/crc32c.asm`, `std/crypto/blake3.asm`, and
-  `std/storage/spk.asm`) stores modified squares in an LZ4-compressed, CRC32C-checked write-ahead log (`squares.kkv`)
-  with torn-tail recovery on open and atomic WAL compaction (`byond:compact_world()`, triggered automatically at
-  `>= 16 MiB` with `>= 50%` dead bytes). It falls back seamlessly to pure-DM JSON persistence whenever the shim is
-  absent.
-- **64-bit spatial simulation offload** routes `ground_heat` (`warm()`, `heat_at()`, `hottest_near()`, fixed-point LUT
-  half-life `heat_decay`) and Outbreak `the_dead` (`moved` signed deltas, `come_back()` sweep, rect dead sum, ring
-  horde pull) into 64-bit Sapphire kernels while keeping 100% pure-DM fallback.
+  `std/storage/spk.asm`, Protocol Rev 5) stores modified squares in an LZ4-compressed, CRC32C-checked write-ahead log
+  (`squares.kkv`) with torn-tail recovery on open and atomic WAL compaction (`byond:compact_world()`, triggered
+  automatically at `>= 16 MiB` with `>= 50%` dead bytes). It falls back seamlessly to pure-DM JSON persistence whenever the
+  shim is absent.
+- **64-bit spatial simulation and procedural offload** routes `ground_heat` (`warm()`, `heat_at()`, `hottest_near()`,
+  fixed-point LUT half-life `heat_decay`), Outbreak `the_dead` (`moved` signed deltas, `come_back()` sweep, rect dead sum,
+  ring horde pull), batched `ow_ground_hash_batch` (`byond:sim_hash_batch`), and 1,024-tile `draw_country` terrain/flora
+  generation (`byond:country_square`) into native C/Sapphire kernels while keeping 100% pure-DM fallback.
 - **Project Zomboid-layout `PZMC` SPK source** (`/datum/ground_source/spk_pack`) memory-maps (`MapViewOfFile` / `mmap`)
   fixed-grid tile packs such as a 78 x 63 grid of 256 x 256 cells (19,968 x 16,128 tiles) in `< 2.1 ms` with a 1-cell
   LZ4 cache, streaming multi-layer terrain, roofs/indoors, doors/windows/props, and deferred-loot containers behind
@@ -159,13 +167,15 @@ Full game, 19,968 x 16,128 tiles (322,043,904 tiles on one z level), BYOND 516.1
 | Metric (`19,968 x 16,128`) | Windows x64 (`dd.exe` 516.1694) | Linux x64 WSL2 (`DreamDaemon` 516.1694) |
 | --- | --- | --- |
 | Empty `19,968 x 16,128` server (`32 x 32` idle grid, round running) | `PrivateMB=408` (`508 MiB` VA used, ~3,588 MiB free VA), `world.cpu < 1` | `VmSize=429 MiB` (`VmRSS=412 MiB`, ~3,667 MiB free VA), `world.cpu ~ 1` |
-| 4 simultaneous opposite corners of `19,968 x 16,128` (`corners`, Sparse Bubble Atlas `VIRTUAL` mode) | `2,048 x 2,048` physical grid (`4` bubbles, `49` squares), `PrivateMB=452.9` (`524 MiB` VA used, `3,572 MiB` free VA; -82% vs `1:1` full-corner `2.50 GiB`) | `2,048 x 2,048` physical grid (`4` bubbles, `49` squares), `~470 MiB` `VmSize` |
+| 4 simultaneous opposite corners of `19,968 x 16,128` (`corners`, Sparse Bubble Atlas `VIRTUAL` `10 x 10` micro-slots) | `1,024 x 1,024` physical grid (`4` bubbles, `49` squares), `PrivateMB=428.1` (`524 MiB` VA used, `3,572 MiB` free VA; -83% vs `1:1` full-corner `2.50 GiB`, -75% physical grid tiles vs `20 x 20` slots) | `1,024 x 1,024` physical grid (`4` bubbles, `49` squares), `~445 MiB` `VmSize` |
 | `1:1` legacy opt-out (`bubble_atlas=0`) middle-town / full-corner peak | ~1,005 MiB middle-town; 2,496 MiB committed (`PrivateMB=2454`, 1,544 MiB free VA) at far NE corner | ~1,020 MiB middle-town; 2,438 MiB committed (`VmRSS=1,989 MiB`, 1,624 MiB free VA) at far NE corner |
 | Largest contiguous free VA block | 812 MiB above 2G, 265 MiB below 2G | 1,338 MiB below 2G, 125 MiB above 2G |
 | One loaded tile (`weigh`, 210 squares) | 19 B/tile at 10.8 ms/load (was 69 B/tile at 15.5 ms) | 35 B/tile at 13.7 ms/load (was 212 B/tile on Dec 22) |
 | `soak` permanent retention (307,200 unique tiles) | 0 KB (0.0 B/tile), 0 registry growth | 132 KB (1.3 B/tile; was 536 KB / 5.4 B/tile), 0 registry growth |
 | `soak` load / unload speed (300 squares) | 8.2 ms / 5.8 ms (max 14 ms; was 11.3 / 6.4 ms) | 10.2 ms / 7.4 ms (max 15 ms; was 13.9 / 8.0 ms) |
-| `sidecar` + 78 x 63 Knox `PZMC` `.spk` (`4,914` cells, 58/58 PASS) | 9.6 ms load / 10.3 ms unload (compact 5.9 ms, `open_world` 2.08 ms) | 12.0 ms load / 13.1 ms unload (compact 6.1 ms, `open_world` 1.33 ms) |
+| `sidecar` Rev 5 + 78 x 63 Knox `PZMC` `.spk` (`4,914` cells, 71/71 PASS) | 16.2 ms load / 7.1 ms unload (compact 6.3 ms, `open_world` 1.98 ms, `PrivateMB=415.7`) | 12.0 ms load / 13.1 ms unload (compact 4.1 ms, `open_world` 1.17 ms) |
+| Compiled resource bundle (`civ13.rsc`) | `99.11 MiB` (`103,919,866` B; down from `114.48 MiB` / `120,037,993` B via lazy `civ13_sound_file()`) | `99.11 MiB` |
+| Persistence `nomads_gaia.dmm` (`500 x 350`, `175,000` turfs, Area-Driven Lazy Daylight) | `0` upfront turf overlays across `9` lit areas (`PrivateMB=544.9`), `0.78 ms` time-of-day transition, on-demand lamp pool (`cap=32` empty) | `0` upfront turf overlays, `< 1 ms` time-of-day transition |
 | 20 players travelling alone, 5 at 15 tiles/s (`travel`, 30 s) | ready 7.5 s, 98.8% speed, 38% CPU, 11.9 ms/load, 0/1,200 late (`PrivateMB=2485`) | ready 9.1 s, 98.1% speed, 47% CPU, 14.6 ms/load, 0/1,220 late (`VmRSS=2,022 MiB`) |
 | 100 players travelling alone, 25 at 15 tiles/s (`travel`, 30 s) | ready 44.1 s (1,221 sq, `PrivateMB=2510`), 79.2% speed, 95% CPU, 11.9 ms/load, 4/4,800 (0.08%) late (`PrivateMB=2541` at 1,855 sq) | — |
 

@@ -145,6 +145,10 @@
 		lighting_corners_initialised = TRUE
 		created_lighting_corners_and_overlays = TRUE
 		return TRUE
+	#ifdef CORE_HAS_LAZY_DAYLIGHT
+	if (civ13_lazy_daylight_setup_boot())
+		return TRUE
+	#endif
 	lighting_defer_initial_render = TRUE
 	try
 		create_lighting()

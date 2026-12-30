@@ -229,6 +229,8 @@ var/global/floor_icon_updates_deferred = TRUE
 	make_plating(defer_icon_update = TRUE)
 	flooring = newflooring
 	flooring_stripped = (!newflooring && initial_flooring) ? TRUE : FALSE
+	if (!ground_placing && streamed_ground)
+		ground_mark_turf_dirty(src)
 	if (!floor_icon_updates_deferred && !ground_placing)
 		update_icon(1)
 	levelupdate()
@@ -254,6 +256,8 @@ var/global/floor_icon_updates_deferred = TRUE
 		flooring = null
 	if (initial_flooring)
 		flooring_stripped = TRUE
+	if (!ground_placing && streamed_ground)
+		ground_mark_turf_dirty(src)
 
 	set_light(0)
 	broken = null

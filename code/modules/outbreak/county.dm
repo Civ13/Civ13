@@ -129,6 +129,19 @@
 	dead_counts.Cut()
 	here = null
 
+/// Computes the population-scaled street-block/lot plan cache cap.
+/datum/ground_source/outbreak/proc/plans_cap(active_visitors = -1)
+	var/v = active_visitors >= 0 ? active_visitors : (streamed_ground ? streamed_ground.active_visitor_count() : 1)
+	return clamp(16 + v * 16, 16, 160)
+
+/datum/ground_source/outbreak/trim_caches(active_visitors = 0)
+	var/pcap = plans_cap(active_visitors)
+	while (plans.len > pcap)
+		plans.Cut(1, 2)
+	var/ccap = clamp(24 + active_visitors * 16, 24, COUNTY_CELLS_KEPT)
+	while (cells.len > ccap)
+		cells.Cut(1, 2)
+
 // ---------------------------------------------------------------- cells
 
 /// Returns a whole number from low to high that is always the same for these.
@@ -356,7 +369,8 @@
 /// Returns the plan kept under key, making it with the callback's proc on a miss.
 /datum/ground_source/outbreak/proc/keep_plan(key, datum/zombie_city_generator/block/plan)
 	plans[key] = plan
-	while (plans.len > COUNTY_PLANS_KEPT)
+	var/pcap = plans_cap()
+	while (plans.len > pcap)
 		plans.Cut(1, 2)
 	return plan
 
@@ -426,8 +440,26 @@
 /datum/ground_source/outbreak/proc/patch(over, up, salt)
 	return ground_hash(seed, over, up, salt) % 100
 
+/// Cached flora typepath palette passed to byond:country_square so C writes exact BYOND path refs in-place.
+var/global/list/outbreak_country_flora_palette = null
+
+/proc/outbreak_flora_palette()
+	if (!outbreak_country_flora_palette)
+		outbreak_country_flora_palette = list(
+			/obj/structure/wild/tree/live_tree,
+			/obj/structure/wild/tree/live_tree/pine,
+			/obj/structure/wild/bush,
+			/obj/structure/wild/berrybush,
+			/obj/structure/wild/tallgrass,
+		)
+		outbreak_country_flora_palette += outbreak_wild_plants()
+	return outbreak_country_flora_palette
+
 /// Draws woods, meadows and lakes over the whole square.
-/datum/ground_source/outbreak/proc/draw_country(datum/ground_square/S)
+/datum/ground_source/outbreak/proc/draw_country(datum/ground_square/S, force_dm = FALSE)
+	if (!force_dm && (outbreak_shim_has_v5 || (!outbreak_shim_checked && outbreak_shim_available() && outbreak_shim_has_v5)))
+		if (outbreak_shim_country_square(seed, S.cx, S.cy, left, bottom, here.codes, here.props, outbreak_flora_palette()))
+			return
 	var/over = round(left / COUNTY_PATCH)
 	var/up = round(bottom / COUNTY_PATCH)
 	var/part_x = left % COUNTY_PATCH
