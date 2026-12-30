@@ -219,6 +219,10 @@
 		return loft_at(T, storey)
 	if (storey < 0)
 		var/obj/structure/loft/below_deck/W = new /obj/structure/loft/below_deck/bulkhead(T)
+		W.storey = storey
+		W.hide_level = storey_hide_level(storey)
+		W.invisibility = W.hide_level
+		W.loft_ghost_show()
 		return W
 	var/obj/structure/loft/wall/W = new(T)
 	W.storey = storey

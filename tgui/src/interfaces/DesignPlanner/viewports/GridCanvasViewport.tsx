@@ -139,6 +139,8 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
   } = props;
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const autoFitKeyRef = useRef<string>('');
   const spriteCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const [spriteTick, setSpriteTick] = useState(0);
 
@@ -154,11 +156,18 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
 
   const width = Math.max(1, Number(grid?.width ?? catalog?.width ?? 12));
   const height = Math.max(1, Number(grid?.height ?? catalog?.height ?? 10));
-  const oneBased = catalog?.grid?.origin_one_based !== 0;
+  const gridConfig = catalog?.grid;
+  const oneBased = gridConfig?.origin_one_based !== 0;
+  const yUp = Boolean(gridConfig?.y_up);
+  const centerline = typeof gridConfig?.centerline === 'number' && Number.isFinite(gridConfig.centerline) ? gridConfig.centerline : undefined;
+  const gunwaleMinTiles = typeof gridConfig?.gunwale_min_tiles === 'number' && Number.isFinite(gridConfig.gunwale_min_tiles) ? gridConfig.gunwale_min_tiles : undefined;
   const minCoord = oneBased ? 1 : 0;
   const maxX = oneBased ? width : width - 1;
   const maxY = oneBased ? height : height - 1;
   const [cursor, setCursor] = useState<{ x: number; y: number }>({ x: minCoord, y: minCoord });
+
+  const gridYToRow = (gy: number): number => (yUp ? height - 1 - (gy - minCoord) : gy - minCoord);
+  const rowToGridY = (row: number): number => (yUp ? minCoord + (height - 1 - row) : row + minCoord);
 
   const decks = list(catalog?.decks);
   const parts = list(catalog?.parts);
@@ -189,7 +198,6 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
   }, [decks, activeDeck]);
   const belowCells = lowerDeckId !== null && ghostBelow ? getDeckCells(grid, lowerDeckId) : null;
 
-  const gridConfig = catalog?.grid;
   const supportsBox = gridConfig?.supports_box !== 0;
   const supportsMirror = gridConfig?.supports_mirror !== 0;
   const supportsEdges = gridConfig?.supports_edges !== 0;
@@ -211,6 +219,70 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
     return null;
   };
 
+  const resolvePieceSprite = (part: PalettePart | undefined, dir: number | undefined): HTMLImageElement | null => {
+    const base = part?.sprite;
+    if (!base) return null;
+    if (part?.turns && /_1(\.[a-z0-9]+)$/i.test(base)) {
+      const targetDir = dir === 1 || dir === 2 || dir === 4 || dir === 8 ? dir : 1;
+      const dirName = base.replace(/_1(\.[a-z0-9]+)$/i, `_${targetDir}$1`);
+      const dirImg = ensureSprite(dirName);
+      if (dirImg) return dirImg;
+    }
+    return ensureSprite(base);
+  };
+
+  const fitToContent = () => {
+    const keys = Object.keys(activeCells);
+    if (!keys.length) {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      return;
+    }
+    let minCol = width;
+    let maxCol = 0;
+    let minRow = height;
+    let maxRow = 0;
+    let found = false;
+    for (const key of keys) {
+      const [gx, gy] = key.split(',').map(Number);
+      const col = gx - minCoord;
+      const row = gridYToRow(gy);
+      if (col < 0 || col >= width || row < 0 || row >= height) continue;
+      minCol = Math.min(minCol, col);
+      maxCol = Math.max(maxCol, col);
+      minRow = Math.min(minRow, row);
+      maxRow = Math.max(maxRow, row);
+      found = true;
+    }
+    if (!found) return;
+    const stage = stageRef.current;
+    const viewW = Math.max(200, (stage?.clientWidth || 640) - 16);
+    const viewH = Math.max(200, (stage?.clientHeight || 420) - 16);
+    const boxW = maxCol - minCol + 5;
+    const boxH = maxRow - minRow + 5;
+    const nextZoom = Math.max(MIN_ZOOM, Math.min(1.5, Number((Math.min(viewW / (boxW * BASE_TILE), viewH / (boxH * BASE_TILE))).toFixed(2))));
+    const nextTile = Math.round(BASE_TILE * nextZoom);
+    setZoom(nextZoom);
+    setPan({ x: 0, y: 0 });
+    const centerX = ((minCol + maxCol + 1) / 2) * nextTile;
+    const centerY = ((minRow + maxRow + 1) / 2) * nextTile;
+    const scrollTo = () => {
+      if (!stageRef.current) return;
+      stageRef.current.scrollLeft = Math.max(0, centerX - stageRef.current.clientWidth / 2);
+      stageRef.current.scrollTop = Math.max(0, centerY - stageRef.current.clientHeight / 2);
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(scrollTo);
+    else scrollTo();
+  };
+
+  useEffect(() => {
+    const key = `${str(catalog?.kind)}:${width}x${height}:${activeDeck}:${Object.keys(activeCells).length > 0 ? 1 : 0}`;
+    if ((width >= 20 || height >= 20) && Object.keys(activeCells).length > 0 && autoFitKeyRef.current !== key) {
+      autoFitKeyRef.current = key;
+      fitToContent();
+    }
+  }, [catalog?.kind, width, height, activeDeck, Object.keys(activeCells).length]);
+
   const commitCells = (targets: { x: number; y: number }[], effectiveMode: GridToolMode) => {
     if (!interactive) return;
     const part = partByKey.get(selectedPart);
@@ -219,10 +291,11 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
       if (pt.x < minCoord || pt.x > maxX || pt.y < minCoord || pt.y > maxY) continue;
       next = applyCellEdit(next, `${pt.x},${pt.y}`, part, effectiveMode, direction, activeEdge, selectedSkin);
       if (mirror) {
-        const mx = minCoord + maxX - pt.x;
+        const mx = centerline !== undefined ? 2 * centerline - pt.x : minCoord + maxX - pt.x;
         const mirrorEdge: CardinalEdge = activeEdge === 'E' ? 'W' : activeEdge === 'W' ? 'E' : activeEdge;
-        if (mx !== pt.x) {
-          next = applyCellEdit(next, `${mx},${pt.y}`, part, effectiveMode, direction, mirrorEdge, selectedSkin);
+        const mirrorDir = direction === 4 ? 8 : direction === 8 ? 4 : direction;
+        if (mx !== pt.x && mx >= minCoord && mx <= maxX) {
+          next = applyCellEdit(next, `${mx},${pt.y}`, part, effectiveMode, mirrorDir, mirrorEdge, selectedSkin);
         }
       }
     }
@@ -238,7 +311,7 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
     const col = Math.floor(lx / tilePx);
     const row = Math.floor(ly / tilePx);
     if (col < 0 || col >= width || row < 0 || row >= height) return null;
-    return { x: col + minCoord, y: row + minCoord };
+    return { x: col + minCoord, y: rowToGridY(row) };
   };
 
   useEffect(() => {
@@ -290,7 +363,7 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
       for (const [key, cell] of Object.entries(belowCells)) {
         const [gx, gy] = key.split(',').map(Number);
         const col = gx - minCoord;
-        const row = gy - minCoord;
+        const row = gridYToRow(gy);
         if (col < 0 || col >= width || row < 0 || row >= height) continue;
         if (cell.base || cell.piece) {
           ctx.fillStyle = '#9ed2ff';
@@ -309,7 +382,7 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
     for (const [key, cell] of Object.entries(activeCells)) {
       const [gx, gy] = key.split(',').map(Number);
       const col = gx - minCoord;
-      const row = gy - minCoord;
+      const row = gridYToRow(gy);
       if (col < 0 || col >= width || row < 0 || row >= height) continue;
       const px = col * tilePx;
       const py = row * tilePx;
@@ -329,7 +402,7 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
       // Structure piece
       if (layers.structure && cell.piece) {
         const piecePart = partByKey.get(cell.piece);
-        const sprite = piecePart?.sprite ? ensureSprite(piecePart.sprite) : null;
+        const sprite = resolvePieceSprite(piecePart, cell.dir);
         if (sprite) {
           ctx.drawImage(sprite, px + 1, py + 1, tilePx - 2, tilePx - 2);
         } else {
@@ -341,7 +414,7 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
           ctx.textBaseline = 'middle';
           ctx.fillText(partGlyph(piecePart ?? { key: cell.piece }), px + tilePx / 2, py + tilePx / 2);
         }
-        if (cell.dir) {
+        if (cell.dir && piecePart?.turns) {
           ctx.fillStyle = '#ffd985';
           const cx = px + tilePx / 2;
           const cy = py + tilePx / 2;
@@ -352,6 +425,20 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
           ctx.arc(cx + dx, cy + dy, Math.max(2, tilePx * 0.09), 0, Math.PI * 2);
           ctx.fill();
         }
+      }
+
+      // Ladder-head gold ring when a ladder climbs up from the deck below
+      if (belowCells?.[key]?.piece === 'X') {
+        const w = Math.max(2, tilePx / 10);
+        const r = Math.max(2, tilePx / 2 - w - 1);
+        ctx.beginPath();
+        ctx.arc(px + tilePx / 2, py + tilePx / 2, r, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(20,12,6,0.85)';
+        ctx.lineWidth = w + 2;
+        ctx.stroke();
+        ctx.strokeStyle = '#ffd985';
+        ctx.lineWidth = w;
+        ctx.stroke();
       }
 
       // Shell / Edges
@@ -427,13 +514,51 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
       ctx.stroke();
     }
 
-    // Mirror centerline
-    if (mirror) {
-      ctx.strokeStyle = '#9ed2ff88';
-      ctx.setLineDash([4, 4]);
+    // Gunwale perimeter outline on large ship main decks (matching classic ship_designer.dm)
+    if (activeDeck === 0 && gunwaleMinTiles !== undefined && Object.keys(activeCells).length > gunwaleMinTiles) {
+      ctx.strokeStyle = '#e0b25c';
+      ctx.lineWidth = Math.max(2, Math.round(tilePx / 6));
+      const inset = ctx.lineWidth / 2 + 1;
       ctx.beginPath();
-      ctx.moveTo(canvasW / 2, 0);
-      ctx.lineTo(canvasW / 2, canvasH);
+      for (const [key, cell] of Object.entries(activeCells)) {
+        if (cell.piece && 'WDGVI'.includes(cell.piece)) continue;
+        const [gx, gy] = key.split(',').map(Number);
+        const col = gx - minCoord;
+        const row = gridYToRow(gy);
+        if (col < 0 || col >= width || row < 0 || row >= height) continue;
+        const px = col * tilePx;
+        const py = row * tilePx;
+        const nyUp = yUp ? gy + 1 : gy - 1;
+        const nyDown = yUp ? gy - 1 : gy + 1;
+        if (!activeCells[`${gx + 1},${gy}`] && !(cell.piece === 'Y' && cell.dir === 4)) {
+          ctx.moveTo(px + tilePx - inset, py);
+          ctx.lineTo(px + tilePx - inset, py + tilePx);
+        }
+        if (!activeCells[`${gx - 1},${gy}`] && !(cell.piece === 'Y' && cell.dir === 8)) {
+          ctx.moveTo(px + inset, py);
+          ctx.lineTo(px + inset, py + tilePx);
+        }
+        if (!activeCells[`${gx},${nyUp}`] && !(cell.piece === 'Y' && cell.dir === 1)) {
+          ctx.moveTo(px, py + inset);
+          ctx.lineTo(px + tilePx, py + inset);
+        }
+        if (!activeCells[`${gx},${nyDown}`] && !(cell.piece === 'Y' && cell.dir === 2)) {
+          ctx.moveTo(px, py + tilePx - inset);
+          ctx.lineTo(px + tilePx, py + tilePx - inset);
+        }
+      }
+      ctx.stroke();
+    }
+
+    // Centerline (always visible when catalog specifies centerline, otherwise when mirror is on)
+    if (mirror || centerline !== undefined) {
+      const lineX = centerline !== undefined ? (centerline - minCoord + 0.5) * tilePx : canvasW / 2;
+      ctx.strokeStyle = mirror ? '#9ed2ffaa' : '#9b4f2b99';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(lineX, 0);
+      ctx.lineTo(lineX, canvasH);
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -441,12 +566,12 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
     // Box drag preview
     if (tool === 'box' && dragStart && dragCurrent) {
       const x0 = Math.min(dragStart.x, dragCurrent.x) - minCoord;
-      const y0 = Math.min(dragStart.y, dragCurrent.y) - minCoord;
       const x1 = Math.max(dragStart.x, dragCurrent.x) - minCoord;
-      const y1 = Math.max(dragStart.y, dragCurrent.y) - minCoord;
+      const r0 = Math.min(gridYToRow(dragStart.y), gridYToRow(dragCurrent.y));
+      const r1 = Math.max(gridYToRow(dragStart.y), gridYToRow(dragCurrent.y));
       ctx.strokeStyle = '#ffd985';
       ctx.lineWidth = 2;
-      ctx.strokeRect(x0 * tilePx + 1, y0 * tilePx + 1, (x1 - x0 + 1) * tilePx - 2, (y1 - y0 + 1) * tilePx - 2);
+      ctx.strokeRect(x0 * tilePx + 1, r0 * tilePx + 1, (x1 - x0 + 1) * tilePx - 2, (r1 - r0 + 1) * tilePx - 2);
     }
 
     // Highlighted check cells
@@ -460,7 +585,7 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
         const gy = Number(partsKey.length === 3 ? partsKey[2] : partsKey[1]);
         if (!Number.isFinite(gx) || !Number.isFinite(gy)) continue;
         const col = gx - minCoord;
-        const row = gy - minCoord;
+        const row = gridYToRow(gy);
         if (col < 0 || col >= width || row < 0 || row >= height) continue;
         ctx.strokeRect(col * tilePx + 1.5, row * tilePx + 1.5, tilePx - 3, tilePx - 3);
       }
@@ -468,7 +593,7 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
 
     // Keyboard cursor focus box
     const curCol = cursor.x - minCoord;
-    const curRow = cursor.y - minCoord;
+    const curRow = gridYToRow(cursor.y);
     if (curCol >= 0 && curCol < width && curRow >= 0 && curRow < height) {
       ctx.strokeStyle = '#ffd985';
       ctx.lineWidth = 1.5;
@@ -481,6 +606,7 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
   }, [
     activeCells,
     belowCells,
+    activeDeck,
     canvasW,
     canvasH,
     width,
@@ -489,6 +615,9 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
     pan,
     layers,
     mirror,
+    centerline,
+    gunwaleMinTiles,
+    yUp,
     tool,
     dragStart,
     dragCurrent,
@@ -613,6 +742,7 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
               Ghost below
             </Button>
           )}
+          <Button onClick={() => fitToContent()}>Fit</Button>
           <Button onClick={() => setZoom(z => Math.max(MIN_ZOOM, Number((z - 0.25).toFixed(2))))}>-</Button>
           <Button onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}>{Math.round(zoom * 100)}%</Button>
           <Button onClick={() => setZoom(z => Math.min(MAX_ZOOM, Number((z + 0.25).toFixed(2))))}>+</Button>
@@ -645,7 +775,7 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
         </div>
       )}
 
-      <div className="dp-canvas-stage">
+      <div className="dp-canvas-stage" ref={stageRef}>
         <canvas
           ref={canvasRef}
           className="dp-grid-canvas"
@@ -662,8 +792,8 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
           onKeyDown={event => {
             if (event.key === 'ArrowRight') { event.preventDefault(); setCursor(c => ({ ...c, x: Math.min(maxX, c.x + 1) })); }
             else if (event.key === 'ArrowLeft') { event.preventDefault(); setCursor(c => ({ ...c, x: Math.max(minCoord, c.x - 1) })); }
-            else if (event.key === 'ArrowDown') { event.preventDefault(); setCursor(c => ({ ...c, y: Math.min(maxY, c.y + 1) })); }
-            else if (event.key === 'ArrowUp') { event.preventDefault(); setCursor(c => ({ ...c, y: Math.max(minCoord, c.y - 1) })); }
+            else if (event.key === 'ArrowDown') { event.preventDefault(); setCursor(c => ({ ...c, y: yUp ? Math.max(minCoord, c.y - 1) : Math.min(maxY, c.y + 1) })); }
+            else if (event.key === 'ArrowUp') { event.preventDefault(); setCursor(c => ({ ...c, y: yUp ? Math.min(maxY, c.y + 1) : Math.max(minCoord, c.y - 1) })); }
             else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); commitCells([cursor], tool); }
           }}
         />

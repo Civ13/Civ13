@@ -651,9 +651,9 @@ var/global/list/vehicle_turrets = null // lazy: every turret in the world = TRUE
 	if (peek)
 		sync_static_roofs(client, client.images, TRUE, get_turf(peek))
 		return
-	// Down in a cellar or the rock, no roof is over them: a roof drawn over the
-	// tiles dug out under it would be clicked instead of what lies there.
-	if (loft_floor && loft_floor.earth_bound)
+	// Down in a cellar, the rock, or a ship's lower deck, no roof is over them:
+	// a roof drawn over the tiles underneath would hide the deck or be clicked first.
+	if (loft_floor && (loft_floor.earth_bound || loft_floor.storey < 0))
 		roofs_underground = TRUE
 		sync_static_roofs(client, client.images, TRUE, null)
 		return

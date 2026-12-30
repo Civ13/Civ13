@@ -2314,6 +2314,16 @@ var/global/list/loft_treads = null
 	var/turf/outside = window_way_out(direct)
 	if (outside)
 		return window_drop_step(outside)
+	// Walking into a shut door on this storey tries to open it, matching ground-floor Bumped().
+	var/back_dir = reverse_dir[direct]
+	for (var/obj/structure/simple_door/D in here)
+		if (D.storey_fitting == loft_floor.storey && D.density && !D.state && (D.flags & ON_BORDER) && (D.dir & direct))
+			D.Bumped(src)
+			return FALSE
+	for (var/obj/structure/simple_door/D in dest)
+		if (D.storey_fitting == loft_floor.storey && D.density && !D.state && (!(D.flags & ON_BORDER) || (D.dir & back_dir)))
+			D.Bumped(src)
+			return FALSE
 	if (world.time >= loft_warned_at + 20)
 		loft_warned_at = world.time
 		var/obj/structure/loft/on = loft_floor

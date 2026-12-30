@@ -382,8 +382,12 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 		else
 			user.visible_message("<span class='notice'>\The [user] slices \the [src]!</span>", "<span class='notice'>You slice \the [src]!</span>")
 		var/reagents_per_slice = reagents.total_volume/slices_num
+		var/atom/slice_dest = ismob(loc) ? get_turf(src) : loc
+		if (ismob(loc))
+			var/mob/holder = loc
+			holder.drop_from_inventory(src)
 		for (var/i=1 to (slices_num - slices_lost))
-			var/obj/item/weapon/reagent_containers/food/snacks/slice = new slice_path(loc)
+			var/obj/item/weapon/reagent_containers/food/snacks/slice = new slice_path(slice_dest)
 			fill_food_slice(slice, reagents_per_slice)
 			slice.satisfaction = src.satisfaction / slices_num
 		qdel(src)

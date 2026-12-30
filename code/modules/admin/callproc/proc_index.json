@@ -8236,6 +8236,7 @@
 "/mob/living/human:edge_hang_watch": ["token", "Once a second while hanging: holding on costs stamina, and a failed grip drops this human."],
 "/mob/living/human:effective_competence_for": ["node_id", "Returns H's effective competence for node_id (max of scholarship and body-skill floor capped at 30)."],
 "/mob/living/human:eject_magazine": ["", "Verb that ejects the magazine from the gun in the player's hand.", "Eject magazine"],
+"/mob/living/human:eject_orphaned_snacks": ["", "Moves any snack items trapped unequipped directly inside this human's contents out onto their turf."],
 "/mob/living/human:empty_pockets": ["var/mob/living/user", "Makes user take everything out of this mob's pockets."],
 "/mob/living/human:end_hud_edit": ["", "Ends HUD layout editing mode and restores normal HUD colours."],
 "/mob/living/human:enroll_in_faction": ["faction, allow_switch = FALSE", "Enrols this human in faction. Returns TRUE when it worked."],
