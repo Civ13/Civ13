@@ -1,7 +1,8 @@
 // The page of Hotel Delphine that Discord opens: checks a guest in, follows the room they are in,
-// handles look customization, personal rooms, decorating, audio, social tools, and minigames.
+// handles live character previewing, full wardrobe & tailoring customization, personal rooms, decorating, audio, social tools, and minigames.
 import { Painter } from './paint.js';
 import { Art, project, Room, turnedOnce } from './room.js';
+import { PreviewStage } from './preview.js';
 import { PIANO_KEYS, Soundscape } from './audio.js';
 
 const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -28,7 +29,35 @@ for (const link of document.querySelectorAll('a[href]')) {
 
 // ---- The service ----
 
+const lookJsonCache = new Map();
+const moveJsonCache = new Map();
+
 async function ask(path, body, signal) {
+  if (!body && path.startsWith('look?id=')) {
+    const id = path.slice('look?id='.length);
+    if (lookJsonCache.has(id)) return lookJsonCache.get(id);
+    const req = rawAsk(path, null, signal).then(ans => {
+      if (ans.error) lookJsonCache.delete(id);
+      return ans;
+    });
+    lookJsonCache.set(id, req);
+    if (lookJsonCache.size > 240) lookJsonCache.delete(lookJsonCache.keys().next().value);
+    return req;
+  }
+  if (!body && path.startsWith('move?name=')) {
+    const name = decodeURIComponent(path.slice('move?name='.length));
+    if (moveJsonCache.has(name)) return moveJsonCache.get(name);
+    const req = rawAsk(path, null, signal).then(ans => {
+      if (ans.error) moveJsonCache.delete(name);
+      return ans;
+    });
+    moveJsonCache.set(name, req);
+    return req;
+  }
+  return rawAsk(path, body, signal);
+}
+
+async function rawAsk(path, body, signal) {
   const response = await fetch(`/api/hotel/${path}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : { signal });
   const answer = await response.json().catch(() => ({}));
   if (response.status === 401 && !inDiscord) showSignIn(answer);
@@ -43,6 +72,7 @@ function showSignIn(answer) {
   shut();
   $('entry-said').textContent = answer.message ?? QUIET;
   signin.hidden = false;
+  $('entry-mirror-slot').hidden = true;
   $('name').hidden = true;
   $('entry').querySelector('button.main').hidden = true;
   $('entry-look').hidden = true;
@@ -53,6 +83,7 @@ async function act(what, more = {}) {
   const answer = await ask('do', { do: what, ...more }).catch(() => ({ error: 'offline', message: QUIET }));
   if (answer.error === 'absent') { leave(answer.message); return answer; }
   if (answer.status === 401 && !inDiscord) { leave(answer.message); showSignIn(answer); return answer; }
+  if (answer.profile) syncProfileMeta(answer.profile);
   if (answer.said ?? answer.message) toast(answer.said ?? answer.message);
   return answer;
 }
@@ -92,16 +123,44 @@ $('top-radio').onchange = () => {
 
 // ---- State ----
 
-let painter = null, art = null, room = null, lists = null, me = null, myPlayer = null, profile = null, isMod = false;
+const EMPTY_LOOK = () => ({
+  woman: 0,
+  skin: 0,
+  eye_colour: '#5a4028',
+  hair: 'Short Hair',
+  hair_colour: '#4a3020',
+  hair_design: null,
+  facial_hair: 'Shaved',
+  facial_colour: '',
+  outfit: 1,
+  custom_under: '',
+  under_fabric: '',
+  suit: '',
+  shoes: '',
+  head: '',
+  glasses: '',
+  neck: '',
+  neck_colour: '#8b2635',
+  gloves: '',
+  belt: '',
+  badge: 'guest',
+});
+
+let painter = null, art = null, room = null, preview = null, lists = null, me = null, myPlayer = null, profile = null, isMod = false;
 let following = null, whisperLoop = null, zoom = 1, arranging = false;
 let roomsTab = 'public', roomsCache = [], friendsList = [];
-let draftLook = { woman: 0, skin: 0, hair: '', hair_colour: '', outfit: '', badge: '' };
-let pendingLook = null, lookFromEntry = false;
+let draftLook = EMPTY_LOOK(), committedLook = EMPTY_LOOK();
+let pendingLook = null, lookFromEntry = false, lookTab = 'body', hairFilter = 'fit', hairMode = 'single', outfitCat = 'all', outfitFit = 'all';
+let previewDrink = '', previewTimer = 0, previewSeq = 0, liveSyncTimer = 0, lookDirty = false;
+let tailorSlot = 'under', tailorBodyId = 'made_shirt', tailorFabric = 'cloth', tailorColors = ['#e8dec9'], tailorOptions = [];
 let placingKind = null, placingDir = 2;
 let activeGameThing = null, pianoDismissed = false, lastDoing = null;
 let selectedCreateWall = '#e8dec9', selectedSettingsWall = '#e8dec9';
 const doorbellQueue = [];
 const muted = new Set(), history = [], names = new Map(), typingBoxes = new Map();
+
+// Mount mirror inside entry screen initially
+$('entry-mirror-slot').append($('mirror-box'));
 
 const launcherWebView = typeof window !== 'undefined' ? window.chrome?.webview ?? null : null;
 let lastLauncherState = '';
@@ -132,6 +191,13 @@ notifyLauncher();
 
 try { painter = new Painter(canvas); painter.begin([18, 30, 36], { x: 0, y: 0, scale: 1 }); }
 catch { $('entry-said').textContent = "This device can't draw the hotel. Try another one."; $('entry').querySelector('button.main').disabled = true; }
+
+preview = new PreviewStage(
+  $('look-canvas'),
+  id => ask(`look?id=${encodeURIComponent(id)}`),
+  name => ask(`move?name=${encodeURIComponent(name)}`),
+  label => { $('mirror-angle').textContent = label; $('mirror-spin').setAttribute('aria-pressed', preview.autoSpin); },
+);
 
 const DEFAULT_STATIONS = [
   { id: 'lounge', name: 'Lounge Jazz' },
@@ -179,9 +245,47 @@ const ready = painter && (async () => {
   }));
 
   populateStaticPickers();
+  populateMirrorPoses();
+  initTailorDefaults();
   buildPiano();
   requestAnimationFrame(tick);
+
+  // Load saved profile immediately so returning & first-time guests see their character before check-in
+  const p = await ask('profile').catch(() => null);
+  if (p && !p.error) {
+    applyProfile(p);
+    if (!$('name').value && p.name) $('name').value = p.name;
+    if (p.preview_id) preview?.showLook(p.preview_id);
+    else requestPreview(true);
+  } else {
+    requestPreview(true);
+  }
 })();
+
+function populateMirrorPoses() {
+  const sel = $('mirror-pose');
+  const core = [
+    ['idle', 'Pose: Stand & breathe'],
+    ['walk', 'Pose: Walk cycle'],
+    ['sit', 'Pose: Seated'],
+  ];
+  const baseGroup = document.createElement('optgroup');
+  baseGroup.label = 'Basic poses';
+  for (const [val, label] of core) baseGroup.append(Object.assign(document.createElement('option'), { value: val, textContent: label }));
+
+  const gestureGroup = document.createElement('optgroup');
+  gestureGroup.label = 'Gestures';
+  for (const g of lists.gestures ?? []) {
+    gestureGroup.append(Object.assign(document.createElement('option'), { value: `gesture:${g}`, textContent: `Gesture: ${g[0].toUpperCase() + g.slice(1)}` }));
+  }
+
+  const danceGroup = document.createElement('optgroup');
+  danceGroup.label = 'Dances';
+  for (const d of lists.dances ?? []) {
+    danceGroup.append(Object.assign(document.createElement('option'), { value: `dance:${d}`, textContent: `Dance: ${d[0].toUpperCase() + d.slice(1)}` }));
+  }
+  sel.replaceChildren(baseGroup, gestureGroup, danceGroup);
+}
 
 function populateStaticPickers() {
   const stations = lists.stations?.length ? lists.stations : DEFAULT_STATIONS;
@@ -227,6 +331,30 @@ function renderWallSwatches(containerId, walls, getVal, setVal) {
   box._refresh = draw;
 }
 
+// ---- Mirror stage controls ----
+
+function mountMirror(inStudio) {
+  const box = $('mirror-box');
+  box.classList.toggle('compact', !inStudio);
+  if (inStudio) $('look-mirror-slot').append(box);
+  else $('entry-mirror-slot').append(box);
+}
+
+$('mirror-left').onclick = () => { preview.autoSpin = false; preview.turn(-1); };
+$('mirror-right').onclick = () => { preview.autoSpin = false; preview.turn(1); };
+$('mirror-spin').onclick = () => {
+  preview.autoSpin = !preview.autoSpin;
+  $('mirror-spin').setAttribute('aria-pressed', preview.autoSpin);
+};
+$('mirror-zoom').onclick = () => {
+  const next = preview.framing === 'face' ? 'full' : 'face';
+  preview.setFraming(next);
+  $('mirror-zoom').setAttribute('aria-pressed', next === 'face');
+};
+$('mirror-pose').onchange = () => preview.setMotion($('mirror-pose').value);
+$('mirror-drink').onchange = () => { previewDrink = $('mirror-drink').value; requestPreview(true); };
+$('mirror-light').onchange = () => { preview.backdrop = $('mirror-light').value; };
+
 // ---- Checking in ----
 
 try { $('name').value = localStorage.getItem('hotel-name') ?? ''; } catch { /* ignore */ }
@@ -237,7 +365,14 @@ $('entry-look').onclick = async () => {
   openPanel('look');
 };
 
-$('look-entry-done').onclick = () => {
+$('entry-random').onclick = async () => {
+  await ready;
+  randomizeDraftLook();
+  await applyDraftLook(true);
+};
+
+$('look-entry-done').onclick = async () => {
+  await applyDraftLook(true);
   lookFromEntry = false;
   shut();
 };
@@ -247,6 +382,7 @@ $('entry').addEventListener('submit', async event => {
   if (!painter) return;
   await ready;
   audio.unlock();
+  if (lookDirty || pendingLook) await applyDraftLook(true);
   const name = $('name').value.trim(), answer = await ask('do', { do: 'enter', name }).catch(() => ({ message: QUIET }));
   if (!answer.me) { $('entry-said').textContent = answer.said ?? answer.message ?? QUIET; return; }
   try { localStorage.setItem('hotel-name', name); } catch { /* ignore */ }
@@ -256,7 +392,7 @@ $('entry').addEventListener('submit', async event => {
   if (pendingLook) {
     const patch = pendingLook;
     pendingLook = null;
-    act('set_look', patch);
+    await act('set_look', patch);
   }
   lookFromEntry = false;
   shut();
@@ -269,17 +405,43 @@ $('entry').addEventListener('submit', async event => {
   followWhispers();
 });
 
-function applyProfile(p) {
+function cloneLook(src) {
+  return {
+    woman: Number(src.woman ? 1 : 0),
+    skin: Number.isFinite(Number(src.skin)) ? Number(src.skin) : 0,
+    eye_colour: src.eye_colour || '#5a4028',
+    hair: src.hair || 'Short Hair',
+    hair_colour: src.hair_colour || '#4a3020',
+    hair_design: Array.isArray(src.hair_design) && src.hair_design.length === 3 ? [...src.hair_design] : null,
+    facial_hair: src.facial_hair || 'Shaved',
+    facial_colour: src.facial_colour ?? '',
+    outfit: Number(src.outfit) || 1,
+    custom_under: src.custom_under ?? '',
+    under_fabric: src.under_fabric ?? '',
+    suit: src.suit ?? '',
+    shoes: src.shoes ?? '',
+    head: src.head ?? '',
+    glasses: src.glasses ?? '',
+    neck: src.neck ?? '',
+    neck_colour: src.neck_colour ?? '#8b2635',
+    gloves: src.gloves ?? '',
+    belt: src.belt ?? '',
+    badge: src.badge ?? '',
+  };
+}
+
+function syncProfileMeta(p) {
+  if (!p || p.error) return;
   profile = p;
   if (p.player) myPlayer = p.player;
-  draftLook = {
-    woman: Number(p.woman ? 1 : 0),
-    skin: p.skin ?? 0,
-    hair: p.hair ?? '',
-    hair_colour: p.hair_colour ?? '',
-    outfit: p.outfit ?? '',
-    badge: p.badge ?? '',
-  };
+}
+
+function applyProfile(p) {
+  syncProfileMeta(p);
+  draftLook = cloneLook(p);
+  committedLook = cloneLook(p);
+  hairMode = draftLook.hair_design ? 'mix' : 'single';
+  lookDirty = false;
 }
 
 function leave(message) {
@@ -295,6 +457,7 @@ function leave(message) {
   closeCards();
   shut();
   arrange(false);
+  mountMirror(false);
   $('entry-said').textContent = message;
 }
 
@@ -348,7 +511,7 @@ function handlePrivateEvent(ev) {
   const [, what, ...rest] = ev;
   if (what === 'whisper') {
     const [fromId, fromPlayer, fromName, , text] = rest;
-    if (fromPlayer && myPlayer && fromPlayer === myPlayer) return; // already displayed on send
+    if (fromPlayer && myPlayer && fromPlayer === myPlayer) return;
     const who = room?.guests.get(fromId) ?? { id: fromId ?? 0, name: fromName ?? 'Guest' };
     say(who, text, true, `Whisper from ${who.name}`);
     audio.pop(true);
@@ -474,7 +637,6 @@ function refresh() {
   for (const button of $('dances').children) button.setAttribute('aria-pressed', doing === `dance:${button.dataset.name}`);
   if (!$('card').hidden) card(room.guests.get(room.chosen));
 
-  // Piano overlay auto-open when sitting at piano
   if (doing === 'keys' && lastDoing !== 'keys') {
     pianoDismissed = false;
     $('piano-overlay').hidden = false;
@@ -600,6 +762,10 @@ let last = 0, settled = false;
 const count = { frames: 0, ms: 0, from: 0 };
 function tick(now) {
   requestAnimationFrame(tick);
+  if (preview && (!$('entry').hidden || (!$('panel').hidden && !$('panel-look').hidden))) {
+    preview.draw(now);
+    $('mirror-status').hidden = !preview.loading;
+  }
   if (!room?.plan) return;
   const dpr = Math.min(devicePixelRatio || 1, 3), width = Math.round(innerWidth * dpr), height = Math.round(innerHeight * dpr);
   if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; settled = false; }
@@ -723,11 +889,13 @@ function tap(px, py) {
 // ---- Panels, one at a time ----
 
 const PANEL_NAMES = ['history', 'moves', 'rooms', 'friends', 'look', 'settings'];
-const PANEL_TITLES = { history: 'Chat', moves: 'Dances and gestures', rooms: 'Rooms', friends: 'Friends', look: 'Customize look', settings: 'Room settings' };
+const PANEL_TITLES = { history: 'Chat', moves: 'Dances and gestures', rooms: 'Rooms', friends: 'Friends', look: 'Wardrobe & Character Studio', settings: 'Room settings' };
 
 function shut(keep = false) {
   $('panel').hidden = $('card').hidden = true;
+  $('panel').classList.remove('look-open', 'look-from-entry');
   $('card-report-form').hidden = true;
+  if (!me && !$('entry').hidden) mountMirror(false);
   if (!keep && room) room.chosen = null;
   for (const button of document.querySelectorAll('[data-panel]')) button.setAttribute('aria-pressed', false);
 }
@@ -744,6 +912,8 @@ async function openPanel(which) {
   const navBtn = document.querySelector(`[data-panel="${which}"]`);
   if (navBtn) navBtn.setAttribute('aria-pressed', true);
   $('panel').hidden = false;
+  $('panel').classList.toggle('look-open', which === 'look');
+  $('panel').classList.toggle('look-from-entry', which === 'look' && lookFromEntry);
   $('panel-title').textContent = PANEL_TITLES[which] ?? which;
   for (const name of PANEL_NAMES) $(`panel-${name}`).hidden = name !== which;
 
@@ -762,19 +932,23 @@ async function openPanel(which) {
     renderFriends();
   }
   if (which === 'look') {
-    $('look-entry-done-wrap').hidden = !lookFromEntry;
-    if (me && !profile) {
+    mountMirror(true);
+    $('look-entry-done').hidden = !lookFromEntry;
+    $('look-apply').hidden = lookFromEntry;
+    $('look-live-wrap').hidden = !me || lookFromEntry;
+    if (!profile) {
       const p = await ask('profile').catch(() => ({}));
       if (p && !p.error) applyProfile(p);
     }
     renderLookEditor();
+    requestPreview(true);
   }
   if (which === 'settings') {
     populateSettingsForm();
   }
 }
 
-for (const button of document.querySelectorAll('[data-shut]')) button.onclick = () => shut();
+for (const button of document.querySelectorAll('[data-shut]')) button.onclick = () => { lookFromEntry = false; shut(); };
 for (const button of document.querySelectorAll('[data-panel]')) button.onclick = () => {
   const which = button.dataset.panel, open = button.getAttribute('aria-pressed') !== 'true';
   if (!open) { shut(); return; }
@@ -786,25 +960,321 @@ for (const button of document.querySelectorAll('[data-moves]')) button.onclick =
 };
 $('top-settings').onclick = () => openPanel('settings');
 
-// ---- Phase 1: Look Editor ----
+// ---- Wardrobe & Character Studio ----
+
+function isOutfitUnlocked(o) {
+  if (!o?.unlock) return true;
+  return Boolean(profile?.unlocks?.includes(o.unlock) || profile?.unlocks?.includes(o.id) || profile?.badges_earned?.includes(o.unlock));
+}
+
+function isBadgeUnlocked(id, info) {
+  if (!id) return true;
+  const earned = new Set(profile?.badges_earned ?? []);
+  return earned.has(id) || info?.source === 'starter';
+}
+
+function currentLockedReason() {
+  if (!draftLook.custom_under) {
+    const o = (lists?.outfits ?? []).find(x => x.id === Number(draftLook.outfit));
+    if (o && !isOutfitUnlocked(o)) {
+      const badgeName = lists?.badges?.[o.unlock]?.name ?? o.unlock;
+      return `${o.name} is locked. Earn the "${badgeName}" accolade in Civ13 to wear it in rooms.`;
+    }
+  }
+  if (draftLook.badge) {
+    const b = lists?.badges?.[draftLook.badge];
+    if (b && !isBadgeUnlocked(draftLook.badge, b)) {
+      return `Badge "${b.name}" is locked. ${b.desc ?? ''}`;
+    }
+  }
+  return '';
+}
+
+function serializeLookPayload(src = draftLook) {
+  return {
+    woman: Boolean(src.woman),
+    skin: Number(src.skin) || 0,
+    eye_colour: src.eye_colour || '#5a4028',
+    hair: src.hair || 'Short Hair',
+    hair_colour: src.hair_colour || '#4a3020',
+    hair_design: Array.isArray(src.hair_design) && src.hair_design.length === 3 ? src.hair_design : [],
+    facial_hair: src.facial_hair || 'Shaved',
+    facial_colour: src.facial_colour || '',
+    outfit: Number(src.outfit) || 1,
+    custom_under: src.custom_under || '',
+    under_fabric: src.under_fabric || '',
+    suit: src.suit || '',
+    shoes: src.shoes || '',
+    head: src.head || '',
+    glasses: src.glasses || '',
+    neck: src.neck || '',
+    neck_colour: src.neck_colour || '',
+    gloves: src.gloves || '',
+    belt: src.belt || '',
+    badge: src.badge || '',
+  };
+}
+
+function requestPreview(immediate = false) {
+  clearTimeout(previewTimer);
+  const run = async () => {
+    const seq = ++previewSeq;
+    const payload = { ...serializeLookPayload(draftLook), ...(previewDrink ? { drink: previewDrink } : {}) };
+    const ans = await ask('preview', payload).catch(() => null);
+    if (seq !== previewSeq || !ans?.id) return;
+    preview?.showLook(ans.id);
+    // Warm the room's Art cache too when checked in so applying is 0ms
+    if (art && !currentLockedReason()) art.look(ans.id);
+  };
+  if (immediate) run();
+  else previewTimer = setTimeout(run, 110);
+}
+
+function onDraftChanged(immediatePreview = true) {
+  lookDirty = true;
+  updateStudioChrome();
+  requestPreview(immediatePreview);
+  if (currentLockedReason()) return;
+  if (me && $('look-live').checked && !lookFromEntry) {
+    clearTimeout(liveSyncTimer);
+    liveSyncTimer = setTimeout(() => applyDraftLook(false), immediatePreview ? 40 : 220);
+  } else if (!me) {
+    pendingLook = serializeLookPayload(draftLook);
+  }
+}
+
+async function applyDraftLook(showFeedback = true) {
+  const locked = currentLockedReason();
+  if (locked) {
+    if (showFeedback) toast(locked);
+    return false;
+  }
+  const payload = serializeLookPayload(draftLook);
+  const ans = await act('set_look', payload);
+  if (!ans.error && !ans.said) {
+    committedLook = cloneLook(draftLook);
+    pendingLook = null;
+    lookDirty = false;
+    updateStudioChrome();
+    if (showFeedback && !lookFromEntry) toast('Look updated.');
+    return true;
+  }
+  return false;
+}
+
+function randomizeDraftLook() {
+  if (!lists) return;
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const woman = Math.random() < 0.5 ? 1 : 0;
+  const unlockedOutfits = (lists.outfits ?? []).filter(o => isOutfitUnlocked(o) && Number(o.woman ? 1 : 0) === woman);
+  const pool = unlockedOutfits.length ? unlockedOutfits : (lists.outfits ?? []).filter(isOutfitUnlocked);
+  const hairs = (woman ? lists.hairs?.female : lists.hairs?.male) ?? lists.hairs?.all ?? ['Short Hair'];
+  const hcols = lists.hair_colours ?? ['#4a3020'];
+  const ecols = (lists.eye_colours ?? []).map(e => e.hex ?? e);
+  const skins = lists.skins ?? [{ tone: 0 }];
+  const fhairs = lists.facial_hairs ?? ['Shaved'];
+  const suits = ['', '', '', ...(lists.suits ?? []).map(s => s.id)];
+  const glasses = ['', '', '', '', ...(lists.eyewear ?? []).map(g => g.id)];
+  const necks = ['', '', '', ...(lists.neckwear ?? []).map(n => n.id)];
+  const hats = ['', '', '', '', ...(lists.headwear ?? []).map(h => h.id)];
+  const accents = lists.accent_colours ?? ['#8b2635'];
+
+  draftLook = {
+    ...EMPTY_LOOK(),
+    woman,
+    skin: pick(skins).tone ?? 0,
+    eye_colour: ecols.length ? pick(ecols) : '#5a4028',
+    hair: pick(hairs),
+    hair_colour: pick(hcols),
+    hair_design: null,
+    facial_hair: !woman && Math.random() < 0.35 ? pick(fhairs) : 'Shaved',
+    facial_colour: '',
+    outfit: pool.length ? pick(pool).id : 1,
+    suit: pick(suits),
+    head: pick(hats),
+    glasses: pick(glasses),
+    neck: pick(necks),
+    neck_colour: pick(accents),
+    badge: draftLook.badge || 'guest',
+  };
+  hairMode = 'single';
+  onDraftChanged(true);
+  if (!$('panel-look').hidden) renderLookEditor();
+}
+
+$('look-random').onclick = () => randomizeDraftLook();
+$('look-reset').onclick = () => {
+  draftLook = cloneLook(committedLook);
+  hairMode = draftLook.hair_design ? 'mix' : 'single';
+  lookDirty = false;
+  onDraftChanged(true);
+  renderLookEditor();
+};
+$('look-apply').onclick = () => applyDraftLook(true);
+
+for (const btn of document.querySelectorAll('[data-look-tab]')) {
+  btn.onclick = () => {
+    lookTab = btn.dataset.lookTab;
+    for (const other of document.querySelectorAll('[data-look-tab]')) {
+      const on = other === btn;
+      other.setAttribute('aria-pressed', on);
+      $(`look-sec-${other.dataset.lookTab}`).hidden = !on;
+    }
+    if (lookTab === 'tailor') syncTailorFromDraft();
+    renderLookEditor();
+  };
+}
+
+for (const btn of $('look-hair-mode').children) {
+  btn.onclick = () => {
+    hairMode = btn.dataset.hmode;
+    if (hairMode === 'single') {
+      draftLook.hair_design = null;
+      onDraftChanged(true);
+    } else if (!draftLook.hair_design) {
+      const base = validMixHairs()[0] ?? 'Short Hair';
+      const cur = validMixHairs().includes(draftLook.hair) ? draftLook.hair : base;
+      draftLook.hair_design = [cur, cur, cur];
+      onDraftChanged(true);
+    }
+    renderLookEditor();
+  };
+}
+
+for (const btn of $('look-hair-filter').children) {
+  btn.onclick = () => { hairFilter = btn.dataset.hfilter; renderLookEditor(); };
+}
+$('look-hair-search').oninput = () => renderLookEditor();
+$('look-fhair-search').oninput = () => renderLookEditor();
+
+$('look-eye-hex').oninput = () => { draftLook.eye_colour = $('look-eye-hex').value; onDraftChanged(false); updateColorHighlights(); };
+$('look-hair-hex').oninput = () => { draftLook.hair_colour = $('look-hair-hex').value; onDraftChanged(false); updateColorHighlights(); };
+$('look-fhair-hex').oninput = () => { draftLook.facial_colour = $('look-fhair-hex').value; onDraftChanged(false); updateColorHighlights(); };
+$('look-fhair-match').onclick = () => { draftLook.facial_colour = ''; onDraftChanged(true); renderLookEditor(); };
+$('look-accent-hex').oninput = () => { draftLook.neck_colour = $('look-accent-hex').value; onDraftChanged(false); updateColorHighlights(); };
+
+for (const btn of $('look-outfit-cat').children) {
+  btn.onclick = () => { outfitCat = btn.dataset.ocat; renderLookEditor(); };
+}
+for (const btn of $('look-outfit-fit').children) {
+  btn.onclick = () => { outfitFit = btn.dataset.ofit; renderLookEditor(); };
+}
+$('look-clear-custom-under').onclick = () => {
+  draftLook.custom_under = '';
+  draftLook.under_fabric = '';
+  onDraftChanged(true);
+  renderLookEditor();
+};
+$('look-clear-layers').onclick = () => {
+  Object.assign(draftLook, { suit: '', head: '', glasses: '', neck: '', gloves: '', shoes: '', belt: '' });
+  onDraftChanged(true);
+  renderLookEditor();
+};
+
+function validMixHairs() {
+  const raw = (draftLook.woman ? lists?.hairs?.female : lists?.hairs?.male) ?? [];
+  return raw;
+}
+
+function updateStudioChrome() {
+  const locked = currentLockedReason();
+  $('mirror-lock-badge').hidden = !locked;
+  $('look-lock-note').hidden = !locked;
+  $('look-lock-note').textContent = locked;
+  $('look-apply').disabled = Boolean(locked);
+
+  // Active modular layer summary pills under the mirror
+  const tags = [];
+  const labelOf = (arr, id) => arr?.find(x => x.id === id)?.name ?? id;
+  if (draftLook.custom_under) tags.push(['Base: Tailored', () => { draftLook.custom_under = ''; draftLook.under_fabric = ''; }]);
+  if (draftLook.suit) tags.push([draftLook.suit.startsWith('C13CLOTH/') ? 'Outer: Tailored' : labelOf(lists?.suits, draftLook.suit), () => { draftLook.suit = ''; }]);
+  if (draftLook.head) tags.push([draftLook.head.startsWith('C13CLOTH/') ? 'Hat: Tailored' : labelOf(lists?.headwear, draftLook.head), () => { draftLook.head = ''; }]);
+  if (draftLook.glasses) tags.push([labelOf(lists?.eyewear, draftLook.glasses), () => { draftLook.glasses = ''; }]);
+  if (draftLook.neck) tags.push([labelOf(lists?.neckwear, draftLook.neck), () => { draftLook.neck = ''; }]);
+  if (draftLook.gloves) tags.push([draftLook.gloves.startsWith('C13CLOTH/') ? 'Gloves: Tailored' : labelOf(lists?.gloves, draftLook.gloves), () => { draftLook.gloves = ''; }]);
+  if (draftLook.shoes) tags.push([draftLook.shoes.startsWith('C13CLOTH/') ? 'Shoes: Tailored' : labelOf(lists?.footwear, draftLook.shoes), () => { draftLook.shoes = ''; }]);
+  if (draftLook.belt) tags.push(['Waist: Tailored', () => { draftLook.belt = ''; }]);
+
+  $('look-worn-summary').replaceChildren(...tags.map(([text, clearFn]) => {
+    const span = document.createElement('span');
+    span.className = 'worn-tag';
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.textContent = '\u00d7';
+    x.title = `Remove ${text}`;
+    x.onclick = () => { clearFn(); onDraftChanged(true); renderLookEditor(); };
+    span.append(text, x);
+    return span;
+  }));
+}
+
+function updateColorHighlights() {
+  for (const [boxId, val] of [
+    ['look-eye-colors', draftLook.eye_colour],
+    ['look-hair-colors', draftLook.hair_colour],
+    ['look-fhair-colors', draftLook.facial_colour],
+    ['look-accent-colors', draftLook.neck_colour],
+  ]) {
+    for (const b of $(boxId).children) {
+      b.setAttribute('aria-pressed', Boolean(val) && String(b.dataset.hex).toLowerCase() === String(val).toLowerCase());
+    }
+  }
+}
+
+function renderSwatches(boxId, list, currentHex, onPick) {
+  $(boxId).replaceChildren(...(list ?? []).map(item => {
+    const hex = typeof item === 'string' ? item : item.hex;
+    const label = typeof item === 'string' ? item : (item.name ?? item.hex);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'swatch';
+    btn.dataset.hex = hex;
+    btn.style.background = hex;
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('aria-pressed', Boolean(currentHex) && String(currentHex).toLowerCase() === String(hex).toLowerCase());
+    btn.onclick = () => onPick(hex);
+    return btn;
+  }));
+}
+
+function renderSlotChips(boxId, noneLabel, items, currentVal, onPick) {
+  const entries = [{ id: '', name: noneLabel }, ...(items ?? [])];
+  if (currentVal && String(currentVal).startsWith('C13CLOTH/')) {
+    entries.splice(1, 0, { id: currentVal, name: 'Custom Tailored (active)' });
+  }
+  $(boxId).replaceChildren(...entries.map(item => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = item.name;
+    btn.setAttribute('aria-pressed', (currentVal || '') === item.id);
+    btn.onclick = () => onPick(item.id);
+    return btn;
+  }));
+}
 
 function renderLookEditor() {
   if (!lists) return;
+  updateStudioChrome();
   const woman = Number(draftLook.woman ? 1 : 0);
+
+  // 1. Body & Face
   for (const btn of $('look-body').children) {
     btn.setAttribute('aria-pressed', Number(btn.dataset.woman) === woman);
     btn.onclick = () => {
       draftLook.woman = Number(btn.dataset.woman);
-      const hairList = (draftLook.woman ? lists.hairs?.female : lists.hairs?.male) ?? [];
-      if (hairList.length && !hairList.includes(draftLook.hair)) draftLook.hair = hairList[0];
-      const outfits = (lists.outfits ?? []).filter(o => Number(o.woman ? 1 : 0) === draftLook.woman && isOutfitUnlocked(o));
-      if (outfits.length && !outfits.some(o => o.id === draftLook.outfit)) draftLook.outfit = outfits[0].id;
-      sendLookUpdate({ woman: draftLook.woman, hair: draftLook.hair, outfit: draftLook.outfit });
+      if (draftLook.hair_design) {
+        const allowed = new Set(validMixHairs());
+        if (!draftLook.hair_design.every(z => allowed.has(z))) draftLook.hair_design = null;
+      }
+      onDraftChanged(true);
       renderLookEditor();
     };
   }
 
   const skins = lists.skins ?? [];
+  const activeSkin = skins.find(s => s.tone === draftLook.skin);
+  $('look-skin-label').textContent = activeSkin ? `- ${activeSkin.name}` : '';
   $('look-skins').replaceChildren(...skins.map(s => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -813,56 +1283,131 @@ function renderLookEditor() {
     btn.title = s.name ?? String(s.tone);
     btn.setAttribute('aria-label', s.name ?? String(s.tone));
     btn.setAttribute('aria-pressed', draftLook.skin === s.tone);
-    btn.onclick = () => { draftLook.skin = s.tone; sendLookUpdate({ skin: s.tone }); renderLookEditor(); };
+    btn.onclick = () => { draftLook.skin = s.tone; onDraftChanged(true); renderLookEditor(); };
     return btn;
   }));
 
-  const hairs = (woman ? lists.hairs?.female : lists.hairs?.male) ?? [];
-  $('look-hairs').replaceChildren(...hairs.map(h => {
+  $('look-eye-hex').value = /^#[0-9a-f]{6}$/i.test(draftLook.eye_colour) ? draftLook.eye_colour : '#5a4028';
+  renderSwatches('look-eye-colors', lists.eye_colours, draftLook.eye_colour, hex => {
+    draftLook.eye_colour = hex;
+    $('look-eye-hex').value = hex;
+    onDraftChanged(true);
+    renderLookEditor();
+  });
+
+  // 2. Hair & Barber
+  for (const b of $('look-hair-mode').children) b.setAttribute('aria-pressed', b.dataset.hmode === hairMode);
+  $('look-hair-single-box').hidden = hairMode !== 'single';
+  $('look-hair-mix-box').hidden = hairMode !== 'mix';
+
+  for (const b of $('look-hair-filter').children) b.setAttribute('aria-pressed', b.dataset.hfilter === hairFilter);
+  const hairPool = hairFilter === 'all'
+    ? (lists.hairs?.all ?? [...new Set([...(lists.hairs?.male ?? []), ...(lists.hairs?.female ?? [])])])
+    : ((woman ? lists.hairs?.female : lists.hairs?.male) ?? []);
+  const hq = $('look-hair-search').value.trim().toLowerCase();
+  const shownHairs = hq ? hairPool.filter(h => h.toLowerCase().includes(hq)) : hairPool;
+  $('look-hairs').replaceChildren(...shownHairs.map(h => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = h;
-    btn.setAttribute('aria-pressed', draftLook.hair === h);
-    btn.onclick = () => { draftLook.hair = h; sendLookUpdate({ hair: h }); renderLookEditor(); };
+    btn.setAttribute('aria-pressed', !draftLook.hair_design && draftLook.hair === h);
+    btn.onclick = () => { draftLook.hair = h; draftLook.hair_design = null; onDraftChanged(true); renderLookEditor(); };
     return btn;
   }));
 
-  const hairColors = lists.hair_colours ?? [];
-  $('look-hair-colors').replaceChildren(...hairColors.map(c => {
-    const hex = typeof c === 'string' ? c : c.hex;
-    const label = typeof c === 'string' ? c : (c.name ?? c.hex);
+  if (hairMode === 'mix') {
+    const mixChoices = validMixHairs();
+    const curMix = Array.isArray(draftLook.hair_design) && draftLook.hair_design.length === 3
+      ? draftLook.hair_design
+      : [mixChoices[0] ?? 'Short Hair', mixChoices[0] ?? 'Short Hair', mixChoices[0] ?? 'Short Hair'];
+    ['mix-crown', 'mix-sides', 'mix-back'].forEach((selId, idx) => {
+      const sel = $(selId);
+      sel.replaceChildren(...mixChoices.map(h => Object.assign(document.createElement('option'), { value: h, textContent: h, selected: curMix[idx] === h })));
+      sel.onchange = () => {
+        draftLook.hair_design = [$('mix-crown').value, $('mix-sides').value, $('mix-back').value];
+        onDraftChanged(true);
+      };
+    });
+  }
+
+  $('look-hair-hex').value = /^#[0-9a-f]{6}$/i.test(draftLook.hair_colour) ? draftLook.hair_colour : '#4a3020';
+  renderSwatches('look-hair-colors', lists.hair_colours, draftLook.hair_colour, hex => {
+    draftLook.hair_colour = hex;
+    $('look-hair-hex').value = hex;
+    onDraftChanged(true);
+    renderLookEditor();
+  });
+
+  const fhq = $('look-fhair-search').value.trim().toLowerCase();
+  const fhairs = (lists.facial_hairs ?? ['Shaved']).filter(f => !fhq || f.toLowerCase().includes(fhq));
+  $('look-fhairs').replaceChildren(...fhairs.map(f => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'swatch';
-    btn.style.background = hex;
-    btn.title = label;
-    btn.setAttribute('aria-label', label);
-    btn.setAttribute('aria-pressed', String(draftLook.hair_colour).toLowerCase() === String(hex).toLowerCase());
-    btn.onclick = () => { draftLook.hair_colour = hex; sendLookUpdate({ hair_colour: hex }); renderLookEditor(); };
+    btn.textContent = f;
+    btn.setAttribute('aria-pressed', (draftLook.facial_hair || 'Shaved') === f);
+    btn.onclick = () => { draftLook.facial_hair = f; onDraftChanged(true); renderLookEditor(); };
     return btn;
   }));
 
-  const outfits = (lists.outfits ?? []).filter(o => o.woman === undefined || Number(o.woman ? 1 : 0) === woman);
+  $('look-fhair-match').setAttribute('aria-pressed', !draftLook.facial_colour);
+  $('look-fhair-hex').value = /^#[0-9a-f]{6}$/i.test(draftLook.facial_colour) ? draftLook.facial_colour : ($('look-hair-hex').value || '#4a3020');
+  renderSwatches('look-fhair-colors', lists.hair_colours, draftLook.facial_colour, hex => {
+    draftLook.facial_colour = hex;
+    $('look-fhair-hex').value = hex;
+    onDraftChanged(true);
+    renderLookEditor();
+  });
+
+  // 3. Outfits
+  $('look-custom-under-banner').hidden = !draftLook.custom_under;
+  for (const b of $('look-outfit-cat').children) b.setAttribute('aria-pressed', b.dataset.ocat === outfitCat);
+  for (const b of $('look-outfit-fit').children) b.setAttribute('aria-pressed', b.dataset.ofit === outfitFit);
+
+  const outfits = (lists.outfits ?? []).filter(o => {
+    if (outfitCat !== 'all' && o.category && o.category !== outfitCat) return false;
+    if (outfitFit === 'fit' && o.woman !== undefined && Number(o.woman ? 1 : 0) !== woman) return false;
+    return true;
+  });
   $('look-outfits').replaceChildren(...outfits.map(o => {
     const unlocked = isOutfitUnlocked(o);
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.textContent = unlocked ? o.name : `${o.name} (Locked)`;
+    btn.textContent = unlocked ? o.name : `${o.name} (Preview)`;
     if (!unlocked) btn.className = 'locked';
-    btn.setAttribute('aria-pressed', draftLook.outfit === o.id);
+    btn.setAttribute('aria-pressed', !draftLook.custom_under && Number(draftLook.outfit) === o.id);
     btn.onclick = () => {
-      if (!unlocked) { toast(`Earn the "${o.unlock}" accolade in Civ13 to unlock this outfit.`); return; }
       draftLook.outfit = o.id;
-      sendLookUpdate({ outfit: o.id });
+      draftLook.custom_under = '';
+      onDraftChanged(true);
       renderLookEditor();
     };
     return btn;
   }));
 
-  const earned = new Set(profile?.badges_earned ?? []);
+  // 4. Modular Wardrobe
+  renderSlotChips('look-suits', 'None', lists.suits, draftLook.suit, val => { draftLook.suit = val; onDraftChanged(true); renderLookEditor(); });
+  renderSlotChips('look-heads', 'None', lists.headwear, draftLook.head, val => { draftLook.head = val; onDraftChanged(true); renderLookEditor(); });
+  renderSlotChips('look-glasses', 'None', lists.eyewear, draftLook.glasses, val => { draftLook.glasses = val; onDraftChanged(true); renderLookEditor(); });
+  renderSlotChips('look-necks', 'None', lists.neckwear, draftLook.neck, val => { draftLook.neck = val; onDraftChanged(true); renderLookEditor(); });
+  renderSlotChips('look-gloves', 'None', lists.gloves, draftLook.gloves, val => { draftLook.gloves = val; onDraftChanged(true); renderLookEditor(); });
+  renderSlotChips('look-shoes', 'Outfit default', lists.footwear, draftLook.shoes, val => { draftLook.shoes = val; onDraftChanged(true); renderLookEditor(); });
+
+  $('look-accent-hex').value = /^#[0-9a-f]{6}$/i.test(draftLook.neck_colour) ? draftLook.neck_colour : '#8b2635';
+  renderSwatches('look-accent-colors', lists.accent_colours, draftLook.neck_colour, hex => {
+    draftLook.neck_colour = hex;
+    $('look-accent-hex').value = hex;
+    onDraftChanged(true);
+    renderLookEditor();
+  });
+
+  // 5. Tailor Workshop
+  renderTailorWorkshop();
+
+  // 6. Closet & Badges
+  renderSavedLooks();
   const badgeEntries = [['', { name: 'None' }], ...Object.entries(lists.badges ?? {})];
   $('look-badges').replaceChildren(...badgeEntries.map(([id, info]) => {
-    const unlocked = !id || earned.has(id) || info.source === 'starter';
+    const unlocked = isBadgeUnlocked(id, info);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = unlocked ? info.name : `${info.name} (Locked)`;
@@ -872,22 +1417,307 @@ function renderLookEditor() {
     btn.onclick = () => {
       if (!unlocked) { toast(info.desc || 'Earn this badge in Hotel Delphine or Civ13.'); return; }
       draftLook.badge = id;
-      sendLookUpdate({ badge: id });
+      onDraftChanged(true);
       renderLookEditor();
     };
     return btn;
   }));
 }
 
-function isOutfitUnlocked(o) {
-  if (!o.unlock) return true;
-  return Boolean(profile?.unlocks?.includes(o.unlock) || profile?.unlocks?.includes(o.id) || profile?.badges_earned?.includes(o.unlock));
+// ---- Phase 5: Custom Tailoring Workshop & C13CLOTH Design Codes ----
+
+const TAILOR_SLOT_FIELD = {
+  under: 'custom_under',
+  suit: 'suit',
+  head: 'head',
+  gloves: 'gloves',
+  shoes: 'shoes',
+  belt: 'belt',
+};
+
+function tailorBodiesFor(slot) {
+  return (lists?.tailoring ?? []).filter(b => b.slot === slot);
 }
 
-function sendLookUpdate(patch) {
-  if (me) act('set_look', patch);
-  else pendingLook = { ...(pendingLook ?? {}), ...patch };
+function initTailorDefaults() {
+  const first = tailorBodiesFor('under')[0];
+  if (first) loadTailorBody(first);
 }
+
+function bodyLabels(body) {
+  if (Array.isArray(body?.labels) && body.labels.length) return body.labels;
+  if (body?.labels && typeof body.labels === 'object') {
+    const keys = Object.keys(body.labels);
+    if (keys.length) return keys;
+  }
+  return ['Body'];
+}
+
+function loadTailorBody(body, colors = null, optionIndices = null) {
+  tailorBodyId = body.id;
+  const palette = lists?.accent_colours ?? ['#e8dec9', '#2b3a4a', '#8b2635', '#c84b31', '#4a3525'];
+  const labels = bodyLabels(body);
+  tailorColors = Array.from({ length: labels.length }, (_, i) => colors?.[i] ?? palette[i % palette.length]);
+  tailorOptions = (body.options ?? []).map((opt, i) => optionIndices?.[i] ?? 1);
+}
+
+function buildTailorCode() {
+  const body = (lists?.tailoring ?? []).find(b => b.id === tailorBodyId);
+  if (!body) return '';
+  const labels = bodyLabels(body);
+  const cols = tailorColors.slice(0, labels.length).map(c => c.replace(/^#/, '').toLowerCase()).join('.') || '-';
+  const nums = (body.options?.length ? tailorOptions.slice(0, body.options.length).join('.') : '-');
+  return `C13CLOTH/1/${body.id}/${cols}/${nums}/-`;
+}
+
+function parseTailorCode(code) {
+  if (typeof code !== 'string') return null;
+  const parts = code.trim().split('/');
+  if (parts.length < 6 || parts[0].toUpperCase() !== 'C13CLOTH' || parts[1] !== '1') return null;
+  const bodyId = parts[2].toLowerCase();
+  const body = (lists?.tailoring ?? []).find(b => b.id === bodyId);
+  if (!body) return null;
+  const cols = parts[3] === '-' ? [] : parts[3].split('.').map(h => `#${h.toLowerCase()}`);
+  if (cols.some(h => !/^#[0-9a-f]{6}$/.test(h))) return null;
+  const nums = parts[4] === '-' ? [] : parts[4].split('.').map(Number);
+  if (nums.some(n => !Number.isInteger(n) || n < 1)) return null;
+  return { body, cols, nums };
+}
+
+function syncTailorFromDraft() {
+  const field = TAILOR_SLOT_FIELD[tailorSlot];
+  const current = draftLook[field];
+  if (current && String(current).startsWith('C13CLOTH/')) {
+    const parsed = parseTailorCode(current);
+    if (parsed) {
+      loadTailorBody(parsed.body, parsed.cols, parsed.nums);
+      return;
+    }
+  }
+  const bodies = tailorBodiesFor(tailorSlot);
+  if (bodies.length && !bodies.some(b => b.id === tailorBodyId)) loadTailorBody(bodies[0]);
+}
+
+function applyTailorToDraft() {
+  const code = buildTailorCode();
+  if (!code) return;
+  const field = TAILOR_SLOT_FIELD[tailorSlot];
+  draftLook[field] = code;
+  if (['under', 'suit', 'head'].includes(tailorSlot)) draftLook.under_fabric = tailorFabric;
+  $('tailor-code').value = code;
+  onDraftChanged(true);
+}
+
+$('tailor-slot').onchange = () => {
+  tailorSlot = $('tailor-slot').value;
+  syncTailorFromDraft();
+  renderLookEditor();
+};
+$('tailor-body').onchange = () => {
+  const body = (lists?.tailoring ?? []).find(b => b.id === $('tailor-body').value);
+  if (body) {
+    loadTailorBody(body);
+    applyTailorToDraft();
+    renderLookEditor();
+  }
+};
+$('tailor-fabric').onchange = () => {
+  tailorFabric = $('tailor-fabric').value;
+  applyTailorToDraft();
+};
+$('tailor-wear').onclick = () => { applyTailorToDraft(); renderLookEditor(); toast('Tailored piece equipped in preview.'); };
+$('tailor-clear-slot').onclick = () => {
+  const field = TAILOR_SLOT_FIELD[tailorSlot];
+  draftLook[field] = '';
+  onDraftChanged(true);
+  renderLookEditor();
+};
+$('tailor-copy').onclick = async () => {
+  const code = $('tailor-code').value.trim() || buildTailorCode();
+  if (!code) return;
+  try { await navigator.clipboard.writeText(code); toast('Clothing design code copied.'); }
+  catch { $('tailor-code').select(); toast('Press Ctrl+C to copy the code.'); }
+};
+$('tailor-import').onclick = () => {
+  const raw = $('tailor-code').value.trim();
+  const parsed = parseTailorCode(raw);
+  if (!parsed) { toast('Enter a valid C13CLOTH/1/... design code.'); return; }
+  tailorSlot = parsed.body.slot;
+  $('tailor-slot').value = tailorSlot;
+  loadTailorBody(parsed.body, parsed.cols, parsed.nums);
+  const field = TAILOR_SLOT_FIELD[tailorSlot];
+  draftLook[field] = raw;
+  onDraftChanged(true);
+  renderLookEditor();
+  toast(`Applied tailored ${parsed.body.name}.`);
+};
+
+function renderTailorWorkshop() {
+  if (!lists?.tailoring?.length) return;
+  $('tailor-slot').value = tailorSlot;
+  const bodies = tailorBodiesFor(tailorSlot);
+  if (bodies.length && !bodies.some(b => b.id === tailorBodyId)) loadTailorBody(bodies[0]);
+  const body = bodies.find(b => b.id === tailorBodyId) ?? bodies[0];
+  if (!body) return;
+
+  $('tailor-body').replaceChildren(...bodies.map(b => Object.assign(document.createElement('option'), {
+    value: b.id,
+    textContent: b.name[0].toUpperCase() + b.name.slice(1),
+    selected: b.id === body.id,
+  })));
+
+  const supportsWoven = ['under', 'suit', 'head'].includes(tailorSlot) && (body.fabrics ?? []).includes('cloth');
+  $('tailor-fabric-wrap').hidden = !supportsWoven;
+  if (supportsWoven) $('tailor-fabric').value = tailorFabric || draftLook.under_fabric || 'cloth';
+
+  $('tailor-options').replaceChildren(...(body.options ?? []).map((opt, idx) => {
+    const wrap = document.createElement('label');
+    wrap.textContent = opt.label;
+    const sel = document.createElement('select');
+    sel.append(...(opt.variants ?? []).map((v, vi) => Object.assign(document.createElement('option'), {
+      value: String(vi + 1),
+      textContent: v,
+      selected: (tailorOptions[idx] ?? 1) === vi + 1,
+    })));
+    sel.onchange = () => {
+      tailorOptions[idx] = Number(sel.value) || 1;
+      applyTailorToDraft();
+    };
+    wrap.append(sel);
+    return wrap;
+  }));
+
+  const quickSwatches = (lists.accent_colours ?? []).slice(0, 8);
+  $('tailor-colors').replaceChildren(...bodyLabels(body).map((label, idx) => {
+    const row = document.createElement('div');
+    row.className = 'tailor-color-row';
+    const title = document.createElement('span');
+    title.textContent = label;
+    const controls = document.createElement('div');
+    controls.className = 'tailor-color-controls';
+    const picker = document.createElement('input');
+    picker.type = 'color';
+    picker.value = tailorColors[idx] ?? '#e8dec9';
+    picker.oninput = () => {
+      tailorColors[idx] = picker.value;
+      $('tailor-code').value = buildTailorCode();
+      const field = TAILOR_SLOT_FIELD[tailorSlot];
+      draftLook[field] = $('tailor-code').value;
+      onDraftChanged(false);
+    };
+    for (const sw of quickSwatches) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mini-swatch';
+      b.style.background = sw;
+      b.title = sw;
+      b.onclick = () => {
+        tailorColors[idx] = sw;
+        picker.value = sw;
+        applyTailorToDraft();
+      };
+      controls.append(b);
+    }
+    controls.append(picker);
+    row.append(title, controls);
+    return row;
+  }));
+
+  $('tailor-code').value = buildTailorCode();
+}
+
+// ---- Phase 6: Saved Wardrobe Closet & Share Codes ----
+
+$('save-look-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const slotName = $('save-look-name').value.trim();
+  if (!slotName) return;
+  const locked = currentLockedReason();
+  if (locked) { toast(locked); return; }
+  const ans = await act('save_look', { slot_name: slotName, ...serializeLookPayload(draftLook) });
+  if (!ans.error && !ans.said) {
+    $('save-look-name').value = '';
+    toast(`Saved "${slotName}" to your closet.`);
+    renderSavedLooks();
+  }
+});
+
+function buildLookShareCode() {
+  return 'C13LOOK/' + btoa(unescape(encodeURIComponent(JSON.stringify(serializeLookPayload(draftLook)))));
+}
+
+function renderSavedLooks() {
+  if (document.activeElement !== $('share-look-code')) {
+    $('share-look-code').value = buildLookShareCode();
+  }
+  const box = $('saved-looks-list');
+  const saved = profile?.saved_looks ?? [];
+  if (!saved.length) {
+    const empty = document.createElement('p');
+    empty.className = 'muted-line';
+    empty.textContent = 'No saved looks yet. Name your current outfit above to keep up to 8 presets.';
+    box.replaceChildren(empty);
+    return;
+  }
+  box.replaceChildren(...saved.map(entry => {
+    const row = document.createElement('div');
+    row.className = 'friend-row';
+    const info = document.createElement('div');
+    info.className = 'friend-info';
+    const title = document.createElement('span');
+    title.className = 'friend-name';
+    title.textContent = entry.name;
+    info.append(title);
+
+    const btns = document.createElement('div');
+    btns.className = 'friend-btns';
+    const wear = document.createElement('button');
+    wear.type = 'button';
+    wear.className = 'sm main';
+    wear.textContent = 'Wear';
+    wear.onclick = () => {
+      if (entry.look) {
+        draftLook = cloneLook({ ...draftLook, ...entry.look });
+        hairMode = draftLook.hair_design ? 'mix' : 'single';
+        onDraftChanged(true);
+        renderLookEditor();
+      }
+    };
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'sm plain';
+    del.textContent = 'Delete';
+    del.onclick = async () => {
+      const ans = await act('delete_look', { slot_id: String(entry.id ?? entry.name) });
+      if (!ans.error && !ans.said) renderSavedLooks();
+    };
+    btns.append(wear, del);
+    row.append(info, btns);
+    return row;
+  }));
+}
+
+$('share-look-copy').onclick = async () => {
+  const encoded = 'C13LOOK/' + btoa(unescape(encodeURIComponent(JSON.stringify(serializeLookPayload(draftLook)))));
+  $('share-look-code').value = encoded;
+  try { await navigator.clipboard.writeText(encoded); toast('Look share code copied.'); }
+  catch { $('share-look-code').select(); toast('Press Ctrl+C to copy your look code.'); }
+};
+
+$('share-look-import').onclick = () => {
+  const raw = $('share-look-code').value.trim();
+  if (!raw.startsWith('C13LOOK/')) { toast('Paste a valid C13LOOK/... code.'); return; }
+  try {
+    const parsed = JSON.parse(decodeURIComponent(escape(atob(raw.slice(8)))));
+    draftLook = cloneLook({ ...draftLook, ...parsed });
+    hairMode = draftLook.hair_design ? 'mix' : 'single';
+    onDraftChanged(true);
+    renderLookEditor();
+    toast('Look loaded into mirror.');
+  } catch {
+    toast('Could not read that look code.');
+  }
+};
 
 // ---- Phase 2: Rooms & Owner Settings ----
 
@@ -1186,7 +2016,6 @@ $('chat').addEventListener('submit', async event => {
   const wMatch = text.match(/^\/(?:w|whisper)\s+(.+)$/i);
   if (wMatch) {
     const rest = wMatch[1].trim();
-    // Match against a guest name in the room (longest match first) or fall back to first token
     let targetGuest = null, msg = '';
     for (const g of room.guests.values()) {
       if (g.id === me) continue;
@@ -1448,18 +2277,18 @@ function stride() {
 setInterval(stride, 300);
 
 addEventListener('keydown', event => {
-  if (!me || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.code === 'Escape') {
-    if (placingKind) { placingKind = null; room.ghost = null; return; }
+    if (placingKind) { placingKind = null; room?.ghost && (room.ghost = null); return; }
+    lookFromEntry = false;
     shut();
-    arrange(false);
-    closeOverlays();
+    if (me) { arrange(false); closeOverlays(); }
     document.activeElement?.blur();
     return;
   }
+  if (!me) return;
   if (document.activeElement?.closest('input, select, textarea')) return;
 
-  // Piano keyboard playing when overlay is open
   if (!$('piano-overlay').hidden && !event.repeat) {
     const keyChar = event.key.toLowerCase();
     const match = PIANO_KEYS.find(k => k.key === keyChar);
@@ -1482,4 +2311,4 @@ addEventListener('blur', () => held.clear());
 if (matchMedia('(hover: none)').matches) $('line').placeholder = 'Say something';
 
 /** For the tests. */
-export const page = { get room() { return room; }, get me() { return me; }, act, art: () => art, audio };
+export const page = { get room() { return room; }, get me() { return me; }, act, art: () => art, preview: () => preview, audio };

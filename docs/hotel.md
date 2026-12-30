@@ -38,8 +38,13 @@ Moderators are configured via `hotel_moderators` (a list of Discord user IDs in 
 - **Rave Hall**: the concert hall of the rave film with its bars, back rooms, two galleries and roof terrace, as one room
   with stairs in it. Guests play the drums, the DJ decks and the keyboard, sing at the microphone, change the lights at the
   light desk and turn the music on and off at the sound desk. The dance floor takes part in the dance challenges.
-- **Look Editor & persistence**: Choose body style, skin tone, hair style, hair color, outfit, and earned badge from the
-  check-in screen or the `Look` panel (`L`). Profiles persist in `data/hotel/profiles.json`.
+- **Wardrobe & Character Studio (`L` and Check-In)**: Live WebGL character preview mirror (`preview.js`) right on the
+  check-in card and inside the two-column studio, with 8-direction rotation, face close-up zoom, pose/walk/gesture/dance
+  and held-drink testing, and three lighting backdrops (`Warm Lobby`, `Rooftop Night`, `Dance Hall`). Customize body
+  frame, 12 skin tones, eye color, 88 hair styles (including 3-zone custom haircut mixing), 31 facial hair styles,
+  custom hex colors, 28 preset outfits, modular outerwear/headwear/circlets/eyewear/neckwear/jewellery/gloves/footwear,
+  multi-panel tailored garments with `C13CLOTH/` design code import/export, `C13LOOK/` share codes, and up to 8 saved
+  wardrobe looks in `data/hotel/profiles.json`.
 - **Moderation & safety**: Server-side word and link filtering, rate-limited guest reporting, and moderator controls
   (mute, unmute, kick, ban, unban, and `/api/hotel/modlog`) backed by `data/hotel/moderation.json`. Moderator status is
   always injected server-side by `hotel.mjs`.
@@ -87,8 +92,9 @@ page (tools/discord_activity/hotel/) -> hotel.mjs in the page's service -> the w
   from those. Colours take seconds to change, and with the device's reduced motion setting they stand still.
   `tests/hotel/hall.test.mjs` fails when a light changes faster.
 - **The page moves everybody itself** at the device's own frame rate: `limbs.js` works out poses as
-  `work_out_pose()` does, `room.js` tracks guests, furniture, and draw order, `paint.js` draws with WebGL 2 in one go,
-  `audio.js` synthesizes room audio, and `app.js` runs the interface.
+  `work_out_pose()` does, `room.js` tracks guests, furniture, and draw order, `preview.js` drives the interactive
+  check-in and studio character mirror via `/api/hotel/preview`, `paint.js` draws with WebGL 2 in one go, `audio.js`
+  synthesizes room audio, and `app.js` runs the interface.
 - **People face the way the room goes.** Somebody who faces along a wall is seen from halfway between two of the
   game's four views. `quarter.js` makes that view from those two, as the game does at such an angle: a limb gets the
   outline of something round and the colours of the front or back alone, and the joints go where both views together

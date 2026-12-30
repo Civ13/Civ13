@@ -3,7 +3,7 @@
 // (tools/discord_activity/hotel.mjs) reads a room once for everybody in it, and says which player asks for what. The
 // host gives that scope to the dedicated Hotel Delphine world, which has the hotel open from its start.
 
-/// Agent action: reads something. what = "room", "look", "move", "lists", "profile", "friends", "whispers", "doorbells", or "modlog".
+/// Agent action: reads something. what = "room", "look", "preview", "move", "lists", "profile", "friends", "whispers", "doorbells", or "modlog".
 /datum/agent_control/proc/act_hotel_read(datum/agent_identity/A, list/req)
 	hotel_open()
 	switch (req["what"])
@@ -18,6 +18,18 @@
 			return
 		if ("look")
 			. = hotel.drawn["[req["id"]]"]
+		if ("preview")
+			var/player = "[req["player"]]"
+			var/datum/hotel_guest/PG = length(player) ? hotel.guest_of(player) : null
+			var/list/P = length(player) ? hotel.ensure_profile_look(player) : null
+			var/list/base = PG ? PG.look_spec() : (P ? hotel_profile_look_spec(P) : hotel_default_look_spec())
+			var/list/earned = islist(P) ? P["badges_earned"] : list("guest")
+			var/list/look_req = islist(req["look"]) ? req["look"] : list()
+			var/list/res = hotel_clean_look_spec(base, look_req, earned, TRUE)
+			if (res["error"])
+				agent_fail("bad_request", res["error"])
+			var/look_id = hotel.ensure_look(res["spec"])
+			return list("id" = look_id, "ready" = !!hotel.drawn[look_id])
 		if ("move")
 			. = hotel.move("[req["name"]]")
 		if ("lists")
@@ -41,9 +53,19 @@
 				"kinds" = hotel_kinds(),
 				"hall_kinds" = hotel_hall_kinds(),
 				"outfits" = hotel_outfit_meta(),
-				"hairs" = list("male" = hotel_hairs_male(), "female" = hotel_hairs_female()),
+				"hairs" = list("male" = hotel_hairs_male(), "female" = hotel_hairs_female(), "all" = hotel_all_hairs()),
+				"facial_hairs" = hotel_facial_hairs(),
 				"hair_colours" = hotel_hair_colours(),
+				"eye_colours" = hotel_eye_colours(),
+				"accent_colours" = hotel_accent_colours(),
 				"skins" = hotel_skins(),
+				"suits" = hotel_suits_meta(),
+				"headwear" = hotel_headwear_meta(),
+				"eyewear" = hotel_eyewear_meta(),
+				"neckwear" = hotel_neckwear_meta(),
+				"gloves" = hotel_gloves_meta(),
+				"footwear" = hotel_footwear_meta(),
+				"tailoring" = hotel_tailoring_meta(),
 				"badges" = hotel_badges(),
 				"stations" = hotel_stations(),
 				"floors" = hotel_floors(),
@@ -101,10 +123,11 @@
 			return list("said" = got)
 		G = got
 		return list("me" = G.id, "room" = G.room.id, "profile" = hotel.profile_view(player), "is_mod" = is_mod)
-	if (!G)
+	if (!G && !(req["do"] in list("set_look", "save_look", "delete_look")))
 		agent_fail("absent", "You left the hotel.")
-	G.heard = world.time
-	var/datum/hotel_thing/T = req["thing"] ? G.room.things["[req["thing"]]"] : null
+	if (G)
+		G.heard = world.time
+	var/datum/hotel_thing/T = (G && req["thing"]) ? G.room.things["[req["thing"]]"] : null
 	var/said = null
 	switch (req["do"])
 		if ("leave")
@@ -150,7 +173,14 @@
 			if (T && isnum(req["x"]) && isnum(req["y"]) && isnum(req["dir"]))
 				said = G.room.place(T, req["x"], req["y"], req["dir"], player, is_mod)
 		if ("set_look")
-			said = G.set_look(req)
+			said = G ? G.set_look(req) : hotel.set_profile_look(player, req)
+			return list("said" = said, "profile" = hotel.profile_view(player))
+		if ("save_look")
+			said = hotel.save_named_look(player, req["slot_name"], req)
+			return list("said" = said, "profile" = hotel.profile_view(player))
+		if ("delete_look")
+			said = hotel.delete_named_look(player, req["slot_id"])
+			return list("said" = said, "profile" = hotel.profile_view(player))
 		if ("mod_mute")
 			if (!is_mod)
 				said = "Moderator access is required."

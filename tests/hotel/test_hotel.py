@@ -277,16 +277,40 @@ class Rooms(unittest.TestCase):
                         self.assertNotIn(at(x + dx, 32 - i + dy, z), '#=~', f'{kind} at {x}, {32 - i}, {z} faces a wall')
 
     def test_hair_styles_exist(self):
-        """The game shows a style it doesn't know as no hair."""
+        """The game shows a style it doesn't know as no hair: verify active uncommented hair and facial hair."""
         looks = (ROOT / 'code/modules/hotel/hotel_looks.dm').read_text(encoding='utf-8')
-        known = (ROOT / 'code/game/mob/new_player/appearance.dm').read_text(encoding='utf-8')
+        raw_known = (ROOT / 'code/game/mob/new_player/appearance.dm').read_text(encoding='utf-8')
+        active_known = re.sub(r'//.*', '', re.sub(r'/\*.*?\*/', '', raw_known, flags=re.S))
         male_block = looks.split('proc/hotel_hairs_male()')[1].split('return hairs')[0]
         female_block = looks.split('proc/hotel_hairs_female()')[1].split('return hairs')[0]
         dressing = looks.split('hair = woman')[1].split('\n')[0]
         styles = set(re.findall(r'"([^"]+)"', male_block + female_block + dressing))
-        self.assertGreater(len(styles), 15)
+        self.assertGreaterEqual(len(styles), 85)
         for style in styles:
-            self.assertIn(f'name = "{style}"', known)
+            self.assertIn(f'name = "{style}"', active_known, f'inactive or missing hairstyle: {style}')
+        facial_block = looks.split('proc/hotel_facial_hairs()')[1].split('return fhairs')[0]
+        fstyles = set(re.findall(r'"([^"]+)"', facial_block))
+        self.assertGreaterEqual(len(fstyles), 30)
+        for fstyle in fstyles:
+            self.assertIn(f'name = "{fstyle}"', active_known, f'inactive or missing facial hairstyle: {fstyle}')
+
+    def test_wardrobe_clothing_and_tailoring_exist(self):
+        """Every outfit, modular wardrobe item, and tailoring body id in hotel_looks.dm exists in Civ13."""
+        looks = (ROOT / 'code/modules/hotel/hotel_looks.dm').read_text(encoding='utf-8')
+        referenced_paths = set(re.findall(r'(?<!var)(/obj/item/clothing/[\w/]+)\b', looks))
+        self.assertGreaterEqual(len(referenced_paths), 80)
+        defined_paths = set()
+        for dm_path in (ROOT / 'code').rglob('*.dm'):
+            txt = dm_path.read_text(encoding='utf-8', errors='replace')
+            defined_paths.update(re.findall(r'^(/obj/item/clothing/[\w/]+)\b', txt, re.M))
+        self.assertEqual(referenced_paths - defined_paths, set())
+
+        dressmaking = (ROOT / 'code/modules/1713/dressmaking.dm').read_text(encoding='utf-8')
+        known_bodies = set(re.findall(r'C\["(\w+)"\]\s*=\s*list\(', dressmaking))
+        wanted_block = looks.split('var/list/wanted = list(')[1].split('var/list/catalogue = tailoring_bodies()')[0]
+        wanted_ids = set(re.findall(r'"(\w+)"', wanted_block))
+        self.assertGreaterEqual(len(wanted_ids), 35)
+        self.assertEqual(wanted_ids - known_bodies, set())
 
     def test_only_a_world_given_the_hotel_opens_it(self):
         """Only its own world's map and the page's requests open it, and those need the scope a host gives to one region."""
@@ -308,6 +332,16 @@ class Rooms(unittest.TestCase):
         self.assertIn('hotel_open()', start)
         self.assertIn('hotel.try_on_outfits()', start)
 
+    def test_a_look_is_drawn_in_its_own_skin_and_saved_under_its_own_id(self):
+        """change_eye_color() draws the body with the skin of whoever was drawn before, and update_body() keeps that picture."""
+        looks = (ROOT / 'code/modules/hotel/hotel_looks.dm').read_text(encoding='utf-8')
+        draw = looks.split('/datum/hotel/proc/draw_spec(')[1].split('\n/// ')[0]
+        self.assertNotIn('H.change_', draw)
+        self.assertLess(draw.index('H.s_tone ='), draw.index('H.force_update_limbs()'))
+        self.assertLess(draw.index('H.r_eyes ='), draw.index('H.force_update_limbs()'))
+        saved = (ROOT / 'code/modules/hotel/hotel_persist.dm').read_text(encoding='utf-8')
+        self.assertIn('while ("look_[number]" in ids)', saved)  # else deleting one look could remove another
+
     def test_dm_conventions_and_dme_includes(self):
         """All hotel DM files are included in civ13.dme, #undef local defines, and avoid eager global lists."""
         dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
@@ -320,6 +354,10 @@ class Rooms(unittest.TestCase):
             defines = re.findall(r'^#define\s+([A-Z0-9_]+)\b', text, re.M)
             undefs = set(re.findall(r'^#undef\s+([A-Z0-9_]+)\b', text, re.M))
             self.assertEqual(set(defines) - undefs, set(), f'missing #undef in {path.name}')
+            self.assertIsNone(
+                re.search(r'(?<!\()(?:"[^"]+"|\b\w+)\s+in\s+[\w.\[\]"]+\s*(?:&&|\|\|)', text),
+                f'unparenthesized "x in y && ..." in {path.name}',
+            )
 
     def test_dm_bridge_action_contract(self):
         """Every hotel_do action in DM matches hotel.mjs DOES, and frontend uses matching conventions."""
@@ -346,14 +384,67 @@ class Page(unittest.TestCase):
         script = r"""
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { Hotel, hotelRequest } from './tools/discord_activity/hotel.mjs';
+import { Hotel, hotelRequest, cleanPreviewLook } from './tools/discord_activity/hotel.mjs';
 import { GameError } from './tools/discord_activity/topic.mjs';
 
-// 1. hotelRequest validation across all 4 phases + anti-spoofing
+// 1. hotelRequest validation across all phases + expanded wardrobe + anti-spoofing
 assert.deepEqual(
   hotelRequest({ do: 'set_look', woman: true, skin: -20, hair: 'Bob', hair_colour: '#4a3020', outfit: 2, badge: 'guest', is_mod: true }, 'u1'),
   { player: 'u1', do: 'set_look', woman: true, skin: -20, hair: 'Bob', hair_colour: '#4a3020', outfit: 2, badge: 'guest' },
 );
+assert.deepEqual(
+  hotelRequest({
+    do: 'set_look',
+    woman: false,
+    skin: 10,
+    eye_colour: '#4B6B88',
+    hair: 'Pompadour',
+    hair_colour: '#2b1d14',
+    hair_design: ['Pompadour', 'Fade', 'Slick'],
+    facial_hair: 'Van Dyke Mustache',
+    facial_colour: '#2B1D14',
+    outfit: 18,
+    custom_under: 'C13CLOTH/1/made_shirt/e8dec9.2b3a4a/1.2.2.1.2.1/-',
+    under_fabric: 'silk',
+    suit: 'burgundy_suit',
+    head: 'circlet_gold',
+    glasses: 'monocle',
+    neck: 'tie',
+    neck_colour: '#8B2635',
+    gloves: 'white',
+    shoes: 'gator_laceup',
+    belt: 'C13CLOTH/1/made_sash/8b2635.d49a3a/2.2/-',
+  }, 'u1'),
+  {
+    player: 'u1',
+    do: 'set_look',
+    woman: false,
+    skin: 10,
+    eye_colour: '#4b6b88',
+    hair: 'Pompadour',
+    hair_colour: '#2b1d14',
+    hair_design: ['Pompadour', 'Fade', 'Slick'],
+    facial_hair: 'Van Dyke Mustache',
+    facial_colour: '#2b1d14',
+    outfit: 18,
+    custom_under: 'C13CLOTH/1/made_shirt/e8dec9.2b3a4a/1.2.2.1.2.1/-',
+    under_fabric: 'silk',
+    suit: 'burgundy_suit',
+    head: 'circlet_gold',
+    glasses: 'monocle',
+    neck: 'tie',
+    neck_colour: '#8b2635',
+    gloves: 'white',
+    shoes: 'gator_laceup',
+    belt: 'C13CLOTH/1/made_sash/8b2635.d49a3a/2.2/-',
+  },
+);
+assert.equal(hotelRequest({ do: 'set_look', hair_design: ['OnlyOne'] }, 'u1'), null);
+assert.equal(hotelRequest({ do: 'set_look', eye_colour: 'not-hex' }, 'u1'), null);
+assert.deepEqual(hotelRequest({ do: 'save_look', slot_name: 'Gala', outfit: 14 }, 'u1'), { player: 'u1', do: 'save_look', slot_name: 'Gala', outfit: 14 });
+assert.deepEqual(hotelRequest({ do: 'delete_look', slot_id: 'look_1' }, 'u1'), { player: 'u1', do: 'delete_look', slot_id: 'look_1' });
+assert.deepEqual(cleanPreviewLook({ woman: 1, outfit: 14, drink: 'cocktail', eye_colour: '#3D6E57' }), { woman: true, outfit: 14, drink: 'cocktail', eye_colour: '#3d6e57' });
+assert.equal(cleanPreviewLook({ eye_colour: 'bad' }), null);
 assert.equal(hotelRequest({ do: 'enter', name: 'A', is_mod: true, accolades: ['patron'] }, 'u1', { isMod: false }).is_mod, false);
 assert.equal(hotelRequest({ do: 'enter', name: 'A', is_mod: false, accolades: ['fake'] }, 'u1', { isMod: true, accolades: ['veteran'] }).is_mod, true);
 assert.deepEqual(hotelRequest({ do: 'enter', name: 'A' }, 'u1', { isMod: false, accolades: ['veteran'] }).accolades, ['veteran']);
@@ -388,7 +479,8 @@ const game = {
     asked.push([action, args]);
     if (action === 'hotel_read') {
       if (args.what === 'lists') return { rooms: [...roomSet.values()], dances: [], gestures: [], kinds: {} };
-      if (args.what === 'profile') return { player: args.player, badge: 'guest', badges_earned: ['guest'] };
+      if (args.what === 'preview') return { id: '77', ready: true, saw_player: args.player, saw_drink: args.look.drink };
+      if (args.what === 'profile') return { player: args.player, badge: 'guest', badges_earned: ['guest'], preview_id: '1' };
       if (args.what === 'friends') return { friends: [] };
       if (args.what === 'whispers') return { number: 1, events: [[1, 'whisper', '1', 'u1', 'Alice', args.player, 'secret', 100]] };
       if (args.what === 'doorbells') return { requests: [], saw_mod: args.is_mod };
@@ -419,6 +511,15 @@ const game = {
 const hotel = new Hotel(game, { load: async () => null }, 'hotel', '/nowhere', { moderators: ['mod1'] });
 const get = (user, p) => hotel.answer(user, 'GET', new URL(`http://x/api/hotel/${p}`), null, new EventEmitter());
 const post = (user, body) => hotel.answer(user, 'POST', new URL('http://x/api/hotel/do'), async () => body, new EventEmitter());
+const previewPost = (user, body) => hotel.answer(user, 'POST', new URL('http://x/api/hotel/preview'), async () => body, new EventEmitter());
+
+// Preview endpoint validates and forwards without requiring check-in
+const [pStatus, pBody] = await previewPost('u1', { woman: true, outfit: 14, drink: 'cocktail' });
+assert.equal(pStatus, 200);
+assert.equal(pBody.id, '77');
+assert.equal(pBody.saw_player, 'u1');
+assert.equal(pBody.saw_drink, 'cocktail');
+assert.equal((await previewPost('u1', { eye_colour: 'bad' }))[0], 400);
 
 // Non-mod blocked from mod_mute and modlog; mod allowed
 assert.equal((await post('u1', { do: 'mod_mute', target: 'u2', minutes: 5, is_mod: true }))[0], 403);

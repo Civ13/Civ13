@@ -3,6 +3,7 @@
 
 #define HOTEL_DATA_DIR "data/hotel"
 #define HOTEL_MAX_FRIENDS 100
+#define HOTEL_MAX_SAVED_LOOKS 8
 
 /// Available badges (starter, hotel-earned, and Civ13 crossover).
 /proc/hotel_badges()
@@ -115,7 +116,103 @@
 		P["unlocks"] = list()
 	if (!islist(P["friends"]))
 		P["friends"] = list()
+	if (!islist(P["saved_looks"]))
+		P["saved_looks"] = list()
 	return P
+
+/// Ensures a profile has a starter look seeded before first check-in so the entry mirror shows their character.
+/datum/hotel/proc/ensure_profile_look(player)
+	var/list/P = profile_of(player)
+	if (!isnum(P["outfit"]))
+		var/list/starter = hotel_random_look_spec()
+		write_spec_to_profile(P, starter)
+		save_profiles()
+	return P
+
+/// Writes a normalized look spec into a profile list without touching social/account fields.
+/datum/hotel/proc/write_spec_to_profile(list/P, list/spec)
+	P["outfit"] = spec["outfit"]
+	P["woman"] = !!spec["woman"]
+	P["hair"] = spec["hair"]
+	P["hair_colour"] = spec["hair_colour"]
+	P["hair_design"] = islist(spec["hair_design"]) && length(spec["hair_design"]) == 3 ? spec["hair_design"].Copy() : null
+	P["facial_hair"] = spec["facial_hair"] || "Shaved"
+	P["facial_colour"] = spec["facial_colour"] || ""
+	P["eye_colour"] = spec["eye_colour"] || "#5a4028"
+	P["skin"] = spec["skin"]
+	P["custom_under"] = spec["custom_under"] || ""
+	P["under_fabric"] = spec["under_fabric"] || ""
+	P["suit"] = spec["suit"] || ""
+	P["shoes"] = spec["shoes"] || ""
+	P["head"] = spec["head"] || ""
+	P["glasses"] = spec["glasses"] || ""
+	P["neck"] = spec["neck"] || ""
+	P["neck_colour"] = spec["neck_colour"] || ""
+	P["gloves"] = spec["gloves"] || ""
+	P["belt"] = spec["belt"] || ""
+	P["badge"] = spec["badge"]
+
+/// Updates a player's saved look directly in their profile when they are not yet checked into a room.
+/datum/hotel/proc/set_profile_look(player, list/req)
+	var/list/P = ensure_profile_look(player)
+	var/list/earned = P["badges_earned"]
+	var/list/res = hotel_clean_look_spec(hotel_profile_look_spec(P), req, earned, FALSE)
+	if (res["error"])
+		return res["error"]
+	write_spec_to_profile(P, res["spec"])
+	save_profiles()
+	return null
+
+/// Saves or overwrites a named look in the player's wardrobe closet (up to HOTEL_MAX_SAVED_LOOKS).
+/datum/hotel/proc/save_named_look(player, slot_name, list/req)
+	var/clean_name = trim(hotel_plain_text(slot_name, 24))
+	if (!length(clean_name))
+		return "Give your saved look a name."
+	var/list/P = ensure_profile_look(player)
+	var/list/earned = P["badges_earned"]
+	var/datum/hotel_guest/G = guest_of(player)
+	var/list/base = G ? G.look_spec() : hotel_profile_look_spec(P)
+	var/list/res = hotel_clean_look_spec(base, req, earned, FALSE)
+	if (res["error"])
+		return res["error"]
+	var/list/spec = res["spec"]
+	spec -= "drink"
+	var/list/saved = P["saved_looks"]
+	var/low = lowertext(clean_name)
+	for (var/i = 1 to saved.len)
+		var/list/entry = saved[i]
+		if (islist(entry) && lowertext("[entry["name"]]") == low)
+			entry["name"] = clean_name
+			entry["look"] = spec
+			save_profiles()
+			return null
+	if (saved.len >= HOTEL_MAX_SAVED_LOOKS)
+		return "You can save up to [HOTEL_MAX_SAVED_LOOKS] looks. Delete one first."
+	var/list/ids = list()
+	for (var/list/entry in saved)
+		ids += entry["id"]
+	var/number = 1
+	while ("look_[number]" in ids)
+		number++
+	var/slot_id = "look_[number]"
+	saved += list(list("id" = slot_id, "name" = clean_name, "look" = spec))
+	save_profiles()
+	return null
+
+/// Deletes a saved look by id or name from the player's wardrobe closet.
+/datum/hotel/proc/delete_named_look(player, target_id)
+	target_id = trim("[target_id]")
+	if (!length(target_id))
+		return "Choose a saved look to delete."
+	var/list/P = profile_of(player)
+	var/list/saved = P["saved_looks"]
+	for (var/i = 1 to saved.len)
+		var/list/entry = saved[i]
+		if (islist(entry) && (entry["id"] == target_id || lowertext("[entry["name"]]") == lowertext(target_id)))
+			saved.Cut(i, i + 1)
+			save_profiles()
+			return null
+	return "Saved look not found."
 
 /// Saves a guest's current look and name into their persistent profile.
 /datum/hotel/proc/save_guest_profile(datum/hotel_guest/G)
@@ -123,12 +220,9 @@
 		return
 	var/list/P = profile_of(G.player)
 	P["name"] = G.name
-	P["outfit"] = G.outfit
-	P["woman"] = G.woman
-	P["hair"] = G.hair
-	P["hair_colour"] = G.hair_colour
-	P["skin"] = G.skin
-	P["badge"] = G.badge
+	var/list/spec = G.look_spec()
+	spec["badge"] = G.badge
+	write_spec_to_profile(P, spec)
 	save_profiles()
 
 /// Applies a saved profile to a guest on entry. Returns TRUE if a saved look was applied.
@@ -141,14 +235,9 @@
 	var/o = round(P["outfit"])
 	if (o < 1 || o > outfits.len)
 		return FALSE
-	G.outfit = o
-	G.woman = !!P["woman"]
-	if (istext(P["hair"]) && (P["hair"] in hotel_all_hairs()))
-		G.hair = P["hair"]
-	if (istext(P["hair_colour"]) && (P["hair_colour"] in hotel_hair_colours()))
-		G.hair_colour = P["hair_colour"]
-	if (isnum(P["skin"]) && (P["skin"] in hotel_skin_tones()))
-		G.skin = P["skin"]
+	var/list/spec = hotel_profile_look_spec(P)
+	G.apply_look_spec(spec)
+	G.badge = spec["badge"]
 	return TRUE
 
 /// Grants a badge (and any linked unlocks) to a player.
@@ -183,17 +272,35 @@
 
 /// Returns a player's profile payload for hotel_read(what="profile").
 /datum/hotel/proc/profile_view(player)
-	var/list/P = profile_of(player)
+	var/list/P = ensure_profile_look(player)
+	var/list/spec = hotel_profile_look_spec(P)
+	var/preview_id = ensure_look(spec)
 	var/rem = mute_remaining(player)
 	return list(
 		"player" = "[player]",
 		"name" = P["name"],
-		"outfit" = P["outfit"],
-		"woman" = !!P["woman"],
-		"hair" = P["hair"],
-		"hair_colour" = P["hair_colour"],
-		"skin" = P["skin"],
-		"badge" = P["badge"],
+		"outfit" = spec["outfit"],
+		"woman" = !!spec["woman"],
+		"hair" = spec["hair"],
+		"hair_colour" = spec["hair_colour"],
+		"hair_design" = spec["hair_design"],
+		"facial_hair" = spec["facial_hair"],
+		"facial_colour" = spec["facial_colour"],
+		"eye_colour" = spec["eye_colour"],
+		"skin" = spec["skin"],
+		"custom_under" = spec["custom_under"],
+		"under_fabric" = spec["under_fabric"],
+		"suit" = spec["suit"],
+		"shoes" = spec["shoes"],
+		"head" = spec["head"],
+		"glasses" = spec["glasses"],
+		"neck" = spec["neck"],
+		"neck_colour" = spec["neck_colour"],
+		"gloves" = spec["gloves"],
+		"belt" = spec["belt"],
+		"badge" = spec["badge"],
+		"preview_id" = preview_id,
+		"saved_looks" = P["saved_looks"],
 		"badges_earned" = P["badges_earned"],
 		"unlocks" = P["unlocks"],
 		"friends" = P["friends"],
@@ -265,3 +372,4 @@
 
 #undef HOTEL_DATA_DIR
 #undef HOTEL_MAX_FRIENDS
+#undef HOTEL_MAX_SAVED_LOOKS

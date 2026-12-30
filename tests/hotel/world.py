@@ -24,6 +24,11 @@ from run import isolate  # noqa: E402
 COPIED = ['civ13.dme', 'code', 'core', 'icons', 'sound', 'UI', 'interface', 'config', 'tests/hotel', 'tests/body_motion']
 
 
+def _byond_tool(byond: Path, linux_name: str, win_name: str) -> str:
+    win = byond / win_name
+    return str(win if win.exists() else byond / linux_name)
+
+
 def build(stage, byond):
     """Copies the checkout into stage/gaia and compiles it. Returns the folder."""
     world = stage / 'gaia'
@@ -38,7 +43,9 @@ def build(stage, byond):
     isolate(world)
     dme = world / 'civ13.dme'
     dme.write_text(dme.read_text(encoding='utf-8').replace('tests\\body_motion\\probe.dm', 'tests\\hotel\\probe.dm'), encoding='utf-8')
-    done = subprocess.run([str(byond / 'DreamMaker'), '-max_errors', '0', 'civ13.dme'], cwd=world, capture_output=True, text=True)
+    compiler = _byond_tool(byond, 'DreamMaker', 'dm.exe')
+    cmd = [compiler, 'civ13.dme'] if compiler.lower().endswith('dm.exe') else [compiler, '-max_errors', '0', 'civ13.dme']
+    done = subprocess.run(cmd, cwd=world, capture_output=True, text=True)
     said = done.stdout + done.stderr
     if done.returncode or not re.search(r'\b0 errors, 0 warnings', said):
         raise SystemExit('\n'.join(line for line in said.splitlines() if 'error' in line or 'warning' in line)[-4000:])
@@ -53,7 +60,8 @@ def start(stage, byond, port):
     (world / 'config').mkdir(exist_ok=True)
     (world / 'config/agent-control.txt').write_text(f'agent discordplay {token} hotel\n', encoding='utf-8')
     (stage / 'discordplay-token.txt').write_text(token + '\n', encoding='utf-8')
-    run = subprocess.Popen([str(byond / 'DreamDaemon'), 'civ13.dmb', str(port), '-trusted', '-invisible'], cwd=world,
+    daemon = _byond_tool(byond, 'DreamDaemon', 'dreamdaemon.exe')
+    run = subprocess.Popen([daemon, 'civ13.dmb', str(port), '-trusted', '-invisible'], cwd=world,
                            stdout=open(world / 'world.log', 'w'), stderr=subprocess.STDOUT)
     until = time.time() + 120
     while not (world / 'ready.txt').exists():

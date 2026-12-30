@@ -14,10 +14,33 @@ const HOLD_MS = 15000;     // how long a page's request waits for something to h
 const GONE_MS = 25000;     // a page not heard of for so long has left
 const HERE_MS = 5000;      // how often the game is told who is still there
 const KEPT = 300;          // events kept for pages that are behind
-const MAX_BODY = 2048;
+const MAX_BODY = 4096;
 const HALL_FOOT = 40;      // how far up a hall's furniture stands in its pictures (FOOT in tests/sprites/create_hotel_hall_models.py)
 const ROOM = /^[a-z0-9_-]{1,48}$/, NAME = /^[a-z0-9 :'-]{1,40}$/, LOOK = /^\d{1,9}$/, HEX_COLOUR = /^#[0-9a-f]{6}$/i;
 const INVALID = Symbol('invalid');
+const LOOK_FIELDS = {
+  woman: 'bool',
+  skin: 'text_or_number',
+  hair: 'text',
+  hair_colour: 'text',
+  hair_design: 'hair_design',
+  facial_hair: 'text',
+  facial_colour: 'hex_or_empty',
+  eye_colour: 'hex_or_empty',
+  outfit: 'text_or_number',
+  custom_under: 'text',
+  under_fabric: 'text',
+  suit: 'text',
+  shoes: 'text',
+  head: 'text',
+  glasses: 'text',
+  neck: 'text',
+  neck_colour: 'hex_or_empty',
+  gloves: 'text',
+  belt: 'text',
+  badge: 'text',
+};
+const PREVIEW_FIELDS = { ...LOOK_FIELDS, drink: 'text' };
 /** What a page may ask for, and the fields that go with it. */
 const DOES = {
   // Core
@@ -31,7 +54,9 @@ const DOES = {
   gesture: { name: 'text' },
   place: { thing: 'text', x: 'number', y: 'number', dir: 'number' },
   // Phase 1: identity & moderation
-  set_look: { woman: 'bool', skin: 'text_or_number', hair: 'text', hair_colour: 'text', outfit: 'text_or_number', badge: 'text' },
+  set_look: LOOK_FIELDS,
+  save_look: { slot_name: 'text', ...LOOK_FIELDS },
+  delete_look: { slot_id: 'text' },
   mod_mute: { target: 'text', minutes: 'minutes', reason: 'text' },
   mod_unmute: { target: 'text' },
   mod_kick: { target: 'text', reason: 'text' },
@@ -76,6 +101,20 @@ function cleanField(kind, value) {
     if (Number.isInteger(value) && Math.abs(value) <= 1000) return value;
     return INVALID;
   }
+  if (kind === 'hex_or_empty') {
+    if (value === '') return '';
+    return typeof value === 'string' && HEX_COLOUR.test(value) ? value.toLowerCase() : INVALID;
+  }
+  if (kind === 'hair_design') {
+    if (value === '' || (Array.isArray(value) && value.length === 0)) return [];
+    if (!Array.isArray(value) || value.length !== 3) return INVALID;
+    const out = [];
+    for (const part of value) {
+      if (typeof part !== 'string' || !part.length || part.length > 64) return INVALID;
+      out.push(part);
+    }
+    return out;
+  }
   if (kind === 'rugs') {
     if (!Array.isArray(value) || value.length > 16) return INVALID;
     const out = [];
@@ -97,6 +136,20 @@ function visibleTo(event, player) {
   if (kind === 'whisper') return event[3] === player || event[5] === player;
   if (kind === 'doorbell' || kind === 'doorbell_result') return false;
   return true;
+}
+
+/** Validates a look preview payload without changing room state. */
+export function cleanPreviewLook(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  const out = {};
+  for (const [key, kind] of Object.entries(PREVIEW_FIELDS)) {
+    const value = body[key];
+    if (value === undefined || value === null) continue;
+    const clean = cleanField(kind, value);
+    if (clean === INVALID) return null;
+    out[key] = clean;
+  }
+  return out;
 }
 
 /** The game's arguments for what a guest does, or null when it isn't one of those. */
@@ -293,6 +346,13 @@ export class Hotel {
       if (method === 'GET' && what === 'profile') {
         const profile = await this.read({ what: 'profile', player: user });
         return [200, { ...profile, is_mod: this.isMod(user) }];
+      }
+      if (method === 'POST' && what === 'preview') {
+        const body = await readBody(MAX_BODY);
+        const look = cleanPreviewLook(body);
+        if (!look) return [400, { error: 'bad_request' }];
+        const reply = await this.read({ what: 'preview', player: user, look });
+        return [200, reply];
       }
       if (method === 'GET' && what === 'friends') return [200, await this.read({ what: 'friends', player: user })];
       if (method === 'GET' && what === 'whispers') {

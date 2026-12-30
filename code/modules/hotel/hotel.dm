@@ -33,10 +33,13 @@ var/global/datum/hotel/hotel = null
 	var/list/guests = list()
 	var/next_guest = 1
 	var/next_room_num = 1
-	/// Everything somebody wears as text = the id of that look, and look id = what the page needs to draw it (hotel_looks.dm).
+	/// Everything somebody wears as text = the id of that look, look id = its normalized spec, and look id = what the page needs to draw it (hotel_looks.dm).
 	var/list/looks = list()
+	var/list/look_specs = list()
 	var/list/drawn = list()
-	/// Guests whose look waits to be drawn.
+	var/next_look_id = 1
+	var/drawing_looks = FALSE
+	/// Look ids waiting to be drawn on the shared model.
 	var/list/to_draw = list()
 	/// Wears the clothes and holds the poses the page asks for.
 	var/mob/living/human/dummy/hotel_model/model = null // owned
@@ -90,12 +93,26 @@ var/global/datum/hotel/hotel = null
 	/// What they are doing: null for standing, or the name of a move (hotel_move()), and since when.
 	var/doing = null
 	var/since = 0
-	/// What they wear: a row of hotel_outfits(), their hair and skin, and the look made of it.
+	/// What they wear: body, face, hair, modular clothes or tailored C13CLOTH designs, and the look made of it.
 	var/outfit = 1
 	var/hair = "Short Hair"
 	var/hair_colour = "#4a3020"
+	var/list/hair_design = null
+	var/facial_hair = "Shaved"
+	var/facial_colour = ""
+	var/eye_colour = "#5a4028"
 	var/skin = 0
 	var/woman = FALSE
+	var/custom_under = ""
+	var/under_fabric = ""
+	var/suit = ""
+	var/shoes = ""
+	var/head = ""
+	var/glasses = ""
+	var/neck = ""
+	var/neck_colour = "#8b2635"
+	var/gloves = ""
+	var/belt = ""
 	var/look
 	var/badge = "guest"
 	/// Sips left in the cup in their hand, kind of drink, and when the next one is.
@@ -114,6 +131,7 @@ var/global/datum/hotel/hotel = null
 	if (hotel)
 		return hotel
 	hotel = new
+	hotel.next_look_id = rand(1, 90) * 10000 // pages keep the pictures of a look by its id, also those from before a restart
 	hotel.model = new /mob/living/human/dummy/hotel_model(null)
 	for (var/id in hotel_plans())
 		var/list/plan = hotel_plans()[id]
