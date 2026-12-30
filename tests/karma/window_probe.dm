@@ -104,6 +104,7 @@ var/karma_probe_runtime_error = FALSE
 	karma_probe_check(people.len == 4 && row && row["name"] == "Mira Ashdown" && row["kind"] == "kindly" && findtext(row["note"], "Shared her bread") == 1, "the list shows the saved name, kind and note")
 	karma_probe_check(islist(art) && art["size"] == 32 && length(art["pixels"]) == 1024 && length(art["palette"]) > 3 && art["palette"][1] == "#30271e", "the portrait reaches the window as plain pixels and a palette")
 	var/list/old = karma_probe_row(people, "probetraveller")
+	karma_probe_check(!("account" in row), "a memory with a name is listed without the account")
 	karma_probe_check(old && isnull(old["name"]) && isnull(old["portrait"]) && old["account"] == "probetraveller", "a memory without a portrait is listed by account")
 	var/list/tampered = seen.Copy()
 	tampered["portrait"] = list(32, 32, "#000000');alert(1)//", "0~1024.")
@@ -114,6 +115,31 @@ var/karma_probe_runtime_error = FALSE
 	W.change("probegiver", "forget", list("value" = "probebad"))
 	text2file(json_encode(list("people" = W.people("probegiver"), "refusal" = null, "note_limit" = karma_note_limit())), "karma_window.json")
 	text2file(json_encode(list("people" = list(), "refusal" = null, "note_limit" = karma_note_limit())), "karma_window_empty.json")
+
+	// The window never gets an account as a row's id, and finds the row again from it.
+	var/list/shown = W.window_rows("probegiver")
+	var/plain_ids = 0
+	for (var/list/person in shown)
+		if (findtext(person["id"], "probe") || W.row_target("probegiver", person["id"]) == null)
+			plain_ids++
+	karma_probe_check(shown.len == 4 && !plain_ids, "each row reaches the window under an id of its own that leads back to it")
+	karma_probe_check(W.row_target("probegiver", W.row_id("probemira")) == "probemira" && isnull(W.row_target("probegiver", "probemira")) && isnull(W.row_target("nobodyelse", W.row_id("probemira"))), "a row id works only in its giver's own list")
+
+	// A covered face.
+	var/obj/item/clothing/mask/cover = new /obj/item/clothing/mask/balaclava(mira)
+	karma_probe_check((cover.flags_inv & HIDEFACE) && !karma_face_unknown(oswin, mira), "a bare face can be remembered")
+	mira.equip_to_slot_or_del(cover, slot_wear_mask)
+	karma_probe_check(mira.face_hidden() && karma_face_unknown(oswin, mira) && karma_face_unknown(null, mira), "a covered face cannot be remembered")
+	map.persistence = TRUE
+	karma_probe_check(karma_face_unknown(oswin, mira), "nor by a stranger on a world that hides names")
+	oswin.recognition_merge(mira.get_identity_token(), list("n" = "Mira Ashdown", "nt" = recognition_now(), "s" = recognition_now()))
+	karma_probe_check(karma_face_unknown(oswin, mira), "nor by someone who knows them but did not see them cover it")
+	mira.recognition_face_changed(TRUE)
+	oswin.acquaintance_entry(mira)["m"] = mira.mask_event // as when oswin watched
+	karma_probe_check(!karma_face_unknown(oswin, mira) && karma_face_unknown(halla, mira), "only someone who knows them and watched them cover it can still remember them")
+	map.persistence = FALSE
+	mira.u_equip(cover)
+	qdel(cover)
 
 	// The buttons.
 	var/portrait_before = json_encode(row["portrait"])
