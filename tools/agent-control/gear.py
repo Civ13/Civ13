@@ -28,6 +28,7 @@ SLOTS = ("uniform", "suit", "head", "shoes", "gloves", "back", "belt")  # in the
 LAYERS = ("head", "suit", "uniform", "shoes", "gloves")  # as the game counts warmth
 UNDRESS = ("suit", "gloves", "shoes", "head", "uniform")  # a suit comes off before what is under it
 POCKETS = ("l_store", "r_store", "id")  # what these hold falls to the ground with the uniform
+MOUTH = ("mask", "head", "suit", "uniform")  # where the game looks for what is in the way of a bite or a gulp
 ASKED = 12  # kinds the game is asked about in one turn
 # The share of the body's warmth each part loses (get_cold_protection() in the game), and of the blows it takes.
 WARMTH = {"head": 0.3, "chest": 0.15, "groin": 0.15, "legs": 0.15, "arms": 0.15, "feet": 0.05, "hands": 0.05}
@@ -230,9 +231,15 @@ def put_on(outfit, slot, piece):
     return bare
 
 
+def _shuts(row):
+    """True for what covers the face when worn: the game refuses every bite and gulp until it is off."""
+    return "face" in (row or {}).get("covers", ())
+
+
 def places(piece):
-    """The slots a piece can be worn in. A coat is no wear for indoors, so she leaves it."""
-    return [] if piece.row.get("coat") or _hangs(piece.row) == "cape" else [slot for slot in piece.row.get("slots", ()) if slot in SLOTS]
+    """The slots a piece can be worn in. She leaves a coat, which is no wear for indoors, and a closed helmet, which has to come off for every meal."""
+    left = piece.row.get("coat") or _shuts(piece.row) or _hangs(piece.row) == "cape"
+    return [] if left else [slot for slot in piece.row.get("slots", ()) if slot in SLOTS]
 
 
 def best(pieces, cold, era):
@@ -529,6 +536,16 @@ def dress(sit):
         return works.work(_repack(works, rows, piece), f"move her things into the {name}", patience=PATCH) or _give_up(sit, piece)
     state["left"] = list(works.here)
     return works.work(_change(sit, plan, slot, piece if what == "put on" else None), f"put on the {name}" if what == "put on" else f"take off the {name}") or _give_up(sit, piece)
+
+
+def bare_mouth(sit):
+    """The step that takes off what covers her mouth, or None while nothing does. In a closed helmet she would starve and die of thirst beside her well."""
+    sheet = sheet_of(sit)
+    for slot, thing in _worn_rows(sit).items() if sheet else ():
+        if slot in MOUTH and _wearable(thing.get("type")) and _shuts(sheet.get(thing["type"])):
+            works = maker.works(sit)
+            return works.work(maker.Hands(works).empty().steps + _off(thing), f"take off the {thing.get('name')} to eat and drink")
+    return None
 
 
 def _give_up(sit, piece):
