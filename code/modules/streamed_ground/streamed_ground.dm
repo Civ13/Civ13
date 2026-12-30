@@ -369,7 +369,8 @@ var/global/ground_placing = FALSE
 			if (T && T.z == z && !QDELETED(AX))
 				max_px = max(max_px, T.x + 16)
 				max_py = max(max_py, T.y + 16)
-		var/atom/movable/cop_v = outbreak()?.copter
+		var/datum/outbreak/county_v = outbreak()
+		var/atom/movable/cop_v = county_v?.copter
 		if (cop_v && !QDELETED(cop_v) && cop_v.z == z)
 			max_px = max(max_px, cop_v.x + 16)
 			max_py = max(max_py, cop_v.y + 16)
