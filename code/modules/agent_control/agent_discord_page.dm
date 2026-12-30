@@ -119,18 +119,30 @@
 	var/obj/item/stack/stack = I
 	return list(W.menu_id(I), W.dump.app_index(I, I.appearance), "[I.name]", istype(stack) ? stack.amount : 1, held ? 1 : 0)
 
+/// The numbers of those of slots that H has empty, so that a thing can be dragged onto their empty places.
+/datum/discord_activity/civ13/proc/page_free(datum/discord_watch/W, mob/living/human/H, list/slots)
+	. = list()
+	for (var/slot in slots)
+		if (H.get_equipped_item(slot))
+			continue
+		for (var/obj/screen/inventory/box in H.HUDinventory)
+			if (box.slot_id == slot)
+				. += W.menu_id(box)
+				break
+
 /datum/discord_activity/civ13/proc/page_bag(datum/discord_watch/W, mob/living/human/H)
 	. = list()
 	var/obj/item/active = H.get_active_hand()
 	var/list/hands = list()
 	for (var/obj/item/I in list(H.r_hand, H.l_hand))
 		hands += list(page_thing(W, I, I == active))
-	. += list(list("kind" = "bag", "title" = "Hands", "items" = hands, "places" = 2))
+	. += list(list("kind" = "bag", "title" = "Hands", "items" = hands, "places" = 2, "free" = page_free(W, H, list(slot_r_hand, slot_l_hand))))
 	var/list/pockets = list()
 	for (var/obj/item/I in list(H.r_store, H.l_store))
 		pockets += list(page_thing(W, I))
-	if (pockets.len)
-		. += list(list("kind" = "bag", "title" = "Pockets", "items" = pockets, "places" = 2))
+	var/list/free = page_free(W, H, list(slot_r_store, slot_l_store))
+	if (pockets.len || (H.w_uniform && free.len))
+		. += list(list("kind" = "bag", "title" = "Pockets", "items" = pockets, "places" = 2, "free" = free))
 	for (var/obj/item/weapon/storage/bag as anything in storage_window_carried_holders(H))
 		if (!bag.storage_contents_accessible())
 			continue

@@ -26,4 +26,5 @@ stays a click.
 `hands_probe.dm` clicks for the same player on what the character wears and holds: a click uses
 what is in hand on a worn thing, an empty hand opens a bag and takes gloves off, Shift+click
 examines, a drag moves a thing to the other hand, and the Worn tab names the thing, the hand and
-the slot these inputs need.
+the slot these inputs need. Drags take a thing out of a shut bag that the Bag tab shows, but not out of somebody
+else's, mark out a wall from tile to tile and take a cable to a machine.

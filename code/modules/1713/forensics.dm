@@ -89,7 +89,8 @@ proc/is_complete_print(var/print)
 				return	//too deeply nested to access
 
 			var/obj/item/weapon/storage/U = I.loc
-			user.client.screen -= I
+			if (user.client) // none on the browser page
+				user.client.screen -= I
 			U.contents.Remove(I)
 		else if(user.item_is_in_hands(I))
 			user.drop_from_inventory(I)

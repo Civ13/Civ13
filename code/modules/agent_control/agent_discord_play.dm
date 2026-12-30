@@ -802,7 +802,7 @@
 /// Opens a quick help window for Discord players using show_browse().
 /datum/agent_character/discord/proc/discord_session_help()
 	var/wiki = config.wikiurl ? "<p>Guides and recipes: [html_encode(config.wikiurl)]</p>" : ""
-	var/html = "<!DOCTYPE html><html><head><title>Help</title></head><body><h3>Controls</h3><ul><li>Move with WASD, arrow keys or the touch pad.</li><li>Click far ground to walk there.</li><li>Click a thing near you, or one you wear or hold, to use what is in your hand on it. Shift+click examines it.</li><li>Right-click or press and hold a tile or person to see its actions.</li><li>Press Tab or choose Commands to see character, item and session commands.</li><li>Press ? to list keyboard shortcuts.</li><li>Use Say or Emote in the chat bar to speak or act, and OOC, LOOC or Adminhelp under Session commands.</li></ul>[wiki]</body></html>"
+	var/html = "<!DOCTYPE html><html><head><title>Help</title></head><body><h3>Controls</h3><ul><li>Move with WASD, arrow keys or the touch pad.</li><li>Click far ground to walk there.</li><li>Click a thing near you, or one you wear or hold, to use what is in your hand on it. Shift+click examines it.</li><li>Drag a thing onto another, a slot or a bag, or a laid cable onto a machine to power it.</li><li>Right-click or press and hold a tile or person to see its actions.</li><li>Press Tab or choose Commands to see character, item and session commands.</li><li>Press ? to list keyboard shortcuts.</li><li>Use Say or Emote in the chat bar to speak or act, and OOC, LOOC or Adminhelp under Session commands.</li></ul>[wiki]</body></html>"
 	show_browse(body, html, "window=help;size=420x320")
 
 /// Sends an adminhelp message from a Discord play session through the adminhelp helper.
