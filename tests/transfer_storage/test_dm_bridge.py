@@ -364,6 +364,272 @@ class Bridge(unittest.TestCase):
         self.assertIn('report_completed_save(ship_placement_capture, null)',
                       proc(BRIDGE, '/datum/transfer_bridge/proc/poll_once'))
 
+    def test_ship_placement_claims_from_status_attempt_with_import_status_fallback(self):
+        poll_once = proc(BRIDGE, '/datum/transfer_bridge/proc/poll_once')
+        self.assertIn('poll_ship_placement(transfer_id, state["pending_ship_attempts"]?[transfer_id])', poll_once)
+        ship_poll = proc(BRIDGE, '/datum/transfer_bridge/proc/poll_ship_placement')
+        self.assertIn('istext(ship_attempt?["manifest_hash"]) && isnum(ship_attempt?["next_attempt"]) && istext(ship_attempt?["load_epoch"])', ship_poll)
+        self.assertIn('request("/ship/import-status", list("transfer_id" = transfer_id))', ship_poll)
+
+        spec = importlib.util.spec_from_file_location('ship_claim_source_adapter',
+            Path(ROOT) / 'tests/save_movement/source_adapter.py')
+        adapter = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(adapter)
+
+        source = BRIDGE
+        source = source.replace(
+            'var/list/next_attempt = (islist(ship_attempt) && istext(ship_attempt?["manifest_hash"]) && isnum(ship_attempt?["next_attempt"]) && istext(ship_attempt?["load_epoch"])) ? ship_attempt : null',
+            'var/list/next_attempt = valid_ship_attempt(ship_attempt)',
+        )
+        source = source.replace('var/list/result = answer?["result"]', 'var/list/result = opt_get(answer, "result")')
+        source = source.replace('next_attempt = result?["attempt"]', 'next_attempt = opt_get(result, "attempt")')
+        source = source.replace(
+            '!istext(next_attempt?["manifest_hash"]) || !isnum(next_attempt?["next_attempt"]) || !istext(next_attempt?["load_epoch"])',
+            'not valid_ship_attempt(next_attempt)',
+        )
+        source = source.replace(
+            'list("transfer_id" = transfer_id, "manifest_hash" = next_attempt["manifest_hash"], "attempt" = next_attempt["next_attempt"], "load_epoch" = next_attempt["load_epoch"], "nonce" = md5("[world.realtime]|[world.time]|[rand(1, 2147483647)]|[transfer_id]"))',
+            'make_claim(transfer_id, next_attempt)',
+        )
+        source = source.replace('list("transfer_id" = transfer_id)', 'make_tid_body(transfer_id)')
+        source = source.replace('var/list/released = request("/ship/import-release", claim)', 'var/list/released = request("/ship/import-release", claim)')
+        source = source.replace('if(released?["ok"]) claims -= transfer_id', 'if(opt_get(released, "ok")) claims.pop(transfer_id, None)')
+        source = source.replace('claims -= transfer_id', 'claims.pop(transfer_id, None)')
+        source = source.replace('var/effect_id = result?["effect_id"]', 'var/effect_id = opt_get(result, "effect_id")')
+        source = source.replace('\tvar/list/arrival\n', '\tvar/list/arrival = null\n')
+        source = source.replace('applied += effect_id', 'applied.append(effect_id)')
+        source = source.replace('catch(var/exception/error)', 'catch(error)')
+        source = source.replace('"[error]"', 'str(error)').replace('([error])', '(error)')
+
+        class DMDict(dict):
+            def __missing__(self, _key):
+                return None
+
+        calls = []
+        claims = DMDict()
+        applied = []
+        ship_applied = DMDict()
+        save_requests = []
+        map_store = SimpleNamespace(ship_placement_fault=False)
+        handlers = {}
+        placement_fn = lambda payloads: {'helm': 'helm1', 'crew': payloads}
+
+        def valid_ship_attempt(a):
+            if isinstance(a, dict) and isinstance(a.get('manifest_hash'), str) and isinstance(a.get('next_attempt'), int) and isinstance(a.get('load_epoch'), str):
+                return a
+            return None
+
+        def request(path, body):
+            calls.append((path, dict(body)))
+            return handlers[path](body)
+
+        env = dict(
+            ready=lambda: True,
+            map_storage=map_store,
+            persistence_active_operation=None,
+            persistence_save_active=lambda: False,
+            length=len,
+            applied=applied,
+            TRANSFER_CAPTURE_MAX=1024,
+            ship_placement_claims=claims,
+            ship_placement_applied=ship_applied,
+            valid_ship_attempt=valid_ship_attempt,
+            opt_get=lambda d, k: d.get(k) if isinstance(d, dict) else None,
+            make_tid_body=lambda tid: {'transfer_id': tid},
+            make_claim=lambda tid, att: DMDict(transfer_id=tid, manifest_hash=att['manifest_hash'],
+                                               attempt=att['next_attempt'], load_epoch=att['load_epoch'],
+                                               nonce='f' * 32),
+            request=request,
+            istext=lambda v: isinstance(v, str),
+            sea_crossing_place_claim=lambda payloads: placement_fn(payloads),
+            message_admins=lambda msg: None,
+            log_game=lambda msg: None,
+            shard_group=SimpleNamespace(request_save_soon=lambda: save_requests.append(True)),
+        )
+        poll_ship = adapter.project(source, '/datum/transfer_bridge/proc/poll_ship_placement',
+                                    'transfer_id, ship_attempt=None', env)
+
+        tid = '1' * 64
+        attempt1 = {'manifest_hash': '2' * 64, 'next_attempt': 1, 'load_epoch': 'epoch-1'}
+        handlers['/ship/import-status'] = lambda body: {'ok': True, 'result': {'attempt': attempt1}}
+        handlers['/ship/import-claim'] = lambda body: {'ok': True, 'result': {'effect_id': 'ship-credit:one', 'payloads': ['p1', 'p2']}}
+
+        # Single-RPC path when /status already supplied pending_ship_attempts[tid].
+        poll_ship(tid, attempt1)
+        self.assertEqual(['/ship/import-claim'], [path for path, _ in calls])
+        self.assertEqual(['ship-credit:one'], applied)
+        self.assertIn('ship-credit:one', ship_applied)
+        self.assertEqual({}, claims)
+        self.assertEqual(1, len(save_requests))
+
+        # Fallback path when ship_attempt is omitted or incomplete (older agent).
+        calls.clear()
+        applied.clear()
+        ship_applied.clear()
+        handlers['/ship/import-claim'] = lambda body: {'ok': True, 'result': {'effect_id': 'ship-credit:two', 'payloads': ['p1']}}
+        poll_ship(tid, None)
+        self.assertEqual(['/ship/import-status', '/ship/import-claim'], [path for path, _ in calls])
+        self.assertEqual(['ship-credit:two'], applied)
+
+        # Blocked placement releases the claim and clears it cleanly.
+        calls.clear()
+        applied.clear()
+        ship_applied.clear()
+        placement_fn = lambda _payloads: None
+        handlers['/ship/import-release'] = lambda body: {'ok': True, 'result': {'released': True}}
+        poll_ship(tid, dict(attempt1, next_attempt=3))
+        self.assertEqual(['/ship/import-claim', '/ship/import-release'], [path for path, _ in calls])
+        self.assertEqual(3, calls[0][1]['attempt'])
+        self.assertEqual({}, claims)
+
+        # Lost /ship/import-claim reply retains the exact witness across polls without calling /ship/import-status.
+        calls.clear()
+        placement_fn = lambda payloads: {'helm': 'helm2', 'crew': payloads}
+        handlers['/ship/import-claim'] = lambda body: None
+        poll_ship(tid, dict(attempt1, next_attempt=4))
+        self.assertEqual(['/ship/import-claim'], [path for path, _ in calls])
+        self.assertIn(tid, claims)
+        calls.clear()
+        handlers['/ship/import-claim'] = lambda body: {'ok': True, 'result': {'effect_id': 'ship-credit:four', 'payloads': ['p1']}}
+        poll_ship(tid, None)
+        self.assertEqual(['/ship/import-claim'], [path for path, _ in calls])
+        self.assertEqual(4, calls[0][1]['attempt'])
+        self.assertEqual(['ship-credit:four'], applied)
+        self.assertEqual({}, claims)
+
+    def test_save_completion_unlocks_and_wakes_waiting_ship_crew(self):
+        report = proc(BRIDGE, '/datum/transfer_bridge/proc/report_completed_save')
+        self.assertLess(report.index('H.pending_ship_arrival_save = FALSE'),
+                        report.index('region_travel_wake_ship_crew(unlocked_crew)'))
+        self.assertNotIn('region_travel_offer', report)
+
+        travel = read('code/modules/persistence/region_travel.dm')
+        wake_body = proc(travel, '/proc/region_travel_wake_ship_crew')
+        self.assertNotIn('spawn(', wake_body)
+        self.assertNotIn('in world', wake_body)
+        self.assertIn('for(var/client/C in clients)', wake_body)
+        self.assertIn('C.owner_key() == H.persistence_owner_ckey && istype(C.mob, /mob/new_player)', wake_body)
+        self.assertIn('addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(region_travel_login_claim), lobby), 0)', wake_body)
+
+        stubs = read('tests/transfer_storage/pilot/lost_reply_stubs.dm')
+        self.assertIn('/proc/region_travel_wake_ship_crew(list/crew)', stubs)
+
+        spec = importlib.util.spec_from_file_location('ship_wake_source_adapter',
+            Path(ROOT) / 'tests/save_movement/source_adapter.py')
+        adapter = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(adapter)
+
+        wake_timers = []
+        crew_clients = []
+        wake_env = dict(
+            islist=lambda v: isinstance(v, list),
+            typed_iter=lambda seq, _type: list(seq or ()),
+            QDELETED=lambda obj: bool(getattr(obj, 'qdeleted', False)),
+            clients=crew_clients,
+            istype=lambda obj, path: getattr(obj, 'dm_type', None) == path,
+             addtimer=lambda cb, delay: wake_timers.append((cb, delay)),
+            CALLBACK=lambda target, proc_ref, *args: (target, proc_ref, args),
+            GLOBAL_PROC='GLOBAL_PROC',
+            GLOBAL_PROC_REF=lambda name: f'/proc/{name}',
+            region_travel_login_claim='region_travel_login_claim',
+        )
+        wake_source = travel.replace(', /mob/new_player)', ', "/mob/new_player")').replace(
+            'GLOBAL_PROC_REF(region_travel_login_claim)', '"/proc/region_travel_login_claim"')
+        wake_fn = adapter.project(wake_source, '/proc/region_travel_wake_ship_crew', 'crew', wake_env)
+
+        lobby_captain = SimpleNamespace(dm_type='/mob/new_player', name='lobby-captain')
+        playing_mate = SimpleNamespace(dm_type='/mob/living/human', name='playing-mate')
+        crew_clients.extend([
+            SimpleNamespace(owner_key=lambda: 'captain', mob=lobby_captain),
+            SimpleNamespace(owner_key=lambda: '@2mate', mob=playing_mate),
+            SimpleNamespace(owner_key=lambda: '@2sailor', mob=SimpleNamespace(dm_type='/mob/new_player', name='lobby-sailor')),
+        ])
+
+        captain = SimpleNamespace(qdeleted=False, region_arrival_pending=True,
+                                  pending_ship_arrival_save=True, persistence_owner_ckey='captain')
+        mate = SimpleNamespace(qdeleted=False, region_arrival_pending=True,
+                               pending_ship_arrival_save=True, persistence_owner_ckey='@2mate')
+        sailor = SimpleNamespace(qdeleted=False, region_arrival_pending=True,
+                                 pending_ship_arrival_save=True, persistence_owner_ckey='@2sailor')
+        already_unlocked = SimpleNamespace(qdeleted=False, region_arrival_pending=True,
+                                           pending_ship_arrival_save=False, persistence_owner_ckey='captain')
+
+        # Still locked before save completion: wake helper refuses to schedule login claim.
+        wake_fn([captain, sailor])
+        self.assertEqual([], wake_timers)
+
+        # Simulate report_completed_save unlocking the arrived crew and invoking wake_fn.
+        woken_batches = []
+        report_source = BRIDGE
+        report_source = report_source.replace('set waitfor = FALSE', '')
+        report_source = report_source.replace('answer && answer["ok"] ? answer["result"] : null', 'ok_result(answer)')
+        report_source = report_source.replace('ledger_base', 'bridge.ledger_base')
+        report_source = report_source.replace('ship_placement_capture', 'bridge.ship_placement_capture')
+        report_source = report_source.replace('pending_imported_key_effects?.Copy()', 'copy_keys(pending_imported_key_effects)')
+        report_source = report_source.replace('deferred_agent_departures?[effect_id]', 'opt_get(deferred_agent_departures, effect_id)')
+        report_source = report_source.replace('source_deaths?.len', 'list_len(source_deaths)')
+        report_source = report_source.replace('source_deaths.len', 'list_len(source_deaths)')
+        report_source = report_source.replace('applied -= capture["effects"]', 'remove_items(applied, capture["effects"])')
+        report_source = report_source.replace('pending_imported_key_effects -= vehicle_id', 'pending_imported_key_effects.pop(vehicle_id, None)')
+        report_source = report_source.replace('ship_placement_applied -= effect_id', 'ship_placement_applied.pop(effect_id, None)')
+        report_source = report_source.replace('deferred_agent_departures -= effect_id', 'deferred_agent_departures.pop(effect_id, None)')
+        report_source = report_source.replace('var/list/unlocked_crew', 'var/list/unlocked_crew = null')
+        report_source = report_source.replace('LAZYINITLIST(unlocked_crew)\n\t\t\tunlocked_crew |= H',
+                                              'unlocked_crew = add_unique(unlocked_crew, H)')
+
+        class DMDict(dict):
+            def __missing__(self, _key):
+                return None
+
+        helm = SimpleNamespace(qdeleted=False, pending_arrival_save=True)
+        ship_applied = DMDict({'ship-credit:abc': {'helm': helm, 'crew': [captain, mate, sailor, already_unlocked]}})
+        applied_list = ['ship-credit:abc']
+        bridge_state = SimpleNamespace(ledger_base=1, ship_placement_capture=None)
+
+        def on_wake(unlocked):
+            # Every unlocked crew member must already have pending_ship_arrival_save == False when woken.
+            self.assertTrue(all(not m.pending_ship_arrival_save for m in unlocked))
+            woken_batches.append(list(unlocked))
+            wake_fn(unlocked)
+
+        report_env = dict(
+            isnull=lambda v: v is None,
+            bridge=bridge_state,
+            ship_placement_applied=ship_applied,
+            ok_result=lambda ans: ans['result'] if isinstance(ans, dict) and ans.get('ok') else None,
+            request=lambda path, body: {'ok': True, 'result': {'ledger_seq': 2}},
+            islist=lambda v: isinstance(v, (list, dict)),
+            isnum=lambda v: isinstance(v, int),
+            max=max,
+            applied=applied_list,
+            pending_imported_key_effects=None,
+            deferred_agent_departures=None,
+            copy_keys=lambda d: list(d.keys()) if isinstance(d, dict) else [],
+            opt_get=lambda d, k: d.get(k) if isinstance(d, dict) else None,
+            list_len=lambda seq: len(seq) if seq else 0,
+            remove_items=lambda target, items: [target.remove(x) for x in items if x in target],
+            typed_iter=lambda seq, _type: list(seq or ()),
+            QDELETED=lambda obj: bool(getattr(obj, 'qdeleted', False)),
+            add_unique=lambda seq, item: (seq if seq is not None else []) + ([item] if seq is None or item not in seq else []),
+            length=lambda seq: len(seq) if seq else 0,
+            region_travel_wake_ship_crew=on_wake,
+            agent_publish_departure=lambda row: None,
+            publish_saved_source_deaths=lambda *args: None,
+        )
+        report_fn = adapter.project(report_source, '/datum/transfer_bridge/proc/report_completed_save',
+                                    'capture, source_deaths', report_env)
+        report_fn({'generation': 'g1', 'effects': ['ship-credit:abc'], 'ledger_seq': 1}, None)
+
+        self.assertFalse(helm.pending_arrival_save)
+        self.assertFalse(captain.pending_ship_arrival_save)
+        self.assertFalse(mate.pending_ship_arrival_save)
+        self.assertFalse(sailor.pending_ship_arrival_save)
+        self.assertEqual([[captain, mate, sailor]], woken_batches)
+        self.assertEqual([
+            (('GLOBAL_PROC', '/proc/region_travel_login_claim', (lobby_captain,)), 0),
+            (('GLOBAL_PROC', '/proc/region_travel_login_claim', (crew_clients[2].mob,)), 0),
+        ], wake_timers)
+
 
 
 class TradePost(unittest.TestCase):

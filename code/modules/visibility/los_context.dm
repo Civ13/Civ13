@@ -1229,8 +1229,9 @@ var/global/list/los_active_contexts
 	return FALSE
 
 /proc/los_read_allowed(mob/user, atom/target, operation)
-	if (!CIV13_GEOMETRIC_LOS_CORE)
-		return TRUE
+#if !CIV13_GEOMETRIC_LOS_CORE
+	return TRUE
+#else
 	if (!user || !user.client)
 		return TRUE
 	var/datum/los_context/C = user.client.los_context
@@ -1244,5 +1245,6 @@ var/global/list/los_active_contexts
 	if (verdict != LOS_SELF && verdict != LOS_OWN_SLOT && target && los_storey_read_hidden(user, target))
 		return FALSE
 	return TRUE
+#endif
 
 #undef LOS_AUDIT_TURNS

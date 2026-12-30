@@ -119,12 +119,12 @@ class Body:
         return True
 
     def record_persistence_owner(self):
-        self.persistence_owner_ckey = self.client.ckey
+        if self.client: self.persistence_owner_ckey = self.client.ckey
 
     def sleep_update(self):
         self.sleep_updates += 1
 
-    def character_rest_note(self, resting):
+    def character_rest_note(self, resting, *account_and_slot):
         self.rest_notes.append(resting)
 
 
@@ -162,7 +162,9 @@ class ReturnFixture:
         self.client.mob = self.lobby
         self.registered['account'] = DMList([self.body])
         self.held, self.nearby = [], []
-        self.env = dict(world=self.world, map=NS(uses_durable_metadata=lambda: self.enabled),
+        self.page_player = False  # played from the browser page, without a game client
+        self.env = dict(world=self.world, discord_play_session=lambda body: self.page_player,
+                        character_away_account=lambda key: key, owner_key_slot=lambda key: 1, map=NS(uses_durable_metadata=lambda: self.enabled),
                         persistence_player_claims=self.claims,
                         persistence_restored_bodies=self.registered,
                         persistence_player_restore_ready=True,
@@ -235,7 +237,7 @@ class ReturnFixture:
         self.env['agent_control'] = NS(reclaim_inactive_slot=lambda owner: None)
         for name, args in (('enter_saved_bed_sleep', 'src'), ('saved_sleep_bed', 'src'),
                            ('saved_bed_sleep_refusal', 'src'), ('saved_bed_placement_refusal', 'src, bed'),
-                           ('apply_saved_bed_sleep', 'src, bed, owner')):
+                           ('apply_saved_bed_sleep', 'src, bed, owner'), ('bed_owner_key', 'src')):
             setattr(self.body, name, MethodType(self.proc('/mob/living/human/proc/' + name, args, True), self.body))
 
     def wire_bed(self, bed):
@@ -258,7 +260,7 @@ class ReturnFixture:
                   'persistence_bed_assigned_at',
                   'note_character_return_hold', 'sleep_occupant', 'valid_sleep_bed', 'saved_sleep_bed',
                   'saved_bed_sleep_refusal', 'saved_bed_placement_refusal', 'apply_saved_bed_sleep',
-                  'assigned_to_other', 'character_rest_note')
+                  'assigned_to_other', 'character_rest_note', 'bed_owner_key')
         with patch.object(adapter, 'FIELDS', fields):
             return adapter.project(source, declaration, args, self.env, method)
 
@@ -893,6 +895,19 @@ class CharacterReturnTests(unittest.TestCase):
         self.assertTrue(taken())
         f.body.client = None
         self.assertFalse(taken())
+
+    def test_people_on_the_browser_page_sleep_in_and_own_beds(self):
+        f = self.own_bed_sleeper()
+        f.body.client, f.page_player = None, True
+        f.bed.persistence_bed_owner_ckey = None
+        self.assertEqual(f.body.bed_owner_key(), 'account')
+        self.assertIsNone(f.body.saved_bed_sleep_refusal())
+        self.assertTrue(f.body.enter_saved_bed_sleep())
+        self.assertEqual(f.bed.persistence_bed_owner_ckey, 'account')
+        f = self.own_bed_sleeper()
+        f.body.client = None  # nobody plays them
+        self.assertIsNone(f.body.bed_owner_key())
+        self.assertFalse(f.body.enter_saved_bed_sleep())
 
     def test_bed_sleep_refusal_does_not_claim_or_move(self):
         for case in ('save', 'guest', 'another_owner', 'dead'):

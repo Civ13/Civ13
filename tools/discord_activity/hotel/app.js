@@ -233,7 +233,7 @@ const ready = painter && (async () => {
   art = new Art(painter, ask);
   art.start(lists);
   room = new Room(painter, art);
-  room.kinds = lists.kinds;
+  room.kinds = { ...lists.kinds, ...lists.hall_kinds }; // what only a hall has isn't in the catalogue
 
   for (const [box, all, prefix] of [['dances', lists.dances, 'dance:'], ['gestures', lists.gestures, '']]) $(box).append(...all.map((name, i) => {
     const button = document.createElement('button');
@@ -454,6 +454,7 @@ function leave(message) {
   $('top').hidden = $('bar').hidden = true;
   $('doorbell-banner').hidden = $('dance-banner').hidden = true;
   closeOverlays();
+  closeCards();
   shut();
   arrange(false);
   mountMirror(false);
@@ -587,6 +588,15 @@ function heard(what, id, ...rest) {
     toast(msg);
   }
   if (what === 'ttt') renderTTT();
+  if (what === 'cards') {
+    const [thing, game] = rest;
+    if (game) {
+      const [, names] = game, msg = names.length > 1 ? `${names[1]} joined ${names[0]}'s card game.` : `${names[0]} opened a card game. Click the table to play or watch.`;
+      if (id !== me) toast(msg);
+      addSystemHistory(msg);
+    }
+    if (!$('game-overlay').hidden && thing === activeGameThing) refreshCards();
+  }
   if (what === 'jukebox') renderJukebox();
   if (what === 'dance_prompt') renderDanceBanner();
   if (what === 'dance_match') {
@@ -604,7 +614,7 @@ function syncRadioAudio() {
   if (!room?.plan) return;
   let radioOn = false;
   for (const t of room.things.values()) {
-    if ((t.kind === 'radio' && t.on) || (t.kind === 'jukebox' && (t.on || room.plan.jukebox?.current))) {
+    if ((['radio', 'sound_desk'].includes(t.kind) && t.on) || (t.kind === 'jukebox' && (t.on || room.plan.jukebox?.current))) {
       radioOn = true;
       break;
     }
@@ -699,7 +709,7 @@ function layBubbles(now, spent) {
   const dpr = canvas.width / innerWidth, placed = [], top = 62;
   for (let i = bubbles.length - 1; i >= 0; i--) if (now > bubbles[i].until + 400) bubbles.splice(i, 1)[0].box.remove();
   for (const bubble of bubbles) {
-    const [sx, sy] = bubble.who.seen ?? project(bubble.who.x ?? 1, bubble.who.y ?? 1), [px, py] = room.shown(sx, sy + 36).map(v => v / dpr);
+    const [sx, sy] = bubble.who.seen ?? project(bubble.who.x ?? 1, bubble.who.y ?? 1, bubble.who.stands?.up), [px, py] = room.shown(sx, sy + 36).map(v => v / dpr);
     const x = Math.max(8, Math.min(innerWidth - bubble.width - 8, px - bubble.width / 2));
     let y = py - bubble.height;
     for (let moved = true; moved;) {
@@ -803,7 +813,7 @@ canvas.addEventListener('pointerdown', event => {
     room.picked = hit.thing.id;
     $('arrange-turn').disabled = false;
     $('arrange-remove').disabled = false;
-    $('arrange-said').textContent = `${lists.kinds[hit.thing.kind]?.[0] ?? hit.thing.kind}: drag it to another spot, turn it, or remove it.`;
+    $('arrange-said').textContent = `${room.kinds[hit.thing.kind]?.[0] ?? hit.thing.kind}: drag it to another spot, turn it, or remove it.`;
   }
 });
 
@@ -819,7 +829,7 @@ canvas.addEventListener('pointermove', event => {
   if (!fingers.has(event.pointerId)) {
     const hit = event.pointerType === 'mouse' && me ? room.hit(...at(event)) : {};
     hovered = hit.guest?.id ?? null;
-    canvas.style.cursor = hit.guest || (hit.thing && (arranging || lists.kinds[hit.thing.kind]?.[1])) ? 'pointer' : 'default';
+    canvas.style.cursor = hit.guest || (hit.thing && (arranging || room.kinds[hit.thing.kind]?.[1])) ? 'pointer' : 'default';
     return;
   }
   fingers.set(event.pointerId, [event.clientX, event.clientY]);
@@ -864,16 +874,16 @@ function tap(px, py) {
   if (hit.guest) { room.chosen = hit.guest.id; shut(true); card(hit.guest); return; }
   shut();
   room.pan = null;
-  if (hit.thing && lists.kinds[hit.thing.kind]?.[1]) {
+  if (hit.thing && room.kinds[hit.thing.kind]?.[1]) {
     act('use', { thing: hit.thing.id });
-    if (hit.thing.kind === 'game_table') openGameOverlay(hit.thing.id);
+    if (['game_table', 'card_table'].includes(hit.thing.kind)) openGameOverlay(hit.thing.id);
     if (hit.thing.kind === 'jukebox') openJukeboxOverlay();
     return;
   }
-  const [x, y] = hit.tile ?? room.tileAt(px, py);
-  if (!room.free(x, y)) return;
-  room.mark = { x, y, time: performance.now() };
-  act('walk', { x, y });
+  const [x, y, z = 0] = hit.tile ?? room.tileAt(px, py);
+  if (!room.free(x, y, z)) return;
+  room.mark = { x, y, z, time: performance.now() };
+  act('walk', { x, y, z });
 }
 
 // ---- Panels, one at a time ----
@@ -1887,7 +1897,7 @@ function renderFriends() {
 
 function card(who) {
   if (!who) { shut(); return; }
-  const thing = who.on && room.things.get(who.on), what = thing && lists.kinds[thing.kind]?.[0]?.toLowerCase(), { doing } = who;
+  const thing = who.on && room.things.get(who.on), what = thing && room.kinds[thing.kind]?.[0]?.toLowerCase(), { doing } = who;
   const selfCard = who.id === me;
   $('card').hidden = false;
   $('card-name').textContent = who.name;
@@ -1900,7 +1910,11 @@ function card(who) {
     : doing?.startsWith('dance:') ? `Dancing: ${doing.slice(6)}`
     : doing === 'sit' ? `Sitting on the ${what ?? 'seat'}`
     : doing === 'lie' ? 'Lying down'
-    : doing === 'keys' ? 'Playing the piano'
+    : doing === 'keys' ? `Playing the ${what ?? 'piano'}`
+    : doing === 'drums' ? 'Playing the drums'
+    : doing === 'decks' ? 'Playing records'
+    : doing === 'mic' ? 'At the microphone'
+    : doing === 'arcade' ? 'Playing an arcade game'
     : doing === 'read' ? 'Reading'
     : 'Here in the room';
   if (who.drink && !selfCard) status += ` (holding ${who.drink})`;
@@ -2124,6 +2138,9 @@ function openGameOverlay(thingId) {
   activeGameThing = thingId;
   $('game-overlay').hidden = false;
   $('jukebox-overlay').hidden = true;
+  $('game-title').textContent = room.things.get(thingId)?.kind === 'card_table' ? 'Card Table' : 'Game Table';
+  $('cards-section').hidden = true;
+  refreshCards();
   renderTTT();
 }
 $('game-close').onclick = () => { $('game-overlay').hidden = true; };
@@ -2150,6 +2167,79 @@ function renderTTT() {
     return btn;
   }));
 }
+
+// ---- The card game (mtg.mjs), in a window over the room ----
+
+const CARDS_LOOK_MS = 5000;
+let cardsAt = null, cardsGame = null;
+
+/** Asks the card game which games go on, and shows those of this table and the guest's own. */
+async function refreshCards() {
+  const table = activeGameThing;
+  const answer = await fetch('/mtg/api/v1/matches').then(async r => ({ status: r.status, ...(await r.json()) })).catch(() => ({ status: 0 }));
+  if (table !== activeGameThing || $('game-overlay').hidden) return;
+  $('cards-section').hidden = answer.status === 404; // this host has no card game
+  const games = answer.matches ?? [], [here] = room?.plan?.game?.cards?.[table] ?? [];
+  const isMine = game => typeof game.yourSeat === 'number';
+  const names = game => (game.players ?? []).map(p => p.name).join(' against ');
+  const rows = games.filter(isMine).map(game => {
+    const other = (game.players ?? []).find(p => p.seat !== game.yourSeat);
+    return [game.stage === 'waiting' ? 'You are waiting for an opponent.' : `Your game against ${other?.name ?? 'somebody'}`, 'Go back', game, here ? null : table];
+  });
+  const live = games.find(game => game.matchId === here && !isMine(game));
+  if (live) rows.push(live.joinable ? [`${names(live)} is waiting for an opponent.`, 'Play', live, table] : [names(live), 'Watch', live, null]);
+  $('cards-list').replaceChildren(...(rows.length ? rows : [[Array.isArray(answer.matches) ? 'Nobody is playing here.' : "The card game isn't answering right now."]]).map(([text, label, game, at]) => {
+    const li = document.createElement('li'), said = document.createElement('span');
+    said.textContent = text;
+    li.append(said);
+    if (label) {
+      const btn = document.createElement('button');
+      btn.className = 'sm main';
+      btn.textContent = label;
+      btn.onclick = () => openCards(at, { match: game.matchId, ...(label === 'Watch' ? {} : { do: 'join' }) });
+      li.append(btn);
+    }
+    return li;
+  }));
+  $('cards-new').hidden = Boolean(live) || games.some(game => isMine(game) && !game.practice && (game.matchId === here || game.stage !== 'waiting')); // a new table replaces one that waits elsewhere
+}
+setInterval(() => { if (me && !$('game-overlay').hidden && !$('cards-section').hidden) refreshCards(); }, CARDS_LOOK_MS);
+
+function openCards(table, query = {}) {
+  cardsAt = table;
+  cardsGame = null;
+  $('cards-frame').src = `/mtg?${new URLSearchParams({ in: 'hotel', ...query })}`;
+  showCards();
+}
+function showCards() {
+  closeOverlays();
+  $('cards-back').hidden = true;
+  $('cards-window').hidden = false;
+  $('cards-frame').focus();
+}
+function closeCards() {
+  cardsGame = null;
+  $('cards-window').hidden = $('cards-back').hidden = true;
+  $('cards-frame').removeAttribute('src');
+}
+/** Back to the room. A game the guest has a seat in goes on behind it, and a button leads back to it. */
+$('cards-hide').onclick = () => {
+  if (!cardsGame) { closeCards(); return; }
+  $('cards-window').hidden = true;
+  $('cards-back').hidden = false;
+};
+$('cards-back').onclick = showCards;
+$('cards-new').onclick = () => openCards(activeGameThing, { do: 'table' });
+$('cards-solo').onclick = () => openCards(activeGameThing);
+
+/** The window says which game is on in it; one against another guest is noted at the table, for the others there. */
+addEventListener('message', event => {
+  const told = event.data?.mtg;
+  if (event.origin !== location.origin || event.source !== $('cards-frame').contentWindow || !told || !me) return;
+  const game = typeof told.match === 'string' && typeof told.seat === 'number' ? told.match : null;
+  if (game && game !== cardsGame && !told.practice && room?.things.has(cardsAt)) ask('do', { do: 'cards_sit', thing: cardsAt, game }).catch(() => {});
+  cardsGame = game;
+});
 
 function openJukeboxOverlay() {
   $('jukebox-overlay').hidden = false;
@@ -2181,8 +2271,8 @@ const held = new Set();
 function stride() {
   const who = guest(), heads = [...held].map(key => HEADS[key]);
   if (!who || !heads.length) return;
-  const dx = Math.sign(heads.reduce((sum, h) => sum + h[0], 0)), dy = Math.sign(heads.reduce((sum, h) => sum + h[1], 0)), at = who.at(room.clock());
-  for (const [x, y] of [[2 * dx, 2 * dy], [dx, dy], [dx, 0], [0, dy]].map(([a, b]) => [Math.round(at.x) + a, Math.round(at.y) + b])) if ((dx || dy) && room.free(x, y)) { ask('do', { do: 'walk', x, y }).catch(() => {}); return; }
+  const dx = Math.sign(heads.reduce((sum, h) => sum + h[0], 0)), dy = Math.sign(heads.reduce((sum, h) => sum + h[1], 0)), to = (dx || dy) && room.step(who, dx, dy);
+  if (to) ask('do', { do: 'walk', x: to[0], y: to[1], z: to[2] }).catch(() => {});
 }
 setInterval(stride, 300);
 

@@ -97,6 +97,24 @@ var/click_route_runtime_error = FALSE
 	click_route_set(22, 1, 28, 30, /turf/floor/beach/water/shallowsaltwater)
 	path = click_route_plan(H, get_turf(H), locate(30, 10, 1))
 	click_route_check(islist(path) && path.len && click_route_path_has(path, /turf/floor/beach/water), "wades across water that has no way round")
+	// Whoever wades through a jungle river gets bitten: a way round it is worth a longer walk than one round other water.
+	click_route_set(22, 1, 28, 30, /turf/floor/dirt)
+	click_route_set(24, 1, 26, 15, /turf/floor/beach/water/shallowsaltwater)
+	path = click_route_plan(H, get_turf(H), locate(30, 10, 1))
+	click_route_check(islist(path) && click_route_path_has(path, /turf/floor/beach/water), "wades through a narrow lake to save the way round it")
+	click_route_set(24, 1, 26, 15, /turf/floor/beach/water/jungle)
+	path = click_route_plan(H, get_turf(H), locate(30, 10, 1))
+	click_route_check(islist(path) && path.len && !click_route_path_has(path, /turf/floor/beach/water), "walks round a jungle river of the same size (a step takes [click_route_base_step(H)])")
+	var/obj/covers/bridge = new(locate(24, 12, 1))
+	new /obj/covers(locate(25, 12, 1))
+	new /obj/covers(locate(26, 12, 1))
+	path = click_route_plan(H, get_turf(H), locate(30, 10, 1))
+	click_route_check(islist(path) && (bridge.loc in path), "crosses it on a bridge")
+	click_route_set(24, 16, 26, 30, /turf/floor/beach/water/jungle)
+	for (var/obj/covers/plank in block(locate(24, 12, 1), locate(26, 12, 1)))
+		qdel(plank)
+	path = click_route_plan(H, get_turf(H), locate(30, 10, 1))
+	click_route_check(islist(path) && path.len && click_route_path_has(path, /turf/floor/beach/water), "wades through it where there is no way round")
 	// Deep water is never planned through.
 	click_route_set(22, 1, 28, 30, /turf/floor/beach/water/deep/saltwater)
 	path = click_route_plan(H, get_turf(H), locate(30, 10, 1))
@@ -114,6 +132,16 @@ var/click_route_runtime_error = FALSE
 	path = click_route_plan(H, get_turf(H), locate(28, 10, 1))
 	click_route_check(islist(path) && (fire.loc in path), "walks over one that is out")
 	qdel(fire)
+
+	// Sharp shards are walked round barefoot, and walked over in shoes.
+	var/obj/item/weapon/material/shard/shard = new(locate(24, 10, 1))
+	path = click_route_plan(H, get_turf(H), locate(28, 10, 1))
+	click_route_check(islist(path) && path.len == 8 && !(shard.loc in path), "bare feet go round a shard ([islist(path) ? path.len : path])")
+	H.shoes = new /obj/item/clothing/shoes/sandal
+	path = click_route_plan(H, get_turf(H), locate(28, 10, 1))
+	click_route_check(islist(path) && (shard.loc in path), "shoes go over it")
+	QDEL_NULL(H.shoes)
+	qdel(shard)
 
 	// Too far, other levels and sealed rooms are refused with a reason.
 	path = click_route_plan(H, get_turf(H), locate(59, 10, 1))
@@ -182,7 +210,7 @@ var/click_route_runtime_error = FALSE
 	H.loc = locate(3, 10, 1)
 	path = click_route_plan(H, get_turf(H), goal)
 	R = new(H, goal, path, TRUE)
-	R.flight = TRUE
+	R.fleeing = TRUE
 	H.click_route = R
 	R.agent_next_dir()
 	A = new(locate(5, 12, 1))

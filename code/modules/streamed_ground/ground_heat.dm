@@ -53,19 +53,29 @@
 	if (sidecar_open && outbreak_shim_has_batch && visitors.len > 1)
 		var/amt_milli = round(amt * 1000)
 		var/list/triples = list()
-		for (var/atom/V as anything in visitors)
-			var/turf/T = get_turf(V)
-			if (T && T.z == z)
-				triples += round((T.x - 1) / GROUND_SQUARE)
-				triples += round((T.y - 1) / GROUND_SQUARE)
+		for (var/V as anything in visitors)
+			if (islist(V) && length(V) >= 2)
+				triples += round((V[1] - 1) / GROUND_SQUARE)
+				triples += round((V[2] - 1) / GROUND_SQUARE)
+				triples += amt_milli
+				continue
+			var/atom/AV = V
+			var/list/w = world_xy(AV)
+			if (w)
+				triples += round((w[1] - 1) / GROUND_SQUARE)
+				triples += round((w[2] - 1) / GROUND_SQUARE)
 				triples += amt_milli
 		if (triples.len)
 			sidecar_warm_batch(triples)
 	else
-		for (var/atom/V as anything in visitors)
-			var/turf/T = get_turf(V)
-			if (T && T.z == z)
-				warm(T.x, T.y, amt)
+		for (var/V as anything in visitors)
+			if (islist(V) && length(V) >= 2)
+				warm(V[1], V[2], amt)
+				continue
+			var/atom/AV = V
+			var/list/w = world_xy(AV)
+			if (w)
+				warm(w[1], w[2], amt)
 	if (world.time - heat_pruned < GROUND_HEAT_HALF)
 		return
 	heat_pruned = world.time

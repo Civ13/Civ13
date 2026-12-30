@@ -12,6 +12,11 @@
 	var/mob/living/pulling = null
 	var/bloodiness
 	var/next_sound = -1
+	var/tmp/glaze_warn_at = 0
+	var/tmp/next_glaze_step = 0
+
+/obj/structure/bed/chair/wheelchair/persistence_runtime_var(key)
+	return key == "glaze_warn_at" || key == "next_glaze_step" || ..()
 
 /obj/structure/bed/chair/wheelchair/update_icon()
 	overlays.Cut()
@@ -65,6 +70,14 @@
 	if (pulling && buckled_mob && (buckled_mob == user))
 		to_chat(user, "<span class='warning'>You cannot drive while being pushed.</span>")
 		return
+	if (world.time < next_glaze_step)
+		return
+	var/turf/glaze_target = get_step(loc, direction)
+	if (glaze_target && vehicle_glaze_traction(glaze_target, FALSE) == "glaze")
+		next_glaze_step = world.time + round(2 * vehicle_glaze_delay_mult(glaze_target, FALSE))
+		if (world.time >= glaze_warn_at)
+			glaze_warn_at = world.time + 80
+			to_chat(user, SPAN_WARNING("The wheelchair's tyres slip on the black ice!"))
 
 	// Let's roll
 	driving = TRUE

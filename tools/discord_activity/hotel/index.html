@@ -465,8 +465,16 @@
 
 <section id="game-overlay" class="overlay" hidden aria-label="Game table">
   <div class="overlay-head">
-    <strong>Game Table</strong>
+    <strong id="game-title">Game Table</strong>
     <button class="shut sm-shut" id="game-close" aria-label="Close">&times;</button>
+  </div>
+  <div class="game-section" id="cards-section" hidden>
+    <h3>Magic: The Gathering</h3>
+    <ul id="cards-list" class="mini-list"></ul>
+    <div class="row">
+      <button id="cards-new" class="sm main">Start a game</button>
+      <button id="cards-solo" class="sm plain">Decks and solo battles</button>
+    </div>
   </div>
   <div class="game-section">
     <div class="row">
@@ -485,6 +493,15 @@
     </div>
   </div>
 </section>
+
+<section id="cards-window" hidden aria-label="Card game">
+  <div class="overlay-head">
+    <strong>Magic: The Gathering</strong>
+    <button id="cards-hide" class="sm plain">Back to the room</button>
+  </div>
+  <iframe id="cards-frame" title="Card game"></iframe>
+</section>
+<button id="cards-back" class="main" hidden>Back to your card game</button>
 
 <section id="jukebox-overlay" class="overlay" hidden aria-label="Jukebox">
   <div class="overlay-head">

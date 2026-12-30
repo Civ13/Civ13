@@ -237,7 +237,8 @@
 
 		if (ishuman(victim))
 			var/mob/living/human/C = victim
-			var/hunger_coeff = C.nutrition/C.max_nutrition
+			var/hunger_coeff = clamp(C.calories / CALORIE_HEALTHY, 0, 1)
+			var/calorie_sev = C.calorie_severity()
 			var/thirst_coeff = C.water/C.max_water
 			var/oxyloss = victim.getOxyLoss()
 			var/toxloss = victim.getToxLoss()
@@ -246,7 +247,7 @@
 				first_aid |= "pain"
 			if (oxyloss > 10)
 				first_aid |= "breathing"
-			if (thirst_coeff < 0.4)
+			if (C.calories < CALORIE_LEAN || thirst_coeff < 0.4)
 				first_aid |= "hunger_thirst"
 			if (oxyloss)
 				user.show_message("<span class='[oxyloss <= 20 ? "warning" : "danger"]'><b>[G.He] is [oxyloss <= 20 ? "short of breath" : "struggling to breathe"].</b></span>")
@@ -254,7 +255,9 @@
 			if (toxloss)
 				user.show_message("<span class='[toxloss <= 20 ? "warning" : "danger"]'><b>[G.He] shows [toxloss <= 20 ? "mild" : "serious"] signs of poisoning.</b></span>")
 
-			user.show_message("<span class='[hunger_coeff > 0.66 ? "good" : hunger_coeff > 0.40 ? "notice" : "danger"]'>[G.He] is [round((1 - hunger_coeff)*100)]% hungry.</span>")
+			var/reserve_word = C.calorie_word()
+			var/reserve_text = reserve_word == "starving" ? "starving" : "food reserves are [reserve_word]"
+			user.show_message("<span class='[calorie_sev == 1 ? "good" : calorie_sev == 2 ? "notice" : "danger"]'>[G.He] is [round((1 - hunger_coeff) * 100)]% hungry ([reserve_text]).</span>")
 			user.show_message("<span class='[thirst_coeff > 0.66 ? "good" : thirst_coeff > 0.40 ? "notice" : "danger"]'>[G.He] is [round((1 - thirst_coeff)*100)]% thirsty.</span>")
 			// Era medicine phase 2: what to do now for each injury found.
 			for (var/line in treatment_first_aid_lines(user, first_aid))

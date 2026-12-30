@@ -161,6 +161,9 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 	var/mob/M = A
 	var/atom/seat = M.buckled
 	if (!seat)
+		if (ishuman(M))
+			var/mob/living/human/H = M
+			return H.pilot_wallrun_offset()
 		return null
 	var/way = seat.dir & (seat.dir - 1) ? seat.dir & (NORTH | SOUTH) : seat.dir
 	var/fx = way == EAST ? 1 : way == WEST ? -1 : 0

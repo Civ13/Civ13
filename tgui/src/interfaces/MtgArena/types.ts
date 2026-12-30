@@ -1,6 +1,15 @@
 export type Flag = number | boolean | null;
 
-export type ManaPoolView = Partial<Record<'W' | 'U' | 'B' | 'R' | 'G' | 'C' | 'S', number>>;
+export type RestrictedManaView = {
+  type: string;
+  amount: number;
+  only?: string | string[] | null;
+  stays?: Flag;
+};
+
+export type ManaPoolView = Partial<Record<'W' | 'U' | 'B' | 'R' | 'G' | 'C' | 'S', number>> & {
+  restricted?: RestrictedManaView[];
+};
 
 export type ZoneCountsView = {
   library?: number;
@@ -22,10 +31,13 @@ export type CardView = {
   faceDown?: Flag;
   transformed?: Flag;
   types?: string[];
+  subtypes?: string[];
+  colors?: string[];
   power?: number | null;
   toughness?: number | null;
   loyalty?: number | null;
   keywords?: string[];
+  isCommander?: Flag;
 };
 
 export type BattlefieldCardView = CardView & {
@@ -46,6 +58,12 @@ export type BattlefieldCardView = CardView & {
   suspected?: Flag;
   goadedBy?: number | null;
   prepared?: Flag;
+  /** How it came to be face down (e.g. morph, manifest, disguise). */
+  veil?: string | null;
+  /** Unlocked doors of a Room permanent (`left`, `right`). */
+  doors?: string[];
+  /** Chosen value (creature type, color, card name, etc.). */
+  chosen?: string | null;
 };
 
 /** One thing that just happened; see "What just happened" in the game server's arena-server.md. */
@@ -73,6 +91,11 @@ export type PlayerView = {
   poison?: number;
   energy?: number;
   speed?: number;
+  ring?: number;
+  blessed?: Flag;
+  storied?: Flag;
+  landsPlayed?: number;
+  commanderDamage?: Record<string, number>;
   lost?: Flag;
   autoPass?: Flag;
   /** The Scryfall id of the back of their cards, see backImage. */
@@ -96,7 +119,7 @@ export type StackItemView = {
 };
 
 export type CombatView = {
-  attackers?: { id?: number; target?: string; blocked?: Flag }[];
+  attackers?: { id?: number; target?: string; blocked?: Flag; minBlockers?: number }[];
   blockers?: { blockerId?: number; attackerIds?: number[] }[];
 };
 
@@ -139,6 +162,7 @@ export type LegalPlayAction = { id?: number; how?: string; label?: string; castC
 export type LegalAbilityAction = { objectId?: number; index?: number; label?: string; isMana?: Flag };
 
 export type GameView = {
+  rulesMode?: string;
   matchId?: string;
   seq?: number;
   stage?: 'waiting' | 'closed' | 'mulligan' | 'playing' | 'over' | string;

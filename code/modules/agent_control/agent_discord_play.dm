@@ -123,6 +123,7 @@
 				H.click_route_cancel()
 				H.destroy_HUD()
 			H.note_played_now()
+			H.note_leaving()
 	agent_characters -= body
 	var/datum/discord_watch/civ13/W = watch || discord_activity().watches?[discord]
 	var/mob/watched = W?.target_mob()
@@ -312,17 +313,23 @@
 	if (!length(H.HUDinventory) || !length(H.HUDneed))
 		build_hud() // a new body shape rebuilds its slots
 	H.sync_inventory_screen_locs()
+	if (watch)
+		H.fit_fullscreen_overlays(list(discord_activity().reach_across(watch) * 2 + 1, 15))
 	. = list()
 	for (var/name in H.HUDtech)
 		. += H.HUDtech[name]
-	. += H.HUDfrippery
-	. += H.HUDinventory
+	// The side tabs show what the character holds, wears and means to do (agent_discord_page.dm).
+	var/tabs = !isnull(watch?.panel)
+	if (!tabs)
+		. += H.HUDfrippery
+		. += H.HUDinventory
 	for (var/name in H.HUDneed)
-		if (name != "hover name" && name != "context display" && name != "hud lock")
+		if (name != "hover name" && name != "context display" && name != "hud lock" && !(tabs && discord_page_shows(name)))
 			. += H.HUDneed[name]
-	for (var/obj/item/I in H.contents)
-		if (I.screen_loc)
-			. += I
+	if (!tabs)
+		for (var/obj/item/I in H.contents)
+			if (I.screen_loc)
+				. += I
 	var/obj/item/weapon/storage/bag = H.s_active
 	if (bag)
 		if (QDELETED(bag) || !bag.Adjacent(H))
@@ -345,10 +352,38 @@
 			return "Your level is being saved. You can look around and chat, but not act, until it finishes in a moment."
 	return null
 
-/datum/agent_character/discord/proc/steer(datum/discord_watch/civ13/W, d)
+/datum/agent_character/discord/proc/steer(datum/discord_watch/civ13/W, d, steps = 0)
 	if (d)
 		body.click_route_cancel()
-	return W?.steer(d, discord_activity())
+	return W?.steer(d, discord_activity(), steps)
+
+/// Starts the page's steps along the route M has just been given (click_route.dm). Returns FALSE when no page shows M.
+/proc/discord_walk_route(mob/M)
+	var/datum/discord_watch/W = discord_activity().watch_for_mob(M)
+	return W ? W.follow_route(discord_activity()) : FALSE
+
+/// TRUE when a plain click by H on A means "walk there": bare ground out of reach, with nothing in hand that is used from afar.
+/proc/discord_click_walks(mob/living/human/H, atom/A)
+	if (!istype(H) || !isturf(A) || A.density || A.Adjacent(H) || !isturf(H.loc))
+		return FALSE
+	if (H.a_intent != I_HELP || H.in_throw_mode || H.using_object || H.using_drone || H.looking_up_at || H.football || wall_marking_of(H))
+		return FALSE
+	if (H.click_route_refusal())
+		return FALSE
+	var/static/list/from_afar = list(
+		/obj/item/weapon/gun,
+		/obj/item/weapon/flamethrower,
+		/obj/item/weapon/fire_nozzle,
+		/obj/item/weapon/reagent_containers/glass/fire_extinguisher,
+		/obj/item/weapon/harpoon_gun,
+		/obj/item/weapon/grapnel,
+		/obj/item/weapon/attachment/scope,
+		/obj/item/weapon/material/magic,
+		/obj/item/wizard_fire,
+		/obj/item/vehicleparts/wheel,
+		/obj/item/camera,
+	)
+	return !is_type_in_list(H.get_active_hand(), from_afar)
 
 /// The thing or tile an input names, if the page was shown it.
 /datum/agent_character/discord/proc/target(datum/discord_watch/civ13/W, number, x, y)
@@ -357,7 +392,7 @@
 	if (!isnum(x) || !isnum(y))
 		return null
 	var/turf/T = locate(round(x), round(y), body.z)
-	return T && (T in view(world.view, body)) ? T : null
+	return T && (T in view(W.sight_from(body), body)) ? T : null
 
 /// The parameters a game client's click carries.
 /proc/discord_click_params(list/row)
@@ -371,7 +406,7 @@
 	var/what = row["do"]
 	switch (what)
 		if ("walk")
-			return steer(W, text2num("[row["dir"]]"))
+			return steer(W, text2num("[row["dir"]]"), text2num("[row["steps"]]") || 0)
 		if ("answer")
 			return answer(row["ask"], row["value"])
 		if ("close")
@@ -401,10 +436,22 @@
 				return
 			if (istype(A, /obj/screen/drop))
 				return press("drop")
+			if (what == "click" && discord_activity_plain_click(row) && discord_click_walks(H, A))
+				H.click_route_to(A)
+				return
 			if (what == "click")
 				A.Click(isturf(A) ? A : A.loc, "mapwindow.map", discord_click_params(row))
 			else
 				A.DblClick(isturf(A) ? A : A.loc, "mapwindow.map", discord_click_params(row))
+		if ("walkto")
+			if (isnum(row["storey"]) && isnum(row["x"]) && isnum(row["y"])) // a leg of a walk over the map, which may go round a corner
+				var/turf/T = locate(round(row["x"]), round(row["y"]), H.z)
+				if (T && get_dist(H, T) <= 8)
+					H.click_route_to(T, round(row["storey"]))
+				return
+			var/atom/A = target(W, row["id"], row["x"], row["y"])
+			if (A)
+				H.click_route_to(A)
 		if ("drag")
 			var/atom/A = target(W, row["id"], row["x"], row["y"])
 			var/atom/over = target(W, row["to"], row["tx"], row["ty"])
@@ -537,7 +584,7 @@
 	// An item's verbs are for whoever holds it unless they say otherwise; these do
 	// (tests/agent_control/test_discord_watch.py keeps the list whole).
 	var/static/loose = " arm arm1 check_seals churn_butter deal_card disassemble draw_card hiding name_radio name_storage name_telephone open open_storage_window patch_verb recover_hemp_bundle remember_this retrieve rotate_left rotate_right set_APTFT smell take_out_food toggle_open turn_on verb_pickup write_label "
-	var/static/other_people = " check_pulse desecrate_body faction_perms fist_bump high_five karma_remember recruit spirit_pray_for take_dog_tags triage_tag_verb name_pet remove_leash unfit_animal_tack remove_from_storage friend "
+	var/static/other_people = " check_pulse desecrate_body faction_perms fist_bump high_five karma_remember recruit spirit_pray_for take_dog_tags triage_tag_verb name_pet remove_leash unfit_animal_tack remove_from_storage friend trade_with "
 	if (ismob(A))
 		return findtextEx(other_people, " [discord_verb_id(P)] ") ? TRUE : FALSE
 	return !isitem(A) || findtextEx(loose, " [discord_verb_id(P)] ") ? TRUE : FALSE
@@ -755,7 +802,7 @@
 /// Opens a quick help window for Discord players using show_browse().
 /datum/agent_character/discord/proc/discord_session_help()
 	var/wiki = config.wikiurl ? "<p>Guides and recipes: [html_encode(config.wikiurl)]</p>" : ""
-	var/html = "<!DOCTYPE html><html><head><title>Help</title></head><body><h3>Controls</h3><ul><li>Move with WASD, arrow keys or the touch pad.</li><li>Right-click or press and hold a tile or person to see its actions.</li><li>Press Tab or choose Commands to see character, item and session commands.</li><li>Press ? to list keyboard shortcuts.</li><li>Use Say or Emote in the chat bar to speak or act, and OOC, LOOC or Adminhelp under Session commands.</li></ul>[wiki]</body></html>"
+	var/html = "<!DOCTYPE html><html><head><title>Help</title></head><body><h3>Controls</h3><ul><li>Move with WASD, arrow keys or the touch pad.</li><li>Click far ground to walk there.</li><li>Right-click or press and hold a tile or person to see its actions.</li><li>Press Tab or choose Commands to see character, item and session commands.</li><li>Press ? to list keyboard shortcuts.</li><li>Use Say or Emote in the chat bar to speak or act, and OOC, LOOC or Adminhelp under Session commands.</li></ul>[wiki]</body></html>"
 	show_browse(body, html, "window=help;size=420x320")
 
 /// Sends an adminhelp message from a Discord play session through the adminhelp helper.
@@ -830,12 +877,17 @@
 	if (!found)
 		to_chat(H, SPAN_RED("You need to be over a bed."))
 		return
-	if (persistence_bed_return_enabled())
-		to_chat(H, SPAN_WARNING("Assigning a saved bed requires playing in the game client."))
+	var/lasting = persistence_bed_return_enabled()
+	var/refusal = lasting ? H.saved_bed_sleep_refusal() : null
+	if (refusal)
+		to_chat(H, SPAN_RED(refusal))
 		return
-	var/sleep_delay = H.survivor ? 10 SECONDS : 2 MINUTES
-	var/sleep_delay_text = H.survivor ? "ten seconds" : "two minutes"
+	var/sleep_delay = H.survivor ? 10 SECONDS : (lasting ? H.saved_bed_sleep_delay() : 2 MINUTES)
+	var/sleep_delay_text = sleep_delay == 10 SECONDS ? "ten seconds" : "two minutes"
 	var/sleep_message = H.survivor ? "Lie down to sleep? You wake up when you are rested, after about five minutes, or when something disturbs you. Shut the door first." : "Are you sure you want to sleep for a while? This takes two minutes. Your body stays here and can be harmed, but you get hungry much more slowly."
+	if (lasting)
+		sleep_message = "Sleep here and make this your bed? You can have only one, so any other is given up. This takes [sleep_delay_text]. "
+		sleep_message += sleep_delay == 2 MINUTES ? "Once you are asleep and have left the game, nobody can harm, rob or move you here." : "Your body stays here and can be harmed, but you get hungry much more slowly."
 	if (player_alert(H, sleep_message, "Sleep", list("Yes", "No")) != "Yes")
 		return
 	if (!still_playing() || QDELETED(H) || held_still() || get_turf(H) != sleep_turf)
@@ -852,6 +904,17 @@
 			found = TRUE
 	if (!found)
 		to_chat(H, SPAN_RED("You need to be over a bed."))
+		return
+	if (lasting)
+		var/previous_bed = H.saved_bed_assignment()
+		if (!H.enter_saved_bed_sleep())
+			to_chat(H, SPAN_WARNING(H.saved_bed_sleep_refusal() || "You could not fall asleep here. Try Sleep again."))
+			return
+		if (previous_bed == "elsewhere")
+			to_chat(H, SPAN_NOTICE("This is now your bed. Your previous bed is no longer assigned to you."))
+		else if (!previous_bed)
+			to_chat(H, SPAN_NOTICE("This is now your bed."))
+		H.sleep_sailing?.start(H.saved_sleep_bed())
 		return
 	if (!H.enter_bed_sleep())
 		to_chat(H, SPAN_RED("You could not fall asleep. Wait for any world save or load to finish, then try again."))
@@ -1108,6 +1171,45 @@
 	var/datum/agent_character/discord/play = discord_play_session(M)
 	return play && play.still_playing() && !travel_hold_input(M)
 
+/datum/discord_activity/civ13/offers_walk_to(datum/discord_watch/civ13/W, mob/M, atom/A)
+	var/mob/living/human/H = M
+	return istype(H) && discord_play_session(H) && (isturf(A) || isturf(A.loc)) && A != H && get_turf(A) != get_turf(H) && !H.click_route_refusal()
+
+/datum/discord_activity/civ13/walk_to_next(datum/discord_watch/civ13/W, mob/M)
+	. = M.click_route ? M.click_route.agent_next_dir() : 0
+	if (. == -1) // on the stairs
+		W.next_move = world.time + 5
+
+/datum/discord_activity/civ13/walk_to_blocked(datum/discord_watch/civ13/W, mob/M, d)
+	for (var/obj/structure/simple_door/door in storey_contents(get_step(M, d), M))
+		if (door.isSwitchingStates) // it is swinging open: the next step goes through
+			return
+	M.click_route?.replan("the way is blocked")
+
+/datum/discord_activity/civ13/walk_to_end(datum/discord_watch/civ13/W, mob/M)
+	M?.click_route_cancel()
+
+/datum/discord_activity/civ13/is_working(datum/discord_watch/W, mob/M)
+	return !M.may_do_after
+
+/datum/discord_activity/civ13/stride_begins(datum/discord_watch/civ13/W, mob/living/M)
+	if (!istype(M))
+		return
+	W.stride_health = M.health
+	W.stride_beasts = click_route_hostiles_near(M)
+
+/// A typed walk stops where a walk to a clicked spot would: when M is hurt, or a beast comes near that wasn't there before.
+/datum/discord_activity/civ13/stride_danger(datum/discord_watch/civ13/W, mob/living/M)
+	if (!istype(M))
+		return null
+	if (M.health < W.stride_health - 0.5)
+		return SPAN_WARNING("You stop walking: you are hurt.")
+	W.stride_health = M.health
+	for (var/mob/living/simple_animal/A in click_route_hostiles_near(M))
+		if (!(A in W.stride_beasts))
+			return SPAN_WARNING("You stop walking: \the [A] is close.")
+	return null
+
 /datum/discord_activity/civ13/walk_step(datum/discord_watch/civ13/W, mob/M, d)
 	var/datum/agent_character/discord/play = discord_play_session(M)
 	var/mob/living/human/H = M
@@ -1120,7 +1222,9 @@
 				d &= NORTH|SOUTH
 			agent_control.agent_drive_step(play.hands, play, H.driver_vehicle, d)
 		else
-			agent_control.agent_walk_step(play.hands, play, d, TRUE)
+			var/list/result = agent_control.agent_walk_step(play.hands, play, d, TRUE)
+			W.next_move = max(W.next_move, play.next_action) // the character's own pace, not the page's
+			return result["moved"]
 		return TRUE
 	catch (var/exception/E)
 		if (E.name != "agent_control_error")
@@ -1180,7 +1284,7 @@
 		return
 	agent_control.reclaim_inactive_slot(H.persistence_owner_ckey)
 	agent_control.revoke_disconnect_protection(owner_key_account(H.persistence_owner_ckey), agent_control.disconnect_character(H))
-	H.away_worker?.player_back(H)
+	W.worked = H.away_worker?.player_back(H)
 	play = agent_control.discord_play_begin(id, H, H.persistence_owner_ckey, W.device)
 	play.watch = W
 	play.build_hud()
@@ -1213,6 +1317,10 @@
 
 /datum/discord_activity/civ13/apply_play_input(datum/discord_watch/civ13/W, mob/M, list/row)
 	var/datum/agent_character/discord/play = discord_play_session(M) || discord_lobby_of(W.discord_id)
+	. = page_input(W, M, row)
+	if (!isnull(.))
+		play.busy = TRUE
+		return
 	play.act(W, row)
 	play.busy = TRUE
 	return TRUE

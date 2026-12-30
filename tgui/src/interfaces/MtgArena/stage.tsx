@@ -16,6 +16,8 @@ type Props = {
   moving: boolean;
   /** What the player has picked so far, since a picked land moves to a pile of its own. */
   picks?: string;
+  /** Suppresses Stage's horizontal FLIP on hand cards while the player is manually drag-reordering. */
+  skipHandFlip?: boolean;
   assetBaseUrl?: string | null;
   onPointerDown?: PointerEventHandler;
   children: ReactNode;
@@ -219,6 +221,7 @@ export class Stage extends Component<Props, { shown: Shown[] }, Snapshot | null>
     for (const [id, now] of after) {
       const was = before.get(id);
       if (!was || was.group !== now.group || !now.node) continue;
+      if (this.props.skipHandFlip && now.group === 'hand') continue;
       const [x, y] = [was.x - now.x, was.y - now.y];
       // When nothing happened, only what changed its place in the row moves, and not a table that was pushed up or down.
       if (Math.abs(x) + (beats.length ? Math.abs(y) : 0) > 1) {

@@ -296,11 +296,18 @@ as `.bad`. A restart writes the ground, the people and the world, and says so wh
   ground, the people and its own state (`write_own_records()`), and reports `own_records` as "written", "failed" or
   "called off" in its status. The host ends the process only on "written"; otherwise the stop fails and the world stays
   up. Then it copies `map_saves` to its backups.
-- An update waits until the county has been empty for `update_quiet_minutes`, and restarts it in place. There is no
-  standby world: two worlds must never write the same records.
-- It needs about 2.5 GB of memory (leaving about 1.5 GB of free 32-bit address space). It runs on both Windows and
-  Linux, and can optionally pair with the 64-bit Sapphire sidecar in `tools/outbreak_world/` to keep compressed square
-  records, virtual dead counts and Project Zomboid-layout SPK packs outside BYOND's 32-bit heap.
+- An update restarts it in place: once the county is empty, or after its countdown with players in it when the build has
+  run for `occupied_update_minutes`. There is no standby world: two worlds must never write the same records.
+- An empty Outbreak world keeps its physical z-level at `32 x 32` and hibernates the ephemeral weather grids, so it
+  uses ~409 to 429 MB of memory (`world.cpu ~ 1`) instead of 2.5 GB (`world.cpu ~ 10`). As survivors play, the Sparse
+  Bubble Atlas (`core/core_sparse_atlas.dme`, `SPARSE_ATLAS_MODE_VIRTUAL`) packs disconnected player groups and online
+  safehouses into adaptive `10 x 10`-square (`320 x 320`-tile) micro-slots (promoting to multi-slot spans and compacting
+  back to `1 x 1` on demand) separated by `64`-tile void gutters, re-centering wandering bubbles in place and merging
+  approaching players off-screen. Even with players at all four opposite corners of the `19,968 x 16,128` county at once,
+  the physical z-level stays at `1,024 x 1,024` (`~428 MB` PrivateMB, leaving `~3.57 GB` of free 32-bit address space) and
+  shrinks back down to `32 x 32` once everyone leaves. It runs on both Windows and Linux, and can optionally pair with the
+  64-bit Sapphire sidecar in `tools/outbreak_world/` (Protocol Rev 5) to keep compressed square records, virtual dead
+  counts, batched `ground_hash` / `draw_country` kernels, and Project Zomboid-layout SPK packs outside BYOND's 32-bit heap.
 
 A map that writes its own records in the same way answers `keeps_own_records()` and `write_own_records()`
 (`code/modules/persistence/own_records.dm`).
@@ -324,7 +331,7 @@ details):
 | `crowd` (Win) | 68.8 ms load; 60 dead 3.8% (max 29%), 200 dead 11.0% | 46.7 ms load; 60 dead 3.6% (max 19%), 200 dead 10.0% | 3 PASS |
 | `dead` (Win) | 30.5 ms load / 34.7 ms unload | 29.0 ms load / 42.6 ms unload (25/25 PASS pure-DM & with 64-bit sidecar) | 25 PASS |
 | `cars` (Win) | 32.5 ms load / 30.9 ms unload (max 278) | 38.3 ms load / 36.1 ms unload (max 266) | 148 PASS |
-| Startup (`outbreak.dmm` `19,968 x 16,128`, Win) | 67.48 s DM boot (0.50 s pre-resize + 66.99 s resize) | 63.94 s DM boot (0.42 s pre-resize + 63.52 s resize) | PASS |
+| Startup (`outbreak.dmm` `19,968 x 16,128`, Win) | 63.94 s DM boot (2,485 MB Private) | ~1.5 s DM boot (408 MB Private at `32 x 32` idle grid) | PASS |
 
 ## Tests
 

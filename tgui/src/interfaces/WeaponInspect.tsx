@@ -87,6 +87,8 @@ export function WeaponInspect(ui: ScreenProps<WeaponInspectData>) {
   const [hotSlot, setHotSlot] = useState('');
   const [drag, setDrag] = useState<Drag | null>(null);
   const [over, setOver] = useState('');
+  const [presetName, setPresetName] = useState('');
+  const presets = list((data as Record<string, unknown>).presets);
   const partOf = (ref: string) => parts.find(part => str(part.ref) === ref);
   const slotOf = (id: string) => slots.find(slot => str(slot.id) === id);
   // A selection lasts only while that part is still carried and still fits.
@@ -271,6 +273,31 @@ export function WeaponInspect(ui: ScreenProps<WeaponInspectData>) {
       <h2>{trayTitle} <small>{trayDrop ? 'Drop here to remove it.' : 'From your hands, pockets or bags. Removed parts go to a free hand or a bag.'}</small></h2>
       {parts.length ? <ul className={inner ? 'winsp-parts winsp-parts-wide' : 'winsp-parts'}>{parts.map(renderPart)}</ul>
         : <p className="winsp-none">{inner ? 'You carry no parts for this weapon.' : 'You carry no attachments.'}</p>}
+    </section>}
+    {!readonly && !inner && (data as Record<string, unknown>).presets !== undefined && <section className="winsp-tray" aria-label="Weapon Presets">
+      <h2>Weapon Presets <small>Save or apply named attachment builds.</small></h2>
+      <div style={{ display: 'flex', gap: '6px', marginBottom: '6px' }}>
+        <input
+          type="text"
+          value={presetName}
+          placeholder="Preset name..."
+          aria-label="Preset name"
+          onChange={e => setPresetName(e.target.value)}
+        />
+        <Button disabled={!can || !presetName.trim()} onClick={() => { act('save_preset', { name: presetName.trim() }); setPresetName(''); }}>Save Preset</Button>
+      </div>
+      {presets.length > 0 && <ul className="winsp-parts">
+        {presets.map((p, i) => {
+          const pname = str(p.name);
+          return <li key={i} className="winsp-part">
+            <span className="winsp-part-name"><strong>{pname}</strong> <small>{str(p.summary)}</small></span>
+            <span className="winsp-part-actions">
+              <Button disabled={!can} onClick={() => act('apply_preset', { name: pname })}>Apply</Button>
+              <Button disabled={!can} onClick={() => act('delete_preset', { name: pname })}>Delete</Button>
+            </span>
+          </li>;
+        })}
+      </ul>}
     </section>}
   </div>;
 }

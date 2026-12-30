@@ -96,18 +96,18 @@ var/global/persistence_visited_running = FALSE
 		for(var/i = 1, i <= length(marks), i++)
 			if(text2ascii(marks, i) == 49) level[i] = TRUE
 
-// A wild animal (ecology_wild_animal: no rider, friends, follower or player)
-// of a species a spawner tops up, standing in a chunk no player has visited
-// since the record began. Animals nobody repopulates are always kept.
+// Only animals somebody has a stake in are saved. Wild ones of a kind the land
+// brings forth again are left out wherever they stand (untamed_wildlife,
+// land_wildlife.dm). So is any animal of a species a spawner tops up in a
+// chunk no player has visited since the record began. Carcasses are kept, and
+// so are kinds nothing brings back.
 /map_storage/save_skips_wildlife(atom/movable/A)
-	// Living temporary on-demand land animals (land_wildlife.dm) are never
-	// saved; their carcasses are, like any other.
-	var/mob/living/simple_animal/temporary = A
-	if(istype(temporary) && temporary.stat != DEAD && temporary.on_demand_temporary())
-		saving_skipped_wildlife["\ref[temporary]"] = TRUE
-		return TRUE
-	if(!persistence_visited_since || !istype(A, /mob/living/simple_animal) || !isturf(A.loc)) return FALSE
 	var/mob/living/simple_animal/animal = A
+	if(!istype(animal)) return FALSE
+	if(animal.stat != DEAD && (animal.on_demand_temporary() || untamed_wildlife(animal)))
+		saving_skipped_wildlife["\ref[animal]"] = TRUE
+		return TRUE
+	if(!persistence_visited_since || !isturf(A.loc)) return FALSE
 	if(!ecology_wild_animal(animal) || visited_chunk(animal.x, animal.y, animal.z)) return FALSE
 	if(!wildlife_repopulated(animal.type)) return FALSE
 	// A replacement wild bird cannot restore a player's trained home.

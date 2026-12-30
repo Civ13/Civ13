@@ -479,7 +479,7 @@ holding a hammer in the other hand.
 
 - Ores marked with (*) could be found only in the undergrounds of certain biomes:
 
-    - **Sandstone** - Desert.
+    - **Sandstone** - Desert. Mining there gives sandstone in place of stone. For plain stone in the desert, forage or sift for it, or dig down to the granite or basalt.
 
     - **Obsidian** - Jungle (obsidian is also available from 313 BC to 1713).
 
@@ -562,7 +562,7 @@ What the bow is made of sets its **draw**. Hardwood pulls hardest, then bamboo, 
 
 **Upgrading a stool into a chair.** A pegged wooden stool can be built up into a wooden chair with 2 more logs and one wooden dowel set, using the same chisel and hammer or mallet. By hand, hold the logs and the dowels and leave the stool on the ground at your feet. At the joiner's bench, pick **Wooden chair from a stool** and load the stool along with the logs and dowels. The stool must be plain wood with no padding, and it becomes part of the chair. This is the only way to make a wooden chair: build the stool first, then upgrade it.
 
-**Toolsmith's bench.** A shortcut past the separate head and handle steps. Ore is not accepted, so smelt it first. Place the bench next to an anchored anvil: the anvil decides which metals you can work, so a stone anvil can't take iron and steel needs a steel-faced or steel anvil. You need the same Crafting skill (1.20x) and, on faction maps, the same blacksmith job as the anvil. Load one stack of copper, bronze, iron or steel and one stack of soft wood, then **Make tools**. Each tool takes 10 seconds plus 1.5 seconds per metal sheet, and one action makes up to five. Cancelling keeps the tools already made and the unused stock. Battle axes follow the anvil head's era limit.
+**Toolsmith's bench.** A shortcut past the separate head and handle steps. Ore is not accepted, so smelt it first. Place the bench next to an anchored anvil: the anvil decides which metals you can work, so a stone anvil can't take iron and steel needs a steel-faced or steel anvil. With more than one anvil beside it, the bench uses one that can work the metal you loaded. You need the same Crafting skill (1.20x) and, on faction maps, the same blacksmith job as the anvil. Load one stack of copper, bronze, iron or steel and one stack of soft wood, then **Make tools**. Each tool takes 10 seconds plus 1.5 seconds per metal sheet, and one action makes up to five. Cancelling keeps the tools already made and the unused stock. Battle axes follow the anvil head's era limit.
 
 **Casting foundry.** Available from the 1873 era with Machined Tools. Melt copper, bronze, iron or steel in a fired blacksmith pot or jug in a kiln as usual, set the vessel in the foundry and load soft wood. **Make tools** pours and casts up to ten tools per action, 3 seconds plus 1.5 seconds per unit of metal each. No anvil or smithing skill is needed. Pouring empties the vessel as it goes, and **Retrieve / cancel** gives back the vessel with what is left in it.
 

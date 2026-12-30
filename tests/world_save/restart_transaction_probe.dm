@@ -32,6 +32,8 @@ var/datum/fixture_restart_scheduler/processScheduler = new
 var/datum/shard_group/shard_group = new
 /datum/shard_group/proc/relay_on()
 	return FALSE
+/world/proc/rejoin_link()
+	return null
 /datum/shard_group/proc/gate_address()
 	return ""
 /proc/restart_sleep_adapter(delay)

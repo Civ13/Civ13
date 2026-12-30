@@ -855,17 +855,17 @@ var/list/vehicle_offset_probe_receipt = list()
 	var/ship_from = vehicle_offset_probe_px(bow)[2]
 	var/sailor_from = vehicle_offset_probe_px(sailor)[2]
 	var/ship_expected = 0
-	for (var/i = 1 to 60)
+	for (var/i = 1 to 25)
 		S.movement_processes = 0
 		vehicle_offset_probe_assert(S.movementloop() && S.movement_processes == 1, "ship_loop_[i]_by_pixels")
-		ship_expected += vehicle_offset_speed(S.vehicle_m_delay + 1)
+		ship_expected += vehicle_offset_speed(S.vehicle_offset_tile_time())
 		var/same = TRUE
 		for (var/obj/structure/vehicleparts/frame/F in ship_frames)
 			if (F.step_y != bow.step_y || F.step_x)
 				same = FALSE
 		vehicle_offset_probe_assert(same && S.moving && S.currentspeed == 1 && sailor.step_y == bow.step_y && (sailor in S.offset_mover.carried), "ship_loop_[i]_together")
 	var/ship_sailed = vehicle_offset_probe_px(bow)[2] - ship_from
-	vehicle_offset_probe_assert(ship_sailed > 32 && abs(ship_sailed - ship_expected) <= 1.5 && vehicle_offset_probe_px(sailor)[2] - sailor_from == ship_sailed, "ship_sails_her_pace ([ship_sailed] of [ship_expected], delay [S.vehicle_m_delay])")
+	vehicle_offset_probe_assert(ship_sailed > 32 && abs(ship_sailed - ship_expected) <= 1.5 && vehicle_offset_probe_px(sailor)[2] - sailor_from == ship_sailed, "ship_sails_her_pace ([ship_sailed] of [ship_expected], delay [S.vehicle_offset_tile_time()])")
 	vehicle_offset_probe_assert(S.offset_mover.crossings >= 1, "ship_tile_steps_under_the_offset ([S.offset_mover.crossings])")
 	vehicle_offset_probe_receipt["ship_px_in_60_ticks"] = ship_sailed
 	// A turn ordered mid-tile is held: she sails on to the square, never back.

@@ -136,6 +136,11 @@
 			ordinary.diet_recover_stamina()
 		diet_assert(ordinary.stats["stamina"][1] >= ordinary.stats["stamina"][2], "ordinary meals keep at least the base capacity")
 
+		// Wild greens are greens, not bread.
+		var/mob/living/human/forager = diet_subject(site)
+		diet_eat(forager, "nutriment", 1, list("bitter greens" = 1))
+		diet_assert(diet_close(forager.diet_reserves["vitamins"], 30) && forager.diet_reserves["carbohydrate"] == 0, "wild greens feed the vitamin reserve")
+
 		// Splitting and dilution conserve nutrients; tiny bites only add what they contain.
 		var/mob/living/human/whole = diet_subject(site)
 		var/mob/living/human/split = diet_subject(site)
@@ -251,6 +256,45 @@
 		diet_assert(diet_close(diet_sum(citrus_drinker), 40), "citrus juice conserves the nutrition it carries")
 		qdel(beaker)
 
+		// Sugar, mead, milk and olives feed their mapped diet groups and hydration.
+		var/mob/living/human/sugar_eater = diet_subject(site)
+		diet_eat(sugar_eater, "sugar", 5)
+		diet_assert(diet_close(sugar_eater.nutrition, 10) && diet_close(sugar_eater.diet_reserves["carbohydrate"], 10), "sugar feeds carbohydrate and nutrition")
+
+		var/mob/living/human/mead_drinker = diet_subject(site)
+		mead_drinker.water = 0
+		diet_eat(mead_drinker, "mead", 5)
+		diet_assert(mead_drinker.water > 0 && diet_close(mead_drinker.nutrition, 20) && diet_close(mead_drinker.diet_reserves["carbohydrate"], 20), "mead hydrates via parent and feeds carbohydrate")
+
+		var/mob/living/human/milk_drinker = diet_subject(site)
+		diet_eat(milk_drinker, "milk", 5)
+		diet_assert(diet_close(milk_drinker.diet_reserves["protein"], 10) && diet_close(milk_drinker.diet_reserves["fat"], 6) && diet_close(milk_drinker.diet_reserves["carbohydrate"], 4), "milk splits into protein, fat and carbohydrate")
+
+		var/mob/living/human/olive_eater = diet_subject(site)
+		var/obj/item/weapon/reagent_containers/food/snacks/grown/olives/olives = new(site)
+		diet_assert(olives.nutriment_desc?["olives"] > 0, "grown olives carry the olives flavour descriptor")
+		diet_eat(olive_eater, "nutriment", 2, olives.nutriment_desc)
+		diet_assert(diet_close(olive_eater.diet_reserves["fat"], 42) && diet_close(olive_eater.diet_reserves["vitamins"], 18), "olives feed fat and vitamins")
+		qdel(olives)
+
+		// Taste mood: liked and disliked meals shift mood by +/-2 on a cooldown; neutral meals do not.
+		var/mob/living/human/taste_mood = diet_subject(site)
+		taste_mood.stat = CONSCIOUS
+		taste_mood.mood = 50
+		taste_mood.mind.diet_tastes = list("carrot" = 1, "cabbage" = -1)
+		diet_eat(taste_mood, "nutriment", 2, list("bread" = 1))
+		diet_assert(taste_mood.mood == 50, "neutral food does not shift taste mood")
+		diet_eat(taste_mood, "nutriment", 2, list("carrot" = 1))
+		diet_assert(taste_mood.mood == 52, "an enjoyed flavour lifts mood by 2")
+		diet_eat(taste_mood, "nutriment", 2, list("cabbage" = 1))
+		diet_assert(taste_mood.mood == 52, "taste mood shift respects cooldown")
+		taste_mood.diet_taste_mood_at = world.time - 6000
+		diet_eat(taste_mood, "nutriment", 2, list("carrot" = 3, "cabbage" = 2))
+		diet_assert(taste_mood.mood == 52, "mixed flavour below threshold leaves mood unchanged")
+		diet_eat(taste_mood, "nutriment", 2, list("cabbage" = 1))
+		diet_assert(taste_mood.mood == 50, "a disliked flavour lowers mood by 2 after cooldown")
+		diet_assert(!("diet_taste_mood_at" in taste_mood.get_saved_vars()), "taste mood cooldown is excluded from saves")
+
 		// Taste generation: one distinct like and dislike per valid category; bad categories fail validation.
 		var/list/categories = diet_taste_categories_valid()
 		diet_assert(categories.len == diet_taste_categories.len, "every shipped taste category validates")
@@ -334,6 +378,13 @@
 		diet_assert(drift.diet_imbalance_ticks >= DIET_FATIGUE_TICKS && drift.diet_recovery_factor() == 1, "penalties stay off on maps without the diet gate")
 		map.diet_penalties = TRUE
 		diet_assert(drift.diet_recovery_factor() == 0.75, "enabled fatigue is mild")
+		// Scurvy on top leaves a low maximum less than a point a tick, which must not be rounded away.
+		drift.scurvy = 5000
+		drift.stats["stamina"] = list(20, 85)
+		drift.diet_recover_stamina()
+		diet_assert(diet_close(drift.stats["stamina"][1], 20 + 85 * 0.02 * 0.75 * 0.75), "stamina still comes back with scurvy and a narrow diet")
+		drift.scurvy = 0
+		drift.stats["stamina"] = list(100, 100)
 		drift.calories = 0 // starvation is an empty calorie store (diet/calories.dm), with its own slower recovery
 		diet_assert(drift.diet_recovery_factor() == drift.malnourish_recovery_factor() && drift.diet_recovery_factor() == 0.75, "fatigue never stacks with starvation")
 		drift.nutrition = 200

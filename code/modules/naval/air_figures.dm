@@ -83,7 +83,14 @@
 
 /// Returns the tiles she makes a minute at a telegraph step.
 /proc/air_draught_step_pace(step)
-	return step * VESSEL_TILES_PER_STEP * 600 / VESSEL_HOP_INTERVAL
+	switch (step)
+		if (VESSEL_SPEED_FULL)
+			return round(600 / AIRSHIP_DELAY_FULL + 0.0001)
+		if (VESSEL_SPEED_HALF)
+			return round(600 / AIRSHIP_DELAY_HALF + 0.0001)
+		if (VESSEL_SPEED_SLOW)
+			return round(600 / AIRSHIP_DELAY_SLOW + 0.0001)
+	return 0
 
 /// Returns the tiles a full tank takes her at a telegraph step.
 /datum/air_draught/proc/step_range(step = VESSEL_SPEED_SLOW)

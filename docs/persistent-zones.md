@@ -24,7 +24,10 @@ area envelopes remain readable through their old path.
 
 Each first admitted turf serializer frame writes native scalar metadata at
 `/zone_capture/<entry>/index` and `/zone_capture/<entry>/id` in its level file.
-The index encodes x/y/z with x fastest. Membership is not copied into world JSON
+The index encodes x/y/z with x fastest. A level saved by the save library
+(format 5) names its cells row by row instead: `/rows/<y>` holds each cell's
+column, entry and zone number by turns, `/rows/zones` the ids those numbers
+stand for, and there is no `/map` or `/zone_capture`. Membership is not copied into world JSON
 or an RLE JSON payload. A completed generation still contains every level from
 1 through its saved maxz; arbitrary selected-level saves are unsupported.
 

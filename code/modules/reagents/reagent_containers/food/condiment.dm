@@ -100,6 +100,11 @@
 					desc = "Often used to flavor food or make people sneeze."
 					icon_state = "peppermillsmall"
 					center_of_mass = list("x"=16, "y"=10)
+				if ("paprika")
+					name = "Paprika"
+					desc = "Ground red pepper for seasoning food."
+					icon_state = "hotsauce"
+					center_of_mass = list("x"=16, "y"=6)
 				if ("cornoil")
 					name = "Corn Oil"
 					desc = "A delicious oil used in cooking. Made from corn."

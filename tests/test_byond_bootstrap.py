@@ -309,7 +309,7 @@ class ManualCanonicalProfileTests(unittest.TestCase):
             role = 'compiler' if Path(command[0]).name == 'DreamMaker' else 'daemon'
             calls.append(command)
             self.assertEqual(self.events[-1], role)
-            self.assertEqual(kwargs['timeout'], 180 if role == 'compiler' else 90)
+            self.assertEqual(kwargs['timeout'], 180 if role == 'compiler' else 240)
             if role == 'compiler':
                 if isinstance(build, BaseException): raise build
                 for suffix in ('.dmb', '.rsc'):

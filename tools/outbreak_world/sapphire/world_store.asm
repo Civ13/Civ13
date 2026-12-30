@@ -105,6 +105,20 @@ assert OwDeadReturnReq.total_sq == 24
 assert OwDeadReturnReq.return_q16 == 32
 assert OwDeadReturnReq.rng_state == 36
 
+struct OwHashBatchReq, layout=c
+	ab_pairs:   u64
+	out_hashes: u64
+	count:      u64
+	seed:       u32
+	salt:       u32
+end
+assert OwHashBatchReq.SIZE == 32
+assert OwHashBatchReq.ab_pairs == 0
+assert OwHashBatchReq.out_hashes == 8
+assert OwHashBatchReq.count == 16
+assert OwHashBatchReq.seed == 24
+assert OwHashBatchReq.salt == 28
+
 export ow_hm_init, function
 export ow_hm_get, function
 export ow_hm_put, function
@@ -135,6 +149,7 @@ export ow_hottest_scan, function
 export ow_heat_decay_rect, function
 export ow_heat_decay_batch, function
 export ow_horde_pull_ring, function
+export ow_ground_hash_batch, function
 
 alias ow_dead_sum_rect = ow_dead_range_sum
 alias ow_heat_decay_batch = ow_heat_decay_rect
@@ -261,6 +276,14 @@ contract ow_horde_pull_ring
 end
 
 contract ow_dead_come_back
+	inputs    abi.arg0
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_max 128
+	stack_net 0
+end
+
+contract ow_ground_hash_batch
 	inputs    abi.arg0
 	outputs   abi.ret0
 	clobbers  abi.volatile_gp, flags
@@ -1032,6 +1055,149 @@ ow_dead_come_back:
 			end
 			.done:
 			r0 = restored
+		end
+		ret
+	end
+
+// ow_ground_hash_batch(req: *const OwHashBatchReq) -> u64 number of hashes computed
+// Uses exact magic-multiplier reciprocal division (zero hardware DIV instructions):
+//   for x < 2^33: floor(x / 65521) = (x * 4295951605) >> 48
+//   for x < 65521: floor(x / 4093) = (x * 16789509)   >> 36
+//   for x < 65521: floor(x / 4091) = (x * 16797717)   >> 36
+align 16
+ow_ground_hash_batch:
+	do
+		let req_in @ abi.arg0
+		let pairs_arr @ abi.s0, out_arr @ abi.s1, count @ abi.s2, seed_mod @ abi.s3, salt_v @ abi.s4
+		let idx @ abi.arg1, acc @ abi.arg2, m65521 @ abi.arg3
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r0 @ abi.ret0
+		frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(m4093: u64, m4091: u64, p65521: u64), align 16
+			idx = 0
+			if req_in == 0 then
+				goto .done
+			end
+			pairs_arr = mem64[req_in + OwHashBatchReq.ab_pairs]
+			out_arr = mem64[req_in + OwHashBatchReq.out_hashes]
+			count = mem64[req_in + OwHashBatchReq.count]
+			seed_mod = mem32[req_in + OwHashBatchReq.seed]
+			salt_v = mem32[req_in + OwHashBatchReq.salt]
+			if pairs_arr == 0 then
+				goto .done
+			end
+			if out_arr == 0 then
+				goto .done
+			end
+			movi @m65521, 4295951605
+			movi @t0, 16789509
+			mem64[stack + frame.m4093] = t0
+			movi @t0, 16797717
+			mem64[stack + frame.m4091] = t0
+			movi @t0, 65521
+			mem64[stack + frame.p65521] = t0
+
+			// seed_mod = seed % 65521
+			r0 = mem64[stack + frame.p65521]
+			t0 = seed_mod
+			t0 *= m65521
+			t0 >>= 48
+			t0 *= r0
+			seed_mod -= t0
+
+			idx = 0
+			while idx <u count do
+				r0 = idx
+				r0 <<= 1
+				t1 = 251
+				acc = seed_mod
+				acc *= t1
+				t0 = mem32[pairs_arr + r0 * 4]
+				acc += t0
+				t0 = acc
+				t0 *= m65521
+				t0 >>= 48
+				t1 = mem64[stack + frame.p65521]
+				t0 *= t1
+				acc -= t0
+
+				r0 += 1
+				t1 = 251
+				acc *= t1
+				t0 = mem32[pairs_arr + r0 * 4]
+				acc += t0
+				t0 = acc
+				t0 *= m65521
+				t0 >>= 48
+				t1 = mem64[stack + frame.p65521]
+				t0 *= t1
+				acc -= t0
+
+				t1 = 251
+				acc *= t1
+				acc += salt_v
+				t0 = acc
+				t0 *= m65521
+				t0 >>= 48
+				t1 = mem64[stack + frame.p65521]
+				t0 *= t1
+				acc -= t0
+
+				// m1 = acc % 4093
+				t0 = acc
+				t1 = mem64[stack + frame.m4093]
+				t0 *= t1
+				t0 >>= 36
+				r0 = 4093
+				t0 *= r0
+				t1 = acc
+				t1 -= t0
+				t1 *= t1
+				r0 = mem64[stack + frame.p65521]
+				t0 = t1
+				t0 *= m65521
+				t0 >>= 48
+				t0 *= r0
+				t1 -= t0
+				t0 = 7
+				t0 *= acc
+				t1 += t0
+				acc = t1
+				t1 *= m65521
+				t1 >>= 48
+				t1 *= r0
+				acc -= t1
+
+				// m2 = acc % 4091
+				t0 = acc
+				t1 = mem64[stack + frame.m4091]
+				t0 *= t1
+				t0 >>= 36
+				r0 = 4091
+				t0 *= r0
+				t1 = acc
+				t1 -= t0
+				t1 *= t1
+				r0 = mem64[stack + frame.p65521]
+				t0 = t1
+				t0 *= m65521
+				t0 >>= 48
+				t0 *= r0
+				t1 -= t0
+				t0 = 11
+				t0 *= acc
+				t1 += t0
+				t1 += 17
+				acc = t1
+				t1 *= m65521
+				t1 >>= 48
+				t1 *= r0
+				acc -= t1
+
+				mem32[out_arr + idx * 4] = acc:32
+				idx += 1
+			end
+			.done:
+			r0 = idx
 		end
 		ret
 	end

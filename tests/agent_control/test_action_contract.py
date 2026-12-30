@@ -223,7 +223,7 @@ class ReceiptTests(unittest.TestCase):
 
         for ends in (True, False):
             world = Slow(ends)
-            with patch.object(autopilot.time, "monotonic", side_effect=[0, 31, 41, 61]):
+            with patch.object(autopilot.time, "monotonic", side_effect=[0, 31, 41, 61, 72]):
                 if ends:
                     rows = autopilot.wait_for_queue(world, "[0x1]", 5, poll=0)
                     self.assertEqual([(row["id"], row["ok"]) for row in rows], [(7, True), (7, False)])
@@ -256,16 +256,61 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(autopilot.wait_for_queue(world, "[0x1]", 0, limit=270, poll=0), [])
         self.assertEqual(world.moves, [{"character": "[0x1]", "do": "move", "dir": "west", "break_off": True}])
         world = Working()
-        with patch.object(autopilot.time, "monotonic", side_effect=[0, 1, 2, 3, 31, 32]):
+        with patch.object(autopilot.time, "monotonic", side_effect=[0, 1, 2, 31, 32]):
             autopilot.wait_for_queue(world, "[0x1]", 0, poll=0)  # short work is let run for its time
         self.assertEqual((len(world.moves), world.health), (1, 64))
+
+    def test_a_bite_ends_short_work_too(self):
+        class Butchering:
+            """Something she doesn't see takes its share of her health at the third look."""
+            def __init__(self, bite):
+                self.bite, self.looks, self.moves = bite, 0, []
+
+            def request(self, action, args=None):
+                if action == "character_act":
+                    self.moves.append(args["dir"])
+                    return {"ok": True}
+                self.looks += 1
+                busy = not self.moves and self.looks < 6
+                return {"ok": True, "result": {"self": {"busy": busy, "health": 60 - (self.bite if self.looks > 2 else 0)}, "surroundings": {"west": {"blocked": 0}},
+                                               "queue": {"pending": [], "running": busy}}}
+
+        for bite, moves in ((25, ["west"]), (4, [])):
+            world = Butchering(bite)
+            self.assertEqual(autopilot.wait_for_queue(world, "[0x1]", 0, poll=0), [])
+            self.assertEqual((world.moves, world.looks), (moves, 4 if moves else 6))
+
+    def test_the_log_tells_the_time_of_the_world(self):
+        self.assertEqual([autopilot.game_time({"time": ticks}) for ticks in (0, 36619, None, True)], [" at 0:00:00", " at 1:01:01", "", ""])
+
+    def test_each_step_has_its_own_time_by_the_clock_of_the_world(self):
+        class Building:
+            """Three logs heaved onto a wall, each in so many seconds of the world."""
+            def __init__(self, each):
+                self.each, self.time, self.cleared = each, 0, False
+
+            def request(self, action, args=None):
+                if action != "character_observe":
+                    self.cleared = self.cleared or bool(args.get("clear"))
+                    return {"ok": True}
+                self.time += 5
+                laid = min(3, self.time // self.each)
+                busy = laid < 3 and not self.cleared
+                return {"ok": True, "result": {"time": self.time * 10, "self": {"busy": busy}, "surroundings": {},
+                                               "queue": {"pending": [], "running": busy, "results": [{"id": step + 1, "do": "click", "ok": True} for step in range(laid)]}}}
+
+        with patch.object(autopilot.time, "monotonic", side_effect=AssertionError("the world has a clock of its own")):
+            for each, called_off in ((25, False), (60, True)):
+                world = Building(each)
+                rows = autopilot.wait_for_queue(world, "[0x1]", 0, poll=0)
+                self.assertEqual((world.cleared, all(row["ok"] for row in rows)), (called_off, not called_off))
 
     def test_any_work_is_broken_off_when_a_predator_comes_for_her(self):
         class Chopping:
             """Work that lasts until she steps away from it, and an animal in view."""
-            def __init__(self, name, dx):
+            def __init__(self, name, dx, weapon="sharpened flint"):
                 self.beast = {"ref": "[0xa]", "name": name, "type": "/mob/living/simple_animal/hostile/" + name, "mob": True, "stat": 0, "dx": dx, "dy": 0}
-                self.moves = []
+                self.moves, self.weapon = [], weapon
 
             def request(self, action, args=None):
                 if action == "character_act":
@@ -273,24 +318,25 @@ class ReceiptTests(unittest.TestCase):
                 if action != "character_observe":
                     return {"ok": True}
                 near = [self.beast] if self.beast["dx"] <= args["radius"] else []
-                return {"ok": True, "result": {"self": {"busy": not self.moves, "health": 100}, "queue": {"pending": [], "running": False},
-                                               "nearby": near, "surroundings": {side: {"blocked": 0} for side in ("north", "east", "west")}}}
+                return {"ok": True, "result": {"self": {"busy": not self.moves, "health": 100, "active_hand": "right", "right_hand": self.weapon},
+                                               "queue": {"pending": [], "running": False}, "nearby": near,
+                                               "surroundings": {side: {"blocked": 0} for side in ("north", "east", "west")}}}
 
-        for name, dx in (("alligator", 4), ("wolf", 1)):
-            world = Chopping(name, dx)
+        for name, dx, weapon in (("alligator", 4, "sharpened flint"), ("wolf", 1, "sharpened flint"), ("wolf", 4, "wood log")):
+            world = Chopping(name, dx, weapon)
             self.assertEqual(autopilot.wait_for_queue(world, "[0x1]", 0, poll=0), [])
             self.assertEqual(world.moves, [("west", True)], name)
         world = Chopping("wolf", 4)  # one that is still a way off does not end the work: she fights it when it comes
-        with patch.object(autopilot.time, "monotonic", side_effect=[0, 1, 2, 3, 31]):
+        with patch.object(autopilot.time, "monotonic", side_effect=[0, 1, 2, 3, 31, 32]):
             self.assertFalse(autopilot.wait_for_queue(world, "[0x1]", 0, poll=0)[-1]["ok"])
         self.assertEqual(world.moves, [("north", True)])
 
     def test_a_wary_walk_ends_when_a_beast_comes_into_sight_or_she_is_hurt(self):
         class Walking:
             """A walk of six moves: a beast that is in sight from a given look on, and what she loses with each look."""
-            def __init__(self, name="alligator", dx=6, since=2, loss=0):
+            def __init__(self, name="alligator", dx=6, since=2, loss=0, weapon="sharpened flint"):
                 self.beast = {"ref": "[0xa]", "name": name, "type": "/mob/living/simple_animal/hostile/" + name, "mob": True, "stat": 0, "dx": dx, "dy": 0}
-                self.since, self.loss, self.looks, self.left, self.cleared = since, loss, 0, 6, False
+                self.since, self.loss, self.looks, self.left, self.cleared, self.weapon = since, loss, 0, 6, False, weapon
 
             def request(self, action, args=None):
                 if action == "character_queue":
@@ -299,11 +345,11 @@ class ReceiptTests(unittest.TestCase):
                 self.looks += 1
                 self.left = max(0, self.left - 1)
                 near = [self.beast] if self.looks >= self.since and self.beast["dx"] <= args["radius"] else []
-                return {"ok": True, "result": {"self": {"health": 100 - self.loss * self.looks}, "nearby": near,
+                return {"ok": True, "result": {"self": {"health": 100 - self.loss * self.looks, "active_hand": "right", "right_hand": self.weapon}, "nearby": near,
                                                "queue": {"pending": [1] * self.left, "running": self.left > 0}}}
 
         for world, stopped in ((Walking(), True), (Walking(since=1), False), (Walking(dx=4, since=1), True), (Walking("wolf"), False),
-                               (Walking("wolf", dx=1), True), (Walking(since=99, loss=6), True), (Walking(since=99, loss=1), False)):
+                               (Walking("wolf", weapon="wood log"), True), (Walking("wolf", dx=1), True), (Walking(since=99, loss=6), True), (Walking(since=99, loss=1), False)):
             autopilot.wait_for_queue(world, "[0x1]", 0, poll=0, wary=True)
             self.assertEqual(world.cleared, stopped, vars(world))
 

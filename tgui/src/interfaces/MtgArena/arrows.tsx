@@ -5,6 +5,8 @@ import type { GameView } from './types';
 export type ArrowKind = 'attack' | 'block' | 'aim';
 /** From one thing to another: `o:<id>` on the table, `p:<seat>` or, only at its start, `s:<id>` on the stack, as the server names them. */
 export type Arrow = { from: string; to: string; kind: ArrowKind };
+/** A live drag-preview arrow from a card or stack item to either a snapped target or the current pointer position (viewport coordinates). */
+export type PreviewArrow = { from: string; to?: string; point?: [number, number]; kind: ArrowKind };
 
 type Box = { x: number; y: number; width: number; height: number };
 type Point = [number, number];
@@ -100,25 +102,53 @@ function halfOf(root: Element, from: Box, player: Box): Box {
 }
 
 /** Draws the arrows over the table. What they say is also there in words, so they are left out for screen readers. */
-export function Arrows({ arrows }: { arrows: Arrow[] }) {
+export function Arrows({
+  arrows,
+  preview,
+  focus,
+}: {
+  arrows: Arrow[];
+  preview?: PreviewArrow | null;
+  focus?: string | null;
+}) {
   const svg = useRef<SVGSVGElement>(null);
   const [drawn, setDrawn] = useState('[]');
-  const wanted = JSON.stringify(arrows);
+  const wanted = JSON.stringify({ arrows, preview: preview ?? null });
 
   useLayoutEffect(() => {
     const look = () => {
       const root = svg.current?.closest('.mtg-arena');
       if (!root) return;
-      setDrawn(JSON.stringify(arrows.flatMap(({ from, to, kind }) => {
+      const origin = root.getBoundingClientRect();
+      const list = arrows.flatMap(({ from, to, kind }) => {
         const [start, end] = [boxOf(root, from), boxOf(root, to)];
         if (!start || !end) return [];
         const player = to.startsWith('p:');
         const path = kind === 'aim' ? shape(sideOf(start, -1), player ? sideOf(end, 1) : end) : shape(start, player ? halfOf(root, start, end) : end);
-        return path ? [{ key: `${from}-${to}`, kind, ...path }] : [];
-      })));
+        return path ? [{ key: `${from}-${to}`, from, to, kind, isPreview: false, ...path }] : [];
+      });
+      if (preview) {
+        const start = boxOf(root, preview.from);
+        let end: Box | null = null;
+        if (preview.to) {
+          end = boxOf(root, preview.to);
+        } else if (preview.point) {
+          end = { x: preview.point[0] - origin.left, y: preview.point[1] - origin.top, width: 0, height: 0 };
+        }
+        if (start && end) {
+          const isPlayer = Boolean(preview.to?.startsWith('p:'));
+          const fromBox = preview.kind === 'aim' && preview.from.startsWith('s:') ? sideOf(start, -1) : start;
+          const toBox = isPlayer && preview.kind === 'attack' ? halfOf(root, start, end) : (isPlayer && preview.kind === 'aim' ? sideOf(end, 1) : end);
+          const path = shape(fromBox, toBox);
+          if (path) {
+            list.push({ key: `preview-${preview.from}-${preview.to ?? 'ptr'}`, from: preview.from, to: preview.to ?? '', kind: preview.kind, isPreview: true, ...path });
+          }
+        }
+      }
+      setDrawn(JSON.stringify(list));
     };
     look();
-    if (!arrows.length) return;
+    if (!arrows.length && !preview) return;
     const timer = setInterval(look, LOOK_AGAIN);
     window.addEventListener('scroll', look, true);
     window.addEventListener('resize', look);
@@ -129,15 +159,29 @@ export function Arrows({ arrows }: { arrows: Arrow[] }) {
     };
   }, [wanted]);
 
+  const rendered = JSON.parse(drawn) as { key: string; from: string; to: string; kind: ArrowKind; isPreview: boolean; line: string; head: string }[];
+  const hasFocusMatch = Boolean(focus && rendered.some(item => !item.isPreview && (item.from === focus || item.to === focus)));
+
   return (
     <svg ref={svg} className="mtg-arrows" aria-hidden="true">
-      {(JSON.parse(drawn) as { key: string; kind: ArrowKind; line: string; head: string }[]).map(({ key, kind, line, head }) => (
-        <g key={key} className={`mtg-arrow mtg-arrow-${kind}`} data-arrow={key}>
-          <path className="mtg-arrow-edge" d={line} />
-          <path className="mtg-arrow-line" d={line} />
-          <path className="mtg-arrow-head" d={head} />
-        </g>
-      ))}
+      {rendered.map(({ key, from, to, kind, isPreview, line, head }) => {
+        const linked = !isPreview && hasFocusMatch && (from === focus || to === focus);
+        const dimmed = !isPreview && hasFocusMatch && !linked;
+        const cls = [
+          'mtg-arrow',
+          `mtg-arrow-${kind}`,
+          isPreview ? 'mtg-arrow-preview' : '',
+          linked ? 'mtg-arrow-focus' : '',
+          dimmed ? 'mtg-arrow-dim' : '',
+        ].filter(Boolean).join(' ');
+        return (
+          <g key={key} className={cls} data-arrow={key}>
+            <path className="mtg-arrow-edge" d={line} />
+            <path className="mtg-arrow-line" d={line} />
+            <path className="mtg-arrow-head" d={head} />
+          </g>
+        );
+      })}
     </svg>
   );
 }

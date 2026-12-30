@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_gaia_host as base  # noqa: E402
 
 gaia_host = base.gaia_host
+sys.modules.setdefault('gaia_host', gaia_host)
 import doorman  # noqa: E402  (gaia_host put scripts/gaia-host on sys.path)
 
 
@@ -469,6 +470,7 @@ class DoormanTests(base.GaiaHostTests):
         self.assertEqual(self.machine.detached, [])
 
     def test_a_cold_start_waits_for_the_byond_pager(self):
+        self.host.config['start_requires_byond_pager'] = True
         self.running()
         self.saved_at(50)
         self.host.freeze()
@@ -502,6 +504,26 @@ class DoormanTests(base.GaiaHostTests):
             self.clock[0] += doorman.SUPERVISE_SECONDS
             door.step()
         self.assertEqual(['broken', 'ok', 'broken', 'ok'], calls)
+
+    def test_a_waiting_fortress_is_looked_at_between_supervise_passes(self):
+        answers = [({}, True), ({'fort1': {'loading': 'a1b2c3d4'}}, True), ({'fort1': {'start_error': 'no memory'}}, False)]
+        calls = []
+        watch = mock.Mock()
+        watch.poll.return_value = None
+        watch.serve_waiting.side_effect = lambda: calls.append(self.clock[0]) or answers[len(calls) - 1]
+        door = doorman.Doorman([self.host], self.machine, clock=lambda: self.clock[0], wall=lambda: self.clock[0], groups=[watch])
+        began = self.clock[0]
+        with mock.patch('builtins.print') as said:
+            for _ in range(8):  # 0 to 28 seconds
+                door.step()
+                self.clock[0] += 4
+        self.assertEqual([0, 8, 16], [when - began for when in calls], 'one that failed waits for half a minute')
+        self.assertIn('"loading": "a1b2c3d4"', said.call_args_list[0].args[0])
+        watch.serve_waiting.side_effect = OSError('no store')
+        self.clock[0] += 60
+        with mock.patch('builtins.print') as said:
+            door.step()
+        self.assertIn('no store', said.call_args_list[0].args[0])
 
     def test_a_long_supervise_pass_is_written_down(self):
         def slow():
@@ -592,6 +614,7 @@ class DoormanTests(base.GaiaHostTests):
         self.assertEqual(self.machine.detached, [])
 
     def test_a_travel_start_needs_memory_and_the_byond_pager(self):
+        self.host.config['start_requires_byond_pager'] = True
         self.stopped_with_save()
         self.machine.free_mb = 2000
         reply = self.ask('wake=1&port=1714&start=1', address='127.0.0.1')
@@ -765,9 +788,10 @@ class FederatedDoormanTests(unittest.TestCase):
         host.log = lambda _v: None
         return host
 
-    def _watch(self, group):
+    def _watch(self, group, hosts=()):
         watch = mock.Mock()
         watch.group = group
+        watch.hosts = list(hosts)
         watch.shard_group = mock.Mock()
         watch.shard_group.this_host.return_value = group.get('host_id')
         watch.poll.return_value = None
@@ -923,6 +947,161 @@ class FederatedDoormanTests(unittest.TestCase):
         }
         door = doorman.Doorman([], platform, groups=[self._watch(group)])
         self.assertEqual(1803, door.port)
+
+    def test_auto_update_sync_polls_main_and_external_companion_repos_and_triggers_supervise(self):
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix='civ13-dm-autoup-') as tmp:
+            base_dir = Path(tmp)
+            clock = [1000.0]
+            civ_repo = str(base_dir / 'civ13-src')
+            ps_repo = str(base_dir / 'ps13-src')
+            kep_repo = str(base_dir / 'kepler-src')
+            civ_host = self._host(1714, 'gaia', group_name='main-world')
+            civ_host.next_update_check = 999.0
+            ps_host = self._host(1750, 'ps13-lobby', group_name='pocket-stronghold')
+            ps_host.next_update_check = 999.0
+            kep_host = self._host(1760, 'kepler', group_name='kepler-station')
+            kep_host.next_update_check = 999.0
+
+            w_main = self._watch({
+                'group': 'main-world', 'game': 'civ13', 'repository': civ_repo,
+                'auto_update': True, 'auto_update_interval_minutes': 5,
+                'fetch': 'origin', 'revision': 'origin/master',
+            }, hosts=[civ_host])
+            w_tdm = self._watch({
+                'group': 'tdm', 'game': 'civ13', 'repository': civ_repo,
+                'auto_update': True, 'auto_update_interval_minutes': 5,
+                'fetch': 'origin', 'revision': 'origin/master',
+            }, hosts=[])
+            w_ps = self._watch({
+                'group': 'pocket-stronghold', 'game': 'ps13', 'repository': ps_repo,
+                'auto_update': True, 'auto_update_interval_minutes': 5,
+                'fetch': 'origin', 'revision': 'HEAD',
+            }, hosts=[ps_host])
+            w_kep = self._watch({
+                'group': 'kepler-station', 'game': 'kepler', 'repository': kep_repo,
+                'auto_update': True, 'auto_update_interval_minutes': 5,
+                'fetch': 'origin', 'revision': 'HEAD',
+            }, hosts=[kep_host])
+
+            platform = mock.Mock()
+            platform.listening.return_value = False
+            door = doorman.Doorman([civ_host, ps_host, kep_host], platform,
+                                   clock=lambda: clock[0], wall=lambda: clock[0],
+                                   groups=[w_main, w_tdm, w_ps, w_kep])
+            door.next_supervise = 5000.0
+            synced = []
+
+            def fake_sync(repo, git='git', remote='origin', branch=None, platform=None):
+                synced.append((repo, remote, branch))
+                updated = repo in (ps_repo, kep_repo)
+                return {'ok': True, 'updated': updated, 'before': '1' * 40, 'revision': '2' * 40}
+
+            with mock.patch.object(gaia_host, 'sync_auto_update_source', side_effect=fake_sync), \
+                    mock.patch('builtins.print'):
+                wait = door.auto_update_sync(clock[0])
+
+            self.assertEqual(wait, 300)
+            self.assertEqual([item[0] for item in synced], [civ_repo, ps_repo, kep_repo])
+            self.assertEqual(civ_host.next_update_check, 999.0)
+            self.assertEqual(ps_host.next_update_check, 0.0)
+            self.assertEqual(kep_host.next_update_check, 0.0)
+            self.assertEqual(door.next_supervise, 0.0)
+
+    def test_check_self_reload_is_noop_when_auto_update_is_disabled(self):
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix='civ13-dm-noreexec-') as tmp:
+            host = self._host(1714, 'gaia')
+            self.assertFalse(host.config.get('auto_update', False))
+            platform = mock.Mock()
+            platform.listening.return_value = False
+            reexec_calls = []
+            script = Path(tmp) / 'gaia_host.py'
+            script.write_text('# stub\n', encoding='utf-8')
+
+            with mock.patch.object(gaia_host, 'host_scripts_fingerprint', return_value='fp-v1'):
+                door = doorman.Doorman(
+                    [host], platform,
+                    raw_argv=['--config', 'D:/private/gaia-host.json', 'serve'],
+                    script_path=script,
+                    reexec=reexec_calls.append,
+                )
+                fake_sock = mock.Mock()
+                door.server_socket = fake_sock
+
+            with mock.patch.object(gaia_host, 'host_scripts_fingerprint', return_value='fp-v2'):
+                self.assertFalse(door.check_self_reload())
+            fake_sock.close.assert_not_called()
+            self.assertEqual(reexec_calls, [])
+
+    def test_check_self_reload_closes_socket_and_reexecs_when_host_scripts_change(self):
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix='civ13-dm-reexec-') as tmp:
+            host = self._host(1714, 'gaia')
+            host.config['auto_update'] = True
+            platform = mock.Mock()
+            platform.listening.return_value = False
+            reexec_calls = []
+            script = Path(tmp) / 'gaia_host.py'
+            script.write_text('# stub\n', encoding='utf-8')
+
+            with mock.patch.object(gaia_host, 'host_scripts_fingerprint', return_value='fp-v1'):
+                door = doorman.Doorman(
+                    [host], platform,
+                    raw_argv=['--group', '/srv/civ13/groups/main-world.json', 'serve'],
+                    script_path=script,
+                    reexec=reexec_calls.append,
+                )
+                fake_sock = mock.Mock()
+                door.server_socket = fake_sock
+                self.assertFalse(door.check_self_reload())
+                self.assertEqual(reexec_calls, [])
+
+            with mock.patch.object(gaia_host, 'host_scripts_fingerprint', return_value='fp-v2'), \
+                    mock.patch('builtins.print'):
+                self.assertTrue(door.check_self_reload())
+
+            fake_sock.close.assert_called_once()
+            self.assertIsNone(door.server_socket)
+            self.assertEqual(len(reexec_calls), 1)
+            self.assertEqual(
+                reexec_calls[0],
+                [sys.executable, '-I', '-B', str(script.resolve()), '--group', '/srv/civ13/groups/main-world.json', 'serve'],
+            )
+            with mock.patch.object(gaia_host, 'host_scripts_fingerprint', return_value='fp-v3'):
+                self.assertFalse(door.check_self_reload())
+
+    def test_reload_groups_dynamically_attaches_new_also_serve_companion(self):
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix='civ13-dm-also-') as tmp:
+            base_dir = Path(tmp)
+            main_host = self._host(1714, 'gaia', group_name='main-world')
+            kep_host = self._host(1760, 'kepler', group_name='kepler-station')
+            main_path = base_dir / 'main-world.json'
+            kep_path = base_dir / 'kepler-station.json'
+            main_path.write_text('{}\n', encoding='utf-8')
+            kep_path.write_text('{}\n', encoding='utf-8')
+
+            w_main = self._watch({'group': 'main-world', 'also_serve': [str(kep_path)]}, hosts=[main_host])
+            w_main.path = str(main_path)
+            w_main.shard_group = mock.Mock()
+            w_main.poll = mock.Mock(return_value=([main_host], [main_host]))
+
+            w_kep = self._watch({'group': 'kepler-station'}, hosts=[kep_host])
+            w_kep.path = str(kep_path)
+            w_kep.supervise = mock.Mock(return_value={})
+
+            platform = mock.Mock()
+            platform.listening.return_value = False
+            door = doorman.Doorman([main_host], platform, groups=[w_main])
+
+            with mock.patch.object(gaia_host, 'also_served', return_value=[w_kep]), \
+                    mock.patch('builtins.print'):
+                door.reload_groups()
+
+            self.assertIn(1760, door.instances)
+            self.assertIn(w_kep, door.groups)
+            self.assertIn(w_kep.supervise, door.supervisors)
 
 
 # The inherited GaiaHostTests cases already run in test_gaia_host.

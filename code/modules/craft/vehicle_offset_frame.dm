@@ -182,6 +182,11 @@
 // One tick of pixel driving. Returns the delay before the next one, or 0 when it has stopped.
 /// Runs one tick of pixel movement for the vehicle.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_tick()
+	if (enforce_driver_cutoff() || check_amphibious_flooding())
+		offset_coast = 0
+		steer_square()
+		vehicle_offset_release()
+		return 0
 	vehicle_offset_sync()
 	var/ticks = vehicle_offset_ticks()
 	var/datum/vehicle_offset/axis/O = offset_mover
@@ -198,8 +203,11 @@
 			offset_coast = 0
 			vehicle_offset_release()
 			return 0
-		// Slows the way a rolling vehicle does, and never rolls past the square.
-		offset_coast = max(VEHICLE_OFFSET_FRAME_CREEP, offset_coast * (0.85 ** ticks))
+		// Slows the way a rolling vehicle does (black ice adds slide), and never rolls past the square.
+		if (!ship && !amphibious_in_water() && on_glaze_surface())
+			offset_coast = max(VEHICLE_OFFSET_FRAME_CREEP + VEHICLE_GLAZE_COAST_EXTRA, offset_coast * (0.92 ** ticks))
+		else
+			offset_coast = max(VEHICLE_OFFSET_FRAME_CREEP, offset_coast * (0.85 ** ticks))
 		speed = min(offset_coast * ticks, left)
 	var/d = vehicle_offset_heading()
 	var/speed_before = currentspeed
@@ -237,6 +245,8 @@
 // Deciseconds a tile takes at its pace now: the tile loop's step interval.
 /// Returns the delay for crossing one tile at the vehicle's current speed.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_tile_time()
+	if (amphibious && amphibious_in_water())
+		return water_propulsion_delay() + 1
 	return vehicle_m_delay + 1
 
 // Refused at the tiles ahead. Returns the delay before the next tick, or 0
@@ -254,6 +264,11 @@
 	return 0
 
 /obj/structure/vehicleparts/axis/movementloop()
+	if (enforce_driver_cutoff() || check_amphibious_flooding())
+		offset_coast = 0
+		steer_square()
+		vehicle_offset_release()
+		return
 	if (!offset_drive || movement_processes || !(moving || offset_coast > 0))
 		return ..()
 	if (!vehicle_offset_drives())
@@ -348,8 +363,13 @@
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_stepped()
 	for (var/obj/structure/vehicleparts/movement/W in wheels)
 		W.update_icon()
+	check_fording_stall()
+	fog_headlight_warning()
+	glaze_lateral_skid_check()
 	// Boarding or unloading on the way changes the pace (vehicle_load.dm).
-	if (moving && uses_load_factor() && currentspeed > 0)
+	if (amphibious && amphibious_in_water())
+		vehicle_m_delay = water_propulsion_delay()
+	else if (moving && uses_load_factor() && currentspeed > 0)
 		var/loaded_delay = get_speed()
 		if (loaded_delay > 0)
 			vehicle_m_delay = loaded_delay

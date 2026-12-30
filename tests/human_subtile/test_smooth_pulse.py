@@ -81,7 +81,7 @@ def frame_steps(track, skip=20):
 
 class SmoothPulseContracts(unittest.TestCase):
     def test_called_for_every_accepted_pulse(self):
-        self.assertIn('if (HUMAN_SUBTILE_SMOOTH_DRAW)\n\t\t\t\tactor.human_subtile_smooth_pulse(actual_x, actual_y, duration / pulse_count)', MODULE)
+        self.assertIn('#if HUMAN_SUBTILE_SMOOTH_DRAW\n\t\t\tactor.human_subtile_smooth_pulse(actual_x, actual_y, duration / pulse_count)', MODULE)
 
     def test_switched_on_after_the_real_client_check(self):
         # Live Gaia drew the body offset without the camera offset (2026-11-11);

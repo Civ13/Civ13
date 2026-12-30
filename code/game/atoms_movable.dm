@@ -95,6 +95,10 @@ var/global/world_init_movables_done = FALSE
 	if (opacity && isturf(loc))
 		var/turf/T = loc
 		T.has_opaque_atom = TRUE
+	if (!persistence_saved_atom_construction && !ground_placing && streamed_ground && isturf(loc))
+		var/turf/NT = loc
+		if (NT.z == streamed_ground.z && !ground_ignores(src))
+			ground_mark_turf_dirty(NT)
 	restore_contract_runtime_spawn()
 	if (needs_world_init && !world_init_movables_done)
 		if (!world_init_movables)
@@ -114,6 +118,8 @@ var/global/world_init_movables_done = FALSE
 	..()
 
 /atom/movable/Destroy()
+	if (!ground_placing && streamed_ground && ground_mark && isturf(loc))
+		ground_mark_turf_dirty(loc)
 	subtile_pull_ownership.retire_member(src)
 	clear_throw_launch()
 	throw_flight_token = null

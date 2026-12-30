@@ -849,10 +849,15 @@ handover (and any empty-region update meanwhile) uses that commit once the
 mainland is running it. Maintenance stages and hands over the mainland first.
 Its players get the configured warning (`planned_notice`, `warning_minutes`);
 if its build or handover fails, or an admin cancels it, no other region is
-updated. Once the mainland confirms its live build, maintenance stages the
-remaining regions, warns their players and hands them over. An asleep, cold
-or stopped region installs without waking. An admin's **Cancel Planned
-Restart** keeps that region on its current build. The Gateway is never
+updated. Once the mainland confirms its live build, the other running regions
+follow one straight after the other: the Atlantic Ocean, then outward by their
+distance from the mainland in the world-links table, those with players first
+among regions as far out as each other. The next region's build is made while
+the one before it hands over, one build at a time. A busy region, or one whose
+build fails, is passed over and holds nobody back. Asleep, cold and stopped
+regions come last and install without waking. Every occupied region shares one
+countdown (`warning_minutes`), and builds go on during it. An admin's **Cancel
+Planned Restart** keeps that region on its current build. The Gateway is never
 staged or moved by the bulk action. The result per
 region is in `<root>/.maintenance/state.json`, `maintenance-status` and the
 group status; the launcher's **Daily maintenance...** sets it and **Run daily
@@ -883,9 +888,11 @@ its existing bulk/automatic exclusions; a named Gateway update obeys the
 same ceiling. TDM groups have no Gaia ceiling.
 
 **Compile priority:** The configured mainland (Gaia in the Earth group) and
-the Gateway share first priority for the next free compile slot, then surface
-and underground lands, then oceans, then expeditions and other specialty
-worlds. A compile already in progress finishes normally. Requested stages
+the Gateway share first priority for the next free compile slot (the Gateway
+ahead), then the mainland's own neighbours (the Atlantic Ocean), the tutorial,
+and the rest outward by link distance. Regions the world-links table does not
+join to the mainland follow: lands, then oceans, then expeditions and other
+specialty worlds. A compile already in progress finishes normally. Requested stages
 go before background stages within the same tier. The Gateway's existing exclusions
 from bulk updates and maintenance do not change.
 
@@ -898,7 +905,7 @@ stay available for Gaia and the Gateway during the build step unless the
 region has a live operation. The safeguards for saves, handovers, and the
 other deploy steps still apply.
 
-**Update when empty** (`update_when_empty`, group key, default `true`): the host
+**Automatic updates** (`update_when_empty`, group key, default `true`): the host
 service does not wait for `auto_stage_minutes` or the idle minutes before sleep.
 As soon as an awake region that saves is empty and has saved since its last
 player, it checks for a permitted update (at most every
@@ -918,6 +925,26 @@ Background builds also wait until the newest commit is `update_quiet_minutes` ol
 so a run of merges costs one round of compiles. Only the region that follows the
 group revision (the gateway) waits; the others build what it runs. A build a person
 asks for and the daily maintenance do not wait.
+They also wait while less than `cold_start_min_free_mb` of memory is free (on Windows,
+physical memory or commit limit, whichever has less left).
+
+A region that saves also updates with players online. Once its build has run for
+`occupied_update_minutes` (group key, default 120; 0 updates it only when empty), the
+host builds the update beside it and hands over: players get the usual warning
+(`shutdown_warning_seconds`), are saved with the world and reconnect to the new one.
+A group whose warning is 0 never does this. The daily maintenance slot, a build that
+already failed to take over, an ocean's wait for its coasts and **Automatic updates**
+switched off hold it back like any other unattended update.
+
+Worlds that restart in place instead of handing over (the gateway, the tutorial, the
+barracks, Outbreak, the hotel, round servers, Pocket Stronghold, Kepler Station) follow
+the same rule: with players online the host builds the update beside the world, has it
+count down for them (`planned_notice`), then restarts it, which disconnects them for up
+to about a minute. A round server restarts only between two rounds (status `gamestate`),
+after 20 seconds. An admin's **Cancel Planned Restart** keeps that build waiting until
+the world is empty or the daily maintenance. A world built before it could count down
+waits until it is empty. A fortress saves, stops and starts; its lobby is still updated
+by hand.
 
 An ocean can stage a build once the mainland has reached it. It only installs a different revision
 after every awake or asleep configured surface land bordering that ocean in the world-links table
@@ -926,11 +953,10 @@ the ocean). A cold or stopped land does not hold the ocean back, because it is
 brought current before it next runs. Other oceans, the gateway and unconfigured lands do not count. A
 source checkout or staged artifact is not an installed build. A blocked ocean
 keeps its current build, including when it wakes or recovers after a stop;
-ordinary land updates do not wait on oceans. After updating the mainland, daily
-maintenance stages the remaining regions and admits each ocean once its coastal
-land updates finish. If
-a coastal update is cancelled or fails, maintenance reports why that ocean
-stayed on its current build.
+ordinary land updates do not wait on oceans. Daily maintenance does not wait for
+the coasts: it takes the Atlantic Ocean straight after the mainland and brings
+every coast to the same commit in the same run. Until a coast has had its turn,
+the travel check refuses a crossing to it from a newer build.
 
 Asleep regions are staged the same way. A cold region is not: it has no players
 next door, so its update is built when it next starts, or by the daily maintenance.
@@ -945,7 +971,7 @@ refused for manual investigation. A rejected handover revision stays rejected
 across recovery; an explicit handover retry or a different revision can proceed.
 Non-mainland cold regions take the build at their next start. It
 never wipes a world. The key is read at each
-check, so the launcher's **Update when empty** toggle applies without a setup;
+check, so the launcher's **Automatic updates** switch applies without a setup;
 turning it on also sets `fetch: origin` and `revision: origin/master` for a
 group that does not fetch, since otherwise new commits only appear once the
 source checkout is pulled.
@@ -959,8 +985,8 @@ worktree onto it and puts the build in the live slot, so the reboot that ends
 the round starts the new code. A fetch or build that fails falls back to the map
 alone at the old revision, and that revision is not tried again
 (`data/shard-host/round-update.json`). The barracks (or any other region of such
-a group) has no save to load, so once it is empty it stages the update beside
-itself and restarts onto it. It does so only after the battle has taken an
+a group) has no save to load, so it stages the update beside itself and restarts
+onto it, once it is empty or after a countdown (above). It does so only after the battle has taken an
 update at the end of a round (the battle's worktree is ahead of its build), so it
 restarts at most once a round rather than on every merge, and never while the
 battle is between rounds (its `rotation.json` reads `building`), when its players
@@ -1129,6 +1155,12 @@ In a group with a Gateway every region compiles the Gateway's installed build
 in that checkout (**Gateway version authority** above). This changes where the existing launcher/CLI build actions compile, not how
 they start a server or how they save a region. See the
 [operator migration and rollback plan](../../docs/shared-region-compiles.md).
+
+Add `"shared_build": true` as well and a saving group compiles once per
+revision for all its lands: one build holds every land's map, and each world
+lays the land its config names (`REGION_MAP`) as it starts. Regions that need
+a build of their own still get one. See
+[one build for every land](../../docs/shared-region-compiles.md#one-build-for-every-land).
 
 ## Player help ("Ask for help")
 

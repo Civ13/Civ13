@@ -10,7 +10,8 @@
 		stations = list(
 			list("id" = "lounge", "name" = "Lounge Jazz"),
 			list("id" = "coastal", "name" = "Coastal Ambient"),
-			list("id" = "synthwave", "name" = "Synthwave"))
+			list("id" = "synthwave", "name" = "Synthwave"),
+			list("id" = "club", "name" = "Club House"))
 	return stations
 
 /// Jukebox tracks available for room queues.
@@ -133,6 +134,42 @@
 	ttt = hotel_ttt_empty()
 	tell("ttt", ttt)
 	return null
+
+/// The card games begun at the room's tables: table id = list(game, names).
+/datum/hotel_room/proc/card_games()
+	. = list()
+	for (var/thing_id in things)
+		var/datum/hotel_thing/T = things[thing_id]
+		if (T.cards)
+			.[thing_id] = T.cards
+
+/// Notes which card game a guest plays at a table, so that others there can join or watch it. The card game's own server
+/// (tools/discord_activity/mtg.mjs) holds the game, knows who has a seat in it, and says when it is over.
+/datum/hotel_room/proc/cards_sit(datum/hotel_guest/G, datum/hotel_thing/T, game)
+	if (!T || T.use() != "game")
+		return "Go to a card table first."
+	if (!istext(game) || !length(game) || length(game) > 64)
+		return "There is no such card game."
+	if (!T.cards || T.cards[1] != game)
+		T.cards = list(game, list())
+		T.card_players = list()
+	if ((G.player in T.card_players) || T.card_players.len >= 2)
+		return null
+	T.card_players += G.player
+	T.cards = list(game, T.cards[2] + G.name) // a new list, as the last event still holds the old one
+	tell("cards", G.id, T.id, T.cards)
+	return null
+
+/// Frees the tables whose card players have all left the room. Their game waits for them at its own server.
+/datum/hotel_room/proc/cards_left()
+	var/list/here = list()
+	for (var/datum/hotel_guest/G in guests)
+		here += G.player
+	for (var/thing_id in things)
+		var/datum/hotel_thing/T = things[thing_id]
+		if (T.cards && !length(T.card_players & here))
+			T.cards = T.card_players = null
+			tell("cards", null, T.id, null)
 
 /// Rolls a die and broadcasts the result to the room.
 /datum/hotel_room/proc/roll_dice(datum/hotel_guest/G, sides = 6)

@@ -145,7 +145,7 @@ public sealed class MeshHostRunner(IHostRunner local, IMeshClient mesh, MeshRegi
             return new HostReply(-1, null, "remote invoke did not reply within " + limit.TotalSeconds.ToString("0.#") + " seconds; it may have run", true);
         } catch (TimeoutException e) {
             return new HostReply(-1, null, e.Message, true);
-        } catch (Exception e) when (e is IOException or SocketException or InvalidDataException) {
+        } catch (Exception e) when (e is IOException or SocketException or InvalidDataException or ObjectDisposedException or InvalidOperationException) {
             return new HostReply(-1, null, e.Message, false);
         }
 

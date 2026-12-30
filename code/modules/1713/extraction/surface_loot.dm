@@ -22,7 +22,9 @@
 		if (support_kind == "floor") return isnull(support_type)
 		return ispath(support_type, /obj/structure)
 	proc/pool_enabled()
-		return service && service.enabled && (pool_id in list("parking_fuel", "parking_wheel", "repair_parts"))
+		if (!service || !service.enabled) return FALSE
+		if (pool_id in list("parking_fuel", "parking_wheel", "repair_parts")) return TRUE
+		return service.extended_pools && (pool_id in list("canned_food", "register_cash"))
 	persistence_runtime_var(key)
 		if (key in list("service", "profile", "live_root", "authorized_destination", "busy", "quarantined")) return TRUE
 		return ..()
@@ -30,6 +32,7 @@
 // Explicit map-owned registration only; constructors never issue or advance epochs.
 /datum/extraction_surface_service
 	var/enabled = FALSE
+	var/extended_pools = FALSE
 	var/obj/map_metadata/extraction_survival/metadata
 	var/datum/extraction_account_store/store = new
 	var/list/sources = list()
@@ -62,7 +65,7 @@
 	New(obj/map_metadata/extraction_survival/M, storage_root = "data/extraction_surface/")
 		..()
 		metadata = M
-		if (!M || !(M.ID in list(MAP_EXTRACTION_SURVIVAL, MAP_EXTRACTION_CITY, MAP_EXTRACTION_MALL)))
+		if (!M || !(M.ID in list(MAP_EXTRACTION_SURVIVAL, MAP_EXTRACTION_CITY, MAP_EXTRACTION_MALL, MAP_EXTRACTION_FACTORY, MAP_EXTRACTION_CUSTOMS, MAP_EXTRACTION_WOODS, MAP_EXTRACTION_RESERVE, MAP_EXTRACTION_LABS)))
 			locked = TRUE
 			return
 		store.root = "[storage_root][ckey(M.ID)]/"
@@ -295,6 +298,8 @@
 			if ("parking_fuel") return /obj/item/weapon/reagent_containers/glass/barrel/jerrycan/gasoline
 			if ("parking_wheel") return /obj/item/extraction_wheel_crate
 			if ("repair_parts") return /obj/item/extraction_salvage
+			if ("canned_food") return extended_pools ? /obj/item/weapon/reagent_containers/food/snacks/MRE/generic/russian : null
+			if ("register_cash") return extended_pools ? /obj/item/stack/money/modern/rub10 : null
 		return null
 	proc/prepare_source(obj/effect/extraction_surface_source/S)
 		if (!enabled || locked || discovery_locked || inventory_incomplete() || !S || S.busy || !S.pool_enabled() || !support_valid(S) || !ensure_epoch()) return FALSE

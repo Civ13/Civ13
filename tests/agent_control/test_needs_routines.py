@@ -82,6 +82,13 @@ class NeedsTests(unittest.TestCase):
             with self.subTest(store=store, stomach=stomach):
                 self.assertEqual(needs.hungry(me(nutrition=stomach, calories=store)), hungry)
 
+    def test_a_poor_diet_calls_for_a_meal_while_much_is_in_store(self):
+        words = lambda low, word="low": dict(zip(("carbohydrate", "protein", "fat", "vitamins"), [word] * low + ["adequate"] * (4 - low)))  # noqa: E731
+        for diet, stomach, hungry in ((words(0), 0, False), (words(2), 0, False), (words(3), 0, True), (words(4, "depleted"), 0, True), (words(4), 100, False), (None, 0, False)):
+            with self.subTest(diet=diet, stomach=stomach):
+                body = me(nutrition=stomach, calories=10000, diet=diet)
+                self.assertEqual((needs.hungry(body), needs.read(body)["hunger"] < needs.CRITICAL["hunger"]), (hungry, False))
+
     def test_levels_follow_the_players_bars(self):
         levels = needs.read(me(water=175, nutrition=100, bladder=250, hygiene=125, stamina=40))
         self.assertEqual(levels["thirst"], 50.0)
@@ -104,7 +111,8 @@ class NeedsTests(unittest.TestCase):
         self.assertGreater(needs.warmth_level(290), needs.warmth_level(275))
 
     def test_bleeding_and_serious_illness_cap_health(self):
-        self.assertEqual(needs.health_level(me(wounds=[{"zone": "chest", "bleeding": True}])), 30.0)
+        self.assertEqual(needs.health_level(me(wounds=[{"zone": "chest", "bleeding": True, "damage": 20}])), 30.0)
+        self.assertEqual(needs.health_level(me(wounds=[{"zone": "chest", "bleeding": True, "damage": 6}])), 80.0)  # it closes by itself
         self.assertEqual(needs.health_level(me(illness={"type": "cholera", "severe": True, "remedy": 0})), 20.0)
         self.assertEqual(needs.health_level(me(illness={"type": "cholera", "severe": True, "remedy": 5})), 50.0)
 
@@ -139,6 +147,24 @@ class RoutineTests(unittest.TestCase):
         scheduler = quiet()
         self.assertIsNone(scheduler.choose(sit))
         self.assertIn("nothing to do", scheduler.problem)
+
+    def test_a_rest_that_gives_nothing_back_ends(self):
+        # Live Gaia 2026-12-29: with scurvy her stamina never came back, and she stood by her well for hours waiting for it.
+        box, clock = {}, [1000.0]
+
+        def rests(seconds, stamina):
+            clock[0] += seconds
+            with mock.patch.object(routines.time, "time", side_effect=lambda: clock[0]):
+                return routines.plan_rest(situation(observe(me(stamina=stamina)), box=box)[0]) is not None
+        tries = routines.RESTING // 5
+        self.assertEqual([rests(5, 20 + turn % 2) for turn in range(tries + 1)], [True] * tries + [False])
+        self.assertEqual((rests(5, 20), rests(routines.WEARY - 10, 0)), (False, False))  # she goes on with her day
+        self.assertEqual([rests(5, turn // 2) for turn in range(tries * 3)], [True] * tries * 3)  # it comes back slowly
+        self.assertTrue(rests(5, 3))  # a run took it from her
+        self.assertEqual([rests(5, 3) for _ in range(tries)], [True] * (tries - 1) + [False])
+        self.assertTrue(rests(routines.WEARY, 3))
+        self.assertTrue(rests(routines.RESTING * 9, 3))  # what she did meanwhile was no rest
+        self.assertFalse(rests(5, 90))
 
     def test_relieve_uses_the_players_emote_verbs(self):
         sit, _ = situation(observe(me(bladder=420)))
@@ -422,6 +448,42 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(next_step(scripts.hunt, holding("flint hatchet"), [dead]), [{"do": "butcher", "target": "[0xdeer]"}])  # binding it used the flint up
         self.assertEqual(next_step(scripts.hunt, holding("raw meat")), scripts.DONE)
 
+    def test_only_wild_game_is_hunted(self):
+        armed = holding("sharpened stick", "sharpened flint")
+        animal = lambda kind, **kw: dict(DEER, ref="[0xit]", name=kind, type="/mob/living/simple_animal/" + kind, **kw)  # noqa: E731
+        hunted = lambda row: next_step(scripts.hunt, armed, [row])[0]["do"] == "attack"  # noqa: E731
+        kept = ("horse/black", "goat/female", "sheep", "cattle/cow", "pig_gilt", "camel", "chicken", "turkey_m")
+        for kind in kept:
+            self.assertEqual([hunted(animal(kind, kept=0)), hunted(animal(kind, kept=1)), hunted(animal(kind))], [True, False, False], kind)  # an older game does not say
+        for kind in ("deer/male", "rabbit", "bison", "pigeon", "frog"):
+            self.assertEqual([hunted(animal(kind, kept=0)), hunted(animal(kind, kept=1)), hunted(animal(kind))], [True, False, True], kind)
+        # People, traders and pets are simple animals to the game too.
+        for kind in ("society_pilgrim", "npc_vendor", "civilian", "wizard", "pet/cat", "heteromorph_form"):
+            self.assertFalse(hunted(animal(kind, kept=0)), kind)
+        for kind, game in (("deer", True), ("hostile/wolf", True), ("hostile/human/nomad_raider", False), ("society_pilgrim", False)):
+            self.assertEqual(next_step(scripts.hunt, armed, [animal(kind, stat=2)])[0]["do"] == "butcher", game, kind)
+        self.assertIn("horse dx=3 dy=0 (somebody's animal)", autopilot.summarize(observe(armed, nearby=[dict(animal("horse", kept=1))]))[0])
+
+    def test_a_poisonous_frog_is_left_alone_dead_or_alive(self):
+        # A trial climb of 2026-12-29: she roasted the meat of one, ate it all and was dead within the hour. Roasting takes no cyanide out of it.
+        armed = holding("sharpened stick", "sharpened flint")
+        frog = {"ref": "[0xfrog]", "name": "poisonous frog", "mob": True, "type": "/mob/living/simple_animal/frog/poisonous", "stat": 0, "dx": 1, "dy": 0}
+        meat = {"ref": "[0xmeat]", "name": "poisonous frog meat", "item": True, "dx": 1, "dy": 0}
+        self.assertEqual(next_step(scripts.hunt, armed, [frog, DEER]), [{"do": "attack", "target": "[0xdeer]"}])
+        for row in (frog, dict(frog, stat=2), meat, dict(meat, name="roasted poisonous frog meat")):
+            self.assertEqual(next_step(scripts.hunt, armed, [row]), [{"do": "explore", "dir": "north"}], row["name"])
+        self.assertIsNone(routines.plan_eat(situation(observe(holding("roasted poisonous frog meat")))[0]))
+        self.assertEqual([autopilot._is_food(name) for name in ("frog meat", "roasted meat", "potato", "death cap", "green potato", "Poisonous Frog Meat")], [True] * 3 + [False] * 3)
+
+    def test_what_is_only_named_like_food_is_none(self):
+        # A trial climb of 2026-12-29: she put frog eggs into the woven basket in her room, took it for an oven, and waited for them to roast.
+        names = ("berries", "amar berries", "nightshade berries", "frog eggs", "berry seeds", "meat knife", "fishing rod", "pegged wooden stool", "black tricorne", "turkey egg")
+        self.assertEqual([name for name in names if autopilot._is_food(name)], ["berries", "turkey egg"])
+        basket = {"ref": "[0xbasket]", "name": "woven basket", "type": "/obj/structure/storage_container/basket", "dx": 1, "dy": 0}
+        self.assertEqual([water.is_fire(dict(basket, name=name)) for name in ("woven basket", "woven strip wood floor", "Oven", "cast iron stove", "campfire")], [False] * 2 + [True] * 3)
+        self.assertFalse(water.is_fire(dict(FIRE, item=True)))
+        self.assertNotEqual(next_step(scripts.cook, holding("raw meat"), [basket]), [{"do": "cook", "target": "[0xbasket]"}])
+
     def test_raw_meat_is_fetched_once_there_is_a_fire(self):
         meat = {"ref": "[0xmeat]", "name": "raw meat", "item": True, "dx": 2, "dy": 0}
         armed = dict(holding("flint axe"), z=1)
@@ -464,6 +526,13 @@ class ScriptTests(unittest.TestCase):
         ground = observe(armed)
         ground["here"] = {"type": "/turf/floor/grass", "forage": True}
         self.assertEqual(scripts.hunt(situation(ground)[0]), [{"do": "verb", "name": "Forage For", "text": "food"}])
+        # Meat brings no vitamins: without greens she got scurvy on Gaia.
+        for vitamins, plan in (("adequate", {"do": "attack", "target": "[0xdeer]"}), ("depleted", {"do": "verb", "name": "Forage For", "text": "food"})):
+            sight = observe(dict(armed, diet={"vitamins": vitamins}), nearby=[DEER])
+            sight["here"] = {"type": "/turf/floor/grass", "forage": True}
+            self.assertEqual(scripts.hunt(situation(sight)[0]), [plan])
+            sight["here"].pop("forage")
+            self.assertEqual(scripts.hunt(situation(sight)[0]), [{"do": "attack", "target": "[0xdeer]"}])
         self.assertEqual(next_step(scripts.hunt, holding("wild garlic")), scripts.DONE)
 
     def test_water_fetches_what_boiling_lacks(self):
@@ -479,6 +548,10 @@ class ScriptTests(unittest.TestCase):
         # Water in the mug but no campfire: the campfire chain.
         mug = thirsty("flint axe", items=[{"name": "wood mug", "liquids": {"water": 20, "cholera": 1}}])
         self.assertEqual(scripts.water(sit(mug, [TREE])), [{"do": "chop", "target": "[0xtree]"}])
+        # No stove takes the hot stone, and a woven basket is no oven: with one beside her she asked for the boiling over and over.
+        for name in ("potbelly stove", "woven basket"):
+            beside = {"ref": "[0xbeside]", "name": name, "type": "/obj/structure/oven", "dx": 1, "dy": 0}
+            self.assertEqual(scripts.water(sit(mug, [TREE, beside])), [{"do": "chop", "target": "[0xtree]"}])
         # A lit fire but no stone block: sift soil for one, standing on dirt.
         lit = dict(FIRE, lit=True)
         on_dirt = situation(dict(observe(mug, nearby=[lit], terrain=unclean), here={"turf": "dirt", "type": "/turf/floor/dirt"}))[0]
@@ -496,6 +569,20 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(scripts.water(sit(held, hot)), [{"do": "boil_water"}])
         self.assertEqual(scripts.water(sit(dict(holding(), water=340))), scripts.DONE)
         self.assertEqual(scripts.name_of("drink"), "water")
+
+    def test_what_the_boiling_lacks_is_brought_before_she_walks_back_to_her_fire(self):
+        # Live Gaia 2026-12-28: at the fire she lacked a stone and went to look for one, away from it she lacked the fire and went back, until she had no water left.
+        body = lambda x, *kept: dict(holding(items=[{"name": "wood mug", "liquids": {"water": 38, "cholera": 1}}]), carried=[*kept], x=x, y=10, z=2, water=140, max_water=500)  # noqa: E731
+        box = {"prosperity": {"things": {"campfire": [12, 10, 2]}}}
+        dirt = {"turf": "dirt", "type": "/turf/floor/dirt"}
+        turn = lambda row, near=(), here=None: scripts.water(situation(dict(observe(row, nearby=near), here=here or {"type": "/turf/floor/grass"}), box=box)[0])  # noqa: E731
+        fire = dict(FIRE, lit=True)
+        looks = [turn(body(10), [fire])[0]["do"]] + [turn(body(x))[0]["do"] for x in (20, 30)]
+        self.assertEqual(looks, ["explore"] * 3)
+        self.assertEqual(turn(body(30), here=dirt), [scripts.SIFT_STONE])
+        self.assertEqual(turn(body(30, "stone blocks (basket)")), [{"do": "travel", "x": 13, "y": 10}])
+        self.assertNotIn("fetching", box["work"])
+        self.assertEqual(turn(body(30)), [{"do": "travel", "x": 13, "y": 10}])  # nothing is asked for until the fire shows it
 
     def test_sifting_walks_onto_dirt_or_sand_first(self):
         # Sifting on grass only says "Stand on uncovered, non-mineable dirt or sand": she looped on it until she starved.
@@ -1151,13 +1238,19 @@ class HelplessTests(unittest.TestCase):
                     mock.patch.object(scheduler, "_work", return_value=("work: build", [{"do": "explore", "dir": "north"}])):
                 return scheduler.choose(sit)
 
-        scheduler, by_hand, afoot = quiet(), [{"do": "work", "steps": [{"do": "click", "target": "[0xme]"}]}], [{"do": "work", "steps": [{"do": "walk_to", "x": 3, "y": 4}]}]
-        choice = choose(False)
-        self.assertEqual(choice.name, "work: build")
-        scheduler.record(choice, "explore failed (cannot_move:the character cannot move right now); stopped there")
-        self.assertEqual(scheduler.failures.get("work", 0), 0)
-        self.assertEqual((choose(False).name, choose(False, afoot).name, choose(False, by_hand).name), ("lie still", "lie still", "treat"))
-        self.assertEqual((choose(True).name, choose(False).name), ("work: build", "work: build"))
+        work = lambda *steps: [{"do": "work", "steps": list(steps)}]  # noqa: E731
+        scheduler, afoot, tearing = quiet(), work({"do": "walk_to", "x": 3, "y": 4}), work({"do": "take", "item": "tunic"}, {"do": "use", "alternate": True})
+        by_hand = work({"do": "intent", "intent": "grab"}, {"do": "click", "target": "[0xme]", "zone": "chest"}, {"do": "intent", "intent": "help"})
+        scheduler.record(choose(True), "go failed (you cannot move right now)")  # knocked down on the way: the work is no worse for it
+        self.assertEqual((scheduler.helpless, scheduler.failures.get("work", 0)), (True, 0))
+        up = choose(False)
+        self.assertEqual((up.name, up.plan[0]["steps"]), ("get up", [{"do": "resist"}]))
+        self.assertEqual([choose(False, plan).name for plan in (None, afoot, tearing, by_hand)], ["lie still", "lie still", "lie still", "treat"])
+        with mock.patch.object(routines.time, "monotonic", return_value=time.monotonic() + routines.RISES + 1):
+            self.assertEqual((choose(False).name, choose(False).name), ("get up", "lie still"))
+        with mock.patch.object(routines.time, "monotonic", return_value=time.monotonic() + 2 * routines.RISES + 2):
+            self.assertEqual(choose(False).name, "lie still")  # each vain try makes her wait longer for the next
+        self.assertEqual((choose(True).name, choose(False).name), ("work: build", "get up"))
 
 
 class PiranhaTests(unittest.TestCase):
@@ -1182,6 +1275,8 @@ class LeadTests(unittest.TestCase):
         self.assertEqual(lead.director_reason(sit), "")  # not for a first look
         self.assertEqual(lead.director_reason(sit, talk="Eve says hello"), routines.TALKING)
         self.assertEqual(lead.director_reason(sit, prompted=True), "a question is open")
+        lead.record(lead.choose(sit), "craft ok (done)")
+        self.assertEqual(lead.director_reason(sit, prompted=True), "")  # her scripts' own step raised it, and it has had its answer
         self.assertEqual(lead.director_reason(sit, alarm="DANGER: tall man is attacking you (health 80)."), "danger")
         for alarm in ("DANGER: wolf is attacking you (health 80).", "WARNING: you lost health (now 60)."):
             self.assertEqual(lead.director_reason(sit, alarm=alarm), "")  # reflexes and needs meet those
@@ -1627,6 +1722,46 @@ class StarvingTests(unittest.TestCase):
         self.assertEqual(self.choose(dict(row, water=20), box=box)[1].plan, there)
         self.assertEqual(self.choose(row, box={"places": {"unclean water": [raw], "clean water": [dict(raw, name="water well")]}})[1].plan, there)
 
+    def test_thirst_about_to_kill_her_leaves_room_for_nothing_else(self):
+        # Live Gaia 2026-12-29: at water -30 she changed her clothes and saw to her food, because drinking had just failed twice.
+        row = dict(holding(), nutrition=500, max_nutrition=600, max_water=500)
+        for level, name in ((10, "drink"), (60, "hunt")):
+            scheduler = quiet()
+            scheduler.failures["drink"], scheduler.resting["drink"] = routines.FAIL_LIMIT, time.monotonic() + 60
+            choice = scheduler.choose(situation(observe(dict(row, water=level, nutrition=0), nearby=[DEER], terrain=[RIVER]))[0])
+            self.assertEqual(choice.name, name, level)
+
+    def test_harmed_by_thirst_she_drinks_what_is_nearest(self):
+        # The same life: two tiles from the river she fainted with a full mug in her basket, and turned back to a clean well far off.
+        mug, raw = {"name": "wood mug", "liquids": {"water": 38, "cholera": 2}}, dict(RIVER, sickness=1, dx=3)
+        row = lambda level, *things: dict(holding(items=list(things)), nutrition=500, max_nutrition=600, water=level, max_water=500, z=2)  # noqa: E731
+        plan = lambda body, terrain, **kw: self.choose(body, terrain=terrain, **kw)[1].plan  # noqa: E731
+        drink, boil = [{"do": "drink", "target": 1}], [{"do": "boil_water"}]
+        self.assertEqual(plan(row(10, mug), [raw]), drink)
+        self.assertEqual(plan(row(-20, mug), [raw]), boil)
+        self.assertEqual(autopilot.water_plan(boil, observe(row(-20, mug), terrain=[raw]))[0], [{"do": "drink_mug", "item": "wood mug", "water": True}])
+        self.assertEqual(plan(row(-20, mug), [dict(raw, dx=1)]), drink)  # from her hands raw water is the smaller risk
+        well = {"places": {"clean water": [{"name": "water well", "x": 10, "y": -30, "z": 2}]}}
+        self.assertEqual(plan(row(10), [raw], box=well), [{"do": "travel", "x": 10, "y": -28}])
+        self.assertEqual(plan(row(-20), [raw], box=well), drink)
+
+    def test_between_two_wells_of_hers_she_drinks_at_the_one_beside_her(self):
+        # Live Gaia 2026-12-29: both were too deep for her hands and her mug held raw water, so for a quarter of an hour each sent her to the other.
+        well = {"ref": "[0xwell]", "name": "timber-lined well", "type": "/obj/structure/sink/well", "dx": 1, "dy": 0, "sickness": 0, "water_down": 3}
+        far = {"places": {"clean water": [{"name": "timber-lined well", "x": 10 + dx, "y": 10, "z": 2} for dx in (1, 9)]}}
+        mug = {"name": "wood mug", "liquids": {"water": 38, "cholera": 2}}
+        row = lambda *things: dict(holding(items=list(things)), nutrition=500, max_nutrition=600, water=150, max_water=500, z=2)  # noqa: E731
+        plan = lambda body, box=far, **kw: self.choose(body, nearby=[well], box=dict(box), **kw)[1].plan  # noqa: E731
+        boil, there = [{"do": "boil_water"}], [{"do": "travel", "x": 17, "y": 10}]
+        for liquids, step in (({"water": 38, "cholera": 2}, "empty_vessel"), ({}, "fill_vessel")):
+            with self.subTest(liquids=liquids):
+                body = row(dict(mug, liquids=liquids))
+                self.assertEqual(plan(body), boil)
+                self.assertEqual(autopilot.water_plan(boil, observe(body, nearby=[well]))[0][0]["skill"], step)
+        self.assertEqual(plan(row()), there)  # with nothing to draw it with the other well may be shallower
+        sit, _ = situation(observe(row(mug), nearby=[well]), box=dict(far), ignored={well["ref"]: 1})
+        self.assertEqual(quiet().choose(sit).plan, there)  # this one let her down a moment ago
+
     def test_dying_of_thirst_by_a_frozen_river_she_makes_an_axe_for_the_ice(self):
         row = dict(holding(), nutrition=500, max_nutrition=600, water=20, max_water=500)
         ice = {"ref": "turf:12,10,1", "name": "frozen water", "type": "/turf/floor/beach/water/ice/deep", "dx": 2, "dy": 0, "sickness": 1}
@@ -1671,6 +1806,14 @@ class StarvingTests(unittest.TestCase):
             water.tally(box, [{"do": "drink_mug"}])
             self.assertNotIn("boils", box["work"])
 
+    def test_a_mug_is_drunk_in_one_go(self):
+        # A gulp slakes little: at two a turn she was back at her mug every seven minutes.
+        held = lambda level, **liquids: dict(holding(items=[{"name": "wood mug", "liquids": liquids}]), water=level, max_water=300)  # noqa: E731
+        for level, liquids, gulps in ((0, {"water": 40}, 8), (0, {"water": 12}, 3), (190, {"water": 40}, 3), (300, {"water": 40}, 1), (0, {"water": 38, "cholera": 2}, 1),
+                                      (300, {"water": 30, water.TEA: 10}, 8), (0, {}, 1)):
+            with self.subTest(level=level, liquids=liquids):
+                self.assertEqual(water.gulps(held(level, **liquids)), gulps)
+
     def test_the_stick_is_taken_not_what_only_sounds_like_it(self):
         body = dict(me(), left_hand={"name": "wood mug"}, right_hand={"name": "digging stick"}, carried=["stick (pocket)"])
         steps, error = autopilot._hold_pair(body, "wood mug", "stick")
@@ -1683,6 +1826,9 @@ class StarvingTests(unittest.TestCase):
         box = {"places": {"clean water": [{"name": "sea", "x": x + 9, "y": y, "z": z}, {"name": "river", "x": x - 5, "y": y - 60, "z": z}]}}
         scheduler, choice = self.choose(row, box=box)
         self.assertEqual((choice.name, choice.plan), ("drink", [{"do": "travel", "x": x - 3, "y": y - 58}]))
+        for why in ("the wolf is close", "you are hurt", "cannot_move:the character cannot move right now"):
+            scheduler.record(choice, f"travel failed ({why}); stopped there")
+            self.assertEqual(scheduler.unreached, set(), why)  # nothing is wrong with the way there
         scheduler.record(choice, "travel failed (there is no way there)")
         self.assertEqual(scheduler.unreached, {(x - 5, y - 60, z)})
         self.assertEqual(self.choose(row, box=box, unreached=scheduler.unreached)[1].plan, [{"do": "explore", "dir": "north"}])

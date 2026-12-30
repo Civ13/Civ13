@@ -104,6 +104,9 @@ export type GridCatalogConfig = {
   supports_ghost_below?: Flag;
   supports_rotate?: Flag;
   origin_one_based?: Flag;
+  y_up?: Flag;
+  centerline?: number;
+  gunwale_min_tiles?: number;
 };
 
 export type ConsistCatalogConfig = {

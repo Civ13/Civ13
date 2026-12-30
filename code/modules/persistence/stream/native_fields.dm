@@ -361,7 +361,12 @@ var/global/persistence_native_ground = null
 	if(!table || !call_ext(native_library, "byond:savestream_type")(D, table, kind, names, extras, default_lists))
 		throw EXCEPTION("The save library refused type [D.type]")
 
+/map_storage/native_saves_ready()
+	return !isnull(persistence_native_changed) && !(persistence_active_operation && persistence_active_operation.debug_recovery)
+
 /map_storage/start_native_things()
+	// The first save of a world lists the animals before the library is asked.
+	if(native_saves_ready()) moving_save_roots = list()
 	if(!persistence_native_export) return
 	if(!call_ext(native_library, "byond:savestream_things")(saving_native, src, world.maxz > 1 ? saving_z : null)) persistence_native_export = null
 
@@ -414,12 +419,15 @@ var/global/persistence_native_ground = null
 	var/on_level = saving_z
 	// Where things stood is only asked for by links from another level.
 	var/one_level = world.maxz == 1
+	// Which things the world's own records name. Read by name: fixtures compile this file with a graph of their own.
+	var/datum/graph = durable_export
+	var/alist/nodes = graph && ("atom_nodes" in graph.vars) ? graph.vars["atom_nodes"] : null
 	for(var/datum/thing in things)
 		saving_references[thing] = ref
 		if(istype(thing, /atom/movable))
 			if(!one_level) saving_world_movables[thing] = list("atom" = thing, "z" = on_level, "ref" = ref, "turf" = get_turf(thing), "storey" = storey_of(thing))
 			if(saving_level_link_ids.len) bind_level_link(thing, ref)
-			if(durable_export) durable_export.bind_entry(thing, on_level, ref, src)
+			if(durable_export && (!nodes || nodes[thing])) durable_export.bind_entry(thing, on_level, ref, src)
 		ref++
 	if(ref != saving_reference_pins.len + 1) throw EXCEPTION("The save library numbered a thing that is gone")
 	var/list/lists = got[2]

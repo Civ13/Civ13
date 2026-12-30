@@ -41,6 +41,8 @@
 /obj/item/stack/medical/proc/wound_needs(datum/wound/W)
 	if (W.internal)
 		return FALSE
+	if (W.damage <= 0) // it has closed
+		return FALSE
 	if ((treat_flags & MED_BANDAGE) && !W.bandaged)
 		return TRUE
 	if ((treat_flags & MED_DISINFECT) && !W.disinfected)
@@ -55,6 +57,24 @@
 		if (wound_needs(W))
 			return TRUE
 	return FALSE
+
+/// Returns the wounds on limb E that still need this treatment: what can't close by itself first, and the deeper before the lighter.
+/obj/item/stack/medical/proc/wounds_to_treat(obj/item/organ/external/E)
+	var/list/order = list()
+	for (var/datum/wound/W in E.wounds)
+		if (!wound_needs(W))
+			continue
+		var/place = 1
+		while (place <= order.len && treated_before(order[place], W))
+			place++
+		order.Insert(place, W)
+	return order
+
+/// Returns TRUE when wound A is to be treated before wound B.
+/obj/item/stack/medical/proc/treated_before(datum/wound/A, datum/wound/B)
+	var/A_closes = A.can_autoheal() ? TRUE : FALSE
+	var/B_closes = B.can_autoheal() ? TRUE : FALSE
+	return A_closes == B_closes ? A.damage >= B.damage : B_closes
 
 // Subtype hook run before wound treatment; return TRUE when it used the click.
 /// Hook run before treating a patient. Return TRUE to stop treatment. FALSE by default.
@@ -91,16 +111,17 @@
 	var/used = 0
 	var/kneel = 0
 	var/mob/living/human/healer = user
+	var/list/wounds = wounds_to_treat(affecting)
 	if (istype(healer) && healer != H)
 		var/treat_time = 0
 		var/count = 0
-		for (var/datum/wound/W in affecting.wounds)
-			if (wound_needs(W) && count < amount)
+		for (var/datum/wound/W in wounds)
+			if (count < amount)
 				treat_time += W.damage/5
 				count++
 		kneel = healer.body_motion_kneel(H, treat_time)
-	for (var/datum/wound/W in affecting.wounds)
-		if (!wound_needs(W))
+	for (var/datum/wound/W in wounds)
+		if (QDELETED(W) || !wound_needs(W))
 			continue
 		if (used >= amount)
 			break
@@ -110,8 +131,8 @@
 		if (!tourniquet_patient_in_reach(H, user))
 			to_chat(user, SPAN_NOTICE("The patient is no longer within reach."))
 			break
-		if (used >= amount || !wound_needs(W))
-			continue // the stack shrank or someone else treated it meanwhile
+		if (used >= amount || QDELETED(W) || !wound_needs(W))
+			continue // the stack shrank, the wound closed or someone else treated it meanwhile
 		user.visible_message(SPAN_NOTICE("\The [user] [treat_verb] \a [W.desc] on [H]'s [affecting.name]."), \
 							SPAN_NOTICE("You [treat_verb_self] \a [W.desc] on [H]'s [affecting.name]."))
 		if (treat_flags & MED_BANDAGE)
@@ -505,7 +526,7 @@ var/global/list/splintable_organs = list("chest", "head", "groin", "l_arm", "r_a
 	if (!M.ckey && M.lastKnownCkey)
 		M.ckey = M.lastKnownCkey
 	user.visible_message("<font size=4>[user] delivers a message from the GODS by reviving from [M] the dead!</font>", "<font size=4>You did something only a GOD could achieve by reviving [M]!</font>")
-	playsound(get_turf(M), 'sound/hallelujah!.ogg', 120, FALSE)
+	playsound(get_turf(M), "sound/hallelujah!.ogg", 120, FALSE)
 	if (M.ckey == user.ckey)
 		to_chat(user, SPAN_DANGER("You were greedy and now you don't feel so good..."))
 		spawn(30)

@@ -16,7 +16,8 @@ It is also a map in the PvE map vote of an ordinary server. This is a server tha
 - Each round starts from the ordinary lobby and countdown. When it ends, the server restarts onto the same map without
   a map vote.
 - Rounds are not saved. A stop ends the round at once, without a countdown.
-- It restarts onto an update by itself while nobody is on it.
+- It restarts onto an update by itself: at once while nobody is on it, otherwise at the end of a round, after a short
+  countdown and at most every two hours.
 
 ## Configuration
 

@@ -78,9 +78,15 @@ public sealed class MeshClient(int port, string token, TimeSpan? timeout = null)
                 if (name is not ("op" or "token")) header[name] = value?.DeepClone();
         header["op"] = op;
         header["token"] = token;
+        var effectiveLimit = limit;
+        if (fields != null && fields["timeout_ms"] is JsonValue tv && tv.TryGetValue<int>(out var tms) && tms > 0) {
+            var opDeadline = TimeSpan.FromMilliseconds(tms) + TimeSpan.FromSeconds(2);
+            if (opDeadline > effectiveLimit)
+                effectiveLimit = opDeadline;
+        }
         var request = Rm01.Encode(header, payload ?? []);
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cancel.CancelAfter(limit);
+        cancel.CancelAfter(effectiveLimit);
         try {
             using var client = new TcpClient(AddressFamily.InterNetwork);
             await client.ConnectAsync(IPAddress.Loopback, port, cancel.Token);
@@ -101,7 +107,7 @@ public sealed class MeshClient(int port, string token, TimeSpan? timeout = null)
                 }
             }
         } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
-            throw new TimeoutException($"The node did not answer {op} within {limit.TotalSeconds:0.#} seconds.");
+            throw new TimeoutException($"The node did not answer {op} within {effectiveLimit.TotalSeconds:0.#} seconds.");
         }
     }
 }

@@ -1,0 +1,47 @@
+{
+  "group": "pocket-stronghold",
+  "game": "ps13",
+  "persistent": false,
+  "save_minutes": 0,
+  "repository": "/srv/civ13/src/Pocket-Stronghold-13",
+  "root": "/srv/civ13/groups/pocket-stronghold",
+  "served_by": "/srv/civ13/groups/earth.json",
+  "fetch": "origin",
+  "revision": "origin/master",
+  "compiler": "/opt/civ13/byond/wrapper/DreamMaker",
+  "daemon": "/opt/civ13/byond/wrapper/DreamDaemon",
+  "byond_bin": "/opt/civ13/byond/wrapper",
+  "git": "git",
+  "python": "/usr/bin/python3",
+  "public_host": "oci-byond.example.com",
+  "public": false,
+  "doorman_port": 1713,
+  "start_requires_byond_pager": false,
+  "update_when_empty": true,
+  "auto_update": true,
+  "auto_update_interval_minutes": 5,
+  "auto_update_max_defer_minutes": 120,
+  "asset_pack_out_dir": "/srv/civ13/assets-out/ps13",
+  "asset_pack_base_url": "https://oci-assets.example.com/ps13",
+  "asset_pack_config": "config/assets.json",
+  "asset_pack_manifest_dest": "data/assets/manifest.json",
+  "asset_pack_r2": {
+    "enabled": true,
+    "prefix": "ps13",
+    "credentials_file": "/etc/civ13/r2.env",
+    "max_gib": 8.5,
+    "keep_generations": 3,
+    "timeout_seconds": 600
+  },
+  "regions": [
+    {
+      "id": "stronghold",
+      "name": "Pocket Stronghold 13",
+      "kind": "PS13_ROUND",
+      "port": 1981,
+      "standby_port": 1991,
+      "public": false,
+      "overlay": "/srv/civ13/groups/overlay/pocket-stronghold"
+    }
+  ]
+}

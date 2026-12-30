@@ -979,6 +979,19 @@ var/global/list/region_travel_pristine_reagents = null
 				region_travel_claim(lobby)
 			return
 
+// Hands arriving ship bodies to waiting lobby players once the destination save completes.
+/proc/region_travel_wake_ship_crew(list/crew)
+	if(!islist(crew))
+		return
+	for(var/mob/living/human/H in crew)
+		if(QDELETED(H) || !H.region_arrival_pending || H.pending_ship_arrival_save || !H.persistence_owner_ckey)
+			continue
+		for(var/client/C in clients)
+			if(C.owner_key() == H.persistence_owner_ckey && istype(C.mob, /mob/new_player))
+				var/mob/new_player/lobby = C.mob
+				addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(region_travel_login_claim), lobby), 0)
+				break
+
 /proc/region_travel_claim(mob/new_player/lobby, wait = TRUE)
 	if(!lobby || !lobby.client || lobby.client.mob != lobby || IsGuestKey(lobby.client.key)) return FALSE
 	var/client/C = lobby.client

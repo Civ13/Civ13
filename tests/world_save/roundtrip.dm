@@ -470,7 +470,9 @@ var/global/roundtrip_capture_failure = FALSE
 	var/savefile/level = new("map_saves/1.sav")
 	check(islist(grid) && grid.len == world.maxx * world.maxy, "trusted record lacks the level's turf types")
 	if(islist(grid) && grid.len == world.maxx * world.maxy)
-		check(grid[1] == map_storage.level_entry_value(level, level["/map/1/1/1"], "type") && grid[grid.len] == map_storage.level_entry_value(level, level["/map/1/[world.maxy]/[world.maxx]"], "type"), "recorded turf types differ from the saved level")
+		var/list/grid_refs = map_storage.saved_level_cells(level, 1, map_storage.sparse_level_header(level))["refs"]
+		var/list/last_row = grid_refs["[world.maxy]"]
+		check(grid[1] == map_storage.level_entry_value(level, grid_refs["1"][1], "type") && grid[grid.len] == map_storage.level_entry_value(level, last_row[last_row.len], "type"), "recorded turf types differ from the saved level")
 	level = null
 	map_storage.drop_segment_reader()
 	map_storage.save_build_identity = "fixture-build-b"
@@ -647,6 +649,7 @@ var/global/roundtrip_capture_failure = FALSE
 		check(!fexists("map_saves/[z].part1.sav") && !fexists("map_saves/[z].stream.sav.tmp"), "stream level [z] left segment or temporary files")
 		index.cd = "/"
 		check(!("entries" in index.dir) && !("lists" in index.dir), "stream index [z] holds entries or lists")
+		check(("rows" in index.dir) && !("map" in index.dir) && !("zone_capture" in index.dir), "stream index [z] does not name its cells in rows")
 		index = null
 	check(map_storage.Save_World(), "second stream export failed")
 	check(fexists("map_backups/1.stream.sav") && fexists("map_backups/save_complete.txt"), "stream backup incomplete")
@@ -654,7 +657,8 @@ var/global/roundtrip_capture_failure = FALSE
 	check(!map_storage.saving_segments && !map_storage.segment_reader, "stream handles retained after save")
 	// The backup generation reads its own stream copy.
 	var/savefile/backup = new("map_backups/1.sav")
-	check(ispath(map_storage.level_entry_value(backup, backup["/map/1/1/1"], "type"), /turf), "backup stream unreadable")
+	var/list/backup_cells = map_storage.saved_level_cells(backup, 1, map_storage.sparse_level_header(backup))
+	check(ispath(map_storage.level_entry_value(backup, backup_cells["refs"]["1"][1], "type"), /turf), "backup stream unreadable")
 	backup = null
 	map_storage.drop_segment_reader()
 	// An entry shard evicted by later list blocks may still be held by an
@@ -688,6 +692,7 @@ var/global/roundtrip_capture_failure = FALSE
 	check(A && A.number == 17 && A.reference && A.reference.backlink == A && A.alias == A.complex, "stream reload lost objects or identity")
 	call(text2path("/proc/check_stream_restore_matches_dm"))()
 	call(text2path("/proc/check_stream_saves_odd_things"))()
+	call(text2path("/proc/check_stream_rows"))()
 	// Without the helper the save falls back to /savefile levels and drops the stream.
 	map_storage.vars["stream_level_saves_override"] = FALSE
 	check(map_storage.Save_World() && map_storage.validate_world_save(), "savefile export after stream export failed")

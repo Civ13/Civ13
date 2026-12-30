@@ -49,6 +49,15 @@
 		alpha = 255
 
 
+/// Returns TRUE while a sharp shard underfoot would cut this person: barefoot, and not carried by a seat.
+/mob/living/human/proc/treads_barefoot()
+	return !buckled && !shoes && !(wear_suit && (wear_suit.body_parts_covered & FEET)) && species.siemens_coefficient >= 0.5 // thick skin
+
+/// Returns TRUE when a shard on the ground of T would cut the bare feet of M, for walks that lead round it.
+/proc/shard_cuts(mob/living/M, turf/T)
+	var/mob/living/human/H = M
+	return istype(H) && H.treads_barefoot() && !!storey_locate_at(/obj/item/weapon/material/shard, T, 0)
+
 /obj/item/weapon/material/shard/Crossed(AM as mob|obj)
 	if (!storey_crossed_here(src, AM)) // only what passes on this storey (storey_world_queries.dm)
 		return
@@ -63,10 +72,7 @@
 		if (ishuman(M))
 			var/mob/living/human/H = M
 
-			if (H.species.siemens_coefficient<0.5) //Thick skin.
-				return
-
-			if ( H.shoes || ( H.wear_suit && (H.wear_suit.body_parts_covered & FEET) ) )
+			if (!H.treads_barefoot())
 				return
 
 			to_chat(M, "<span class='danger'>You step on \the [src]!</span>")

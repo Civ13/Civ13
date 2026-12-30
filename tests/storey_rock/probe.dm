@@ -532,6 +532,41 @@ var/storey_rock_probe_checks = 0
 	var/list/basalt_chances = rock_strata_vein_factors(list("coal" = 2, "copper" = 10), "basalt")
 	storey_rock_probe_assert(shale_chances["coal"] == 6 && basalt_chances["coal"] == 0 && basalt_chances["obsidian"] > 0, "beds_change_what_veins_the_rock_holds")
 	storey_rock_probe_assert(findtext(rock_strata_log(strata_turf), "from storey -3"), "the_survey_logs_the_beds_from_the_top")
+	// Desert ground: limestone and shale are sandstone beds with the same veins and roofs.
+	var/area/strata_area = get_area(strata_turf)
+	var/strata_climate = strata_area.climate
+	var/list/plain_beds = list()
+	for (var/d = 3 to 33)
+		plain_beds += rock_strata_at(strata_turf, -d)
+	strata_area.climate = "desert"
+	var/desert_beds_right = TRUE
+	var/desert_swaps = 0
+	for (var/d = 3 to 33)
+		var/was = plain_beds[d - 2]
+		var/now = rock_strata_at(strata_turf, -d)
+		var/want = was == "limestone" ? "hard sandstone" : (was == "shale" ? "dark sandstone" : was)
+		if (want != was)
+			desert_swaps++
+			if (rock_strata_kind(strata_turf, -d)[3] != /obj/item/stack/material/sandstone || rock_roof_fall_bed_chance(now) != rock_roof_fall_bed_chance(was))
+				desert_beds_right = FALSE
+		if (now != want)
+			desert_beds_right = FALSE
+	storey_rock_probe_assert(desert_swaps && desert_beds_right, "desert_beds_break_into_sandstone")
+	storey_rock_probe_assert(rock_storey_spoil_type(strata_turf, -3) == /obj/item/stack/material/sandstone && rock_storey_spoil_type(strata_turf, -33) == /obj/item/stack/material/stone, "desert_spoil_is_sandstone_above_the_basement")
+	// Mountain rock takes the climate of the nearest open land, not of the sea.
+	var/turf/mountain_turf = locate(5, 5, 1)
+	var/area/mountain_was = get_area(mountain_turf)
+	var/area/caribbean/void/caves/mountain_area = new
+	for (var/turf/T in block(locate(3, 3, 1), locate(7, 7, 1)))
+		mountain_area.contents += T
+	storey_rock_probe_assert(desert_ground(mountain_turf) && ground_stone_type(mountain_turf) == /obj/item/stack/material/sandstone, "a_mountain_in_the_desert_gives_sandstone")
+	strata_area.climate = "sea"
+	storey_rock_probe_assert(!desert_ground(mountain_turf), "a_mountain_in_the_sea_is_no_desert")
+	strata_area.climate = "temperate"
+	storey_rock_probe_assert(ground_stone_type(mountain_turf) == /obj/item/stack/material/stone, "other_mountains_give_stone")
+	for (var/turf/T in block(locate(3, 3, 1), locate(7, 7, 1)))
+		mountain_was.contents += T
+	strata_area.climate = strata_climate
 	// Props and roof falls: soft beds need propping once a gallery is wider than a tunnel.
 	map.rock_caverns = FALSE
 	var/soft_storey = 0

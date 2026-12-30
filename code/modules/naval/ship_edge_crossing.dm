@@ -283,13 +283,13 @@
 /proc/sea_edge_anchorage(list/offsets, list/E, from, list/hold = null, list/upper = null, frame_ship = FALSE)
 	var/side = E[1]
 	var/f = E[2]
-	var/list/O = list(0, 0, 0, 0)
-	for (var/list/o in offsets)
-		O[1] = min(O[1], o[1])
-		O[2] = min(O[2], o[2])
-		O[3] = max(O[3], o[1])
-		O[4] = max(O[4], o[2])
+	var/list/plan = sea_crossing_fit_plan(offsets, hold, upper)
+	var/list/pb = plan["bounds"]
+	var/list/probes = plan["probes"]
+	var/list/O = probes.len ? list(min(0, pb[1]), min(0, pb[2]), max(0, pb[3]), max(0, pb[4])) : list(0, 0, 0, 0)
 	var/z = map ? map.edge_crossing_z : 1
+	if (!sea_crossing_plan_z_ok(plan, z))
+		return null
 	// Where along the side, and the line she is put on: the map's edge, or
 	// beside an island's box of breakers.
 	var/along
@@ -349,7 +349,7 @@
 					if (x + O[1] < 1 || y + O[2] < 1 || x + O[3] > world.maxx || y + O[4] > world.maxy)
 						continue
 					var/turf/P = locate(x, y, z)
-					if (P && sea_crossing_water(P) && sea_crossing_fits(offsets, x, y, z, hold, upper))
+					if (P && sea_crossing_water(P) && sea_crossing_fits_plan(plan, x, y, z))
 						if (!frame_ship || ship_frame_crossing_offsets_clear(offsets, P))
 							return P
 	return null

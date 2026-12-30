@@ -31,10 +31,15 @@ var/global/map_storage/map_storage = new
 	var/rider = null
 	var/following_mob = null
 	var/wild = TRUE
+	var/cave_fauna = FALSE
 	var/on_demand_transient = FALSE
 // The real one also clears the mark once someone claims the animal (land_wildlife.dm).
 /mob/living/simple_animal/proc/on_demand_temporary()
 	return on_demand_transient
+// The real one is tested in tests/ecology_spawning/on_demand_probe.dm.
+/proc/untamed_wildlife(mob/living/simple_animal/A)
+	return istype(A, /mob/living/simple_animal/wolf)
+/mob/living/simple_animal/wolf
 /mob/living/simple_animal/pet/cat
 /mob/living/simple_animal/deer
 /mob/living/simple_animal/pigeon
@@ -104,7 +109,7 @@ var/global/list/failures = list()
 	check(map_storage.save_skips_wildlife(deer), "a wild deer where nobody has been is left out")
 	check(map_storage.saving_skipped_wildlife.len == 1 && map_storage.save_skips_wildlife(deer) && map_storage.saving_skipped_wildlife.len == 1, "a skipped animal is counted once")
 	var/mob/living/simple_animal/deer/seen = new(locate(40, 20, 2))
-	check(!map_storage.save_skips_wildlife(seen), "an animal where a player has been is kept")
+	check(!map_storage.save_skips_wildlife(seen), "an animal that may be somebody's is kept where a player has been")
 	var/mob/living/simple_animal/deer/tame = new(far)
 	tame.friends += "someone"
 	check(!map_storage.save_skips_wildlife(tame), "an animal with friends is kept")
@@ -126,6 +131,10 @@ var/global/list/failures = list()
 	temporary_dead.on_demand_transient = TRUE
 	temporary_dead.stat = DEAD
 	check(!map_storage.save_skips_wildlife(temporary_dead), "a temporary animal's carcass is kept")
+	check(map_storage.save_skips_wildlife(new /mob/living/simple_animal/wolf(locate(40, 20, 2))), "untamed wildlife is left out even where players have been")
+	var/mob/living/simple_animal/wolf/dead_wolf = new(locate(40, 20, 2))
+	dead_wolf.stat = DEAD
+	check(!map_storage.save_skips_wildlife(dead_wolf), "its carcass is kept")
 	var/obj/crate = new(far)
 	var/mob/living/simple_animal/deer/boxed = new(crate)
 	check(!map_storage.save_skips_wildlife(boxed), "an animal inside something is kept")

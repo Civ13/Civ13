@@ -34,8 +34,9 @@
 	pixel_w = -32
 	pixel_z = -32
 	health = 100
-	vehicle_m_delay = 13
-	paddle_delay = 7
+	vehicle_m_delay = 2.2
+	paddle_delay = 2.0
+	two_crew_delay = 1.8
 	open_sea = TRUE
 	rough_wind = 4
 	seat_spacing = 8
@@ -382,26 +383,33 @@
 			return fuel
 	return null
 
-// Tenths of a second a tile takes under power: 7 for the smallest engine, 3 for the biggest.
+// Tenths of a second a tile takes under power: 1.6 for 400cc, up to 2.2 for the smallest engine.
 /// Returns the delay between motor steps, shorter for bigger engines.
 /obj/structure/vehicle/raft/dugout/outrigger/proc/motor_delay()
-	return max(3, round(8 - engine.enginesize / 80))
+	if (!engine)
+		return paddle_delay
+	return clamp(round(2.4 - engine.enginesize / 500, 0.2), 1.6, 2.2)
 
 // The quickest of paddle, sail and engine sets her pace.
 /obj/structure/vehicle/raft/dugout/outrigger/step_delay(m_dir)
 	. = ..()
 	if (mast && sail_set && !sail_torn && m_dir)
-		. = min(., sail_step_time(src, m_dir))
+		. = min(., small_craft_sail_time(src, m_dir) + 1)
 	under_power = FALSE
-	if (!motor_on)
+	if (!motor_on && !(engine && engine.on))
 		return
 	if (motor_fuel())
 		. = min(., motor_delay())
 		under_power = TRUE
 	else
 		stop_motor()
+		if (engine)
+			engine.on = FALSE
 		if (driver)
 			to_chat(driver, SPAN_WARNING("The engine coughs and dies: the tank is dry."))
+
+/obj/structure/vehicle/raft/dugout/outrigger/is_paddling_propulsion()
+	return !under_power && !(mast && sail_set && !sail_torn)
 
 // A tile made under power burns its fuel.
 /obj/structure/vehicle/raft/dugout/outrigger/do_move(m_dir = null, interval = null)

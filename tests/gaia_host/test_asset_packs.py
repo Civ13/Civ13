@@ -163,12 +163,158 @@ class AssetPacksHelperTests(unittest.TestCase):
         # Direct region compile must pack before recording build.json.
         update_block = shard.split('def do_update(self, operation, revision=None):', 1)[1].split('\ndef ', 1)[0]
         self.assertLess(
-            update_block.index('asset_packs.build_and_sync_packs('),
+            update_block.index('self.compile_here('),
             update_block.rindex('self.record_build(revision, DMB_SLOTS[0])'),
         )
+        compile_block = shard.split('def compile_here(self, group, region, revision):', 1)[1].split('\ndef ', 1)[0]
+        self.assertIn('asset_packs.build_and_sync_packs(', compile_block)
         # group_deploy must sync manifest into each deployed local region tree.
         self.assertIn('for region_id in deploy_regions(self.group):', deploy)
         self.assertIn('asset_packs.sync_manifest_file(manifest_out, dest)', deploy)
+
+
+class R2PublishTests(unittest.TestCase):
+    def test_validate_r2_config_accepts_canonical_and_free_cloud_keys(self):
+        self.assertIsNone(asset_packs.validate_r2_config(None))
+        self.assertIsNone(asset_packs.validate_r2_config({'enabled': False, 'prefix': 'civ13'}))
+
+        oci_cfg = asset_packs.validate_r2_config({
+            'enabled': True,
+            'prefix': 'pocket-stronghold',
+            'credentials_file': '/etc/civ13/r2.env',
+            'max_gib': 8.5,
+            'keep_generations': 3,
+            'timeout_seconds': 600,
+        })
+        self.assertEqual(oci_cfg['game'], 'pocket-stronghold')
+        self.assertEqual(oci_cfg['credentials_file'], '/etc/civ13/r2.env')
+        self.assertEqual(oci_cfg['max_bucket_gib'], 8.5)
+        self.assertEqual(oci_cfg['keep_generations'], 3)
+        self.assertEqual(oci_cfg['timeout'], 600)
+
+        cf_cfg = asset_packs.validate_r2_config({
+            'creds_file': '/etc/r2.env',
+            'bucket': 'civ13-assets',
+            'account_id': 'acc123',
+            'endpoint_url': 'https://acc123.r2.cloudflarestorage.com',
+            'expect_base_url': 'https://assets.example.com/kepler',
+            'max_bucket_bytes': 1024 * 1024,
+            'dry_run': True,
+        }, default_game='kepler')
+        self.assertEqual(cf_cfg['game'], 'kepler')
+        self.assertEqual(cf_cfg['credentials_file'], '/etc/r2.env')
+        self.assertEqual(cf_cfg['bucket'], 'civ13-assets')
+        self.assertEqual(cf_cfg['max_bucket_bytes'], 1024 * 1024)
+        self.assertTrue(cf_cfg['dry_run'])
+
+        for bad in (
+            {'secret_access_key': 'leak', 'game': 'civ13'},
+            {'access_key_id': 'leak', 'game': 'civ13'},
+            {'r2_secret_access_key': 'leak', 'game': 'civ13'},
+            {'api_token': 'leak', 'game': 'civ13'},
+            {'game': '../escape'},
+            {'game': 'UPPERCASE'},
+            {'game': 'civ13', 'max_gib': 10.5},
+            {'game': 'civ13', 'max_bucket_gib': 0},
+            {'game': 'civ13', 'keep_generations': 0},
+        ):
+            with self.assertRaises((ValueError, asset_packs.AssetPackError), msg=f'expected error for {bad!r}'):
+                asset_packs.validate_r2_config(bad)
+
+    def test_build_and_sync_packs_gates_manifest_sync_on_r2_publish(self):
+        with tempfile.TemporaryDirectory(prefix='civ13-ap-r2-') as tmp:
+            repo = Path(tmp) / 'repo'
+            out_dir = Path(tmp) / 'dist'
+            (repo / 'core/tools/assets').mkdir(parents=True)
+            (repo / 'core/tools/assets/build_packs.py').write_text('# stub\n', encoding='utf-8')
+            (repo / 'core/tools/assets/publish_r2.py').write_text('# stub\n', encoding='utf-8')
+            (repo / 'config').mkdir(parents=True)
+            (repo / 'config/assets.json').write_text('{"schema": 1, "packs": {}}\n', encoding='utf-8')
+            live_manifest = repo / 'data/assets/manifest.json'
+            live_manifest.parent.mkdir(parents=True)
+            live_manifest.write_text('{"schema": 1, "generation": "old-verified"}\n', encoding='utf-8')
+
+            r2_cfg = {
+                'enabled': True,
+                'prefix': 'kepler-station',
+                'credentials_file': '/etc/civ13/r2.env',
+                'max_gib': 8.5,
+                'keep_generations': 3,
+                'timeout_seconds': 300,
+            }
+            seen_calls = []
+
+            def run_r2_fail(argv, cwd=None, timeout=600):
+                seen_calls.append(list(argv))
+                if any(str(a).endswith('build_packs.py') for a in argv):
+                    out_dir.mkdir(parents=True, exist_ok=True)
+                    (out_dir / 'manifest.json').write_text(
+                        '{"schema": 1, "generation": "new-candidate"}\n', encoding='utf-8'
+                    )
+                    return 0, '{"ok": true}'
+                return 1, 'upload failed with R2_SECRET_ACCESS_KEY=supersecretvalue123'
+
+            with self.assertRaises(asset_packs.AssetPackError) as ctx:
+                asset_packs.build_and_sync_packs(
+                    repo,
+                    out_dir,
+                    base_url='https://assets.example.com/kepler-station',
+                    run=run_r2_fail,
+                    r2_config=r2_cfg,
+                )
+            self.assertNotIn('supersecretvalue123', str(ctx.exception))
+            self.assertIn('[REDACTED]', str(ctx.exception))
+            # Live world manifest MUST stay untouched when R2 publish fails.
+            self.assertEqual(
+                json.loads(live_manifest.read_text(encoding='utf-8'))['generation'],
+                'old-verified',
+            )
+
+            def run_r2_json_not_ok(argv, cwd=None, timeout=600):
+                if any(str(a).endswith('build_packs.py') for a in argv):
+                    return 0, '{"ok": true}'
+                return 0, '{"ok": false, "error": "cap exceeded"}'
+
+            with self.assertRaisesRegex(asset_packs.AssetPackError, 'cap exceeded'):
+                asset_packs.build_and_sync_packs(
+                    repo,
+                    out_dir,
+                    run=run_r2_json_not_ok,
+                    r2_config=r2_cfg,
+                )
+            self.assertEqual(
+                json.loads(live_manifest.read_text(encoding='utf-8'))['generation'],
+                'old-verified',
+            )
+
+            publish_argv = []
+
+            def run_r2_ok(argv, cwd=None, timeout=600):
+                if any(str(a).endswith('build_packs.py') for a in argv):
+                    return 0, '{"ok": true, "pack_count": 2, "ui_file_count": 1}'
+                publish_argv.extend(argv)
+                return 0, '{"ok": true, "uploaded": 3, "bytes_after": 4096}'
+
+            res = asset_packs.build_and_sync_packs(
+                repo,
+                out_dir,
+                base_url='https://assets.example.com/kepler-station',
+                run=run_r2_ok,
+                r2_config=r2_cfg,
+            )
+            self.assertTrue(res['ok'])
+            self.assertEqual(res['r2']['uploaded'], 3)
+            self.assertIn('--dist-dir', publish_argv)
+            self.assertEqual(publish_argv[publish_argv.index('--game') + 1], 'kepler-station')
+            self.assertEqual(publish_argv[publish_argv.index('--credentials-file') + 1], '/etc/civ13/r2.env')
+            self.assertEqual(publish_argv[publish_argv.index('--keep-generations') + 1], '3')
+            self.assertEqual(publish_argv[publish_argv.index('--max-bucket-gib') + 1], '8.5')
+            self.assertEqual(publish_argv[publish_argv.index('--timeout') + 1], '300')
+            self.assertIn('--json', publish_argv)
+            self.assertEqual(
+                json.loads(live_manifest.read_text(encoding='utf-8'))['generation'],
+                'new-candidate',
+            )
 
 
 if __name__ == '__main__':

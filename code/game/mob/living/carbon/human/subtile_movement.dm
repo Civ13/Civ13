@@ -1942,8 +1942,9 @@ var/global/list/human_tile_slides_pending = null
 			var/actual_y = (after["y"] - expected["y"]) * 32 + after["sy"] - expected["sy"]
 			observations += list(list("at" = world.time, "due" = due, "engine_return" = P.engine_return, "dx" = actual_x, "dy" = actual_y, "x" = actor.x, "y" = actor.y, "sx" = actor.step_x, "sy" = actor.step_y))
 			expected = after
-			if (HUMAN_SUBTILE_SMOOTH_DRAW)
-				actor.human_subtile_smooth_pulse(actual_x, actual_y, duration / pulse_count)
+#if HUMAN_SUBTILE_SMOOTH_DRAW
+			actor.human_subtile_smooth_pulse(actual_x, actual_y, duration / pulse_count)
+#endif
 			// On a deck drawn leaning, the lean follows where the step took the body (craft/vehicle_free_steer_frame.dm).
 			if (actual_x || actual_y)
 				vehicle_tilt_follow(actor)

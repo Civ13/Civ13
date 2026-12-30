@@ -44,7 +44,7 @@ class UndergroundClickSources(unittest.TestCase):
 
     def test_no_roofs_underground(self):
         roofs = proc_body(ROOFS, '/mob/living/human/proc/process_static_roofs()\n')
-        self.assertIn('if (loft_floor && loft_floor.earth_bound)\n\t\troofs_underground = TRUE\n\t\tsync_static_roofs(client, client.images, TRUE, null)\n\t\treturn', roofs)
+        self.assertIn('if (loft_floor && (loft_floor.earth_bound || loft_floor.storey < 0))\n\t\troofs_underground = TRUE\n\t\tsync_static_roofs(client, client.images, TRUE, null)\n\t\treturn', roofs)
         self.assertIn('if (roofs_underground)\n\t\troofs_underground = FALSE\n\t\troofs_removed = TRUE', roofs)
         self.assertIn('key == "roofs_underground"', ROOFS)
         sync = proc_body(ROOFS, '/mob/living/human/proc/sync_static_roofs(viewer, list/images, inside, turf/where)\n')

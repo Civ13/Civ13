@@ -145,6 +145,7 @@
 /obj/item/weapon/reagent_containers/food/snacks/grown/olives
 	name = "bunch of olives"
 	icon_state = "olives"
+	nutriment_desc = list("olives" = 1)
 	decay = 20*600
 
 /obj/item/weapon/reagent_containers/food/snacks/grown/mushroompsy

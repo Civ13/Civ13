@@ -592,7 +592,9 @@
 				var/turf/T = nomad_raid_offset(target, d, 5)
 				order_move(M, T ? T : target)
 			else
-				order_move(M, focus ? focus : target)
+				var/atom/dest = (focus && !M.npc_target_unreachable(focus)) ? focus : target
+				if (dest && !M.npc_target_unreachable(dest))
+					order_move(M, dest)
 	if (foes_near() || quarry_left())
 		last_seen_foe = world.time
 	else if (world.time - last_seen_foe > NOMAD_RAID_QUIET_LIMIT)

@@ -360,6 +360,9 @@ var/global/datum/shard_group/shard_group = new
 
 // Moves the next save closer after a departure, never later than planned.
 /datum/shard_group/proc/request_save_soon()
+	persistence_note_progress()
+	if(persistence_ship_landfall_waiting())
+		persistence_request_ship_landfall_save()
 	if(!enabled || !save_minutes)
 		return
 	var/soon = world.realtime + travel_save_seconds * 10

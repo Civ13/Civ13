@@ -269,6 +269,31 @@ class Ps13SlotTests(unittest.TestCase):
         self.assertEqual(['a1b2c3d4'], done['reconciled'])
         self.assertEqual(('a1b2c3d4', 'parked', None), self.machine.reports[-1])
 
+    def test_a_waiting_fortress_is_due_only_while_a_slot_could_take_it(self):
+        self.assertIsNone(ps13_slots.due(self.group, self.hosts), 'nobody waits')
+        self.machine.add('a1b2c3d4', state='parked')
+        self.assertIsNone(ps13_slots.due(self.group, self.hosts), 'a sleeping fortress nobody wants')
+        self.machine.add('b1b2c3d4')
+        self.assertEqual('queued', ps13_slots.due(self.group, self.hosts))
+        self.serve()
+        self.assertEqual('loading', ps13_slots.due(self.group, self.hosts), 'the slot starts up')
+        self.host('fort1').status = {'ready': True, 'clients': 1}
+        self.serve()
+        # The lobby writes the new state into its record; the stand-in lobby does not.
+        record = self.machine.store / 'b1b2c3d4' / 'fortress.json'
+        record.write_text(json.dumps(dict(json.loads(record.read_text()), state='running')))
+        self.assertIsNone(ps13_slots.due(self.group, self.hosts), 'it runs and nobody else waits')
+        self.machine.add('c1b2c3d4')
+        ps13_slots.write_slot(self.group, 'fort2', {'fortress': 'd1b2c3d4', 'phase': 'running', 'since': 0, 'empty_since': None})
+        self.assertIsNone(ps13_slots.due(self.group, self.hosts), 'every slot is lent')
+        self.assertIsNone(ps13_slots.due(dict(self.group, game='civ13'), self.hosts))
+
+    def test_a_pass_that_failed_is_told_from_one_that_worked(self):
+        self.assertFalse(ps13_slots.failed({}))
+        self.assertFalse(ps13_slots.failed({'fort1': {'loading': 'a1b2c3d4', 'start': {'accepted': True}}, 'reconciled': ['x']}))
+        self.assertTrue(ps13_slots.failed({'fort1': {'start_error': 'no memory'}}))
+        self.assertTrue(ps13_slots.failed({'lobby_error': 'timed out'}))
+
     def test_recommended_counts_running_fortresses_and_free_memory(self):
         self.assertEqual(9, ps13_slots.recommended(1500, 1))
         self.assertEqual(1, ps13_slots.recommended(180, 0))

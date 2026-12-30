@@ -1,7 +1,7 @@
 // The page inside Discord reaches Hotel Delphine through the agent control door (agent_control.dm, scope "hotel"):
 // hotel_read for what a room, a look or a movement is, and hotel_do for what a player does. The page's service
 // (tools/discord_activity/hotel.mjs) reads a room once for everybody in it, and says which player asks for what. The
-// host gives that scope to the dedicated Hotel Delphine world, so the first request opens the hotel there.
+// host gives that scope to the dedicated Hotel Delphine world, which has the hotel open from its start.
 
 /// Agent action: reads something. what = "room", "look", "preview", "move", "lists", "profile", "friends", "whispers", "doorbells", or "modlog".
 /datum/agent_control/proc/act_hotel_read(datum/agent_identity/A, list/req)
@@ -51,6 +51,7 @@
 				"dances" = hotel_dances(),
 				"gestures" = hotel_gestures(),
 				"kinds" = hotel_kinds(),
+				"hall_kinds" = hotel_hall_kinds(),
 				"outfits" = hotel_outfit_meta(),
 				"hairs" = list("male" = hotel_hairs_male(), "female" = hotel_hairs_female(), "all" = hotel_all_hairs()),
 				"facial_hairs" = hotel_facial_hairs(),
@@ -149,7 +150,7 @@
 				G.move_to(target)
 			return list("room" = G.room.id)
 		if ("walk")
-			if (isnum(req["x"]) && isnum(req["y"]) && !G.go_to(req["x"], req["y"]))
+			if (isnum(req["x"]) && isnum(req["y"]) && !G.go_to(req["x"], req["y"], req["z"] || 0))
 				said = "You can't get there."
 		if ("use")
 			if (T && T.use())
@@ -157,7 +158,7 @@
 					said = "Somebody is using it."
 				else
 					G.want_drink = istext(req["drink"]) ? req["drink"] : null
-					if (!G.go_to(T.x, T.y, T))
+					if (!G.go_to(T.x, T.y, T.z, T))
 						said = "You can't get there."
 		if ("say")
 			said = G.say(req["text"])
@@ -288,6 +289,8 @@
 			said = G.room.ttt_move(G, req["cell"])
 		if ("ttt_reset")
 			said = G.room.ttt_reset()
+		if ("cards_sit")
+			said = G.room.cards_sit(G, T, req["game"])
 		if ("jukebox_add")
 			said = G.room.jukebox_add(G, req["track"])
 		if ("jukebox_skip")

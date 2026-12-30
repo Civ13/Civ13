@@ -7,6 +7,8 @@
 	var/list/list_pins = list()
 	var/list/atom_ids = list()
 	var/list/atom_pins = list()
+	// Thing -> its node, to pass over the many that have none at little cost.
+	var/alist/atom_nodes = alist()
 	var/list/restored = list()
 	var/list/entry_targets = list()
 	var/budget = 100000
@@ -68,6 +70,7 @@
 		var/id = add_node(list("kind" = "entry", "type" = "[A.type]", "z" = 0, "ref" = 0))
 		atom_ids[identity] = id
 		atom_pins[identity] = A
+		atom_nodes[A] = id
 		return id
 	throw EXCEPTION("Unsupported durable metadata value; explicit migration required")
 
@@ -93,6 +96,7 @@
 	// The returned graph has no live objects, raw refs or process references.
 	atom_ids = list()
 	atom_pins = list()
+	atom_nodes = alist()
 	list_ids = list()
 	list_pins = list()
 	return nodes

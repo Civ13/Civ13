@@ -257,9 +257,10 @@ var/global/datum/persistence_area_startup/persistence_area_startup_token
 	var/writer = ("saving_segments" in vars) ? vars["saving_segments"] : null
 	if(writer) F = writer:index
 	var/id = capture_zone_descriptor(T.loc)
-	var/path = "/zone_capture/[entry]"
-	F["[path]/index"] << zone_index(T.x, T.y, T.z)
-	F["[path]/id"] << id
+	if(!note_saved_zone(entry, id))
+		var/path = "/zone_capture/[entry]"
+		F["[path]/index"] << zone_index(T.x, T.y, T.z)
+		F["[path]/id"] << id
 	if(!zone_export_anchors[id]) zone_export_anchors[id] = list("x" = T.x, "y" = T.y, "z" = T.z)
 
 /map_storage/proc/encode_zone_reference(area/A)
@@ -377,9 +378,17 @@ var/global/datum/persistence_area_startup/persistence_area_startup_token
 		// floor that was allocated but holds nothing) writes no grid and no
 		// membership at all; every other level must have both.
 		if(!sparse || sparse["cells"] > 0)
-			for(var/key in list("zone_capture", "map"))
-				if(!(key in header_keys)) throw EXCEPTION("Missing zone capture header")
-		var/list/sparse_cells = sparse ? sparse_level_cells(F, z, sparse) : null
+			if(!("rows" in header_keys))
+				// Saved by an older build: save once more, so the old layout can be retired.
+				var/note = text2path("/proc/persistence_note_progress")
+				if(note) call(note)()
+				for(var/key in list("zone_capture", "map"))
+					if(!(key in header_keys)) throw EXCEPTION("Missing zone capture header")
+		// Rows of cells carry their zones with them (functions.dm).
+		var/list/saved_rows = ("rows" in header_keys) ? saved_level_cells(F, z, sparse) : null
+		var/list/sparse_cells = null
+		if(saved_rows) sparse_cells = saved_rows["columns"]
+		else if(sparse) sparse_cells = sparse_level_cells(F, z, sparse)
 		var/baseline_zone = sparse ? sparse["zone"] : null
 		var/datum/sparse_baseline/base = sparse ? sparse_file_baseline(sparse, z) : null
 		if(sparse && sparse["cells"] < world.maxx * world.maxy && (!istext(baseline_zone) || !validated_zones[baseline_zone])) throw EXCEPTION("Sparse level names no saved baseline zone")
@@ -393,20 +402,23 @@ var/global/datum/persistence_area_startup/persistence_area_startup_token
 				if(!istext(template_zone) || !validated_zones[template_zone]) throw EXCEPTION("Plain template names no saved zone")
 				plain_zones += template_zone
 		var/captured = 0
-		if("zone_capture" in header_keys)
+		if(saved_rows)
+			for(var/row in sparse_cells) captured += length(sparse_cells[row])
+		else if("zone_capture" in header_keys)
 			F.cd = "/zone_capture"
 			captured = F.dir.len
 		if(captured != (sparse ? sparse["cells"] : world.maxx * world.maxy)) throw EXCEPTION("Incomplete captured zone level")
 		F.cd = "/map"
-		if(!sparse && !("[z]" in F.dir)) throw EXCEPTION("Missing captured zone grid")
-		if(sparse) F.cd = "/"
+		if(!sparse && !saved_rows && !("[z]" in F.dir)) throw EXCEPTION("Missing captured zone grid")
+		if(sparse || saved_rows) F.cd = "/"
 		else F.cd = "/map/[z]"
 		// savefile.dir follows the current directory; detach this listing before
 		// checking membership entries, which changes F.cd inside the turf loop.
 		var/list/rows = F.dir.Copy()
 		for(var/y = 1, y <= world.maxy, y++)
 			var/list/columns = sparse_cells ? sparse_cells["[y]"] : null
-			if(!sparse)
+			var/list/row_zones = saved_rows ? saved_rows["zones"]["[y]"] : null
+			if(!sparse && !saved_rows)
 				if(!("[y]" in rows)) throw EXCEPTION("Missing captured zone row z=[z] y=[y]")
 			var/next_column = 1
 			for(var/x = 1, x <= world.maxx, x++)
@@ -418,6 +430,12 @@ var/global/datum/persistence_area_startup/persistence_area_startup_token
 						continue
 					if(plain_template) throw EXCEPTION("Plain cell is also saved at [x],[y],[z]")
 					next_column++
+				if(saved_rows)
+					// Without a sparse header the count above leaves no column out.
+					var/row_zone = row_zones[sparse ? next_column - 1 : x]
+					if(!istext(row_zone) || !validated_zones[row_zone]) throw EXCEPTION("Captured zone membership differs")
+					validated_zone_grid += row_zone
+					continue
 				var/ref = F["/map/[z]/[y]/[x]"]
 				if(isnull(ref)) throw EXCEPTION("Missing captured turf coordinate")
 				if(!isnum(ref) || ref < 1 || ref != round(ref)) throw EXCEPTION("Invalid captured turf reference")
@@ -576,32 +594,44 @@ var/global/datum/persistence_area_startup/persistence_area_startup_token
 	// cost every restart 175,000 overlays per level. Read by name: fixtures
 	// compile this file without the building lighting module.
 	var/cell_asleep = text2path("/proc/building_cell_asleep")
+	// Neighbouring cells mostly share a zone: look it up when it changes.
+	var/last_id = null
+	var/area/A = null
 	for(var/z = 1, z <= world.maxz, z++)
+		var/lit_level = !(z in map.zlevels_without_lighting)
 		for(var/y = 1, y <= world.maxy, y++)
 			for(var/x = 1, x <= world.maxx, x++)
 				var/turf/T = locate(x, y, z)
-				var/area/A = restored_zones[validated_zone_grid[++cell]]
-				A.contents += T
+				var/id = validated_zone_grid[++cell]
+				if(id != last_id)
+					last_id = id
+					A = restored_zones[id]
+				if(T.loc != A) A.contents += T
 				// Import repairs derived lighting without dispatching occupant events.
 				T.window_coeff_dirty = TRUE
 				if(cell_asleep && A.dynamic_lighting && call(cell_asleep)(T))
-					TICK_CHECK
 					continue
-				if(A.dynamic_lighting && !(T.z in map.zlevels_without_lighting)) T.lighting_build_overlay()
+				if(A.dynamic_lighting && lit_level) T.lighting_build_overlay()
 				else T.lighting_clear_overlay()
-				TICK_CHECK
+			TICK_CHECK
 
 /map_storage/proc/verify_zone_topology()
 	var/datum/persistence_zone_restore/C = persistence_active_operation.zone_restore
 	C.require_owner()
 	if(C.surprise || C.requested_id) throw EXCEPTION("Unvalidated staged area")
 	var/cell = 0
+	var/last_id = null
+	var/area/expected = null
 	for(var/z = 1, z <= world.maxz, z++)
 		for(var/y = 1, y <= world.maxy, y++)
 			for(var/x = 1, x <= world.maxx, x++)
 				var/turf/T = locate(x, y, z)
-				if(T.loc != restored_zones[validated_zone_grid[++cell]]) throw EXCEPTION("Restored zone membership changed")
-				TICK_CHECK
+				var/id = validated_zone_grid[++cell]
+				if(id != last_id)
+					last_id = id
+					expected = restored_zones[id]
+				if(T.loc != expected) throw EXCEPTION("Restored zone membership changed")
+			TICK_CHECK
 
 /map_storage/proc/resolve_zone_spawns(list/source, named = FALSE)
 	var/list/result = list()

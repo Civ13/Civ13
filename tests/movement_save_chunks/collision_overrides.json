@@ -593,6 +593,21 @@
       ]
     },
     {
+      "path": "code/modules/1713/titanfall/frontier_maps.dm",
+      "declarations": [
+        {
+          "owner": "",
+          "declaration": "/obj/effect/frontier_titan_choke/CanPass(atom/movable/mover, turf/target, height = 1.5, air_group = FALSE)",
+          "sha256_body": "d775f87754a5824fa9ad929c1816bd1c7a77c9bb902034d36b9d6dcef40394ea"
+        },
+        {
+          "owner": "",
+          "declaration": "/obj/structure/frontier_scav_exit/CanPass(atom/movable/mover, turf/target, height = 1.5, air_group = FALSE)",
+          "sha256_body": "0ef605425b3ea80694cd24986d5d7c93f27eeb76f88675ccdf966b138c6d99e5"
+        }
+      ]
+    },
+    {
       "path": "code/modules/1713/train_locomotives.dm",
       "declarations": [
         {
@@ -964,6 +979,16 @@
           "owner": "/callproc_helper",
           "declaration": "parent_type = /datum",
           "sha256_body": "99815f23a204b2e531dbf28b7b816eb627755244bec49c0fb9fe76124c5347d0"
+        }
+      ]
+    },
+    {
+      "path": "core/core/modules/trade/trade_table.dm",
+      "declarations": [
+        {
+          "owner": "#ifdef CORE_HAS_DISCORD_ACTIVITY",
+          "declaration": "parent_type = /datum/page_table",
+          "sha256_body": "52596307a6f863fb0c3cedc1d98682aef4e644664fce20e909557ae044d43e47"
         }
       ]
     },

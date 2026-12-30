@@ -10,11 +10,12 @@
 	for (current in current_list)
 		var/obj/O = current
 		if (!isDeleted(O))
-			try
-				if (O.process_interval(schedule_interval / (1 SECOND)) == PROCESS_KILL)
-					processing_objects -= O
-			catch(var/exception/e)
-				catchException(e, O)
+			if (!O.ambient_dormant_ok || sparse_atlas_should_tick_ambient(O))
+				try
+					if (O.process_interval(schedule_interval / (1 SECOND)) == PROCESS_KILL)
+						processing_objects -= O
+				catch(var/exception/e)
+					catchException(e, O)
 		else
 			catchBadType(O)
 			processing_objects -= O

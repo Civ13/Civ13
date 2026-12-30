@@ -54,6 +54,10 @@ var/global/list/persistence_frozen_levels = list()
 	if(hold_animals) call(hold_animals)(z)
 	for(var/client/C in persistence_clients_on_level(z))
 		persistence_freeze_notice(C)
+	var/everyone = TRUE
+	for(var/client/C in clients)
+		if(!persistence_input_frozen(C)) everyone = FALSE
+	map_storage.saving_everyone_held = everyone
 
 // Ckeys told their level is being saved ("ckey" = TRUE). Each of them, and only
 // they, hear when they can act again, on every way a hold ends.
@@ -62,6 +66,7 @@ var/global/list/persistence_freeze_notified = list()
 // Tells a held player once per hold that their level is being saved: at the
 // freeze, on joining or arriving mid-save (/mob/Login), or on a blocked click.
 /proc/persistence_freeze_notice(client/C)
+	if(C && !persistence_input_frozen(C)) map_storage.saving_everyone_held = FALSE
 	if(!C || !C.ckey || persistence_freeze_notified[C.ckey] || !persistence_input_frozen(C)) return
 	persistence_freeze_notified[C.ckey] = TRUE
 	to_chat(C, "<span class='warning'>[persistence_input_frozen(C)]</span>")
@@ -87,11 +92,13 @@ var/global/list/persistence_freeze_notified = list()
 /proc/persistence_release_level(z)
 	if(!persistence_frozen_levels["[z]"]) return
 	persistence_frozen_levels -= "[z]"
+	map_storage.saving_everyone_held = FALSE
 	persistence_freeze_lifted(FALSE)
 
 // Every hold ends: a finished, failed or abandoned save, or a called-off move.
 /proc/persistence_release_all_levels()
 	persistence_frozen_levels.Cut()
+	map_storage.saving_everyone_held = FALSE
 	persistence_freeze_lifted(TRUE)
 
 // Null when the client may act, else the reason shown to them.
@@ -397,13 +404,14 @@ var/global/list/persistence_freeze_notified = list()
 			if(vehicle_wait) call(vehicle_wait)()
 		if(!isnull(expected_persistence) && expected_persistence != !!persistence_round_active()) throw EXCEPTION("Persistence mode changed before save")
 		diagnostic_phase = "save"
-		// Val (2026-12-02): nobody has played since this world started, so its last
-		// completed save already holds everything; the handover moves that save as it is.
-		// Read through vars: persistence fixtures compile without unplayed_since_load.dm.
-		var/unplayed = handover && skip_unplayed_save && ("persistence_played_since_load" in global.vars) && !global.vars["persistence_played_since_load"] && fexists("map_saves/save_complete.txt")
+		// Val (2026-12-29): a world with no progress since its last completed save stops or moves
+		// with that save as it is. An admin's own save and restart or shut down always saves.
+		// Resolved at runtime: persistence fixtures compile without unplayed_since_load.dm.
+		var/save_due = text2path("/proc/persistence_stop_save_due")
+		var/unplayed = (handover ? skip_unplayed_save : shutdown && (isnull(expected_persistence) || expected_persistence)) && save_due && fexists("map_saves/save_complete.txt") && !call(save_due)()
 		if(live && !unplayed) call(map_storage, "start_live_sender")(operation)
 		if(unplayed)
-			notify("Nobody has played since this world started; the handover moves its last save without saving again")
+			notify("Nothing has happened here since the last save; the [handover ? "handover moves" : "world stops with"] it without saving again")
 		else if(!save_generation_settled()) throw EXCEPTION("World save failed; server remains running")
 		if(live) call(map_storage, "stop_live_sender")()
 		// Gaia, 2026-12-04: a level reader left over from this world's load kept

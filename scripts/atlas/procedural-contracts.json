@@ -3,6 +3,6 @@
   "code/game/objects/structures/rocks.dm": "c813737a3c50fea2ae5585d81522d191d4f65e2fc5d9bf90b110efea87d42770",
   "code/game/objects/structures/blacksmithing/component_workbench.dm": "be3c9c45517a63035669135f0440945f3b4813bcc062287343aa4f71b079f215",
   "code/game/objects/structures/blacksmithing/armor_workbench.dm": "40af6d970685565efcb4267184923dc6593c1b3722ca859d8c4c7edd5a98edf6",
-  "code/game/objects/structures/blacksmithing/dedicated_workbenches.dm": "3d14851b5d60b460d440d29e143c6e064a9da71af5057353f834f00b4573f8cc",
+  "code/game/objects/structures/blacksmithing/dedicated_workbenches.dm": "ecb4b5ab68c04c880f8bdc0dfa0697141e153516d8b17f685775466185eff8c6",
   "code/game/objects/structures/blacksmithing/tool_heads.dm": "fd922ca700af724030011433d720178baa8ba64f0e0d2c26271b05b8390ac522"
 }

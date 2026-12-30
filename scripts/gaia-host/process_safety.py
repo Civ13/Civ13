@@ -25,6 +25,14 @@ from pathlib import Path
 WORLD_IMAGES = ('dd.exe', 'dreamdaemon.exe', 'dreamdaemon')
 PYTHON_IMAGES = ('python*', 'pythonw*', 'py.exe')
 NODE_IMAGES = ('node.exe', 'node')
+# Linux ARM64/x86_64 hosts run 32-bit x86 DreamDaemon under user-mode binfmt_misc
+# interpreters, where /proc/<pid>/exe names the emulator rather than DreamDaemon.
+POSIX_USER_EMULATORS = ('qemu-i386*', 'qemu-x86_64*', 'box86*', 'box64*',
+                        'fexinterpreter*', 'fexloader*', 'fex-emu*', 'ld-linux*')
+_EMULATOR_VALUE_FLAGS = frozenset({
+    '-0', '-b', '-c', '-cpu', '-d', '-e', '-f', '-g', '-l', '-p', '-r', '-s',
+    '-seed', '-u', '--argv0', '--audit', '--inhibit-rpath', '--library-path', '--preload',
+})
 # A process created up to this long after the moment it must predate still counts
 # (file timestamps and process times come from different clocks and resolutions).
 BORN_SLACK_SECONDS = 2.0
@@ -185,6 +193,35 @@ def _proc_stat(pid):
         return None
 
 
+def _is_posix_user_emulator(exe):
+    name = Path(str(exe or '').replace('\\', '/')).name.lower()
+    return bool(name) and any(fnmatch.fnmatchcase(name, pattern) for pattern in POSIX_USER_EMULATORS)
+
+
+def _unwrap_posix_emulator_exe(exe, cmdline_raw):
+    """Target executable from NUL-delimited /proc/<pid>/cmdline when exe is a user-mode emulator."""
+    if not _is_posix_user_emulator(exe) or not cmdline_raw:
+        return None
+    tokens = [part.decode('utf-8', 'replace') for part in cmdline_raw.split(b'\0') if part]
+    if not tokens:
+        return None
+    if not _is_posix_user_emulator(tokens[0]):
+        return tokens[0]
+    index = 1
+    while index < len(tokens):
+        token = tokens[index]
+        if token == '--':
+            return tokens[index + 1] if index + 1 < len(tokens) and tokens[index + 1] else None
+        if token.startswith('-'):
+            if '=' not in token and token.lower() in _EMULATOR_VALUE_FLAGS:
+                index += 2
+            else:
+                index += 1
+            continue
+        return token
+    return None
+
+
 def _posix_identity(pid):
     stat = _proc_stat(pid)
     if stat is None:
@@ -195,7 +232,17 @@ def _posix_identity(pid):
         exe = os.readlink('/proc/%d/exe' % pid)
     except OSError:
         exe = stat[1]  # comm: the first 15 characters of the name
-    return {'pid': pid, 'created': created, 'exe': exe}
+    ident = {'pid': pid, 'created': created, 'exe': exe}
+    if _is_posix_user_emulator(exe):
+        try:
+            cmdline_raw = Path('/proc/%d/cmdline' % pid).read_bytes()
+        except OSError:
+            cmdline_raw = b''
+        target = _unwrap_posix_emulator_exe(exe, cmdline_raw)
+        if target:
+            ident['emulator'] = exe
+            ident['exe'] = target
+    return ident
 
 
 def _posix_processes():

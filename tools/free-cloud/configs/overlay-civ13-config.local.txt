@@ -1,0 +1,7 @@
+# Shared Civ13 overlay lines merged over config/config.txt on setup, update, and config-apply.
+# Enables civ13-core Asset Streaming via Cloudflare Worker + R2 CDN.
+# Note: keep HTTP fallback available for /packs/ if BYOND 516 Dream Seeker TLS 1.2 ciphers are restricted.
+ASSET_CDN_BASE_URL https://oci-assets.example.com/civ13
+ASSET_MANIFEST_PATH data/assets/manifest.json
+ASSET_PRELOAD_POLICY 1
+ASSET_UI_MODE webroot

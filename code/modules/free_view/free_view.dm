@@ -193,6 +193,8 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 
 /datum/free_view/civ13/fv_on_look_start()
 	owner?.sync_weather_planes()
+	if (quarter)
+		owner?.turned_ground_update()
 	weather_ground_look()
 	ground_light_look()
 

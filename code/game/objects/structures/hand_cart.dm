@@ -18,6 +18,10 @@
 
 /obj/structure/closet/crate/cart
 	dir = WEST
+	var/tmp/glaze_warn_at = 0
+
+/obj/structure/closet/crate/cart/persistence_runtime_var(key)
+	return key == "glaze_warn_at" || ..()
 
 /// Returns the total weight loaded in the cart, including any people.
 /obj/structure/closet/crate/cart/proc/cart_load()
@@ -26,7 +30,9 @@
 		. += HAND_CART_PERSON_WEIGHT
 
 /obj/structure/closet/crate/cart/drag_delay(mob/puller)
-	return min(HAND_CART_MAX_DRAG, (HAND_CART_EMPTY_DRAG + cart_load() / HAND_CART_LOAD_PER_DRAG) * machine_wheel_drag(src))
+	var/turf/T = get_turf(src)
+	var/gmult = T ? vehicle_glaze_delay_mult(T, FALSE) : 1
+	return min(HAND_CART_MAX_DRAG, (HAND_CART_EMPTY_DRAG + cart_load() / HAND_CART_LOAD_PER_DRAG) * machine_wheel_drag(src) * gmult)
 
 /obj/structure/closet/crate/cart/Move(newloc, direct)
 	var/turf/old = loc
@@ -34,6 +40,9 @@
 	. = ..()
 	if (. && isturf(loc) && loc != old)
 		face_puller(old)
+		if (pulledby && vehicle_glaze_traction(loc, FALSE) == "glaze" && world.time >= glaze_warn_at)
+			glaze_warn_at = world.time + 80
+			to_chat(pulledby, SPAN_WARNING("\The [src] slides awkwardly on the black ice."))
 	else if (dir != old_dir)
 		// A blocked pull does not swing the handles round.
 		set_dir(old_dir)

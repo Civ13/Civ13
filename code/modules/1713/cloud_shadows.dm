@@ -154,19 +154,19 @@ var/global/cloud_shadows_busy = FALSE
 	var/datum/weather_air_grid/air = weather_air
 	if (!air || !changed || !shown || !shown.len)
 		return
-	if (air.shadow_cloud_changed_count > 0 && isnum(surface_z) && surface_z >= 1 && surface_z <= world.maxz && air.shadow_cloud_changed_count * 256 < shown.len)
+	if (air.shadow_cloud_changed_count > 0 && isnum(surface_z) && surface_z >= 1 && surface_z <= world.maxz && air.shadow_cloud_changed_count * air.cell * air.cell < shown.len)
 		for (var/row = 0, row < air.rows, row++)
 			for (var/col = 0, col < air.cols, col++)
 				if (!changed[air.index(col, row)])
 					continue
 				if (weather_air != air || !sun_tree_angles)
 					return
-				var/x1 = col * 16 + 1
-				var/y1 = row * 16 + 1
+				var/x1 = col * air.cell + 1
+				var/y1 = row * air.cell + 1
 				if (x1 > world.maxx || y1 > world.maxy)
 					continue
-				var/x2 = min(world.maxx, (col + 1) * 16)
-				var/y2 = min(world.maxy, (row + 1) * 16)
+				var/x2 = min(world.maxx, (col + 1) * air.cell)
+				var/y2 = min(world.maxy, (row + 1) * air.cell)
 				for (var/turf/T in block(locate(x1, y1, surface_z), locate(x2, y2, surface_z)))
 					var/obj/effect/sun_wall_shadow/I = shown[T]
 					if (I && !QDELETED(I) && cloud_shadow_step_at(T) != I.cloud_step)

@@ -36,6 +36,25 @@ var/global/list/flooring_non_grass_cache
 	if (type == /turf/floor/dirt || type == /turf/floor/dirt/cut_grass || type == /turf/floor/grass)
 		snowfall_ground_register()
 
+/// Sets the name, description and icon this floor's flooring gives it.
+/turf/floor/proc/draw_floor_base()
+	name = flooring.name
+	desc = flooring.desc
+	icon = flooring.icon
+	if (!isnull(set_update_icon) && istext(set_update_icon))
+		icon_state = set_update_icon
+	else if (flooring_override)
+		icon_state = flooring_override
+	else
+		if (overrided_icon_state)
+			icon_state = overrided_icon_state
+			flooring_override = icon_state
+		else
+			icon_state = flooring.icon_base
+			if (flooring.has_base_range)
+				icon_state = "[icon_state][rand(0,flooring.has_base_range)]"
+				flooring_override = icon_state
+
 /turf/floor/update_icon(var/update_neighbors)
 	if (!flooring && initial_flooring && !flooring_stripped)
 		update_lazy_floor_icon(get_flooring_data(initial_flooring))
@@ -44,23 +63,7 @@ var/global/list/flooring_non_grass_cache
 		if (overlays.len)
 			overlays.Cut()
 
-		// Set initial icon and strings.
-		name = flooring.name
-		desc = flooring.desc
-		icon = flooring.icon
-		if (!isnull(set_update_icon) && istext(set_update_icon))
-			icon_state = set_update_icon
-		else if (flooring_override)
-			icon_state = flooring_override
-		else
-			if (overrided_icon_state)
-				icon_state = overrided_icon_state
-				flooring_override = icon_state
-			else
-				icon_state = flooring.icon_base
-				if (flooring.has_base_range)
-					icon_state = "[icon_state][rand(0,flooring.has_base_range)]"
-					flooring_override = icon_state
+		draw_floor_base()
 
 		// Apply edges, corners, and inner corners.
 		var/has_border = FALSE
@@ -681,8 +684,12 @@ var/global/list/flooring_non_grass_cache
 		if (nub)
 			overlays += nub
 
+/// How many joins were drawn since the start: refresh_deferred_floor_icons() tells by it that a floor has one.
+var/global/water_joins_drawn = 0
+
 /// The water tile's own (animated) state cut to one corner mask; cached per state and mask.
 /turf/floor/proc/water_join_overlay(var/turf/floor/W, var/mask)
+	water_joins_drawn++
 	var/water_icon = W.icon
 	var/water_state = W.icon_state
 	var/cache_key

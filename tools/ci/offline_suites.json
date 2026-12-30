@@ -360,7 +360,8 @@
       "ci-required": "Hosted required aggregate",
       "local-attestation": "Hosted attestation gate",
       "attested-policy": "Hosted attestation policy",
-      "load-construction": "Native BYOND load construction sweep"
+      "load-construction": "Native BYOND load construction sweep",
+      "native-runtime": "Linux GCC -Werror/-fanalyzer/ASan+UBSan offline tests for tools/native_runtime"
     },
     "tgui.yml": {"local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
     "transfer-storage.yml": {"pilot": "Manual native two-region pilot", "local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},

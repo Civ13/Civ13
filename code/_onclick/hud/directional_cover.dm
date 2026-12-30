@@ -2,9 +2,9 @@
 // not call the randomized projectile verdict or inspect possible attackers.
 /// Returns TRUE when directional cover display is on by default for the current map, such as team deathmatch.
 /proc/directional_cover_tdm_default()
-	if (!map || map.nomads || map.civilizations || map.is_RP)
+	if (!map)
 		return FALSE
-	return shard_group.kind == "BATTLE" || map.ID == MAP_TDM_BARRACKS || map.gamemode == "Team Deathmatch" || findtext(map.gamemode, "(TDM)")
+	return tactical_cover_mode_active()
 
 /datum/client_preference/directional_cover_tdm
 	description = "Show directional cover"
@@ -68,7 +68,18 @@
 			C.clear_directional_cover()
 		return
 	var/turf/T = loc
-	var/edges = directional_cover_parapet_edges(T, see_invisible)
+	var/use_tactical = tactical_cover_mode_active()
+	var/edges = 0
+	var/list/edge_grades
+	if (use_tactical)
+		edge_grades = list()
+		for (var/edge in cardinal)
+			var/g = tactical_cover_edge_grade(T, edge, src)
+			if (g > TACTICAL_COVER_NONE)
+				edges |= edge
+				edge_grades["[edge]"] = g
+	else
+		edges = directional_cover_parapet_edges(T, see_invisible)
 	if (!edges)
 		if (C.directional_cover_tile)
 			C.clear_directional_cover()
@@ -84,7 +95,10 @@
 	for (var/edge in cardinal)
 		if (!(edges & edge))
 			continue
-		var/image/marker = image('icons/effects/directional_cover.dmi', T, low ? "stronger" : "partial", MOB_LAYER + 3, edge)
+		var/is_strong = low
+		if (use_tactical && edge_grades["[edge]"] == TACTICAL_COVER_FULL)
+			is_strong = TRUE
+		var/image/marker = image('icons/effects/directional_cover.dmi', T, is_strong ? "stronger" : "partial", MOB_LAYER + 3, edge)
 		marker.plane = GAME_PLANE
 		marker.mouse_opacity = 0
 		C.directional_cover_images += marker

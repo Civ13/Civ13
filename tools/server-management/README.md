@@ -207,3 +207,22 @@ run only from a `run_fix` command. Files under `<state_dir>/manager/`:
 `journal.jsonl` (rotated at 5 MB), `state.json` (schema 1, tmp+rename),
 `manager.lock` (OS handle, dies with holder), `commands/<guid>.json`
 (ack, pause, resume, run_fix). Tests: `dotnet run --project Manager.Tests`.
+
+## Headless Linux and cross-platform CLI (`Manager.Cli`)
+
+`Manager.Cli/` (`net8.0`, no WinForms or WMI; publishes cleanly for `linux-arm64`,
+`linux-x64` and `win-x64`) drives `ReconcileLoop` headlessly across a main group
+config and, with `--also-companions`, every enabled `also_serve` companion game
+(`tdm`, `pocket-stronghold`, `fortress`, `hotel`, `deep-crew`, `sol-zero`,
+`outbreak`, `station`, `kepler-station`), maintaining per-group
+`<state_dir>/manager/` files while preserving existing Windows `%LOCALAPPDATA%\Civ13`
+and `state.json` schema 1 compatibility.
+
+Subcommands: `daemon`, `tick`, `status`, `journal`, `ack`, `pause`, `resume`,
+`games`, `game-on`, `game-off` and `check-update`. In `daemon` mode, `--http-port`
+with `--token-file` starts a strict `127.0.0.1`-only bearer-authenticated operator
+HTTP API (`/api/health`, `/api/status`, `/api/journal` projected through
+`LogProjection`, and `POST /api/commands`) for Cloudflare Tunnel + Access Zero
+Trust, and `--status-push-url` with `--status-token-file` pushes a sanitized
+`<= 64 KiB` public `/status.json` document (`X-Status-Token`) to the Cloudflare
+Worker edge cache.

@@ -1094,11 +1094,101 @@
   color: #cbdcc3;
 }
 
+.mtg-hand-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mtg-hand-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.mtg-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.mtg-panel-head h3 {
+  margin: 0;
+}
+
+.mtg-badge-pinned {
+  border-color: #f4ce63;
+  color: #fff0bf;
+}
+
+.mtg-badge-land-ready {
+  border-color: #53c77a;
+  color: #c8f7d6;
+}
+
+.mtg-badge-status {
+  border-color: #b58d42;
+  color: #f5dfb0;
+}
+
+.mtg-badge-danger {
+  border-color: #c24b3a;
+  color: #ffb8ab;
+  background: rgba(84, 24, 18, 0.9);
+}
+
+.mtg-mana-restricted {
+  border-style: dashed;
+}
+
+.mtg-zone-playable {
+  border-color: #53c77a !important;
+  box-shadow: 0 0 6px rgba(83, 199, 122, 0.45);
+}
+
+.mtg-log-line-playable {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: #c8f7d6;
+}
+
+.mtg-order-zones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  flex-basis: 100%;
+}
+
+.mtg-order-zone {
+  padding: 6px 8px;
+  border: 1px dashed #6c5b43;
+  border-radius: 4px;
+  background: rgba(16, 14, 11, 0.55);
+  min-height: 70px;
+}
+
+.mtg-order-zone-over {
+  border-color: #f4ce63;
+  background: rgba(244, 206, 99, 0.12);
+}
+
+.mtg-order-zone-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #d7b97e;
+  margin-bottom: 4px;
+}
+
 @media (max-width: 860px) {
   .mtg-split,
   .mtg-editor,
   .mtg-offers,
-  .mtg-missions {
+  .mtg-missions,
+  .mtg-order-zones {
     grid-template-columns: 1fr;
   }
 }

@@ -243,11 +243,12 @@
 // ---- Gnawing Hunger ----------------------------------------------------------------
 
 // Called from taboo_on_eat() (taboo_hooks.dm): Feast of the fallen.
-/mob/living/human/proc/taboo_feast(obj/item/weapon/reagent_containers/food/snacks/F)
+/mob/living/human/proc/taboo_feast(obj/item/weapon/reagent_containers/food/snacks/F, source_type = null)
 	if (!taboo_has("hunger", 3) || world.realtime < taboo_feast_at)
 		return
-	if (!istype(F, /obj/item/weapon/reagent_containers/food/snacks/meat/human)) // human meat only (Val, 2026-12-02)
-		return
+	if (!ispath(source_type, /obj/item/weapon/reagent_containers/food/snacks/meat/human))
+		if (!istype(F, /obj/item/weapon/reagent_containers/food/snacks/meat/human)) // human meat only (Val, 2026-12-02)
+			return
 	taboo_feast_at = world.realtime + TABOO_FEAST_GAP
 	var/mult = taboo_deed_mult("hunger")
 	divine_drain(src, -magic_era_power(0.25 * mult))

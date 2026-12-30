@@ -20,12 +20,16 @@ import math
 import re
 import time
 
+import blueprints
 import needs
 import prerequisites
 
-WATER_WORDS = ("water", "river", "lake", "pond", "puddle", "stream", "well")
-NOT_WATER_WORDS = ("oil", "petroleum", "tar", "fuel", "acid")
+WATER_WORDS = ("water", "river", "lake", "pond", "puddle", "stream", "well", "waterhole", "riverbed")  # whole words: a wild watermelon plant is no water
+ANY_WATER_WORDS = WATER_WORDS + ("sea", "ocean", "saltwater")  # good to swim in and to wash a hide in, not to drink
+NOT_WATER_WORDS = ("oil", "petroleum", "tar", "fuel", "acid", "dry")
 FIRE_WORDS = ("campfire",)
+FIRES = re.compile(r"\b(campfire|fireplace|oven|stove|furnace)\b")  # whole words: a woven basket is no oven
+SINK = "/obj/structure/sink"  # a well, a puddle, a washbasin
 BOIL_VERB = "Boil water with a hot stone"
 STONE = "stone block"  # the stone stack's name; a stone pickaxe or wall is not one
 EMERGENCY = 15  # below this much water, drinking unboiled water beats dying of thirst: harm only begins a little under 0, minutes later
@@ -33,10 +37,14 @@ PARCHED = -15  # here thirst begins to harm her: she drinks whatever her mug hol
 DRINK = 75  # what one drink from the hands gives
 QUENCHED = 0.9  # share of all she can hold at which she has drunk enough
 DRINKS = 5  # drinks in a row at most, five seconds each
+GULP, SLAKES, GULPS = 5, 37, 8  # units of a mug in one gulp, what they give, and gulps in a row at most: a mug full
+TEA, PINE_TEA = "milk_thistle_tea", "pine_tea"  # what she brews in her mug: the one takes poison away (care.py), the other keeps scurvy off (greens.py)
+NEEDLES = "pine_needles"  # what the second is made of
 ARM = 2  # spits down to the water of a well that her hands still reach
 MUG_CHAPTER = "pottery_storage"  # the chapter that teaches her to make a mug
 STICKS = ("/obj/item/weapon/branch", "/obj/item/weapon/material/handle")  # what the game moves a hot stone with
 BOILS, UNBOILED = 3, 600  # goes at boiling a mug that leave it raw, and the seconds she then does without
+BOILABLE = ("water", "sodiumchloride", "cholera", "food_poisoning", "coffee_grounds", "coffee", "pine_needles", "pine_tea")  # all a mug may hold that takes a hot stone
 
 
 def _name(item):
@@ -45,13 +53,23 @@ def _name(item):
     return str(item) if item else "empty"
 
 
+def is_fire(row):
+    """True for a hearth, a stove or a furnace: whatever a splash would put out."""
+    return not row.get("item") and bool(FIRES.search(_name(row).lower()))
+
+
+def named(name, words=WATER_WORDS):
+    """True when one of these words stands in the name by itself and none that says it holds something else, as an oil well does, or nothing, as a dry riverbed."""
+    found = set(re.findall(r"[a-z]+", str(name or "").lower()))
+    return not found.isdisjoint(words) and found.isdisjoint(NOT_WATER_WORDS)
+
+
 def is_water(row):
-    """True for fresh water, open or frozen."""
-    name = str(row.get("name", "")).lower()
-    if any(re.search(rf"\b{word}\b", name) for word in NOT_WATER_WORDS) or "salt" in name or "sea" in name or row.get("salty") \
-            or "salt" in str(row.get("type", "")).lower():  # the frozen sea is only called "frozen water"
+    """True for fresh water, open or frozen: ground under water, a well or a puddle. A pump, a clock or a plant named after water is none."""
+    name, kind = str(row.get("name", "")).lower(), str(row.get("type", "")).lower()
+    if "salt" in name or "sea" in name or row.get("salty") or "salt" in kind:  # the frozen sea is only called "frozen water"
         return False
-    return any(word in name for word in WATER_WORDS) and not row.get("item") and not row.get("mob")
+    return named(name) and not row.get("item") and not row.get("mob") and (not kind.startswith("/obj/") or kind.startswith(SINK))
 
 
 def is_ice(row):
@@ -83,12 +101,21 @@ def too_deep(row):
     return prerequisites.number(down) and down > ARM
 
 
-def drinks(me):
-    """How many drinks from the hands quench her thirst."""
+def drinks(me, each=DRINK, limit=DRINKS):
+    """How many drinks from the hands quench her thirst, or drinks that give her so much each."""
     level, most = me.get("water"), me.get("max_water")
     if not prerequisites.number(level) or not prerequisites.number(most):
         return 1
-    return max(1, min(DRINKS, math.ceil((QUENCHED * most - level) / DRINK)))
+    return max(1, min(limit, math.ceil((QUENCHED * most - level) / each)))
+
+
+def gulps(me):
+    """How many gulps she takes from her mug in one go: until it is empty or she has drunk enough, tea to the last drop, and a single one of raw water."""
+    vessel = _mug(me) or {}
+    held = min(GULPS, math.ceil(_liquid(vessel, "") / GULP))
+    if _liquid(vessel, "cholera") > 0 and not immune(me):
+        return 1
+    return max(1, held if tea(vessel) else min(held, drinks(me, SLAKES, GULPS)))
 
 
 def sources(observation):
@@ -153,10 +180,20 @@ def can_boil(observation):
     return not me.get("boils_in_vain") and (_mug(me) is not None or _loose_mug(observation) is not None or prerequisites.knows(me, MUG_CHAPTER))
 
 
-def dying(me):
-    """True once drinking unboiled water beats dying of thirst."""
+def immune(me):
+    """True while a grave illness runs: nobody catches a second one from raw water."""
+    return bool(needs.grave_illness(me))
+
+
+def desperate(me):
+    """True once thirst is about to harm her: from here on nothing but a drink matters."""
     level = me.get("water")
     return isinstance(level, (int, float)) and level < needs.scaled(me, "water", EMERGENCY)
+
+
+def dying(me):
+    """True once drinking unboiled water beats dying of thirst, and while she is immune to what it carries."""
+    return immune(me) or desperate(me)
 
 
 def parched(me):
@@ -205,8 +242,9 @@ def stick(me):
 
 
 def fire(observation):
-    """The nearest campfire, lit ones with fuel first."""
-    fires = [row for row in observation.get("nearby", []) if any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS) and not row.get("item")]
+    """The nearest campfire, lit ones with fuel first, and none that stands in water."""
+    fires = [row for row in observation.get("nearby", []) if any(word in str(row.get("name", "")).lower() for word in FIRE_WORDS) and not row.get("item")
+             and not prerequisites.drowned(row)]
     return min(fires, key=lambda row: (not _burning(row), _distance(row))) if fires else None
 
 
@@ -220,9 +258,25 @@ def _stone_on(observation, fire):
                for row in observation.get("nearby", []))
 
 
+def spoilt(mug):
+    """True for raw water with something else in it, such as the tannin of her last hide: the game lets nobody boil that."""
+    liquids = mug.get("liquids")
+    return isinstance(liquids, dict) and _liquid(mug, "cholera") > 0 and any(kind not in BOILABLE for kind in liquids)
+
+
+def brewing(mug):
+    """True while a pine's needles wait in the mug for hot water."""
+    return _liquid(mug, NEEDLES) > 0
+
+
 def boiled(mug):
-    """True when the mug holds water and no cholera."""
-    return mug is not None and _liquid(mug, "water") > 0 and _liquid(mug, "cholera") <= 0
+    """True when the mug holds water and no cholera, and nothing that is still to be brewed in it."""
+    return mug is not None and _liquid(mug, "water") > 0 and _liquid(mug, "cholera") <= 0 and not brewing(mug)
+
+
+def tea(mug, kinds=(TEA, PINE_TEA)):
+    """True when the mug holds a tea that does her good, made of water without cholera."""
+    return mug is not None and any(_liquid(mug, kind) > 0 for kind in kinds) and _liquid(mug, "cholera") <= 0
 
 
 def next_steps(observation):
@@ -248,28 +302,42 @@ def next_need(observation):
         return [], "boiling water needs a wood mug: chop a tree for wood logs and craft one (1 wood log)", "mug"
     name = str(mug.get("name", "wood mug"))
     water = _liquid(mug, "water")
-    if water > 0 and _liquid(mug, "cholera") <= 0 and mug.get("liquids") is not None:
+    if water > 0 and mug.get("liquids") is not None and (boiled(mug) or immune(me) and not spoilt(mug) and not brewing(mug)) or tea(mug):
+        return take or [{"do": "drink_mug", "item": name}], "", ""
+    if water > 0 and parched(me) and not boils_here(observation):
         return take or [{"do": "drink_mug", "item": name}], "", ""
     listed = sources(observation)
-    if water > 0 and listed and not is_unclean(listed[0]) and "/sink" in str(listed[0].get("type", "")):
+    if water > 0 and not brewing(mug) and listed and not is_unclean(listed[0]) and "/sink" in str(listed[0].get("type", "")):
         # Raw water in the mug, and a clean well here: she tips it out and fills the mug there, which saves the fire.
         return take or [{"skill": "empty_vessel", "target": listed[0].get("ref"), "item": name}], "", ""
+    if spoilt(mug):
+        return take or [{"do": "tip_out", "item": name}], "", ""
     if water <= 0:
         if not listed and ice(observation):
             return [], "your mug is empty and the water here is frozen: break_ice it with an axe", "ice"
         if not listed:
             return [], "your mug is empty and no water is listed: explore to find a river, lake or well", "source"
         return take or [{"skill": "fill_vessel", "target": listed[0].get("ref"), "item": name}], "", ""
-    steps, note, missing = _boil(observation, me, name, take)
-    if not steps and parched(me):
-        return take or [{"do": "drink_mug", "item": name}], "", ""
-    return steps, note, missing
+    return _boil(observation, me, name, take)
+
+
+def pour_out(rows):
+    """The steps that empty the open vessel in her working hand onto the tile before her. On a fire it would put it out, and a well would take it back."""
+    taken = {(row.get("dx"), row.get("dy")) for row in rows if is_fire(row) or str(row.get("type", "")).startswith(SINK)}
+    side = next(way for way, place in blueprints.DIRS.items() if place not in taken or way == "west")
+    return [{"do": "face", "dir": side}, {"do": "intent", "intent": "harm"}, {"do": "use", "alternate": True}, {"do": "intent", "intent": "help"}]
 
 
 def boils_here(observation):
     """True when she can go on boiling the water in her mug at once, with nothing to fetch first."""
     vessel = mug(observation)
-    return filled(vessel) and bool(_boil(observation, observation.get("self", {}), _name(vessel), [])[0])
+    return filled(vessel) and not spoilt(vessel) and bool(_boil(observation, observation.get("self", {}), _name(vessel), [])[0])
+
+
+def soon(observation):
+    """True when a drink from her mug has nothing to wait for: it is boiled or boils here, thirst harms her already, or she is immune and has water to fill it with."""
+    vessel, me = mug(observation), observation.get("self", {})
+    return boiled(vessel) or boils_here(observation) or filled(vessel) and parched(me) or vessel is not None and immune(me) and (filled(vessel) or bool(sources(observation)))
 
 
 def _boil(observation, me, name, take):

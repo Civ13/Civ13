@@ -387,7 +387,7 @@
 		los_invalidate(src, TRUE)
 		density = TRUE
 		var/old_opacity = opacity
-		if(override_opacity || judas_open)
+		if(override_opacity || judas_open || storey_fitting)
 			opacity = FALSE
 		else
 			opacity = TRUE

@@ -7,8 +7,8 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 70
-	maxy = 60
+	maxx = 90
+	maxy = 180
 	maxz = 3
 	turf = /turf
 	area = /area
@@ -378,7 +378,7 @@ var/naval_runtime_error = FALSE
 	// ---- Ctrl+click from the wheel: steer for a spot ----
 	var/mob/living/human/naval_probe/helmsman = new(get_turf(W))
 	var/list/mid = S.steer_goal_middle()
-	var/turf/spot = locate(round(mid[1] / world.icon_size), round(mid[2] / world.icon_size) + 15, 2)
+	var/turf/spot = locate(round(mid[1] / world.icon_size), round(mid[2] / world.icon_size) + 35, 2)
 	naval_check(steer_spot_wheel_near(helmsman) == S, "the helmsman at her wheel is at her helm")
 	naval_check(!S.steer_to_spot(helmsman, get_turf(bow)), "a spot on her own deck is walked to, not steered for")
 	S.set_rudder(1)
@@ -444,27 +444,31 @@ var/naval_runtime_error = FALSE
 		M.sails_on = TRUE
 	N.moving = TRUE
 	N.currentspeed = 0
+	var/gear1_was = N.speedlist[1]
+	var/delay_was = N.vehicle_m_delay
 	map.winddirection = "North"
 	steer_sail(N, 2)
-	var/irons = N.vehicle_m_delay
-	naval_check(N.sails_luffing && irons == sail_step_delay(weather_wind_at(N)) * 12, "with her bow into the wind her sails luff and she only drifts ([irons])")
+	var/irons = N.ship_step_delay()
+	naval_check(N.sails_luffing && irons >= 40 && N.speedlist[1] == gear1_was && N.vehicle_m_delay == delay_was, "with her bow into the wind her sails luff and she only drifts without mutating speedlist ([irons])")
 	N.set_rudder(2)
 	var/turf/lay = N.loc
 	for (var/i = 1 to 400)
 		if (N.steer_angle() >= 41)
 			break
 		steer_sail(N, 1)
-	naval_check(N.loc == lay && !N.sails_luffing && N.vehicle_m_delay == irons / 12 * 2.5, "falling off past 40 degrees she gathers way at once, before she has crossed a tile ([N.steer_angle()], [N.vehicle_m_delay])")
+	var/close_delay = N.ship_step_delay()
+	naval_check(N.loc == lay && !N.sails_luffing && close_delay + 1 <= 2.8 && close_delay < irons, "falling off past 40 degrees she gathers way at once, before she has crossed a tile ([N.steer_angle()], [close_delay])")
 	for (var/i = 1 to 400)
 		if (N.steer_angle() >= 90)
 			break
 		steer_sail(N, 1)
-	naval_check(N.steer_angle() == 90 && N.dir == EAST && N.vehicle_m_delay == irons / 12, "and she comes round square across the wind, where she is fastest ([N.steer_angle()], [N.vehicle_m_delay])")
+	var/reach_delay = N.ship_step_delay()
+	naval_check(N.steer_angle() == 90 && N.dir == EAST && reach_delay < close_delay && reach_delay + 1 <= 2.0, "and she comes round square across the wind, where she is fastest ([N.steer_angle()], [reach_delay])")
 	N.set_rudder(0)
 	map.winddirection = "East"
 	N.sail_paced = world.time - 20
 	steer_sail(N, 1)
-	naval_check(N.vehicle_m_delay == irons, "the wind shifting onto her bow is felt though she holds her heading ([N.vehicle_m_delay])")
+	naval_check(N.sails_luffing && N.ship_step_delay() == irons, "the wind shifting onto her bow is felt though she holds her heading ([N.ship_step_delay()])")
 	// Without room to swing she holds half way round, and her helm is told why.
 	map.winddirection = "West"
 	N.steer_held_told = null
@@ -628,6 +632,9 @@ var/naval_runtime_error = FALSE
 	naval_check(!M.building_support_tier() && isnull(M.ensure_nest_platform()), "which holds up nothing on the level above, where she would leave it behind")
 
 	// Climbed and left again while she sails.
+	if (S.x >= world.maxx - 8)
+		while (S.dir != WEST)
+			S.do_matrix(S.dir, TURN_LEFT(S.dir), "left")
 	S.anchor = FALSE
 	S.moving = TRUE
 	S.steer_heading = dir2angle(S.dir)

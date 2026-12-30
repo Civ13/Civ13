@@ -197,6 +197,49 @@
 		p_x = between(0, p_x + rand(-radius, radius), world.icon_size)
 		p_y = between(0, p_y + rand(-radius, radius), world.icon_size)
 
+// How much of a body each part takes up, as a percentage. The same for everybody, so
+// nobody carries (or saves) a copy.
+/proc/projectile_zone_size(zone)
+	var/static/list/sizes = null
+	if (!sizes)
+		sizes = list(
+			"head" = 10,
+			"eyes" = 1,
+			"mouth" = 1,
+			"chest" = 25,
+			"groin" = 20,
+			"l_arm" = 15,
+			"l_hand" = 5,
+			"r_arm" = 15,
+			"r_hand" = 5,
+			"l_leg" = 20,
+			"l_foot" = 5,
+			"r_leg" = 20,
+			"r_foot" = 5
+		)
+	return sizes[zone]
+
+// The parts a shot at zone can hit instead.
+/proc/projectile_nearby_zones(zone)
+	var/static/list/nearby = null
+	if (!nearby)
+		nearby = list(
+			"head" = list("eyes", "mouth", "chest", "l_arm", "r_arm"),
+			"eyes" = list("head", "mouth", "chest", "l_arm", "r_arm"),
+			"mouth" = list("head", "eyes", "chest", "l_arm", "r_arm"),
+			"chest" = list("eyes", "mouth", "head", "groin", "l_arm", "r_arm", "r_hand", "l_hand", "r_leg", "l_leg"),
+			"groin" = list("chest", "l_arm", "r_arm", "r_hand", "l_hand", "l_leg", "r_leg"),
+			"l_arm" = list("eyes", "mouth", "head", "chest", "groin", "l_hand", "l_leg"),
+			"l_hand" = list("chest", "groin", "l_arm", "l_leg", "l_foot"),
+			"r_arm" = list("eyes", "mouth", "head", "chest", "groin", "r_hand", "r_leg"),
+			"r_hand" = list("chest", "groin", "r_arm", "r_leg", "r_foot"),
+			"l_leg" = list("chest", "l_foot", "r_leg", "r_foot","groin", "l_arm", "l_hand"),
+			"l_foot" = list("l_leg", "r_leg", "r_foot","groin", "l_hand", "l_arm"),
+			"r_leg" = list("chest", "r_foot", "l_leg", "l_foot","groin", "r_arm", "r_hand"),
+			"r_foot" = list("r_leg", "l_leg", "l_foot","groin", "r_hand", "r_arm")
+		)
+	return nearby[zone]
+
 //called to launch a projectile from a gun
 /// Launches the projectile at target from launcher for user, aimed at target_zone with offsets.
 /obj/item/projectile/proc/launch(atom/target, mob/user, obj/item/launcher, var/target_zone, var/x_offset=0, var/y_offset=0)
@@ -401,7 +444,7 @@
 			if (silenced)
 				to_chat(target_mob, SPAN_DANGER("You've been hit in \the [parse_zone(hit_zone)] by the shrapnel!"))
 				if (ishuman(target_mob))
-					player_help().record_observed_injury(target_mob.client, target_mob, "reported_shrapnel_hit")
+					civ13_player_help().record_observed_injury(target_mob.client, target_mob, "reported_shrapnel_hit")
 			else
 				visible_message(SPAN_DANGER("\The [target_mob] is hit by the shrapnel in the [parse_zone(hit_zone)]!"))
 		return FALSE
@@ -416,9 +459,9 @@
 	if (!def_zone)
 		def_zone = "chest"
 
-	var/redirection_parts = target_mob.redirection_list[def_zone]
+	var/redirection_parts = projectile_nearby_zones(def_zone)
 	var/hit_zone = null
-	var/hitchance = target_mob.body_part_size[def_zone]
+	var/hitchance = projectile_zone_size(def_zone)
 
 	var/distance_modifier = 5
 	if (distance != 0)
@@ -433,7 +476,7 @@
 		hit_zone = def_zone
 	else
 		for(var/part in redirection_parts)
-			hitchance = clamp(target_mob.body_part_size[part], 0, 100)
+			hitchance = clamp(projectile_zone_size(part), 0, 100)
 			if (prob(hitchance) && !hit_zone)
 				hit_zone = part
 
@@ -480,7 +523,7 @@
 			if(hit_zone)
 				to_chat(target_mob, "<span class='danger'>You've been hit in the [parse_zone(hit_zone)] by \the [src]!</span>")
 				if (ishuman(target_mob))
-					player_help().record_observed_injury(target_mob.client, target_mob, "reported_projectile_hit")
+					civ13_player_help().record_observed_injury(target_mob.client, target_mob, "reported_projectile_hit")
 		else
 			if(hit_zone)
 				visible_message("<span class='danger'>\The [target_mob] is hit in the [parse_zone(hit_zone)]!</span>")//X has fired Y is now given by the guns so you can't tell who shot you if you could not see the shooter
@@ -1006,6 +1049,8 @@
 	// Nobody on another storey of a loft or crawlspace is struck (loft_storeys.dm).
 	if (A && A != firer && A != firedfrom && (!ismovable(A) || loft_shot_reaches(A)))
 		A.pre_bullet_act(src)
+		if (isliving(A) && tactical_cover_mode_active())
+			zone = tactical_cover_apply_projectile(A, src, zone)
 		if (zone)
 			return A.bullet_act(src, zone)
 		else

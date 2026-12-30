@@ -2261,6 +2261,32 @@ static int run_self_test(const char *tmp_dir) {
 		return 1;
 	}
 
+	/* Protocol rev 5 Sapphire ow_ground_hash_batch exact parity check against reference DM ground_hash */
+	{
+		uint32_t pairs[8] = { 0u, 0u, 311u, 240u, 19967u, 16127u, 623u, 503u };
+		uint32_t out_h[4] = { 0u, 0u, 0u, 0u };
+		OwHashBatchReq hbreq = { (uint64_t)(uintptr_t)pairs, (uint64_t)(uintptr_t)out_h, 4ULL, 1234567u, 90u };
+		uint64_t hdone = ow_ground_hash_batch(&hbreq);
+		if (hdone != 4ULL) {
+			fprintf(stderr, "FAIL: ow_ground_hash_batch count=%llu\n", (unsigned long long)hdone);
+			return 1;
+		}
+		for (uint32_t hi = 0; hi < 4u; hi++) {
+			uint64_t ref = 1234567ULL % 65521ULL;
+			ref = (ref * 251ULL + (uint64_t)pairs[hi * 2u]) % 65521ULL;
+			ref = (ref * 251ULL + (uint64_t)pairs[hi * 2u + 1u]) % 65521ULL;
+			ref = (ref * 251ULL + 90ULL) % 65521ULL;
+			uint64_t m1 = ref % 4093ULL;
+			ref = ((m1 * m1) % 65521ULL + ref * 7ULL) % 65521ULL;
+			uint64_t m2 = ref % 4091ULL;
+			ref = ((m2 * m2) % 65521ULL + ref * 11ULL + 17ULL) % 65521ULL;
+			if (out_h[hi] != (uint32_t)ref) {
+				fprintf(stderr, "FAIL: ow_ground_hash_batch[%u]=%u expected %u\n", hi, out_h[hi], (unsigned)ref);
+				return 1;
+			}
+		}
+	}
+
 	state_close(&g_state);
 	printf("BENCH_NATIVE open_19968_us=%llu large_4.8MB_rw_us=%llu lz4_ratio=%.2fx churn_3800ops_us=%llu compact=%llu->%lluB(%lluus,tombs=%llu) torn_tail=%uB spk_cold=%lluus spk_64sq=%lluus sim_dead_sum=%lluus sim_decay_314k=%lluus sim_hottest_314k=%lluus sim_pull=%lluus sim_come_back_314k=%lluus\n",
 		(unsigned long long)t_open_us,
@@ -2797,6 +2823,43 @@ int main(int argc, char **argv) {
 			} else {
 				write_reply_str(OW_STATUS_ERR, "ERR:spk meta bin failed");
 			}
+		} else if (op == OW_OP_SIM_HASH_BATCH) {
+			if (len < 12u) { write_reply_str(OW_STATUS_ERR, "ERR:bad hash batch"); continue; }
+			uint32_t seed_v = read_u32_le(req_buf + 0);
+			uint32_t salt_v = read_u32_le(req_buf + 4);
+			uint32_t count = read_u32_le(req_buf + 8);
+			if (count > 16384u || 12ULL + (uint64_t)count * 8ULL != (uint64_t)len) {
+				write_reply_str(OW_STATUS_ERR, "ERR:hash batch bounds");
+				continue;
+			}
+			if (count == 0u) {
+				write_reply(OW_STATUS_OK, NULL, 0u);
+				continue;
+			}
+			uint32_t *pairs = (uint32_t *)malloc((size_t)count * 2u * sizeof(uint32_t));
+			uint32_t *out_h = (uint32_t *)malloc((size_t)count * sizeof(uint32_t));
+			if (!pairs || !out_h) {
+				free(pairs); free(out_h);
+				write_reply_str(OW_STATUS_ERR, "ERR:oom");
+				continue;
+			}
+			for (uint32_t i = 0; i < count; i++) {
+				pairs[i * 2u]      = read_u32_le(req_buf + 12u + i * 8u);
+				pairs[i * 2u + 1u] = read_u32_le(req_buf + 12u + i * 8u + 4u);
+			}
+			OwHashBatchReq hbreq = { (uint64_t)(uintptr_t)pairs, (uint64_t)(uintptr_t)out_h, (uint64_t)count, seed_v, salt_v };
+			(void)ow_ground_hash_batch(&hbreq);
+			uint8_t *out_bytes = (uint8_t *)malloc((size_t)count * 4u);
+			if (!out_bytes) {
+				free(pairs); free(out_h);
+				write_reply_str(OW_STATUS_ERR, "ERR:oom");
+				continue;
+			}
+			for (uint32_t i = 0; i < count; i++) {
+				write_u32_le(out_bytes + i * 4u, out_h[i]);
+			}
+			write_reply(OW_STATUS_OK, out_bytes, count * 4u);
+			free(out_bytes); free(pairs); free(out_h);
 		} else if (op == OW_OP_STATS) {
 			uint64_t dsum = g_state.opened ? ow_dead_sum(g_state.dead_counts, g_state.total_squares) : 0ULL;
 			int64_t dmoved = g_state.opened ? ow_dead_delta_sum(g_state.dead_moved, g_state.total_squares) : 0LL;

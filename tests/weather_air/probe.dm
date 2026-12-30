@@ -154,3 +154,18 @@ var/wa_runtime_error = FALSE
 	for (var/i = 1, i <= 200, i++)
 		G.settle()
 	world.log << "200 settles of 24 cells took [(world.timeofday - start) / 10] s"
+
+	// A map too large for cells of 16 tiles gets wider ones, not more (the Outbreak county).
+	wa_check(weather_air_cell_for(2048, 2048) == 16 && weather_air_cell_for(2880, 2880) == 32 && weather_air_cell_for(19968, 16128) == 144, "cells widen past a 2048 x 2048 map")
+	world.maxx = 4096
+	world.maxy = 1056
+	weather_air = null
+	G = weather_air_grid()
+	G.survey_budgeted()
+	G.settle(TRUE)
+	wa_check(G.cell == 32 && G.cols == 128 && G.rows == 33 && G.temp.len == 128 * 33, "a 4096 x 1056 map has 128 x 33 cells of 32 tiles ([G.cols] x [G.rows] of [G.cell])")
+	wa_check(G.cell_of(locate(4096, 1056, 1)) == G.temp.len && G.cell_of(locate(33, 1, 1)) == 2, "its tiles find their cells")
+	G.pressure[G.index(100, 20)] = 900
+	wa_check(abs(G.value_at(G.pressure, 100 * 32 + 16.5, 20 * 32 + 16.5) - 900) < 0.01, "a cell's middle reads that cell")
+	data = weather_air_map_data()
+	wa_check(data[3] == 32 && length(data[4]) == G.temp.len, "the weather map is told how wide the cells are")

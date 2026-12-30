@@ -218,6 +218,31 @@
 		U.credit_prepared_meal(1,0.1)
 		meal_assert(U.mood == 50 && U.meal_food_credit < 1, "tier switching cannot upgrade old crumbs")
 		meal_assert(U.meal_food_credit >= 0 && U.meal_food_credit <= 4 && ("meal_food_credit" in U.get_saved_vars()), "bounded durable meal progress")
+
+		// Prepared meals satisfy NEED_EAT_WELL and table leisure even when mood >= floor_mood,
+		// while preserving the floor mood behaviour when mood < floor_mood.
+		map.nomads = TRUE
+		var/obj/structure/table/meal_table = new(site)
+		U.set_need(NEED_EAT_WELL, 250)
+		U.mood_leisure_next = null
+		U.meal_food_credit = 0
+		U.mood = 90
+		var/obj/item/weapon/reagent_containers/food/snacks/prepared_meal/table_meal = new(site)
+		table_meal.meal_quality = 3
+		table_meal.meal_reward_food = 4
+		table_meal.reagents.add_reagent("nutriment", 4, list("carrot" = 1))
+		meal_assert(table_meal.satisfaction == 0, "prepared_meal keeps zero direct satisfaction")
+		table_meal.take_food_bite(U, 4)
+		meal_assert(U.get_need(NEED_EAT_WELL) == NEED_VALUE_MAX && U.mood == 93, "prepared meal satisfies eat-well need and table leisure even above floor mood")
+		U.mood_leisure_next = null
+		U.meal_food_credit = 0
+		U.mood = 50
+		U.credit_prepared_meal(3, 4)
+		meal_assert(U.mood == 68, "below floor mood, prepared meal reaches floor mood plus table leisure")
+		qdel(meal_table)
+		qdel(table_meal)
+		map.nomads = FALSE
+
 		meal_bowl_checks(U)
 		text2file("PASS: cooking and native disk round trips", "result.txt")
 	catch (var/exception/E)

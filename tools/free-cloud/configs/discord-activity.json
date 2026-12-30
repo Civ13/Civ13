@@ -1,0 +1,43 @@
+{
+  "port": 47302,
+  "application_id": "000000000000000000",
+  "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+  "public_url": "https://oci-play.example.com",
+  "devtools": "/srv/civ13/src/byond-devtools",
+  "servers": [
+    "000000000000000000"
+  ],
+  "hotel_moderators": [],
+  "games": {
+    "civ13": {
+      "name": "Civ13",
+      "group_root": "/srv/civ13/groups/earth",
+      "tgui_dir": "UI/tgui",
+      "tgui_regex": "^(civ13-tgui(?:-bootstrap)?)(?:\\.[0-9a-f]{1,32})?\\.(js|css)$",
+      "slots": [1, 2, 3, 4],
+      "planners": true
+    },
+    "kepler-station": {
+      "name": "Kepler Station",
+      "group_root": "/srv/civ13/groups/kepler-station",
+      "token_file": "/srv/civ13/groups/kepler-station/discordplay-token.txt",
+      "tgui_dir": "tgui/public",
+      "tgui_regex": "^(tgui(?:-common|-panel)?\\.bundle)\\.(js|css)$",
+      "slots": [],
+      "planners": false,
+      "single_world": {
+        "id": "station",
+        "port": 1925
+      }
+    }
+  },
+  "voice_gateway": {
+    "router_host": "127.0.0.1",
+    "router_port": 47400,
+    "token_url": "http://127.0.0.1:47401/voice/token",
+    "codec": "ima_adpcm",
+    "allowed_origins": [
+      "https://oci-play.example.com"
+    ]
+  }
+}

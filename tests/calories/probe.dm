@@ -185,6 +185,60 @@ var/calories_runtime_error = FALSE
 	data = H.body_status_data()
 	calories_check(length(data["meals"]) == 1 && data["meals"][1]["kcal"] == 80, "bites of one food count as one meal")
 
+	// Mead, sugar, and comfort drinks (GAP-04 & GAP-08).
+	var/mob/living/human/mead_body = calories_body(T)
+	mead_body.water = 0
+	mead_body.nutrition = 0
+	mead_body.calories = 6000
+	map.nomads = TRUE
+	mead_body.set_need(NEED_DRINK, 250)
+	mead_body.ingested.add_reagent("mead", 5)
+	for (var/i in 1 to 200)
+		if (mead_body.ingested.total_volume <= 0)
+			break
+		mead_body.ingested.metabolize()
+	calories_check(mead_body.water > 0 && abs(mead_body.nutrition - 20) < 0.01 && abs(mead_body.calories - 6080) < 0.01, "mead hydrates via ..() and feeds nutrition and calories")
+	calories_check(mead_body.get_need(NEED_DRINK) == NEED_VALUE_MAX && mead_body.chem_effects[CE_ALCOHOL] > 0, "mead satisfies drink need and registers alcohol effect")
+	map.nomads = FALSE
+
+	var/mob/living/human/sugar_body = calories_body(T)
+	sugar_body.nutrition = 0
+	sugar_body.calories = 6000
+	sugar_body.diet_reserves["carbohydrate"] = 0
+	sugar_body.ingested.add_reagent("sugar", 5)
+	for (var/i in 1 to 200)
+		if (sugar_body.ingested.total_volume <= 0)
+			break
+		sugar_body.ingested.metabolize()
+	calories_check(abs(sugar_body.nutrition - 10) < 0.01 && abs(sugar_body.calories - 6040) < 0.01 && abs(sugar_body.diet_reserves["carbohydrate"] - 10) < 0.01, "sugar metabolizes into nutrition, calories and carbohydrate reserve")
+
+	var/mob/living/human/tea_body = calories_body(T)
+	tea_body.stat = CONSCIOUS
+	tea_body.mood = 50
+	tea_body.mood_leisure_next = null
+	tea_body.ingested.add_reagent("tea", 1)
+	for (var/i in 1 to 50)
+		if (tea_body.ingested.total_volume <= 0)
+			break
+		tea_body.ingested.metabolize()
+	calories_check(tea_body.mood == 52, "tea gives a +2 soothing leisure lift")
+	tea_body.mood = 50
+	tea_body.mood_leisure_next = null
+	tea_body.ingested.add_reagent("icetea", 1)
+	for (var/i in 1 to 50)
+		if (tea_body.ingested.total_volume <= 0)
+			break
+		tea_body.ingested.metabolize()
+	calories_check(tea_body.mood == 52, "iced tea inherits tea's +2 leisure lift")
+	tea_body.mood = 50
+	tea_body.mood_leisure_next = null
+	tea_body.ingested.add_reagent("hot_coco", 1)
+	for (var/i in 1 to 50)
+		if (tea_body.ingested.total_volume <= 0)
+			break
+		tea_body.ingested.metabolize()
+	calories_check(tea_body.mood == 53, "hot chocolate gives a +3 leisure lift")
+
 /proc/body_button_message(datum/agent_character/reader, text)
 	for (var/list/entry in reader.messages)
 		if (findtext(entry["text"], text))

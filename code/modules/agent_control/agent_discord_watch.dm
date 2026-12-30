@@ -1,4 +1,4 @@
-// The play-in-Discord page (tools/discord_activity): the 15x15 view around a character,
+// The play-in-Discord page (tools/discord_activity): the 15x15 or 21x15 view around a character,
 // read again and again, up to 20 times a second. Session registry, frame chunking, thing
 // numbering, appearance deduplication, and idle reaping live on the shared core's
 // /datum/discord_activity and /datum/discord_watch (core/core/modules/discord/discord_activity.dm);
@@ -22,6 +22,9 @@
 	var/list/wet_told // that, as last sent
 	var/tmp/list/rigs // thing number -> the rig of somebody in view whose limbs move (agent_discord_limbs.dm)
 	var/lobby_shown = FALSE // the setup page was sent (agent_discord_lobby.dm)
+	var/stride_health = 0 // how well they were when a typed walk began, or at its last step
+	var/tmp/list/stride_beasts // hostile animals that were near then
+	var/masks_due = FALSE // the page shows dances before anybody dances, so it needs what a body is cut along (agent_discord_page.dm)
 
 /datum/discord_watch/civ13/set_target(mob/M)
 	..()
@@ -35,6 +38,7 @@
 	limbs_over()
 	new_kinds = list()
 	walls_told = list()
+	masks_due = !isnull(panel)
 
 /datum/discord_watch/civ13/needs_reset()
 	return ..() || (limb_held && limb_held.len > DISCORD_WATCH_MAX_TRACKS)
@@ -95,11 +99,11 @@
 		var/mob/living/human/EH = eye
 		basis = EH.storey_sight_basis()
 		level = basis ? basis[1] : 0
-		hidden = basis ? storey_view_hidden(EH, here, basis[1], basis[2], rows + 1, see) : null
+		hidden = basis ? storey_view_hidden(EH, here, basis[1], basis[2], max(rows, across) + 1, see) : null
 	else
 		level = ismovable(eye) ? storey_of(eye) : 0
 		if (level)
-			hidden = storey_view_hidden(null, here, level, storey_eye_earth_bound(eye), rows + 1, see)
+			hidden = storey_view_hidden(null, here, level, storey_eye_earth_bound(eye), max(rows, across) + 1, see)
 	var/list/apps = dump.app_by_appearance
 	var/list/numbers = near || list()
 	var/list/tiles = (basis || level || eye != H) ? null : lively_tiles(H, here, see, sight)
@@ -113,7 +117,7 @@
 	var/list/wading = list()
 	var/peg_key = build_marker_key(H)
 	for (var/turf/T in tiles || view(sight_from(view_source), view_source))
-		if (T.z != here_z || abs(T.x - here.x) > DISCORD_WATCH_RADIUS || abs(T.y - here.y) > rows)
+		if (T.z != here_z || abs(T.x - here.x) > across || abs(T.y - here.y) > rows)
 			continue
 		var/area/place = T.loc
 		var/area_app = areas[place]
@@ -369,7 +373,7 @@
 	var/new_light = !(planes ~= W.masters) // the time of day is on the plane of the light
 	W.masters = planes
 	var/list/out = list(
-		"region" = list(max(1, here.x - DISCORD_WATCH_RADIUS), max(1, here.y - W.rows), min(world.maxx, here.x + DISCORD_WATCH_RADIUS), min(world.maxy, here.y + W.rows), here.z),
+		"region" = list(max(1, here.x - W.across), max(1, here.y - W.rows), min(world.maxx, here.x + W.across), min(world.maxy, here.y + W.rows), here.z),
 		"center" = list(here.x, here.y),
 		"see_invisible" = H.see_invisible,
 		"me" = W.register_thing(H),
@@ -378,6 +382,8 @@
 		"asleep" = H.inducedSSD ? 1 : 0,
 		"playing" = play ? 1 : 0,
 	)
+	if (W.wide)
+		out["cols"] = W.across * 2 + 1
 	var/now = json_encode(out)
 	var/changed = first || new_light || now != W.last_head
 	W.last_head = now
@@ -431,7 +437,8 @@
 		W.wet_told = W.wet
 	var/list/limbs = W.limb_news(W.rigs)
 	W.rigs = null // a rig that goes must not be held
-	if (limbs.len)
+	if (limbs.len || W.masks_due)
+		W.masks_due = FALSE
 		changed = TRUE
 		out["limbs"] = limbs
 		out["tracks"] = W.limb_rows

@@ -27,6 +27,8 @@
 #define VEHICLE_LAMP_DRAIN_PER_TILE 0.05
 #define VEHICLE_CRANK_TIME (3 SECONDS)
 #define VEHICLE_CRANK_CHANCE 65
+#define VEHICLE_COLD_START_THRESHOLD_C 0
+#define VEHICLE_COLD_CRANK_PENALTY_PER_C 1
 #define VEHICLE_HEADLIGHT_SMASH_CHANCE 20
 #define VEHICLE_ELECTRICS_WORK_TIME (4 SECONDS)
 #define VEHICLE_WHEEL_SWAP_TIME (6 SECONDS)
@@ -96,9 +98,29 @@
 /obj/structure/vehicleparts/axis/proc/has_electrics()
 	return istype(src, /obj/structure/vehicleparts/axis/car) || istype(src, /obj/structure/vehicleparts/axis/heavy)
 
+/// Returns the starter battery charge needed to crank the engine at the local ambient temperature (higher in sub-zero cold).
+/obj/structure/vehicleparts/axis/proc/cold_start_charge_needed()
+	var/turf/T = get_turf(src)
+	var/temp = T ? T.outside_ambient_c() : null
+	if (isnull(temp) && weather_air && T)
+		temp = weather_air_temp_at(T)
+	if (isnull(temp) || temp >= VEHICLE_COLD_START_THRESHOLD_C)
+		return VEHICLE_START_CHARGE
+	return min(20, VEHICLE_START_CHARGE + round((-temp) * 0.4))
+
+/// Returns the hand-crank catch probability at the local ambient temperature (lower in sub-zero cold).
+/obj/structure/vehicleparts/axis/proc/cold_hand_crank_chance(base_chance = VEHICLE_CRANK_CHANCE)
+	var/turf/T = get_turf(src)
+	var/temp = T ? T.outside_ambient_c() : null
+	if (isnull(temp) && weather_air && T)
+		temp = weather_air_temp_at(T)
+	if (isnull(temp) || temp >= VEHICLE_COLD_START_THRESHOLD_C)
+		return base_chance
+	return max(35, base_chance - round((-temp) * VEHICLE_COLD_CRANK_PENALTY_PER_C))
+
 /// Returns TRUE when the battery holds enough charge to start the engine.
 /obj/structure/vehicleparts/axis/proc/battery_can_start()
-	return battery_charge >= VEHICLE_START_CHARGE
+	return battery_charge >= max(VEHICLE_START_CHARGE, cold_start_charge_needed())
 
 /// Returns TRUE when the headlights should shine: engine running on a battery or rover charge.
 /obj/structure/vehicleparts/axis/proc/headlights_powered()
@@ -127,9 +149,9 @@
 	if (!A || !A.uses_starter())
 		return TRUE
 	if (A.battery_can_start())
-		A.battery_charge = max(0, A.battery_charge - VEHICLE_START_CHARGE)
+		A.battery_charge = max(0, A.battery_charge - max(VEHICLE_START_CHARGE, A.cold_start_charge_needed()))
 		return A.outbreak_engine_catches(user) // outbreak/car_trade.dm
-	var/why = A.battery_charge == VEHICLE_BATTERY_NONE ? "has no battery" : "battery is flat"
+	var/why = A.battery_charge == VEHICLE_BATTERY_NONE ? "has no battery" : (A.battery_charge >= VEHICLE_START_CHARGE ? "battery is too sluggish in the cold" : "battery is flat")
 	if (!(user.Adjacent(src) || get_turf(user) == get_turf(src)))
 		to_chat(user, SPAN_WARNING("\The [A] [why]. Stand next to \the [src] and start it to crank it by hand."))
 		return FALSE
@@ -137,7 +159,7 @@
 	playsound(loc, 'sound/machines/click.ogg', 35, FALSE, 3)
 	if (!do_after(user, VEHICLE_CRANK_TIME, src) || on || QDELETED(src))
 		return FALSE
-	if (!prob(VEHICLE_CRANK_CHANCE))
+	if (!prob(A.cold_hand_crank_chance(VEHICLE_CRANK_CHANCE)))
 		user.visible_message(SPAN_WARNING("\The [src] coughs and does not catch."), SPAN_WARNING("\The [src] coughs and does not catch. Try again."))
 		playsound(loc, ending_snd, 35, FALSE, 3)
 		return FALSE
@@ -249,7 +271,10 @@
 		if (axis.battery_charge == VEHICLE_BATTERY_NONE)
 			to_chat(user, SPAN_WARNING("There is no battery: the engine has to be cranked by hand."))
 		else if (!axis.battery_can_start())
-			to_chat(user, SPAN_WARNING("The battery is flat ([round(axis.battery_charge)]%): the engine has to be cranked by hand."))
+			if (axis.battery_charge >= VEHICLE_START_CHARGE)
+				to_chat(user, SPAN_WARNING("The battery is too sluggish in the cold ([round(axis.battery_charge)]%): the engine has to be cranked by hand."))
+			else
+				to_chat(user, SPAN_WARNING("The battery is flat ([round(axis.battery_charge)]%): the engine has to be cranked by hand."))
 		else
 			to_chat(user, "The battery holds [round(axis.battery_charge)]% charge.")
 
@@ -259,6 +284,28 @@
 		if (F.jacked)
 			return F
 	return null
+
+/// Returns TRUE when at least one headlight on this vehicle is currently switched on and powered.
+/obj/structure/vehicleparts/axis/proc/has_lit_headlight()
+	for (var/obj/structure/vehicleparts/frame/F in components)
+		if (F.headlight_lit || (F.headlight > 0 && headlights_powered()))
+			return TRUE
+	return FALSE
+
+/// Warns a high-gear driver moving through fog or dark night without active headlights.
+/obj/structure/vehicleparts/axis/proc/fog_headlight_warning()
+	if (ship || !uses_load_factor() || istype(src, /obj/structure/vehicleparts/axis/aircraft))
+		return FALSE
+	if (!driver || QDELETED(driver) || currentspeed < 3 || has_lit_headlight())
+		return FALSE
+	var/in_fog = weather_fog_level(src) == "fog"
+	var/in_dark = !in_fog && weather_fog_night() && has_electrics()
+	if (!in_fog && !in_dark)
+		return FALSE
+	if (world.time >= fog_warn_at)
+		fog_warn_at = world.time + 100
+		to_chat(driver, SPAN_WARNING(in_fog ? "Dense fog ahead! Working headlights or slower speed below 3rd gear advised." : "Dark night ahead! Working headlights or slower speed below 3rd gear advised."))
+	return TRUE
 
 // ------------------------------------------------------------ fitting and removing
 
@@ -534,6 +581,8 @@
 #undef VEHICLE_LAMP_DRAIN_PER_TILE
 #undef VEHICLE_CRANK_TIME
 #undef VEHICLE_CRANK_CHANCE
+#undef VEHICLE_COLD_START_THRESHOLD_C
+#undef VEHICLE_COLD_CRANK_PENALTY_PER_C
 #undef VEHICLE_HEADLIGHT_SMASH_CHANCE
 #undef VEHICLE_ELECTRICS_WORK_TIME
 #undef VEHICLE_WHEEL_SWAP_TIME

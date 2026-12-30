@@ -1,4 +1,5 @@
 import { type ReactNode, useRef } from 'react';
+import type { CombatOutcome, MinBlockerStatus } from './combat';
 import type { BattlefieldCardView } from './types';
 
 /** One thing that is true of a card on the table, shown on it. */
@@ -25,6 +26,40 @@ const isCreature = (card: BattlefieldCardView) => typeof card.power === 'number'
 const has = (card: BattlefieldCardView, keyword: string) => Boolean(card.keywords?.some(one => one.toLowerCase() === keyword));
 const counted = (label: string, count: number) => count > 1 ? `${label} ${count}` : label;
 const many = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
+const capitalize = (text: string) => text ? text[0].toUpperCase() + text.slice(1) : text;
+
+/** Evergreen keyword icons rendered as a compact strip on creatures. */
+const KEYWORD_BADGES: { match: (kw: string) => boolean; key: string; short: string; label: string; path: string }[] = [
+  { match: k => k === 'flying', key: 'flying', short: 'Fly', label: 'Flying', path: 'M2 11c3-5 7-7 12-8-2 4-4 7-9 9l-3-1z' },
+  { match: k => k === 'reach', key: 'reach', short: 'Rch', label: 'Reach', path: 'M3 13L13 3M8 3h5v5' },
+  { match: k => k === 'double strike', key: 'doublestrike', short: '2S', label: 'Double strike', path: 'M3 13l4-8 2 2-4 8-2-2zm5-2l4-8 2 2-4 8-2-2z' },
+  { match: k => k === 'first strike', key: 'firststrike', short: '1S', label: 'First strike', path: 'M9 1L3 9h4l-1 6 7-8H9l0-6z' },
+  { match: k => k === 'deathtouch', key: 'deathtouch', short: 'DT', label: 'Deathtouch', path: 'M8 2a4.5 4.5 0 0 0-3 7.8V13h6V9.8A4.5 4.5 0 0 0 8 2zm-1.5 5a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm3 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z' },
+  { match: k => k === 'lifelink', key: 'lifelink', short: 'LL', label: 'Lifelink', path: 'M8 14s-5.5-3.5-5.5-7.2A3.2 3.2 0 0 1 8 4.6a3.2 3.2 0 0 1 5.5 2.2C13.5 10.5 8 14 8 14z' },
+  { match: k => k === 'trample', key: 'trample', short: 'Trm', label: 'Trample', path: 'M2 12h12v2H2v-2zm2-2l4-7 4 7H4z' },
+  { match: k => k === 'vigilance', key: 'vigilance', short: 'Vig', label: 'Vigilance', path: 'M1.5 8S4 4 8 4s6.5 4 6.5 4-2.5 4-6.5 4S1.5 8 1.5 8zm6.5 2a2 2 0 1 0 0-4 2 2 0 0 0 0 4z' },
+  { match: k => k === 'menace', key: 'menace', short: 'Men', label: 'Menace', path: 'M2 5l4 3-4 3V5zm12 0l-4 3 4 3V5z' },
+  { match: k => k === 'defender', key: 'defender', short: 'Def', label: 'Defender', path: 'M8 1.5L2.5 4v4.5c0 3.2 2.4 5.3 5.5 6 3.1-.7 5.5-2.8 5.5-6V4L8 1.5z' },
+  { match: k => k === 'haste', key: 'haste', short: 'Hst', label: 'Haste', path: 'M2 5h7l-2 3h7l-7 5 1-3H2l3-2-3-3z' },
+  { match: k => k === 'indestructible', key: 'indestructible', short: 'Ind', label: 'Indestructible', path: 'M8 1l6 3v5c0 3.5-2.6 5.4-6 6-3.4-.6-6-2.5-6-6V4l6-3zm0 2.2L4 5.2v3.6c0 2.3 1.7 3.7 4 4.2 2.3-.5 4-1.9 4-4.2V5.2L8 3.2z' },
+  { match: k => k === 'hexproof' || k.startsWith('hexproof from'), key: 'hexproof', short: 'Hex', label: 'Hexproof', path: 'M8 1.5l5.5 3.2v6.6L8 14.5l-5.5-3.2V4.7L8 1.5z' },
+  { match: k => k === 'ward' || k.startsWith('ward '), key: 'ward', short: 'Wrd', label: 'Ward', path: 'M8 2l5 2.5V8c0 3-2 5-5 6-3-1-5-3-5-6V4.5L8 2zm0 3v5' },
+];
+
+export function evergreenKeywords(card: BattlefieldCardView): { key: string; label: string; title: string; path: string }[] {
+  if (!card.keywords?.length) return [];
+  const found: { key: string; label: string; title: string; path: string }[] = [];
+  const seen = new Set<string>();
+  for (const raw of card.keywords) {
+    const lower = raw.toLowerCase().trim();
+    const spec = KEYWORD_BADGES.find(badge => badge.match(lower));
+    if (spec && !seen.has(spec.key)) {
+      seen.add(spec.key);
+      found.push({ key: spec.key, label: spec.label, title: raw, path: spec.path });
+    }
+  }
+  return found;
+}
 
 /** Everything a card on the table shows about itself, the most pressing first. */
 export function cardMarks(card: BattlefieldCardView): Mark[] {
@@ -43,6 +78,17 @@ export function cardMarks(card: BattlefieldCardView): Mark[] {
   if (typeof card.goadedBy === 'number') add('goaded', 'Goaded', 'It has to attack each turn, and not the player who goaded it if it can attack another.');
   if (card.suspected) add('suspected', 'Suspected', 'It has menace and cannot block.');
   if (card.prepared) add('prepared', 'Prepared', 'Its player may cast a copy of its spell.');
+  if (card.isCommander) add('commander', 'Commander', 'This permanent is a commander.');
+  if (card.faceDown && card.veil) add('veil', capitalize(card.veil), `It is face down via ${card.veil}.`);
+  if (card.chosen) add('chosen', `Chosen: ${card.chosen}`, `The chosen value for this permanent is ${card.chosen}.`);
+  if (card.doors?.length || card.subtypes?.some(sub => sub.toLowerCase() === 'room')) {
+    const doors = card.doors ?? [];
+    const hasLeft = doors.includes('left');
+    const hasRight = doors.includes('right');
+    const doorLabel = hasLeft && hasRight ? 'Doors: L+R' : hasLeft ? 'Door: L' : hasRight ? 'Door: R' : 'Doors: Locked';
+    const doorNote = doors.length ? `Unlocked doors: ${doors.join(', ')}.` : 'Both Room doors are locked.';
+    add('doors', doorLabel, doorNote);
+  }
   for (const [kind, count] of Object.entries(counters)) {
     if (count && !OTHERWISE.includes(kind)) add(`counter-${kind}`, `${count} ${kind}`, `It has ${many(count, `${kind} counter`)}.`);
   }
@@ -94,19 +140,63 @@ function Strength({ card }: { card: BattlefieldCardView }) {
 }
 
 /** The marks on a card. They stay upright when the card is turned, and off the line with the artist. */
-export function CardMarks({ card, badge, pile }: { card: BattlefieldCardView; badge?: string; pile?: number }) {
+export function CardMarks({
+  card,
+  badge,
+  pile,
+  minBlockers,
+  blockOrder,
+  outcome,
+  onTable,
+}: {
+  card: BattlefieldCardView;
+  badge?: string;
+  pile?: number;
+  minBlockers?: MinBlockerStatus | null;
+  blockOrder?: string;
+  outcome?: CombatOutcome | null;
+  onTable?: boolean;
+}) {
   const marks = cardMarks(card);
   const shown = marks.slice(0, marks.length > 3 ? 2 : 3);
   const rest = marks.slice(shown.length);
+  const kwIcons = onTable && isCreature(card) ? evergreenKeywords(card) : [];
   return (
     <div className="mtg-card-marks">
       <div className="mtg-card-chips">
         {badge && <span className="mtg-chip mtg-chip-badge">{badge}</span>}
+        {minBlockers && (
+          <span
+            className={`mtg-chip ${minBlockers.satisfied ? 'mtg-chip-menace-ok' : 'mtg-chip-menace'}`}
+            title={`Needs at least ${minBlockers.required} blockers (${minBlockers.current} assigned).`}
+          >
+            {minBlockers.current}/{minBlockers.required}
+          </span>
+        )}
+        {blockOrder && (
+          <span className="mtg-chip mtg-chip-order" title={`Blocker order: ${blockOrder}`}>
+            {blockOrder}
+          </span>
+        )}
+        {outcome && (
+          <span className={`mtg-chip mtg-chip-outcome mtg-chip-outcome-${outcome.tone}`} title={`Combat preview: ${outcome.label}`}>
+            {outcome.label}
+          </span>
+        )}
         {shown.map(({ key, label, note, icon: picture }) => (
           <span key={`${key} ${label}`} className={`mtg-chip mtg-chip-${key.split('-')[0]}`} title={note}>{picture}{label}</span>
         ))}
         {rest.length > 0 && <span className="mtg-chip" title={rest.map(({ label }) => label).join(', ')}>+{rest.length}</span>}
       </div>
+      {kwIcons.length > 0 && (
+        <div className="mtg-kw-strip" aria-label="Keywords">
+          {kwIcons.slice(0, 6).map(({ key, label, title, path }) => (
+            <span key={key} className={`mtg-kw-icon mtg-kw-${key}`} title={title} aria-label={label}>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d={path} /></svg>
+            </span>
+          ))}
+        </div>
+      )}
       {card.counters?.stun ? (
         <span className="mtg-stars" aria-hidden="true">{[0, 1, 2].map(at => <span key={at}>{icon(STAR)}</span>)}</span>
       ) : null}

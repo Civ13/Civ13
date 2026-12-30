@@ -36,6 +36,11 @@
 #define HELICOPTER_AUTOROTATION_DECAY 20
 // The rotor overlay is 224x224, centred on the mast frame.
 #define HELICOPTER_ROTOR_OFFSET (-96)
+// Hot/high density-altitude climb penalty thresholds for heavily loaded helicopters.
+#define HELICOPTER_DENSITY_ALT_LOAD 1.1
+#define HELICOPTER_DENSITY_ALT_HOT_C 30
+#define HELICOPTER_DENSITY_ALT_HIGH 10
+#define HELICOPTER_DENSITY_ALT_HEAVY 1.25
 
 /obj/structure/vehicleparts/axis/aircraft/helicopter
 	name = "helicopter"
@@ -77,6 +82,31 @@
 /obj/structure/vehicleparts/axis/aircraft/helicopter/proc/hovering()
 	return airborne() && check_engine()
 
+/obj/structure/vehicleparts/axis/aircraft/helicopter/airspeed_ref_ms()
+	return 35
+
+/obj/structure/vehicleparts/axis/aircraft/helicopter/can_crosswind_drift()
+	if (flight_state == AIRCRAFT_LOW && (!moving || currentspeed <= 0))
+		return FALSE
+	return ..()
+
+/// Applies hot/high density-altitude hover and climb reduction to heavily loaded helicopters.
+/obj/structure/vehicleparts/axis/aircraft/helicopter/proc/density_altitude_climb_penalty()
+	if (!weather_air)
+		return 0
+	var/turf/T = aircraft_ground_turf()
+	if (!T || load_scale() < HELICOPTER_DENSITY_ALT_LOAD)
+		return 0
+	var/temp = aircraft_ambient_temp_c(T)
+	if (!isnull(temp) && temp >= HELICOPTER_DENSITY_ALT_HOT_C)
+		return 1
+	if (altitude >= HELICOPTER_DENSITY_ALT_HIGH && load_scale() >= HELICOPTER_DENSITY_ALT_HEAVY)
+		return 1
+	return 0
+
+/obj/structure/vehicleparts/axis/aircraft/helicopter/aircraft_climb_rate()
+	return max(1, ..() - density_altitude_climb_penalty())
+
 /obj/structure/vehicleparts/axis/aircraft/helicopter/climb(mob/user)
 	if (airborne())
 		return set_collective(collective + 1, user)
@@ -98,9 +128,13 @@
 	spool_started_at = world.time
 	to_chat(user, SPAN_NOTICE("You open the throttle and pull up on the collective. The rotor spools up..."))
 	visible_message(SPAN_NOTICE("\The [src]'s rotor beats faster and faster."))
-	playsound(get_turf(src), 'sound/effects/aircraft/uh1.ogg', 60, TRUE)
+	playsound(get_turf(src), "sound/effects/aircraft/uh1.ogg", 60, TRUE)
 	addtimer(CALLBACK(src, PROC_REF(finish_spool)), HELICOPTER_SPOOL_TIME)
 	return TRUE
+
+/// Helicopters do not maintain unmanned cruise flight without a pilot.
+/obj/structure/vehicleparts/axis/aircraft/helicopter/can_run_unmanned()
+	return FALSE
 
 // Out of the seat in the air, the controls stay where a hover holds her.
 /obj/structure/vehicleparts/axis/aircraft/helicopter/runs_on_unmanned(mob/user)
@@ -152,13 +186,18 @@
 
 /// Lands the helicopter straight down onto the level below, gently with a running engine or roughly without one.
 /obj/structure/vehicleparts/axis/aircraft/helicopter/proc/vertical_landing(down)
+	var/was_ils_coupled = ils_coupled
 	// With the engine dead it is an autorotation touchdown: hard on the skids.
 	if (!check_engine())
 		visible_message(SPAN_WARNING("\The [src] flares and drops onto its skids."))
-		return rough_landing(down)
+		. = rough_landing(down)
+		if (.)
+			fog_landing_check(down, FALSE, was_ils_coupled)
+		return .
 	if (!aircraft_move_to_level(down))
 		return FALSE
 	set_flight_state(AIRCRAFT_GROUND)
+	fog_landing_check(down, null, was_ils_coupled)
 	moving = FALSE
 	currentspeed = 0
 	collective = 0
@@ -180,6 +219,7 @@
 		addtimer(CALLBACK(src, PROC_REF(flight_watch_tick)), 1 SECOND)
 		return
 	burn_flight_fuel()
+	weather_flight_tick()
 	note_field_work(driver, "flight")
 	// What lies ahead over the edge of the land (aircraft_edge_approach.dm).
 	air_approach_tick()
@@ -492,6 +532,10 @@ var/global/list/aircraft_huey_layout = aircraft_huey_layout_table()
 		currentspeed = 0
 		moving = FALSE
 
+#undef HELICOPTER_DENSITY_ALT_HEAVY
+#undef HELICOPTER_DENSITY_ALT_HIGH
+#undef HELICOPTER_DENSITY_ALT_HOT_C
+#undef HELICOPTER_DENSITY_ALT_LOAD
 #undef HELICOPTER_ROTOR_OFFSET
 #undef HELICOPTER_AUTOROTATION_SINK
 #undef HELICOPTER_AUTOROTATION_DROP

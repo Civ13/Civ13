@@ -1157,6 +1157,7 @@ var/global/datum/persistence_admission_identity
 	var/list/managed_saved_deaths
 	var/datum/admission_identity
 	var/shutdown_save = FALSE // set by savemap() for restart-time saves
+	var/tmp/list/level_reads = list() // what level_read() has of a load's levels
 	var/map_storage/storage
 	var/kind
 	var/backend_started = FALSE
@@ -1532,6 +1533,8 @@ var/global/world_save_notice_started = null
 			return FALSE
 		operation.debug_recovery = debug_policy
 		map_storage.last_error = null
+	// What happens from here on may miss this save (unplayed_since_load.dm).
+	var/progress = ("persistence_progress" in global.vars) ? global.vars["persistence_progress"] : null
 	try
 		var/watch = start_watch()
 		sleep(5)
@@ -1589,6 +1592,7 @@ var/global/world_save_notice_started = null
 	// Players still online mark the session unsaved again on the next loop.
 	// Read through vars: persistence fixtures compile without world.dm.
 	if("persistence_played_since_save" in global.vars) global.vars["persistence_played_since_save"] = FALSE
+	if("persistence_progress_saved" in global.vars) global.vars["persistence_progress_saved"] = progress
 	return 1
 
 // A save started during a passing world transition (the time-of-day lighting
@@ -2579,7 +2583,7 @@ var/global/world_save_notice_started = null
 	if(!saving_base || !saving_base.keeps_map || T.z != saving_z) return 0
 	ref = BuildVarDirectory(F, T, 1)
 	if(!ref) throw EXCEPTION("Turf [T.x],[T.y],[T.z] could not be saved")
-	F["/map/[T.z]/[T.y]/[T.x]"] << ref
+	put_saved_cell(F, T.x, T.y, T.z, ref)
 	saving_base.passed_cells++
 	saving_base.passed_index += (T.y - 1) * world.maxx + T.x
 	return ref
@@ -2665,15 +2669,146 @@ var/global/world_save_notice_started = null
 	if(!istext(header["kind"]) || !ispath(header["turf"], /turf) || !isnum(header["cells"]) || header["cells"] < 0 || header["cells"] != round(header["cells"]) || (!isnull(header["zone"]) && !istext(header["zone"]))) throw EXCEPTION("Invalid sparse level header")
 	return header
 
-// The saved cells of a sparse level: a list of row numbers, each holding its
-// column numbers in ascending order, taken from the grid directories. Every
-// coordinate is checked against the world and counted against the header.
-/map_storage/proc/sparse_level_cells(savefile/F, z, list/header)
-	var/list/cells = list()
+// ---- Saved cells ----
+//
+// A stream level names its saved cells row by row: /rows/<y> holds the column,
+// the entry and the zone's number of each by turns, and /rows/zones the ids
+// those numbers stand for. Other levels, and every level saved before this,
+// have a node per cell (/map/<z>/<y>/<x>) and two for its zone
+// (/zone_capture/<entry>), which took a save of Gaia some three seconds to
+// write and read back.
+
+/map_storage
+	// Row -> its values while a level is saved this way, else null.
+	var/tmp/list/saving_rows = null
+	var/tmp/list/saving_row_zones = null
+	// Entry -> number of its zone, from its capture until its cell is put.
+	var/tmp/alist/saving_zone_of = null
+
+/map_storage/proc/start_saved_rows()
+	saving_rows = new /list(world.maxy)
+	saving_row_zones = list()
+	saving_zone_of = alist()
+
+// FALSE when the level has a node per cell instead.
+/map_storage/proc/note_saved_zone(entry, id)
+	if(!saving_rows) return FALSE
+	var/number = saving_row_zones[id]
+	if(!number)
+		number = saving_row_zones.len + 1
+		saving_row_zones[id] = number
+	saving_zone_of[entry] = number
+	return TRUE
+
+/map_storage/proc/put_saved_cell(savefile/F, x, y, z, ref)
+	if(!saving_rows)
+		F["/map/[z]/[y]/[x]"] << ref
+		return
+	var/list/row = saving_rows[y]
+	if(!row)
+		row = list()
+		saving_rows[y] = row
+	row += x
+	row += ref
+	row += saving_zone_of[ref] || 0
+	saving_zone_of -= ref
+
+/map_storage/proc/write_saved_rows(savefile/F)
+	if(!saving_rows) return
+	for(var/y = 1, y <= saving_rows.len, y++)
+		var/list/row = saving_rows[y]
+		if(!row) continue
+		// Cells saved after the walk passed them come out of order.
+		var/list/places = null
+		for(var/i = 4, i <= row.len, i += 3)
+			if(row[i] > row[i - 3]) continue
+			places = new /list(world.maxx)
+			break
+		if(places)
+			for(var/i = 1, i <= row.len, i += 3)
+				if(places[row[i]]) throw EXCEPTION("Tile [row[i]],[y] was saved twice")
+				places[row[i]] = i
+			var/list/sorted = list()
+			for(var/place in places)
+				if(place) sorted += row.Copy(place, place + 3)
+			row = sorted
+		F["/rows/[y]"] << row
+		save_work_check()
+	var/list/zones = list()
+	for(var/id in saving_row_zones) zones += id
+	F["/rows/zones"] << zones
+	saving_rows = null
+	saving_row_zones = null
+	saving_zone_of = null
+
+// The saved cells of level z, whichever way it names them: "columns" has the
+// column numbers of each row in ascending order, "refs" their entries and
+// "zones" the ids of their zones, side by side, by the row's number as text.
+// "zones" is null for a level with a node per cell. Every coordinate is checked
+// against the world, and the count against the sparse header if there is one.
+/map_storage/proc/saved_level_cells(savefile/F, z, list/header)
+	var/key = "cells [z] [F["/generation"]]"
+	. = level_read(key)
+	if(.) return
+	. = read_level_cells(F, z, header)
+	keep_level_read(key, .)
+
+// The preflight and each step of a load ask for the same parts of a level.
+// What one read lasts as long as the load, whose files nothing changes.
+/map_storage/proc/level_read(key)
+	var/datum/persistence_world_operation/operation = persistence_active_operation
+	return operation && operation.kind == "load" ? operation.level_reads[key] : null
+
+/map_storage/proc/keep_level_read(key, value)
+	var/datum/persistence_world_operation/operation = persistence_active_operation
+	if(operation && operation.kind == "load") operation.level_reads[key] = value
+
+/map_storage/proc/read_level_cells(savefile/F, z, list/header)
+	var/list/columns_of = list()
+	var/list/refs_of = list()
+	var/list/zones_of = null
 	var/count = 0
 	F.cd = "/"
 	var/list/top = F.dir.Copy()
-	if("map" in top)
+	if("rows" in top)
+		zones_of = list()
+		F.cd = "/rows"
+		var/list/present = list()
+		for(var/row in F.dir.Copy())
+			if(row == "zones") continue
+			var/y = text2num(row)
+			if(!isnum(y) || "[y]" != row || y < 1 || y > world.maxy || y != round(y)) throw EXCEPTION("Saved row outside the world on z=[z]")
+			present[row] = TRUE
+		F.cd = "/"
+		var/list/ids = F["/rows/zones"]
+		if(!islist(ids)) throw EXCEPTION("Saved rows without their zones on z=[z]")
+		for(var/id in ids)
+			if(!istext(id) || !length(id)) throw EXCEPTION("Invalid zone of the saved rows on z=[z]")
+		for(var/y = 1, y <= world.maxy, y++)
+			if(!present["[y]"]) continue
+			var/list/row = F["/rows/[y]"]
+			if(!islist(row) || !row.len || row.len % 3) throw EXCEPTION("Invalid saved row [y] on z=[z]")
+			var/list/columns = list()
+			var/list/refs = list()
+			var/list/zones = list()
+			var/last = 0
+			for(var/i = 1, i <= row.len, i += 3)
+				var/x = row[i]
+				var/ref = row[i + 1]
+				var/zone = row[i + 2]
+				if(!isnum(x) || x <= last || x > world.maxx || x != round(x)) throw EXCEPTION("Saved column outside the world on z=[z]")
+				if(!isnum(ref) || ref < 1 || ref != round(ref)) throw EXCEPTION("Invalid saved turf reference on z=[z]")
+				if(!isnum(zone) || zone < 0 || zone > ids.len || zone != round(zone)) throw EXCEPTION("Invalid saved zone number on z=[z]")
+				last = x
+				columns += x
+				refs += ref
+				zones += list(zone ? ids[zone] : null)
+			columns_of["[y]"] = columns
+			refs_of["[y]"] = refs
+			zones_of["[y]"] = zones
+			count += columns.len
+			TICK_CHECK
+	else if("map" in top)
 		F.cd = "/map"
 		var/list/levels = F.dir.Copy()
 		if(levels.len != 1 || !("[z]" in levels)) throw EXCEPTION("Unexpected z-level grid in [z].sav")
@@ -2693,14 +2828,22 @@ var/global/world_save_notice_started = null
 				if(!isnum(x) || "[x]" != column || x < 1 || x > world.maxx || x != round(x)) throw EXCEPTION("Sparse level column outside the world on z=[z]")
 				present[column] = TRUE
 			var/list/columns = list()
+			var/list/refs = list()
 			for(var/x = 1, x <= world.maxx, x++)
-				if(present["[x]"]) columns += x
-			cells["[y]"] = columns
+				if(!present["[x]"]) continue
+				columns += x
+				refs += list(F["[x]"])
+			columns_of["[y]"] = columns
+			refs_of["[y]"] = refs
 			count += columns.len
 			TICK_CHECK
 	F.cd = "/"
 	if(header && header["cells"] != count) throw EXCEPTION("Sparse level cell count differs from its header on z=[z]")
-	return cells
+	return list("columns" = columns_of, "refs" = refs_of, "zones" = zones_of)
+
+/map_storage/proc/sparse_level_cells(savefile/F, z, list/header)
+	var/list/saved = saved_level_cells(F, z, header)
+	return saved["columns"]
 
 // Writes what sparse_level_header reads, before the level's cells.
 /map_storage/proc/write_sparse_header(savefile/F, datum/sparse_baseline/B, zone)
@@ -2723,6 +2866,13 @@ var/global/world_save_notice_started = null
 // the level stands for has it in "baseline"; plain_cell_type() asks it.
 /map_storage/proc/sparse_plain_level(savefile/F, z, list/header)
 	if(!header || !header["plain"]) return null
+	var/key = "plain [z] [F["/generation"]]"
+	. = level_read(key)
+	if(.) return
+	. = read_plain_level(F, z, header)
+	keep_level_read(key, .)
+
+/map_storage/proc/read_plain_level(savefile/F, z, list/header)
 	var/datum/sparse_baseline/base = sparse_file_baseline(header, z)
 	if(!base.plain_cells) throw EXCEPTION("Plain cells on a [header["kind"]] level on z=[z]")
 	F.cd = "/sparse/plain"
@@ -2777,12 +2927,7 @@ var/global/world_save_notice_started = null
 // a regenerated cell holds nothing.
 /map_storage/proc/level_turf_refs(savefile/F, z)
 	var/list/refs = list()
-	var/list/header = sparse_level_header(F)
-	if(header)
-		var/list/cells = sparse_level_cells(F, z, header)
-		for(var/row in cells)
-			for(var/x in cells[row]) refs += F["/map/[z]/[row]/[x]"]
-		return refs
-	for(var/y = 1, y <= world.maxy, y++)
-		for(var/x = 1, x <= world.maxx, x++) refs += F["/map/[z]/[y]/[x]"]
+	var/list/saved = saved_level_cells(F, z, sparse_level_header(F))
+	var/list/rows = saved["refs"]
+	for(var/row in rows) refs += rows[row]
 	return refs

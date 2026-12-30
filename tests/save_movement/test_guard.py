@@ -245,6 +245,7 @@ class GuardTests(unittest.TestCase):
         f.env.update(parent=lambda: 0, istype=lambda value: isinstance(value, Atom),
                      GC_CURRENTLY_BEING_QDELETED=-1, QDEL_HINT_LETMELIVE=1, COMSIG_QDELETING='qdeleting', force=False,
                      SEND_SIGNAL=lambda *_: 0,
+                     ground_placing=False, streamed_ground=None, ground_mark=None,  # no streamed map here
                      core_hooks=lambda: NS(qdel_destroy=lambda thing, force: thing.Destroy()))
         # Execute the core's production qdel up to its post-Destroy boundary.
         # Queueing/hard deletion after this boundary is an engine adapter.

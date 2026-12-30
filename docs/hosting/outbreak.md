@@ -16,7 +16,8 @@ Survival among the dead in one shared county, which goes on over restarts. [How 
 - Choose the game under **Server** in the Host server tab to start, stop, restart or update it.
 - The world writes its own records instead of a save. A stop gives players the countdown, waits until everything is
   written, ends the world and copies the records to its backups.
-- It restarts onto an update by itself once it is empty. It has no daily maintenance.
+- It restarts onto an update by itself: at once while nobody is on it, otherwise after a countdown and at most every two
+  hours. It has no daily maintenance.
 
 ## Configuration
 

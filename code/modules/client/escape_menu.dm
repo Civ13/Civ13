@@ -35,12 +35,18 @@
 	var/mob/living/human/H = owner.mob
 	if (escape_menu_persistent() && istype(H) && !istype(H, /mob/living/human/practice) && H.stat != DEAD && !H.sleeping)
 		L["sleep"] = list("Sleep in this bed", "Assigns the bed you stand on as your return point.")
+	if (escape_menu_cartographers_room_available() && !istype(owner.mob, /mob/living/human/practice))
+		L["cartographers_room"] = list("Quit to Cartographer's Room", "Leave this land for the Cartographer's Room. Your character stays where you left it.")
 	L["disconnect"] = list("Disconnect", "Close the game.")
 	return L
 
 /// Returns TRUE when the persistent world's bed return option is enabled.
 /proc/escape_menu_persistent()
 	return persistence_bed_return_enabled()
+
+/// Returns TRUE when the escape menu can send the player to the gateway's cartographer's room.
+/proc/escape_menu_cartographers_room_available()
+	return escape_menu_persistent() && !!region_gateway_lobby_room_url()
 
 /// Returns the HTML of the game menu.
 /datum/escape_menu/proc/html()
@@ -56,7 +62,7 @@
 
 /// Shows the game menu to its owner.
 /datum/escape_menu/proc/show()
-	show_browse(owner, html(), "window=escape_menu;size=300x655;can_resize=0")
+	show_browse(owner, html(), "window=escape_menu;size=300x700;can_resize=0")
 
 /// Closes the game menu for its owner.
 /datum/escape_menu/proc/hide()
@@ -68,7 +74,7 @@
 	var/action = href_list["esc"]
 	if (!(action in entries()))
 		return
-	if (action in list("sleep", "leave_practice", "disconnect"))
+	if (action in list("sleep", "leave_practice", "cartographers_room", "disconnect"))
 		owner.agent_human_input()
 	if (action != "fullscreen" && action != "fit")
 		hide()
@@ -110,6 +116,8 @@
 			var/mob/living/human/H = owner.mob
 			if (istype(H))
 				H.mob_sleep()
+		if ("cartographers_room")
+			region_gateway_room_return(owner)
 		if ("disconnect")
 			winset(owner, null, "command=.quit")
 

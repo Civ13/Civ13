@@ -210,6 +210,12 @@ granite metals x1.5 and no coal, rock salt only in sedimentary beds, obsidian
 only in basalt). The seismic survey report logs the beds under the user
 (`rock_strata_log`); the prospector's report names the first bed.
 
+Under desert ground (`desert_ground`, `1713/desert_stone.dm`) limestone and
+shale are "hard sandstone" and "dark sandstone" (`rock_strata_desert_bed`): the
+same veins, mining time and roof as the bed they stand for, but they break into
+sandstone. The seeded column itself does not change. Rock steps and quarry
+charges leave sandstone there too, except in the granite or basalt basement.
+
 ## Props and roof falls
 
 `storey_rock_props.dm`. Clay, shale and sandstone beds need propping; the

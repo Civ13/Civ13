@@ -45,12 +45,13 @@ class ShutdownNoticeSources(unittest.TestCase):
         world = read('code/world.dm')
         reboot = world.split('/world/Reboot(', 1)[1].split('#define COLOR_LIGHT_SEPIA', 1)[0]
         notice = reboot.split('tdm_battle.before_reboot()\n\t\telse\n', 1)[1].split('\n\t\tsleep(sleeptime)', 1)[0]
-        self.assertIn(r'<a href=\"[rejoin_url]\">Click here to rejoin</a>', notice)
-        self.assertIn('shard_group.relay_on() ? shard_group.gate_address() : null', notice)
-        self.assertIn('if(!rejoin_address && world.internet_address && port)', notice)
-        self.assertIn('rejoin_address = "[world.internet_address]:[port]"', notice)
-        self.assertIn('if(rejoin_address)', notice)
-        self.assertIn('html_encode("byond://[rejoin_address]")', notice)
+        self.assertIn('var/rejoin = rejoin_link()', notice)
+        self.assertIn('if(rejoin)', notice)
+        link = world.split('/world/proc/rejoin_link()', 1)[1].split('/world/Reboot(', 1)[0]
+        self.assertIn(r'<a href=\"[rejoin_url]\">[rejoin_url]</a>', link)
+        self.assertIn('shard_group.relay_on() ? shard_group.gate_address() : null', link)
+        self.assertIn('if(!rejoin_address && internet_address && port)', link)
+        self.assertIn('html_encode("byond://[rejoin_address]")', link)
         fallback = notice.split('\n\t\t\telse\n', 1)[1]
         self.assertIn('Reconnect from the BYOND pager', fallback)
         self.assertNotIn('href=', fallback)

@@ -3,11 +3,14 @@
 // A guest is a few numbers, not a mob: where they are, what they wear and what they are doing. The page draws them with
 // the game's own limbs, dances and clothes (hotel_looks.dm), and works out every movement by itself. So a room only
 // tells what changes, as numbered events that all pages in it read, and a walk is one event however long it is.
-// Nothing here runs until the page asks for the hotel, which only a world whose host gave it the scope "hotel" answers.
+// Hotel Delphine's own world opens the hotel while it starts (hotel_delphine.dm). Any other opens it when the page asks,
+// which only a world whose host gave it the scope "hotel" answers.
 
 /// Tenths of a second a step takes, straight and across a corner.
 #define HOTEL_STEP 5
 #define HOTEL_STEP_ACROSS 7
+/// And one onto or off a flight of stairs, which are half the flight each.
+#define HOTEL_STEP_STAIRS 9
 /// Tenths of a second a guest stays after their page was last heard of.
 #define HOTEL_GONE 400
 #define HOTEL_SAY_LONGEST 120
@@ -76,8 +79,10 @@ var/global/datum/hotel/hotel = null
 	/// The tile they stand on, or are stepping onto.
 	var/x = 1
 	var/y = 1
+	/// The storey, 0 on the ground. On a flight of stairs it is half a storey more.
+	var/z = 0
 	var/dir = SOUTH
-	/// The tiles still ahead of them, each list(x, y), and when they reach the one they are stepping onto.
+	/// The tiles still ahead of them, each list(x, y, storey), and when they reach the one they are stepping onto.
 	var/list/path = null
 	var/arrives = 0
 	/// The thing they are walking to, and the one they are using.
@@ -160,9 +165,10 @@ var/global/datum/hotel/hotel = null
 			G.go_on()
 		if (world.time >= next_dance_prompt)
 			next_dance_prompt = world.time + HOTEL_DANCE_PROMPT_INTERVAL
-			var/datum/hotel_room/DH = rooms["dancehall"]
-			if (DH && DH.guests.len)
-				DH.start_dance_prompt()
+			for (var/id in list("dancehall", "rave"))
+				var/datum/hotel_room/DH = rooms[id]
+				if (DH && DH.guests.len)
+					DH.start_dance_prompt()
 		sleep(world.tick_lag)
 
 /// Returns the guest a player is, or null.
@@ -209,6 +215,7 @@ var/global/datum/hotel/hotel = null
 	G.stop()
 	G.room?.tell("out", G.id)
 	G.room?.guests -= G
+	G.room?.cards_left()
 	G.room = null
 	guests -= G.id
 
@@ -284,11 +291,13 @@ var/global/datum/hotel/hotel = null
 	if (room)
 		room.tell("out", id)
 		room.guests -= src
+		room.cards_left()
 	room = target
 	var/list/at = target.free_door()
 	x = at[1]
 	y = at[2]
-	dir = SOUTH
+	z = 0
+	dir = target.storeys > 1 ? NORTH : SOUTH // the hall's doors are at its south end
 	target.guests += src
 	target.tell("in", row())
 
@@ -300,6 +309,7 @@ var/global/datum/hotel/hotel = null
 		"name" = name,
 		"x" = x,
 		"y" = y,
+		"z" = z,
 		"dir" = dir,
 		"look" = look,
 		"doing" = doing,
@@ -310,7 +320,7 @@ var/global/datum/hotel/hotel = null
 		"badge" = badge,
 		"muted" = hotel.mute_remaining(player) > 0)
 	if (path)
-		.["path"] = list(list(x, y)) + path
+		.["path"] = list(list(x, y, z)) + path
 		.["at"] = arrives
 
 /// Starts something, or with null just stands.
@@ -319,7 +329,7 @@ var/global/datum/hotel/hotel = null
 		return
 	doing = what
 	since = world.time
-	room.tell("do", id, doing, since, x, y, dir, using?.id)
+	room.tell("do", id, doing, since, x, y, dir, using?.id, z)
 
 /// One movement over whatever they are doing.
 /datum/hotel_guest/proc/act(name)
@@ -336,8 +346,8 @@ var/global/datum/hotel/hotel = null
 		using = null
 
 /// Walks to a tile, or as near as anybody can get. Returns FALSE when there is no way.
-/datum/hotel_guest/proc/go_to(to_x, to_y, datum/hotel_thing/thing = null)
-	var/list/way = room.way(x, y, to_x, to_y, thing, src)
+/datum/hotel_guest/proc/go_to(to_x, to_y, to_z, datum/hotel_thing/thing = null)
+	var/list/way = room.way(x, y, z, to_x, to_y, to_z, thing, src)
 	if (!way)
 		return FALSE
 	var/moving = !!path
@@ -352,7 +362,7 @@ var/global/datum/hotel/hotel = null
 	if (!moving || arrives < world.time)
 		arrives = world.time
 	path = way
-	room.tell("walk", id, list(list(x, y)) + way, arrives)
+	room.tell("walk", id, list(list(x, y, z)) + way, arrives)
 	return TRUE
 
 /// Takes the steps that are due.
@@ -366,10 +376,12 @@ var/global/datum/hotel/hotel = null
 		path.Cut(1, 2)
 		var/dx = next[1] - x
 		var/dy = next[2] - y
+		var/climbs = next[3] != z
 		x = next[1]
 		y = next[2]
+		z = next[3]
 		dir = hotel_way(dx, dy)
-		arrives += dx && dy ? HOTEL_STEP_ACROSS : HOTEL_STEP
+		arrives += climbs ? HOTEL_STEP_STAIRS : (dx && dy ? HOTEL_STEP_ACROSS : HOTEL_STEP)
 	if (sips > 0 && world.time >= next_sip && !path && (doing == null || doing == "sit"))
 		next_sip = world.time + HOTEL_SIP
 		act("sip")
@@ -420,10 +432,13 @@ var/global/datum/hotel/hotel = null
 	if (path && name)
 		// Only the step under way is finished first.
 		var/list/keep = (arrives <= world.time && path.len) ? list(path[1]) : list()
+		var/list/end = keep.len ? keep[1] : list(x, y, z)
+		if (end[3] != round(end[3]) && path.len > keep.len)
+			keep += list(path[keep.len + 1]) // nobody dances on the stairs
 		stop()
 		path = keep
 		then_dance = name
-		room.tell("walk", id, list(list(x, y)) + keep, arrives)
+		room.tell("walk", id, list(list(x, y, z)) + keep, arrives)
 		return null
 	if (!name)
 		if (findtext(doing, "dance:") == 1)
@@ -436,6 +451,7 @@ var/global/datum/hotel/hotel = null
 
 #undef HOTEL_STEP
 #undef HOTEL_STEP_ACROSS
+#undef HOTEL_STEP_STAIRS
 #undef HOTEL_GONE
 #undef HOTEL_SAY_LONGEST
 #undef HOTEL_SAY_MOST

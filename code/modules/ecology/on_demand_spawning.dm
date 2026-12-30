@@ -92,9 +92,32 @@
 	return istype(A, mob_root)
 
 // TRUE to keep an unwatched animal this cycle anyway.
-/// Returns TRUE when A must be kept even though nobody watches it, such as when it is being pulled.
+/// Returns TRUE when A must be kept even though nobody watches it, such as when it is being pulled or in active combat.
 /datum/on_demand_population/proc/keep_anyway(mob/living/A)
-	return A.pulledby ? TRUE : FALSE
+	if (A.pulledby)
+		return TRUE
+	var/mob/living/simple_animal/SA = A
+	if (istype(SA))
+		if (SA.target_mob || SA.feeding_on || SA.provoked_by)
+			return TRUE
+		if (SA.stance == HOSTILE_STANCE_ATTACK || SA.stance == HOSTILE_STANCE_ALERT || SA.stance == HOSTILE_STANCE_STALK)
+			return TRUE
+		if (SA.eco_last_harmed_at > 0 && (world.time - SA.eco_last_harmed_at < ECO_COMBAT_GRACE))
+			return TRUE
+	return FALSE
+
+// TRUE when an unwatched or unreachable animal A should unload this cycle.
+/// Returns TRUE when animal A should unload this cycle.
+/datum/on_demand_population/proc/should_unload(mob/living/A, list/visitors, now, explicit_empty_visitors = FALSE)
+	if (keep_anyway(A))
+		return FALSE
+	var/turf/T = get_turf(A)
+	return unwatched(T, visitors) && !(T && ecology_visible_to_players(T, view_margin))
+
+// Hook called right before an unloaded animal is deleted via qdel().
+/// Cleans up movement, targeting, and simulation accounting before unloading animal A.
+/datum/on_demand_population/proc/prepare_unload(mob/living/A)
+	return
 
 // The kind a living animal counts as, and the same key for a kind. Kinds with
 // several mob types (a male and a female) share one key.
@@ -125,6 +148,8 @@
 	var/z = level()
 	for (var/mob/living/M in people_mobs())
 		if (M.stat == DEAD || istype(M, mob_root))
+			continue
+		if (M.client && M.client.inactivity > ECO_UNLOAD_INACTIVITY)
 			continue
 		var/turf/T = visitor_at(M)
 		if (T && (!z || T.z == z))
@@ -168,16 +193,18 @@
 	if (!mob_root || !ready())
 		last_report = "not running here"
 		return 0
+	var/explicit_empty_visitors = !isnull(visitors) && !visitors.len
 	if (isnull(visitors))
 		visitors = visitors()
+	var/now = world.time
 	var/list/counts = list()
 	var/list/alive = list()
 	var/removed = 0
 	for (var/mob/living/A in living_mob_list)
 		if (!istype(A, mob_root) || A.stat == DEAD || A.client || !owns(A))
 			continue
-		var/turf/T = get_turf(A)
-		if (!keep_anyway(A) && unwatched(T, visitors) && !(T && ecology_visible_to_players(T, view_margin)))
+		if (should_unload(A, visitors, now, explicit_empty_visitors))
+			prepare_unload(A)
 			qdel(A)
 			removed++
 			continue

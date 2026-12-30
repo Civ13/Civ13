@@ -316,7 +316,7 @@ class Corrections(unittest.TestCase):
         late=read('code/modules/lighting/lighting_area.dm')
         calls=[]
         env=dict(parent=lambda:calls.append('atom'),persistence_register_area=lambda area:calls.append('register'),
-                 weather_roof_mask=lambda:None)
+                 weather_roof_mask=lambda:None,persistence_saved_atom_construction=0)
         # The adapter models documented .. chaining, not compiler acceptance.
         adapter.FIELDS += ('icon','layer','luminosity','dynamic_lighting')
         first=adapter.project(early.replace('..()','parent()'),'/area/New','src',env,True)

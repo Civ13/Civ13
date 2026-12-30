@@ -27,7 +27,7 @@ Every need starts full. Doing what it asks fills it again, however low it was. F
 | Doing something creative | The same: one finished piece meets both needs |
 | Learning something | Read a book with some real writing in it, or have any skill go up |
 | Practicing a martial art | A gain in strength, dexterity, swords, rifle, pistol, bows, machine gun, throwing, unarmed or swimming |
-| Eating a good meal | Eat food that lifts your mood (see **[Cooking](Guide_to_Cooking.md)**), at a table or not |
+| Eating a good meal | Eat food that lifts your mood or a full helping of a prepared stew (see **[Cooking](Guide_to_Cooking.md)**), by hand or with cutlery, at a table or not |
 | Taking it easy | Wake up after sleeping in a bed or on a bedroll |
 
 ## How fast needs run down

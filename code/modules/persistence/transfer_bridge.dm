@@ -429,6 +429,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	for(var/vehicle_id in pending_imported_key_effects?.Copy())
 		if(pending_imported_key_effects[vehicle_id] in capture["effects"])
 			pending_imported_key_effects -= vehicle_id
+	var/list/unlocked_crew
 	for(var/effect_id in capture["effects"])
 		var/list/arrival = ship_placement_applied[effect_id]
 		if(!arrival) continue
@@ -436,9 +437,12 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 		var/obj/structure/hull_tiller/helm = arrival["helm"]
 		if(!QDELETED(helm)) helm.pending_arrival_save = FALSE
 		for(var/mob/living/human/H in arrival["crew"])
-			if(QDELETED(H)) continue
+			if(QDELETED(H) || !H.pending_ship_arrival_save) continue
 			H.pending_ship_arrival_save = FALSE
-			addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(region_travel_offer), H), 1)
+			LAZYINITLIST(unlocked_crew)
+			unlocked_crew |= H
+	if(length(unlocked_crew))
+		region_travel_wake_ship_crew(unlocked_crew)
 	for(var/effect_id in capture["effects"])
 		var/list/rows = deferred_agent_departures?[effect_id]
 		if(!rows)
@@ -678,7 +682,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 		if(!istext(transfer_id)) continue
 		var/list/transfer_kinds = kinds[transfer_id]
 		if(directions[transfer_id] == "in" && islist(transfer_kinds) && ("ship_placement" in transfer_kinds))
-			poll_ship_placement(transfer_id)
+			poll_ship_placement(transfer_id, state["pending_ship_attempts"]?[transfer_id])
 			continue
 		if(islist(transfer_kinds) && ("character" in transfer_kinds))
 			poll_character(transfer_id, directions[transfer_id] == "in", key_locks?[transfer_id])
@@ -720,14 +724,16 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 
 // Retry a committed ship as one batch. No successful placement is exposed
 // to players or acknowledged by the agent before a world save captures it.
-/datum/transfer_bridge/proc/poll_ship_placement(transfer_id)
+/datum/transfer_bridge/proc/poll_ship_placement(transfer_id, list/ship_attempt = null)
 	if(!ready() || map_storage.ship_placement_fault || persistence_active_operation || persistence_save_active() || length(applied) >= TRANSFER_CAPTURE_MAX / 2) return
 	var/list/claims = ship_placement_claims
 	var/list/claim = claims[transfer_id]
 	if(!claim)
-		var/list/answer = request("/ship/import-status", list("transfer_id" = transfer_id))
-		var/list/result = answer?["result"]
-		var/list/next_attempt = result?["attempt"]
+		var/list/next_attempt = (islist(ship_attempt) && istext(ship_attempt?["manifest_hash"]) && isnum(ship_attempt?["next_attempt"]) && istext(ship_attempt?["load_epoch"])) ? ship_attempt : null
+		if(!next_attempt)
+			var/list/answer = request("/ship/import-status", list("transfer_id" = transfer_id))
+			var/list/result = answer?["result"]
+			next_attempt = result?["attempt"]
 		if(claims != ship_placement_claims || !ready() || !istext(next_attempt?["manifest_hash"]) || !isnum(next_attempt?["next_attempt"]) || !istext(next_attempt?["load_epoch"])) return
 		claim = list("transfer_id" = transfer_id, "manifest_hash" = next_attempt["manifest_hash"], "attempt" = next_attempt["next_attempt"], "load_epoch" = next_attempt["load_epoch"], "nonce" = md5("[world.realtime]|[world.time]|[rand(1, 2147483647)]|[transfer_id]"))
 		claims[transfer_id] = claim

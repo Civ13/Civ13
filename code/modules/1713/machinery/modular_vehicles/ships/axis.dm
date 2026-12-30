@@ -9,16 +9,106 @@
 	currentspeed = 0
 	speeds = 3
 	maxpower = 1200
-	speedlist = alist(1=15,2=11,3=7)
+	speedlist = alist(1=1.4,2=1.0,3=0.6)
 	icon = 'icons/obj/vehicles/vehicleparts.dmi'
 	icon_state = "axis_powered"
 	ship = TRUE
+	var/bilge_water = 0
+	var/max_bilge = 100
+	var/tmp/bilge_warn_cooldown = 0
+	var/tmp/shoal_warn_cooldown = 0
+	var/tmp/rigging_step_ticks = 0
+	var/tmp/driver_had_client = FALSE
 
 /obj/structure/vehicleparts/axis/ship/heavy
 	name = "heavy rudder control"
 	speeds = 3
 	maxpower = 2500
-	speedlist = alist(1=18,2=14,3=10)
+	speedlist = alist(1=1.6,2=1.2,3=0.8)
+
+/// Cuts propulsion immediately if a seated helmsman disconnected, died or became incapacitated.
+/obj/structure/vehicleparts/axis/ship/proc/ship_driver_cutoff()
+	if (!driver)
+		driver_had_client = FALSE
+		return FALSE
+	if (driver.client)
+		driver_had_client = TRUE
+	if (QDELETED(driver) || driver.stat != CONSCIOUS || ((driver_had_client || driver.ckey) && !driver.client))
+		var/mob/lost = driver
+		SET_LAZY(driver, null)
+		driver_had_client = FALSE
+		if (lost && !QDELETED(lost) && lost.buckled && istype(lost.buckled, /obj/structure/bed/chair/drivers))
+			var/obj/structure/bed/chair/drivers/seat = lost.buckled
+			if (seat.axis == src)
+				seat.unbuckle_mob()
+		if (engine && engine.on && !runs_on_unmanned(lost))
+			engine.on = FALSE
+			engine.power_off_connections()
+			engine.currentspeed = 0
+			engine.currentpower = 0
+			engine.update_icon()
+		moving = FALSE
+		stopmovementloop()
+		if (offset_mover)
+			vehicle_offset_release()
+		visible_message(SPAN_WARNING("\The [src] loses its helmsman and stops."))
+		return TRUE
+	return FALSE
+
+/// Adds amount of leak water to the ship's bilge and stops the vessel if swamped.
+/obj/structure/vehicleparts/axis/ship/proc/add_hull_leak(amount)
+	if (!isnum(amount) || amount <= 0 || max_bilge <= 0)
+		return 0
+	var/before = bilge_water
+	bilge_water = min(max_bilge, bilge_water + amount)
+	var/added = bilge_water - before
+	if (bilge_water >= max_bilge)
+		moving = FALSE
+		stopmovementloop()
+		if (bilge_warn_cooldown <= 0)
+			bilge_warn_cooldown = 15
+			visible_message(SPAN_DANGER("\The [src] is swamped with bilge water and loses way."))
+	else if (bilge_water >= max_bilge * 0.5 && bilge_warn_cooldown <= 0)
+		bilge_warn_cooldown = 15
+		visible_message(SPAN_WARNING("Bilge water is rising in \the [src]. Pump it out before she loses way."))
+	return added
+
+/// Pumps up to amount of water from the ship's bilge. Returns the amount removed.
+/obj/structure/vehicleparts/axis/ship/proc/pump_bilge(amount)
+	if (!isnum(amount) || amount <= 0 || bilge_water <= 0)
+		return 0
+	var/removed = min(bilge_water, amount)
+	bilge_water -= removed
+	if (bilge_water < max_bilge * 0.5)
+		bilge_warn_cooldown = 0
+	return removed
+
+/// Returns the number of intact hull frames belonging to this ship.
+/obj/structure/vehicleparts/axis/ship/proc/hull_frame_count()
+	. = 0
+	for (var/obj/structure/vehicleparts/frame/FR in components)
+		if (!QDELETED(FR) && FR.axis == src)
+			.++
+
+/// Returns TRUE when this ship has a heavy or deep-draft hull (12+ hull cells or heavy class).
+/obj/structure/vehicleparts/axis/ship/proc/is_deep_draft()
+	return istype(src, /obj/structure/vehicleparts/axis/ship/heavy) || hull_frame_count() >= 12
+
+/// Returns TRUE when any hull frame rests in or steps onto shallow water.
+/obj/structure/vehicleparts/axis/ship/proc/in_shallow_water()
+	if (moves_apart())
+		return FALSE
+	var/m_dir = reverse ? OPPOSITE_DIR(dir) : dir
+	for (var/obj/structure/vehicleparts/frame/FR in components)
+		if (QDELETED(FR) || FR.axis != src)
+			continue
+		var/turf/here = get_turf(FR)
+		if (here && ((istype(here, /turf/floor/beach/water) && !istype(here, /turf/floor/beach/water/deep)) || istype(here, /turf/floor/trench/flooded)))
+			return TRUE
+		var/turf/next = here ? get_step(here, m_dir) : null
+		if (next && ((istype(next, /turf/floor/beach/water) && !istype(next, /turf/floor/beach/water/deep)) || istype(next, /turf/floor/trench/flooded)))
+			return TRUE
+	return FALSE
 
 /obj/structure/vehicleparts/axis/ship/movementsound()
 	if (!moving)
@@ -28,6 +118,8 @@
 		movementsound()
 
 /obj/structure/vehicleparts/axis/ship/movementloop()
+	if (ship_driver_cutoff())
+		return FALSE
 	// With someone near she sails by pixels (craft/vehicle_offset_ship.dm).
 	if (ship_offset_movementloop())
 		return TRUE
@@ -65,11 +157,25 @@
 			movement_processes--
 			stopmovementloop()
 			return FALSE
-		spawn(vehicle_m_delay+1)
+		spawn(ship_medium_step_time())
 			movement_processes--
 			movementloop()
 	else
 		return TRUE
+
+/// Returns the tile-step interval in deciseconds including river and sea current coupling.
+/obj/structure/vehicleparts/axis/ship/proc/ship_medium_step_time()
+	var/total = ship_step_delay() + 1
+	var/turf/T = get_turf(src)
+	if (T)
+		var/is_sub = FALSE
+		if (istype(src, /obj/structure/vehicleparts/axis/ship/submarine))
+			var/obj/structure/vehicleparts/axis/ship/submarine/Sub = src
+			is_sub = Sub.submerged
+		var/factor = water_medium_speed_factor(T, ship_sail_angle(), 10 / max(1, total), is_sub)
+		if (factor && factor != 1)
+			total = max(0.8, round(total / factor, 0.1))
+	return total
 
 /obj/structure/vehicleparts/axis/ship/stopmovementloop()
 	moving = FALSE
@@ -81,6 +187,17 @@
 
 
 /obj/structure/vehicleparts/axis/ship/do_vehicle_check()
+	if (ship_driver_cutoff())
+		return FALSE
+	if (bilge_warn_cooldown > 0)
+		bilge_warn_cooldown--
+	if (shoal_warn_cooldown > 0)
+		shoal_warn_cooldown--
+	if (max_bilge > 0 && bilge_water >= max_bilge)
+		visible_message(SPAN_DANGER("\The [name] can't move, the bilge is flooded! Pump her dry first."))
+		moving = FALSE
+		stopmovementloop()
+		return FALSE
 	if (anchor)
 		visible_message("<span class = 'warning'>\The [name] can't move, the anchor is down!</span>")
 		moving = FALSE
@@ -89,6 +206,7 @@
 	var/enginestate = check_engine()
 	if (enginestate)
 		if (enginestate == 1) //sails
+			var/any_set = FALSE
 			for(var/obj/structure/vehicleparts/movement/sail/MV in masts)
 				if (!engine || (engine && !engine.on))
 					if (MV.broken)
@@ -111,6 +229,13 @@
 						moving = FALSE
 						stopmovementloop()
 						return FALSE
+					if (MV.canvas != SAIL_FURLED)
+						any_set = TRUE
+			if (!any_set)
+				visible_message("<span class = 'warning'>\The [name] can't move, the sails are furled!</span>")
+				moving = FALSE
+				stopmovementloop()
+				return FALSE
 		else //engine
 			if (!engine || !engine.on)
 				return FALSE
@@ -119,6 +244,9 @@
 				moving = FALSE
 				stopmovementloop()
 				return FALSE
+		if (is_deep_draft() && in_shallow_water() && shoal_warn_cooldown <= 0)
+			shoal_warn_cooldown = 15
+			visible_message(SPAN_WARNING("\The [src] scrapes the shoals in shallow water and loses speed."))
 		// Apart from the ground under her (a submarine down the water storeys,
 		// submarine_storeys.dm), her own check has looked at the way ahead.
 		if (moves_apart())
@@ -356,6 +484,7 @@
 			moving = FALSE
 			stopmovementloop()
 			return
+	step_ship_rigging()
 	// A running engine drives her and sets her own gear (ships/wheels.dm).
 	if (engine && engine.on)
 		return

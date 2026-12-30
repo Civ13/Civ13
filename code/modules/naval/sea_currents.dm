@@ -27,6 +27,7 @@
 #define SEA_SWELL_PERIOD 80         // Deciseconds from one swell to the next.
 #define SEA_SWELL_YAW 2.5           // Degrees each step of wind past a light breeze yaws her bow either side, on the beam.
 #define SEA_SWELL_HEAD_SLOW 0.05    // Share of her speed each step of wind past a light breeze takes off, head to sea.
+#define RIVER_FLOW_BASE_SPEED 0.45  // Tiles a second of baseline river current before flood step scaling.
 
 // The round's current pattern: three phases in degrees, drawn on first use.
 var/global/sea_current_phase = null
@@ -163,6 +164,51 @@ var/global/sea_current_phase = null
 			. -= (swell - 1) * SEA_SWELL_HEAD_SLOW * into
 	. = clamp(., 0.5, 1.5)
 
+/// Returns the river flow vector at turf T as list(east, north) in tiles per second, or null when still.
+/proc/river_current_vector_at(turf/T)
+	if (!T)
+		return null
+	var/flow_dir = river_current_direction(T)
+	if (!flow_dir)
+		return null
+	var/angle = dir2angle(flow_dir)
+	if (isnull(angle))
+		return null
+	var/steps = river_current_steps(T)
+	var/mult = steps >= 2 ? 1.8 : (steps <= 0 ? 0.5 : 1)
+	var/speed = RIVER_FLOW_BASE_SPEED * mult
+	return list(speed * sin(angle), speed * cos(angle))
+
+/// Returns the combined river and sea current speed multiplier at T along heading in degrees for water_speed tiles per second.
+/proc/water_medium_speed_factor(turf/T, heading, water_speed, submerged = FALSE)
+	if (!T || isnull(heading))
+		return 1
+	water_speed = max(water_speed, 0.25)
+	var/factor = 1
+	var/list/rv = river_current_vector_at(T)
+	if (rv)
+		var/along_r = rv[1] * sin(heading) + rv[2] * cos(heading)
+		factor += along_r / water_speed
+	if (sea_motion_on() && sea_water_at(T))
+		if (submerged)
+			// Below the wave base: steady deep current acts weakly, surface wind drift and surface wave swell do not.
+			var/list/sc = sea_current_at(T)
+			if (sc)
+				var/along_s = (sc[1] * sin(heading) + sc[2] * cos(heading)) * 0.35
+				factor += along_s / water_speed
+		else
+			factor *= sea_speed_factor(T, heading, water_speed)
+	return clamp(factor, 0.5, 1.6)
+
+/// Returns the cross-current yaw rate in degrees per second from river flow at T.
+/proc/river_yaw_rate(turf/T, heading, water_speed)
+	var/list/rv = river_current_vector_at(T)
+	if (!rv || isnull(heading))
+		return 0
+	water_speed = max(water_speed, 0.25)
+	var/across = rv[1] * cos(heading) - rv[2] * sin(heading)
+	return clamp(across / water_speed * 5, -1.5, 1.5)
+
 // ---- Built hulls (naval/hull_course.dm) ------------------------------------
 
 /// Returns tiles a second she makes through the water at her pace now.
@@ -175,7 +221,10 @@ var/global/sea_current_phase = null
 	if (!course_free() || anchored || speed <= 0 || sea_dived())
 		return 0
 	var/turf/T = centre()
-	return T ? sea_yaw_rate(T, course_angle(), course_water_speed()) : 0
+	if (!T)
+		return 0
+	var/ws = course_water_speed()
+	return sea_yaw_rate(T, course_angle(), ws) + river_yaw_rate(T, course_angle(), ws)
 
 /// Returns what the sea multiplies her speed by, the way she moves: ahead on her course or astern.
 /datum/craft/proc/course_sea_speed()
@@ -183,7 +232,7 @@ var/global/sea_current_phase = null
 	if (!course_free() || sea_dived())
 		return 1
 	var/turf/T = centre()
-	return (T ? sea_speed_factor(T, course_way_angle(), course_water_speed()) : 1) * course_irons_factor()
+	return (T ? water_medium_speed_factor(T, course_way_angle(), course_water_speed(), FALSE) : 1) * course_irons_factor()
 
 // ---- Frame ships (naval/ship_free_steer.dm) ---------------------------------
 
@@ -193,14 +242,18 @@ var/global/sea_current_phase = null
 
 /// Returns the sea's swing on her heading as a share of her turn keys' rate.
 /obj/structure/vehicleparts/axis/ship/proc/ship_sea_turn()
-	var/rate = sea_yaw_rate(get_turf(src), ship_sail_angle(), ship_water_speed())
+	var/turf/T = get_turf(src)
+	var/ws = ship_water_speed()
+	var/ang = ship_sail_angle()
+	var/rate = T ? (sea_yaw_rate(T, ang, ws) + river_yaw_rate(T, ang, ws)) : 0
 	if (!rate)
 		return 0
 	return rate / (900 / max(1, loaded_turntimer()))
 
 /// Returns what the sea multiplies her speed by on her heading.
 /obj/structure/vehicleparts/axis/ship/proc/ship_sea_speed()
-	return sea_speed_factor(get_turf(src), ship_sail_angle(), ship_water_speed())
+	var/turf/T = get_turf(src)
+	return T ? water_medium_speed_factor(T, ship_sail_angle(), ship_water_speed(), FALSE) : 1
 
 #undef SEA_CURRENT_MAX
 #undef SEA_WIND_DRIFT
@@ -209,3 +262,4 @@ var/global/sea_current_phase = null
 #undef SEA_SWELL_PERIOD
 #undef SEA_SWELL_YAW
 #undef SEA_SWELL_HEAD_SLOW
+#undef RIVER_FLOW_BASE_SPEED

@@ -41,6 +41,50 @@ You can also play Civ13 directly in a web browser or inside a Discord Activity, 
 - Pick a world or mode, choose a role and finish character setup (or return to an existing character where supported). Once your character spawns, you move straight into live play with keyboard, mouse and touch-friendly controls.
 - Use **All modes** in the top bar to switch back to the hub at any time.
 
+##### Typing what to do
+
+Press **/** and type a command, or choose **Command** beside the line under the chat. While you type, the line shows what is around you and where it is. Pick one with the arrow keys or Tab, and press Enter.
+
+| Type | What happens |
+| --- | --- |
+| `take axe` | You walk to the axe and pick it up, or take it out of your bag. |
+| `chop 2.oak` | You go for the second nearest oak. `chop oak with axe` takes the axe in hand first. |
+| `look man` | You look closer at them. |
+| `give bread to man`, `put rope in crate`, `throw stone at man` | You use what you carry on somebody or something. |
+| `trade man` | You ask them to trade. |
+| `wear boots`, `take off boots`, `drop axe`, `stow axe` | You put on, take off, drop or put away what you carry. |
+| `north 3`, `sw`, `go to well` | You walk. Without a number you go up to 30 tiles, until something is in the way or you get hurt or a hostile animal comes close. |
+| `take stick; take flint` | You do up to five things, one after the other. |
+| `'hello` | You say hello. |
+| `rest` | Every command of your character works by its name. |
+
+`attack`, `use`, `open`, `eat`, `drink` and `climb` work too, and so does anything in a thing's right-click menu, such as `examine`. Any movement key, click or other button breaks off what is left of the line.
+
+##### The page with side tabs
+
+**New page** in the page's menu (Escape, or the ☰ button on the picture) shows the game with side tabs, on this device only. The picture is 21 tiles wide and 15 high, or 15 by 15, and the chat has channels for speech, radio and OOC. You type speech, emotes and commands in the line under it.
+
+- **Bag** shows your hands and what you carry. **Worn** shows a figure with a slot for each thing you wear: click a thing to take it off, or, with something in hand, click where it goes.
+- **Fight** has the figure for aiming, your intent, stance, guard, tactic and second attack.
+- **Body** shows your wounds and how you are. Click a part to look at it; with medicine in hand you can treat it there.
+- **Moves** has posture, speed, ways to sit, gestures and every dance, with a moving preview of the dance you point at.
+- **Work**, **People**, **Nearby** and **Commands** hold your skills and all other commands.
+- **Settings** changes the size of the picture, turns walking by a click off or on, and has **Old page** to go back.
+
+**Alt+1** to **Alt+9** open the tabs.
+
+##### Where you are, in words
+
+On this page the chat tells you about each place you come to: its name, what it is like, the ways on, who is about and what you see. Every name is a link. Click a way on to walk there, or a person or thing for what you can do with it. A place you already know is told more briefly. Type `look` to read it all again, and `up` or `down` to take the stairs or a ladder.
+
+**Both**, **Picture** and **Story**, over the chat, choose what you see. In **Story** the place stands over the chat with how far away everything is, and the chat tells you when somebody comes into sight, so you can play by reading and typing alone.
+
+**The round map** beside your health fills in with the ground you have seen, north at the top. Your character is the white square and people in sight are yellow. The **Map** tab shows more of it: drag it, zoom with the wheel or **+** and **-**, and click ground on it to walk there. Dark places stay blank until there is light, and there is no map aboard a ship. Named rooms and landmarks you come to are listed there. Type a name into **Name this spot**, or `remember camp`, to add your own, `go to camp` to walk back from anywhere you know the way from, and `forget camp` to drop it. The walk only crosses ground you have seen, and it stops when you are in danger, get hurt or press a key. The map is kept on your own device, so another computer or phone starts with an empty one.
+
+**The Rest tab** says what happens to your body when you leave, and has **Leave now**. Step onto a bed and press **Sleep here** to sleep in it: in a lasting world a bed that nobody has becomes yours, and nobody can harm, rob or move you while you sleep there and are away. **Go to bed** walks you back to it from ground you know. The page asks once more before you leave a character who is in danger, such as one who is bleeding, freezing or has a hungry wolf close by. Come back later and the chat opens with what happened: how long you were away, whether you are hurt, hungry or cold, what is missing from your things and new notices on your faction's board.
+
+**Trading with another player** works for everyone, also in BYOND. Stand next to them and choose **Trade** in their right-click menu, or type `trade` and their name. They answer the line in their chat or choose **Trade** on you, within a minute. Each of you then lays out things from your hands, pockets and bags, and both sides are shown next to each other. Nothing changes hands until you have both pressed **Agree**. When either side changes, both have to agree again, and **Agree** waits two seconds so you can look at it once more. A bag goes with what is in it, a stack goes whole, and what you wear has to be taken off first. What you get goes into your hands, then your bags, then to the ground at your feet. Walking away ends the trade and everybody keeps their things. On the page with side tabs the trade is a tab of its own, where you can also type `offer axe`, `take back axe`, `agree` and `end trade`.
+
 ### Your first night
 
 Fire, shelter, water, food, warmth and people, in that order, keep a new character alive until morning. The six-line list with the first action for each is at the top of [Your First Day](guides/Guide_to_Your_First_Day.md#your-first-night) and of the [Starter Guide](Starter_Guide.md#your-first-night).

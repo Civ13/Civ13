@@ -56,8 +56,8 @@
 	return istype(O) ? O.ocean : null
 
 // Open-ocean cruising changes cadence, never the telegraph or distance moved
-// per collision check. Full ahead's usual five seconds becomes one second.
-#define OCEAN_CRUISE_MULTIPLIER 5
+// per collision check. Full ahead drops to 0.8 ds/tile in calm open ocean
+// and 1.2 ds/tile in storms for both built hulls and turf carriers.
 #define OCEAN_CRUISE_BUFFER 8
 
 /datum/craft_body/built
@@ -151,9 +151,80 @@
 	var/turf/here = at ? centre() : null
 	var/dx = here ? at.x - here.x : 0
 	var/dy = here ? at.y - here.y : 0
-	if (!B.ocean_cruise_clear_off(dx, dy) || B.ocean_cruise_storm(dx, dy))
+	if (!B.ocean_cruise_clear_off(dx, dy))
 		return baseline
-	return max(world.tick_lag, baseline / OCEAN_CRUISE_MULTIPLIER)
+	var/divisor = B.ocean_cruise_storm(dx, dy) ? VESSEL_STORM_CRUISE_DIV : VESSEL_OCEAN_CRUISE_DIV
+	return max(world.tick_lag, round(CEILING(baseline / divisor - 0.001, world.tick_lag), 0.1))
 
-#undef OCEAN_CRUISE_MULTIPLIER
+/datum/vessel
+	var/tmp/ocean_clear_x = 0
+	var/tmp/ocean_clear_y = 0
+	var/tmp/ocean_clear_z = 0
+	var/tmp/ocean_clear_dir = 0
+	var/tmp/ocean_clear_until = 0
+	var/tmp/ocean_clear_cache = FALSE
+
+/// Returns TRUE when the turf-built vessel is clear of shores, breakers, ice and map edges for open-ocean cruising.
+/datum/vessel/proc/ocean_cruise_clear()
+	if (!placed || sunk)
+		return FALSE
+	if (ocean_clear_x == ox && ocean_clear_y == oy && ocean_clear_z == base_z && ocean_clear_dir == dir && world.time < ocean_clear_until)
+		return ocean_clear_cache
+	ocean_clear_x = ox
+	ocean_clear_y = oy
+	ocean_clear_z = base_z
+	ocean_clear_dir = dir
+	ocean_clear_until = world.time + 10
+	var/x0 = ox - OCEAN_CRUISE_BUFFER
+	var/y0 = oy - OCEAN_CRUISE_BUFFER
+	var/x1 = ox + box_w() - 1 + OCEAN_CRUISE_BUFFER
+	var/y1 = oy + box_h() - 1 + OCEAN_CRUISE_BUFFER
+	if (x0 <= 1 || y0 <= 1 || x1 >= world.maxx || y1 >= world.maxy)
+		ocean_clear_cache = FALSE
+		return FALSE
+	for (var/turf/T in block(locate(x0, y0, base_z), locate(x1, y1, base_z)))
+		if (contains(T))
+			continue
+		if (!is_open_sea(T) || T.density)
+			ocean_clear_cache = FALSE
+			return FALSE
+	ocean_clear_cache = TRUE
+	return TRUE
+
+/// Returns TRUE when extreme weather or a moving storm reaches this vessel.
+/datum/vessel/proc/ocean_cruise_storm()
+	if (!placed || sunk)
+		return FALSE
+	var/area/A = get_area(locate(ox, oy, base_z))
+	if (A?.weather == WEATHER_EXTREME)
+		return TRUE
+	if (!weather_storm_count)
+		return FALSE
+	var/x0 = ox
+	var/y0 = oy
+	var/x1 = ox + box_w() - 1
+	var/y1 = oy + box_h() - 1
+	for (var/datum/weather_system/S in weather_systems)
+		if (S.kind != WEATHER_SYSTEM_STORM || S.power() <= 0)
+			continue
+		var/sx = S.centre_x()
+		var/sy = S.centre_y()
+		if (abs(sx - clamp(sx, x0, x1)) >= S.radius_x * 1.1 || abs(sy - clamp(sy, y0, y1)) >= S.radius_y * 1.1)
+			continue
+		for (var/tx in list(x0, round((x0 + x1) / 2), x1))
+			for (var/ty in list(y0, round((y0 + y1) / 2), y1))
+				if (S.strength_at(tx, ty) > 0)
+					return TRUE
+	return FALSE
+
+/// Returns the per-tile step delay for this vessel, shortened on ocean maps when applicable.
+/datum/vessel/proc/ocean_vessel_interval(baseline)
+	return baseline
+
+/datum/vessel/carrier/ocean_vessel_interval(baseline)
+	if (!ocean_world() || !placed || sunk || !ocean_cruise_clear())
+		return baseline
+	var/divisor = ocean_cruise_storm() ? VESSEL_STORM_CRUISE_DIV : VESSEL_OCEAN_CRUISE_DIV
+	return max(world.tick_lag, round(CEILING(baseline / divisor - 0.001, world.tick_lag), 0.1))
+
 #undef OCEAN_CRUISE_BUFFER

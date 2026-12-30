@@ -18,8 +18,8 @@ var/global/extraction_identity_sequence = 0
 /obj/item/extraction_salvage
 	name = "salvaged workshop parts"
 	desc = "Useful parts for improving a private safe house."
-	icon = 'icons/obj/metallurgy.dmi'
-	icon_state = "crude_axehead"
+	icon = 'icons/obj/frontier/items.dmi'
+	icon_state = "salvage"
 	w_class = ITEM_SIZE_SMALL
 
 /datum/extraction_equipment_codec

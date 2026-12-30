@@ -77,3 +77,49 @@ worlds and their saves/rollback files remain in their original locations.
 If a canary cannot start or load, stop rollout and use the existing recovery
 procedure for that region and its matching save rather than mixing binaries
 or saves from different revisions.
+
+## One build for every land
+
+`"shared_build": true` in the group file (default `false`) makes the compile
+checkout build all of a saving group's lands at once. It needs
+`compile_source_region`.
+
+A land's own build differs from the others only by the map compiled into it.
+Here `scripts/shard-group/region_maps.py` writes each land's map as DM code (the
+kinds of cell, which the compiler must know) and a grid file in the `.rsc`, and
+the compiled map is one cell. `lay_region_map()`
+(`code/modules/region_maps/region_maps.dm`) lays the land that `REGION_MAP` in
+the region's `config/config.txt` names, at the start of `world/New()` and in the
+order the engine makes a compiled map. The host writes that line for every
+region of a saving group, with or without the key. A build with one map
+compiled in ignores it. A shared build ends at once when the line names no land
+it holds.
+
+The first region that needs a revision compiles it. The result stays in
+`<group root>/.staging/.artifacts/.shared-build`, and the next regions copy it
+into their own artifact folder and check it as they check a build of their own.
+A copy is taken only when the revision, the overlay files that enter a compile
+and, for a map outside the repository, that map's text are still the same.
+Otherwise the region compiles again, for all lands.
+
+These keep a build of their own:
+
+- An expedition slot that holds a land or a mine: its map can change without a
+  new revision. A free slot shares.
+- A land whose map has several levels, an area with settings of its own, or a
+  cell with two turfs. `own_build` in `.shared-build/build.json` gives the
+  reason for each.
+- Regions of a group that doesn't save, such as TDM, where Battle compiles the
+  map that was voted.
+- A revision from before `region_maps.dm`.
+
+A world on a shared build logs `BUG: Finished erasure with refcount=1` for
+`region_maps.dm` once per start. That is expected: the start-up code deletes the
+empty default area of the one-cell map, and BYOND itself keeps a reference to
+any area that has had ground. A build of a land's own never logs it.
+
+Saves are the same in both kinds of build, so a land can move between them at
+any update, and a rollback slot of the other kind still starts. To turn the
+shared build on or off, change the key: the next build of each region follows
+it, and no world has to restart for it. `tests/region_maps/run.py` compares both
+kinds on the engine.

@@ -1,6 +1,6 @@
 # Vehicles
 
-Everything that carries you over water, along rails, across a battlefield, through the air and into orbit.
+Everything that carries you over water, along rails, across a battlefield, through the air and into orbit - including amphibious APC water crossings, black-ice weather traction and rail icing.
 
 <!-- nav-list:Vehicles -->
 - **[Boats & Ships](../guides/Guide_to_Boats.md)**: Canoes to ships and submarines: building, sailing and upkeep.

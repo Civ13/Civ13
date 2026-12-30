@@ -21,6 +21,12 @@
 
 /area/caribbean/void/caves
 /area/plain
+// Desert ground (desert_stone.dm) is judged by areas this fixture does not have; tests/storey_rock/probe.dm covers it.
+var/global/probe_desert = FALSE
+/proc/desert_ground(turf/T)
+	return probe_desert
+/proc/ground_stone_type(turf/T)
+	return probe_desert ? /obj/item/stack/material/sandstone : /obj/item/stack/material/stone
 
 /turf/var/is_mineable = FALSE
 /turf/floor
@@ -44,6 +50,8 @@
 /obj/item/stack
 	var/amount = 1
 	var/max_amount = 50
+/obj/item/stack/material/sandstone
+	name = "sandstone"
 /obj/item/stack/material/stone
 	name = "stone"
 /obj/item/stack/ore
@@ -245,6 +253,11 @@ var/global/probe_failures = 0
 	check(!mountain_seam_yield(copper, H), "a worked-out seam gives no ore")
 	check(!count_type(copper, /obj/item/stack/ore/copper), "no ore on a worked-out seam")
 	check(count_type(copper, /obj/item/stack/material/stone) >= 6, "a worked-out seam still gives bedrock stone")
+	clear_tile(copper)
+	probe_desert = TRUE
+	mountain_seam_yield(copper, H)
+	check(count_type(copper, /obj/item/stack/material/sandstone) >= 6 && !count_type(copper, /obj/item/stack/material/stone), "desert bedrock gives sandstone and no stone")
+	probe_desert = FALSE
 	var/datum/resource_stock/stock = mountain_seam_stock_at(copper)
 	stock.since -= 20 MINUTES
 	check(stock.available() == 1, "one load comes back after the regrowth time")

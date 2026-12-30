@@ -19,6 +19,7 @@ import maker
 import prerequisites
 import scripts
 import study
+import water as water_steps
 import ways
 from maker import click
 
@@ -56,8 +57,11 @@ DAY = 7200  # seconds of a game day
 TRIES, PAUSE = 3, 1800  # times one change is tried in vain, and the seconds that piece is left alone after that
 AWAY = 60  # tiles she goes back for clothes she left lying
 SCRUB, PATCH = 90, 30  # seconds she gives a wash, and a patch or an old garment torn into rags
+HANDS_NEAR, HANDS_FAR = 8, 25  # tiles she goes to wash her hands: to water in sight, and to water she remembers
+RINSE, UNWASHED = 5, 600  # water a hand takes from a mug, and the seconds she does without once she could not wash
 REPACKED = 16  # things that go from the old bag into the new one in one turn
-RAGS = "/material/rags"
+TEARS, WHOLE = 3, 600  # vain goes at tearing up a garment, and the seconds she then leaves it whole
+RAGS = ways.RAGS
 NAMES = {}  # what the game calls each kind it has told about
 
 
@@ -666,18 +670,18 @@ def mend(sit):
         if works.have(stuff):
             return works.load([(stuff, 1)])
     old = spare(sit)
-    return tear(sit, old) if old else works.get(ways.CLOTH)
+    return (tear(sit, old) if old else None) or works.get(ways.CLOTH)
 
 
 def spare(sit, strip=False, wound=False):
     """An old garment of hers that is good for rags, or None. For a wound, unless it is cold, also the loincloth or the like she wears.
 
     With strip also one of the best she has, and last of all what she wears."""
-    plan = look(sit)
+    plan, vain, now = look(sit), memo(sit).get("whole", {}), time.time()
     wears = {id(piece) for piece in plan.best.worn.values()} if plan else ()
     scant = bool(plan) and wound and air(sit) >= MILD
     old = [one for one in (plan.pieces if plan else ()) if one.row.get("patched") and "uniform" in one.row.get("slots", ())
-           and (strip or scant and _scant(one) or not one.at and id(one) not in wears)]
+           and (strip or scant and _scant(one) or not one.at and id(one) not in wears) and not (vain.get(one.kind) or [0, 0])[1] > now]
     return min(old, key=lambda one: (id(one) in wears, bool(one.at)), default=None)
 
 
@@ -688,6 +692,13 @@ def tear(sit, old):
         return works.work(_change(sit, look(sit), old.at, None), f"take off the {name} to tear it up")
     if (step := _to_hand(works, old)) != DONE:
         return step
+    # It is gone once it is torn. One that is still there after a few goes is left whole: the game says nothing when it won't do.
+    vain, now, ref = memo(sit).setdefault("whole", {}), time.time(), old.thing.get("ref")
+    goes, last, which = vain.get(old.kind) or [0, 0, None]
+    goes = goes + 1 if which == ref and now - last < WHOLE else 1
+    vain[old.kind] = [0, now + WHOLE, ref] if goes > TEARS else [goes, now, ref]
+    if goes > TEARS:
+        return None
     hands = maker.Hands(works)
     hands.take(old.thing)
     return works.work(hands.use_up({"do": "use", "alternate": True}), f"tear the {name} into rags", patience=PATCH)
@@ -717,6 +728,47 @@ def wash(sit):
         steps.append(dict(click(held["ref"]), soft=True))
     memo(sit)["left"] = list(works.here)
     return works.work(hands.steps + steps, "wash herself and her clothes", patience=SCRUB)
+
+
+def clean_hands(sit):
+    """The next step towards clean hands, which she wants before a meal: dung, waste and blood on them poison it. None once they are clean, or when no water is near."""
+    if not prerequisites.flag(sit.me.get("dirty_hands")):
+        return None
+    notes, works, free = memo(sit), maker.works(sit), sit.levels.get("safety", 100) >= 100  # with a beast about she stays where she is
+    dry = notes.get("unwashed")
+    if isinstance(dry, list) and dry[0] > time.time() and scripts.away(works.here, tuple(dry[1:])) <= HANDS_NEAR:
+        return None  # a moment ago there was no water hereabouts
+    source = sit.nearest(sit.kit.skill_targets["drink"][0]) if free else None
+    if source and scripts._distance(source) > HANDS_NEAR:
+        source = None
+    if source and not water_steps.too_deep(source):
+        step = works.beside(works.place(source))
+        if step == DONE:
+            step = works.work(maker.Hands(works).empty().do(click(source["ref"], zone="r_hand")), "wash her hands", patience=SCRUB)
+    else:
+        step = _rinse(works) or _draw(sit, source)
+        far = scripts.known_water(sit) if step is None and free else None
+        if far and scripts.away(works.here, far) <= HANDS_FAR:
+            step = scripts.to_water(sit)
+    if step is None and free:
+        notes["unwashed"] = [time.time() + UNWASHED, *works.here]
+    return step
+
+
+def _rinse(works):
+    """Her hands washed with the water in a mug, a jug or a bucket of hers, or None."""
+    vessel = next((row for row in works.mine if ways.fits(row.get("type"), "cup") and water_steps._liquid(row, "water") >= RINSE and not water_steps._liquid(row, "food_poisoning")), None)
+    if not vessel:
+        return None
+    hands = maker.Hands(works)
+    hands.take(vessel)
+    return works.work(hands.do(click(works.me.get("ref"), zone="r_hand")), "wash her hands", patience=SCRUB)
+
+
+def _draw(sit, well):
+    """Her mug filled at a well whose water her hands do not reach, or None."""
+    mug = water_steps._mug(sit.me)
+    return [{"skill": "fill_vessel", "target": well["ref"], "item": mug["name"]}] if well and mug else None
 
 
 def _wet(sit, works, tile):

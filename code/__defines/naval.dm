@@ -8,6 +8,20 @@
 #define VESSEL_TILES_PER_STEP 2
 /// Ticks of warning on the water before a hop or a turn covers it.
 #define VESSEL_PATH_WARNING 50
+/// Tick-compensated smooth-stepping base intervals (deciseconds per tile).
+#define VESSEL_BASE_DELAY_SLOW 2.8
+#define VESSEL_BASE_DELAY_HALF 2.0
+#define VESSEL_BASE_DELAY_FULL 1.6
+/// Open-ocean cruise speed divisors for smooth-stepping built hulls and carriers.
+#define VESSEL_OCEAN_CRUISE_DIV 2.0
+#define VESSEL_STORM_CRUISE_DIV 1.4
+/// Tick-compensated built airship step intervals (deciseconds per tile).
+#define AIRSHIP_DELAY_SLOW 2.8
+#define AIRSHIP_DELAY_HALF 2.0
+#define AIRSHIP_DELAY_FULL 1.2
+/// Tick-compensated personal submersible step intervals (deciseconds per tile).
+#define SUBMERSIBLE_MOVE_SURFACE 2.0
+#define SUBMERSIBLE_MOVE_SUBMERGED 2.4
 
 // How a mast's sail is carried (naval/hull_rigging.dm).
 #define SAIL_FURLED 0
@@ -143,6 +157,7 @@
 #define SHIP_DRAUGHT_SIDE 40
 #define SHIP_DRAUGHT_MAX_TILES 200
 #define SHIP_DRAUGHT_MAX_DECK 300
+#define HULL_SMALL_MAX_TILES 12
 #define DESIGN_CODE_SHIP_MAX 8000 /// her main deck and every other deck
 
 // Submarine sheets (naval/sub_draught.dm): a submarine is three hull sections

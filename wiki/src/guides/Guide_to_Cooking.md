@@ -19,9 +19,9 @@ Furthermore, more complex recipes are also even more nutritious and improve **[m
 
 A varied diet, and food your character enjoys, raises how much stamina you can store and spend, by up to 25%. An ordinary diet never lowers your normal stamina. Calories, hunger and malnourishment are explained in [Calories, hunger and Body Status](../Starter_Guide.md#calories-hunger-and-body-status).
 
-- **Four nutrient groups:** carbohydrate, protein, fat and vitamins. Every bit of food you digest adds to its groups. Each group that is at least *adequate* adds 5% stamina capacity.
-- **Hidden tastes:** each character likes one flavour and dislikes another in each taste category (grain, vegetable, animal, fruit and sweet). Eating a liked flavour adds up to another 10%; a disliked one wears that down. The first time you eat a flavour you like or dislike, you find out, and it is listed under **IC > Notes**.
-- **Prepared dishes** such as vegetable potage, hearty stew and [seasoned dishes](#seasonings-and-garnishes) earn extra enjoyment when they contain flavours you like, more for higher-quality meals. Meat and eggs in a stew count too.
+- **Four nutrient groups:** carbohydrate, protein, fat and vitamins. Every bit of food or nutritious drink you digest (including milk, cream, fruit and vegetable juices, and brewed drinks such as ale, beer, cider and mead) adds to its groups. Each group that is at least *adequate* adds 5% stamina capacity.
+- **Hidden tastes:** each character likes one flavour and dislikes another in each taste category (grain, vegetable, animal, fruit and sweet). Eating a liked flavour adds up to another 10% and lifts your mood a little; a disliked one wears enjoyment down and lowers mood slightly (at most once every ten minutes). The first time you eat a flavour you like or dislike, you find out, and it is listed under **IC > Notes**.
+- **Prepared dishes** such as vegetable potage, hearty stew and [seasoned dishes](#seasonings-and-garnishes) earn extra enjoyment when they contain flavours you like, more for higher-quality meals. Meat and eggs in a stew count too. Eating with a fork, spoon or chopsticks gives the same meal, table and taste benefits as eating by hand.
 - Once a group is at *plenty*, your body stores no more of it and passes the rest, so you need the toilet sooner. Too much protein or salt also makes you thirstier.
 - **Check Diet** and **Body Status** (IC tab) show each group as depleted, low, adequate or plenty, whether it is rising or falling, and which foods would help the low ones. The Status tab shows your current **Diet energy** bonus.
 - **Examining food** shows its nutrient make-up and any tastes you have already learned about it.
@@ -40,7 +40,7 @@ If two or more groups stay low for about 15 minutes you get a warning, and the b
 
 ### Scurvy
 
-On Gaia and other Nomads maps, letting your vitamin reserves stay depleted can cause scurvy on land or at sea. It slows stamina recovery, and severe scurvy slows it further. Use **IC > Check Diet** to see whether you have scurvy and which foods can help. Eat vitamin-rich food such as fruit, vegetables, berries or mushrooms to replenish your reserves. [Citrus juice](#citrus-juice) counts as fruit and keeps far longer than the fruit itself, so it is worth squeezing before a long voyage. Recovery takes time, and traveling to another region does not clear it.
+On Gaia and other Nomads maps, letting your vitamin reserves stay depleted can cause scurvy on land or at sea. It slows stamina recovery, severe scurvy slows it further, and scurvy lowers your resting mood. Use **IC > Check Diet** to see whether you have scurvy and which foods can help. Eat vitamin-rich food such as fruit, vegetables, berries, wild greens or mushrooms to replenish your reserves. [Citrus juice](#citrus-juice) counts as fruit and keeps far longer than the fruit itself, so it is worth squeezing before a long voyage. Recovery takes time, and traveling to another region does not clear it.
 
 #### Pine bark tea
 
@@ -214,7 +214,7 @@ The **electric stove** (8 steel), **griddle** (6 steel) and **fryer** (6 steel) 
 
 Use a seasoning or garnish on cooked food: roasted food, the dishes above, or fries.
 
-- **Seasonings**: salt, pepper, vinegar, or olive, sunflower or corn oil (a container of it adds 1 unit), or dried mint (used up). Salty water does not count as salt.
+- **Seasonings**: salt, pepper (from a pepper mill, a fresh red pepper used up, or paprika ground from red peppers in a mortar and pestle), vinegar, or olive, sunflower or corn oil (a container of it adds 1 unit), or dried mint (used up). Salty water does not count as salt.
 - **Garnishes**: fresh mint, parsley, a pickle (crock-pickled vegetables count), roasted sunflower seeds, or 2 units of jam from a jar.
 
 Each seasoning counts once, and a dish takes one garnish. Meat you salted before cooking is already salted. Salting raw meat to keep it works as before.

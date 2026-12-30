@@ -116,7 +116,10 @@
 		return interval
 	// Worn blades are slower (aircraft_maintenance.dm), and so is a plane with
 	// too little power for its drag (aircraft_aero.dm).
-	return aircraft_flight_interval(interval * blade_pace_factor() * aero_pace_factor(), flight_state == AIRCRAFT_CRUISE, load_scale())
+	var/base = aircraft_flight_interval(interval * blade_pace_factor() * aero_pace_factor(), flight_state == AIRCRAFT_CRUISE, load_scale())
+	var/flight_dir = reverse ? OPPOSITE_DIR(dir) : dir
+	var/min_step = flight_state == AIRCRAFT_CRUISE ? AIRCRAFT_TICK : 0.8
+	return max(min_step, round(base * inflight_wind_factor(flight_dir) * icing_pace_factor(), AIRCRAFT_TICK))
 
 // The same pace on plain figures, for a plane that is only drawn
 // (craft/vehicle_figures.dm). interval is the ground interval of the gear.

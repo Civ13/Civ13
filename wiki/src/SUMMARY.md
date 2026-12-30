@@ -148,6 +148,8 @@
     - [the Discord Bot](guides/Guide_to_the_Discord_Bot.md)
     - [the Card Game](guides/Guide_to_the_Card_Game.md)
     - [Knowing People](guides/Guide_to_Knowing_People.md)
+    - [Civ Cards](guides/Guide_to_Civ_Cards.md)
+    - [Remembering Players](guides/Guide_to_Remembering_Players.md)
     - [Friends and Grudges](guides/Guide_to_Friends_and_Grudges.md)
 
 # Game Modes & Maps
@@ -172,6 +174,8 @@
     - [Outbreak](gamemodes/Outbreak.md)
     - [Pocket Stronghold](gamemodes/Pocket_Stronghold.md)
     - [Sol Zero](gamemodes/Sol_Zero.md)
+    - [Extraction Survival](gamemodes/Extraction_Survival.md)
+    - [Titanfall Frontier](gamemodes/Titanfall_Frontier.md)
 - [Maps & Scenarios](maps_overview.md)
     - [Nomads & Persistent Worlds]()
         - [Nomads Maps](maps/Nomads_Maps.md)

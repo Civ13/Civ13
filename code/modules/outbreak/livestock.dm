@@ -123,7 +123,9 @@
 /// Returns TRUE when the farm animal the seed put on T is still there by now: hunger, the dead and people take them.
 /datum/ground_source/outbreak/proc/animal_left(turf/T)
 	var/share = min(1, (outbreak()?.days() || 0) / LIVESTOCK_DAYS)
-	return ground_hash(seed, T.x, T.y, 136) % 100 >= 10 + 70 * share
+	var/wx = streamed_ground ? streamed_ground.world_x(T) : T.x
+	var/wy = streamed_ground ? streamed_ground.world_y(T) : T.y
+	return ground_hash(seed, wx, wy, 136) % 100 >= 10 + 70 * share
 
 // ---------------------------------------------------------------- the wild
 
@@ -163,10 +165,12 @@
 	var/datum/ground_source/outbreak/county = streamed_ground?.source
 	if (!kind || !istype(county))
 		return FALSE
-	var/code = county.code_at(T.x, T.y)
+	var/wx = streamed_ground.world_x(T)
+	var/wy = streamed_ground.world_y(T)
+	var/code = county.code_at(wx, wy)
 	if (!kind[2] && code != ZC_COUNTRY && code != ZC_WATER && code != ZC_SHORE)
 		return FALSE
-	var/stretch = round(T.x / WILD_STRETCH) * 256 + round(T.y / WILD_STRETCH)
+	var/stretch = round(wx / WILD_STRETCH) * 256 + round(wy / WILD_STRETCH)
 	return ground_hash(county.seed + round((outbreak()?.days() || 0) / 2), stretch, outbreak_wild().Find(S.name), 137) % 100 < kind[1]
 
 /// Returns what kind of ground the seed laid at x, y of loaded ground.
@@ -198,7 +202,7 @@
 	for (var/obj/O in T) // any storey: something stands on it
 		if (O.density || istype(O, /obj/roof))
 			return null
-	return (county.code_at(T.x, T.y) in list(ZC_SIDEWALK, ZC_ALLEY, ZC_PARKING, ZC_YARD_PAVED, ZC_VACANT, ZC_ROAD, ZC_GRAVEL)) ? street : null
+	return (county.code_at(streamed_ground.world_x(T), streamed_ground.world_y(T)) in list(ZC_SIDEWALK, ZC_ALLEY, ZC_PARKING, ZC_YARD_PAVED, ZC_VACANT, ZC_ROAD, ZC_GRAVEL)) ? street : null
 
 #undef WILD_STRETCH
 #undef STARTLE_REACH

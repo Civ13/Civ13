@@ -48,11 +48,16 @@ PLACE_KINDS = (
     ("rock", lambda row: "rock" in _lower(row) and not row.get("mob")),
     ("clay", lambda row: "clay" in _lower(row) and not row.get("mob")),
     ("fire", lambda row: any(word in _lower(row) for word in ("campfire", "fireplace", "bonfire"))),
+    ("milk thistle", lambda row: "milk thistle" in _lower(row) and not row.get("item")),
 )
 
 
 def _lower(row):
     return str(row.get("name", "")).lower()
+
+
+def spot_key(x, y, z):
+    return f"{x},{y},{z}"
 
 
 def _safe(name):
@@ -106,7 +111,7 @@ def _is_person(row, me):
 class CharacterMemory:
     def __init__(self, path, name=""):
         self.path = Path(path) if path is not None else None
-        self.data = {"version": VERSION, "character": name, "home": None, "places": {}, "people": {},
+        self.data = {"version": VERSION, "character": name, "home": None, "places": {}, "depths": {}, "people": {},
                      "events": [], "facts": [], "steps": 0, "structures": [], "made": {},
                      "project": None, "progression": {}, "sites": {}, "belongings": {}, "region": "",
                      # Her place in getting on: the bench and its chapter (study.py), the job in hand (goods.py, progress.py),
@@ -315,6 +320,17 @@ class CharacterMemory:
         del places[:-MAX_PLACES]
         self.dirty = True
 
+    def _depth(self, row, at):
+        """How far down a well's water stands shows only within two tiles: from farther off she goes by what she saw there last."""
+        depths = self.data["depths"]
+        if prerequisites.number(row.get("water_down")):
+            depths.pop(at, None)  # the newest come last
+            depths[at] = row["water_down"]
+            for old in list(depths)[:-MAX_PLACES]:
+                del depths[old]
+        elif at in depths:
+            row["water_down"] = depths[at]
+
     def forget_non_people(self, own_name, animal_words=("horse", "cow", "goat", "sheep", "pig", "chicken", "dog", "cat", "deer", "wolf", "bear")):
         """Drop people records that were really herself or an animal (older memory files had both)."""
         own = str(own_name or "").lower()
@@ -362,6 +378,8 @@ class CharacterMemory:
             for kind, test in () if under else PLACE_KINDS:
                 if test(row):
                     self._place(kind, row.get("name", kind), x + row["dx"], y + row["dy"], z)
+                    if kind in WATERS:
+                        self._depth(row, spot_key(x + row["dx"], y + row["dy"], z))
                     break
             if _is_person(row, me):
                 who = self.person(row.get("name", "someone"))

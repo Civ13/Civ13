@@ -97,11 +97,11 @@
 /proc/away_on_ground(mob/living/human/H)
 	return isturf(H.loc) && !H.aloft_in && !H.riding && !H.riding_mob && !H.driver && !H.driver_vehicle && !craft_at(H.loc) && !(locate(/obj/structure/vehicleparts/frame) in H.loc)
 
-/// TRUE when H is unhurt, well and has at least level of the food and water bars.
+/// TRUE when H is unhurt, well and has at least level of the healthy calorie threshold and water bar.
 /proc/away_fit(mob/living/human/H, level)
 	if (H.health < H.maxHealth * AWAY_HEALTHY || H.disease || H.on_fire || H.character_slot_body_refusal())
 		return FALSE
-	return H.nutrition >= H.max_nutrition * level && H.water >= H.max_water * level
+	return H.calories >= CALORIE_HEALTHY * level && H.water >= H.max_water * level
 
 /// TRUE when H's own choice and their faction's leader both allow work.
 /proc/away_choice_allows(mob/living/human/H)
@@ -186,18 +186,20 @@
 	SET_WEAK(pet_food, null)
 	SET_WEAK(stock, null)
 	SET_WEAK(spare_stock, null)
+	SET_WEAK(chore_item, null)
 	SET_WEAK(work_spot, null)
 	SET_WEAK(trip_key, null)
 
-/// The player is in the body again: they take over at once and hear what was done.
+/// The player is in the body again: they take over at once and hear what was done. Returns what they hear.
 /datum/agent_character/disconnect/away/proc/player_back(mob/living/human/H)
 	var/trip = errand_text()
 	var/done = done_text()
-	var/obj/item/holding = haul_load && haul_load.loc == H ? haul_load : (borrowed && tool && tool.loc == H ? tool : (stock && stock.loc == H ? stock : (pet_food && pet_food.loc == H ? pet_food : null)))
+	var/obj/item/holding = haul_load && haul_load.loc == H ? haul_load : (borrowed && tool && tool.loc == H ? tool : (stock && stock.loc == H ? stock : (pet_food && pet_food.loc == H ? pet_food : (chore_item && chore_item.loc == H ? chore_item : null))))
 	stop()
 	H.away_up = FALSE
 	var/employer = H.civilization && H.civilization != "none" ? H.civilization : "your faction"
-	to_chat(H, SPAN_NOTICE("You were up working for [employer] while you were away. [done][holding ? " You are holding \the [holding], which belongs in a stockpile." : ""][trip]"))
+	. = "You were up working for [employer] while you were away. [done][holding ? " You are holding \the [holding], which belongs in a stockpile." : ""][trip]"
+	to_chat(H, SPAN_NOTICE(.))
 
 // --- Doors on the way -------------------------------------------------------------
 
@@ -333,7 +335,7 @@
 /datum/agent_character/disconnect/away/proc/claimed(atom/A)
 	for (var/mob/living/human/H in human_mob_list)
 		var/datum/agent_character/disconnect/away/other = H.away_worker
-		if (other && other != src && (A in list(other.haul_load, other.meal, other.tool, other.seeds, other.pet_food, other.stock, other.work_spot)))
+		if (other && other != src && (A in list(other.haul_load, other.meal, other.tool, other.seeds, other.pet_food, other.stock, other.chore_item, other.work_spot)))
 			return TRUE
 	return FALSE
 
@@ -360,17 +362,49 @@
 	var/got = run_leg(goal, AWAY_LEG_END) // faction_away_travel.dm
 	return isnull(got) || got
 
-/// Open ground near a worker who is up in a loft or down in a cellar, on goal's side first, to leave the building for.
+/// Open ground near a worker who is up in a loft or down in a cellar, at stair landings toward goal first, to leave the building for.
 /datum/agent_character/disconnect/away/proc/storey_exits(turf/goal)
-	. = list()
+	var/list/out = list()
 	var/turf/here = get_turf(body)
+	var/s = storey_of(body)
+	for (var/obj/structure/loft_stairs/S in range(AWAY_NEAR, here))
+		if (QDELETED(S))
+			continue
+		var/turf/landing = null
+		if (s > 0 && !S.from_storey && S.storey <= s)
+			landing = get_turf(S)
+		else if (s < 0 && !S.storey && S.from_storey >= s)
+			landing = S.top_turf()
+		if (!landing)
+			continue
+		for (var/turf/N in list(landing) + cardinal_turfs(landing))
+			if (!N || (N in out) || !route_step_safe(N))
+				continue
+			var/at = out.len + 1
+			for (var/i in 1 to out.len)
+				if (get_dist(out[i], goal) > get_dist(N, goal))
+					at = i
+					break
+			out.Insert(at, N)
 	var/way = get_dir(here, goal) || NORTH
 	for (var/angle in list(0, 45, -45, 90, -90, 135, -135, 180))
 		var/d = turn(way, angle)
 		for (var/r in list(6, 10))
 			var/turf/T = locate(here.x + r * (!!(d & EAST) - !!(d & WEST)), here.y + r * (!!(d & NORTH) - !!(d & SOUTH)), here.z)
-			if (T && route_step_safe(T))
-				. += T
+			if (T && !(T in out) && route_step_safe(T))
+				out += T
+	if (out.len > 8)
+		out.Cut(9)
+	return out
+
+/proc/cardinal_turfs(turf/T)
+	. = list()
+	if (!T)
+		return
+	for (var/d in cardinal)
+		var/turf/N = get_step(T, d)
+		if (N)
+			. += N
 
 /// Tiles of the stockpile that can take I: beside its own kind of stack first, then the emptiest.
 /datum/agent_character/disconnect/away/proc/store_tiles(list/row, obj/item/I)
@@ -513,7 +547,7 @@
 	if (meal && (QDELETED(meal) || has_failed(meal) || (meal.loc != H && !isturf(meal.loc))))
 		SET_WEAK(meal, null)
 	var/thirsty = H.water < H.max_water * thirsty_at
-	var/hungry = H.nutrition < H.max_nutrition * hungry_at
+	var/hungry = H.calories < CALORIE_HEALTHY && H.nutrition < H.max_nutrition * hungry_at
 	if (meal && meal.loc == H)
 		if (istype(meal, /obj/item/weapon/reagent_containers/food/drinks) ? thirsty : hungry)
 			return FALSE // tend_thirst() and tend_hunger() have it in hand
@@ -614,10 +648,10 @@
 	if (thinking || route_running || crossing())
 		return
 	if (busy)
-		// Felling, building or driving: only danger or the player's return ends it. At the wheel they drive on.
-		var/mob/living/simple_animal/hunter = !body.buckled && still_registered() && can_drive(controller) ? threat_animal() : null
+		// Felling, building, drawing water or driving: only danger or the player's return ends it. At the wheel they drive on.
+		var/mob/living/simple_animal/hunter = !body.buckled && still_registered() && can_drive(controller) ? away_threat() : null
 		if (hunter)
-			flee_from(hunter)
+			handle_away_threat(hunter)
 		return
 	thinking = TRUE
 	try
@@ -647,10 +681,10 @@
 	if (H.buckled && on_trip_truck())
 		leave_the_wheel(work_spot)
 		return
-	var/mob/living/simple_animal/threat = threat_animal()
+	var/mob/living/simple_animal/threat = away_threat()
 	if (threat)
 		settle_at = 0
-		flee_from(threat)
+		handle_away_threat(threat)
 		return
 	if (world.time < next_need_at || !route_can_move())
 		return
@@ -671,6 +705,7 @@
 		tend_rest()
 		return
 	if (work())
+		persistence_note_progress()
 		idle_since = 0
 		settle_at = 0
 		return

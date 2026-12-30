@@ -55,6 +55,10 @@ silver 3, gold 1, out of 100. Age gates match `mining_proc`: iron and zinc
 from age 1, coal, saltpeter, sulphur and lead from age 2. A seam whose ore is
 not open yet gives bedrock stone and says so on examine.
 
+In the desert (`ground_stone_type`, `desert_stone.dm`) the stone in this table is
+sandstone. The rock there takes the climate of the nearest open land within 16
+tiles, as the caves area has none of its own.
+
 Gems, flint, obsidian, diamonds, bauxite, uranium and expedition lodes stay
 fresh-rock only. `mining_proc` and its balance are unchanged.
 

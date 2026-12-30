@@ -147,7 +147,7 @@
 /proc/tilt_wall_style(turf/T, atom/wall)
 	if (istype(wall, /turf/floor/dirt/underground/rust))
 		return list("rock", RUST_ROCK, "rock", RUST_ROCK, RUST_ROCK)
-	return streamed_ground?.source && (istype(wall, /turf/wall) || istype(wall, /obj/structure/loft/wall/built)) ? streamed_ground.source.wall_style(T.x, T.y) : null
+	return streamed_ground?.source && (istype(wall, /turf/wall) || istype(wall, /obj/structure/loft/wall/built)) ? streamed_ground.source.wall_style(streamed_ground.world_x(T), streamed_ground.world_y(T)) : null
 
 /// Returns list(material, colour) for the top of wall, or null for a building's plain dark one: rock out in the open has daylight on it.
 /proc/tilt_wall_top(atom/wall)

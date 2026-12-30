@@ -22,6 +22,7 @@ IRON, STONE = ways.ORE + "iron", ways.STONE
 BY_PICK = next(way for way in ways.Ways([], {}).by_key[IRON] if way.how == "mine")
 QUARRY = next(way for way in ways.Ways([], {}).by_key[STONE] if way.how == "quarry")
 PICK = item("stone pickaxe", ways.PICKAXE + "/stone", amount=None, size=4)
+STEEL = item("steel pickaxe", ways.PICKAXE, amount=None, size=4)
 SPADE = item("wooden spade", ways.SHOVEL + "/spade/wood", amount=None, size=4)
 HEAD = [52, 50, 1]  # the steps from there come down at 53,50 on the third storey, under those that end north of it
 
@@ -115,6 +116,27 @@ class WayDownTests(unittest.TestCase):
         self.assertIsNone(deep_mine.go_down(work, BY_PICK, 40))
         self.assertFalse(deep_mine.opens(work))
 
+    def test_where_water_came_in_the_next_mine_is_some_way_off(self):
+        flat = {"ground": [[0] * 9 for _ in range(9)]}
+        work = self.on_the_ground([flight(2, 0, 0, "north")], pit(wet=-4, spent=[-3]), right=STEEL, items=[SPADE], here=flat)
+        self.assertEqual(deep_mine.pickaxe(work, BY_PICK, 40), ways.PICKAXE + "#steel")
+        notes = work.memo["pit"]
+        self.assertEqual((notes["shun"], notes["stairs"], notes.get("head")), ([HEAD[:2]], [], None))
+        plan = deep_mine.go_down(work, BY_PICK, 40)
+        self.assertEqual(plan[0]["do"], "travel")
+        self.assertGreaterEqual(max(abs(plan[0]["x"] - HEAD[0]), abs(plan[0]["y"] - HEAD[1])), deep_mine.APART - 1)
+        work = self.on_the_ground(notes=notes, at=(50, 64), here=flat)
+        deep_mine.go_down(work, BY_PICK, 40)
+        head = work.memo["pit"]["head"]
+        self.assertGreaterEqual(max(abs(head[0] - HEAD[0]), abs(head[1] - HEAD[1])), deep_mine.APART)
+        self.assertEqual(work.memo["pit"]["shun"], [HEAD[:2]])
+
+    def test_a_dry_mine_that_is_dug_out_is_followed_by_one_beside_it(self):
+        work = self.on_the_ground([flight(2, 0, 0, "north")], pit(spent=list(range(deep_mine.DEEPEST, 0))))
+        self.assertTrue(deep_mine.pickaxe(work, BY_PICK, 40))
+        self.assertEqual((work.memo["pit"]["shun"], work.memo["pit"]["taken"]), ([], [HEAD[:2]]))
+        self.assertTrue(deep_mine.in_earth(work))
+
     def test_only_a_land_with_rock_below_it_has_a_mine(self):
         self.assertFalse(deep_mine.opens(works(shop=None)))
         work = works(box=box())
@@ -171,6 +193,43 @@ class FaceTests(unittest.TestCase):
             work.sit.observation["messages"] = [{"text": said}]
             work.memo["pit"]["tried"].clear()
             self.assertEqual(turn(work)[1], ["click " + target])
+
+    def test_uranium_is_touched_only_when_she_wants_it(self):
+        near = [face(1, 0, "limestone with heavy black ore"), face(0, -1)]
+        self.assertEqual(turn(under(near, right=STEEL))[1], ["click [0xr0,-1]"])
+        self.assertEqual(turn(under(near, pit(key=ways.ORE + "uranium"), right=STEEL))[1], ["click [0xr1,0]"])
+
+    def test_a_gem_may_fall_out_of_any_face(self):
+        gems = pit([(53, 51, 1 - deep_mine.TOP, "south"), (53, 51, 1 + deep_mine.THIRD, "south")], key=ways.ORE + "gem", goal=2)
+        deep = lambda **kw: turn(under([face(1, 0)], gems, storey=deep_mine.THIRD, right=STEEL, **kw))[0]  # noqa: E731
+        self.assertIn("break the limestone", deep())
+        self.assertIn("what she came for", deep(items=[item("rough garnet", ways.ORE + "gem/garnet", 2, size=1)]))
+
+    def bad_air(self, near, notes=None, **kw):
+        """She has just broken the face at 54,50 and stale air came out."""
+        notes = notes or pit(last="54,50,-3")
+        work = under(near, notes, **kw)
+        work.sit.observation["messages"] = [{"text": "A breath of stale, dead air sighs out of the broken rock."}]
+        return work
+
+    def test_she_steps_back_from_bad_air_and_goes_on_elsewhere(self):
+        near = [floor(1, 0), floor(-1, 0), floor(-2, 0), face(2, 0, "limestone with iron ore"), face(-3, 0), face(0, -1)]
+        work = self.bad_air(near, pit(health=100, last="54,50,-3"), health=92)
+        self.assertEqual(deep_mine.below(work.sit)[0]["steps"], [{"do": "walk_to", "x": 52, "y": 50, "storey": -3}])
+        self.assertNotIn("rest", work.memo["pit"])  # it is no wound
+        work = works([floor(0, 0), floor(-1, 0), floor(1, 0), floor(2, 0), face(3, 0, "limestone with iron ore"), face(-2, 0)], at=(52, 50), box=work.sit.box, right=PICK,
+                     here={"storey": -3, "ground": None})
+        self.assertEqual(turn(work)[1], ["walk_to", "click [0xr-2,0]"])
+
+    def test_a_storey_with_nothing_left_but_bad_air_is_left_until_that_has_cleared(self):
+        work = self.bad_air([floor(-1, 0), floor(-2, 0), face(1, 0, "limestone with iron ore")], at=(51, 50))
+        notes = work.memo["pit"]
+        notes["last"] = "52,50,-3"
+        deep_mine.below(work.sit)
+        self.assertNotIn(-3, notes["spent"])
+
+    def test_nearly_choked_she_climbs_out(self):
+        self.assertIn("hurts her", turn(self.bad_air([floor(1, 0)], pit(health=60, last="54,50,-3"), health=50))[0])
 
     def test_she_walks_along_her_gallery_to_the_next_face(self):
         near = [floor(1, 0), floor(2, 0), face(3, 0, "limestone with iron ore"), face(0, -1)]
@@ -252,21 +311,38 @@ class NotesTests(unittest.TestCase):
         deep_mine._see(work, deep_mine._pit(work))
         self.assertEqual(deep_mine._walks(work, deep_mine._pit(work)), {(53, 50): 0})
 
-    def test_scarce_ore_is_looked_for_far_down_with_a_metal_pickaxe(self):
-        steel = item("steel pickaxe", ways.PICKAXE, amount=None, size=4)
-        for tool, storey in ((PICK, deep_mine.TOP), (steel, deep_mine.DEEP)):
-            work = under([], right=tool)
-            self.assertEqual(deep_mine._level(work, deep_mine._pit(work), ways.ORE + "lead"), storey)
-        work = under([], pit(rock={"-4": {"1,1": "limestone:lead"}}), right=steel)
-        self.assertEqual(deep_mine._level(work, deep_mine._pit(work), ways.ORE + "lead"), -4)
+    def level(self, ore, many=40, notes=None, **kw):
+        work = under([], notes, **kw)
+        return deep_mine._level(work, deep_mine._pit(work), ways.ORE + ore if ore else STONE, many)
+
+    def test_the_scarcer_an_ore_the_further_down_she_looks_for_it(self):
+        self.assertEqual([self.level(ore, right=STEEL) for ore in ("iron", "lead", "gold", "uranium", "gem")],
+                         [deep_mine.TOP, deep_mine.SECOND, deep_mine.THIRD, deep_mine.THIRD, deep_mine.THIRD])
+        self.assertEqual(self.level("lead", many=3), deep_mine.TOP)  # for so few the way down is too long
+        self.assertIsNone(self.level("uranium"))  # her stone pickaxe leaves no mark on it
+
+    def test_where_she_saw_it_comes_first(self):
+        seen = {"-4": {"1,1": "limestone:lead"}}
+        self.assertEqual(self.level("lead", notes=pit(rock=seen), right=STEEL), -4)
+        self.assertEqual(self.level("lead", notes=pit(rock=seen, spent=[-4]), right=STEEL), -5)  # limestone holds much lead, and there is most likely more of it
+
+    def test_stone_that_holds_little_of_an_ore_is_dug_through(self):
+        self.assertEqual(self.level("coal", notes=pit(rock={"-3": {"1,1": "limestone:"}})), -3)
+        self.assertLess(self.level("coal", notes=pit(rock={"-3": {"1,1": "clay:"}})), -3)
+        self.assertEqual(self.level("", notes=pit(rock={"-3": {"1,1": "sandstone:"}})), -5)  # sandstone gives no blocks, and the next storey is most likely the same
+        self.assertIsNone(self.level("coal", notes=pit(rock={"-3": {"1,1": "granite:"}})))  # nor does anything below granite
 
     def test_where_two_kinds_of_stone_meet_the_storey_goes_by_most_faces(self):
         rock = {"54,50": "clay:", "53,49": "limestone:", "52,49": "limestone:iron"}
-        work = under([], pit(rock={"-3": rock}))
-        notes = deep_mine._pit(work)
-        self.assertEqual((deep_mine._beds(notes, -3), deep_mine._level(work, notes, ways.ORE + "coal")), ("limestone", -3))
+        notes = pit(rock={"-3": rock})
+        self.assertEqual((deep_mine._beds(notes, -3), self.level("coal", notes=notes)), ("limestone", -3))
         rock.update({"54,49": "clay:", "55,49": "clay:"})
-        self.assertEqual(deep_mine._level(work, notes, ways.ORE + "coal"), -4)
+        self.assertLess(self.level("coal", notes=notes), -3)
+
+    def test_below_the_water_nothing_is_got_at(self):
+        self.assertEqual(self.level("gold", notes=pit(wet=-7), right=STEEL), -3)
+        self.assertIsNone(self.level("uranium", notes=pit(wet=-7), right=STEEL))
+        self.assertIsNone(self.level("iron", notes=pit(wet=-7, rock={"-8": {"1,1": "limestone:iron"}}, spent=[-3, -4, -5, -6])))
 
     def test_her_notes_do_not_grow_without_end(self):
         rock = dict({f"{x},{y}": "limestone:" for x in range(100, 130) for y in range(100, 130)}, **{"99,99": "limestone:tin", "98,99": deep_mine.DUG})
@@ -278,6 +354,64 @@ class NotesTests(unittest.TestCase):
         notes = pit(left={"-3": {"57,50": {IRON: 20}}})
         near = [floor(1, 0), floor(2, 0), floor(3, 0), floor(4, 0), face(0, -1)]
         self.assertEqual(deep_mine.below(under(near, notes).sit)[0]["steps"], [{"do": "walk_to", "x": 57, "y": 50, "storey": -3}])
+
+
+class HaulTests(unittest.TestCase):
+    """In a trial climb she sifted soil for an hour for the stone of one stool, while 64 blocks lay in her own mine."""
+    BLOCKS = "/obj/item/stack/material/stone"
+    LEFT = {"-3": {"57,50": {BLOCKS: 64}}}
+
+    def test_what_lies_down_there_counts_and_is_fetched_without_a_pickaxe(self):
+        work = works([flight(2, 0, 0, "north")], box=box(pit(left=self.LEFT)))
+        self.assertEqual((deep_mine.lies(work, STONE), work.have(STONE)), (64, 0))
+        plan = work.get(STONE, 8)
+        self.assertEqual((plan[0]["why"], plan[0]["steps"]), ("go down into her mine", [{"do": "walk_to", "x": 53, "y": 50, "storey": -3}]))
+        self.assertTrue(work.memo["pit"]["order"]["haul"])
+        self.assertEqual((work._owns(STONE), work._owns(IRON)), (64, 0))  # what she makes of it is reckoned with it
+        for notes in (pit(left=self.LEFT, wet=-3), pit(left=self.LEFT, aired={"-3": time.time() + 60}), pit(left=self.LEFT, rest=time.time() + 60), pit()):
+            self.assertEqual(deep_mine.lies(works(box=box(notes)), STONE), 0)
+
+    def test_a_block_or_two_are_not_worth_the_way(self):
+        work = works([flight(2, 0, 0, "north")], box=box(pit(left=self.LEFT)))
+        with mock.patch.object(work, "price", return_value=workshop.HAUL / 4):
+            self.assertIsNone(workshop._haul(work, STONE, 3))
+            self.assertIsNotNone(workshop._haul(work, STONE, 4))
+
+    def test_she_takes_it_up_and_breaks_no_rock_for_it(self):
+        order = {"key": STONE, "goal": 40, "since": time.time(), "faces": 0, "low": [], "haul": True}
+        near = [floor(1, 0), floor(2, 0), floor(3, 0), floor(4, 0), face(0, -1)]
+        self.assertEqual(turn(under(near, pit(left=self.LEFT, order=order), right=None))[1], ["walk_to"])
+        stones, here = lay(item("stone blocks", self.BLOCKS, 64, size=4)), {"-3": {"53,50": {self.BLOCKS: 64}}}
+        self.assertIn("click [0xstone blocks]", turn(under([*near, stones], pit(left=dict(here), order=order), right=None))[1])
+        notes = pit(left=dict(here), order=order)
+        plan = deep_mine.below(under(near, notes, right=None).sit)  # it is gone: she comes up again
+        self.assertEqual([(step["do"], step["storey"]) for step in plan[0]["steps"]], [("walk_to", 0)])
+        self.assertEqual(notes["left"]["-3"], {})
+
+
+class PickaxeTests(unittest.TestCase):
+    """Whether a better pickaxe pays for what she is after."""
+
+    def pick(self, count, near=(), way=BY_PICK, **kw):
+        work = works([flight(2, 0, 0, "north"), *near], box=box(pit()), ways_=ways.load(), **dict({"right": PICK, "known": ["basic_tools", "bronze_working", "iron_smithing"], "era": 1}, **kw))
+        return deep_mine.pickaxe(work, way, count)
+
+    def test_what_she_has_does_for_a_little(self):
+        self.assertEqual(self.pick(40), ways.PICKAXE + "/stone")
+
+    def test_a_better_one_that_lies_there_is_taken(self):
+        self.assertEqual(self.pick(40, [lay(STEEL, 0, 0)]), ways.PICKAXE + "#steel")
+
+    def test_only_steel_marks_uranium(self):
+        uranium = next(way for way in ways.load().by_key[ways.ORE + "uranium"])
+        self.assertIsNone(self.pick(10, way=uranium))
+        self.assertEqual(self.pick(10, [lay(STEEL, 0, 0)], way=uranium), ways.PICKAXE + "#steel")
+
+    def test_the_ore_for_a_pickaxe_is_dug_with_the_one_she_has(self):
+        work = works([flight(2, 0, 0, "north")], box=box(pit()), ways_=ways.load(), right=PICK)
+        work.equipping = True
+        with mock.patch.object(deep_mine, "pickaxe", side_effect=AssertionError("asked for a better one")):
+            self.assertEqual(workshop.mine(work, BY_PICK, 40)[0]["why"], "go down into her mine")
 
 
 class DayTests(unittest.TestCase):

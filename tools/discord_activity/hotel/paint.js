@@ -9,11 +9,13 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D sheet; in vec2 uv; in vec4 color; out vec4 made;
 void main() {
+  if (uv.x < 0.0) { made = texture(sheet, -uv / ${SHEET}.0) * color; return; } // a light: no pixels to keep sharp
   vec2 cell = floor(uv), width = max(fwidth(uv), 1e-5);
   made = texture(sheet, (cell + 0.5 + clamp((uv - cell - 0.5) / width, -0.5, 0.5)) / ${SHEET}.0) * color;
 }`;
 
 export class Painter {
+  turn = 0; // how often the sheet was begun again
   #sheet = new Uint8Array(SHEET * SHEET * 4); #x = 0; #y = 0; #row = 0; #count = 0;
   #data = new ArrayBuffer(MOST * 4 * STRIDE); #floats = new Float32Array(this.#data); #bytes = new Uint8Array(this.#data);
 
@@ -28,7 +30,7 @@ export class Painter {
     this.white = this.add(new Uint8Array(4 * 4 * 4).fill(255), 4, 4);
     this.white = { ...this.white, u: this.white.u + 1, v: this.white.v + 1, w: 2, h: 2 };
     this.soft = this.#round(t => 0.42 * Math.min(1, (1 - t) * 1.6));
-    this.glow = this.#round(t => (1 - t) ** 2);
+    this.glow = { ...this.#round(t => (1 - t) ** 2), smooth: true };
   }
 
   #set() {
@@ -111,18 +113,34 @@ export class Painter {
     if (!r) return;
     if (this.#count === MOST) this.end();
     const { x: cx, y: cy, scale } = this.camera, middle = this.canvas.width / 2, half = this.canvas.height / 2;
+    const way = r.smooth ? -1 : 1;
     let i = this.#count++ * 4 * STRIDE / 4;
     for (let k = 0; k < 4; k++, i += STRIDE / 4) {
       const right = k === 1 || k === 2, up = k > 1, x = r.x + (right ? r.w : 0), y = r.y + (up ? r.h : 0);
       this.#floats[i] = middle + (m[0] * x + m[1] * y + m[2] - cx) * scale;
       this.#floats[i + 1] = half - (m[3] * x + m[4] * y + m[5] - cy) * scale;
-      this.#floats[i + 2] = r.u + (right ? r.w : 0);
-      this.#floats[i + 3] = r.v + (up ? 0 : r.h);
+      this.#floats[i + 2] = way * (r.u + (right ? r.w : 0));
+      this.#floats[i + 3] = way * (r.v + (up ? 0 : r.h));
       const at = (i + 4) * 4;
       this.#bytes[at] = red * alpha * 255;
       this.#bytes[at + 1] = green * alpha * 255;
       this.#bytes[at + 2] = blue * alpha * 255;
       this.#bytes[at + 3] = added ? 0 : alpha * 255;
+    }
+  }
+
+  /** Fills a surface whose colour goes over from corner to corner. corners: four of [x, y, red, green, blue], in order round it. */
+  shade(corners, alpha = 1) {
+    if (this.#count === MOST) this.end();
+    const { x: cx, y: cy, scale } = this.camera, { u, v } = this.white;
+    let i = this.#count++ * 4 * STRIDE / 4;
+    for (const [x, y, red, green, blue] of corners) {
+      this.#floats[i] = this.canvas.width / 2 + (x - cx) * scale;
+      this.#floats[i + 1] = this.canvas.height / 2 - (y - cy) * scale;
+      this.#floats[i + 2] = u + 1;
+      this.#floats[i + 3] = v + 1;
+      this.#bytes.set([red * alpha * 255, green * alpha * 255, blue * alpha * 255, alpha * 255], (i + 4) * 4);
+      i += STRIDE / 4;
     }
   }
 
@@ -139,5 +157,6 @@ export class Painter {
   /** Forgets every picture added after the painter was made. */
   clear() {
     this.#x = 0; this.#y = 50; this.#row = 0;
+    this.turn++;
   }
 }

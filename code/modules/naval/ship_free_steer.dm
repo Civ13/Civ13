@@ -129,12 +129,116 @@
 	if (moving && currentspeed > 0 && sails_only() && (. || isnull(sail_paced) || world.time >= sail_paced + SHIP_WIND_LOOK))
 		sail_pace()
 
-/// Sets her pace under sail from the wind here and how it stands to her bow (naval/points_of_sail.dm).
+/// Computes the sailing push factor across the ship's masts (accounting for reefing, furling, torn and aback sails).
+/obj/structure/vehicleparts/axis/ship/proc/ship_sail_factor()
+	if (!masts.len)
+		return 0
+	var/total = 0
+	var/push = 0
+	for (var/obj/structure/vehicleparts/movement/sail/M in masts)
+		if (QDELETED(M))
+			continue
+		total++
+		if (!M.sails || M.broken || !M.sails_on || M.canvas == SAIL_FURLED)
+			continue
+		var/sail_push = 1
+		if (M.canvas == SAIL_REEFED)
+			sail_push *= 0.6
+		if (M.torn)
+			sail_push *= 0.3
+		if (M.aback)
+			sail_push *= 0.5
+		push += sail_push
+	return total > 0 ? (push / total) : 0
+
+/// Computes the tick-compensated delay (before +1 ds loop overhead) under sail for m_dir without mutating speedlist.
+/obj/structure/vehicleparts/axis/ship/proc/ship_sail_delay(m_dir = null)
+	if (isnull(m_dir))
+		m_dir = reverse ? OPPOSITE_DIR(dir) : dir
+	var/angle = isnum(steer_heading) ? ship_sail_angle() : dir2angle(m_dir)
+	var/wind_dir = weather_wind_dir_at(src)
+	var/wind = weather_wind_at(src)
+	var/point = point_of_sail_angle(angle, wind_dir)
+	if (point == SAIL_POINT_BEATING)
+		return max(40, sail_step_delay(wind) * SAIL_DELAY_BEATING)
+	var/delay
+	switch (point)
+		if (SAIL_POINT_CLOSE)
+			if (wind >= 3)
+				delay = 1.4
+			else if (wind >= 1)
+				delay = 1.8
+			else
+				delay = 3.8
+		if (SAIL_POINT_RUNNING)
+			if (wind >= 3)
+				delay = 1.0
+			else if (wind == 2)
+				delay = 1.4
+			else if (wind == 1)
+				delay = 1.6
+			else
+				delay = 3.4
+		else // SAIL_POINT_BEAM / SAIL_POINT_BROAD
+			if (wind >= 3)
+				delay = 0.6
+			else if (wind == 2)
+				delay = 1.0
+			else if (wind == 1)
+				delay = 1.4
+			else
+				delay = 3.0
+	var/factor = ship_sail_factor()
+	if (factor > 0 && factor < 1)
+		delay = min(12, max(0.2, (delay + 1) / factor - 1))
+	return delay
+
+/// Computes the live step delay (before +1 ds loop overhead) for this frame ship without mutating speedlist.
+/obj/structure/vehicleparts/axis/ship/proc/ship_step_delay(m_dir = null)
+	if (isnull(m_dir))
+		m_dir = reverse ? OPPOSITE_DIR(dir) : dir
+	var/delay = 0
+	if (engine && engine.on)
+		delay = get_speed()
+	else if (masts.len)
+		delay = ship_sail_delay(m_dir)
+	else
+		delay = get_speed()
+	if (delay <= 0)
+		return 1.4
+	if (bilge_water > 0 && max_bilge > 0)
+		delay = max(0.2, (delay + 1) * (1 + 0.35 * min(1, bilge_water / max_bilge)) - 1)
+	if (!moves_apart() && is_deep_draft() && in_shallow_water())
+		delay = max(0.2, (delay + 1) * 1.25 - 1)
+	return delay
+
+/obj/structure/vehicleparts/axis/ship/vehicle_offset_tile_time()
+	return ship_step_delay() + 1
+
+/// Rolls storm sail damage for frame-ship masts while under sail in strong wind.
+/obj/structure/vehicleparts/axis/ship/proc/step_ship_rigging()
+	if (!moving || !sails_only())
+		rigging_step_ticks = 0
+		return
+	rigging_step_ticks++
+	if (rigging_step_ticks < 10)
+		return
+	var/seconds = min(15, rigging_step_ticks * max(0.4, ship_step_delay() + 1) / 10)
+	rigging_step_ticks = 0
+	var/wind = weather_wind_at(src)
+	if (wind < 3)
+		return
+	for (var/obj/structure/vehicleparts/movement/sail/M in masts)
+		if (QDELETED(M) || !M.sails || M.broken || !M.sails_on || M.torn || M.canvas == SAIL_FURLED)
+			continue
+		var/chance = sail_tear_chance(M.canvas, wind)
+		if (chance > 0 && prob(chance * seconds / 30))
+			M.torn = TRUE
+			visible_message(SPAN_DANGER("A sail of \the [src] tears in the wind! Two pieces of cloth used on its mast mend it."))
+
+/// Checks how the wind stands to her bow and warns the helm if her sails luff (never mutating speedlist or vehicle_m_delay).
 /obj/structure/vehicleparts/axis/ship/proc/sail_pace()
 	sail_paced = world.time
-	var/timer = sail_step_time(src, reverse ? OPPOSITE_DIR(dir) : dir, ship_sail_angle())
-	vehicle_m_delay = timer
-	speedlist[1] = timer
 	var/luffing = point_of_sail_angle(ship_sail_angle(), weather_wind_dir_at(src)) == SAIL_POINT_BEATING
 	if (luffing == sails_luffing)
 		return

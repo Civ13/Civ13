@@ -80,7 +80,10 @@ sickness, which could only ever pin mood to the floor.
 | ... with a bedsheet on the same tile | +2 more | hunger-enabled maps |
 | Varied diet: 3 of the 4 food groups adequate | +5 | hunger-enabled maps |
 | Warm and dry: temperature icon normal, clothes not wet | +3 | hunger-enabled maps |
-| Food or water at a quarter or less | -8 each | hunger-enabled maps |
+| Going hungry (calories below 4,000 kcal) | -8 | hunger-enabled maps |
+| Water at a quarter or less | -8 | hunger-enabled maps |
+| Malnourished / severely malnourished (25+ / 60+) | -5 / -10 | hunger-enabled maps |
+| Scurvy (onset at 3,600) | -6 | hunger-enabled maps |
 | Clean (hygiene 200 or more) | +4 | maps with hygiene |
 | Filthy (hygiene below 75) | -8 | maps with hygiene |
 | Fleas | -5 | maps with hygiene |
@@ -120,10 +123,27 @@ each cause. Like every lift it sits in the slow band or burns off above it.
 | Pleasure | Lift | Gap |
 | --- | --- | --- |
 | Reading a book with at least 200 characters in it | +5 | 20 minutes |
-| A bite of food you like with a table within 1 tile | +3 | 10 minutes |
+| A bite of food you like (or a prepared meal) with a table within 1 tile | +3 | 10 minutes |
+| A soothing cup of tea (including iced tea) | +2 | 10 minutes |
+| Hot chocolate | +3 | 10 minutes |
 
-Board games, music, washing, baths, feasts and teas lift mood through their own
-code and cooldowns.
+Eating with cutlery (`fork`, `spoon`, `chopsticks`) forwards bite hooks
+(satisfaction mood, prepared-meal credit, dish credit, table leisure and
+`NEED_EAT_WELL` meal credit) just like eating by hand. Pot-cooked prepared
+meals (`cooked_meals.dm`) keep `satisfaction = 0` and lift mood via their
+quality floor (`50 + 5 * quality`), while also crediting `NEED_EAT_WELL` and
+table leisure once `meal_food_credit >= 4`, even if mood is already at or above
+the floor. Unpleasant foods with small negative `satisfaction` still apply at
+least -1 mood per bite (+1 for orcs, crabs and wolfmen) instead of rounding to
+zero.
+
+Food tastes (`code/modules/diet/diet.dm`) also move mood at most once every
+10 minutes (`diet_taste_mood_at`): foods with a net liked share (`liked - disliked`)
+of `0.3` or higher grant +2 mood (`"a food you enjoy"`), while `-0.3` or lower
+applies -2 mood (`"a food you dislike"`).
+
+Board games, music, washing, baths, feasts and herbal teas lift mood through
+their own code and cooldowns.
 
 ## Needs and focus
 

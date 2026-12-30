@@ -29,15 +29,20 @@
 	color			= LIGHTING_BASE_MATRIX
 
 	mouse_opacity	= FALSE
+	// Set here and not in New(): each change of a look costs time, and start-up makes one per turf.
+	#if LIGHTING_COMPOSITION_V2
+	plane			= LIGHTING_MASK_PLANE
+	blend_mode	   = BLEND_OVERLAY
+	#else
 	plane			= LIGHTING_PLANE
-	layer			= LIGHTING_LAYER
+	blend_mode	   = BLEND_MULTIPLY
+	#endif
+	layer			= 13 // above everything, weather effects included
 	invisibility	 = INVISIBILITY_LIGHTING
 
 	simulated = FALSE
 	anchored = TRUE
 	flags = NOREACT
-
-	blend_mode	   = BLEND_MULTIPLY
 
 	var/needs_update = FALSE
 	var/TOD = "Midday"
@@ -65,15 +70,12 @@
 			src.loc = null
 			qdel(src)
 			return
-	. = ..()
-	#if LIGHTING_COMPOSITION_V2
-	plane = LIGHTING_MASK_PLANE
-	blend_mode = BLEND_OVERLAY
-	#endif
+	// Nothing a movable does in New() applies to these, and start-up makes one per turf.
+	if (!lighting_bulk_overlay_pass)
+		. = ..()
 	if (verbs.len)
 		verbs.Cut()
 
-	layer			  = 13 // The lighting overlay should appear above everything including weather effects
 	var/turf/T		 = loc // If this runtimes at least we'll know what's creating overlays in things that aren't turfs.
 	if (T)
 		T.lighting_overlay = src

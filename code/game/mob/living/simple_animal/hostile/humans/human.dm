@@ -208,7 +208,7 @@ var/global/list/npc_appearance_cache = list()
 	var/best_score = -9999
 	
 	for(var/atom/A in potential_targets)
-		if(A == src || !SA_attackable(A)) continue
+		if(A == src || !SA_attackable(A) || npc_target_unreachable(A)) continue
 		
 		var/score = 100
 		var/dist = get_dist(src, A)
@@ -256,7 +256,7 @@ var/global/list/npc_appearance_cache = list()
 	if (role == "medic" && !action_running)
 		help_patient()
 	return .
-/mob/living/simple_animal/hostile/human/hear_say(var/message, var/verb = "says", var/datum/language/s_language = null, var/alt_name = "",var/italics = FALSE, var/mob/speaker = null, var/sound/speech_sound, var/sound_vol, var/alt_message = null, var/animal = FALSE, var/original_message = "")
+/mob/living/simple_animal/hostile/human/hear_say(var/message, var/verb = "says", var/datum/language/s_language = null, var/alt_name = "",var/italics = FALSE, var/mob/speaker = null, var/sound/speech_sound, var/sound_vol, var/alt_message = null, var/animal = FALSE, var/original_message = "", var/muffled = FALSE)
 	if (stat == DEAD)
 		return
 	if(!isliving(speaker))
@@ -469,6 +469,7 @@ var/global/list/npc_appearance_cache = list()
 		var/dist = get_dist(src, target_mob)
 		// Someone up a tree is out of melee reach: shoot them instead.
 		if (dist <= 1 && !tree_melee_blocked(src, target_mob))
+			do_attack_animation(target_mob)
 			AttackingTarget()
 			return "melee"
 		else if (dist <= 1)
@@ -531,6 +532,7 @@ var/global/list/npc_appearance_cache = list()
 			LoseTarget()
 			return "lost"
 		if (within_reach(src, target_mob))
+			do_attack_animation(target_mob)
 			AttackingTarget()
 			return "melee"
 		else
@@ -596,6 +598,13 @@ var/global/list/npc_appearance_cache = list()
 		idle_counter = 0
 		wander = FALSE
 
+	if (note_pursuit_progress())
+		return "retargeting"
+	if (npc_is_reloading() && prob(25))
+		npc_tactical_callout("reload")
+	else if (role == "officer" && target_mob && prob(20))
+		npc_tactical_callout("focus")
+
 	// Tactical Retreat
 	if (health < maxHealth * 0.3 && world.time > last_retreat + 100)
 		last_retreat = world.time
@@ -617,8 +626,10 @@ var/global/list/npc_appearance_cache = list()
 		if(enemies_nearby >= 2 || (ishuman(target_mob) && target_mob:get_active_hand()))
 			should_seek_cover = TRUE
 			
+		if(cover_turf && ((health < maxHealth * 0.6) || npc_is_reloading()) && ai_check_los(cover_turf, target_mob))
+			cover_turf = null
 		if(should_seek_cover && (!cover_turf || get_dist(src, cover_turf) > 1))
-			var/turf/best = find_best_cover(target_mob)
+			var/turf/best = find_tactical_cover(target_mob)
 			if(best && best != loc)
 				var/current_dir = get_dir(src, target_mob)
 				var/new_dir = get_dir(best, target_mob)
@@ -773,7 +784,7 @@ var/global/list/npc_appearance_cache = list()
 			
 		src.start_pulling(patient)
 		
-		var/turf/best_cover = find_best_cover(MB)
+		var/turf/best_cover = find_tactical_cover(MB)
 		if(best_cover && best_cover != loc)
 			cover_turf = best_cover
 			do_movement(cover_turf)

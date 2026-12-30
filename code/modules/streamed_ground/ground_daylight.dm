@@ -13,7 +13,13 @@
 
 /// Returns TRUE when this tile has no light but daylight, drawn by its area.
 /turf/proc/plain_daylight()
-	return streamed_ground && !lighting_overlay && !streamed_ground.is_filler(src) && loc:dynamic_lighting
+	if (lighting_overlay)
+		return FALSE
+	if (streamed_ground)
+		return !streamed_ground.is_filler(src) && loc:dynamic_lighting
+	if (lazy_daylight_instance && lazy_daylight_instance.manages_z(z))
+		return civ13_lazy_daylight_area_is_dynamic(loc)
+	return FALSE
 
 /// Returns the colour of plain daylight on this tile, as list(red, green, blue) from 0 to 1.
 /turf/proc/plain_daylight_colour()
@@ -150,7 +156,7 @@
 	var/x1 = x0 + GROUND_SQUARE - 1
 	var/y1 = y0 + GROUND_SQUARE - 1
 	var/rx0 = max(1, x0 - 1)
-	var/rx1 = min(width, x1 + 1)
+	var/rx1 = min(world.maxx, x1 + 1)
 	var/list/lamps = S.lamps
 	S.lamps = null
 	// Scan only the 1-tile perimeter rim (<= 132 tiles) instead of the full 34x34 block.
@@ -160,7 +166,7 @@
 				if (!lamps)
 					lamps = list()
 				lamps |= T.affecting_lights
-	if (y1 < height)
+	if (y1 < world.maxy)
 		for (var/turf/T as anything in block(rx0, y1 + 1, z, rx1, y1 + 1, z))
 			if (T.affecting_lights)
 				if (!lamps)
@@ -172,7 +178,7 @@
 				if (!lamps)
 					lamps = list()
 				lamps |= T.affecting_lights
-	if (x1 < width)
+	if (x1 < world.maxx)
 		for (var/turf/T as anything in block(x1 + 1, y0, z, x1 + 1, y1, z))
 			if (T.affecting_lights)
 				if (!lamps)
@@ -205,7 +211,7 @@
 		O.loc = null
 		T.lighting_overlay = null
 		// One still queued for an update would be deleted when its turn comes.
-		if (spare_overlays.len < GROUND_SPARE_OVERLAYS && !O.needs_update)
+		if (spare_overlays.len < scaled_pool_cap(128, 64, GROUND_SPARE_OVERLAYS) && !O.needs_update)
 			O.lighting_overlay_unregister()
 			spare_overlays += O
 		else

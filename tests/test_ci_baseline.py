@@ -180,7 +180,8 @@ class BaselinePolicyTests(unittest.TestCase):
                                           'tests/gaia_host/test_source_modules.py',
                                           'tests/gaia_host/test_stream_leftovers.py',
                                           'tests/gaia_host/test_host_games.py',
-                                          'tests/gaia_host/test_asset_packs.py'))
+                                          'tests/gaia_host/test_asset_packs.py',
+                                          'tests/gaia_host/test_region_maps.py'))
         for path in suite['files'] + suite['paths'] + suite['shared_paths'] + ('scripts/gaia-host/gaia_host.py',
                                                                                'scripts/gaia-host/doorman.py', 'scripts/shard-group/shard_group.py',
                                                                                'scripts/windows/host/wait_group.py', 'scripts/windows/host/deploy.bat'):
@@ -399,7 +400,13 @@ class BaselinePolicyTests(unittest.TestCase):
             'tests/agent_control/test_lorry.py',
             'tests/agent_control/test_deep_mine.py',
             'tests/agent_control/test_shut_in.py',
+            'tests/agent_control/test_sickbed.py',
             'tests/agent_control/test_beasts.py',
+            'tests/agent_control/test_arms.py',
+            'tests/agent_control/test_settling.py',
+            'tests/agent_control/test_trees.py',
+            'tests/agent_control/test_greens.py',
+            'tests/agent_control/test_region_move.py',
             'tests/agent_control/test_maker.py',
             'tests/agent_control/test_gear.py',
             'tests/agent_control/test_care.py',
@@ -2173,7 +2180,7 @@ class AggregateTests(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/test.yml').read_text()
         aggregate = workflow.split('\n  ci-required:\n')[1]
         self.assertIn('if: always()', aggregate)
-        self.assertIn('needs: [changes, local-attestation, attested-policy, baseline, evidence-checker, build, extraction-instances, load-construction]', aggregate)
+        self.assertIn('needs: [changes, local-attestation, attested-policy, baseline, evidence-checker, build, extraction-instances, load-construction, dreamchecker]', aggregate)
         self.assertIn('CI_NEEDS: ${{ toJSON(needs) }}', aggregate)
         self.assertIn('--compile-receipt .ci/compile/compile.json', aggregate)
         self.assertIn('include-hidden-files: true', aggregate)

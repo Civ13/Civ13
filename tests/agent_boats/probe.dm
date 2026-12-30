@@ -133,6 +133,9 @@ var/boat_runtime_error = FALSE
 	boat_check(islist(route) && route["reachable"], "an open goal on this bank is reachable")
 	boat_shun_checks(C)
 	boat_fire_checks(C)
+	boat_shard_checks(C)
+	boat_steps_checks(C)
+	boat_piranha_checks(C)
 	boat_deck_checks(C)
 	route = boat_route(C, 200, 20)
 	boat_check(islist(route) && route["goal"][1] == 40, "a goal off the map is clamped to its edge")
@@ -166,6 +169,50 @@ var/boat_runtime_error = FALSE
 	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), fire) == 1, "it goes round a burning one")
 	fire.on = FALSE
 	qdel(fire)
+
+// A sharp shard cuts bare feet, and only those.
+/proc/boat_shard_checks(datum/agent_character/C)
+	var/mob/living/human/H = C.body
+	var/obj/item/weapon/material/shard/shard = new(locate(10, 30, 1))
+	var/worn = H.shoes
+	H.shoes = null
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), shard) == 1, "a barefoot walk goes round a shard")
+	H.shoes = new /obj/item/clothing/shoes/sandal
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), shard) == 0, "in shoes it leads over it")
+	QDEL_NULL(H.shoes)
+	H.shoes = worn
+	qdel(shard)
+
+// Steps walked onto the way they go lead under the ground, and a walk stays on the ground.
+/proc/boat_steps_checks(datum/agent_character/C)
+	var/turf/top = locate(10, 30, 1)
+	var/obj/structure/loft_stairs/cellar/steps = new(top)
+	steps.dir = NORTH
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), top) < 0, "a walk leads over steps into solid earth") // get_dist() of a tile to itself
+	var/obj/structure/loft/cellar/floor = new(locate(10, 31, 1))
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), top) == 1, "it goes round steps that would take it down into a cellar")
+	steps.dir = EAST
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), top) < 0, "it crosses them from the side")
+	qdel(floor)
+	qdel(steps)
+
+// A pond on the way is waded through. Whoever wades through a jungle river gets bitten, so a walk leads round it where it can.
+/proc/boat_piranha_checks(datum/agent_character/C)
+	for (var/kind in list(/turf/floor/beach/water, /turf/floor/beach/water/jungle))
+		for (var/turf/T in block(locate(6, 30, 1), locate(14, 30, 1)))
+			T.ChangeTurf(kind, FALSE, FALSE)
+		var/wades = boat_route_clearance(C, boat_route(C, 10, 39), locate(10, 30, 1)) < 0 // get_dist() of a tile to itself
+		boat_check(wades == (kind == /turf/floor/beach/water), "[wades ? "a walk leads through a pond" : "it goes round the water of a jungle river"]")
+	var/turf/middle = locate(10, 30, 1)
+	var/obj/covers/bridge = new(middle)
+	boat_check(boat_route_clearance(C, boat_route(C, 10, 39), middle) < 0, "or over a bridge")
+	qdel(bridge)
+	for (var/turf/T in block(locate(1, 30, 1), locate(17, 30, 1)))
+		T.ChangeTurf(/turf/floor/beach/water/jungle, FALSE, FALSE)
+	var/list/route = boat_route(C, 10, 39)
+	boat_check(route["reachable"] && !route["needs_boat"], "it is waded where there is no way round")
+	for (var/turf/T in block(locate(1, 30, 1), locate(17, 30, 1)))
+		T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 
 // The floor of a lorry or a cart bars the way only on the sides where a wall stands on it.
 /proc/boat_deck_checks(datum/agent_character/C)

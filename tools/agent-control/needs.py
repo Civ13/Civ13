@@ -22,11 +22,18 @@ FREEZE, BOIL = 260.0, 330.0  # Kelvin: warmth is empty at these
 CLEAN = 250.0  # HYGIENE_LEVEL_CLEAN
 BLADDER_FULL, BOWELS_FULL = 500.0, 550.0  # the game makes her wet or soil herself around these
 SOCIAL_HOURS = 0.5  # hours alone before social is empty
-# Hunger by the energy stored in the body, in kcal. Only an empty store harms anybody (code/modules/diet/calories.dm): a day's
+# Hunger by the energy stored in the body, in kcal. An empty store starves her (code/modules/diet/calories.dm): a day's
 # work fits into a full one, while the stomach is empty again 20 minutes after a meal.
 STORE = ((0, 0), (2000, 15), (4000, 30), (8000, 50), (15000, 100))
 EMPTY_STOMACH = 50  # the level an empty stomach counts as with enough in store: it only spoils the mood
+NARROW = 3  # food groups of the four that run low before it is time for a meal: an hour later she would grow weak and slow, however much is in store
+STOMACH_LOW = 15  # percent: more in it than this, and the next meal can wait
 CLOSES = 15  # damage up to which a wound closes by itself (autoheal_cutoff in code/modules/organs/wound.dm)
+POISONED = 10  # health that poison holds before a person feels it (mfd_sick_word in code/modules/mfd/personal_mfd.dm)
+# In so much pain a person has little more than a minute on their feet, then falls again and again, and after two and a half minutes stays
+# down (handle_shock in human_life.dm). Some 47 points of damage do it. Bandaged wounds close fast enough to end it, open ones never do.
+UNBEARABLE = 80
+FELLED = 10.0  # the level of her health while open wounds hurt that much: they are bandaged before anything else is done
 
 
 def _number(value):
@@ -69,6 +76,9 @@ def hunger_level(me):
         if store < high:
             level = at_low + (at_high - at_low) * max(0.0, store - low) / (high - low)
             break
+    diet = me.get("diet") if isinstance(me.get("diet"), dict) else {}
+    if sum(word in ("low", "depleted") for word in diet.values()) >= NARROW and (stomach or 0) < STOMACH_LOW:
+        level = min(level, EMPTY_STOMACH - 1)
     return level if stomach is None else min(level, EMPTY_STOMACH + stomach * (100 - EMPTY_STOMACH) / 100)
 
 
@@ -92,23 +102,57 @@ def warmth_level(body):
 
 
 def unclosed(row):
-    """True for a wound (a row of the state's "wounds") that wants a bandage: it bleeds, or is too big to close by itself."""
-    return not row.get("bandaged") and (bool(row.get("bleeding")) or (_number(row.get("damage")) or 0) > CLOSES)
+    """True for a wound (a row of the state's "wounds") that wants a bandage: too deep to close by itself, or with a cut artery.
+
+    A small cut stops bleeding within seconds, closes without one and never festers. "open" is the game's own word for it, on a server that says it."""
+    if row.get("artery_cut") and not row.get("bandaged"):
+        return True
+    if row.get("open") is not None:
+        return bool(row["open"])
+    return not row.get("bandaged") and (_number(row.get("damage")) or 0) > CLOSES
 
 
-def health_level(me):
+def pain(me):
+    """The pain she is in, reckoned as the game does (updateshock in human_damage.dm) from what her state tells: wounds, loose bones and poison."""
+    wounds = [row for row in me.get("wounds") or [] if isinstance(row, dict)]
+    loose = sum(bool(row.get("broken")) and not row.get("splinted") for row in wounds)
+    return 1.7 * sum(_number(row.get("damage")) or 0 for row in wounds) + 30 * loose + 0.7 * poison(me)
+
+
+def is_down(me):
+    """True while she lies there awake and nothing holds her but her own body: knocked over, stunned or overcome by pain."""
+    return me.get("can_move") is False and not me.get("buckled") and me.get("stat") in (None, 0)
+
+
+def poison(me):
+    """How much of her health poison holds, which no rest gives back: what her wounds do not explain. 0 while she does not feel it."""
     health, most = _number(me.get("health")), _number(me.get("max_health")) or 100.0
-    level = 100.0 if health is None else _clamp(100.0 * health / most)
+    if health is None or me.get("feels") == "fine":
+        return 0.0
+    held = most - health - sum(_number(row.get("damage")) or 0 for row in me.get("wounds") or [] if isinstance(row, dict))
+    return held if held >= POISONED else 0.0
+
+
+def grave_illness(me):
+    """The row of a grave illness she has (cholera, typhus, plague, malaria), or None."""
+    row = me.get("illness")
+    return row if isinstance(row, dict) and row.get("severe") else None
+
+
+def health_level(me, rested=False):
+    """How well she is, or with rested as if she had no poison in her: that part of her health no rest gives back."""
+    health, most = _number(me.get("health")), _number(me.get("max_health")) or 100.0
+    level = 100.0 if health is None else _clamp(100.0 * (health + (poison(me) if rested else 0)) / most)
     blood = _number(me.get("blood"))
     if blood is not None and blood > 0:
         level = min(level, _clamp(100.0 * (blood - 300.0) / 260.0))  # 560 is a full body; below about 300 is fatal
     wounds = [row for row in me.get("wounds") or [] if isinstance(row, dict)]
-    if any(row.get("bleeding") for row in wounds):
-        level = min(level, 30.0)
+    gaping = [row for row in wounds if unclosed(row)]
+    if gaping:
+        level = min(level, FELLED if pain(me) >= UNBEARABLE else 30.0 if any(row.get("bleeding") for row in gaping) else 45.0)
     elif wounds:
-        level = min(level, 45.0 if any(map(unclosed, wounds)) else 80.0)
-    sick = me.get("illness")
-    if isinstance(sick, dict) and sick.get("severe"):
+        level = min(level, 80.0)
+    if sick := grave_illness(me):
         remedy = _number(sick.get("remedy")) or 0
         level = min(level, 50.0 if remedy >= 3 else 20.0)
     return level

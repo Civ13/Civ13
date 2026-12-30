@@ -19,6 +19,9 @@
 #define AGENT_CHARACTER_REPEAT_MAX 30
 #define AGENT_SCREEN_VALUE 2000 // characters one screen press may carry: a paragraph on paper
 #define AGENT_QUEUE_GUARD_TTL 300 // one observed queue ticket is valid for at most 30 seconds
+#define AGENT_SIGHT_LOOSE 96 // loose things one look names, the nearest first. All within arm's reach count, however many
+#define AGENT_SIGHT_STANDING 96 // and things that stand or grow there. Whatever lives is always named
+#define AGENT_SIGHT_PILES 3 // so many piles of one stuff on one tile get a row each, the rest are counted on the last of them
 
 /datum/agent_character
 	var/mob/living/body
@@ -627,6 +630,10 @@
 	if (istype(held_stack) && held_stack.recipes)
 		out["craftable"] = agent_stack_recipes(held_stack, TRUE)
 	out["can_move"] = M.canmove && !M.restrained() && !M.buckled && M.stat == CONSCIOUS
+	if (M.buckled)
+		out["buckled"] = agent_encode(M.buckled) // the bed, chair or saddle that holds the character: the resist step leaves it
+	if (los_up_tree(M))
+		out["up_tree"] = agent_ref(M.climbed_tree) // Climb Down or any step leaves it
 	// walk_to: the route being walked, and how the last one ended.
 	if (M.click_route)
 		var/datum/click_route/R = M.click_route
@@ -665,6 +672,9 @@
 		out["max_nutrition"] = H.max_nutrition
 		out["max_water"] = H.max_water
 		out["hygiene"] = H.hygiene
+		if (H.dirty_hands && !H.gloves) // the hand on a player's hunger icon: a meal eaten with it can poison
+			out["dirty_hands"] = TRUE
+		out["feels"] = H.mfd_sick_word(H.painchecks()) // fine, sick all over or very sick: what looking at oneself tells of poison
 		out["bowels"] = H.bowels
 		out["stamina"] = H.stats["stamina"][1]
 		out["max_stamina"] = H.stats["stamina"][2]
@@ -781,6 +791,8 @@
 		if (!bleeding && !broken && !artery && !out_of_joint && !E.tourniquet && E.get_damage() < 5)
 			continue
 		var/list/row = list("zone" = E.limb_name || E.organ_tag, "name" = E.name, "damage" = round(E.get_damage()), "bleeding" = bleeding, "bandaged" = E.is_bandaged() ? TRUE : FALSE, "broken" = broken)
+		// A deep wound stays open until it is bandaged, a small one closes by itself: "bandaged" alone doesn't tell them apart.
+		row["open"] = E.has_open_wound()
 		// Field-care state: a cut artery wants a bandage tied as a tourniquet
 		// (the first bandage click does it), a break wants a splint.
 		if (artery)
@@ -820,6 +832,23 @@
 			row += list(unfit ? null : terrain_height_at(T))
 		. += list(row)
 
+/// Leaves the furthest things out of a character_observe reply that is too long to send, but nothing that lives. Returns FALSE when none is left to leave out.
+/proc/agent_look_shortened(list/look)
+	var/list/nearby = islist(look) ? look["nearby"] : null
+	var/list/here_row = islist(look) ? look["here"] : null
+	if (!islist(nearby) || !islist(here_row))
+		return FALSE
+	var/before = nearby.len
+	for (var/i = before, i > 16 && before - nearby.len < 16, i--)
+		var/list/row = nearby[i]
+		if (row["mob"])
+			continue
+		here_row[row["item"] ? "unlisted" : "unlisted_standing"]++
+		if (row["item"] && abs(row["dx"]) <= 1 && abs(row["dy"]) <= 1)
+			here_row["unlisted_near"]++ // else every loose thing within reach is named
+		nearby.Cut(i, i + 1)
+	return nearby.len < before
+
 /// Agent action that reports what a character sees nearby, within a radius, plus new messages and sounds.
 /datum/agent_control/proc/act_character_observe(datum/agent_identity/A, list/req)
 	var/datum/agent_character/C = character_arg(A, req, allow_disconnect = TRUE, allow_inactive = TRUE)
@@ -837,6 +866,11 @@
 	// Up in a loft or down in a cellar or the rock: what a player there would see (agent_storeys.dm). Null on the ground.
 	var/datum/agent_storey_sight/sight = agent_storey_sight(M, radius)
 	var/list/nearby = list()
+	var/loose_rows = 0
+	var/standing_rows = 0
+	var/unlisted = 0 // loose things in view past the list
+	var/unlisted_standing = 0 // and standing ones
+	var/list/piles = list() // the piles named so far, by stuff and tile
 	if (here)
 		for (var/atom/movable/AM in view(radius, M))
 			if (AM == M || !isturf(AM.loc) || AM.invisibility > M.see_invisible || !AM.name)
@@ -846,10 +880,37 @@
 			// A trapdoor hidden under a rug or furniture, unless it knows (trapdoor_covers.dm).
 			if (trapdoor_cover_hidden_from(AM, M))
 				continue
-			if (nearby.len >= 64)
-				break
 			var/turf/T = get_turf(AM)
+			var/pile_key = null
+			if (istype(AM, /obj/item) && !AM.anchored)
+				if (brief && !AM.density)
+					continue
+				if (istype(AM, /obj/item/stack))
+					pile_key = "[AM.type] [AM.name] [T.x],[T.y]"
+					var/list/piled = piles[pile_key]
+					if (piled && piled.len >= AGENT_SIGHT_PILES)
+						var/obj/item/stack/another = AM
+						var/list/top = piled[piled.len]
+						var/list/under = top["more"] || list("piles" = 0, "amount" = 0)
+						under["piles"]++
+						under["amount"] += another.amount
+						top["more"] = under
+						continue
+				if (loose_rows >= AGENT_SIGHT_LOOSE && get_dist(M, AM) > 1) // what lies within arm's reach is always named
+					unlisted++
+					continue
+				loose_rows++
+			else if (!ismob(AM))
+				if (standing_rows >= AGENT_SIGHT_STANDING)
+					unlisted_standing++
+					continue
+				if (!brief || AM.density || istype(AM, /obj/structure/oven))
+					standing_rows++
 			var/list/row = list("ref" = agent_ref(AM), "name" = AM.name, "type" = "[AM.type]", "dx" = T.x - here.x, "dy" = T.y - here.y)
+			if (pile_key)
+				if (!piles[pile_key])
+					piles[pile_key] = list()
+				piles[pile_key] += list(row)
 			if (AM.density)
 				row["dense"] = TRUE
 			if (brief)
@@ -881,6 +942,8 @@
 				// Trees and plants say whether harm intent can break a branch off them right now.
 				if (W.max_branches > 0 || istype(W, /obj/structure/wild/tree) || istype(W, /obj/structure/wild/palm) || istype(W, /obj/structure/wild/jungle))
 					row["branches"] = W.branches
+				if (tree_climbable(W) && tree_grown_enough(W))
+					row["climbable"] = TRUE // Climb Tree goes up it, out of reach of most animals (tree_climbing.dm)
 			if (ismob(AM))
 				var/mob/other = AM
 				row["mob"] = TRUE
@@ -890,6 +953,10 @@
 					var/list/hurt = agent_wound_rows(other)
 					if (hurt.len)
 						row["wounds"] = hurt
+				// Whether an animal may be somebody's: tamed, being fed, ridden, led or named. No game for a hunter.
+				else if (istype(other, /mob/living/simple_animal) && other.stat != DEAD)
+					var/mob/living/simple_animal/animal = other
+					row["kept"] = animal.may_be_kept() ? 1 : 0
 			if (istype(AM, /obj/item/stack))
 				var/obj/item/stack/ST = AM
 				row["amount"] = ST.amount
@@ -908,6 +975,8 @@
 				var/obj/structure/oven/O = AM
 				row["lit"] = O.on ? TRUE : FALSE
 				row["fuel"] = round(O.fuel, 0.1)
+				if (flood_douses(O))
+					row["flooded"] = TRUE // a river in flood or the tide stands on it: it won't light before the water goes down
 				if (istype(O, /obj/structure/oven/fireplace))
 					var/obj/structure/oven/fireplace/F = O
 					row["burn_minutes_estimate"] = F.burn_minutes_estimate()
@@ -935,7 +1004,9 @@
 			if (AM.reagents && istype(AM, /obj/item) && AM.is_open_container() && within_reach(M, AM, 2))
 				agent_tell_liquids(AM, row) // a mug or a bucket that stands beside it
 			if (!ismob(AM) && within_reach(M, AM))
-				var/list/near_verbs = agent_verb_names(AM, 8)
+				var/list/near_verbs = agent_verb_names(AM, 10)
+				near_verbs -= "Remember This" // everything has these two
+				near_verbs -= "Pick up"
 				if (near_verbs.len)
 					row["verbs"] = near_verbs
 			if (istype(AM, /obj/item/weapon/storage) && within_reach(M, AM))
@@ -1107,6 +1178,9 @@
 			var/mob/living/human/HM = M
 			if (istype(HM.loft_floor, /obj/structure/loft/built/roof_top))
 				here_row["on_roof"] = TRUE // it ends at the edge: Climb Down is the way off
+		if (!brief) // more than one look can name, always the furthest
+			here_row["unlisted"] = unlisted
+			here_row["unlisted_standing"] = unlisted_standing
 		if (shore)
 			here_row["swimming"] = shore // dx, dy to the nearest ground that holds a walker, null when none is near
 		var/here_flood = sight ? FLOOD_BAND_NONE : flood_band_at(here)
@@ -1115,8 +1189,8 @@
 			here_row["flood_band"] = here_flood
 	C.issue_queue_guard(A)
 	if (brief)
-		return list("brief" = TRUE, "self" = character_state(C, TRUE), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
-	var/list/out = list("self" = character_state(C), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "terrain" = terrain, "messages" = heard, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since))
+		return list("brief" = TRUE, "self" = character_state(C, TRUE), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since), "time" = world.time)
+	var/list/out = list("self" = character_state(C), "here" = here_row, "surroundings" = surroundings, "nearby" = nearby, "terrain" = terrain, "messages" = heard, "last_message" = C.message_serial, "queue" = C.queue_state(queue_since), "time" = world.time)
 	if (istype(C, /datum/agent_character/disconnect))
 		var/datum/agent_character/disconnect/D = C
 		var/settling = !!disconnect_bed_settling?[D.account]
@@ -1299,6 +1373,11 @@
 			var/atom/target = agent_resolve_target(req["target"])
 			if (!isatom(target) || !(target in view(7, M)) && !(target in M.contents) && !(get_turf(target) in view(7, M)) && !agent_click_reaches_container(M, target))
 				agent_fail("out_of_view", "the target is not visible to this character")
+			// A blow meant for a living animal: a blade that meets a dead one butchers it, which takes seconds in the middle of a fight.
+			if (req["alive"] && ismob(target))
+				var/mob/foe = target
+				if (foe.stat == DEAD)
+					return list("done" = action, "skipped" = "[foe] is dead", "self" = character_state(C, TRUE))
 			var/params = ""
 			if (req["modifier"] in list("shift", "ctrl", "alt", "middle"))
 				params = "[req["modifier"]]=1"
@@ -1721,7 +1800,7 @@
 			else
 				agent_fail("bad_args", "until takes message, holding or amount")
 		out["until"] = kept_until
-	for (var/key in list("x", "y", "dir", "text", "target", "onto", "modifier", "intent", "recipe", "amount", "item", "choose", "zone", "name", "expect_name", "window", "link", "label", "move", "defense", "tactic", "secondary", "face_lock", "aim", "slot", "control", "alternate"))
+	for (var/key in list("x", "y", "dir", "text", "target", "onto", "modifier", "intent", "recipe", "amount", "item", "choose", "zone", "name", "expect_name", "window", "link", "label", "move", "defense", "tactic", "secondary", "face_lock", "aim", "slot", "control", "alternate", "alive"))
 		if (!isnull(step[key]))
 			out[key] = step[key]
 	return out
@@ -1853,6 +1932,8 @@
 						C.record(rest, FALSE, "skipped: an earlier move was blocked")
 					C.queue.Cut()
 					break
+			else if (result["skipped"])
+				C.record(step, TRUE, "skipped: [result["skipped"]]")
 			else if (count < repeat && !stopped)
 				C.queue.Insert(1, list(step)) // repeats run when the cooldown allows, one per tick
 			else
@@ -2056,6 +2137,9 @@
 
 #undef AGENT_CHARACTER_MESSAGES
 #undef AGENT_ITEM_ROWS
+#undef AGENT_SIGHT_LOOSE
+#undef AGENT_SIGHT_STANDING
+#undef AGENT_SIGHT_PILES
 #undef AGENT_SCREEN_VALUE
 #undef AGENT_WATCH_WINDOW
 

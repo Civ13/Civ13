@@ -34,7 +34,7 @@ class ProgressInstrumentationTests(unittest.TestCase):
                          .replace('world_save_progress_sleep(', 'sleep('),
                          original[original.index(capture):original.index(edge)])
         self.assertEqual(generated.count('progress_completed_turfs++'), 1)
-        self.assertIn('savefile["/map/[A]/[y]/[x]"] << ref', generated)
+        self.assertIn('put_saved_cell(savefile, x, y, A, ref)', generated)
         self.assertIn('WORLD_SAVE_PROGRESS_TICK_CHECK\n', generated)
 
     def test_phase_profile_preserves_bounded_policy_and_traversal_argument(self):
@@ -56,7 +56,7 @@ class ProgressInstrumentationTests(unittest.TestCase):
         self.assertEqual(generated.count(call), 2)
         self.assertIn('BuildVarDirectory(savefile, content, 1, TRUE)', generated)
         self.assertIn('world_save_profile_phase("index")\n'
-                      '\t\t\t\tsavefile["/map/[A]/[y]/[x]"] << ref', generated)
+                      '\t\t\t\tput_saved_cell(savefile, x, y, A, ref)', generated)
         self.assertIn('save_work_check()\n\t\t\t\tworld_save_profile_phase("traversal")', generated)
         self.assertIn('world_save_profile_values++', generated)
 

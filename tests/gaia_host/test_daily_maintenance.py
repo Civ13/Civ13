@@ -158,7 +158,7 @@ class DailyMaintenanceTests(unittest.TestCase):
                 ({'id': h.name, 'kind': 'GATEWAY' if h.gateway else 'OCEANIC' if h.coasts is not None else 'SURFACE'}, h)
                 for h in hosts],
             fetch_remote=lambda group, platform=None: True, update_offline=update_offline,
-            Platform=lambda: FakePlatform(hosts[0]), HEX40=shard_group.HEX40,
+            Platform=lambda: FakePlatform(hosts[0]), HEX40=shard_group.HEX40, RegionHost=shard_group.RegionHost,
             fresh_world=types.SimpleNamespace(pending=lambda host: Path('/nonexistent/fresh-world')),
             process_alive=lambda pid: False, live_mainland_revision=shard_group.live_mainland_revision,
             MainlandUpdateDeferred=shard_group.MainlandUpdateDeferred)
@@ -363,47 +363,106 @@ class DailyMaintenanceTests(unittest.TestCase):
         self.assertIn('build failed', result['problems']['gateway'])
         self.assertEqual('not updated: waiting for the gateway build', result['problems']['europe'])
 
-    def test_oceans_wait_for_live_and_offline_lands_regardless_of_group_order(self):
-        group = self.load()
-        mainland = FakeHost('gaia', busy_passes=1)
-        island = FakeHost('greenland', up=False, asleep=True)
-        live = FakeHost('atlantic', coasts=[mainland, island])
-        asleep = FakeHost('arctic', up=False, asleep=True, coasts=[mainland, island])
-        fake = self.this([asleep, live, mainland, island])
+    def order_of(self, hosts):
+        """What happens in a run, in order: (what, region) of every build and handover or restart."""
         events = []
+        for host in hosts:
+            def record(name, kind, host=host):
+                original = getattr(host, name)
+                def call(*args, **kwargs):
+                    events.append((kind, host.name))
+                    return original(*args, **kwargs)
+                setattr(host, name, call)
+            record('request_stage', 'build')
+            record('request', 'hand over')
+        return events
 
-        def install(group, name, platform):
-            if name == 'arctic':
-                self.assertEqual((NEW, NEW), (mainland.built_revision(), island.built_revision()))
-                self.assertTrue((daily_maintenance.folder(group) / 'pin.json').exists())
-            events.append(name)
-            return {'accepted': {name: {'state': 'asleep'}}}
-
-        def finish_workers(seconds):
-            self.clock.sleep(seconds)
-            if 'greenland' in events:
-                island.built = NEW
-            if 'arctic' in events:
-                self.assertTrue((daily_maintenance.folder(group) / 'pin.json').exists(),
-                                'the pin remains after an offline ocean merely queues')
-                asleep.built = NEW
-
-        live_request = live.request
-
-        def request(action):
-            self.assertEqual((NEW, NEW), (mainland.built_revision(), island.built_revision()))
-            events.append('atlantic')
-            return live_request(action)
-
-        fake.update_offline = install
-        live.request = request
-        asleep.stage_running = lambda: 'arctic' in events and asleep.built_revision() != NEW
-        result = daily_maintenance.run(fake, group, platform=mainland.platform,
-                                       sleep=finish_workers, clock=self.clock)
+    def test_regions_update_one_after_another_from_the_gateway_outward_and_offline_ones_last(self):
+        # Val (2026-12-28): the gateway, Gaia, the Atlantic, then outward; offline lands at the lowest priority.
+        names = ('asia', 'africa', 'europe', 'atlantic', 'greenland', 'gaia', 'gateway', 'tutorial')
+        kinds = {'gateway': 'GATEWAY', 'atlantic': 'OCEANIC', 'tutorial': 'TUTORIAL'}
+        group = self.load()
+        group['regions'] = [{'id': name, 'kind': kinds.get(name, 'SURFACE')} for name in names]
+        coast = FakeHost('europe', clients=1)
+        hosts = [FakeHost('asia', clients=1), FakeHost('africa'), coast, FakeHost('atlantic', coasts=[coast]),
+                 FakeHost('greenland', up=False), FakeHost('gaia', clients=2), FakeHost('gateway', gateway=True),
+                 FakeHost('tutorial')]
+        events = self.order_of(hosts)
+        fake = self.this(hosts)
+        install = fake.update_offline
+        fake.update_offline = lambda *args: (events.append(('install', args[1])), install(*args))[1]
+        started = self.clock.now
+        result = daily_maintenance.run(fake, group, platform=hosts[0].platform, sleep=self.clock.sleep, clock=self.clock)
         self.assertEqual({}, result['problems'])
-        self.assertEqual(NEW, asleep.built_revision())
-        self.assertEqual('greenland', events[0])
-        self.assertEqual({'atlantic', 'arctic'}, set(events[1:]))
+        order = ['gateway', 'gaia', 'atlantic', 'tutorial', 'europe', 'africa', 'asia']
+        self.assertEqual(order, [name for kind, name in events if kind == 'build'], 'players first among equals')
+        self.assertEqual(order, [name for kind, name in events if kind == 'hand over'])
+        self.assertEqual(('install', 'greenland'), events[-1])
+        # Everyone shares one countdown, the builds are made during it, and nothing waits after it.
+        self.assertEqual([1, 1, 1], [len(h.platform.queries) for h in (hosts[0], coast, hosts[5])])
+        self.assertLess(events.index(('build', 'asia')), events.index(('hand over', 'gaia')))
+        self.assertLess(self.clock.now - started, 600 + 60)
+
+    def test_the_next_region_builds_while_the_one_before_it_hands_over(self):
+        group = self.load()
+        group['regions'] = [{'id': name, 'kind': 'SURFACE'} for name in ('gaia', 'moon', 'mars')]
+        hosts = [FakeHost(name) for name in ('gaia', 'mars', 'moon')]
+        hosts[0].built = NEW
+        built_at, ends = {}, {}
+
+        def slow(host):
+            def request_stage(urgent=False):
+                self.assertFalse(any(at > self.clock.now for at in built_at.values()), 'one build at a time')
+                built_at[host.name] = self.clock.now + 60
+                return {'accepted': True}
+
+            def request(action):
+                ends[host.name] = (self.clock.now, self.clock.now + 50)
+                return {'accepted': True, 'operation': 'op-' + host.name}
+
+            def read_state():
+                if host.name not in ends:
+                    return {}
+                if self.clock.now >= ends[host.name][1]:
+                    host.built = NEW
+                    return {'operation': 'op-' + host.name, 'phase': 'done'}
+                return {'operation': 'op-' + host.name, 'phase': 'loading'}
+            host.request_stage, host.request, host.read_state = request_stage, request, read_state
+            host.stage_running = lambda: built_at.get(host.name, 0) > self.clock.now
+            host.staged_revision = lambda: NEW if host.name in built_at and not host.stage_running() else None
+            host.busy = lambda: True
+        slow(hosts[1]), slow(hosts[2])
+        self.assertEqual({}, self.maintain(group, hosts)['problems'])
+        self.assertLess(built_at['moon'] - 60, ends['mars'][1], 'the second build starts during the first handover')
+        self.assertLess(ends['moon'][0] - ends['mars'][1], 30, 'no wait between the two')
+
+    def run_while_asia_hands_over(self, mars, change):
+        group = self.load()
+        gaia, asia = FakeHost('gaia'), FakeHost('asia')
+        handover = asia.request
+        asia.request = lambda action: (change(), handover(action))[1]
+        offline = {}
+        self.assertEqual({}, self.maintain(group, [gaia, asia, mars], offline=offline)['problems'])
+        self.assertEqual(NEW, mars.built)
+        return offline
+
+    def test_an_offline_land_somebody_reaches_during_the_run_is_handed_over(self):
+        mars = FakeHost('mars', up=False)
+        self.assertEqual({}, self.run_while_asia_hands_over(mars, lambda: setattr(mars, 'up', True)))
+        self.assertEqual(1, mars.handovers)
+
+    def test_a_land_that_falls_asleep_before_its_turn_installs_without_waking(self):
+        mars = FakeHost('mars')
+        self.assertEqual({'mars': True}, self.run_while_asia_hands_over(mars, lambda: setattr(mars, 'asleep', True)))
+        self.assertEqual(0, mars.handovers)
+
+    def test_a_players_gateway_shares_the_one_countdown(self):
+        group = self.load()
+        gaia, gateway = FakeHost('gaia', clients=1), FakeHost('gateway', gateway=True, clients=1)
+        started = self.clock.now
+        self.assertEqual({}, self.maintain(group, [gaia, gateway])['problems'])
+        self.assertEqual((1, 1), (len(gaia.platform.queries), len(gateway.platform.queries)))
+        self.assertLess(self.clock.now - started, 600 + 60)
 
     def test_cancelled_mainland_defers_every_peer_without_staging(self):
         group = self.load()
@@ -417,16 +476,14 @@ class DailyMaintenanceTests(unittest.TestCase):
         self.assertIn('waiting for the mainland build', result['problems']['atlantic'])
         self.assertIn('waiting for the mainland build', result['problems']['asia'])
 
-    def test_a_failed_peer_build_keeps_every_peer_on_its_build(self):
+    def test_a_failed_peer_build_holds_nobody_else_back(self):
         group = self.load()
-        gaia, broken, peer = FakeHost('gaia', clients=2), FakeHost('moon', stage_fails=True), FakeHost('asia')
-        with self.assertRaisesRegex(RuntimeError, 'moon did not finish, so no other region was updated'):
-            self.maintain(group, [gaia, broken, peer])
-        self.assertEqual((NEW, OLD, OLD), (gaia.built, broken.built, peer.built))
-        self.assertEqual((1, 0, 0), (gaia.handovers, broken.handovers, peer.handovers))
-        self.assertEqual([], peer.platform.queries, 'no peer is warned for an update that will not happen')
-        state = json.loads((daily_maintenance.folder(group) / 'state.json').read_text())
-        self.assertEqual('failed', state['phase'])
+        gaia, broken, peer = FakeHost('gaia', clients=2), FakeHost('moon', stage_fails=True), FakeHost('sun')
+        result = self.maintain(group, [gaia, broken, peer])
+        self.assertEqual((NEW, OLD, NEW), (gaia.built, broken.built, peer.built))
+        self.assertEqual((1, 0, 1), (gaia.handovers, broken.handovers, peer.handovers))
+        self.assertEqual(['moon'], list(result['problems']))
+        self.assertIn('build failed: compile failed', result['problems']['moon'])
         self.assertFalse((daily_maintenance.folder(group) / 'pin.json').exists())
 
     def test_a_failed_mainland_build_never_stages_a_peer(self):
@@ -512,11 +569,11 @@ class DailyMaintenanceTests(unittest.TestCase):
                                        sleep=self.clock.sleep, clock=self.clock)
         self.assertEqual({'revision': NEW, 'problems': {}}, result)
         self.assertEqual((5, NEW), (peer.stage_requests, peer.built))
-        with self.assertRaisesRegex(RuntimeError, 'asia did not finish'):
-            peer.staged, peer.built, deferrals[0] = None, OLD, 10 ** 6
-            gaia.built = OLD
-            daily_maintenance.run(self.this([gaia, peer]), group, platform=gaia.platform,
-                                  sleep=self.clock.sleep, clock=self.clock)
+        peer.staged, peer.built, deferrals[0] = None, OLD, 10 ** 6
+        gaia.built = OLD
+        result = daily_maintenance.run(self.this([gaia, peer]), group, platform=gaia.platform,
+                                       sleep=self.clock.sleep, clock=self.clock)
+        self.assertIn('the mainland is not awake and idle', result['problems']['asia'])
 
     def deferred_handovers(self, host, failures):
         """host's handover operations fail retryably (the mainland was saving) `failures` times."""
@@ -588,7 +645,7 @@ class DailyMaintenanceTests(unittest.TestCase):
         self.assertEqual((1, 1, NEW), (europe.stage_requests, europe.handovers, europe.built))
         self.assertEqual((1, 1, NEW), (gaia.stage_requests, gaia.handovers, gaia.built))
         self.assertEqual((0, 0, 0, NEW), (gateway.stage_requests, gateway.handovers, gateway.restarts, gateway.built))
-        self.assertEqual((1, 0, NEW), (offline.stage_requests, offline.handovers, offline.built))
+        self.assertEqual((0, 0, NEW), (offline.stage_requests, offline.handovers, offline.built), 'update_offline builds it')
         saved = daily_maintenance.read_json(daily_maintenance.folder(group) / 'state.json')
         self.assertEqual('match-mainland', saved['mode'])
         self.assertEqual('installed while stopped', saved['regions']['asia']['result'])
@@ -627,8 +684,8 @@ class DailyMaintenanceTests(unittest.TestCase):
     def test_lifecycle_takes_the_planned_notice(self):
         lifecycle = (ROOT / 'code/modules/persistence/nomads_lifecycle.dm').read_text(encoding='utf-8')
         self.assertIn('if(action == "planned_notice") allowed = list("nomads_lifecycle", "token", "action", "seconds")', lifecycle)
-        self.assertIn('planned_shutdown_countdown("update", seconds, "daily maintenance")', lifecycle)
-        self.assertIn('"planned_notice" = TRUE)', lifecycle)
+        self.assertIn('planned_shutdown_countdown("update", seconds, "server update")', lifecycle)
+        self.assertIn('"planned_notice" = TRUE', lifecycle)
 
     def test_secondary_host_waits_for_remote_mainland_and_updates_local_region(self):
         group = self.load(
@@ -670,7 +727,7 @@ class DailyMaintenanceTests(unittest.TestCase):
             fetch_remote=lambda g, platform=None: True,
             update_offline=lambda *a, **kw: {'accepted': {}, 'skipped': {}},
             Platform=lambda: ocean.platform,
-            HEX40=shard_group.HEX40,
+            HEX40=shard_group.HEX40, RegionHost=shard_group.RegionHost,
             fresh_world=types.SimpleNamespace(pending=lambda host: Path('/nonexistent/fresh-world')),
             process_alive=lambda pid: False,
             live_mainland_revision=shard_group.live_mainland_revision,
@@ -711,14 +768,6 @@ class DailyMaintenanceTests(unittest.TestCase):
                                        sleep=self.clock.sleep, clock=self.clock, match_mainland=True)
         self.assertEqual({}, gw_res['problems'])
         self.assertEqual(NEW, ocean2.built)
-
-        # Remote coastal land blocker is non-final in ocean_waiting.
-        ocean_coastal = FakeHost('ocean', built=OLD, up=True, coasts=[FakeHost('gaia', built=OLD)])
-        runner = daily_maintenance.Run(this, group, platform=ocean.platform, sleep=self.clock.sleep, clock=self.clock)
-        runner.state = {'regions': {}}
-        reason, final = runner.ocean_waiting(ocean_coastal, NEW)
-        self.assertIn('gaia', reason)
-        self.assertFalse(final)
 
         # start_services skips discord_app on secondary host without discord_app role, starts help & translator.
         started_services = []
@@ -787,7 +836,7 @@ class DailyMaintenanceTests(unittest.TestCase):
             fetch_remote=lambda g, platform=None: True,
             update_offline=lambda *a, **kw: {'accepted': {}, 'skipped': {}},
             Platform=lambda: gate.platform,
-            HEX40=shard_group.HEX40,
+            HEX40=shard_group.HEX40, RegionHost=shard_group.RegionHost,
             fresh_world=types.SimpleNamespace(pending=lambda host: Path('/nonexistent/fresh-world')),
             process_alive=lambda pid: False,
             live_mainland_revision=shard_group.live_mainland_revision,
@@ -816,7 +865,7 @@ class DailyMaintenanceTests(unittest.TestCase):
         start = self.clock.now
         runner = daily_maintenance.Run(self.this([gaia]), group, platform=gaia.platform,
                                        sleep=self.clock.sleep, clock=self.clock)
-        self.assertEqual({'gaia'}, runner.warn([({'id': 'gaia'}, gaia)]))
+        self.assertEqual({'gaia'}, runner.count_down([({'id': 'gaia'}, gaia)]))
         self.assertLess(self.clock.now - start, 60, 'countdown stopped right after every region cancelled')
 
     def test_hand_over_recovers_from_none_state_dead_worker_and_superseded_op(self):
@@ -833,6 +882,8 @@ class DailyMaintenanceTests(unittest.TestCase):
         done_other.busy = lambda: False
         runner = daily_maintenance.Run(self.this([dead, superseded, done_other]), group, platform=dead.platform,
                                        sleep=self.clock.sleep, clock=self.clock)
+        for host in (dead, superseded, done_other):
+            host.staged = NEW
         runner.hand_over([({'id': 'asia', 'kind': 'SURFACE'}, dead),
                           ({'id': 'europe', 'kind': 'SURFACE'}, superseded),
                           ({'id': 'africa', 'kind': 'SURFACE'}, done_other)], NEW)
@@ -844,7 +895,7 @@ class DailyMaintenanceTests(unittest.TestCase):
     def test_hand_over_bounds_concurrent_handovers_and_backs_off_refusals(self):
         group = self.load()
         a, b = FakeHost('asia'), FakeHost('europe')
-        b.staged = NEW
+        a.staged = b.staged = NEW
         active_when_b_requested = []
         a_polls = [0]
         def a_req(action):
@@ -878,7 +929,8 @@ class DailyMaintenanceTests(unittest.TestCase):
         asia.busy = lambda: False
         runner = daily_maintenance.Run(self.this([asia]), group, platform=asia.platform,
                                        sleep=self.clock.sleep, clock=self.clock)
-        runner.hand_over([], NEW, installing={'asia': (asia, 'asleep')})
+        runner.this.update_offline = lambda *_args: {'accepted': {'asia': {'state': 'asleep'}}, 'skipped': {}}
+        runner.hand_over([], NEW, [({'id': 'asia', 'kind': 'SURFACE'}, asia)])
         self.assertIn('offline install stopped', runner.state['regions']['asia']['result'])
 
     def test_update_gateway_retries_after_older_stage_and_detects_dead_restart(self):

@@ -82,6 +82,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 	if (reagents)
 		var/datum/reagent/nutriment/thisN
 		var/datum/reagent/drink/thisD
+		var/datum/reagent/ethanol/thisE
 		for (var/datum/reagent/R in reagents.reagent_list)
 			if (istype(R,/datum/reagent/nutriment))
 				thisN = R
@@ -90,6 +91,13 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 			if (istype(R,/datum/reagent/drink))
 				thisD = R
 				NV += thisD.nutrition*R.volume
+				continue
+			if (istype(R,/datum/reagent/ethanol))
+				thisE = R
+				NV += max(0, thisE.nutriment_factor * R.volume)
+				continue
+			if (istype(R,/datum/reagent/sugar))
+				NV += max(0, 2 * R.volume)
 				continue
 	return NV
 
@@ -224,6 +232,8 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 			H.adjust_mood(abs(ceil(satisfaction/biteamount)), "the food you ate") //orcs, crabs and wolfmans will be get satisfaction positive anyway from any food
 		else
 			H.adjust_mood(ceil(satisfaction/biteamount), "the food you ate") //standard humans and other human-races reactions
+		if (satisfaction < 0 && biteamount > 0 && !ceil(satisfaction / biteamount))
+			H.adjust_mood((H.orc || H.crab || H.wolfman) ? 1 : -1, "the food you ate")
 		if (H.find_trait("Shellfish Allergy") && is_shellfish(src))
 			H.shellfish_reaction()
 		taboo_on_eat(H, src) // taboo_hooks.dm
@@ -372,8 +382,12 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 		else
 			user.visible_message("<span class='notice'>\The [user] slices \the [src]!</span>", "<span class='notice'>You slice \the [src]!</span>")
 		var/reagents_per_slice = reagents.total_volume/slices_num
+		var/atom/slice_dest = ismob(loc) ? get_turf(src) : loc
+		if (ismob(loc))
+			var/mob/holder = loc
+			holder.drop_from_inventory(src)
 		for (var/i=1 to (slices_num - slices_lost))
-			var/obj/item/weapon/reagent_containers/food/snacks/slice = new slice_path(loc)
+			var/obj/item/weapon/reagent_containers/food/snacks/slice = new slice_path(slice_dest)
 			fill_food_slice(slice, reagents_per_slice)
 			slice.satisfaction = src.satisfaction / slices_num
 		qdel(src)
@@ -385,8 +399,17 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 		if (U.reagents.total_volume > 0)
 			to_chat(user, "<span class='warning'>You already have something on your [U].</span>")
 			return
+		var/before_food = reagents.get_reagent_amount("nutriment") + reagents.get_reagent_amount("protein")
+		var/value_before = nutriments_value()
+		var/list/diet_flavours = diet_lineage_shares(reagents)
+		var/meal_nutrients = ""
+		if (ishuman(user))
+			var/mob/living/human/H = user
+			meal_nutrients = H.diet_food_summary(src)
 		if (!reagents.trans_to_obj(U, min(reagents.total_volume, 5)))
 			return
+		var/food_scooped = max(0, before_food - reagents.get_reagent_amount("nutriment") - reagents.get_reagent_amount("protein"))
+		var/value_scooped = max(0, value_before - nutriments_value())
 		user.visible_message( \
 			"\The [user] scoops up some [src] with \the [U]!", \
 			"<span class='notice'>You scoop up some [src] with \the [U]!</span>" \
@@ -396,6 +419,26 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 		if (U.reagents.total_volume > 0)
 			U.loaded = "[src]"
 			U.loaded_non_vegetarian = non_vegetarian
+			U.loaded_satisfaction = satisfaction
+			U.loaded_biteamount = biteamount > 0 ? biteamount : 1
+			U.loaded_raw = raw
+			U.loaded_radiation = radiation
+			U.loaded_shellfish = is_shellfish(src)
+			U.loaded_source_type = type
+			U.loaded_value = value_scooped
+			U.loaded_nutrients = meal_nutrients
+			U.loaded_diet_flavours = diet_flavours
+			if (istype(src, /obj/item/weapon/reagent_containers/food/snacks/prepared_meal))
+				var/obj/item/weapon/reagent_containers/food/snacks/prepared_meal/PM = src
+				var/paid_credit = min(food_scooped, max(0, PM.meal_reward_food))
+				PM.meal_reward_food = max(0, PM.meal_reward_food - food_scooped)
+				U.loaded_is_prepared = TRUE
+				U.loaded_meal_quality = rotten ? 0 : PM.meal_quality
+				U.loaded_meal_credit = rotten ? 0 : paid_credit
+			else
+				U.loaded_is_prepared = FALSE
+				U.loaded_meal_quality = rotten ? 0 : dish_quality()
+				U.loaded_meal_credit = rotten ? 0 : food_scooped
 			var/image/I = new(U.icon, "loadedfood")
 			I.color = filling_color
 			U.overlays.Cut()

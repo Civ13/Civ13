@@ -29,6 +29,36 @@ save/import or cleanup.
 - One busy region never blocks work on the others.
 - DreamDaemon always runs `-trusted`, never `-safe`.
 
+## New BYOND game or gamemode checklist
+
+Every new standalone BYOND game or playable gamemode must be wired into BSM, the Gateway, and the player Wiki before it is treated as complete:
+
+1. **Gateway & shard group (`Civ13/Civ13`):** add the game to `BESIDE` and `DISCORD_MODE_META` in `scripts/shard-group/shard_group.py` and to `GAMES` in `scripts/shard-group/host_games.py` so players can reach it through the Gateway (`?mode=<id>`) and Discord Activity.
+2. **Hosting guide & BSM (`Civ13/Civ13` + `byond-server-manager`):** write `docs/hosting/<id>.md` with the required headings `Setup`, `Management`, `Configuration`, and `Troubleshooting`, add a row to `docs/hosting/README.md`, and add/verify `LocalGames` contract coverage in `tools/launcher/native/tests/LocalGamesTests.cs` (`byond-server-manager`). Run `tests/gaia_host/test_host_games.py`.
+3. **Player Wiki (`Civ13/Civ13` `wiki/`):** create `wiki/src/gamemodes/<Page>.md` via `wiki/scripts/new_page.py gamemode`, rebuild navigation with `wiki/scripts/nav.py --write`, register it in `WIKI_GUIDES` in `scripts/player_help_bridge.py`, and run the wiki checks (never use the word "Persistence" in player-facing pages).
+4. **Website & Discord:** add mode copy/links in `Civ13/civ13.github.io` and verify Discord status/play support in `Valgorithms/Civilizationbot`.
+
+## Onboarding a hosted BYOND game
+
+Every BYOND game hosted through the BYOND server manager (`D:/Civ13Regions/*.json`
+and `host.json`) must have all three configured together:
+
+- **Public HTTPS BYOND join page:** a script-free static redirect page in
+  `Civ13/civ13.github.io` (`<slug>/index.html`, published at
+  `https://civ13.github.io/<slug>/`, or an operator-verified
+  `https://civ13.com/<slug>/` shortlink) redirecting to the game's front-door or
+  gateway `byond://` address (never an internal/linked region, fortress slot, or
+  standby port), covered by `tools/test_persistence_join.py`.
+- **Discord status channel and category:** its own status channel under
+  `❗ Important ❗` (`#<slug>-0`, tracked in Centurion's `options.status_channels`
+  or `servers.<key>.playercount`) AND its own Discord category (`<Game Name>`
+  with `#<slug>`, `#ooc-<slug>`, `#lobby-<slug>`, `#asay-<slug>`, `#ic-<slug>`).
+- **Play button on the status card:** set `"play": {"url": "https://..."}` on
+  its `status_channels` / `servers` entry in Centurion (`profile.json` /
+  `bot.php`) so the live Components V2 status card renders a **Play** button
+  that launches BYOND directly into that game. Non-BYOND `card_server` targets
+  (such as MTG) omit BYOND play links.
+
 ## Diagnosing launcher and transfer-agent issues
 
 - An installed Windows launcher folder holds binaries only, not a Git

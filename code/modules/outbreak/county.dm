@@ -122,6 +122,26 @@
 	for (var/code in 1 to ZC_CODES)
 		paths += G.turf_path(code)
 
+/datum/ground_source/outbreak/release_caches()
+	cells.Cut()
+	plans.Cut()
+	drawn.Cut()
+	dead_counts.Cut()
+	here = null
+
+/// Computes the population-scaled street-block/lot plan cache cap.
+/datum/ground_source/outbreak/proc/plans_cap(active_visitors = -1)
+	var/v = active_visitors >= 0 ? active_visitors : (streamed_ground ? streamed_ground.active_visitor_count() : 1)
+	return clamp(16 + v * 16, 16, 160)
+
+/datum/ground_source/outbreak/trim_caches(active_visitors = 0)
+	var/pcap = plans_cap(active_visitors)
+	while (plans.len > pcap)
+		plans.Cut(1, 2)
+	var/ccap = clamp(24 + active_visitors * 16, 24, COUNTY_CELLS_KEPT)
+	while (cells.len > ccap)
+		cells.Cut(1, 2)
+
 // ---------------------------------------------------------------- cells
 
 /// Returns a whole number from low to high that is always the same for these.
@@ -349,7 +369,8 @@
 /// Returns the plan kept under key, making it with the callback's proc on a miss.
 /datum/ground_source/outbreak/proc/keep_plan(key, datum/zombie_city_generator/block/plan)
 	plans[key] = plan
-	while (plans.len > COUNTY_PLANS_KEPT)
+	var/pcap = plans_cap()
+	while (plans.len > pcap)
 		plans.Cut(1, 2)
 	return plan
 
@@ -388,8 +409,8 @@
 // ---------------------------------------------------------------- squares
 
 /datum/ground_source/outbreak/prepare(datum/ground_square/S)
-	left = S.left() - 1
-	bottom = S.bottom() - 1
+	left = S.world_left() - 1
+	bottom = S.world_bottom() - 1
 	note_age()
 	var/skey = "[S.cx],[S.cy]"
 	here = drawn[skey]
@@ -419,8 +440,26 @@
 /datum/ground_source/outbreak/proc/patch(over, up, salt)
 	return ground_hash(seed, over, up, salt) % 100
 
+/// Cached flora typepath palette passed to byond:country_square so C writes exact BYOND path refs in-place.
+var/global/list/outbreak_country_flora_palette = null
+
+/proc/outbreak_flora_palette()
+	if (!outbreak_country_flora_palette)
+		outbreak_country_flora_palette = list(
+			/obj/structure/wild/tree/live_tree,
+			/obj/structure/wild/tree/live_tree/pine,
+			/obj/structure/wild/bush,
+			/obj/structure/wild/berrybush,
+			/obj/structure/wild/tallgrass,
+		)
+		outbreak_country_flora_palette += outbreak_wild_plants()
+	return outbreak_country_flora_palette
+
 /// Draws woods, meadows and lakes over the whole square.
-/datum/ground_source/outbreak/proc/draw_country(datum/ground_square/S)
+/datum/ground_source/outbreak/proc/draw_country(datum/ground_square/S, force_dm = FALSE)
+	if (!force_dm && (outbreak_shim_has_v5 || (!outbreak_shim_checked && outbreak_shim_available() && outbreak_shim_has_v5)))
+		if (outbreak_shim_country_square(seed, S.cx, S.cy, left, bottom, here.codes, here.props, outbreak_flora_palette()))
+			return
 	var/over = round(left / COUNTY_PATCH)
 	var/up = round(bottom / COUNTY_PATCH)
 	var/part_x = left % COUNTY_PATCH
@@ -776,7 +815,9 @@
 	return here.roofs[(y - bottom - 1) * GROUND_SQUARE + x - left] ? indoors : outdoors
 
 /datum/ground_source/outbreak/furnish(turf/T)
-	var/index = (T.y - bottom - 1) * GROUND_SQUARE + T.x - left
+	var/wx = streamed_ground ? streamed_ground.world_x(T) : T.x
+	var/wy = streamed_ground ? streamed_ground.world_y(T) : T.y
+	var/index = (wy - bottom - 1) * GROUND_SQUARE + wx - left
 	switch (here.codes[index])
 		if (ZC_DOOR_HOUSE)
 			close_up(T, new /obj/structure/simple_door/key_door/anyone/singledoor/housedoor(T))
@@ -833,7 +874,7 @@
 		else if (istype(AM, /obj/structure/wild/tree))
 			outbreak_season_tree(AM)
 		else if (istype(AM, /obj/structure/farming/plant))
-			outbreak_ripen(AM, ground_hash(seed, T.x, T.y, 135))
+			outbreak_ripen(AM, ground_hash(seed, wx, wy, 135))
 		else if (here.tables[index] && (istype(AM, /obj/structure/closet) || istype(AM, /obj/item/weapon/storage)))
 			stock_first(AM)
 	if (here.tents.len && here.tents[key])
@@ -849,16 +890,18 @@
 
 /// Fills O by what kind of building it stands in, when it was placed and when it fills again.
 /datum/ground_source/outbreak/stock(obj/O)
-	var/datum/ground_square/S = streamed_ground.square_at(O.x, O.y)
+	var/wx = streamed_ground.world_x(O)
+	var/wy = streamed_ground.world_y(O)
+	var/datum/ground_square/S = streamed_ground.square_at(wx, wy)
 	if (!S)
 		return
 	turn_to(S)
-	var/index = (O.y - bottom - 1) * GROUND_SQUARE + O.x - left
+	var/index = (wy - bottom - 1) * GROUND_SQUARE + wx - left
 	var/table = here.tables[index]
 	if (!table)
 		return
 	// Whoever came before left one cupboard in three alone.
-	if (looted_at(O.x, O.y) && prob(65))
+	if (looted_at(wx, wy) && prob(65))
 		return
 	outbreak_roll_loot(O, outbreak_loot_for(O, table), here.tiers[index])
 	if (istype(O, /obj/structure/closet/fridge))
@@ -866,7 +909,9 @@
 
 /// Hangs a curtain in half of the windows of homes, some of them drawn. Returns it, or null.
 /datum/ground_source/outbreak/proc/hang_curtain(turf/T, salt = 92)
-	var/roll = ground_hash(seed, T.x, T.y, salt) % 100
+	var/wx = streamed_ground ? streamed_ground.world_x(T) : T.x
+	var/wy = streamed_ground ? streamed_ground.world_y(T) : T.y
+	var/roll = ground_hash(seed, wx, wy, salt) % 100
 	if (roll < 20)
 		return new /obj/structure/curtain(T)
 	if (roll < 50)

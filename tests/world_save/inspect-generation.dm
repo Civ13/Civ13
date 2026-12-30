@@ -28,10 +28,11 @@
 						parents["[child]"] = "[ref]"
 					TICK_CHECK
 				var/list/coordinates = list()
-				for(var/y = 1, y <= world.maxy, y++)
-					for(var/x = 1, x <= world.maxx, x++)
-						var/ref = F["/map/[z]/[y]/[x]"]
-						coordinates["[ref]"] = list(x, y, z)
+				var/list/saved = map_storage.saved_level_cells(F, z, map_storage.sparse_level_header(F))
+				for(var/row in saved["columns"])
+					var/list/columns = saved["columns"][row]
+					for(var/i = 1, i <= columns.len, i++)
+						coordinates["[saved["refs"][row][i]]"] = list(columns[i], text2num(row), z)
 						TICK_CHECK
 				for(var/ref in entries)
 					var/type = F["[map_storage.entry_path(F, ref)]/type"]

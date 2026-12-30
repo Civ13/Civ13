@@ -58,7 +58,9 @@ def core_links(text, path, output):
     elif path == output / 'core.html':  # its README
         folders = [core]
     elif path.is_relative_to(output / 'core'):
-        folders = [ROOT / path.parent.relative_to(output)]
+        readme_dir = ROOT / path.relative_to(output).with_suffix('')
+        folders = [readme_dir] if (readme_dir / 'README.md').is_file() else []
+        folders.extend([ROOT / path.parent.relative_to(output), core])
     else:
         return text
     base = Page(text).base
@@ -72,7 +74,12 @@ def core_links(text, path, output):
         if not source:
             return match[0]
         name = source.resolve().relative_to(core).as_posix()
-        page = output / ('core.html' if name == 'README.md' else 'core/' + name.removesuffix('.md') + '.html')
+        if name == 'README.md':
+            page = output / 'core.html'
+        elif name.endswith('/README.md'):
+            page = output / ('core/' + name.removesuffix('/README.md') + '.html')
+        else:
+            page = output / ('core/' + name.removesuffix('.md') + '.html')
         if name.endswith('.md') and page.is_file():
             return f'href="{Path(os.path.relpath(page, root)).as_posix()}{fragment}"'
         return f'href="https://github.com/valzargaming/civ13-core/blob/main/{name}{fragment}"'
@@ -116,14 +123,20 @@ def main():
         label = relative.removesuffix('.html')
         if (ROOT / (label + '.dm')).is_file():
             label += '.dm'
+        elif (ROOT / (label + '.md')).is_file():
+            label += '.md'
+        elif label == 'core' and (ROOT / 'core/README.md').is_file():
+            label = 'core/README.md'
+        elif label.startswith('core/') and (ROOT / label / 'README.md').is_file():
+            label += '/README.md'
         entries.append({'label': label, 'url': relative})
         for anchor in sorted(page.ids):
             if anchor.startswith(('proc/', 'var/', 'define/')):
                 entries.append({'label': label + '/' + anchor, 'url': relative + '#' + anchor})
         text = inject(text, '</head>', '<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head>', relative)
-        text = inject(text, '</header>', ' - <a href="index.html#search">Search</a></header>', relative)
+        text = inject(text, '</header>', ' - <a href="index.html#search">Search</a> - <a href="https://civ13.github.io/architecture/">UML Atlas</a> - <a href="https://civ13.github.io/Civ13/crafting/">Crafting Atlas</a> - <a href="https://civ13.github.io/Civ13/wiki/">Wiki</a></header>', relative)
         path.write_text(text, encoding='utf-8')
-    for query in ('callback/proc/Invoke', 'datum/var', 'code/__defines/_tick.dm'):
+    for query in ('callback/proc/Invoke', 'datum/var', 'code/__defines/_tick.dm', 'core/docs/scheduler.md', 'core_hooks'):
         if not any(query.lower() in entry['label'].lower() for entry in entries):
             raise SystemExit('Missing search coverage: ' + query)
     (output / 'search-index.json').write_text(json.dumps(entries), encoding='utf-8')
@@ -147,7 +160,12 @@ def main():
             elif url.fragment and target in pages and unquote(url.fragment) not in pages[target].ids:
                 errors.append(f'{path.relative_to(output)}: missing anchor {link}')
     for name, fragments in {'datum/callback.html': ['proc/Invoke', 'proc/InvokeAsync'],
-                            'datum/markdown.html': ['proc/render']}.items():
+                            'datum/markdown.html': ['proc/render'],
+                            'datum/core_hooks.html': [],
+                            'map_storage.html': [],
+                            'core.html': [],
+                            'core/docs/scheduler.html': [],
+                            'core/tools/savestream.html': []}.items():
         page = pages.get(output / name)
         if not page or not set(fragments).issubset(page.ids):
             errors.append(f'Missing representative API: {name}')

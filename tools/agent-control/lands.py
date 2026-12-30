@@ -1,4 +1,5 @@
-"""Where the rock and the petroleum springs of a land lie, read from its map in this checkout: what the Map Explorer on the website shows a player.
+"""Where the rock, the petroleum springs and the low ground of a land lie, read from its map in this checkout: what the Map Explorer on the website
+shows a player.
 
 Only the map as it was drawn is known here, not what people have mined since; who gets there sees what is left.
 """
@@ -7,6 +8,10 @@ import re
 import techtree
 
 MAPS = techtree.ROOT / "maps" / "nomads"
+HEIGHTS = techtree.ROOT / "maps" / "heights"
+# Heights are written in half levels: "0" sea level, "A" half a level above it, "1" a level... (scripts/terrain_heights.py). The tide comes up nearly a
+# level (docs/sea-tides.md), and a river in flood two and more over its usual water (docs/river-flood.md).
+TIDAL, FLOODED = "0A", "0A1B2"
 ROCK = "/turf/floor/dirt/underground"
 RUBBLE = ROCK + "/empty"
 SPRING = "/obj/structure/oil_spring"
@@ -49,7 +54,7 @@ def read(path, pick=_turf):
     return tiles
 
 
-def _is_rock(kind):
+def is_rock(kind):
     return bool(kind) and kind.startswith(ROCK) and not kind.startswith(RUBBLE)
 
 
@@ -60,8 +65,8 @@ def rock(region):
         return []
     if path not in _rock:
         tiles = read(path)
-        _rock[path] = [(x, y) for (x, y), kind in tiles.items() if _is_rock(kind)
-                       and any((side := tiles.get((x + dx, y + dy), "")) and not _is_rock(side) and not side.startswith(SOLID) and "/water" not in side
+        _rock[path] = [(x, y) for (x, y), kind in tiles.items() if is_rock(kind)
+                       and any((side := tiles.get((x + dx, y + dy), "")) and not is_rock(side) and not side.startswith(SOLID) and "/water" not in side
                                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
     return _rock[path]
 
@@ -74,6 +79,21 @@ def springs(region):
     if path not in _springs:
         _springs[path] = [tile for tile, there in read(path, lambda body: SPRING in body).items() if there]
     return _springs[path]
+
+
+def wet(path):
+    """The tiles of a map that the tide or a river in flood comes to, {} without a file of its heights: {(x, y)}."""
+    found = set()
+    for ending, low in ((".txt", TIDAL), (".flood.txt", FLOODED)):
+        try:
+            lines = (HEIGHTS / (path.stem + ending)).read_text(encoding="ascii").split("\n")
+            width, height = (int(number) for number in lines[1].split()[1:])
+        except (OSError, ValueError, IndexError):
+            continue
+        # After the head come the heights, north first; in the flood file they stand behind its list of rivers and as many rows that name them.
+        first = 3 if ending == ".txt" else 4 + int(lines[3].split()[1]) + height
+        found |= {(x + 1, height - row) for row, line in enumerate(lines[first:first + height]) for x, level in enumerate(line[:width]) if level in low}
+    return found
 
 
 def nearest(tiles, here, gone=()):

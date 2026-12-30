@@ -323,6 +323,10 @@
 							clean_boiled_reagents(F.reagents)
 						F.boiled = TRUE
 						F.raw = FALSE
+						if (istype(F, /obj/item/weapon/reagent_containers/food/snacks))
+							var/obj/item/weapon/reagent_containers/food/snacks/S = F
+							S.biteamount = null
+							S.recalculate_bitesize()
 				else
 					++boiling
 			if (boiling > 0)

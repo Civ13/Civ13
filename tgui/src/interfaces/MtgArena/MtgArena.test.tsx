@@ -2,7 +2,7 @@ import { act as settle, cleanup, fireEvent, screen, within } from '@testing-libr
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screens } from '../../fixtures.mjs';
 import { render } from '../../testing';
-import { ART_KEEP, CLASSIC_BACK, backImage, cardImageUrl } from './art';
+import { ART_KEEP, ART_RETRY_DELAYS, CLASSIC_BACK, backImage, cardImageUrl } from './art';
 import { mtgPocket } from './fixture.mts';
 import { MtgArena } from './index';
 import type { GameView, MtgArenaData, PocketView } from './types';
@@ -85,6 +85,34 @@ describe('MtgArena', () => {
     expect(pictures()).toBe(1);
     settle(() => { looks[0](false); vi.advanceTimersByTime(ART_KEEP); });
     expect(pictures()).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it('retries a card image after a transient load error', () => {
+    vi.useFakeTimers();
+    const looks: ((seen: boolean) => void)[] = [];
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(tell: (entries: { isIntersecting: boolean }[]) => void) {
+        looks.push(seen => tell([{ isIntersecting: seen }]));
+      }
+      observe() {}
+      disconnect() {}
+    });
+    const data = fixture('mtg-arena');
+    data.assetBaseUrl = '/mtg/cards';
+    for (const card of data.view?.battlefield ?? []) card.scryfallId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    for (const player of data.view?.players ?? []) for (const card of player.hand ?? []) card.scryfallId = null;
+    show(data);
+    settle(() => looks[0](true));
+    const img = document.querySelector('.mtg-card-art') as Element;
+    expect(img).toBeTruthy();
+    settle(() => fireEvent.error(img));
+    expect(document.querySelectorAll('.mtg-card-art').length).toBe(0);
+    settle(() => vi.advanceTimersByTime(ART_RETRY_DELAYS[0]));
+    const retried = document.querySelector('.mtg-card-art') as Element;
+    expect(retried).toBeTruthy();
+    settle(() => fireEvent.load(retried));
+    expect(document.querySelectorAll('.mtg-card-pictured').length).toBe(1);
     vi.useRealTimers();
   });
 

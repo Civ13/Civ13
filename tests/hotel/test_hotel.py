@@ -12,14 +12,19 @@ ROOT = Path(__file__).resolve().parents[2]
 HOTEL = (ROOT / 'code/modules/hotel/hotel.dm').read_text(encoding='utf-8')
 HUMAN = (ROOT / 'code/game/mob/living/carbon/human/human.dm').read_text(encoding='utf-8')
 ROOMS = (ROOT / 'code/modules/hotel/hotel_rooms.dm').read_text(encoding='utf-8')
+HALL = (ROOT / 'code/modules/hotel/hotel_hall.dm').read_text(encoding='utf-8')
 WAYS = {'NORTH': (0, 1), 'SOUTH': (0, -1), 'EAST': (1, 0), 'WEST': (-1, 0)}
 
 
-def _load_adapter():
-    spec = importlib.util.spec_from_file_location('hotel_source_adapter', ROOT / 'tests/save_movement/source_adapter.py')
+def _load(name, path):
+    spec = importlib.util.spec_from_file_location(name, ROOT / path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _load_adapter():
+    return _load('hotel_source_adapter', 'tests/save_movement/source_adapter.py')
 
 
 class _DMList(list):
@@ -28,7 +33,7 @@ class _DMList(list):
         return True
 
 
-def _guest_fixture(source_text, way_steps, x=1, y=1, now=100):
+def _guest_fixture(source_text, way_steps, x=1, y=1, z=0, now=100):
     source_text = source_text.split('\n#undef ', 1)[0] + '\n'
     adapter = _load_adapter()
     world = SimpleNamespace(time=now)
@@ -37,10 +42,10 @@ def _guest_fixture(source_text, way_steps, x=1, y=1, now=100):
         events.append(args)
     room = SimpleNamespace(
         tell=tell,
-        way=lambda fx, fy, tx, ty, thing, guest: _DMList([list(step) for step in way_steps]),
+        way=lambda fx, fy, fz, tx, ty, tz, thing, guest: _DMList([list(step) for step in way_steps]),
     )
     guest = SimpleNamespace(
-        id='1', room=room, x=x, y=y, dir=2, path=None, arrives=0,
+        id='1', room=room, x=x, y=y, z=z, dir=2, path=None, arrives=0,
         going_to=None, then_dance=None, using=None, doing=None, since=0,
         sips=0, next_sip=0,
     )
@@ -49,6 +54,7 @@ def _guest_fixture(source_text, way_steps, x=1, y=1, now=100):
         '_DMList': _DMList,
         'HOTEL_STEP': 5,
         'HOTEL_STEP_ACROSS': 7,
+        'HOTEL_STEP_STAIRS': 9,
         'HOTEL_SIP': 90,
         'FALSE': False,
         'TRUE': True,
@@ -75,7 +81,7 @@ def _guest_fixture(source_text, way_steps, x=1, y=1, now=100):
             return
         guest.doing = what
         guest.since = world.time
-        guest.room.tell('do', guest.id, guest.doing, guest.since, guest.x, guest.y, guest.dir, guest.using.id if guest.using else None)
+        guest.room.tell('do', guest.id, guest.doing, guest.since, guest.x, guest.y, guest.dir, guest.using.id if guest.using else None, guest.z)
 
     def _go_on_xform(body):
         return (body
@@ -85,14 +91,19 @@ def _guest_fixture(source_text, way_steps, x=1, y=1, now=100):
                 .replace('path[1]', 'path[0]')
                 .replace('next[1]', 'next[0]')
                 .replace('next[2]', 'next[1]')
-                .replace('dx && dy ? HOTEL_STEP_ACROSS : HOTEL_STEP', '(HOTEL_STEP_ACROSS if (dx && dy) else HOTEL_STEP)')
+                .replace('next[3]', 'next[2]')
+                .replace('climbs ? HOTEL_STEP_STAIRS : (dx && dy ? HOTEL_STEP_ACROSS : HOTEL_STEP)', '(HOTEL_STEP_STAIRS if climbs else (HOTEL_STEP_ACROSS if (dx && dy) else HOTEL_STEP))')
                 .replace('if (!--sips)', 'sips -= 1\n\t\tif (not sips)'))
 
     def _dance_xform(body):
         return (body
                 .replace('(arrives <= world.time && path.len) ? list(path[1]) : list()', '(_DMList([path[0]]) if (arrives <= world.time && len(path)) else _DMList())')
-                .replace('list(list(x, y)) + keep', '[[x, y]] + keep')
-                .replace('list(list(x, y))', '[[x, y]]')
+                .replace('keep.len ? keep[1] : list(x, y, z)', '(keep[0] if len(keep) else [x, y, z])')
+                .replace('end[3]', 'end[2]')
+                .replace('list(path[keep.len + 1])', '[path[len(keep)]]')
+                .replace('path.len > keep.len', 'len(path) > len(keep)')
+                .replace('list(list(x, y, z)) + keep', '[[x, y, z]] + keep')
+                .replace('list(list(x, y, z))', '[[x, y, z]]')
                 .replace('"dance:[name]"', 'f"dance:{name}"')
                 .replace('list()', '_DMList()'))
 
@@ -100,7 +111,7 @@ def _guest_fixture(source_text, way_steps, x=1, y=1, now=100):
         return (body
                 .replace('var/moving = !!path', 'var/moving = bool(path)')
                 .replace('way.len', 'len(way)')
-                .replace('list(list(x, y)) + way', '[[x, y]] + way'))
+                .replace('list(list(x, y, z)) + way', '[[x, y, z]] + way'))
 
     def _arrive_xform(body):
         body = body.replace('\t\t.\n', '\t\treturn\n')
@@ -112,7 +123,7 @@ def _guest_fixture(source_text, way_steps, x=1, y=1, now=100):
     guest.do_this = do_this_impl
     guest.act = lambda name: guest.room.tell('act', guest.id, name, world.time)
     def _wrap_guest_method(fn_body):
-        attrs = ('id', 'room', 'x', 'y', 'dir', 'path', 'arrives', 'going_to', 'then_dance', 'using', 'doing', 'since', 'sips', 'next_sip', 'stop', 'do_this', 'act', 'arrive', 'dance')
+        attrs = ('id', 'room', 'x', 'y', 'z', 'dir', 'path', 'arrives', 'going_to', 'then_dance', 'using', 'doing', 'since', 'sips', 'next_sip', 'stop', 'do_this', 'act', 'arrive', 'dance')
         pieces = re.split(r'("(?:[^"\\]|\\.)*")', fn_body)
         for i in range(0, len(pieces), 2):
             for attr in attrs:
@@ -138,11 +149,11 @@ def _guest_fixture(source_text, way_steps, x=1, y=1, now=100):
         return adapter.project(f'{decl}({args_str})\n{body}\n', decl, args_str, env)
 
     go_on_fn = _project_guest('/datum/hotel_guest/proc/go_on', '', _go_on_xform)
-    go_to_fn = _project_guest('/datum/hotel_guest/proc/go_to', 'to_x, to_y, thing', _go_to_xform)
+    go_to_fn = _project_guest('/datum/hotel_guest/proc/go_to', 'to_x, to_y, to_z, thing', _go_to_xform)
     arrive_fn = _project_guest('/datum/hotel_guest/proc/arrive', '', _arrive_xform)
     dance_fn = _project_guest('/datum/hotel_guest/proc/dance', 'name', _dance_xform)
     guest.go_on = go_on_fn
-    guest.go_to = lambda tx, ty, thing=None: go_to_fn(tx, ty, thing)
+    guest.go_to = lambda tx, ty, tz=0, thing=None: go_to_fn(tx, ty, tz, thing)
     guest.arrive = arrive_fn
     guest.dance = dance_fn
     return guest, world, events
@@ -155,9 +166,11 @@ def states(name):
         return set(re.findall(r'state = "([^"]*)"', icon.info['Description']))
 
 
-def kinds():
-    body = ROOMS.split('kinds = list(')[1].split('return kinds')[0]
-    return {name: (how or None, int(deep or 1)) for name, how, deep in re.findall(r'"(\w+)" = list\("[^"]+", (?:"(\w+)"|null)(?:, (\d))?\)', body)}
+def kinds(source=ROOMS):
+    """Kind of furniture = (how it is used or None, how many tiles deep, how many wide)."""
+    body = source.split('kinds = list(')[1].split('return kinds')[0]
+    return {name: (how or None, int(deep or 1), int(wide or 1))
+            for name, how, deep, wide in re.findall(r'"(\w+)" = list\("[^"]+", (?:"(\w+)"|null)(?:, (\d))?(?:, (\d))?\)', body)}
 
 
 def rooms():
@@ -172,10 +185,18 @@ def rooms():
         yield room
 
 
+def hall_rows():
+    """The Rave Hall as text: rows of 32 characters by storey, from north to south."""
+    body = HALL.split('rows = list(')[1].split('return rows')[0]
+    return [re.findall(r'@"([^"]*)"', storey) for storey in body.split('list(')[1:]]
+
+
 class Rooms(unittest.TestCase):
     def test_everything_has_a_picture(self):
         models, walls = states('hotel_models.dmi'), states('hotel_walls.dmi')
         self.assertEqual(set(kinds()) - models, set())
+        self.assertEqual(set(kinds(HALL)) - states('hotel_hall.dmi'), set())
+        self.assertEqual(set(kinds()) & set(kinds(HALL)), set())
         expected_new_models = {
             'game_table', 'jukebox', 'cafe_table', 'bar_counter', 'fireplace',
             'trophy_case', 'pool_lounger', 'dance_speaker', 'espresso_bar',
@@ -221,6 +242,40 @@ class Rooms(unittest.TestCase):
                 if known[kind][0]:
                     self.assertTrue(any((x + dx, y + dy) in reached for dx, dy in WAYS.values()), f'{kind} at {x}, {y} is out of reach')
 
+    def test_the_rave_hall_is_the_one_of_the_film(self):
+        """The building is the film's, tile for tile. Only a few pieces of furniture stand elsewhere, where a person of the hotel could not get past them."""
+        film, own = _load('rave_venue_map', 'tests/rave_venue/build_map.py').build(), hall_rows()
+        self.assertEqual([len(storey) for storey in own], [33] * len(film))
+        moved = furniture = 0
+        for level, rows in zip(film, own):
+            for i, row in enumerate(rows):
+                self.assertEqual(len(row), 32)
+                there = ''.join(level.char[15 + c, 38 - i] for c in range(32))
+                for x, (was, now) in enumerate(zip(there, row.replace('G', '+') if level.z == 1 else row)):
+                    if was in '#= ~%[]Y' or now in '#= ~%[]Y':
+                        self.assertEqual(was, now, f'storey {level.z - 1}, {x}, {32 - i}')
+                    else:
+                        furniture += 1
+                        moved += was != now
+        self.assertGreater(furniture, 1500)
+        self.assertLess(moved / furniture, 0.1)
+
+    def test_the_rave_hall_is_furnished_by_its_legend(self):
+        """Every character means something, and every kind the legend names is known. That all of it can be reached is what `world.py --rooms` walks to see."""
+        legend = {ch: (kind, way) for ch, kind, way in re.findall(r'"(.)" = list\("(\w+)"(?:, (NORTH|SOUTH|EAST|WEST))?\)', HALL.split('legend = list(')[1].split('return legend')[0])}
+        known, rows = {**kinds(), **kinds(HALL)}, hall_rows()
+        self.assertEqual({kind for kind, _ in legend.values()} - set(known), set())
+        ground = set('.:,;%#=~ +GRr_-[]YWE')
+        self.assertEqual({ch for storey in rows for row in storey for ch in row} - ground - set(legend), set())
+        at = lambda x, y, z: rows[z][32 - y][x]
+        for z, storey in enumerate(rows):
+            for i, row in enumerate(storey):
+                for x, ch in enumerate(row):
+                    kind, way = legend.get(ch, (None, None))
+                    if kind and way and known[kind][0] == 'seat':
+                        dx, dy = WAYS[way]
+                        self.assertNotIn(at(x + dx, 32 - i + dy, z), '#=~', f'{kind} at {x}, {32 - i}, {z} faces a wall')
+
     def test_hair_styles_exist(self):
         """The game shows a style it doesn't know as no hair: verify active uncommented hair and facial hair."""
         looks = (ROOT / 'code/modules/hotel/hotel_looks.dm').read_text(encoding='utf-8')
@@ -258,9 +313,9 @@ class Rooms(unittest.TestCase):
         self.assertEqual(wanted_ids - known_bodies, set())
 
     def test_only_a_world_given_the_hotel_opens_it(self):
-        """Nothing but the page's own requests open it, and those need the scope a host gives to one region."""
+        """Only its own world's map and the page's requests open it, and those need the scope a host gives to one region."""
         callers = sorted(path.name for path in (ROOT / 'code').rglob('*.dm') if 'hotel_open()' in path.read_text(encoding='utf-8', errors='replace'))
-        self.assertEqual(callers, ['hotel.dm', 'hotel_control.dm'])
+        self.assertEqual(callers, ['hotel.dm', 'hotel_control.dm', 'hotel_delphine.dm'])
         control = (ROOT / 'code/modules/hotel/hotel_control.dm').read_text(encoding='utf-8')
         doors = re.findall(r'^/datum/agent_control/proc/act_(\w+)', control, re.M)
         self.assertEqual(doors, ['hotel_read', 'hotel_do'])
@@ -268,6 +323,14 @@ class Rooms(unittest.TestCase):
         for door in doors:
             self.assertIn(f'"{door}" = list("scope" = "hotel")', agents)
 
+
+    def test_its_own_world_opens_it_while_it_starts(self):
+        """Otherwise the first guest waits for the disk, and the world with them."""
+        world = (ROOT / 'code/game/objects/map_metadata/hotel_delphine.dm').read_text(encoding='utf-8')
+        self.assertIn('needs_world_init = TRUE', world)  # without it nothing calls initialize()
+        start = world.split('/obj/map_metadata/hotel_delphine/initialize()')[1].split('\n\n')[0]
+        self.assertIn('hotel_open()', start)
+        self.assertIn('hotel.try_on_outfits()', start)
 
     def test_dm_conventions_and_dme_includes(self):
         """All hotel DM files are included in civ13.dme, #undef local defines, and avoid eager global lists."""
@@ -303,7 +366,7 @@ class Rooms(unittest.TestCase):
 @unittest.skipUnless(shutil.which('node'), 'node not installed')
 class Page(unittest.TestCase):
     def test_limbs_and_service(self):
-        run = subprocess.run(['node', '--test', 'tests/hotel/limbs.test.mjs', 'tests/discord_activity/hotel.test.mjs'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=120)
+        run = subprocess.run(['node', '--test', 'tests/hotel/limbs.test.mjs', 'tests/hotel/hall.test.mjs', 'tests/discord_activity/hotel.test.mjs', 'tools/discord_activity/mtg.test.mjs'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=120)
         self.assertEqual(run.returncode, 0, run.stdout[-4000:] + run.stderr[-2000:])
 
     def test_bridge_phases_security_and_isolation(self):
@@ -497,7 +560,7 @@ class GuestBehavior(unittest.TestCase):
         '\t\tstop()\n'
         '\t\tpath = list()\n'
         '\t\tthen_dance = name\n'
-        '\t\troom.tell("walk", id, list(list(x, y)), arrives)\n'
+        '\t\troom.tell("walk", id, list(list(x, y, z)), arrives)\n'
         '\t\treturn null'
     )
 
@@ -509,12 +572,12 @@ class GuestBehavior(unittest.TestCase):
         self.assertIn('if (!persistence_restored)\n\t\tspawn(5)\n\t\t\tnomads_spawn(birth_area)', HUMAN)
 
     def test_dance_before_first_step_tick_finishes_first_step(self):
-        for steps in ([(2, 1)], [(2, 1), (3, 1)]):
+        for steps in ([(2, 1, 0)], [(2, 1, 0), (3, 1, 0)]):
             with self.subTest(steps=steps):
                 guest, world, events = _guest_fixture(HOTEL, steps)
                 guest.go_to(*steps[-1])
                 guest.dance('waltz')
-                self.assertEqual(events[-1], ('walk', '1', [[1, 1], [2, 1]], 100))
+                self.assertEqual(events[-1], ('walk', '1', [[1, 1, 0], [2, 1, 0]], 100))
                 guest.go_on()
                 self.assertEqual((guest.x, guest.y, guest.arrives), (2, 1, 105))
                 world.time = 105
@@ -522,14 +585,14 @@ class GuestBehavior(unittest.TestCase):
                 self.assertEqual((guest.x, guest.y, guest.doing), (2, 1, 'dance:waltz'))
 
     def test_dance_mid_step_finishes_only_active_step(self):
-        for steps in ([(2, 1)], [(2, 1), (3, 1)]):
+        for steps in ([(2, 1, 0)], [(2, 1, 0), (3, 1, 0)]):
             with self.subTest(steps=steps):
                 guest, world, events = _guest_fixture(HOTEL, steps)
                 guest.go_to(*steps[-1])
                 guest.go_on()
                 world.time = 102
                 guest.dance('waltz')
-                self.assertEqual(events[-1], ('walk', '1', [[2, 1]], 105))
+                self.assertEqual(events[-1], ('walk', '1', [[2, 1, 0]], 105))
                 world.time = 105
                 guest.go_on()
                 self.assertEqual((guest.x, guest.y, guest.doing), (2, 1, 'dance:waltz'))
@@ -537,11 +600,26 @@ class GuestBehavior(unittest.TestCase):
     def test_old_dance_cancels_unstarted_first_step(self):
         new_block = re.search(r'\tif \(path && name\)\n(?:\t\t.*\n)+?\t\treturn null', HOTEL).group(0)
         old_hotel = HOTEL.replace(new_block, self.OLD_DANCE, 1)
-        guest, world, events = _guest_fixture(old_hotel, [(2, 1)])
+        guest, world, events = _guest_fixture(old_hotel, [(2, 1, 0)])
         guest.go_to(2, 1)
         guest.dance('waltz')
         guest.go_on()
         self.assertEqual((guest.x, guest.y, guest.doing), (1, 1, 'dance:waltz'))
+
+    def test_stairs_take_longer_and_nobody_dances_on_them(self):
+        guest, world, events = _guest_fixture(HOTEL, [(2, 1, 0.5), (3, 1, 1), (4, 1, 1)])
+        guest.go_to(4, 1, 1)
+        guest.go_on()
+        self.assertEqual((guest.x, guest.z, guest.arrives), (2, 0.5, 109))
+        world.time = 104
+        guest.dance('waltz')
+        self.assertEqual(events[-1], ('walk', '1', [[2, 1, 0.5], [3, 1, 1]], 109))
+        world.time = 109
+        guest.go_on()
+        self.assertEqual((guest.x, guest.z, guest.arrives, guest.doing), (3, 1, 118, None))
+        world.time = 118
+        guest.go_on()
+        self.assertEqual((guest.x, guest.z, guest.doing), (3, 1, 'dance:waltz'))
 
 
 if __name__ == '__main__':

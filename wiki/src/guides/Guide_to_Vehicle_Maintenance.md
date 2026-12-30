@@ -38,7 +38,7 @@ For cars, trucks, tanks, planes and helicopters the window also compares the veh
 
 ### Wheels and tracks
 
-Wheels and tracks wear with every tile driven. A set lasts about 30 hours of road driving. Rough ground (grass, dirt, rock, snow) and sand wear them twice as fast, and mud and standing water three times as fast.
+Wheels and tracks wear with every tile driven. A set lasts about 30 hours of road driving. Rough ground (grass, dirt, rock, snow) and sand wear them twice as fast, and mud and standing water three times as fast. Wet roads and black ice also take traction away from tyres (slowing travel and steering on black ice unless fitted with snow chains, with coasting slide and high-gear sideways skids), while full tracks keep far more bite. Driving a low-clearance car fast into deep water or deep flooding can splash its intake and stall the engine; amphibious APCs, half-tracks, trucks, steam engines, electric rovers and bridged crossings are unaffected.
 
 | Condition | Effect |
 | --- | --- |
@@ -95,7 +95,7 @@ Damaged walls and glass are mended by hand: steel with a welding tool in the oth
 
 ### Battery and hand crank
 
-Every car and heavy vehicle comes with a full battery. Starting the engine uses some charge, and driving with the engine running puts it back (a little slower with the headlights on).
+Every car and heavy vehicle comes with a full battery. Starting the engine uses some charge, and driving with the engine running puts it back (a little slower with the headlights on). Below freezing, a lead-acid battery gets sluggish and needs more charge to turn the starter, and hand-cranking takes more tries to catch. Keep front headlights intact and powered: driving at 3rd gear or above in dense fog or dark night without lit headlights triggers a driver warning. For steam traction engines, inspecting in freezing weather reminds crews to keep the firebox stoked, and black ice makes the iron wheels slip.
 
 With no battery or a flat one, the engine starts by **hand crank**: stand next to the engine and start it with an empty hand. Cranking takes 3 seconds and doesn't always catch.
 

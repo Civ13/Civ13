@@ -33,6 +33,12 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	var/doorcode = 0
 	var/non_dismantlable = FALSE
 	var/movement_processes = 0
+	var/amphibious = FALSE
+	var/tmp/amphibious_flooded = FALSE
+	var/tmp/glaze_warn_at = 0
+	var/tmp/fog_warn_at = 0
+	var/tmp/skid_cooldown = 0
+	var/tmp/had_driver = FALSE
 	var/tmp/transforming_vehicle = FALSE
 	var/tmp/list/transform_tiles = null
 /obj/structure/vehicleparts/axis/ex_act(severity)
@@ -76,7 +82,300 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			movementsound()
 
 /// Runs one step of the vehicle movement loop, stopping it if a wheel is broken.
+/// Returns the step delay in deciseconds for an amphibious vehicle swimming over open water.
+/obj/structure/vehicleparts/axis/proc/water_propulsion_delay()
+	return VEHICLE_AMPHIBIOUS_SWIM_DELAY
+
+/// Returns TRUE when turf T carries a non-dense cover bridge or deck over water.
+/obj/structure/vehicleparts/axis/proc/turf_has_water_cover(turf/T)
+	if (!T)
+		return FALSE
+	for (var/obj/covers/CV in T)
+		if (!CV.density)
+			return TRUE
+	return FALSE
+
+/// Returns TRUE when every hull frame of this amphibious vehicle has closed doors/ramps, no breaches, and > 25% wall integrity.
+/obj/structure/vehicleparts/axis/proc/amphibious_hull_sealed()
+	if (joints_out > 0)
+		return FALSE
+	var/total_hp = 0
+	var/total_max = 0
+	for (var/obj/structure/vehicleparts/frame/FR in components)
+		if (FR.axis != src)
+			continue
+		if (FR.broken || FR.doors_open() || length(FR.breached_walls))
+			return FALSE
+		for (var/side in list("front", "back", "left", "right"))
+			var/list/W = FR.wall_list(side)
+			if (!W || !W[1])
+				continue
+			if (W[5] <= 0 || W[7])
+				return FALSE
+			var/full = max(1, FR.wall_full_health(side))
+			total_hp += max(0, W[5])
+			total_max += full
+	if (total_max > 0 && (total_hp * 100 / total_max) <= 25)
+		return FALSE
+	return TRUE
+
+/// Returns TRUE when any hull frame is currently floating over uncovered deep water.
+/obj/structure/vehicleparts/axis/proc/amphibious_over_deep_water()
+	for (var/obj/structure/vehicleparts/frame/FR in components)
+		if (FR.axis != src)
+			continue
+		var/turf/T = get_turf(FR)
+		if (T && istype(T, /turf/floor/beach/water/deep) && !turf_has_water_cover(T))
+			return TRUE
+	return FALSE
+
+/// Returns TRUE when any hull frame is currently on uncovered open water.
+/obj/structure/vehicleparts/axis/proc/amphibious_in_water()
+	for (var/obj/structure/vehicleparts/frame/FR in components)
+		if (FR.axis != src)
+			continue
+		var/turf/T = get_turf(FR)
+		if (T && is_open_water(T) && !istype(T, /turf/floor/trench/flooded) && !turf_has_water_cover(T))
+			return TRUE
+	return FALSE
+
+/// Returns TRUE when this amphibious axis can safely enter water turf T.
+/obj/structure/vehicleparts/axis/proc/can_enter_water(turf/T)
+	if (!T || T.density)
+		return FALSE
+	if (turf_has_water_cover(T))
+		return TRUE
+	if (!is_open_water(T))
+		return FALSE
+	if (istype(T, /turf/floor/beach/water/deep/saltwater/breakers))
+		return FALSE
+	if (!amphibious || amphibious_flooded)
+		return FALSE
+	if (!amphibious_hull_sealed())
+		return FALSE
+	return TRUE
+
+/// Stalls propulsion and evacuates occupants if an amphibious hull floods in deep water.
+/obj/structure/vehicleparts/axis/proc/amphibious_flood_fail()
+	if (!amphibious || amphibious_flooded || !amphibious_over_deep_water())
+		return FALSE
+	amphibious_flooded = TRUE
+	moving = FALSE
+	currentspeed = 0
+	if (engine && engine.on)
+		engine.on = FALSE
+		engine.update_icon()
+	stopmovementloop()
+	visible_message(SPAN_DANGER("\The [name] floods and stalls in deep water!"))
+	for (var/obj/structure/vehicleparts/frame/FR in components)
+		if (FR.axis == src && length(FR.opening_walls()))
+			FR.set_doors_open(TRUE)
+	var/list/occupants = list()
+	for (var/mob/living/M in transporting)
+		if (!QDELETED(M))
+			occupants |= M
+	for (var/obj/structure/vehicleparts/frame/FR in components)
+		var/turf/FT = get_turf(FR)
+		if (!FT)
+			continue
+		for (var/mob/living/M in storey_contents(FT, src))
+			if (!QDELETED(M))
+				occupants |= M
+	if (driver && !QDELETED(driver))
+		occupants |= driver
+	for (var/mob/living/M in occupants)
+		if (M.buckled)
+			if (istype(M.buckled, /obj/structure/bed))
+				var/obj/structure/bed/B = M.buckled
+				B.user_unbuckle_mob(M)
+			else
+				SET_LAZY_ON(M, buckled, null)
+		var/turf/eject_turf = null
+		for (var/turf/cand in range(2, get_turf(M)))
+			if (!cand || cand.density || istype(cand, /turf/floor/beach/water/deep/saltwater/breakers))
+				continue
+			if (locate(/obj/structure/vehicleparts/frame) in cand)
+				continue
+			var/blocked = FALSE
+			for (var/obj/O in storey_contents(cand, src))
+				if (O.density)
+					blocked = TRUE
+					break
+			if (blocked)
+				continue
+			if (!is_open_water(cand))
+				eject_turf = cand
+				break
+			if (!eject_turf)
+				eject_turf = cand
+		if (eject_turf)
+			M.forceMove(eject_turf)
+		to_chat(M, SPAN_DANGER("Water rushes into \the [name]! You scramble free of the flooding hull!"))
+	SET_LAZY(driver, null)
+	return TRUE
+
+/// Checks whether a floating amphibious APC has lost watertight integrity over deep water.
+/obj/structure/vehicleparts/axis/proc/check_amphibious_flooding()
+	if (!amphibious || amphibious_flooded)
+		return FALSE
+	if (!amphibious_over_deep_water())
+		return FALSE
+	if (amphibious_hull_sealed())
+		return FALSE
+	return amphibious_flood_fail()
+
+/// Pure predicate: returns TRUE when this vehicle may continue running without a seated driver.
+/obj/structure/vehicleparts/axis/proc/can_run_unmanned()
+	return FALSE
+
+/// Returns TRUE when an active ground driver is missing, dead, unconscious, or disconnected.
+/obj/structure/vehicleparts/axis/proc/driver_lost_control()
+	if (can_run_unmanned())
+		return FALSE
+	if (driver)
+		if (QDELETED(driver) || driver.stat != CONSCIOUS || (driver.ckey && driver.ssd_check()))
+			return TRUE
+		if (!steer_any_driver && wheel?.drivingchair && driver.buckled != wheel.drivingchair)
+			return TRUE
+		return FALSE
+	if (had_driver && !ship)
+		return TRUE
+	return FALSE
+
+/// Cuts propulsion immediately on driver incapacitation or disconnect.
+/obj/structure/vehicleparts/axis/proc/enforce_driver_cutoff()
+	if (driver && !QDELETED(driver))
+		had_driver = TRUE
+	if (!driver_lost_control())
+		return FALSE
+	had_driver = FALSE
+	if (engine && engine.on && !can_run_unmanned())
+		engine.on = FALSE
+		engine.update_icon()
+	currentspeed = 0
+	moving = FALSE
+	stopmovementloop()
+	return TRUE
+
+/// Returns TRUE if any wheel or frame currently rests on black ice / glazed surface.
+/obj/structure/vehicleparts/axis/proc/on_glaze_surface()
+	var/is_tracked = running_gear() == "tracks"
+	for (var/obj/structure/vehicleparts/movement/MV in wheels)
+		var/turf/WT = get_turf(MV)
+		if (WT && vehicle_glaze_traction(WT, MV.is_track()) == "glaze")
+			return TRUE
+	for (var/obj/structure/vehicleparts/frame/FR in components)
+		var/turf/FT = get_turf(FR)
+		if (FT && vehicle_glaze_traction(FT, is_tracked) == "glaze")
+			return TRUE
+	return FALSE
+
+/// Checks black-ice warning and safe-checked 1-tile lateral skid at high gear on wheeled/halftrack axes.
+/obj/structure/vehicleparts/axis/proc/glaze_lateral_skid_check()
+	if (ship || !uses_load_factor() || istype(src, /obj/structure/vehicleparts/axis/aircraft) || tipped || transforming_vehicle || ground_edge_asking)
+		return FALSE
+	if (currentspeed <= 0 || amphibious_in_water())
+		return FALSE
+	if (!on_glaze_surface())
+		return FALSE
+	var/gear = running_gear()
+	if (gear == "tracks")
+		if (driver && world.time >= glaze_warn_at)
+			glaze_warn_at = world.time + 100
+			to_chat(driver, SPAN_WARNING("Black ice! Your tracks grip better than tyres, but turns and braking stay slick."))
+		return FALSE
+	if (driver && world.time >= glaze_warn_at)
+		glaze_warn_at = world.time + 80
+		to_chat(driver, SPAN_WARNING("Black ice! Ease off the throttle before \the [name] skids sideways!"))
+	if (currentspeed < 3 || world.time < skid_cooldown)
+		return FALSE
+	if (!prob(VEHICLE_GLAZE_SKID_CHANCE))
+		return FALSE
+	var/side_dir = pick(turn(dir, 90), turn(dir, -90))
+	add_transporting()
+	for (var/atom/movable/M in (transporting | components))
+		if (QDELETED(M) || !isturf(M.loc))
+			return FALSE
+		if (!get_step(M.loc, side_dir))
+			return FALSE
+	for (var/obj/structure/vehicleparts/frame/FR in components)
+		if (QDELETED(FR) || FR.axis != src)
+			continue
+		var/turf/ST = get_turf(FR)
+		var/turf/DT = get_step(ST, side_dir)
+		if (!DT || DT.x <= 1 || DT.x >= world.maxx || DT.y <= 1 || DT.y >= world.maxy)
+			return FALSE
+		if (DT.density || canal_step_blocked(ST, DT))
+			return FALSE
+		var/area/A = get_area(DT)
+		if (map && A && map.caribbean_blocking_area_types.Find(A.type) && !map.faction1_can_cross_blocks() && !map.faction2_can_cross_blocks())
+			return FALSE
+		if (map && map.check_caribbean_block(driver, DT))
+			return FALSE
+		if (is_open_water(DT) && !turf_has_water_cover(DT) && !istype(DT, /turf/floor/trench/flooded))
+			if (!amphibious || !can_enter_water(DT))
+				return FALSE
+		for (var/obj/O in storey_contents(DT, src))
+			if (vehicle_ground_leaves(O, DT, src))
+				continue
+			if ((O in transporting) || (O in components) || (O in wheels))
+				continue
+			if (O.density)
+				return FALSE
+		if (map && map.terrain_height_file && abs(terrain_height_at(DT) - terrain_height_at(ST)) > 1)
+			return FALSE
+	if (can_tip() && slope_tip_chance() > 0)
+		return FALSE
+	skid_cooldown = world.time + 50
+	if (offset_drive)
+		vehicle_offset_square()
+	for (var/atom/movable/M in (transporting | components))
+		if (QDELETED(M) || !isturf(M.loc))
+			continue
+		var/turf/DT = get_step(M.loc, side_dir)
+		if (DT)
+			M.forceMove(DT)
+	visible_message(SPAN_WARNING("\The [name] skids sideways on the black ice!"))
+	return TRUE
+
+/// Checks whether a low-clearance car fording deep floodwater or surf floods its air intake and stalls. Returns TRUE when stalled.
+/obj/structure/vehicleparts/axis/proc/check_fording_stall(force_stall = FALSE)
+	// Amphibious APCs, high-clearance heavy vehicles, tanks, half-tracks, steam engines and electric rovers ford without intake stall.
+	if (amphibious)
+		return FALSE
+	if (!istype(src, /obj/structure/vehicleparts/axis/car) || istype(src, /obj/structure/vehicleparts/axis/car/halftrack))
+		return FALSE
+	if (!engine || !engine.on || runs_on_steam() || istype(engine, /obj/structure/engine/internal/electric_drive))
+		return FALSE
+	if (running_gear() != "wheels")
+		return FALSE
+	for (var/obj/structure/vehicleparts/frame/F in components)
+		if (!isturf(F.loc))
+			continue
+		var/turf/T = F.loc
+		// Bridges and laid floors carry the car dry above the water.
+		if (locate(/obj/covers) in T)
+			continue
+		var/deep_ford = is_open_water(T)
+		if (!deep_ford && standing_water_delay(T) >= 3)
+			deep_ford = TRUE
+		if (deep_ford && currentspeed >= 3 && (force_stall || prob(20)))
+			engine.on = FALSE
+			engine.currentspeed = 0
+			engine.currentpower = 0
+			engine.update_icon()
+			offset_quiet_stop = TRUE
+			moving = FALSE
+			currentspeed = 0
+			visible_message(SPAN_WARNING("Water splashes into \the [engine]'s intake as \the [src] hits the deep water at speed, stalling it!"))
+			return TRUE
+	return FALSE
+
 /obj/structure/vehicleparts/axis/proc/movementloop()
+	if (enforce_driver_cutoff())
+		return
+	if (check_amphibious_flooding())
+		return
 	if (moving && !movement_processes)
 		// check_engine() weighs the vehicle for this step.
 		movement_processes++
@@ -91,12 +390,17 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				else
 					W.update_icon()
 			hull_run(TRUE)
+			fog_headlight_warning()
 			if (do_move())
 				// Every tile driven wears the running gear (vehicle_wear.dm).
 				wear_running_gear()
+				check_fording_stall()
 				outbreak_heard()
+				glaze_lateral_skid_check()
 			// Boarding or unloading on the way changes the pace (vehicle_load.dm).
-			if (uses_load_factor() && currentspeed > 0)
+			if (amphibious && amphibious_in_water())
+				vehicle_m_delay = water_propulsion_delay()
+			else if (uses_load_factor() && currentspeed > 0)
 				var/loaded_delay = get_speed()
 				if (loaded_delay > 0)
 					vehicle_m_delay = loaded_delay
@@ -116,6 +420,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	else
 		// Braked to a stop, or the driver left the wheel.
 		if (!moving)
+			had_driver = FALSE
 			hull_run(FALSE)
 		return
 
@@ -171,6 +476,10 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		moving = FALSE
 		stopmovementloop()
 		return FALSE
+	if (amphibious && !amphibious_in_water() && amphibious_flooded && amphibious_hull_sealed())
+		amphibious_flooded = FALSE
+	if (check_amphibious_flooding())
+		return FALSE
 	if (check_engine())
 		if (wheels.len < 4)
 			moving = FALSE
@@ -184,14 +493,15 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				return FALSE
 			if (MV.ntype == "track")
 				var/turf/TF = get_turf(MV)
-				if (istype(TF, /turf/floor/grass/jungle))
-					TF.ChangeTurf (/turf/floor/dirt/jungledirt)
-				else if (istype(TF, /turf/floor/grass))
-					TF.ChangeTurf (/turf/floor/dirt)
-				else if (istype(TF, /turf/floor/dirt/ploughed/flooded))
-					TF.ChangeTurf (/turf/floor/dirt/flooded)
-				else if (istype(TF, /turf/floor/dirt/ploughed))
-					TF.ChangeTurf (/turf/floor/dirt)
+				if (TF && !is_open_water(TF))
+					if (istype(TF, /turf/floor/grass/jungle))
+						TF.ChangeTurf (/turf/floor/dirt/jungledirt)
+					else if (istype(TF, /turf/floor/grass))
+						TF.ChangeTurf (/turf/floor/dirt)
+					else if (istype(TF, /turf/floor/dirt/ploughed/flooded))
+						TF.ChangeTurf (/turf/floor/dirt/flooded)
+					else if (istype(TF, /turf/floor/dirt/ploughed))
+						TF.ChangeTurf (/turf/floor/dirt)
 		// Banks, cliffs and climbs too steep for the load (vehicle_ground.dm).
 		var/grade_refusal = terrain_grade_refusal()
 		if (grade_refusal)
@@ -324,11 +634,32 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			for(var/obj/effect/fire/BO in T) // any storey: vehicle_ground_leaves() checks the storey
 				if (!(BO in transporting) && !vehicle_ground_leaves(BO, T, src))
 					qdel(BO)
-			var/canpass = FALSE
-			for(var/obj/covers/CVV in T)
-				if (!CVV.density)
+			var/canpass = turf_has_water_cover(T)
+			if (!canpass && is_open_water(T) && !istype(T, /turf/floor/trench/flooded))
+				if (istype(T, /turf/floor/beach/water/deep/saltwater/breakers))
+					if (driver)
+						to_chat(driver, SPAN_WARNING("The surf breaks too hard there for \the [name] to enter."))
+					moving = FALSE
+					stopmovementloop()
+					return FALSE
+				if (amphibious)
+					if (!can_enter_water(T))
+						if (driver)
+							if (amphibious_flooded)
+								to_chat(driver, SPAN_WARNING("\The [name] is flooded and cannot swim!"))
+							else if (!amphibious_hull_sealed())
+								to_chat(driver, SPAN_WARNING("Seal all doors and hatches (hull integrity above 25%) before entering water!"))
+						moving = FALSE
+						stopmovementloop()
+						return FALSE
 					canpass = TRUE
-			if ((!istype(T, /turf/floor/beach/water/deep) ||  istype(T, /turf/floor/beach/water/deep) && canpass == TRUE) && T.density == FALSE  || istype(T, /turf/floor/trench/flooded))
+				else if (!istype(T, /turf/floor/beach/water/deep) && T.density == FALSE)
+					canpass = TRUE
+				else
+					moving = FALSE
+					stopmovementloop()
+					return FALSE
+			else if (T.density == FALSE || istype(T, /turf/floor/trench/flooded))
 				canpass = TRUE
 			else
 				moving = FALSE
@@ -953,8 +1284,16 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			turn_turfs |= source_turf
 			if (T.density)
 				return FALSE
+			if (canal_step_blocked(source_turf, T))
+				return FALSE
 			if (ship && !is_open_water(T))
 				return FALSE
+			if (!ship && is_open_water(T) && !istype(T, /turf/floor/trench/flooded) && !turf_has_water_cover(T))
+				if (amphibious)
+					if (!can_enter_water(T))
+						return FALSE
+				else if (istype(T, /turf/floor/beach/water/deep))
+					return FALSE
 			var/list/todestroy = list()
 			for (var/obj/O in T) // any storey: the vehicle frame carries its whole tile
 				if (!(O in transporting) && !(O in components) && !(O in wheels))
@@ -1165,7 +1504,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 // Driving is runtime only: the loop, its guards and the gear do not survive a
 // load, so a vehicle saved while driving reloads stopped instead of stuck moving.
 /obj/structure/vehicleparts/axis/persistence_runtime_var(key)
-	return key == "moving" || key == "currentspeed" || key == "lastmovementloop" || key == "movement_processes" || ..(key)
+	return key == "moving" || key == "currentspeed" || key == "lastmovementloop" || key == "movement_processes" || key == "amphibious_flooded" || key == "glaze_warn_at" || key == "fog_warn_at" || key == "skid_cooldown" || key == "had_driver" || ..(key)
 
 /// Returns TRUE when M is a vehicle-mounted part whose facing tracks the axis on straight moves.
 /proc/vehicle_sync_part_dir(atom/movable/M)

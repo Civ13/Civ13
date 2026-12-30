@@ -1102,15 +1102,17 @@
 		if (H)
 			to_chat(H, SPAN_GREEN_BOLD("You found some <font color=#b5603a><b>bauxite</b></font> (aluminium ore)!"))
 		found_ore = TRUE
+	var/stone_type = ground_stone_type(src) // Sandstone in the desert; see desert_stone.dm.
 	// Every ore find shares one rubble batch, rather than minting stone per ore.
 	if (found_ore)
 		note_field_work(H, "mining") // Natural Science field work (natural_science_work.dm).
 		if (bulk_quarry)
-			return quarry_open(/obj/item/stack/material/stone, rand(8,12), rubble)
-		var/obj/item/stack/material/stone/bonusstone = new/obj/item/stack/material/stone(src, 1, FALSE)
+			return quarry_open(stone_type, rand(8,12), rubble)
+		var/obj/item/stack/material/bonusstone = new stone_type(src, 1, FALSE)
 		bonusstone.amount = rand(8,12)
+		bonusstone.update_icon()
 		if (H)
-			to_chat(H, SPAN_NOTICE("Some loose stone breaks away with it."))
+			to_chat(H, SPAN_NOTICE("Some loose [bonusstone.default_type] breaks away with it."))
 		change_the_turf()
 		return
 	// Independent rolls leave more ore-free walls. Admit the old geology table
@@ -1127,7 +1129,7 @@
 				var/material/M = get_material_by_name("bone")
 				to_chat(H, SPAN_GREEN_BOLD("You found a <font color=[M.icon_colour]><b>fossil</font></b>!"))
 			if (bulk_quarry)
-				return quarry_open(/obj/item/stack/material/stone, rand(8,12), rubble)
+				return quarry_open(stone_type, rand(8,12), rubble)
 			change_the_turf()
 			return
 	if(geology_allowed && (istype(T, /turf/floor/dirt/underground/sandy) || (area_above && area_above.climate == "desert")))
@@ -1146,8 +1148,9 @@
 		if (bulk_quarry)
 			return quarry_open(/obj/item/stack/material/marble, rand(16,24), rubble)
 		var/obj/item/stack/material/marble/mineral = new/obj/item/stack/material/marble(src)
-		var/obj/item/stack/material/stone/bonusstone = new/obj/item/stack/material/stone(src, 1, FALSE)
+		var/obj/item/stack/material/bonusstone = new stone_type(src, 1, FALSE)
 		bonusstone.amount = rand(8,12)
+		bonusstone.update_icon()
 		mineral.amount = rand(16,24)
 		if (istype(get_area(src), /area/caribbean/void/caves/special))
 			mineral.amount *= 2
@@ -1170,14 +1173,14 @@
 		return
 	else
 		if (bulk_quarry)
-			return quarry_open(/obj/item/stack/material/stone, rand(16,24), rubble)
-		var/obj/item/stack/material/stone/mineral = new/obj/item/stack/material/stone(src, 1, FALSE)
+			return quarry_open(stone_type, rand(16,24), rubble)
+		var/obj/item/stack/material/mineral = new stone_type(src, 1, FALSE)
 		mineral.amount = rand(16,24)
 		if (istype(get_area(src), /area/caribbean/void/caves/special))
 			mineral.amount *= 2
 		if (H)
-			var/material/M = get_material_by_name("stone")
-			to_chat(H, SPAN_GREEN_BOLD("You found some usable <font color=[M.icon_colour]><b>stone</font> rocks</b>!"))
+			var/material/M = get_material_by_name(mineral.default_type)
+			to_chat(H, SPAN_GREEN_BOLD("You found some usable <font color=[M.icon_colour]><b>[M.name]</font> rocks</b>!"))
 			ruin_map_found_in_rock(src, H) // now and then an old map to a buried ruin (ruin_maps.dm)
 	change_the_turf()
 	return

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { Button } from 'tgui-core/components';
 import { cardImageUrl } from './art';
 import { CardTile, cardName } from './cards';
+import { DRAG_THRESHOLD } from './drag';
 import type { CardView, GameMove, GameView, PromptOption, PromptView } from './types';
 
 /** What a player has picked but not sent yet. It belongs to one question and is gone with it. */
@@ -73,6 +74,23 @@ export function toggleBlock(blocker: PromptOption, attacker: number, draft: Draf
   return { ...draft, blocks: { ...others, [blocker.value]: [...chosen, attacker].slice(-most) }, blocker: most > 1 ? draft.blocker : null };
 }
 
+const ZONE_LABELS: Record<string, { rest: string; picked: string }> = {
+  scry: { rest: 'Keep on top', picked: 'Put on bottom' },
+  surveil: { rest: 'Keep on top', picked: 'Put into graveyard' },
+  bottom: { rest: 'Keep in hand', picked: 'Put on bottom' },
+  put_back: { rest: 'Keep in hand', picked: 'Put on top' },
+};
+
+/** Moves or inserts an option value inside `picks` at `toIndex`, respecting `max`. */
+export function reorderPick(picks: string[], value: string, toIndex: number, max: number): string[] {
+  const without = picks.filter(item => item !== value);
+  if (without.length === picks.length && without.length >= max) return picks;
+  const clamped = Math.max(0, Math.min(without.length, toIndex));
+  const next = [...without];
+  next.splice(clamped, 0, value);
+  return next;
+}
+
 export function PromptBar({ view, prompt, draft, reading, setDraft, send, act, nameOf, onBoard, menu, passing, interactive, assetBaseUrl, onHover }: {
   view: GameView;
   prompt: PromptView;
@@ -95,21 +113,146 @@ export function PromptBar({ view, prompt, draft, reading, setDraft, send, act, n
   onHover: (card: CardView) => void;
 }) {
   const [typed, setTyped] = useState('');
+  const [dragPick, setDragPick] = useState<{
+    value: string;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    active: boolean;
+    hoverZone: 'picked' | 'rest' | null;
+  } | null>(null);
+  const dragPickRef = useRef(dragPick);
+  dragPickRef.current = dragPick;
+  const justDraggedRef = useRef(false);
+  const pickedZoneRef = useRef<HTMLDivElement>(null);
+  const restZoneRef = useRef<HTMLDivElement>(null);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const setDraftRef = useRef(setDraft);
+  setDraftRef.current = setDraft;
+  const answerRef = useRef<(values: string[] | Record<string, number>) => void>(() => {});
+
   const options = prompt.options ?? [];
   const answer = (values: string[] | Record<string, number>) => send({ type: 'answer', promptId: prompt.id, values });
+  answerRef.current = answer;
   const waiting = (view.waitingOn ?? []).map(seat => view.players?.find(player => player.seat === seat)?.name || 'the other player');
+
+  const zoneLabels = prompt.kind === 'choose' && prompt.decision ? ZONE_LABELS[prompt.decision] : undefined;
+  const hasCardOptions = options.some(option => option.card && !(option.objectId !== undefined && onBoard(option.objectId)));
+  const useOrderedZones = Boolean(zoneLabels && hasCardOptions && options.length > 0 && (prompt.max ?? 1) >= 1);
+  const isDraggingPick = dragPick !== null;
+
+  useEffect(() => {
+    if (!isDraggingPick) return;
+    const hitZone = (x: number, y: number): 'picked' | 'rest' | null => {
+      const inBox = (el: Element | null) => {
+        if (!el) return false;
+        const box = el.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+      };
+      if (inBox(pickedZoneRef.current)) return 'picked';
+      if (inBox(restZoneRef.current)) return 'rest';
+      return null;
+    };
+    const dropIndexIn = (el: Element | null, x: number, excludeValue: string): number => {
+      if (!el) return draftRef.current.picks.length;
+      const items = [...el.querySelectorAll<HTMLElement>('[data-order-value]')].filter(item => item.dataset.orderValue !== excludeValue);
+      for (let i = 0; i < items.length; i += 1) {
+        const box = items[i].getBoundingClientRect();
+        if (x < box.left + box.width / 2) return i;
+      }
+      return items.length;
+    };
+    const onMove = (event: PointerEvent) => {
+      const cur = dragPickRef.current;
+      if (!cur || event.pointerId !== cur.pointerId) return;
+      const dist = Math.hypot(event.clientX - cur.startX, event.clientY - cur.startY);
+      const active = cur.active || dist >= DRAG_THRESHOLD;
+      if (!active) return;
+      const hoverZone = hitZone(event.clientX, event.clientY);
+      const next = { ...cur, active: true, hoverZone };
+      dragPickRef.current = next;
+      setDragPick(next);
+    };
+    const onUp = (event: PointerEvent) => {
+      const cur = dragPickRef.current;
+      if (!cur || event.pointerId !== cur.pointerId) return;
+      if (cur.active) {
+        justDraggedRef.current = true;
+        setTimeout(() => { justDraggedRef.current = false; }, 0);
+        const zone = hitZone(event.clientX, event.clientY);
+        const curDraft = draftRef.current;
+        if (zone === 'rest') {
+          if (curDraft.picks.includes(cur.value)) {
+            setDraftRef.current({ ...curDraft, picks: curDraft.picks.filter(item => item !== cur.value) });
+          }
+        } else if (zone === 'picked') {
+          if ((prompt.max ?? 1) === 1) {
+            answerRef.current([cur.value]);
+          } else {
+            const toIndex = dropIndexIn(pickedZoneRef.current, event.clientX, cur.value);
+            const next = reorderPick(curDraft.picks, cur.value, toIndex, prompt.max ?? options.length);
+            if (next !== curDraft.picks) setDraftRef.current({ ...curDraft, picks: next });
+          }
+        }
+      }
+      dragPickRef.current = null;
+      setDragPick(null);
+    };
+    const onCancel = () => {
+      dragPickRef.current = null;
+      setDragPick(null);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+    };
+  }, [isDraggingPick, options.length, prompt.max]);
+
+  const startOrderDrag = (option: PromptOption, event: ReactPointerEvent) => {
+    if (!interactive || !useOrderedZones || event.button !== 0) return;
+    const next = {
+      value: option.value,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false,
+      hoverZone: null,
+    };
+    dragPickRef.current = next;
+    setDragPick(next);
+  };
 
   const optionTile = (option: PromptOption) => {
     const at = draft.picks.indexOf(option.value);
     const selected = at >= 0 || draft.look === option.value || draft.attacks[option.value] !== undefined || Boolean(draft.blocks[option.value]) || (draft.blocker !== null && draft.blocker === option.objectId);
+    const onOptionClick = () => {
+      if (justDraggedRef.current) return;
+      act(option);
+    };
     if (option.card && !(option.objectId !== undefined && onBoard(option.objectId))) {
       return (
-        <CardTile key={option.value} card={option.card} assetBaseUrl={assetBaseUrl} usable selected={selected}
-          badge={at >= 0 && prompt.ordered ? `${at + 1}` : undefined} onClick={() => act(option)} onHover={onHover} />
+        <span key={option.value} data-order-value={option.value}>
+          <CardTile
+            card={option.card}
+            assetBaseUrl={assetBaseUrl}
+            usable
+            selected={selected}
+            dragging={dragPick?.active && dragPick.value === option.value}
+            badge={at >= 0 && prompt.ordered ? `${at + 1}` : undefined}
+            onClick={onOptionClick}
+            onPointerDown={useOrderedZones ? event => startOrderDrag(option, event) : undefined}
+            onHover={onHover}
+          />
+        </span>
       );
     }
     return (
-      <Button key={option.value} disabled={!interactive} selected={selected} onClick={() => act(option)}>
+      <Button key={option.value} disabled={!interactive} selected={selected} onClick={onOptionClick}>
         {at >= 0 && prompt.ordered ? `${at + 1}. ` : ''}{option.label}{option.detail ? ` (${option.detail})` : ''}
       </Button>
     );
@@ -178,6 +321,9 @@ export function PromptBar({ view, prompt, draft, reading, setDraft, send, act, n
             {options.length > 0 && Object.keys(draft.attacks).length === 0 && options.length <= (prompt.max ?? 0) && (
               <Button disabled={!interactive} onClick={() => setDraft({ ...draft, attacks: Object.fromEntries(options.map(option => [option.value, draft.target ?? ''])) })}>Choose all</Button>
             )}
+            {Object.keys(draft.attacks).length > 0 && (
+              <Button disabled={!interactive} onClick={() => setDraft({ ...draft, attacks: {} })}>Clear attacks</Button>
+            )}
             <Button disabled={!interactive} onClick={() => send({ type: 'declare_attackers', attackerIds: Object.keys(draft.attacks).map(Number), targets: draft.attacks })}>
               {Object.keys(draft.attacks).length ? `Attack with ${Object.keys(draft.attacks).length}` : 'Do not attack'}
             </Button>
@@ -200,6 +346,9 @@ export function PromptBar({ view, prompt, draft, reading, setDraft, send, act, n
             <div key={id}>{nameOf(Number(id))} blocks {attackers.map(nameOf).join(' and ')}.</div>
           ))}
           <div className="mtg-controls">
+            {Object.keys(draft.blocks).length > 0 && (
+              <Button disabled={!interactive} onClick={() => setDraft({ ...draft, blocks: {}, blocker: null })}>Clear blocks</Button>
+            )}
             <Button disabled={!interactive} onClick={() => send({ type: 'declare_blockers', blocks: draft.blocks })}>
               {Object.keys(draft.blocks).length ? `Block with ${Object.keys(draft.blocks).length}` : 'Do not block'}
             </Button>
@@ -231,7 +380,34 @@ export function PromptBar({ view, prompt, draft, reading, setDraft, send, act, n
 
       {(prompt.kind === 'choose' || prompt.kind === 'mulligan') && (
         <>
-          {options.length > 0 && <div className="mtg-prompt-options">{options.map(optionTile)}</div>}
+          {useOrderedZones && zoneLabels ? (
+            <div className="mtg-order-zones">
+              <div
+                ref={restZoneRef}
+                className={`mtg-order-zone ${dragPick?.active && dragPick.hoverZone === 'rest' ? 'mtg-order-zone-over' : ''}`}
+                data-order-zone="rest"
+              >
+                <div className="mtg-order-zone-label">{zoneLabels.rest}</div>
+                <div className="mtg-prompt-options">
+                  {options.filter(option => !draft.picks.includes(option.value)).map(optionTile)}
+                  {options.every(option => draft.picks.includes(option.value)) && <span className="mtg-dim">Drag cards here</span>}
+                </div>
+              </div>
+              <div
+                ref={pickedZoneRef}
+                className={`mtg-order-zone ${dragPick?.active && dragPick.hoverZone === 'picked' ? 'mtg-order-zone-over' : ''}`}
+                data-order-zone="picked"
+              >
+                <div className="mtg-order-zone-label">{zoneLabels.picked} ({draft.picks.length})</div>
+                <div className="mtg-prompt-options">
+                  {draft.picks.map(value => options.find(option => option.value === value)).filter((opt): opt is PromptOption => Boolean(opt)).map(optionTile)}
+                  {draft.picks.length === 0 && <span className="mtg-dim">Click or drag cards here</span>}
+                </div>
+              </div>
+            </div>
+          ) : (
+            options.length > 0 && <div className="mtg-prompt-options">{options.map(optionTile)}</div>
+          )}
           {prompt.freeText ? (
             <form className="mtg-controls" onSubmit={event => {
               event.preventDefault();

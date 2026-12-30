@@ -37,7 +37,7 @@
 /mob/Login()
 	if (!client)
 		return
-	player_help().bind_body(client, src)
+	civ13_player_help().bind_body(client, src)
 	winset(client, null, "mainwindow.title='[customserver_name()]'")
 	player_list |= src
 	update_Login_details()

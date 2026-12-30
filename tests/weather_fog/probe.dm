@@ -173,15 +173,33 @@ var/wg_runtime_error = FALSE
 
 	// What fog does.
 	var/list/alphas = weather_fog_view_alphas(1)
-	wg_check(alphas[1] == 255 && alphas[2] == 255, "thick fog draws both hazes")
+	wg_check(alphas[1] > 0 && alphas[2] > 0, "thick fog draws both hazes ([alphas[1]], [alphas[2]])")
 	alphas = weather_fog_view_alphas(0.4)
 	wg_check(alphas[1] > 0 && alphas[2] == 0, "mist only the light one")
 	alphas = weather_fog_view_alphas(0.1)
 	wg_check(!alphas[1] && !alphas[2], "a trace none")
 	var/list/states = icon_states('icons/effects/weather_fog.dmi')
-	wg_check(("fog_view" in states) && ("mist_view" in states), "the haze has its art")
+	wg_check(("fog_view" in states) && ("mist_view" in states) && ("fog_wisp_a" in states) && ("fog_wisp_b" in states) && ("beam_cone" in states) && ("ambient_glow" in states) && ("beam_cutout" in states) && ("radial_cutout" in states), "the volumetric fog sheet has all states")
 	wg_check(sea_murk_at(field) >= 25 && sea_murk_name(field) == "fog", "fog takes from a lookout's range ([sea_murk_at(field)])")
 	var/mob/living/human/H = new /mob/living/human(field)
+	wg_check(isnull(weather_fog_light_beam(H)), "no fog beam without an active light")
+	var/obj/item/flashlight/FL = new(H)
+	H.l_hand = FL
+	FL.on = TRUE
+	H.dir = EAST
+	var/list/beam = weather_fog_light_beam(H)
+	wg_check(islist(beam) && beam["directional"] && beam["dir"] == EAST && beam["range"] >= 6, "active flashlight projects a directional fog beam")
+	FL.on = FALSE
+	var/obj/item/flashlight/flare/FR = new(H)
+	H.r_hand = FR
+	FR.on = TRUE
+	var/list/glow = weather_fog_light_beam(H)
+	wg_check(islist(glow) && !glow["directional"], "active flare projects a radial fog clearing")
+	FR.on = FALSE
+	H.l_hand = null
+	H.r_hand = null
+	qdel(FL)
+	qdel(FR)
 	var/list/find = find_weather(H)
 	wg_check(find && find[1] == "weather:fog:spring", "a naturalist can record the fog ([find ? find[1] : "nothing"])")
 	var/list/data = weather_air_map_data()

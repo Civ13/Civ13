@@ -7,7 +7,8 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 70
+	tick_lag = 0.4
+	maxx = 110
 	maxy = 60
 	maxz = 3
 	turf = /turf
@@ -154,10 +155,10 @@ var/naval_runtime_error = FALSE
 	C.set_speed(VESSEL_SPEED_FULL)
 	naval_check(C.speed == VESSEL_SPEED_SLOW, "a hull with no drive makes slow ahead at most")
 	var/list/hop = C.next_hop()
-	naval_check(hop && hop[1] == 31 && hop[2] == 10 && C.glides() && C.sail_tiles() == 1 && C.sail_interval() == 150, "her next step is one tile east, and slow ahead is a tile every fifteen seconds ([C.sail_interval()])")
+	naval_check(hop && hop[1] == 31 && hop[2] == 10 && C.glides() && C.sail_tiles() == 1 && C.sail_interval() == VESSEL_BASE_DELAY_SLOW, "her next step is one tile east, and slow ahead is [VESSEL_BASE_DELAY_SLOW] ds per tile ([C.sail_interval()])")
 	naval_check(C.warn_tick() == 3 && !C.path_markers.len && hull_planks(locate(35, 10, 2)) == 0, "she counts the three tiles of water she will cover, marks none (she glides) and nothing has moved ([C.path_markers.len])")
 	// ---- Each step is drawn as a glide (craft/glide.dm) ----
-	var/slow_glide = craft_glide_size(150)
+	var/slow_glide = craft_glide_size(C.sail_interval())
 	var/corner_glide = corner.glide_size
 	var/mob/living/human/naval_probe/free = new(locate(32, 10, 2))
 	free.step_x = 5
@@ -170,7 +171,7 @@ var/naval_runtime_error = FALSE
 	var/logs_glide = logs.glide_size
 	var/obj/structure/probe_glide_spy/spy = new(locate(30, 12, 2))
 	naval_check(C.sail_tick() && tiller.x == 33 && !C.path_markers.len, "one step carries the tiller one tile east and clears the marks ([tiller.x])")
-	naval_check(corner.glide_size == slow_glide && tiller.glide_size == slow_glide && ann.glide_size == slow_glide && slow_glide > 0 && slow_glide < 1, "planks, tiller and a sailor square on her tile glide for the whole step ([corner.glide_size])")
+	naval_check(corner.glide_size == slow_glide && tiller.glide_size == slow_glide && ann.glide_size == slow_glide && slow_glide > 0, "planks, tiller and a sailor square on her tile glide for the whole step ([corner.glide_size])")
 	naval_check(free.x == 33 && free.step_x == 5 && free.pixel_x == 3 && free.glide_size == free_glide, "a sailor standing off-centre is carried, keeps her place and offset, and is slid by animation, not by glide")
 	naval_check(logs.x == 34 && logs.glide_size == slow_glide && logs.craft_glide_was == B.glide_was, "a log stack on her deck rides her step at her pace ([logs.glide_size])")
 	// Ship report (2026-11-15): she still jumped a tile at a time in a real
@@ -314,7 +315,7 @@ var/naval_runtime_error = FALSE
 	C.set_speed(VESSEL_SPEED_FULL)
 	naval_check(C.speed == VESSEL_SPEED_HALF && mast.sails_on && mast.icon_state == "sail2", "sails alone never make full ahead, and the sail is set while she is under way")
 	var/y_was = tiller.y
-	naval_check(C.sail_interval() == 75 && hull_leg(C) && tiller.y == y_was + 4 && mast.y == y_was + 4, "half ahead is four tiles in the half minute, mast and all ([tiller.y])")
+	naval_check(C.sail_interval() == VESSEL_BASE_DELAY_HALF && hull_leg(C) && tiller.y == y_was + 4 && mast.y == y_was + 4, "half ahead makes four tiles per leg at [C.sail_interval()] ds/tile, mast and all ([tiller.y])")
 	C.set_anchor(TRUE)
 	naval_check(!mast.sails_on && mast.icon_state == "sail1", "at anchor the sail is furled")
 	// ---- Points of sail (naval/points_of_sail.dm): she heads north ----
@@ -376,7 +377,7 @@ var/naval_runtime_error = FALSE
 	naval_check(findtext(tiller.status_text(), "Under 1 engine: full ahead at best. Her drives push 66; 13 tiles of hull need 13 for half ahead and 26 from engines or oars for full ahead."), "the tiller says what she needs ([tiller.status_text()])")
 	C.set_speed(VESSEL_SPEED_FULL)
 	y_was = tiller.y
-	naval_check(C.speed == VESSEL_SPEED_FULL && C.sail_interval() == 50 && hull_leg(C) && tiller.y == y_was + 6 && engine.y == y_was + 6 && bunker.y == y_was + 6, "full ahead is six tiles in the half minute, engine and tank and all ([tiller.y])")
+	naval_check(C.speed == VESSEL_SPEED_FULL && C.sail_interval() == VESSEL_BASE_DELAY_FULL && hull_leg(C) && tiller.y == y_was + 6 && engine.y == y_was + 6 && bunker.y == y_was + 6, "full ahead makes six tiles per leg at [C.sail_interval()] ds/tile, engine and tank and all ([tiller.y])")
 	// The movement contract pays the configured marine rate per tile. Keep
 	// this integration fixture independent of balance changes to the rate.
 	var/normal_efficiency = engine.fuelefficiency
@@ -435,12 +436,14 @@ var/naval_runtime_error = FALSE
 	C.set_speed(VESSEL_SPEED_FULL)
 	var/obj/structure/bed/chair/wood/rowing_bench/first = benches[1]
 	var/mob/living/human/naval_probe/stroke = rowers[1]
-	naval_check(C.speed == VESSEL_SPEED_FULL && C.sail_interval() == 50, "at full ahead she is rowed six tiles in the half minute")
+	naval_check(C.speed == VESSEL_SPEED_FULL && C.sail_interval() == VESSEL_BASE_DELAY_FULL && C.coxswain_sync_factor() == 0.8, "at full ahead she rows at [C.sail_interval()] ds/tile with coxswain sync [C.coxswain_sync_factor()]")
+	var/full_oar_drain = 3 * OAR_STAMINA_PER_STEP * (C.sail_interval() * VESSEL_SPEED_FULL * VESSEL_TILES_PER_STEP / VESSEL_HOP_INTERVAL)
 	C.burn_drives()
-	naval_check(stroke.stats["stamina"][1] == 100 - 3 * OAR_STAMINA_PER_STEP, "and each rower spends [3 * OAR_STAMINA_PER_STEP] stamina for it ([stroke.stats["stamina"][1]])")
+	naval_check(abs(stroke.stats["stamina"][1] - (100 - full_oar_drain)) < 0.01, "and each rower spends time-normalized stamina ([stroke.stats["stamina"][1]] vs [100 - full_oar_drain])")
 	C.set_speed(VESSEL_SPEED_SLOW)
+	var/slow_oar_drain = OAR_STAMINA_PER_STEP * (C.sail_interval() * VESSEL_SPEED_SLOW * VESSEL_TILES_PER_STEP / VESSEL_HOP_INTERVAL)
 	C.burn_drives()
-	naval_check(stroke.stats["stamina"][1] == 100 - 4 * OAR_STAMINA_PER_STEP, "slow ahead costs a third of that ([stroke.stats["stamina"][1]])")
+	naval_check(abs(stroke.stats["stamina"][1] - (100 - full_oar_drain - slow_oar_drain)) < 0.01, "slow ahead costs normalized slow stamina ([stroke.stats["stamina"][1]])")
 	for (var/mob/living/human/naval_probe/R in rowers)
 		R.stats["stamina"][1] = OAR_MIN_STAMINA - 1
 	naval_check(C.fit_drives() == 7 && C.thrust() == 0 && C.max_speed() == VESSEL_SPEED_SLOW, "spent rowers cannot pull: she is poled at slow ahead")
@@ -523,10 +526,10 @@ var/naval_runtime_error = FALSE
 	hull_probe_watched = TRUE
 	P.set_anchor(FALSE)
 	P.set_speed(VESSEL_SPEED_SLOW)
-	naval_check(P.offset_sails() && P.hop_timer && P.offset_period() == 150 / 32, "under way she pulses a pixel at a time ([P.offset_period()] ds)")
+	naval_check(P.offset_sails() && P.hop_timer && P.offset_period() == max(world.tick_lag, P.sail_interval() / VEHICLE_OFFSET_TILE), "under way she pulses by pixels at her tick cadence ([P.offset_period()] ds)")
 	P.offset_tick()
 	var/datum/vehicle_offset/hull/HO = P.offset_mover
-	naval_check(HO && skiff.x == 45 && skiff.step_x == 1 && bow_plank.step_x == 1 && deckhand.step_x == 1 && pail.step_x == 1, "the first pulse moves her deck, tiller, cargo and crew one pixel east together")
+	naval_check(HO && skiff.x == 45 && skiff.step_x == 4 && bow_plank.step_x == 4 && deckhand.step_x == 4 && pail.step_x == 4, "the first pulse moves her deck, tiller, cargo and crew four pixels east together ([skiff.step_x])")
 	naval_check(!P.path_markers.len, "starting to cover the water ahead marks none, as she glides ([P.path_markers.len])")
 	naval_check((deckhand in HO.carried) && (bow_plank in HO.footprint) && vehicle_offset_riders[deckhand] == HO, "everyone aboard is carried; her planks are her body")
 	// Place a fresh fitting while the deck is visibly off its turf centre.
@@ -542,7 +545,7 @@ var/naval_runtime_error = FALSE
 	walk.expected = deckhand.human_subtile_snapshot()
 	deckhand.human_subtile_transaction = walk
 	P.offset_tick()
-	naval_check(deckhand.step_x == 2 && human_subtile_same(walk.expected, deckhand.human_subtile_snapshot()), "a step in progress goes on from where her deck carried the walker")
+	naval_check(deckhand.step_x == 9 && human_subtile_same(walk.expected, deckhand.human_subtile_snapshot()), "a step in progress goes on from where her deck carried the walker ([deckhand.step_x])")
 	// Moved by someone else since the walk's last pulse: the deck does not hide it.
 	var/list/stale = walk.expected.Copy()
 	stale["sx"] = stale["sx"] - 5
@@ -550,11 +553,9 @@ var/naval_runtime_error = FALSE
 	P.offset_tick()
 	naval_check(!human_subtile_same(walk.expected, deckhand.human_subtile_snapshot()) && walk.expected["sx"] == stale["sx"], "a walker moved by someone else is not carried on by the deck")
 	walk.expected = deckhand.human_subtile_snapshot()
-	for (var/i = 4 to 15)
-		P.offset_tick()
 	naval_check(human_subtile_same(walk.expected, deckhand.human_subtile_snapshot()), "the step keeps up with her deck pulse after pulse")
 	deckhand.human_subtile_transaction = null
-	naval_check(skiff.x == 45 && skiff.step_x == 15 && bow_plank.x == 47 && bow_plank.step_x == 15 && hull_planks(locate(48, 26, 2)) == 0, "fifteen pulses in she is half a tile on and still on her own tiles")
+	naval_check(skiff.x == 45 && skiff.step_x == 13 && bow_plank.x == 47 && bow_plank.step_x == 13 && hull_planks(locate(48, 26, 2)) == 0, "three pulses in she is near half a tile on and still on her own tiles ([skiff.step_x])")
 	// Filed on the next tile by his own step at the same drawn place (a walker who stepped back onto his old tile
 	// and got nowhere, blocked): her next draw leaves him where he stands, not a tile away.
 	var/turf/hand_tile = deckhand.loc
@@ -581,7 +582,7 @@ var/naval_runtime_error = FALSE
 	boarder.human_subtile_transaction = null
 	boarding.actor = null
 	var/list/boarded = HO.carried[boarder]
-	naval_check(boarded && boarder.x == 45 && boarder.step_x == 16 && boarded[1] == 1, "someone boarding is filed on the plank under their centre and carried from there ([boarder.x],[boarder.step_x], own [boarded ? boarded[1] : "none"])")
+	naval_check(boarded && boarder.x == 45 && boarder.step_x == 16 && boarded[1] == 3, "someone boarding is filed on the plank under their centre and carried from there ([boarder.x],[boarder.step_x], own [boarded ? boarded[1] : "none"])")
 	naval_check(!(swimmer in HO.carried) && swimmer.x == 45 && swimmer.step_x == -16, "someone whose centre is over the water astern is not taken aboard")
 	qdel(boarder)
 	qdel(swimmer)
@@ -604,8 +605,8 @@ var/naval_runtime_error = FALSE
 	naval_check(human_subtile_same(walk.expected, deckhand.human_subtile_snapshot()), "the step survives her whole-tile move as the offset wraps")
 	deckhand.human_subtile_transaction = null
 	walk.actor = null
-	naval_check(skiff.x == 46 && skiff.step_x == -16 && bow_plank.x == 48 && bow_plank.step_x == -16 && !P.path_markers.len, "past half a tile her own move carries her a tile on and the offset wraps ([skiff.x],[skiff.step_x])")
-	naval_check(deckhand.x == 47 && deckhand.step_x == -19 && pail.x == 47 && pail.step_x == -16, "the deckhand keeps the three pixels walked; the pail rides ([deckhand.x],[deckhand.step_x])")
+	naval_check(skiff.x == 46 && skiff.step_x == -14 && bow_plank.x == 48 && bow_plank.step_x == -14 && !P.path_markers.len, "past half a tile her own move carries her a tile on and the offset wraps ([skiff.x],[skiff.step_x])")
+	naval_check(deckhand.x == 47 && deckhand.step_x == -17 && pail.x == 47 && pail.step_x == -14, "the deckhand keeps the three pixels walked; the pail rides ([deckhand.x],[deckhand.step_x])")
 	naval_check(hull_planks(locate(45, 25, 2)) == 0 && hull_planks(locate(48, 25, 2)) == 1 && P.tiles_since_burn == 1, "her planks moved a tile and her drives paid for it")
 	naval_check(deck_pump.x == 47 && deck_pump.step_x == HO.ox, "the new fitting crosses a world tile with her deck")
 	// Someone pulled off her deck is no longer carried.
@@ -617,13 +618,13 @@ var/naval_runtime_error = FALSE
 	var/square_x = skiff.x
 	P.offset_tick()
 	naval_check(!skiff.step_x && !bow_plank.step_x && !HO.carried.len && skiff.x == square_x, "with nobody near she squares on her tiles")
-	for (var/i = 2 to 32)
+	for (var/i = 2 to 7)
 		P.offset_tick()
 	naval_check(skiff.x == square_x + 1 && !skiff.step_x, "and hops a whole tile at her pace ([skiff.x])")
 	// Unwatched, a hop that trims her pace sets the pulse again.
 	P.speed = VESSEL_SPEED_HALF
 	P.start_sailing()
-	for (var/i = 1 to 32)
+	for (var/i = 1 to 7)
 		if (P.speed != VESSEL_SPEED_HALF)
 			break
 		P.offset_tick()
@@ -631,7 +632,7 @@ var/naval_runtime_error = FALSE
 	// A save squares her too.
 	hull_probe_watched = TRUE
 	P.offset_tick()
-	naval_check(skiff.step_x == 1, "watched again, she creeps on by pixels")
+	naval_check(skiff.step_x == 4, "watched again, she creeps on by pixels ([skiff.step_x])")
 	persistence_save_in_progress = TRUE
 	P.offset_tick()
 	naval_check(!skiff.step_x && !HO.carried.len && !P.offset_sails(), "a save squares her and stops the pixels")
@@ -649,13 +650,13 @@ var/naval_runtime_error = FALSE
 	P.set_speed(VESSEL_SPEED_SLOW)
 	P.offset_tick()
 	P.offset_tick()
-	naval_check(skiff.step_x == 2, "under way again")
+	naval_check(skiff.step_x == 9, "under way again ([skiff.step_x])")
 	naval_check(P.order_turn(NORTH), "a turn is ordered under way ([P.last_refusal])")
 	P.offset_tick()
-	naval_check(skiff.step_x == 2, "she holds her offset while the turn is marked")
+	naval_check(skiff.step_x == 9, "she holds her offset while the turn is marked")
 	naval_check(P.finish_turn() && !skiff.step_x && !bow_plank.step_x && P.body.heading() == NORTH, "and comes about square on her tiles")
 	P.offset_tick()
-	naval_check(skiff.step_y == 1 && !skiff.step_x, "then creeps north")
+	naval_check(skiff.step_y == 4 && !skiff.step_x, "then creeps north ([skiff.step_y])")
 	naval_check(deck_pump.step_x == skiff.step_x && deck_pump.step_y == skiff.step_y, "the new fitting follows turn and subsequent northward pulse")
 	// A step taken on deck just before all stop is kept when she squares.
 	var/deck_y = (deckhand.y * 32 + deckhand.step_y) - (skiff.y * 32 + skiff.step_y)
@@ -676,17 +677,17 @@ var/naval_runtime_error = FALSE
 	naval_check(crafts.len == 1, "the second hull is gone ([crafts.len])")
 
 	// ---- Pumping by hand while her deck moves (naval/hull_pumps.dm) ----
-	for (var/x = 44, x <= 46, x++)
+	for (var/x = 40, x <= 42, x++)
 		for (var/y = 44, y <= 45, y++)
 			hull_lay(x, y)
-	var/obj/structure/hull_tiller/pump_tiller = new(locate(44, 44, 2))
+	var/obj/structure/hull_tiller/pump_tiller = new(locate(40, 44, 2))
 	naval_check(isnull(pump_tiller.commission("Pump Skiff", EAST)) && pump_tiller.craft, "a third hull is commissioned to pump under way")
 	var/datum/craft/PC = pump_tiller.craft
 	var/datum/hull_ledger/PL = PC.ledger
 	PL.seep_tiles = 0
 	PL.water = 1.5
-	var/obj/structure/cellar_pump/lever/run_pump = new(locate(45, 44, 2))
-	var/mob/living/human/naval_probe/pump_hand = new(locate(45, 45, 2))
+	var/obj/structure/cellar_pump/lever/run_pump = new(locate(41, 44, 2))
+	var/mob/living/human/naval_probe/pump_hand = new(locate(41, 45, 2))
 	hull_probe_watched = TRUE
 	PC.set_anchor(FALSE)
 	PC.set_speed(VESSEL_SPEED_SLOW)
@@ -739,7 +740,7 @@ var/naval_runtime_error = FALSE
 	spawn(0)
 		sleep(6)
 		if (!QDELETED(pump_hand2))
-			pump_hand2.forceMove(locate(44, 49, 2))
+			pump_hand2.forceMove(locate(40, 49, 2))
 	var/interrupt_start = world.time
 	var/interrupted = run_pump.bilge_pump(pump_hand2, PL)
 	var/interrupted_elapsed = world.time - interrupt_start
@@ -752,7 +753,7 @@ var/naval_runtime_error = FALSE
 	qdel(pump_hand)
 	qdel(run_pump)
 	qdel(pump_tiller)
-	for (var/x = 44, x <= 48, x++)
+	for (var/x = 40, x <= 110, x++)
 		for (var/y = 44, y <= 45, y++)
 			for (var/obj/covers/plank in locate(x, y, 2))
 				qdel(plank)
@@ -766,7 +767,7 @@ var/naval_runtime_error = FALSE
 	var/datum/craft/SC = cargo_tiller.craft
 	SC.set_anchor(FALSE)
 	SC.set_speed(VESSEL_SPEED_SLOW)
-	for (var/i = 1 to 6)
+	for (var/i = 1 to 2)
 		SC.offset_tick()
 	var/datum/vehicle_offset/hull/SO = SC.offset_mover
 	var/mob/living/human/naval_probe/cargo_walker = new(locate(45, 41, 2))

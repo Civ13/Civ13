@@ -90,7 +90,7 @@ var/global/weather_centre_serial = 0
 	var/uy = speed ? vel_y / speed : 0
 	var/ahead = radius * 0.4
 	var/across = radius * (rand(-50, 50) / 100)
-	return list(clamp(round(centre_x() + ux * ahead - uy * across), 1, world.maxx), clamp(round(centre_y() + uy * ahead + ux * across), 1, world.maxy))
+	return list(clamp(round(centre_x() + ux * ahead - uy * across), 1, weather_map_maxx()), clamp(round(centre_y() + uy * ahead + ux * across), 1, weather_map_maxy()))
 
 /// Returns TRUE when this centre has expired or drifted well off the map.
 /datum/weather_centre/proc/spent()
@@ -99,18 +99,20 @@ var/global/weather_centre_serial = 0
 	var/x = centre_x()
 	var/y = centre_y()
 	var/r = radius * 2
-	return x < -r || y < -r || x > world.maxx + r || y > world.maxy + r
+	return x < -r || y < -r || x > weather_map_maxx() + r || y > weather_map_maxy() + r
 
 // A new centre that forms upwind and crosses the map, or at a set spot.
 /// Creates a new weather centre of kind at the given position. Returns null when the maximum is reached.
 /proc/weather_centre_spawn(kind, at_x, at_y)
 	if (weather_centres.len >= WEATHER_CENTRE_MAX)
 		return null
+	var/map_w = weather_map_maxx()
+	var/map_h = weather_map_maxy()
 	var/datum/weather_centre/C = new
 	C.id = ++weather_centre_serial
 	C.kind = kind
 	C.depth = kind == WEATHER_CENTRE_LOW ? rand(10, 30) : rand(8, 20)
-	C.radius = rand(round(max(world.maxx, world.maxy) * 0.25), round(max(world.maxx, world.maxy) * 0.5)) + 40
+	C.radius = rand(round(max(map_w, map_h) * 0.25), round(max(map_w, map_h) * 0.5)) + 40
 	C.born = world.time
 	C.lifetime = rand(18000, 36000) // 30 to 60 minutes
 	var/list/wind = weather_wind_unit()
@@ -121,8 +123,8 @@ var/global/weather_centre_serial = 0
 	if (isnull(at_x) || isnull(at_y))
 		// Somewhere along the upwind edge, its heart just inside the map.
 		var/cross = rand(10, 90) / 100
-		at_x = wind[1] ? (wind[1] > 0 ? 1 : world.maxx) : round(world.maxx * cross)
-		at_y = wind[2] ? (wind[2] > 0 ? 1 : world.maxy) : round(world.maxy * cross)
+		at_x = wind[1] ? (wind[1] > 0 ? 1 : map_w) : round(map_w * cross)
+		at_y = wind[2] ? (wind[2] > 0 ? 1 : map_h) : round(map_h * cross)
 	C.origin_x = at_x
 	C.origin_y = at_y
 	C.origin_time = world.time
@@ -208,7 +210,7 @@ var/global/weather_centre_serial = 0
 		return
 	for (var/datum/weather_centre/C in weather_centres)
 		if (C.kind == WEATHER_CENTRE_HIGH && C.depth >= 15 && C.power() >= 1 && prob(1))
-			weather_system_spawn(WEATHER_SYSTEM_HEAT, FALSE, clamp(round(C.centre_x()), 1, world.maxx), clamp(round(C.centre_y()), 1, world.maxy), 600)
+			weather_system_spawn(WEATHER_SYSTEM_HEAT, FALSE, clamp(round(C.centre_x()), 1, weather_map_maxx()), clamp(round(C.centre_y()), 1, weather_map_maxy()), 600)
 			return
 
 // On a hot, humid afternoon the warmest such cell can throw up a thunderstorm
@@ -237,8 +239,8 @@ var/global/weather_centre_serial = 0
 		return
 	var/col = (best - 1) % G.cols
 	var/row = round((best - 1) / G.cols)
-	var/x = clamp(col * 16 + 8, 1, world.maxx)
-	var/y = clamp(row * 16 + 8, 1, world.maxy)
+	var/x = clamp((col + 0.5) * G.cell, 1, weather_map_maxx())
+	var/y = clamp((row + 0.5) * G.cell, 1, weather_map_maxy())
 	weather_convective_storm(x, y, G.temp[best] >= 30 && G.dew[best] >= 20)
 
 // A storm that forms in place rather than arriving from upwind.

@@ -1,0 +1,32 @@
+# Loopback-only HTTP/SQLite storage gateway for civ13-core /datum/unloaded_store.
+# Listens strictly on 127.0.0.1:8787 (enforced both in Python and by systemd cgroup BPF).
+[Unit]
+Description=Civ13 Core Unloaded Object Store Gateway (127.0.0.1:8787)
+After=network.target
+
+[Service]
+Type=simple
+User=civ13
+Group=civ13
+WorkingDirectory=/srv/civ13/data/unloaded-store
+ExecStart=/usr/bin/python3 -I -B /srv/civ13/src/Civ13/core/tools/storage/unloaded_store_gateway.py \
+  --host 127.0.0.1 \
+  --port 8787 \
+  --db /srv/civ13/data/unloaded-store/unloaded_objects.sqlite3 \
+  --token-file /etc/civ13/unloaded-store.token \
+  --max-payload-bytes 131072
+Restart=always
+RestartSec=3
+
+# Hardened sandboxing & kernel-enforced loopback-only network access.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/srv/civ13/data/unloaded-store
+ReadOnlyPaths=/etc/civ13/unloaded-store.token /srv/civ13/src/Civ13
+IPAddressAllow=127.0.0.1/8
+IPAddressDeny=any
+
+[Install]
+WantedBy=multi-user.target

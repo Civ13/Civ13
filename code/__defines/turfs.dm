@@ -45,3 +45,10 @@
 // of the storey's height: wading from WET, filled to the ceiling at FULL.
 #define STOREY_WATER_WET 0.25
 #define STOREY_WATER_FULL 0.98
+
+// How a neighbour's flooring meets a floor's own (/decl/flooring/proc/look_meeting()).
+// Above FLOOR_LOOK_NAMED it is one whose edge lies on the floor, by its look_number.
+#define FLOOR_LOOK_NONE 1
+#define FLOOR_LOOK_GROUND 2
+#define FLOOR_LOOK_WATER 3
+#define FLOOR_LOOK_NAMED 4

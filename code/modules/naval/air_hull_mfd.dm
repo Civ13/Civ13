@@ -96,6 +96,11 @@
 	R["wind_from"] = wind_from ? dir2text(wind_from) : null
 	R["wind"] = at ? weather_wind_beaufort_at(at) : 0
 	R["wind_word"] = at ? weather_wind_word(weather_wind_at(at)) : null
+	R["wind_ms"] = at ? round(weather_wind_ms_at(at), 0.1) : 0
+	R["pressure"] = (at && weather_air) ? round(weather_pressure_at(at), 0.1) : null
+	R["speed_tps"] = (craft.speed > 0 && !craft.anchored) ? round(10 / max(world.tick_lag, craft.sail_interval()), 0.1) : 0
+	var/drift = (istype(B) && !B.landed() && at) ? vehicle_crosswind_drift_dir(heading, at, 5) : 0
+	R["crosswind_dir"] = drift ? dir2text(drift) : null
 	var/list/drives = list()
 	for (var/datum/craft_drive/D in craft.drives)
 		var/cap = D.fuel_capacity()

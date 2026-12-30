@@ -138,7 +138,7 @@
 	var/mob/living/L = quarry[M]
 	if (!L)
 		return FALSE
-	if (!chase_ok(L))
+	if (!chase_ok(L) || M.npc_target_unreachable(L) || M.note_pursuit_progress(L))
 		quarry -= M
 		return FALSE
 	order_move(M, L)
@@ -147,8 +147,8 @@
 // TRUE while anyone a member fought is still within chasing range.
 /// Returns TRUE when any quarry is still worth chasing.
 /datum/nomad_raid/proc/quarry_left()
-	for (var/M in quarry)
-		if (chase_ok(quarry[M]))
+	for (var/mob/living/simple_animal/hostile/human/nomad_raider/M in quarry)
+		if (chase_ok(quarry[M]) && (!istype(M) || !M.npc_target_unreachable(quarry[M])))
 			return TRUE
 	return FALSE
 

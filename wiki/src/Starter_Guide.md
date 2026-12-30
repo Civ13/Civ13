@@ -85,7 +85,7 @@ Your body keeps track of three things:
 
 - **Calories** are what keep you alive. Your body stores up to 20,000 kcal, and a new character starts with 10,000. Work burns them; **sleeping does not**. You get a hunger warning below 4,000 kcal and an urgent low-energy warning below 2,000 kcal, even if your stomach is full. Only when your calories run out completely do you start **starving**, which slowly poisons you until you eat anything at all.
 - **Your stomach** tracks fullness. It fills as you eat and normally empties in about 20 minutes while awake. An empty stomach by itself doesn't cause hunger warnings or hurt you. You can **overeat** to about one and a half times full to store extra calories; you walk a little slower while stuffed. Once your store is well stocked, your body keeps less of what you eat and passes the rest.
-- **Malnourishment** builds if your calories run low or your diet is narrow for a long time. You get a separate malnourishment warning. Malnourished characters recover stamina more slowly, and badly malnourished ones have less stamina and walk slower. Eating well and varied food cures it gradually.
+- **Malnourishment** builds if your calories run low or your diet is narrow for a long time. You get a separate malnourishment warning. Malnourished characters recover stamina more slowly and rest at a lower mood, and badly malnourished ones have less stamina, walk slower and rest lower still. Eating well and varied food cures it gradually.
 
 **Body Status** (IC tab, or click the food bar) shows your calories and how many hours of work they cover, how full your stomach is, your four food groups, malnourishment, and how badly you need the toilet, plus the last few things you ate.
 
@@ -215,7 +215,8 @@ Left alone, your mood drifts toward a resting level. With nothing going for you 
 | Art you can see nearby: paintings, rock art, statues and monuments | Raises it a little for each piece, up to three |
 | Being filthy, or having fleas | Lowers it |
 | Being sick, or in lasting pain | Lowers it |
-| Going hungry or thirsty | Lowers it a lot |
+| Being malnourished, or having scurvy | Lowers it |
+| Going hungry (below 4,000 kcal) or thirsty | Lowers it a lot |
 | Having unmet [needs](#needs-and-focus) | Lowers it a little |
 
 A bed, a varied diet, regular washing and dry clothes together are enough to rest in a good mood. Being only a bit dirty neither helps nor hurts. A home with a roof, an animal and some art on the walls takes it near the top, and a fine or splendid home takes it a little higher still.
@@ -226,9 +227,9 @@ These lift your mood on top of the resting level. A modest lift fades slowly, ov
 
 1. Good **[complex foods](guides/Guide_to_Cooking.md)** like boiled rice, roasted meat steak, noodles, and sandwiches.
 2. Washing with soap, and a soak in a bath, especially a warm one.
-3. Music, a board game with someone, a shared feast, and herb teas.
+3. Music, a board game with someone, a shared feast, tea, hot chocolate, and herb teas.
 4. Reading a book that has some real writing in it, about once every twenty minutes.
-5. Eating food you like next to a table, about once every ten minutes.
+5. Eating food you like, or a prepared stew, next to a table, about once every ten minutes (eating by hand or with cutlery both count), plus a small lift from flavours your character enjoys.
 6. Smoking tobacco.
 7. Drugs, such as cocaine and opium. They lift mood the most, but the high is short and they are addictive.
 
@@ -237,7 +238,7 @@ Things that can decrease mood:
 1. Other people's stench (when they have a cloud of filth around them, it decreases your mood and you get a message that they smell).
 2. Killing others (drastically decreases mood, especially cutting someone's head off).
 3. Eyeing detached body parts and gore.
-4. Soiling yourself, vomiting and withdrawal from drugs.
+4. Soiling yourself, vomiting, eating flavours your character dislikes, and withdrawal from drugs.
 
 Mood does not drop while your character is asleep, though good things still raise it.
 
@@ -260,7 +261,7 @@ On maps where you get hungry, your character also has nine personal needs. Mood 
 | Creating | Make something with your hands (any craft counts) |
 | Learning | Read a written book, or improve any skill |
 | Martial practice | Train or fight: any gain in a fighting, strength, dexterity or swimming skill |
-| A good meal | Eat a meal that lifts your mood, at a table if you can |
+| A good meal | Eat a meal that lifts your mood or a full helping of a prepared stew, at a table if you can |
 | Rest | Lie down and sleep in a bed or on a bedroll |
 
 A need slowly runs down after you meet it. Some matter more to some characters, and those run down faster: Extroverted characters need company more and Introverted ones less, Gluttons need good meals and drink more, Tinkerers crafting and creating, Bookworms learning, Hardened Fighters martial practice, and Wanderers (and even more those with ADHD) rest. An ordinary need goes unmet a little over an hour after you last met it; one your character cares about a lot goes unmet much sooner. Needs don't run down while you sleep in a bed.

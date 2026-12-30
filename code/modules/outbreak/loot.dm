@@ -451,7 +451,9 @@
 		if (istype(O, /obj/structure/closet/crate) || O.type == /obj/structure/closet)
 			return "shed"
 		// Cupboards stand in kitchens and in living rooms.
-		return (O.x + O.y) % 2 ? "kitchen" : "household"
+		var/wx = streamed_ground ? streamed_ground.world_x(O) : O.x
+		var/wy = streamed_ground ? streamed_ground.world_y(O) : O.y
+		return (wx + wy) % 2 ? "kitchen" : "household"
 	return table
 
 /// Puts what table holds into or onto where, the more the higher tier (1 to 3) is. Returns the things made.

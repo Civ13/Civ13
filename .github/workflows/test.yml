@@ -3141,7 +3141,7 @@ jobs:
   ci-required:
     name: ${{ needs.changes.result == 'success' && needs.changes.outputs.gating && needs.changes.outputs.gating == '0' && 'CI informational aggregate' || 'CI required aggregate' }}
     if: always() && (needs.changes.result != 'success' || needs.changes.outputs.skip_duplicate != 'true' && (needs.changes.outputs.gating == '1' || needs.changes.outputs.game == 'true' || github.event_name == 'workflow_dispatch'))
-    needs: [changes, local-attestation, attested-policy, baseline, evidence-checker, build, extraction-instances, load-construction]
+    needs: [changes, local-attestation, attested-policy, baseline, evidence-checker, build, extraction-instances, load-construction, dreamchecker]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -3209,6 +3209,16 @@ jobs:
           case "$BUILD_RESULT" in success|failure|cancelled|skipped) ;; *) BUILD_RESULT=unknown ;; esac
           printf '{"status":"failed","reason":"build job did not succeed","result":"%s"}\n' "$BUILD_RESULT" > .ci/aggregate/build-failed.json
           exit 1
+      - name: Require dreamchecker ratchet when game sources are compiled
+        if: always() && needs.changes.result == 'success' && needs.changes.outputs.skip_duplicate != 'true' && needs.changes.outputs.game == 'true' && needs.local-attestation.outputs.skip_dreamchecker != 'true'
+        env:
+          DREAMCHECKER_RESULT: ${{ needs.dreamchecker.result }}
+        run: |
+          if [ "$DREAMCHECKER_RESULT" != success ]; then
+            mkdir -p .ci/aggregate
+            printf '%s\n' '{"status":"failed","reason":"dreamchecker ratchet did not succeed"}' > .ci/aggregate/dreamchecker-failed.json
+            exit 1
+          fi
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: ci-selection-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-${{ needs.changes.outputs.attempt }}
@@ -3261,10 +3271,10 @@ jobs:
           if-no-files-found: error
   dreamchecker:
     # Static analysis with the pinned SpacemanDMM dreamchecker, ratcheted
-    # against tools/lint/dreamchecker_baseline.json. Non-blocking for now: it is
-    # not in ci-required and never gates a merge; read its summary and artifact.
-    # Runs only when the selector admits a game compile, so documentation-only
-    # changes and unprefixed feature pushes spend no minutes here.
+    # against tools/lint/dreamchecker_baseline.json (0 error diagnostics).
+    # Blocking: gated by ci-required whenever the selector admits a game
+    # compile, so documentation-only changes and unprefixed feature pushes
+    # spend no minutes here.
     needs: [changes, local-attestation]
     if: needs.changes.outputs.skip_duplicate != 'true' && needs.changes.outputs.game == 'true' && needs.local-attestation.outputs.skip_dreamchecker != 'true'
     runs-on: ubuntu-latest
@@ -3276,7 +3286,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 1
           persist-credentials: false
-          submodules: true
+          submodules: recursive
       - name: Download the pinned dreamchecker
         timeout-minutes: 3
         run: python3 -B scripts/dreamchecker_lint.py download --output .ci/lint/dreamchecker
@@ -3285,7 +3295,6 @@ jobs:
         run: python3 -B scripts/dreamchecker_lint.py run --binary .ci/lint/dreamchecker --output .ci/lint
       - name: Compare with the recorded baseline
         id: ratchet
-        continue-on-error: true
         env:
           GITHUB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
@@ -3297,9 +3306,9 @@ jobs:
           RATCHET: ${{ steps.ratchet.outcome }}
         run: |
           if [ "$RATCHET" = "failure" ]; then
-            echo '::warning title=dreamchecker::New dreamchecker diagnostics against tools/lint/dreamchecker_baseline.json. This job is advisory; see the summary above and the ci-dreamchecker artifact.'
+            echo '::error title=dreamchecker::New dreamchecker diagnostics against tools/lint/dreamchecker_baseline.json. See the summary above and the ci-dreamchecker artifact.'
           fi
-          echo 'dreamchecker is advisory: it reports diagnostics above the recorded baseline and does not gate ci-required.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'dreamchecker is blocking: regressions against tools/lint/dreamchecker_baseline.json fail ci-required.' >> "$GITHUB_STEP_SUMMARY"
       - name: Retain dreamchecker log and receipt
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -3311,6 +3320,23 @@ jobs:
             .ci/lint/dreamchecker.json
           retention-days: 7
           if-no-files-found: error
+  native-runtime:
+    # Hardened C++ offline tests (-Werror, -fanalyzer, ASan+UBSan) for the
+    # native_runtime BYOND C ABI helper. Runs on admitted game compiles.
+    needs: [changes, local-attestation]
+    if: needs.changes.outputs.skip_duplicate != 'true' && (needs.changes.outputs.game == 'true' || github.event_name == 'workflow_dispatch') && needs.local-attestation.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        timeout-minutes: 2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Run hardened native_runtime offline tests (-Werror, -fanalyzer, ASan/UBSan)
+        timeout-minutes: 5
+        run: NATIVE_RUNTIME_SKIP_M32=1 bash tools/native_runtime/build.sh
   local-attestation:
     # Decides whether a trusted local pass (scripts/local_ci.py) or a maintainer's
     # skip-ci:<head sha> label covers this exact head. The verifier and the

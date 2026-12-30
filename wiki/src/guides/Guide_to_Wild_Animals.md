@@ -10,11 +10,12 @@ Examining an animal tells you what it is, and its **View in Crafting Atlas** lin
 
 ## How wildlife fills the land
 
-- Wild animals live where people are. As you travel, animals of the local land turn up around you, always out of sight and a good way off, and they move on once nobody is near. Empty country has no animals waiting in it.
+- Each land keeps track of its wildlife across every habitat even while nobody is nearby. Pasture regrows, herds graze and breed up to what the ground can feed, predators follow prey, and animals move into neighboring ground when pasture runs thin or a camp grows busy.
+- As you travel through a habitat, animals from its local population turn up around you out of sight, and they clear out again once nobody is near or able to reach them.
 - Each kind keeps to a limit on a land, larger where the land has more of its habitat, so a big temperate land has more deer about than a small one.
-- Animals do not turn up in places people have been using recently, so the land around a busy camp stays empty of game.
-- Hunting leaves its mark. Where people have killed several animals, game stays scarce for a few hours before it comes back.
+- Polluted ground and busy settlements lose game, and hunting leaves its mark: where people have killed several animals, game stays scarce for a few hours until the local herd recovers or drifts back in from quieter country.
 - An animal you have tamed, are taming, have named, lead, ride or keep as a friend is yours for good: it never wanders off when you leave.
+- A wild animal that nobody has tamed is not kept when the land restarts, even inside a fence. Tame it to keep it. Chickens, turkeys and camels stay.
 - Grazing animals eat grass and move on to fresh pasture; seed eaters forage in grass and bushes. A hungry animal that finds nothing to eat grows weak and in time starves.
 
 ## Temper
@@ -26,7 +27,7 @@ The **Temper** column in the tables below uses these words:
 | **Shy** | Runs from people who come close. Harmless, but hard to catch. |
 | **Peaceful** | Ignores you. Adult livestock can shove you off balance if you hit them up close. |
 | **Defends itself** | Leaves you alone, but fights back when you attack it. |
-| **Predator** | Hunts animals when hungry and attacks people who come too close, hurt it, or meet it while it is starving. See [Predators](Guide_to_Hunting.md#predators). |
+| **Predator** | Hunts animals when hungry, avoids people when other food is about, and stalks when desperate (or warns before charging, in the case of bears). See [Predators](Guide_to_Hunting.md#predators). |
 
 ## Animals by climate
 

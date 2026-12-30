@@ -744,6 +744,7 @@ var/global/list/sun_shadow_turned_clients = null
 	if (a == sun_shadow_turn)
 		return
 	sun_shadow_turned_take()
+	sun_wall_turned_take()
 	sun_shadow_turn = a
 	if (!a)
 		if (sun_shadow_turned_clients)
@@ -758,6 +759,9 @@ var/global/list/sun_shadow_turned_clients = null
 	if (sun_shadow_current)
 		for (var/obj/effect/sun_tree_shadow/S in sun_shadow_current)
 			sun_shadow_turned_give(S)
+	if (wall_sun && wall_sun.stamps && wall_sun.stamps.len)
+		for (var/key in wall_sun.stamps)
+			sun_wall_turned_give(wall_sun.stamps[key])
 	sun_shadow_turn_masts()
 
 

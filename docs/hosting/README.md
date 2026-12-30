@@ -15,6 +15,13 @@ A host runs one main world and can run any of the games below beside it, on the 
 | Outbreak | [outbreak.md](outbreak.md) | A server of its own with one world |
 | Extended Station | [station.md](station.md) | A server of its own with one world |
 | Kepler Station | [kepler-station.md](kepler-station.md) | A server of its own with one world |
+| Extraction Survival (EFT) | [extraction.md](extraction.md) | A server of its own with one world, saved safehouses, and shared warzone Black Market/reserves |
+| Titanfall Frontier | [titanfall.md](titanfall.md) | A server of its own with one world, saved Dagger shuttles, and shared warzone Black Market/reserves |
+
+For how Extraction Survival and Titanfall Frontier overlap in one combined
+warzone (dual careers, NPC faction skirmishes, Titan avenues vs. Scav stealth
+lanes, shared Black Market, and Water/Power reserves), see
+[forever-winter-unified-plan.md](../forever-winter-unified-plan.md).
 
 ## Switching a game on
 
@@ -72,6 +79,9 @@ loaded the game, so running it again after a switch-on that broke off is safe.
 - **"The host service does not watch it."** Its restart did not finish when the game was first switched on. The game runs,
   but nothing restarts it after a crash or updates it. Use **Restart host service** in the Host server tab. Running
   worlds keep running.
+- **"Its setup did not finish."** The game's folder was made, but its settings and the key the host talks to it with were
+  not. It runs, but shows no players and takes no updates. End it with **Force stop** in the Host server tab, then press
+  **Switch on…** again, which finishes the setup. Its records in `data/` stay.
 - **Players cannot join, but it runs.** The port is not forwarded on the router, or the firewall blocks it.
 - **It is missing from the Server list.** Restart the launcher once after switching a game on for the first time from
   the command line.
@@ -82,3 +92,8 @@ Add it to `BESIDE` in `scripts/shard-group/shard_group.py` and `GAMES` in `scrip
 write `docs/hosting/<id>.md` with the headings **Setup**, **Management**, **Configuration** and **Troubleshooting**,
 which the launcher's links open. The launcher needs no change: it lists what the script answers.
 `tests/gaia_host/test_host_games.py` checks that every game has its guide.
+
+## Free cloud hosting (Oracle Cloud Always Free and Cloudflare)
+
+To run the main world and all companion games on headless Ubuntu 24.04 LTS at $0/month with unattended auto-updates,
+`civ13-core` asset streaming on Cloudflare R2, and Cloudflare Tunnel ingress, see [free-cloud.md](free-cloud.md).

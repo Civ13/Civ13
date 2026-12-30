@@ -142,7 +142,7 @@
 /// Returns TRUE when url is an acceptable screenshot link.
 /proc/bug_report_screenshot_url_valid(url)
 	var/prefix = "https://raw.githubusercontent.com/"
-	if (!istext(url) || length(url) > 300 || findtext(url, prefix) != 1 || length(url) <= length(prefix))
+	if (!istext(url) || length(url) > 512 || findtext(url, prefix) != 1 || length(url) <= length(prefix))
 		return FALSE
 	for (var/i = length(prefix) + 1, i <= length(url), i++)
 		var/c = text2ascii(url, i)

@@ -41,6 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shard_map_selection import select_map_block  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'gaia-host'))
 import source_modules  # noqa: E402
+import gaia_host  # noqa: E402
 
 MAP_ID = re.compile(r'^[A-Za-z0-9_]{1,64}$')
 HEX40 = re.compile(r'^[0-9a-f]{40}$')
@@ -97,10 +98,26 @@ def mtime(path):
         return None
 
 
-def run(command, cwd, timeout):
+def run(command, cwd, timeout, env=None):
+    extra = {'env': dict(os.environ, **env)} if env else {}
     done = subprocess.run(command, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          universal_newlines=True, timeout=timeout)
+                          universal_newlines=True, timeout=timeout, **extra)
     return done.returncode, done.stdout or ''
+
+
+def _run_compiler(runner, argv, cwd, timeout, config_or_settings):
+    env = gaia_host.byond_env(config_or_settings, work_dir=cwd)
+    if not env:
+        return runner(argv, cwd, timeout)
+    import inspect
+    try:
+        params = inspect.signature(runner).parameters
+        accepts_env = 'env' in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+    except (TypeError, ValueError):
+        accepts_env = True
+    if accepts_env:
+        return runner(argv, cwd, timeout, env=env)
+    return runner(argv, cwd, timeout)
 
 
 def write_state(region_path, **state):
@@ -148,7 +165,8 @@ def rotate(region_path, map_id, runner=run, host=None):
         dme = handle.read()
     (build / 'region.dme').write_text(select_map(dme, include), encoding='utf-8', newline='')
     before = mtime(build / 'region.dmb')
-    code, out = runner([compiler, '-max_errors', '0', 'region.dme'], build, BUILD_SECONDS)
+    code, out = _run_compiler(runner, [compiler, '-max_errors', '0', 'region.dme'], build, BUILD_SECONDS,
+                              host.config if host else settings)
     if not compiled(code, out, build / 'region.dmb', before):
         raise RuntimeError('compile failed: ' + out.strip()[-300:])
     sg.publish_compile_outputs(build, region_path, live_slot(region_path))
@@ -224,7 +242,8 @@ def compile_shared_rotation(sg, group, region_path, map_id, host, runner, revisi
             if not found or str(found.relative_to(build)).replace('/', '\\') != include:
                 raise RuntimeError('map %s is not in the authority build' % map_id)
         before = mtime(build / 'region.dmb')
-        code, out = runner([compiler, '-max_errors', '0', 'region.dme'], build, BUILD_SECONDS)
+        code, out = _run_compiler(runner, [compiler, '-max_errors', '0', 'region.dme'], build, BUILD_SECONDS,
+                                  host.config)
         if not compiled(code, out, build / 'region.dmb', before) or not (build / 'region.rsc').is_file():
             raise RuntimeError('compile failed or did not produce both outputs: ' + out.strip()[-300:])
         host.require_mainland_update_ready(group, revision)
@@ -273,7 +292,8 @@ def rotate_onto_update(region_path, map_id, host, sg=None, runner=None):
                 if not found or str(found.relative_to(build)).replace('/', '\\') != include:
                     raise RuntimeError('map %s is not in the update' % map_id)
             before = mtime(build / 'region.dmb')
-            code, out = runner([compiler, '-max_errors', '0', 'region.dme'], build, BUILD_SECONDS)
+            code, out = _run_compiler(runner, [compiler, '-max_errors', '0', 'region.dme'], build, BUILD_SECONDS,
+                                      host.config)
             if not compiled(code, out, build / 'region.dmb', before):
                 raise RuntimeError('compile failed: ' + out.strip()[-300:])
         # The running world keeps its loaded build; its reboot loads the new one beside the

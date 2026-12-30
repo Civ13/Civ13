@@ -24,7 +24,7 @@ Mine rock with a pickaxe or gather loose stones. Stone bricks are cut from it fo
 
 ### Sandstone
 
-Mined in deserts and dry biomes; used like stone for blocks, statues and obelisks.
+Mined in deserts, where rock breaks into sandstone instead of stone; used like stone for blocks, statues and obelisks.
 
 ### Marble
 

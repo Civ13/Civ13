@@ -12,12 +12,15 @@ Plain steps from an observation, as in goods.py: no sockets, no model. What her 
 """
 import time
 
+import beasts
 import blueprints
 import goods
 import leatherwork
 import maker
+import needs
 import prerequisites
 import scripts
+import water
 import ways
 
 DONE = scripts.DONE
@@ -29,11 +32,15 @@ NEAR_DOOR = 2  # tiles from which she sees in any light what a door has
 AXE_BLOWS = 5  # at her own locked door, when the key is lost
 # A place to hide.
 REFUGE = 12  # tiles: a door this near is worth running to
+HOME_GROUND = 8  # tiles round her door and her shop in which an animal is in her way
 SHELTER_RANGE = 60  # the same when she is weak and nothing is after her
 HIDE, HIDE_LONGEST = 60, 480  # seconds she stays in after a beast was after her, and at most when it is still there each time
 HIDE_AGAIN = 600  # seconds after her coming out within which it counts as the same beast
-WEAK, WELL = 50, 80  # health below which she goes in, and from which she comes out again
-HEAL, HEAL_AGAIN = 480, 1200  # seconds she gives her wounds at most, and how long after that she goes on whatever her health
+WEAK, WELL = 60, 85  # health below which she goes in, and from which she comes out again
+PALE, FULL = 440, 500  # the same for her blood, of 560: with less than 420 she faints now and then
+HEAL, HEAL_AGAIN = 480, 1200  # seconds she gives her wounds at a time, and how long she goes on whatever her health once that did not help
+HELPS = 3  # points of health in that time that count as help
+CALLED = 6  # tiles from her doorstep within which she hears a beast call and stays in
 # Stores.
 CHEST = "/obj/structure/storage_container/log_chest"
 CHEST_ROOM = 10  # things a log chest takes
@@ -48,8 +55,14 @@ WELL_CLEAR = 5  # tiles a well keeps from dung, which fouls it
 WELL_APART = 3  # tiles between a place that stayed dry and the next one
 ENOUGH = ("good", "deep")  # water that lasts through a dry spell
 DUNG = "/obj/item/weapon/reagent_containers/food/snacks/poo"
+FOULS = 4  # tiles: dung no farther than this fouls a well once somebody draws from it (has_nearby_fecal_waste() in watercloset.dm)
+CARRIED_OFF = 7  # tiles from the well to where she lays it down
+CARRIES, CARRY_AGAIN = 6, 600  # times she carries some away, and the seconds she then leaves it
+WELL_RANGE = 25  # tiles from home within which a fouled well is worth cleaning
+CLEANINGS = 3  # goes at that
 SINK = "/obj/structure/sink"
 PRIVY = 9  # tiles her dung has to be away from her well and her house
+VESSELS = ("/obj/item/weapon/reagent_containers/food/drinks", "/obj/item/weapon/reagent_containers/glass")  # and what an open one on her tile takes up
 # Repairs.
 SEASONS_LEFT = 8  # a wall or roof with no longer than this to stand is mended
 CRACKS = 2
@@ -140,8 +153,9 @@ def crossing(box, here, goal):
     return None
 
 
-def passing(observation, site, side):
-    """The next raw steps through the door of a building and to shut it behind her: DONE once that is done, None when it will not open for her."""
+def passing(observation, site, side, wary=False):
+    """The next raw steps through the door of a building and to shut it behind her: DONE once that is done, None when it will not open for her
+    or something stands in it, for a door shuts on whoever that is. wary: one tile at a time on her way out, so that she can look round."""
     me = observation.get("self") or {}
     here, (door, within, front) = scripts.position(me), doorway(site)
     near, beyond = (within, front) if side == "out" else (front, within)
@@ -156,9 +170,11 @@ def passing(observation, site, side):
         if here[:2] not in (door, near):
             return walk
         if is_open or here[:2] == door:
-            return [{"do": "move", "dir": "south" if side == "out" else "north"}] * abs(here[1] - beyond[1])
+            return [{"do": "move", "dir": "south" if side == "out" else "north"}] * (1 if wary and side == "out" else abs(here[1] - beyond[1]))
         return _opened(me, row, bool(prerequisites.fields(site, "door").get("lock")))
     if is_open:
+        if any(isinstance(row, dict) and row.get("mob") and row.get("stat") != 2 and scripts.place(here, row)[:2] == door for row in observation.get("nearby") or []):
+            return None
         return click(me, row["ref"]) if scripts.away(here, (*door, here[2])) <= 1 else walk
     lock, key = prerequisites.fields(state, "lock"), _key(me)
     if side == "out" and lock and not maker.flag(lock, "locked") and key and scripts.away(here, (*door, here[2])) <= 1:
@@ -285,6 +301,13 @@ def inside(box, here):
     return next((site for site in houses(box) if here[2] == site["z"] and tuple(here[:2]) in blueprints.interior(site)), None)
 
 
+def at_home(box, place):
+    """Whether a place (x, y, z) is about her door or her shop, where an animal keeps her from all she lives by."""
+    shop = (((box or {}).get("work") or {}).get("maker") or {}).get("shop") or {}
+    homes = [(*doorway(site)[2], site["z"]) for site in houses(box)] + ([shop["at"]] if shop.get("at") else [])
+    return any(scripts.away(place, home) <= HOME_GROUND for home in homes)
+
+
 def refuge(observation, box, beast):
     """Her house when its door is near, and nearer to her than to a beast that is after her, else None."""
     here = scripts.position(observation.get("self") or {})
@@ -311,22 +334,37 @@ def _shelter_site(sit):
     return min(near, key=lambda site: scripts.away(here, (*doorway(site)[1], here[2])), default=None)
 
 
+def _below(me, health, blood):
+    """Whether she has less health or less blood than that."""
+    return any(prerequisites.number(me.get(key)) and me[key] < least for key, least in (("health", health), ("blood", blood)) if key != "blood" or me.get(key))
+
+
+def recovered(me):
+    """True once rest gives her no more: her wounds have closed and her blood is back. What poison holds of her health no rest gives back."""
+    return not _below(me, WELL - needs.poison(me), FULL)
+
+
 def weak(sit):
-    """True while she is too weak to meet the next beast."""
-    health = sit.me.get("health")
-    return prerequisites.number(health) and health < WEAK
+    """True while she is too weak to meet the next beast, and rest helps."""
+    return _below(sit.me, WEAK, PALE) and not recovered(sit.me)
 
 
 def staying(sit):
-    """Whether she keeps out of harm's way now: indoors while a beast is about, and wherever she is while she is weak."""
-    memo, now, health = goods.memo(sit), time.time(), sit.me.get("health")
+    """Whether she keeps out of harm's way now: indoors while a beast is about, and wherever she is while she is weak.
+
+    Wounds that are bandaged, or small, give back her health within some five minutes, so she waits for that as long as it helps. Others
+    never close: after HEAL seconds she goes on, for a bandage among other things."""
+    memo, now, me = goods.memo(sit), time.time(), sit.me
     stay = memo.get("shelter") or {}
-    if stay.get("until", 0) > now and not (stay.get("weak") and prerequisites.number(health) and health >= WELL):
+    if stay.get("weak") and recovered(me):
+        stay = memo["shelter"] = {}
+    if stay.get("until", 0) > now:
         return bool(stay.get("weak")) or _shelter_site(sit) is not None
-    if weak(sit) and now >= stay.get("again", 0):
-        memo["shelter"] = {"until": now + HEAL, "again": now + HEAL + HEAL_AGAIN, "weak": True}
+    if weak(sit) and (now >= stay.get("again", 0) or prerequisites.number(me.get("health")) and me["health"] >= stay.get("health", 0) + HELPS and stay.get("until", 0) + HEAL > now):
+        memo["shelter"] = {"until": now + HEAL, "again": now + HEAL + HEAL_AGAIN, "weak": True, "health": me.get("health") or 0}
         return True
-    return False
+    site = inside(sit.box, scripts.position(me))
+    return bool(site) and bool(beasts.lurks(sit.box, (*doorway(site)[2], site["z"]), CALLED))
 
 
 def shelter(sit):
@@ -403,8 +441,73 @@ def store(sit):
 # Clean water ----------------------------------------------------------------------------------------------------
 
 
+def is_well(row):
+    """True for a well with a lining. A bare hole is only a puddle."""
+    return str(row.get("type", "")).startswith(SINK + "/well")
+
+
+def _fouls(row):
+    kind = str(row.get("type", ""))
+    return kind.startswith(DUNG) and not kind.startswith(DUNG + "/fertilizer")
+
+
+def keep_clean(sit, at):
+    """The step that carries dung away from a well or the place of one: DONE when none in sight lies near it, or it has not helped."""
+    here, (count, since) = scripts.position(sit.me), goods.memo(sit).get("dung") or (0, 0)
+    if time.time() - since >= CARRY_AGAIN:
+        count = 0
+    row = sit.nearest(lambda row: _fouls(row) and scripts.away(scripts.place(here, row), at) <= FOULS)
+    if not row or count >= CARRIES or here[2] != at[2]:
+        return DONE
+    goods.memo(sit)["dung"] = [count + 1, time.time()]
+    lies, home = scripts.place(here, row), scripts.base(sit) or at
+    ring = [(at[0] + dx, at[1] + dy, at[2]) for dx in range(-CARRIED_OFF, CARRIED_OFF + 1) for dy in range(-CARRIED_OFF, CARRIED_OFF + 1)
+            if max(abs(dx), abs(dy)) == CARRIED_OFF]
+    spot = min(ring, key=lambda tile: (scripts.away(tile, home) < WELL_CLEAR, scripts.away(tile, lies), tile))
+    walk = lambda tile: {"do": "walk_to", "x": tile[0], "y": tile[1]}  # noqa: E731
+    steps = goods.calm(sit.me) + goods.free_hand(sit.me) + ([walk(lies)] if scripts.away(here, lies) > 1 else [])
+    return [{"do": "work", "steps": steps + [{"do": "click", "target": row["ref"]}, walk(spot), {"do": "drop"}], "patience": 40,
+             "why": f"carry the {row.get('name')} away from the well"}]
+
+
+def fouled(sit):
+    """The place of a lined well near her home whose water dung has fouled, or None."""
+    home = scripts.base(sit)
+    spots = [(spot.get("x"), spot.get("y"), spot.get("z")) for spot in (sit.box.get("places") or {}).get("unclean water") or [] if "well" in str(spot.get("name", "")).lower()]
+    return min((spot for spot in spots if home and scripts.away(home, spot) <= WELL_RANGE), key=lambda spot: scripts.away(home, spot), default=None)
+
+
+def clean(sit, at):
+    """The next step towards clean water in a fouled well: the dung round it carried away, the foul water bailed out and the mud scraped off.
+    DONE when it is clean, None when she can't do it."""
+    memo, here = goods.memo(sit), scripts.position(sit.me)
+    tried, empty = memo.setdefault("cleaned", {}), goods.BUCKET
+    name = "{},{}".format(*at[:2])
+    if tried.get(name, 0) >= CLEANINGS or not (goods.usable(sit, empty) or prerequisites.knows(sit.me, empty.chapter)):
+        return None
+    if scripts.away(here, at) > 1:
+        return scripts.towards(here, at, 1)
+    row = next((row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and str(row.get("type", "")).startswith(SINK) and scripts.place(here, row) == tuple(at)), None)
+    if not row or row.get("sickness") == 0:
+        return DONE
+    if (step := keep_clean(sit, at)) != DONE:
+        return step
+    for tool in (goods.SPADE, empty):
+        if not goods.carried(sit.me, tool.words):
+            return goods.get(sit, tool)
+    bucket, spade = (goods.carried(sit.me, tool.words) for tool in (empty, goods.SPADE))
+    if bucket.get("liquids"):
+        return [{"do": "work", "steps": goods.hold(sit.me, bucket["name"]) + water.pour_out(sit.observation.get("nearby") or []), "why": "empty the bucket"}]
+    if holding := goods.hold_both(sit.me, bucket["name"], spade["name"]):
+        return [{"do": "work", "steps": holding, "why": "take the bucket and the spade in hand"}]
+    tried[name] = tried.get(name, 0) + 1
+    return [{"do": "work", "steps": [{"do": "verb", "name": "Clean Out Well", "target": row["ref"]}], "patience": 90, "why": "clean out the well"}]
+
+
 def well(sit):
     """The next step towards a lined well near her home: DONE once water enough stands in it, None when none is found."""
+    if not (goods.memo(sit).get("well") or {}).get("at") and (foul := fouled(sit)) and (step := clean(sit, foul)):
+        return step
     memo = goods.memo(sit).setdefault("well", {})
     here, at = scripts.position(sit.me), memo.get("at")
     spade = goods.carried(sit.me, goods.SPADE.words)
@@ -420,6 +523,8 @@ def well(sit):
         at = memo["at"] = [*spot, here[2]]
     if scripts.away(here, at):
         return [{"do": "travel", "x": at[0], "y": at[1]}] if _tried(memo, "walks", 6) else _next_site(memo)
+    if (step := keep_clean(sit, at)) != DONE:
+        return step
     hole = next((row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and scripts._distance(row) == 0 and str(row.get("type", "")).startswith(SINK)), None)
     if not hole:
         return _dig(sit, spade, {"do": "use", "choose": "Well"}) if _tried(memo, "digs", 3) else _next_site(memo)
@@ -428,7 +533,7 @@ def well(sit):
         depth = limit = 0
     if memo.get("depth") != depth:
         memo.update(depth=depth, digs=0)
-    lined = str(hole.get("type", "")).startswith(SINK + "/well")
+    lined = is_well(hole)
     if lined and (hole.get("water_depth") in ENOUGH or depth >= limit and hole.get("water_depth") != "none"):
         goods.memo(sit).pop("well")
         return DONE
@@ -439,6 +544,14 @@ def well(sit):
     if (step := goods.material(sit, goods.LOG, LINING_LOGS)) != DONE:
         return step
     return goods.craft(sit, LINING, goods.LOG) or _next_site(memo)
+
+
+def nearly(sit):
+    """True while the earth in the hole she digs is wet: the next spit brings water, which her hands or a mug of hers can reach."""
+    here, at = scripts.position(sit.me), (goods.memo(sit).get("well") or {}).get("at")
+    draws = scripts.water_steps.can_boil(sit.observation)
+    return bool(at) and any(row.get("earth") == "wet" and scripts.place(here, row) == tuple(at) and (draws or (row.get("dug") or 0) < scripts.water_steps.ARM)
+                            for row in sit.observation.get("nearby") or [] if isinstance(row, dict))
 
 
 def _dig(sit, spade, step):
@@ -461,7 +574,7 @@ def _next_site(memo):
 
 
 def _well_site(sit, dry):
-    """(the tile for a well, None), or (None, the step that shows her more ground). Water is nearest under the lowest ground."""
+    """(the tile for a well, None), or (None, the step that shows her more ground). Water is nearest under the lowest ground, but where the tide comes the well is fouled."""
     here, home = scripts.position(sit.me), scripts.base(sit)
     if home and scripts.away(here, home) > goods.YARD:
         return None, scripts.go_home(sit)
@@ -473,7 +586,7 @@ def _well_site(sit, dry):
             if all(scripts.away((*tile, here[2]), place) > WELL_CLEAR for place in foul) and all(scripts.away((*tile, here[2]), place) >= WELL_APART for place in dry)}
     if not free:
         return None, scripts.explore(sit)
-    return min(free, key=lambda tile: (free[tile], scripts.away((*tile, here[2]), here), tile)), None
+    return min(free, key=lambda tile: (free[tile] < blueprints.LOW, free[tile], scripts.away((*tile, here[2]), here), tile)), None
 
 
 def aside(sit, apart=PRIVY):
@@ -490,6 +603,17 @@ def aside(sit, apart=PRIVY):
     ring = [(here[0] + dx * far, here[1] + dy * far, here[2]) for far in range(1, 2 * apart + 1) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
     spot = next((tile for tile in ring if all(scripts.away(tile, place) >= apart for place in kept)), None)
     return [{"do": "travel", "x": spot[0], "y": spot[1]}] if spot else None
+
+
+def off_the_cups(sit):
+    """The step off a tile where an open cup, bucket or kit lies, or None: whoever relieves themselves there fills it."""
+    works = maker.works(sit)
+    lying = {works.place(row)[:2] for row in works.loose if str(row.get("type", "")).startswith(VESSELS)}
+    if works.here[:2] not in lying:
+        return None
+    x, y = works.here[:2]
+    side = next((side for side, (dx, dy) in blueprints.DIRS.items() if works.ground().get((x + dx, y + dy)) is not None and (x + dx, y + dy) not in lying), None)
+    return [{"do": "move", "dir": side}] if side else None
 
 
 # Repairs --------------------------------------------------------------------------------------------------------

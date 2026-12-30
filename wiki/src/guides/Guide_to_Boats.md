@@ -113,7 +113,7 @@ Cold War ports move freight in steel containers.
 4. Repeat char and hollow three times. After the third time the log is a canoe.
 5. Drag it into the water and climb in. It carries two people and one crate.
 
-<img src="../images/Paddle.png"> Craft a **paddle** from 2 wood. If the person steering holds a paddle, the canoe moves much faster. Steer the canoe like a [raft](#raft): hold **W** to paddle and **A** or **D** to turn, a little quicker than a raft; let go to drift to a stop.
+<img src="../images/Paddle.png"> Craft a **paddle** from 2 wood. If the person steering holds a paddle, the canoe moves faster, and a second rider with a free hand or paddle boosts a canoe from a brisk walk up toward a jog (tired paddlers pull more slowly). River and sea currents speed downstream travel and drag against upstream travel, and water sitting in the bilge weighs a small boat down well before it swamps. Steer the canoe like a [raft](#raft): hold **W** to paddle and **A** or **D** to turn, a little quicker than a raft; let go to drift to a stop.
 
 A canoe is for rivers, lakes and the shallows along a coast. It won't go out onto the open sea, and on salt water it stays ashore in a strong wind until the wind drops. For the sea, lash an outrigger to it: see [Outrigger canoe](#outrigger-canoe).
 
@@ -213,12 +213,12 @@ These controls are for the RHIB. An outrigger canoe with an engine is driven fro
 | --- | --- |
 | Board | Drag yourself onto the boat. The first person aboard drives and takes the **boat rudder** in hand. A second person rides along. |
 | Start the engine | Press **Z** with the rudder in hand. The tank must have fuel. |
-| Go and speed up | Press **Z** again for first gear, and again to speed up (three speeds). |
+| Go and speed up | Press **Z** again for first gear, and again to speed up (four speeds). |
 | Slow down and stop | Press **C**. |
 | Steer | The boat drives the way you face. Turn with the direction keys. |
 | Turn off and get off | Click the boat with the rudder. The first click shuts the engine off and the next one gets you off. |
 
-A bigger engine moves faster: engines of 300 cc or more are quickest, and engines of 200 cc or more beat the smallest ones. The boat stops when the next tile isn't water.
+A bigger engine moves faster: engines of 400 cc or more reach full RHIB speed in 4th gear, and engines of 250 cc or more still outpace the smallest ones. The boat stops when the next tile isn't water, or right away if the driver is knocked out or loses connection.
 
 Boats glide smoothly rather than jumping from tile to tile, the same way you walk. When you turn, the boat swings round to its new heading and keeps its sideways place, so you can line it up anywhere. Out of gear, it drifts on for about half a tile before it stops.
 
@@ -613,9 +613,9 @@ Animals swim the water storeys of the open sea while someone is down there to me
 
 Every kind of submarine dives down through the sea storeys:
 
-- **Scout and Explorer submarines** dive to periscope depth, one storey down. The ballast and periscope station then also offers **Deeper** and **Rise**, a storey at a time, down to what her hull is built for. Under way she passes over everything below and under the ice.
+- **Scout and Explorer submarines** dive to periscope depth, one storey down. The ballast and periscope station then also offers **Deeper**, **Rise**, and **Emergency Blow** (spending compressed air to surface fast when overhead water is clear). Running submerged decouples the hull from surface wind and waves, and battery draw scales steeply with speed: slow silent running stretches range while flank speed drains the bank rapidly. Under way she passes over everything below and under the ice.
 - **A hull you built** dives the same way from her diving station, whose keys become **Deeper**, **Rise** and **Surface**. Her lowest deck always keeps off the bottom. Flooded too far, she settles on the shallowest bottom under her; pumped out, she holds her trim again.
-- **The personal submersible** uses **Deeper** and **Rise** a storey at a time, and **Surface** where the water over it is open or cut through the ice.
+- **The personal submersible** cruises faster than a walk on the surface and a little slower submerged, and uses **Deeper** and **Rise** a storey at a time, and **Surface** where the water over it is open or cut through the ice.
 - Everything on her decks goes down with her. Her crew walk her decks, but nobody steps off into the sea from them.
 - **Lock-out hatch:** a diver in a sealed suit locks out of a Scout or Explorer into the water beside her at her depth, and back in. On the shelf or in open water her crew can also make a free ascent to the surface where the water over the hatch is open. A diver can also lock out through a torpedo tube into the water ahead of her bow.
 - **Torpedoes** fired from below periscope depth run at her depth and strike only a hull at that depth. One fired at periscope depth or on the surface runs just under the surface and passes over a deeper submarine. A **depth charge** dropped over a dived submarine bursts down through the water and hits any submarine dived within reach, and a **hydrophone** hears submarines dived beneath it.
@@ -695,7 +695,7 @@ A freighter and a schooner afloat after their launch, with another freighter on 
 
 ### Sailing them
 
-- **Sailing schooner:** she comes off the ways as a [hull of your own](#building-your-own-hull): 62 tiles of ship floor, two rigged masts and a **tiller** at the stern, named after her design. Sail her from the tiller like any built hull: she glides smoothly with her crew walking her deck, needs **no fuel**, and her two sails make half ahead on a reach (slower running before the wind or beating into it). Bilge, seams, anchors and rigging work as for any built hull. Register her in the papers at the tiller.
+- **Sailing schooner:** she comes off the ways as a [hull of your own](#building-your-own-hull): 62 tiles of ship floor, two rigged masts and a **tiller** at the stern, named after her design. Sail her from the tiller like any built hull: she glides smoothly at faster-than-walking speeds in local waters and up to twice as fast on open-ocean cruise, with her crew walking her deck, needs **no fuel**, and her two sails make half ahead on a reach (slower running before the wind or beating into it). Bilge, seams, anchors and rigging work as for any built hull. Register her in the papers at the tiller.
 - **Motor freighter:** she also comes off the ways as a [hull of your own](#building-your-own-hull), with a steel deck, the wheelhouse at the stern with her **tiller** inside, and a **deck hatch** amidships down to her **cargo hold** under her deck. The hold sails with her, along with everyone and everything in it. Through the door at the back of the hold is the **engine room** with a **diesel engine** and its fuel **barrel**. Pour **diesel** into the barrel (250 units) and click the engine to start it: with it running she makes **full ahead**, and with it stopped she can only be poled along at slow ahead. Sail her from the tiller like any built hull. She glides smoothly and burns fuel as an engine does on any hull. Register her in the papers at the tiller.
 - **Light cruiser:** a warship on the freighter's hull, with the same hold, engine room and engine, and the same handling. She carries a [gun turret](#building-your-own-hull) fore and aft. Each turret stands over a **shell rack** in her hold, so stock the racks with shells and Alt-click a turret to hoist one into the breech. Her sides are lined with **belt armour** plates. The racks come empty.
 

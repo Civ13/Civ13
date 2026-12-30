@@ -187,17 +187,24 @@
 		return null
 	var/x0 = front_x
 	var/y0 = front_y
-	var/list/corners = list(outbreak_car_tile(x0, y0, dir, 0, 0, z), outbreak_car_tile(x0, y0, dir, 1, outbreak_car_kinds()[kind][2] - 1, z))
-	for (var/turf/T in corners)
-		streamed_ground.require(T.x, T.y)
-	for (var/turf/T in block(corners[1], corners[2]))
+	var/list/c1 = outbreak_car_place(x0, y0, dir, 0, 0)
+	var/list/c2 = outbreak_car_place(x0, y0, dir, 1, outbreak_car_kinds()[kind][2] - 1)
+	for (var/list/pt in list(c1, c2))
+		streamed_ground.require(pt[1], pt[2])
+	var/turf/T1 = streamed_ground.turf_at(c1[1], c1[2])
+	var/turf/T2 = streamed_ground.turf_at(c2[1], c2[2])
+	if (!T1 || !T2)
+		return null
+	var/px0 = T1.x + (x0 - c1[1])
+	var/py0 = T1.y + (y0 - c1[2])
+	for (var/turf/T in block(locate(min(T1.x, T2.x), min(T1.y, T2.y), z), locate(max(T1.x, T2.x), max(T1.y, T2.y), z)))
 		for (var/obj/structure/outbreak_car/P in T) // any storey: cars stand on the ground
 			if (P != src && P.front_x == x0 && P.front_y == y0)
 				qdel(P)
 	var/way = dir
 	var/turf/here = loc
 	loc = null
-	var/obj/structure/vehicleparts/axis/A = outbreak_car_build(kind, x0, y0, here.z, way, paint())
+	var/obj/structure/vehicleparts/axis/A = outbreak_car_build(kind, px0, py0, here.z, way, paint())
 	if (A)
 		settle(A)
 	qdel(src)
@@ -206,6 +213,12 @@
 /// Gives a car that was just built the state it was left in.
 /obj/structure/outbreak_car/proc/settle(obj/structure/vehicleparts/axis/A)
 	var/datum/outbreak/O = outbreak()
+	A.amphibious = initial(A.amphibious)
+	A.amphibious_flooded = FALSE
+	A.glaze_warn_at = 0
+	A.fog_warn_at = 0
+	A.skid_cooldown = 0
+	A.had_driver = FALSE
 	A.reg_number = "[copytext("ABCDEFGHJKLMNPRSTUVWXYZ", number(102) % 23 + 1, number(102) % 23 + 2)][copytext("ABCDEFGHJKLMNPRSTUVWXYZ", number(103) % 23 + 1, number(103) % 23 + 2)] [100 + number(104) % 900]"
 	var/wear = number(105) % 100
 	for (var/obj/structure/vehicleparts/movement/W in A.wheels)
@@ -232,7 +245,9 @@
 		F.doorcode = A.doorcode
 		F.door_unlocked = !lock
 		if (F.front_frame())
-			F.headlight = number(118 + F.x + F.y) % 100 < 25 ? -1 : 1
+			var/fwx = streamed_ground ? streamed_ground.world_x(F) : F.x
+			var/fwy = streamed_ground ? streamed_ground.world_y(F) : F.y
+			F.headlight = number(118 + fwx + fwy) % 100 < 25 ? -1 : 1
 	if (!lock && prob(20))
 		var/obj/structure/vehicleparts/frame/F = pick(A.standing_frames())
 		var/list/glass = F.glass_sides()

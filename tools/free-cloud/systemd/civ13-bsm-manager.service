@@ -1,0 +1,39 @@
+# Headless .NET 8 BYOND Server Manager self-healing daemon (Manager.Cli):
+# - Continuously runs BSM ReconcileLoop + Playbook across earth.json AND all enabled also_serve companion games
+# - Exposes loopback-only operator HTTP API on 127.0.0.1:47310 (proxied via cloudflared + Cloudflare Access Zero Trust)
+# - Pushes sanitized public status JSON to Cloudflare Worker /status.json edge cache when BSM_STATUS_ARGS is set
+[Unit]
+Description=BYOND Server Manager Headless Daemon (self-healing ReconcileLoop + loopback operator API)
+After=network-online.target civ13-host.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=civ13
+Group=civ13
+EnvironmentFile=-/etc/civ13/free-cloud.env
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+Environment=DOTNET_GENERATE_ASPNET_CERTIFICATE=false
+Environment=DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true
+WorkingDirectory=/srv/civ13/groups
+ExecStart=/bin/bash -c 'extra=(); \
+  if [ -n "$${CIV13_STATUS_PUSH_URL:-}" ] && [ -f /etc/civ13/bsm-status.token ]; then \
+    extra+=(--status-push-url "$$CIV13_STATUS_PUSH_URL" --status-token-file /etc/civ13/bsm-status.token); \
+  fi; \
+  exec /opt/civ13/bsm/Manager.Cli daemon \
+    --config /srv/civ13/groups/earth.json \
+    --shard-group /srv/civ13/src/Civ13/scripts/shard-group/shard_group.py \
+    --python /usr/bin/python3 \
+    --interval-seconds 30 \
+    --also-companions \
+    --http-bind 127.0.0.1 \
+    --http-port 47310 \
+    --token-file /etc/civ13/bsm-operator.token \
+    "$${extra[@]}"'
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

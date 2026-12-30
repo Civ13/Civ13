@@ -238,14 +238,14 @@ var/canoe_runtime_error = FALSE
 	canoe_check(H.pixel_x == 8 && P.pixel_x == -8 && !H.pixel_y && !P.pixel_y, "two sit eight pixels fore and aft ([H.pixel_x],[H.pixel_y] / [P.pixel_x],[P.pixel_y])")
 	C.ontop -= P
 	// Paddle, then sail.
-	canoe_check(C.step_delay(NORTH) == 13, "unpaddled she makes a tile in 13")
+	canoe_check(abs(C.step_delay(NORTH) - 2.2) < 0.01, "unpaddled she makes a tile in 2.2 ([C.step_delay(NORTH)])")
 	H.r_hand = new /obj/item/weapon/paddle(H)
-	canoe_check(C.step_delay(NORTH) == 7, "paddled, in 7")
+	canoe_check(abs(C.step_delay(NORTH) - 2.0) < 0.01, "paddled, in 2.0 ([C.step_delay(NORTH)])")
 	C.mast = TRUE
 	C.sail_path = "/obj/item/sail/wool"
 	C.update_icon()
 	canoe_check(C.sail_look == "mast_furled[C.dir]" && C.overlays.len == 1, "a furled sail shows on her")
-	canoe_check(C.step_delay(NORTH) == 7, "a furled sail changes nothing")
+	canoe_check(abs(C.step_delay(NORTH) - 2.0) < 0.01, "a furled sail changes nothing ([C.step_delay(NORTH)])")
 	C.sail_set = TRUE
 	C.update_icon()
 	canoe_check(C.sail_look == "mast_set[C.dir]" && C.overlays.len == 1, "a set sail replaces the furled one")
@@ -253,9 +253,9 @@ var/canoe_runtime_error = FALSE
 	var/reach = 100
 	for (var/d in list(NORTH, SOUTH, EAST, WEST))
 		reach = min(reach, C.step_delay(d))
-	canoe_check(reach < 7, "a gale drives her faster than the paddle on her best heading ([reach])")
+	canoe_check(reach <= 2.0, "a gale drives her at or faster than the paddle on her best heading ([reach])")
 	map.windspeedvar = 0
-	canoe_check(C.step_delay(NORTH) == 7, "in a calm the paddle is quicker")
+	canoe_check(abs(C.step_delay(NORTH) - 2.0) < 0.01, "in a calm the paddle is quicker ([C.step_delay(NORTH)])")
 	map.windspeedvar = 1
 	C.drop_sail(locate(13, 9, 1))
 	C.update_icon()
@@ -268,13 +268,13 @@ var/canoe_runtime_error = FALSE
 	C.fueltank = T
 	C.update_icon()
 	canoe_check(C.icon_state == "outrigger_motor", "an engine shows on her stern")
-	canoe_check(C.motor_delay() == 3 && C.motor_burn() == 0.4, "400cc: a tile in 3 for 0.4 fuel")
+	canoe_check(abs(C.motor_delay() - 1.6) < 0.01 && abs(C.motor_burn() - 0.4) < 0.01, "400cc: a tile in 1.6 for 0.4 fuel ([C.motor_delay()], [C.motor_burn()])")
 	C.motor_on = TRUE
-	canoe_check(C.step_delay(NORTH) == 7 && !C.motor_on, "a dry tank stops the engine")
+	canoe_check(abs(C.step_delay(NORTH) - 2.0) < 0.01 && !C.motor_on, "a dry tank stops the engine ([C.step_delay(NORTH)])")
 	T.reagents.add_reagent("gasoline", 10)
 	C.motor_on = TRUE
-	canoe_check(C.step_delay(NORTH) == 3 && C.under_power, "with fuel the engine sets the pace")
-	canoe_check(C.vehicle_offset_paddle_delay() == 3, "rolling by pixels she keeps the engine's pace ([C.vehicle_offset_paddle_delay()])")
+	canoe_check(abs(C.step_delay(NORTH) - 1.6) < 0.01 && C.under_power, "with fuel the engine sets the pace ([C.step_delay(NORTH)])")
+	canoe_check(abs(C.vehicle_offset_paddle_delay() - 1.6) < 0.01, "rolling by pixels she keeps the engine's pace ([C.vehicle_offset_paddle_delay()])")
 	H.dir = NORTH
 	C.dir = NORTH
 	GLOB.global_listen_count = list()
@@ -391,7 +391,7 @@ var/canoe_runtime_error = FALSE
 	var/obj/structure/vehicle/raft/dugout/outrigger/C = new(locate(11, 27, 1))
 	canoe_check(R.lash_wear == BOAT_RAFT_NEW_WEAR && !D.lash_wear && !C.lash_wear, "a new raft is part worn, a canoe is tight")
 	canoe_check(R.has_lashings() && !D.has_lashings() && C.has_lashings() && !R.soaks() && D.soaks() && C.soaks(), "who has lashings and who soaks")
-	canoe_check(!R.wear_delay() && R.step_delay(NORTH) == 12 && !R.leak_chance(), "a new raft is not slowed and is tight")
+	canoe_check(!R.wear_delay() && R.step_delay(NORTH) == 1.8 && !R.leak_chance(), "a new raft is not slowed and is tight")
 	// Fresh water wears half as fast as salt.
 	R.boat_wear()
 	canoe_check(abs(R.lash_wear - (BOAT_RAFT_NEW_WEAR + BOAT_WEAR_FRESH)) < 0.001, "a fresh water tile wears the lashings a little")
@@ -400,7 +400,7 @@ var/canoe_runtime_error = FALSE
 	R.boat_wear()
 	canoe_check(abs(R.lash_wear - (BOAT_RAFT_NEW_WEAR + BOAT_WEAR_FRESH * 2)) < 0.001, "a salt water tile wears twice as much")
 	R.lash_wear = BOAT_LASH_SLACK
-	canoe_check(R.wear_delay() == 2 && R.step_delay(NORTH) == 14 && !R.leak_chance(), "slack lashings slow her")
+	canoe_check(R.wear_delay() == 0.2 && R.step_delay(NORTH) == 2.0 && !R.leak_chance(), "slack lashings slow her")
 	R.lash_wear = BOAT_LASH_LOOSE
 	canoe_check(R.leak_chance() == 30, "loose lashings let water in")
 	canoe_check(findtext(R.upkeep_text(), "loose"), "a look says the lashings are loose")
@@ -417,9 +417,9 @@ var/canoe_runtime_error = FALSE
 	D.boat_wear()
 	canoe_check(!D.dressing, "the dressing wears off")
 	D.soak = BOAT_SOAK_HEAVY
-	canoe_check(D.wear_delay() == 1 && D.step_delay(NORTH) == 15, "a heavy hull is a little slower")
+	canoe_check(abs(D.wear_delay() - 0.3) < 0.01 && abs(D.step_delay(NORTH) - 1.9) < 0.01, "a heavy hull is a little slower ([D.wear_delay()], [D.step_delay(NORTH)])")
 	D.soak = BOAT_SOAK_LOGGED
-	canoe_check(D.wear_delay() == 3, "a waterlogged one much slower")
+	canoe_check(D.wear_delay() == 0.8, "a waterlogged one much slower")
 	// Hauled out she dries by the minute.
 	D.pulledby = null
 	D.Move(locate(9, 26, 1), WEST)
@@ -433,7 +433,7 @@ var/canoe_runtime_error = FALSE
 	// The outrigger: both kinds of wear, and her sail.
 	C.lash_wear = BOAT_LASH_SLACK
 	C.soak = BOAT_SOAK_HEAVY
-	canoe_check(C.step_delay(NORTH) == 13 + 3, "an outrigger pays for slack lashings and a heavy hull")
+	canoe_check(abs(C.step_delay(NORTH) - 2.7) < 0.01, "an outrigger pays for slack lashings and a heavy hull ([C.step_delay(NORTH)])")
 	C.lash_wear = 0
 	C.soak = 0
 	C.mast = TRUE
@@ -452,7 +452,7 @@ var/canoe_runtime_error = FALSE
 	for (var/i in 1 to 2000)
 		C.sail_weather()
 	canoe_check(C.sail_torn && C.sail_look == "mast_torn[C.dir]", "a sail left set in a gale tears, and shows it")
-	canoe_check(C.step_delay(NORTH) == 13, "a torn sail drives nothing")
+	canoe_check(abs(C.step_delay(NORTH) - 2.2) < 0.01, "a torn sail drives nothing ([C.step_delay(NORTH)])")
 	canoe_check(findtext(C.upkeep_text(), "torn"), "a look says the sail is torn")
 	C.drop_sail(locate(13, 9, 1))
 	canoe_check(!C.sail_torn, "striking the mast clears the tear")

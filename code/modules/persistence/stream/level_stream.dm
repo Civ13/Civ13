@@ -22,6 +22,8 @@
 // Entry shards (or list blocks) a normal-memory load imports into one scratch
 // file, so the cache keeps more of a level without holding more files open.
 #define PERSISTENCE_STREAM_SHARDS_PER_FILE 4
+// Entries or lists read one at a time before their shard or block is unpacked.
+#define PERSISTENCE_STREAM_SINGLE_READS 8
 
 /map_storage
 	var/stream_level_saves_state = null // TRUE/FALSE once probed this boot.
@@ -280,6 +282,10 @@
 	// TRUE while the library restores entries itself: the few left to DM are
 	// read on their own instead of with the 512 around them.
 	var/tmp/one_by_one = FALSE
+	// Shard or block -> how often one node of it was read on its own. Most of
+	// a load comes through the library, and what is left needs a node here and
+	// there: the 512 around it take some ten milliseconds to unpack.
+	var/tmp/list/read_alone = list()
 	var/tmp/last_entry_shard = -1
 	var/tmp/savefile/last_entry_file
 
@@ -384,14 +390,22 @@
 			fill(S, path, 8)
 	return S
 
+// TRUE for the first few reads of a shard ("e") or block ("l") that isn't unpacked.
+/datum/level_segment_reader/stream/proc/reads_alone(kind, part)
+	if(one_by_one) return TRUE
+	if(!stream || !stream.text_supported) return FALSE
+	var/list/parts = file_parts["[kind][round(part / shards_per_file)]"]
+	if(parts && parts["[part]"]) return FALSE
+	return ++read_alone["[kind][part]"] <= PERSISTENCE_STREAM_SINGLE_READS
+
 /datum/level_segment_reader/stream/entry_file(ref)
 	if(!isnum(ref)) ref = text2num("[ref]")
 	if(!isnum(ref) || ref < 1 || ref != round(ref)) throw EXCEPTION("Invalid saved entry [ref]")
 	var/shard = round((ref - 1) / 512)
-	if(one_by_one)
-		return one_node("/entries/[shard]", ref)
-	if(shard == last_entry_shard && last_entry_file)
+	if(shard == last_entry_shard && last_entry_file && !one_by_one)
 		return last_entry_file
+	if(reads_alone("e", shard))
+		return one_node("/entries/[shard]", ref)
 	var/savefile/S = part_file("e", shard)
 	if(!part_needs_import)
 		last_entry_shard = shard
@@ -406,9 +420,9 @@
 /datum/level_segment_reader/stream/list_file(id)
 	if(!isnum(id)) id = text2num("[id]")
 	if(!isnum(id) || id < 1 || id != round(id)) throw EXCEPTION("Invalid saved list [id]")
-	if(one_by_one)
-		return one_node("/lists", id)
 	var/block = round((id - 1) / 512)
+	if(reads_alone("l", block))
+		return one_node("/lists", id)
 	if(stream && stream.text_supported)
 		var/savefile/B = part_file("l", block)
 		if(!part_needs_import) return B

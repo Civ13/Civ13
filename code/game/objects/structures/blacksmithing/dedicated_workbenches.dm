@@ -242,10 +242,16 @@
 /obj/structure/component_workbench/toolsmith/proc/metal_types()
 	return list(/obj/item/stack/material/copper = "copper", /obj/item/stack/material/bronze = "bronze", /obj/item/stack/material/iron = "iron", /obj/item/stack/material/steel = "steel")
 
-/obj/structure/component_workbench/toolsmith/proc/find_anvil()
+/// Returns an anchored anvil beside the bench on its own storey. With several there it is one that can work metal_kind, if any can.
+/obj/structure/component_workbench/toolsmith/proc/find_anvil(metal_kind)
 	var/storey = storey_of(src)
+	var/obj/structure/anvil/another = null
 	for (var/obj/structure/anvil/A in range(1, src))
-		if (A.anchored && !QDELETED(A) && storey_of(A) == storey) return A
+		if (!A.anchored || QDELETED(A) || storey_of(A) != storey) continue
+		if (!metal_kind || (metal_kind in A.accepted_materials)) return A
+		if (!another) another = A
+	return another
+
 // Exact smelted sheet types only; relabelled subtypes and ores are refused.
 /obj/structure/component_workbench/toolsmith/proc/metal_name(obj/item/I)
 	if (!istype(I, /obj/item/stack/material) || QDELETED(I)) return null
@@ -294,8 +300,9 @@
 	var/list/R = tool_recipes()[choice]
 	var/obj/item/stack/material/metal = stored_metal()
 	var/obj/item/stack/material/wood = stored_wood()
-	var/obj/structure/anvil/A = find_anvil()
-	if (!R || !metal || !wood || !A || !(metal_name(metal) in A.accepted_materials)) return 0
+	var/metal_kind = metal_name(metal)
+	var/obj/structure/anvil/A = find_anvil(metal_kind)
+	if (!R || !metal || !wood || !A || !(metal_kind in A.accepted_materials)) return 0
 	return min(TOOLSMITH_MAX_BATCH, round(metal.amount / R["metal"]), wood.amount)
 
 /obj/structure/component_workbench/toolsmith/insert(obj/item/I, mob/living/human/H)
@@ -365,8 +372,12 @@
 	var/list/R = tool_recipes()[selected_tool]
 	var/obj/item/stack/material/metal = stored_metal()
 	var/obj/item/stack/material/wood = stored_wood()
-	var/obj/structure/anvil/A = find_anvil()
-	return "[selected_tool]: [R["metal"]] metal and 1 wood each. Loaded: [metal ? "[metal.amount] [metal_name(metal)]" : "no metal"], [wood ? wood.amount : 0] wood. [A ? "Anvil: [A.name]." : "Needs an anchored anvil beside the bench on the same floor."] [ready_count(selected_tool)] ready. [busy ? "Working" : "Idle"]. Retrieve returns stored items and cancels work."
+	var/metal_kind = metal_name(metal)
+	var/obj/structure/anvil/A = find_anvil(metal_kind)
+	var/anvil_text = "Needs an anchored anvil beside the bench on the same floor."
+	if (A)
+		anvil_text = metal_kind && !(metal_kind in A.accepted_materials) ? "The [A.name] beside it can't take [metal_kind]." : "Anvil: [A.name]."
+	return "[selected_tool]: [R["metal"]] metal and 1 wood each. Loaded: [metal ? "[metal.amount] [metal_kind]" : "no metal"], [wood ? wood.amount : 0] wood. [anvil_text] [ready_count(selected_tool)] ready. [busy ? "Working" : "Idle"]. Retrieve returns stored items and cancels work."
 
 /obj/structure/component_workbench/toolsmith/attack_hand(mob/living/human/H)
 	if (!can_use(H)) return

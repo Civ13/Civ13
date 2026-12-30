@@ -123,6 +123,15 @@ class CookedDishSourceTests(unittest.TestCase):
         self.assertIn('D.reagents.multiply_reagent("protein", 3)', self.source)
         self.assertIn('S.type != D.input', self.source)
 
+    def test_red_pepper_and_paprika_season_dishes(self):
+        self.assertIn('if ("blackpepper", "paprika", "capsaicin")', self.source)
+        self.assertIn('istype(S, /obj/item/weapon/reagent_containers/food/snacks/grown/redpepper) && !S.pickled', self.source)
+        self.assertIn('min(DISH_SEASON_UNITS, S.reagents.get_reagent_amount("capsaicin"))', self.source)
+        registry = read(ROOT / 'code/modules/1713/processing_recipes.dm')
+        self.assertIn('new /datum/processing_recipe("mortar", null, /obj/item/weapon/reagent_containers/food/snacks/grown/redpepper, "paprika", 5)', registry)
+        condiment = read(ROOT / 'code/modules/reagents/reagent_containers/food/condiment.dm')
+        self.assertIn('if ("paprika")\n\t\t\t\t\tname = "Paprika"', condiment)
+
 
 if __name__ == '__main__':
     unittest.main()

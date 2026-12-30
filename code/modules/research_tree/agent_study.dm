@@ -2,6 +2,8 @@
 // the chapter on the bench it works at. Both say what a player reads on the Technology Tree and the bench page;
 // tools/agent-control/progress.py picks its next step from them.
 
+#define AGENT_STUDY_CHAPTERS 12 // chapters of a book named in one look
+
 // The subjects the Technology Tree shows H as next: groundwork known, chapter not, and within what a bench of
 // this era can take. Earliest era first, so a scholar who takes them in order climbs the tree.
 /// Returns the ids of the subjects H could research now, earliest era first.
@@ -37,11 +39,23 @@
 	var/node_id = B.assigned_node
 	var/datum/research_node/N = get_research_node(node_id)
 	var/obj/item/tool = B.resting_tool() // with one the chapter goes on while its writer works within sight of the bench
-	var/list/out = list("book" = book ? "[book.name]" : null, "subject" = node_id, "writing_tool" = tool ? "[tool.name]" : "")
+	var/list/books = B.placed_books()
+	var/list/out = list("book" = book ? "[book.name]" : null, "books" = books.len, "subject" = node_id, "writing_tool" = tool ? "[tool.name]" : "",
+		"lit" = B.research_lit() ? 1 : 0)
+	// The finished chapters H can learn from the books on the bench by reading, each after its groundwork, and those the research book holds in
+	// a language or cipher H can't follow: neither can be researched into that book again (book_can_assign_node()).
+	var/list/readable = list()
+	for (var/obj/item/weapon/book/shelved in books)
+		readable |= shelved.chapters_to_study(H)
+	out["readable"] = readable.Copy(1, min(readable.len, AGENT_STUDY_CHAPTERS) + 1)
+	var/list/barred = list()
+	for (var/chapter in book?.research_chapter_list())
+		if (!(chapter in readable) && barred.len < AGENT_STUDY_CHAPTERS && chapter_reader_state(H, chapter) == "study")
+			barred += chapter
+	out["barred"] = barred
 	if (!book || !N || book.has_research_chapter(node_id))
 		return out
 	var/list/task = research_task_for_node(node_id)
-	out["lit"] = B.research_lit() ? 1 : 0
 	out["points"] = book.research_ticks(node_id)
 	out["target"] = milestone_dp_target(node_id, H)
 	var/list/tried = islist(H.exp_pillar_b_dp) ? H.exp_pillar_b_dp : list()
@@ -62,6 +76,13 @@
 		for (var/key in owed)
 			bill["[bill_materials()[key][2]]"] = owed[key]
 		out["bill"] = bill
+	// From the Imperial Age on the bench writes nothing by itself without the subject's instrument on or beside it, or in H's hand
+	// (book_analysis_tick()): the kinds of thing that would do.
+	if (!B.has_research_instrument(node_id, H))
+		var/list/wanted = list()
+		for (var/kind in scholar_instrument_types(node_discipline(node_id)))
+			wanted += "[kind]"
+		out["instrument"] = wanted
 	// Work done elsewhere that the Log Findings button would write in now.
 	if (task && out["points"] < min(task["pillar_a_cap"], out["target"]))
 		for (var/event in H.field_findings)
@@ -79,3 +100,5 @@
 			out["inspect"] = "[O.name]"
 			break
 	return out
+
+#undef AGENT_STUDY_CHAPTERS

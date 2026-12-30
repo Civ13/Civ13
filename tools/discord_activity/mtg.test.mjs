@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import vm from 'node:vm';
+import { knowGuest } from './guest_names.mjs';
 import { MtgGateway, ScryfallImageCache, clientBridgeJs, isOwnOrigin, parseCardImageRequest } from './mtg.mjs';
 
 const VALID_ID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
@@ -154,6 +155,32 @@ describe('ScryfallImageCache (what is kept)', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it('retries once on transient upstream 429 and serves ETag/304/HEAD', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'mtg-cache-retry-'));
+    try {
+      let attempts = 0;
+      const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+      const cache = new ScryfallImageCache({
+        cacheDir: dir,
+        fetchImpl: async () => {
+          attempts += 1;
+          if (attempts === 1) return { ok: false, status: 429, headers: new Headers() };
+          return { ok: true, status: 200, headers: new Headers({ 'content-type': 'image/jpeg' }), arrayBuffer: async () => jpeg };
+        },
+      });
+      const first = await cache.get(spec(ids[0]));
+      assert.equal(attempts, 2);
+      assert.equal(first.cacheHit, false);
+      assert.ok(first.etag);
+      const second = await cache.get(spec(ids[0]));
+      assert.equal(second.cacheHit, true);
+      assert.equal(second.etag, first.etag);
+      assert.equal(attempts, 2);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('MtgGateway (auth enforcement, browser bridge, TGUI assets, API proxy, Scryfall route, WS upgrade)', () => {
@@ -182,7 +209,7 @@ describe('MtgGateway (auth enforcement, browser bridge, TGUI assets, API proxy, 
       sidecarToken: 'test-sidecar-secret-token-32bytes',
       cacheDir: dir,
       tguiDir,
-      authResolver: req => (req.headers['x-test-user'] ? { user: req.headers['x-test-user'], ckey: 'ada', name: 'Bräm 智' } : null),
+      authResolver: req => (req.headers['x-test-nameless'] ? { user: req.headers['x-test-user'] } : req.headers['x-test-user'] ? { user: req.headers['x-test-user'], ckey: 'ada', name: 'Bräm 智' } : null),
       fetchImpl: (url, opts) => {
         if (String(url).startsWith('https://cards.scryfall.io/')) {
           return Promise.resolve({
@@ -272,6 +299,24 @@ describe('MtgGateway (auth enforcement, browser bridge, TGUI assets, API proxy, 
       const pocket401 = await fetch(`http://127.0.0.1:${frontPort}/api/v1/pocket`, { method: 'POST', body: '{"playerId":"someone","request":{"do":"home"}}' });
       assert.equal(pocket401.status, 401);
 
+      // 5c. The page asks under /mtg, which the core's service passes on whole
+      assert.match(html, /data-mtg-api="\/mtg\/api\/v1"/);
+      for (const [method, asked] of [['POST', '/api/v1/pocket'], ['GET', '/api/v1/matches'], ['GET', '/api/v1/matches/match-7/view'], ['POST', '/api/v1/matches/match-7/command']]) {
+        const there = await fetch(`http://127.0.0.1:${frontPort}/mtg${asked}`, { method, headers: { 'x-test-user': '123456789012345678' }, ...(method === 'POST' ? { body: '{}' } : {}) });
+        assert.equal(there.status, 200);
+        assert.equal(sidecarCalls.at(-1).url, asked);
+      }
+      assert.equal((await fetch(`http://127.0.0.1:${frontPort}/mtg/api/v1/matches`)).status, 401);
+      assert.equal((await fetch(`http://127.0.0.1:${frontPort}/mtg/api/internal`)).status, 404);
+
+      // 5d. Somebody Discord gives no name for goes by the one they have in the hotel
+      const nameless = { headers: { 'x-test-user': '223456789012345678', 'x-test-nameless': '1' } };
+      await fetch(`http://127.0.0.1:${frontPort}/mtg/api/v1/matches`, nameless);
+      assert.equal(sidecarCalls.at(-1).headers['x-civ13-name'], '');
+      knowGuest('223456789012345678', 'Zoë');
+      await fetch(`http://127.0.0.1:${frontPort}/mtg/api/v1/matches`, nameless);
+      assert.equal(decodeURIComponent(sidecarCalls.at(-1).headers['x-civ13-name']), 'Zoë');
+
       const listRes = await fetch(`http://127.0.0.1:${frontPort}/api/v1/matches`, {
         headers: { 'x-test-user': '123456789012345678' },
       });
@@ -342,10 +387,11 @@ describe('isOwnOrigin', () => {
 describe('clientBridgeJs', () => {
   /** Runs the page's script against made-up answers, and tells what it asked and showed. */
   function page(answer, search = '') {
-    const asked = [];
+    const asked = [], told = [];
     let shown = null;
     const location = new URL(`https://play.example/mtg${search}`);
     const window = { receiveUpdateData: payload => { shown = JSON.parse(payload).data; } };
+    window.parent = { postMessage: (message, origin) => told.push([message.mtg, origin]) };
     vm.runInNewContext(clientBridgeJs(), {
       window, location, URL, URLSearchParams,
       history: { replaceState: (_state, _title, url) => { location.href = url; } },
@@ -361,7 +407,7 @@ describe('clientBridgeJs', () => {
       window.Civ13Tgui.send(`act/${action}`, params);
       await new Promise(resolve => setTimeout(resolve, 5));
     };
-    return { asked, send, bridge: window.Civ13Tgui, location, shown: () => shown };
+    return { asked, told, send, bridge: window.Civ13Tgui, location, shown: () => shown };
   }
   const table = { matchId: 'open1', stage: 'waiting', joinable: true, players: [{ name: 'Bram' }] };
 
@@ -378,6 +424,30 @@ describe('clientBridgeJs', () => {
     await send('leave');
     assert.equal(shown().view, null);
     assert.equal(location.searchParams.get('match'), null);
+  });
+
+  it('tells the hotel which game is on in its window, and opens or joins one as asked', async () => {
+    const answer = async (method, url) => (method === 'GET' ? [200, { ok: true, matches: [] }]
+      : [200, { ok: true, matchId: 'open1', view: { matchId: 'open1', seq: 1, stage: 'waiting', practice: false, viewerSeat: 0 } }]);
+    const settle = () => new Promise(resolve => setTimeout(resolve, 5));
+    const opened = page(answer, '?in=hotel&do=table');
+    opened.bridge.ready();
+    await settle();
+    assert.deepEqual(opened.asked[0], ['POST', '/api/v1/matches/create', { practice: false, rulesStrict: true }]);
+    assert.equal(JSON.stringify(opened.told.at(-1)), JSON.stringify([{ match: 'open1', seat: 0, practice: false }, 'https://play.example']));
+    assert.equal(opened.location.search, '?in=hotel&match=open1'); // loaded again, it only shows the game
+    await opened.send('leave');
+    assert.equal(opened.told.at(-1)[0].match, null);
+
+    const joined = page(answer, '?in=hotel&match=open1&do=join');
+    joined.bridge.ready();
+    await settle();
+    assert.equal(joined.asked[0][1], '/api/v1/matches/open1/join');
+
+    const alone = page(answer, '?do=table'); // not in the hotel: whoever frames it is told nothing
+    alone.bridge.ready();
+    await settle();
+    assert.deepEqual(alone.told, []);
   });
 
   it('opens a practice game or a table for two, and sends moves as they are', async () => {
@@ -438,5 +508,89 @@ describe('clientBridgeJs', () => {
     await down.send('refresh');
     assert.equal(down.shown().offline, 1);
     assert.match(down.shown().statusMessage, /did not answer/);
+  });
+});
+
+describe('MtgGateway TGUI bundle freshness', () => {
+  it('revalidates /mtg/civ13-tgui.{js,css} with ETag/no-cache and serves rebuilt bundles immediately', async () => {
+    const cacheDir = await mkdtemp(path.join(os.tmpdir(), 'mtg-tgui-cache-'));
+    const tguiDir = await mkdtemp(path.join(os.tmpdir(), 'mtg-tgui-dir-'));
+    const jsPath = path.join(tguiDir, 'civ13-tgui.js');
+    const cssPath = path.join(tguiDir, 'civ13-tgui.css');
+    await writeFile(jsPath, '/* tgui v1 */');
+    await writeFile(cssPath, '/* css  v1 */');
+
+    const gateway = new MtgGateway({ cacheDir, tguiDir });
+    const front = http.createServer(async (req, res) => {
+      if (!(await gateway.handleHttp(req, res))) {
+        res.writeHead(404);
+        res.end();
+      }
+    });
+    await new Promise(resolve => front.listen(0, '127.0.0.1', resolve));
+    const port = front.address().port;
+
+    try {
+      const first = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.js`);
+      assert.equal(first.status, 200);
+      assert.equal(first.headers.get('cache-control'), 'no-cache');
+      const etag1 = first.headers.get('etag');
+      assert.ok(etag1);
+      assert.equal(await first.text(), '/* tgui v1 */');
+
+      // HEAD and conditional GET return 200 (empty body) and 304 when unchanged
+      const head = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.js`, { method: 'HEAD' });
+      assert.equal(head.status, 200);
+      assert.equal(head.headers.get('etag'), etag1);
+      assert.equal(await head.text(), '');
+
+      const cached = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.js`, {
+        headers: { 'if-none-match': etag1 },
+      });
+      assert.equal(cached.status, 304);
+      assert.equal(cached.headers.get('etag'), etag1);
+      assert.equal(cached.headers.get('cache-control'), 'no-cache');
+
+      // Weak ETags (e.g. proxy-compressed) and conditional HEAD also revalidate cleanly
+      const weakCached = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.js`, {
+        headers: { 'if-none-match': `"stale", W/${etag1}` },
+      });
+      assert.equal(weakCached.status, 304);
+
+      // Malformed substring tokens must not false-match as 304
+      const malformedInm = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.js`, {
+        headers: { 'if-none-match': `X/${etag1}` },
+      });
+      assert.equal(malformedInm.status, 200);
+
+      const headCached = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.js`, {
+        method: 'HEAD',
+        headers: { 'if-none-match': etag1 },
+      });
+      assert.equal(headCached.status, 304);
+
+      // Overwrite with the exact same byte length in the same tick: must immediately serve v2
+      await writeFile(jsPath, '/* tgui v2 */');
+      const updated = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.js`, {
+        headers: { 'if-none-match': etag1 },
+      });
+      assert.equal(updated.status, 200);
+      assert.notEqual(updated.headers.get('etag'), etag1);
+      assert.equal(await updated.text(), '/* tgui v2 */');
+
+      // CSS also revalidates and returns 404 when absent
+      const cssRes = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.css`);
+      assert.equal(cssRes.status, 200);
+      assert.equal(cssRes.headers.get('cache-control'), 'no-cache');
+      assert.ok(cssRes.headers.get('etag'));
+
+      await rm(cssPath, { force: true });
+      const missing = await fetch(`http://127.0.0.1:${port}/mtg/civ13-tgui.css`);
+      assert.equal(missing.status, 404);
+    } finally {
+      await new Promise(resolve => front.close(resolve));
+      await rm(cacheDir, { recursive: true, force: true });
+      await rm(tguiDir, { recursive: true, force: true });
+    }
   });
 });

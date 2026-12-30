@@ -30,9 +30,11 @@ from __future__ import annotations
 import ipaddress
 import os
 import json
+from pathlib import Path
 import re
 import socket
 import struct
+import sys
 import threading
 import time
 import urllib.parse
@@ -50,6 +52,7 @@ WAKE_SPACING = 30            # one wake per address and port per this many secon
 REQUESTS_PER_MINUTE = 40     # per address, all requests
 MAX_CONNECTIONS = 16
 SUPERVISE_SECONDS = 30       # how often helper processes (transfer agents, coordinators) are checked
+WAITING_SECONDS = 5          # how often a group is asked whether a player waits for a fortress to wake
 SLOW_SUPERVISE_SECONDS = 20  # a pass this long is written to the host log
 EVICT_SECONDS = 60           # at most one low-memory eviction per this many seconds, so freed memory shows
 READY_SECONDS = 30           # how often lands next to players are checked (keep_ready)
@@ -182,7 +185,7 @@ def is_loopback(address):
 
 class Doorman:
     def __init__(self, hosts, platform, clock=time.monotonic, wall=time.time, supervisors=(), groups=(),
-                 remote_peers=(), remote_topic=None):
+                 remote_peers=(), remote_topic=None, raw_argv=None, script_path=None, reexec=None):
         self.instances = {}
         # Group configs that may change while we serve (gaia_host.GroupWatch): see reload_groups.
         self.groups = list(groups)
@@ -190,12 +193,19 @@ class Doorman:
         # returns a dict of what it started (empty when everything was running).
         self.supervisors = list(supervisors)
         self.next_supervise = 0.0
+        self.next_waiting = {}   # id(watch) -> when its waiting fortresses are looked at again
         self.next_evict = 0.0
         self.next_ready = 0.0
+        self.next_auto_update = 0.0
         self._explicit_remote_peers = list(remote_peers)
         self.remote_topic = remote_topic or topic
         self.remote_instances = {}  # port -> {'host', 'peer_port', 'entry', 'fetched_at'}
         self.next_remote_refresh = 0.0
+        self.raw_argv = list(raw_argv) if raw_argv is not None else None
+        self.script_path = Path(script_path).resolve() if script_path is not None else None
+        self.reexec_fn = reexec
+        self.server_socket = None
+        self.reloaded_self = False
         for host in hosts:
             if host.config['port'] in self.instances:
                 raise ValueError('two configs use port %d' % host.config['port'])
@@ -233,6 +243,182 @@ class Doorman:
         self.requests = {}       # address -> recent request times
         self.wakes = {}          # (address, port) -> last wake time
         self.slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        self.scripts_fingerprint = self._current_scripts_fingerprint()
+        self._auto_update_inflight = False
+        self._auto_update_pending_results = []
+
+    def _tracked_script_repos(self):
+        repos = []
+        for watch in self.groups:
+            group = getattr(watch, 'group', None)
+            if isinstance(group, dict) and group.get('game', 'civ13') == 'civ13' and group.get('repository'):
+                repos.append(group['repository'])
+        for instance in list(self.instances.values()):
+            cfg = getattr(instance.host, 'config', None) or {}
+            if not cfg.get('group_config') and cfg.get('repository'):
+                repos.append(cfg['repository'])
+        return repos
+
+    def _current_scripts_fingerprint(self):
+        try:
+            import gaia_host
+            return gaia_host.host_scripts_fingerprint(self._tracked_script_repos())
+        except Exception:
+            return None
+
+    def _has_auto_update_enabled(self):
+        for watch in self.groups:
+            group = getattr(watch, 'group', None)
+            if isinstance(group, dict) and group.get('auto_update'):
+                return True
+        for instance in list(self.instances.values()):
+            cfg = getattr(instance.host, 'config', None) or {}
+            if cfg.get('auto_update'):
+                return True
+        return False
+
+    def check_self_reload(self):
+        """Self-exec gaia_host.py serve when auto_update is enabled and host scripts changed on disk."""
+        if not self._has_auto_update_enabled():
+            return False
+        if self.reloaded_self or (self.reexec_fn is None and (self.raw_argv is None or self.script_path is None)):
+            return False
+        current = self._current_scripts_fingerprint()
+        if not current or not self.scripts_fingerprint or current == self.scripts_fingerprint:
+            return False
+        self.reloaded_self = True
+        self.scripts_fingerprint = current
+        script = str(self.script_path or (Path(__file__).resolve().parent / 'gaia_host.py'))
+        argv = [sys.executable, '-I', '-B', script, *(self.raw_argv or ())]
+        print(json.dumps({'host_service_reloading': 'host scripts changed on disk',
+                          'argv': argv, 'time': int(self.wall())}), flush=True)
+        if self.server_socket is not None:
+            try:
+                self.server_socket.close()
+            except OSError:
+                pass
+            self.server_socket = None
+        if self.reexec_fn is not None:
+            self.reexec_fn(argv)
+            return True
+        os.execv(sys.executable, argv)
+        return True
+
+    def _collect_auto_update_targets(self):
+        targets = []
+        intervals = []
+        for watch in self.groups:
+            group = getattr(watch, 'group', None)
+            if not isinstance(group, dict) or not group.get('auto_update'):
+                continue
+            intervals.append(max(1, int(group.get('auto_update_interval_minutes', 5))))
+            repo = group.get('repository')
+            if not isinstance(repo, str) or not repo:
+                continue
+            remote = group.get('fetch') or 'origin'
+            rev = str(group.get('unpinned_revision') or group.get('revision') or 'HEAD')
+            branch = rev if rev != 'HEAD' else None
+            targets.append((repo, group.get('git') or 'git', remote, branch, watch))
+        for instance in list(self.instances.values()):
+            cfg = getattr(instance.host, 'config', None) or {}
+            if not cfg.get('group_config') and cfg.get('auto_update') and cfg.get('repository'):
+                intervals.append(max(1, int(cfg.get('auto_update_interval_minutes', 5))))
+                targets.append((cfg['repository'], cfg.get('git') or 'git', 'origin', cfg.get('branch') or 'master', None))
+        if not targets:
+            return None, None
+        seen_repos = {}
+        for repo, git, remote, branch, watch in targets:
+            try:
+                key = str(Path(repo).resolve())
+            except OSError:
+                key = repo
+            seen_repos.setdefault(key, (repo, git, remote, branch, []))[4].append(watch)
+        return min(intervals) * 60, seen_repos
+
+    def _run_auto_update_repos(self, seen_repos):
+        import gaia_host
+        outcomes = []
+        for _key, (repo, git, remote, branch, watches) in seen_repos.items():
+            try:
+                result = gaia_host.sync_auto_update_source(repo, git=git, remote=remote,
+                                                           branch=branch, platform=self.platform)
+            except Exception as error:
+                outcomes.append((repo, watches, {'ok': False, 'error': str(error)[:300], 'exception': True}))
+                continue
+            outcomes.append((repo, watches, result))
+        return outcomes
+
+    def _apply_auto_update_outcomes(self, outcomes):
+        any_updated = False
+        for repo, watches, result in outcomes:
+            if result.get('exception'):
+                print(json.dumps({'auto_update_repo_error': result.get('error'), 'repository': repo,
+                                  'time': int(self.wall())}), flush=True)
+                continue
+            if not result.get('ok'):
+                print(json.dumps({'auto_update_repo_error': result.get('error'), 'phase': result.get('phase'),
+                                  'repository': repo, 'time': int(self.wall())}), flush=True)
+                continue
+            if result.get('updated'):
+                any_updated = True
+                print(json.dumps({'auto_update_repo_synced': repo, 'before': result.get('before'),
+                                  'revision': result.get('revision'), 'time': int(self.wall())}), flush=True)
+                for watch in watches:
+                    if watch is None:
+                        continue
+                    for host in getattr(watch, 'hosts', ()):
+                        host.next_update_check = 0.0
+                for instance in list(self.instances.values()):
+                    cfg = getattr(instance.host, 'config', None) or {}
+                    if not cfg.get('group_config') and cfg.get('repository') == repo:
+                        instance.host.next_update_check = 0.0
+        if any_updated:
+            # Run supervise immediately so discord_activity (server.mjs) and helpers restart on changed files.
+            self.next_supervise = 0.0
+
+    def auto_update_sync(self, now):
+        """Periodically fetch and fast-forward clean source checkouts + submodules across active
+        auto_update groups (including external companion repos such as PS13 and Kepler)."""
+        interval_s, seen_repos = self._collect_auto_update_targets()
+        if seen_repos is None:
+            return None
+        if now < self.next_auto_update:
+            return self.next_auto_update - now
+        self.next_auto_update = now + interval_s
+        self._apply_auto_update_outcomes(self._run_auto_update_repos(seen_repos))
+        return interval_s
+
+    def auto_update_sync_background(self, now):
+        """Non-blocking single-flight wrapper used by step() so git fetch never stalls supervision."""
+        pending = None
+        with self.lock:
+            if self._auto_update_pending_results:
+                pending = list(self._auto_update_pending_results)
+                self._auto_update_pending_results.clear()
+        if pending:
+            self._apply_auto_update_outcomes(pending)
+        interval_s, seen_repos = self._collect_auto_update_targets()
+        if seen_repos is None:
+            return None
+        with self.lock:
+            if self._auto_update_inflight:
+                return min(5.0, interval_s)
+            if now < self.next_auto_update:
+                return self.next_auto_update - now
+            self.next_auto_update = now + interval_s
+            self._auto_update_inflight = True
+
+        def _worker():
+            try:
+                outcomes = self._run_auto_update_repos(seen_repos)
+                with self.lock:
+                    self._auto_update_pending_results.extend(outcomes)
+            finally:
+                with self.lock:
+                    self._auto_update_inflight = False
+
+        threading.Thread(target=_worker, name='doorman-auto-update-sync', daemon=True).start()
+        return min(5.0, interval_s)
 
     def remote_peers(self):
         """Deduplicated (host_id, doorman_port) list for peer hosts reachable over loopback tunnels."""
@@ -650,10 +836,12 @@ class Doorman:
         another port, or the front door moved: scripts/shard-group/group_ports.py). What we
         know of a region (its last status, how long it has been idle) follows it to its new
         port. A change that would put two worlds on one port is refused and reported."""
-        for watch in self.groups:
+        reloaded_any = False
+        for watch in list(self.groups):
             changed = watch.poll()
             if changed is None:
                 continue
+            reloaded_any = True
             old, new = changed
             with self.lock:
                 kept = {port: instance for port, instance in self.instances.items()
@@ -683,6 +871,26 @@ class Doorman:
                 kept.update(fresh)
                 self.instances = kept
             print(json.dumps({'group_reloaded': sorted(fresh), 'instances': sorted(self.instances), 'time': int(self.wall())}), flush=True)
+        if reloaded_any and self.groups:
+            try:
+                import gaia_host
+                added = gaia_host.also_served(self.groups)
+            except Exception:
+                added = []
+            for watch in added:
+                with self.lock:
+                    if any(host.config['port'] in self.instances for host in watch.hosts):
+                        continue
+                    for host in watch.hosts:
+                        host.via = 'service'
+                        self.instances[host.config['port']] = Instance(host)
+                    self.groups.append(watch)
+                    self.supervisors.append(watch.supervise)
+                    for each in self.groups:
+                        each.others = self.groups
+                print(json.dumps({'group_also_served': watch.path,
+                                  'instances': sorted(h.config['port'] for h in watch.hosts),
+                                  'time': int(self.wall())}), flush=True)
 
     # -- lands kept ready for players next door ---------------------------------
     # Val (2026-11-22): travel between lands took too long. A land next to one with players stays
@@ -780,6 +988,11 @@ class Doorman:
         if self.groups:
             self.reload_groups()
             soonest = 5.0  # a port change waits for us to load the new ports
+        sync_wait = self.auto_update_sync_background(now)
+        if sync_wait is not None:
+            soonest = min(soonest, sync_wait)
+        if self.check_self_reload():
+            return 0.05
         if self.remote_peers():
             if now >= self.next_remote_refresh:
                 self.next_remote_refresh = now + REMOTE_REFRESH_SECONDS
@@ -803,6 +1016,18 @@ class Doorman:
                         print(json.dumps({'supervise_slow_seconds': round(took), 'time': int(self.wall())}), flush=True)
                 if started:
                     print(json.dumps({'supervise_started': started, 'time': int(self.wall())}), flush=True)
+        for watch in self.groups:
+            serve_waiting = getattr(watch, 'serve_waiting', None)
+            if serve_waiting is None or now < self.next_waiting.get(id(watch), 0.0):
+                continue
+            again = False
+            try:
+                served, again = serve_waiting()
+                if served:
+                    print(json.dumps({'fortress_slots': served, 'time': int(self.wall())}), flush=True)
+            except Exception as error:  # keep serving the worlds whatever goes wrong here
+                print(json.dumps({'fortress_slots_error': str(error)[:300], 'time': int(self.wall())}), flush=True)
+            self.next_waiting[id(watch)] = now + (WAITING_SECONDS if again else SUPERVISE_SECONDS)
         limit = max((i.host.config.get('evict_below_free_mb', 0) for i in self.instances.values()), default=0)
         if limit and now >= self.next_evict:
             self.next_evict = now + EVICT_SECONDS
@@ -865,6 +1090,7 @@ class Doorman:
 
     def run(self):
         server = self.listen()
+        self.server_socket = server
         threading.Thread(target=self.accept_forever, args=(server,), daemon=True).start()
         for watch in self.groups:
             threading.Thread(target=self.publish_launcher_status, args=(watch,), daemon=True).start()

@@ -100,6 +100,10 @@ var/global/list/airborne_aircraft = list()
 	if (driver)
 		to_chat(driver, text)
 
+/// Returns TRUE while the aircraft flies on without a pilot in the seat (pure predicate, no side effects).
+/obj/structure/vehicleparts/axis/aircraft/can_run_unmanned()
+	return airborne()
+
 // Leaving the pilot's seat in the air is no crash: the engine runs on, and she
 // flies straight ahead until someone takes the controls again.
 /obj/structure/vehicleparts/axis/aircraft/runs_on_unmanned(mob/user)
@@ -314,6 +318,12 @@ var/global/list/airborne_aircraft = list()
 		stall_seconds = 0
 		gliding = FALSE
 		edge_blocked = FALSE
+		crosswind_accum = 0
+		icing_warned_band = 0
+		var/turf/T = get_turf(src)
+		var/temp = T ? weather_precip_temp(T) : null
+		if (isnum(temp) && temp > 2)
+			icing_level = 0
 		// On the ground an ILS approach is over (aircraft_ils.dm).
 		ils_disconnect()
 		altitude = 0
@@ -449,16 +459,22 @@ var/global/list/airborne_aircraft = list()
 	var/rough = !runway && !hit && rough_ground_below(down)
 	var/field = rough && smooth_field_below(down)
 	if (rough && !field && currentspeed <= landing_gear)
-		return rough_landing(down)
+		var/was_ils_coupled = ils_coupled
+		. = rough_landing(down)
+		if (.)
+			fog_landing_check(down, FALSE, was_ils_coupled)
+		return .
 	if (rough && !field)
 		to_chat(user, SPAN_WARNING("Too fast to land: slow to gear [landing_gear] or lower first."))
 		return FALSE
 	if ((runway || field) && !hit && currentspeed <= landing_gear)
+		var/was_ils_coupled = ils_coupled
 		if (!aircraft_move_to_level(down))
 			return FALSE
 		set_flight_state(AIRCRAFT_GROUND)
 		// Each landing wears the gear (aircraft_maintenance.dm).
 		landing_gear_touchdown(runway)
+		fog_landing_check(down, runway, was_ils_coupled)
 		currentspeed = min(currentspeed, 1)
 		// Roll out at first gear's pace, ready to taxi.
 		vehicle_m_delay = get_speed()
@@ -577,6 +593,7 @@ var/global/list/airborne_aircraft = list()
 		return
 	burn_flight_fuel()
 	low_fuel_watch()
+	weather_flight_tick()
 	// A glider on a tow line keeps its tug's height (aircraft_glider.dm).
 	towed_flight_tick()
 	if (QDELETED(src) || !airborne())
@@ -824,6 +841,66 @@ var/global/list/airborne_aircraft = list()
 		if (!next || !next.aircraft_deck())
 			return TRUE
 	return FALSE
+
+/// Returns TRUE when the runway at target_z has enough light for visual approach in fog.
+/obj/structure/vehicleparts/axis/aircraft/proc/runway_lit(target_z)
+	if (runway_share(target_z) < AIRCRAFT_LANDING_RUNWAY_SHARE)
+		return FALSE
+	for (var/obj/structure/vehicleparts/frame/FR in frames())
+		var/turf/T = locate(FR.x, FR.y, target_z)
+		if (aircraft_runway_at(T) && T.get_lumcount() >= 0.35)
+			return TRUE
+	return FALSE
+
+/// Warns the pilot and applies modest landing gear strain on a non-ILS visual landing outside lit runways in thick fog.
+/obj/structure/vehicleparts/axis/aircraft/proc/fog_landing_check(target_z, runway = null, was_ils_coupled = FALSE)
+	if (ils_coupled || was_ils_coupled)
+		return FALSE
+	if (isnull(runway))
+		runway = runway_share(target_z) >= AIRCRAFT_LANDING_RUNWAY_SHARE
+	if (runway && runway_lit(target_z))
+		return FALSE
+	var/turf/T = footprint_centre()
+	if (T && target_z && T.z != target_z)
+		T = locate(T.x, T.y, target_z)
+	if (!T || weather_fog_level(T) != "fog")
+		return FALSE
+	pilot_message(SPAN_WARNING("Thick fog hides the ground! Touching down blind strains the landing gear."))
+	if (wear_landing_gear(1.5))
+		pilot_message(SPAN_WARNING("The landing gear buckles on touchdown. Weld the airframe to repair it."))
+	return TRUE
+
+/// Returns TRUE when the airframe is metal rather than wood-and-cloth.
+/obj/structure/vehicleparts/axis/aircraft/proc/is_metal_airframe()
+	for (var/obj/structure/vehicleparts/frame/F in frames())
+		if (F.hull_material != "wood")
+			return TRUE
+	return FALSE
+
+/// Applies airborne lightning strike impact to a metal airframe.
+/obj/structure/vehicleparts/axis/aircraft/proc/lightning_strike_impact()
+	if (QDELETED(src) || !airborne())
+		return FALSE
+	var/turf/T = footprint_centre() || get_turf(src)
+	visible_message(SPAN_DANGER("Lightning strikes \the [src] with a blinding flash!"))
+	pilot_message(SPAN_DANGER("Lightning strikes the airframe!"))
+	if (T)
+		playsound(T, 'sound/effects/bang.ogg', 70, TRUE)
+	var/list/groups = airframe_groups()
+	damage_section(groups.len ? pick(groups) : "fuselage", rand(10, 20))
+	if (ils_coupled)
+		ils_disconnect("The lightning strike scrambles the autopilot!")
+	if (engine && engine.on && prob(25))
+		engine.on = FALSE
+		engine.update_icon()
+		pilot_message(SPAN_DANGER("The electrical surge cuts \the [engine]! Restart it!"))
+	for (var/mob/living/M in crew())
+		if (M.stat != DEAD)
+			M.apply_damage(rand(3, 8), BURN)
+			to_chat(M, SPAN_DANGER("Static from the lightning strike jolts through the airframe!"))
+	if (airframe_damage >= 150) // matches AIRCRAFT_HULL_FAILURE in aircraft_damage.dm
+		crash_land("a lightning strike")
+	return TRUE
 
 #undef AIRCRAFT_LOW_FUEL_SECONDS
 #undef AIRCRAFT_FLIGHT_BURN_CRUISE

@@ -74,6 +74,9 @@ var/global/list/naval_vessels = list()
 	var/sunk = FALSE
 	var/deck_lights_on = TRUE
 	var/hop_timer = 0
+	var/tmp/sailing_interval = 0
+	var/tmp/helm_exposure_at = 0
+	var/tmp/helm_exposure_warn_at = 0
 	var/last_hop_ms = 0        // Wall time the last relocation took, for the probe.
 	var/last_refusal = ""
 	var/tmp/relocating = FALSE
@@ -477,11 +480,35 @@ var/global/list/naval_vessels = list()
 
 // ---- Sailing ----
 
-/// Starts the repeating sailing timer for the vessel if not already running.
+/// Returns the base delay per tile in deciseconds for the vessel's current telegraph speed.
+/datum/vessel/proc/base_tile_delay()
+	switch (speed)
+		if (VESSEL_SPEED_FULL)
+			return VESSEL_BASE_DELAY_FULL
+		if (VESSEL_SPEED_HALF)
+			return VESSEL_BASE_DELAY_HALF
+		if (VESSEL_SPEED_SLOW)
+			return VESSEL_BASE_DELAY_SLOW
+	return VESSEL_HOP_INTERVAL
+
+/// Returns the repeating hop interval in deciseconds, aligned to world.tick_lag.
+/datum/vessel/proc/vessel_step_interval()
+	if (speed <= 0)
+		return VESSEL_HOP_INTERVAL
+	var/per_tile = ocean_vessel_interval(base_tile_delay())
+	var/tiles = speed * VESSEL_TILES_PER_STEP
+	return max(world.tick_lag, round(CEILING(per_tile * tiles - 0.001, world.tick_lag), 0.1))
+
+/// Starts the repeating sailing timer for the vessel, or restarts it if the step interval changed.
 /datum/vessel/proc/start_sailing()
+	var/interval = vessel_step_interval()
 	if (hop_timer)
-		return
-	hop_timer = addtimer(CALLBACK(src, PROC_REF(sail_tick)), VESSEL_HOP_INTERVAL, TIMER_LOOP | TIMER_STOPPABLE)
+		if (sailing_interval == interval)
+			return
+		deltimer(hop_timer)
+		hop_timer = 0
+	sailing_interval = interval
+	hop_timer = addtimer(CALLBACK(src, PROC_REF(sail_tick)), interval, TIMER_LOOP | TIMER_STOPPABLE)
 	schedule_path_warning()
 
 /// Stops the sailing and warning timers.
@@ -489,6 +516,7 @@ var/global/list/naval_vessels = list()
 	if (hop_timer)
 		deltimer(hop_timer)
 		hop_timer = 0
+	sailing_interval = 0
 	if (warn_timer)
 		deltimer(warn_timer)
 		warn_timer = 0
@@ -570,9 +598,11 @@ var/global/list/naval_vessels = list()
 /datum/vessel/proc/schedule_path_warning()
 	if (warn_timer)
 		deltimer(warn_timer)
-	warn_timer = addtimer(CALLBACK(src, PROC_REF(warn_tick)), VESSEL_HOP_INTERVAL - VESSEL_PATH_WARNING, TIMER_STOPPABLE)
+	var/interval = vessel_step_interval()
+	var/lead = max(1, min(VESSEL_PATH_WARNING, round(interval * 0.5)))
+	warn_timer = addtimer(CALLBACK(src, PROC_REF(warn_tick)), max(world.tick_lag, interval - lead), TIMER_STOPPABLE)
 
-// Runs VESSEL_PATH_WARNING before each hop.
+// Runs shortly before each hop.
 /// Timer callback that marks the path ahead shortly before the next hop.
 /datum/vessel/proc/warn_tick()
 	warn_timer = 0
@@ -590,19 +620,26 @@ var/global/list/naval_vessels = list()
 	speed = clamp(new_speed, VESSEL_SPEED_STOP, speed_cap())
 	if (speed > 0 && !anchored)
 		start_sailing()
+	else if (speed <= 0)
+		stop_sailing()
 
 /// Sets whether the anchor is down, resuming sailing when raised at speed.
 /datum/vessel/proc/set_anchor(down)
 	anchored = down
 	if (!anchored && speed > 0)
 		start_sailing()
+	else if (anchored)
+		stop_sailing()
 
 // The hop timer: one hop, then the warning for the next.
 /// Timer callback that sails one hop and reschedules the path warning.
 /datum/vessel/proc/sail_tick()
 	. = sail_hop()
 	if (hop_timer)
-		schedule_path_warning()
+		if (vessel_step_interval() != sailing_interval)
+			start_sailing()
+		else
+			schedule_path_warning()
 
 // One hop along the heading. Returns TRUE when the ship moved.
 /// Sails the vessel one hop forward, burning fuel. Returns TRUE when it moved.
@@ -632,6 +669,7 @@ var/global/list/naval_vessels = list()
 			if (SOUTH) sy = -tiles
 		if (relocate(ox + sx, oy + sy, dir))
 			fuel -= burn
+			step_helm_exposure()
 			return TRUE
 	crew_message(SPAN_WARNING("<b>All stop!</b> [capitalize(last_refusal)]."))
 	speed = VESSEL_SPEED_STOP

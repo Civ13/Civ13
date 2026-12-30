@@ -257,32 +257,47 @@
 			var/datum/ship_draught/S = new
 			if (istype(base_plan, /datum/ship_draught))
 				S.name = base_plan:name
-			var/list/cells = grid && islist(grid["cells"]) ? grid["cells"] : list()
-			for (var/at in cells)
+			var/list/main_cells = null
+			if (grid && islist(grid["decks"]) && islist(grid["decks"]["0"]))
+				main_cells = grid["decks"]["0"]
+			else if (grid && islist(grid["cells"]))
+				main_cells = grid["cells"]
+			else
+				main_cells = list()
+			for (var/at in main_cells)
 				var/list/xy = splittext(at, ",")
 				if (xy.len != 2)
 					continue
 				var/x = round(text2num(xy[1]) || 0)
 				var/y = round(text2num(xy[2]) || 0)
-				var/list/c = islist(cells[at]) ? cells[at] : null
+				var/list/c = islist(main_cells[at]) ? main_cells[at] : null
 				if (!c || !c["base"])
 					continue
 				var/ship_piece = design_planner_cell_piece(c)
 				if (S.set_floor(x, y, c["base"]) && ship_piece)
 					var/pdir = isnum(c["dir"]) && (c["dir"] in cardinal) ? c["dir"] : NORTH
 					S.set_piece(x, y, ship_piece, pdir)
+				if (c["roof"])
+					S.set_deck(1, x, y, TRUE)
 			if (grid && islist(grid["decks"]))
+				// Apply decks outward from main deck (abs(lvl) ascending) so each deck finds its support.
+				var/list/deck_levels = list()
 				for (var/dkey in grid["decks"])
 					var/lvl = round(text2num(dkey) || 0)
 					if (!lvl)
 						continue
-					var/list/dcells = grid["decks"][dkey]
+					var/ins = 1
+					while (ins <= deck_levels.len && abs(deck_levels[ins]) < abs(lvl))
+						ins++
+					deck_levels.Insert(ins, lvl)
+				for (var/lvl in deck_levels)
+					var/list/dcells = grid["decks"]["[lvl]"]
 					if (!islist(dcells))
 						continue
 					for (var/at in dcells)
 						var/list/xy = splittext(at, ",")
 						var/list/c = islist(dcells[at]) ? dcells[at] : null
-						if (xy.len != 2 || !c || !c["base"])
+						if (xy.len != 2 || !c || (!c["base"] && !c["piece"]))
 							continue
 						var/x = round(text2num(xy[1]) || 0)
 						var/y = round(text2num(xy[2]) || 0)
@@ -646,6 +661,8 @@
 /proc/design_planner_presets(kind)
 	var/list/examples = null
 	switch (uppertext("[kind]"))
+		if ("SHIP")
+			examples = ship_draught_examples()
 		if ("CAR")
 			examples = vehicle_draught_examples()
 		if ("AIR")
@@ -711,24 +728,47 @@
 	)
 	switch (kind)
 		if ("SHIP")
-			catalog["width"] = 11
-			catalog["height"] = 15
-			catalog["decks"] = list(
-				list("id" = 1, "label" = "Hold"),
-				list("id" = 2, "label" = "Main deck"),
-				list("id" = 3, "label" = "Upper deck"),
-				list("id" = 4, "label" = "Bridge"),
-			)
+			catalog["width"] = SHIP_DRAUGHT_SIDE
+			catalog["height"] = SHIP_DRAUGHT_SIDE
+			var/list/ship_decks = list()
+			for (var/lvl in ship_draught_levels())
+				if (lvl < 0)
+					ship_decks += list(list("id" = lvl, "label" = capitalize(ship_draught_level_name(lvl))))
+			ship_decks += list(list("id" = 0, "label" = "Main deck"))
+			for (var/lvl in ship_draught_levels())
+				if (lvl > 0)
+					ship_decks += list(list("id" = lvl, "label" = capitalize(ship_draught_level_name(lvl))))
+			catalog["decks"] = ship_decks
 			categories = list(list("id" = "floors", "label" = "Floors"), list("id" = "pieces", "label" = "Pieces"))
 			var/list/floors = ship_draught_floors()
 			for (var/fk in floors)
 				var/list/F = floors[fk]
-				parts += list(design_planner_part_entry(fk, F["name"], "floors", "structure", fk, help))
+				var/fsprite = "shipd_floor_[fk].png"
+				var/list/fextra = (fsprite in ship_designer_sprites) ? list("sprite" = fsprite) : null
+				parts += list(design_planner_part_entry(fk, F["name"], "floors", "structure", fk, help, fextra))
 			var/list/pieces = ship_draught_pieces()
 			for (var/pk in pieces)
 				var/list/P = pieces[pk]
-				parts += list(design_planner_part_entry(pk, P["name"], "pieces", "slots", pk, help))
-			catalog["grid"] = list("supports_mirror" = TRUE, "supports_box" = TRUE, "supports_roof" = TRUE, "supports_ghost_below" = TRUE, "origin_one_based" = TRUE)
+				var/psprite = P["turns"] ? "shipd_piece_[pk]_1.png" : "shipd_piece_[pk].png"
+				var/list/pextra = list(
+					"turns" = P["turns"] ? TRUE : FALSE,
+					"marks" = ship_draught_marks(P),
+					"group" = ship_designer_group(pk),
+				)
+				if (psprite in ship_designer_sprites)
+					pextra["sprite"] = psprite
+				parts += list(design_planner_part_entry(pk, P["name"], "pieces", "structure", pk, help, pextra))
+			catalog["grid"] = list(
+				"supports_mirror" = TRUE,
+				"supports_box" = TRUE,
+				"supports_roof" = TRUE,
+				"supports_ghost_below" = TRUE,
+				"supports_rotate" = TRUE,
+				"origin_one_based" = FALSE,
+				"y_up" = TRUE,
+				"centerline" = round(SHIP_DRAUGHT_SIDE / 2),
+				"gunwale_min_tiles" = HULL_SMALL_MAX_TILES,
+			)
 		if ("SUB")
 			catalog["width"] = SUB_DRAUGHT_BEAM
 			catalog["height"] = SUB_DRAUGHT_MAX_LENGTH
@@ -981,16 +1021,34 @@
 			state["name"] = S.name
 			state["code"] = S.to_code()
 			state["saved_code"] = state["code"]
+			var/list/layout = ship_designer_layout(S)
 			var/list/cells = list()
-			for (var/at in S.cells)
-				var/list/row = S.cells[at]
-				var/list/c = list("base" = row[1])
-				if (row[2])
-					c["piece"] = row[2]
-				if (row[3])
-					c["dir"] = row[3]
-				cells[at] = c
-			state["grid"] = list("width" = 11, "height" = 15, "cells" = cells)
+			for (var/list/row in layout[1])
+				var/list/c = list("base" = row[3])
+				if (length(row[4]))
+					c["piece"] = row[4]
+				if (row[5])
+					c["dir"] = row[5]
+				if (row[6])
+					c["roof"] = "u"
+				cells["[row[1]],[row[2]]"] = c
+			var/list/decks = list("0" = cells)
+			for (var/list/T in layout[2])
+				var/lvl = T[1]
+				var/dkey = "[lvl]"
+				var/list/deck_meta = ship_draught_decks[dkey]
+				var/list/dcells = decks[dkey]
+				if (!dcells)
+					dcells = list()
+					decks[dkey] = dcells
+				var/list/dc = list("base" = deck_meta ? deck_meta["floor"] : "w")
+				if (length(T[4]))
+					dc["piece"] = T[4]
+				if (T[5])
+					dc["dir"] = T[5]
+				dcells["[T[2]],[T[3]]"] = dc
+			state["active_deck"] = 0
+			state["grid"] = list("width" = SHIP_DRAUGHT_SIDE, "height" = SHIP_DRAUGHT_SIDE, "cells" = cells, "decks" = decks)
 		if ("SUB")
 			var/datum/sub_draught/S = D
 			state["name"] = S.name
@@ -1317,12 +1375,19 @@
 	. = list()
 	if (!D || !(kind in draught_kinds))
 		return
-	var/datum/design_report/R = D:check_design()
-	if (!R)
-		return
-	for (var/list/item in R.data())
-		. += list(item)
-	qdel(R)
+	var/datum/ship_draught/shown = null
+	var/datum/design_report/R = null
+	if (kind == "SHIP" && istype(D, /datum/ship_draught))
+		shown = ship_designer_shown(D)
+		R = shown.check_design()
+	else
+		R = D:check_design()
+	if (R)
+		for (var/list/item in R.data())
+			. += list(item)
+		qdel(R)
+	if (shown)
+		qdel(shown)
 
 /// Builds the complete DesignPlannerData JSON snapshot for TGUI and Discord Activity.
 /proc/design_planner_snapshot(kind, datum/D, mob/user = null, revision = 1, status_text = "", read_only_reason = "", obj/item/ship_draught/sheet = null)
@@ -1660,6 +1725,9 @@
 			HP.heading = (H.dir in cardinal) ? H.dir : NORTH
 	S.cached_plan = loaded
 	open[H] = S
+	if (kind == "SHIP")
+		for (var/sprite in ship_designer_sprites)
+			H << browse_rsc(ship_designer_sprites[sprite], sprite)
 	S.open_window(H, K["title"], 1140, 760, S.build_data(H))
 	return TRUE
 

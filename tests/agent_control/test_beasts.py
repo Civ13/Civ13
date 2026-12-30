@@ -58,6 +58,28 @@ class MemoryTests(unittest.TestCase):
         with patch.object(beasts.time, "time", return_value=time.time() + beasts.STAYS + 1):
             self.assertEqual(beasts.about(box, (55, 51, 1)), "brown bear")
 
+    def test_a_male_bear_is_no_wild_boar(self):
+        """The game calls him a "brown bear boar"."""
+        for name, hunts in (("brown bear boar", True), ("polar bear boar", True), ("brown bear sow", True), ("wild boar", False), ("buffalo bull", False)):
+            row = dict(BEAR, name=name, dx=3, type="/mob/living/simple_animal/hostile/" + name.split()[-1])
+            self.assertEqual((autopilot.is_shy(row), autopilot.is_strong_predator(row), autopilot.beast_at_hand(seen(row)) is not None), (not hunts, hunts, hunts), name)
+            self.assertEqual(autopilot.reflex(seen(row), None, {})[0], [{"do": "flee", "target": "[0xbear]"}] if hunts else None)
+
+    def test_one_that_has_bitten_her_is_run_from_at_sight(self):
+        box = {}
+        autopilot.look_out(seen(BEAR), box)
+        self.assertEqual(autopilot.reflex(seen(BEAR), None, box), (None, ""))
+        beasts.came_for_her(box, "[0xbear]")
+        self.assertEqual(autopilot.reflex(seen(BEAR), None, box)[0], [{"do": "flee", "target": "[0xbear]"}])
+        self.assertEqual(beasts.last_seen(box, "[0xbear]"), [56, 50, 1, 0])
+        self.assertEqual((beasts.has_bitten(box, "[0x9]"), beasts.last_seen({}, "[0x9]")), (False, None))
+        box = {}
+        autopilot.look_out(seen(BEAR), box)
+        said = seen(BEAR)
+        said["self"]["name"], said["messages"] = "Ada", [{"id": 1, "text": "The brown bear bites Ada!"}]
+        self.assertEqual(autopilot.reflex(said, None, box)[0], [{"do": "flee", "target": "[0xbear]"}])
+        self.assertTrue(beasts.has_bitten(box, "[0xbear]"))
+
     def test_what_a_plan_leads_to(self):
         box = {}
         autopilot.look_out(seen(BEAR, at=(50, 50)), box)
@@ -73,6 +95,16 @@ class MemoryTests(unittest.TestCase):
         self.assertTrue(beasts.awaits(box, [{"do": "build_next"}], far))
         self.assertFalse(beasts.awaits(box, [{"do": "travel", "x": 45, "y": 50}], seen(at=(55, 53))))  # away from it is no risk
 
+
+    def test_a_place_with_a_beast_on_the_only_way_waits(self):
+        box, home = {}, [{"do": "travel", "x": 90, "y": 50}]
+        beasts.bar(box, "jaguar", 90, 50)
+        self.assertEqual(beasts.awaits(box, home, seen()), "jaguar")
+        self.assertEqual(beasts.awaits(box, [{"do": "work", "steps": [{"do": "walk_to", "x": 91, "y": 51}]}], seen()), "jaguar")  # nor beside it
+        self.assertEqual(beasts.awaits(box, [{"do": "travel", "x": 70, "y": 50}], seen()), "")
+        self.assertEqual(beasts.awaits(box, home, seen(at=(90, 51))), "")  # she is there already
+        with patch.object(beasts.time, "time", return_value=time.time() + beasts.BARRED + 1):
+            self.assertEqual(beasts.awaits(box, home, seen()), "")
 
     def test_a_slow_one_is_left_less_ground(self):
         for name, ground in (("alligator", beasts.EASY_NEAR), ("brown bear", beasts.NEAR)):
@@ -95,6 +127,41 @@ class MemoryTests(unittest.TestCase):
         self.assertIsNotNone(scout(2 * beasts.QUIET + 5))
         beasts.came_for_her(box, "[0xbear]")
         self.assertIsNone(scout(5 * beasts.QUIET))
+
+    def grunts(self, dx, dy, sound="alligator_grunt", kind="animal", **kw):
+        return dict(seen(**kw), news={"sounds": [{"id": 1, "sound": sound, "dx": dx, "dy": dy, "kind": kind}]})
+
+    def test_one_that_calls_is_known_without_being_seen(self):
+        box, start, door = {}, time.time(), (52, 48, 1)
+        autopilot.look_out(self.grunts(3, -2), box)
+        self.assertEqual(box["beasts"]["heard alligator"]["at"], [53, 48, 1, 0])
+        self.assertEqual((beasts.lurks(box, door, 6), beasts.lurks(box, (52, 60, 1), 6), beasts.about(box, (54, 50, 1))), ("alligator", "", "alligator"))
+        with patch.object(beasts.time, "time", return_value=start + beasts.SILENT + 1):
+            self.assertEqual((beasts.lurks(box, door, 6), beasts.about(box, (54, 50, 1))), ("", ""))  # silence: it has given up
+        for quiet in (self.grunts(3, 0, "cow_1"), self.grunts(3, 0, kind="gunshot"), self.grunts(None, None), seen()):
+            box = {}
+            autopilot.look_out(quiet, box)
+            self.assertFalse(box.get("beasts"))
+
+    def test_the_one_she_hears_is_the_one_she_saw(self):
+        box, gator = {}, dict(BEAR, ref="[0xgat]", name="alligator", dx=7)
+        autopilot.look_out(seen(gator), box)
+        autopilot.look_out(self.grunts(9, 0), box)
+        self.assertEqual({ref: row["at"][:2] for ref, row in box["beasts"].items()}, {"[0xgat]": [59, 50]})
+        box = {}
+        autopilot.look_out(self.grunts(-9, 0), box)
+        self.assertEqual(list(box["beasts"]), ["heard alligator"])
+        autopilot.look_out(dict(self.grunts(7, 0), nearby=[gator]), box)
+        self.assertEqual(list(box["beasts"]), ["[0xgat]"])
+
+    def test_about_her_home_one_she_can_kill_keeps_her_from_nothing(self):
+        axe, box = {"name": "hand axe"}, {"work": {"maker": {"shop": {"at": [50, 50, 1]}}}}
+        for held, health, goes in ((axe, 100, True), (axe, 70, False), (None, 100, False)):
+            look = self.grunts(5, 0)
+            look["self"].update(right_hand=held, health=health)
+            box.pop("beasts", None)
+            autopilot.look_out(look, box)
+            self.assertEqual((beasts.awaits(box, [{"do": "travel", "x": 54, "y": 50}], look) == "", beasts.lurks(box, (54, 50, 1), 6) == ""), (goes, goes), (held, health))
 
 
 WELL = {"x": 75, "y": 50, "z": 1, "name": "well"}
@@ -158,6 +225,16 @@ class HouseTests(unittest.TestCase):
         with patch.object(homestead.time, "time", return_value=now + homestead.HIDE_AGAIN):
             homestead.hide(box)
         self.assertEqual(box["work"]["shelter"]["span"], homestead.HIDE)
+
+    def test_she_stays_in_while_she_hears_one_at_her_door(self):
+        site = {"x": 60, "y": 60, "z": 1, "door": {"brackets": False, "bar": False, "lock": False}}
+        within, front = homestead.doorway(dict(site, name="hut"))[1:]
+        for at, dx, stays in ((within, 2, True), (within, 9, False), ((front[0], front[1] - 9), 2, False)):
+            box = {"prosperity": {"buildings": {"hut": site}}}
+            sit = situation(look(me(x=at[0], y=at[1]), light=1.0), box)
+            sit.observation["news"] = {"sounds": [{"sound": "alligator_grunt", "kind": "animal", "dx": dx, "dy": front[1] - at[1]}]}
+            autopilot.look_out(sit.observation, box)
+            self.assertEqual(homestead.staying(sit), stays, (at, dx))
 
     def test_in_her_house_she_shuts_the_door_instead_of_running_out(self):
         site = {"x": 60, "y": 60, "z": 1, "door": {"brackets": False, "bar": False, "lock": False}}

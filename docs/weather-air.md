@@ -10,11 +10,32 @@ Players feel its wind and its temperature: `get_temp()` starts from this air
 ## Cells
 
 The grid has one cell per 16 x 16 tiles, one grid for the whole sky like the
-weather systems. Gaia (500 x 350) has 32 x 22 cells. When the grid is built,
+weather systems. Gaia (500 x 350) has 32 x 22 cells. A map that would need more
+than 16,384 of them (larger than 2048 x 2048) gets wider cells instead: the
+Outbreak county (19,968 x 16,128) has 139 x 112 cells of 144 tiles. With cells
+of 16 tiles it had 1.26 million, which kept a processor core busy with nobody on
+and took about 160 MB. Read the width from the grid's `cell`, never write 16.
+Rain itself is worked out for each tile, so it is as sharp as on a small map.
+When the grid is built,
 each cell takes the most common climate at nine points across it, read from the
 highest open-sky ground there, and is marked as water when most of those
 points are open water. The grid is not saved: after a restart it is built
-straight at the values below, so there is nothing to spin up.
+straight at the values below, so there is nothing to spin up. On a
+[streamed-ground](streamed-ground.md) map, the air grid and weather systems always
+size themselves to the full logical county (`weather_map_maxx()` x
+`weather_map_maxy()`) rather than the currently allocated physical bubble grid,
+translating physical bubble turfs to logical county coordinates via
+`sparse_atlas_world_x()` / `sparse_atlas_world_y()`. Across both virtualized
+streamed-ground worlds and fixed `1:1` maps tracked in `SPARSE_ATLAS_MODE_OVERLAY`
+(Persistence continents, Ocean regions, Open Sea, Orbit, Extended Station, and
+maps of at least 150,000 tiles), `weather_air`, `SSenv_weather`, and
+`SSenv_ocean` hibernate (`0` solver ticks) whenever `SSsparse_atlas` reports
+zero active interest bubbles (`sparse_atlas_should_hibernate_env(z)`), and step
+dormant wilderness cells outside active 128-tile player/bed/craft bubbles at
+`1/8` cadence (`SPARSE_ATLAS_DORMANT_STRIDE`). Ambient fixed-map world processes
+(`river_current`, `self_cleaning`, `cleanable_piles`, `mouse_nests`, and
+`ambient_dormant_ok` objects on `obj`) consult `sparse_atlas_atom_active()` and
+`sparse_atlas_should_tick_ambient()` under the same `OVERLAY` dormancy schedule.
 
 ## Each weather tick
 

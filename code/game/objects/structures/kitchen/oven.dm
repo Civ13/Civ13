@@ -270,6 +270,8 @@
 				organ.reagents.kill_germs()
 				organ.reagents.del_reagent("food_poisoning")
 				organ.roasted = TRUE
+				organ.biteamount = null
+				organ.recalculate_bitesize()
 				consume_processed_item(I)
 
 		else
@@ -298,6 +300,10 @@
 				else
 					F.satisfaction *= 0.75
 				turnspit_roast(F) // clockwork_kitchen.dm: evenly turned on a wound spit
+				if (istype(F, /obj/item/weapon/reagent_containers/food/snacks))
+					var/obj/item/weapon/reagent_containers/food/snacks/S = F
+					S.biteamount = null
+					S.recalculate_bitesize()
 				roast_batch = TRUE
 
 	if (roast_batch)

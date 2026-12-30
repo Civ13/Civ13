@@ -2,14 +2,13 @@
 // the ground at an angle, walls raised, people and things standing up. The land tells it what of the picture stands,
 // by the same rules as the tilted view of a game client (code/modules/free_view), and what each wall is built of.
 
-#define DISCORD_TILT_VIEW "15x23" // a tilted tile is only 0.625 as deep, so more rows fit on the screen
-#define DISCORD_TILT_VIEW_WIDE "17x25" // the same and one tile around it
-#define DISCORD_TILT_ROWS 11
+#define DISCORD_TILT_ROWS 13 // a tilted tile is only 0.625 as deep and the character stands under the middle, so this many rows fit above them
 #define DISCORD_TILT_STANDS 100 // a thing without a shape of its own that stands up
 
 /datum/discord_watch/civ13
 	var/tilted = FALSE
 	var/rows = 7 // how many rows it shows up and down from the character
+	var/across = 7 // and how many columns to each side
 	var/sight = 7 // what view() takes for that
 	var/level = 0 // the storey they look at
 	var/level_told = 0
@@ -23,15 +22,26 @@
 		return
 	tilted = on
 	rows = on ? DISCORD_TILT_ROWS : 7
-	sight = on ? DISCORD_TILT_VIEW : 7
+	sight = span()
 	start_over()
+
+/datum/discord_watch/civ13/widen(on)
+	if (wide == on)
+		return
+	..()
+	across = discord_activity().reach_across(src)
+	sight = span()
+
+/// Returns what view() takes to reach every tile shown and more tiles around them.
+/datum/discord_watch/civ13/proc/span(more = 0)
+	return rows == across ? rows + more : "[(across + more) * 2 + 1]x[(rows + more) * 2 + 1]"
 
 /// Returns what view() takes to reach every tile shown around eye. Around somebody standing between tiles view() is a
 /// tile off to one side, so it reads one more all around, and look() leaves out what is past the edge.
 /datum/discord_watch/civ13/proc/sight_from(atom/movable/eye)
 	if (!ismovable(eye) || (!eye.step_x && !eye.step_y))
 		return sight
-	return tilted ? DISCORD_TILT_VIEW_WIDE : sight + 1
+	return span(1)
 
 /// Returns how A stands on a tilted screen: one of the TILT_SHAPE_ numbers, DISCORD_TILT_STANDS, or 0 when it lies on the ground.
 /proc/discord_tilt_kind(atom/movable/A)
@@ -92,7 +102,5 @@
 	if (news.len)
 		out["walls"] = news
 
-#undef DISCORD_TILT_VIEW
-#undef DISCORD_TILT_VIEW_WIDE
 #undef DISCORD_TILT_ROWS
 #undef DISCORD_TILT_STANDS

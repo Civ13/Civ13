@@ -126,6 +126,7 @@
 			for (var/list/E in P["entries"])
 				if (E["id"] == id) found = E
 			if (!found || generation < found["eligible_generation"]) return fail("Mail return is pending")
+			if (generation >= found["eligible_generation"] + EXTRACTION_INSURANCE_EXPIRE_ROUNDS) return fail("Mail return has expired")
 			for (var/list/node in found["equipment"]["nodes"])
 				var/list/before = identity(node["id"])
 				if (!before || !before["active"] || before["mail_owner"] != owner || before["entry_id"] != id || before["sequence"] != sequence) return fail("Mail identity changed")
@@ -225,8 +226,11 @@
 				if (!isnull(value) && (!isnum(value) || isinf(value) || isnan(value))) return fail("Invalid mail condition")
 			var/catalog_name = initial(path:name)
 			if (!extraction_ipc_identifier(E["id"], FALSE, 80) || length(extraction_crypto_bytes(node["type"])) > 160 || length(extraction_crypto_bytes(catalog_name)) > 128) return fail("Mail catalog projection exceeds contract")
-			results += list(list("item_id" = E["id"], "type" = node["type"], "name" = catalog_name, "condition" = list("health" = scalars["health"], "maxhealth" = scalars["maxhealth"]), "found_in_raid" = !!node["found_in_raid"], "returned_generation" = E["returned_generation"], "eligible_generation" = E["eligible_generation"], "state" = generation >= E["eligible_generation"] ? "eligible" : "pending"))
-		var/list/result = list("account_revision" = account_revision, "mail_revision" = meta["revision"], "completed_generation" = generation, "expiration" = "to be implemented", "entries" = results, "next_cursor" = P["next"] ? cursor(owner, meta, P["next"]) : null)
+			var/expires_gen = E["eligible_generation"] + EXTRACTION_INSURANCE_EXPIRE_ROUNDS
+			var/rounds_left = max(0, expires_gen - generation)
+			var/entry_state = generation >= expires_gen ? "expired" : (generation >= E["eligible_generation"] ? "eligible" : "pending")
+			results += list(list("item_id" = E["id"], "type" = node["type"], "name" = catalog_name, "condition" = list("health" = scalars["health"], "maxhealth" = scalars["maxhealth"]), "found_in_raid" = !!node["found_in_raid"], "returned_generation" = E["returned_generation"], "eligible_generation" = E["eligible_generation"], "expires_generation" = expires_gen, "rounds_remaining" = rounds_left, "state" = entry_state))
+		var/list/result = list("account_revision" = account_revision, "mail_revision" = meta["revision"], "completed_generation" = generation, "expiration" = "[EXTRACTION_INSURANCE_EXPIRE_ROUNDS] rounds after arrival", "entries" = results, "next_cursor" = P["next"] ? cursor(owner, meta, P["next"]) : null)
 		if (length(extraction_crypto_bytes(json_encode(result))) > 8192) return fail("Mail inspection exceeds byte budget")
 		return result
 

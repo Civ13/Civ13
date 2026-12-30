@@ -14,12 +14,13 @@ and can be woken again. [Player guide to the lobby](https://valgorithms.github.i
 ## Management
 
 - The lobby is always up. The host lends a fortress world to the first party waiting for one, and gives it back once the
-  fortress has been empty for 10 minutes and is saved.
+  fortress has been empty for 10 minutes and is saved. While a party waits and a world is free, the host looks every
+  5 seconds.
 - Switching off gives each running fortress its countdown and saves it. The lobby ends at once. Saved fortresses come
   back when the mode is switched on again.
 - The lobby does not update by itself, and the fortresses follow its version: **Stop** the lobby, then
-  press **Update** and **Start**. After that a fortress takes the update once it is empty: it saves, stops and starts on
-  the new build.
+  press **Update** and **Start**. After that a fortress takes the update by itself, with players on it after
+  a countdown: it saves, stops and starts on the new build.
 
 ## Configuration
 

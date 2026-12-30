@@ -443,7 +443,7 @@ def decide(*, head, tree, plan, statuses, get_comment, attesters, version, label
     if receipt:
         dreamchecker = (receipt.get('dreamchecker') or {}).get('status')
         verdict.update(skip=True, mode='attested', attester=receipt.get('attester'),
-                       skip_dreamchecker=dreamchecker in ('passed', 'ratchet_failed'))
+                       skip_dreamchecker=dreamchecker == 'passed')
         return verdict
     waiver = check_waiver(head=head, plan=plan, labels=labels, label_events=label_events, attesters=attesters)
     if not waiver:

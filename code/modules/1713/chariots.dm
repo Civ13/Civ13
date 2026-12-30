@@ -44,6 +44,10 @@
 /obj/structure/vehicle/carriage/chariot/load_weight()
 	return ..() - CHARIOT_CARRIAGE_WEIGHT + CHARIOT_EMPTY_WEIGHT
 
+// A light two-wheeled chariot slips on black ice from a trot upward.
+/obj/structure/vehicle/carriage/chariot/glaze_skid_min_gear()
+	return 2
+
 // A charging chariot strikes harder than a carriage and always throws a man
 // down at a trot or faster.
 /obj/structure/vehicle/carriage/chariot/run_into(mob/living/L)

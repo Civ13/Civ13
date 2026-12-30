@@ -135,6 +135,10 @@ var/list/delayed_hard_garbage = list()
 
 /// Runs D's Destroy() for qdel() and records what it cost. Returns its hint.
 /proc/garbage_destroy(datum/D, force)
+	if (!ground_placing && streamed_ground && ismovable(D))
+		var/atom/movable/GM = D
+		if (GM.ground_mark && isturf(GM.loc))
+			ground_mark_turf_dirty(GM.loc)
 	var/profile_type = "[D.type]"
 	var/profile_ref = "\ref[D]"
 	var/cleanup_started = world.timeofday

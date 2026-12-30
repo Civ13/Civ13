@@ -3,11 +3,13 @@
 prosperity.py scores her life and lists what would make it better; this module does the job at the top of that list, one step
 a turn, and keeps at it until it is done or has failed for good:
 
-  goods.py   things to carry and set up in the yard
-  gear.py    clothes, armor and bags: making, changing and mending them
-  care.py    bandages to carry, for the wounds it treats
-  study.py   chapters written at the research bench
-  here       the house, what goes into it, food put by, and small things made to learn crafting
+  settling.py  the walk to a good place, before she builds anything
+  goods.py     things to carry and set up in the yard
+  gear.py      clothes, armor and bags: making, changing and mending them
+  care.py      bandages to carry, for the wounds it treats
+  greens.py    mushrooms, wild plants and pine bark tea against scurvy
+  study.py     chapters written at the research bench
+  here         the house, what goes into it, food put by, and small things made to learn crafting
 
 Plain steps from an observation: no sockets, no model. Her place in a job is kept in box["work"], box["study"] and
 box["prosperity"], which are in the character's memory file.
@@ -20,19 +22,22 @@ import blueprints
 import care
 import gear
 import goods
+import greens
 import homestead
 import maker
 import prerequisites
 import prosperity
 import scripts
+import settling
 import study
 import workshop  # noqa: F401 - its jobs enter themselves in maker.JOBS
 
 DONE = scripts.DONE
 STATE = ("study", "work", "prosperity")  # what the modules named above keep in her memory
-# Walks in search of open ground for a building, round the place where she lives.
-SITE_WALK = ("north", "east", "south", "south", "west", "west", "north", "north")
 COOKING_LOOKS = 18  # waits of 5 seconds beside a fire: food laid on a burning one can take 90
+AT_LEAST, TIMES = 1200, 3  # seconds a thing to make may take her, and how many times as long as it was reckoned at, before she lets it be for a while
+LOG_TIME, TURN = 30, 300  # seconds one log of effort stands for, and the most one turn adds to the time a job took
+CLOSE = 25  # places she looks from at most for what can wait: two rounds about her shop, some 24 tiles out
 
 
 def walls_beyond(sit):
@@ -63,15 +68,17 @@ def house(sit):
         memo["back"][name] = [times + 1, site["share"]]
         sit.box["project"] = {"name": name, "x": site["x"], "y": site["y"], "z": site["z"], "tries": {}, "skipped": [], "unavailable": [], "started": int(time.time())}
         return [{"do": "wait", "ticks": 1}]
-    looks, home = memo.get("looks", 0), scripts.base(sit)
-    if not looks and home and scripts.away(here, home) > prosperity.SITE:
+    home = scripts.base(sit)
+    if not memo.get("ground") and home and scripts.away(here, home) > prosperity.SITE:
         return scripts.go_home(sit)
     if blueprints.choose_site(name, sit.observation):
+        memo.pop("ground", None)
         return [{"do": "blueprint", "name": name}]
-    if looks >= len(SITE_WALK):
-        return None
-    memo["looks"] = looks + 1
-    return [{"do": "explore", "dir": SITE_WALK[looks]}]
+    # The search goes in widening circles round where it began: in a jungle, or among rocks, there may be no room near by.
+    walk = maker.works(sit).roam("ground", memo.setdefault("ground", list(home or here)))
+    if not walk:
+        memo.pop("ground")
+    return walk
 
 
 def practice(sit):
@@ -111,7 +118,8 @@ def furnish(sit, thing):
     tiles = _floor(site)
     if thing.key == "mat":
         return _matting(sit, thing, site, tiles)
-    used = {tuple(place[:2]) for place in (prosperity.notes(sit).get("things") or {}).values()}
+    # Only what stays there takes a tile up: a chisel she laid down to work with would send her on to the next one, chisel in hand.
+    used = {tuple(place[:2]) for key, place in (prosperity.notes(sit).get("things") or {}).items() if key in goods.BY_KEY and goods.BY_KEY[key].place == "room"}
     tile = next((tile for tile in tiles[:-1] if tile[:2] not in used and (thing.key != "sign" or tile[2])), tiles[0])
     extra = {}
     if thing.key == "sign":  # hung on the wall she faces, and only a sign with a name on it makes a named house
@@ -191,19 +199,44 @@ def note_fire(box, plan):
 # The job in hand ------------------------------------------------------------------------------------------------
 
 
+def _can_wait(sit, job):
+    """True for what makes life nicer and no more: a second garment, a mat, bandages to have by her."""
+    if job.startswith("wear:"):
+        wear = gear.look(sit)
+        return bool(wear) and not wear.pressing
+    return job in ("mend", "bandages", "greens") or job in goods.BY_KEY and goods.BY_KEY[job].place == "room"
+
+
 def do(sit, job):
-    """The next step of a job: DONE when there is nothing left of it, study.LATER when it has to wait, None when she cannot do it."""
+    """The next step of a job: DONE when there is nothing left of it, study.LATER when it has to wait, None when she cannot do it.
+
+    A loose thing with something solid on every side of it is got at the workshop's way, or left where it lies."""
+    step = _do(sit, job)
+    wanted = step[0].get("target") if isinstance(step, list) and step and step[0].get("do") == "pick_up" else None
+    row = next((row for row in sit.rows() if row.get("ref") == wanted), None) if wanted else None
+    if not row or not maker.works(sit).walled_in(row):
+        return step
+    if step := maker.works(sit).pick_up(row):
+        return step
+    sit.ignored = set(sit.ignored) | {wanted}
+    return _do(sit, job)
+
+
+def _do(sit, job):
     kind, _, subject = job.partition(":")
+    maker.works(sit).leash = CLOSE if _can_wait(sit, job) else maker.ROAMS
     if kind in ("chapter", "advance"):
         if kind == "advance":
             prosperity.notes(sit)["advancing"] = subject
         return study.study(sit, subject)
     if kind == "wear":
         return gear.fetch(sit, subject)
-    if job in ("dress", "mend", "bandages"):
-        return {"dress": gear.dress, "mend": gear.mend, "bandages": care.stock}[job](sit)
+    if job in ("dress", "mend", "bandages", "herbs", "antidote", "greens"):
+        return {"dress": gear.dress, "mend": gear.mend, "bandages": care.stock, "herbs": care.herbs, "antidote": care.antidote, "greens": greens.step}[job](sit)
     if job in ("house", "visit", "larder"):
         return {"house": house, "visit": visit, "larder": larder}[job](sit)
+    if job == "settle":
+        return settling.step(sit)
     if job == "bench":
         row, step = study.bench(sit)
         return DONE if row else step
@@ -214,8 +247,8 @@ def do(sit, job):
         return homestead.store(sit)
     if job == "well":
         return homestead.well(sit)
-    if job in ("shelve", "book"):
-        return {"shelve": study.shelve, "book": study.open_book}[job](sit)
+    if job in ("read", "shelve", "book"):
+        return {"read": study.read, "shelve": study.shelve, "book": study.open_book}[job](sit)
     thing = goods.BY_KEY[job]
     if thing.makes:
         return maker.works(sit).renew(thing)
@@ -228,30 +261,58 @@ def do(sit, job):
     return goods.get(sit, thing)
 
 
-def give_up(sit, job):
+def give_up(sit, job, soon=False):
     """A job that will not work out leaves the list, and the sum, until a new chapter opens another way or some time has passed."""
-    prosperity.give_up(sit, job)
+    prosperity.give_up(sit, job, soon)
     kind, _, subject = job.partition(":")
     if kind in ("chapter", "advance"):
         study.notes(sit)["set_aside"].append(subject)
+
+
+def _clock(memo):
+    """Add the time since her last turn at work to what the job in hand has taken her. {job: seconds}"""
+    now, spent = time.time(), memo.setdefault("spent", {})
+    if job := memo.get("now"):
+        spent[job] = spent.get(job, 0) + min(max(0, now - memo.get("clock", now)), TURN)
+    memo["clock"] = now
+    return spent
+
+
+def _too_long(spent, job, efforts):
+    """True when a thing to make takes her far longer than it was reckoned at: something about it goes wrong."""
+    return job in goods.BY_KEY and spent.get(job, 0) > max(AT_LEAST, TIMES * LOG_TIME * efforts.get(job, 0))
+
+
+def settles(sit):
+    """True while the walk to a good place goes before everything else, her first tools too: a fire and a bench would tie her to a bad one."""
+    return study.scholar(sit) is not None and getattr(sit.kit, "tree", None) is not None and settling.due(sit) and not prosperity.given_up(sit, "settle")
 
 
 def step(sit, stuck=False):
     """What to do next to get on, or None when there is nothing left to do. stuck: the job in hand keeps coming to nothing."""
     if study.scholar(sit) is None or getattr(sit.kit, "tree", None) is None:
         return None
+    if (step := care.sweep(sit)) != DONE:
+        return step
     memo = goods.memo(sit)
     steps, now, waiting = memo.setdefault("steps", {}), memo.get("now"), memo.get("waiting")
+    spent = _clock(memo)
     if stuck and now:
         give_up(sit, now)
     left = prosperity.jobs(sit)
+    efforts = memo["efforts"] = {job.name: max(job.effort, (memo.get("efforts") or {}).get(job.name, 0) if job.name in spent else 0) for job in left}
+    if _too_long(spent, now, efforts):
+        give_up(sit, now, soon=True)
+        left = [job for job in left if job.name != now]
     names = [job.name for job in left]
     if subject := prosperity.next_era(sit, left):
         names.insert(0, "advance:" + subject)
     if now not in names:
         steps.pop(now, None)  # it is done
-    # One job at a time, then the one that waited for a fire, but a meal before she is starving. To change clothes takes a moment.
-    for name in (waiting, now, "larder" if prosperity.hungry(sit) else now, "dress"):
+        spent.pop(now, None)
+    # One job at a time, then the one that waited for a fire, but a meal before she is starving, and a cure for poison or against scurvy. To
+    # change clothes or pick a herb takes a moment, and a chapter somebody else has written is read in a minute.
+    for name in (waiting, now, "larder" if prosperity.hungry(sit) else now, "greens" if greens.lacks(sit) == greens.DEPLETED else now, "antidote", "read", "herbs", "dress"):
         if name in names:
             names.remove(name)
             names.insert(0, name)

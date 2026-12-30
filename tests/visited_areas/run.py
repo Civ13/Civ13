@@ -35,7 +35,7 @@ def cut(text, start, end):
 def extracted():
     functions = (PERSISTENCE / 'functions.dm').read_text(encoding='utf-8')
     ecology = (ROOT / 'code/modules/ecology/ecology_spawning.dm').read_text(encoding='utf-8')
-    return (cut(functions, '#define VISITED_CHUNK', '\n/map_storage/proc/read_round_state()') + '\n'
+    return (cut(functions, '#define VISITED_CHUNK', '\n// Dug cave levels') + '\n'
             + cut(ecology, '/proc/ecology_wild_animal(', '\n/proc/eco_species(') + '\n')
 
 

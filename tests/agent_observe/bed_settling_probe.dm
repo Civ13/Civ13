@@ -150,27 +150,36 @@
 	var/datum/agent_character/disconnect/hungry = observe_needs_lease(7, 10)
 	var/mob/living/human/C = hungry.body
 	C.nutrition = 0
+	C.calories = CALORIE_HEALTHY - 1
 	var/obj/item/weapon/reagent_containers/food/snacks/cooked = observe_needs_food(C)
 	var/datum/agent_character/disconnect/raw_only = observe_needs_lease(9, 10)
 	var/mob/living/human/D = raw_only.body
 	D.nutrition = 0
+	D.calories = CALORIE_HEALTHY - 1
 	var/obj/item/weapon/reagent_containers/food/snacks/raw = observe_needs_food(D, TRUE)
 	var/datum/agent_character/disconnect/acid_fed = observe_needs_lease(13, 10)
 	var/mob/living/human/AF = acid_fed.body
 	AF.nutrition = 0
+	AF.calories = CALORIE_HEALTHY - 1
 	var/obj/item/weapon/reagent_containers/food/snacks/laced = observe_needs_food(AF)
 	laced.reagents.add_reagent("sacid", 2)
 	var/datum/agent_character/disconnect/masked = observe_needs_lease(17, 10)
 	var/mob/living/human/MK = masked.body
 	MK.water = 0
 	MK.nutrition = 0
+	MK.calories = CALORIE_HEALTHY - 1
 	var/obj/item/clothing/mask/gas/mask = new(MK.loc)
 	MK.equip_to_slot_or_del(mask, slot_wear_mask)
 	var/obj/item/weapon/reagent_containers/food/drinks/behind_mask = observe_needs_drink(MK)
 	var/datum/agent_character/disconnect/fed = observe_needs_lease(11, 10)
 	var/mob/living/human/E = fed.body
 	var/obj/item/weapon/reagent_containers/food/snacks/kept = observe_needs_food(E)
-	for (var/datum/agent_character/disconnect/lease in list(thirsty, germs, hungry, raw_only, fed, acid_fed, masked))
+	var/datum/agent_character/disconnect/empty_stomach = observe_needs_lease(21, 10)
+	var/mob/living/human/ES = empty_stomach.body
+	ES.nutrition = 0
+	ES.calories = CALORIE_START
+	var/obj/item/weapon/reagent_containers/food/snacks/kept_empty_stomach = observe_needs_food(ES)
+	for (var/datum/agent_character/disconnect/lease in list(thirsty, germs, hungry, raw_only, fed, acid_fed, masked, empty_stomach))
 		agent_control.check_disconnect_grace(lease)
 	sleep(5)
 	observe_check(clean.reagents.total_volume < 30, "a thirsty body drinks clean water it carries")
@@ -178,9 +187,10 @@
 	observe_check(cooked.bitecount > 0, "a hungry body eats safe food it carries")
 	observe_check(raw.bitecount == 0, "a hungry body leaves raw food alone")
 	observe_check(kept.bitecount == 0, "a fed body keeps its food")
+	observe_check(kept_empty_stomach.bitecount == 0, "an empty stomach with healthy calories keeps its food")
 	observe_check(laced.bitecount == 0, "a hungry body leaves food with acid in it")
 	observe_check(MK.wear_mask == mask && behind_mask.reagents.total_volume == 30 && masked.has_failed(behind_mask) == FALSE, "a masked body keeps its mask on and skips the drink")
-	for (var/datum/agent_character/disconnect/lease in list(thirsty, germs, hungry, raw_only, fed, acid_fed, masked))
+	for (var/datum/agent_character/disconnect/lease in list(thirsty, germs, hungry, raw_only, fed, acid_fed, masked, empty_stomach))
 		agent_control.revoke_disconnect_protection(lease.account)
 
 	var/datum/agent_character/disconnect/cold = observe_needs_lease(15, 10)

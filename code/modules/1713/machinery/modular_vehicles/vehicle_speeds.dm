@@ -7,8 +7,10 @@
 // loop waits one tick more than the delay it is given, so the gear delays
 // handed to it are the interval less VEHICLE_STEP_OVERHEAD.
 //
-// For scale: a person runs a tile in about 1.9, a bicycle rides one in 1.8
-// and a carriage canters one in 2.2.
+// For scale: a person runs a tile in about 1.9, walks in about 2.85,
+// a bicycle rides one in 1.8 and a carriage canters one in 2.2. Boats,
+// ships, airships and submersibles keep their own tick-compensated delays
+// (code/__defines/naval.dm, code/__defines/vehicle_offset.dm).
 // ============================================================
 
 #define VEHICLE_STEP_OVERHEAD 1   // What the movement loops add to a delay.

@@ -6,5 +6,8 @@
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../Manager/Civ13.ServerManagement.Manager.csproj" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Manager/Civ13.ServerManagement.Manager.csproj" />
+    <ProjectReference Include="../Manager.Cli/Manager.Cli.csproj" />
+  </ItemGroup>
 </Project>

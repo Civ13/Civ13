@@ -18,21 +18,25 @@ Butchering trains your **hunting** skill, and a skilled hunter cuts more meat an
 - **Herds.** Bison cows keep together: when one is hurt, the cows around it bolt. The bulls stand their ground and hit very hard. Plan a bison hunt with the herd running in mind.
 - **Livestock push back.** Wild or tame adult sheep, goats, pigs, cattle, horses and camels can shove someone who hits them up close. The shove knocks you off balance for a moment and makes you drop what is in your active hand, but does no damage. It can't happen more than once every 10 seconds. Young animals don't do it.
 - **Animals that defend themselves** (wild boars, bison, buffalo, foxes, gorillas, geese, pelicans and snakes) leave you alone until you attack them, then fight back.
-- Animals far from every player rest and move slowly, and while nobody is in a land at all its animals wait where they are.
+- Animals far from every player rest and move slowly, and wild animals nobody can reach or stay near move back off into the surrounding country.
 
 ## Predators
 
-Wolves, bears, lions, panthers, jaguars and alligators are predators. They follow these rules:
+Wolves, bears, lions, panthers, jaguars and alligators are predators. Most avoid people whenever they can, while bears stand their ground when crowded:
 
 | Situation | What the predator does |
 | --- | --- |
-| It has eaten recently | Leaves you alone unless you come within **3 tiles**. Back away and it lets you go once you are about 6 tiles off. |
-| It is starving | Hunts you on sight. |
-| You hurt it from closer than 10 tiles | Always turns on you. |
+| It is fed, or other prey, carcasses or meat are nearby | Wolves, big cats and alligators avoid you and back away warily when they have room to retreat. |
+| You come within **3 tiles** of a **bear** | Rears up on its hind legs and roars a warning for a few seconds. Back more than **5 tiles** off and a fed bear drops back down and lets you go; stay close and it charges. |
+| It is starving and has no other food nearby | Wolves, big cats and alligators crouch low and **stalk** you for about 5 seconds, keeping roughly 3 tiles back before lunging. Bears rear up and charge after a brief warning roar. |
+| A non-bear predator drops below **40% health** | Tries to break off and retreat if it has an open escape route. |
+| You hurt it from closer than 10 tiles | Immediately turns and fights you. |
 | You hurt it from **10 or more tiles** away | Runs off instead of charging. |
-| You get **10 tiles** away during a chase | Gives up the chase. |
+| You get **10 tiles** away during a stalk or chase | Gives up the chase. |
 | It chases you about **30 tiles** without landing a bite | Gives up the chase. |
 | It gave up on you | Leaves you alone for about a minute, unless you hurt it again. |
+
+- **Watch for stalking.** When a desperate wolf, panther, lion or alligator crouches low and starts following you, you have a few seconds to ready a weapon, throw meat, climb out of reach or run 10 tiles clear before it lunges. If other prey wanders into sight first, it breaks off from you.
 
 - **Bites.** A predator bites once every few seconds. A heavy bite can break a bone, and the big ones (bears especially) bite hard.
 - **Throw meat.** If a starving predator you haven't hurt is chasing or watching you, throw meat or fish where it can see it. It goes after the food instead, which gives you time to get away. It doesn't work on a predator you have hurt or one that isn't hungry, and plant food doesn't work at all.

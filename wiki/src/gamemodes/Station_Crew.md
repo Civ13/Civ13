@@ -48,7 +48,7 @@ Your head gives you a post and tasks from a department console. To say which pos
 
 If nobody gives you a post within six minutes, the duty roster does: your best choice that nobody aboard holds, or else your first choice. Without a choice you get a post that is still free. When a head is missing, the Head of Personnel stands in, then the Captain. A head can do every job in their department.
 
-Alarms put tasks on the Engineering board as well: a room with bad air, a reactor that runs too hot or has drained, a power surge. An air or reactor task goes away when the fault is over. Mark the surge task done once the power is back.
+Alarms put tasks on the Engineering board as well: a room with bad air, a reactor that runs too hot or has drained, a power surge. An air or reactor task goes away when the fault is over. Mark the surge task done once the power is back. While Engineering, Medical or Security has no crew aboard, a stand-in assistant covers its console when an alarm posts or wounded crew arrive, and steps aside as soon as a player joins that department.
 
 ## ID badges and doors
 

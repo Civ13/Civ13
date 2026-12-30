@@ -15,6 +15,7 @@ ADAPTERS = """/proc/get_turf(atom/A)
 	return FALSE
 /mob/var/next_click = 0
 /map_storage/var/handover_candidate = FALSE
+/map_storage/var/saving_everyone_held = FALSE
 /proc/tdm_battle_active()
 	return FALSE
 /datum/fixture_tdm_battle/proc/before_reboot()

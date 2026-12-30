@@ -15,14 +15,18 @@
  * - POST /api/v1/sessions/mint                       (authenticated proxy to mtgpocket-server)
  * - WS  /ws/v1/matches/{id}                          (authenticated WebSocket tunnel to mtgpocket-server)
  *
+ * Every /api/v1 address also answers under /mtg, where the page asks for it: the core's service passes on all of /mtg,
+ * but only some of /api/v1.
+ *
  * Standard library only (node:fs, node:http, node:net, node:path, node:crypto, node:url).
  */
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, stat, unlink, utimes, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { guestName } from './guest_names.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_REPO_ROOT = path.resolve(HERE, '..', '..');
@@ -34,6 +38,10 @@ const MATCH_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const TICKET_RE = /^[A-Za-z0-9._-]{16,256}$/;
 const MAX_CARD_BYTES = 5 * 1024 * 1024;
 const MAX_CACHE_BYTES = 256 * 1024 * 1024;
+const MAX_MEMORY_CACHE_BYTES = 32 * 1024 * 1024;
+const DEFAULT_FETCH_CONCURRENCY = 4;
+const DEFAULT_FETCH_TIMEOUT_MS = 10_000;
+const RETRY_DELAY_MS = 250;
 const MAX_API_BODY = 64 * 1024;
 const CARD_ROUTE_RE = /^\/mtg\/cards\/([a-z_]{4,12})\/(front|back|cardback)\/([0-9a-f-]{36})\.webp$/i;
 const API_VIEW_RE = /^\/api\/v1\/matches\/([A-Za-z0-9_-]{1,64})\/view$/;
@@ -45,6 +53,17 @@ const STATIC_TGUI_FILES = {
   '/mtg/civ13-tgui.js': { file: 'civ13-tgui.js', type: 'text/javascript; charset=utf-8' },
   '/mtg/civ13-tgui.css': { file: 'civ13-tgui.css', type: 'text/css; charset=utf-8' },
 };
+
+/** RFC 9110 weak comparison for comma-delimited If-None-Match values against a quoted ETag. */
+function matchesIfNoneMatch(header, etag) {
+  if (!header || !etag) return false;
+  const trimmed = String(header).trim();
+  if (trimmed === '*') return true;
+  return trimmed.split(',').some(token => {
+    const candidate = token.trim();
+    return candidate === etag || candidate === `W/${etag}`;
+  });
+}
 
 /**
  * Strictly validates `/mtg/cards/{size}/{face}/{scryfallId}.webp`. The face `cardback` is the back that
@@ -75,7 +94,18 @@ export function isValidMatchId(id) {
  * Uses strict allowlists + resolved-path containment to prevent SSRF and path traversal.
  */
 export class ScryfallImageCache {
-  constructor({ cacheDir, fetchImpl = globalThis.fetch, upstreamBaseUrl = 'https://cards.scryfall.io', upstreamBacksUrl = 'https://backs.scryfall.io', userAgent = 'Civ13-MTGPocket-Proxy/1.0', maxCacheBytes = MAX_CACHE_BYTES } = {}) {
+  constructor({
+    cacheDir,
+    fetchImpl = globalThis.fetch,
+    upstreamBaseUrl = 'https://cards.scryfall.io',
+    upstreamBacksUrl = 'https://backs.scryfall.io',
+    userAgent = 'Civ13-MTGPocket-Proxy/1.0',
+    maxCacheBytes = MAX_CACHE_BYTES,
+    maxMemoryBytes = MAX_MEMORY_CACHE_BYTES,
+    maxConcurrency = DEFAULT_FETCH_CONCURRENCY,
+    fetchTimeoutMs = DEFAULT_FETCH_TIMEOUT_MS,
+    minSpacingMs = fetchImpl === globalThis.fetch ? 60 : 0,
+  } = {}) {
     if (!cacheDir || typeof cacheDir !== 'string') throw new Error('cacheDir is required');
     this.cacheDir = path.resolve(cacheDir);
     this.fetchImpl = fetchImpl;
@@ -83,8 +113,19 @@ export class ScryfallImageCache {
     this.upstreamBacksUrl = upstreamBacksUrl.replace(/\/+$/, '');
     this.userAgent = userAgent;
     this.maxCacheBytes = maxCacheBytes;
+    this.maxMemoryBytes = Math.max(0, maxMemoryBytes);
+    this.maxConcurrency = Math.max(1, maxConcurrency);
+    this.fetchTimeoutMs = Math.max(500, fetchTimeoutMs);
+    this.minSpacingMs = Math.max(0, minSpacingMs);
     /** Path = the fetch that is under way for it, so that a picture two pages want is fetched once. */
     this.pending = new Map();
+    /** Hot in-memory LRU: target path => { body, contentType, etag }. */
+    this.memory = new Map();
+    this.memoryBytes = 0;
+    /** Upstream fetch queue & pacing state. */
+    this.fetchQueue = [];
+    this.activeFetches = 0;
+    this.lastFetchAt = 0;
     /** Path = size, the longest unused first; read from disk with the first picture asked for. */
     this.kept = null;
     this.keptBytes = 0;
@@ -107,37 +148,120 @@ export class ScryfallImageCache {
     return `${folder}/${id[0]}/${id[1]}/${id}.jpg`;
   }
 
+  static makeEtag(target, body) {
+    return `"${createHash('sha256').update(target).update(':').update(body).digest('hex').slice(0, 24)}"`;
+  }
+
+  putMemory(target, body, contentType, etag) {
+    if (this.maxMemoryBytes <= 0 || body.length > this.maxMemoryBytes) return;
+    const prev = this.memory.get(target);
+    if (prev) {
+      this.memoryBytes -= prev.body.length;
+      this.memory.delete(target);
+    }
+    this.memory.set(target, { body, contentType, etag });
+    this.memoryBytes += body.length;
+    while (this.memoryBytes > this.maxMemoryBytes && this.memory.size > 1) {
+      const [oldest, entry] = this.memory.entries().next().value;
+      this.memory.delete(oldest);
+      this.memoryBytes -= entry.body.length;
+    }
+  }
+
   async get(spec) {
     const target = this.diskPath(spec);
+    const mem = this.memory.get(target);
+    if (mem) {
+      this.memory.delete(target);
+      this.memory.set(target, mem);
+      await this.touch(target);
+      return { body: mem.body, contentType: mem.contentType, etag: mem.etag, cacheHit: true };
+    }
     try {
       const body = await readFile(target);
       await this.touch(target);
       const isJpeg = body.length >= 2 && body[0] === 0xff && body[1] === 0xd8;
-      return { body, contentType: isJpeg ? 'image/jpeg' : 'image/webp', cacheHit: true };
+      const contentType = isJpeg ? 'image/jpeg' : 'image/webp';
+      const etag = ScryfallImageCache.makeEtag(target, body);
+      this.putMemory(target, body, contentType, etag);
+      return { body, contentType, etag, cacheHit: true };
     } catch (err) {
       if (err?.code !== 'ENOENT') throw err;
     }
 
     let fetching = this.pending.get(target);
     if (!fetching) {
-      fetching = this.fetchCard(spec, target).finally(() => this.pending.delete(target));
+      fetching = this.enqueueFetch(spec, target).finally(() => this.pending.delete(target));
       this.pending.set(target, fetching);
     }
     return fetching;
   }
 
-  async fetchCard(spec, target) {
-    const upstream = await this.fetchImpl(this.upstreamUrl(spec), {
-      method: 'GET',
-      headers: {
-        'Accept': 'image/jpeg,image/*;q=0.8',
-        'User-Agent': this.userAgent,
-      },
-      redirect: 'follow',
+  enqueueFetch(spec, target) {
+    return new Promise((resolve, reject) => {
+      this.fetchQueue.push({ spec, target, resolve, reject });
+      this.pumpQueue();
     });
+  }
+
+  pumpQueue() {
+    while (this.activeFetches < this.maxConcurrency && this.fetchQueue.length > 0) {
+      const now = Date.now();
+      const wait = (this.lastFetchAt + this.minSpacingMs) - now;
+      if (wait > 0) {
+        if (!this._paceTimer) {
+          this._paceTimer = setTimeout(() => {
+            this._paceTimer = null;
+            this.pumpQueue();
+          }, wait);
+          this._paceTimer.unref?.();
+        }
+        return;
+      }
+      const next = this.fetchQueue.shift();
+      this.activeFetches += 1;
+      this.lastFetchAt = now;
+      this.fetchCard(next.spec, next.target)
+        .then(next.resolve, next.reject)
+        .finally(() => {
+          this.activeFetches -= 1;
+          this.pumpQueue();
+        });
+    }
+  }
+
+  async fetchCard(spec, target, attempt = 0) {
+    const url = this.upstreamUrl(spec);
+    let upstream;
+    try {
+      const opts = {
+        method: 'GET',
+        headers: {
+          'Accept': 'image/jpeg,image/*;q=0.8',
+          'User-Agent': this.userAgent,
+        },
+        redirect: 'follow',
+      };
+      if (typeof AbortSignal?.timeout === 'function') {
+        opts.signal = AbortSignal.timeout(this.fetchTimeoutMs);
+      }
+      upstream = await this.fetchImpl(url, opts);
+    } catch (err) {
+      if (attempt === 0) {
+        await new Promise(r => setTimeout(r, RETRY_DELAY_MS));
+        return this.fetchCard(spec, target, 1);
+      }
+      const wrapped = new Error(`Upstream card art request failed: ${err?.message ?? 'network error'}`);
+      wrapped.statusCode = 502;
+      throw wrapped;
+    }
 
     if (!upstream || !upstream.ok) {
       const status = upstream?.status ?? 502;
+      if ((status === 429 || status === 502 || status === 503 || status === 504) && attempt === 0) {
+        await new Promise(r => setTimeout(r, RETRY_DELAY_MS));
+        return this.fetchCard(spec, target, 1);
+      }
       const error = new Error(`Upstream card art failed (${status})`);
       error.statusCode = status === 404 ? 404 : 502;
       throw error;
@@ -174,7 +298,9 @@ export class ScryfallImageCache {
       throw err;
     }
 
-    return { body, contentType, cacheHit: false };
+    const etag = ScryfallImageCache.makeEtag(target, body);
+    this.putMemory(target, body, contentType, etag);
+    return { body, contentType, etag, cacheHit: false };
   }
 
   /** Changes what is kept once earlier changes are done, and after the first look at the disk. */
@@ -212,6 +338,11 @@ export class ScryfallImageCache {
       }
       this.kept.delete(oldest);
       this.keptBytes -= bytes;
+      const evictedMem = this.memory.get(oldest);
+      if (evictedMem) {
+        this.memory.delete(oldest);
+        this.memoryBytes -= evictedMem.body.length;
+      }
     }
   }
 
@@ -282,7 +413,7 @@ function launcherHtml(appName = 'MTGPocket Arena') {
   <title>${safeTitle}</title>
   <link rel="stylesheet" href="/mtg/civ13-tgui.css">
 </head>
-<body data-mtg-assets="/mtg/cards" data-mtg-api="/api/v1" data-mtg-ws="/ws/v1" data-mtg-title="${safeTitle}">
+<body data-mtg-assets="/mtg/cards" data-mtg-api="/mtg/api/v1" data-mtg-ws="/ws/v1" data-mtg-title="${safeTitle}">
   <div id="mtg-auth-banner" hidden style="padding:10px 14px;background:#2b1f14;color:#f5e6c8;border-bottom:1px solid #8a6432;font-family:sans-serif;font-size:14px;">
     Sign in with Discord to play MTGPocket Arena:
     <a href="/auth/login?next=/mtg" style="color:#ffd27d;font-weight:700;margin-left:8px;">Sign in with Discord</a>
@@ -310,6 +441,8 @@ export function clientBridgeJs() {
   const title = dataset.mtgTitle || 'MTGPocket Arena';
   const authBanner = document.getElementById('mtg-auth-banner');
   const MATCH = /^[A-Za-z0-9_-]{1,64}$/;
+  // Opened over a room of Hotel Delphine, whose page wants to know which game is on (hotel/app.js).
+  const inHotel = new URLSearchParams(location.search).get('in') === 'hotel' && window.parent && window.parent !== window;
 
   let matchId = null;
   // Every change of what is shown has a number; the answer to an older request is thrown away.
@@ -328,6 +461,11 @@ export function clientBridgeJs() {
   };
 
   function push() {
+    if (inHotel) {
+      const view = arena.view;
+      const seat = view && typeof view.viewerSeat === 'number' ? view.viewerSeat : null;
+      window.parent.postMessage({ mtg: { match: matchId, seat: seat, practice: Boolean(view && view.practice) } }, location.origin);
+    }
     const payload = JSON.stringify({
       config: { template: 'mtg_arena.tmpl', title: title, status: 2, title_bar: 0 },
       data: arena,
@@ -347,6 +485,7 @@ export function clientBridgeJs() {
       const url = new URL(location.href);
       if (id) url.searchParams.set('match', id);
       else url.searchParams.delete('match');
+      url.searchParams.delete('do');
       history.replaceState(null, '', url.toString());
     } catch (_) {}
   }
@@ -451,8 +590,10 @@ export function clientBridgeJs() {
     acceptSnapshot: function () { return true; },
     ready: function () {
       push();
-      const linked = new URLSearchParams(location.search).get('match');
-      if (linked && MATCH.test(linked)) act('spectate', { value: linked });
+      const asked = new URLSearchParams(location.search);
+      const linked = asked.get('match');
+      if (linked && MATCH.test(linked)) act(asked.get('do') === 'join' ? 'join_match' : 'spectate', { value: linked });
+      else if (asked.get('do') === 'table') act('create_match', { value: 'table' });
       else act('refresh');
     },
     fallback: function () {},
@@ -521,7 +662,7 @@ export class MtgGateway {
       return true;
     }
 
-    if (req.method === 'GET' && Object.prototype.hasOwnProperty.call(STATIC_TGUI_FILES, pathname)) {
+    if ((req.method === 'GET' || req.method === 'HEAD') && Object.prototype.hasOwnProperty.call(STATIC_TGUI_FILES, pathname)) {
       const spec = STATIC_TGUI_FILES[pathname];
       const target = path.resolve(this.tguiDir, spec.file);
       const rootWithSep = this.tguiDir.endsWith(path.sep) ? this.tguiDir : `${this.tguiDir}${path.sep}`;
@@ -531,20 +672,31 @@ export class MtgGateway {
       }
       try {
         const body = await readFile(target);
+        const etag = ScryfallImageCache.makeEtag(target, body);
+        if (matchesIfNoneMatch(req.headers['if-none-match'], etag)) {
+          res.writeHead(304, {
+            'ETag': etag,
+            'Cache-Control': 'no-cache',
+            'X-Content-Type-Options': 'nosniff',
+          });
+          res.end();
+          return true;
+        }
         res.writeHead(200, {
           'Content-Type': spec.type,
           'Content-Length': body.length,
-          'Cache-Control': 'public, max-age=300',
+          'ETag': etag,
+          'Cache-Control': 'no-cache',
           'X-Content-Type-Options': 'nosniff',
         });
-        res.end(body);
+        res.end(req.method === 'HEAD' ? undefined : body);
       } catch (err) {
         sendJson(res, err?.code === 'ENOENT' ? 404 : 500, { error: 'asset_unavailable' });
       }
       return true;
     }
 
-    if (req.method === 'GET' && pathname.startsWith('/mtg/cards/')) {
+    if ((req.method === 'GET' || req.method === 'HEAD') && pathname.startsWith('/mtg/cards/')) {
       const spec = parseCardImageRequest(pathname);
       if (!spec) {
         sendJson(res, 400, { error: 'invalid_card_path' });
@@ -552,26 +704,37 @@ export class MtgGateway {
       }
       try {
         const result = await this.imageCache.get(spec);
+        if (matchesIfNoneMatch(req.headers['if-none-match'], result.etag)) {
+          res.writeHead(304, {
+            'ETag': result.etag,
+            'Cache-Control': 'public, max-age=31536000, immutable',
+            'X-Cache': result.cacheHit ? 'HIT' : 'MISS',
+          });
+          res.end();
+          return true;
+        }
         res.writeHead(200, {
           'Content-Type': result.contentType,
           'Content-Length': result.body.length,
+          ...(result.etag ? { 'ETag': result.etag } : {}),
           'Cache-Control': 'public, max-age=31536000, immutable',
           'X-Cache': result.cacheHit ? 'HIT' : 'MISS',
           'X-Content-Type-Options': 'nosniff',
         });
-        res.end(result.body);
+        res.end(req.method === 'HEAD' ? undefined : result.body);
       } catch (err) {
         sendJson(res, err?.statusCode ?? 502, { error: 'card_fetch_failed', message: err?.message ?? 'Card art unavailable' });
       }
       return true;
     }
 
-    const isList = req.method === 'GET' && pathname === '/api/v1/matches';
-    const isCreate = req.method === 'POST' && pathname === '/api/v1/matches/create';
-    const isPocket = req.method === 'POST' && pathname === '/api/v1/pocket';
-    const isMint = req.method === 'POST' && pathname === '/api/v1/sessions/mint';
-    const viewMatch = req.method === 'GET' ? API_VIEW_RE.exec(pathname) : null;
-    const moveMatch = req.method === 'POST' ? API_CMD_RE.exec(pathname) ?? API_JOIN_RE.exec(pathname) : null;
+    const apiPath = pathname.startsWith('/mtg/api/') ? pathname.slice('/mtg'.length) : pathname;
+    const isList = req.method === 'GET' && apiPath === '/api/v1/matches';
+    const isCreate = req.method === 'POST' && apiPath === '/api/v1/matches/create';
+    const isPocket = req.method === 'POST' && apiPath === '/api/v1/pocket';
+    const isMint = req.method === 'POST' && apiPath === '/api/v1/sessions/mint';
+    const viewMatch = req.method === 'GET' ? API_VIEW_RE.exec(apiPath) : null;
+    const moveMatch = req.method === 'POST' ? API_CMD_RE.exec(apiPath) ?? API_JOIN_RE.exec(apiPath) : null;
     if (!isList && !isCreate && !isPocket && !isMint && !viewMatch && !moveMatch) return false;
 
     const identity = await this.authResolver(req);
@@ -591,10 +754,10 @@ export class MtgGateway {
     }
 
     // Who asks and what they may see is said by the headers below, never by the page.
-    const targetUrl = new URL(pathname, this.sidecar);
+    const targetUrl = new URL(apiPath, this.sidecar);
     const userStr = String(identity.user).replace(/[\r\n]/g, '');
     // A header holds Latin letters only, and a Discord name can be anything.
-    const nameStr = encodeURIComponent(String(identity.name || identity.ckey || '').toWellFormed());
+    const nameStr = encodeURIComponent(String(identity.name || identity.ckey || guestName(userStr)).toWellFormed());
     const headers = {
       'Accept': 'application/json',
       'X-Sidecar-Token': this.sidecarToken,

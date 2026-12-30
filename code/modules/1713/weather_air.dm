@@ -2,7 +2,8 @@
 // holds temperature, dew point, pressure and cloud cover. It is the ground the
 // later meteorology steps build on (fronts, wind from pressure, fog, frost).
 //
-// Cells are WEATHER_AIR_CELL tiles on a side, one grid for the whole sky like
+// Cells are WEATHER_AIR_CELL tiles on a side (wider on a map with more than
+// WEATHER_AIR_CELLS_MAX of them, such as the Outbreak county), one grid for the whole sky like
 // the weather systems (weather_systems.dm). Each cell remembers the climate and
 // whether it is mostly water from the highest open-sky ground under its centre.
 // Every weather tick the cells relax toward what their climate, the season,
@@ -14,6 +15,7 @@
 // temperature still comes from climate_normals.dm.
 
 #define WEATHER_AIR_CELL 16
+#define WEATHER_AIR_CELLS_MAX 16384 // a 2048 x 2048 map; a larger one gets wider cells instead of more of them
 #define WEATHER_AIR_SLICE 128 // cells processed per CHECK_TICK slice
 #define WEATHER_AIR_SEA_LEVEL_HPA 1013
 #define WEATHER_AIR_E 2.718281828
@@ -47,6 +49,7 @@ var/global/weather_air_sys_heat = 0
 var/global/weather_air_sys_severe = FALSE
 
 /datum/weather_air_grid
+	var/cell = WEATHER_AIR_CELL // tiles along the side of a cell, a multiple of WEATHER_AIR_CELL
 	var/cols = 0
 	var/rows = 0
 	var/list/climates = list() // per cell, by index
@@ -64,10 +67,35 @@ var/global/weather_air_sys_severe = FALSE
 	var/settle_busy = FALSE
 	var/min_surface_temp = -999 // coldest cell surface temp from last completed settle
 
+/// Returns the full logical width of the map for weather grids and systems (covers streamed ground even while its physical z-level is smaller).
+/proc/weather_map_maxx()
+	return streamed_ground ? streamed_ground.width : world.maxx
+
+/// Returns the full logical height of the map for weather grids and systems (covers streamed ground even while its physical z-level is smaller).
+/proc/weather_map_maxy()
+	return streamed_ground ? streamed_ground.height : world.maxy
+
+/// Releases the ephemeral weather air and coarse field grids when an empty streamed-ground server hibernates.
+/proc/weather_air_hibernate()
+	weather_air = null
+#ifdef CORE_HAS_ENV_WEATHER
+	if (SSenv_weather && !QDELETED(SSenv_weather) && istype(map))
+		SSenv_weather.unregister_grid(map.ocean_surface_z())
+#endif
+
+/// Returns the side in tiles of the air cells of a wide by tall map: the narrowest that keeps them within WEATHER_AIR_CELLS_MAX.
+/proc/weather_air_cell_for(wide, tall)
+	. = WEATHER_AIR_CELL
+	while (ceil(wide / .) * ceil(tall / .) > WEATHER_AIR_CELLS_MAX)
+		. += WEATHER_AIR_CELL
+
 /datum/weather_air_grid/New()
 	..()
-	cols = max(1, ceil(world.maxx / WEATHER_AIR_CELL))
-	rows = max(1, ceil(world.maxy / WEATHER_AIR_CELL))
+	var/map_w = weather_map_maxx()
+	var/map_h = weather_map_maxy()
+	cell = weather_air_cell_for(map_w, map_h)
+	cols = max(1, ceil(map_w / cell))
+	rows = max(1, ceil(map_h / cell))
 	var/count = cols * rows
 	climates.len = count
 	water.len = count
@@ -103,7 +131,9 @@ var/global/weather_air_sys_severe = FALSE
 
 /// Returns the list index of the cell that holds turf T.
 /datum/weather_air_grid/proc/cell_of(turf/T)
-	return index(clamp(round((T.x - 1) / WEATHER_AIR_CELL), 0, cols - 1), clamp(round((T.y - 1) / WEATHER_AIR_CELL), 0, rows - 1))
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
+	return index(clamp(round((tx - 1) / cell), 0, cols - 1), clamp(round((ty - 1) / cell), 0, rows - 1))
 
 /// Surveys up to budget cells starting at survey_cursor without sleeping. Returns how many cells were surveyed.
 /datum/weather_air_grid/proc/survey_slice(budget = WEATHER_AIR_SLICE)
@@ -154,12 +184,31 @@ var/global/weather_air_sys_severe = FALSE
 	var/seen = 0
 	var/height = 0
 	var/use_heights = map && map.terrain_height_file
-	var/base_x = col * WEATHER_AIR_CELL
-	var/base_y = row * WEATHER_AIR_CELL
+	var/base_x = col * cell
+	var/base_y = row * cell
+	var/map_w = weather_map_maxx()
+	var/map_h = weather_map_maxy()
 	for (var/fx in sample_fracs)
-		var/x = clamp(round(base_x + fx * WEATHER_AIR_CELL) + 1, 1, world.maxx)
+		var/x = clamp(round(base_x + fx * cell) + 1, 1, map_w)
 		for (var/fy in sample_fracs)
-			var/y = clamp(round(base_y + fy * WEATHER_AIR_CELL) + 1, 1, world.maxy)
+			var/y = clamp(round(base_y + fy * cell) + 1, 1, map_h)
+			if (streamed_ground)
+				var/turf/ST = streamed_ground.turf_at(x, y, FALSE)
+				if (!ST || streamed_ground.is_filler(ST))
+					seen++
+					var/area/FA = streamed_ground.filler_area
+					if (FA && FA.climate)
+						votes[FA.climate] = (votes[FA.climate] || 0) + 1
+					continue
+				seen++
+				var/area/SA = ST.loc
+				if (SA && SA.climate)
+					votes[SA.climate] = (votes[SA.climate] || 0) + 1
+				if (istype(ST, /turf/floor/beach/water))
+					wet++
+				if (use_heights)
+					height += terrain_height_at(ST)
+				continue
 			var/turf/T = weather_air_sky_turf(x, y)
 			if (!T)
 				continue
@@ -268,7 +317,7 @@ var/global/weather_air_sys_severe = FALSE
 			var/i = settle_cursor++
 			var/row = round((i - 1) / cols)
 			var/col = (i - 1) % cols
-			var/y = row * WEATHER_AIR_CELL + WEATHER_AIR_CELL / 2
+			var/y = row * cell + cell / 2
 			// Only the systems that reach this row; strength_at() is 0 past 1.1 radii.
 			if (row != near_row)
 				near_row = row
@@ -276,7 +325,7 @@ var/global/weather_air_sys_severe = FALSE
 				for (var/datum/weather_system/S in weather_systems)
 					if (abs(y - S.centre_y()) < S.radius_y * 1.1)
 						near += S
-			var/x = col * WEATHER_AIR_CELL + WEATHER_AIR_CELL / 2
+			var/x = col * cell + cell / 2
 			var/climate = climates[i]
 			weather_air_sample_systems(x, y, near)
 			var/storm = weather_air_sys_storm
@@ -338,6 +387,12 @@ var/global/weather_air_sys_severe = FALSE
 /// Advances the weather centres and the air grid by one step, then the hail step.
 /proc/weather_air_step()
 	weather_centres_step()
+	if (streamed_ground && streamed_ground.is_idle())
+		return
+#ifdef CORE_HAS_SPARSE_ATLAS
+	if (istype(map) && sparse_atlas_should_hibernate_env(map.ocean_surface_z()))
+		return
+#endif
 	if (!weather_air)
 		weather_air = new
 		if (!weather_air.survey_done)
@@ -345,7 +400,10 @@ var/global/weather_air_sys_severe = FALSE
 			weather_air.settle(TRUE)
 #ifdef CORE_HAS_ENV_WEATHER
 		if (istype(map))
-			env_weather_grid_for(map.ocean_surface_z(), TRUE)
+			if (streamed_ground)
+				env_weather_ss().ensure_grid(map.ocean_surface_z(), streamed_ground.width, streamed_ground.height, csize = weather_air.cell)
+			else
+				env_weather_ss().ensure_grid(map.ocean_surface_z(), csize = weather_air.cell)
 #endif
 		return
 	if (!weather_air.survey_done)
@@ -353,13 +411,19 @@ var/global/weather_air_sys_severe = FALSE
 		weather_air.settle(TRUE)
 #ifdef CORE_HAS_ENV_WEATHER
 		if (istype(map))
-			env_weather_grid_for(map.ocean_surface_z(), TRUE)
+			if (streamed_ground)
+				env_weather_ss().ensure_grid(map.ocean_surface_z(), streamed_ground.width, streamed_ground.height, csize = weather_air.cell)
+			else
+				env_weather_ss().ensure_grid(map.ocean_surface_z(), csize = weather_air.cell)
 #endif
 		return
 	weather_air.settle()
 #ifdef CORE_HAS_ENV_WEATHER
 	if (istype(map))
-		env_weather_grid_for(map.ocean_surface_z(), TRUE)
+		if (streamed_ground)
+			env_weather_ss().ensure_grid(map.ocean_surface_z(), streamed_ground.width, streamed_ground.height, csize = weather_air.cell)
+		else
+			env_weather_ss().ensure_grid(map.ocean_surface_z(), csize = weather_air.cell)
 #endif
 	weather_hail_step() // weather_precip.dm
 	cloud_shadows_step() // cloud_shadows.dm
@@ -373,8 +437,8 @@ var/global/weather_air_sys_severe = FALSE
 // The four cells round a tile and their weights, as list(i1, w1, ... i4, w4).
 /// Returns the four surrounding grid cell indexes and their blend weights for x, y.
 /datum/weather_air_grid/proc/blend_at(x, y)
-	var/fx = clamp((x - 0.5) / WEATHER_AIR_CELL - 0.5, 0, cols - 1)
-	var/fy = clamp((y - 0.5) / WEATHER_AIR_CELL - 0.5, 0, rows - 1)
+	var/fx = clamp((x - 0.5) / cell - 0.5, 0, cols - 1)
+	var/fy = clamp((y - 0.5) / cell - 0.5, 0, rows - 1)
 	var/c0 = floor(fx)
 	var/r0 = floor(fy)
 	var/c1 = min(c0 + 1, cols - 1)
@@ -385,8 +449,8 @@ var/global/weather_air_sys_severe = FALSE
 
 /// Returns the interpolated value of grid field at map position x, y.
 /datum/weather_air_grid/proc/value_at(list/field, x, y)
-	var/fx = clamp((x - 0.5) / WEATHER_AIR_CELL - 0.5, 0, cols - 1)
-	var/fy = clamp((y - 0.5) / WEATHER_AIR_CELL - 0.5, 0, rows - 1)
+	var/fx = clamp((x - 0.5) / cell - 0.5, 0, cols - 1)
+	var/fy = clamp((y - 0.5) / cell - 0.5, 0, rows - 1)
 	var/c0 = floor(fx)
 	var/r0 = floor(fy)
 	var/c1 = min(c0 + 1, cols - 1)
@@ -401,8 +465,8 @@ var/global/weather_air_sys_severe = FALSE
 
 /// Returns the air temperature at x, y, or null when none of the cells round it holds climate.
 /datum/weather_air_grid/proc/temperature_for(climate, x, y)
-	var/fx = clamp((x - 0.5) / WEATHER_AIR_CELL - 0.5, 0, cols - 1)
-	var/fy = clamp((y - 0.5) / WEATHER_AIR_CELL - 0.5, 0, rows - 1)
+	var/fx = clamp((x - 0.5) / cell - 0.5, 0, cols - 1)
+	var/fy = clamp((y - 0.5) / cell - 0.5, 0, rows - 1)
 	var/c0 = floor(fx)
 	var/r0 = floor(fy)
 	var/c1 = min(c0 + 1, cols - 1)
@@ -429,26 +493,30 @@ var/global/weather_air_sys_severe = FALSE
 	var/turf/T = get_turf(A)
 	if (!T)
 		return null
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
 #ifdef CORE_HAS_ENV_WEATHER
 	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
 	if (EG && EG.survey_done)
-		return EG.temp_at(T.x, T.y)
+		return EG.temp_at(tx, ty)
 #endif
 	var/datum/weather_air_grid/G = weather_air_grid()
-	return G.value_at(G.temp, T.x, T.y)
+	return G.value_at(G.temp, tx, ty)
 
 /// Returns the dew point at A, or null if it is not on a turf.
 /proc/weather_dew_point_at(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
 		return null
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
 #ifdef CORE_HAS_ENV_WEATHER
 	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
 	if (EG && EG.survey_done)
-		return EG.bilinear(EG.dew_c, T.x, T.y)
+		return EG.bilinear(EG.dew_c, tx, ty)
 #endif
 	var/datum/weather_air_grid/G = weather_air_grid()
-	return G.value_at(G.dew, T.x, T.y)
+	return G.value_at(G.dew, tx, ty)
 
 // Relative humidity over A, in %.
 /// Returns the relative humidity at A, or null if it is not on a turf.
@@ -456,13 +524,15 @@ var/global/weather_air_sys_severe = FALSE
 	var/turf/T = get_turf(A)
 	if (!T)
 		return null
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
 #ifdef CORE_HAS_ENV_WEATHER
 	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
 	if (EG && EG.survey_done)
-		return weather_relative_humidity(EG.temp_at(T.x, T.y), EG.bilinear(EG.dew_c, T.x, T.y))
+		return weather_relative_humidity(EG.temp_at(tx, ty), EG.bilinear(EG.dew_c, tx, ty))
 #endif
 	var/datum/weather_air_grid/G = weather_air_grid()
-	return weather_relative_humidity(G.value_at(G.temp, T.x, T.y), G.value_at(G.dew, T.x, T.y))
+	return weather_relative_humidity(G.value_at(G.temp, tx, ty), G.value_at(G.dew, tx, ty))
 
 // Air pressure over A at sea level, in hPa.
 /// Returns the air pressure at A, or null if it is not on a turf.
@@ -470,13 +540,15 @@ var/global/weather_air_sys_severe = FALSE
 	var/turf/T = get_turf(A)
 	if (!T)
 		return null
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
 #ifdef CORE_HAS_ENV_WEATHER
 	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
 	if (EG && EG.survey_done)
-		return EG.pressure_hpa_at(T.x, T.y)
+		return EG.pressure_hpa_at(tx, ty)
 #endif
 	var/datum/weather_air_grid/G = weather_air_grid()
-	return G.value_at(G.pressure, T.x, T.y)
+	return G.value_at(G.pressure, tx, ty)
 
 // Cloud cover over A, 0 (clear) to 1 (overcast).
 /// Returns the cloud cover from 0 to 1 at A, or null if it is not on a turf.
@@ -484,13 +556,15 @@ var/global/weather_air_sys_severe = FALSE
 	var/turf/T = get_turf(A)
 	if (!T)
 		return null
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
 #ifdef CORE_HAS_ENV_WEATHER
 	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
 	if (EG && EG.survey_done)
-		return clamp(EG.bilinear(EG.cloud, T.x, T.y), 0, 1)
+		return clamp(EG.bilinear(EG.cloud, tx, ty), 0, 1)
 #endif
 	var/datum/weather_air_grid/G = weather_air_grid()
-	return clamp(G.value_at(G.cloud, T.x, T.y), 0, 1)
+	return clamp(G.value_at(G.cloud, tx, ty), 0, 1)
 
 // Surface soil moisture over A, 0 (dry) to 1 (saturated).
 /// Returns the surface soil moisture fraction from 0 to 1 at A, or 0 when the weather field is inactive.
@@ -546,9 +620,10 @@ var/global/weather_air_sys_severe = FALSE
 		we += G.wind_x.len >= i ? round(G.wind_x[i], 0.1) : 0
 		wn += G.wind_y.len >= i ? round(G.wind_y[i], 0.1) : 0
 		f += G.fog.len >= i ? round(G.fog[i] * 100) : 0
-	return list(G.cols, G.rows, WEATHER_AIR_CELL, t, h, p, c, we, wn, f)
+	return list(G.cols, G.rows, G.cell, t, h, p, c, we, wn, f)
 
 #undef WEATHER_AIR_CELL
+#undef WEATHER_AIR_CELLS_MAX
 #undef WEATHER_AIR_SLICE
 #undef WEATHER_AIR_SEA_LEVEL_HPA
 #undef WEATHER_AIR_E

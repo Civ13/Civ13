@@ -17,6 +17,12 @@
 #define PERSISTENCE_CHECKPOINT_BACKOFF 6000 // 10 minutes after a failed or refused attempt
 #define PERSISTENCE_CHECKPOINT_POLL 300 // how often the loop asks
 #define PERSISTENCE_CHECKPOINT_FAILURE_NOTES 6 // staff on Discord hear of the first failure and every sixth after it
+#define PERSISTENCE_SHIP_LANDFALL_COALESCE 10 // 1 second coalesce window so simultaneous ship arrivals share one save
+#define PERSISTENCE_SHIP_LANDFALL_RECHECK 50 // 5 seconds before rechecking when busy
+#define PERSISTENCE_SHIP_LANDFALL_WARNING 50 // 5 seconds' warning in chat when players are in the world
+#define PERSISTENCE_SHIP_LANDFALL_OCCUPIED_COOLDOWN 1200 // at most one occupied landfall save per 2 minutes
+#define PERSISTENCE_SHIP_LANDFALL_UNPOPULATED_BACKOFF 300 // 30 seconds after a failed unpopulated landfall save
+#define PERSISTENCE_SHIP_LANDFALL_OCCUPIED_BACKOFF 600 // 60 seconds after a failed occupied landfall save
 
 // The save the time runs from and when that was: generation, timeofday, realtime, frozen.
 var/global/list/persistence_checkpoint_baseline = null
@@ -24,6 +30,9 @@ var/global/persistence_checkpoint_retry_at = 0
 var/global/persistence_checkpoint_running = FALSE
 var/global/persistence_checkpoint_overdue_reported = FALSE
 var/global/persistence_checkpoint_failures = 0
+var/global/persistence_ship_landfall_timer = FALSE
+var/global/persistence_ship_landfall_last_occupied = 0
+var/global/persistence_ship_landfall_retry_at = 0
 
 // Age at which this region warns of its next save. A stable per-port offset
 // keeps regions that saved together from all starting at once.
@@ -49,11 +58,116 @@ var/global/persistence_checkpoint_failures = 0
 	if(!ticker || ticker.current_state < GAME_STATE_PLAYING) return "the round is not playing"
 	if(persistence_restart.startup_hold || persistence_restart.busy) return "a restart or handover is in progress"
 	if(persistence_reboot_scheduled) return "a maintenance reboot is scheduled"
+	if(map_storage && map_storage.ship_placement_fault) return "a ship arrival hit a build error"
 	if(persistence_admission_blocked() || persistence_save_active()) return "another save or load is running"
 	return null
 
+// TRUE while an arrived ship hull is placed in memory and not yet captured on disk by a completed world save.
+/proc/persistence_ship_landfall_waiting()
+	if(!transfer_bridge || !length(transfer_bridge.ship_placement_applied)) return FALSE
+	var/list/captured = islist(transfer_bridge.ship_placement_capture) ? transfer_bridge.ship_placement_capture["effects"] : null
+	if(!islist(captured) || !captured.len) return TRUE
+	for(var/effect_id in transfer_bridge.ship_placement_applied)
+		if(!(effect_id in captured))
+			return TRUE
+	return FALSE
+
+// Non-host active players who are actually in the world (excluding lobby mob/new_player clients waiting to embody), plus Discord players.
+/proc/persistence_inworld_active_players()
+	var/host = fexists("config/host.txt") ? ckey(file2text("config/host.txt")) : null
+	var/count = discord_players()
+	for(var/client/C in clients)
+		if(C.ckey && C.ckey != host && C.key != world.host && C.mob && !istype(C.mob, /mob/new_player))
+			count++
+	return count
+
+// Schedules a coalesced save for an arrived ship hull so crew embodiment does not wait for the 20-minute checkpoint.
+/proc/persistence_request_ship_landfall_save(delay = PERSISTENCE_SHIP_LANDFALL_COALESCE)
+	if(!persistence_ship_landfall_waiting() || config.skip_persistence_saving || !map || !map.persistence) return FALSE
+	if(map_storage && map_storage.ship_placement_fault) return FALSE
+	if(!persistence_ship_landfall_timer)
+		persistence_ship_landfall_timer = TRUE
+		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(persistence_run_ship_landfall_save)), max(PERSISTENCE_SHIP_LANDFALL_COALESCE, delay))
+	return TRUE
+
+/proc/persistence_run_ship_landfall_save()
+	set waitfor = FALSE
+	persistence_ship_landfall_timer = FALSE
+	if(!persistence_ship_landfall_waiting()) return
+	if(config.skip_persistence_saving || !map || !map.persistence) return
+	if(map_storage && map_storage.ship_placement_fault) return
+	if(world.time < persistence_ship_landfall_retry_at)
+		persistence_request_ship_landfall_save(max(PERSISTENCE_SHIP_LANDFALL_COALESCE, persistence_ship_landfall_retry_at - world.time))
+		return
+	if(persistence_checkpoint_running || persistence_checkpoint_block_reason())
+		persistence_request_ship_landfall_save(PERSISTENCE_SHIP_LANDFALL_RECHECK)
+		return
+	if(!persistence_inworld_active_players())
+		persistence_checkpoint_running = TRUE
+		var/block = persistence_checkpoint_block_reason()
+		var/saved = FALSE
+		if(!block)
+			log_game("Ship landfall save started with no active players in the world.")
+			saved = ticker.savemap()
+		if(saved)
+			nextsave = world.realtime + persistence_idle_save_interval()
+			persistence_checkpoint_overdue_reported = FALSE
+			persistence_checkpoint_retry_at = 0
+			persistence_checkpoint_failures = 0
+			persistence_ship_landfall_retry_at = 0
+			persistence_checkpoint_running = FALSE
+			if(persistence_ship_landfall_waiting())
+				persistence_request_ship_landfall_save(PERSISTENCE_SHIP_LANDFALL_RECHECK)
+		else if(block)
+			persistence_checkpoint_running = FALSE
+			if(persistence_ship_landfall_waiting())
+				persistence_request_ship_landfall_save(PERSISTENCE_SHIP_LANDFALL_RECHECK)
+		else
+			persistence_ship_landfall_retry_at = world.time + PERSISTENCE_SHIP_LANDFALL_UNPOPULATED_BACKOFF
+			persistence_checkpoint_running = FALSE
+			if(persistence_ship_landfall_waiting())
+				persistence_request_ship_landfall_save(max(PERSISTENCE_SHIP_LANDFALL_COALESCE, persistence_ship_landfall_retry_at - world.time))
+		return
+	if(persistence_ship_landfall_last_occupied && world.time < persistence_ship_landfall_last_occupied + PERSISTENCE_SHIP_LANDFALL_OCCUPIED_COOLDOWN)
+		persistence_request_ship_landfall_save(max(PERSISTENCE_SHIP_LANDFALL_COALESCE, persistence_ship_landfall_last_occupied + PERSISTENCE_SHIP_LANDFALL_OCCUPIED_COOLDOWN - world.time))
+		return
+	persistence_checkpoint_running = TRUE
+	to_chat(world, "<font color='yellow'><b>A ship has made landfall. The world saves in 5 seconds.</b></font>")
+	sleep(PERSISTENCE_SHIP_LANDFALL_WARNING)
+	if(!persistence_checkpoint_block_reason() && persistence_ship_landfall_waiting())
+		persistence_wait_for_safe_vehicle_state()
+	var/block = persistence_checkpoint_block_reason()
+	if(!block && !persistence_ship_landfall_waiting())
+		persistence_checkpoint_running = FALSE
+		return
+	var/saved = FALSE
+	if(!block)
+		log_game("Ship landfall save started with players online.")
+		saved = ticker.savemap()
+	if(saved)
+		persistence_ship_landfall_last_occupied = world.time
+		nextsave = world.realtime + persistence_idle_save_interval()
+		persistence_checkpoint_overdue_reported = FALSE
+		persistence_checkpoint_retry_at = 0
+		persistence_checkpoint_failures = 0
+		persistence_ship_landfall_retry_at = 0
+		persistence_checkpoint_running = FALSE
+		if(persistence_ship_landfall_waiting())
+			persistence_request_ship_landfall_save(max(PERSISTENCE_SHIP_LANDFALL_RECHECK, persistence_ship_landfall_last_occupied + PERSISTENCE_SHIP_LANDFALL_OCCUPIED_COOLDOWN - world.time))
+	else if(block)
+		persistence_checkpoint_running = FALSE
+		if(persistence_ship_landfall_waiting())
+			persistence_request_ship_landfall_save(PERSISTENCE_SHIP_LANDFALL_RECHECK)
+	else
+		persistence_ship_landfall_retry_at = world.time + PERSISTENCE_SHIP_LANDFALL_OCCUPIED_BACKOFF
+		persistence_checkpoint_running = FALSE
+		if(persistence_ship_landfall_waiting())
+			persistence_request_ship_landfall_save(max(PERSISTENCE_SHIP_LANDFALL_COALESCE, persistence_ship_landfall_retry_at - world.time))
+
 // Called by the persistence loop (world.dm) every 30 seconds while players are online.
 /proc/persistence_occupied_checkpoint()
+	if(persistence_ship_landfall_waiting())
+		if(persistence_request_ship_landfall_save()) return FALSE
 	if(persistence_checkpoint_running || world.time < persistence_checkpoint_retry_at) return FALSE
 	if(persistence_checkpoint_block_reason()) return FALSE
 	var/age = persistence_checkpoint_age()
@@ -108,3 +222,9 @@ var/global/persistence_checkpoint_failures = 0
 #undef PERSISTENCE_CHECKPOINT_BACKOFF
 #undef PERSISTENCE_CHECKPOINT_POLL
 #undef PERSISTENCE_CHECKPOINT_FAILURE_NOTES
+#undef PERSISTENCE_SHIP_LANDFALL_COALESCE
+#undef PERSISTENCE_SHIP_LANDFALL_RECHECK
+#undef PERSISTENCE_SHIP_LANDFALL_WARNING
+#undef PERSISTENCE_SHIP_LANDFALL_OCCUPIED_COOLDOWN
+#undef PERSISTENCE_SHIP_LANDFALL_UNPOPULATED_BACKOFF
+#undef PERSISTENCE_SHIP_LANDFALL_OCCUPIED_BACKOFF

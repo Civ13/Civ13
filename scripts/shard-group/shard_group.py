@@ -64,6 +64,7 @@ import io
 import json
 import os
 from pathlib import Path
+import platform as platform_mod
 import re
 import secrets
 import shutil
@@ -90,6 +91,7 @@ import source_modules  # noqa: E402
 sys.path.insert(0, str(HERE))
 import expedition_slots  # noqa: E402
 import ps13_slots  # noqa: E402
+import region_maps  # noqa: E402
 import fresh_world  # noqa: E402
 import group_fresh_world  # noqa: E402
 import agent_runs  # noqa: E402
@@ -156,6 +158,7 @@ ASK_SECONDS = 180
 STANDBY_ENDED = 'the loaded standby was ended, and the host service starts the region again from the save'
 STAGE_LOCK_HOURS = 3  # a stage lock older than this belongs to a worker that died
 DEFAULT_UPDATE_CHECK_MINUTES = 5  # how often an empty or sleeping region fetches to look for an update
+DEFAULT_OCCUPIED_UPDATE_MINUTES = 120  # least time between a region's updates while people play on it
 DEFAULT_UPDATE_QUIET_MINUTES = 10  # how long a saving group's revision must rest before a background build
 DEFAULT_MIN_FREE_DISK_MB = 2048  # stage and handover refuse below this much free disk (min_free_disk_mb)
 # Runtime state a stopped standalone server keeps outside map_saves (bans, admins,
@@ -231,6 +234,11 @@ PS13_SITE_KEYS = {'seed': (int,), 'relief': (int, float), 'trees': (int, float),
                   'temperature': (int, float), 'evil': (int, float), 'savagery': (int, float), 'roster': (list,)}
 
 
+def default_r2_game_slug(group):
+    """Default Cloudflare R2 namespace slug for a group's game repository."""
+    return {'ps13': 'ps13', 'kepler': 'kepler'}.get(group.get('game', 'civ13'), 'civ13')
+
+
 def game_profile(group):
     """The GAME_PROFILES entry for the game the group hosts (Civ13 unless it says otherwise)."""
     return GAME_PROFILES[group.get('game', 'civ13')]
@@ -248,6 +256,11 @@ ALWAYS_UP_KINDS = ('GATEWAY', 'TUTORIAL', 'OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_L
 # Pocket Stronghold's rounds. It is its group's mainland, and still restarts onto an update by
 # itself while it is empty.
 LONE_KINDS = ('OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_ROUND', 'KEPLER_STATION')
+# Worlds that play round after round: with players online they restart onto an update only between
+# two rounds (a status gamestate of BETWEEN_ROUNDS: in the lobby, or finished), after a short notice.
+ROUND_KINDS = ('ROUNDS', 'PS13_ROUND', 'KEPLER_STATION')
+BETWEEN_ROUNDS = (1, 4)
+BETWEEN_ROUNDS_WARNING_SECONDS = 20  # a finished Civ13 round reboots by itself after 35 seconds
 GATEWAY_MAP = 'maps/special/gateway.dmm'
 # Val (2026-12-06): the gateway has features of its own now, so it takes updates like the
 # tutorial: the host service builds each update beside it and restarts it in place on its own
@@ -500,6 +513,14 @@ BESIDE = {
                   'save_minutes': None, 'hub_name': 'Civilization 13 - Deep Crew', 'noun': 'the Deep Crew server'},
     'sol-zero': {'kind': 'ROUNDS', 'name': 'Sol Zero', 'map': 'maps/landing_party/landing_party.dmm', 'port': 2041,
                  'save_minutes': None, 'hub_name': 'Civilization 13 - Sol Zero', 'noun': 'the Sol Zero server'},
+    'extraction': {'kind': 'ROUNDS', 'name': 'Extraction Survival', 'map': 'maps/extraction/extraction_factory.dmm', 'port': 2061,
+                   'save_minutes': None, 'hub_name': 'Civilization 13 - Extraction Survival (EFT)', 'noun': 'the Extraction Survival server',
+                   'description': 'Tactical extraction raids with persistent hideouts, Scav stealth routes, shared warzone Black Market, and Water/Power reserves.',
+                   'extra': {'discord_play_agent': True}},
+    'titanfall': {'kind': 'ROUNDS', 'name': 'Titanfall Frontier', 'map': 'maps/EFT/train_raid.dmm', 'port': 2081,
+                  'save_minutes': None, 'hub_name': 'Civilization 13 - Titanfall Frontier', 'noun': 'the Titanfall Frontier server',
+                  'description': 'High-mobility Pilot raids aboard the four-deck Dagger shuttle with NPC faction skirmishes, orbital Titanfalls, shared Black Market, and dropship evac.',
+                  'extra': {'discord_play_agent': True}},
     'tdm': {'kind': 'BARRACKS', 'region': 'barracks', 'name': 'Barracks', 'map': 'maps/special/tdm_barracks.dmm', 'port': 1961,
             'save_minutes': None, 'hub_name': 'Civilization 13 - TDM Barracks', 'noun': 'the Barracks and battle worlds',
             'more': ({'id': 'battle', 'name': 'Battle', 'kind': 'BATTLE', 'map': 'maps/1013/karak.dmm'},),
@@ -523,9 +544,12 @@ BESIDE = {
 # What such a server takes over from the main group's file: this machine's tools and address, and
 # how its worlds are updated and backed up. Never its regions, bot, helpers or relay.
 BESIDE_SHARED_KEYS = ('live', 'repository', 'revision', 'fetch', 'compiler', 'daemon', 'git', 'public_host', 'python', 'rust_g',
-                       'byond_bin', 'systemd_scope', 'doorman_port', 'doorman_bind', 'save_timeout_seconds', 'start_timeout_seconds',
-                       'backups_kept', 'min_free_disk_mb', 'shutdown_warning_seconds', 'update_when_empty', 'update_check_minutes',
-                       'update_quiet_minutes')
+                       'dflib', 'byond_bin', 'ld_library_path', 'systemd_scope', 'doorman_port', 'doorman_bind',
+                       'save_timeout_seconds', 'start_timeout_seconds', 'backups_kept', 'min_free_disk_mb',
+                       'shutdown_warning_seconds', 'update_when_empty', 'update_check_minutes', 'update_quiet_minutes',
+                       'occupied_update_minutes', 'freeze_cold', 'auto_update', 'auto_update_interval_minutes',
+                       'auto_update_max_defer_minutes', 'asset_pack_out_dir', 'asset_pack_base_url',
+                       'asset_pack_config', 'asset_pack_manifest_dest', 'asset_pack_r2')
 # Pocket Stronghold is a repository of its own: its checkout, its master, and no rust_g of Civ13's.
 PS13_REPOSITORY = 'https://github.com/Valgorithms/Pocket-Stronghold-13'
 PS13_FOLDER = 'Pocket-Stronghold-13'
@@ -581,6 +605,64 @@ def shared_compiles(group):
     """Whether every region builds in the one group compile checkout (#7855). Opted into by
     compile_source_region; which build they compile is version_authority's, not that key's."""
     return bool(group.get('compile_source_region'))
+
+
+def shared_build_folder(group):
+    return Path(group['root']).absolute() / '.staging' / '.artifacts' / region_maps.BUILD
+
+
+def shareable_map(group, region):
+    """(map path, whether it lies outside the repository) of a region that can take the shared
+    build; None for one that needs its own: a slot whose land can change without a new revision."""
+    if region['kind'] == 'EXPEDITION' and expedition_slots.land_map(group, region) is not None:
+        return None
+    source = Path(region['map'])
+    return source, source.is_absolute()
+
+
+def ready_shared_build(group, region, revision):
+    """The folder of a finished shared build of revision that region can take, or None. The
+    caller holds the compile slot."""
+    source = shareable_map(group, region) if group['shared_build'] else None
+    if source is None:
+        return None
+    folder = shared_build_folder(group)
+    outside = source[0] if source[1] else None
+    return folder if region_maps.ready(folder, revision, region_maps.overlay_digest(group, region),
+                                       region['id'], outside) else None
+
+
+def prepare_shared_build(group, region, tree):
+    """Make region.dme in a prepared compile checkout build every land of the group. Returns what
+    finish_shared_build records, or None when region needs its own build."""
+    if not group['shared_build'] or shareable_map(group, region) is None or not (tree / region_maps.READER).is_file():
+        return None
+    maps = {}
+    for other in group['regions']:
+        source = shareable_map(group, other)
+        path = tree / source[0] if source else None  # an absolute path stays as it is
+        if path and path.is_file():
+            maps[other['id']] = path
+    lands, own = region_maps.write_sources(tree, maps)
+    if region['id'] not in lands:
+        return None
+    dme = (tree / 'civ13.dme').read_text(encoding='utf-8')
+    (tree / 'region.dme').write_text(selected_map_dme(dme, region_maps.includes()), encoding='utf-8', newline='')
+    return {'overlay': region_maps.overlay_digest(group, region), 'lands': lands, 'own_build': own}
+
+
+def finish_shared_build(group, tree, revision, record, manifest=None, asset_pack_sig=None):
+    """Keep a shared build for the group's other regions; its record is written last."""
+    folder = shared_build_folder(group)
+    gaia_host.remove_file(folder / 'build.json')
+    publish_compile_outputs(tree, folder)
+    kept = folder / 'assets_manifest.json'
+    if manifest and Path(manifest).is_file():
+        shutil.copy2(manifest, kept)
+    else:
+        gaia_host.remove_file(kept)
+    extra = {'asset_pack_sig': asset_pack_sig} if asset_pack_sig is not None else {}
+    write_json_atomic(folder / 'build.json', dict(record, revision=revision, files=region_maps.outputs(folder), **extra))
 
 
 def authority_label(group):
@@ -1002,6 +1084,11 @@ def check_group(group, path):
         expected = mainland if group['persistent'] else barracks[0]['id'] if barracks else None
         if type(authority) is not str or authority != expected:
             raise ValueError('compile_source_region must be the mainland (Persistence) or the barracks (TDM)')
+    # One build for all lands: each lays its own map at start (region_maps.py).
+    if type(group.setdefault('shared_build', False)) is not bool:
+        raise ValueError('shared_build must be true or false')
+    if group['shared_build'] and not (authority and group['persistent']):
+        raise ValueError('shared_build needs a saving group with compile_source_region')
     if type(group.setdefault('gateway_verified_access', False)) is not bool:
         raise ValueError('gateway_verified_access must be true or false')
     if type(group.setdefault('gateway_verified_access_inbox', False)) is not bool:
@@ -1029,10 +1116,29 @@ def check_group(group, path):
     group.setdefault('python', sys.executable)
     if group.get('rust_g') is not None and (type(group['rust_g']) is not str or not group['rust_g']):
         raise ValueError('rust_g must be a path')
+    if group.get('dflib') is not None and (type(group['dflib']) is not str or not group['dflib']):
+        raise ValueError('dflib must be a path')
     # BYOND's own bin folder, for a game build step that runs DreamMaker itself (PS13's storey
-    # maps) when compiler is a wrapper script outside it.
+    # maps) when compiler is a wrapper script outside it, and for Linux LD_LIBRARY_PATH.
     if group.get('byond_bin') is not None and (type(group['byond_bin']) is not str or not group['byond_bin']):
         raise ValueError('byond_bin must be a path')
+    if group.get('ld_library_path') is not None and (type(group['ld_library_path']) is not str or not group['ld_library_path']):
+        raise ValueError('ld_library_path must be a path list')
+    for pack_key in ('asset_pack_out_dir', 'asset_pack_config', 'asset_pack_manifest_dest'):
+        if group.get(pack_key) is not None and (type(group[pack_key]) is not str or not group[pack_key].strip()):
+            raise ValueError('%s must be a non-empty path' % pack_key)
+    if group.get('asset_pack_base_url') is not None:
+        import asset_packs
+        try:
+            asset_packs.normalize_base_url(group['asset_pack_base_url'])
+        except asset_packs.AssetPackError as error:
+            raise ValueError('asset_pack_base_url: %s' % error) from error
+    if group.get('asset_pack_r2') is not None:
+        import asset_packs
+        try:
+            asset_packs.validate_r2_config(group['asset_pack_r2'], default_game=default_r2_game_slug(group))
+        except asset_packs.AssetPackError as error:
+            raise ValueError('asset_pack_r2: %s' % error) from error
     # The game-mode vote (Val, 2026-12-16): the other game's group config this host switches to
     # when players in the front world vote for it, and how long running rounds get before it
     # switches anyway (see plan_game_switch).
@@ -1105,6 +1211,11 @@ def check_group(group, path):
                              DEFAULT_UPDATE_QUIET_MINUTES if group.get('persistent', True) or regions[0]['kind'] in LONE_KINDS else 0)
     if type(quiet) is not int or not 0 <= quiet <= 1440:
         raise ValueError('update_quiet_minutes must be a whole number of minutes, 0-1440')
+    # A saving region also updates with players online, after their warning,
+    # once its build has run this long (RegionHost.occupied_update_due). 0: only when empty.
+    occupied = group.setdefault('occupied_update_minutes', DEFAULT_OCCUPIED_UPDATE_MINUTES)
+    if type(occupied) is not int or not 0 <= occupied <= 10080:
+        raise ValueError('occupied_update_minutes must be a whole number of minutes, 0-10080')
     # stage and handover refuse while the region's drive has less than this free: a handover
     # copies the build, writes a whole save and backs it up, and a full drive fails it midway.
     group.setdefault('min_free_disk_mb', DEFAULT_MIN_FREE_DISK_MB)
@@ -1128,6 +1239,10 @@ def check_group(group, path):
             ok = type(value) is str and bool(value)
         elif key == 'doorman_port':
             ok = type(value) is int and 1 <= value <= 65535
+        elif key == 'auto_update_interval_minutes':
+            ok = type(value) is int and 1 <= value <= 1440
+        elif key == 'auto_update_max_defer_minutes':
+            ok = type(value) is int and 0 <= value <= 10080
         else:
             ok = type(value) in (int, float) and value >= 0
         if not ok:
@@ -1428,8 +1543,12 @@ def region_config(group, region):
             'routed': routed,
             'standby_port': region.get('standby_port'),
             '_path': str(path / 'data' / 'shard-host' / 'host.json'),
-            # Only a hub-listed (-public) world needs the host's BYOND account signed in.
-            'start_requires_byond_pager': bool(public)}
+            # Only a hub-listed (-public) Windows world needs the BYOND pager signed in;
+            # Linux DreamDaemon has no byond.exe logon-session pager.
+            'start_requires_byond_pager': gaia_host.default_requires_byond_pager(public)}
+    for opt_env_key in ('byond_bin', 'ld_library_path'):
+        if group.get(opt_env_key):
+            config[opt_env_key] = group[opt_env_key]
     for key in gaia_host.FREEZE_DEFAULTS:
         if key in group:
             config[key] = group[key]
@@ -1497,17 +1616,28 @@ def write_record(path, **values):
     Path(path).write_text(json.dumps(values, sort_keys=True) + '\n', encoding='utf-8')
 
 
-def detach(argv, cwd, log):
+def detach(argv, cwd, log, env=None):
     """Start a process that outlives this one, with its output in log (or discarded)."""
     out = open(log, 'ab') if log else subprocess.DEVNULL
+    extra = {'env': dict(os.environ, **env)} if env else {}
     try:
         # A hidden console (its own children open no window), outside the starter's job.
         return gaia_host.popen_detached(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out,
                                         stderr=subprocess.STDOUT if log else subprocess.DEVNULL,
-                                        start_new_session=os.name != 'nt', close_fds=True, log=log).pid
+                                        start_new_session=os.name != 'nt', close_fds=True, log=log,
+                                        **extra).pid
     finally:
         if log:
             out.close()
+
+
+def _detach_with_env(argv, cwd, log, env):
+    if env is None:
+        return detach(argv, cwd, log)
+    try:
+        return detach(argv, cwd, log, env=env)
+    except TypeError:
+        return detach(argv, cwd, log)
 
 
 def scoped(argv, config):
@@ -1527,6 +1657,7 @@ class RegionPlatform(Platform):
 
     def __init__(self, config):
         self.config = config
+        self._listening_ports = config.get('_listening_ports')
 
     def listening(self, port):
         declared = self.config.get('tunnel_ports') or ()
@@ -1561,7 +1692,7 @@ class RegionPlatform(Platform):
         self.start_agent()
         argv = [self.config['daemon'], dmb, str(self.config['port']), '-trusted', '-close',
                 '-public' if self.config['public'] else '-invisible', '-log', 'logs/world.log']
-        detach(scoped(argv, self.config), path, None)
+        _detach_with_env(scoped(argv, self.config), path, None, gaia_host.byond_env(self.config, work_dir=path))
         return 0, 'started'
 
     def start_standby(self, dmb, port):
@@ -1580,7 +1711,7 @@ class RegionPlatform(Platform):
         argv = [self.config['daemon'], dmb, str(port), '-trusted', '-close',
                 '-public' if self.config['public'] else '-invisible', '-log', STANDBY_LOG,
                 '-params', 'standby=%d' % port]
-        return detach(scoped(argv, self.config), path, None)
+        return _detach_with_env(scoped(argv, self.config), path, None, gaia_host.byond_env(self.config, work_dir=path))
 
     def task_ready(self, name):
         return (Path(self.config['repository']) / 'region.dmb').exists()
@@ -1862,6 +1993,8 @@ class RegionHost(Host):
         self.install_marker = self.state_dir / 'install-after-stage'
         self.next_install_attempt = 0.0  # update_while_empty: when to try a refused handover again
         self.unsaved_install = None  # update_unsaved_while_empty: the staged build last restarted onto
+        self.update_notice = None  # update_unsaved_while_occupied: the players' countdown under way
+        self.declined_update = None  # and the staged build whose countdown an admin called off
 
     def shutdown_warning(self):
         """The group config's current shutdown_warning_seconds (the launcher's Players' warning),
@@ -2449,11 +2582,11 @@ class RegionHost(Host):
         with self.group_slot('handover.lock', 'handover', self.record, wait_seconds):
             yield
 
-    # Val (2026-11-30): after an update, regions compile in the order players reach them: the
-    # gateway every player enters through, the tutorial, the mainland (Gaia), then the lands and
-    # oceans by their link distance from the mainland over the world links table (Atlantic Ocean
-    # first). A region the table does not join to the mainland follows every reachable one,
-    # land before sea before the specialty worlds.
+    # Val (2026-12-28): regions update in the order gateway, mainland (Gaia), Atlantic Ocean, then
+    # outward by their link distance from the mainland over the world links table. The tutorial,
+    # which has no links, follows the mainland's own neighbours. A region the table does not join
+    # to the mainland follows every reachable one, land before sea before the specialty worlds.
+    # daily_maintenance.py hands them over in this order too.
     MAINLAND_COMPILE_TIER = 2
     UNREACHED_COMPILE_TIER = 100
 
@@ -2463,14 +2596,14 @@ class RegionHost(Host):
         mainland = group['mainland']
         if kind == 'GATEWAY':
             return 0
-        if kind == 'TUTORIAL':
-            return 1
         tier = RegionHost.MAINLAND_COMPILE_TIER
         if region_id in (mainland, group.get('start_region')):
             return tier
+        if kind == 'TUTORIAL':
+            return tier + 2
         distance = link_distances(mainland, world_neighbours() if links is None else links).get(region_id)
         if distance:
-            return tier + distance
+            return tier + distance + (distance > 1)
         base = RegionHost.UNREACHED_COMPILE_TIER
         if kind in ('SURFACE', 'UNDERGROUND'):
             return base + 1
@@ -2515,8 +2648,7 @@ class RegionHost(Host):
             if tier == 0:
                 yield_to = None  # the gateway, which every player enters through, yields to nobody
             else:
-                # The tutorial and the mainland yield only to a compile ahead of them in the access
-                # order, never to another region's requested build.
+                # The mainland yields only to a compile ahead of it in the access order, never to another region's requested build.
                 ordinary_yield = yield_to if tier > self.MAINLAND_COMPILE_TIER else None
                 def priority_first():
                     if self.higher_compile_waiting(directory, tier):
@@ -2620,6 +2752,27 @@ class RegionHost(Host):
         except (OSError, ValueError):
             return 0
 
+    @staticmethod
+    def _group_asset_pack_sig(group):
+        if not group.get('asset_pack_out_dir'):
+            return None
+        import asset_packs
+        return asset_packs.publication_signature(
+            group.get('asset_pack_out_dir'),
+            base_url=group.get('asset_pack_base_url'),
+            config_path=group.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
+            manifest_dest=group.get('asset_pack_manifest_dest', asset_packs.DEFAULT_MANIFEST_DEST_REL),
+            r2_config=group.get('asset_pack_r2'),
+            default_game=default_r2_game_slug(group),
+        )
+
+    def _staged_asset_pack_matches(self, group):
+        expected = self._group_asset_pack_sig(group)
+        if expected is None:
+            return True
+        record = self.read_json(self.staged_file) or {}
+        return record.get('asset_pack_sig') == expected
+
     def stage_work(self, operation):
         try:
             if self.stage_lock.read_text().strip() != operation:
@@ -2636,11 +2789,11 @@ class RegionHost(Host):
             if self.built_revision() == latest:
                 self.stage_record(phase='current', revision=latest)
                 return
-            if self.staged_revision() == latest:
+            group = load_group(self.config['group_config'])
+            if self.staged_revision() == latest and self._staged_asset_pack_matches(group):
                 self.stage_record(phase='ready', revision=latest)
                 ready = True
                 return
-            group = load_group(self.config['group_config'])
             region = next(r for r in group['regions'] if r['id'] == self.config['region'])
             path = self.stage_dir()
             with self.compile_slot():
@@ -2662,12 +2815,15 @@ class RegionHost(Host):
                     if self.built_revision() == latest:
                         self.stage_record(phase='current', revision=latest)
                         return
-                    if self.staged_revision() == latest:
+                    if self.staged_revision() == latest and self._staged_asset_pack_matches(group):
                         self.stage_record(phase='ready', revision=latest)
                         ready = True
                         return
                 shared = shared_compiles(group)
-                if shared:
+                taken = ready_shared_build(group, region, latest)
+                if taken:
+                    path = taken
+                elif shared:
                     path = shared_compile_tree(group, latest, self.platform, self.config['git'])
                 elif not (path / '.git').exists():
                     if path.exists() and any(path.iterdir()):
@@ -2680,16 +2836,25 @@ class RegionHost(Host):
                 self.stage_record(phase='preparing', revision=latest)
                 if not shared:
                     gaia_host.remove_file(self.staged_file)
-                prepare_tree(group, region, path, latest, self.platform, self.config['git'])
-                if game_profile(group).get('prebuild'):
-                    self.stage_record(phase='building %s' % ' and '.join(game_profile(group)['prebuild']))
-                    prebuild_tree(group, path, self.platform)
-                self.stage_record(phase='compiling')
-                before = dmb_mtime(path / 'region.dmb')
-                code, out = self.platform.run([self.config['compiler'], 'region.dme'], cwd=path, timeout=1800,
-                                              low_priority=True)
-                if not compile_succeeded(code, out, path / 'region.dmb', before):
-                    raise RuntimeError('compile failed: ' + out.strip()[-300:])
+                lands = None
+                if not taken:
+                    prepare_tree(group, region, path, latest, self.platform, self.config['git'])
+                    lands = prepare_shared_build(group, region, path)
+                    if game_profile(group).get('prebuild'):
+                        self.stage_record(phase='building %s' % ' and '.join(game_profile(group)['prebuild']))
+                        prebuild_tree(group, path, self.platform)
+                    self.stage_record(phase='compiling')
+                    before = dmb_mtime(path / 'region.dmb')
+                    code, out = gaia_host.run_with_env(
+                        self.platform.run,
+                        [self.config['compiler'], 'region.dme'],
+                        env=gaia_host.byond_env(self.config, work_dir=path),
+                        cwd=path,
+                        timeout=1800,
+                        low_priority=True,
+                    )
+                    if not compile_succeeded(code, out, path / 'region.dmb', before):
+                        raise RuntimeError('compile failed: ' + out.strip()[-300:])
                 artifact = {'revision': latest, 'staged_at': int(self.platform.now())}
                 if shared:
                     self.require_mainland_update_ready(group, latest)
@@ -2705,22 +2870,43 @@ class RegionHost(Host):
                     stat = (path / 'region.dmb').stat()
                     artifact['dmb'] = [stat.st_size, stat.st_mtime_ns]
                 pack_out_dir = group.get('asset_pack_out_dir')
-                if pack_out_dir:
+                pack_sig = self._group_asset_pack_sig(group)
+                staged_manifest = self.staged_output_dir(artifact) / 'assets_manifest.json'
+                taken_build = (self.read_json(taken / 'build.json') or {}) if taken else {}
+                if taken and pack_out_dir and (taken / staged_manifest.name).is_file() and taken_build.get('asset_pack_sig') == pack_sig:
+                    shutil.copy2(taken / staged_manifest.name, staged_manifest)
+                    artifact['assets_manifest'] = staged_manifest.name
+                    artifact['asset_pack_sig'] = pack_sig
+                elif pack_out_dir:
+                    pack_tree = path
+                    if taken:
+                        pack_tree = shared_compile_tree(group, latest, self.platform, self.config['git']) if shared else self.stage_dir()
+                        prepare_tree(group, region, pack_tree, latest, self.platform, self.config['git'])
                     self.stage_record(phase='packing assets')
                     import asset_packs
-                    staged_manifest = self.staged_output_dir(artifact) / 'assets_manifest.json'
+                    out_root = Path(pack_out_dir)
+                    if not out_root.is_absolute():
+                        out_root = (Path(group['repository']).resolve() / out_root).resolve()
                     try:
                         asset_packs.build_and_sync_packs(
-                            path,
-                            pack_out_dir,
+                            pack_tree,
+                            out_root,
                             base_url=group.get('asset_pack_base_url'),
                             config_path=group.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
                             manifest_dest=staged_manifest,
                             run=self.platform.run,
+                            r2_config=group.get('asset_pack_r2'),
+                            default_game=default_r2_game_slug(group),
                         )
                     except asset_packs.AssetPackError as error:
-                        raise RuntimeError('asset packing failed: %s' % error)
+                        raise RuntimeError('asset packing failed: %s' % error) from error
                     artifact['assets_manifest'] = staged_manifest.name
+                    artifact['asset_pack_sig'] = pack_sig
+                    if taken and (taken / 'build.json').is_file():
+                        shutil.copy2(staged_manifest, taken / staged_manifest.name)
+                        write_json_atomic(taken / 'build.json', dict(taken_build, asset_pack_sig=pack_sig))
+                if lands:
+                    finish_shared_build(group, path, latest, lands, staged_manifest if pack_out_dir else None, asset_pack_sig=pack_sig)
                 self.write_json(self.staged_file, artifact)
             self.stage_record(phase='ready', revision=latest)
             ready = True
@@ -2745,6 +2931,10 @@ class RegionHost(Host):
         so the launcher's toggle applies without a setup or a host service restart."""
         try:
             group = load_group(self.config['group_config'])
+            if group.get('auto_update'):
+                interval = (group['auto_update_interval_minutes']
+                            if 'auto_update_interval_minutes' in group else group['update_check_minutes'])
+                return True, interval
             return group['update_when_empty'], group['update_check_minutes']
         except (OSError, ValueError, KeyError):
             return False, DEFAULT_UPDATE_CHECK_MINUTES
@@ -2769,11 +2959,32 @@ class RegionHost(Host):
 
     def may_sleep(self):
         # The gateway is every player's way in and the group's hub entry: a frozen world
-        # stops answering the hub and holds each join until it thaws, so it stays awake.
-        # The tutorial stays awake too, so it opens at once even while the lands are down.
-        # The mainland never sleeps either (Val, 2026-11-21): it is where new players start
-        # and the land everyone else's trails lead back to.
-        return not self.always_up() and not self.protects_mainland_uptime()
+        # stops answering the hub and holds each join until it thaws, so it never sleeps.
+        if self.is_gateway():
+            return False
+        if not self.always_up() and not self.protects_mainland_uptime():
+            return True
+        # When a group explicitly enables freeze_cold (e.g. a 24 GB multi-game host running all
+        # 10 games on demand), idle worlds sleep on disk at 0 MB RAM once empty.
+        try:
+            group = load_group(self.config['group_config'])
+        except (OSError, ValueError, KeyError):
+            return False
+        if group.get('freeze_cold') is not True:
+            return False
+        kind = self.region_kind(group)
+        if kind == 'PS13_LOBBY':
+            for peer_region, peer_host in hosts(group, platform=self.platform):
+                if peer_region['kind'] == 'PS13_FORT' and (
+                        peer_host.lock.exists()
+                        or (not peer_host.frozen() and peer_host.platform.listening(peer_region['port']))):
+                    return False
+        elif kind == 'BARRACKS':
+            for peer_region, peer_host in hosts(group, platform=self.platform):
+                if peer_region['kind'] == 'BATTLE' and not peer_host.frozen() and peer_host.platform.listening(peer_region['port']):
+                    if ((peer_host.world() or {}).get('clients') or 0) > 0:
+                        return False
+        return True
 
     def protects_mainland_uptime(self):
         try:
@@ -2790,6 +3001,11 @@ class RegionHost(Host):
         if not isinstance(revision, str) or not HEX40.fullmatch(revision):
             return ['unknown candidate build']
         if self.built_revision() == revision:
+            return []
+        if group.get('unpinned_revision') and group['revision'] == revision:
+            # A maintenance run takes every land to this commit within minutes, the oceans in their
+            # own turn: the Atlantic follows Gaia (Val, 2026-12-28). Until a coast has its turn, the
+            # travel check keeps ships off it.
             return []
         try:
             links = world_neighbours()
@@ -2862,12 +3078,19 @@ class RegionHost(Host):
         return bool(authority) and self.config['region'] != authority
 
     def mainland_ancestor(self, group, older, newer):
+        cache = group.get('_check_cache')
+        key = ('ancestor', older, newer)
+        if cache is not None and key in cache:
+            return cache[key]
         try:
             code, _ = self.platform.run([group['git'], 'merge-base', '--is-ancestor', older, newer],
                                         cwd=group['repository'], timeout=10)
-            return code == 0
+            ok = code == 0
         except (OSError, RuntimeError, subprocess.SubprocessError):
-            return False
+            ok = False
+        if cache is not None:
+            cache[key] = ok
+        return ok
 
     def offline(self):
         """Not serving players: stopped, cold or asleep. Such a region's build can be
@@ -2878,6 +3101,26 @@ class RegionHost(Host):
 
     def current_mainland_revision(self, group, ask=None):
         """The authority's installed build: the build this region may run."""
+        cache = group.get('_check_cache') if ask is None else None
+        if cache is not None:
+            authority = version_authority(group)
+            offline_flag = False if (gateway_authority(group) or not group['persistent']) else self.offline()
+            key = ('mainland_rev', authority, offline_flag)
+            if key in cache:
+                ok, value = cache[key]
+                if ok:
+                    return value
+                raise MainlandUpdateDeferred(value)
+            try:
+                rev = self._resolve_mainland_revision(group, ask=None, offline_override=offline_flag)
+            except MainlandUpdateDeferred as delay:
+                cache[key] = (False, str(delay))
+                raise
+            cache[key] = (True, rev)
+            return rev
+        return self._resolve_mainland_revision(group, ask=ask)
+
+    def _resolve_mainland_revision(self, group, ask=None, offline_override=None):
         authority = version_authority(group)
         authority_region = next((r for r in group['regions'] if r['id'] == authority), None)
         if authority_region is not None and is_remote_region(group, authority_region):
@@ -2893,7 +3136,8 @@ class RegionHost(Host):
             try:
                 revision = _live_revision_from_record(rec)
             except MainlandUpdateDeferred:
-                revision = _recorded_revision_from_record(rec) if self.offline() else None
+                is_offline = self.offline() if offline_override is None else offline_override
+                revision = _recorded_revision_from_record(rec) if is_offline else None
                 if not revision:
                     raise
             if not self.mainland_ancestor(group, revision, revision):
@@ -2916,7 +3160,8 @@ class RegionHost(Host):
         except MainlandUpdateDeferred:
             # A running region keeps waiting for the live answer before it hands over;
             # an offline one follows the mainland's installed build instead.
-            revision = recorded_mainland_revision(mainland) if self.offline() else None
+            is_offline = self.offline() if offline_override is None else offline_override
+            revision = recorded_mainland_revision(mainland) if is_offline else None
             if not revision:
                 raise
         if not self.mainland_ancestor(group, revision, revision):
@@ -3039,8 +3284,10 @@ class RegionHost(Host):
             return None
         ids = {r['id'] for r in group['regions']}
         mainland = group['mainland']
-        exempt = (region_id == mainland or region['kind'] in ALWAYS_UP_KINDS
-                  or (region['kind'] == 'OCEANIC' and mainland in links.get(region_id, ())))
+        exempt = False if group.get('freeze_cold') is True else (
+            region_id == mainland or region['kind'] in ALWAYS_UP_KINDS
+            or (region['kind'] == 'OCEANIC' and mainland in links.get(region_id, ()))
+        )
         return {'group': group['group'], 'region': region_id, 'neighbours': sorted(links[region_id] & ids),
                 'exempt': exempt, 'cold_after_minutes': group.get('cold_after_minutes', 15)}
 
@@ -3067,7 +3314,7 @@ class RegionHost(Host):
             return None
 
     def install_staged_while_down(self):
-        if self.protects_mainland_uptime():
+        if self.protects_mainland_uptime() and not (self.config.get('freeze_cold') and (self.cold() or self.frozen())):
             return False
         if self.update_pending():
             try:
@@ -3135,6 +3382,10 @@ class RegionHost(Host):
         stage = self.read_json(self.stage_file) or {}
         if stage.get('phase') == 'failed' and stage.get('revision') == latest and not stage.get('retryable'):
             return False  # that build already failed; a new commit or a Build update tries again
+        free = self.platform.free_memory_mb()
+        if free is not None and free < self.config['cold_start_min_free_mb']:
+            self.log({'update_waiting': 'only %d MB of memory is free' % free, 'revision': latest})
+            return False
         try:
             self.log(dict(self.request_stage(), reason='update available', revision=latest))
         except Refused as refusal:
@@ -3184,6 +3435,75 @@ class RegionHost(Host):
             return 30  # an update is building: restart onto it once it is ready, rather than sleep
         return 30 if self.stage_if_behind() else None
 
+    def occupied_defer_minutes(self, group):
+        if group.get('auto_update') and 'auto_update_max_defer_minutes' in group:
+            return group['auto_update_max_defer_minutes']
+        return group['occupied_update_minutes']
+
+    def auto_update_defer_expired(self, group, now=None):
+        """True when auto_update is on and a staged update has waited auto_update_max_defer_minutes."""
+        if not group.get('auto_update') or not self.update_pending():
+            return False
+        minutes = self.occupied_defer_minutes(group)
+        if not minutes:
+            return False
+        staged_at = (self.read_json(self.staged_file) or {}).get('staged_at')
+        current = self.platform.now() if now is None else now
+        return type(staged_at) is not int or current - staged_at >= minutes * 60
+
+    # Val (2026-12-28): "Mainland should be allowed to handover to a new host even with players
+    # online"; 2026-12-29, of every region: "servers don't wait to be emptied before updating".
+    def occupied_update_due(self, group):
+        """Whether this region may hand over with players online now: any region of a saving
+        group that hands over, when players get a warning and its build has run for occupied_update_minutes.
+        Merges come many times a day, and each handover makes everyone reconnect."""
+        return bool(group['persistent']) and not self.always_up() and self.occupied_wait_over(group)
+
+    def occupied_wait_over(self, group):
+        """Whether the group lets this region update with players online, and its build has run
+        for occupied_update_minutes (or auto_update_max_defer_minutes since staging)."""
+        minutes = self.occupied_defer_minutes(group)
+        enabled = bool(group.get('auto_update') or group['update_when_empty'])
+        if not minutes or not enabled or not self.shutdown_warning():
+            return False
+        if group.get('auto_update'):
+            return self.auto_update_defer_expired(group)
+        installed = (self.read_json(self.build_file()) or {}).get('installed')
+        return type(installed) is not int or self.platform.now() - installed >= minutes * 60
+
+    def update_while_occupied(self):
+        """A saving region with players online: hand over to a ready update, or build the latest
+        revision beside it. Players are warned, saved with the world and reconnected; the old
+        world plays on when the new build cannot load the save."""
+        try:
+            group = load_group(self.config['group_config'])
+        except (OSError, ValueError, KeyError):
+            return
+        now = self.platform.now()
+        if daily_maintenance.holds_empty_updates(_THIS, group, now):
+            return
+        if group.get('auto_update') and not self.update_pending():
+            if not self.stage_running():
+                self.stage_if_behind()
+            return
+        if now < self.next_install_attempt or not self.occupied_update_due(group):
+            return
+        if not self.update_pending():
+            if not self.stage_running():
+                self.stage_if_behind()
+            return
+        if self.failed_staged_handover():
+            return  # this build already failed to take over; a person looks
+        # Whatever comes of it, the next try waits for a check interval.
+        self.next_install_attempt = now + self.update_settings()[1] * 60
+        try:
+            self.require_ocean_update_ready(group, self.staged_revision())
+            # A PS13 world has no standby: it warns its players, saves, stops and starts on the update.
+            action = 'update-handover' if self.config.get('game') == 'ps13' else 'auto-handover'
+            self.log(dict(self.request(action), reason='installing the update with players online'))
+        except Refused as refusal:
+            self.log({'occupied_handover_refused': str(refusal)})
+
     # Val (2026-11-18): civ13.com's TDM servers update between rounds whenever they can. The
     # battle world takes the update with its next map at the end of each round
     # (battle_mapswap.py); a world that never saves and is empty (the barracks while everyone
@@ -3196,10 +3516,8 @@ class RegionHost(Host):
             group = load_group(self.config['group_config'])
         except (OSError, ValueError):
             return None
-        region = next((r for r in group['regions'] if r['id'] == self.config['region']), None)
-        always_up = bool(region) and region['kind'] in ALWAYS_UP_KINDS
-        if ((group['persistent'] and not always_up) or not region or region['kind'] == 'BATTLE'
-                or (self.protects_mainland_uptime() and region['kind'] not in LONE_KINDS)):
+        region = self.restarting_region(group)
+        if not region:
             return None  # saving groups hand over instead; a battle updates when its round ends
         if not shared_compiles(group) and not self.battle_moved_on(group):
             # Val (2026-11-18): a restart per merge pinged Discord every few minutes. The
@@ -3228,12 +3546,128 @@ class RegionHost(Host):
             return 30
         return 30 if self.stage_if_behind() else None
 
+    def between_rounds(self, world):
+        try:
+            group = load_group(self.config['group_config'])
+        except (OSError, ValueError):
+            return False
+        region = self.restarting_region(group)
+        if not region or region['kind'] not in ROUND_KINDS:
+            return False
+        # A build older than the status' gamestate says nothing: one that has run for hours and
+        # still is not ready is no longer starting, so it waits in its lobby.
+        return world['gamestate'] in BETWEEN_ROUNDS if 'gamestate' in world else self.occupied_wait_over(group)
+
+    def restarting_region(self, group):
+        """This region's entry when it takes updates by a restart on its own port, else None."""
+        region = next((r for r in group['regions'] if r['id'] == self.config['region']), None)
+        always_up = bool(region) and region['kind'] in ALWAYS_UP_KINDS
+        if not region:
+            return None
+        if region['kind'] == 'BATTLE':
+            if group.get('auto_update') and (not self.platform.listening(self.config['port'])
+                                             or ((self.world() or {}).get('clients') or 0) == 0):
+                return region
+            return None
+        if ((group['persistent'] and not always_up)
+                or (self.protects_mainland_uptime() and region['kind'] not in LONE_KINDS
+                    and not (group.get('auto_update') and region['kind'] == 'BARRACKS'))):
+            return None
+        return region
+
+    # Val (2026-12-29): "servers don't wait to be emptied before updating"; of the worlds that
+    # cannot hand over: warn their players, then restart, a round server at the end of its round.
+    def update_unsaved_while_occupied(self, world):
+        """The same with players online, at most every occupied_update_minutes: the world counts
+        down for them (planned_notice), then restarts onto the update built beside it. The watch
+        loop keeps the countdown, so it is never held up. The next wait."""
+        try:
+            group = load_group(self.config['group_config'])
+        except (OSError, ValueError):
+            return 30
+        now, staged = self.platform.now(), self.staged_revision()
+        notice, self.update_notice = self.update_notice, None
+        if notice and notice['session'] == world.get('session') and notice['revision'] == staged:
+            left = notice['ends'] - now
+            if left > 2 and world.get('shutdown_in') is None and not notice.get('local_timer'):
+                self.declined_update = staged  # an admin called it off: this build waits until the world is empty
+                self.log({'update_called_off': 'an admin called the restart off in the game', 'revision': staged})
+                return 30
+            if left > 0:
+                self.update_notice = notice
+                return min(30, max(1, left))
+            return self.restart_with_players(group, now, staged)
+        region = self.restarting_region(group)
+        if not region or daily_maintenance.holds_empty_updates(_THIS, group, now):
+            return 30
+        if group.get('auto_update') and not self.update_pending():
+            if not self.stage_running():
+                self.stage_if_behind()
+            return 30
+        if (now < self.next_install_attempt or not self.occupied_wait_over(group)
+                or (not shared_compiles(group) and not self.battle_moved_on(group))):
+            return 30
+        if not self.update_pending():
+            if not self.stage_running():
+                self.stage_if_behind()
+            return 30
+        last = self.read_state()
+        if (staged == self.declined_update or self.battle_ending(group)
+                or (self.unsaved_install == staged and last.get('action') == 'restart' and last.get('phase') == 'failed')):
+            return 30
+        seconds = self.shutdown_warning()
+        defer_expired = self.auto_update_defer_expired(group, now)
+        if region['kind'] in ROUND_KINDS:
+            if world.get('gamestate') not in BETWEEN_ROUNDS and not defer_expired:
+                return 10  # looks often: a finished round reboots within the minute
+            if world.get('gamestate') in BETWEEN_ROUNDS:
+                seconds = min(seconds, BETWEEN_ROUNDS_WARNING_SECONDS)
+        if world.get('own_records') is not None:
+            return self.restart_with_players(group, now, staged)  # it counts down as it writes its records
+        if not (world.get('planned_notice') or 'planned_notice' in (world.get('actions') or ())):
+            if not defer_expired:
+                return 30  # an older build cannot warn its players: it waits until it is empty
+            self.update_notice = {'session': world.get('session'), 'revision': staged,
+                                  'ends': now + seconds, 'local_timer': True}
+            self.log({'occupied_restart': 'max defer expired; restarting after %d s' % seconds, 'revision': staged})
+            return min(30, max(1, seconds))
+        try:
+            answer = self.platform.query(self.config['port'], self.token(), 'planned_notice', extra={'seconds': str(seconds)})
+        except (OSError, RuntimeError, ValueError) as error:
+            answer = {'notice': str(error)[:200]}
+        if answer.get('notice') != 'started':
+            self.next_install_attempt = now + self.update_settings()[1] * 60
+            self.log({'occupied_restart_refused': 'the players could not be warned: %s' % answer.get('notice')})
+            return 30
+        self.update_notice = {'session': world.get('session'), 'revision': staged, 'ends': now + seconds}
+        self.log({'occupied_restart': 'players warned (%d s)' % seconds, 'revision': staged})
+        return min(30, seconds)
+
+    def restart_with_players(self, group, now, staged):
+        try:
+            if self.region_kind(group) == 'OCEANIC':
+                self.require_ocean_update_ready(group, staged)
+            self.log(dict(self.request('restart'), reason='installing the update with players online'))
+            self.unsaved_install = staged
+        except Refused as refusal:
+            self.next_install_attempt = now + self.update_settings()[1] * 60
+            self.log({'occupied_restart_refused': str(refusal)})
+        return 30
+
     def battle_moved_on(self, group):
         """Whether the group's battle world runs a revision this region's build lacks (it took
         an update at the end of its last round). True for a group without a battle world."""
         battles = [r for r in group['regions'] if r['kind'] == 'BATTLE']
         if not battles:
             return True
+        if group.get('auto_update'):
+            battle_region = battles[0]
+            if not is_remote_region(group, battle_region):
+                _r, battle_host = hosts(group, battle_region['id'], self.platform)[0]
+                if battle_host.frozen() or not battle_host.platform.listening(battle_region['port']):
+                    return True
+                if ((battle_host.world() or {}).get('clients') or 0) == 0:
+                    return True
         built = self.built_revision()
         try:
             battle = self.git_text(['rev-parse', 'HEAD'], region_dir(group, battles[0]['id']))
@@ -3476,6 +3910,8 @@ class RegionHost(Host):
                 config_path=group.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
                 manifest_dest=dest,
                 run=self.platform.run,
+                r2_config=group.get('asset_pack_r2'),
+                default_game=default_r2_game_slug(group),
             )
             return result['manifest_dest']
         except asset_packs.AssetPackError as error:
@@ -3812,12 +4248,14 @@ class RegionHost(Host):
         with self.handover_slot():
             if automatic:
                 before = self.world()
-                if not before or before.get('busy') or not before.get('ready') or before.get('clients') != 0:
+                occupied = self.occupied_update_due(group)
+                if (not before or before.get('busy') or not before.get('ready')
+                        or (before.get('clients') != 0 and not occupied)):
                     # Record this as a deferral, not a failed build. The launcher may
                     # already be waiting to request an explicit handover with players on.
                     self.record(retryable=True)
                     raise RuntimeError('the world is not confirmed empty and ready; automatic update deferred')
-                if not self.saved_since_last_client() and not gaia_host.world_unplayed(before):
+                if not occupied and not (self.saved_since_last_client() or gaia_host.world_all_saved(before) or gaia_host.world_unplayed(before)):
                     raise RuntimeError('the world has not saved since the last player; automatic update deferred')
                 session = before.get('session', '')
                 if not gaia_host.HEX32.match(session or '') or not guards_empty_handover(before):
@@ -3827,6 +4265,7 @@ class RegionHost(Host):
             self.own_natives = {os.path.normcase(item.name) for source in (group.get('overlay'), region.get('overlay'))
                                 if source and Path(source).is_dir() for item in Path(source).iterdir()}
             self.own_natives.add(os.path.normcase(Path(group.get('rust_g') or '').name))
+            self.own_natives.add(os.path.normcase(Path(group.get('dflib') or '').name))
             try:
                 self.handover_work(operation, group, region, revision, port, spare_port, token, before, session, automatic)
             except BaseException:
@@ -3879,7 +4318,7 @@ class RegionHost(Host):
     def drop_old_natives(self):
         """Delete the renamed files, this handover's and any an earlier one could not."""
         self.renewed_natives = []
-        for pattern in ('*.dll.old-*', '*.exe.old-*'):
+        for pattern in ('*.dll.old-*', '*.exe.old-*', '*.so.old-*', 'savestream_helper.old-*'):
             for aside in self.repo.glob(pattern):
                 try:
                     aside.unlink()
@@ -3945,6 +4384,8 @@ class RegionHost(Host):
             raise RuntimeError('the staged build changed before the standby boot')
         self.sync_staged_manifest(group, source)
         self.renew_natives(operation, revision, '*.dll')  # before the standby loads them
+        if os.name != 'nt':
+            self.renew_natives(operation, revision, '*.so')
         self.record(phase='booting the standby')
         standby_pid, standby_session, standby_live = self.boot_standby(spare, spare_port, token)
         generation = None
@@ -3975,10 +4416,10 @@ class RegionHost(Host):
                 # first, so the world saves after all.
                 self.record(phase='saving (the running world still holds %s open)' % ', '.join(held[:3]))
             elif gaia_host.world_unplayed(before):
-                # Nobody has played since this world started: its last save is moved as it is
-                # (Val, 2026-12-02). A player arriving first makes the world save after all.
+                # The last save already holds everything: it is moved as it is (Val, 2026-12-29).
+                # A player arriving first makes the world save after all.
                 fields = {**(fields or {}), 'skip_save_if_unplayed': '1'}
-                self.record(phase='moving the last save (nobody has played since the world started)')
+                self.record(phase='moving the last save (nothing has happened since it was made)')
             # Both worlds' builds can: the standby then loads each part as the old world saves it.
             live = standby_live and bool(before.get('live_handover')) and 'skip_save_if_unplayed' not in (fields or {})
             if live:
@@ -4005,6 +4446,8 @@ class RegionHost(Host):
             checked_intent = intent.read_bytes() if live and intent.exists() else None
             # The old world saved with its own helper programs; the standby loads with the new ones.
             self.renew_natives(operation, revision, '*.exe')
+            if os.name != 'nt':
+                self.renew_natives(operation, revision, 'savestream_helper')
             backups = self.state_dir / 'backups'
             # The backup copies while the standby loads (Val, 2026-11-13: the copy before the
             # load added to the pause). Both only read map_saves; the switch waits for it.
@@ -4421,7 +4864,8 @@ class RegionHost(Host):
                 # the verified build, rather than staying down behind the policy.
                 self.record(phase='keeping the current ocean build', revision=current, update_deferred=str(delay))
             return
-        prefer_staged = self.always_up() or (self.read_state().get('action') == 'start' and self.has_compile_priority())
+        prefer_staged = (self.always_up() or not group['persistent']
+                         or (self.read_state().get('action') == 'start' and self.has_compile_priority()))
         staged = self.staged_revision() if prefer_staged else None
         if staged and self.update_pending():
             group = load_group(self.config['group_config'])
@@ -4472,52 +4916,75 @@ class RegionHost(Host):
         # The update now takes the group's compile slot like a stage does, and a compiler that
         # died before reporting any result is run once more.
         with self.group_slot('compile.lock', 'compile', self.record, 7200):
-            self.record(phase='compiling', revision=revision)
-            build = path
-            if shared_compiles(group):
-                build = shared_compile_tree(group, revision, self.platform, git)
-                prepare_tree(group, region, build, revision, self.platform, git)
-            else:
-                fill_modules(build, self.platform, git)
-            if game_profile(group).get('prebuild'):
-                self.record(phase='building %s' % ' and '.join(game_profile(group)['prebuild']), revision=revision)
-                prebuild_tree(group, build, self.platform)
-                self.record(phase='compiling', revision=revision)
-            for attempt in range(2):
-                before = dmb_mtime(build / 'region.dmb')
-                code, out = self.platform.run([self.config['compiler'], 'region.dme'], cwd=build, timeout=1800,
-                                              low_priority=True)
-                if compile_succeeded(code, out, build / 'region.dmb', before):
-                    break
-                if attempt or compile_reported(out):
-                    raise RuntimeError('compile failed: ' + out.strip()[-300:])
-                self.record(phase='compiling (the compiler stopped without a result; trying again)',
-                            revision=revision)
-            if build != path:
+            taken = ready_shared_build(group, region, revision)
+            if taken:
                 if self.platform.listening(self.config['port']):
-                    raise RuntimeError('the region started during the compile; not installing')
-                publish_compile_outputs(build, path)
-                copy_prebuilt(group, build, path)
-            pack_out_dir = group.get('asset_pack_out_dir')
-            if pack_out_dir:
-                self.record(phase='packing assets', revision=revision)
-                import asset_packs
-                out_root = Path(pack_out_dir)
-                if not out_root.is_absolute():
-                    out_root = (Path(group['repository']).resolve() / out_root).resolve()
-                try:
-                    asset_packs.build_and_sync_packs(
-                        build,
-                        out_root,
-                        base_url=group.get('asset_pack_base_url'),
-                        config_path=group.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
-                        manifest_dest=self.region_manifest_dest(group),
-                        run=self.platform.run,
-                    )
-                except asset_packs.AssetPackError as error:
-                    raise RuntimeError('asset packing failed: %s' % error)
+                    raise RuntimeError('the region started during the update; not installing')
+                publish_compile_outputs(taken, path)
+                self.sync_staged_manifest(group, taken)
+            else:
+                self.compile_here(group, region, revision)
         self.record_build(revision, DMB_SLOTS[0])
         self.record(phase='compiled', revision=revision, map=region.get('map'))
+
+    def compile_here(self, group, region, revision):
+        """Compile the region's build and put it in its worktree. The caller holds the compile slot."""
+        git, path = self.config['git'], self.repo
+        self.record(phase='compiling', revision=revision)
+        build, lands = path, None
+        if shared_compiles(group):
+            build = shared_compile_tree(group, revision, self.platform, git)
+            prepare_tree(group, region, build, revision, self.platform, git)
+            lands = prepare_shared_build(group, region, build)
+        else:
+            fill_modules(build, self.platform, git)
+        if game_profile(group).get('prebuild'):
+            self.record(phase='building %s' % ' and '.join(game_profile(group)['prebuild']), revision=revision)
+            prebuild_tree(group, build, self.platform)
+            self.record(phase='compiling', revision=revision)
+        for attempt in range(2):
+            before = dmb_mtime(build / 'region.dmb')
+            code, out = gaia_host.run_with_env(
+                self.platform.run,
+                [self.config['compiler'], 'region.dme'],
+                env=gaia_host.byond_env(self.config, work_dir=build),
+                cwd=build,
+                timeout=1800,
+                low_priority=True,
+            )
+            if compile_succeeded(code, out, build / 'region.dmb', before):
+                break
+            if attempt or compile_reported(out):
+                raise RuntimeError('compile failed: ' + out.strip()[-300:])
+            self.record(phase='compiling (the compiler stopped without a result; trying again)',
+                        revision=revision)
+        if build != path:
+            if self.platform.listening(self.config['port']):
+                raise RuntimeError('the region started during the compile; not installing')
+            publish_compile_outputs(build, path)
+            copy_prebuilt(group, build, path)
+        pack_out_dir = group.get('asset_pack_out_dir')
+        if pack_out_dir:
+            self.record(phase='packing assets', revision=revision)
+            import asset_packs
+            out_root = Path(pack_out_dir)
+            if not out_root.is_absolute():
+                out_root = (Path(group['repository']).resolve() / out_root).resolve()
+            try:
+                asset_packs.build_and_sync_packs(
+                    build,
+                    out_root,
+                    base_url=group.get('asset_pack_base_url'),
+                    config_path=group.get('asset_pack_config', asset_packs.DEFAULT_CONFIG_REL),
+                    manifest_dest=self.region_manifest_dest(group),
+                    run=self.platform.run,
+                    r2_config=group.get('asset_pack_r2'),
+                    default_game=default_r2_game_slug(group),
+                )
+            except asset_packs.AssetPackError as error:
+                raise RuntimeError('asset packing failed: %s' % error)
+        if lands:
+            finish_shared_build(group, build, revision, lands, self.region_manifest_dest(group) if pack_out_dir else None)
 
 
 def dmb_mtime(path):
@@ -4743,14 +5210,15 @@ def write_tree(group, region, path, revision, platform, git, live, compiles=True
 
 
 def prepare_ps13_tree(group, region, path):
-    """The rest of prepare_tree for a PS13 region: rust_g beside the world, the world save
+    """The rest of prepare_tree for a PS13 region: rust_g and dflib beside the world, the world save
     and generation turned on for a fortress slot, the slot's cfg/fortress.json from its
     site, and region.dme as a plain copy of tgstation.dme (PS13 picks no map)."""
-    if group.get('rust_g'):
-        target = path / Path(group['rust_g']).name
-        if not target.is_file() or target.read_bytes() != Path(group['rust_g']).read_bytes():
-            shutil.copyfile(group['rust_g'], target.with_name(target.name + '.new'))
-            gaia_host.replace_file(target.with_name(target.name + '.new'), target)
+    for native_key in ('rust_g', 'dflib'):
+        if group.get(native_key):
+            target = path / Path(group[native_key]).name
+            if not target.is_file() or target.read_bytes() != Path(group[native_key]).read_bytes():
+                shutil.copyfile(group[native_key], target.with_name(target.name + '.new'))
+                gaia_host.replace_file(target.with_name(target.name + '.new'), target)
     ps13_config(group, region, path)
     (path / 'region.dme').write_bytes((path / game_profile(group)['dme']).read_bytes())
 
@@ -4770,23 +5238,27 @@ def prebuild_tree(group, path, platform):
     """Run the game's own build targets in a prepared worktree before DreamMaker compiles it
     (GAME_PROFILES prebuild). PS13: tools/build/build tgui storeys. Node comes from the
     worktree's bootstrap (on Linux, the pinned Node is downloaded once into the group's
-    .build-cache, shared by every region), and the storey converter runs the DreamMaker in
-    byond_bin, or else the group's compiler."""
+    .build-cache, shared by every region, unless running on ARM64 with a native system node),
+    and the storey converter runs the DreamMaker in byond_bin, or else the group's compiler."""
     targets = game_profile(group).get('prebuild')
     if not targets:
         return
     env = {'TG_BOOTSTRAP_CACHE': str(Path(group['root']) / '.build-cache' / 'bootstrap')}
     if group.get('byond_bin'):
-        env['DM_EXE'] = str(Path(group['byond_bin']) / ('dm.exe' if os.name == 'nt' else 'DreamMaker'))
+        env['DM_EXE'] = str(Path(group['byond_bin']) / ('dm.exe' if gaia_host._is_windows() else 'DreamMaker'))
         env['PATH'] = group['byond_bin'] + os.pathsep + os.environ.get('PATH', '')
     else:
         env['DM_EXE'] = group['compiler']
-    if os.name == 'nt':
+    if gaia_host._is_windows():
         argv = ['cmd', '/c', str(Path(path) / 'tools' / 'build' / 'build.bat')] + list(targets)
     else:
-        env['TG_BOOTSTRAP_NODE_LINUX'] = '1'
+        is_arm = platform_mod.machine().lower() in ('aarch64', 'arm64')
+        if not (is_arm and shutil.which('node')):
+            env['TG_BOOTSTRAP_NODE_LINUX'] = '1'
+        env = gaia_host.byond_env(group, work_dir=path, extra_env=env) or env
         argv = ['sh', 'tools/build/build'] + list(targets)
-    code, out = platform.run(argv, cwd=path, timeout=PREBUILD_SECONDS, low_priority=True, env=env)
+    code, out = gaia_host.run_with_env(platform.run, argv, env=env, cwd=path,
+                                       timeout=PREBUILD_SECONDS, low_priority=True)
     if code != 0:
         raise RuntimeError('build step %s failed: %s' % (' '.join(targets), out.strip()[-300:]))
 
@@ -4976,7 +5448,7 @@ def apply_overlays(group, region, path):
                 raise RuntimeError('overlay %s must not contain %s' % (source, relative))
         for item in files:
             relative = item.relative_to(source)
-            if relative.as_posix() == LOCAL_CONFIG:
+            if relative.as_posix() in (LOCAL_CONFIG, '%s/config.local.txt' % game_profile(group)['config_dir']):
                 local.append(item)
                 continue
             if KEPT_COPY.search(item.name):
@@ -5000,16 +5472,19 @@ def apply_overlays(group, region, path):
         local.append(front)
     # The chat translator is Civ13's; PS13 has no such setting.
     translator = translator_config_line(group) if group.get('game', 'civ13') == 'civ13' else None
+    asset_lines = asset_pack_config_lines(group)
     bot_query = bot_query_config_lines(group, region)
     local_texts = [(item, item.read_text(encoding='utf-8-sig')) for item in local]
     if bot_query and _local_blocks_bot_query([body for _, body in local_texts]):
         bot_query = '#DISCORD_BOT_ADDRESS\n#DISCORD_BOT_KEY\n'
-    if local_texts or translator or bot_query:
+    if local_texts or translator or asset_lines or bot_query:
         config = path / game_profile(group)['config_dir'] / 'config.txt'
         text = config.read_text(encoding='utf-8') if config.exists() else ''
-        # The group's translator and derived bot query link first, so a host's own config.local.txt line wins.
+        # The group's translator, asset stream defaults, and derived bot query link first, so a host's own config.local.txt line wins.
         if translator:
             text = merge_config(text, translator)
+        if asset_lines:
+            text = merge_config(text, asset_lines)
         if bot_query:
             text = merge_config(text, bot_query)
         for item, body in local_texts:
@@ -5023,6 +5498,20 @@ def apply_overlays(group, region, path):
     if write_operator_agent(group, path):
         copied.append(AGENT_CONTROL)
     return copied
+
+
+def asset_pack_config_lines(group):
+    """ASSET_CDN_BASE_URL and ASSET_MANIFEST_PATH lines for Civ13, PS13, and Kepler config.txt when
+    asset_pack_out_dir or asset_pack_base_url is configured on the group."""
+    lines = []
+    base_url = group.get('asset_pack_base_url')
+    if isinstance(base_url, str) and base_url.strip():
+        lines.append('ASSET_CDN_BASE_URL ' + base_url.strip().rstrip('/'))
+    if group.get('asset_pack_out_dir'):
+        import asset_packs
+        manifest_rel = group.get('asset_pack_manifest_dest') or asset_packs.DEFAULT_MANIFEST_DEST_REL
+        lines.append('ASSET_MANIFEST_PATH ' + str(manifest_rel).replace('\\', '/'))
+    return '\n'.join(lines) if lines else None
 
 
 def config_key(line):
@@ -5279,6 +5768,17 @@ def region_mode_config(group, region, path):
     elif group['persistent']:
         persistent_config(path, saving=not region.get('reset_minutes'))
     fixed_battle_map_config(path, group.get('battle_fixed_map'))
+    if group['persistent'] and region.get('id'):
+        region_map_config(path, region['id'])
+
+
+def region_map_config(path, region_id):
+    """Name the region's land for a shared build (region_maps.py). Written whatever the group's
+    shared_build says now: the installed build may be a shared one from before."""
+    lines = path.read_text(encoding='utf-8').splitlines() if path.exists() else []
+    out = [line for line in lines if line.split(' ', 1)[0] != 'REGION_MAP'] + ['REGION_MAP ' + region_id]
+    if out != lines:
+        path.write_text('\n'.join(out) + '\n', encoding='utf-8')
 
 
 def fixed_battle_map_config(path, fixed):
@@ -5498,6 +5998,9 @@ def write_region_files(group, region, path):
         # What scripts/shard-group/battle_mapswap.py needs to build the next voted map.
         build = {'root': str(Path(group['root']).resolve()), 'region': region['id'], 'git': group['git'],
                  'compiler': group['compiler']}
+        for opt_build_key in ('byond_bin', 'ld_library_path'):
+            if group.get(opt_build_key):
+                build[opt_build_key] = group[opt_build_key]
         (config / 'shard_build.json').write_text(json.dumps(build, indent=1) + '\n', encoding='utf-8')
     token = config / 'lifecycle-token.txt'
     if not token.exists():
@@ -6095,10 +6598,37 @@ def plan_beside(group, beside, path, port, platform):
         checkout = ps13_checkout(group) if game == 'ps13' else kepler_checkout(group)
         server.update(game=game, repository=checkout.as_posix())
         server.pop('rust_g', None)
+        if game != 'ps13':
+            server.pop('dflib', None)
+        # Namespace asset pack output folder, CDN base_url, and R2 game slug so external
+        # repositories never overwrite Civ13's manifest or packs.
+        if server.get('asset_pack_out_dir'):
+            base_out = Path(server['asset_pack_out_dir'])
+            if base_out.name.lower() == 'civ13':
+                server['asset_pack_out_dir'] = (base_out.parent / game).as_posix()
+            else:
+                server['asset_pack_out_dir'] = f"{base_out.as_posix().rstrip('/')}-{game}"
+        if isinstance(server.get('asset_pack_base_url'), str) and server['asset_pack_base_url'].strip():
+            clean_url = server['asset_pack_base_url'].strip().rstrip('/')
+            if clean_url.lower().endswith('/civ13'):
+                server['asset_pack_base_url'] = clean_url[:-len('/civ13')] + '/' + game
+            else:
+                server['asset_pack_base_url'] = clean_url + '/' + game
+        if isinstance(server.get('asset_pack_r2'), dict):
+            r2_copy = dict(server['asset_pack_r2'])
+            r2_copy.pop('prefix', None)
+            r2_copy['game'] = game
+            if 'expect_base_url' in r2_copy and server.get('asset_pack_base_url'):
+                r2_copy['expect_base_url'] = server['asset_pack_base_url']
+            server['asset_pack_r2'] = r2_copy
         # Never the main group's: a commit or branch of Civ13's is not in this repository, and the
         # launcher's deploy pulls only Civ13's checkout, so this one fetches its own updates.
         server.update(fetch='origin', revision='origin/master')
+    elif raw.get('auto_update') and not server.get('fetch'):
+        server['fetch'] = 'origin'
     server.update(json.loads(json.dumps(spec.get('extra', {}))))
+    if raw.get('freeze_cold') is True and 'freeze_idle_minutes' in raw:
+        server['freeze_idle_minutes'] = raw['freeze_idle_minutes']
     if saves and 'maintenance' not in server:
         # An hour after the main world's, so the two never compile and save at once.
         maintenance = dict(raw.get('maintenance') or {})
@@ -6114,6 +6644,19 @@ def plan_beside(group, beside, path, port, platform):
             server['overlay'] = raw['overlay']
     server['regions'] = regions
     return server, warnings
+
+
+def region_set_up(group, region):
+    """Whether setup finished for this region: its folder and the settings and host key setup writes
+    into it. A folder alone is a setup that broke off: its world runs without knowing its group, and
+    the host cannot ask it anything (Hotel Delphine ran like that from 2026-12-26)."""
+    path = region_dir(group, region['id'])
+    return (path / '.git').exists() and all((path / 'config' / name).is_file() for name in ('shard_region.json', 'lifecycle-token.txt'))
+
+
+def setup_broke_off(group, region):
+    """Whether a region has its folder but not all that setup writes into it."""
+    return (region_dir(group, region['id']) / '.git').exists() and not region_set_up(group, region)
 
 
 def add_beside(group, beside, port=None, apply=False, platform=None):
@@ -6158,7 +6701,9 @@ def add_beside(group, beside, port=None, apply=False, platform=None):
         check_groups_together([group] + [g for g in companions(group) if g['_path'] != server['_path']] + [server])
     except ValueError as error:
         problems.append(str(error))
-    made = all((region_dir(server, r['id']) / '.git').exists() for r in server['regions'])
+    made = all(region_set_up(server, r) for r in server['regions'])
+    problems += ['the setup of %s did not finish, and its world is running: use Force stop on it, then try again' % r['name']
+                 for r in server['regions'] if setup_broke_off(server, r) and platform.listening(r['port'])]
     plan = {'config': server['_path'], 'region': region['id'], 'name': region['name'], 'port': region['port'],
             'already': bool(listed) and made, 'problems': problems, 'warnings': warnings,
             'steps': ['%s is already set up on port %d.' % (region['name'], region['port'])]}
@@ -6177,7 +6722,9 @@ def add_beside(group, beside, port=None, apply=False, platform=None):
         ports = [r['port'] for r in server['regions']]
         steps.append('Write %s: %s as a server of its own on %s, %s in %s.'
                      % (path, region['name'], 'port %d' % ports[0] if len(ports) == 1 else 'ports %d to %d' % (ports[0], ports[-1]), saved, server['root']))
-    if not made:
+    if not made and any(setup_broke_off(server, r) for r in server['regions']):
+        steps.append('Finish its setup, which broke off earlier. What its folder holds stays.')
+    elif not made:
         steps.append('Make its folder there. It is not started; its first start compiles it.' if len(server['regions']) == 1
                      else 'Make a folder there for each of its %d worlds. None is started; a first start compiles it.' % len(server['regions']))
     admins = shared_file(group, 'admins.txt')
@@ -7345,10 +7892,13 @@ def group_check_update(group, only=None, platform=None):
                 'can_update': False, 'reason': 'no local regions on this host', 'regions': {}}
     if any(not host.bounded_by_mainland(group) for _region, host in selected):
         fetch_remote(group, platform)
-    group = dict(group, fetch=None)  # no more fetches for this check
+    group = dict(group, fetch=None, _check_cache={})  # no more fetches; memoize repeated checks in this call
+    listening_ports = Platform().listening_ports() if platform is None else None
     regions = {}
     for region, host in selected:
         host.config['_group'] = group
+        if listening_ports is not None and isinstance(host.platform, Platform):
+            host.platform._listening_ports = listening_ports
         regions[region['id']] = host.check_update()
     # The furthest-behind region is the group's line, so "current" is that region's
     # build: a region already updated must not show as "x -> x" beside its count.
@@ -7864,6 +8414,22 @@ DISCORD_MODE_META = {
         'slots': [],
         'planners': False,
     },
+    'extraction': {
+        'name': 'Extraction Survival',
+        'description': 'Tactical extraction raids with persistent safehouses, Scav stealth routes, shared warzone Black Market, Water/Power reserves, and insurance returns.',
+        'category': 'Rounds',
+        'kind': 'live',
+        'slots': [],
+        'planners': False,
+    },
+    'titanfall': {
+        'name': 'Titanfall Frontier',
+        'description': 'High-speed Pilot mobility, four-deck Dagger shuttle safehouses, NPC faction skirmishes, orbital Titanfalls, shared warzone Black Market, and dropship evacuation.',
+        'category': 'Rounds',
+        'kind': 'live',
+        'slots': [],
+        'planners': False,
+    },
     'tdm': {
         'name': 'TDM Barracks',
         'description': 'Team deathmatch staging barracks and rotating battle maps.',
@@ -8010,6 +8576,12 @@ def discord_app_version(group):
     join_url = discord_app_join_url(group) or ''
     modes_json = json.dumps(discord_app_modes(group), sort_keys=True)
     digest = hashlib.sha256(('%s\0%s\0%s\0%s' % (target[0] if target else '', target[1] if target else '', join_url, modes_json)).encode('utf-8'))
+    cfg_path = Path((group.get('discord_activity') or {}).get('config') or '')
+    if cfg_path.is_file():
+        try:
+            digest.update(b'config\0' + cfg_path.read_bytes() + b'\0')
+        except OSError:
+            pass
     for label, root in (('wrapper', source), ('core', core_source)):
         if not root.is_dir():
             continue
@@ -8262,7 +8834,11 @@ def ensure_save_validation(group, start=None, free_mb=None, now=time.time, alive
         if not generation:
             continue
         dmb = read_record(folder / 'validator.json')['dmb']
-        pid = (start or detach)(validator_argv(group, dmb), folder, folder / 'validator.out')
+        if start is None:
+            pid = detach(validator_argv(group, dmb), folder, folder / 'validator.out',
+                         env=gaia_host.byond_env(group, work_dir=folder))
+        else:
+            pid = start(validator_argv(group, dmb), folder, folder / 'validator.out')
         write_record(state_path, done=done, pid=pid, region=region['id'], generation=generation, dir=str(folder), started=int(now()))
         return {'save_validation': {region['id']: 'started'}}
     return {}
@@ -8343,6 +8919,20 @@ def serve_fortresses(group, platform=None):
     if group.get('game', 'civ13') != 'ps13' or not any(ps13_slots.is_slot(r) for r in group['regions']):
         return {}
     return ps13_slots.serve(group, hosts(group, platform=platform))
+
+
+def serve_waiting_fortresses(group, platform=None):
+    """serve_fortresses between two supervise passes, so a player who wakes a fortress does not
+    wait for the next one. Returns (what it did, whether to look again soon)."""
+    if (group.get('game', 'civ13') != 'ps13' or not any(ps13_slots.is_slot(r) for r in group['regions'])
+            or dormant(group) or not host_has_role(group, 'fortresses')):
+        return {}, True
+    waits = ps13_slots.due(group, hosts(group, platform=platform))
+    if not waits:
+        return {}, True
+    done = serve_fortresses(group, platform=platform)
+    # A full server or a slot that can't start is left to the supervise passes.
+    return done, not ps13_slots.failed(done) and (bool(done) or waits == 'loading')
 
 
 PLAYER_ACTIVITY_MINUTES = 15
@@ -8671,7 +9261,13 @@ def group_status(group, only=None, view=region_view, platform=None, observations
     selected = [r for r in group['regions'] if only in (None, r['id'])]
     if not selected:
         raise Refused('no region %s in the group' % only)
-    pairs = [(r, RegionHost(region_config(group, r), platform)) for r in selected if not is_remote_region(group, r)]
+    listening_ports = Platform().listening_ports() if platform is None and len(selected) > 1 else None
+    def make_host(region):
+        cfg = region_config(group, region)
+        if listening_ports is not None:
+            cfg['_listening_ports'] = listening_ports
+        return RegionHost(cfg, platform)
+    pairs = [(r, make_host(r)) for r in selected if not is_remote_region(group, r)]
     if platform is None and len(pairs) > 1:
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(16, len(pairs))) as pool:
             entries = list(pool.map(one, pairs))

@@ -7,11 +7,13 @@
 #define TOWN_MAP_CELL 12
 
 /obj/map_metadata/nomads/outbreak/chart_window(turf/T)
-	return list(round((T.x - 1) / OUTBREAK_CELL) * OUTBREAK_CELL, round((T.y - 1) / OUTBREAK_CELL) * OUTBREAK_CELL, OUTBREAK_CELL, TOWN_MAP_CELL)
+	var/wx = streamed_ground ? streamed_ground.world_x(T) : T.x
+	var/wy = streamed_ground ? streamed_ground.world_y(T) : T.y
+	return list(round((wx - 1) / OUTBREAK_CELL) * OUTBREAK_CELL, round((wy - 1) / OUTBREAK_CELL) * OUTBREAK_CELL, OUTBREAK_CELL, TOWN_MAP_CELL)
 
 /obj/map_metadata/nomads/outbreak/chart_place(turf/T)
 	var/datum/ground_source/outbreak/county = streamed_ground?.source
-	return county?.place_name(T.x, T.y)
+	return county?.place_name(streamed_ground.world_x(T), streamed_ground.world_y(T))
 
 /obj/item/weapon/cartography_map/town
 	name = "town map"
@@ -30,8 +32,8 @@
 	if (!T || !istype(county))
 		return M
 	var/list/near = list()
-	var/i = round((T.x - 1) / OUTBREAK_CELL)
-	var/j = round((T.y - 1) / OUTBREAK_CELL)
+	var/i = round((streamed_ground.world_x(T) - 1) / OUTBREAK_CELL)
+	var/j = round((streamed_ground.world_y(T) - 1) / OUTBREAK_CELL)
 	for (var/over in -1 to 1)
 		for (var/up in -1 to 1)
 			if (i + over < 0 || j + up < 0 || i + over >= county.cells_x || j + up >= county.cells_y)
@@ -52,10 +54,22 @@
 	if (chart_land || town_i < 0 || !istype(county))
 		return
 	var/datum/outbreak_cell/C = county.cell_at(town_i, town_j)
-	var/turf/T = C ? locate(C.x, C.y, streamed_ground.z) : null
-	if (!T)
+	if (!C)
 		return
-	start_chart(T)
+	var/turf/T = streamed_ground.turf_at(C.x, C.y, FALSE)
+	if (T)
+		start_chart(T)
+	else
+		chart_x = town_i * OUTBREAK_CELL
+		chart_y = town_j * OUTBREAK_CELL
+		chart_cell = TOWN_MAP_CELL
+		chart_cols = CEILING(OUTBREAK_CELL / chart_cell, 1)
+		chart_rows = CEILING(OUTBREAK_CELL / chart_cell, 1)
+		chart_ink = ""
+		chart_notes = null
+		var/world_id = shard_group && shard_group.enabled && shard_group.region ? shard_group.region : (map ? map.ID : "world")
+		chart_land = "[world_id]:[streamed_ground.z]:[chart_x],[chart_y]"
+		chart_label = C.name
 	name = "map of [C.name]"
 	var/list/cells = new /list(chart_cols * chart_rows)
 	for (var/n in 1 to cells.len)

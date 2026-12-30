@@ -26,6 +26,8 @@
 	predatory_carnivore = 1
 	carnivore = 1
 	scavenger = 1
+	predator_territorial_exception = TRUE
+	hostilesounds = list('sound/animals/bear/beargrowl.ogg')
 	fat_extra = 3
 
 	var/cub = FALSE

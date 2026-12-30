@@ -2,7 +2,7 @@
 // connection or a server crash in a raid never takes them. Each item is stored as
 // its saved record under "pouch" in the profile and is only built when taken out.
 
-#define EXTRACTION_POUCH_MOST 6
+#define EXTRACTION_POUCH_MOST 12
 
 /// Returns how many items the pouch of profile P holds: two, and two more per level of its upgrade.
 /proc/extraction_pouch_size(list/P)
@@ -40,7 +40,7 @@
 		candidate["stash"] = stash
 	var/list/pouch = islist(candidate["pouch"]) ? candidate["pouch"] : list()
 	pouch += list(json_decode(json_encode(entry)))
-	if (pouch.len > extraction_pouch_size(candidate) || !valid_entries(candidate["stash"] + pouch, 64 + EXTRACTION_POUCH_MOST)) return FALSE
+	if (pouch.len > extraction_effective_pouch_slots(candidate) || !valid_entries(candidate["stash"] + pouch, 64 + EXTRACTION_POUCH_MOST)) return FALSE
 	candidate["pouch"] = pouch
 	return commit(candidate)
 
@@ -73,7 +73,7 @@
 /obj/map_metadata/extraction_survival/proc/pouch_store(mob/living/human/H, obj/item/I)
 	if (!pouch_access(H) || !I || !H.item_is_in_hands(I) || !H.canUnEquip(I)) return FALSE
 	var/datum/extraction_session/S = H.extraction_session
-	if (length(S.profile["pouch"]) >= extraction_pouch_size(S.profile))
+	if (length(S.profile["pouch"]) >= extraction_effective_pouch_slots(S.profile))
 		to_chat(H, "Your secure pouch is full.")
 		return FALSE
 	var/refusal = extraction_pouch_refusal(I)
@@ -136,7 +136,7 @@
 		var/count = scalars["amount"] > 1 ? "[scalars["amount"]] x " : ""
 		number++
 		options["Take out [number]: [count][scalars["name"]]"] = entry["id"]
-	var/choice = options[WWinput(H, "[number] of [extraction_pouch_size(S.profile)] spaces used. If you die in a raid, you keep what is in here. It holds small items only.", "Secure pouch", "Cancel", options + list("Cancel"))]
+	var/choice = options[WWinput(H, "[number] of [extraction_effective_pouch_slots(S.profile)] spaces used. If you die in a raid, you keep what is in here. It holds small items only.", "Secure pouch", "Cancel", options + list("Cancel"))]
 	if (!choice || !pouch_access(H)) return
 	if (choice == held)
 		// Leave a moment in which a fight can interrupt it.

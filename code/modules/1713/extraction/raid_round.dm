@@ -13,7 +13,7 @@
 	proc/round_briefing()
 		return "This district closes after thirty minutes. Extract or ship gear before closure."
 	proc/confirm_insurance(mob/living/human/H, list/offer)
-		return WWinput(H, "Pay [offer["cost"]] workshop parts to insure eligible carried equipment for this round? Returns keep lost condition and require one additional full completed round before reclaim. Ammunition and consumed supplies are excluded. Expiration: to be implemented.", "Insurance quote", "Cancel", list("Pay and deploy", "Cancel")) == "Pay and deploy"
+		return WWinput(H, "Pay [offer["cost"]] workshop parts to insure eligible carried equipment for this round? Returns keep lost condition, arrive after one full completed round, and expire [EXTRACTION_INSURANCE_EXPIRE_ROUNDS] rounds after arrival. Ammunition and consumed supplies are excluded.", "Insurance quote", "Cancel", list("Pay and deploy", "Cancel")) == "Pay and deploy"
 	proc/ensure_round()
 		if (!returns) returns = new(accounts, codec)
 		if (!returns.ready()) return FALSE
@@ -115,7 +115,8 @@
 			if (!E) return FALSE
 			var/list/condition = E["condition"]
 			var/list/actions = E["state"] == "eligible" ? list("Reclaim", "Back") : list("Back")
-			var/action = WWinput(H, "[E["name"]]. Item [E["item_id"]]. Condition [condition["health"]]/[condition["maxhealth"]]. Found in raid: [E["found_in_raid"] ? "yes" : "no"]. Returned generation [E["returned_generation"]]; eligible generation [E["eligible_generation"]]. Expiration: to be implemented.", "Returned equipment", "Back", actions)
+			var/exp_line = E["state"] == "expired" ? "Expired." : "Expires after round [E["expires_generation"]] ([E["rounds_remaining"]] round\s left)."
+			var/action = WWinput(H, "[E["name"]]. Item [E["item_id"]]. Condition [condition["health"]]/[condition["maxhealth"]]. Found in raid: [E["found_in_raid"] ? "yes" : "no"]. Returned generation [E["returned_generation"]]; eligible generation [E["eligible_generation"]]. [exp_line]", "Returned equipment", "Back", actions)
 			if (!owned(H) || H.extraction_session != S || H.stat != CONSCIOUS || !H.Adjacent(S.house)) return FALSE
 			if (action != "Reclaim") continue
 			var/list/fresh = S.inspect_insurance_mail(cursor)

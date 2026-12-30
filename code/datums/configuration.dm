@@ -118,6 +118,13 @@
 	var/allowedgamemodes = "ALL"
 	/// TDM shard groups: the battle map every round uses, with no epoch or map vote (BATTLE_FIXED_MAP).
 	var/battle_fixed_map = null
+	/// Enables Overwatch-style deathcam clips on TDM rounds (TDM_DEATHCAM_ENABLED).
+	var/tdm_deathcam_enabled = FALSE
+	/// Lookback window in seconds for TDM deathcams (TDM_DEATHCAM_SECONDS).
+	var/tdm_deathcam_seconds = 10
+	/// Optional HTTPS web replay viewer URL for saved clips (RECORDING_VIEWER_BASE_URL).
+	var/recording_viewer_base_url = ""
+	var/region_map = null // the land a shared build lays (code/modules/region_maps)
 
 	var/error_cooldown = 600 // The "cooldown" time for each occurrence of a unique error
 	var/error_limit = 50 // How many occurrences before the next will silence them
@@ -262,6 +269,9 @@
 
 				if ("battle_fixed_map")
 					battle_fixed_map = uppertext(trim(value))
+
+				if ("region_map")
+					region_map = trim(value)
 
 				if ("unprivileged_scripts")
 					unprivileged_scripts = TRUE
@@ -697,6 +707,15 @@
 					continue // read from the file only while filing an issue, so it never sits in a variable
 				if ("bug_report_screenshot_token")
 					continue // the same, while uploading a screenshot
+
+				if ("tdm_deathcam_enabled")
+					config.tdm_deathcam_enabled = TRUE
+				if ("tdm_deathcam_seconds")
+					var/dcam_s = text2num(value)
+					if (isnum(dcam_s))
+						config.tdm_deathcam_seconds = clamp(round(dcam_s), 3, 30)
+				if ("recording_viewer_base_url")
+					config.recording_viewer_base_url = value ? trim(value) : ""
 				
 
 				if("error_cooldown")

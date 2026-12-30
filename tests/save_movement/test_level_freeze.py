@@ -159,6 +159,15 @@ class LevelFreeze(unittest.TestCase):
         decline = drain.index('if(!ref)\n\t\t\t\tmoving_save_roots -= identity\n\t\t\t\tcontinue')
         self.assertLess(decline, drain.index('throw EXCEPTION("Moving save roster member disappeared or changed ownership")'))
 
+    def test_the_save_library_writes_animals_without_a_staged_capture(self):
+        # They stand still during the capture of their level, so staging each one only cost time.
+        roster = proc_body(self.saving, '/map_storage/proc/prepare_moving_save_roster()')
+        self.assertLess(roster.index('if(native_saves_ready()) return'), roster.index('registry'))
+        native = read('code/modules/persistence/stream/native_fields.dm')
+        self.assertIn('debug_recovery)', proc_body(native, '/map_storage/native_saves_ready()'))
+        start = proc_body(native, '/map_storage/start_native_things()')
+        self.assertIn('if(native_saves_ready()) moving_save_roots = list()', start)
+
     def test_a_save_that_failed_on_an_animal_saves_again(self):
         functions = read(FUNCTIONS)
         savemap = proc_body(functions, '/datum/controller/gameticker/proc/savemap(')

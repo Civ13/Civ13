@@ -97,6 +97,42 @@ class CalorieSources(unittest.TestCase):
             self.assertNotRegex(text, r'nutrition\s*-=', path)
             self.assertIn('burn_food(', text, path)
 
+    def test_mead_single_definition_and_parent_ingestion(self):
+        self.assertEqual(FOODS.count('\n/datum/reagent/ethanol/mead\n'), 1)
+        mead_body = proc_body(FOODS, '/datum/reagent/ethanol/mead/affect_ingest(var/mob/living/human/M, var/alien, var/removed)')
+        self.assertTrue(mead_body.lstrip().startswith('..()'))
+        compounds = read('code/modules/reagents/Chemistry-Reagents/Chemistry-Reagents-Compounds.dm')
+        ethanol_body = proc_body(compounds, '/datum/reagent/ethanol/affect_ingest(var/mob/living/human/M, var/alien, var/removed)')
+        self.assertIn('if (nutriment_factor > 0)', ethanol_body)
+        self.assertIn('M.nutrition += nutriment_factor * removed', ethanol_body)
+        self.assertIn('M.digest_food(nutriment_factor * removed)', ethanol_body)
+        self.assertIn('M.diet_intake(src, removed)', ethanol_body)
+        sugar_body = proc_body(compounds, '/datum/reagent/sugar/affect_ingest(var/mob/living/human/M, var/alien, var/removed)')
+        self.assertIn('M.nutrition += removed * 2', sugar_body)
+        self.assertIn('M.digest_food(removed * 2)', sugar_body)
+        self.assertIn('M.diet_intake(src, removed)', sugar_body)
+
+    def test_comfort_drinks_grant_mood_leisure(self):
+        tea_body = proc_body(FOODS, '/datum/reagent/drink/tea/affect_ingest(var/mob/living/human/M, var/alien, var/removed)')
+        self.assertIn('M.mood_leisure("a soothing cup of tea", 2, 6000)', tea_body)
+        icetea_block = FOODS[FOODS.index('\n/datum/reagent/drink/tea/icetea\n'):FOODS.index('\n/datum/reagent/drink/coffee/icecoffee\n')]
+        self.assertNotIn('/affect_ingest', icetea_block)
+        coco_body = proc_body(FOODS, '/datum/reagent/drink/hot_coco/affect_ingest(var/mob/living/human/M, var/alien, var/removed)')
+        self.assertTrue(coco_body.lstrip().startswith('..()'))
+        self.assertIn('M.mood_leisure("hot chocolate", 3, 6000)', coco_body)
+
+    def test_doctor_handbook_and_safehouse_rooms_use_calories(self):
+        handbook = read('code/modules/1713/doctor_handbook.dm')
+        self.assertIn('var/hunger_coeff = clamp(C.calories / CALORIE_HEALTHY, 0, 1)', handbook)
+        self.assertIn('var/calorie_sev = C.calorie_severity()', handbook)
+        self.assertIn('if (C.calories < CALORIE_LEAN || thirst_coeff < 0.4)', handbook)
+        self.assertIn('C.calorie_word()', handbook)
+
+        rooms = read('code/modules/1713/extraction/safehouse_rooms.dm')
+        raid_benefits = proc_body(rooms, '/obj/map_metadata/extraction_survival/proc/room_raid_benefits(mob/living/human/H)')
+        self.assertIn('H.nutrition = H.max_nutrition', raid_benefits)
+        self.assertIn('H.calories = max(H.calories, CALORIE_HEALTHY)', raid_benefits)
+
 
 if __name__ == '__main__':
     unittest.main()

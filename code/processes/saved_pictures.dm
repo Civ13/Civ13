@@ -51,7 +51,7 @@
 /// The pictures in H's saved fields that the game drew itself. One from the
 /// game's files has its path as its text, and saves at once.
 /proc/saved_pictures_of(mob/living/human/H)
-	var/list/found = list(H.icon, H.stand_icon ? H.stand_icon.icon : null)
+	var/list/found = list(H.icon, H.stand_icon)
 	for (var/obj/item/organ/external/limb in H.organs)
 		found += limb.icon
 	. = list()

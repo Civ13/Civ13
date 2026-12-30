@@ -20,6 +20,8 @@
 // ============================================================
 
 #define BOAT_UPKEEP_TIME 50
+#define BILGE_BUCKET_DELAY 0.4
+#define BILGE_DRAG_MAX_BUCKETS 9
 
 /obj/structure/vehicle/raft
 	var/lash_wear = BOAT_RAFT_NEW_WEAR
@@ -83,47 +85,64 @@
 /obj/structure/vehicle/raft/proc/wear_delay()
 	. = 0
 	if (has_lashings() && lash_wear >= BOAT_LASH_SLACK)
-		. += 2
+		. += lash_wear >= BOAT_LASH_LOOSE ? 0.6 : 0.2
 	if (soaks())
 		if (soak >= BOAT_SOAK_LOGGED)
-			. += 3
+			. += 0.8
 		else if (soak >= BOAT_SOAK_HEAVY)
-			. += 1
+			. += 0.3
+	. = min(., 1.2)
 
-/// Scales a small boat's step delay by sea current and swell when sea motion is active on salt water.
+/// Returns progressive hydrodynamic drag in deciseconds from water sloshing in the bilge (1 to 9 bucketfuls).
+/obj/structure/vehicle/proc/bilge_drag_delay()
+	var/water_in = max(bilge, bilge_water)
+	if (!takes_water() || water_in <= 0)
+		return 0
+	return round(min(BILGE_DRAG_MAX_BUCKETS, water_in) * BILGE_BUCKET_DELAY, 0.1)
+
+/// Scales a small boat's step delay by river flow and sea current/swell.
 /obj/structure/vehicle/raft/proc/sea_step_delay(delay, m_dir)
-	if (!delay || !m_dir || !sea_motion_on() || !sea_water_at(loc))
+	if (boat_moored || !delay || !m_dir || !isturf(loc))
 		return delay
 	var/angle = dir2angle(m_dir)
 	if (isnull(angle))
 		return delay
-	var/factor = sea_speed_factor(loc, angle, 10 / max(1, delay))
+	var/factor = water_medium_speed_factor(loc, angle, 10 / max(0.4, delay), FALSE)
 	if (!factor || factor == 1)
 		return delay
-	return max(2, round(delay / factor, 0.1))
+	return max(0.4, round(delay / factor, 0.2))
 
 // Tenths of a second her next tile takes, heading m_dir.
-/// Returns the boat's move delay including wear and sea current/swell.
+/// Returns the boat's move delay including crew, wear, bilge drag and river/sea currents.
 /obj/structure/vehicle/raft/proc/step_delay(m_dir)
-	var/delay = initial(vehicle_m_delay) + wear_delay()
-	if (!m_dir || !sea_motion_on() || !sea_water_at(loc))
-		return delay
-	var/angle = dir2angle(m_dir)
-	if (isnull(angle))
-		return delay
-	var/factor = sea_speed_factor(loc, angle, 10 / max(1, delay))
-	if (!factor || factor == 1)
-		return delay
-	return max(2, round(delay / factor, 0.1))
+	var/delay = initial(vehicle_m_delay)
+	if (second_crew_paddler())
+		delay = 1.4
+	delay += wear_delay() + bilge_drag_delay()
+	return sea_step_delay(delay, m_dir)
 
-/// Returns the effective move delay heading m_dir, applying sea current/swell once for all raft subtypes.
+/// Returns the effective move delay heading m_dir, applying bilge drag, river/sea currents and water surface resistance once for all raft subtypes.
 /obj/structure/vehicle/raft/proc/effective_step_delay(m_dir)
 	var/delay = step_delay(m_dir)
-	// Plain rafts apply sea_step_delay() in step_delay(); dugout and outrigger overrides
+	// Plain rafts apply bilge_drag_delay() and sea_step_delay() in step_delay(); dugout and outrigger overrides
 	// do not call ..(), so scale their delay here without touching those files.
 	if (istype(src, /obj/structure/vehicle/raft/dugout))
-		return sea_step_delay(delay, m_dir)
-	return delay
+		delay = sea_step_delay(delay + bilge_drag_delay(), m_dir)
+	return max(0.4, round(delay * water_step_factor(loc), 0.2))
+
+/obj/structure/vehicle/boat/upkeep_step(turf/start)
+	..()
+	if (sails && sails_on)
+		return
+	var/step_dir = (isturf(start) && isturf(loc) && start != loc) ? get_dir(start, loc) : (driver ? driver.dir : dir)
+	var/total = vehicle_m_delay + 1 + bilge_drag_delay()
+	if (!boat_moored && step_dir && isturf(loc))
+		var/angle = dir2angle(step_dir)
+		if (!isnull(angle))
+			var/factor = water_medium_speed_factor(loc, angle, 10 / max(1, total), FALSE)
+			if (factor && factor != 1)
+				total /= factor
+	vehicle_m_delay = max(0.2, round(total - 1, 0.1))
 
 /obj/structure/vehicle/raft/processmove(m_dir = null)
 	vehicle_m_delay = effective_step_delay(m_dir)
@@ -146,12 +165,15 @@
 
 /// Hook called when the vehicle takes on water. Does nothing by default.
 /obj/structure/vehicle/proc/took_water()
+	if (istype(pulledby, /mob/living/human))
+		to_chat(pulledby, SPAN_NOTICE("You push \the [src] afloat."))
 	return
 
 /obj/structure/vehicle/raft/came_ashore()
 	ashore_since = world.time
 
 /obj/structure/vehicle/raft/took_water()
+	..()
 	dry_out()
 	ashore_since = null
 
@@ -280,3 +302,5 @@
 		. = trim("[.] Her sail is torn: [BOAT_SAIL_CLOTH] pieces of cloth mend it.")
 
 #undef BOAT_UPKEEP_TIME
+#undef BILGE_BUCKET_DELAY
+#undef BILGE_DRAG_MAX_BUCKETS

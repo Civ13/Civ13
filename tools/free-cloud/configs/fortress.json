@@ -1,0 +1,72 @@
+{
+  "group": "fortress",
+  "game": "ps13",
+  "persistent": true,
+  "save_minutes": 15,
+  "repository": "/srv/civ13/src/Pocket-Stronghold-13",
+  "root": "/srv/civ13/groups/fortress",
+  "served_by": "/srv/civ13/groups/earth.json",
+  "fetch": "origin",
+  "revision": "origin/master",
+  "compiler": "/opt/civ13/byond/wrapper/DreamMaker",
+  "daemon": "/opt/civ13/byond/wrapper/DreamDaemon",
+  "byond_bin": "/opt/civ13/byond/wrapper",
+  "git": "git",
+  "python": "/usr/bin/python3",
+  "public_host": "oci-byond.example.com",
+  "public": false,
+  "doorman_port": 1713,
+  "mainland": "lobby",
+  "freeze_idle_minutes": 10,
+  "wake_min_free_mb": 1024,
+  "evict_below_free_mb": 1536,
+  "cold_start_min_free_mb": 1024,
+  "start_requires_byond_pager": false,
+  "update_when_empty": true,
+  "auto_update": true,
+  "auto_update_interval_minutes": 5,
+  "auto_update_max_defer_minutes": 120,
+  "maintenance": {
+    "enabled": false,
+    "time": "04:00",
+    "warning_minutes": 10,
+    "late_minutes": 90
+  },
+  "asset_pack_out_dir": "/srv/civ13/assets-out/ps13",
+  "asset_pack_base_url": "https://oci-assets.example.com/ps13",
+  "asset_pack_config": "config/assets.json",
+  "asset_pack_manifest_dest": "data/assets/manifest.json",
+  "asset_pack_r2": {
+    "enabled": true,
+    "prefix": "ps13",
+    "credentials_file": "/etc/civ13/r2.env",
+    "max_gib": 8.5,
+    "keep_generations": 3,
+    "timeout_seconds": 600
+  },
+  "regions": [
+    {
+      "id": "lobby",
+      "name": "Fortress Lobby",
+      "kind": "PS13_LOBBY",
+      "port": 2001,
+      "standby_port": 2011,
+      "public": false,
+      "overlay": "/srv/civ13/groups/overlay/fortress"
+    },
+    {
+      "id": "fort1",
+      "name": "Fortress 1",
+      "kind": "PS13_FORT",
+      "port": 2002,
+      "standby_port": 2012
+    },
+    {
+      "id": "fort2",
+      "name": "Fortress 2",
+      "kind": "PS13_FORT",
+      "port": 2003,
+      "standby_port": 2013
+    }
+  ]
+}

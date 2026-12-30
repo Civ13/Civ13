@@ -51,3 +51,11 @@ in the same session as the merge, or say in the thread which are left and why.
   are no caps on goals, evidence or references; never merge entries to fit.
 - Screenshots as proof when cheap; map changes always carry renders
   (`civ13-map-renders`).
+- **New BYOND game or gamemode:** confirm it is registered in the Gateway
+  (`BESIDE` / `DISCORD_MODE_META` in `scripts/shard-group/shard_group.py` and
+  `GAMES` in `scripts/shard-group/host_games.py`), documented for BSM
+  (`docs/hosting/<id>.md` with `Setup`, `Management`, `Configuration`, and
+  `Troubleshooting` + `docs/hosting/README.md` + `LocalGamesTests.cs` in
+  `byond-server-manager`), and has a player Wiki page under
+  `wiki/src/gamemodes/` registered in `WIKI_GUIDES` in
+  `scripts/player_help_bridge.py`.

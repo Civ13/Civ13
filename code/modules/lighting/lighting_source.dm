@@ -262,6 +262,8 @@
 		FOR_DVIEW(var/turf/T, light_range, source_turf, INVISIBILITY_LIGHTING)
 			if (streamed_ground && !T.lighting_overlay)
 				streamed_ground.light_tile(T) // ground_daylight.dm
+			else if (lazy_daylight_instance && !T.lighting_overlay && lazy_daylight_instance.manages_z(T.z))
+				lazy_daylight_instance.light_tile(T)
 			if (!T.has_opaque_atom)
 				if (!turf_corners)
 					turf_corners = new/list(4)
@@ -308,6 +310,8 @@
 		var/turf/T = A
 		if (T.affecting_lights)
 			T.affecting_lights -= src
+		if (lazy_daylight_instance && T.lighting_overlay && lazy_daylight_instance.manages_z(T.z))
+			civ13_lazy_queue_unlight(T)
 
 	affecting_turfs.Cut()
 
@@ -320,8 +324,14 @@
 
 		if (C.affecting)
 			C.affecting -= src
+		if (lazy_daylight_instance && !length(C.affecting))
+			for (var/mi in 1 to 4)
+				var/turf/MT = C.master_turf(mi)
+				if (MT && MT.lighting_overlay)
+					civ13_lazy_queue_unlight(MT)
 
 	effect_str.Cut()
+	civ13_lazy_flush_unlights()
 
 /// Recalculates this light's effect on corner C.
 /datum/light_source/proc/recalc_corner(var/datum/lighting_corner/C)
@@ -335,6 +345,10 @@
 	var/list/datum/lighting_corner/corners = list()
 	var/list/turf_corners
 	FOR_DVIEW(var/turf/T, light_range, source_turf, FALSE)
+		if (streamed_ground && !T.lighting_overlay)
+			streamed_ground.light_tile(T)
+		else if (lazy_daylight_instance && !T.lighting_overlay && lazy_daylight_instance.manages_z(T.z))
+			lazy_daylight_instance.light_tile(T)
 		if (T.has_opaque_atom)
 			corners |= null
 			continue
@@ -393,6 +407,12 @@
 			C.affecting -= src
 		REMOVE_CORNER(C)
 		effect_str -= C
+		if (lazy_daylight_instance && !length(C.affecting))
+			for (var/mi in 1 to 4)
+				var/turf/MT = C.master_turf(mi)
+				if (MT && MT.lighting_overlay)
+					civ13_lazy_queue_unlight(MT)
+	civ13_lazy_flush_unlights()
 
 #undef effect_update
 #undef LIGHT_CRAWL_RANGE

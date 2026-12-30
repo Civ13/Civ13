@@ -88,9 +88,9 @@ var/global/weather_storm_count = 0
 		return TRUE
 	var/x = centre_x()
 	var/y = centre_y()
-	if ((x < -radius_x && vel_x <= 0) || (x > world.maxx + radius_x && vel_x >= 0))
+	if ((x < -radius_x && vel_x <= 0) || (x > weather_map_maxx() + radius_x && vel_x >= 0))
 		return TRUE
-	if ((y < -radius_y && vel_y <= 0) || (y > world.maxy + radius_y && vel_y >= 0))
+	if ((y < -radius_y && vel_y <= 0) || (y > weather_map_maxy() + radius_y && vel_y >= 0))
 		return TRUE
 	return FALSE
 
@@ -114,8 +114,10 @@ var/global/weather_storm_count = 0
 	var/turf/T = get_turf(A)
 	if (!T)
 		return
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
 	for (var/datum/weather_system/S in weather_systems)
-		if (S.kind == WEATHER_SYSTEM_STORM && S.strength_at(T.x, T.y) > 0)
+		if (S.kind == WEATHER_SYSTEM_STORM && S.strength_at(tx, ty) > 0)
 			S.lifetime = min(S.lifetime, (world.time - S.born) + 1200)
 			if (weather_tornado?.parent_storm == S)
 				weather_tornado_clear()
@@ -224,7 +226,7 @@ var/global/weather_storm_count = 0
 		. = weather_wind_strength(sqrt(weather_wind_raw_x * weather_wind_raw_x + weather_wind_raw_y * weather_wind_raw_y))
 	if (!T || !weather_storm_count)
 		return
-	var/strength = weather_storm_strength(T.x, T.y)
+	var/strength = weather_storm_strength(sparse_atlas_world_x(T), sparse_atlas_world_y(T))
 	if (strength >= WEATHER_BAND_HEAVY)
 		. = max(., weather_storm_severe ? 4 : 3)
 	else if (strength >= WEATHER_BAND_STEADY)
@@ -252,10 +254,12 @@ var/global/weather_storm_count = 0
 	S.wobble = rand(0, 359)
 	S.born = world.time
 	S.lifetime = rand(9000, 24000) // 15 to 40 minutes
+	var/map_w = weather_map_maxx()
+	var/map_h = weather_map_maxy()
 	if (isnull(aim_x))
-		aim_x = rand(round(world.maxx * 0.1), max(1, round(world.maxx * 0.9)))
+		aim_x = rand(round(map_w * 0.1), max(1, round(map_w * 0.9)))
 	if (isnull(aim_y))
-		aim_y = rand(round(world.maxy * 0.1), max(1, round(world.maxy * 0.9)))
+		aim_y = rand(round(map_h * 0.1), max(1, round(map_h * 0.9)))
 	var/list/wind = weather_wind_unit()
 	var/speed = weather_wind_speed()
 	S.vel_x = wind[1] * speed
@@ -265,7 +269,7 @@ var/global/weather_storm_count = 0
 	if (!isnull(arrive_in))
 		back = max(S.radius_x, S.radius_y) + arrive_in * speed
 	else
-		back = weather_upwind_distance(wind[1], wind[2], aim_x, aim_y, S.radius_x, S.radius_y, world.maxx, world.maxy)
+		back = weather_upwind_distance(wind[1], wind[2], aim_x, aim_y, S.radius_x, S.radius_y, map_w, map_h)
 	S.origin_x = aim_x - wind[1] * back
 	S.origin_y = aim_y - wind[2] * back
 	S.origin_time = world.time
@@ -282,7 +286,7 @@ var/global/weather_storm_count = 0
 // rolled than on a small map: one storm covers a battle map, not a region.
 /// Returns how many weather systems this map size can hold.
 /proc/weather_system_capacity()
-	return clamp(round((world.maxx * world.maxy) / 40000), 1, WEATHER_STORM_PLACES_MAX)
+	return clamp(round((weather_map_maxx() * weather_map_maxy()) / 40000), 1, WEATHER_STORM_PLACES_MAX)
 
 // One roll of the season's weather pool. A wet or extreme result sends a
 // storm across the map; a clear result lifts any zone weather still pinned.
@@ -373,8 +377,10 @@ var/global/weather_storm_severe = FALSE
 	var/turf/T = get_turf(A)
 	if (!T)
 		return FALSE
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
 	for (var/datum/weather_system/S in weather_systems)
-		if (S.kind == WEATHER_SYSTEM_HEAT && S.strength_at(T.x, T.y) >= WEATHER_BAND_LIGHT)
+		if (S.kind == WEATHER_SYSTEM_HEAT && S.strength_at(tx, ty) >= WEATHER_BAND_LIGHT)
 			return TRUE
 	return FALSE
 
@@ -502,7 +508,7 @@ var/global/weather_sample_actor_tlen = -1
 	weather_sample_intensity = (place.weather == WEATHER_WET || place.weather == WEATHER_EXTREME) ? place.weather_intensity : 0
 	if (!weather_storm_count || place.location != AREA_OUTSIDE || !istype(place, /area/caribbean))
 		return
-	var/strength = weather_storm_strength(T.x, T.y)
+	var/strength = weather_storm_strength(sparse_atlas_world_x(T), sparse_atlas_world_y(T))
 	var/list/state = weather_precip_adjust(weather_storm_state(place.climate, strength, weather_storm_severe), T, strength)
 	if (!state)
 		return
@@ -619,8 +625,10 @@ var/global/weather_sample_actor_tlen = -1
 		var/area/place = T.loc
 		if (!istype(place) || place.location != AREA_OUTSIDE)
 			continue
+		var/tx = sparse_atlas_world_x(T)
+		var/ty = sparse_atlas_world_y(T)
 		for (var/datum/weather_system/S in weather_systems)
-			var/strength = S.strength_at(T.x, T.y)
+			var/strength = S.strength_at(tx, ty)
 			if (S.kind == WEATHER_SYSTEM_HEAT)
 				if (strength >= WEATHER_BAND_LIGHT)
 					if (!(who in S.inside))
@@ -632,8 +640,8 @@ var/global/weather_sample_actor_tlen = -1
 				continue
 			if (strength > 0 || (who in S.warned) || S.power() <= 0)
 				continue
-			var/dx = S.centre_x() - T.x
-			var/dy = S.centre_y() - T.y
+			var/dx = S.centre_x() - tx
+			var/dy = S.centre_y() - ty
 			var/reach = max(S.radius_x, S.radius_y) + WEATHER_WARNING_RANGE
 			if (dx * dx + dy * dy > reach * reach)
 				continue

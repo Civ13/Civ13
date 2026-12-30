@@ -51,8 +51,8 @@ BLUEPRINTS = {
 
 # Material key -> (what to call it, words that match the stack's in-game name). The game names stacks
 # "wood logs", "stone blocks" and "leaf bundles" (material use_name + sheet name), singular when one is left.
-LISTING_CAP = 64  # character_observe lists at most this many nearby things
-SIGHT, DARK_SIGHT, DIM = 5, 2, 0.2  # tiles round her it lists them from, the same when it is as dark as DIM
+LISTING_CAP = 64  # an older game lists at most this many nearby things. A newer one tells how many it left out: `unlisted`, `unlisted_standing`
+SIGHT = 2  # tiles round her it lists them from for certain: at night no more is made out, and a fire where she stands tells nothing about the dark beyond it
 MATERIALS = {
     "wood": ("wood logs", ("wood log", "wooden plank")),
     "planks": ("finished planks", ("woodplank plank", "finished plank")),
@@ -171,6 +171,11 @@ def note_walls(observation, ledger, project=None):
             gone.add(tile)
             item["gone"] = True
     ledger[:] = [item for item in ledger if not item.pop("gone", False)]
+    for piece in pieces(project) if project and project.get("name") in BLUEPRINTS and project.get("z") == here[2] else ():
+        tile = (piece["x"], piece["y"])  # what stands of the building and is not written down, such as a wall she once missed in the dark
+        row = next((row for row in at.get(tile, []) if _named(piece, row.get("name")) and not row.get("item")), None)
+        if row and not any((item.get("x"), item.get("y"), item.get("z")) == (*tile, here[2]) and _named(piece, item.get("name")) for item in ledger):
+            ledger.append({"name": row["name"], "x": tile[0], "y": tile[1], "z": here[2], "built": int(time.time())})
     for item in ledger:
         name = str(item.get("name", ""))
         kind = "/obj/covers" if "wall" in name else "/obj/roof" if "roof" in name and "support" not in name else None
@@ -204,13 +209,19 @@ def _between(here, tile):
     return {(math.floor(x + dx), math.floor(y + dy)) for x, y in points for dx in (0.49, 0.51) for dy in (0.49, 0.51)} - {tuple(here[:2]), tuple(tile)}
 
 
+def sight_of(observation):
+    """How many tiles round her nothing that stands is left out of her look: SIGHT, less where so much is about that the list is cut short."""
+    listed, left_out = [row for row in observation.get("nearby") or [] if isinstance(row, dict)], (observation.get("here") or {}).get("unlisted_standing")
+    if left_out == 0 or left_out is None and len(listed) < LISTING_CAP:
+        return SIGHT
+    if left_out:
+        listed = [row for row in listed if not row.get("item") and not row.get("mob")]
+    return min(SIGHT, max((max(abs(row.get("dx") or 0), abs(row.get("dy") or 0)) for row in listed), default=0) - 1)  # the nearest come first: only the last ring is cut short
+
+
 def _in_view(observation, here, at, ledger):
-    """A test for the tiles whose things the game would list to her now: near enough for the light, and no wall or shut door in between."""
-    light = (observation.get("here") or {}).get("light")
-    sight = DARK_SIGHT if isinstance(light, (int, float)) and light < DIM else SIGHT
-    listed = [row for row in observation.get("nearby") or [] if isinstance(row, dict)]
-    if len(listed) >= LISTING_CAP:  # the nearest come first, so only the last ring is cut short
-        sight = min(sight, max(max(abs(row.get("dx") or 0), abs(row.get("dy") or 0)) for row in listed) - 1)
+    """A test for the tiles whose things the game would list to her now: near enough, and no wall or shut door in between."""
+    sight = sight_of(observation)
     blocks = lambda name: any(word in str(name or "").lower() for word in ("wall", "door"))  # noqa: E731
     walls = {tile for tile, rows in at.items() if any(blocks(row.get("name")) and not row.get("item") and not logs_missing(row) for row in rows)}
     walls |= {(item.get("x"), item.get("y")) for item in ledger or [] if item.get("z") == here[2] and blocks(item.get("name")) and not item.get("low")}
@@ -249,6 +260,9 @@ def progress(project, observation, ledger=()):
     return done, remaining
 
 
+LOW = 1  # levels above the sea: the tide comes up nearly that high every hour, puts out fires and fouls wells (docs/sea-tides.md)
+
+
 def ground_heights(observation, here):
     """(x, y) -> height of the ground around one who lives in the world, None for water and rock ({} when the game sends none).
 
@@ -258,6 +272,12 @@ def ground_heights(observation, here):
         return {}
     middle = len(rows) // 2
     return {(here[0] + column - middle, here[1] + row - middle): level for row, levels in enumerate(rows) for column, level in enumerate(levels)}
+
+
+def apart(one, other):
+    """How far two tiles lie from each other: (the steps it takes, how crooked the way is), to find the nearest with."""
+    dx, dy = abs(one[0] - other[0]), abs(one[1] - other[1])
+    return max(dx, dy), dx + dy
 
 
 def barred(observation, here):
@@ -320,7 +340,7 @@ def choose_site(name, observation, radius=4):
     """The north-west corner of a clear spot for the blueprint near the character, or None.
 
     Clear means nothing that stays is listed on any of its tiles or before its door, no water or rock terrain is listed
-    there, and no one else's wall, door or fence is within a tile of it. Bushes and grass are no bar, and trees are felled:
+    there, no tide comes there, and no one else's wall, door or fence is within a tile of it. Bushes and grass are no bar, and trees are felled:
     of two spots the one with fewer trees is taken.
     """
     here = _here(observation)
@@ -332,6 +352,9 @@ def choose_site(name, observation, radius=4):
     ground = ground_heights(observation, here)
     trees = {tile for tile, rows in at.items() if any(map(is_tree, rows))}
     taken, buildings = {tile for tile, level in ground.items() if level is None} - trees, set()
+    low = {tile for tile, level in ground.items() if level is not None and level < LOW}
+    if len(low) == len([level for level in ground.values() if level is not None]):
+        low = set()  # there is nothing else here
     for tile, rows in at.items():
         for row in rows:
             text = (str(row.get("name", "")) + " " + str(row.get("type", ""))).lower()
@@ -350,7 +373,7 @@ def choose_site(name, observation, radius=4):
             if any(max(abs(t[0] - here[0]), abs(t[1] - here[1])) > radius for t in tiles):
                 continue  # keep the whole site in view
             front = before_door({"name": name, "x": corner[0], "y": corner[1]})
-            if tiles & taken or front in taken or steep(tiles, ground):
+            if tiles & taken or front in taken or steep(tiles, ground) or tiles & low:
                 continue
             if any(abs(t[0] - b[0]) <= 1 and abs(t[1] - b[1]) <= 1 for t in tiles for b in buildings):
                 continue

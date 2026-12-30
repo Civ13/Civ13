@@ -217,10 +217,12 @@
 		var/invalid = FALSE
 		if (istype(T, /turf/wall) || istype(T, /turf/floor/dirt/underground) || istype (T, /turf/floor/beach/water))
 			invalid = TRUE
-		for(var/obj/structure/OB in storey_contents_at(T, 0))
+		else if (locate(/obj/covers) in T)
 			invalid = TRUE
-		for(var/obj/covers/OB in T)
-			invalid = TRUE
+		else if (locate(/obj/structure) in T) // any storey
+			for(var/obj/structure/OB in storey_contents_at(T, 0))
+				invalid = TRUE
+				break
 		if (!invalid)
 			emptyTurfs += T
 	if (emptyTurfs.len)

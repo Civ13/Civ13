@@ -205,7 +205,7 @@ var/global/mountain_seam_marked = FALSE
 	if (!open_cave_roof_refusal(user))
 		to_chat(user, "A pickaxe in harm intent breaks away the rock overhead here. That opens the spot to the sky and ends its stone and ore.")
 	if (!mountain_seam_is_seam(x, y))
-		to_chat(user, "Bare bedrock of an old mountain. A pickaxe can still quarry stone from it.")
+		to_chat(user, "Bare bedrock of an old mountain. A pickaxe can still quarry [desert_ground(src) ? "sandstone" : "stone"] from it.")
 		return
 	var/ore_type = mountain_seam_district_ore(x, y)
 	var/ore_name = mountain_seam_ore_name(ore_type)
@@ -235,14 +235,14 @@ var/global/mountain_seam_marked = FALSE
 		if (amount < 1)
 			ore_type = null
 	// Size the load before merging so an existing pile cannot swallow its yield.
-	spawn_stack(/obj/item/stack/material/stone, T, ore_type ? rand(4, 6) : rand(6, 10))
+	spawn_stack(ground_stone_type(T), T, ore_type ? rand(4, 6) : rand(6, 10))
 	if (ore_type)
 		var/obj/item/stack/ore/O = ore_type
 		spawn_stack(ore_type, T, min(amount, initial(O.max_amount)))
 		if (H)
 			to_chat(H, SPAN_GREEN_BOLD("You work some [initial(O.name)] loose from the seam."))
 	else if (H)
-		to_chat(H, SPAN_NOTICE("You quarry some stone from the bedrock."))
+		to_chat(H, SPAN_NOTICE("You quarry some [desert_ground(T) ? "sandstone" : "stone"] from the bedrock."))
 	return ore_type
 
 /// Has H work the mountain floor at T with pickaxe P. Returns TRUE when the work completed.

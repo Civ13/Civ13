@@ -25,6 +25,7 @@
 #define DIET_NOURISHED_FROM 60 // a reserve above this starts to count toward being well fed
 #define DIET_PRACTICE_BONUS 0.10 // most extra practice skill gain from being well fed
 #define DIET_WORK_REFUND 0.10 // most stamina returned for finished mining or chopping
+#define DIET_TASTE_MOOD_GAP 6000 // deciseconds between taste-driven mood shifts
 
 // Global switch for the mild fatigue penalty. It applies only on maps that set
 // diet_penalties (the Nomads maps, where every nutrient group has a renewable
@@ -53,7 +54,7 @@ var/global/list/diet_group_sources = list(
 	"carbohydrate" = "bread, grain, potatoes, corn or honey",
 	"protein" = "meat, eggs, beans or mushrooms",
 	"fat" = "meat, eggs, cheese, coconut or cooking oil",
-	"vitamins" = "vegetables, fruit, citrus juice, berries, turnips, mushrooms or pine bark tea")
+	"vitamins" = "vegetables, fruit, citrus juice, berries, wild greens, turnips, mushrooms or pine bark tea")
 
 // Flavour descriptors carried in nutriment data (ingredient lineage) to nutrient shares.
 var/global/list/diet_descriptor_profiles = diet_descriptor_profiles_table()
@@ -74,9 +75,23 @@ var/global/list/diet_descriptor_profiles = diet_descriptor_profiles_table()
 	"fruit" = list("vitamins" = 0.7, "carbohydrate" = 0.3), "apple" = list("vitamins" = 0.7, "carbohydrate" = 0.3),
 	"beans" = list("protein" = 0.5, "carbohydrate" = 0.5),
 	"mushroom" = list("vitamins" = 0.5, "protein" = 0.5), "mushrooms" = list("vitamins" = 0.5, "protein" = 0.5),
+	"earthy mushroom" = list("vitamins" = 0.5, "protein" = 0.5),
+	"greens" = list("vitamins" = 1), "stinging greens" = list("vitamins" = 1), "bitter greens" = list("vitamins" = 1),
+	"garlic" = list("vitamins" = 0.8, "carbohydrate" = 0.2),
 	"meat" = list("protein" = 0.7, "fat" = 0.3), "canned meat" = list("protein" = 0.7, "fat" = 0.3),
 	"fish" = list("protein" = 0.8, "fat" = 0.2), "salmon" = list("protein" = 0.7, "fat" = 0.3),
 	"egg" = list("protein" = 0.6, "fat" = 0.4), "tofu" = list("protein" = 0.8, "fat" = 0.2),
+	"fried eggs" = list("protein" = 0.6, "fat" = 0.4),
+	"fried egg white and egg yolk" = list("protein" = 0.6, "fat" = 0.4),
+	"chicken" = list("protein" = 0.7, "fat" = 0.3),
+	"baked potato" = list("carbohydrate" = 0.8, "vitamins" = 0.2),
+	"raw potato" = list("carbohydrate" = 0.8, "vitamins" = 0.2),
+	"pumpkin" = list("vitamins" = 0.7, "carbohydrate" = 0.3),
+	"orange" = list("vitamins" = 0.7, "carbohydrate" = 0.3),
+	"lemon" = list("vitamins" = 0.8, "carbohydrate" = 0.2),
+	"lime" = list("vitamins" = 0.8, "carbohydrate" = 0.2),
+	"cherry" = list("vitamins" = 0.7, "carbohydrate" = 0.3),
+	"chocolate" = list("fat" = 0.5, "carbohydrate" = 0.5),
 	"cheese" = list("fat" = 0.5, "protein" = 0.5), "cream" = list("fat" = 1),
 	"olive oil" = list("fat" = 1), "olives" = list("fat" = 0.7, "vitamins" = 0.3),
 	"seafood" = list("protein" = 0.8, "fat" = 0.2))
@@ -95,14 +110,36 @@ var/global/list/diet_reagent_profiles = diet_reagent_profiles_table()
 	"honey" = list("carbohydrate" = 1),
 	"flour" = list("carbohydrate" = 1), "barleyflour" = list("carbohydrate" = 1),
 	"oatflour" = list("carbohydrate" = 1), "rice" = list("carbohydrate" = 1),
-	"glucose" = list("carbohydrate" = 1), "tomato" = list("vitamins" = 1),
+	"glucose" = list("carbohydrate" = 1), "sugar" = list("carbohydrate" = 1), "tomato" = list("vitamins" = 1),
+	"milk" = list("protein" = 0.5, "fat" = 0.3, "carbohydrate" = 0.2),
+	"bmilk" = list("protein" = 0.5, "fat" = 0.3, "carbohydrate" = 0.2),
+	"cream" = list("fat" = 0.8, "protein" = 0.2),
+	"carrotjuice" = list("vitamins" = 0.8, "carbohydrate" = 0.2),
+	"tomatojuice" = list("vitamins" = 0.9, "carbohydrate" = 0.1),
+	"berryjuice" = list("vitamins" = 0.7, "carbohydrate" = 0.3),
+	"applejuice" = list("vitamins" = 0.6, "carbohydrate" = 0.4),
+	"grapejuice" = list("vitamins" = 0.6, "carbohydrate" = 0.4),
+	"watermelonjuice" = list("vitamins" = 0.7, "carbohydrate" = 0.3),
+	"banana" = list("carbohydrate" = 0.6, "vitamins" = 0.4),
+	"sapodillajuice" = list("carbohydrate" = 0.5, "vitamins" = 0.5),
+	"zucchinijuice" = list("vitamins" = 0.8, "carbohydrate" = 0.2),
+	"sapotejuice" = list("carbohydrate" = 0.5, "vitamins" = 0.5),
+	"ale" = list("carbohydrate" = 1), "beer" = list("carbohydrate" = 1),
+	"wheatbeer" = list("carbohydrate" = 1), "mead" = list("carbohydrate" = 1),
+	"cider" = list("carbohydrate" = 0.7, "vitamins" = 0.3),
 	"coconutmilk" = list("fat" = 0.6, "carbohydrate" = 0.4), "apricotjuice" = list("vitamins" = 0.7, "carbohydrate" = 0.3),
 	// Citrus juice: squeezed from the fruit (grown.dm), mostly vitamins and a little sugar.
 	"lemonjuice" = list("vitamins" = 0.8, "carbohydrate" = 0.2), "limejuice" = list("vitamins" = 0.8, "carbohydrate" = 0.2),
 	"orangejuice" = list("vitamins" = 0.7, "carbohydrate" = 0.3))
 
 // Taste identity for reagents that carry no flavour data of their own.
-var/global/list/diet_reagent_descriptors = list("protein" = "meat", "egg" = "egg", "honey" = "honey")
+var/global/list/diet_reagent_descriptors = diet_reagent_descriptors_table()
+/// Returns the table mapping reagent ids to fallback flavour descriptors.
+/proc/diet_reagent_descriptors_table()
+	return list(
+	"protein" = "meat", "egg" = "egg", "honey" = "honey",
+	"sugar" = "sweetness", "ale" = "barley", "beer" = "barley",
+	"wheatbeer" = "wheat", "mead" = "honey", "cider" = "fruit")
 
 // Taste categories are separate from nutrients. Every listed flavour is carried by a
 // reachable food; tests/balanced_diet checks this against the food sources.
@@ -236,6 +273,11 @@ var/global/list/diet_validated_category_cache
 	if (istype(R, /datum/reagent/drink))
 		var/datum/reagent/drink/D = R
 		return max(0, D.nutrition * amount)
+	if (istype(R, /datum/reagent/ethanol))
+		var/datum/reagent/ethanol/E = R
+		return max(0, E.nutriment_factor * amount)
+	if (istype(R, /datum/reagent/sugar))
+		return max(0, 2 * amount)
 	return 0
 
 /* Character tastes: hidden, per character life (mind), learned only by eating. */
@@ -293,10 +335,11 @@ var/global/list/diet_validated_category_cache
 	var/diet_enjoyment = 0
 	var/diet_imbalance_ticks = 0
 	var/tmp/list/diet_last_check
+	var/tmp/diet_taste_mood_at = -DIET_TASTE_MOOD_GAP
 
-// The trend snapshot belongs to the live status display, not the saved body.
+// The trend snapshot and taste-mood cooldown belong to this round, not the saved body.
 /mob/living/human/persistence_runtime_var(key)
-	return key == "diet_last_check" || ..()
+	return key == "diet_last_check" || key == "diet_taste_mood_at" || ..()
 
 /// Makes sure this human has a valid reserve for every diet group.
 /mob/living/human/proc/diet_ensure()
@@ -382,7 +425,8 @@ var/global/list/diet_validated_category_cache
 
 /// Recovers some stamina, scaled by the recovery factor and limited by the diet stamina cap.
 /mob/living/human/proc/diet_recover_stamina()
-	stats["stamina"][1] = min(stats["stamina"][1] + round(stats["stamina"][2] * 0.02 * diet_recovery_factor()), diet_stamina_cap())
+	// Not rounded: scurvy and a one-sided diet together leave a low maximum less than a point a tick.
+	stats["stamina"][1] = min(stats["stamina"][1] + stats["stamina"][2] * 0.02 * diet_recovery_factor(), diet_stamina_cap())
 
 // Called from metabolism with the amount actually removed this tick, so splitting,
 // sharing or diluting food cannot add nutrients that were not eaten.
@@ -417,7 +461,15 @@ var/global/list/diet_validated_category_cache
 			disliked += share
 		mind.diet_expose(descriptor, removed * share)
 	if (liked || disliked)
-		diet_enjoyment = clamp(diet_enjoyment + points * (liked - disliked) * DIET_ENJOY_RATE, 0, DIET_ENJOY_CAP)
+		var/net = liked - disliked
+		diet_enjoyment = clamp(diet_enjoyment + points * net * DIET_ENJOY_RATE, 0, DIET_ENJOY_CAP)
+		if (stat == CONSCIOUS && world.time - diet_taste_mood_at >= DIET_TASTE_MOOD_GAP)
+			if (net >= 0.3)
+				diet_taste_mood_at = world.time
+				adjust_mood(2, "a food you enjoy")
+			else if (net <= -0.3)
+				diet_taste_mood_at = world.time
+				adjust_mood(-2, "a food you dislike")
 
 // The body keeps to equilibrium: a group already at plenty is not stored but
 // passed, and protein the body does not need is filtered by the kidneys (diet/calories.dm).
@@ -592,3 +644,5 @@ var/global/list/diet_validated_category_cache
 	. = "Nutrients: [jointext(parts, ", ")]."
 	for (var/descriptor in known)
 		. += " You know you [known[descriptor] > 0 ? "enjoy" : "dislike"] the taste of [descriptor]."
+
+#undef DIET_TASTE_MOOD_GAP

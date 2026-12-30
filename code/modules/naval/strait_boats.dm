@@ -121,6 +121,10 @@
 		return "She cannot make the crossing."
 	if (V.driver != H)
 		return "Only the one at her helm can take her across."
+	if (V.swamped())
+		return "Bail \the [V] before crossing the strait."
+	if (V.boat_moored)
+		return "Weigh anchor before crossing the strait."
 	for (var/mob/M in V.ontop)
 		if (M != H)
 			return "[M.name] must get off first: only the one at the helm paddles her across."
@@ -437,6 +441,9 @@
 	if (strait_boat_board(V, H))
 		H.set_dir(facing)
 		strait_boat_restart(V, P["boat_state"])
+		V.boat_moored = FALSE
+		V.bilge_water = 0
+		V.update_step_delay()
 		V.update_icon()
 		to_chat(H, SPAN_NOTICE("You brought \the [V] across the strait."))
 	else
@@ -455,6 +462,9 @@
 	if (V.fueltank && V.fueltank.reagents && V.fueltank.reagents.total_volume > 0)
 		V.engine.on = TRUE
 		V.engine.update_icon()
+		var/obj/structure/vehicle/boat/B = V
+		if (istype(B))
+			B.update_customdesc()
 
 // TRUE when the optional strait boat fields of P are well formed.
 /// Returns TRUE when P's boat_cargo, boat_id and boat_state are absent or valid.

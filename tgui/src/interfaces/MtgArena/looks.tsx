@@ -24,7 +24,7 @@ function LandPicture({ card, assetBaseUrl }: { card: OwnedCardView; assetBaseUrl
   const art = useCardArt<HTMLSpanElement>(cardImageUrl(assetBaseUrl, card.scryfallId, 'small'));
   return (
     <span ref={art.ref} className={`mtg-look-land ${art.shown ? 'mtg-card-pictured' : ''}`}>
-      {art.src && <img key={art.src} className="mtg-card-art" src={art.src} alt="" decoding="async" draggable={false} onLoad={art.onLoad} onError={art.onError} />}
+      {art.src && <img ref={art.imgRef} key={art.imgKey} className="mtg-card-art" src={art.src} alt="" decoding="async" draggable={false} onLoad={art.onLoad} onError={art.onError} />}
       {!art.shown && card.name}
     </span>
   );

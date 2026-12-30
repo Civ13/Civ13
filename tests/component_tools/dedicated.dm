@@ -114,8 +114,10 @@
 	component_check(!W.ready_count("Hatchet") && !W.assemble(H), "toolsmith worked without an anvil")
 	var/obj/structure/anvil/stone/stone_anvil = new(locate(2,1,1))
 	component_check(!W.ready_count("Hatchet"), "toolsmith stone anvil accepted iron")
-	qdel(stone_anvil)
+	// With both beside it the bench works the metal on the one that takes it.
 	var/obj/structure/anvil/A = new(locate(2,1,1))
+	component_check(W.find_anvil("iron") == A && W.find_anvil("bronze") == stone_anvil && W.ready_count("Hatchet") == 2, "toolsmith overlooked the iron anvil behind a stone one")
+	qdel(stone_anvil)
 	component_check(W.ready_count("Hatchet") == 2, "toolsmith ready count")
 	H.ci_crafting = 1.1
 	component_check(!W.assemble(H) && iron.amount == 7, "toolsmith skill gate")

@@ -72,8 +72,9 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 /obj/effect/extraction_hub_terminal
 	name = "private house return terminal"
 	desc = "Return to your account's private house. Equipment stays in private storage while visiting the shared concourse."
-	icon = 'icons/obj/metallurgy.dmi'
-	icon_state = "anvil"
+	icon = 'icons/obj/frontier/structures.dmi'
+	icon_state = "return"
+	pixel_w = -8
 	anchored = TRUE
 	New()
 		..()
@@ -117,8 +118,9 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 
 /obj/effect/extraction_house_marker
 	name = "private house terminal"
-	icon = 'icons/obj/metallurgy.dmi'
-	icon_state = "anvil"
+	icon = 'icons/obj/frontier/structures.dmi'
+	icon_state = "home"
+	pixel_w = -8
 	anchored = TRUE
 	var/room = 1
 	var/tmp/datum/extraction_session/session
@@ -138,30 +140,8 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	attack_hand(mob/user)
 		var/mob/living/human/H = user
 		if (!istype(H) || !session || session.body != H || H.client?.ckey != session.owner || session.transitioning || session.profile["state"] != "home" || !Adjacent(H)) return
-		var/obj/map_metadata/extraction_survival/M = map
-		if (!istype(M)) return
-		var/datum/extraction_session/initiating = session
-		var/choice = WWinput(H, "Carry your loadout to deploy. Insured deployment costs one workshop part per reusable equipment component, paid from parts left at home. Ammunition never returns. [M.round_briefing()] [M.conditions_text()] Leave equipment here before visiting the shared hub. House upgrades consume 5, 10, then 15 workshop parts. A level-two garage car costs 25 parts and has no fuel. Supplies buys spare parts and sells crafting materials, gear and fuel for roubles. Traders each deal in their own currency at real exchange rates, and the money desk holds your cash box and exchanges currencies. Rooms add storage, crafting and better trader prices.", "Private safe house", "Cancel", list("Deploy", "Deploy car", "Raid group", "Deploy as Scav", "Scav run", "Insure and deploy", "Inspect stash", "Insurance mail", "Visit hub", "Upgrade", "Buy car", "Supplies", "Traders", "Money desk", "Rooms", "Raid record", "Link Discord", "Save stash", "Cancel"))
-		if (!interaction_current(H, initiating)) return
-		switch (choice)
-			if ("Deploy") M.deploy(H)
-			if ("Deploy car") M.deploy_vehicle(H)
-			if ("Raid group") M.manage_party(H)
-			if ("Deploy as Scav") M.deploy(H, "Scav")
-			if ("Scav run") M.offer_scav_run(H)
-			if ("Insure and deploy") M.deploy(H, "PMC", TRUE)
-			if ("Insurance mail") M.manage_insurance_mail(H)
-			if ("Inspect stash") M.inspect_home_stash(H)
-			if ("Save stash") M.save_home(session)
-			if ("Upgrade") M.upgrade_house(session)
-			if ("Buy car") M.buy_car(H)
-			if ("Supplies") M.manage_supplies(H)
-			if ("Traders") M.manage_traders(H)
-			if ("Money desk") M.manage_exchange(H)
-			if ("Rooms") M.manage_rooms(H)
-			if ("Raid record") M.show_raid_record(H)
-			if ("Link Discord") M.link_discord(H)
-			if ("Visit hub") M.visit_hub(H)
+		if (open_safehouse_tgui(H)) return
+		attack_hand_classic(H)
 
 /// Moves H from their house to the hub after saving. Returns FALSE when not allowed.
 /obj/map_metadata/extraction_survival/proc/visit_hub(mob/living/human/H)
@@ -277,6 +257,9 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 
 /obj/effect/extraction_exit/manhole
 	name = "manhole extraction - no backpacks"
+	icon = 'icons/obj/frontier/ground.dmi'
+	icon_state = "hatch"
+	layer = TURF_LAYER + 0.1
 	forbid_backpack = TRUE
 
 /obj/effect/extraction_exit/locked_room
@@ -303,8 +286,9 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 /obj/effect/extraction_drop_box
 	name = "account shipment drop box"
 	desc = "Send a carried item and its contents to your private stash. Completed shipments survive death."
-	icon = 'icons/obj/metallurgy.dmi'
-	icon_state = "anvil"
+	icon = 'icons/obj/frontier/structures.dmi'
+	icon_state = "dropbox"
+	pixel_w = -8
 	anchored = TRUE
 	attackby(obj/item/I, mob/user)
 		var/mob/living/human/H = user
@@ -450,6 +434,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 
 /// Returns the items directly carried by H, excluding organs.
 /obj/map_metadata/extraction_survival/proc/player_roots(mob/living/human/H)
+	RETURN_TYPE(/list)
 	var/list/items = list()
 	if (!H) return items
 	for (var/obj/item/I in H.contents)
@@ -777,7 +762,10 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	for (var/owner in accounts.sessions.Copy())
 		var/datum/extraction_session/S = accounts.sessions[owner]
 		if (!S.body || S.body.stat == DEAD)
-			if (S.profile["state"] == "raid" && S.body) credit_raider_kill(S.body)
+			if (S.profile["state"] == "raid" && S.body)
+				credit_raider_kill(S.body)
+				for (var/obj/item/lost_item in player_roots(S.body))
+					extraction_fence_capture_uninsured(lost_item)
 			if (S.profile["state"] == "raid" && S.forfeit(S.profile["raid_sequence"])) end_raid(S, FALSE, "You died on the raid")
 			if (S.body && S.body.stat == DEAD && extraction_mission_z(S.body.z)) S.body.do_rotting()
 			release(S, FALSE)

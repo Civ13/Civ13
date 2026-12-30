@@ -253,7 +253,10 @@ cooldown, combat and crafting rules apply.
   `pressed` names the hand (`left` or `right`) that the hurt person holds on
   the wound themselves: grab intent, an empty active hand and a click on
   oneself with the `zone` press on it, which slows the bleeding for as long as
-  that hand stays empty. `salved` tells that herbs or ointment are on it.
+  that hand stays empty. `salved` tells that herbs or ointment are on it, `open`
+  that a wound on the limb is too deep to close until it is bandaged, and
+  `bandaged` that every wound on it which has not closed is. A bandage goes on the
+  deepest of a limb's wounds first, for players too.
 
 - **Host characters without a ckey.** `character_spawn` creates a mob (default
   `/mob/living/human`) owned by that agent, up to `max_characters` (default 4).
@@ -430,14 +433,35 @@ life. Assigned-bed re-entry uses the local path.
 `character_observe` returns the character's state (health, hands, intent,
 nutrition, water, worn and carried items, and `craftable` recipes when the
 active hand holds a material stack), the nearest tile of each kind of terrain
-(`terrain`, clickable as `turf:x,y,z`), the four neighbouring turfs, up to 64 visible
-objects with `dx`/`dy` offsets and refs (trees and plants add `branches`, the
-branches harm intent can break off now; fallen branches add `branch` as
-`leafy` or `cleared`; loose items that can be picked up add `item`, and `size`, the room they take in a bag), and the messages the character saw or
+(`terrain`, clickable as `turf:x,y,z`), the four neighbouring turfs, the visible
+objects with `dx`/`dy` offsets and refs, nearest first,
+and the messages the character saw or
 heard (after normal language scrambling) since the `since` id.
+
+One look names everything that lives, up to 96 things that stand or grow and up to 96
+loose ones, so that no heap of stone or logs hides a machine or a wolf behind it. Of the
+piles of one stuff on one tile the first three get a row, and the third counts the rest as
+`more` (`piles` and `amount`). `here.unlisted` says how many loose things were left out, and
+`here.unlisted_standing` how many standing ones: always the furthest. What lies within arm's reach
+is named however much there is. A reply that would still be too long to send loses its furthest
+rows, but no animal and no person, and counts them there too; `here.unlisted_near` says how many
+of them lay within arm's reach. So a thing that is not named beside the character is not there,
+unless that count says otherwise.
+Trees and plants add `branches`, the branches harm intent can break off now, and
+`climbable` when the Climb Tree verb goes up them; fallen branches add `branch` as
+`leafy` or `cleared`; loose items that can be picked up add `item`, and `size`, the room
+they take in a bag. A living animal adds `kept`: 1 when it may be somebody's (tamed, fed towards
+taming, ridden, led or named, or a chicken, turkey or camel the land did not bring forth itself), 0
+for a wild one. Ada's scripts hunt only wild ones. The verbs `Remember This` and `Pick up`, which
+nearly everything has, are not listed.
+
 `character_act` takes `do`: `move` and `face` (`dir`), `say` and `emote`
 (`text`), `wake` (the Wake Up verb for a character in deep sleep, `asleep` in
-its state; it wakes after 30 seconds), `click` (`target` ref the character can see, optional `modifier`),
+its state; it wakes after 30 seconds), `click` (`target` ref the character can see, optional `modifier`;
+with `"alive": true` it is skipped once that animal or person is dead, since a blow with a blade at a dead
+animal butchers it, which takes seconds in the middle of a fight; with `modifier` `ctrl` the character
+takes hold of a loose thing right beside it and drags it one tile behind, until the verb `Stop Pulling`;
+what stands by its own weight, such as an anvil, comes loose with grab intent and an empty hand),
 `use` (the held item), `craft` (`recipe` from the held stack, optional
 `amount`, never more than the recipe makes at once, which is one for most),
 `equip` (the held item, as the quick-equip key does; `no_slot`
@@ -503,7 +527,10 @@ Ctrl+click (`code/modules/1713/click_route.dm`). The planner weighs each step by
 what Check Movement says it costs (pace, snow, mud, flood, wading and hills),
 goes round walls, locked doors, deep water, lava, open air and fire (a burning
 campfire included), never cuts a corner, and ends next to a goal that cannot be
-stood on. The queue takes one step per movement delay through the same rules as
+stood on. The shallows of a jungle river count some three seconds more a tile, for
+piranhas bite whoever wades there, so the way leads round them or over a bridge
+where one is near. For bare feet a tile with a sharp shard on it counts four seconds
+more, since it cuts and trips whoever treads on it. The queue takes one step per movement delay through the same rules as
 `move`, and plans again (at most three times) when a step is blocked. The step's receipt is `arrived`, or
 `stopped: <reason>` such as `stopped: you are hurt`, `stopped: the wolf is
 close` (a hostile animal that came within 5 tiles) or `stopped: there is no way
@@ -547,6 +574,10 @@ returns `self` with health, `busy` and the vehicle it drives (`driving`),
 the server far more. A brief observe has no `rev`, so it leaves the baseline
 alone.
 
+Both kinds of reply end with `time`, the world's clock in tenths of a second. Wait
+for timed work by it: a busy server runs slower than a real clock. `self.buckled` is
+the bed, chair or saddle that holds the character, and the `resist` step leaves it.
+
 <a id="prompts"></a>Game prompts reach agent characters through `WWinput` and through
 `player_input`/`player_alert`, which gameplay code uses instead of raw `input()`
 and `alert()` (amounts, names, text, colours and picks from a list). A player
@@ -570,7 +601,8 @@ refuse it. While prone or lying the step is a crawl, which runs only from
 delay (run, walk, sneak) plus ground (snow, mud, flood, the floor's own delay),
 hills, drowsiness, a deployed sarissa, pulling and speed traits, and it costs
 food, water, stamina and warmth the same way. A runner out of stamina drops to
-walking. Riding a mount moves at the mount's pace.
+walking. Riding a mount moves at the mount's pace. A step up in a tree climbs down first,
+as a movement key does.
 
 <a id="stance"></a>`stance` sets what players change with HUD buttons: `move` (`run`, `walk`,
 `sneak`, `crawl`), `defense` (`dodge`, `parry`), `tactic` (`charge`, `aim`,
@@ -588,6 +620,8 @@ carried by it. `here` reports the tile's terrain `height` and `light` (0-1).
 For a lasting character `here.ground` is a 9 by 9 grid of the heights around it,
 rows from south to north, null for water and rock, so it can choose where to
 build. `here.on_roof` says it stands on a rooftop, which only Climb Down leaves.
+`self.up_tree` is the ref of the tree it sits in, out of reach of all animals but those that climb
+(panthers, snakes and gorillas). Climb Down or any step takes it back to the ground.
 
 <a id="windows"></a>Menu windows (research, trade posts, suppliers, faction and recruitment
 desks, books and other HTML windows a player sees) are listed under `windows`
@@ -734,8 +768,12 @@ as strings of `n`/`s`/`e`/`w` moves), the `launch` tile (last dry tile), the
 `landing` tile, up to five free `boats` near the launch with a `board_from`
 tile each, and the raft recipe. A shut door on the way opens when the character
 walks into it; one that is barred or locked against them is no way through. The
-route goes round a burning campfire, which singes whoever walks over it, and up
-onto the floor of a cart or lorry where no wall stands on it. A
+route goes round a burning campfire, which singes whoever walks over it, and round
+sharp shards for somebody barefoot, and up
+onto the floor of a cart or lorry where no wall stands on it. Stairs and cellar steps
+it crosses from the side only: walked onto the way they climb they lead to another
+storey. A tile of a jungle
+river counts as twelve of dry ground (other shallows as two), because of its piranhas. A
 boat leg starts on the launch tile and includes the shallows on either side, so
 a raft built there can take it.
 `shun` takes the refs of living creatures to keep away from: the route stays 5
@@ -887,15 +925,24 @@ and settles when a new era is due: only when life is sound and nothing worthwhil
 is left in this one. See [How Ada gets on](agent-prosperity.md). The director can
 order it with `"routine": {"script": "progress"}`.
 
-`self.research` in the observation lists every learned chapter (`known`), the
-subjects open to it (`open`, earliest era first), as the Technology Tree shows
-them, those among them that would move the land on (`advances`) and the land's
-`era`. An open bench screen has `study`: the book, subject, points, target, what
-is left to try, what one more prototype is worth (`prototype_points`), what can be
-inspected, whether a prototype is needed (`needs_prototype`), whether there is
-light enough to work (`lit`) and which writing tool rests on the bench (`writing_tool`,
-empty when none does). With one there the chapter goes on by itself while its writer
-works within 3 tiles, so the scripts leave a stylus or a slate on it.
+`self.research` in the observation lists every learned chapter (`known`), the subjects
+open to it (`open`, earliest era first), as the Technology Tree shows them, those among
+them that would move the land on (`advances`) and the land's `era`. An open bench screen
+has `study`: the book, subject, points, target, what is left to try, what one more
+prototype is worth (`prototype_points`), what can be inspected, whether a prototype is
+needed (`needs_prototype`), whether there is light enough to work (`lit`) and which
+writing tool rests on the bench (`writing_tool`, empty when none does). With one there
+the chapter goes on by itself while its writer works within 3 tiles, so the scripts
+leave a stylus or a slate on it. From the Imperial Age on that also takes the subject's
+instrument on or beside the bench, or in the writer's hand: `instrument` lists the types
+that would do while none is there (a drafting set for engineering, a map for military
+subjects). `books` counts the books on the bench. `readable` names the finished chapters
+in them that this character could learn by reading there, each after its groundwork:
+`{"do": "screen", "screen": n, "act": "study", "value": "basic_tools"}` reads one, which
+takes from half a minute in the first era to three in the last. `barred` names those in
+a language or cipher it can't follow. A bench refuses to research what its first book
+already holds, so the scripts read such chapters, and write a barred one into a second
+book laid on the bench (`swap_books` makes the bench write into the other one).
 
 ## Nomad visits
 
@@ -1012,6 +1059,10 @@ A view card shows the 15x15 tiles around a character
 [agent_discord_watch.dm](../code/modules/agent_control/agent_discord_watch.dm),
 [agent_discord_play.dm](../code/modules/agent_control/agent_discord_play.dm),
 [agent_discord_plan.dm](../code/modules/agent_control/agent_discord_plan.dm)).
+What the side tabs of the new page show and do is in
+[agent_discord_page.dm](../code/modules/agent_control/agent_discord_page.dm), and so is what the character carries,
+which typed commands such as `take axe` choose from. Its Rest tab, what is told to a player who comes back and the warning before leaving in danger are in
+[agent_discord_rest.dm](../code/modules/agent_control/agent_discord_rest.dm).
 Each has a scope of its own, so that page's token can do nothing else. With the group key `discord_play_agent` set to true (the default with
 `discord_activity` or in a `HOTEL` group), `scripts/shard-group/shard_group.py`
 writes `agent discordplay <token> discord_watch,discord_plan,discord_play` into
@@ -1261,14 +1312,20 @@ by a wound or a beast close by is not. Exploring step by step keeps to dry groun
 there is any, since the sea carries a wader out into deep water. Water marked
 `(unclean)` (rivers, puddles, dirty wells) gives cholera, so `{"do": "boil_water"}`
 crafts a wood mug, fills it, throws a stone onto a lit campfire, boils the mug with
-the hot stone (mug in the active hand, a stick in the other) and drinks it; the
-thirst override uses it unless the character is close to dying of thirst. The game takes
-only a stick, sharp or not, or a tool's bare handle for the hot stone. It answers "ok" to a
+the hot stone (mug in the active hand, a stick in the other) and drinks it to the last
+drop while she is thirsty; the thirst override uses it unless the character is close to dying of thirst. The game takes
+only a stick, sharp or not, or a tool's bare handle for the hot stone. Water with anything else
+in it than salt, germs, coffee or pine tea it won't boil either, so a mug with a trace of tannin
+is tipped out first (`tip_out`). What is still missing is brought before the character walks back
+to its fire. A fire's row says `flooded` while the tide or a river stands on it, when nothing
+lights it. The game answers "ok" to a
 boil it refuses, for instance with a digging stick, so the autopilot counts them: after
 three goes that leave the mug raw the character lives for ten minutes as one who cannot
 boil. It then goes to clean water it knows, and to raw water once it would die otherwise:
 from its hands first, which is the smaller risk, and from the mug when thirst does harm
-already and no water is known. A mug takes
+already and no water is known. Somebody gravely ill catches nothing more, so the character
+then drinks any water, also unboiled from its mug. Hands reach water two spits down in a
+well at most; from a deeper one a mug has to bring it up. A mug takes
 the chapter Pottery & Cookware where recipes come from books. Until it is learned the
 character stays thirsty while there is only unclean water, and drinks the least
 unclean in sight once it would die otherwise. Frozen water gives nothing until
@@ -1294,9 +1351,9 @@ launch, or crafts a raft there from 10 carried wood logs, refuels a motor
 boat from a carried fuel container and starts its engine, paddles across,
 disembarks and walks on. The boat it leaves moored is remembered as the
 `boat` place, so the way back takes it again. Before each stretch on foot it
-looks round and plans round the strong animals in sight (`shun`), and it ends
-the trip when the only way leads past one. A walk under way is broken off when a
-strong animal comes into sight, a beast is at hand or she is losing health; the
+looks round and plans round the animals in sight that she could not well stand up to (`shun`), and
+it ends the trip when the only way leads past one. A walk under way is broken off when such
+an animal comes into sight, a beast is at hand or she is losing health; the
 rest of the way is then planned afresh. A `BOAT` line in the prompt
 says what boat she is on or sees and what it needs. `--minutes` caps the run time. It shows the
 model only names and offsets (refs stay local), marks game text as untrusted,
@@ -1307,7 +1364,9 @@ herself like a Sims character, and the model is her director rather than her
 hands. `self` reports a player's needs bars (`nutrition`/`max_nutrition`,
 `water`/`max_water`, `bladder`, `bowels`, `hygiene`, `stamina`/`max_stamina`,
 `bodytemperature`, `resting`, `nude`, plus health, blood, wounds and
-illness). `needs.read` turns them into levels from 0 (empty) to 100 (full) for
+illness), `dirty_hands` while a meal eaten with them could sicken her, and `feels`:
+"fine", "sick all over" or "very sick", which is what looking at oneself tells of
+poison. `needs.read` turns them into levels from 0 (empty) to 100 (full) for
 safety, health, thirst, hunger, warmth, relief, energy, hygiene and social
 (time since she last talked with someone). Each need's urgency is its weight
 times the square of what is missing, and a need under its critical level always

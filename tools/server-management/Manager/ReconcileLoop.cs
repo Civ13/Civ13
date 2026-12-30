@@ -136,7 +136,9 @@ public sealed class ReconcileLoop(IHostRunner runner, IClock clock, string state
         times.Add(now);
         var argv = paths.Argv(a.Script, f.Region, a.Args);
         if (argv == null) { h.Failures++; h.LastFailed = now; return "no store for region " + f.Region; }
-        var reply = await runner.Run(a.Script, argv, Limits.For(a.Args[0]), ct);
+        HostReply reply;
+        try { reply = await runner.Run(a.Script, argv, Limits.For(a.Args[0]), ct); }
+        catch (Exception e) when (e is not OperationCanceledException) { h.Failures++; h.LastFailed = now; return "error: " + Trim(e.Message); }
         if (reply.TimedOut) { h.TimedOut = true; h.Failures++; h.LastFailed = now; return "timeout"; }
         var json = reply.Json;
         string? fail = null;
@@ -144,16 +146,30 @@ public sealed class ReconcileLoop(IHostRunner runner, IClock clock, string state
             // A start that reached a world already up: shard_group refuses it before writing anything
             // (tests/gaia_host test_manager_start_leaves_a_running_world_alone), so it is neither a fix nor a failure.
             if (a.Args[0] == "start" && AlreadyRunning(o)) return "already running";
-            if (o.TryGetProperty("refused", out var r) && r.ValueKind == JsonValueKind.String) fail = "refused: " + r.GetString();
+            var ok = !o.TryGetProperty("ok", out var okv) || okv.ValueKind == JsonValueKind.True;
+            var hasAccepted = o.TryGetProperty("accepted", out var acc) && acc.ValueKind == JsonValueKind.Object && acc.EnumerateObject().Any();
+            if (FormatRefusals(o) is { } refused && (!ok || !hasAccepted)) fail = "refused: " + refused;
             else {
                 bool True(string k) => o.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.True;
-                var ok = !o.TryGetProperty("ok", out var okv) || okv.ValueKind == JsonValueKind.True;
                 var done = a.Args[0] switch { "heal" => True("healed"), "abort-stale" => True("aborted"), _ => ok && reply.Exit == 0 };
                 if (done) { h.Heals++; h.LastHealed = now; return "healed"; }
+                if (!ok && o.TryGetProperty("error", out var err) && err.ValueKind == JsonValueKind.String) fail = "error: " + Trim(err.GetString()!);
             }
         } else if (a.Args[0] is not ("heal" or "abort-stale") && reply.Exit == 0) { h.Heals++; h.LastHealed = now; return "ok"; }
         h.Failures++; h.LastFailed = now;
         return fail ?? "failed exit " + reply.Exit;
+    }
+
+    static string? FormatRefusals(JsonElement o) {
+        if (!o.TryGetProperty("refused", out var r)) return null;
+        if (r.ValueKind == JsonValueKind.String) return r.GetString() is { Length: > 0 } s ? s : "no reason given";
+        if (r.ValueKind == JsonValueKind.Object) {
+            var parts = r.EnumerateObject()
+                .Select(p => p.Name + ": " + (p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : p.Value.GetRawText()))
+                .ToList();
+            return parts.Count > 0 ? string.Join("; ", parts) : null;
+        }
+        return null;
     }
 
     static bool AlreadyRunning(JsonElement o) =>
@@ -215,9 +231,21 @@ public sealed class ReconcileLoop(IHostRunner runner, IClock clock, string state
                     action = fix.Script + " " + string.Join(' ', args);
                     var argv = paths.Argv(fix.Script, cmd.Region, args);
                     if (argv == null) { result = "rejected: cannot build argv for " + fix.Script; break; }
-                    var reply = await runner.Run(fix.Script, argv, Limits.For(fix.Action), ct);
-                    result = reply.TimedOut ? "timeout" : "exit " + reply.Exit;
-                    if (reply.TimedOut) Escalated((cmd.Region, "fix:" + cmd.Fix), now, $"{action} ran past its limit and may be half done: check {cmd.Region}");
+                    HostReply reply;
+                    try { reply = await runner.Run(fix.Script, argv, Limits.For(fix.Action), ct); }
+                    catch (Exception e) when (e is not OperationCanceledException) { result = "error: " + Trim(e.Message); break; }
+                    if (reply.TimedOut) {
+                        result = "timeout";
+                        Escalated((cmd.Region, "fix:" + cmd.Fix), now, $"{action} ran past its limit and may be half done: check {cmd.Region}");
+                    } else if (reply.Json is { ValueKind: JsonValueKind.Object } fixJson) {
+                        var ok = !fixJson.TryGetProperty("ok", out var okv) || okv.ValueKind == JsonValueKind.True;
+                        var hasAccepted = fixJson.TryGetProperty("accepted", out var acc) && acc.ValueKind == JsonValueKind.Object && acc.EnumerateObject().Any();
+                        if (FormatRefusals(fixJson) is { } refused && (!ok || !hasAccepted)) result = "refused: " + refused;
+                        else if (!ok && fixJson.TryGetProperty("error", out var err) && err.ValueKind == JsonValueKind.String) result = "error: " + Trim(err.GetString()!);
+                        else result = "exit " + reply.Exit;
+                    } else {
+                        result = "exit " + reply.Exit;
+                    }
                     break;
             }
             journal.Append(new JournalLine(now, cmd.Region ?? "", cmd.Finding ?? "", "", "command:" + cmd.Cmd, action, result, cmd.Fix));

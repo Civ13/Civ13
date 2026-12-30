@@ -27,8 +27,22 @@
 		return "You cannot do that."
 	return null
 
-// Why this character may not be remembered by this client, or null.
+// Whether the viewer cannot tell who this is: a covered face hides who someone
+// is here as it does everywhere else (recognition.dm), unless the viewer knows
+// them and watched them cover it. On maps that show everyone's name nobody
+// keeps track of that, so a covered face is always unknown there.
+/proc/karma_face_unknown(mob/viewer, mob/living/human/H)
+	if (!istype(H) || !H.face_hidden())
+		return FALSE
+	if (!viewer)
+		return TRUE
+	return !viewer.sees_real_names() && !(viewer.saw_masking(H) && viewer.recalled_name_of(H))
+
+// Why this character may not be remembered by this client, or null. The face
+// comes first, so that no other answer says anything about who is behind it.
 /proc/karma_target_refusal(client/C, mob/living/human/H)
+	if (karma_face_unknown(C.mob, H))
+		return "You cannot tell who that is."
 	var/target = karma_character_ckey(H)
 	if (!target || is_agent_account(target))
 		return "You can only remember other players."
@@ -61,12 +75,11 @@
 		to_chat(usr, SPAN_WARNING(refusal))
 		return
 	var/target = karma_character_ckey(src)
-	var/list/given = karma_given(C.ckey)
-	var/list/before = given[target]
-	var/choice = player_input(usr, "How will you remember [name]? Nobody but staff will ever know.[before ? " (Now: [before["kind"]].)" : ""]", "Remember", null, "anything", list("Kindly", "Poorly"), TRUE)
+	// The prompts are the same for everyone: what was saved before stays in the giver's own list.
+	var/choice = player_input(usr, "How will you remember [name]? Nobody but staff will ever know. This replaces anything you saved about them before.", "Remember", null, "anything", list("Kindly", "Poorly"), TRUE)
 	if (!choice)
 		return
-	var/note = player_input(usr, "Add a private note for staff if you like (optional, up to 1000 characters).", "Remember", before && istext(before["note"]) ? html_decode(before["note"]) : "", "message", null, TRUE)
+	var/note = player_input(usr, "Add a private note for staff if you like (optional, up to 1000 characters).", "Remember", "", "message", null, TRUE)
 	if (isnull(note))
 		return
 	// Checked again: the prompts can stay open a long time.
@@ -92,22 +105,48 @@
 
 var/global/datum/karma_notes_window/karma_notes_window = new
 
+/datum/karma_notes_window
+	var/tmp/row_salt = null // makes row_id() mean nothing outside this world's run
+
 // The giver's list as window rows. Text is html-encoded; the window decodes it once.
+// A row goes by the name saved with it. Only one from before names were saved
+// has nothing but the account to go by.
 /datum/karma_notes_window/proc/people(giver)
 	. = list()
 	var/list/given = karma_given(giver)
 	for (var/target in sortList(given.Copy()))
 		var/list/row = given[target]
-		var/list/person = list("id" = target, "account" = target, "kind" = row["kind"] == "poorly" ? "poorly" : "kindly",
+		var/list/person = list("id" = target, "kind" = row["kind"] == "poorly" ? "poorly" : "kindly",
 			"note" = istext(row["note"]) ? row["note"] : "", "at" = istext(row["at"]) ? row["at"] : "")
 		var/seen_name = row["name"]
 		if (istext(seen_name) && length(seen_name) && length(seen_name) <= 400)
 			person["name"] = seen_name
+		else
+			person["account"] = target
 		var/list/portrait = character_summary_portrait_ok(row["portrait"])
 		if (portrait)
 			person["portrait"] = list("size" = portrait[1], "palette" = splittext(portrait[3], ","),
 				"pixels" = painting_unpack(portrait[4], portrait[1] * portrait[2]))
 		. += list(person)
+
+// What the window calls a remembered account.
+/datum/karma_notes_window/proc/row_id(target)
+	if (!row_salt)
+		row_salt = md5("[rand(1, 1000000000)]:[rand(1, 1000000000)]:[world.realtime]:\ref[src]")
+	return copytext(md5("[row_salt]:[target]"), 1, 17)
+
+// The rows as the window gets them: people() with each account swapped for its row id.
+/datum/karma_notes_window/proc/window_rows(giver)
+	. = people(giver)
+	for (var/list/person in .)
+		person["id"] = row_id(person["id"])
+
+// The account behind a row of this giver's own list, or null.
+/datum/karma_notes_window/proc/row_target(giver, id)
+	for (var/target in karma_given(giver))
+		if (row_id(target) == id)
+			return target
+	return null
 
 /datum/karma_notes_window/proc/show(client/C)
 	if (C && C.mob)
@@ -117,7 +156,7 @@ var/global/datum/karma_notes_window/karma_notes_window = new
 	var/client/C = user ? user.client : null
 	if (!C)
 		return
-	var/list/data = list("people" = people(C.ckey), "refusal" = karma_giver_refusal(C), "note_limit" = karma_note_limit())
+	var/list/data = list("people" = window_rows(C.ckey), "refusal" = karma_giver_refusal(C), "note_limit" = karma_note_limit())
 	open_tgui(user, ui_key, "people_remembered.tmpl", "People you remember", 620, 640, data, ui, force_open, interactive_state)
 
 /datum/karma_notes_window/ui_actions(ui_key)
@@ -134,6 +173,8 @@ var/global/datum/karma_notes_window/karma_notes_window = new
 	var/client/C = user ? user.client : null
 	if (!C)
 		return TRUE
+	params = params.Copy()
+	params["value"] = row_target(C.ckey, "[params["value"]]")
 	// Forgetting stays open to a giver who may no longer give.
 	var/message = change(C.ckey, action, params, action == "forget" ? null : karma_giver_refusal(C))
 	if (message)

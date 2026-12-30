@@ -54,6 +54,8 @@ var/global/datum/deadline_queue/cleanable_piles
 /process/cleanable_piles/fire()
 	if (!cleanable_piles || !cleanable_piles.count)
 		return
+	if (world.maxz == 1 && sparse_atlas_should_hibernate_env(1))
+		return
 	for (var/turf/T in cleanable_piles.pop_due(world.time, CLEANABLE_PILE_BATCH))
 		cleanable_pile_trim(T)
 

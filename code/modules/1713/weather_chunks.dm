@@ -77,16 +77,18 @@ var/global/list/weather_chunk_images = list() // image key = image
 	return weather_rain_level_from_strength(weather_storm_strength(x, y))
 
 /// Returns the storm strength at shared chunk corner gx, gy, reusing corner_cache within a pass.
-/proc/weather_chunk_corner_strength(gx, gy, list/corner_cache)
+/proc/weather_chunk_corner_strength(gx, gy, list/corner_cache, off_x = 0, off_y = 0)
+	var/wx = gx * WEATHER_CHUNK + 0.5 - off_x
+	var/wy = gy * WEATHER_CHUNK + 0.5 - off_y
 	if (corner_cache)
 		var/key = "[gx],[gy]"
 		var/cached = corner_cache[key]
 		if (!isnull(cached))
 			return cached
-		var/strength = weather_storm_strength(gx * WEATHER_CHUNK + 0.5, gy * WEATHER_CHUNK + 0.5)
+		var/strength = weather_storm_strength(wx, wy)
 		corner_cache[key] = strength
 		return strength
-	return weather_storm_strength(gx * WEATHER_CHUNK + 0.5, gy * WEATHER_CHUNK + 0.5)
+	return weather_storm_strength(wx, wy)
 
 // The fade of one piece, from the levels at its four corners (south-west,
 // south-east, north-west, north-east): a state of weather_edge.dmi such as
@@ -120,11 +122,20 @@ var/global/list/weather_chunk_images = list() // image key = image
 			break
 	if (!place)
 		return null
+	var/off_x = 0
+	var/off_y = 0
+	var/datum/sparse_bubble_atlas/atlas = sparse_atlas_for(z, FALSE)
+	if (atlas && atlas.mode == SPARSE_ATLAS_MODE_VIRTUAL)
+		var/datum/atlas_bubble/B = atlas.bubble_at_phys_tile(x + 2, y + 2)
+		if (!B)
+			return null
+		off_x = B.off_x
+		off_y = B.off_y
 	// Tiles are centred on whole numbers, so the piece's edges lie half a tile out.
-	var/s_sw = weather_chunk_corner_strength(cx, cy, corner_cache)
-	var/s_se = weather_chunk_corner_strength(cx + 1, cy, corner_cache)
-	var/s_nw = weather_chunk_corner_strength(cx, cy + 1, corner_cache)
-	var/s_ne = weather_chunk_corner_strength(cx + 1, cy + 1, corner_cache)
+	var/s_sw = weather_chunk_corner_strength(cx, cy, corner_cache, off_x, off_y)
+	var/s_se = weather_chunk_corner_strength(cx + 1, cy, corner_cache, off_x, off_y)
+	var/s_nw = weather_chunk_corner_strength(cx, cy + 1, corner_cache, off_x, off_y)
+	var/s_ne = weather_chunk_corner_strength(cx + 1, cy + 1, corner_cache, off_x, off_y)
 	var/shadow_mask = weather_edge_mask(
 		weather_shadow_level_from_strength(s_sw),
 		weather_shadow_level_from_strength(s_se),
@@ -137,7 +148,7 @@ var/global/list/weather_chunk_images = list() // image key = image
 		weather_rain_level_from_strength(s_se),
 		weather_rain_level_from_strength(s_nw),
 		weather_rain_level_from_strength(s_ne))
-	var/strength = weather_storm_strength(x + WEATHER_CHUNK / 2, y + WEATHER_CHUNK / 2)
+	var/strength = weather_storm_strength(x + WEATHER_CHUNK / 2 - off_x, y + WEATHER_CHUNK / 2 - off_y)
 	var/severe = weather_storm_severe
 	var/shadow = round(190 * min(1, strength / WEATHER_BAND_STEADY))
 	var/turf/middle = locate(min(x + 2, world.maxx), min(y + 2, world.maxy), z)
@@ -229,7 +240,9 @@ var/global/weather_chunks_plane_active = FALSE // TRUE while storm chunk planes 
 	var/cx_high = min(round((world.maxx - 1) / WEATHER_CHUNK), round((T.x + reach_x - 1) / WEATHER_CHUNK))
 	var/cy_low = max(0, round((T.y - reach_y - 1) / WEATHER_CHUNK))
 	var/cy_high = min(round((world.maxy - 1) / WEATHER_CHUNK), round((T.y + reach_y - 1) / WEATHER_CHUNK))
-	if (!weather_any_storm_in_box(cx_low * WEATHER_CHUNK + 0.5, cy_low * WEATHER_CHUNK + 0.5, (cx_high + 1) * WEATHER_CHUNK + 0.5, (cy_high + 1) * WEATHER_CHUNK + 0.5))
+	var/off_x = T.x - sparse_atlas_world_x(T)
+	var/off_y = T.y - sparse_atlas_world_y(T)
+	if (!weather_any_storm_in_box(cx_low * WEATHER_CHUNK + 0.5 - off_x, cy_low * WEATHER_CHUNK + 0.5 - off_y, (cx_high + 1) * WEATHER_CHUNK + 0.5 - off_x, (cy_high + 1) * WEATHER_CHUNK + 0.5 - off_y))
 		if (V)
 			V.weather_culled_chunks = null
 			V.weather_window = null

@@ -44,7 +44,7 @@
 // The fog a cell calls for now, 0 to 1.
 /// Returns the fog amount grid cell i is heading toward, from air spread, wind, cloud and time of day.
 /datum/weather_air_grid/proc/fog_target(i)
-	var/called = divine_fog_at(((i - 1) % cols + 0.5) * world.maxx / cols, (round((i - 1) / cols) + 0.5) * world.maxy / rows) // divine_domains.dm
+	var/called = divine_fog_at(((i - 1) % cols + 0.5) * weather_map_maxx() / cols, (round((i - 1) / cols) + 0.5) * weather_map_maxy() / rows) // divine_domains.dm
 	if (called)
 		return called
 	var/spread = temp[i] - dew[i]
@@ -100,25 +100,30 @@
 #ifdef CORE_HAS_ENV_WEATHER
 /// Computes outdoor fog density from 0 to 1 from an active core weather field grid at T.
 /proc/weather_env_fog_at(datum/env_field_grid/EG, turf/T)
-	var/called = divine_fog_at(T.x, T.y)
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
+	var/called = divine_fog_at(tx, ty)
 	if (called)
 		return clamp(called, 0, 1)
-	var/t = EG.temp_at(T.x, T.y)
-	var/d = EG.bilinear(EG.dew_c, T.x, T.y)
-	var/c = clamp(EG.bilinear(EG.cloud, T.x, T.y), 0, 1)
-	var/wx = EG.bilinear(EG.wind_x, T.x, T.y)
-	var/wy = EG.bilinear(EG.wind_y, T.x, T.y)
+	var/midday = time_of_day == "Midday" || time_of_day == "Afternoon"
+	var/sun = weather_fog_night() ? 1 : (time_of_day == "Morning" ? 0.7 : 0)
+#ifdef CORE_HAS_FOG_VIEW
+	return EG.fog_at(tx, ty, sun, midday)
+#else
+	var/t = EG.temp_at(tx, ty)
+	var/d = EG.bilinear(EG.dew_c, tx, ty)
+	var/c = clamp(EG.bilinear(EG.cloud, tx, ty), 0, 1)
+	var/wx = EG.bilinear(EG.wind_x, tx, ty)
+	var/wy = EG.bilinear(EG.wind_y, tx, ty)
 	var/wind = sqrt(wx * wx + wy * wy)
 	if (wind >= WEATHER_FOG_WIND_CLEAR || c >= 0.8)
 		return 0
 	var/spread = t - d
-	var/midday = time_of_day == "Midday" || time_of_day == "Afternoon"
 	. = 0
-	var/sun = weather_fog_night() ? 1 : (time_of_day == "Morning" ? 0.7 : 0)
 	if (sun && c < 0.4 && wind < WEATHER_FOG_WIND_LIGHT && spread <= 2)
 		var/calm = clamp((WEATHER_FOG_WIND_LIGHT - wind) / (WEATHER_FOG_WIND_LIGHT - WEATHER_FOG_WIND_CALM), 0, 1)
 		. = clamp((1 - spread / 2) * calm, 0, 1) * sun
-	var/wf = clamp(EG.bilinear(EG.water_frac, T.x, T.y), 0, 1)
+	var/wf = clamp(EG.bilinear(EG.water_frac, tx, ty), 0, 1)
 	if (wf > 0.2 && spread <= 1)
 		var/sea = clamp(1 - spread, 0, 1) * clamp((WEATHER_FOG_WIND_CLEAR - wind) / 3, 0, 1)
 		if (wf < 0.5)
@@ -128,6 +133,7 @@
 		. = max(., sea)
 	. *= 1 - clamp(c - 0.4, 0, 0.4) / 0.4
 	return clamp(., 0, 1)
+#endif
 #endif
 
 // Fog density 0 to 1 over A, outdoors; 0 under a roof or with no air grid.
@@ -146,7 +152,7 @@
 #endif
 	if (!weather_air || weather_air.fog.len != weather_air.cols * weather_air.rows)
 		return 0
-	return clamp(weather_air.value_at(weather_air.fog, T.x, T.y), 0, 1)
+	return clamp(weather_air.value_at(weather_air.fog, sparse_atlas_world_x(T), sparse_atlas_world_y(T)), 0, 1)
 
 // "fog", "mist" or "" over A.
 /// Returns fog, mist or empty text for the fog thickness at A.
@@ -169,19 +175,21 @@
 		return FALSE
 	if (!weather_fog_night() && time_of_day != "Morning")
 		return FALSE
-	if (weather_storm_count && weather_storm_strength(T.x, T.y) >= WEATHER_BAND_LIGHT)
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
+	if (weather_storm_count && weather_storm_strength(tx, ty) >= WEATHER_BAND_LIGHT)
 		return FALSE
 	var/cloud_val = null
 #ifdef CORE_HAS_ENV_WEATHER
 	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
 	if (EG && EG.survey_done)
-		cloud_val = clamp(EG.bilinear(EG.cloud, T.x, T.y), 0, 1)
+		cloud_val = clamp(EG.bilinear(EG.cloud, tx, ty), 0, 1)
 #endif
 	if (isnull(cloud_val))
 		if (!weather_air)
 			return FALSE
 		var/datum/weather_air_grid/G = weather_air
-		cloud_val = G.value_at(G.cloud, T.x, T.y)
+		cloud_val = G.value_at(G.cloud, tx, ty)
 	if (cloud_val >= 0.5)
 		return FALSE
 	var/list/v = weather_wind_vector_at(T)
@@ -197,13 +205,15 @@
 	var/temp = weather_precip_temp(T)
 	if (isnull(temp) || temp <= 1)
 		return FALSE
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
 #ifdef CORE_HAS_ENV_WEATHER
 	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
 	if (EG && EG.survey_done)
-		return temp - EG.bilinear(EG.dew_c, T.x, T.y) <= 3
+		return temp - EG.bilinear(EG.dew_c, tx, ty) <= 3
 #endif
 	var/datum/weather_air_grid/G = weather_air
-	return temp - G.value_at(G.dew, T.x, T.y) <= 3
+	return temp - G.value_at(G.dew, tx, ty) <= 3
 
 // TRUE when frost whitens the open ground at A: a clear, calm night with the
 // air at 2 C or below (the ground is colder than the air above it).
@@ -245,29 +255,73 @@
 /client/var/tmp/obj/screen/weather_fog/weather_fog_view // owned
 /client/var/tmp/obj/screen/weather_fog/mist/weather_mist_view // owned
 
-// The haze tinted for the light: grey by day, dim at dusk, dark at night. It
-// is drawn above the lighting, so it carries the darkness itself.
+// The haze tinted for the light: silvery-blue by day, cool slate-lavender at dusk and night
+// so drifting mist and volumetric light beams stay clearly legible.
 /// Returns the colour tint for fog at the current time of day.
 /proc/weather_fog_tint()
 	switch (time_of_day)
 		if ("Dark Night")
-			return "#0c0e10"
+			return "#4e566e"
 		if ("Night")
-			return "#1e2226"
+			return "#6c748c"
 		if ("Evening")
-			return "#54585e"
+			return "#9298ac"
 		if ("Early Morning")
-			return "#7c8086"
-	return "#ffffff"
+			return "#aeb6c8"
+	return "#dce2ec"
+
+/// Returns the active carried/worn light beam descriptor for mob M in fog, or null.
+/proc/weather_fog_light_beam(mob/M)
+	if (!isliving(M))
+		return null
+	var/obj/item/flashlight/best = null
+	var/best_directional = FALSE
+	var/best_score = 0
+	var/list/candidates = null
+	if (ishuman(M))
+		var/mob/living/human/H = M
+		candidates = list(H.l_hand, H.r_hand, H.head, H.wear_suit, H.belt)
+	else
+		candidates = M.contents
+	for (var/obj/item/flashlight/F in candidates)
+		if (!F || !F.on)
+			continue
+		var/is_dir = !F.open_flame && !istype(F, /obj/item/flashlight/lantern) && !istype(F, /obj/item/flashlight/flare)
+		var/score = max(1, F.brightness_on) + (is_dir ? 10 : 0)
+		if (score > best_score)
+			best = F
+			best_directional = is_dir
+			best_score = score
+	if (!best)
+		return null
+	var/beam_color = best.light_color ? best.light_color : (best_directional ? "#dff6f0" : "#ffdfb4")
+	var/beam_range = clamp(best.brightness_on + (best_directional ? 2 : 0), 3, 11)
+	var/beam_power = clamp(best.brightness_on / 5, 0.5, 1.3)
+	return list(
+		"dir" = M.dir,
+		"power" = beam_power,
+		"range" = beam_range,
+		"color" = beam_color,
+		"directional" = best_directional,
+	)
 
 // Alphas for list(mist, fog) at a fog density.
 /// Returns the alpha values for the fog and mist view overlays at fog amount f.
 /proc/weather_fog_view_alphas(f)
+#ifdef CORE_HAS_FOG_VIEW
+	var/list/a = fog_view_layer_alphas(f)
+	return list(a["mist"], a["fog"])
+#else
 	return list(round(255 * clamp((f - 0.25) / 0.2, 0, 1)), round(255 * clamp((f - 0.55) / 0.25, 0, 1)))
+#endif
 
 // Each drawing step (2 s), haze the view of everyone living out in fog or mist.
 /// Updates every client's fog and mist screen overlays for the fog at their mob.
 /proc/weather_fog_view_step()
+#ifdef CORE_HAS_FOG_VIEW
+	for (var/client/C in clients)
+		fog_view_step_client(C)
+#else
 	var/tint = weather_fog_tint()
 	for (var/client/C in clients)
 		var/f = 0
@@ -283,6 +337,7 @@
 			C.weather_mist_view = new
 		weather_fog_view_set(C, C.weather_mist_view, mist_alpha, tint)
 		weather_fog_view_set(C, C.weather_fog_view, fog_alpha, tint)
+#endif
 
 /// Fades the fog screen overlay V in or out on client C to alpha and tint.
 /proc/weather_fog_view_set(client/C, obj/screen/weather_fog/V, alpha, tint)

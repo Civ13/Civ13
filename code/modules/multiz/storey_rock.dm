@@ -705,7 +705,7 @@ var/global/list/rock_faces_loaded = null
 	rock_steps_make(here, face, from)
 	user.adaptStat("strength", 1)
 	resource_work_finished(user)
-	rock_storey_drop(here, from, /obj/item/stack/material/stone, ROCK_STEPS_STONE)
+	rock_storey_drop(here, from, rock_storey_spoil_type(get_step(here, face), from - 1), ROCK_STEPS_STONE)
 	to_chat(user, SPAN_NOTICE("You finish the steps down into the rock."))
 	return TRUE
 

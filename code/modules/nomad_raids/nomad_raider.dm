@@ -134,7 +134,7 @@
 	var/mob/living/best
 	var/best_score = -1e9
 	for (var/mob/living/L in ListTargets(aggro_vision_range))
-		if (!party.foe_ok(L))
+		if (!party.foe_ok(L) || npc_target_unreachable(L))
 			continue
 		var/score = 100 - get_dist(src, L) * 5
 		if (L == party.focus)
@@ -168,7 +168,7 @@
 	return ..()
 
 // The leader hears players for the coordinator. Player text is data only.
-/mob/living/simple_animal/hostile/human/nomad_raider/hear_say(var/message, var/verb = "says", var/datum/language/s_language = null, var/alt_name = "",var/italics = FALSE, var/mob/speaker = null, var/sound/speech_sound, var/sound_vol, var/alt_message = null, var/animal = FALSE, var/original_message = "")
+/mob/living/simple_animal/hostile/human/nomad_raider/hear_say(var/message, var/verb = "says", var/datum/language/s_language = null, var/alt_name = "",var/italics = FALSE, var/mob/speaker = null, var/sound/speech_sound, var/sound_vol, var/alt_message = null, var/animal = FALSE, var/original_message = "", var/muffled = FALSE)
 	..()
 	if (is_leader && party && stat == CONSCIOUS && ishuman(speaker) && speaker.client)
 		party.heard(speaker, original_message ? original_message : message)

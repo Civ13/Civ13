@@ -225,7 +225,7 @@
 	// applies independently of the PERSISTENCE gamemode configuration above.
 	if(persistence_restart.startup_hold)
 		if(game_ready_hook) call(game_ready_hook)("reserve_restore", startup_context, persistence_restart)
-		nextsave = world.realtime + 216000
+		nextsave = 0 // the save loop counts a full interval from when the hold ends
 		// A standby world holds until the host names the save (nomads_lifecycle standby_load),
 		// doing the load's map clearing and turf work meanwhile (standby_prepare.dm).
 		if(persistence_restart.standby)

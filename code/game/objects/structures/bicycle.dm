@@ -89,6 +89,8 @@ var/global/list/region_edge_bikes
 	var/tmp/pedal_safety_timer = null
 	var/tmp/pedal_next_move = 0
 	var/tmp/pedal_busy = FALSE
+	var/tmp/glaze_warn_at = 0
+	var/tmp/skid_cooldown = 0
 	// Handlebars, crank and nearest wheel, drawn in front of the rider.
 	var/tmp/image/rider_overlay = null
 	var/overlay_state = "bicycle_overlay"
@@ -127,7 +129,11 @@ var/global/list/region_edge_bikes
 // Hills: the walking slope rule.
 /// Returns the movement delay for the slope from start to target at the given interval.
 /obj/structure/vehicle/bicycle/proc/slope_delay(turf/start, turf/target, interval)
-	return terrain_slope_delay(start, target, interval)
+	var/delta = terrain_slope_delay(start, target, interval)
+	var/gmult = vehicle_glaze_delay_mult(target, FALSE)
+	if (gmult > 1)
+		delta += interval * (gmult - 1)
+	return delta
 
 /obj/structure/vehicle/bicycle/New()
 	..()
@@ -281,7 +287,48 @@ var/global/list/region_edge_bikes
 			return FALSE
 	if (map && map.check_caribbean_block(driver, T))
 		return FALSE
+	glaze_skid_check(T)
 	return TRUE
+
+/// Warns the rider on black ice and performs a safe-checked 1-tile lateral skid at speed.
+/obj/structure/vehicle/bicycle/proc/glaze_skid_check(turf/T)
+	if (!driver || !T || vehicle_glaze_traction(T, FALSE) != "glaze")
+		return FALSE
+	if (world.time >= glaze_warn_at)
+		glaze_warn_at = world.time + 80
+		to_chat(driver, SPAN_WARNING("Black ice! Your tyres slip beneath \the [name]."))
+	if (vehicle_m_delay > 2.4 || world.time < skid_cooldown || !prob(VEHICLE_GLAZE_SKID_CHANCE))
+		return FALSE
+	var/side_dir = pick(turn(driver.dir, 90), turn(driver.dir, -90))
+	var/turf/ST = get_turf(src)
+	var/turf/DT = get_step(ST, side_dir)
+	if (!DT || DT.x <= 1 || DT.x >= world.maxx || DT.y <= 1 || DT.y >= world.maxy)
+		return FALSE
+	if (!istype(DT, /turf/floor) || DT.density || istype(DT, /turf/floor/broken_floor) || is_open_water(DT))
+		return FALSE
+	if (canal_step_blocked(ST, DT))
+		return FALSE
+	var/area/A = get_area(DT)
+	if (map && A && map.caribbean_blocking_area_types.Find(A.type) && !map.faction1_can_cross_blocks() && !map.faction2_can_cross_blocks())
+		return FALSE
+	if (map && map.check_caribbean_block(driver, DT))
+		return FALSE
+	for (var/obj/O in storey_contents(DT, src))
+		if (O.density)
+			return FALSE
+	if (map && map.terrain_height_file && abs(terrain_height_at(DT) - terrain_height_at(ST)) > 1)
+		return FALSE
+	skid_cooldown = world.time + 50
+	var/rider_dense = driver.density
+	driver.density = FALSE
+	var/moved = Move(DT, side_dir)
+	if (!QDELETED(driver))
+		driver.density = rider_dense
+	if (moved && loc == DT)
+		driver.forceMove(DT)
+		visible_message(SPAN_WARNING("\The [name] skids sideways on the black ice!"))
+		return TRUE
+	return FALSE
 
 /obj/structure/vehicle/bicycle/do_move(m_dir = null, interval = null)
 	if (!moving || world.time < pedal_next_move || !rider_ready() || !(m_dir in cardinal) || m_dir != driver.dir)
@@ -364,4 +411,4 @@ var/global/list/region_edge_bikes
 	return ..()
 
 /obj/structure/vehicle/bicycle/persistence_runtime_var(key)
-	return key == "pedal_safety_timer" || key == "pedal_timer" || key == "pedal_next_move" || key == "pedal_busy" || key == "rider_overlay" || key == "moving" || key == "movement_processes" || ..()
+	return key == "pedal_safety_timer" || key == "pedal_timer" || key == "pedal_next_move" || key == "pedal_busy" || key == "glaze_warn_at" || key == "skid_cooldown" || key == "rider_overlay" || key == "moving" || key == "movement_processes" || ..()

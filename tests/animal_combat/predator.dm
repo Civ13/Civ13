@@ -1,16 +1,21 @@
 // Predator temperament, bite pacing and bite fractures, using the production
 // AI procs on a real human. No normal world startup or client.
 
-/proc/predator_reset(mob/living/simple_animal/hostile/sabertooth/lion/L, mob/living/human/H, lx, hx)
+/proc/predator_reset(mob/living/simple_animal/L, mob/living/human/H, lx, hx)
 	L.LoseTarget()
 	L.simplehunger = 1000
 	L.provoked_by = null
 	L.end_food_distraction()
 	L.stop_feeding()
 	L.next_melee_attack = 0
+	L.predator_stalk_until = 0
+	L.predator_charge_until = 0
+	L.predator_retreat_until = 0
+	L.health = L.maxHealth
 	L.stance = HOSTILE_STANCE_IDLE
 	L.chase_forgive()
 	L.chase_target = null
+	walk(L, 0)
 	L.forceMove(locate(lx, 4, 1))
 	H.forceMove(locate(hx, 4, 1))
 
@@ -77,9 +82,8 @@
 	H.forceMove(locate(5, 4, 1))
 	L.turns_since_move = 0
 	L.do_behaviour()
-	combat_assert(L.stance == HOSTILE_STANCE_ATTACK && L.target_mob == H, "Hunter stayed idle when its quarry returned to view")
-	// The same returning person is no longer eligible once the lion is fed
-	// and they stay beyond its encroachment range.
+	combat_assert(L.stance == HOSTILE_STANCE_STALK && L.target_mob == H, "Hunter stayed idle when its quarry returned to view")
+	// The same returning person is no longer eligible once the lion is fed.
 	H.forceMove(locate(1, 4, 1))
 	L.AttackTarget()
 	L.simplehunger = 1000
@@ -89,16 +93,17 @@
 	combat_assert(L.stance == HOSTILE_STANCE_IDLE && !L.target_mob, "Hunter reacquired a person it would no longer hunt")
 	L.aggro_vision_range = 7
 
-	// Fed and not crowded: the person is ignored.
+	// Fed predator avoids humans even at close range and prefers to retreat.
 	predator_reset(L, H, 6, 1)
 	combat_assert(!L.predator_will_hunt(H) && !L.FindTarget(), "Fed predator hunted a distant person")
-	// Encroached upon: three tiles or closer.
 	predator_reset(L, H, 4, 1)
-	combat_assert(L.predator_will_hunt(H) && L.FindTarget() == H, "Predator ignored a person three tiles away")
-	// Starving: hunts at any distance it can see.
+	combat_assert(!L.predator_will_hunt(H) && !L.FindTarget(), "Fed predator hunted an unprovoked person three tiles away")
+	combat_assert(L.predator_should_retreat(H) && L.predator_try_retreat(H) && L.predator_retreat_until > world.time, "Fed predator did not retreat when an escape route existed")
+	walk(L, 0)
+	// Starving with no alternative food: stalks instead of immediately attacking.
 	predator_reset(L, H, 6, 1)
 	L.simplehunger = L.predator_starving_hunger - 1
-	combat_assert(L.FindTarget() == H, "Starving predator ignored a person")
+	combat_assert(L.FindTarget() == H && L.stance == HOSTILE_STANCE_STALK, "Starving predator without alternative food did not enter stalk stance")
 	// Other animals are prey only while the predator is hungry.
 	var/mob/living/simple_animal/deer/D = new(locate(8, 8, 1))
 	predator_reset(L, H, 6, 1)
@@ -337,3 +342,264 @@
 	var/obj/item/weapon/reagent_containers/food/snacks/grown/wheat/W = new(locate(8, 4, 1))
 	combat_assert(!W.is_predator_bait() && !W.lure_starving_predators(H) && L.target_mob == H, "Plant food distracted a predator")
 	qdel(W)
+
+	combat_predator_restraint_checks()
+
+/proc/combat_predator_restraint_checks()
+	for (var/mob/living/M in world)
+		M.loc = null
+	for (var/obj/item/weapon/reagent_containers/food/F in world)
+		if (isturf(F.loc))
+			qdel(F)
+	var/mob/living/human/H = new(locate(1, 4, 1))
+	H.faction_text = "predator_fixture"
+	var/mob/living/simple_animal/hostile/sabertooth/lion/L = new(locate(6, 4, 1))
+	L.see_in_dark = 8
+	L.idle_vision_range = 7
+	L.aggro_vision_range = 7
+
+	// Desperate predator with alternative food avoids hunting humans.
+	predator_reset(L, H, 6, 1)
+	L.simplehunger = L.predator_starving_hunger - 1
+	var/mob/living/simple_animal/deer/D_alt = new(locate(8, 4, 1))
+	combat_assert(L.predator_has_alternative_food() && !L.predator_will_hunt(H) && L.FindTarget() == D_alt, "Desperate predator with live prey hunted human instead of prey")
+	qdel(D_alt)
+
+	predator_reset(L, H, 6, 1)
+	L.simplehunger = L.predator_starving_hunger - 1
+	var/mob/living/simple_animal/deer/D_carcass = new(locate(8, 4, 1))
+	D_carcass.adjustBruteLoss(D_carcass.maxHealth * 2)
+	combat_assert(L.predator_has_alternative_food() && !L.predator_will_hunt(H) && L.FindTarget() != H, "Desperate predator with nearby carcass hunted human")
+	qdel(D_carcass)
+
+	predator_reset(L, H, 6, 1)
+	L.simplehunger = L.predator_starving_hunger - 1
+	var/obj/item/weapon/reagent_containers/food/snacks/meat/alt_meat = new(locate(8, 4, 1))
+	combat_assert(L.predator_has_alternative_food() && !L.predator_will_hunt(H) && L.FindTarget() != H, "Desperate predator with meat bait hunted human")
+	qdel(alt_meat)
+
+	// Desperate predator with no alternative food stalks first without biting immediately,
+	// aborts on retreat or bait, and lunges only after predator_stalk_duration (even when move_to_delay > 1).
+	predator_reset(L, H, 6, 1)
+	L.simplehunger = L.predator_starving_hunger - 1
+	combat_assert(L.FindTarget() == H && L.stance == HOSTILE_STANCE_STALK && L.predator_stalk_until > world.time, "Desperate predator with no alternative did not enter HOSTILE_STANCE_STALK")
+	L.npc_set_combat_target(H)
+	H.forceMove(locate(5, 4, 1))
+	var/bite_before = predator_bitten_total(H)
+	L.turns_since_move = 0
+	clients += "predator_fixture"
+	L.handle_ai()
+	clients -= "predator_fixture"
+	combat_assert(L.stance == HOSTILE_STANCE_STALK && predator_bitten_total(H) == bite_before, "Stalking predator bit immediately before stalk duration expired")
+
+	// Bait appearing during stalk aborts the stalk.
+	var/obj/item/weapon/reagent_containers/food/snacks/meat/stalk_bait = new(locate(7, 4, 1))
+	L.do_behaviour()
+	combat_assert(L.stance == HOSTILE_STANCE_IDLE && !L.target_mob, "Stalking predator did not abort when alternative food appeared")
+	qdel(stalk_bait)
+
+	// Human retreating past chase_give_up_distance aborts the stalk.
+	predator_reset(L, H, 6, 1)
+	L.simplehunger = L.predator_starving_hunger - 1
+	L.FindTarget()
+	L.npc_set_combat_target(H)
+	L.chase_give_up_distance = 5
+	L.do_behaviour()
+	combat_assert(L.stance == HOSTILE_STANCE_IDLE && !L.target_mob, "Stalking predator did not abort when human retreated beyond chase_give_up_distance")
+	L.chase_give_up_distance = initial(L.chase_give_up_distance)
+
+	// After predator_stalk_duration expires, unthrottled handle_ai transitions to ATTACK and lunges.
+	predator_reset(L, H, 6, 1)
+	L.simplehunger = L.predator_starving_hunger - 1
+	L.FindTarget()
+	L.npc_set_combat_target(H)
+	H.forceMove(locate(5, 4, 1))
+	L.predator_stalk_until = world.time
+	bite_before = predator_bitten_total(H)
+	L.turns_since_move = 0
+	clients += "predator_fixture"
+	L.handle_ai()
+	clients -= "predator_fixture"
+	combat_assert(L.stance == HOSTILE_STANCE_ATTACK && predator_bitten_total(H) > bite_before, "Stalking predator did not lunge into ATTACK after stalk duration")
+
+	// Bear territorial exception: scavenger snack counts as alternative food when starving,
+	// encroachment triggers choreographed HOSTILE_STANCE_ALERT warning, stands down on back-off,
+	// and charges after predator_charge_windup.
+	var/mob/living/simple_animal/hostile/bear/boar/black/B = new(locate(7, 4, 1))
+	B.see_in_dark = 8
+	B.idle_vision_range = 7
+	B.aggro_vision_range = 7
+	predator_reset(B, H, 7, 1)
+	B.simplehunger = B.predator_starving_hunger - 1
+	var/obj/item/weapon/reagent_containers/food/snacks/snack = new(locate(8, 4, 1))
+	combat_assert(B.predator_has_alternative_food() && !B.predator_will_hunt(H), "Scavenger predator with non-bait snack failed alternative food check")
+	qdel(snack)
+
+	predator_reset(B, H, 7, 2)
+	combat_assert(!B.predator_will_hunt(H) && !B.FindTarget(), "Fed bear attacked human outside encroach range")
+	predator_reset(B, H, 5, 2)
+	combat_assert(B.predator_will_hunt(H) && B.FindTarget() == H && B.stance == HOSTILE_STANCE_ALERT && B.predator_charge_until > world.time, "Encroached bear did not enter choreographed HOSTILE_STANCE_ALERT warning")
+	B.npc_set_combat_target(H)
+	H.forceMove(locate(4, 4, 1))
+	bite_before = predator_bitten_total(H)
+	B.turns_since_move = 0
+	clients += "predator_fixture"
+	B.handle_ai()
+	clients -= "predator_fixture"
+	combat_assert(B.stance == HOSTILE_STANCE_ALERT && predator_bitten_total(H) == bite_before, "Alert bear bit before charge windup elapsed")
+
+	// Backing off past predator_encroach_range + 2 stands the bear down.
+	H.forceMove(locate(1, 4, 1))
+	B.forceMove(locate(7, 4, 1))
+	B.do_behaviour()
+	combat_assert(B.stance == HOSTILE_STANCE_IDLE && !B.target_mob, "Bear did not stand down when human backed off")
+
+	// Staying encroached through charge windup triggers the charge.
+	predator_reset(B, H, 5, 2)
+	B.FindTarget()
+	B.npc_set_combat_target(H)
+	H.forceMove(locate(4, 4, 1))
+	B.predator_charge_until = world.time
+	bite_before = predator_bitten_total(H)
+	B.turns_since_move = 0
+	clients += "predator_fixture"
+	B.handle_ai()
+	clients -= "predator_fixture"
+	combat_assert(B.stance == HOSTILE_STANCE_ATTACK && predator_bitten_total(H) > bite_before, "Bear did not charge after predator_charge_windup")
+	qdel(B)
+
+	// Arena gladiator lion opts out of human avoidance.
+	var/mob/living/simple_animal/hostile/sabertooth/lion/gladiator/G = new(locate(6, 4, 1))
+	G.see_in_dark = 8
+	G.idle_vision_range = 7
+	G.aggro_vision_range = 7
+	predator_reset(G, H, 6, 1)
+	combat_assert(!G.predator_avoids_humans && G.predator_will_hunt(H) && G.FindTarget() == H && G.stance == HOSTILE_STANCE_ATTACK, "Gladiator lion did not retain immediate human aggression")
+	qdel(G)
+	qdel(L)
+	qdel(H)
+
+	combat_predator_idle_dispatch_and_retreat_regression()
+
+/proc/combat_predator_idle_dispatch_and_retreat_regression()
+	for (var/mob/living/M in world)
+		M.loc = null
+	for (var/obj/item/weapon/reagent_containers/food/F in world)
+		if (isturf(F.loc))
+			qdel(F)
+
+	var/mob/living/human/H = new(locate(1, 4, 1))
+	H.faction_text = "predator_fixture"
+	var/list/saved_observers = ecology_observer_turfs
+	ecology_observer_turfs = list(get_turf(H))
+	clients += "predator_fixture"
+
+	// 1) Wolf & Lion from HOSTILE_STANCE_IDLE via Life()/handle_ai() (not FindTarget() directly):
+	//    simplehunger < 150 at dist 2 (check_food Phase 1) and dist 5..6 must enter STALK (4),
+	//    NEVER HOSTILE_STANCE_ATTACK (3) on tick 1.
+	for (var/pred_type in list(/mob/living/simple_animal/hostile/wolf, /mob/living/simple_animal/hostile/sabertooth/lion))
+		var/mob/living/simple_animal/P = new pred_type(locate(3, 4, 1))
+		P.see_in_dark = 8
+		P.idle_vision_range = 7
+		P.aggro_vision_range = 7
+		predator_reset(P, H, 3, 1)
+		P.simplehunger = 100
+		P.turns_since_move = P.move_to_delay
+		P.ai_tick_delay = P.ai_tick_delay_max
+		var/bite_before = predator_bitten_total(H)
+		P.Life()
+		combat_assert(P.stance == HOSTILE_STANCE_STALK && P.target_mob == H && P.stance != HOSTILE_STANCE_ATTACK && predator_bitten_total(H) == bite_before, "[pred_type] at dist 2 entered stance [P.stance] instead of STALK on tick 1")
+
+		predator_reset(P, H, 6, 1)
+		P.simplehunger = 100
+		for (var/tick = 1, tick <= 3 && !P.target_mob, tick++)
+			P.turns_since_move = P.move_to_delay
+			P.ai_tick_delay = P.ai_tick_delay_max
+			P.Life()
+			combat_assert(P.stance != HOSTILE_STANCE_ATTACK, "[pred_type] at dist 5 entered ATTACK on idle acquisition tick [tick]")
+		combat_assert(P.stance == HOSTILE_STANCE_STALK && P.target_mob == H, "[pred_type] at dist 5 did not enter STALK via Life()/handle_ai() (stance=[P.stance])")
+		qdel(P)
+
+	// 2) Bear from HOSTILE_STANCE_IDLE via Life()/handle_ai() with simplehunger=170 at dist 2
+	//    and simplehunger=100 at dist 5..6 must enter ALERT (2), NEVER ATTACK (3) on tick 1.
+	var/mob/living/simple_animal/hostile/bear/boar/black/B = new(locate(3, 4, 1))
+	B.see_in_dark = 8
+	B.idle_vision_range = 7
+	B.aggro_vision_range = 7
+	predator_reset(B, H, 3, 1)
+	B.simplehunger = 170
+	B.turns_since_move = B.move_to_delay
+	B.ai_tick_delay = B.ai_tick_delay_max
+	var/bear_bite_before = predator_bitten_total(H)
+	B.Life()
+	combat_assert(B.stance == HOSTILE_STANCE_ALERT && B.target_mob == H && B.stance != HOSTILE_STANCE_ATTACK && predator_bitten_total(H) == bear_bite_before, "Bear with simplehunger=170 at dist 2 entered stance [B.stance] instead of ALERT on tick 1")
+
+	predator_reset(B, H, 6, 1)
+	B.simplehunger = 100
+	for (var/tick = 1, tick <= 3 && !B.target_mob, tick++)
+		B.turns_since_move = B.move_to_delay
+		B.ai_tick_delay = B.ai_tick_delay_max
+		B.Life()
+		combat_assert(B.stance != HOSTILE_STANCE_ATTACK, "Bear at dist 5 entered ATTACK on idle acquisition tick [tick]")
+	combat_assert(B.stance == HOSTILE_STANCE_ALERT && B.target_mob == H, "Bear at dist 5 did not enter ALERT via Life()/handle_ai() (stance=[B.stance])")
+	qdel(B)
+
+	// 3) Multiple handle_ai() move ticks after predator_try_retreat() triggers must NOT
+	//    wander back toward the human while world.time < predator_retreat_until.
+	var/mob/living/simple_animal/hostile/sabertooth/lion/R = new(locate(4, 4, 1))
+	R.see_in_dark = 8
+	R.idle_vision_range = 7
+	R.aggro_vision_range = 7
+	predator_reset(R, H, 4, 1)
+	combat_assert(R.predator_try_retreat(H) && world.time < R.predator_retreat_until, "Lion failed to enter retreat cooldown")
+	walk(R, 0)
+	R.npc_subtile_stop_flee()
+	R.forceMove(locate(5, 4, 1))
+	for (var/t = 1, t <= 8, t++)
+		R.turns_since_move = R.move_to_delay
+		R.ai_tick_delay = R.ai_tick_delay_max
+		R.handle_ai()
+		combat_assert(R.x == 5 && R.y == 4 && R.stance == HOSTILE_STANCE_IDLE && !R.target_mob, "Retreating predator wandered or re-aggroed during predator_retreat_until (tick [t], pos [R.x],[R.y], stance=[R.stance])")
+	qdel(R)
+
+	// 4) Hungry "defends" arctic fox and hungry "wander" carnivore (cat) must NOT enter
+	//    HOSTILE_STANCE_STALK (4) or acquire a human target during check_food()/handle_ai()/Life(),
+	//    even when walking toward distant food near a human.
+	var/mob/living/simple_animal/deer/snack_corpse = new(locate(7, 4, 1))
+	snack_corpse.adjustBruteLoss(snack_corpse.maxHealth * 2)
+	var/mob/living/simple_animal/hostile/fox/arctic/AF = new(locate(3, 4, 1))
+	AF.see_in_dark = 8
+	AF.idle_vision_range = 7
+	AF.aggro_vision_range = 7
+	combat_assert(AF.behaviour == "defends", "Arctic fox fixture behaviour changed from defends: [AF.behaviour]")
+	AF.simplehunger = 100
+	for (var/t = 1, t <= 3, t++)
+		AF.turns_since_move = AF.move_to_delay
+		AF.ai_tick_delay = AF.ai_tick_delay_max
+		if (t == 1)
+			AF.Life()
+		else
+			AF.handle_ai()
+		combat_assert(AF.stance != HOSTILE_STANCE_STALK && !AF.target_mob, "Defends arctic fox acquired human or stalked during food tick [t] (stance=[AF.stance], target=[AF.target_mob])")
+	qdel(AF)
+
+	var/mob/living/simple_animal/pet/cat/WC = new(locate(3, 4, 1))
+	WC.see_in_dark = 8
+	WC.idle_vision_range = 7
+	WC.aggro_vision_range = 7
+	combat_assert(WC.behaviour == "wander" && WC.carnivore, "Cat fixture defaults changed")
+	WC.simplehunger = 100
+	for (var/t = 1, t <= 3, t++)
+		WC.turns_since_move = WC.move_to_delay
+		WC.ai_tick_delay = WC.ai_tick_delay_max
+		if (t == 1)
+			WC.Life()
+		else
+			WC.handle_ai()
+		combat_assert(WC.stance != HOSTILE_STANCE_STALK && !WC.target_mob, "Wander cat acquired human or stalked during food tick [t] (stance=[WC.stance], target=[WC.target_mob])")
+	qdel(WC)
+	qdel(snack_corpse)
+
+	clients -= "predator_fixture"
+	ecology_observer_turfs = saved_observers
+	qdel(H)

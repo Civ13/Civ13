@@ -112,6 +112,20 @@
 	C << link(device_login_link(C, civ13_voice_link(C, launcher_presence_link(C, url, shard_group.gate))))
 	return TRUE
 
+/// Sends a client on a non-gateway land back to the gateway's cartographer's room.
+/proc/region_gateway_room_return(client/C)
+	if(!C || !C.mob || usr != C.mob || QDELETED(C.mob) || C.next_region_go > world.time)
+		return FALSE
+	var/mob/new_player/lobby = C.mob
+	if(istype(lobby) && (lobby.spawning || lobby.lobby_join_active || lobby.region_home_checking))
+		return FALSE
+	var/url = region_gateway_lobby_room_url()
+	if(!url)
+		return FALSE
+	C.next_region_go = world.time + (5 SECONDS)
+	C << link(device_login_link(C, civ13_voice_link(C, launcher_presence_link(C, url, shard_group.gate))))
+	return TRUE
+
 // Requested only as a UI hint. Never pass a slot, owner key, or route on a
 // connect URL; the new world derives those from the authenticated client.
 /proc/region_gateway_open_roster(client/C)

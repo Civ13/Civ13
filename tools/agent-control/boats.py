@@ -209,6 +209,7 @@ def travel(client, character, step, queue_since, hooks, budget=60):
         if route is None:
             return travelled > 0, f"could not plan the way: {error}", queue_since
         if route.get("past_shunned") and beasts:
+            hooks.get("barred", lambda name: None)(beasts[0].get("name"))
             return False, f"the only way leads past the {beasts[0].get('name')}", queue_since
         if route.get("past_shunned") and in_the_way:
             if waits >= WAITS:

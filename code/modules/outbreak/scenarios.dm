@@ -39,7 +39,11 @@
 	if (!found)
 		return
 	var/datum/zombie_city_building/D = found[1]
-	for (var/turf/T as anything in block(found[2] + D.x1 - 1, found[3] + D.y1 - 1, streamed_ground.z, found[2] + D.x2 - 1, found[3] + D.y2 - 1, streamed_ground.z))
+	var/turf/T1 = streamed_ground.turf_at(found[2] + D.x1 - 1, found[3] + D.y1 - 1, FALSE)
+	var/turf/T2 = streamed_ground.turf_at(found[2] + D.x2 - 1, found[3] + D.y2 - 1, FALSE)
+	if (!T1 || !T2)
+		return
+	for (var/turf/T as anything in block(T1, T2))
 		if (!T.density && !streamed_ground.is_filler(T))
 			. += T
 
@@ -107,7 +111,7 @@
 		if (T in burnt)
 			continue
 		if (!burnt.len)
-			if (get_dist(T, locate(base[1], base[2], T.z)) >= 4)
+			if (max(abs(streamed_ground.world_x(T) - base[1]), abs(streamed_ground.world_y(T) - base[2])) >= 4)
 				next = T
 				break
 		else
@@ -174,7 +178,9 @@
 		return
 	next_bang = world.time + 20 SECONDS
 	bangs++
-	var/turf/T = locate(base[1], base[2], streamed_ground.z)
+	var/turf/T = streamed_ground.turf_at(base[1], base[2], FALSE)
+	if (!T)
+		return
 	playsound(T, 'sound/effects/doorknock3.ogg', 60, TRUE)
 	world_state.dead.noise(T, 35)
 
@@ -330,7 +336,9 @@
 /datum/outbreak_scenario/last_stand/second(list/living)
 	if (!next_wave)
 		next_wave = world.time + 3 MINUTES
-	var/turf/T = locate(base[1], base[2], streamed_ground.z)
+	var/turf/T = streamed_ground.turf_at(base[1], base[2], FALSE)
+	if (!T)
+		return
 	if (world.time >= next_wave)
 		next_wave = world.time + STAND_EVERY MINUTES
 		wave++

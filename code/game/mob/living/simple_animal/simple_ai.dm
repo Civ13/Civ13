@@ -21,7 +21,7 @@
 	if (ride && rider && rider.riding_mob == src)
 		return
 	if (stop_automated_movement || !wander)
-		if (stance == HOSTILE_STANCE_ATTACK || stance == HOSTILE_STANCE_ALERT)
+		if (stance == HOSTILE_STANCE_ATTACK || stance == HOSTILE_STANCE_ALERT || stance == HOSTILE_STANCE_STALK)
 			ai_tick_delay = 0
 			do_behaviour()
 			return
@@ -50,7 +50,7 @@
 		return
 
 	turns_since_move++
-	if (turns_since_move < move_to_delay)
+	if (turns_since_move < move_to_delay && stance != HOSTILE_STANCE_ALERT && stance != HOSTILE_STANCE_STALK)
 		return
 
 	if (stop_automated_movement_when_pulled && pulledby)
@@ -77,14 +77,30 @@
 	// for food: a hungry predator in ATTACK stance used to forage instead of biting.
 	if ((stance == HOSTILE_STANCE_IDLE || stance == HOSTILE_STANCE_TIRED) && ((prob(20) && (herbivore || carnivore || predatory_carnivore || granivore || scavenger) && simplehunger < 220) || simplehunger < 180))
 		ai_tick_delay = 0
+		var/hunger_before = simplehunger
+		var/turf/loc_before = loc
+		var/tx_before = npc_subtile_transaction
 		check_food()
-		return
+		if (stance == HOSTILE_STANCE_ATTACK && (behaviour == "hunt" || behaviour == "hostile") && is_natural_predator() && ishuman(target_mob) && target_mob != provoked_by && predator_avoids_humans)
+			predator_enter_human_stance(target_mob)
+			turns_since_move = 0
+			return
+		var/food_moved = (loc != loc_before || npc_subtile_transaction != tx_before)
+		if (stance == HOSTILE_STANCE_IDLE && (behaviour == "hunt" || behaviour == "hostile") && is_natural_predator() && !target_mob && !feeding_on && !is_food_distracted() && simplehunger <= hunger_before)
+			if (food_moved)
+				npc_set_combat_target(FindTarget())
+				turns_since_move = 0
+				return
+			ai_tick_delay = ai_tick_delay_max
+		else
+			return
 
 	// Main behaviour logic with AI logic throttling
-	if (stance == HOSTILE_STANCE_ATTACK || stance == HOSTILE_STANCE_ALERT)
+	if (stance == HOSTILE_STANCE_ATTACK || stance == HOSTILE_STANCE_ALERT || stance == HOSTILE_STANCE_STALK)
 		ai_tick_delay = 0
 		do_behaviour()
-		turns_since_move = 0
+		if (stance != HOSTILE_STANCE_STALK || turns_since_move >= move_to_delay)
+			turns_since_move = 0
 	else
 		ai_tick_delay++
 		if (ai_tick_delay >= ai_tick_delay_max)

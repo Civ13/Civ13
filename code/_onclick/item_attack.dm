@@ -137,6 +137,7 @@ avoid code duplication. This includes items that may sometimes act as a standard
 	var/effort = 1
 	if (ishuman(user))
 		var/mob/living/human/H = user
+		H.pilot_break_cloak()
 		var/activity = H.in_combat_reaction ? null : "Power"
 		var/cost = H.combat_weapon_swing_stamina(src)
 		effort = H.exert_stamina(activity, cost)

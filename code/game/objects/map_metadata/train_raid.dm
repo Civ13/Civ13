@@ -219,7 +219,8 @@ var/global/list/train_raid_loot_pads = list()
 		var/location = "TrainRaidBed_[crew_id]_[key]"
 		latejoin_turfs[location] = list(T)
 		H.job_spawn_location = location
-	to_chat(H, "You are a raider of the [C.title] shuttle. Lives left: [C.lives_of(key)]. [C.status_text()]")
+	equip_pilot_kit(H, H.pilot_tactical_mode || "grapple")
+	to_chat(H, "You are a Frontier Pilot of the [C.title] shuttle. Lives left: [C.lives_of(key)]. [C.status_text()]")
 	return TRUE
 
 /// Returns TRUE when atom A is inside the hauler or station area.
@@ -739,7 +740,7 @@ var/global/list/train_raid_loot_pads = list()
 	if (H.train_raid_crew != crew)
 		to_chat(H, "These controls answer only to the [C.title] crew.")
 		return
-	var/list/options = list("Cancel")
+	var/list/options = list("Pilot armory", "Cancel")
 	if (C.state == TRAIN_RAID_DOCKED) options.Insert(1, "Depart now")
 	if (C.state == TRAIN_RAID_INBOUND) options.Insert(1, "Match Hauler speed", "Run slower", "Run faster")
 	var/choice = WWinput(H, "[C.status_text()] [C.shuttle_text()] Lives left: [C.lives_of(M.raider_key(H))]. Line collapse in [M.remaining_text()].", "[C.title] shuttle helm", "Cancel", options)
@@ -750,6 +751,11 @@ var/global/list/train_raid_loot_pads = list()
 		if ("Run slower") C.set_approach_speed(TRAIN_RAID_HAULER_SPEED - 1)
 		if ("Run faster") C.set_approach_speed(TRAIN_RAID_HAULER_SPEED + 1)
 		if ("Match Hauler speed") C.set_approach_speed(TRAIN_RAID_HAULER_SPEED)
+		if ("Pilot armory")
+			var/tact = WWinput(H, "Choose your Pilot tactical rig (Jumpkit included).", "Pilot Armory", "Cancel", list("Grapple", "Stim", "Cloak", "Cancel"))
+			if ((tact in list("Grapple", "Stim", "Cloak")) && Adjacent(H) && H.stat == CONSCIOUS)
+				equip_pilot_kit(H, lowertext(tact))
+				to_chat(H, SPAN_NOTICE("Pilot jumpkit updated: [tact] tactical ready."))
 
 /obj/structure/train_raid_helm/attackby(obj/item/W, mob/user)
 	var/mob/living/human/H = user
@@ -905,8 +911,8 @@ var/global/list/train_raid_loot_pads = list()
 /obj/item/train_raid_balloon
 	name = "lift balloon"
 	desc = "A folded gas balloon with a cargo sling. Use it on an item or crate on the Hauler to send that load up to your shuttle's stores. One use."
-	icon = 'icons/obj/materials.dmi'
-	icon_state = "rope"
+	icon = 'icons/obj/frontier/items.dmi'
+	icon_state = "balloon"
 	w_class = ITEM_SIZE_SMALL
 	value = 15
 

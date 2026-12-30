@@ -19,7 +19,8 @@
 #define AGENT_ROUTE_MARGIN 24 // tiles the search may stray outside the start-goal box
 #define AGENT_ROUTE_NODES 40000 // tiles a search may settle
 #define AGENT_ROUTE_EMBARK 40 // extra cost of putting out onto deep water, so one crossing beats several
-#define AGENT_ROUTE_FIRE 12 // extra cost of a burning campfire's tile, so a walk goes round it where it can
+#define AGENT_ROUTE_HURTS 12 // extra cost of a tile with a burning campfire, or a sharp shard for bare feet, so a walk goes round it where it can
+#define AGENT_ROUTE_PIRANHAS 12 // cost of a tile of a jungle river: a walk leads round it, or over a bridge, where that is no more than so much longer
 #define AGENT_BOAT_SEARCH 12 // tiles around the launch point searched for a boat
 #define AGENT_RAFT_LOGS 10
 #define AGENT_SHUN_RANGE 4 // tiles a route keeps from each creature it goes round: a beast of prey goes for whoever comes within 3
@@ -153,8 +154,9 @@
 	return found
 
 // Cheapest route from start to within reach of goal (same z level): dry and
-// shallow tiles always, deep water too when water is TRUE. Returns the turfs
-// in order, or null.
+// shallow tiles always, deep water too when water is TRUE. Stairs and cellar
+// steps are crossed only from the side: walked onto the way they climb they
+// lead to another storey. Returns the turfs in order, or null.
 /// Searches for a route from start to goal, optionally allowing water, within a node limit, never over the turfs in avoid and through no door that is shut to the walker. Returns the path or null.
 /proc/agent_route_search(turf/start, turf/goal, reach = 0, water = FALSE, max_nodes = AGENT_ROUTE_NODES, list/avoid = null, mob/living/walker = null)
 	if (!start || !goal || start.z != goal.z)
@@ -164,7 +166,8 @@
 	var/y1 = max(1, min(start.y, goal.y) - AGENT_ROUTE_MARGIN)
 	var/y2 = min(world.maxy, max(start.y, goal.y) + AGENT_ROUTE_MARGIN)
 	var/list/kinds = list()
-	var/list/burning = list()
+	var/list/hurts = list()
+	var/list/stairs = list()
 	var/list/best = list()
 	var/list/parent = list()
 	kinds[start] = agent_route_kind(start)
@@ -193,15 +196,19 @@
 				if (isnull(kind))
 					kind = avoid && (N in avoid) ? AGENT_ROUTE_BLOCKED : agent_route_kind(N, walker)
 					kinds[N] = kind
-					if (kind == AGENT_ROUTE_DRY && agent_route_burns(N))
-						burning[N] = TRUE
+					if (kind == AGENT_ROUTE_DRY && (agent_route_burns(N) || shard_cuts(walker, N)))
+						hurts[N] = TRUE
+					if (locate(/obj/structure/loft_stairs) in N) // any storey: storey_route_walk_on_stairs() checks it
+						stairs[N] = TRUE
 				if (kind == AGENT_ROUTE_BLOCKED || (kind == AGENT_ROUTE_DEEP && !water))
 					continue
-				var/cost = cost_now + (kind == AGENT_ROUTE_SHALLOW ? 2 : 1)
+				if (stairs[N] && storey_route_walk_on_stairs(N, 0, d)) // walked onto this way they lead off the ground
+					continue
+				var/cost = cost_now + (kind != AGENT_ROUTE_SHALLOW ? 1 : piranha_shallows(N) ? AGENT_ROUTE_PIRANHAS : 2)
 				if (kind == AGENT_ROUTE_DEEP && kind_here != AGENT_ROUTE_DEEP)
 					cost += AGENT_ROUTE_EMBARK
-				if (burning[N])
-					cost += AGENT_ROUTE_FIRE
+				if (hurts[N])
+					cost += AGENT_ROUTE_HURTS
 				var/known = best[N]
 				if (!isnull(known) && known <= cost)
 					continue

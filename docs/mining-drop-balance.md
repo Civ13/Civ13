@@ -84,7 +84,9 @@ At ages 2-7 that is 72.27569%; multiplying by the 45.90872% no-ore chance restor
 exactly the old 33.18084% geology budget. Its original climate/map/era predicates,
 including historical boolean precedence, stay intact. Fossils, sandstone, marble
 and obsidian keep their unconditional availability and quantities. Geology
-rejection gives ordinary stone, including in sandy/icy terrain.
+rejection gives ordinary stone, including in icy terrain. In the desert
+(`ground_stone_type`, `desert_stone.dm`) that stone and the rubble beside ore are
+sandstone, in the same amounts. Foraging and sifting still give plain stone there.
 
 Every ore find shares one 8-12 rubble batch, regardless of how many ores
 succeed, and the miner is told that loose stone broke away with it. Rare-only

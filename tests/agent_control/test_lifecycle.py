@@ -288,7 +288,8 @@ class WaterAndHuntTests(unittest.TestCase):
         steps, problem = autopilot.expand_plan([{"skill": "attack", "target": "[0x5]"}], me, {"[0x5]": self.DEER})
         self.assertEqual(steps[-1], {"do": "strike", "target": "[0x5]"})
 
-    def test_an_animal_is_struck_with_the_best_weapon_she_carries(self):
+    def test_an_animal_is_struck_with_the_weapon_she_holds_or_the_best_she_carries(self):
+        # Live, 2026-12-29: she laid the hand axe down for the iron hatchet in her bag before each blow at a horse, and took it up again for the next job.
         def drawn(**held):
             me = dict({"ref": "[0x1]", "active_hand": "left", "intent": "harm", "left_hand": "empty", "right_hand": "empty"}, **held)
             return autopilot.expand_plan([{"skill": "attack", "target": "[0x5]"}], me, {"[0x5]": self.DEER})[0][:-1]
@@ -297,8 +298,17 @@ class WaterAndHuntTests(unittest.TestCase):
         self.assertEqual(drawn(left_hand=basket, right_hand=axe), [{"do": "swap_hand"}])
         self.assertEqual(drawn(left_hand=axe, right_hand=basket), [])
         self.assertEqual(drawn(left_hand=basket, worn=["flint hatchet"]), [{"do": "swap_hand"}, {"do": "take", "item": "flint hatchet"}])
-        self.assertEqual(drawn(left_hand=axe, carried=["wood spear (in bag)"]), [{"do": "swap_hand"}, {"do": "take", "item": "wood spear"}])
+        self.assertEqual(drawn(left_hand={"name": "stone knife"}, carried=["iron machete (in bag)"]), [{"do": "swap_hand"}, {"do": "take", "item": "iron machete"}])
+        self.assertEqual(drawn(left_hand=axe, carried=["iron machete (in bag)", "wood spear (in bag)"]), [])  # a weapon in her hand will do
         self.assertEqual(drawn(left_hand=basket), [])  # nothing better: with what she has
+
+    def test_an_animal_that_may_be_somebodys_is_not_struck(self):
+        # Live, 2026-12-29: she all but killed a horse for its meat, and could not have told whose it was.
+        me = {"ref": "[0x1]", "active_hand": "left", "intent": "harm", "left_hand": {"name": "flint hatchet"}, "right_hand": "empty"}
+        horse = {"ref": "[0x5]", "name": "horse", "type": "/mob/living/simple_animal/horse/beige", "mob": True, "stat": 0, "dx": 1, "dy": 0}
+        for row, hit in ((dict(horse, kept=0), True), (dict(horse, kept=1), False), (horse, False), (dict(self.DEER, kept=0), True), (self.DEER, True), (dict(self.DEER, kept=1), False)):
+            steps, why = autopilot.expand_plan([{"skill": "attack", "target": "[0x5]"}], me, {"[0x5]": row})
+            self.assertEqual((bool(steps), why), (hit, "" if hit else f"the {row['name']} may be somebody's animal"), row)
 
     def test_an_animal_is_struck_until_it_falls(self):
         near = {"self": {"health": 100}, "nearby": [self.DEER]}
@@ -306,7 +316,25 @@ class WaterAndHuntTests(unittest.TestCase):
         ok, detail, _since = autopilot.chase(client, "[0x1]", "[0x5]", 0)
         self.assertTrue(ok)
         self.assertIn("killed the deer", detail)
-        self.assertEqual(queued, [{"do": "click", "target": "[0x5]"}] * 2)
+        self.assertEqual(queued, [{"do": "click", "target": "[0x5]", "alive": True}] * 2)  # a dead one would be butchered on the spot
+
+    def test_thrown_down_in_a_hunt_she_gets_up_before_the_next_blow(self):
+        near = {"self": {"health": 100}, "nearby": [self.DEER]}
+        client, queued = self.game([near, dict(near, self={"health": 90, "can_move": False}), near, {"self": {"health": 90}, "nearby": [dict(self.DEER, stat=2)]}])
+        self.assertTrue(autopilot.chase(client, "[0x1]", "[0x5]", 0)[0])
+        self.assertEqual(queued, [{"do": "click", "target": "[0x5]", "alive": True}, {"do": "resist"}, {"do": "click", "target": "[0x5]", "alive": True}])
+
+    def test_blows_without_breath_are_no_blows(self):
+        near, gasp = {"self": {"health": 100}, "nearby": [self.DEER]}, [{"id": 7, "text": "You need to catch your breath!"}]
+        blow, rest = {"do": "click", "target": "[0x5]", "alive": True}, {"do": "wait", "ticks": autopilot.GASP}
+        old = dict(near, messages=gasp)  # said before the hunt began
+        client, queued = self.game([old, dict(near, messages=gasp), near, near, {"self": {"health": 90}, "nearby": [dict(self.DEER, stat=2)]}])
+        ok, detail, _since = autopilot.chase(client, "[0x1]", "[0x5]", 0)
+        self.assertEqual((ok, detail, queued), (True, "killed the deer", [blow, rest, blow, blow]))  # she gets it back while she stands still
+        client, queued = self.game([near, near] + [dict(near, messages=gasp), near] * autopilot.WINDED)
+        ok, detail, _since = autopilot.chase(client, "[0x1]", "[0x5]", 0)
+        self.assertEqual((ok, detail), (False, "out of breath after 1 blows; let the deer go"))
+        self.assertEqual(queued, [blow, blow, rest, blow, rest, blow])
 
     def test_a_losing_fight_is_left(self):
         client, _queued = self.game([{"self": {"health": 100}, "nearby": [self.DEER]}, {"self": {"health": 55}, "nearby": [self.DEER]}])

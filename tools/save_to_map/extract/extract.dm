@@ -169,6 +169,26 @@ var/extract_entry_count = 0
 	var/has_zones = ("zone_capture" in top)
 	var/has_level = ("map" in top) && extract_dir_has(F, "/map", "[z]")
 	var/cells = 0
+	// A newer level names its cells row by row: column, entry and zone number
+	// by turns, and the zones' ids in /rows/zones.
+	if("rows" in top)
+		var/list/zones = F["/rows/zones"]
+		if(!islist(zones)) throw EXCEPTION("invalid_rows")
+		for(var/y = 1, y <= maxy, y++)
+			var/list/row = F["/rows/[y]"]
+			if(isnull(row)) continue
+			if(!islist(row) || row.len % 3) throw EXCEPTION("invalid_rows")
+			for(var/i = 1, i <= row.len, i += 3)
+				var/ref = row[i + 1]
+				var/zone = row[i + 2]
+				if(!isnum(row[i]) || !isnum(zone) || zone < 0 || zone > zones.len) throw EXCEPTION("invalid_rows")
+				if(!isnum(ref) || ref < 1 || ref != round(ref)) throw EXCEPTION("invalid_turf_ref")
+				extract_emit(list("kind" = "cell", "x" = row[i], "y" = y, "ref" = ref, "zone" = zone ? zones[zone] : null))
+				cells++
+				if(read_entries)
+					for(var/child in source.read_entry(ref, 0))
+						source.read_entry(child, 1)
+			if(!(y % 16)) sleep(world.tick_lag)
 	for(var/y = 1, y <= maxy, y++)
 		if(!has_level) break
 		for(var/x = 1, x <= maxx, x++)

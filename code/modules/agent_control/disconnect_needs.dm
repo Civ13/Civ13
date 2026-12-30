@@ -203,7 +203,7 @@
 
 /datum/agent_character/disconnect/proc/tend_hunger()
 	var/mob/living/human/H = body
-	if (H.nutrition >= H.max_nutrition * hungry_at)
+	if (H.calories >= CALORIE_HEALTHY || H.nutrition >= H.max_nutrition * hungry_at)
 		return FALSE
 	var/obj/item/I = carried_item(/obj/item/weapon/reagent_containers/food/snacks)
 	return I ? consume(I) : FALSE
@@ -359,7 +359,7 @@
 		if (bed && (bed.persistence_bed_owner_ckey != owner || bed.persistence_bed_assigned_at != assignment))
 			return FALSE
 		// Danger ends the walk; the next think runs from it.
-		if (threat_animal())
+		if (active_threat())
 			return TRUE
 		if (H.health < last_health - 0.5 || length(click_route_hostiles_near(H)))
 			return FALSE

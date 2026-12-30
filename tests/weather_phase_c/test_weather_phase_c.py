@@ -209,7 +209,7 @@ class WeatherPhaseCOfflineTests(unittest.TestCase):
 
         step_body = extract_proc_body(air_clean, r'^/proc/weather_air_step\s*\(')
         self.assertIsNotNone(step_body)
-        self.assertIn('env_weather_grid_for(', step_body, 'weather_air_step() must ensure env_weather_grid_for()')
+        self.assertIn('env_weather_ss().ensure_grid(map.ocean_surface_z(), csize = weather_air.cell)', step_body, "weather_air_step() must ensure a core grid with the air grid's cells")
 
         for rel in (
             'code/modules/1713/weather_air.dm',

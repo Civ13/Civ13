@@ -20,16 +20,28 @@
 // Evaluates if a turf provides cover against an enemy at a specific location, on the storey who stands on
 /proc/is_good_cover(turf/T, atom/enemy, mob/who)
 	if(!T || !enemy) return FALSE
-	if(T.opacity || T.density) return TRUE // Basic dense turf cover
-	
-	// Check for structures that provide cover
+	if(T.opacity || T.density) return FALSE // Cannot stand inside a solid wall turf
+	var/dir_to_enemy = get_dir(T, enemy)
+
+	// Full-tile dense structures block standing on T; directional barriers on T protect toward enemy
 	for(var/obj/structure/S in storey_contents(T, who))
-		if(S.density) return TRUE
 		if(istype(S, /obj/structure/window/barrier))
-			// Windows/barriers only provide cover if facing the enemy
-			var/dir_to_enemy = get_dir(T, enemy)
 			if(S.dir & dir_to_enemy) return TRUE
-			
+			continue
+		if(S.density) return FALSE
+
+	// Directional cover: a dense wall or structure positioned between T and enemy
+	if(dir_to_enemy)
+		var/turf/front = get_step(T, dir_to_enemy)
+		if(front)
+			if(front.density || front.opacity) return TRUE
+			for(var/obj/structure/S in storey_contents(front, who))
+				if(istype(S, /obj/structure/window/barrier))
+					var/back_dir = get_dir(front, T)
+					if(S.dir & back_dir) return TRUE
+					continue
+				if(S.density || S.opacity) return TRUE
+
 	return FALSE
 
 // Finds the best nearby cover relative to an enemy
@@ -134,6 +146,106 @@
 
 // Combat-specific AI behaviors and stance handling
 
+/mob/living/simple_animal
+	var/predator_avoids_humans = TRUE
+	var/predator_territorial_exception = FALSE
+	var/predator_stalk_duration = 50
+	var/predator_stalk_min_dist = 3
+	var/predator_charge_windup = 30
+	var/tmp/predator_stalk_until = 0
+	var/tmp/predator_charge_until = 0
+	var/tmp/predator_retreat_until = 0
+
+/mob/living/simple_animal/proc/handle_predator_combat_stance()
+	switch (stance)
+		if (HOSTILE_STANCE_IDLE)
+			if (target_mob || !is_natural_predator() || !predator_avoids_humans || !isturf(loc))
+				return FALSE
+			var/scan = idle_vision_range || 7
+			for (var/mob/living/human/H in ListTargets(scan))
+				if (H.stat == DEAD || !same_storey(src, H) || los_terrain_ray_blocked(src, H))
+					continue
+				if (predator_try_retreat(H))
+					return TRUE
+			return FALSE
+
+		if (HOSTILE_STANCE_STALK)
+			if (!target_mob || !SA_attackable(target_mob) || !can_reach_tree_climber(target_mob))
+				LoseTarget()
+				return TRUE
+			if (storey_of(src) != storey_of(target_mob) || storey_blocks(src, target_mob))
+				LoseTarget()
+				return TRUE
+			if (chase_give_up_distance > 0 && get_dist(src, target_mob) >= chase_give_up_distance)
+				LoseTarget()
+				return TRUE
+			var/sight = aggro_vision_range || 9
+			if (!(target_mob in view(sight, src)) || los_terrain_ray_blocked(src, target_mob))
+				LoseTarget()
+				return TRUE
+			if (ishuman(target_mob) && target_mob != provoked_by && predator_has_alternative_food())
+				LoseTarget()
+				return TRUE
+			if (health < maxHealth * 0.4 && !predator_territorial_exception && predator_try_retreat(target_mob))
+				return TRUE
+			set_dir(get_dir(src, target_mob))
+			if (world.time >= predator_stalk_until)
+				stance = HOSTILE_STANCE_ATTACK
+				stance_step = 0
+				custom_emote(1, "lunges at [target_mob]!")
+				AttackTarget()
+				return TRUE
+			var/dist = get_dist(src, target_mob)
+			if (dist > predator_stalk_min_dist && turns_since_move >= move_to_delay && isturf(loc) && !resting && !buckled && canmove && !(stop_automated_movement_when_pulled && pulledby))
+				if (smart_step_towards(target_mob))
+					turns_since_move = 0
+			return TRUE
+
+		if (HOSTILE_STANCE_ALERT)
+			if (!is_natural_predator())
+				return FALSE
+			if (!target_mob || !SA_attackable(target_mob) || !can_reach_tree_climber(target_mob))
+				LoseTarget()
+				return TRUE
+			if (storey_of(src) != storey_of(target_mob) || storey_blocks(src, target_mob))
+				LoseTarget()
+				return TRUE
+			var/sight = aggro_vision_range || 9
+			if (!(target_mob in view(sight, src)) || los_terrain_ray_blocked(src, target_mob))
+				LoseTarget()
+				return TRUE
+			if (predator_territorial_exception)
+				var/starving_hunt = ishuman(target_mob) && starves && simplehunger < predator_starving_hunger && !predator_has_alternative_food()
+				if (!starving_hunt && get_dist(src, target_mob) > predator_encroach_range + 2)
+					var/mob/living/backed_off = target_mob
+					custom_emote(1, "drops back down with a low growl, letting [backed_off] go.")
+					LoseTarget()
+					return TRUE
+				set_dir(get_dir(src, target_mob))
+				if (world.time >= predator_charge_until)
+					stance = HOSTILE_STANCE_ATTACK
+					stance_step = 0
+					visible_message(SPAN_DANGER("\The [src] charges at [target_mob]!"))
+					AttackTarget()
+				return TRUE
+			else
+				if (ishuman(target_mob) && !predator_will_hunt(target_mob))
+					if (!predator_try_retreat(target_mob))
+						LoseTarget()
+					return TRUE
+				set_dir(get_dir(src, target_mob))
+				if (world.time >= predator_charge_until)
+					stance = HOSTILE_STANCE_ATTACK
+					stance_step = 0
+					AttackTarget()
+				return TRUE
+
+		if (HOSTILE_STANCE_ATTACK)
+			if (is_natural_predator() && target_mob && health < maxHealth * 0.4 && !predator_territorial_exception)
+				if (predator_try_retreat(target_mob))
+					return TRUE
+	return FALSE
+
 /mob/living/simple_animal/proc/npc_subtile_combat_wander(turf/destination)
 	if (npc_subtile_enabled && npc_subtile_pursuit_enabled)
 		return ai_step(destination, move_to_delay, TRUE)
@@ -156,7 +268,7 @@
 				playsound(src, pick(hostilesounds), 60)
 		if (isturf(loc) && !resting && !buckled && canmove)
 			turns_since_move++
-			if (turns_since_move >= move_to_delay && stance == HOSTILE_STANCE_IDLE)
+			if (turns_since_move >= move_to_delay && stance == HOSTILE_STANCE_IDLE && world.time >= predator_retreat_until && !npc_subtile_flee)
 				if (!(stop_automated_movement_when_pulled && pulledby))
 					var/moved = FALSE
 					if (istype(src, /mob/living/simple_animal/hostile/human/skeleton/attacker) || istype(src, /mob/living/simple_animal/hostile/wizard/moldy_man/attacker))
@@ -184,6 +296,8 @@
 				if (!target_mob || !(target_mob in view(idle_vision_range, src)) || target_mob.stat != CONSCIOUS)
 					npc_set_combat_target(FindTarget())
 					stance_step = 0
+				if (!target_mob)
+					handle_predator_combat_stance()
 			if (HOSTILE_STANCE_TIRED)
 				stance_step++
 				if (stance_step >= 5)
@@ -192,7 +306,12 @@
 					else
 						stance = HOSTILE_STANCE_IDLE
 
+			if (HOSTILE_STANCE_STALK)
+				handle_predator_combat_stance()
+
 			if (HOSTILE_STANCE_ALERT)
+				if (handle_predator_combat_stance())
+					return t_behaviour
 				var/found_mob = FALSE
 				if (target_mob && (target_mob in view(aggro_vision_range, src)))
 					if ((SA_attackable(target_mob)))
@@ -217,6 +336,8 @@
 					AttackTarget()
 
 			if (HOSTILE_STANCE_ATTACK)
+				if (handle_predator_combat_stance())
+					return t_behaviour
 				if (destroy_surroundings)
 					DestroySurroundings()
 				AttackTarget()
@@ -229,7 +350,7 @@
 	else if (t_behaviour == "hostile")
 		if (isturf(loc) && !resting && !buckled && canmove)
 			turns_since_move++
-			if (turns_since_move >= move_to_delay && stance == HOSTILE_STANCE_IDLE)
+			if (turns_since_move >= move_to_delay && stance == HOSTILE_STANCE_IDLE && world.time >= predator_retreat_until && !npc_subtile_flee)
 				var/moved = FALSE
 				if(istype(src, /mob/living/simple_animal/hostile))
 					var/mob/living/simple_animal/hostile/H = src
@@ -260,10 +381,27 @@
 					npc_set_combat_target(FindTarget())
 					if (target_mob)
 						walk(src, 0) // Stop the pathfinding walk before entering combat
-						stance = HOSTILE_STANCE_ATTACK
-						if (target_mob && !within_reach(target_mob, src))
+						if (stance == HOSTILE_STANCE_IDLE)
+							stance = HOSTILE_STANCE_ATTACK
+						if (stance == HOSTILE_STANCE_ATTACK && target_mob && !within_reach(target_mob, src))
 							AttackTarget()
-			if (HOSTILE_STANCE_TIRED, HOSTILE_STANCE_ALERT)
+					else if (is_natural_predator())
+						handle_predator_combat_stance()
+			if (HOSTILE_STANCE_STALK)
+				handle_predator_combat_stance()
+			if (HOSTILE_STANCE_ALERT)
+				if (handle_predator_combat_stance())
+					return t_behaviour
+				if (target_mob && (target_mob in view(aggro_vision_range, src)))
+					if ((SA_attackable(target_mob)))
+						set_dir(get_dir(src, target_mob))
+						stance = HOSTILE_STANCE_ATTACK
+						AttackTarget()
+					else
+						npc_set_combat_target(FindTarget())
+				else
+					npc_set_combat_target(FindTarget())
+			if (HOSTILE_STANCE_TIRED)
 				if (target_mob && (target_mob in view(aggro_vision_range, src)))
 					if ((SA_attackable(target_mob)))
 						set_dir(get_dir(src, target_mob))
@@ -274,6 +412,8 @@
 				else
 					npc_set_combat_target(FindTarget())
 			if (HOSTILE_STANCE_ATTACK)
+				if (handle_predator_combat_stance())
+					return t_behaviour
 				if (destroy_surroundings)
 					DestroySurroundings()
 				AttackTarget()
@@ -287,7 +427,7 @@
 	var/vision_range = (stance == HOSTILE_STANCE_IDLE) ? (idle_vision_range || 7) : (aggro_vision_range || 9)
 	var/list/the_targets = ListTargets(vision_range)
 
-	if (behaviour == "hostile")
+	if (behaviour == "hostile" && !is_natural_predator())
 		stance = HOSTILE_STANCE_ATTACK
 	for (var/atom/A in the_targets)
 		if (A == src)
@@ -338,19 +478,44 @@
 			// Out of reach up a tree (tree_climbing.dm).
 			if (!can_reach_tree_climber(L)) continue
 
-			stance = HOSTILE_STANCE_ATTACK
 			T = L
 			break
 	if (T)
-		if (!istype(src, /mob/living/simple_animal/hostile/human))
-			custom_emote(1, "stares alertly at [T].")
-		else
-			var/mob/living/simple_animal/hostile/human/HM = src
-			if (HM.messages["enemy_sighted"] && prob(25))
-				HM.say(HM.messages["enemy_sighted"], HM.language)
+		if (!predator_enter_human_stance(T))
+			if (!istype(src, /mob/living/simple_animal/hostile/human))
+				custom_emote(1, "stares alertly at [T].")
+			else
+				var/mob/living/simple_animal/hostile/human/HM = src
+				if (HM.messages["enemy_sighted"] && prob(25))
+					HM.say(HM.messages["enemy_sighted"], HM.language)
 
-		stance = HOSTILE_STANCE_ATTACK
+			stance = HOSTILE_STANCE_ATTACK
 	return T
+
+/mob/living/simple_animal/proc/predator_enter_human_stance(mob/living/T)
+	if (!istype(T) || !is_natural_predator() || !ishuman(T) || T == provoked_by || !predator_avoids_humans)
+		return FALSE
+	if (predator_territorial_exception)
+		stance = HOSTILE_STANCE_ALERT
+		stance_step = 0
+		predator_charge_until = world.time + predator_charge_windup
+		predator_stalk_until = 0
+		set_dir(get_dir(src, T))
+		visible_message(SPAN_DANGER("\The [src] rears up on its hind legs and roars a warning at [T]!"))
+		if (!isemptylist(hostilesounds))
+			playsound(src, pick(hostilesounds), 75)
+		else if (istype(src, /mob/living/simple_animal/hostile/bear))
+			playsound(src, 'sound/animals/bear/beargrowl.ogg', 75)
+	else
+		stance = HOSTILE_STANCE_STALK
+		stance_step = 0
+		predator_stalk_until = world.time + predator_stalk_duration
+		predator_charge_until = 0
+		set_dir(get_dir(src, T))
+		custom_emote(1, "crouches low and begins stalking [T].")
+		if (!isemptylist(hostilesounds))
+			playsound(src, pick(hostilesounds), 60)
+	return TRUE
 
 // Staged pursuit adapter. No type enables it until every movement producer for
 // that type has a safe handoff to and from owned partial positions.
@@ -623,6 +788,8 @@
 	if (ishuman(target_mob) && !predator_will_hunt(target_mob) && get_dist(src, target_mob) > predator_chase_range)
 		LoseTarget()
 		return FALSE
+	if (is_natural_predator() && health < maxHealth * 0.4 && !predator_territorial_exception && predator_try_retreat(target_mob))
+		return FALSE
 	// A long chase that never lands a bite, or a target that got far enough
 	// away, ends the chase; the animal wanders off.
 	if (chase_note_progress())
@@ -695,7 +862,7 @@
 				NB.adjust_mood(-(10), "seeing someone maimed")
 		var/lost_limb = attached_before && (!affecting || affecting.owner != H)
 		if (observed_attack && (lost_limb || H.getBruteLoss() + H.getBurnLoss() > previous_damage))
-			player_help().record_animal_injury(observing_client, H, src, injury_limb, lost_limb)
+			civ13_player_help().record_animal_injury(observing_client, H, src, injury_limb, lost_limb)
 		do_attack_animation(H)
 		if (H.stat == DEAD)
 			start_feeding(H)
@@ -735,7 +902,59 @@
 /mob/living/simple_animal/proc/is_natural_predator()
 	return (predatory_carnivore || carnivore) && uses_paced_bites()
 
-// Wild predators only go for a person who is too close, who hurt them, or when starving.
+// Returns TRUE when reachable non-human food exists within FindTarget() perception range.
+/mob/living/simple_animal/proc/predator_has_alternative_food()
+	if (!isturf(loc))
+		return FALSE
+	var/scan = (stance == HOSTILE_STANCE_IDLE) ? (idle_vision_range || 7) : (aggro_vision_range || 9)
+	for (var/atom/A in range(scan, src))
+		if (A == src)
+			continue
+		if (istype(A, /obj/item/weapon/reagent_containers/food/snacks))
+			var/obj/item/weapon/reagent_containers/food/snacks/FD = A
+			if (!isturf(FD.loc) || !same_storey(FD, src) || storey_blocks(src, FD) || los_terrain_ray_blocked(src, FD))
+				continue
+			if (FD.is_predator_bait())
+				return TRUE
+			if (scavenger && !istype(FD, /obj/item/weapon/reagent_containers/food/snacks/poo))
+				return TRUE
+		else if (isliving(A))
+			var/mob/living/ML = A
+			if (!isturf(ML.loc) || !same_storey(ML, src) || storey_blocks(src, ML) || los_terrain_ray_blocked(src, ML) || !can_reach_tree_climber(ML))
+				continue
+			if (ML.stat == DEAD)
+				if (ML.carcass_eaten < carcass_food_value(ML))
+					return TRUE
+			else if (!ishuman(ML))
+				if (ML == provoked_by || chase_cooling_down(ML))
+					continue
+				if (istype(ML, type) || istype(src, ML.type))
+					continue
+				if (istype(ML, /mob/living/simple_animal))
+					var/mob/living/simple_animal/SA = ML
+					if ((SA in friends))
+						continue
+					if (SA.mob_size > mob_size && istype(SA, /mob/living/simple_animal/hostile))
+						continue
+					if (SA.faction == faction && istype(SA, /mob/living/simple_animal/hostile))
+						continue
+				if (predator_will_hunt_prey(ML))
+					return TRUE
+		else if ((herbivore || granivore) && istype(A, /turf/floor))
+			var/turf/floor/GT = A
+			if (GT.pasture_ready() && storey_of(src) == 0 && !los_terrain_ray_blocked(src, GT))
+				return TRUE
+		else if ((herbivore || granivore) && istype(A, /obj/structure/wild))
+			var/obj/structure/wild/W = A
+			if (wild_browse_plant(W) && same_storey(W, src) && !storey_blocks(src, W) && !los_terrain_ray_blocked(src, W))
+				return TRUE
+		else if (granivore && istype(A, /obj/structure/farming/plant))
+			var/obj/structure/farming/plant/PL = A
+			if (isturf(PL.loc) && animal_can_eat(PL) && same_storey(PL, src) && !storey_blocks(src, PL) && !los_terrain_ray_blocked(src, PL))
+				return TRUE
+	return FALSE
+
+// Wild predators avoid hunting people unless desperate with no alternative food, or territorially encroached.
 /mob/living/simple_animal/proc/predator_will_hunt(mob/living/L)
 	if (ishuman(L) && L != provoked_by && uses_paced_bites())
 		var/mob/living/human/H = L
@@ -746,9 +965,70 @@
 	// Busy with thrown meat: people are left alone until it is eaten or gone.
 	if (is_food_distracted())
 		return FALSE
-	if (starves && simplehunger < predator_starving_hunger)
+	if (!predator_avoids_humans)
 		return TRUE
-	return get_dist(src, L) <= predator_encroach_range
+	if (predator_territorial_exception && get_dist(src, L) <= predator_encroach_range)
+		return TRUE
+	if (starves && simplehunger < predator_starving_hunger && !predator_has_alternative_food())
+		return TRUE
+	return FALSE
+
+/mob/living/simple_animal/proc/predator_should_retreat(mob/living/H)
+	if (!istype(H) || H.stat == DEAD || !isturf(loc) || !isturf(H.loc) || z != H.z)
+		return FALSE
+	if (client || stat != CONSCIOUS || !is_natural_predator() || !predator_avoids_humans)
+		return FALSE
+	if (feeding_on || is_food_distracted() || !canmove || resting || buckled)
+		return FALSE
+	if ((H in friends))
+		return FALSE
+	if (ishuman(H))
+		var/mob/living/human/HM = H
+		if (HM.wolfman && istype(src, /mob/living/simple_animal/hostile/wolf))
+			return FALSE
+		if (HM.lizard && istype(src, /mob/living/simple_animal/hostile/alligator))
+			return FALSE
+	if (health < maxHealth * 0.4 && !predator_territorial_exception)
+		return TRUE
+	if (ishuman(H) && H != provoked_by && !predator_will_hunt(H))
+		return TRUE
+	return FALSE
+
+/mob/living/simple_animal/proc/predator_try_retreat(mob/living/H)
+	if (!predator_should_retreat(H) || world.time < predator_retreat_until)
+		return FALSE
+	var/cur_dist = get_dist(src, H)
+	var/can_escape = FALSE
+	for (var/d in get_valid_move_dirs())
+		var/turf/step_turf = get_step(src, d)
+		if (step_turf && get_dist(step_turf, H) > cur_dist)
+			can_escape = TRUE
+			break
+	if (!can_escape)
+		return FALSE
+	var/was_provoked = (H == provoked_by)
+	end_food_distraction()
+	stop_feeding()
+	if (target_mob == H || stance != HOSTILE_STANCE_IDLE)
+		LoseTarget()
+	if (!was_provoked && chase_applies() && (!predator_territorial_exception || health < maxHealth * 0.4))
+		SET_WEAK(chase_given_up_on, H)
+		chase_given_up_until = world.time + chase_give_up_cooldown
+	predator_stalk_until = 0
+	predator_charge_until = 0
+	predator_retreat_until = world.time + 50
+	custom_emote(1, "backs away warily from [H].")
+	var/flee_distance = chase_give_up_distance + 5
+	if (npc_subtile_flee_enabled && npc_subtile_enabled)
+		var/list/flee_receipt = list()
+		if (npc_subtile_start_flee(H, flee_distance, npc_subtile_native_interval(2), flee_receipt))
+			var/list/flee_ticket = flee_receipt["ticket"]
+			var/flee_remaining = max(0, flee_ticket["expires_at"] - world.time)
+			addtimer(CALLBACK(src, PROC_REF(npc_subtile_stop_flee_ticket), flee_ticket), flee_remaining)
+	else if (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("flee"))
+		walk_away(src, H, flee_distance, 2)
+		schedule_native_flee_stop()
+	return TRUE
 
 // A hunting or defending animal that gets hurt turns on its attacker and,
 // when it is in reach and its bite is ready, bites back at once.
@@ -766,6 +1046,9 @@
 	if (chase_applies() && chase_give_up_distance > 0 && get_dist(src, attacker) >= chase_give_up_distance)
 		animal_flee_attacker(attacker)
 		return FALSE
+	predator_stalk_until = 0
+	predator_charge_until = 0
+	predator_retreat_until = 0
 	SET_WEAK(provoked_by, attacker)
 	// Being hurt starts a fresh chase, even of a target it gave up on.
 	if (chase_given_up_on == attacker)
@@ -1010,6 +1293,8 @@
 
 // Runs from a distant attacker and leaves it alone for the chase cooldown.
 /mob/living/simple_animal/proc/animal_flee_attacker(mob/living/attacker)
+	predator_stalk_until = 0
+	predator_charge_until = 0
 	end_food_distraction()
 	stop_feeding()
 	if (target_mob == attacker)
@@ -1039,6 +1324,8 @@
 		npc_subtile_stop_pursuit()
 	SET_WEAK(provoked_by, null)
 	SET_WEAK(chase_target, null)
+	predator_stalk_until = 0
+	predator_charge_until = 0
 	stance = HOSTILE_STANCE_IDLE
 	npc_set_combat_target(null)
 	walk(src, FALSE)
@@ -1049,6 +1336,8 @@
 	// Hunters scan for eligible prey from idle. A stale target can suppress that scan.
 	if (behaviour == "hunt")
 		npc_set_combat_target(null)
+	predator_stalk_until = 0
+	predator_charge_until = 0
 	stance = HOSTILE_STANCE_IDLE
 	walk(src, FALSE)
 
@@ -1072,6 +1361,21 @@
 			return TRUE
 	return FALSE
 
+/// Applies health-based melee damage from an NPC to a damageable field barricade.
+/proc/npc_damage_barricade(mob/living/attacker, obj/structure/barricade/B, dmg)
+	if (!istype(B) || QDELETED(B) || !B.can_damage || dmg <= 0)
+		return FALSE
+	if (istype(B, /obj/structure/barricade/ship) || istype(B, /obj/structure/barricade/velvet_rope) || istype(B, /obj/structure/barricade/magic))
+		return FALSE
+	B.health -= dmg
+	var/turf/T = get_turf(B)
+	if (T)
+		playsound(T, 'sound/weapons/smash.ogg', 100)
+	if (istype(attacker))
+		attacker.do_attack_animation(B)
+	B.try_destroy()
+	return TRUE
+
 /mob/living/simple_animal/proc/DestroySurroundings()
 	if (prob(break_stuff_probability))
 		for (var/dir in cardinal)
@@ -1080,8 +1384,17 @@
 					obstacle.attack_generic(src, rand(melee_damage_lower, melee_damage_upper), attacktext)
 					return
 			var/obj/structure/obstacle = storey_locate(/obj/structure, get_step(src, dir), src)
-			if (istype(obstacle, /obj/structure/window) || istype(obstacle, /obj/structure/closet) || istype(obstacle, /obj/structure/table) || istype(obstacle, /obj/structure/grille))
+			if (istype(obstacle, /obj/structure/boards))
+				var/obj/structure/boards/B = obstacle
+				B.batter(rand(melee_damage_lower, melee_damage_upper))
+			else if (istype(obstacle, /obj/structure/barricade))
+				npc_damage_barricade(src, obstacle, max(6, rand(melee_damage_lower, melee_damage_upper)))
+			else if (istype(obstacle, /obj/structure/window) || istype(obstacle, /obj/structure/closet) || istype(obstacle, /obj/structure/table) || istype(obstacle, /obj/structure/grille))
 				obstacle.attack_generic(src, rand(melee_damage_lower, melee_damage_upper), attacktext)
 			else if (istype(obstacle, /obj/structure/simple_door))
 				var/obj/structure/simple_door/SD = obstacle
+				if (istype(src, /mob/living/simple_animal/hostile/human))
+					var/mob/living/simple_animal/hostile/human/HH = src
+					if (HH.npc_try_open_door(SD))
+						return
 				SD.Bumped(src)

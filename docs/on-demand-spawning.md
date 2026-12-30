@@ -68,8 +68,16 @@ narrows it to animals marked `on_demand_transient`: the ones it spawned, wild
 young born beside them, and, once per world start, plainly wild animals
 already standing in the open (an ecology species with no friend, name, lead,
 rider, buckle, taming trust or homing loft, a domestic kind still wild).
-Any of those stakes later clears the mark for good. Living temporary animals
-are never saved (`save_skips_wildlife`); carcasses are kept and rot as usual.
+Any of those stakes (`someones_animal()`) later clears the mark for good.
+
+World saves keep only animals somebody has a stake in (`save_skips_wildlife`).
+Living temporary animals are left out, and so is every other wild one
+(`untamed_wildlife()`), also in the short records of animals put away while
+nobody is near (`npc_lod_v1`). Still saved: carcasses, which rot as usual;
+animals inside something; kinds this land doesn't bring back
+(`wildlife_returns()`); and chickens, turkeys and camels that aren't temporary
+(`animal_kept_untamed()`), since they have no taming to tell a kept one by.
+Those three are not adopted at world start either.
 
 Hunting memory: each temporary animal people kill marks its 32x32 block;
 new animals are refused there with 20% per remembered kill (at most 90%),

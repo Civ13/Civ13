@@ -42,6 +42,12 @@
 	if (istype(loc, /obj/item/weapon/storage/internal))
 		var/obj/item/weapon/storage/internal/holder = loc
 		holder.update_icon()
+#ifdef CORE_HAS_FOG_VIEW
+	if (ismob(loc))
+		fog_view_refresh_beam(loc)
+	else if (loc && ismob(loc.loc))
+		fog_view_refresh_beam(loc.loc)
+#endif
 
 /obj/item/flashlight/attack_self(mob/user)
 	// A contained holder cannot light it, but can safely turn it off.

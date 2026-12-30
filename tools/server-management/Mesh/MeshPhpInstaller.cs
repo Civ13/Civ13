@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 namespace Civ13.ServerManagement.Mesh;
 
 // Pinned official PHP Windows zip manifest (tools/php/version.json, embedded as php.json).
+// Aligned with Valgorithms/rigmesh-env (^8.6) as the shared ecosystem PHP 8.6 baseline.
 public sealed record MeshPhpPin(int Schema, string Version, string Platform, string Url, string Sha256) {
     private static readonly Regex VersionShape = new(@"^[0-9]+\.[0-9]+\.[0-9]+$", RegexOptions.CultureInvariant);
     private static readonly Regex Sha256Shape = new(@"^[0-9a-f]{64}$", RegexOptions.CultureInvariant);

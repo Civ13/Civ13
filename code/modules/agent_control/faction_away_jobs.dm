@@ -17,7 +17,7 @@
 	var/borrowed = FALSE // the tool is from a stockpile
 	var/obj/item/stack/farming/seeds/seeds // seed in hand or being fetched, for sowing
 	var/atom/work_spot // the plant, plot or tree to work on
-	var/task // "reap", "sow", "fell", "build", "finish", "vehicle", "trip", "order", "propose" or "feed"
+	var/task // "reap", "sow", "fell", "build", "finish", "vehicle", "trip", "order", "propose", "feed", "stoke" or "water"
 	var/list/site_row
 	var/busy = FALSE // felling or building
 	var/stashing = FALSE // the load is a tool, seed or leftover being put back
@@ -131,7 +131,7 @@
 		return TRUE
 	S = pet_food
 	SET_WEAK(pet_food, null)
-	return (S && stash(S)) || put_away_stock() || put_away_tool() || put_away_key()
+	return (S && stash(S)) || put_away_chore() || put_away_stock() || put_away_tool() || put_away_key()
 
 // --- Finding work ---------------------------------------------------------------------
 
@@ -260,6 +260,8 @@
 		return order_wanted()
 	if (task == "feed")
 		return cat_open(work_spot) && may_do("animals")
+	if (task == "stoke" || task == "water")
+		return chore_wanted()
 	if (QDELETED(work_spot) || !site_open(work_spot) || !may_do(task == "fell" ? "woodcutting" : "farming"))
 		return FALSE
 	if (task == "fell")
@@ -287,6 +289,9 @@
 		return
 	if (task == "feed")
 		work_feed()
+		return
+	if (task == "stoke" || task == "water")
+		work_chore()
 		return
 	if (task == "sow")
 		if (!seeds || QDELETED(seeds) || has_failed(seeds) || (seeds.loc != H && !away_goods_loose(seeds)))
@@ -402,6 +407,12 @@
 		SET_WEAK(work_spot, tree)
 	if (haul_load || (may_do("hauling") && find_job()))
 		return TRUE
+	if (!haul_load && world.time >= next_chore_look && may_do("hauling"))
+		var/atom/tree = work_spot
+		if (find_chore())
+			return TRUE
+		SET_WEAK(work_spot, tree)
+		next_chore_look = world.time + AWAY_LOOK_TIME
 	if (!work_spot && world.time >= next_build_look && may_do("building") && !find_building())
 		next_build_look = world.time + AWAY_LOOK_TIME
 	if (!work_spot && world.time >= next_tree_look && may_do("woodcutting") && !find_tree())
@@ -413,6 +424,10 @@
 	var/list/parts = list()
 	if (carried)
 		parts += "carried [carried] load\s of goods to the stockpiles"
+	if (stoked)
+		parts += "stoked [stoked] fire\s"
+	if (water_drawn)
+		parts += "drew [water_drawn] vessel\s of water"
 	if (reaped)
 		parts += "reaped [reaped] crop\s"
 	if (sown)

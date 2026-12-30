@@ -18,7 +18,39 @@ var/list/flooring_types
 // [icon_base]_edges: directional overlays for edges.
 // [icon_base]_corners: directional overlays for non-edge corners.
 
+var/global/flooring_look_numbers = 0
+
+/// Gives this flooring its look_number and returns it.
+/decl/flooring/proc/number_look()
+	look_number = ++flooring_look_numbers
+	return look_number
+
+/// Starts this flooring's list of how others meet it.
+/decl/flooring/proc/start_look_meets()
+	if (!look_number)
+		number_look()
+	look_meets = alist()
+	return look_meets
+
+/// How a floor of flooring N beside one of this flooring shows on it: the rules update_icon() draws edges by.
+/decl/flooring/proc/look_meeting(var/decl/flooring/N)
+	if (!N.look_number)
+		N.number_look()
+	if (flags & SMOOTH_ONLY_WITH_ITSELF)
+		. = N.name == name ? FLOOR_LOOK_GROUND : FLOOR_LOOK_NONE
+	else if (!N.tier && !N.liquid)
+		. = FLOOR_LOOK_NONE
+	else if (tier == 2 && N.tier == 3 && !N.liquid)
+		. = FLOOR_LOOK_NAMED // its sides look like no floor, its corners like ground
+	else if (N.tier > tier || (tier == 3 && N.tier == 2) || (N.liquid && (!liquid || !N.tier)))
+		. = FLOOR_LOOK_NAMED + N.look_number
+	else
+		. = N.liquid ? FLOOR_LOOK_WATER : FLOOR_LOOK_GROUND
+	look_meets[N] = .
+
 /decl/flooring
+	var/look_number = 0 // tells floorings apart in refresh_deferred_floor_icons()
+	var/tmp/alist/look_meets // another flooring -> look_meeting() of it
 	var/name = "floor"
 	var/desc
 	var/icon

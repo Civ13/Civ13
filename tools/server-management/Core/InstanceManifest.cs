@@ -34,12 +34,14 @@ public sealed record InstanceBinding(string InstanceId, string HostId, string Pr
 public sealed record InstanceManifest(InstanceBinding Binding, string Label,
     string Backend, string RuntimeVersion, string? ShardGroupId, DesiredState Desired) {
     public const string Schema = "civ13.instance.v1";
+    public static readonly IReadOnlySet<string> SupportedBackends =
+        new HashSet<string>(StringComparer.Ordinal) { "civ13-byond", "kepler-station-byond" };
     public void Validate() {
         if (Binding is null) throw new ContractException("missing-instance-binding");
         Binding.Validate();
         InstanceBinding.Require(Label is { Length: > 0 and <= 96 } &&
             !string.IsNullOrWhiteSpace(Label) && !Label.Any(char.IsControl), "invalid-label");
-        InstanceBinding.Require(Backend == "civ13-byond", "unsupported-backend");
+        InstanceBinding.Require(SupportedBackends.Contains(Backend), "unsupported-backend");
         InstanceBinding.Require(RuntimeVersion is { Length: <= 16 } &&
             Regex.IsMatch(RuntimeVersion, @"\A[1-9][0-9]{0,3}\.[1-9][0-9]{0,5}\z", RegexOptions.CultureInvariant), "invalid-runtime-version");
         InstanceBinding.Require(Enum.IsDefined(Desired), "invalid-desired-state");

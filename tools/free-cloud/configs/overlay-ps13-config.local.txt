@@ -1,0 +1,6 @@
+# Pocket Stronghold 13 overlay lines merged into cfg/config.txt.
+SERVERNAME Pocket Stronghold 13 (OCI Cloud)
+ASSET_CDN_BASE_URL https://oci-assets.example.com/ps13
+ASSET_MANIFEST_PATH data/assets/manifest.json
+ASSET_PRELOAD_POLICY 1
+ASSET_UI_MODE webroot

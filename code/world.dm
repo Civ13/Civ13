@@ -90,13 +90,17 @@ var/world_is_open = TRUE
 		world.log << "BYOND could not open its file of pictures made at run time."
 
 /world/New()
-	wall_bulk_placement = FALSE
 	// The old world of a handover, rebooted in place (restart_transaction.dm): end
 	// before anything opens map_saves, so the standby can take the region's port.
 	if (persistence_handover_exit_pending())
 		world.log << "Handover complete: the old world rebooted and is closing; the standby is the region now."
 		del(world)
 		return
+	// A build that several lands share lays its land here, as if it had been compiled in.
+	if (!lay_region_map())
+		del(world)
+		return
+	wall_bulk_placement = FALSE
 	open_runtime_pictures()
 	initialize_persistence_zones()
 	map_storage.record_compiled_dimensions()
@@ -274,6 +278,16 @@ var/world_is_open = TRUE
 	return world_topic_router().route(T, addr)
 
 
+/// A chat link back to this server's address (the front door in a group with a relay), or null.
+/world/proc/rejoin_link()
+	var/rejoin_address = shard_group.relay_on() ? shard_group.gate_address() : null
+	if(!rejoin_address && internet_address && port)
+		rejoin_address = "[internet_address]:[port]"
+	if(!rejoin_address)
+		return null
+	var/rejoin_url = html_encode("byond://[rejoin_address]")
+	return "<a href=\"[rejoin_url]\">[rejoin_url]</a>"
+
 /world/Reboot(var/reason, recovery_generation)
 	if(recovery_generation)
 		if(!persistence_restart.busy || persistence_restart.startup_hold || recovery_generation != persistence_restart.expected_generation || trim(file2text("map_saves/save_complete.txt")) != recovery_generation)
@@ -299,12 +313,9 @@ var/world_is_open = TRUE
 		if(tdm_battle_active())
 			tdm_battle.before_reboot()
 		else
-			var/rejoin_address = shard_group.relay_on() ? shard_group.gate_address() : null
-			if(!rejoin_address && world.internet_address && port)
-				rejoin_address = "[world.internet_address]:[port]"
-			if(rejoin_address)
-				var/rejoin_url = html_encode("byond://[rejoin_address]")
-				to_chat(world, "[SPAN_DANGER("Rebooting!")] [SPAN_NOTICE("<a href=\"[rejoin_url]\">Click here to rejoin</a> (it may take a minute or two): [rejoin_url]")]")
+			var/rejoin = rejoin_link()
+			if(rejoin)
+				to_chat(world, "[SPAN_DANGER("Rebooting!")] [SPAN_NOTICE("You can rejoin in a minute or two: [rejoin]")]")
 			else
 				to_chat(world, "[SPAN_DANGER("Rebooting!")] [SPAN_NOTICE("Reconnect from the BYOND pager in a minute or two.")]")
 
@@ -621,12 +632,14 @@ var/global/persistence_reboot_due = FALSE
 						nextsave = min(nextsave, world.realtime)
 					// Only the host can be online here; warn from the actual schedule.
 					var/save_in = round((nextsave - world.realtime) / 10)
-					if (save_in > 0 && save_in <= 120)
+					if (save_in > 0 && save_in <= 120 && persistence_save_due())
 						to_chat(world, "<font color='yellow' size=4><b>Attention - Round will be saved in approximately <b>[round(save_in / 60)] minutes</b> and <b>[save_in % 60] seconds</b>. Game might lag up to a couple of minutes.</b></font>")
 					if (nextsave <= world.realtime && !persistence_save_active())
 						nextsave = world.realtime + persistence_idle_save_interval()
-						spawn(0)
-							ticker.savemap()
+						// Nothing to keep since the last save: look again after another interval (unplayed_since_load.dm).
+						if (persistence_save_due())
+							spawn(0)
+								ticker.savemap()
 				// BYOND never returns freed memory to the OS, so a world that runs for days
 				// eventually hits the process memory ceiling and crashes. Once a day, save the
 				// map and reboot; setup_everything() restores the save on startup.

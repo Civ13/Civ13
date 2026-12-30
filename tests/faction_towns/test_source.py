@@ -34,7 +34,8 @@ class FactionTownsSource(unittest.TestCase):
         self.assertNotIn('faction_towns_at(', self.proc('add_faction_town_place'))
         readers = {path.relative_to(ROOT).as_posix() for path in (ROOT / 'code').rglob('*.dm')
                    if re.search(r'faction_town(s_at|_name_at)\(', path.read_text(encoding='utf-8', errors='replace'))}
-        self.assertEqual(readers, {'code/game/mob/groups/faction_towns.dm', 'code/modules/provinces/province_town_start.dm'})
+        # agent_discord_place.dm only tells the town's name to whoever stands in it.
+        self.assertEqual(readers, {'code/game/mob/groups/faction_towns.dm', 'code/modules/provinces/province_town_start.dm', 'code/modules/agent_control/agent_discord_place.dm'})
 
     def test_marking_is_rechecked_after_the_prompts(self):
         self.assertIn('can_manage_towns(src, faction)', self.proc('faction_town_recheck'))

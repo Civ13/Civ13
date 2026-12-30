@@ -207,11 +207,12 @@ def restore_crafting_projection(path, source):
         # zero-chance guards on fuel ore rolls, the finite blast quarry ore split and
         # the firedamp and blackdamp roll (tests/mine_damp) and the buried ruin map
         # found in plain stone (tests/ruin_maps), stone drops as the one stone block,
-        # and the barren-world bedrock ore roll (tests/landing_party).
+        # the barren-world bedrock ore roll (tests/landing_party) and sandstone in
+        # place of stone in the desert (tests/mining_yields).
         mining_start = source.index('/turf/proc/mining_proc(')
         mining_end = source.index('/turf/floor/dirt/underground/attack_hand(', mining_start)
         mining = source[mining_start:mining_end]
-        if hashlib.sha256(mining.encode()).hexdigest() != '12274f40e78445086b5ca54552f395ae4d9244ec5ec3761d8c2d21ee63cf66a4':
+        if hashlib.sha256(mining.encode()).hexdigest() != '98de45c1214644074bd096ec887a72841aa9e872e6865752b95ede71437441ee':
             raise AssertionError('unreviewed mining yield projection drift')
         previous = read('tests/human_subtile/fixtures/mining_before_multi_drop.dm.txt').rstrip('\n') + '\n' * 2
         source = source[:mining_start] + previous + source[mining_end:]

@@ -496,6 +496,64 @@ var paths = new HostPaths("C:/g.json", "C:/store");
         }
     }
 }
+{
+    // Object refusal (shard_group {"ok": true, "accepted": {}, "refused": {"gaia": "reason"}}) must count as failure, never healed.
+    var dir = Path.Combine(Path.GetTempPath(), "mgr-audit-" + Guid.NewGuid().ToString("N"));
+    try {
+        var clock = new FakeClock(new DateTimeOffset(2026, 12, 25, 0, 0, 0, TimeSpan.Zero));
+        var runner = new FakeRunner();
+        runner.On = (script, args) => {
+            if (args.Contains("diagnose"))
+                return new HostReply(0, JsonDocument.Parse("{\"ok\":true,\"findings\":[{\"id\":\"P5\",\"region\":\"gaia\",\"class\":\"bounded_retry\",\"detail\":\"not staged\",\"evidence\":{\"players\":\"0\"}}]}").RootElement.Clone(), "", false);
+            return new HostReply(0, JsonDocument.Parse("{\"ok\":true,\"accepted\":{},\"refused\":{\"gaia\":\"build lock held\"}}").RootElement.Clone(), "", false);
+        };
+        var auditPaths = new HostPaths("group.json", "gaia.json", new Dictionary<string, string>());
+        var loop = new ReconcileLoop(runner, clock, dir, auditPaths);
+        await loop.Tick(CancellationToken.None);
+        var journalLines = File.ReadAllLines(ManagerFiles.Journal(dir));
+        Check(journalLines.Any(l => l.Contains("\"refused: gaia: build lock held\"")), "object refusal recorded as failure, got: " + string.Join(" | ", journalLines));
+        Check(!journalLines.Any(l => l.Contains("\"healed\"")), "object refusal must never be recorded as healed");
+
+        // runner throwing an IOException records failure without crashing Tick (fresh dir since P5 has max 1 attempt)
+        var dirThrow = Path.Combine(dir, "throw");
+        var loopThrow = new ReconcileLoop(runner, clock, dirThrow, auditPaths);
+        runner.On = (script, args) => {
+            if (args.Contains("diagnose"))
+                return new HostReply(0, JsonDocument.Parse("{\"ok\":true,\"findings\":[{\"id\":\"P5\",\"region\":\"gaia\",\"class\":\"bounded_retry\",\"detail\":\"not staged\",\"evidence\":{\"players\":\"0\"}}]}").RootElement.Clone(), "", false);
+            throw new IOException("spawn failed");
+        };
+        await loopThrow.Tick(CancellationToken.None);
+        journalLines = File.ReadAllLines(ManagerFiles.Journal(dirThrow));
+        Check(journalLines.Any(l => l.Contains("error: spawn failed")), "runner exception captured cleanly in journal");
+
+        // run_fix records refusal detail in journal
+        Commands.Send(dir, new ManagerCommand(1, "run_fix", "gaia", null, "unlock"));
+        runner.On = (script, args) => {
+            if (args.Contains("diagnose"))
+                return new HostReply(0, JsonDocument.Parse("{\"ok\":true,\"findings\":[]}").RootElement.Clone(), "", false);
+            return new HostReply(0, JsonDocument.Parse("{\"ok\":true,\"accepted\":{},\"refused\":{\"gaia\":\"busy\"}}").RootElement.Clone(), "", false);
+        };
+        clock.Now = clock.Now.AddMinutes(1);
+        await loop.Tick(CancellationToken.None);
+        journalLines = File.ReadAllLines(ManagerFiles.Journal(dir));
+        Check(journalLines.Any(l => l.Contains("refused: gaia: busy")), "run_fix object refusal recorded accurately");
+
+        // HostRunner.ParseControl skips malformed trailing line starting with '{'
+        var parsed = HostRunner.ParseControl("{\"ok\":true,\"regions\":{}}\n{not json debug trace");
+        Check(parsed is { ValueKind: JsonValueKind.Object } po && po.GetProperty("ok").GetBoolean(), "ParseControl skips trailing non-JSON brace line");
+
+        // StateFile Read/Write roundtrip with atomic retry helper
+        var state = new ManagerState(1, 123, clock.Now, 7, false, new Dictionary<string, StateRegion>(), []);
+        StateFile.Write(dir, state);
+        var loaded = StateFile.Read(dir);
+        Check(loaded?.Tick == 7 && loaded.Pid == 123, "StateFile atomic roundtrip");
+        File.WriteAllText(ManagerFiles.State(dir), "{corrupt");
+        Check(StateFile.Read(dir) == null, "StateFile returns null on corrupt json");
+    } finally {
+        try { Directory.Delete(dir, recursive: true); } catch (IOException) { }
+    }
+}
+await HeadlessCliTests.RunAsync(Check, t0);
 Console.WriteLine($"Manager tests passed: {assertions} assertions");
 
 sealed class FakeClock(DateTimeOffset now) : IClock {

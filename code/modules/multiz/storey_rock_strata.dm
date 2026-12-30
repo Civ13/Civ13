@@ -33,6 +33,9 @@
 		"sandstone" = list("sandstone", "#e8cc90", /obj/item/stack/material/sandstone, 0.8, list("*" = 0.7, "rocksalt" = 1)),
 		"limestone" = list("limestone", "#e0dccc", null, 1, list("lead" = 1.5, "zinc" = 1.5, "rocksalt" = 1)),
 		"shale" = list("shale", "#80808c", null, 0.8, list("*" = 0.6, "coal" = 3, "rocksalt" = 1)),
+		// Desert ground holds these two in place of limestone and shale: the same rock to work, but it breaks into sandstone.
+		"hard sandstone" = list("hard sandstone", "#d8b478", /obj/item/stack/material/sandstone, 1, list("lead" = 1.5, "zinc" = 1.5, "rocksalt" = 1)),
+		"dark sandstone" = list("dark sandstone", "#a08868", /obj/item/stack/material/sandstone, 0.8, list("*" = 0.6, "coal" = 3, "rocksalt" = 1)),
 		"marble" = list("marble", "#f4f4f4", /obj/item/stack/material/marble, 1.3, list("*" = 0.8, "rocksalt" = 0)),
 		"granite" = list("granite", "#c0a8a0", null, 1.5, list("copper" = 1.5, "tin" = 1.5, "silver" = 1.5, "gold" = 1.5, "uranium" = 1.5, "coal" = 0, "bauxite" = 0.5, "rocksalt" = 0)),
 		"basalt" = list("basalt", "#686874", null, 1.4, list("copper" = 1.2, "coal" = 0, "bauxite" = 0, "rocksalt" = 0)),
@@ -103,10 +106,20 @@
 	if (!T || !rock_storey(storey))
 		return null
 	var/list/column = rock_strata_column(round((T.x - 1) / ROCK_STRATA_CELL), round((T.y - 1) / ROCK_STRATA_CELL))
-	var/down = -storey
-	if (down > column.len)
-		return column[column.len]
-	return column[down]
+	return rock_strata_desert_bed(column[min(-storey, column.len)], T)
+
+/// Returns bed as it lies under T: under desert ground limestone and shale are sandstone beds.
+/proc/rock_strata_desert_bed(bed, turf/T)
+	switch (bed)
+		if ("limestone")
+			return desert_ground(T) ? "hard sandstone" : bed
+		if ("shale")
+			return desert_ground(T) ? "dark sandstone" : bed
+	return bed
+
+/// Returns the stone that blasting and step cutting leave on storey at T: sandstone in desert beds, plain stone elsewhere and in the basement.
+/proc/rock_storey_spoil_type(turf/T, storey)
+	return (rock_strata_at(T, storey) in list("granite", "basalt")) ? /obj/item/stack/material/stone : ground_stone_type(T)
 
 /// Returns the bed's entry in the strata table for the rock of storey at T, or null.
 /proc/rock_strata_kind(turf/T, storey)
@@ -134,7 +147,7 @@
 	var/list/parts = list()
 	var/prev = null
 	for (var/depth = -ROCK_STOREY_TOP to column.len)
-		var/bed = column[depth]
+		var/bed = rock_strata_desert_bed(column[depth], T)
 		if (bed == prev)
 			continue
 		prev = bed

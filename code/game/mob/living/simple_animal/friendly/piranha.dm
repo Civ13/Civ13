@@ -57,6 +57,10 @@ PIRANHA_CALM_TIME out of reach, and anyone in the air (a jump) is never bitten.
 			return FALSE
 	return TRUE
 
+/// Returns TRUE when T is the bare water of a jungle river that can be waded: walks are planned round it, for whoever wades there gets bitten.
+/proc/piranha_shallows(turf/T)
+	return istype(T, /turf/floor/beach/water/jungle) && !T.iscovered()
+
 // Places count swarms, in open water where the list has any.
 /// Spawns count piranhas on random open-water turfs from turfs, falling back to any listed turf when none is open water.
 /proc/seed_piranhas(list/turfs, count)

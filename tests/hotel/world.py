@@ -4,7 +4,7 @@ Usage: python3 tests/hotel/world.py --byond-bin <dir with DreamMaker/DreamDaemon
 
 It copies the checkout as it is into the stage folder, compiles it there, and keeps the world running until it is
 interrupted. With --poses it only writes where the game puts the limbs of a body, which limbs.test.mjs holds the
-page's own drawing against. The stage is laid out as the page's service wants a group of worlds: gaia/ with the
+page's own drawing against, and with --rooms it only walks to everything in every room. The stage is laid out as the page's service wants a group of worlds: gaia/ with the
 world in it, discordplay-token.txt and launcher-host-status.json.
 """
 import argparse
@@ -76,7 +76,9 @@ def start(stage, byond, port):
 def note_awake(stage, port):
     """What the host service would say of the world now."""
     regions = {'gaia': {'state': 'awake', 'port': port}}
-    (stage / 'launcher-host-status.json').write_text(json.dumps({'schema': 1, 'sampled_at': time.time(), 'status': {'regions': regions}}))
+    status, fresh = stage / 'launcher-host-status.json', stage / 'launcher-host-status.new'
+    fresh.write_text(json.dumps({'schema': 1, 'sampled_at': time.time(), 'status': {'regions': regions}}))
+    fresh.replace(status)  # the page's service never reads half of it
 
 
 def main():
@@ -85,6 +87,7 @@ def main():
     parser.add_argument('--stage', required=True, type=Path)
     parser.add_argument('--port', type=int, default=5190)
     parser.add_argument('--poses', action='store_true', help='only write tests/hotel/poses.json afresh, after a change of the moving limbs')
+    parser.add_argument('--rooms', action='store_true', help='only walk to everything in every room, and fail when something is out of reach')
     parser.add_argument('--built', action='store_true', help='run what was compiled before')
     args = parser.parse_args()
     byond, stage = args.byond_bin.resolve(), args.stage.resolve()
@@ -96,7 +99,21 @@ def main():
     if args.poses:
         (stage / 'gaia/poses.json').unlink(missing_ok=True)
         asked.write_text('poses')
+    walked = stage / 'gaia/rooms.json'
+    (stage / 'gaia/rooms.txt').unlink(missing_ok=True)
+    if args.rooms:
+        walked.unlink(missing_ok=True)
+        (stage / 'gaia/rooms.txt').write_text('rooms')
     run = start(stage, byond, args.port)
+    if args.rooms:
+        run.kill()
+        rooms = json.loads(walked.read_text(encoding='utf-8'))
+        for name, room in rooms.items():
+            print(f"{name}: {room['tiles']} tiles, {room['uses']} of {room['things']} things of use, the longest way {room['longest']}, "
+                  f"{room['bytes']} bytes, {room['took'] / 10} s; out of reach: {', '.join(room['shut']) or 'nothing'}")
+        if any(room['shut'] for room in rooms.values()):
+            raise SystemExit(1)
+        return
     if args.poses:
         run.kill()
         rows = json.loads((stage / 'gaia/poses.json').read_text(encoding='utf-8'))

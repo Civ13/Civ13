@@ -107,3 +107,20 @@
 	var/wind_from = weather_wind_dir_at(A)
 	var/point = isnum(angle) ? point_of_sail_angle(angle, wind_from) : point_of_sail(heading, wind_from)
 	return sail_step_delay(weather_wind_at(A)) * sail_point_delay_factor(point)
+
+/// Returns the calibrated small-craft sail step delay for wind strength and point of sail.
+/proc/small_craft_sail_delay(strength, point)
+	if (!isnum(strength) || strength <= 0)
+		return 40
+	switch (point)
+		if (SAIL_POINT_BEATING, SAIL_POINT_CLOSE)
+			return strength >= 3 ? 1.2 : 1.4
+		if (SAIL_POINT_RUNNING)
+			return strength >= 3 ? 0.8 : 1.0
+	return strength >= 3 ? 0.6 : 0.8
+
+/// Returns the calibrated small-craft sail step delay at A for heading (or angle in degrees).
+/proc/small_craft_sail_time(atom/A, heading, angle = null)
+	var/wind_from = weather_wind_dir_at(A)
+	var/point = isnum(angle) ? point_of_sail_angle(angle, wind_from) : point_of_sail(heading, wind_from)
+	return small_craft_sail_delay(weather_wind_at(A), point)

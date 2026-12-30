@@ -111,7 +111,7 @@ def instrument(saving, functions, phase_profile=False):
     saving = replace_once(saving, '\t\tvar/savefile/savefile = new("map_saves/[A].sav")\n',
                           '\t\tworld_save_progress_emit("level_start", A, 0, TRUE)\n'
                           '\t\tvar/savefile/savefile = new("map_saves/[A].sav")\n')
-    index_write = ('\t\t\t\tsavefile["/map/[A]/[y]/[x]"] << ref\n' if bounded
+    index_write = ('\t\t\t\tput_saved_cell(savefile, x, y, A, ref)\n' if bounded
                    else '\t\t\t\tsavefile["[turf.x]"] << ref\n')
     checkpoint = ('\t\t\t\tsave_work_check()\n' if bounded
                   else '\t\t\t\tWORLD_SAVE_PROGRESS_TICK_CHECK\n')
@@ -143,7 +143,7 @@ def instrument_phases(saving, bounded=False):
         saving = replace_once(saving, anchor, anchor +
                               '\t\t\t\tworld_save_profile_visited++\n'
                               '\t\t\t\tworld_save_profile_selected++\n')
-        anchor = '\t\t\t\tsavefile["/map/[A]/[y]/[x]"] << ref\n'
+        anchor = '\t\t\t\tput_saved_cell(savefile, x, y, A, ref)\n'
         saving = replace_once(saving, anchor,
                               '\t\t\t\tworld_save_profile_phase("index")\n' + anchor)
     else:

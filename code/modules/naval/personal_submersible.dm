@@ -31,8 +31,6 @@
 #define SUBMERSIBLE_CHARGE_RATE 20 // per second from a powered charger
 #define SUBMERSIBLE_CHARGER_RANGE 2
 #define SUBMERSIBLE_SEATS 2
-#define SUBMERSIBLE_MOVE_SURFACE 3
-#define SUBMERSIBLE_MOVE_SUBMERGED 4
 #define SUBMERSIBLE_DIVE_TIME (3 SECONDS)
 #define SUBMERSIBLE_BOARD_TIME (2 SECONDS)
 #define SUBMERSIBLE_LAMP_RANGE 5
@@ -76,9 +74,12 @@
 	var/tmp/warned_low = FALSE
 	// The last sonar ping: echo tiles by direction (0 for open water).
 	var/tmp/list/last_sonar = null
+	var/tmp/drift_accum_x = 0
+	var/tmp/drift_accum_y = 0
+	var/tmp/buffet_warn_at = 0
 
 /obj/structure/submersible/persistence_runtime_var(key)
-	return (key in list("pilot", "cabin_air", "next_move", "last_process", "busy", "warned_low", "last_sonar")) || ..(key)
+	return (key in list("pilot", "cabin_air", "next_move", "last_process", "busy", "warned_low", "last_sonar", "drift_accum_x", "drift_accum_y", "buffet_warn_at")) || ..(key)
 
 /obj/structure/submersible/New()
 	..()
@@ -352,7 +353,19 @@
 		to_chat(user, SPAN_WARNING("The battery is flat. Find a charger."))
 		return FALSE
 	forceMove(T)
-	next_move = world.time + (submerged() ? SUBMERSIBLE_MOVE_SUBMERGED : SUBMERSIBLE_MOVE_SURFACE)
+	var/is_sub = submerged()
+	var/delay = is_sub ? SUBMERSIBLE_MOVE_SUBMERGED : SUBMERSIBLE_MOVE_SURFACE
+	var/angle = dir2angle(direction)
+	if (!isnull(angle))
+		var/factor = water_medium_speed_factor(T, angle, 10 / max(1, delay), is_sub)
+		if (factor > 0 && factor != 1)
+			delay = clamp(round(delay / factor, 0.1), delay * 0.75, delay * 1.4)
+	if (sea_motion_on() && !is_sub && (weather_wind_at(T) >= 3 || sea_swell_at(T) >= 3))
+		delay = round(delay * 1.2, 0.1)
+		if (world.time >= buffet_warn_at + 100)
+			buffet_warn_at = world.time
+			to_chat(user, SPAN_WARNING("Heavy waves toss \the [src] across the swell."))
+	next_move = world.time + delay
 	update_icon()
 	return TRUE
 
@@ -622,12 +635,49 @@
 	var/seconds = last_process ? min(10, (world.time - last_process) / 10) : 2
 	last_process = world.time
 	var/list/C = crew()
-	if (!C.len && !lamps && battery >= SUBMERSIBLE_BATTERY_MAX)
+	if (docked || !isturf(loc))
+		drift_accum_x = 0
+		drift_accum_y = 0
+	if (!C.len && !lamps && battery >= SUBMERSIBLE_BATTERY_MAX && (!sea_motion_on() || docked || !isturf(loc)))
 		return
 	if (lamps)
 		battery_draw(SUBMERSIBLE_LAMP_COST * seconds)
 	if (C.len)
 		cabin_step(seconds)
+	if (sea_motion_on() && isturf(loc) && !docked && !busy)
+		var/turf/here = loc
+		var/list/cur = sea_current_at(here)
+		if (islist(cur) && cur.len >= 2)
+			var/drift_scale = submerged() ? (storey_fitting <= -2 ? 0.15 : 0.2) : 0.35
+			drift_accum_x += cur[1] * seconds * drift_scale
+			drift_accum_y += cur[2] * seconds * drift_scale
+			var/dx = 0
+			var/dy = 0
+			if (abs(drift_accum_x) >= 1)
+				dx = drift_accum_x > 0 ? 1 : -1
+				drift_accum_x -= dx
+			if (abs(drift_accum_y) >= 1)
+				dy = drift_accum_y > 0 ? 1 : -1
+				drift_accum_y -= dy
+			if (dx || dy)
+				var/turf/dest = locate(here.x + dx, here.y + dy, here.z)
+				if (dest && can_enter(dest))
+					forceMove(dest)
+				else
+					drift_accum_x = 0
+					drift_accum_y = 0
+		if (!submerged() && (weather_wind_at(here) >= 3 || sea_swell_at(here) >= 3))
+			for (var/mob/M in C)
+				shake_camera(M, 2, 1)
+			if (C.len && world.time >= buffet_warn_at + 120)
+				buffet_warn_at = world.time
+				crew_message(SPAN_WARNING("Storm waves buffet \the [src] on the surface. Dive below the swell."))
+			if ((weather_wind_at(here) >= 4 || sea_swell_at(here) >= 4) && prob(25))
+				var/wdir = weather_wind_dir_at(here)
+				if (wdir)
+					var/turf/shove = get_step(here, OPPOSITE_DIR(wdir))
+					if (shove && can_enter(shove))
+						forceMove(shove)
 	if (battery < SUBMERSIBLE_BATTERY_MAX)
 		for (var/obj/structure/life_support/submersible_charger/G in range(SUBMERSIBLE_CHARGER_RANGE, src))
 			if (G.has_power())
@@ -783,8 +833,6 @@
 #undef SUBMERSIBLE_CHARGE_RATE
 #undef SUBMERSIBLE_CHARGER_RANGE
 #undef SUBMERSIBLE_SEATS
-#undef SUBMERSIBLE_MOVE_SURFACE
-#undef SUBMERSIBLE_MOVE_SUBMERGED
 #undef SUBMERSIBLE_DIVE_TIME
 #undef SUBMERSIBLE_BOARD_TIME
 #undef SUBMERSIBLE_LAMP_RANGE

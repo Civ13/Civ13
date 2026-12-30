@@ -102,6 +102,42 @@ class HostGamesTests(unittest.TestCase):
                 self.assertTrue(self.on(game)['plan']['already'])
                 self.assertIsNone(self.games()[game]['problem'])
 
+    def test_a_setup_that_broke_off_after_making_the_folder_is_finished(self):
+        self.live()
+        with mock.patch.object(shard_group, 'write_region_files', side_effect=OSError('the disk is full')):
+            with self.assertRaisesRegex(OSError, 'full'):
+                self.on('deep-crew')
+        folder = next(iter((self.base / 'deep-crew').rglob('.git'))).parent
+        token = folder / 'config' / 'lifecycle-token.txt'
+        self.assertFalse(token.exists())
+        plan = self.on('deep-crew', apply=False)['plan']
+        self.assertIn('Finish its setup', ' '.join(plan['steps']))
+        self.assertEqual([], plan['problems'])
+        self.assertTrue(self.on('deep-crew')['starting'])
+        self.assertRegex(token.read_text(), '^[0-9a-f]{32}$')
+        self.assertTrue((folder / 'config' / 'shard_region.json').is_file())
+
+    def test_a_game_running_on_a_setup_that_broke_off_says_what_to_do(self):
+        self.live()
+        self.on('deep-crew')
+        other = self.finish('deep-crew', up=True)
+        self.restart_host_service()
+        self.assertTrue(self.on('deep-crew')['plan']['already'])
+        folder = shard_group.region_dir(other, other['regions'][0]['id'])
+        (folder / 'data').mkdir(exist_ok=True)
+        (folder / 'data' / 'kept.json').write_text('{}')
+        for name in ('shard_region.json', 'lifecycle-token.txt'):
+            (folder / 'config' / name).unlink()
+        self.assertIn('Force stop', self.games()['deep-crew']['problem'])
+        self.assertIn('Force stop', ' '.join(self.on('deep-crew', apply=False)['plan']['problems']))
+        with self.assertRaisesRegex(Refused, 'Force stop'):
+            self.on('deep-crew')
+        self.assertFalse((folder / 'config' / 'lifecycle-token.txt').exists(), 'a running world keeps its files')
+        self.machine.up.discard(other['regions'][0]['port'])
+        self.on('deep-crew')
+        self.assertTrue((folder / 'config' / 'lifecycle-token.txt').is_file())
+        self.assertEqual('{}', (folder / 'data' / 'kept.json').read_text())
+
     def test_a_running_game_the_service_does_not_watch_is_shown_and_put_right(self):
         self.live()
         self.on('deep-crew')
@@ -128,7 +164,7 @@ class HostGamesTests(unittest.TestCase):
     def test_every_game_is_listed_with_its_guide(self):
         self.live()
         games = host_games.report(shard_group, self.group_now(), self.machine)['games']
-        self.assertEqual(['main-world', 'tdm', 'pocket-stronghold', 'fortress', 'hotel', 'deep-crew', 'sol-zero', 'outbreak', 'station', 'kepler-station'],
+        self.assertEqual(['main-world', 'tdm', 'pocket-stronghold', 'fortress', 'hotel', 'deep-crew', 'sol-zero', 'extraction', 'titanfall', 'outbreak', 'station', 'kepler-station'],
                          [game['id'] for game in games])
         self.assertEqual(set(shard_group.BESIDE), set(SERVERS), 'a server of its own the tab cannot switch')
         self.assertEqual({'main', 'not_set_up'}, {game['state'] for game in games})
@@ -191,7 +227,7 @@ class HostGamesTests(unittest.TestCase):
                 self.finish(game, up=True)
         hosts, _supervisors, watches = shard_group.gaia_host.group_hosts([str(self.path)])
         self.assertFalse(watches[0].left_out, 'they all run beside one main world')
-        self.assertEqual(2 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 3 + 1, len(hosts))
+        self.assertEqual(2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 3 + 1, len(hosts))
 
     def test_the_group_files_of_the_new_servers(self):
         self.live(rust_g='/srv/rust_g.so', overlay=str(self.base / 'overlay'))
@@ -544,7 +580,7 @@ class HostGamesTests(unittest.TestCase):
             self.assertEqual([0, 0], [call('games'), call('game-on', '--game', 'tdm')])
         self.assertEqual(before, self.path.read_bytes())
         games, plan, unknown, missing = (json.loads(line) for line in out.getvalue().splitlines())
-        self.assertEqual((True, 10), (games['ok'], len(games['games'])))
+        self.assertEqual((True, 12), (games['ok'], len(games['games'])))
         self.assertEqual((True, False, 'ports 1970 to 1971'), (plan['ok'], plan['accepted'], re.search(r'ports \d+ to \d+', plan['plan']['steps'][0]).group()))
         self.assertIn('no game is called', unknown['refused'])
         self.assertIn('--game', missing['refused'])

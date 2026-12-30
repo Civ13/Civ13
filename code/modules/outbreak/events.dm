@@ -42,6 +42,7 @@
 		send_word()
 	if (settings.events != "yes" || !dead.people.len)
 		return
+	work_npc_encounters()
 	if (world.time > next_far)
 		next_far = world.time + rand(60, 180) MINUTES
 		far_noise(pick(dead.people))
@@ -69,7 +70,21 @@
 /datum/outbreak/proc/send_copter(mob/living/human/H)
 	var/turf/T = get_turf(H)
 	var/way = pick(1, -1)
-	SET_WEAK(copter, new /obj/effect/outbreak_copter(locate(clamp(T.x + 100 * way, 10, streamed_ground.width - 10), clamp(T.y + rand(-60, 60), 10, streamed_ground.height - 10), T.z)))
+	var/hwx = streamed_ground.world_x(T)
+	var/hwy = streamed_ground.world_y(T)
+	var/cx = clamp(hwx + 100 * way, 10, streamed_ground.width - 10)
+	var/cy = clamp(hwy + rand(-60, 60), 10, streamed_ground.height - 10)
+	if (streamed_ground.use_bubble_atlas && streamed_ground.atlas && T)
+		var/datum/atlas_bubble/TB = streamed_ground.atlas.bubble_at_phys_tile(T.x, T.y)
+		if (TB)
+			if (hwx + 100 * way < TB.log_x1 + 4 || hwx + 100 * way > TB.log_x2 - 4)
+				way = -way
+			cx = clamp(hwx + 100 * way, max(10, TB.log_x1 + 4), min(streamed_ground.width - 10, TB.log_x2 - 4))
+			cy = clamp(hwy + rand(-60, 60), max(10, TB.log_y1 + 4), min(streamed_ground.height - 10, TB.log_y2 - 4))
+	var/turf/start_t = streamed_ground.turf_at(cx, cy, TRUE)
+	if (!start_t)
+		start_t = T
+	SET_WEAK(copter, new /obj/effect/outbreak_copter(start_t))
 	copter.follow(H)
 	copter_been = TRUE
 	write_world()
@@ -151,16 +166,25 @@
 
 /// Picks the next place to fly to: near whom it follows, or away once its time is up.
 /obj/effect/outbreak_copter/proc/pick_goal()
+	var/off_x = streamed_ground ? (x - streamed_ground.world_x(src)) : 0
+	var/off_y = streamed_ground ? (y - streamed_ground.world_y(src)) : 0
 	if (holding)
-		goal_x = hovers[1]
-		goal_y = hovers[2]
+		var/turf/HT = streamed_ground ? streamed_ground.turf_at(hovers[1], hovers[2], TRUE) : locate(hovers[1], hovers[2], z)
+		goal_x = HT ? HT.x : (hovers[1] + off_x)
+		goal_y = HT ? HT.y : (hovers[2] + off_y)
 		return
 	if (hovers)
-		goal_x = clamp(hovers[1] + rand(-2, 2), 10, streamed_ground.width - 10)
-		goal_y = clamp(hovers[2] + rand(-2, 2), 10, streamed_ground.height - 10)
+		var/turf/HT = streamed_ground ? streamed_ground.turf_at(hovers[1], hovers[2], TRUE) : locate(hovers[1], hovers[2], z)
+		var/toff_x = HT ? (HT.x - hovers[1]) : off_x
+		var/toff_y = HT ? (HT.y - hovers[2]) : off_y
+		var/hwx = clamp(hovers[1] + rand(-2, 2), 10, streamed_ground.width - 10)
+		var/hwy = clamp(hovers[2] + rand(-2, 2), 10, streamed_ground.height - 10)
+		goal_x = hwx + toff_x
+		goal_y = hwy + toff_y
 		return
 	if (world.time > until)
-		goal_x = x + (x > streamed_ground.width / 2 ? -400 : 400)
+		var/cur_wx = x - off_x
+		goal_x = x + (cur_wx > streamed_ground.width / 2 ? -400 : 400)
 		goal_y = y
 		return
 	var/area/place = followed ? get_area(followed) : null
@@ -170,10 +194,36 @@
 		if (other)
 			SET_WEAK(followed, other)
 	var/turf/T = followed ? get_turf(followed) : loc
+	if (T && streamed_ground && streamed_ground.use_bubble_atlas && streamed_ground.atlas)
+		var/datum/atlas_bubble/TB = streamed_ground.atlas.bubble_at_phys_tile(T.x, T.y)
+		var/datum/atlas_bubble/SB = streamed_ground.atlas.bubble_at_phys_tile(x, y)
+		if (TB && SB != TB)
+			var/cur_wx = streamed_ground.world_x(src)
+			var/cur_wy = streamed_ground.world_y(src)
+			var/ewx = clamp(cur_wx, TB.log_x1 + 2, TB.log_x2 - 2)
+			var/ewy = clamp(cur_wy, TB.log_y1 + 2, TB.log_y2 - 2)
+			var/turf/ET = locate(ewx + TB.off_x, ewy + TB.off_y, T.z)
+			if (ET)
+				forceMove(ET)
+				shadow?.forceMove(ET)
+				true_x = ET.x
+				true_y = ET.y
+				slide = null
+	var/twx = streamed_ground ? streamed_ground.world_x(T) : T.x
+	var/twy = streamed_ground ? streamed_ground.world_y(T) : T.y
+	var/toff_x = T.x - twx
+	var/toff_y = T.y - twy
 	circling = (circling + rand(35, 65)) % 360
 	var/wide = rand(5, 12)
-	goal_x = clamp(round(T.x + wide * cos(circling), 1), 10, streamed_ground.width - 10)
-	goal_y = clamp(round(T.y + wide * sin(circling), 1), 10, streamed_ground.height - 10)
+	var/gwx = clamp(round(twx + wide * cos(circling), 1), 10, streamed_ground.width - 10)
+	var/gwy = clamp(round(twy + wide * sin(circling), 1), 10, streamed_ground.height - 10)
+	if (T && streamed_ground && streamed_ground.use_bubble_atlas && streamed_ground.atlas)
+		var/datum/atlas_bubble/TB2 = streamed_ground.atlas.bubble_at_phys_tile(T.x, T.y)
+		if (TB2)
+			gwx = clamp(gwx, TB2.log_x1 + 2, TB2.log_x2 - 2)
+			gwy = clamp(gwy, TB2.log_y1 + 2, TB2.log_y2 - 2)
+	goal_x = gwx + toff_x
+	goal_y = gwy + toff_y
 
 /// Flies one step, with the noise that goes with it.
 /obj/effect/outbreak_copter/proc/fly()
@@ -191,13 +241,30 @@
 			pick_goal()
 		return
 	var/leaves = !isnull(left_for)
-	var/drifts = hovers && !holding && far <= 3
+	var/drifts = hovers && !holding && far <= 4
 	if ((drifts || holding || leaves) && world.time < next_drift)
 		return
 	var/step = min(far, drifts || (hovers && far <= 10) || (leaves && left_for < COPTER_GETS_AWAY) ? 1 : COPTER_STEP)
 	var/dx = (goal_x - true_x) * step / far
 	var/dy = (goal_y - true_y) * step / far
-	var/turf/next = locate(round(true_x + dx, 1), round(true_y + dy, 1), z)
+	var/nx = round(true_x + dx, 1)
+	var/ny = round(true_y + dy, 1)
+	var/turf/next
+	if (!leaves && world.time <= until && streamed_ground)
+		if (streamed_ground.use_bubble_atlas && streamed_ground.atlas)
+			var/datum/atlas_bubble/SB = streamed_ground.atlas.bubble_at_phys_tile(x, y)
+			if (SB)
+				var/px1 = SB.phys_cx1 * GROUND_SQUARE + 2
+				var/py1 = SB.phys_cy1 * GROUND_SQUARE + 2
+				var/px2 = (SB.phys_cx2 + 1) * GROUND_SQUARE - 1
+				var/py2 = (SB.phys_cy2 + 1) * GROUND_SQUARE - 1
+				next = locate(clamp(nx, px1, px2), clamp(ny, py1, py2), z)
+			else
+				next = locate(nx, ny, z)
+		else
+			next = streamed_ground.turf_at(nx, ny, TRUE)
+	else
+		next = locate(nx, ny, z)
 	if (!next || world.time > until + 45 SECONDS)
 		qdel(src)
 		return
@@ -249,8 +316,25 @@
 	heading = map_turn_angle_norm(heading + off)
 	show_heading(time, off)
 
-/// Makes it stay over x, y.
+/// Makes it stay over logical county coordinates x, y.
 /obj/effect/outbreak_copter/proc/hover(x, y)
+	if (streamed_ground)
+		var/turf/HT = streamed_ground.turf_at(x, y, TRUE)
+		if (HT && streamed_ground.use_bubble_atlas && streamed_ground.atlas)
+			var/datum/atlas_bubble/HB = streamed_ground.atlas.bubble_at_phys_tile(HT.x, HT.y)
+			var/datum/atlas_bubble/SB = streamed_ground.atlas.bubble_at_phys_tile(src.x, src.y)
+			if (HB && SB != HB)
+				var/cur_wx = streamed_ground.world_x(src)
+				var/cur_wy = streamed_ground.world_y(src)
+				var/ewx = clamp(cur_wx, HB.log_x1 + 2, HB.log_x2 - 2)
+				var/ewy = clamp(cur_wy, HB.log_y1 + 2, HB.log_y2 - 2)
+				var/turf/ET = locate(ewx + HB.off_x, ewy + HB.off_y, HT.z)
+				if (ET)
+					forceMove(ET)
+					shadow?.forceMove(ET)
+					true_x = ET.x
+					true_y = ET.y
+					slide = null
 	SET_WEAK(followed, null)
 	hovers = list(x, y)
 	until = max(until, world.time + COPTER_STAYS)
@@ -258,15 +342,21 @@
 
 /// Makes it keep still right over T, for a rope.
 /obj/effect/outbreak_copter/proc/hold_over(turf/T)
-	var/way = T.x - x
+	var/twx = streamed_ground ? streamed_ground.world_x(T) : T.x
+	var/twy = streamed_ground ? streamed_ground.world_y(T) : T.y
+	var/way = twx - (streamed_ground ? streamed_ground.world_x(src) : x)
 	if (!holding || abs(way) > 3)
 		holding = TRUE
 		hold_heading = (abs(way) > 3 ? way < 0 : sin(heading) < 0) ? 270 : 90 // from afar it arrives nose first
-	hover(T.x, T.y)
+	hover(twx, twy)
 
 /// Returns whether it does.
 /obj/effect/outbreak_copter/proc/holds_still()
-	return holding && true_x == hovers[1] && true_y == hovers[2] && x == hovers[1] && y == hovers[2] && heading == hold_heading && world.time >= next_drift
+	var/off_x = streamed_ground ? (x - streamed_ground.world_x(src)) : 0
+	var/off_y = streamed_ground ? (y - streamed_ground.world_y(src)) : 0
+	var/hx = hovers[1] + off_x
+	var/hy = hovers[2] + off_y
+	return holding && true_x == hx && true_y == hy && x == hx && y == hy && heading == hold_heading && world.time >= next_drift
 
 /// Makes it fly off the way its nose points, as low as it hovered, until it is over the edge of the map or has been gone for a while.
 /obj/effect/outbreak_copter/proc/fly_off()
@@ -306,7 +396,7 @@
 /obj/effect/outbreak_copter/proc/sound_off()
 	if (world.time > next_beat)
 		next_beat = world.time + 26 SECONDS
-		playsound(loc, 'sound/effects/aircraft/uh1.ogg', 80, FALSE, 60)
+		playsound(loc, "sound/effects/aircraft/uh1.ogg", 80, FALSE, 60)
 	if (world.time > next_noise)
 		next_noise = world.time + 20 SECONDS
 		outbreak()?.dead.noise(loc, COPTER_REACH)
@@ -326,7 +416,11 @@
 	var/turf/T = get_turf(H)
 	var/angle = rand(0, 359)
 	var/far = rand(FAR_NEAREST, FAR_FURTHEST)
-	var/turf/there = locate(clamp(round(T.x + far * cos(angle)), 1, streamed_ground.width), clamp(round(T.y + far * sin(angle)), 1, streamed_ground.height), T.z)
+	var/hwx = streamed_ground.world_x(T)
+	var/hwy = streamed_ground.world_y(T)
+	var/nx = clamp(round(hwx + far * cos(angle)), 1, streamed_ground.width)
+	var/ny = clamp(round(hwy + far * sin(angle)), 1, streamed_ground.height)
+	var/turf/there = streamed_ground.turf_at(nx, ny, TRUE)
 	var/list/kinds = list(
 		list("A shot", list('sound/weapons/WW2/explo_distant02.ogg', 'sound/weapons/WW2/explo_distant04.ogg')),
 		list("Several shots", list('sound/weapons/WW2/explo_distant06.ogg', 'sound/weapons/WW2/explo_distant08.ogg')),
@@ -336,10 +430,14 @@
 	var/file = pick(kind[2])
 	dead.noise(there, FAR_REACH)
 	for (var/mob/living/human/other as anything in dead.people)
-		if (other.stat != CONSCIOUS || other.ear_deaf || get_dist(other, there) > FAR_FURTHEST)
+		if (other.stat != CONSCIOUS || other.ear_deaf)
+			continue
+		var/owx = streamed_ground.world_x(other)
+		var/owy = streamed_ground.world_y(other)
+		if (max(abs(nx - owx), abs(ny - owy)) > FAR_FURTHEST)
 			continue
 		other << sound(file, volume = 22)
-		to_chat(other, "<i>[kind[1]], far off to the [weather_bearing(there.x - other.x, there.y - other.y)].</i>")
+		to_chat(other, "<i>[kind[1]], far off to the [weather_bearing(nx - owx, ny - owy)].</i>")
 	return there
 
 // ---------------------------------------------------------------- the emergency station
@@ -353,7 +451,7 @@
 		var/mob/living/human/H = pick(dead.people)
 		var/turf/T = get_turf(H)
 		var/datum/ground_source/outbreak/county = streamed_ground.source
-		words += "Weather for [county.place_name(T.x, T.y)]: [weather_forecast_line(T)]"
+		words += "Weather for [county.place_name(streamed_ground.world_x(T), streamed_ground.world_y(T))]: [weather_forecast_line(T)]"
 	var/last = power_day()
 	if (!isnull(last))
 		if (days() >= last)

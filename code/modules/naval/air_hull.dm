@@ -51,6 +51,8 @@
 #define AIR_HULL_TREE_SHARE 4
 // Gas cells soaked by rain, sleet or snow: each two weigh one person more.
 #define AIR_HULL_WET_CELLS 2
+#define AIRSHIP_REF_SPEED_MS 14
+#define AIRSHIP_CROSSWIND_DRIFT_MS 5
 
 var/global/list/air_hull_crafts = list()
 
@@ -631,6 +633,9 @@ var/global/list/air_hull_crafts = list()
 	name = "airship"
 	var/tmp/obj/effect/air_hull_shadow/shadow // owned
 	var/tmp/turf/shadow_anchor
+	var/tmp/crosswind_accum = 0
+	var/tmp/crosswind_warned_at = 0
+	var/tmp/crosswind_drifting = FALSE
 
 /datum/craft/air/New(datum/craft_body/new_body)
 	..()
@@ -648,6 +653,25 @@ var/global/list/air_hull_crafts = list()
 /datum/craft/air/offset_sails()
 	return FALSE
 
+/datum/craft/air/base_step_delay(for_speed = speed)
+	switch (for_speed)
+		if (VESSEL_SPEED_FULL)
+			return AIRSHIP_DELAY_FULL
+		if (VESSEL_SPEED_HALF)
+			return AIRSHIP_DELAY_HALF
+		if (VESSEL_SPEED_SLOW)
+			return AIRSHIP_DELAY_SLOW
+	return VESSEL_HOP_INTERVAL
+
+/datum/craft/air/sail_interval()
+	if (!glides() || speed <= 0)
+		return VESSEL_HOP_INTERVAL
+	var/datum/craft_body/built/air/B = body
+	var/turf/at = (istype(B) && B.placed()) ? B.origin() : null
+	var/wind_mult = (istype(B) && !B.landed() && at) ? vehicle_wind_groundspeed_factor(B.heading(), at, AIRSHIP_REF_SPEED_MS, 0.65, 1.5) : 1
+	var/interval = (base_step_delay() * wind_mult) / max(pace, 1)
+	return max(world.tick_lag, round(CEILING(interval - 0.001, world.tick_lag), 0.1))
+
 // Only engines drive her: a sail or an oar finds nothing to push on up here.
 /datum/craft/air/fit_drives()
 	. = ..()
@@ -662,6 +686,96 @@ var/global/list/air_hull_crafts = list()
 	..()
 	sky_redraw()
 	update_views()
+	if (!crosswind_drifting)
+		airship_crosswind_step()
+
+/// Applies bounded leeward crosswind drift while airborne when crosswind exceeds threshold and the path is clear.
+/datum/craft/air/proc/airship_crosswind_step()
+	var/datum/craft_body/built/air/B = body
+	if (!istype(B) || !B.placed() || B.landed() || anchored || speed <= 0 || turning_to || changing_level || persistence_save_in_progress)
+		return FALSE
+	var/turf/at = B.origin()
+	if (!at)
+		return FALSE
+	var/drift_dir = vehicle_crosswind_drift_dir(B.heading(), at, AIRSHIP_CROSSWIND_DRIFT_MS)
+	if (!drift_dir)
+		crosswind_accum = max(0, crosswind_accum - 0.25)
+		return FALSE
+	crosswind_accum += 0.25
+	if (crosswind_accum < 1)
+		return FALSE
+	crosswind_accum -= 1
+	var/turf/N = get_step(at, drift_dir)
+	if (!N || N.x < 1 || N.y < 1 || N.x > world.maxx || N.y > world.maxy)
+		return FALSE
+	var/was_refusal = last_refusal
+	if (!B.can_move_to(N.x, N.y, B.heading()))
+		last_refusal = was_refusal
+		return FALSE
+	crosswind_drifting = TRUE
+	var/moved = B.move_to(N.x, N.y, B.heading())
+	crosswind_drifting = FALSE
+	if (!moved)
+		last_refusal = was_refusal
+		return FALSE
+	if (world.time >= crosswind_warned_at + 300)
+		crosswind_warned_at = world.time
+		crew_message(SPAN_WARNING("Strong crosswinds push the [name] to the [dir2text(drift_dir)]."))
+	return TRUE
+
+/// Handles an airborne lightning strike on the airship, damaging gas cells and sparking fire unless copper-grounded.
+/datum/craft/air/proc/lightning_strike_impact(turf/strike = null, flash = FALSE)
+	var/datum/craft_body/built/air/B = body
+	if (!istype(B) || !B.placed())
+		return FALSE
+	var/list/deck = B.cells()
+	if (!deck.len)
+		return FALSE
+	for (var/obj/structure/lightning_rod/rod in B.aboard())
+		if (!QDELETED(rod))
+			rod.strikes++
+			flick("rod_struck", rod)
+			if (flash)
+				weather_lightning(rod.x, rod.y)
+			crew_message(SPAN_WARNING("Lightning strikes the [name]'s lightning rod and runs safely off the frame."))
+			return FALSE
+	var/turf/D = (istype(strike) && B.contains(strike)) ? strike : pick(deck)
+	if (flash)
+		weather_lightning(D.x, D.y)
+	var/obj/structure/airship_gas_cell/target_cell = null
+	for (var/obj/structure/airship_gas_cell/G in D) // any storey: cargo_rides() leaves out what is not aboard
+		if (B.cargo_rides(G) && !G.burnt)
+			target_cell = G
+			break
+	if (!target_cell)
+		for (var/turf/T in deck)
+			for (var/obj/structure/airship_gas_cell/G in T) // any storey: cargo_rides() leaves out what is not aboard
+				if (B.cargo_rides(G) && !G.burnt)
+					target_cell = G
+					break
+			if (target_cell)
+				break
+	if (target_cell)
+		if (target_cell.flammable_gas())
+			target_cell.ignite()
+			crew_message(SPAN_DANGER("Lightning strikes the [name] and sets a hydrogen cell alight!"))
+		else
+			target_cell.holes++
+			target_cell.update_icon()
+			crew_message(SPAN_DANGER("Lightning strikes the [name] and tears a gas cell!"))
+		check_lift()
+		if (QDELETED(src) || !body || !body.placed())
+			return TRUE
+	else
+		crew_message(SPAN_DANGER("Lightning strikes the [name] and sparks across the deck!"))
+	air_deck_catch_fire(D)
+	for (var/mob/living/L in range(1, D))
+		if (QDELETED(L) || L.stat == DEAD || !B.cargo_rides(L))
+			continue
+		L.adjustBurnLoss(rand(5, 12))
+		L.Weaken(2)
+		to_chat(L, SPAN_DANGER("Electric shock from the strike knocks you down!"))
+	return TRUE
 
 /datum/craft/air/on_turn(angle)
 	..()
@@ -1554,3 +1668,5 @@ var/global/list/air_hull_crafts = list()
 #undef AIR_HULL_LEVEL_TIME
 #undef AIR_HULL_TREE_SHARE
 #undef AIR_HULL_WET_CELLS
+#undef AIRSHIP_REF_SPEED_MS
+#undef AIRSHIP_CROSSWIND_DRIFT_MS

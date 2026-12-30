@@ -499,12 +499,143 @@ var/naval_runtime_error = FALSE
 	T.body().dir = EAST
 	refused_strip(T)
 
+/proc/naval_oracle_fits(list/offsets, x, y, z, list/hold = null, list/upper = null)
+	var/list/mine = list()
+	for (var/list/O in offsets)
+		mine["[O[1]],[O[2]]"] = TRUE
+	for (var/list/O in offsets)
+		var/turf/T = locate(x + O[1], y + O[2], z)
+		if (!T || !sea_crossing_water(T))
+			return FALSE
+		for (var/d in cardinal)
+			var/list/step = list(O[1] + (d == EAST ? 1 : d == WEST ? -1 : 0), O[2] + (d == NORTH ? 1 : d == SOUTH ? -1 : 0))
+			if (mine["[step[1]],[step[2]]"])
+				continue
+			var/turf/N = locate(x + step[1], y + step[2], z)
+			if (N && hull_floor_in(N))
+				return FALSE
+	if (length(hold))
+		var/lz = multiz_level_below(z)
+		if (!lz)
+			return FALSE
+		for (var/list/O in hold)
+			if (!sea_crossing_hold_ground(locate(x + O[1], y + O[2], lz)))
+				return FALSE
+	if (length(upper))
+		var/uz = building_upper_z(z)
+		var/tz = uz ? building_upper_z(uz) : 0
+		if (!uz)
+			return FALSE
+		for (var/list/O in upper)
+			var/second = O.len >= 3 && O[3] == 2
+			if (second && !tz)
+				return FALSE
+			if (built_hull_upper_refusal(locate(x + O[1], y + O[2], second ? tz : uz)))
+				return FALSE
+	return TRUE
+
+/proc/probe_multideck_fit_plan()
+	map = new /obj/map_metadata/naval_probe
+	// L-shaped 6-tile main deck around pivot (0, 0) so the inner concave corner
+	// (1, 1) shares two cardinal hull neighbors and must only appear once in exterior.
+	var/list/offsets = list(
+		list(-1, 0), list(0, 0), list(1, 0), list(2, 0),
+		list(0, -1), list(0, 1)
+	)
+	var/list/hold = list(list(0, 0), list(1, 0))
+	var/list/upper_one = list(list(0, 0), list(1, 0))
+	var/list/upper_both = list(list(0, 0), list(1, 0), list(0, 0, 2))
+	var/list/plan = sea_crossing_fit_plan(offsets, hold, upper_both)
+	var/list/bounds = plan["bounds"]
+	var/list/probes = plan["probes"]
+	var/list/rest_deck = plan["deck"]
+	var/list/exterior = plan["exterior"]
+	var/list/plan_hold = plan["hold"]
+	var/list/plan_u1 = plan["upper_1"]
+	var/list/plan_u2 = plan["upper_2"]
+	naval_check(bounds[1] == -1 && bounds[2] == -1 && bounds[3] == 2 && bounds[4] == 1, "fit plan computes exact hull bounding box ([jointext(bounds, ",")])")
+	naval_check(probes.len >= 1 && probes.len <= 4 && probes.len + rest_deck.len == offsets.len, "fit plan partitions offsets into <= 4 extreme water probes plus remaining deck ([probes.len] + [rest_deck.len])")
+	// Count exterior perimeter neighbors of the 6-tile cross/L shape:
+	// (-2,0), (-1,1), (-1,-1), (0,2), (1,1), (2,1), (3,0), (2,-1), (1,-1), (0,-2) = 10 unique exterior tiles.
+	var/seen_concave = 0
+	var/overlap_mine = FALSE
+	for (var/list/N in exterior)
+		if (N[1] == 1 && N[2] == 1)
+			seen_concave++
+		for (var/list/O in offsets)
+			if (O[1] == N[1] && O[2] == N[2])
+				overlap_mine = TRUE
+	naval_check(exterior.len == 10 && seen_concave == 1 && !overlap_mine, "fit plan deduplicates exterior cardinal neighbors with zero hull overlap ([exterior.len], concave=[seen_concave])")
+	naval_check(plan_hold.len == 2 && plan_u1.len == 2 && plan_u2.len == 1, "fit plan partitions hold, first upper deck and second deck above ([plan_hold.len], [plan_u1.len], [plan_u2.len])")
+
+	// With world.maxz == 3, z=2 has z-1=1 and z+1=3, but no z+2 building level.
+	naval_fixture()
+	var/list/plan_three = sea_crossing_fit_plan(offsets, hold, upper_one)
+	naval_check(sea_crossing_fits_plan(plan_three, 35, 30, 2) && naval_oracle_fits(offsets, 35, 30, 2, hold, upper_one), "three-level hull (hold + main + upper) fits when z1..z3 are clear")
+	naval_check(!sea_crossing_fits_plan(plan, 35, 30, 2) && !naval_oracle_fits(offsets, 35, 30, 2, hold, upper_both), "four-level hull with second deck above is refused when no fourth z-level exists")
+
+	// Add z=4 open sky so all four storeys (z-1 hold, z main, z+1 upper, z+2 second deck) exist.
+	world.maxz = 4
+	for (var/x = 1, x <= world.maxx, x++)
+		for (var/y = 1, y <= world.maxy, y++)
+			var/turf/S4 = locate(x, y, 4)
+			S4.ChangeTurf(/turf/sky/building)
+	naval_check(multiz_level_below(2) == 1 && building_upper_z(2) == 3 && building_upper_z(3) == 4, "four-level vertical column z1..z4 is active")
+	naval_check(sea_crossing_fits_plan(plan, 35, 30, 2) && sea_crossing_fits(offsets, 35, 30, 2, hold, upper_both) && naval_oracle_fits(offsets, 35, 30, 2, hold, upper_both), "four-level hull fits when hold, water, perimeter, upper and second deck levels are clear")
+
+	// Exterior neighbor hull-floor collision vs boarding rope exemption.
+	var/turf/neighbor_turf = locate(35 + 1, 30 + 1, 2) // concave exterior neighbor (1, 1)
+	var/obj/covers/repairedfloor/rope/boarding/rope = new(neighbor_turf)
+	naval_check(sea_crossing_fits_plan(plan, 35, 30, 2) == naval_oracle_fits(offsets, 35, 30, 2, hold, upper_both) && sea_crossing_fits_plan(plan, 35, 30, 2), "a boarding rope on an exterior neighbor does not block hull placement")
+	qdel(rope)
+	var/obj/covers/repairedfloor/ship/foreign_hull = new(neighbor_turf)
+	naval_check(!sea_crossing_fits_plan(plan, 35, 30, 2) && !sea_crossing_fits(offsets, 35, 30, 2, hold, upper_both) && !naval_oracle_fits(offsets, 35, 30, 2, hold, upper_both), "an adjacent ship floor on any exterior cardinal neighbor refuses placement")
+	qdel(foreign_hull)
+
+	// Obstacles on z-1 (hold), z+1 (first upper deck), and z+2 (second deck above).
+	var/obj/structure/probe_rock/hold_snag = new(locate(36, 30, 1))
+	naval_check(!sea_crossing_fits_plan(plan, 35, 30, 2) && !naval_oracle_fits(offsets, 35, 30, 2, hold, upper_both), "an obstacle in hold ground on z-1 refuses placement")
+	qdel(hold_snag)
+	var/obj/structure/probe_rock/upper_snag = new(locate(36, 30, 3))
+	naval_check(!sea_crossing_fits_plan(plan, 35, 30, 2) && !naval_oracle_fits(offsets, 35, 30, 2, hold, upper_both), "an obstacle on z+1 refuses first upper deck placement")
+	qdel(upper_snag)
+	var/obj/structure/probe_rock/top_snag = new(locate(35, 30, 4))
+	naval_check(!sea_crossing_fits_plan(plan, 35, 30, 2) && !naval_oracle_fits(offsets, 35, 30, 2, hold, upper_both), "an obstacle on z+2 refuses second upper deck placement")
+	qdel(top_snag)
+
+	// Grid equivalence sweep across coastal sand boundary (x=18..25), map edges,
+	// scattered obstacles on all 4 z-levels, and exterior neighbor hull floors.
+	var/obj/covers/repairedfloor/ship/reef_floor = new(locate(28, 25, 2))
+	var/obj/structure/probe_rock/z1_obs = new(locate(31, 25, 1))
+	var/obj/structure/probe_rock/z2_obs = new(locate(34, 25, 2))
+	var/obj/structure/probe_rock/z3_obs = new(locate(37, 25, 3))
+	var/obj/structure/probe_rock/z4_obs = new(locate(40, 25, 4))
+	var/mismatches = 0
+	for (var/x = 0, x <= world.maxx + 1, x += 1)
+		for (var/y in list(0, 1, 2, 24, 25, 26, 59, 60, 61))
+			var/got = sea_crossing_fits_plan(plan, x, y, 2)
+			var/want = naval_oracle_fits(offsets, x, y, 2, hold, upper_both)
+			if (got != want)
+				mismatches++
+	for (var/bad_z in list(0, 1, 3, 4, 5))
+		if (sea_crossing_fits_plan(plan, 35, 30, bad_z) != naval_oracle_fits(offsets, 35, 30, bad_z, hold, upper_both))
+			mismatches++
+	naval_check(!mismatches, "sea_crossing_fits_plan matches reference sea_crossing_fits across coastal, edge, multi-z and neighbor grid sweep ([mismatches] mismatches)")
+	var/turf/edge_spot = sea_edge_anchorage(offsets, list("east", 0.5), "gaia", hold, upper_both)
+	naval_check(edge_spot && sea_crossing_fits_plan(plan, edge_spot.x, edge_spot.y, edge_spot.z) && naval_oracle_fits(offsets, edge_spot.x, edge_spot.y, edge_spot.z, hold, upper_both), "sea_edge_anchorage finds a valid 4-storey berth via precomputed fit plan")
+	qdel(reef_floor)
+	qdel(z1_obs)
+	qdel(z2_obs)
+	qdel(z3_obs)
+	qdel(z4_obs)
+
 /proc/naval_run()
 	try
 		naval_checks()
 		var/list/wired = naval_wired_crossing()
 		naval_refused_ships()
 		probe_ocean_landings(wired)
+		probe_multideck_fit_plan()
 	catch(var/exception/e)
 		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = naval_failures, "runtime_error" = naval_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

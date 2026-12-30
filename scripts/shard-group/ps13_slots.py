@@ -164,6 +164,35 @@ def world_down(host):
     return not host.lock.exists() and not host.frozen() and not host.platform.listening(host.config['port'])
 
 
+def due(group, hosts):
+    """What the fortress slots should not wait half a minute for, read from disk alone:
+    'loading' while a slot starts up, 'queued' while a fortress waits and a slot is free,
+    or None."""
+    if group.get('game') != 'ps13':
+        return None
+    lobby = next((h for r, h in hosts if r['kind'] == 'PS13_LOBBY'), None)
+    slots = [r for r, _ in hosts if is_slot(r)]
+    if lobby is None or not slots:
+        return None
+    held = [read_slot(group, r['id']) for r in slots]
+    if any(record.get('phase') == 'loading' for record in held):
+        return 'loading'
+    if all(held):
+        return None
+    store = Path(lobby.repo) / STORE
+    try:
+        ids = [folder.name for folder in store.iterdir()]
+    except OSError:
+        return None
+    return 'queued' if any((read_fortress(store, i) or {}).get('state') == 'queued' for i in ids) else None
+
+
+def failed(done):
+    """Whether a serve() pass hit something that trying again at once won't mend."""
+    return 'lobby_error' in done or any(isinstance(slot, dict) and ('error' in slot or 'start_error' in slot)
+                                        for slot in done.values())
+
+
 def serve(group, hosts, now=None):
     """One pass over the group's fortress slots. hosts: (region, host) pairs.
     Returns what it did, by slot (empty when nothing changed)."""

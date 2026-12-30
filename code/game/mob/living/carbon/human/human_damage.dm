@@ -336,6 +336,8 @@ This function restores all organs.
 /mob/living/human/apply_damage(var/damage = FALSE, var/damagetype = BRUTE, var/def_zone = null, var/blocked = FALSE, var/obj/used_weapon = null, var/sharp = FALSE, var/edge = FALSE, var/toxic = FALSE)
 	if (damage > 0 && offline_sleep_protected())
 		return FALSE
+	if (damage > 0)
+		pilot_break_cloak()
 	if (damage > 0 && (damagetype == BRUTE || damagetype == BURN))
 		rise_from_ground(TRUE)
 	if (damage > 0 && !client)

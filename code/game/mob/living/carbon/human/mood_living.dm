@@ -18,6 +18,9 @@
 #define LIVING_PAIN 5
 #define LIVING_PAIN_SHOCK 50  // traumatic shock that counts as lasting pain
 #define LIVING_HUNGER 8
+#define LIVING_MALNOURISHED 5
+#define LIVING_SEVERELY_MALNOURISHED 10
+#define LIVING_SCURVY 6
 #define LIVING_SHELTER 3      // a roof overhead, or a fire to sit by at night
 #define LIVING_ANIMAL 3       // a tame animal close by
 #define LIVING_ANIMAL_REACH 3
@@ -318,8 +321,14 @@
 	var/art = mood_art_in_sight()
 	if (art)
 		parts["art around you"] = art * LIVING_ART
-	if (nutrition <= max_nutrition * LIVING_HUNGER_SHARE)
+	if (calories < CALORIE_LEAN)
 		parts["going hungry"] = -LIVING_HUNGER
+	if (malnourishment >= MALNOURISH_SEVERE)
+		parts["being severely malnourished"] = -LIVING_SEVERELY_MALNOURISHED
+	else if (malnourishment >= MALNOURISH_MILD)
+		parts["being malnourished"] = -LIVING_MALNOURISHED
+	if (has_scurvy())
+		parts["scurvy"] = -LIVING_SCURVY
 	if (water <= max_water * LIVING_HUNGER_SHARE)
 		parts["going thirsty"] = -LIVING_HUNGER
 	var/focus = need_focus() // needs_focus.dm: a distracted character settles lower
@@ -342,6 +351,9 @@
 #undef LIVING_PAIN
 #undef LIVING_PAIN_SHOCK
 #undef LIVING_HUNGER
+#undef LIVING_MALNOURISHED
+#undef LIVING_SEVERELY_MALNOURISHED
+#undef LIVING_SCURVY
 #undef LIVING_SHELTER
 #undef LIVING_ANIMAL
 #undef LIVING_ANIMAL_REACH

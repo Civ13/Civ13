@@ -47,6 +47,7 @@
  },
  "skip": {
   "tests/live_handoff/run.py": "needs --savestream-bin (a built save helper) and four minutes of real worlds",
+  "tests/region_maps/run.py": "needs --savestream-bin (a built save helper) and about four minutes of real worlds",
   "tests/component_tools/run_windows.py": "Windows only",
   "tests/core_boot/run.py": "needs --compile-only and a CI output layout",
   "tests/exclusion_dispatch/run-ci-current.py": "needs a base commit SHA from the PR event",

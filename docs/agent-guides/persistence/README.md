@@ -231,7 +231,10 @@ an uncompiled native packet. Keep native/graphical acceptance and balancing pend
 Durable schema 2/topology 2 captures native area IDs in per-level zone_capture
 records at turf-frame admission. IDs use lineage counters, not new RNG calls.
 Validate candidate files with yields; do not restore a full-world no-yield JSON
-comparison. Area registration is operation-staged, retirement precedes publication,
+comparison. Format 5 levels hold the same in `/rows` (see "Saved cells" in
+`functions.dm`); `saved_level_cells()` reads both layouts, so ask it rather
+than `/map/<z>/<y>/<x>`. A build older than the rows refuses such a save.
+Area registration is operation-staged, retirement precedes publication,
 and load/recovery readers require admission. No rollback exists after ClearMap.
 Schema 1 keeps its legacy reader; tests/zone_persistence is offline/preparation
 evidence only. Local IDs are not shard/custody IDs or logical geographic layers.

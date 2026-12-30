@@ -206,7 +206,8 @@
 #define PAPER_EDITOR_ENTRYPOINT_ENABLED TRUE
 /// Tries to open the paper editor for P with pen. Returns TRUE when it opened.
 /proc/paper_editor_try_entrypoint(obj/item/weapon/paper/P, mob/actor, obj/item/weapon/pen/pen)
-	if (!PAPER_EDITOR_ENTRYPOINT_ENABLED)
+	var/enabled = PAPER_EDITOR_ENTRYPOINT_ENABLED
+	if (!enabled)
 		return FALSE
 	if (paper_editor_open(P, actor, pen))
 		return TRUE

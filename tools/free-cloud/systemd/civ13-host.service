@@ -1,0 +1,31 @@
+# Civ13 + companion games host supervisor (gaia_host.py serve):
+# - Manages sleep (SIGSTOP), thaw (SIGCONT), cold sleep-to-disk, and low-memory eviction across all 10 games
+# - Runs the BYOND Topic doorman (port 1713), routing relay (port 1730), transfer agents, coordinator, and discord_activity (127.0.0.1:47302)
+# - Runs 100% unattended zero-admin git fetch + compile/stage + Cloudflare R2 asset pack publish + zero-downtime handover / empty restart
+[Unit]
+Description=Civ13 Multi-Game Host Service (doorman, sleep/wake, discord_activity, unattended auto-updater)
+After=network-online.target civ13-unloaded-store.service
+Wants=network-online.target civ13-unloaded-store.service
+
+[Service]
+Type=simple
+User=civ13
+Group=civ13
+EnvironmentFile=-/etc/civ13/free-cloud.env
+Environment=LD_LIBRARY_PATH=/opt/civ13/byond/bin:/opt/civ13/lib32:/home/civ13/.byond/bin
+Environment=PATH=/opt/civ13/byond/wrapper:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+WorkingDirectory=/srv/civ13/src/Civ13
+ExecStart=/usr/bin/python3 -I -B /srv/civ13/src/Civ13/scripts/gaia-host/gaia_host.py \
+  --group /srv/civ13/groups/earth.json \
+  serve
+Restart=always
+RestartSec=10
+LimitNOFILE=65536
+OOMScoreAdjust=-500
+
+# Worlds, transfer agents, coordinator, and discord_activity must outlive host-script reloads:
+# gaia_host.py serve adopts running worlds cleanly on startup.
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target

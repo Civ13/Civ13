@@ -645,7 +645,8 @@ if options.catalog_only:
     check_admin_only(game_text,'the game atlas')
     if options.game_catalog:
         options.game_catalog.parent.mkdir(parents=True,exist_ok=True)
-        options.game_catalog.write_text(game_text,encoding='utf-8')
+        with options.game_catalog.open('w',encoding='utf-8',newline='\n') as stream:
+            stream.write(game_text)
     if options.check_game_catalog and options.check_game_catalog.read_text(encoding='utf-8')!=game_text:
         raise SystemExit('Stale game atlas')
     print('Generated '+str(len(records))+' current recipe records without starting gameplay')
@@ -689,7 +690,8 @@ check_admin_only(game_text,'the game atlas')
 check_admin_only(json.dumps(data),'the published web atlas')
 if options.game_catalog:
     options.game_catalog.parent.mkdir(parents=True,exist_ok=True)
-    options.game_catalog.write_text(game_text,encoding='utf-8')
+    with options.game_catalog.open('w',encoding='utf-8',newline='\n') as stream:
+        stream.write(game_text)
 if options.check_game_catalog:
     if options.check_game_catalog.read_text(encoding='utf-8')!=game_text:
         raise SystemExit('Stale game atlas: regenerate with --game-catalog '+str(options.check_game_catalog))

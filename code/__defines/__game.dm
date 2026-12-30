@@ -23,6 +23,7 @@
 #define HOSTILE_STANCE_IDLE 1
 #define HOSTILE_STANCE_ALERT 2
 #define HOSTILE_STANCE_ATTACK 3
+#define HOSTILE_STANCE_STALK 4
 #define HOSTILE_STANCE_TIRED 5
 //=================================================
 

@@ -75,6 +75,13 @@
 		W.relaymove(M, d)
 		C.next_action = world.time + max(1, M.movement_delay() + 2)
 		return list("moved" = get_turf(M) != old ? TRUE : FALSE, "self" = character_state(C))
+	// Up a tree: a step climbs down, as a player's movement key does (tree_climbing.dm).
+	if (M.climbed_tree && ishuman(M))
+		agent_queue_only("move while up a tree", from_queue)
+		var/mob/living/human/tree_climber = M
+		var/climbed_down = tree_climber.start_climb_down()
+		C.next_action = world.time + 1
+		return list("moved" = climbed_down ? TRUE : FALSE, "self" = character_state(C))
 	// Up on a loft storey: walk across it or down its stairs, as a player's step does (loft_storeys.dm).
 	if (ishuman(M) && M.loft_floor)
 		var/mob/living/human/loft_walker = M

@@ -335,7 +335,32 @@
 				"slot" = C ? C.slot : null, "condition" = round(P.condition * 100), "block" = fit_block, "preview" = preview_text,
 				"salvage_block" = salvage_block, "pending" = (P == inspect_pending_salvage) ? firearm_salvage_preview(P) : null))
 		data["internals"] = list("slots" = slots, "magazines" = mags, "carried" = parts)
+	data["presets"] = weapon_inspect_presets_data(H)
 	return data
+
+/mob/living/human
+	/// Named weapon attachment presets keyed by gun type path string -> list(name = list(attachment type paths)).
+	var/tmp/list/weapon_presets
+
+/// Returns the Weapon Presets list payload for H on this gun type.
+/obj/item/weapon/gun/proc/weapon_inspect_presets_data(mob/living/human/H)
+	var/list/out = list()
+	if (!istype(H) || !islist(H.weapon_presets))
+		return out
+	var/list/gun_presets = H.weapon_presets["[type]"]
+	if (!islist(gun_presets))
+		return out
+	for (var/pname in gun_presets)
+		var/list/paths = gun_presets[pname]
+		var/list/labels = list()
+		if (islist(paths))
+			for (var/pstr in paths)
+				var/apath = text2path(pstr)
+				if (ispath(apath, /obj/item))
+					var/obj/item/proto = apath
+					labels += initial(proto.name)
+		out += list(list("name" = pname, "summary" = labels.len ? jointext(labels, ", ") : "Stock"))
+	return out
 
 /// Opens or refreshes the Inspect Weapon window for user.
 /obj/item/weapon/gun/proc/weapon_inspect(mob/living/human/user, datum/nanoui/ui = null, force_open = TRUE)
@@ -375,13 +400,22 @@
 
 /obj/item/weapon/gun/ui_actions(ui_key)
 	if (ui_key == WEAPON_INSPECT_KEY)
-		return list("fit", "remove", "part_fit", "part_remove", "part_salvage", "part_salvage_confirm", "part_salvage_cancel")
+		return list("fit", "remove", "part_fit", "part_remove", "part_salvage", "part_salvage_confirm", "part_salvage_cancel", "save_preset", "apply_preset", "delete_preset")
+	return ..()
+
+/obj/item/weapon/gun/ui_action_fields(ui_key, action)
+	if (ui_key == WEAPON_INSPECT_KEY)
+		if (action in list("save_preset", "apply_preset", "delete_preset"))
+			return list("name")
 	return ..()
 
 /obj/item/weapon/gun/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	if (!ui || ui.ui_key != WEAPON_INSPECT_KEY)
 		return ..()
-	weapon_inspect_act(user, action, "[params["value"]]")
+	var/val = (action in list("save_preset", "apply_preset", "delete_preset")) ? "[params["name"]]" : "[params["value"]]"
+	var/done = weapon_inspect_act(user, action, val)
+	if (done && (action in list("save_preset", "apply_preset", "delete_preset")))
+		weapon_inspect(user, ui, FALSE)
 	return TRUE
 
 /// Handles one Inspect Weapon window press by H. Returns TRUE when the work was done.
@@ -417,6 +451,52 @@
 			return firearm_panel_act(H, list("firearm_action" = "salvage_confirm", "part" = value))
 		if ("part_salvage_cancel")
 			SET_WEAK(inspect_pending_salvage, null)
+			return TRUE
+		if ("save_preset")
+			var/pname = trim(value)
+			if (!length(pname) || length(pname) > 32)
+				return FALSE
+			var/list/paths = list()
+			for (var/sid in weapon_inspect_sockets())
+				var/obj/item/P = weapon_inspect_socket_part(sid)
+				if (P)
+					paths += "[P.type]"
+			LAZYINITLIST(H.weapon_presets)
+			var/list/gun_presets = H.weapon_presets["[type]"]
+			if (!islist(gun_presets))
+				gun_presets = list()
+				H.weapon_presets["[type]"] = gun_presets
+			if (gun_presets.len >= 12 && !(pname in gun_presets))
+				to_chat(H, SPAN_WARNING("Preset limit reached (12) for [name]."))
+				return FALSE
+			gun_presets[pname] = paths
+			to_chat(H, "Saved weapon preset '[pname]' ([paths.len] attachment\s).")
+			return TRUE
+		if ("apply_preset")
+			var/pname = trim(value)
+			var/list/gun_presets = islist(H.weapon_presets) ? H.weapon_presets["[type]"] : null
+			var/list/paths = islist(gun_presets) ? gun_presets[pname] : null
+			if (!islist(paths))
+				return FALSE
+			var/fitted = 0
+			for (var/pstr in paths)
+				var/apath = text2path(pstr)
+				if (!ispath(apath, /obj/item))
+					continue
+				for (var/obj/item/P in weapon_inspect_carried(H))
+					if (P.type == apath && !configuration_block_reason(P, H))
+						if (install_configuration(P, H))
+							fitted++
+						break
+			to_chat(H, "Applied preset '[pname]': fitted [fitted] of [paths.len] attachment\s.")
+			return TRUE
+		if ("delete_preset")
+			var/pname = trim(value)
+			var/list/gun_presets = islist(H.weapon_presets) ? H.weapon_presets["[type]"] : null
+			if (!islist(gun_presets) || !(pname in gun_presets))
+				return FALSE
+			gun_presets -= pname
+			to_chat(H, "Deleted weapon preset '[pname]'.")
 			return TRUE
 	return FALSE
 

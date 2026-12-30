@@ -78,7 +78,7 @@ def rebuild_floor_appearance(floor):
     body = adapter.extract(adapter.read('code/game/turfs/floor_icon.dm'),
                            '/turf/floor/update_icon')
     # Project the production clear and restore around the base sprite rebuild.
-    clear = body[:body.index('\t\tname = flooring.name')].strip('\n')
+    clear = body[:body.index('\t\tdraw_floor_base()')].strip('\n')
     restore = body[body.index('\tif (decals && decals.len)'):]
     restore = restore[:restore.index('\n\n')]
     project_body(clear + '\n' + restore, 'flooring, overlays, decals')(

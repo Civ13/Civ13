@@ -12,9 +12,13 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location('gaia_host', ROOT / 'scripts/gaia-host/gaia_host.py')
-gaia_host = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(gaia_host)
+if 'gaia_host' in sys.modules:
+    gaia_host = sys.modules['gaia_host']
+else:
+    SPEC = importlib.util.spec_from_file_location('gaia_host', ROOT / 'scripts/gaia-host/gaia_host.py')
+    gaia_host = importlib.util.module_from_spec(SPEC)
+    sys.modules['gaia_host'] = gaia_host
+    SPEC.loader.exec_module(gaia_host)
 spawn_relay = gaia_host.spawn_relay
 
 TOKEN = 'a' * 32
@@ -193,6 +197,18 @@ class GaiaHostTests(unittest.TestCase):
         self.machine.latest = 'not a commit'
         with self.assertRaisesRegex(RuntimeError, 'could not read the commits'):
             self.host.check_update()  # origin/master did not resolve
+
+    def test_update_answer_short_circuits_identical_revision(self):
+        self.machine.calls.clear()
+        answer = self.host.update_answer(REVISION, REVISION, str(self.repo))
+        self.assertEqual({'component': 'server', 'current': REVISION, 'available': REVISION,
+                          'behind': 0, 'can_update': False, 'reason': 'up to date'}, answer)
+        self.assertEqual([], [call for call in self.machine.calls if call[1:3] == ['rev-list', '--count']])
+
+        platform = gaia_host.Platform()
+        platform._listening_ports = frozenset({1714})
+        self.assertTrue(platform.listening(1714))
+        self.assertFalse(platform.listening(1715))
 
     def test_status_changes_nothing(self):
         report = self.host.status()
@@ -1061,7 +1077,8 @@ class NoConsoleWindowTests(unittest.TestCase):
         seen = []
         with mock.patch.object(gaia_host.subprocess, 'Popen', lambda argv, **kwargs: seen.append(kwargs['creationflags'])):
             gaia_host.Platform().detach(['dd.exe'])
-        self.assertEqual(seen, [gaia_host.DETACH_FLAGS])
+        expected = gaia_host.DETACH_FLAGS | (gaia_host.CREATE_BREAKAWAY_FROM_JOB if gaia_host.os.name == 'nt' else 0)
+        self.assertEqual(seen, [expected])
         if gaia_host.os.name == 'nt':
             self.assertEqual(gaia_host.DETACH_FLAGS & 0x08000000, 0x08000000)
             self.assertEqual(gaia_host.DETACH_FLAGS & 0x00000008, 0)
@@ -2172,6 +2189,7 @@ class WatchdogTests(unittest.TestCase):
         pager.parent.mkdir(parents=True)
         pager.write_bytes(b'')
         self.config['byond_pager'] = str(pager)
+        self.config['start_requires_byond_pager'] = True
         return pager
 
     def test_after_a_reboot_the_watchdog_starts_the_pager_and_waits_for_it_to_sign_in(self):
@@ -2458,3 +2476,225 @@ class ProcessToolGuardTests(unittest.TestCase):
                     if self.FORBIDDEN.search(line):
                         found.append('%s:%d: %s' % (path.relative_to(ROOT).as_posix(), number, line.strip()))
         self.assertEqual([], found)
+
+
+class LinuxParityAndAutoUpdateHostTests(unittest.TestCase):
+    def test_start_requires_byond_pager_defaults_false_on_posix_and_true_on_windows(self):
+        with tempfile.TemporaryDirectory(prefix='civ13-gh-pager-') as tmp:
+            cfg_path = Path(tmp) / 'host.json'
+            raw = {
+                'repository': str(Path(tmp) / 'repo'),
+                'port': 1714,
+                'task': 'none',
+                'compiler': 'DreamMaker',
+                'git': 'git',
+                'state_dir': str(Path(tmp) / 'state'),
+            }
+            cfg_path.write_text(json.dumps(raw), encoding='utf-8')
+
+            with mock.patch.object(gaia_host, '_is_windows', return_value=False):
+                self.assertFalse(gaia_host.default_requires_byond_pager(True))
+                loaded_posix = gaia_host.load_config(cfg_path)
+                self.assertFalse(loaded_posix['start_requires_byond_pager'])
+                host_posix = gaia_host.Host(dict(raw), FakeMachine(), script=Path('gaia_host.py'))
+                self.assertFalse(host_posix.config['start_requires_byond_pager'])
+
+            with mock.patch.object(gaia_host, '_is_windows', return_value=True):
+                self.assertTrue(gaia_host.default_requires_byond_pager(True))
+                self.assertFalse(gaia_host.default_requires_byond_pager(False))
+                loaded_nt = gaia_host.load_config(cfg_path)
+                self.assertTrue(loaded_nt['start_requires_byond_pager'])
+                host_nt = gaia_host.Host(dict(raw), FakeMachine(), script=Path('gaia_host.py'))
+                self.assertTrue(host_nt.config['start_requires_byond_pager'])
+
+    def test_byond_env_propagates_ld_library_path_and_byond_bin_on_posix(self):
+        with tempfile.TemporaryDirectory(prefix='civ13-gh-env-') as tmp:
+            work = Path(tmp) / 'region'
+            work.mkdir()
+            (work / 'librust_g.so').write_bytes(b'elf')
+            sep = gaia_host.os.pathsep
+            cfg = {
+                'byond_bin': '/opt/byond/bin',
+                'ld_library_path': f'/usr/local/lib32{sep}/opt/byond/bin',
+                'daemon': '/opt/byond/bin/DreamDaemon',
+                'compiler': '/opt/byond/bin/DreamMaker',
+            }
+            with mock.patch.object(gaia_host, '_is_windows', return_value=False), \
+                    mock.patch.dict(os.environ, {'PATH': f'/usr/bin{sep}/bin', 'LD_LIBRARY_PATH': '/lib32'}, clear=False):
+                env = gaia_host.byond_env(cfg, work_dir=work)
+                self.assertIsNotNone(env)
+                ld_parts = env['LD_LIBRARY_PATH'].split(sep)
+                self.assertEqual(ld_parts[0], '/usr/local/lib32')
+                self.assertIn(str(work.resolve()), ld_parts)
+                self.assertIn('/opt/byond/bin', ld_parts)
+                self.assertIn('/lib32', ld_parts)
+                self.assertTrue(env['PATH'].startswith(f'/opt/byond/bin{sep}'))
+
+                so_only_env = gaia_host.byond_env({'compiler': 'DreamMaker'}, work_dir=work)
+                self.assertIn(str(work.resolve()), so_only_env['LD_LIBRARY_PATH'])
+
+            with mock.patch.object(gaia_host, '_is_windows', return_value=True):
+                self.assertIsNone(gaia_host.byond_env(cfg, work_dir=work))
+
+    def test_posix_emulator_unwrapping_identifies_32bit_dreamdaemon_and_fails_closed(self):
+        ps = gaia_host.process_safety
+        self.assertTrue(ps._is_posix_user_emulator('/usr/bin/qemu-i386-static'))
+        self.assertTrue(ps._is_posix_user_emulator('/usr/local/bin/box86'))
+        self.assertTrue(ps._is_posix_user_emulator('/usr/bin/FEXInterpreter'))
+        self.assertFalse(ps._is_posix_user_emulator('/usr/bin/python3'))
+
+        qemu_argv = (
+            b'/usr/bin/qemu-i386-static\0-L\0/usr/i686-linux-gnu\0'
+            b'-E\0LD_LIBRARY_PATH=/opt/byond/bin\0/opt/byond/bin/DreamDaemon\0region.dmb\01714\0-trusted\0'
+        )
+        self.assertEqual(
+            ps._unwrap_posix_emulator_exe('/usr/bin/qemu-i386-static', qemu_argv),
+            '/opt/byond/bin/DreamDaemon',
+        )
+        expect = ps.world_expect({'daemon': '/opt/byond/bin/DreamDaemon'})
+        self.assertIsNone(expect.problem({'exe': '/opt/byond/bin/DreamDaemon', 'created': 0}))
+
+        binfmt_direct = b'/opt/byond/bin/DreamDaemon\0region.dmb\01714\0'
+        self.assertEqual(
+            ps._unwrap_posix_emulator_exe('/usr/bin/qemu-i386', binfmt_direct),
+            '/opt/byond/bin/DreamDaemon',
+        )
+
+        # Fail closed when an emulated binary is NOT DreamDaemon even if DreamDaemon appears in later args.
+        not_daemon = b'/usr/bin/qemu-i386-static\0/usr/bin/python3\0worker.py\0DreamDaemon\0'
+        unwrapped = ps._unwrap_posix_emulator_exe('/usr/bin/qemu-i386-static', not_daemon)
+        self.assertEqual(unwrapped, '/usr/bin/python3')
+        self.assertIsNotNone(expect.problem({'exe': unwrapped, 'created': 0}))
+
+    def test_sync_auto_update_source_fast_forwards_and_rolls_back_on_submodule_failure(self):
+        old_rev = '1' * 40
+        new_rev = '2' * 40
+        with tempfile.TemporaryDirectory(prefix='civ13-gh-sync-') as tmp:
+            repo = Path(tmp) / 'repo'
+            (repo / '.git').mkdir(parents=True)
+            (repo / '.gitmodules').write_text('[submodule "core"]\n', encoding='utf-8')
+
+            calls = []
+            dirty = [False]
+            fail_submodules = [False]
+
+            class SyncPlat:
+                def sleep(self, _s):
+                    pass
+
+                def run(self, argv, cwd=None, timeout=600):
+                    calls.append(list(argv))
+                    if argv[1:3] == ['fetch', 'origin']:
+                        return 0, ''
+                    if argv[1:] == ['rev-parse', 'HEAD']:
+                        return 0, old_rev + '\n'
+                    if argv[1:] == ['rev-parse', 'origin/master']:
+                        return 0, new_rev + '\n'
+                    if argv[1:3] == ['merge-base', '--is-ancestor']:
+                        return 0, ''
+                    if argv[1] == 'status':
+                        return 0, (' M dirty.dm\n' if dirty[0] else '')
+                    if argv[1:3] == ['merge', '--ff-only']:
+                        return 0, ''
+                    if argv[1:3] == ['reset', '--hard']:
+                        return 0, ''
+                    return 0, ''
+
+            plat = SyncPlat()
+            dirty[0] = True
+            dirty_res = gaia_host.sync_auto_update_source(repo, branch='master', platform=plat)
+            self.assertEqual((dirty_res['ok'], dirty_res['updated'], dirty_res.get('dirty')), (True, False, True))
+            self.assertFalse(any(c[1] == 'merge' for c in calls))
+
+            dirty[0] = False
+            calls.clear()
+            fail_submodules[0] = True
+            with mock.patch.object(
+                gaia_host.source_modules,
+                'populate',
+                side_effect=RuntimeError('core submodule unreachable'),
+            ):
+                failed_res = gaia_host.sync_auto_update_source(repo, branch='master', platform=plat)
+            self.assertFalse(failed_res['ok'])
+            self.assertEqual(failed_res['phase'], 'submodules')
+            self.assertTrue(any(c[1:4] == ['reset', '--hard', old_rev] for c in calls))
+
+            calls.clear()
+            with mock.patch.object(gaia_host.source_modules, 'populate') as pop_mock:
+                ok_res = gaia_host.sync_auto_update_source(repo, branch='master', platform=plat)
+            self.assertEqual((ok_res['ok'], ok_res['updated'], ok_res['revision']), (True, True, new_rev))
+            pop_mock.assert_called_once()
+
+    def test_park_cold_unsaved_evicts_idle_unsaved_world_to_zero_ram(self):
+        with tempfile.TemporaryDirectory(prefix='civ13-gh-cold-') as tmp:
+            repo = Path(tmp) / 'repo'
+            (repo / 'config').mkdir(parents=True)
+            (repo / 'config/lifecycle-token.txt').write_text(TOKEN + '\n', encoding='utf-8')
+            (repo / 'map_saves').mkdir()
+            machine = FakeMachine()
+            machine.up = True
+            machine.clients = 0
+            machine.persistence_mode = 0
+            cfg = {
+                'repository': str(repo),
+                'port': 1714,
+                'task': 'none',
+                'compiler': 'DreamMaker',
+                'git': 'git',
+                'state_dir': str(Path(tmp) / 'state'),
+                'freeze_idle_minutes': 5,
+                'freeze_cold': True,
+                'freeze_requires_save': False,
+                'start_requires_byond_pager': False,
+                '_path': str(Path(tmp) / 'host.json'),
+            }
+            host = gaia_host.Host(cfg, machine, script=Path('gaia_host.py'))
+            host.log = lambda _v: None
+            idle, _ = host.watch_step(None)
+            machine.clock += 301
+            with mock.patch.object(host, 'world_expect', return_value=None):
+                host.watch_step(idle)
+            self.assertFalse(machine.up)
+            self.assertEqual(host.status()['state'], 'cold')
+            self.assertFalse(host.cold()['saved'])
+
+    def test_park_cold_unsaved_rechecks_occupancy_and_preserves_cold_marker_if_backup_fails(self):
+        with tempfile.TemporaryDirectory(prefix='civ13-gh-cold-safe-') as tmp:
+            repo = Path(tmp) / 'repo'
+            (repo / 'config').mkdir(parents=True)
+            (repo / 'config/lifecycle-token.txt').write_text(TOKEN + '\n', encoding='utf-8')
+            (repo / 'map_saves').mkdir()
+            machine = FakeMachine()
+            machine.up = True
+            machine.clients = 1
+            machine.persistence_mode = 0
+            cfg = {
+                'repository': str(repo),
+                'port': 1714,
+                'task': 'none',
+                'compiler': 'DreamMaker',
+                'git': 'git',
+                'state_dir': str(Path(tmp) / 'state'),
+                'freeze_idle_minutes': 5,
+                'freeze_cold': True,
+                'freeze_requires_save': False,
+                'start_requires_byond_pager': False,
+                '_path': str(Path(tmp) / 'host.json'),
+            }
+            host = gaia_host.Host(cfg, machine, script=Path('gaia_host.py'))
+            host.log = lambda _v: None
+            # Stale empty world snapshot passed in, but fresh self.world() now sees 1 client -> refused!
+            with self.assertRaises(gaia_host.Refused):
+                host.park_cold_unsaved({'clients': 0, 'persistence_mode': 0})
+            self.assertTrue(machine.up)
+
+            # own_records world where backup_own_records raises PermissionError still writes cold.json!
+            machine.clients = 0
+            with mock.patch.object(host, 'world_expect', return_value=None), \
+                    mock.patch.object(host, 'finish_own_records'), \
+                    mock.patch.object(host, 'backup_own_records', side_effect=PermissionError('backup locked')), \
+                    mock.patch.object(host, 'world', return_value={'clients': 0, 'persistence_mode': 0, 'own_records': 'ready', 'session': 'a' * 32}):
+                with self.assertRaises(PermissionError):
+                    host.park_cold_unsaved({'clients': 0, 'persistence_mode': 0, 'own_records': 'ready', 'session': 'a' * 32})
+            self.assertIsNotNone(host.read_json(host.cold_file))
+            self.assertTrue(host.read_json(host.cold_file)['saved'])

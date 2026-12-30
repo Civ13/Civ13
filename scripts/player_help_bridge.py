@@ -160,6 +160,7 @@ WIKI_GUIDES = {
     'guides/Guide_to_Combat.md': 'combat fight fighting intent aim shoot melee grenade cover stance arrest stamina effort',
     'guides/Guide_to_Laws_and_Courts.md': 'law laws court courts judge trial case warrant sentence fine custody jail exile outlaw outlawry bounty brand death jury appeal suit sue advocate bailiff clerk testimony witness',
     'guides/Guide_to_Friends_and_Grudges.md': 'friend friends friendship grudge grudges relationship relationships bond talk acquaintance kindred spirit grief grieving tavern',
+    'guides/Guide_to_Remembering_Players.md': 'remember player kindly poorly private note staff people i remember forget player rating',
     'guides/Guide_to_Knowing_People.md': 'names masked stranger introduce introduction name mask face recognise recognize point out remember forget evidence display case board person record',
     'guides/Guide_to_Criminal_Investigation.md': 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register',
     'guides/Guide_to_Communications.md': 'communications radio transmit signal signals flags semaphore heliograph lamp morse',
@@ -220,6 +221,8 @@ WIKI_GUIDES = {
     'gamemodes/Colony_Building.md': 'colony building colonist colonists',
     'gamemodes/Survival_Scenarios.md': 'survival scenario scenarios stranded wasteland zombie',
     'gamemodes/Battle_Royale.md': 'battle royale battleroyale',
+    'gamemodes/Extraction_Survival.md': 'extraction survival tarkov eft safehouse stash scav traders flea black market insurance pouch raid factory customs woods reserve labs interchange',
+    'gamemodes/Titanfall_Frontier.md': 'titanfall frontier dagger shuttle pilot jumpkit grapple stim cloak titan stryder atlas ogre overwatch commando squad xcom dropship evac spectre data knife',
     'gamemodes/Gladiators.md': 'gladiator gladiators arena imperator custodes medicus',
     'gamemodes/Prison_Roleplay.md': 'prison prisoner guard gulag nkvd',
     'guides/Guide_to_Boats.md': 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips',
@@ -308,7 +311,7 @@ WIKI_GUIDES = {
     'guides/Guide_to_Pouches_and_Gemstones.md': 'pouch pouches belt belts lanyard necklace gem gems gemstone gemstones jewel jewellery jewelry cut polish marble',
 }
 # Pages left out on purpose; `agent_preflight.py wiki-guides` does not list them as unread.
-WIKI_UNPINNED = ('gamemodes/wizard_boy.md', 'gamemodes/wizard_boy_quickstart.md')
+WIKI_UNPINNED = ('gamemodes/wizard_boy.md', 'gamemodes/wizard_boy_quickstart.md', 'guides/Guide_to_Civ_Cards.md')
 
 
 # A mode's own guides, by what players and the map call it. They lead the evidence when the
@@ -831,7 +834,7 @@ RESOURCE_SOURCE_MARKERS = (
     'display_name = name',
     '/material/proc/place_shard(var/turf/target)',
     'name = "[material.display_name] [material.shard_type]"',
-    'if ( H.shoes || ( H.wear_suit && (H.wear_suit.body_parts_covered & FEET) ) )',
+    'return !buckled && !shoes && !(wear_suit && (wear_suit.body_parts_covered & FEET))',
 )
 
 
@@ -1653,6 +1656,107 @@ def assistant_action(answer, assistant):
     return '\n'.join(kept).strip(), action
 
 
+WAR_COORDINATOR_KIND = 'war_coordinator'
+WAR_COORDINATOR_ACTIONS = ('reinforce_faction', 'shift_skirmish', 'trigger_airdrop', 'escalate_threat', 'hold_steady')
+WAR_COORDINATOR_FACTIONS = ('imc', 'militia', 'scav_raider')
+WAR_COORDINATOR_CHATTER_CHARS = 160
+WAR_COORDINATOR_NUM_PREDICT = 180
+WAR_COORDINATOR_SCHEMA = {
+    'type': 'object',
+    'additionalProperties': False,
+    'required': ['action', 'faction', 'radio_chatter'],
+    'properties': {
+        'action': {'type': 'string', 'enum': list(WAR_COORDINATOR_ACTIONS)},
+        'faction': {'type': 'string', 'enum': list(WAR_COORDINATOR_FACTIONS)},
+        'radio_chatter': {'type': 'string'},
+    },
+}
+
+
+def sanitize_war_chatter(value, limit=WAR_COORDINATOR_CHATTER_CHARS):
+    """Sanitize optional Frontier radio intercept: plain ASCII, no em/en dashes, bounded."""
+    if not isinstance(value, str):
+        return ''
+    text = value.replace('\u2014', '-').replace('\u2013', '-')
+    text = text.replace('\u2018', "'").replace('\u2019', "'")
+    text = text.replace('\u201c', '"').replace('\u201d', '"')
+    text = re.sub(r'<[^>]*>', ' ', text)
+    text = re.sub(r'[\x00-\x1f\x7f<>]', ' ', text)
+    text = re.sub(r'[^\x20-\x7e]', '', text)
+    text = ' '.join(text.split()).strip('"\' ')
+    return text[:limit].rstrip()
+
+
+def war_coordinator_context(request):
+    """Bounded, role-free snapshot for opt-in war_coordinator requests."""
+    raw = request.get('war_coordinator')
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError('Unsupported war coordinator context')
+    version = raw.get('version', 1)
+    if type(version) is not int or version != 1:
+        raise ValueError('Unsupported war coordinator version')
+    by_faction_raw = raw.get('by_faction') if isinstance(raw.get('by_faction'), dict) else {}
+    by_faction = {name: bounded_count(by_faction_raw.get(name), 0, 64) or 0
+                  for name in WAR_COORDINATOR_FACTIONS}
+    mission_raw = raw.get('mission') if isinstance(raw.get('mission'), dict) else {}
+    contract_id = mission_raw.get('contract_id', '')
+    if not isinstance(contract_id, str) or not re.fullmatch(r'[a-z0-9_-]{1,32}', contract_id):
+        contract_id = 'unknown'
+    mission = {
+        'contract_id': contract_id,
+        'primary_done': bounded_count(mission_raw.get('primary_done'), 0, 100) or 0,
+        'primary_target': bounded_count(mission_raw.get('primary_target'), 0, 100) or 0,
+        'primary_complete': mission_raw.get('primary_complete') is True or mission_raw.get('primary_complete') == 1,
+        'evac_unlocked': mission_raw.get('evac_unlocked') is True or mission_raw.get('evac_unlocked') == 1,
+    }
+    career_raw = raw.get('career_split') if isinstance(raw.get('career_split'), dict) else {}
+    career_split = {
+        'pilots': bounded_count(career_raw.get('pilots'), 0, 256) or 0,
+        'scavs': bounded_count(career_raw.get('scavs'), 0, 256) or 0,
+        'hostile_scavs': bounded_count(career_raw.get('hostile_scavs'), 0, 256) or 0,
+    }
+    return {
+        'version': 1,
+        'active_pods': bounded_count(raw.get('active_pods'), 0, 64) or 0,
+        'max_active_pods': bounded_count(raw.get('max_active_pods'), 0, 64) or 8,
+        'active_npcs': bounded_count(raw.get('active_npcs'), 0, 256) or 0,
+        'max_active_npcs': bounded_count(raw.get('max_active_npcs'), 0, 256) or 24,
+        'salvage_drops_total': bounded_count(raw.get('salvage_drops_total'), 0, 100000) or 0,
+        'by_faction': by_faction,
+        'mission': mission,
+        'career_split': career_split,
+    }
+
+
+def parse_war_directive(raw):
+    """Validate and clamp a War Coordinator model reply into the strict allowlist."""
+    fallback = {'action': 'hold_steady', 'faction': 'imc', 'radio_chatter': ''}
+    data = raw
+    if isinstance(raw, str):
+        text = raw.strip()
+        if text.startswith('```'):
+            fenced = re.fullmatch(r'```(?:json)?\s*([\s\S]*?)\s*```', text, re.I)
+            if not fenced:
+                return fallback
+            text = fenced.group(1).strip()
+        try:
+            data = json.loads(text)
+        except (ValueError, TypeError):
+            return fallback
+    if not isinstance(data, dict):
+        return fallback
+    action = data.get('action')
+    if not isinstance(action, str) or action not in WAR_COORDINATOR_ACTIONS:
+        action = 'hold_steady'
+    faction = data.get('faction')
+    if not isinstance(faction, str) or faction not in WAR_COORDINATOR_FACTIONS:
+        faction = 'imc'
+    chatter = sanitize_war_chatter(data.get('radio_chatter', ''))
+    return {'action': action, 'faction': faction, 'radio_chatter': chatter}
+
+
 def atomic_json(path, value):
     temporary = path.with_suffix(path.suffix + '.tmp')
     text = json.dumps(value, ensure_ascii=True)
@@ -2279,6 +2383,7 @@ class Bridge:
 
     def answer_selected(self, request, selected_format):
         # This boundary also protects direct calls, not just spool/UI submissions.
+        is_war = request.get('kind') == WAR_COORDINATOR_KIND
         try:
             conversation_turns(request)
             if len(json.dumps(request, ensure_ascii=True, separators=(',', ':')).encode('ascii')) > 16384:
@@ -2286,6 +2391,8 @@ class Bridge:
             if isinstance(request.get('question'), str) and len(request['question'].encode('utf-8', errors='strict')) > 500:
                 raise ValueError('Oversized question')
             assistant_context(request)
+            if is_war:
+                war_coordinator_context(request)
         except (ValueError, UnicodeError):
             return {'id': request.get('id'), 'status': 'unavailable'}
         account, question = request.get('account'), request.get('question')
@@ -2294,6 +2401,8 @@ class Bridge:
                 not isinstance(question, str) or not question.strip() or len(question) > 500):
             return {'id': request.get('id'), 'status': 'unavailable'}
         if self.cards != ('card_help' in request):
+            return {'id': request.get('id'), 'status': 'unavailable'}
+        if is_war and self.cards:
             return {'id': request.get('id'), 'status': 'unavailable'}
         room = 'room_plan' in request or 'design_plan' in request
         if room and (self.room_node is None or ('design_plan' in request and not self.designs)):
@@ -2305,11 +2414,35 @@ class Bridge:
         try:
             if self.cards:
                 return self.help_with_cards(request)
+            if is_war:
+                return self.coordinate_war(request)
             if 'design_plan' in request:
                 return self.plan_design(request)
             return self.plan_room(request) if room else self._answer(request, selected_format)
         finally:
             limiter.release(account)
+
+    def coordinate_war(self, request):
+        """Opt-in War Coordinator directive using the shared Help model backend and limits."""
+        try:
+            snapshot = war_coordinator_context(request)
+            system_prompt = (
+                'You are the Frontier War Coordinator. Read the server snapshot and reply with ONLY valid JSON '
+                'matching the schema: {"action": one of ' + json.dumps(list(WAR_COORDINATOR_ACTIONS)) + ', '
+                '"faction": one of ' + json.dumps(list(WAR_COORDINATOR_FACTIONS)) + ', '
+                '"radio_chatter": short plain ASCII Frontier radio intercept up to 160 chars with no em dashes}. '
+                'Prefer hold_steady when pods are near max_active_pods or active_npcs is near max_active_npcs. '
+                'Never include markdown, commentary, or player names.'
+            )
+            messages = [
+                {'role': 'system', 'content': system_prompt},
+                {'role': 'user', 'content': 'WARZONE SNAPSHOT: ' + json.dumps(snapshot, ensure_ascii=True)},
+            ]
+            raw = self.fill_form({'messages': messages, 'schema': WAR_COORDINATOR_SCHEMA}, WAR_COORDINATOR_NUM_PREDICT)
+            directive = parse_war_directive(raw)
+            return {'id': request['id'], 'status': 'ok', 'kind': WAR_COORDINATOR_KIND, 'directive': directive}
+        except Exception:
+            return {'id': request['id'], 'status': 'unavailable'}
 
     def run_planner(self, request, planner=ROOM_PLANNER):
         """One JSON request to a planner, one JSON answer. It reads the checkout and writes nothing."""
@@ -2865,6 +2998,8 @@ class Bridge:
                   'conversation_protocol': 1, 'request_timeout_seconds': min(600, max(60, math.ceil(budget) + 15))}
         if self.cards:
             health['card_help'] = 1
+        else:
+            health['war_coordinator'] = 1
         if self.room_node is not None:
             health['room_planner'] = 1
         if self.designs:

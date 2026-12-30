@@ -91,10 +91,11 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 	// the launcher kept showing Europe's 11:09 failure after its 15:33 save worked.
 	if(retryable && error && persistence_restart.save_failure_generation && generation != persistence_restart.save_failure_generation)
 		error = null
-	return list("ok" = ok, "revision" = read_revision(), "session" = boot_session(), "map" = map ? map.ID : null, "mine_empty" = map ? map.mine_empty_report() : null, "persistence_mode" = map && ticker ? !!persistence_round_active() : null, "maxx" = world.maxx, "maxy" = world.maxy, "maxz" = world.maxz, "ready" = ready ? TRUE : FALSE, "busy" = locked ? TRUE : FALSE, "operation" = operation ? operation : standby_operation, "maintenance_operation" = maintenance_announcing ? null : maintenance_operation, "error" = error, "generation" = generation, "clients" = clients.len + discord_players(), "away_travellers" = away_travellers(), "restart_hold" = persistence_restart.startup_hold, "restart_import_complete" = persistence_restart.import_complete, "restart_intent" = persistence_restart.exists(), "standby" = standby_state(), "handover" = persistence_restart.handover_state, "handover_empty_guard" = TRUE, "played_since_load" = persistence_played_since_load ? TRUE : FALSE, "unplayed_handover" = TRUE, "live_handover" = map_storage.live_handoff_possible() ? TRUE : FALSE, "following" = map_storage.live_load ? map_storage.live_load.progress() : null, "port" = world.port, "debug" = agent_diagnostic_state(), "shutdown_warning" = TRUE, "shutdown_in" = planned_shutdown_remaining(), "sleeper_seen_seconds" = sleeper_seen_seconds(), "own_records" = own_records_state(), "planned_notice" = TRUE)
+	return list("ok" = ok, "revision" = read_revision(), "session" = boot_session(), "map" = map ? map.ID : null, "mine_empty" = map ? map.mine_empty_report() : null, "persistence_mode" = map && ticker ? !!persistence_round_active() : null, "maxx" = world.maxx, "maxy" = world.maxy, "maxz" = world.maxz, "ready" = ready ? TRUE : FALSE, "busy" = locked ? TRUE : FALSE, "operation" = operation ? operation : standby_operation, "maintenance_operation" = maintenance_announcing ? null : maintenance_operation, "error" = error, "generation" = generation, "clients" = clients.len + discord_players(), "away_travellers" = away_travellers(), "restart_hold" = persistence_restart.startup_hold, "restart_import_complete" = persistence_restart.import_complete, "restart_intent" = persistence_restart.exists(), "standby" = standby_state(), "handover" = persistence_restart.handover_state, "handover_empty_guard" = TRUE, "played_since_load" = persistence_stop_save_due() ? TRUE : FALSE, "unsaved_progress" = persistence_save_due() ? TRUE : FALSE, "unplayed_handover" = TRUE, "live_handover" = map_storage.live_handoff_possible() ? TRUE : FALSE, "following" = map_storage.live_load ? map_storage.live_load.progress() : null, "port" = world.port, "debug" = agent_diagnostic_state(), "shutdown_warning" = TRUE, "shutdown_in" = planned_shutdown_remaining(), "sleeper_seen_seconds" = sleeper_seen_seconds(), "own_records" = own_records_state(), "planned_notice" = TRUE, "gamestate" = ticker?.current_state)
 
-// planned_notice: the players' countdown before the daily maintenance hands this world over to the
-// day's build (kind "update"). It only counts down; the host's handover_save follows when it ends,
+// planned_notice: the players' countdown before the host moves this world to an updated build (kind
+// "update"). It only counts down; the host's handover_save, or the restart of a world that does not
+// save, follows when it ends,
 // and an admin's Cancel Planned Restart calls it off (shutdown_in goes back to null), which the host
 // reads as "leave this land on its build today".
 /datum/nomads_lifecycle_control/proc/host_planned_notice(value)
@@ -106,7 +107,10 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 		state["notice"] = "refused:busy"
 	else
 		spawn(0)
-			planned_shutdown_countdown("update", seconds, "daily maintenance")
+			if(planned_shutdown_countdown("update", seconds, "server update") && !persistence_round_active())
+				// The host ends a world that does not save without asking it again.
+				divine_reserve_flush()
+				player_activity.world_stopping("restart")
 		state["notice"] = "started"
 		state["shutdown_in"] = seconds
 	return state
@@ -159,6 +163,12 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 	var/list/state = list("schema" = 1, "tick" = world.time, "progress" = progress, "runtime" = runtime)
 #ifdef CORE_HAS_ASSETS
 	state["assets"] = civ13_asset_telemetry()
+#endif
+#ifdef CORE_HAS_SPARSE_ATLAS
+	state["sparse_atlas"] = civ13_sparse_atlas_telemetry()
+#endif
+#ifdef CORE_HAS_LAZY_DAYLIGHT
+	state["lazy_daylight"] = civ13_lazy_daylight_telemetry()
 #endif
 #ifdef CIV13_VARIABLE_OBSERVABILITY
 	// The shared UTC helper rejects midnight rollover; null means unavailable.
@@ -349,7 +359,7 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 	if(skip)
 		state["save"] = "skipped:[skip]"
 		return state
-	nextsave = world.realtime + 216000
+	nextsave = 0 // the save loop counts a full interval from this save
 	start_idle_save()
 	state["save"] = "started"
 	return state
@@ -369,6 +379,7 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 	else if(!map.set_epoch(ordinal)) result = "refused:not_set"
 	else
 		result = "set"
+		persistence_note_progress()
 		log_admin("The host changed the map's epoch to [map.age].")
 		to_chat(world, "<big>The Epoch has been changed to <b>[map.age]</b></big>")
 	state["epoch"] = result

@@ -162,6 +162,7 @@ var/global/datum/npc_live_probe/npc_live_probe = new
 			refused["no room for a stockpile"]++
 			continue
 		H.nutrition = H.max_nutrition
+		H.calories = max(H.calories, CALORIE_HEALTHY)
 		H.water = H.max_water
 		H.last_played_realtime = 0
 		var/owner = H.persistence_owner_ckey
@@ -219,6 +220,7 @@ var/global/datum/npc_live_probe/npc_live_probe = new
 	// Saved while they are up: more goods, so that they are.
 	for (var/mob/living/human/H in chosen)
 		H.nutrition = H.max_nutrition
+		H.calories = max(H.calories, CALORIE_HEALTHY)
 		H.water = H.max_water
 	var/list/kept = list()
 	for (var/mob/living/human/H in chosen)
@@ -239,7 +241,7 @@ var/global/datum/npc_live_probe/npc_live_probe = new
 	if (!away_on_ground(H))
 		return "not on open ground"
 	if (!away_fit(H, 0.5))
-		return "not fit: health [round(H.health)]/[H.maxHealth], food [round(100 * H.nutrition / H.max_nutrition)]%, water [round(100 * H.water / H.max_water)]%, [H.disease ? "ill" : "well"], [H.character_slot_body_refusal()]"
+		return "not fit: health [round(H.health)]/[H.maxHealth], kcal [round(H.calories)]/[CALORIE_HEALTHY], water [round(100 * H.water / H.max_water)]%, [H.disease ? "ill" : "well"], [H.character_slot_body_refusal()]"
 	if (!away_choice_allows(H))
 		return "choice does not allow it"
 	if (!away_work_hours())
@@ -262,6 +264,7 @@ var/global/datum/npc_live_probe/npc_live_probe = new
 			H.civilization = "Live Test Hands"
 			H.real_name = "Live Hand"
 			H.nutrition = H.max_nutrition
+			H.calories = max(H.calories, CALORIE_HEALTHY)
 			H.water = H.max_water
 			human_mob_list |= H
 			var/turf/S = open > 200 ? store_place(H) : null

@@ -289,6 +289,10 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 	var/list/berryeffects = list(list("neutral","neutral","water"), list("tinto","neutral","water"), list("amar","neutral","water"), list("majo","neutral","water"), list("narco","neutral","water"), list("azul","neutral","water"), list("zelenyy","neutral","water"), list("marron","neutral","water"), list("corcairghorm","neutral","water"))
 
 	var/persistence = FALSE
+	/// Optional override for Sparse Bubble Atlas 1:1 OVERLAY tracking (TRUE forces on, FALSE disables, null auto-enables on persistence/ocean/orbit/large maps).
+	var/use_sparse_atlas_overlay = null
+	/// Optional override for Area-Driven Lazy Daylight on fixed maps (TRUE forces on, FALSE disables, null auto-enables on persistence/ocean/station/large maps).
+	var/use_lazy_daylight = null
 	var/battleroyale = FALSE
 	var/override_mapgen = FALSE
 	var/force_mapgen = FALSE

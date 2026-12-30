@@ -388,6 +388,10 @@
 	var/turf/here = get_turf(src)
 	// Her engine drives her while it runs, and when she has nothing else.
 	var/by_engine = engine && (engine.on || !masts.len)
+	var/is_sub = FALSE
+	if (istype(src, /obj/structure/vehicleparts/axis/ship/submarine))
+		var/obj/structure/vehicleparts/axis/ship/submarine/Sub = src
+		is_sub = Sub.submerged
 	gear = clamp(isnum(gear) ? gear : speeds, 0, min(speeds, length(speedlist)))
 	for (var/i = 1 to angles.len)
 		var/turf/at = places ? places[i] : here
@@ -396,7 +400,7 @@
 			. += 0
 			continue
 		var/through = 10 / (delay + 1) // vehicle_offset_tile_time()
-		. += through * sea_speed_factor(at, angles[i], through)
+		. += through * water_medium_speed_factor(at, angles[i], through, is_sub)
 
 /// Returns how fast this wind drives her on each of steps headings round the compass, as shares of the fastest, starting from first degrees.
 /obj/structure/vehicleparts/axis/ship/proc/ship_wind_ring(first = 0, steps = 36)

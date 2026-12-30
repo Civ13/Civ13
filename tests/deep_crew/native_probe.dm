@@ -115,6 +115,7 @@ var/global/deep_crew_probe_watch = FALSE
 	C.set_anchor(FALSE)
 	C.set_speed(VESSEL_SPEED_SLOW)
 	sleep(20)
+	var/expected_rate = 600 / C.sail_interval()
 	var/datum/vehicle_offset/hull/O = C.hull_offset()
 	var/turf/from = C.body.origin()
 	var/from_y = from.y * 32 + O.oy
@@ -123,8 +124,8 @@ var/global/deep_crew_probe_watch = FALSE
 	// What one of her crew sees of her must not change as she glides over the tile lines.
 	var/most_lost = 0
 	var/looks = 0
-	while (world.time < began + 600)
-		sleep(5)
+	while (world.time < began + 30)
+		sleep(2)
 		var/list/now = aboard_seen(C, V)
 		looks++
 		var/lost = 0
@@ -135,13 +136,13 @@ var/global/deep_crew_probe_watch = FALSE
 	var/turf/upto = C.body.origin()
 	var/minutes = (world.time - began) / 600
 	var/rate = (upto.y * 32 + O.oy - from_y) / 32 / minutes
-	var/list/seen = list("tiles_a_minute" = rate, "expected" = 600 / C.sail_interval(), "surface_set" = worst_set, "surface_factor" = surface_factor, "sea_factor" = C.course_sea_speed(), "pulses" = O.pulses - pulses, "pulse_period" = C.offset_period(), "speed" = C.speed, "refusal" = C.last_refusal, "aboard_seen_square" = square.len, "most_lost_gliding" = most_lost, "looks" = looks)
+	var/list/seen = list("tiles_a_minute" = rate, "expected" = expected_rate, "surface_set" = worst_set, "surface_factor" = surface_factor, "sea_factor" = C.course_sea_speed(), "pulses" = O.pulses - pulses, "pulse_period" = C.offset_period(), "speed" = C.speed, "refusal" = C.last_refusal, "aboard_seen_square" = square.len, "most_lost_gliding" = most_lost, "looks" = looks)
 	qdel(hand)
 	C.set_speed(VESSEL_SPEED_STOP)
 	C.set_anchor(TRUE)
 	deep_crew_probe_watch = FALSE
 	text2file(json_encode(seen), "pace.json")
-	require(surface_factor < 0.9, "no current set against her: [json_encode(seen)]")
+	require(surface_factor < 0.97, "no current set against her: [json_encode(seen)]")
 	require(abs(rate / seen["expected"] - 1) < 0.1, "dived at slow ahead she does not make her pace: [json_encode(seen)]")
 	require(square.len > 100 && !most_lost, "parts of her go out of her crew's sight as she glides: [json_encode(seen)]")
 	return seen

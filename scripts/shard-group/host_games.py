@@ -39,6 +39,10 @@ GAMES = {
                   'stop': 'Its rounds are not saved: this one ends and everyone is disconnected at once, without a countdown.'},
     'sol-zero': {'name': 'Sol Zero', 'about': 'A landing party settles Mars from orbit, round after round.',
                  'stop': 'Its rounds are not saved: this one ends and everyone is disconnected at once, without a countdown.'},
+    'extraction': {'name': 'Extraction Survival', 'about': 'Tactical extraction raids with persistent safehouses, Scav stealth routes, shared warzone Black Market, and Water/Power reserves.',
+                   'stop': 'Current raids end without a countdown; persistent safehouse accounts, stashes, reserves, and insurance mail stay saved.'},
+    'titanfall': {'name': 'Titanfall Frontier', 'about': 'High-mobility Pilot raids aboard the Dagger shuttle with NPC faction skirmishes, orbital Titanfalls, shared Black Market, and dropship evac.',
+                  'stop': 'Current Frontier raids end without a countdown; persistent Dagger shuttle safehouse records and reserves stay saved.'},
     'outbreak': {'name': 'Outbreak', 'about': 'Survival among the dead, in a county that remembers what happened in it.',
                  'stop': 'Players get the usual countdown, and the world writes everything down before it ends.'},
     'station': {'name': 'Extended Station', 'about': 'The space station, kept for good.',
@@ -139,6 +143,8 @@ def server_entry(sg, group, game, platform=None):
         state, problem = describe(enabled, worlds)
         if state == 'off' and not served and not sg.dormant(other):
             problem = 'It is set up, but the host service does not run it. Switch it on to add it.'
+        elif enabled and state in ('running', 'asleep') and any(sg.setup_broke_off(other, r) for r in other['regions']):
+            problem = 'Its setup did not finish, so the host cannot ask or update it. Use Force stop on it, then switch it on again.'
         elif enabled and state in ('running', 'asleep') and not problem and not watched(sg, other, platform):
             problem = 'It runs, but the host service does not watch it. Use Restart host service on the Host server tab.'
         elif game == 'hotel' and enabled and state in ('running', 'asleep') and not problem:
@@ -239,7 +245,7 @@ def turn_on(sg, group, game, port=None, apply=False, platform=None):
             else:
                 clone = (checkout, repo_url, repo_label)
                 plan['steps'].append('Download %s from %s to %s.' % (repo_label, repo_url, checkout))
-    made = bool(other) and all((sg.region_dir(other, r['id']) / '.git').exists() for r in other['regions'])
+    made = bool(other) and all(sg.region_set_up(other, r) for r in other['regions'])
     ready = served and made
     if ready and port is not None and port != next(r['port'] for r in other['regions'] if r['kind'] == spec['kind']):
         raise Refused('%s is already set up; use set-port on %s to move it' % (plan['name'], other['_path']))
@@ -289,6 +295,12 @@ def turn_on(sg, group, game, port=None, apply=False, platform=None):
         code, out = platform.run([group['git'], 'clone', repo_url, str(clone_path)], cwd=str(clone_path.parent), timeout=3600)
         if code != 0:
             raise Refused('%s could not be downloaded: %s' % (repo_label, out.strip()[-300:]))
+        if (clone_path / '.gitmodules').is_file():
+            try:
+                sg.source_modules.populate(clone_path, platform.run, group['git'],
+                                           sleep=getattr(platform, 'sleep', None))
+            except sg.source_modules.ModulesUnavailable as error:
+                raise Refused('%s submodules could not be downloaded: %s' % (repo_label, str(error)[:250])) from error
     if not ready:
         sg.add_beside(group, game, port, True, platform)
         other, _served = game_group(sg, sg.load_group(group['_path']), game)

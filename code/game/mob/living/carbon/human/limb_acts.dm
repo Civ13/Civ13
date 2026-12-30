@@ -39,6 +39,8 @@
 		return null
 	if (istype(I, /obj/item/weapon/gun))
 		return istype(I, /obj/item/weapon/gun/projectile/bow) ? null : "gun"
+	if (istype(I, /obj/item/weapon/titanfall_antititan))
+		return "gun"
 	return is_tool(I, TOOL_HATCHET) || istype(I, /obj/item/weapon/material/halberd) || findtext("[I.type]", "axe") ? "haft" : null
 
 // In-hand pictures are cut away where a standing body hides them: most of a sword

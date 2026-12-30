@@ -48,6 +48,7 @@
 #define AIRCRAFT_STALL_DROP 4
 #define AIRCRAFT_STALL_ROOM 5           // levels above the ground a stall is recovered from
 #define AIRCRAFT_WIND_ROLL 0.03         // share of the roll for each metre a second of head or tail wind
+#define AIRCRAFT_HEAVY_ICING_LEVEL 4    // icing_level at or above which wing rime ice raises stall gear
 
 /obj/structure/vehicleparts/axis/aircraft
 	// Flaps down.
@@ -58,9 +59,14 @@
 	// Taken when she is weighed (aero_weigh()).
 	var/tmp/wing_loading = 1
 	var/tmp/aero_drag = 0
+	var/tmp/crosswind_accum = 0
+	var/tmp/icing_level = 0
+	var/tmp/icing_warned_band = 0
+	var/tmp/last_turbulence_at = 0
+	var/tmp/last_crosswind_warn_at = 0
 
 /obj/structure/vehicleparts/axis/aircraft/persistence_runtime_var(key)
-	return (key in list("gliding", "glide_steps", "wing_loading", "aero_drag")) || ..(key)
+	return (key in list("gliding", "glide_steps", "wing_loading", "aero_drag", "crosswind_accum", "icing_level", "icing_warned_band", "last_turbulence_at", "last_crosswind_warn_at")) || ..(key)
 
 // ---- What each section does ----
 
@@ -188,12 +194,13 @@
 	aero_drag = aircraft_drag(solid, lifting, stores, flaps_down)
 	aero_gears()
 
-/// Sets the slowest gear she flies at and the fastest she lands at from her wing loading and flaps.
+/// Sets the slowest gear she flies at and the fastest she lands at from her wing loading, flaps and wing rime ice.
 /obj/structure/vehicleparts/axis/aircraft/proc/aero_gears()
 	if (!flies_on_wings())
 		return
 	var/flaps = flaps_down ? 1 : 0
-	stall_gear = clamp(initial(stall_gear) + aircraft_stall_shift(wing_loading) - flaps, 1, speeds)
+	var/ice_shift = icing_level >= AIRCRAFT_HEAVY_ICING_LEVEL ? 1 : 0
+	stall_gear = clamp(initial(stall_gear) + aircraft_stall_shift(wing_loading) + ice_shift - flaps, 1, speeds)
 	landing_gear = max(initial(landing_gear) + flaps, stall_gear)
 
 /// Returns how much longer drag and lost engines make each tile flown.
@@ -221,6 +228,184 @@
 	if (from & dir)
 		return wind * 0.7
 	return (from & OPPOSITE_DIR(dir)) ? -wind * 0.7 : 0
+
+/// Returns the reference airspeed in m/s used for wind groundspeed scaling.
+/obj/structure/vehicleparts/axis/aircraft/proc/airspeed_ref_ms()
+	if (istype(src, /obj/structure/vehicleparts/axis/aircraft/jet_fighter))
+		return 80
+	return 40
+
+/// Returns the minimum tailwind step-delay multiplier for this aircraft.
+/obj/structure/vehicleparts/axis/aircraft/proc/wind_ground_min()
+	return AIRCRAFT_WIND_GROUND_MIN
+
+/// Returns the maximum headwind step-delay multiplier for this aircraft.
+/obj/structure/vehicleparts/axis/aircraft/proc/wind_ground_max()
+	return AIRCRAFT_WIND_GROUND_MAX
+
+/// Returns the crosswind speed threshold in m/s that causes lateral drift.
+/obj/structure/vehicleparts/axis/aircraft/proc/crosswind_threshold_ms()
+	return AIRCRAFT_CROSSWIND_DRIFT_MS
+
+/// Returns the inflight wind groundspeed multiplier along flight_dir.
+/obj/structure/vehicleparts/axis/aircraft/proc/inflight_wind_factor(flight_dir)
+	if (!airborne())
+		return 1
+	return vehicle_wind_groundspeed_factor(flight_dir, get_turf(src), airspeed_ref_ms(), wind_ground_min(), wind_ground_max())
+
+/// Returns the step-delay multiplier caused by airframe icing.
+/obj/structure/vehicleparts/axis/aircraft/proc/icing_pace_factor()
+	return 1 + clamp(icing_level, 0, 100) * 0.0025
+
+/// Returns TRUE when crosswind drift can push this aircraft sideways.
+/obj/structure/vehicleparts/axis/aircraft/proc/can_crosswind_drift()
+	if (!airborne() || QDELETED(src) || transforming_vehicle || ils_coupled)
+		return FALSE
+	if (air_crossing_hold > world.time || air_crossing_asking || air_departure_hold?.active())
+		return FALSE
+	return TRUE
+
+/// Accumulates crosswind drift while airborne and applies a validated 1-tile leeward shift when due.
+/obj/structure/vehicleparts/axis/aircraft/proc/crosswind_drift_step()
+	if (!can_crosswind_drift())
+		crosswind_accum = 0
+		return FALSE
+	var/turf/T = get_turf(src)
+	if (!T)
+		return FALSE
+	var/flight_dir = reverse ? OPPOSITE_DIR(dir) : dir
+	var/drift_dir = vehicle_crosswind_drift_dir(flight_dir, T, crosswind_threshold_ms())
+	if (!drift_dir)
+		crosswind_accum = max(0, crosswind_accum - 0.25)
+		return FALSE
+	var/wind_ms = weather_wind_ms_at(T)
+	crosswind_accum += clamp(wind_ms / max(1, crosswind_threshold_ms()), 0.5, 2.5) * 0.45
+	if (crosswind_accum < 1)
+		return FALSE
+	crosswind_accum -= 1
+	if (!try_crosswind_shift(drift_dir))
+		crosswind_accum = 0
+		return FALSE
+	return TRUE
+
+/// Validates every footprint frame and performs a safe 1-tile leeward crosswind shift in drift_dir.
+/obj/structure/vehicleparts/axis/aircraft/proc/try_crosswind_shift(drift_dir)
+	if (!drift_dir || transforming_vehicle || !airborne())
+		return FALSE
+	var/dx = (drift_dir & EAST) ? 1 : ((drift_dir & WEST) ? -1 : 0)
+	var/dy = (drift_dir & NORTH) ? 1 : ((drift_dir & SOUTH) ? -1 : 0)
+	if (!dx && !dy)
+		return FALSE
+	var/list/F_list = frames()
+	if (!F_list.len)
+		return FALSE
+	var/surface = aloft_on_surface()
+	for (var/obj/structure/vehicleparts/frame/F in F_list)
+		var/turf/src_t = get_turf(F)
+		if (src_t && src_t.vehicle_transforming && !QDELETED(src_t.vehicle_transforming))
+			return FALSE
+		var/nx = F.x + dx
+		var/ny = F.y + dy
+		if (nx < 1 || ny < 1 || nx > world.maxx || ny > world.maxy)
+			return FALSE
+		var/turf/T = locate(nx, ny, F.z)
+		if (!T || istype(T, /turf/wall/indestructable/black))
+			return FALSE
+		if (T.vehicle_transforming && !QDELETED(T.vehicle_transforming))
+			return FALSE
+		var/area/A = get_area(T)
+		if (map && A && map.caribbean_blocking_area_types.Find(A.type))
+			if (!map.faction1_can_cross_blocks() && !map.faction2_can_cross_blocks())
+				return FALSE
+		if (map && map.check_caribbean_block(driver, T))
+			return FALSE
+		if (!surface && flight_state != AIRCRAFT_CRUISE && obstacle_at(T))
+			return FALSE
+	if (flight_state == AIRCRAFT_LOW && ground_collision_ahead(drift_dir, altitude))
+		return FALSE
+	if (!aircraft_shift(flight_z(), dx, dy))
+		return FALSE
+	crosswind_sync_offset()
+	update_flight_visuals()
+	aloft_redraw()
+	update_bomb_sight()
+	if (world.time >= last_crosswind_warn_at + 12 SECONDS)
+		last_crosswind_warn_at = world.time
+		pilot_message(SPAN_WARNING("Crosswinds push \the [src] [dir2text(drift_dir)]."))
+	return TRUE
+
+/// Returns the surface ground or water turf directly beneath this aircraft (resolving sky z-levels down to ground_z()).
+/obj/structure/vehicleparts/axis/aircraft/proc/aircraft_ground_turf()
+	var/turf/T = get_turf(src)
+	if (!T)
+		return null
+	var/gz = ground_z()
+	if (gz && gz != T.z)
+		var/turf/GT = locate(T.x, T.y, gz)
+		if (GT)
+			return GT
+	return T
+
+/// Returns local ambient air temperature in Celsius on turf T (barren-world temperature first, then weather_air_temp_at).
+/obj/structure/vehicleparts/axis/aircraft/proc/aircraft_ambient_temp_c(turf/T = null)
+	if (!T)
+		T = aircraft_ground_turf()
+	if (!T)
+		return null
+	var/barren = T.outside_ambient_c()
+	if (!isnull(barren))
+		return barren
+	if (weather_air)
+		return weather_air_temp_at(T)
+	return null
+
+/// Updates airframe icing and storm turbulence once per second while airborne.
+/obj/structure/vehicleparts/axis/aircraft/proc/weather_flight_tick()
+	if (!airborne() || QDELETED(src))
+		return
+	crosswind_drift_step()
+	if (!airborne() || QDELETED(src))
+		return
+	var/turf/T = aircraft_ground_turf()
+	if (!T)
+		return
+	var/was_heavy_ice = icing_level >= AIRCRAFT_HEAVY_ICING_LEVEL
+	var/temp = weather_precip_temp(T)
+	var/effective_temp = isnum(temp) ? (temp - (flight_state == AIRCRAFT_CRUISE ? 2 : 0)) : null
+	var/precip = weather_precip_at(T)
+	var/glazed = weather_glazed_at(T)
+	if (glazed || precip == "freezing_rain" || (precip != "" && isnum(effective_temp) && effective_temp <= AIRCRAFT_ICING_TEMP))
+		icing_level = min(100, icing_level + ((glazed || precip == "freezing_rain") ? 5 : 2))
+		if (icing_level >= 75 && icing_warned_band < 3)
+			icing_warned_band = 3
+			pilot_message(SPAN_DANGER("Heavy ice coats the wings! Descend into warmer air!"))
+		else if (icing_level >= 35 && icing_warned_band < 2)
+			icing_warned_band = 2
+			pilot_message(SPAN_WARNING("Ice is building up on the wings, slowing the aircraft."))
+	else if (icing_level > 0)
+		if (isnum(effective_temp) && effective_temp > 2)
+			icing_level = max(0, icing_level - 6)
+			if (icing_level == 0 && icing_warned_band > 0)
+				icing_warned_band = 0
+				pilot_message(SPAN_NOTICE("The ice on the wings and control surfaces melts clear."))
+		else if (precip == "")
+			icing_level = max(0, icing_level - 1)
+	if ((icing_level >= AIRCRAFT_HEAVY_ICING_LEVEL) != was_heavy_ice)
+		aero_gears()
+	var/storm = weather_storm_count ? weather_storm_strength(T.x, T.y) : 0
+	if (storm >= WEATHER_BAND_LIGHT && world.time >= last_turbulence_at + AIRCRAFT_STORM_TURBULENCE_INTERVAL)
+		if (prob(clamp(round(storm * 75), 20, 80)))
+			last_turbulence_at = world.time
+			if (storm >= WEATHER_BAND_HEAVY && weather_storm_severe)
+				pilot_message(SPAN_DANGER("Severe storm turbulence slams \the [src]!"))
+				if (prob(35) && altitude > ground_level() + 2)
+					altitude = clamp(altitude + pick(-1, 1), ground_level() + 1, aircraft_ceiling())
+					update_flight_visuals()
+			else
+				pilot_message(SPAN_WARNING("Turbulence buffets \the [src] in the storm."))
+			for (var/mob/living/M in crew())
+				if (M != driver)
+					to_chat(M, SPAN_WARNING("\The [src] jolts in the storm."))
 
 /// Returns the tiles she glides for each level of height.
 /obj/structure/vehicleparts/axis/aircraft/proc/aero_glide_ratio()
@@ -442,3 +627,4 @@
 #undef AIRCRAFT_STALL_DROP
 #undef AIRCRAFT_STALL_ROOM
 #undef AIRCRAFT_WIND_ROLL
+#undef AIRCRAFT_HEAVY_ICING_LEVEL

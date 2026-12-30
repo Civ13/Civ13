@@ -106,6 +106,9 @@ var/global/datum/vehicle_key_service/vehicle_key_service = new
 /proc/region_travel_offer(mob/living/human/H)
 	return
 
+/proc/region_travel_wake_ship_crew(list/crew)
+	return
+
 /proc/train_escrow_saved()
 	return
 

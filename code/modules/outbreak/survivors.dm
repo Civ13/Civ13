@@ -80,7 +80,7 @@
 	var/payload = H.region_travel_payload(items, leave_behind = left)
 	if (!region_travel_decode(payload))
 		return null
-	. = list("name" = H.real_name, "x" = T.x, "y" = T.y, "storey" = storey_of(H), "character" = payload)
+	. = list("name" = H.real_name, "x" = streamed_ground.world_x(T), "y" = streamed_ground.world_y(T), "storey" = storey_of(H), "character" = payload)
 	if (!isnull(H.outbreak_infected))
 		.["infected"] = H.outbreak_infected
 	if (H.survivor)
@@ -170,7 +170,7 @@
 		return null
 	streamed_ground.require(record["x"], record["y"])
 	var/storey = record["storey"]
-	var/turf/T = locate(record["x"], record["y"], streamed_ground.z)
+	var/turf/T = streamed_ground.turf_at(record["x"], record["y"])
 	if (!T)
 		return null
 	if (storey ? !loft_walkable(T, null, storey) : turf_blocked(T))
@@ -206,7 +206,7 @@
 		if (!spot)
 			continue
 		streamed_ground.require(spot[1], spot[2])
-		var/turf/T = locate(spot[1], spot[2], streamed_ground.z)
+		var/turf/T = streamed_ground.turf_at(spot[1], spot[2])
 		if (T && !turf_blocked(T))
 			return T
 	return null

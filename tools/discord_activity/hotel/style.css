@@ -208,6 +208,12 @@ kbd { font: 600 12px/18px "Avenir Next", "Segoe UI", system-ui, sans-serif; min-
 .pkey.black.active { background: var(--coral); color: #fff; }
 
 .game-section + .game-section { margin-top: 12px; padding-top: 10px; border-top: 1px solid #d9cab3; }
+#cards-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+#cards-list li button { flex-shrink: 0; }
+#cards-list + .row { margin-top: 8px; }
+#cards-window { position: fixed; inset: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; padding: 8px 10px 10px; background: var(--shell); border-radius: 14px; border-top: 4px solid var(--brass); box-shadow: 0 10px 36px #0007; z-index: 5; }
+#cards-frame { flex: 1; min-height: 0; width: 100%; border: 0; border-radius: 8px; background: #211c16; }
+#cards-back { position: fixed; top: calc(68px + env(safe-area-inset-top)); left: 12px; z-index: 3; box-shadow: 0 4px 18px #0005; }
 .ttt-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
 .ttt-cell { min-height: 58px; font-size: 24px; font-weight: 700; background: var(--paper); color: var(--ink); border-radius: 10px; }
 .ttt-cell:hover:not(:disabled) { background: #fff; }
@@ -231,6 +237,7 @@ kbd { font: 600 12px/18px "Avenir Next", "Segoe UI", system-ui, sans-serif; min-
   .chips button { font-size: 12px; line-height: 1.15; padding: 5px 6px; }
   .card { right: 12px; width: auto; bottom: calc(140px + env(safe-area-inset-bottom)); }
   .overlay { bottom: calc(140px + env(safe-area-inset-bottom)); }
+  #cards-window { inset: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); padding: 6px; border-radius: 0; }
   #top-vol { display: none; }
 }
 body { user-select: none; -webkit-user-select: none; }

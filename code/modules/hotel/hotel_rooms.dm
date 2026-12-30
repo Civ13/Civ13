@@ -5,8 +5,11 @@
 #define HOTEL_EVENTS_KEPT 300
 #define HOTEL_ROOM_MAX_THINGS 60
 #define HOTEL_PLAYER_MAX_ROOMS 2
+/// How many looks the light desk of a hall goes through.
+#define HOTEL_LIGHT_LOOKS 4
 
-/// What a kind of furniture is: list(its picture in icons/effects/hotel_models.dmi, how it is used or null, tiles deep, further facts).
+/// What a kind of furniture is: list(its name, how it is used or null, tiles deep, tiles wide). Its picture has the kind's name in
+/// icons/effects/hotel_models.dmi. The Rave Hall has more of them, which nobody can put in a room: hotel_hall_kinds().
 /// How it is used: "seat", "bed", "lamp", "drink", "read", "keys", "wardrobe", "bell", "radio", "game", or "jukebox".
 /proc/hotel_kinds()
 	var/static/list/kinds = null
@@ -161,6 +164,7 @@
 					list("cafe_table", 3, 3, NORTH), list("dining_chair", 2, 3, EAST), list("dining_chair", 4, 3, WEST),
 					list("game_table", 7, 3, NORTH), list("dining_chair", 6, 3, EAST), list("dining_chair", 8, 3, WEST),
 					list("radio", 12, 3, WEST), list("fern", 1, 2, NORTH))))
+		plans["rave"] = hotel_hall_plan()
 	return plans
 
 /// A piece of furniture in a room.
@@ -168,28 +172,32 @@
 	var/id
 	var/kind
 	var/datum/hotel_room/room
-	/// Its own tile. One that is two tiles deep has the other behind it.
+	/// Its own tile and storey, 0 on the ground. One that is two tiles deep has the other tile behind it.
 	var/x
 	var/y
+	var/z = 0
 	var/dir
 	/// Whether a lamp, fireplace, or a radio is on.
 	var/on = FALSE
 	/// Who sits on it, lies in it or plays it.
 	var/datum/hotel_guest/user = null
+	/// The last card game begun at this table: list(its id at the card game's server, the names of its players), and who they are.
+	var/list/cards = null
+	var/list/card_players = null
 
 /datum/hotel_thing/proc/row()
-	return list("id" = id, "kind" = kind, "x" = x, "y" = y, "dir" = dir, "on" = on)
+	return list("id" = id, "kind" = kind, "x" = x, "y" = y, "z" = z, "dir" = dir, "on" = on)
 
 /// How it is used, or null.
 /datum/hotel_thing/proc/use()
-	var/list/facts = hotel_kinds()[kind]
+	var/list/facts = hotel_kind(kind)
 	return facts ? facts[2] : null
 
 /// The tiles it stands on, for a place it may be put.
 /datum/hotel_thing/proc/tiles(at_x = x, at_y = y, way = dir)
 	. = list(list(at_x, at_y))
-	var/list/facts = hotel_kinds()[kind]
-	if (facts && facts.len > 2)
+	var/list/facts = hotel_kind(kind)
+	if (facts && facts.len > 2 && facts[3] > 1)
 		. += list(list(at_x - hotel_dx(way), at_y - hotel_dy(way)))
 
 /proc/hotel_dx(way)
@@ -198,21 +206,27 @@
 /proc/hotel_dy(way)
 	return way & NORTH ? 1 : (way & SOUTH ? -1 : 0)
 
-/// The side of it people use it from. The keys of a piano are at its left end.
+/// The side of it people use it from. The keys of a piano are at its left end, and a band stands behind what it plays.
 /datum/hotel_thing/proc/front()
-	return use() == "keys" ? turn(dir, 90) : dir
+	if (kind == "piano")
+		return turn(dir, 90)
+	return (use() in list("keys", "drums", "decks", "mic")) ? turn(dir, 180) : dir
+
+/// Whether whoever uses it stays at it until they walk away, one at a time.
+/datum/hotel_thing/proc/held()
+	return use() in list("seat", "bed", "keys", "drums", "decks", "mic", "arcade")
 
 /// Somebody has walked up to it.
 /datum/hotel_thing/proc/used_by(datum/hotel_guest/G)
 	var/how = use()
-	if (how in list("seat", "bed", "keys"))
+	if (held())
 		if (user && user != G)
 			G.do_this(null)
 			return
 		user = G
 		G.using = src
-		G.dir = how == "keys" ? turn(front(), 180) : dir
-		G.do_this(how == "seat" ? "sit" : (how == "bed" ? "lie" : "keys"))
+		G.dir = (how in list("seat", "bed")) ? dir : turn(front(), 180)
+		G.do_this(how == "seat" ? "sit" : (how == "bed" ? "lie" : how))
 		return
 	G.dir = hotel_way(x - G.x, y - G.y) || G.dir
 	if (!(how in list("lamp", "bell")) && at_front(G))
@@ -223,12 +237,21 @@
 			G.act(movement(G, "turn knob"))
 			on = !on
 			room.tell("thing", row())
+		if ("lights")
+			G.act(movement(G, "turn knob"))
+			room.lights = (room.lights + 1) % HOTEL_LIGHT_LOOKS
+			room.tell("lights", room.lights)
 		if ("bell")
 			G.act("press")
 			room.tell("ring", id)
 		if ("drink")
-			G.act(movement(G, (kind == "water_cooler" || kind == "espresso_bar") ? "press" : "open door"))
+			G.act(movement(G, (kind in list("water_cooler", "espresso_bar", "drinks_machine", "coffee_machine")) ? "press" : "open door"))
 			addtimer(CALLBACK(src, PROC_REF(give), G, how), 8)
+		if ("snack")
+			G.act(movement(G, "press"))
+			addtimer(CALLBACK(src, PROC_REF(give), G, how), 12)
+		if ("wash")
+			G.act(movement(G, "wash"))
 		if ("read")
 			G.act(movement(G, "browse"))
 			addtimer(CALLBACK(src, PROC_REF(give), G, how), 12)
@@ -254,6 +277,10 @@
 			return (requested in list("water", "coffee")) ? requested : "water"
 		if ("espresso_bar")
 			return (requested in list("coffee", "tea")) ? requested : "coffee"
+		if ("coffee_machine")
+			return (requested in list("coffee", "tea")) ? requested : "coffee"
+		if ("drinks_machine")
+			return (requested in list("soda", "water")) ? requested : "soda"
 		if ("bar_counter")
 			return (requested in list("cocktail", "soda", "water")) ? requested : "cocktail"
 		else
@@ -273,6 +300,9 @@
 		if ("read")
 			if (!G.path && !G.doing)
 				G.do_this("read")
+		if ("snack")
+			if (!G.path && !G.doing)
+				G.act("eat")
 		if ("wardrobe")
 			G.act("pull on")
 			G.change()
@@ -283,8 +313,15 @@
 	/// Thing id = /datum/hotel_thing.
 	var/list/things = list()
 	var/list/guests = list()
-	/// "x,y" = the thing that stands there.
+	/// How many tiles it is wide and deep, and how many storeys it has.
+	var/width = 1
+	var/depth = 1
+	var/storeys = 1
+	/// By the number of a tile (tile_number()): the thing that stands there, or what the building has there: "wall" for a wall,
+	/// "gap" for open air and other places nobody walks on.
 	var/list/taken = list()
+	/// By the number of a tile, or of a flight of stairs after those: the numbers a step leads to, once anybody has asked.
+	var/list/steps = list()
 	/// The last events, and the number of the newest. An event is list(number, what, ...).
 	var/list/events = list()
 	var/number = 0
@@ -296,6 +333,8 @@
 	var/max_guests = 20
 	/// Room audio and minigames.
 	var/radio_station = "lounge"
+	/// Which of the light desk's looks a hall is lit with.
+	var/lights = 0
 	var/list/ttt = null
 	var/list/jukebox = null
 	var/list/dance_prompt = null
@@ -308,9 +347,13 @@
 	plan = new_plan
 	if (!plan)
 		return
-	var/list/known = hotel_kinds()
+	width = plan["width"]
+	depth = plan["depth"]
+	storeys = plan["storeys"] || 1
+	if (plan["station"])
+		radio_station = plan["station"]
 	for (var/list/spot in plan["things"])
-		if (!known[spot[1]])
+		if (!hotel_kind(spot[1]))
 			continue
 		var/datum/hotel_thing/T = new
 		T.id = "[next_thing_id++]"
@@ -319,17 +362,25 @@
 		T.x = spot[2]
 		T.y = spot[3]
 		T.dir = spot[4]
-		T.on = T.use() == "lamp"
+		T.z = spot.len > 4 ? spot[5] : 0
+		T.on = T.use() == "lamp" || T.kind == "sound_desk"
 		things[T.id] = T
 	note_taken()
 
+/// The number of a tile, storey by storey and row by row.
+/datum/hotel_room/proc/tile_number(x, y, z = 0)
+	return x + (y - 1) * width + z * width * depth
+
 /// Notes afresh which tiles things stand on.
 /datum/hotel_room/proc/note_taken()
-	taken = list()
+	var/list/solid = plan["solid"]
+	taken = solid ? solid.Copy() : new /list(width * depth * storeys)
+	steps = new /list(taken.len + length(plan["flights"]))
 	for (var/thing_id in things)
 		var/datum/hotel_thing/T = things[thing_id]
 		for (var/list/at in T.tiles())
-			taken["[at[1]],[at[2]]"] = T
+			if (inside(at[1], at[2], T.z))
+				taken[tile_number(at[1], at[2], T.z)] = T
 
 /// Tells everybody in the room of something that happened.
 /datum/hotel_room/proc/tell(what, ...)
@@ -348,7 +399,12 @@
 	var/list/furniture = list()
 	for (var/thing_id in things)
 		var/datum/hotel_thing/T = things[thing_id]
-		furniture += list(T.row())
+		if (storeys > 1) // so many things that they go kind by kind
+			if (!furniture[T.kind])
+				furniture[T.kind] = list()
+			furniture[T.kind] += list(list(T.id, T.x, T.y, T.z, T.dir, T.on))
+		else
+			furniture += list(T.row())
 	var/list/people = list()
 	for (var/datum/hotel_guest/G in guests)
 		people += list(G.row())
@@ -368,15 +424,20 @@
 		"public" = is_public,
 		"radio_station" = radio_station,
 		"jukebox" = ensure_jukebox(),
-		"game" = list("ttt" = ensure_ttt()),
+		"game" = list("ttt" = ensure_ttt(), "cards" = card_games()),
 		"dance_prompt" = active_prompt,
 		"rugs" = plan["rugs"],
 		"walls" = plan["walls"],
 		"things" = furniture,
 		"guests" = people)
+	if (storeys > 1)
+		var/list/whole = .["whole"]
+		whole += list("storeys" = storeys, "flights" = plan["flights"], "look" = plan["look"], "paint" = plan["paint"], "rig" = plan["rig"], "lights" = lights)
 
 /// Returns whether a player can arrange/add/remove furniture in this room.
 /datum/hotel_room/proc/can_edit(player, is_mod = FALSE)
+	if (storeys > 1)
+		return FALSE // a hall stays as it was built
 	if (is_mod)
 		return TRUE
 	if (!is_public && owner == "[player]")
@@ -420,74 +481,135 @@
 	return pick(doors)
 
 /// Returns who stands or will stand on a tile, or null.
-/datum/hotel_room/proc/standing_at(x, y, datum/hotel_guest/but = null)
+/datum/hotel_room/proc/standing_at(x, y, z = 0, datum/hotel_guest/but = null)
 	for (var/datum/hotel_guest/G in guests)
 		if (G == but)
 			continue
-		var/list/end = length(G.path) ? G.path[G.path.len] : list(G.x, G.y)
-		if (end[1] == x && end[2] == y)
+		var/list/end = length(G.path) ? G.path[G.path.len] : list(G.x, G.y, G.z)
+		if (end[1] == x && end[2] == y && end[3] == z)
 			return G
 	return null
 
-/datum/hotel_room/proc/inside(x, y)
-	return x >= 1 && y >= 1 && x <= plan["width"] && y <= plan["depth"] && x == round(x) && y == round(y)
+/datum/hotel_room/proc/inside(x, y, z = 0)
+	return x >= 1 && y >= 1 && z >= 0 && x <= width && y <= depth && z < storeys && x == round(x) && y == round(y) && z == round(z)
 
-/// Returns the tiles from one to another as list(x, y) each, the first one left out, or null when there is no way.
+/// Returns the number of the flight of stairs on a tile that climbs from a storey, or 0.
+/datum/hotel_room/proc/flight_at(x, y, z)
+	var/list/flights = plan["flights"]
+	for (var/i = 1 to length(flights))
+		var/list/F = flights[i]
+		if (F[1] == x && F[2] == y && F[3] == z)
+			return i
+	return 0
+
+/// Returns the tile or flight of a number as list(x, y, storey). Somebody on a flight is half a storey up.
+/datum/hotel_room/proc/tile_of(number)
+	if (number > taken.len)
+		var/list/F = plan["flights"][number - taken.len]
+		return list(F[1], F[2], F[3] + 0.5)
+	number--
+	return list(number % width + 1, round(number / width) % depth + 1, round(number / (width * depth)))
+
+/// Returns the numbers one step from a tile leads to: straight steps first, so that nobody zigzags, and none that cuts a
+/// corner. A flight of stairs is one step from its foot, and its head one step from it.
+/datum/hotel_room/proc/steps_from(number)
+	var/list/found = steps[number]
+	if (found)
+		return found
+	found = list()
+	steps[number] = found
+	var/list/flights = plan["flights"]
+	if (number > taken.len)
+		var/list/F = flights[number - taken.len]
+		found += tile_number(F[1] - hotel_dx(F[4]), F[2] - hotel_dy(F[4]), F[3])
+		found += tile_number(F[1] + hotel_dx(F[4]), F[2] + hotel_dy(F[4]), F[3] + 1)
+		return found
+	var/list/at = tile_of(number)
+	var/list/past = list()
+	for (var/way in list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST))
+		var/dx = hotel_dx(way)
+		var/dy = hotel_dy(way)
+		if (!inside(at[1] + dx, at[2] + dy, at[3]) || taken[number + dx + dy * width])
+			continue
+		if (dx && dy && (taken[number + dx] || taken[number + dy * width]))
+			if (in_reach(at[1], at[2], at[3], way))
+				past += number + dx + dy * width
+			continue
+		found += number + dx + dy * width
+	if (!found.len && taken[number])
+		found += past // up from a seat between others: past the arm of the next one
+	for (var/i = 1 to length(flights))
+		var/list/F = flights[i]
+		var/up = at[3] == F[3] ? -1 : (at[3] == F[3] + 1 ? 1 : 0)
+		if (up && at[1] == F[1] + up * hotel_dx(F[4]) && at[2] == F[2] + up * hotel_dy(F[4]))
+			found += taken.len + i
+	return found
+
+/// Whether an arm gets from a tile to the one beside it in some direction: not round the corner of a wall.
+/datum/hotel_room/proc/in_reach(x, y, z, way)
+	var/dx = hotel_dx(way)
+	var/dy = hotel_dy(way)
+	if (!dx || !dy)
+		return TRUE
+	return taken[tile_number(x + dx, y, z)] != "wall" || taken[tile_number(x, y + dy, z)] != "wall"
+
+/// Returns the tiles from one to another as list(x, y, storey) each, the first one left out, or null when there is no way.
 /// People walk through each other but don't stop on each other. For a thing the way ends on it or beside it.
-/datum/hotel_room/proc/way(from_x, from_y, to_x, to_y, datum/hotel_thing/thing, datum/hotel_guest/who)
-	if (!inside(to_x, to_y))
+/datum/hotel_room/proc/way(from_x, from_y, from_z, to_x, to_y, to_z, datum/hotel_thing/thing, datum/hotel_guest/who)
+	if (!inside(to_x, to_y, to_z))
 		return null
-	/// "x,y" = how good it is to end there: 1 is best.
-	var/list/ends = list()
-	var/onto = thing && (thing.use() in list("seat", "bed"))
+	/// By the number of a tile: how good it is to end there. 1 is best.
+	var/list/ends = new /list(steps.len)
+	var/ways = 0
+	/// The tile of a seat or bed, which is got onto from the ones beside it.
+	var/onto = thing && (thing.use() in list("seat", "bed")) ? tile_number(thing.x, thing.y, thing.z) : 0
 	if (onto)
-		ends["[thing.x],[thing.y]"] = 1
+		for (var/way in list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST))
+			var/x = thing.x + hotel_dx(way)
+			var/y = thing.y + hotel_dy(way)
+			if (!inside(x, y, thing.z) || taken[tile_number(x, y, thing.z)] || !in_reach(thing.x, thing.y, thing.z, way))
+				continue
+			// Past the arm of the next seat only where there is no other way.
+			var/past = hotel_dx(way) && hotel_dy(way) && (taken[tile_number(x, thing.y, thing.z)] || taken[tile_number(thing.x, y, thing.z)])
+			ends[tile_number(x, y, thing.z)] = past ? 2 : 1
+			ways++
 	else if (thing)
 		var/front = thing.front()
-		for (var/way in list(front, turn(front, 90), turn(front, -90), turn(front, 45), turn(front, -45), turn(front, 180)))
-			if (thing.use() == "keys" && ends.len)
+		for (var/way in list(front, turn(front, 90), turn(front, -90), turn(front, 45), turn(front, -45), turn(front, 180), turn(front, 135), turn(front, -135)))
+			if (ways && thing.held())
 				break // only from the side the keys are on
 			var/x = thing.x + hotel_dx(way)
 			var/y = thing.y + hotel_dy(way)
-			if (inside(x, y) && !taken["[x],[y]"] && !standing_at(x, y, who))
-				ends["[x],[y]"] = ends.len + 1
-	else if (!taken["[to_x],[to_y]"] && !standing_at(to_x, to_y, who))
-		ends["[to_x],[to_y]"] = 1
-	if (!ends.len)
+			if (inside(x, y, thing.z) && !taken[tile_number(x, y, thing.z)] && !standing_at(x, y, thing.z, who) && in_reach(thing.x, thing.y, thing.z, way))
+				ends[tile_number(x, y, thing.z)] = ++ways
+	else if (!taken[tile_number(to_x, to_y, to_z)] && !standing_at(to_x, to_y, to_z, who))
+		ends[tile_number(to_x, to_y, to_z)] = 1
+		ways++
+	var/start = from_z == round(from_z) ? tile_number(from_x, from_y, from_z) : taken.len + flight_at(from_x, from_y, round(from_z))
+	if (onto && start == onto)
+		return list()
+	if (!ways)
 		return null
-	// Outwards from where they are, ring by ring. Straight steps first, so nobody zigzags.
-	var/start = "[from_x],[from_y]"
-	var/list/came = list()
+	// Outwards from where they are, ring by ring.
+	var/list/came = new /list(steps.len)
 	came[start] = start
-	var/list/open = list(list(from_x, from_y))
-	var/found = null
+	var/list/open = list(start)
+	var/found = 0
 	for (var/i = 1, i <= open.len, i++)
-		var/list/at = open[i]
-		var/key = "[at[1]],[at[2]]"
-		if (ends[key] && (!found || ends[key] < ends[found]))
-			found = key
-			if (ends[key] == 1)
+		var/at = open[i]
+		if (ends[at] && (!found || ends[at] < ends[found]))
+			found = at
+			if (ends[at] == 1)
 				break
-		for (var/way in list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST))
-			var/dx = hotel_dx(way)
-			var/dy = hotel_dy(way)
-			var/x = at[1] + dx
-			var/y = at[2] + dy
-			var/next = "[x],[y]"
-			if (came[next] || !inside(x, y))
-				continue
-			if (taken[next] && !(onto && ends[next]))
-				continue
-			if (dx && dy && (taken["[at[1]],[y]"] || taken["[x],[at[2]]"]))
-				continue // no cutting corners
-			came[next] = key
-			open += list(list(x, y))
+		for (var/next in (steps[at] || steps_from(at)))
+			if (!came[next])
+				came[next] = at
+				open += next
 	if (!found)
 		return null
-	. = list()
+	. = onto ? list(list(thing.x, thing.y, thing.z)) : list()
 	while (found != start)
-		var/list/at = splittext(found, ",")
-		. = list(list(text2num(at[1]), text2num(at[2]))) + .
+		. = list(tile_of(found)) + .
 		found = came[found]
 
 /// Moves or turns a thing. Returns why that can't be done, or null.
@@ -499,7 +621,7 @@
 	if (T.user)
 		return "Somebody is using it."
 	for (var/list/at in T.tiles(x, y, way))
-		var/datum/hotel_thing/other = taken["[at[1]],[at[2]]"]
+		var/datum/hotel_thing/other = inside(at[1], at[2]) ? taken[tile_number(at[1], at[2])] : null
 		if (!inside(at[1], at[2]) || (other && other != T))
 			return "There is no room for it there."
 		if (standing_at(at[1], at[2]))
@@ -544,7 +666,7 @@
 	T.dir = way
 	T.on = T.use() == "lamp"
 	for (var/list/at in T.tiles(x, y, way))
-		if (!inside(at[1], at[2]) || taken["[at[1]],[at[2]]"])
+		if (!inside(at[1], at[2]) || taken[tile_number(at[1], at[2])])
 			return "There is no room for it there."
 		if (standing_at(at[1], at[2]))
 			return "Somebody is standing there."
@@ -697,3 +819,4 @@
 #undef HOTEL_EVENTS_KEPT
 #undef HOTEL_ROOM_MAX_THINGS
 #undef HOTEL_PLAYER_MAX_ROOMS
+#undef HOTEL_LIGHT_LOOKS

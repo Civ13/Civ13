@@ -214,9 +214,11 @@
 	else if (!chart_valid())
 		start_chart(here) // the world was resized since this map was drawn
 	var/list/votes = list() // cell index = list(terrain = votes)
+	var/off_x = here ? (here.x - sparse_atlas_world_x(here)) : 0
+	var/off_y = here ? (here.y - sparse_atlas_world_y(here)) : 0
 	for (var/turf/T in seen)
-		var/column = CEILING((T.x - chart_x) / chart_cell, 1)
-		var/row = CEILING((T.y - chart_y) / chart_cell, 1)
+		var/column = CEILING((T.x - off_x - chart_x) / chart_cell, 1)
+		var/row = CEILING((T.y - off_y - chart_y) / chart_cell, 1)
 		if (column < 1 || row < 1 || column > chart_cols || row > chart_rows)
 			continue // past the edge of the sheet
 		var/i = (row - 1) * chart_cols + column

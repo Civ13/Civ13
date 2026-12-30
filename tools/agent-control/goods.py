@@ -43,6 +43,7 @@ class Part(NamedTuple):
     stack: str = ""
     amount: int = 0
     tool: str = ""  # what must be at hand to make it
+    key: str = ""  # what it is in ways.py: maker.py knows the cheapest way to it
 
 
 class Thing(NamedTuple):
@@ -63,8 +64,8 @@ class Thing(NamedTuple):
 
 FLINT = "sharpened flint"
 DOWELS = Part("wooden dowel", 1, "whittled wooden dowel set", PLANK, 1, FLINT)
-CHISEL = Part("chisel", 1, "chisel", STONE, 8)
-MALLET = Part("mallet", 1, "wooden mallet", LOG, 5)
+CHISEL = Part("chisel", 1, "chisel", STONE, 8, key=ways.TOOLS["chisel"])  # with a pickaxe its stone costs a tenth of what it does with a sieve
+MALLET = Part("mallet", 1, "wooden mallet", LOG, 5, key="/obj/item/weapon/hammer/tribalhammer")
 WHEELS = Part("wheel", 2, "wooden wheel", LOG, 3, "chisel")
 LASHING = Part("rope", 2, stack=ROPE)
 
@@ -85,15 +86,14 @@ THINGS = (
     Thing("pack basket", "carry", "equipment", "weaving", "pack basket", LOG, 4, ("pack basket", "pack frame", "backpack", "rucksack", "sling bag", "duffel bag"), "back"),
     Thing("axe", "cut", "equipment", "", "", "", 0, ("axe", "hatchet")),
     Thing("spade", "dig", "equipment", "basic_tools", "wooden spade", LOG, 3, ("spade", "shovel")),
-    Thing("sharpened stick", "hunt", "equipment", "", "", "", 0, ("sharpened stick",)),
-    Thing("spear", "hunt", "equipment", "stone_arms", "wood spear", LOG, 4, ("spear",), level=2),
+    Thing("sharpened stick", "hunt", "equipment", "", "", "", 0, ("sharpened stick", "spear")),  # it never wears out, while a wood spear breaks after a few blows
     Thing("bucket", "hold water", "equipment", "pottery_storage", "bucket", PLANK, 2, ("bucket",)),
     Thing("sandals", "wear", "equipment", "weaving", "sandals", LOG, 1, ("sandal", "shoe", "boot", "moccasin"), "shoes"),
     Thing("travois", "haul", "equipment", "primitive_construction", "travois", LOG, 8, ("travois",), "yard"),
     Thing("cart", "haul", "equipment", "carts", "wooden cart", PLANK, 40, ("wooden cart",), "yard", 2, (CHISEL, WHEELS)),
     Thing("raft", "travel", "equipment", "carts", "raft", LOG, 10, ("raft",), "shore", 1, (LASHING,)),
     Thing("pickaxe", "mine", "equipment", "", "", "", 0, ("pickaxe",), makes=ways.PICKAXE),
-    *_metal("hatchet", "cut", ways.HATCHET), *_metal("pickaxe", "mine", ways.PICKAXE), *_metal("shovel", "dig", ways.SHOVEL), *_metal("spear", "hunt", ways.SPEAR, 3),
+    *_metal("hatchet", "cut", ways.HATCHET), *_metal("pickaxe", "mine", ways.PICKAXE), *_metal("shovel", "dig", ways.SHOVEL),
     Thing("mug", "clean water", "living", "pottery_storage", "wood mug", LOG, 1, ("wood mug",)),
     Thing("well", "well", "living", "primitive_construction", "timber well lining", LOG, 4, ("timber-lined well", "well"), "yard"),
     Thing("campfire", "fire", "home", "", "campfire", LOG, 4, ("campfire",), "yard"),
@@ -176,10 +176,11 @@ def given_up(sit, job):
     return (memo(sit).get("out") or {}).get(job, 0) > (sit.box.get("prosperity") or {}).get("played", 0)
 
 
-def effort(thing):
-    """How much work a thing is, in logs."""
+def effort(thing, price=lambda key: None):
+    """How much work a thing is, in logs. price tells what one of its parts costs her now, None where nobody knows."""
     each = lambda stack, amount: EFFORT.get(stack, 0) * amount  # noqa: E731
-    return each(thing.stack, thing.amount) + sum(part.count * each(part.stack, part.amount or 1) for part in thing.parts)
+    cost = lambda part: price(part.key) if part.key else None  # noqa: E731
+    return each(thing.stack, thing.amount) + sum(part.count * (each(part.stack, part.amount or 1) if cost(part) is None else cost(part)) for part in thing.parts)
 
 
 # Hands ----------------------------------------------------------------------------------------------------------
@@ -379,8 +380,10 @@ def made(sit, recipe):
     memo(sit).get("tries", {}).pop(recipe, None)
 
 
-def part(sit, need, carry=False):
-    """The next step towards the parts a thing takes. They may lie beside her while she works, unless she is to carry them."""
+def part(sit, need, carry=False, gather=True):
+    """The next step towards the parts a thing takes. They may lie beside her while she works, unless she is to carry them.
+
+    Without gather a part that already lies near or at home counts as there."""
     if not need.recipe:
         return material(sit, need.stack, need.count)
     near = [row for row in sit.rows() if row.get("item") and named(row.get("name"), (need.name,)) and scripts._distance(row) <= 4]
@@ -393,9 +396,12 @@ def part(sit, need, carry=False):
     if have >= need.count:
         return DONE
     if away := [row for row in near if row not in beside]:
-        return [{"do": "pick_up", "target": min(away, key=scripts._distance)["ref"]}]
+        return [{"do": "pick_up", "target": min(away, key=scripts._distance)["ref"]}] if gather else DONE
     if back := scripts.back_to(sit, need.name):
-        return back
+        return back if gather else DONE
+    if need.key and (works := getattr(sit, "works", None)):  # set by prosperity.look(): maker.py stands above this module
+        step = works.get(need.key)
+        return works.take_up(need.key) if step == DONE and gather else step
     if need.name == "chisel" and count(sit.me, BONE) >= 4:
         return craft(sit, "bone chisel", BONE)
     step = material(sit, need.stack, need.amount)
@@ -408,10 +414,13 @@ def part(sit, need, carry=False):
 def make(sit, thing, spot=None, **extra):
     """Gather what a thing takes, go where it should stand (spot), and make it."""
     there = spot(sit) if spot else DONE
-    for need in thing.parts:
-        step = part(sit, need, carry=bool(thing.tools) and there != DONE)
-        if step != DONE:
-            return step
+    for gather in (False, True):  # what is still to be made comes first: on the way to it she would only lay the other parts down again
+        if gather and (works := getattr(sit, "works", None)):
+            works.asked = tuple(need.name for need in thing.parts)
+        for need in thing.parts:
+            step = part(sit, need, bool(thing.tools) and there != DONE, gather)
+            if step != DONE:
+                return step
     step = material(sit, thing.stack, thing.amount)
     if step != DONE or there != DONE:
         return there if step == DONE else step
@@ -493,7 +502,8 @@ def yard(sit, margin=1, beside=None, keep=()):
     free = [tile for tile in open_ground(sit, margin, keep) if not beside or scripts.away((*tile, beside[2]), beside) == 1]
     if not free:
         return None if beside else scripts.explore(sit)
-    spot = min(free, key=lambda tile: (max(abs(tile[0] - here[0]), abs(tile[1] - here[1])), tile))
+    heights = blueprints.ground_heights(sit.observation, here)
+    spot = min(free, key=lambda tile: ((heights.get(tile) or 0) < blueprints.LOW, *blueprints.apart(tile, here), tile))
     return DONE if spot == here[:2] else [{"do": "travel", "x": spot[0], "y": spot[1]}]
 
 

@@ -869,6 +869,10 @@
 		return
 	drawing_looks = TRUE
 	sleep(0)
+	draw_waiting()
+
+/// Draws the looks that wait, one after the other.
+/datum/hotel/proc/draw_waiting()
 	while (to_draw.len)
 		var/id = to_draw[1]
 		to_draw.Cut(1, 2)
@@ -925,7 +929,28 @@
 				I.color = null
 		I.overlays = flat_leaves
 
-/// Dresses the model from a guest and cuts that into limbs.
+/// Wears every outfit once while the world starts, so their pictures are read from the disk before the first guest comes.
+/// A busy disk would otherwise hold up the whole world then. Stops after half a minute; the rest is read when it is worn.
+/datum/hotel/proc/try_on_outfits()
+	var/started = world.timeofday
+	var/datum/hotel_guest/G = new
+	while (drawing_looks)
+		sleep(1)
+	drawing_looks = TRUE // there is one model: a guest who comes meanwhile waits for it
+	for (var/i = 1 to length(hotel_outfits()))
+		G.dress_at_random()
+		G.outfit = i
+		G.woman = length(hotel_outfits()[i]) > 2
+		try
+			draw_look(G)
+		catch (var/exception/E)
+			world.log << "Hotel Delphine: outfit [i] could not be drawn: [E] ([E.file]:[E.line])"
+		if (world.timeofday - started > 300)
+			break
+	draw_waiting()
+	world.log << "Hotel Delphine: open, with its pictures read in [round((world.timeofday - started) / 10, 0.1)] s."
+
+/// Dresses the model as a guest and cuts that into limbs.
 /datum/hotel/proc/draw_look(datum/hotel_guest/G)
 	return draw_spec(G.look_spec())
 
@@ -1116,9 +1141,14 @@
 				steps += list(list(1, "line", way, limb_step_pose(name, i * 360 / LIMB_KEYS, way, down, core_hooks().limb_joints(model))))
 		else if (name == "sit")
 			steps += list(list(3, "ease", way, limb_seat_pose(name, 0, way)))
-		else if (name == "keys")
-			for (var/list/P in limb_music_poses(name, way))
+		else if (name in list("keys", "drums"))
+			for (var/list/P in limb_music_poses(name == "drums" ? "kit" : name, way))
 				steps += list(list(4, "ease", way, P))
+		else if (name in list("decks", "mic", "arcade"))
+			// One movement of the hands after the other, over and over.
+			for (var/act in (name == "decks" ? list("turn knob", "press", "turn knob", "look round") : (name == "mic" ? list("talk", "shout", "talk") : list("tap key", "tap key", "press"))))
+				for (var/list/step in limb_act_moves(act, way, FALSE))
+					steps += list(list(step[1], step[2], way, step[3]))
 		else if (findtext(name, "dance:") == 1)
 			var/dance = copytext(name, 7)
 			if (!(dance in hotel_dances()))
@@ -1134,7 +1164,7 @@
 			.["wrist"] = 0.3
 			.["grip"] = 0.45
 		else
-			if (!(name in hotel_gestures()) && !(name in list("press", "reach", "open door", "pull on", "browse", "turn knob", "read", "sip", "talk", "shout", "breathe", "shift weight", "look round")))
+			if (!(name in hotel_gestures()) && !(name in list("press", "reach", "open door", "pull on", "browse", "turn knob", "read", "sip", "eat", "wash", "talk", "shout", "breathe", "shift weight", "look round")))
 				return null
 			.["loop"] = 0
 			for (var/list/step in limb_act_moves(name, way, FALSE))

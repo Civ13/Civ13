@@ -66,3 +66,10 @@
 /// The storey of everything aboard a submarine dived on the water storeys
 /// (naval/hull_sea_storeys.dm): apart from every storey, swimmers and divers.
 #define SEA_DIVED_STOREY -1000
+
+// Inflight weather physics (machinery/modular_vehicles/vehicle_weather_physics.dm).
+#define AIRCRAFT_WIND_GROUND_MIN 0.75
+#define AIRCRAFT_WIND_GROUND_MAX 1.35
+#define AIRCRAFT_CROSSWIND_DRIFT_MS 8
+#define AIRCRAFT_ICING_TEMP 1
+#define AIRCRAFT_STORM_TURBULENCE_INTERVAL (6 SECONDS)

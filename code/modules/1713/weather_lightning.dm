@@ -9,6 +9,7 @@
 
 #define WEATHER_LIGHTNING_GROUND_CHANCE 1 // percent of flashes, not of weather ticks
 #define WEATHER_THUNDER_RANGE 90 // tiles the flash and thunder carry
+#define WEATHER_AIRBORNE_LIGHTNING_REACH 8 // tiles within which airborne airships or metal aircraft attract a strike
 
 var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 
@@ -42,7 +43,11 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 		var/out = rand(0, 55) / 100
 		var/x = round(S.centre_x() + cos(angle) * S.radius_x * out)
 		var/y = round(S.centre_y() + sin(angle) * S.radius_y * out)
-		if (x < 1 || y < 1 || x > world.maxx || y > world.maxy)
+		if (x < 1 || y < 1 || x > weather_map_maxx() || y > weather_map_maxy())
+			continue
+		if (streamed_ground && !streamed_ground.turf_at(x, y, FALSE))
+			continue
+		if (weather_airborne_lightning_target(x, y, underground_surface_z()))
 			continue
 		// A lightning rod in reach draws the strike to itself (lightning_rod.dm).
 		var/obj/structure/lightning_rod/rod = lightning_rod_catching(x, y)
@@ -58,6 +63,42 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 		if (prob(WEATHER_LIGHTNING_GROUND_CHANCE))
 			weather_lightning_fire(x, y)
 
+/// Checks for airborne built airships or metal aircraft near (tx, ty) on tz and applies a lightning strike. Returns TRUE when an airborne craft took the strike.
+/proc/weather_airborne_lightning_target(tx, ty, tz = 0)
+	var/reach_sq = WEATHER_AIRBORNE_LIGHTNING_REACH * WEATHER_AIRBORNE_LIGHTNING_REACH
+	for (var/datum/craft/air/C in air_hull_crafts)
+		if (QDELETED(C) || !C.body || !C.body.placed())
+			continue
+		var/datum/craft_body/built/air/B = C.body
+		if (!istype(B) || B.landed())
+			continue
+		if (tz && B.z != tz && C.ground_z() != tz)
+			continue
+		var/turf/O = B.origin()
+		if (!O)
+			continue
+		var/dx = O.x - tx
+		var/dy = O.y - ty
+		if (dx * dx + dy * dy <= reach_sq && hascall(C, "lightning_strike_impact"))
+			weather_lightning(O.x, O.y)
+			call(C, "lightning_strike_impact")()
+			return TRUE
+	for (var/obj/structure/vehicleparts/axis/aircraft/A in airborne_aircraft)
+		if (QDELETED(A) || !A.airborne() || !A.is_metal_airframe())
+			continue
+		if (tz && A.flight_z() != tz && A.ground_z() != tz)
+			continue
+		var/turf/T = A.footprint_centre() || get_turf(A)
+		if (!T)
+			continue
+		var/dx = T.x - tx
+		var/dy = T.y - ty
+		if (dx * dx + dy * dy <= reach_sq)
+			weather_lightning(T.x, T.y)
+			A.lightning_strike_impact()
+			return TRUE
+	return FALSE
+
 // TRUE when the storm over this tile is one that throws lightning: heavy
 // rain, not snow or blowing sand.
 /// Returns TRUE when the sky above T is in a heavy rain storm that can produce lightning.
@@ -65,7 +106,7 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 	var/area/place = T ? T.loc : null
 	if (!istype(place, /area/caribbean))
 		return FALSE
-	var/strength = weather_storm_strength(T.x, T.y)
+	var/strength = weather_storm_strength(sparse_atlas_world_x(T), sparse_atlas_world_y(T))
 	if (strength < WEATHER_BAND_HEAVY)
 		return FALSE
 	var/list/state = weather_storm_state(place.climate, strength, weather_storm_severe)
@@ -77,7 +118,7 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 /proc/weather_lightning_fire(x, y)
 	if (persistence_save_in_progress || persistence_active_operation)
 		return null
-	var/turf/T = locate(x, y, underground_surface_z())
+	var/turf/T = sparse_atlas_turf_at(x, y, underground_surface_z(), FALSE)
 	var/area/place = get_area(T)
 	if (!istype(T, /turf/floor) || T.density || !place || place.location != AREA_OUTSIDE)
 		return null
@@ -124,11 +165,11 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 		var/turf/T = M ? get_turf(M) : null
 		if (!T)
 			continue
-		var/turf/strike = locate(x, y, T.z)
+		var/turf/strike = sparse_atlas_turf_at(x, y, T.z, FALSE)
 		if (!weather_lightning_sky(strike))
 			continue
-		var/dx = x - T.x
-		var/dy = y - T.y
+		var/dx = x - sparse_atlas_world_x(T)
+		var/dy = y - sparse_atlas_world_y(T)
 		var/distance = sqrt(dx * dx + dy * dy)
 		if (distance > WEATHER_THUNDER_RANGE)
 			continue
@@ -201,5 +242,6 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 	S.frequency = rand(90, 110) / 100
 	M << S
 
+#undef WEATHER_AIRBORNE_LIGHTNING_REACH
 #undef WEATHER_THUNDER_RANGE
 #undef WEATHER_LIGHTNING_GROUND_CHANCE

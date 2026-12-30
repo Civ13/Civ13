@@ -367,4 +367,77 @@ describe('DesignPlanner 6 reusable viewport plugins', () => {
     fireEvent.change(screen.getByLabelText('Select part for Barrel'), { target: { value: 'Long Rifle Barrel' } });
     expect(screen.getByText('No slot faults')).toBeTruthy();
   });
+
+  it('7. GridCanvasViewport: supports 0-based y_up SHIP grid, real -1/0/1 decks, Fit button, and centerline mirroring', () => {
+    const props = makeUi({
+      revision: 1,
+      catalog: {
+        kind: 'SHIP',
+        title: 'Ship sheet',
+        viewport: 'grid',
+        width: 40,
+        height: 40,
+        decks: [
+          { id: -1, label: 'Hold' },
+          { id: 0, label: 'Main deck' },
+          { id: 1, label: 'Deck above' },
+        ],
+        grid: {
+          supports_mirror: 1,
+          supports_box: 1,
+          supports_roof: 1,
+          supports_ghost_below: 1,
+          supports_rotate: 1,
+          origin_one_based: 0,
+          y_up: 1,
+          centerline: 20,
+          gunwale_min_tiles: 30,
+        },
+        parts: [
+          { key: 'w', name: 'Wood floor', category: 'floors', layer: 'structure', sprite: 'shipd_floor_w.png' },
+          { key: 'WT', name: 'Watertight door', category: 'pieces', layer: 'structure', sprite: 'shipd_piece_WT_1.png', turns: 1 },
+        ],
+      },
+      state: {
+        name: 'Test sloop',
+        active_deck: 0,
+        grid: {
+          width: 40,
+          height: 40,
+          cells: {
+            '18,10': { base: 'w', piece: 'WT', dir: 4 },
+            '20,15': { base: 'w' },
+          },
+          decks: {
+            '-1': { '20,15': { base: 's' } },
+            '0': {
+              '18,10': { base: 'w', piece: 'WT', dir: 4 },
+              '20,15': { base: 'w' },
+            },
+          },
+        },
+      },
+    });
+    render(<DesignPlanner {...props} />);
+
+    expect(screen.getByRole('button', { name: 'Fit' })).toBeTruthy();
+    expect(screen.getByText('Apply at 0,0')).toBeTruthy();
+    const canvas = screen.getByRole('img', { name: /Grid blueprint 40 by 40 tiles, 2 occupied/ });
+    // y_up: ArrowUp increases y, ArrowDown decreases y
+    fireEvent.keyDown(canvas, { key: 'ArrowUp' });
+    expect(screen.getByText('Apply at 0,1')).toBeTruthy();
+    fireEvent.keyDown(canvas, { key: 'ArrowDown' });
+    expect(screen.getByText('Apply at 0,0')).toBeTruthy();
+
+    // Switching deck tabs uses real -1 / 0 / 1 deck ids
+    fireEvent.click(screen.getByRole('tab', { name: 'Hold' }));
+    expect(screen.getByRole('img', { name: /1 occupied/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Main deck' }));
+    expect(screen.getByRole('img', { name: /2 occupied/ })).toBeTruthy();
+
+    // Mirror across centerline=20 mirrors x=18 -> x=22 and paints into piece/dir
+    fireEvent.click(screen.getByRole('button', { name: 'Mirror' }));
+    fireEvent.click(screen.getByRole('button', { name: /Apply at 0,0/ }));
+    expect(screen.getByRole('img', { name: /3 occupied/ })).toBeTruthy();
+  });
 });

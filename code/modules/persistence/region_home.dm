@@ -45,12 +45,15 @@
 /proc/region_home_note(account, op, region = null, list/death_record = null)
 	if(!region_home_enabled() || !istext(account) || !length(account)) return FALSE
 	var/delay = 10
-	for(var/attempt = 1, TRUE, attempt++)
+	var/attempt = 1
+	while(region_home_enabled())
 		if(region_home_ask(account, op, region, death_record = death_record)) return TRUE
 		if(attempt == 8)
 			log_game("Region home: still cannot record [op] for [account]; retrying every few minutes.")
+		attempt++
 		sleep(delay)
 		delay = min(delay * 2, 3000)
+	return FALSE
 
 // Accounts that lately asked for their parked land: ckey = world.time.
 var/global/list/region_home_summoned = list()

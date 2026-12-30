@@ -19,7 +19,7 @@ Settlements are sometimes visited by a band of nomads from the wandering clans: 
 
 ### Defending against raids
 
-- Keep valuables in locked or welded storage, and lock your doors.
+- Keep valuables in locked or welded storage, and lock your doors. Raiders open unlocked doors during an assault and batter nailed boards or wooden field barricades blocking their way.
 - Keep a few cheap tools, food or coins handy to pay a small tribute.
 - Raiders prefer armed targets. Put your fighters in front.
 
@@ -54,6 +54,14 @@ Killing raiders who attacked you is self-defence and costs nothing. Your standin
 | Stranger | -3 to 4 | Normal prices. |
 | Distrusted | -4 to -7 | Goods cost 25% more. |
 | Wanted | -8 or less | Traders refuse your payment, and raiders who see you attack you on sight, before anyone else. |
+
+## Waystone caravans, muster posts and road travellers
+
+On persistent worlds, settlements can also draw regular road traffic without waiting for a staff event:
+
+- **Trade waystones.** Carve a built stone cairn with a chisel, hammer, flint or knife (**Carve Trade Waystone**) to mark a roadside trading stop. Passing guild merchants and armed caravan guards visit active waystones to sell scarce imports for the current era and grant **trade writs** on larger purchases. From the Copper Age onward, merchants also buy local goods up to their purse limit or issue a **carrier bill of exchange** payable once that caravan returns safely; in the earliest stone-tool age they carry no coin purse and only sell imports. Posting trade writs on a waystone raises local trading standing, while depositing coins in contract escrow unlocks contract-only cargo. Killing a caravan merchant triggers a district boycott and voids that caravan's bills; killing a caravan guard also triggers a district boycott, though issued bills remain payable if the merchant still returns. Forcing a **caravan strongbox** destroys each cargo item or stack half the time and marks any survivors stolen.
+- **Muster posts and watchmen.** Fortify a wooden signpost with 10 wood (**Establish Muster Post**, spaced at least 64 tiles apart) and fund its pay chest with coins or metal bars. Funded posts maintain a patrol of hired watchmen who guard the road against predators, raiders and thieves carrying stolen caravan goods, and desert after two unpaid pay cycles. Use an empty hand on a funded post to draw a **muster tabard** (so watchmen recognize your people on sight), issue a thirty-minute **escort writ** for up to two watchmen, or hire a **contract laborer** to clear brush and gather loose timber and stone.
+- **Shrine pilgrims and frontier patrols.** Up to three times a day, peaceful **pilgrims** walk in to bow at ground-level altars and share road news, leaving a small coin offering from the Copper Age onward. Frontier **raider patrols** occasionally scout settled districts and retreat once half their party falls.
 
 ## When the server restarts
 

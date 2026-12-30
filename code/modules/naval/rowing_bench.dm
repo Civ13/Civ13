@@ -54,6 +54,20 @@
 	thrust = CRAFT_OAR_THRUST
 	top_step = VESSEL_SPEED_FULL
 	sustained = FALSE
+	var/tmp/last_tire_warn = 0
+
+/// Returns the coxswain synchronization step-delay multiplier for synced rowers under ahead orders (down to 0.80).
+/datum/craft/proc/coxswain_sync_factor()
+	if (anchored || speed <= 0 || astern || istype(body, /datum/craft_body/built/air))
+		return 1
+	var/rowers = 0
+	for (var/datum/craft_drive/fitted/oars/D in drives)
+		if (D.ready())
+			rowers++
+	if (rowers < 2)
+		return 1
+	last_coxswain_tick = world.time
+	return max(0.80, 1 - (rowers - 1) * 0.05)
 
 /// Returns the mob rowing at the oars' bench, or null.
 /datum/craft_drive/fitted/oars/proc/rower()
@@ -66,17 +80,26 @@
 	var/mob/living/human/H = rower()
 	return H && H.stats && H.stats["stamina"] && H.stats["stamina"][1] >= OAR_MIN_STAMINA
 
-// The rower pays for the water she just covered, by the telegraph step.
+// The rower pays for the water she just covered, normalized by real elapsed time.
 /datum/craft_drive/fitted/oars/burn(share = 1)
 	if (!ready())
 		return 0
 	var/mob/living/human/H = rower()
 	var/steps = max(1, round(share * VESSEL_SPEED_FULL))
+	var/elapsed_ds = VESSEL_HOP_INTERVAL
+	if (craft)
+		if (isnum(craft.burn_elapsed_ds))
+			elapsed_ds = craft.burn_elapsed_ds
+		else if (craft.glides())
+			elapsed_ds = craft.ocean_sail_interval(craft.sail_interval()) * max(1, craft.speed * VESSEL_TILES_PER_STEP)
+	var/time_scale = clamp(elapsed_ds / VESSEL_HOP_INTERVAL, 0.01, 1)
+	var/drain = OAR_STAMINA_PER_STEP * steps * time_scale
 	var/list/stamina = H.stats["stamina"]
-	stamina[1] = max(0, stamina[1] - OAR_STAMINA_PER_STEP * steps)
+	stamina[1] = max(0, stamina[1] - drain)
 	if (stamina[1] < OAR_MIN_STAMINA)
 		to_chat(H, SPAN_WARNING("Your arms are spent: you can pull no more until you have rested."))
-	else if (stamina[1] < OAR_STAMINA_PER_STEP * steps)
+	else if (stamina[1] < OAR_MIN_STAMINA + OAR_STAMINA_PER_STEP && world.time >= last_tire_warn + 150)
+		last_tire_warn = world.time
 		to_chat(H, SPAN_WARNING("You are tiring at the oar."))
 	return 1
 

@@ -49,7 +49,7 @@
 		return assistant_offline(command)
 	if (assistant_slot)
 		return "I'm still thinking about the last question."
-	var/result = player_help().enqueue_assistant(M.client, command, assistant_context(access_level(M)))
+	var/result = civ13_player_help().enqueue_assistant(M.client, command, assistant_context(access_level(M)))
 	if (!islist(result))
 		return istext(result) ? result : assistant_offline(command)
 	var/list/sent = result

@@ -96,6 +96,7 @@ var/ml_runtime_error = FALSE
 	H.hygiene = 150
 	H.bodytemperature = 290
 	H.nutrition = H.max_nutrition
+	H.calories = CALORIE_START
 	H.water = H.max_water
 	H.diet_reserves = list()
 	for (var/group in diet_groups)
@@ -134,12 +135,23 @@ var/ml_runtime_error = FALSE
 	H.bodytemperature = H.species.heat_level_1
 	ml_check(ml_rest(H) == 50, "overheating is not comfortable")
 	H.bodytemperature = 290
-	H.nutrition = H.max_nutrition * 0.25
+	H.nutrition = 0
+	ml_check(ml_rest(H) == 50 && !("going hungry" in H.mood_rest_parts), "an empty stomach with healthy calories does not count as going hungry")
+	H.calories = CALORIE_LEAN - 1
 	ml_check(ml_rest(H) == 42 && H.mood_rest_parts["going hungry"] == -8, "hunger lowers it")
 	H.water = H.max_water * 0.2
 	ml_check(ml_rest(H) == 34 && H.mood_rest_parts["going thirsty"] == -8, "thirst adds to hunger")
 	H.nutrition = H.max_nutrition
+	H.calories = CALORIE_START
 	H.water = H.max_water
+	H.malnourishment = MALNOURISH_MILD
+	ml_check(ml_rest(H) == 45 && H.mood_rest_parts["being malnourished"] == -5, "mild malnourishment lowers it")
+	H.malnourishment = MALNOURISH_SEVERE
+	ml_check(ml_rest(H) == 40 && H.mood_rest_parts["being severely malnourished"] == -10 && !("being malnourished" in H.mood_rest_parts), "severe malnourishment weighs more")
+	H.malnourishment = 0
+	H.scurvy = 3600
+	ml_check(H.has_scurvy() && ml_rest(H) == 44 && H.mood_rest_parts["scurvy"] == -6, "scurvy lowers it")
+	H.scurvy = 0
 	H.traumatic_shock = 50
 	ml_check(ml_rest(H) == 45 && H.mood_rest_parts["being in pain"] == -5, "lasting pain lowers it")
 	H.traumatic_shock = 49
@@ -367,6 +379,7 @@ var/ml_runtime_error = FALSE
 	H.hygiene = 0
 	H.has_fleas = TRUE
 	H.nutrition = 0
+	H.calories = 0
 	H.water = 0
 	H.traumatic_shock = 100
 	H.disease = TRUE
@@ -375,6 +388,7 @@ var/ml_runtime_error = FALSE
 	for (var/group in diet_groups)
 		H.diet_reserves[group] = 0
 	ml_check(ml_rest(H) == 30, "misery is limited to 30 ([H.mood_rest])")
+	H.calories = CALORIE_START
 
 	// Maps without survival needs keep the neutral resting level.
 	H.disease = FALSE

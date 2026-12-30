@@ -37,13 +37,15 @@ when it thickens and a fifth when it clears.
 ## What it does
 
 - **The view:** each drawing step (2 s), a living player out of doors in mist
-  or fog gets a soft haze over the screen, drawn by Fable 5.2 with
-  `tests/sprites/create_weather_fog.py` (`icons/effects/weather_fog.dmi`,
-  `mist_view` and `fog_view`, 128 px scaled six times for mist and ten for
-  fog about the player). It is on `CHAT_PLANE` under chat text and the HUD,
-  tinted dimmer at dusk and nearly black at night (it is drawn above the
-  lighting), and fades over 1.5 s, or 5 s when only the light changes.
-  Indoors and under roofs there is none.
+  or fog gets multi-layer volumetric fog driven by `core/modules/env_sim/fog_view.dm`
+  and `tests/sprites/create_weather_fog.py` (`icons/effects/weather_fog.dmi`):
+  two seamless wind-drifting fBm mist layers (`fog_wisp_a`, `fog_wisp_b`) over
+  soft radial depth banks (`mist_view`, `fog_view`) on `CHAT_PLANE` under chat
+  text and the HUD, tinted cool slate-lavender at night and pale silvery-blue by
+  day. Turning on a flashlight projects an additive volumetric scatter cone
+  (`beam_cone`) and parts the fog ahead (`beam_cutout`) as the player turns,
+  while open-flame torches, lanterns and flares project a warm radial clearing
+  (`ambient_glow`, `radial_cutout`). Indoors and under roofs there is none.
 - **At sea:** mist takes 15 tiles from a lookout's range and fog 25, on top of
   rain or storm (`sea_murk_at()`), and the helm names it.
 - **Rain barrels:** an open barrel catches 2 units of dew where dew forms
