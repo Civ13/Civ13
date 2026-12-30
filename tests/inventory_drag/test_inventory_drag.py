@@ -46,9 +46,14 @@ class InventoryDragTests(unittest.TestCase):
     def test_transfer_requires_reach_and_shown_storage(self):
         body = proc_body(DRAG, '/obj/item/proc/inventory_drag_transfer')
         for guard in ('!ishuman(user)', 'H.incapacitated()', 'H.restrained()', 'extraction_surface_source',
-                      '!inventory_drag_in_reach(src, H)', 'H.s_active != loc', 'slot.parentmob != H'):
+                      '!inventory_drag_in_reach(src, H)', '!inventory_drag_shows(loc, H)', 'slot.parentmob != H'):
             self.assertIn(guard, body)
         self.assertLess(body.index('inventory_drag_in_reach(src, H)'), body.index('istype(over, /obj/screen/inventory)'))
+
+    def test_shut_storage_is_shown_only_to_page_players_who_carry_it(self):
+        body = proc_body(DRAG, '/proc/inventory_drag_shows')
+        self.assertEqual(body.strip(), 'return user.s_active == S || (discord_play_session(user) && (S in storage_window_carried_holders(user)))')
+        self.assertIn('!inventory_drag_shows(S, user)', proc_body(DRAG, '/obj/item/proc/inventory_drag_to_hand'))
 
     def test_only_personal_timed_moves_ignore_walking(self):
         window = (ROOT / 'code/modules/storage_window/storage_window.dm').read_text()
