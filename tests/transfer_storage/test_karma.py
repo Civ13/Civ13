@@ -207,6 +207,7 @@ class KarmaGiving(unittest.TestCase):
         # The window acts only for the client pressing the button; forgetting needs no giving rights.
         act = self.proc('ui_act')
         self.assertIn('change(C.ckey, action, params, action == "forget" ? null : karma_giver_refusal(C))', act)
+        self.assertIn('row_target(C.ckey, ', act)
         self.assertLess(change.index('if (action == "forget")'), change.index('if (refusal)'))
 
     def test_the_list_is_a_tgui_window_not_a_bare_html_page(self):
@@ -214,7 +215,22 @@ class KarmaGiving(unittest.TestCase):
         self.assertIn('open_tgui(user, ui_key, "people_remembered.tmpl"', self.dm)
         self.assertIn('return list("kind", "note", "forget")', self.proc('ui_actions'))
         # Each viewer gets their own list.
-        self.assertIn('"people" = people(C.ckey)', self.proc('ui_interact'))
+        self.assertIn('"people" = window_rows(C.ckey)', self.proc('ui_interact'))
+
+    def test_a_covered_face_is_refused_before_anything_else_is_said(self):
+        refusal = self.proc('karma_target_refusal')
+        self.assertLess(refusal.index('karma_face_unknown(C.mob, H)'), refusal.index('karma_character_ckey(H)'))
+        remember = self.proc('karma_remember')
+        # Asked again after the prompts, and the prompts never read the giver's list.
+        self.assertEqual(remember.count('karma_target_refusal(C, src)'), 2)
+        self.assertNotIn('karma_given', remember)
+
+    def test_the_window_shows_an_account_only_where_no_name_was_saved(self):
+        people = self.proc('people')
+        self.assertIn('person["name"] = seen_name\n\t\telse\n\t\t\tperson["account"] = target', people)
+        self.assertEqual(people.count('person["account"]'), 1)
+        self.assertNotIn('"account" =', people)
+        self.assertIn('person["id"] = row_id(person["id"])', self.proc('window_rows'))
 
     def test_a_memory_keeps_the_person_as_the_giver_saw_them(self):
         remember = self.proc('karma_remember')

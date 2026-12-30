@@ -16,7 +16,7 @@ To remember someone:
 2. Choose **Kindly** or **Poorly**.
 3. Optionally enter a private note for staff (up to 1,000 characters).
 
-Each entry saves the name as you currently know that character (based on [knowing people](Guide_to_Knowing_People.md)) and a small front portrait from that moment. Later name or clothing changes do not alter what you saved.
+Each entry saves the name as you currently know that character (based on [knowing people](Guide_to_Knowing_People.md)) and a small front portrait from that moment. Later name or clothing changes do not alter what you saved. Remembering the same player again replaces your earlier entry and its note.
 
 ## How it works
 
@@ -30,6 +30,7 @@ To review or update everyone you have remembered, open **OOC → People I Rememb
 | --- | --- |
 | Who can use it | Signed-in, Discord-verified BYOND accounts |
 | Valid targets | Other players' living characters, including ones asleep (not yourself) |
+| Covered faces | You can't remember someone whose face is covered. Where names have to be learned, you still can if you know their name and watched them cover it |
 | Note limit | 1,000 characters |
 | Visibility | Only staff see ratings and notes; you see only your own list |
 | Forgetting | Remains available even if your account is no longer Discord-verified |
