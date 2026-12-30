@@ -443,7 +443,7 @@
 	return
 
 /atom/proc/ShiftClick(var/mob/user)
-	if (user.client && user.client.eye == user)
+	if (user.client ? user.client.eye == user : discord_play_session(user)) // on the browser page there is no client
 		user.examinate(src)
 	return
 

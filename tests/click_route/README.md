@@ -15,9 +15,15 @@ flight, and let go of the held movement keys when cancelled.
 bash scripts/cloud_byond_setup.sh   # once, installs the pinned compiler
 python3 tests/ecology_spawning/run_linux.py . tests/click_route/probe.dm
 python3 tests/ecology_spawning/run_linux.py . tests/click_route/page_probe.dm
+python3 tests/ecology_spawning/run_linux.py . tests/click_route/hands_probe.dm
 ```
 
 `page_probe.dm` walks somebody who plays from the browser page, with no game
 client: a click on far ground, Ctrl+click and "Walk here" follow the route at the
 pace of a held key, a held key takes over, and a click that uses what is in hand
 stays a click.
+
+`hands_probe.dm` clicks for the same player on what the character wears and holds: a click uses
+what is in hand on a worn thing, an empty hand opens a bag and takes gloves off, Shift+click
+examines, a drag moves a thing to the other hand, and the Worn tab names the thing, the hand and
+the slot these inputs need.
