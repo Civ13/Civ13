@@ -549,7 +549,7 @@
 		spec["hair"] = P["hair"]
 	if (istext(P["hair_colour"]) && hotel_hex_valid(P["hair_colour"]))
 		spec["hair_colour"] = lowertext(P["hair_colour"])
-	if (islist(P["hair_design"]) && P["hair_design"].len == 3)
+	if (islist(P["hair_design"]) && length(P["hair_design"]) == 3)
 		var/list/hd = P["hair_design"]
 		if ((hd[1] in hotel_all_hairs()) && (hd[2] in hotel_all_hairs()) && (hd[3] in hotel_all_hairs()))
 			spec["hair_design"] = list(hd[1], hd[2], hd[3])
@@ -619,7 +619,7 @@
 			spec["hair_design"] = list(hd_list[1], hd_list[2], hd_list[3])
 		else
 			return list("error" = "Custom hair mixing needs three zones.")
-	else if (islist(spec["hair_design"]) && spec["hair_design"].len == 3)
+	else if (islist(spec["hair_design"]) && length(spec["hair_design"]) == 3)
 		// Clear custom 3-zone design if body style changed and made a zone incompatible.
 		var/list/allowed_now = spec["woman"] ? hotel_hairs_female() : hotel_hairs_male()
 		var/list/cur_hd = spec["hair_design"]
@@ -712,7 +712,7 @@
 
 /// Deterministic cache key for everything visible on a dressed body.
 /proc/hotel_look_key(list/spec)
-	var/hd_key = islist(spec["hair_design"]) && spec["hair_design"].len == 3 ? jointext(spec["hair_design"], "+") : "-"
+	var/hd_key = islist(spec["hair_design"]) && length(spec["hair_design"]) == 3 ? jointext(spec["hair_design"], "+") : "-"
 	return "[spec["woman"] ? 1 : 0]|[spec["outfit"]]|[spec["custom_under"]]|[spec["under_fabric"]]|[spec["hair"]]|[hd_key]|[spec["hair_colour"]]|[spec["facial_hair"]]|[spec["facial_colour"]]|[spec["eye_colour"]]|[spec["skin"]]|[spec["suit"]]|[spec["shoes"]]|[spec["head"]]|[spec["glasses"]]|[spec["neck"]]|[spec["neck_colour"]]|[spec["gloves"]]|[spec["belt"]]|[spec["drink"] || 0]"
 
 /// Applies a validated look spec onto an active guest.
@@ -721,7 +721,7 @@
 	outfit = spec["outfit"]
 	hair = spec["hair"]
 	hair_colour = spec["hair_colour"]
-	hair_design = islist(spec["hair_design"]) && spec["hair_design"].len == 3 ? spec["hair_design"].Copy() : null
+	hair_design = islist(spec["hair_design"]) && length(spec["hair_design"]) == 3 ? spec["hair_design"].Copy() : null
 	facial_hair = spec["facial_hair"] || "Shaved"
 	facial_colour = spec["facial_colour"] || ""
 	eye_colour = spec["eye_colour"] || "#5a4028"
@@ -982,7 +982,7 @@
 	H.g_hair = hex2num(copytext(hcol, 4, 6))
 	H.b_hair = hex2num(copytext(hcol, 6, 8))
 	H.hair_design = null
-	if (islist(spec["hair_design"]) && spec["hair_design"].len == 3 && H.grooming_can_style(spec["hair_design"]))
+	if (islist(spec["hair_design"]) && length(spec["hair_design"]) == 3 && H.grooming_can_style(spec["hair_design"]))
 		H.hair_design = spec["hair_design"].Copy()
 	H.f_style = (istext(spec["facial_hair"]) && (spec["facial_hair"] in hotel_facial_hairs())) ? spec["facial_hair"] : "Shaved"
 	var/fcol = hotel_hex_valid(spec["facial_colour"]) ? spec["facial_colour"] : hcol

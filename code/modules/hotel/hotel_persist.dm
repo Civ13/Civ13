@@ -135,7 +135,7 @@
 	P["woman"] = !!spec["woman"]
 	P["hair"] = spec["hair"]
 	P["hair_colour"] = spec["hair_colour"]
-	P["hair_design"] = islist(spec["hair_design"]) && spec["hair_design"].len == 3 ? spec["hair_design"].Copy() : null
+	P["hair_design"] = islist(spec["hair_design"]) && length(spec["hair_design"]) == 3 ? spec["hair_design"].Copy() : null
 	P["facial_hair"] = spec["facial_hair"] || "Shaved"
 	P["facial_colour"] = spec["facial_colour"] || ""
 	P["eye_colour"] = spec["eye_colour"] || "#5a4028"
