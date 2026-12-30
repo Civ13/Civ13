@@ -29,10 +29,10 @@ To review or update everyone you have remembered, open **OOC → People I Rememb
 | Rule | Detail |
 | --- | --- |
 | Who can use it | Signed-in, Discord-verified BYOND accounts |
-| Valid targets | Other living player-controlled characters (not yourself) |
+| Valid targets | Other players' living characters, including ones asleep (not yourself) |
 | Note limit | 1,000 characters |
 | Visibility | Only staff see ratings and notes; you see only your own list |
-| Forgetting | Remains available even if you can no longer create new ratings |
+| Forgetting | Remains available even if your account is no longer Discord-verified |
 
 There is no cap on how many players you can remember and no minimum playtime requirement to start using **Remember**.
 
