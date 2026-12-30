@@ -6,9 +6,12 @@
 // same on every region and survives characters and deaths:
 //
 //   karma_rating    about the rated ckey; body giver, rating (kindly|poorly), note, faction, shared_cid,
-//                   and for the giver's own list name and portrait: the person as the giver saw them.
-//                   A giver's latest rating of a ckey replaces their earlier ones; revoking
-//                   that latest one leaves the pair with none.
+//                   and for the giver's own list name and portrait: the person as the giver saw them,
+//                   and who: which of the ckey's characters that was (karma_who; none in old records).
+//                   A giver's latest rating of a character replaces their earlier ones of that
+//                   character, and the giver's list keeps the characters apart. For staff a giver
+//                   counts once per ckey, with their newest rating of any of its characters: one
+//                   the giver forgot is passed over, and one staff voided leaves the pair with none.
 //   karma_standing  about a ckey; body value (-2..2), reason. Set by staff; the latest counts.
 //   karma_bar       about a ckey; body reason. That ckey may not give karma until it is revoked.
 //
@@ -23,11 +26,13 @@
 //   karma_set_bar(ckey, barred, reason, author, rank)           -> TRUE when changed
 //   karma_standing(ckey)   -> list(value, reason, author, at), or null
 //   karma_barred(ckey)     -> TRUE when the ckey may not give karma
-//   karma_received(ckey)   -> giver -> that giver's live rating record
-//   karma_given(ckey)      -> target -> rating (kind, at, note, name, portrait), from the coordinator's file and this world's journal
+//   karma_received(ckey)   -> giver -> the one live rating record of that giver that counts
+//   karma_rating_by(giver, target, who) -> that giver's live rating record of one character, or null
+//   karma_given(ckey)      -> karma_key(target, who) -> rating (target, who, kind, at, note, name, portrait), from the coordinator's file and this world's journal
 //   karma_dossier(ckey)    -> list(ckey, standing, barred, hours, summary, ratings) with weights and flags
 #define KARMA_NOTE_LIMIT 1000
 #define KARMA_NAME_LIMIT 400 // an html-encoded name of up to 64 characters
+#define KARMA_WHO_LENGTH 12
 #define KARMA_FULL_WEIGHT_HOURS 100
 #define KARMA_PLAYTIME_FLOOR 0.05
 #define KARMA_AGE_SECONDS 7776000 // 90 days
@@ -82,6 +87,16 @@
 		if (record["kind"] == kind && !record["revoked"] && islist(record["body"]))
 			. += list(record)
 
+// Which character a rating is about, as its body or a list row says it: "" for
+// records from before characters were kept apart.
+/proc/karma_body_who(list/body)
+	var/who = islist(body) ? body["who"] : null
+	return istext(who) && length(who) == KARMA_WHO_LENGTH && ckey(who) == who ? who : ""
+
+// One character of an account, as the giver's list and window know it.
+/proc/karma_key(target, who = "")
+	return "[target]|[who]"
+
 // -- writing ------------------------------------------------------------------
 
 // A giver remembers a target kindly or poorly. Returns the record, or a text
@@ -112,6 +127,9 @@
 		var/list/portrait = character_summary_portrait_ok(seen["portrait"])
 		if (portrait)
 			body["portrait"] = portrait
+		var/who = karma_body_who(seen)
+		if (who)
+			body["who"] = who
 	var/list/record = shared_records.add(target, "karma_rating", body, giver, "Player")
 	if (!islist(record))
 		return "That could not be saved. Try again later."
@@ -153,17 +171,32 @@
 /proc/karma_barred(ckey)
 	return length(karma_live_records(ckey, "karma_bar")) > 0
 
-// A giver's latest rating counts; when staff revoked that one, the pair has
-// none (an older rating never comes back).
-/proc/karma_received(ckey)
-	ckey = ckey(ckey)
-	var/list/by_giver = list()
+// Every giver's latest rating of each of a ckey's characters, revoked or not:
+// karma_key(giver, who) -> record. An older rating of a character never comes back.
+/proc/karma_latest_ratings(ckey)
+	. = list()
 	for (var/list/record in shared_records.records_for(ckey))
 		var/list/body = record["body"]
 		if (record["kind"] != "karma_rating" || !islist(body))
 			continue
 		var/giver = body["giver"]
 		if (!istext(giver) || giver == ckey || !(body["rating"] in list("kindly", "poorly")))
+			continue
+		var/key = karma_key(giver, karma_body_who(body))
+		var/list/known = .[key]
+		if (!known || !shared_records.unix_after(known["at"], record["at"]))
+			.[key] = record
+
+// What counts for staff: one rating per giver, their newest of any character.
+// One the giver took back is passed over; one staff voided leaves the pair with none.
+/proc/karma_received(ckey)
+	ckey = ckey(ckey)
+	var/list/latest = karma_latest_ratings(ckey)
+	var/list/by_giver = list()
+	for (var/key in latest)
+		var/list/record = latest[key]
+		var/giver = record["body"]["giver"]
+		if (islist(record["revoked"]) && record["revoked"]["by"] == giver)
 			continue
 		var/list/known = by_giver[giver]
 		if (!known || !shared_records.unix_after(known["at"], record["at"]))
@@ -174,11 +207,22 @@
 		if (!record["revoked"])
 			.[giver] = record
 
+// A giver's live rating of one of a target's characters, or null.
+/proc/karma_rating_by(giver, target, who = "")
+	var/list/latest = karma_latest_ratings(ckey(target))
+	var/list/record = latest[karma_key(giver, who)]
+	return islist(record) && !record["revoked"] ? record : null
+
 /proc/karma_note_limit()
 	return KARMA_NOTE_LIMIT
 
-// What a ckey has given: target -> list(kind, at, note, name, portrait). The coordinator's
-// karma file covers every region; this world's journal adds what is not synced.
+// A character's mark from whatever tells them apart. It says nothing about them by itself.
+/proc/karma_who_mark(text)
+	return copytext(md5("karma:[text]"), 1, KARMA_WHO_LENGTH + 1)
+
+// What a ckey has given, one row per character: karma_key(target, who) ->
+// list(target, who, kind, at, note, name, portrait). The coordinator's karma file
+// covers every region; this world's journal adds what is not synced.
 /proc/karma_given(ckey)
 	ckey = ckey(ckey)
 	. = list()
@@ -193,7 +237,7 @@
 		if (islist(decoded) && islist(decoded["given"]))
 			for (var/list/row in decoded["given"])
 				if (islist(row) && istext(row["target"]))
-					given[row["target"]] = list("kind" = row["kind"], "at" = row["at"], "note" = row["note"], "name" = row["name"], "portrait" = row["portrait"])
+					given[karma_key(row["target"], karma_body_who(row))] = list("target" = row["target"], "who" = karma_body_who(row), "kind" = row["kind"], "at" = row["at"], "note" = row["note"], "name" = row["name"], "portrait" = row["portrait"])
 	var/list/revoked = shared_records.pending_revokes()
 	for (var/list/record in shared_records.load_journal())
 		var/list/body = record["body"]
@@ -201,15 +245,23 @@
 			continue
 		// Forgetting someone here takes them off the list before the coordinator's file catches up.
 		if (record["kind"] == "revoke" && body["target_kind"] == "karma_rating" && record["author"] == ckey)
-			given -= record["ckey"]
+			given -= karma_key(record["ckey"], karma_who_of(record["ckey"], body["target"]))
 			continue
 		if (record["kind"] != "karma_rating" || body["giver"] != ckey)
 			continue
-		// The journal is in time order: a revoked latest rating leaves the pair with none.
+		// The journal is in time order: a revoked latest rating leaves the character with none.
+		var/who = karma_body_who(body)
 		if (record["id"] in revoked)
-			given -= record["ckey"]
+			given -= karma_key(record["ckey"], who)
 			continue
-		given[record["ckey"]] = list("kind" = body["rating"], "at" = shared_records.time_text(record["at"], "YYYY-MM-DD"), "note" = body["note"], "name" = body["name"], "portrait" = body["portrait"])
+		given[karma_key(record["ckey"], who)] = list("target" = record["ckey"], "who" = who, "kind" = body["rating"], "at" = shared_records.time_text(record["at"], "YYYY-MM-DD"), "note" = body["note"], "name" = body["name"], "portrait" = body["portrait"])
+
+// Which character the rating with this id is about.
+/proc/karma_who_of(ckey, id)
+	for (var/list/record in shared_records.records_for(ckey))
+		if (record["id"] == id)
+			return karma_body_who(record["body"])
+	return ""
 
 // One ckey's karma for staff, weighted like karma.py.
 /proc/karma_dossier(ckey)
@@ -290,6 +342,7 @@
 
 #undef KARMA_NOTE_LIMIT
 #undef KARMA_NAME_LIMIT
+#undef KARMA_WHO_LENGTH
 #undef KARMA_FULL_WEIGHT_HOURS
 #undef KARMA_PLAYTIME_FLOOR
 #undef KARMA_AGE_SECONDS

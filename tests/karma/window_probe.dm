@@ -99,18 +99,18 @@ var/karma_probe_runtime_error = FALSE
 	karma_probe_check(islist(karma_rate("probegiver", "probetraveller", "kindly", "Guarded the gate all night.")), "a rating from before portraits is still saved")
 	karma_probe_check(islist(karma_rate("othergiver", "probemira", "poorly", "Not mine.", "", FALSE, seen)), "another giver remembers the same person")
 	var/list/people = W.people("probegiver")
-	var/list/row = karma_probe_row(people, "probemira")
+	var/list/row = karma_probe_row(people, karma_key("probemira"))
 	var/list/art = row ? row["portrait"] : null
 	karma_probe_check(people.len == 4 && row && row["name"] == "Mira Ashdown" && row["kind"] == "kindly" && findtext(row["note"], "Shared her bread") == 1, "the list shows the saved name, kind and note")
 	karma_probe_check(islist(art) && art["size"] == 32 && length(art["pixels"]) == 1024 && length(art["palette"]) > 3 && art["palette"][1] == "#30271e", "the portrait reaches the window as plain pixels and a palette")
-	var/list/old = karma_probe_row(people, "probetraveller")
+	var/list/old = karma_probe_row(people, karma_key("probetraveller"))
 	karma_probe_check(!("account" in row), "a memory with a name is listed without the account")
 	karma_probe_check(old && isnull(old["name"]) && isnull(old["portrait"]) && old["account"] == "probetraveller", "a memory without a portrait is listed by account")
 	var/list/tampered = seen.Copy()
 	tampered["portrait"] = list(32, 32, "#000000');alert(1)//", "0~1024.")
 	tampered["name"] = "<b>[jointext(new /list(500), "x")]</b>"
 	karma_rate("probegiver", "probebad", "kindly", "", "", FALSE, tampered)
-	var/list/bad = karma_probe_row(W.people("probegiver"), "probebad")
+	var/list/bad = karma_probe_row(W.people("probegiver"), karma_key("probebad"))
 	karma_probe_check(bad && isnull(bad["portrait"]) && isnull(bad["name"]), "a malformed portrait or oversized name is not saved")
 	W.change("probegiver", "forget", list("value" = "probebad"))
 	text2file(json_encode(list("people" = W.people("probegiver"), "refusal" = null, "note_limit" = karma_note_limit())), "karma_window.json")
@@ -120,10 +120,10 @@ var/karma_probe_runtime_error = FALSE
 	var/list/shown = W.window_rows("probegiver")
 	var/plain_ids = 0
 	for (var/list/person in shown)
-		if (findtext(person["id"], "probe") || W.row_target("probegiver", person["id"]) == null)
+		if (findtext(person["id"], "probe") || W.row_key("probegiver", person["id"]) == null)
 			plain_ids++
 	karma_probe_check(shown.len == 4 && !plain_ids, "each row reaches the window under an id of its own that leads back to it")
-	karma_probe_check(W.row_target("probegiver", W.row_id("probemira")) == "probemira" && isnull(W.row_target("probegiver", "probemira")) && isnull(W.row_target("nobodyelse", W.row_id("probemira"))), "a row id works only in its giver's own list")
+	karma_probe_check(W.row_key("probegiver", W.row_id(karma_key("probemira"))) == karma_key("probemira") && isnull(W.row_key("probegiver", "probemira")) && isnull(W.row_key("nobodyelse", W.row_id(karma_key("probemira")))), "a row id works only in its giver's own list")
 
 	// A covered face.
 	var/obj/item/clothing/mask/cover = new /obj/item/clothing/mask/balaclava(mira)
@@ -145,24 +145,77 @@ var/karma_probe_runtime_error = FALSE
 	var/portrait_before = json_encode(row["portrait"])
 	mira.name = "Unknown"
 	W.change("probegiver", "kind", list("value" = "probemira", "kind" = "poorly"))
-	row = karma_probe_row(W.people("probegiver"), "probemira")
+	row = karma_probe_row(W.people("probegiver"), karma_key("probemira"))
 	karma_probe_check(row["kind"] == "poorly" && findtext(row["note"], "Shared her bread") == 1 && row["name"] == "Mira Ashdown" && json_encode(row["portrait"]) == portrait_before, "changing how keeps the note, the name and the portrait")
 	W.change("probegiver", "kind", list("value" = "probemira", "kind" = "fondly"))
-	karma_probe_check(karma_probe_row(W.people("probegiver"), "probemira")["kind"] == "poorly", "an unknown kind changes nothing")
+	karma_probe_check(karma_probe_row(W.people("probegiver"), karma_key("probemira"))["kind"] == "poorly", "an unknown kind changes nothing")
 	W.change("probegiver", "note", list("value" = "probemira", "note" = "She <b>lied</b> about the ford."))
-	row = karma_probe_row(W.people("probegiver"), "probemira")
+	row = karma_probe_row(W.people("probegiver"), karma_key("probemira"))
 	karma_probe_check(row["kind"] == "poorly" && !findtext(row["note"], "<") && findtext(html_decode(row["note"]), "<b>lied</b>") && json_encode(row["portrait"]) == portrait_before, "editing the note keeps the rest and stores markup as text")
 	var/refused = W.change("probegiver", "note", list("value" = "probemira", "note" = "blocked"), "Sign in to BYOND first.")
-	karma_probe_check(findtext(refused, "Sign in to BYOND first.") && !findtext(karma_probe_row(W.people("probegiver"), "probemira")["note"], "blocked"), "a giver who may not give cannot edit")
+	karma_probe_check(findtext(refused, "Sign in to BYOND first.") && !findtext(karma_probe_row(W.people("probegiver"), karma_key("probemira"))["note"], "blocked"), "a giver who may not give cannot edit")
 	karma_probe_check(findtext(W.change("probegiver", "note", list("value" = "nobodyhere", "note" = "x")), "You do not remember them."), "only an existing memory can be changed")
-	karma_probe_check(isnull(W.change("probegiver", "kind", list("value" = "probegiver", "kind" = "kindly"))) && !karma_probe_row(W.people("probegiver"), "probegiver"), "a giver cannot remember themselves through the window")
+	karma_probe_check(isnull(W.change("probegiver", "kind", list("value" = "probegiver", "kind" = "kindly"))) && !karma_probe_row(W.people("probegiver"), karma_key("probegiver")), "a giver cannot remember themselves through the window")
 	var/list/theirs = karma_received("probemira")
 	karma_probe_check(theirs["othergiver"]["body"]["rating"] == "poorly" && theirs["othergiver"]["body"]["note"] == "Not mine.", "another giver's memory of the same person is untouched")
 	var/told = W.change("probegiver", "forget", list("value" = "probemira"), "Sign in to BYOND first.")
-	karma_probe_check(findtext(told, "You no longer remember Mira Ashdown") && !karma_probe_row(W.people("probegiver"), "probemira") && W.people("probegiver").len == 3, "forgetting removes the person and needs no giving rights")
+	karma_probe_check(findtext(told, "You no longer remember Mira Ashdown") && !karma_probe_row(W.people("probegiver"), karma_key("probemira")) && W.people("probegiver").len == 3, "forgetting removes the person and needs no giving rights")
 	theirs = karma_received("probemira")
 	karma_probe_check(length(theirs) == 1 && theirs["othergiver"], "forgetting leaves the other giver's memory alone")
 	// Remembering someone again after forgetting them starts a fresh memory.
 	karma_rate("probegiver", "probemira", "kindly", "", "", FALSE, seen)
-	row = karma_probe_row(W.people("probegiver"), "probemira")
+	row = karma_probe_row(W.people("probegiver"), karma_key("probemira"))
 	karma_probe_check(row && row["kind"] == "kindly" && row["note"] == "", "a forgotten person can be remembered afresh")
+	karma_probe_characters(W, mira, oswin, halla)
+
+// One account playing several characters: the giver's list keeps them apart, and staff count the giver once.
+/proc/karma_probe_remember(giver, target, mob/living/human/viewer, mob/living/human/H, rating, note)
+	var/list/seen = H.karma_seen(viewer)
+	seen["who"] = karma_who(viewer, H, giver, target, seen)
+	return karma_rate(giver, target, rating, note, "", FALSE, seen)
+
+/proc/karma_probe_notes(datum/karma_notes_window/W, giver)
+	var/list/notes = list()
+	for (var/list/person in W.people(giver))
+		notes += person["note"]
+	return jointext(sortList(notes), ",")
+
+/proc/karma_probe_characters(datum/karma_notes_window/W, mob/living/human/mira, mob/living/human/oswin, mob/living/human/halla)
+	mira.name = mira.real_name
+	for (var/masked in list(FALSE, TRUE))
+		map.persistence = masked
+		var/giver = masked ? "maskedgiver" : "opengiver"
+		var/world_name = masked ? "names hidden" : "names shown"
+		if (masked)
+			oswin.recognition_merge(mira.get_identity_token(), list("n" = "Mira Ashdown", "nt" = recognition_now(), "s" = recognition_now()))
+		// An entry from before characters were kept apart.
+		karma_rate(giver, "probetwo", "kindly", "a0", "", FALSE, list("name" = "Mira Ashdown"))
+		karma_probe_remember(giver, "probetwo", oswin, halla, "poorly", "b1")
+		karma_probe_check(karma_probe_notes(W, giver) == "a0,b1", "[world_name]: a second character gets an entry of their own beside an old one")
+		karma_probe_remember(giver, "probetwo", oswin, mira, "kindly", "a1")
+		karma_probe_check(karma_probe_notes(W, giver) == "a1,b1", "[world_name]: a known character goes on in their old entry")
+		karma_probe_remember(giver, "probetwo", oswin, halla, "poorly", "b2")
+		karma_probe_check(karma_probe_notes(W, giver) == "a1,b2", "[world_name]: remembering the same character again replaces only that entry")
+		var/list/received = karma_received("probetwo")
+		karma_probe_check(received[giver] && received[giver]["body"]["note"] == "b2", "[world_name]: staff see one rating, the newest")
+		var/key = null
+		for (var/list/person in W.people(giver))
+			if (person["note"] == "b2")
+				key = person["id"]
+			karma_probe_check(!("account" in person), "[world_name]: neither entry shows the account")
+		W.change(giver, "kind", list("value" = key, "kind" = "kindly"))
+		karma_probe_check(karma_probe_notes(W, giver) == "a1,b2" && karma_probe_row(W.people(giver), key)["kind"] == "kindly", "[world_name]: changing one entry keeps it apart from the other")
+		W.change(giver, "forget", list("value" = key))
+		received = karma_received("probetwo")
+		karma_probe_check(karma_probe_notes(W, giver) == "a1" && received[giver] && received[giver]["body"]["note"] == "a1", "[world_name]: forgetting one leaves the other, which then counts for staff")
+		karma_probe_remember(giver, "probetwo", oswin, halla, "poorly", "b3")
+		received = karma_received("probetwo")
+		shared_records.revoke(received[giver], "probeadmin", "Host", "voided")
+		received = karma_received("probetwo")
+		karma_probe_check(karma_probe_notes(W, giver) == "a1" && !received[giver], "[world_name]: staff voiding the one that counts leaves the pair with none")
+	// A stranger's entry never joins an old one that happens to carry the same description.
+	var/list/stranger = halla.karma_seen(oswin)
+	karma_rate("strangergiver", "probetwo", "kindly", "s0", "", FALSE, stranger)
+	karma_probe_remember("strangergiver", "probetwo", oswin, halla, "kindly", "s1")
+	karma_probe_check(karma_probe_notes(W, "strangergiver") == "s0,s1", "someone whose name is not known gets a new entry")
+	map.persistence = FALSE

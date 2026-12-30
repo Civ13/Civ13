@@ -62,6 +62,20 @@
 	if (portrait)
 		.["portrait"] = portrait
 
+// Which character this is in the giver's own list (the ledger's who). The list
+// is about the people the giver met, so each character has a place of their own
+// and says nothing about the others. Where names are hidden it is the body's
+// identity token; elsewhere the name, since bodies there last one round.
+// Someone the giver knows by the name on an entry from before characters were
+// kept apart goes on in that entry.
+/proc/karma_who(mob/viewer, mob/living/human/H, giver, target, list/seen)
+	if (!names_masked() || (viewer && viewer.recalled_name_of(H)))
+		var/list/given = karma_given(giver)
+		var/list/old = given[karma_key(target)]
+		if (old && length(old["name"]) && old["name"] == seen["name"])
+			return ""
+	return karma_who_mark(names_masked() ? H.get_identity_token() : lowertext(H.real_name))
+
 /mob/living/human/verb/karma_remember()
 	set name = "Remember"
 	set category = null
@@ -92,7 +106,9 @@
 	var/mob/living/human/giver = usr
 	if (istype(giver))
 		faction = istext(giver.civilization) && giver.civilization != "none" ? giver.civilization : ""
-	var/result = karma_rate(C.ckey, target, choice == "Kindly" ? "kindly" : "poorly", note, faction, shared_cid, karma_seen(usr))
+	var/list/seen = karma_seen(usr)
+	seen["who"] = karma_who(usr, src, C.ckey, target, seen)
+	var/result = karma_rate(C.ckey, target, choice == "Kindly" ? "kindly" : "poorly", note, faction, shared_cid, seen)
 	if (istext(result))
 		to_chat(usr, SPAN_WARNING(result))
 		return
@@ -114,38 +130,43 @@ var/global/datum/karma_notes_window/karma_notes_window = new
 /datum/karma_notes_window/proc/people(giver)
 	. = list()
 	var/list/given = karma_given(giver)
-	for (var/target in sortList(given.Copy()))
-		var/list/row = given[target]
-		var/list/person = list("id" = target, "kind" = row["kind"] == "poorly" ? "poorly" : "kindly",
+	for (var/key in sortList(given.Copy()))
+		var/list/row = given[key]
+		var/list/person = list("id" = key, "kind" = row["kind"] == "poorly" ? "poorly" : "kindly",
 			"note" = istext(row["note"]) ? row["note"] : "", "at" = istext(row["at"]) ? row["at"] : "")
 		var/seen_name = row["name"]
 		if (istext(seen_name) && length(seen_name) && length(seen_name) <= 400)
 			person["name"] = seen_name
 		else
-			person["account"] = target
+			person["account"] = row["target"]
 		var/list/portrait = character_summary_portrait_ok(row["portrait"])
 		if (portrait)
 			person["portrait"] = list("size" = portrait[1], "palette" = splittext(portrait[3], ","),
 				"pixels" = painting_unpack(portrait[4], portrait[1] * portrait[2]))
 		. += list(person)
 
-// What the window calls a remembered account.
-/datum/karma_notes_window/proc/row_id(target)
+// What the window calls a remembered character (karma_key).
+/datum/karma_notes_window/proc/row_id(key)
 	if (!row_salt)
 		row_salt = md5("[rand(1, 1000000000)]:[rand(1, 1000000000)]:[world.realtime]:\ref[src]")
-	return copytext(md5("[row_salt]:[target]"), 1, 17)
+	return copytext(md5("[row_salt]:[key]"), 1, 17)
 
-// The rows as the window gets them: people() with each account swapped for its row id.
+// The rows as the window gets them: people() with each key swapped for its row id,
+// in the order of those ids, so that nothing shows which rows share an account.
 /datum/karma_notes_window/proc/window_rows(giver)
-	. = people(giver)
-	for (var/list/person in .)
+	var/list/by_id = list()
+	for (var/list/person in people(giver))
 		person["id"] = row_id(person["id"])
+		by_id[person["id"]] = person
+	. = list()
+	for (var/id in sortList(by_id))
+		. += list(by_id[id])
 
-// The account behind a row of this giver's own list, or null.
-/datum/karma_notes_window/proc/row_target(giver, id)
-	for (var/target in karma_given(giver))
-		if (row_id(target) == id)
-			return target
+// The key behind a row of this giver's own list, or null.
+/datum/karma_notes_window/proc/row_key(giver, id)
+	for (var/key in karma_given(giver))
+		if (row_id(key) == id)
+			return key
 	return null
 
 /datum/karma_notes_window/proc/show(client/C)
@@ -174,23 +195,23 @@ var/global/datum/karma_notes_window/karma_notes_window = new
 	if (!C)
 		return TRUE
 	params = params.Copy()
-	params["value"] = row_target(C.ckey, "[params["value"]]")
+	params["value"] = row_key(C.ckey, "[params["value"]]")
 	// Forgetting stays open to a giver who may no longer give.
 	var/message = change(C.ckey, action, params, action == "forget" ? null : karma_giver_refusal(C))
 	if (message)
 		to_chat(C, message)
 	return TRUE
 
-// One button press by giver. params["value"] is the remembered account: only
-// the giver's own live rating of it can be changed or forgotten. Returns the
+// One button press by giver. params["value"] is the remembered character's key:
+// only the giver's own live rating of them can be changed or forgotten. Returns the
 // line to tell the giver, or null.
 /datum/karma_notes_window/proc/change(giver, action, list/params, refusal)
 	giver = ckey(giver)
-	var/target = ckey("[params["value"]]")
+	var/list/parts = splittext("[params["value"]]", "|")
+	var/target = ckey(parts[1])
 	if (!length(giver) || !length(target) || target == giver)
 		return null
-	var/list/received = karma_received(target)
-	var/list/record = received[giver]
+	var/list/record = karma_rating_by(giver, target, parts.len > 1 ? parts[2] : "")
 	if (!islist(record) || !islist(record["body"]))
 		return SPAN_WARNING("You do not remember them.")
 	var/list/body = record["body"]
@@ -212,7 +233,7 @@ var/global/datum/karma_notes_window/karma_notes_window = new
 			note = "[params["note"]]"
 		else
 			return null
-	// The person stays as they were first seen: the name and portrait carry over.
+	// The person stays as they were first seen: the name, the portrait and who they are carry over.
 	var/result = karma_rate(giver, target, rating, note, body["faction"], body["shared_cid"], body)
 	if (istext(result))
 		return SPAN_WARNING(result)

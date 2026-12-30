@@ -114,7 +114,38 @@ class Karma(unittest.TestCase):
         with open(DM, encoding='utf-8') as f:
             given = re.search(r'\n/proc/karma_given\(.*?(?=\n/|\Z)', f.read(), re.S).group(0)
         self.assertIn('record["kind"] == "revoke" && body["target_kind"] == "karma_rating" && record["author"] == ckey', given)
-        self.assertEqual(given.count('given -= record["ckey"]'), 2)
+        self.assertEqual(given.count('given -= karma_key(record["ckey"], '), 2)
+
+    def test_a_players_characters_stay_apart_for_the_giver_and_count_once_for_staff(self):
+        first, second = 'a' * 12, 'b' * 12
+        self.rate('amy', 'bob', 'kindly', note='Old', name='Bo')  # from before characters were kept apart
+        self.rate('amy', 'bob', 'kindly', note='Bread', name='Mira', who=first)
+        latest = self.rate('amy', 'bob', 'poorly', note='Theft', name='Tam', who=second)
+        files = karma.snapshots(self.db, NOW)
+        self.assertEqual([(g.get('who'), g['name'], g['note']) for g in files['amy']['given']],
+                         [(None, 'Bo', 'Old'), (first, 'Mira', 'Bread'), (second, 'Tam', 'Theft')])
+        rows = files['bob']['ratings']
+        self.assertEqual([(r['giver'], r['kind'], r['note']) for r in rows], [('amy', 'poorly', 'Theft')])
+        self.assertNotIn('who', rows[0])
+        # Remembering the same character again replaces only that one.
+        self.rate('amy', 'bob', 'poorly', note='More bread', name='Mira', who=first)
+        files = karma.snapshots(self.db, NOW)
+        self.assertEqual([g['note'] for g in files['amy']['given']], ['Old', 'More bread', 'Theft'])
+        self.assertEqual([r['note'] for r in files['bob']['ratings']], ['More bread'])
+        # Forgetting one leaves the others, and staff see the newest that is left.
+        self.add('bob', 'revoke', {'target': files['bob']['ratings'][0]['id'], 'target_kind': 'karma_rating'}, author='amy')
+        files = karma.snapshots(self.db, NOW)
+        self.assertEqual([g['note'] for g in files['amy']['given']], ['Old', 'Theft'])
+        self.assertEqual([r['note'] for r in files['bob']['ratings']], ['Theft'])
+        # Staff voiding the one that counts leaves the pair with none.
+        self.add('bob', 'revoke', {'target': latest, 'target_kind': 'karma_rating'}, author='admin')
+        files = karma.snapshots(self.db, NOW)
+        self.assertNotIn('ratings', {k: v for k, v in files.get('bob', {}).items() if v})
+        self.assertEqual([g['note'] for g in files['amy']['given']], ['Old'])
+
+    def test_a_malformed_character_mark_is_ignored(self):
+        for who in ('A' * 12, 'a' * 11, 'a|b', 7, None):
+            self.assertEqual(karma.seen_who({'who': who}), '')
 
     def test_files_are_written_beside_the_snapshots_only_when_changed(self):
         with tempfile.TemporaryDirectory() as root:
@@ -200,14 +231,14 @@ class KarmaGiving(unittest.TestCase):
 
     def test_givers_can_change_and_forget_their_own_ratings_only(self):
         change = self.proc('change')
-        self.assertIn('received[giver]', change)
+        self.assertIn('karma_rating_by(giver, target, ', change)
         self.assertIn('shared_records.revoke(record, giver', change)
         self.assertIn('target == giver', change)
         self.assertIn('/client/verb/karma_notes()', self.dm)
         # The window acts only for the client pressing the button; forgetting needs no giving rights.
         act = self.proc('ui_act')
         self.assertIn('change(C.ckey, action, params, action == "forget" ? null : karma_giver_refusal(C))', act)
-        self.assertIn('row_target(C.ckey, ', act)
+        self.assertIn('row_key(C.ckey, ', act)
         self.assertLess(change.index('if (action == "forget")'), change.index('if (refusal)'))
 
     def test_the_list_is_a_tgui_window_not_a_bare_html_page(self):
@@ -227,14 +258,15 @@ class KarmaGiving(unittest.TestCase):
 
     def test_the_window_shows_an_account_only_where_no_name_was_saved(self):
         people = self.proc('people')
-        self.assertIn('person["name"] = seen_name\n\t\telse\n\t\t\tperson["account"] = target', people)
+        self.assertIn('person["name"] = seen_name\n\t\telse\n\t\t\tperson["account"] = row["target"]', people)
         self.assertEqual(people.count('person["account"]'), 1)
         self.assertNotIn('"account" =', people)
         self.assertIn('person["id"] = row_id(person["id"])', self.proc('window_rows'))
 
     def test_a_memory_keeps_the_person_as_the_giver_saw_them(self):
         remember = self.proc('karma_remember')
-        self.assertIn('shared_cid, karma_seen(usr))', remember)
+        self.assertIn('karma_seen(usr)\n\tseen["who"] = karma_who(usr, src, C.ckey, target, seen)', remember)
+        self.assertIn('shared_cid, seen)', remember)
         seen = self.proc('karma_seen')
         self.assertIn('html_encode(copytext(viewer ? viewer.known_name_of(src, FALSE) : "[name]", 1, 65))', seen)
         self.assertIn('character_summary_portrait()', seen)
