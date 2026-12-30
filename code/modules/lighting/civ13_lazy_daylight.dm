@@ -51,7 +51,7 @@ var/global/list/civ13_lazy_unlight_pending = null
 
 /// Returns TRUE when area A is dynamically lit under Civ13's map exclusion rules.
 /proc/civ13_lazy_daylight_area_is_dynamic(area/A)
-	if (!istype(A) || !A.dynamic_lighting || A.is_void_area)
+	if (!istype(A) || !A.dynamic_lighting)
 		return FALSE
 	if (map && length(map.areas_without_lighting))
 		for (var/area_type in map.areas_without_lighting)
@@ -101,6 +101,8 @@ var/global/list/civ13_lazy_unlight_pending = null
 		return FALSE
 	var/area/A = T.loc
 	if (!civ13_lazy_daylight_area_is_dynamic(A))
+		return FALSE
+	if (A.is_void_area && istype(T, /turf/wall/indestructable))
 		return FALSE
 	var/atom/movable/lighting_overlay/O = LD ? LD.take_overlay() : null
 	if (O)
@@ -224,7 +226,7 @@ var/global/list/civ13_lazy_unlight_pending = null
 					W.icon_state = "black"
 					qdel_list(W.overlays)
 					qdel_list(W.damage_overlays)
-				continue
+					continue
 			if (!A.dynamic_lighting)
 				T.sync_fullbright_coverage()
 				continue

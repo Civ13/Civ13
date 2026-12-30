@@ -178,11 +178,25 @@ Please contact me on #coderbus IRC. ~Carn x
 	..()
 	if(client)
 		human_clients_mob_list |= src
+	eject_orphaned_snacks()
 	update_hud()
 	update_directional_cover()
 	show_location_blurb()
 	holiday_login()
 	return
+
+/// Moves any snack items trapped unequipped directly inside this human's contents out onto their turf.
+/mob/living/human/proc/eject_orphaned_snacks()
+	if (!isturf(loc))
+		return 0
+	var/list/equipped = get_equipped_items(TRUE)
+	var/moved = 0
+	for (var/obj/item/weapon/reagent_containers/food/snacks/S in contents)
+		if (S == shoulder || (S in equipped))
+			continue
+		S.forceMove(loc)
+		moved++
+	return moved
 
 //UPDATES OVERLAYS FROM OVERLAYS_LYING/OVERLAYS_STANDING
 //this proc is messy as I was forced to include some old laggy cloaking code to it so that I don't break cloakers
