@@ -189,3 +189,5 @@
 			#endif
 		else if (streamed_ground && (delta_r > 0 || delta_g > 0 || delta_b > 0))
 			streamed_ground.light_tile(T) // ground_daylight.dm
+		else if (lazy_daylight_instance && (delta_r > 0 || delta_g > 0 || delta_b > 0) && lazy_daylight_instance.manages_z(T.z))
+			lazy_daylight_instance.light_tile(T)

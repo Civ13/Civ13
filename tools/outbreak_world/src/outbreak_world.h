@@ -12,7 +12,7 @@ extern "C" {
 #endif
 
 #define OW_ABI_TAG            "civ13-outbreak-world-v1"
-#define OW_PROTOCOL_REV       4u
+#define OW_PROTOCOL_REV       5u
 #define OW_SIDECAR_IDENTITY   "outbreak-world-sapphire-v1"
 
 /* Dynamic large-payload framing limits: dense town square JSON up to 4 MiB. */
@@ -53,7 +53,9 @@ enum {
 	OW_OP_SIM_WARM_BATCH       = 27,
 	OW_OP_SIM_HORDE_PULL_DELTAS = 28,
 	/* Protocol rev 4 binary SPK square metadata (zero JSON encode/decode) */
-	OW_OP_SPK_SQUARE_META_BIN  = 29
+	OW_OP_SPK_SQUARE_META_BIN  = 29,
+	/* Protocol rev 5 64-bit Sapphire batched ground_hash kernel */
+	OW_OP_SIM_HASH_BATCH       = 30
 };
 
 enum {
@@ -189,6 +191,14 @@ typedef struct {
 	uint32_t return_q16;
 	uint32_t rng_state;
 } OwDeadReturnReq;
+
+typedef struct {
+	uint64_t ab_pairs;
+	uint64_t out_hashes;
+	uint64_t count;
+	uint32_t seed;
+	uint32_t salt;
+} OwHashBatchReq;
 
 typedef struct {
 	uint32_t magic;
@@ -356,6 +366,7 @@ _Static_assert(sizeof(OwSpkBuildAddReq) == 40, "SpkBuildAddReq size mismatch");
 _Static_assert(sizeof(OwSpkBuilder) == 136, "SpkBuilder size mismatch");
 _Static_assert(sizeof(OwWalRecHdr) == 16, "WalRecHdr size mismatch");
 _Static_assert(sizeof(OwKkvSubHdr) == 16, "KkvSubHdr size mismatch");
+_Static_assert(sizeof(OwHashBatchReq) == 32, "HashBatchReq size mismatch");
 #endif
 
 /* Sapphire exported symbols from world_store.asm */
@@ -389,6 +400,7 @@ uint64_t ow_hottest_scan(const OwHotScanReq *req);
 uint64_t ow_heat_decay_rect(const OwHeatDecayReq *req);
 uint64_t ow_heat_decay_batch(const OwHeatDecayReq *req);
 uint64_t ow_horde_pull_ring(const OwHordePullReq *req);
+uint64_t ow_ground_hash_batch(const OwHashBatchReq *req);
 
 #else /* 32-bit x86 shim declarations matching std/i386/proc.asm */
 

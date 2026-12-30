@@ -13,7 +13,13 @@
 
 /// Returns TRUE when this tile has no light but daylight, drawn by its area.
 /turf/proc/plain_daylight()
-	return streamed_ground && !lighting_overlay && !streamed_ground.is_filler(src) && loc:dynamic_lighting
+	if (lighting_overlay)
+		return FALSE
+	if (streamed_ground)
+		return !streamed_ground.is_filler(src) && loc:dynamic_lighting
+	if (lazy_daylight_instance && lazy_daylight_instance.manages_z(z))
+		return civ13_lazy_daylight_area_is_dynamic(loc)
+	return FALSE
 
 /// Returns the colour of plain daylight on this tile, as list(red, green, blue) from 0 to 1.
 /turf/proc/plain_daylight_colour()
@@ -205,7 +211,7 @@
 		O.loc = null
 		T.lighting_overlay = null
 		// One still queued for an update would be deleted when its turn comes.
-		if (spare_overlays.len < GROUND_SPARE_OVERLAYS && !O.needs_update)
+		if (spare_overlays.len < scaled_pool_cap(128, 64, GROUND_SPARE_OVERLAYS) && !O.needs_update)
 			O.lighting_overlay_unregister()
 			spare_overlays += O
 		else

@@ -40,6 +40,10 @@
 /datum/ground_source/proc/release_caches()
 	current = null
 
+/// Trims optional in-memory caches according to active_visitors count during low-traffic ticks.
+/datum/ground_source/proc/trim_caches(active_visitors = 0)
+	return
+
 /// A whole number from 0 to 65520 that is always the same for the same four. Every step stays exact below 2^24.
 /proc/ground_hash(seed, a, b, salt = 0)
 	. = seed % 65521

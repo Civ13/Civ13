@@ -47,7 +47,7 @@
 
 /// Works out the next second of music state M, and plays it to C when there is one.
 /proc/outbreak_music_follow(list/M, wanted, client/C)
-	var/static/list/pieces = list("calm" = 'sound/music/outbreak/calm.ogg', "tense" = 'sound/music/outbreak/tense.ogg', "chase" = 'sound/music/outbreak/chase.ogg')
+	var/static/list/pieces = list("calm" = "sound/music/outbreak/calm.ogg", "tense" = "sound/music/outbreak/tense.ogg", "chase" = "sound/music/outbreak/chase.ogg")
 	if (wanted)
 		M[5] = MUSIC_LINGER
 	else if (M[5] > 0)
@@ -72,7 +72,7 @@
 		if (wanted)
 			M[2] = wanted == "chase" ? MUSIC_VOLUME / 2 : MUSIC_FADE
 			if (C)
-				C << sound(pieces[wanted], repeat = wanted != "calm", wait = 0, channel = M[3], volume = M[2])
+				C << sound(civ13_sound_file(pieces[wanted]), repeat = wanted != "calm", wait = 0, channel = M[3], volume = M[2])
 	else if (wanted && M[2] < MUSIC_VOLUME)
 		M[2] = min(MUSIC_VOLUME, M[2] + MUSIC_FADE)
 		outbreak_music_volume(C, M[3], M[2])

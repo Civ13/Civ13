@@ -396,7 +396,7 @@
 /obj/effect/outbreak_copter/proc/sound_off()
 	if (world.time > next_beat)
 		next_beat = world.time + 26 SECONDS
-		playsound(loc, 'sound/effects/aircraft/uh1.ogg', 80, FALSE, 60)
+		playsound(loc, "sound/effects/aircraft/uh1.ogg", 80, FALSE, 60)
 	if (world.time > next_noise)
 		next_noise = world.time + 20 SECONDS
 		outbreak()?.dead.noise(loc, COPTER_REACH)

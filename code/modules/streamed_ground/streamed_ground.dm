@@ -76,6 +76,8 @@ var/global/ground_placing = FALSE
 	/// The vehicles its making put on it, and how many of parked it has seen to.
 	var/list/cars_made
 	var/cars_done = 0
+	/// TRUE once any non-ignored atom, turf, floor, or stocked container on this square may have changed since making.
+	var/possibly_dirty = FALSE
 	/// Why it cannot be unloaded now, or null.
 	var/held
 	/// Percent of a tick the work on it has taken, and the tick usage when this stretch of it began.
@@ -151,6 +153,8 @@ var/global/ground_placing = FALSE
 	var/refills = 0
 	var/load_ms = 0
 	var/unload_ms = 0
+	/// Loaded squares that skipped full unload scanning because possibly_dirty stayed FALSE.
+	var/tmp/clean_unloads = 0
 	/// The most of one tick the loader has taken in one go, in percent.
 	var/longest = 0
 	/// Target grid size and world.time when excess grid tiles first became eligible to shrink.
@@ -189,9 +193,9 @@ var/global/ground_placing = FALSE
 	if (world.params["bubble_atlas"] == "0")
 		use_bubble_atlas = FALSE
 	if (use_bubble_atlas)
-		atlas = new /datum/sparse_bubble_atlas(z, SPARSE_ATLAS_MODE_VIRTUAL, width, height, GROUND_SQUARE, 20, 2, min(width, GROUND_GRID_MIN))
-		atlas.grid_step = GROUND_GRID_STEP
-		atlas.grid_rim = GROUND_GRID_RIM
+		atlas = new /datum/sparse_bubble_atlas(z, SPARSE_ATLAS_MODE_VIRTUAL, width, height, GROUND_SQUARE, SPARSE_ATLAS_MICRO_SLOT_SQUARES, 2, min(width, GROUND_GRID_MIN))
+		atlas.grid_step = SPARSE_ATLAS_DEFAULT_GRID_STEP
+		atlas.grid_rim = SPARSE_ATLAS_DEFAULT_GRID_RIM
 		sparse_atlas_ss().register_atlas(atlas)
 	filler_area = locate(world.area)
 	if (!filler_area || filler_area.type != world.area)
@@ -306,6 +310,55 @@ var/global/ground_placing = FALSE
 		return FALSE
 	return TRUE
 
+/// Returns an estimate of active online visitors/players on streamed ground for population-scaled pools.
+/datum/streamed_ground/proc/active_visitor_count()
+	var/count = extra_visitors.len
+	for (var/client/C in clients)
+		var/mob/living/L = C.mob
+		if (istype(L) && L.stat != DEAD && C.inactivity < GROUND_IDLE)
+			count++
+	if (length(agent_characters))
+		for (var/mob/living/L in agent_characters)
+			if (L.stat != DEAD && discord_play_session(L))
+				count++
+	return max(0, count)
+
+/// Computes a population-scaled pool capacity bounded by min_cap and max_cap.
+/datum/streamed_ground/proc/scaled_pool_cap(per_visitor, min_cap, max_cap)
+	var/v = active_visitor_count()
+	if (v <= 0)
+		return min_cap
+	return clamp(min_cap + v * per_visitor, min_cap, max_cap)
+
+/// Trims spare lighting overlays, trees, roofs, and source block-plan caches to current population-scaled caps.
+/datum/streamed_ground/proc/trim_spare_pools()
+	var/was_placing = ground_placing
+	ground_placing = TRUE
+	var/overlay_cap = scaled_pool_cap(128, 64, GROUND_SPARE_OVERLAYS)
+	while (spare_overlays.len > overlay_cap)
+		var/atom/movable/lighting_overlay/O = spare_overlays[spare_overlays.len]
+		spare_overlays.len--
+		if (O && !QDELETED(O))
+			qdel(O)
+	var/tree_cap = scaled_pool_cap(192, 64, GROUND_SPARE_TREES)
+	while (spare_trees.len > tree_cap)
+		var/obj/structure/wild/tree/live_tree/TR = spare_trees[spare_trees.len]
+		spare_trees.len--
+		if (TR && !QDELETED(TR))
+			qdel(TR)
+	var/roof_cap = scaled_pool_cap(160, 64, GROUND_SPARE_ROOFS)
+	for (var/rtype in spare_roofs)
+		var/list/rpool = spare_roofs[rtype]
+		if (!islist(rpool))
+			continue
+		while (rpool.len > roof_cap)
+			var/obj/roof/R = rpool[rpool.len]
+			rpool.len--
+			if (R && !QDELETED(R))
+				qdel(R)
+	ground_placing = was_placing
+	source?.trim_caches(active_visitor_count())
+
 /// Releases parked object pools, source caches and ephemeral weather grids once an empty server shrinks to GROUND_GRID_MIN.
 /datum/streamed_ground/proc/drain_pools()
 	ground_placing = TRUE
@@ -330,18 +383,16 @@ var/global/ground_placing = FALSE
 /// Computes the smallest quantized list(want_x, want_y) covering all loaded squares and live entities on z.
 /datum/streamed_ground/proc/active_grid_bounds()
 	if (use_bubble_atlas && atlas)
+		var/list/ab = atlas.active_physical_bounds()
+		var/want_px = ab[1]
+		var/want_py = ab[2]
 		var/max_px = 0
 		var/max_py = 0
 		for (var/key in squares)
 			var/datum/ground_square/S = squares[key]
 			if (S)
-				max_px = max(max_px, (S.phys_cx + 1) * GROUND_SQUARE)
-				max_py = max(max_py, (S.phys_cy + 1) * GROUND_SQUARE)
-		if (atlas.bubbles)
-			for (var/datum/atlas_bubble/B as anything in atlas.bubbles)
-				if (!QDELETED(B) && length(B.squares))
-					max_px = max(max_px, (B.phys_cx2 + atlas.gutter_squares + 1) * GROUND_SQUARE)
-					max_py = max(max_py, (B.phys_cy2 + atlas.gutter_squares + 1) * GROUND_SQUARE)
+				max_px = max(max_px, (S.phys_cx + atlas.gutter_squares + 1) * GROUND_SQUARE)
+				max_py = max(max_py, (S.phys_cy + atlas.gutter_squares + 1) * GROUND_SQUARE)
 		for (var/V as anything in extra_visitors)
 			if (isatom(V))
 				var/atom/AV = V
@@ -377,11 +428,11 @@ var/global/ground_placing = FALSE
 		if (map && isturf(map.loc) && map.z == z && (map.x > GROUND_GRID_MIN || map.y > GROUND_GRID_MIN))
 			max_px = max(max_px, map.x)
 			max_py = max(max_py, map.y)
-		if (!max_px && !max_py)
-			return list(min(width, GROUND_GRID_MIN), min(height, GROUND_GRID_MIN))
-		return list(
-			quantize_grid(clamp(max_px + GROUND_GRID_RIM, GROUND_GRID_MIN, width), width),
-			quantize_grid(clamp(max_py + GROUND_GRID_RIM, GROUND_GRID_MIN, height), height))
+		if (max_px > want_px)
+			want_px = min(width, atlas.quantize_dim(max_px + atlas.grid_rim))
+		if (max_py > want_py)
+			want_py = min(height, atlas.quantize_dim(max_py + atlas.grid_rim))
+		return list(clamp(want_px, min(width, GROUND_GRID_MIN), width), clamp(want_py, min(height, GROUND_GRID_MIN), height))
 	var/max_x = 0
 	var/max_y = 0
 	for (var/key in squares)
@@ -477,6 +528,17 @@ var/global/ground_placing = FALSE
 	if (to_empty)
 		drain_pools()
 	return TRUE
+
+/// Marks the loaded streamed-ground square holding where as possibly mutated.
+/proc/ground_mark_turf_dirty(atom/where)
+	if (ground_placing || !streamed_ground || !where)
+		return
+	var/turf/T = isturf(where) ? where : (isturf(where.loc) ? where.loc : get_turf(where))
+	if (!T || T.z != streamed_ground.z)
+		return
+	var/datum/ground_square/S = streamed_ground.square_at_turf(T)
+	if (S && !S.clearing)
+		S.possibly_dirty = TRUE
 
 /// Returns the loaded or loading square logical tile x, y belongs to, or null.
 /datum/streamed_ground/proc/square_at(x, y)
@@ -606,7 +668,7 @@ var/global/ground_placing = FALSE
 			var/datum/ground_square/S = sq[key]
 			if (S && !S.clearing)
 				S.wanted_at = now
-				if (away <= GROUND_TOUCH_RANGE && S.ready && !S.prints && (isnull(unp[S]) || unp[S] > away))
+				if ((away <= 4 || (S.possibly_dirty && away <= GROUND_TOUCH_RANGE)) && S.ready && !S.prints && (isnull(unp[S]) || unp[S] > away))
 					unp[S] = away
 				continue
 			if (away > GROUND_LOAD_RANGE)
@@ -712,6 +774,7 @@ var/global/ground_placing = FALSE
 		if (use_bubble_atlas && atlas)
 			atlas.maintain_virtual_bubbles()
 		if (!missing || !missing.len)
+			trim_spare_pools()
 			shrink_grid(FALSE)
 	catch (var/exception/E)
 		log_game("Streamed ground: [E.name] ([E.file]:[E.line]).")
@@ -939,6 +1002,8 @@ var/global/ground_placing = FALSE
 							S.lamps |= AM.light_sources
 				if (things || early)
 					S.things += things - early
+					if (early)
+						S.possibly_dirty = TRUE
 					// With something there already the tile counts as changed.
 					made[index] = early ? -1 : things
 		catch (var/exception/E)
@@ -1243,11 +1308,11 @@ var/global/list/ground_floor_edge_flags = null
 					if (!rpool)
 						rpool = list()
 						spare_roofs[atype] = rpool
-					if (rpool.len < GROUND_SPARE_ROOFS)
+					if (rpool.len < scaled_pool_cap(160, 64, GROUND_SPARE_ROOFS))
 						R.ground_park()
 						rpool += R
 						continue
-			else if (atype == /obj/structure/wild/tree/live_tree && spare_trees.len < GROUND_SPARE_TREES && !QDELETED(AM))
+			else if (atype == /obj/structure/wild/tree/live_tree && spare_trees.len < scaled_pool_cap(192, 64, GROUND_SPARE_TREES) && !QDELETED(AM))
 				var/obj/structure/wild/tree/live_tree/TR = AM
 				if (TR.health == initial(TR.health) && TR.leaves == initial(TR.leaves) && TR.branches == initial(TR.branches) \
 					&& TR.seedtimer == 1 && !TR.radiation && !TR.stored_unit \
@@ -1323,7 +1388,7 @@ var/global/list/ground_floor_edge_flags = null
 		var/datum/ground_square/S = squares[key]
 		if (S.held)
 			held++
-	var/binfo = (use_bubble_atlas && atlas) ? ", [atlas.bubble_count()] bubbles ([atlas.recenters] recenters, [atlas.expansions] expands, [atlas.merges] merges)" : ""
+	var/binfo = (use_bubble_atlas && atlas) ? ", [atlas.bubble_count()] bubbles ([atlas.recenters] recenters, [atlas.expansions] expands, [atlas.compactions] compacts, [atlas.merges] merges)" : ""
 	return "[squares.len] squares loaded ([held] held)[binfo], [loads] loads ([urgent_loads] urgent, [loads ? round(load_ms / loads, 0.1) : 0] ms each), [unloads] unloads ([unloads ? round(unload_ms / unloads, 0.1) : 0] ms each), [written] files written, at most [round(longest * world.tick_lag)] ms in one go"
 
 // ---------------------------------------------------------------- sparse bubble relocation

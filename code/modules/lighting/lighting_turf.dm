@@ -125,6 +125,15 @@
 		return
 	if (omit_reserved_lighting_overlay())
 		return
+	#ifdef CORE_HAS_LAZY_DAYLIGHT
+	var/datum/lazy_daylight/LD = civ13_lazy_daylight_for_turf(src)
+	if (LD)
+		if (istype(loc, /area))
+			LD.ensure_area(loc)
+		if (length(affecting_lights))
+			LD.light_tile(src)
+		return
+	#endif
 	if (!lighting_overlay)
 		var/area/A = loc
 		if (A && A.dynamic_lighting)
@@ -216,6 +225,8 @@
 /turf/Entered(var/atom/movable/Obj, var/atom/OldLoc)
 	. = ..()
 
+	if (!ground_placing && streamed_ground && z == streamed_ground.z && Obj && !ground_ignores(Obj))
+		ground_mark_turf_dirty(src)
 	if (Obj && Obj.opacity)
 		has_opaque_atom = TRUE // Make sure to do this before reconsider_lights(), in case we're on instant updates. Guaranteed to be on in this case.
 		reconsider_lights()
@@ -225,6 +236,8 @@
 /turf/Exited(var/atom/movable/Obj, var/atom/newloc)
 	. = ..()
 
+	if (!ground_placing && streamed_ground && z == streamed_ground.z && Obj && !ground_ignores(Obj))
+		ground_mark_turf_dirty(src)
 	if (Obj && Obj.opacity)
 		recalc_atom_opacity() // Make sure to do this before reconsider_lights(), in case we're on instant updates.
 		reconsider_lights()
@@ -238,6 +251,14 @@
 	if (streamed_ground?.light_new_area(src, new_area))
 		return
 	if (new_area.dynamic_lighting)
+		if (lazy_daylight_instance && lazy_daylight_instance.light_new_area(src, new_area))
+			if (civ13_lazy_daylight_area_is_dynamic(new_area))
+				ground_light_rev++
+				if (lighting_overlay)
+					lighting_overlay.update_overlay()
+				sync_fullbright_coverage()
+				sun_wall_geometry_changed(src)
+				return
 		lighting_build_overlay()
 	// Building can wait for startup. Read the actual area again after that wait.
 	var/area/current_area = get_area(src)

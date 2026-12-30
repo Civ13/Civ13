@@ -40,6 +40,8 @@
 
 	var/origin_tech = null	//Used by R&D to determine what research bonuses it grants.
 	var/reliability = 100	//Used by SOME devices to determine how reliable they are.
+	/// TRUE when this object's vital-loop callback is purely ambient/cosmetic and may stride or pause outside active Sparse Bubble Atlas regions.
+	var/tmp/ambient_dormant_ok = FALSE
 
 /obj/examine(mob/user,distance=-1)
 	..(user,distance)

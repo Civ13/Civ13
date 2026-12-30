@@ -214,7 +214,7 @@ var/global/list/hueys = list()
 		return FALSE
 	state = HUEY_BOARDING
 	update_icon()
-	playsound(get_turf(src), 'sound/effects/aircraft/uh1.ogg', 100, TRUE, extrarange = 30)
+	playsound(get_turf(src), "sound/effects/aircraft/uh1.ogg", 100, TRUE, extrarange = 30)
 	visible_message(SPAN_DANGER("The Huey's rotors spool up. Lifting off in [HUEY_LIFT_DELAY / 10] seconds: get aboard!"))
 	fly_timer = addtimer(CALLBACK(src, PROC_REF(lift_off)), HUEY_LIFT_DELAY, TIMER_STOPPABLE)
 	return TRUE
@@ -248,7 +248,7 @@ var/global/list/hueys = list()
 		shadow = new(get_turf(src))
 	shadow.dir = dir
 	animate(src, pixel_y = -128 + HUEY_ALTITUDE, time = HUEY_CLIMB_TIME)
-	playsound(get_turf(src), 'sound/effects/aircraft/uh1.ogg', 100, TRUE, extrarange = 70)
+	playsound(get_turf(src), "sound/effects/aircraft/uh1.ogg", 100, TRUE, extrarange = 70)
 
 /// Lowers the helicopter back to the ground and removes its shadow.
 /obj/structure/huey/proc/settle()

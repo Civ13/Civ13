@@ -128,7 +128,7 @@
 	spool_started_at = world.time
 	to_chat(user, SPAN_NOTICE("You open the throttle and pull up on the collective. The rotor spools up..."))
 	visible_message(SPAN_NOTICE("\The [src]'s rotor beats faster and faster."))
-	playsound(get_turf(src), 'sound/effects/aircraft/uh1.ogg', 60, TRUE)
+	playsound(get_turf(src), "sound/effects/aircraft/uh1.ogg", 60, TRUE)
 	addtimer(CALLBACK(src, PROC_REF(finish_spool)), HELICOPTER_SPOOL_TIME)
 	return TRUE
 

@@ -41,6 +41,7 @@
 	applies_material_colour = FALSE
 	material = "rope"
 	icon_state = "hammockf"
+	ambient_dormant_ok = TRUE
 	var/tmp/swing_direction = 1
 /obj/structure/bed/hammock/update_icon()
 	return

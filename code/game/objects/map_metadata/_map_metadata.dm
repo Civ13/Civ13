@@ -291,6 +291,8 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 	var/persistence = FALSE
 	/// Optional override for Sparse Bubble Atlas 1:1 OVERLAY tracking (TRUE forces on, FALSE disables, null auto-enables on persistence/ocean/orbit/large maps).
 	var/use_sparse_atlas_overlay = null
+	/// Optional override for Area-Driven Lazy Daylight on fixed maps (TRUE forces on, FALSE disables, null auto-enables on persistence/ocean/station/large maps).
+	var/use_lazy_daylight = null
 	var/battleroyale = FALSE
 	var/override_mapgen = FALSE
 	var/force_mapgen = FALSE

@@ -38,7 +38,7 @@ obj/structure/bell_stand
 	if (cooldown_bell_stand == FALSE)
 		cooldown_bell_stand = TRUE
 		icon_state = "bell_stand_ringing"
-		world << sound('sound/effects/church_bells.ogg', repeat = TRUE, wait = TRUE, channel = 777)
+		world << sound(civ13_sound_file("sound/effects/church_bells.ogg"), repeat = TRUE, wait = TRUE, channel = 777)
 		for (var/mob/M in agent_characters)
 			discord_play_session(M)?.hear_loop(777, "sound/effects/church_bells.ogg", 100)
 		H.limb_music_strike("rope")

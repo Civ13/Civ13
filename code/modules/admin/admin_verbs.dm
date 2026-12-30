@@ -1138,7 +1138,7 @@ var/global/list/global_colour_matrix = null
 	var/warningtimer = 5
 	if (warning == "Yes")
 		to_chat(world, "<font size=3 color='red'><center>ATTENTION<br>A nuclear missile is incoming! Take cover!</center></font>")
-		var/warning_sound = sound('sound/misc/siren.ogg', repeat = FALSE, wait = TRUE, channel = 777)
+		var/warning_sound = sound(civ13_sound_file("sound/misc/siren.ogg"), repeat = FALSE, wait = TRUE, channel = 777)
 		for (var/mob/M in player_list)
 			M.client << warning_sound
 		warningtimer = 330

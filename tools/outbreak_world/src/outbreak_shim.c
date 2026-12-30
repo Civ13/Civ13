@@ -671,7 +671,7 @@ OW_EXPORT CByondValue world_info(u4c n, CByondValue v[]) {
 	int32_t qrc = sapphire_detached_query(&dp);
 	char buf[640];
 	snprintf(buf, sizeof(buf),
-		"{\"abi\":\"%s\",\"protocol_rev\":%u,\"features\":[\"compact\",\"sim_v2\",\"pzmc\",\"batch_sim\",\"byond_bridge\",\"bulk_v4\"],\"max_payload_bytes\":%u,\"byond_major\":%lu,\"byond_build\":%lu,\"arch\":\"%s\",\"sapphire_proc_ok\":%d,\"job_status\":%u,\"sidecar_alive\":%d,\"sidecar_identity\":\"%s\"}",
+		"{\"abi\":\"%s\",\"protocol_rev\":%u,\"features\":[\"compact\",\"sim_v2\",\"pzmc\",\"batch_sim\",\"byond_bridge\",\"bulk_v4\",\"sim_v5\"],\"max_payload_bytes\":%u,\"byond_major\":%lu,\"byond_build\":%lu,\"arch\":\"%s\",\"sapphire_proc_ok\":%d,\"job_status\":%u,\"sidecar_alive\":%d,\"sidecar_identity\":\"%s\"}",
 		OW_ABI_TAG, (unsigned)OW_PROTOCOL_REV, (unsigned)OW_MAX_SQUARE_BYTES,
 		(unsigned long)major, (unsigned long)build,
 #ifdef _WIN32
@@ -3847,6 +3847,185 @@ OW_EXPORT CByondValue spk_square_meta_list(u4c n, CByondValue v[]) {
 	return res;
 }
 
+static uint32_t ow_ref_ground_hash(uint32_t seed, uint32_t a, uint32_t b, uint32_t salt) {
+	uint64_t v = (uint64_t)seed % 65521ULL;
+	v = (v * 251ULL + (uint64_t)a) % 65521ULL;
+	v = (v * 251ULL + (uint64_t)b) % 65521ULL;
+	v = (v * 251ULL + (uint64_t)salt) % 65521ULL;
+	uint64_t m1 = v % 4093ULL;
+	v = ((m1 * m1) % 65521ULL + v * 7ULL) % 65521ULL;
+	uint64_t m2 = v % 4091ULL;
+	v = ((m2 * m2) % 65521ULL + v * 11ULL + 17ULL) % 65521ULL;
+	return (uint32_t)v;
+}
+
+/* Protocol rev 5: 64-bit Sapphire batched ground_hash RPC: sim_hash_batch(seed, salt, flat_ab_pairs_list) -> list of u32 hashes */
+OW_EXPORT CByondValue sim_hash_batch(u4c n, CByondValue v[]) {
+	if (!g_conn.alive || n < 3 || !ByondValue_IsList(&v[2])) return ret_null_val();
+	uint32_t seed_v = arg_to_u32(n, v, 0);
+	uint32_t salt_v = arg_to_u32(n, v, 1);
+	u4c llen = 0;
+	(void)Byond_ReadList(&v[2], NULL, &llen);
+	if (llen == 0 || (llen & 1u) != 0u || llen > 32768u) return ret_null_val();
+	CByondValue *items = (CByondValue *)malloc((size_t)llen * sizeof(CByondValue));
+	if (!items) return ret_null_val();
+	if (!Byond_ReadList(&v[2], items, &llen)) {
+		free(items);
+		return ret_null_val();
+	}
+	uint32_t count = (uint32_t)(llen / 2u);
+	uint32_t req_len = 12u + count * 8u;
+	uint8_t *req = (uint8_t *)malloc(req_len);
+	if (!req) {
+		dec_ref_array(items, llen);
+		free(items);
+		return ret_null_val();
+	}
+	wr_u32(req + 0, seed_v);
+	wr_u32(req + 4, salt_v);
+	wr_u32(req + 8, count);
+	for (uint32_t i = 0; i < count; i++) {
+		wr_u32(req + 12u + i * 8u,      val_to_u32(&items[i * 2u]));
+		wr_u32(req + 12u + i * 8u + 4u, val_to_u32(&items[i * 2u + 1u]));
+	}
+	dec_ref_array(items, llen);
+	free(items);
+
+	uint8_t st = 0;
+	uint8_t *body = NULL;
+	uint32_t blen = 0;
+	int ok = sidecar_rpc(OW_OP_SIM_HASH_BATCH, req, req_len, &st, &body, &blen);
+	free(req);
+	if (!ok || st != OW_STATUS_OK || !body || blen != count * 4u) {
+		sidecar_reply_free(body);
+		return ret_null_val();
+	}
+	uint32_t *out_nums = (uint32_t *)malloc((size_t)count * sizeof(uint32_t));
+	if (!out_nums) {
+		sidecar_reply_free(body);
+		return ret_null_val();
+	}
+	for (uint32_t i = 0; i < count; i++) {
+		out_nums[i] = rd_u32(body + i * 4u);
+	}
+	sidecar_reply_free(body);
+	CByondValue res;
+	int built = make_u32_byond_list(out_nums, count, &res);
+	free(out_nums);
+	return built ? res : ret_null_val();
+}
+
+/* Protocol rev 5: In-process C fast-path computing 1,024-tile draw_country(S) codes & flora kinds in-place into codes_list & props_list.
+ * Args: country_square(seed, cx, cy, left, bottom, codes_list, props_list, flora_palette_list) -> 1 on success, 0 on fallback.
+ * Matches DM IEEE-754 single-precision float arithmetic in county.dm:draw_country() bit-for-bit.
+ */
+OW_EXPORT CByondValue country_square(u4c n, CByondValue v[]) {
+	if (n < 8 || !ByondValue_IsList(&v[5]) || !ByondValue_IsList(&v[6]) || !ByondValue_IsList(&v[7])) {
+		return ret_num_val(0.0f);
+	}
+	uint32_t seed = arg_to_u32(n, v, 0);
+	uint32_t cx   = arg_to_u32(n, v, 1);
+	uint32_t cy   = arg_to_u32(n, v, 2);
+	uint32_t left = arg_to_u32(n, v, 3);
+	uint32_t bot  = arg_to_u32(n, v, 4);
+
+	u4c pal_len = 0;
+	(void)Byond_ReadList(&v[7], NULL, &pal_len);
+	if (pal_len < 6u) {
+		return ret_num_val(0.0f);
+	}
+	CByondValue *pal = (CByondValue *)malloc((size_t)pal_len * sizeof(CByondValue));
+	if (!pal) return ret_num_val(0.0f);
+	if (!Byond_ReadList(&v[7], pal, &pal_len)) {
+		free(pal);
+		return ret_num_val(0.0f);
+	}
+	/* Palette layout:
+	 * pal[0] = /obj/structure/wild/tree/live_tree
+	 * pal[1] = /obj/structure/wild/tree/live_tree/pine
+	 * pal[2] = /obj/structure/wild/bush
+	 * pal[3] = /obj/structure/wild/berrybush
+	 * pal[4] = /obj/structure/wild/tallgrass
+	 * pal[5..pal_len-1] = outbreak_wild_plants() (1..plants_len)
+	 */
+	uint32_t plants_len = (uint32_t)(pal_len - 5u);
+
+	const uint32_t PATCH = 64u;
+	uint32_t over   = left / PATCH;
+	uint32_t up     = bot / PATCH;
+	uint32_t part_x = left % PATCH;
+	uint32_t part_y = bot % PATCH;
+
+	float sw     = (float)(ow_ref_ground_hash(seed, over,      up,      90u) % 100u);
+	float se     = (float)(ow_ref_ground_hash(seed, over + 1u, up,      90u) % 100u);
+	float nw     = (float)(ow_ref_ground_hash(seed, over,      up + 1u, 90u) % 100u);
+	float ne     = (float)(ow_ref_ground_hash(seed, over + 1u, up + 1u, 90u) % 100u);
+	float wet_sw = (float)(ow_ref_ground_hash(seed, over,      up,      91u) % 100u);
+	float wet_se = (float)(ow_ref_ground_hash(seed, over + 1u, up,      91u) % 100u);
+	float wet_nw = (float)(ow_ref_ground_hash(seed, over,      up + 1u, 91u) % 100u);
+	float wet_ne = (float)(ow_ref_ground_hash(seed, over + 1u, up + 1u, 91u) % 100u);
+
+	float max_wet = wet_sw;
+	if (wet_se > max_wet) max_wet = wet_se;
+	if (wet_nw > max_wet) max_wet = wet_nw;
+	if (wet_ne > max_wet) max_wet = wet_ne;
+	int may_be_wet = (max_wet > 84.0f) ? 1 : 0;
+
+	uint32_t roll = ow_ref_ground_hash(seed, cx, cy, 92u);
+	CByondValue codes_out[1024];
+	CByondValue props_out[1024];
+	uint32_t idx = 0u;
+
+	for (uint32_t y = 1u; y <= 32u; y++) {
+		float share_y   = (float)(part_y + y) / 64.0f;
+		float west      = sw + (nw - sw) * share_y;
+		float slope     = (se + (ne - se) * share_y - west) / 64.0f;
+		float wet_west  = wet_sw + (wet_nw - wet_sw) * share_y;
+		float wet_slope = (wet_se + (wet_ne - wet_se) * share_y - wet_west) / 64.0f;
+		for (uint32_t x = 1u; x <= 32u; x++) {
+			ByondValue_Clear(&props_out[idx]);
+			roll = (roll * 241u + 17u) % 65521u;
+			if (may_be_wet) {
+				float wet = wet_west + wet_slope * (float)(part_x + x);
+				if (wet > 81.0f) {
+					ByondValue_SetNum(&codes_out[idx], (wet > 84.0f) ? 27.0f : 28.0f);
+					idx++;
+					continue;
+				}
+			}
+			ByondValue_SetNum(&codes_out[idx], 26.0f);
+			float woods = west + slope * (float)(part_x + x);
+			float chance = (float)(roll % 1000u);
+			if (woods > 48.0f) {
+				float trees = (woods - 48.0f) * 8.0f;
+				if (trees > 240.0f) trees = 240.0f;
+				if (chance < trees) {
+					props_out[idx] = ((roll % 7u) < 2u) ? pal[1] : pal[0];
+				} else if (chance < trees + 25.0f) {
+					props_out[idx] = pal[2];
+				} else if (chance < trees + 31.0f) {
+					props_out[idx] = pal[3];
+				} else if (chance < trees + 39.0f) {
+					uint32_t pidx = ((roll / 11u) % plants_len);
+					props_out[idx] = pal[5u + pidx];
+				}
+			} else if (chance < 14.0f) {
+				props_out[idx] = pal[4];
+			} else if (chance < 20.0f) {
+				props_out[idx] = pal[2];
+			} else if (chance < 23.0f) {
+				props_out[idx] = pal[0];
+			}
+			idx++;
+		}
+	}
+
+	int ok = Byond_WriteList(&v[5], codes_out, 1024u) && Byond_WriteList(&v[6], props_out, 1024u);
+	dec_ref_array(pal, pal_len);
+	free(pal);
+	return ret_num_val(ok ? 1.0f : 0.0f);
+}
+
 #else /* Standalone 32-bit offline test driver verifying shim <-> 64-bit sidecar IPC */
 
 static uint64_t shim_now_us(void) {
@@ -4122,6 +4301,40 @@ int main(int argc, char **argv) {
 	}
 	printf("IPC_STATS %s\n", (const char *)body);
 	sidecar_reply_free(body);
+
+	/* 5. Protocol rev 5 OW_OP_SIM_HASH_BATCH over 32-bit <-> 64-bit IPC */
+	{
+		uint8_t hbreq[12u + 3u * 8u];
+		wr_u32(hbreq + 0, 777u);
+		wr_u32(hbreq + 4, 92u);
+		wr_u32(hbreq + 8, 3u);
+		wr_u32(hbreq + 12, 10u); wr_u32(hbreq + 16, 20u);
+		wr_u32(hbreq + 20, 311u); wr_u32(hbreq + 24, 240u);
+		wr_u32(hbreq + 28, 623u); wr_u32(hbreq + 32, 503u);
+		if (!sidecar_rpc(OW_OP_SIM_HASH_BATCH, hbreq, sizeof(hbreq), &st, &body, &blen) || st != OW_STATUS_OK || blen != 12u) {
+			fprintf(stderr, "FAIL: ipc sim_hash_batch st=%u len=%u\n", (unsigned)st, (unsigned)blen);
+			sidecar_reply_free(body);
+			return 1;
+		}
+		const uint32_t exp_a[3] = { 10u, 311u, 623u };
+		const uint32_t exp_b[3] = { 20u, 240u, 503u };
+		for (int hi = 0; hi < 3; hi++) {
+			uint64_t ref = 777ULL % 65521ULL;
+			ref = (ref * 251ULL + exp_a[hi]) % 65521ULL;
+			ref = (ref * 251ULL + exp_b[hi]) % 65521ULL;
+			ref = (ref * 251ULL + 92ULL) % 65521ULL;
+			uint64_t m1 = ref % 4093ULL;
+			ref = ((m1 * m1) % 65521ULL + ref * 7ULL) % 65521ULL;
+			uint64_t m2 = ref % 4091ULL;
+			ref = ((m2 * m2) % 65521ULL + ref * 11ULL + 17ULL) % 65521ULL;
+			if (rd_u32(body + hi * 4) != (uint32_t)ref) {
+				fprintf(stderr, "FAIL: ipc sim_hash_batch[%d]=%u expected %u\n", hi, (unsigned)rd_u32(body + hi * 4), (unsigned)ref);
+				sidecar_reply_free(body);
+				return 1;
+			}
+		}
+		sidecar_reply_free(body);
+	}
 
 	sidecar_stop();
 	printf("PASS 32-bit shim <-> 64-bit Sapphire sidecar IPC verified! (320KB+1.5MB+4MB round-trip=%lluus)\n", (unsigned long long)t_ipc_us);

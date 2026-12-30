@@ -13,6 +13,7 @@
 // The shared core (a git submodule), above the sorted list so its defines come first.
 #include "core\core_timers.dme"
 #include "core\core_sparse_atlas.dme"
+#include "core\core_lazy_daylight.dme"
 #include "core\core_env_sim.dme"
 #include "core\core_assets.dme"
 #include "core\core\__defines\free_view.dm"
@@ -2354,6 +2355,7 @@
 #include "code\modules\lighting\lighting_system.dm"
 #include "code\modules\lighting\lighting_turf.dm"
 #include "code\modules\lighting\lighting_composition.dm"
+#include "code\modules\lighting\civ13_lazy_daylight.dm"
 #include "code\modules\lighting\lights_out.dm"
 #include "code\modules\lighting\~lighting_undefs.dm"
 #include "code\modules\magic\magic_books.dm"

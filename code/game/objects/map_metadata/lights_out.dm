@@ -19,7 +19,7 @@
 	faction1 = CIVILIAN
 	valid_weather_types = list(WEATHER_WET)
 	songs = list("Youngblood:1" = "sound/music/youngblood.ogg")
-	ambience = list('sound/ambience/jungle1.ogg')
+	ambience = list("sound/ambience/jungle1.ogg")
 	is_singlefaction = TRUE
 	is_RP = TRUE
 	gamemode_vote = FALSE

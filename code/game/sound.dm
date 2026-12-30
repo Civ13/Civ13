@@ -279,6 +279,24 @@ var/const/FALLOFF_SOUNDS = 0.5
 /proc/get_rand_frequency()
 	return rand(32000, 55000) //Frequency stuff only works with 45kbps oggs.
 
+/// Resolves a runtime on-disk sound path (such as "sound/ambience/desert.ogg") to a cached file() handle
+/// without compiling multi-MB ambient or rare effect OGGs into civ13.rsc. Falls back to path when absent.
+/proc/civ13_sound_file(path)
+	if (!istext(path) || !length(path))
+		return path
+	var/static/list/sound_cache
+	if (!sound_cache)
+		sound_cache = list()
+	var/cached = sound_cache[path]
+	if (!isnull(cached))
+		return cached == FALSE ? path : cached
+	if (fexists(path))
+		var/resolved = file(path)
+		sound_cache[path] = resolved
+		return resolved
+	sound_cache[path] = FALSE
+	return path
+
 /// Resolves a sound name or list of names to the actual sound file.
 /proc/get_sfx(soundin)
 	if (islist(soundin))
@@ -445,6 +463,8 @@ var/const/FALLOFF_SOUNDS = 0.5
 				soundin = pick(charge_sounds_generic_male)
 			if ("charge_GENERIC_female")
 				soundin = pick(charge_sounds_generic_female)
+		if (istext(soundin) && findtext(soundin, "sound/") == 1)
+			soundin = civ13_sound_file(soundin)
 	return soundin
 
 

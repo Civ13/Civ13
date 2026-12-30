@@ -59,6 +59,23 @@
 /// players saw as stuttering movement. The copy keeps for-in's snapshot.
 /process/time_of_day_change/proc/apply_daylight(target, revision)
 	var/work = 0
+	if (lazy_daylight_instance && !QDELETED(lazy_daylight_instance) && length(lazy_daylight_instance.managed_z))
+		var/all_lazy = TRUE
+		for (var/lz = 1 to max_lighting_z())
+			if (map && map.zlevels_without_lighting.len && map.zlevels_without_lighting.Find(lz))
+				continue
+			if (!lazy_daylight_instance.manages_z(lz))
+				all_lazy = FALSE
+				break
+		civ13_lazy_daylight_follow(TRUE)
+		if (daylight_on_client())
+			for (var/client/C in clients)
+				if (C.mob)
+					C.mob.update_lighting_plane()
+		if (all_lazy)
+			setup_lighting = TRUE
+			tint_daylight_reveals = daylight_reveals_turfs()
+			return TRUE
 	// Daylight on the client (daylight_on_client): the overlays never carry
 	// the time of day, so after the first reveal nothing per turf changes.
 	// Each client's light mask plane master takes the new tint on its next

@@ -405,10 +405,10 @@
 	var/wind_file = null
 	var/wind_vol = 0
 	if (look == "snow_storm")
-		wind_file = 'sound/ambience/winter.ogg'
+		wind_file = "sound/ambience/winter.ogg"
 		wind_vol = open_sky ? 75 : 32
 	else if (look == "sandstorm")
-		wind_file = 'sound/ambience/desert.ogg'
+		wind_file = "sound/ambience/desert.ogg"
 		wind_vol = open_sky ? 75 : 32
 	else if (look == "monsoon")
 		wind_file = 'sound/effects/wind/wind_5_1.ogg'
@@ -432,7 +432,7 @@
 			coastal = TRUE
 	var/surf_vol = 0
 	if (coastal)
-		var/already_shore = client && (client.ambience_playing == "sound/ambience/shore.ogg" || client.ambience_playing == 'sound/ambience/shore.ogg')
+		var/already_shore = client && ("[client.ambience_playing]" == "sound/ambience/shore.ogg")
 		if (!already_shore || wind_ms >= 8)
 			surf_vol = clamp(round(18 + wind_ms * 2.5), 18, 65)
 			if (!open_sky)
@@ -454,7 +454,7 @@
 		C.weather_wind_sound_volume = 0
 		C << sound(null, channel = WEATHER_SOUND_CHANNEL_WIND)
 		return
-	var/sound/S = sound(sound_file, repeat = TRUE, wait = FALSE, volume = volume, channel = WEATHER_SOUND_CHANNEL_WIND)
+	var/sound/S = sound(istext(sound_file) ? civ13_sound_file(sound_file) : sound_file, repeat = TRUE, wait = FALSE, volume = volume, channel = WEATHER_SOUND_CHANNEL_WIND)
 	if (C.weather_wind_sound_volume && C.weather_wind_sound_file == sound_file)
 		S.status = SOUND_UPDATE
 	else if (C.weather_wind_sound_volume)
@@ -469,7 +469,7 @@
 	volume = clamp(round(volume), 0, 100)
 	if (!C)
 		var/datum/agent_character/discord/play = discord_play_session(src)
-		play?.hear_loop(WEATHER_SOUND_CHANNEL_SURF, volume ? 'sound/ambience/shore.ogg' : null, volume)
+		play?.hear_loop(WEATHER_SOUND_CHANNEL_SURF, volume ? "sound/ambience/shore.ogg" : null, volume)
 		return
 	if (volume == C.weather_surf_sound_volume)
 		return
@@ -477,7 +477,7 @@
 		C.weather_surf_sound_volume = 0
 		C << sound(null, channel = WEATHER_SOUND_CHANNEL_SURF)
 		return
-	var/sound/S = sound('sound/ambience/shore.ogg', repeat = TRUE, wait = FALSE, volume = volume, channel = WEATHER_SOUND_CHANNEL_SURF)
+	var/sound/S = sound(civ13_sound_file("sound/ambience/shore.ogg"), repeat = TRUE, wait = FALSE, volume = volume, channel = WEATHER_SOUND_CHANNEL_SURF)
 	if (C.weather_surf_sound_volume)
 		S.status = SOUND_UPDATE
 	C.weather_surf_sound_volume = volume
