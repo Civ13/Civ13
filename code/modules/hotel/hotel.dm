@@ -131,6 +131,7 @@ var/global/datum/hotel/hotel = null
 	if (hotel)
 		return hotel
 	hotel = new
+	hotel.next_look_id = rand(1, 90) * 10000 // pages keep the pictures of a look by its id, also those from before a restart
 	hotel.model = new /mob/living/human/dummy/hotel_model(null)
 	for (var/id in hotel_plans())
 		var/list/plan = hotel_plans()[id]
