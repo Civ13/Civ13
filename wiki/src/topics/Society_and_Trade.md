@@ -24,6 +24,8 @@ Living with other people: talking to them, belonging to a people and a faith, tr
 - **[the Discord Bot](../guides/Guide_to_the_Discord_Bot.md)**: Check your characters, work boards and letters from Discord.
 - **[the Card Game](../guides/Guide_to_the_Card_Game.md)**: Play Magic: The Gathering at a card table: solo battles, packs and your own decks
 - **[Knowing People](../guides/Guide_to_Knowing_People.md)**: Names, faces and masks, introductions, pointing things out and the evidence display.
+- **[Civ Cards](../guides/Guide_to_Civ_Cards.md)**: Collectible stickers, packs, rarity tiers, trading and the sticker album.
+- **[Remembering Players](../guides/Guide_to_Remembering_Players.md)**: Privately remember other players kindly or poorly with the Remember verb.
 - **[Friends and Grudges](../guides/Guide_to_Friends_and_Grudges.md)**: How friendships and grudges grow from talking, and how they move your mood.
 <!-- /nav -->
 

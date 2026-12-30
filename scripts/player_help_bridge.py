@@ -160,6 +160,7 @@ WIKI_GUIDES = {
     'guides/Guide_to_Combat.md': 'combat fight fighting intent aim shoot melee grenade cover stance arrest stamina effort',
     'guides/Guide_to_Laws_and_Courts.md': 'law laws court courts judge trial case warrant sentence fine custody jail exile outlaw outlawry bounty brand death jury appeal suit sue advocate bailiff clerk testimony witness',
     'guides/Guide_to_Friends_and_Grudges.md': 'friend friends friendship grudge grudges relationship relationships bond talk acquaintance kindred spirit grief grieving tavern',
+    'guides/Guide_to_Remembering_Players.md': 'remember player kindly poorly private note staff people i remember forget player rating',
     'guides/Guide_to_Knowing_People.md': 'names masked stranger introduce introduction name mask face recognise recognize point out remember forget evidence display case board person record',
     'guides/Guide_to_Criminal_Investigation.md': 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register',
     'guides/Guide_to_Communications.md': 'communications radio transmit signal signals flags semaphore heliograph lamp morse',
@@ -310,7 +311,7 @@ WIKI_GUIDES = {
     'guides/Guide_to_Pouches_and_Gemstones.md': 'pouch pouches belt belts lanyard necklace gem gems gemstone gemstones jewel jewellery jewelry cut polish marble',
 }
 # Pages left out on purpose; `agent_preflight.py wiki-guides` does not list them as unread.
-WIKI_UNPINNED = ('gamemodes/wizard_boy.md', 'gamemodes/wizard_boy_quickstart.md')
+WIKI_UNPINNED = ('gamemodes/wizard_boy.md', 'gamemodes/wizard_boy_quickstart.md', 'guides/Guide_to_Civ_Cards.md')
 
 
 # A mode's own guides, by what players and the map call it. They lead the evidence when the
