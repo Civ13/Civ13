@@ -265,6 +265,19 @@
 	..()
 	update_icon()
 
+/obj/item/weapon/reagent_containers/glass/preserve_jar/examine(mob/user, distance = -1)
+	..()
+	if (!reagents || reagents.total_volume <= 0)
+		return
+	var/jam_amount = reagents.get_reagent_amount("jam")
+	if (jam_amount > 0)
+		to_chat(user, SPAN_NOTICE("It holds [round(jam_amount, 0.1)] units of jam."))
+		return
+	for (var/juice in list("berryjuice", "grapejuice", "applejuice", "apricotjuice", "orangejuice"))
+		if (reagents.get_reagent_amount(juice) > 0)
+			to_chat(user, SPAN_NOTICE("It holds fruit juice; add 5 sugar, honey or maple syrup to 10 juice to set it into jam."))
+			return
+
 /obj/item/weapon/reagent_containers/glass/preserve_jar/update_icon()
 	overlays.Cut()
 	icon_state = "preserve_jar"
@@ -290,8 +303,17 @@
 	if (B.rotten || (B.decay > 0 && B.food_age() >= B.decay))
 		to_chat(user, SPAN_WARNING("The bread has already spoiled."))
 		return FALSE
-	if (reagents.get_reagent_amount("jam") < JAM_PER_TOAST)
-		to_chat(user, SPAN_WARNING("There is not enough jam in \the [src]."))
+	var/jam_amount = 0
+	if (reagents)
+		jam_amount = reagents.get_reagent_amount("jam")
+	if (jam_amount <= 0)
+		if (reagents && reagents.total_volume > 0)
+			to_chat(user, SPAN_WARNING("\The [src] has no jam in it. Mix 10 fruit juice with 5 sugar, honey or maple syrup to make jam."))
+		else
+			to_chat(user, SPAN_WARNING("\The [src] is empty."))
+		return FALSE
+	if (jam_amount < JAM_PER_TOAST)
+		to_chat(user, SPAN_WARNING("There is not enough jam in \the [src] (needs [JAM_PER_TOAST] units)."))
 		return FALSE
 	if (persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
 		to_chat(user, SPAN_WARNING("You cannot do that during persistence operations."))

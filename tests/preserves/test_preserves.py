@@ -166,6 +166,65 @@ class PreservesSourceTests(unittest.TestCase):
         self.assertIn('key == "crock_timer"', proc('persistence_runtime_var(key)'))
         self.assertIn('crock_schedule()', proc('after_load()'))
 
+    def test_spread_jam_distinguishes_empty_no_jam_and_partial_jam(self):
+        proc_path = '/obj/item/weapon/reagent_containers/glass/preserve_jar/proc/spread_jam'
+        jam_per_toast = int(re.search(r'^#define JAM_PER_TOAST (\d+)$', self.source, re.M)[1])
+        bread = SimpleNamespace(rotten=False, decay=0, food_age=lambda: 0)
+        for label, volumes, expected in (
+            ('empty', {}, r'\The [src] is empty.'),
+            ('juice_only', {'orangejuice': 20}, r'\The [src] has no jam in it. Mix 10 fruit juice with 5 sugar, honey or maple syrup to make jam.'),
+            ('partial_jam', {'jam': jam_per_toast - 2}, r'There is not enough jam in \the [src] (needs [JAM_PER_TOAST] units).'),
+        ):
+            with self.subTest(label=label):
+                messages = []
+                reagents = SimpleNamespace(
+                    total_volume=sum(volumes.values()),
+                    get_reagent_amount=lambda rid, v=volumes: v.get(rid, 0),
+                )
+                env = {
+                    'reagents': reagents,
+                    'JAM_PER_TOAST': jam_per_toast,
+                    'is_open_container': lambda: True,
+                    'SPAN_WARNING': lambda text: text,
+                    'SPAN_NOTICE': lambda text: text,
+                    'to_chat': lambda user, msg: messages.append(msg),
+                }
+                fn = adapter.project(self.source, proc_path, 'B, user', env)
+                self.assertFalse(fn(bread, SimpleNamespace()))
+                self.assertEqual(messages, [expected])
+
+    def test_preserve_jar_examine_reports_jam_and_fruit_juice(self):
+        proc_path = '/obj/item/weapon/reagent_containers/glass/preserve_jar/examine'
+        adapted = self.source.replace(
+            '/obj/item/weapon/reagent_containers/glass/preserve_jar/examine(mob/user, distance = -1)\n\t..()\n',
+            '/obj/item/weapon/reagent_containers/glass/preserve_jar/examine(mob/user, distance = -1)\n\tparent_examine()\n',
+            1,
+        )
+        for label, volumes, expected in (
+            ('empty', {}, []),
+            ('jam', {'jam': 15.0}, ['It holds [round(jam_amount, 0.1)] units of jam.']),
+            ('orangejuice', {'orangejuice': 20}, ['It holds fruit juice; add 5 sugar, honey or maple syrup to 10 juice to set it into jam.']),
+            ('ethanol', {'ethanol': 20}, []),
+        ):
+            with self.subTest(label=label):
+                messages = []
+                parent = Mock()
+                reagents = SimpleNamespace(
+                    total_volume=sum(volumes.values()),
+                    get_reagent_amount=lambda rid, v=volumes: v.get(rid, 0),
+                )
+                env = {
+                    'parent_examine': parent,
+                    'reagents': reagents,
+                    'list': lambda *ids: list(ids),
+                    'SPAN_NOTICE': lambda text: text,
+                    'to_chat': lambda user, msg: messages.append(msg),
+                }
+                fn = adapter.project(adapted, proc_path, 'user, distance = -1', env)
+                fn(SimpleNamespace())
+                parent.assert_called_once_with()
+                self.assertEqual(messages, expected)
+
 
 if __name__ == '__main__':
     unittest.main()
