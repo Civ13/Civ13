@@ -47,7 +47,7 @@ class OverfedVomitTest(unittest.TestCase):
         scoop = proc_body(SNACKS.read_text(encoding='utf-8'),
                           '/obj/item/weapon/reagent_containers/food/snacks/attackby(')
         self.assertIn('if (W.edge && !(istype(U) && U.scoop_food))', scoop)
-        self.assertIn('var/obj/item/weapon/reagent_containers/food/snacks/slice = new slice_path(loc)', scoop)
+        self.assertIn('var/obj/item/weapon/reagent_containers/food/snacks/slice = new slice_path(slice_dest)', scoop)
         self.assertLess(scoop.index('if (istype(U) && U.scoop_food)'), scoop.index('reagents.trans_to_obj(U'))
 
     def test_voluntary_solid_food_diet_is_shared_and_scoop_remembers_classification(self):
