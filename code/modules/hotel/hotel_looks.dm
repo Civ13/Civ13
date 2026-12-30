@@ -972,7 +972,10 @@
 	H.h_growth = 4
 	H.f_growth = 4
 	var/ecol = hotel_hex_valid(spec["eye_colour"]) ? spec["eye_colour"] : "#5a4028"
-	H.change_eye_color(hex2num(copytext(ecol, 2, 4)), hex2num(copytext(ecol, 4, 6)), hex2num(copytext(ecol, 6, 8)))
+	// Not change_eye_color(): that draws the body before its limbs have the new skin tone, and the game keeps that picture.
+	H.r_eyes = hex2num(copytext(ecol, 2, 4))
+	H.g_eyes = hex2num(copytext(ecol, 4, 6))
+	H.b_eyes = hex2num(copytext(ecol, 6, 8))
 	H.h_style = (istext(spec["hair"]) && (spec["hair"] in hotel_all_hairs())) ? spec["hair"] : "Short Hair"
 	var/hcol = hotel_hex_valid(spec["hair_colour"]) ? spec["hair_colour"] : "#4a3020"
 	H.r_hair = hex2num(copytext(hcol, 2, 4))

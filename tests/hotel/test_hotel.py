@@ -332,6 +332,16 @@ class Rooms(unittest.TestCase):
         self.assertIn('hotel_open()', start)
         self.assertIn('hotel.try_on_outfits()', start)
 
+    def test_a_look_is_drawn_in_its_own_skin_and_saved_under_its_own_id(self):
+        """change_eye_color() draws the body with the skin of whoever was drawn before, and update_body() keeps that picture."""
+        looks = (ROOT / 'code/modules/hotel/hotel_looks.dm').read_text(encoding='utf-8')
+        draw = looks.split('/datum/hotel/proc/draw_spec(')[1].split('\n/// ')[0]
+        self.assertNotIn('H.change_', draw)
+        self.assertLess(draw.index('H.s_tone ='), draw.index('H.force_update_limbs()'))
+        self.assertLess(draw.index('H.r_eyes ='), draw.index('H.force_update_limbs()'))
+        saved = (ROOT / 'code/modules/hotel/hotel_persist.dm').read_text(encoding='utf-8')
+        self.assertIn('while ("look_[number]" in ids)', saved)  # else deleting one look could remove another
+
     def test_dm_conventions_and_dme_includes(self):
         """All hotel DM files are included in civ13.dme, #undef local defines, and avoid eager global lists."""
         dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
