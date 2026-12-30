@@ -292,7 +292,9 @@
 			put_up(new /obj/structure/simple_door/key_door/anyone/singledoor/privacy(T))
 		if (ZC_WINDOW)
 			put_up(new /obj/structure/window/classic/metal(T))
-			if (here.roofs[(T.y - bottom - 1) * GROUND_SQUARE + T.x - left] == OUTBREAK_WOOD_ROOF)
+			var/wx = streamed_ground ? streamed_ground.world_x(T) : T.x
+			var/wy = streamed_ground ? streamed_ground.world_y(T) : T.y
+			if (here.roofs[(wy - bottom - 1) * GROUND_SQUARE + wx - left] == OUTBREAK_WOOD_ROOF)
 				put_up(hang_curtain(T, 97))
 	if (over.len > 6)
 		var/list/rail = over[7]

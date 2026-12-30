@@ -1004,3 +1004,170 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 
 /datum/core_hooks/civ13/recording_on_deathcam_saved(victim_ckey, list/result)
 	civ13_deathcam_ui().notify_saved(victim_ckey, result)
+
+// ---------------------------------------------------------------- sparse bubble atlas (core/modules/sparse_atlas/)
+
+/// Returns TRUE when z is an active surface, ocean, orbit, or playable level for 1:1 OVERLAY bubble tracking.
+/proc/civ13_sparse_atlas_overlay_enabled(z = 1)
+	if (!istype(map) || !isnum(z) || z < 1 || z > world.maxz)
+		return FALSE
+	if (streamed_ground && z == streamed_ground.z)
+		return FALSE
+	if (map.use_sparse_atlas_overlay == FALSE)
+		return FALSE
+	if (map.use_sparse_atlas_overlay == TRUE)
+		return TRUE
+	if (world.params["tested_commit"] || ("probe_guard_checks" in global.vars))
+		return FALSE
+	if (orbit_world())
+		return z == 1
+	if (open_sea_world())
+		return z == open_sea_level() || z == 1
+	if (ocean_world())
+		return z == 1
+	if (map.persistence)
+		return z == map.ocean_surface_z() || world.maxz == 1
+	if (world.maxx * world.maxy >= 150000)
+		return z == map.ocean_surface_z()
+	return FALSE
+
+/datum/core_hooks/civ13/sparse_atlas_mode(z = 1)
+	if (streamed_ground && z == streamed_ground.z)
+		return streamed_ground.use_bubble_atlas ? SPARSE_ATLAS_MODE_VIRTUAL : SPARSE_ATLAS_MODE_OVERLAY
+	if (civ13_sparse_atlas_overlay_enabled(z))
+		return SPARSE_ATLAS_MODE_OVERLAY
+	return SPARSE_ATLAS_MODE_DISABLED
+
+/datum/core_hooks/civ13/sparse_atlas_logical_size(z = 1)
+	if (streamed_ground && z == streamed_ground.z)
+		return list(streamed_ground.width, streamed_ground.height)
+	return list(max(1, world.maxx), max(1, world.maxy))
+
+/datum/core_hooks/civ13/sparse_atlas_overlay_radius(z = 1)
+	return 128
+
+/datum/core_hooks/civ13/sparse_atlas_hibernates_env(z = 1)
+	return sparse_atlas_mode(z) != SPARSE_ATLAS_MODE_DISABLED
+
+/datum/core_hooks/civ13/sparse_atlas_cull_dormant_env(z = 1)
+	return sparse_atlas_mode(z) != SPARSE_ATLAS_MODE_DISABLED
+
+/datum/core_hooks/civ13/sparse_atlas_interest_points(z = 1)
+	if (!isnum(z) || z < 1 || z > world.maxz)
+		return null
+	var/list/points = list()
+	var/list/online_owners = list()
+	for (var/client/C as anything in clients)
+		if (C.ckey)
+			online_owners[C.owner_key()] = TRUE
+			online_owners[C.ckey] = TRUE
+		var/mob/M = C.mob
+		if (!M || istype(M, /mob/new_player))
+			continue
+		var/turf/T = isturf(M.loc) ? M.loc : get_turf(M)
+		if (T && T.z == z)
+			points += list(list(T.x, T.y, 128))
+	if (length(agent_characters))
+		for (var/mob/M in agent_characters)
+			if (QDELETED(M))
+				continue
+			var/datum/agent_character/AC = agent_characters[M]
+			if (AC)
+				for (var/owner_id in list(AC.handover_owner, AC.handover_ckey, AC.session_owner))
+					if (istext(owner_id) && length(owner_id))
+						online_owners[owner_id] = TRUE
+						online_owners[owner_key_account(owner_id)] = TRUE
+			var/turf/T = isturf(M.loc) ? M.loc : get_turf(M)
+			if (T && T.z == z)
+				points += list(list(T.x, T.y, 128))
+	if (online_owners.len && length(all_beds))
+		for (var/obj/structure/bed/B as anything in all_beds)
+			if (QDELETED(B) || !B.persistence_bed_owner_ckey || !B.anchored || !isturf(B.loc))
+				continue
+			if (!online_owners[B.persistence_bed_owner_ckey])
+				continue
+			var/turf/BT = B.loc
+			if (BT.z == z)
+				points += list(list(BT.x, BT.y, 96))
+	if (length(crafts))
+		for (var/datum/craft/CR in crafts)
+			if (QDELETED(CR) || !CR.body || !CR.body.placed())
+				continue
+			var/turf/O = CR.body.origin()
+			if (!O || O.z != z)
+				continue
+			if (online_owners.len || open_sea_world() || ocean_world())
+				points += list(list(O.x, O.y, 96))
+	if (open_sea_world() && (z == open_sea_level() || z == 1) && online_owners.len)
+		var/datum/plane_pool/sea/SP = sea_pool()
+		if (SP)
+			var/list/hb = sea_cell_outer(sea_home_cell())
+			if (hb)
+				points += list(hb)
+			for (var/n in SP.all_planes())
+				if (SP.owner_of(n))
+					var/list/cb = sea_cell_outer(n)
+					if (cb)
+						points += list(cb)
+	if (orbit_world() && z == 1 && online_owners.len && orbit_registry && !QDELETED(orbit_registry) && islist(orbit_registry.owners))
+		for (var/lkey in orbit_registry.owners)
+			var/lot = text2num(lkey)
+			var/list/lb = orbit_lot_box(lot)
+			if (lb)
+				points += list(lb)
+	return points.len ? points : null
+
+/datum/core_hooks/civ13/sparse_atlas_can_relocate_bubble(z, datum/B)
+	if (streamed_ground && z == streamed_ground.z)
+		return streamed_ground.can_relocate_bubble(B)
+	return TRUE
+
+/datum/core_hooks/civ13/sparse_atlas_relocate_square(z, cx, cy, old_px0, old_py0, new_px0, new_py0, sq_size)
+	if (streamed_ground && z == streamed_ground.z)
+		streamed_ground.relocate_square_phys(cx, cy, old_px0, old_py0, new_px0, new_py0, sq_size)
+
+/datum/core_hooks/civ13/sparse_atlas_on_bubble_shifted(z, datum/B, dx_tiles, dy_tiles, old_x1, old_y1, old_x2, old_y2)
+	if (streamed_ground && z == streamed_ground.z)
+		streamed_ground.on_bubble_shifted(B, dx_tiles, dy_tiles, old_x1, old_y1, old_x2, old_y2)
+
+/datum/core_hooks/civ13/sparse_atlas_before_grid_resize(z, target_x, target_y)
+	if (streamed_ground && z == streamed_ground.z)
+		ground_placing = TRUE
+
+/datum/core_hooks/civ13/sparse_atlas_on_grid_resized(z, old_x, old_y, new_x, new_y)
+	if (streamed_ground && z == streamed_ground.z)
+		ground_placing = FALSE
+		if (new_x > old_x || new_y > old_y)
+			streamed_ground.grid_grows++
+		else if (new_x < old_x || new_y < old_y)
+			streamed_ground.grid_shrinks++
+
+/// Compact diagnostic summary of active Sparse Bubble Atlases for lifecycle telemetry.
+/proc/civ13_sparse_atlas_telemetry()
+	if (!SSsparse_atlas || QDELETED(SSsparse_atlas) || !length(SSsparse_atlas.atlases))
+		return list("active" = FALSE, "levels" = 0, "bubbles" = 0)
+	var/total_bubbles = 0
+	var/list/by_z = list()
+	for (var/zkey in SSsparse_atlas.atlases)
+		var/datum/sparse_bubble_atlas/A = SSsparse_atlas.atlases[zkey]
+		if (!istype(A) || QDELETED(A))
+			continue
+		var/bc = A.bubble_count()
+		total_bubbles += bc
+		by_z[zkey] = list(
+			"mode" = A.mode == SPARSE_ATLAS_MODE_VIRTUAL ? "virtual" : "overlay",
+			"idle" = A.is_idle(),
+			"bubbles" = bc,
+			"pinned_squares" = A.pinned_square_count(),
+			"logical" = list(A.logical_width, A.logical_height),
+			"recenters" = A.recenters,
+			"expansions" = A.expansions,
+			"merges" = A.merges,
+		)
+	return list(
+		"active" = TRUE,
+		"levels" = length(by_z),
+		"bubbles" = total_bubbles,
+		"physical" = list(world.maxx, world.maxy),
+		"atlases" = by_z,
+	)

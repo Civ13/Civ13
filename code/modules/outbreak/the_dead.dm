@@ -63,7 +63,7 @@
 		if (Z.once)
 			names += list(risen_record(Z))
 		else
-			add_to(now, square_key(Z.x, Z.y), 1)
+			add_to(now, square_key(streamed_ground.world_x(Z), streamed_ground.world_y(Z)), 1)
 	return list("moved" = now, "risen" = names, "killed" = killed)
 
 /// Takes the dead of a world's record.
@@ -133,9 +133,11 @@
 		if (!T || T.z != streamed_ground.z || H.taken_by_rope())
 			continue
 		people += H
-		standing[H] = list(T.x, T.y)
+		var/wx = streamed_ground.world_x(T)
+		var/wy = streamed_ground.world_y(T)
+		standing[H] = list(wx, wy)
 		var/list/before = stood[H]
-		if (before && (before[1] != T.x || before[2] != T.y))
+		if (before && (before[1] != wx || before[2] != wy))
 			var/reach = walk_noise(H)
 			if (reach)
 				noise(T, reach, H)
@@ -179,7 +181,7 @@
 	if (Z.once)
 		risen += list(risen_record(Z))
 	else
-		add_delta(round((Z.x - 1) / GROUND_SQUARE), round((Z.y - 1) / GROUND_SQUARE), 1)
+		add_delta(round((streamed_ground.world_x(Z) - 1) / GROUND_SQUARE), round((streamed_ground.world_y(Z) - 1) / GROUND_SQUARE), 1)
 	walkers -= Z
 	qdel(Z)
 
@@ -196,9 +198,11 @@
 		if (around >= DEAD_MOST_EACH)
 			continue
 		var/turf/T = get_turf(H)
+		var/wx = streamed_ground.world_x(T)
+		var/wy = streamed_ground.world_y(T)
 		var/list/squares = list()
-		for (var/cx = max(0, round((T.x - 1 - DEAD_NEAR) / GROUND_SQUARE)) to min(streamed_ground.width / GROUND_SQUARE - 1, round((T.x - 1 + DEAD_NEAR) / GROUND_SQUARE)))
-			for (var/cy = max(0, round((T.y - 1 - DEAD_NEAR) / GROUND_SQUARE)) to min(streamed_ground.height / GROUND_SQUARE - 1, round((T.y - 1 + DEAD_NEAR) / GROUND_SQUARE)))
+		for (var/cx = max(0, round((wx - 1 - DEAD_NEAR) / GROUND_SQUARE)) to min(streamed_ground.width / GROUND_SQUARE - 1, round((wx - 1 + DEAD_NEAR) / GROUND_SQUARE)))
+			for (var/cy = max(0, round((wy - 1 - DEAD_NEAR) / GROUND_SQUARE)) to min(streamed_ground.height / GROUND_SQUARE - 1, round((wy - 1 + DEAD_NEAR) / GROUND_SQUARE)))
 				var/here = count(cx, cy)
 				if (here && streamed_ground.squares["[cx],[cy]"]?:ready)
 					squares["[cx],[cy]"] = here
@@ -219,8 +223,10 @@
 /datum/outbreak_dead/proc/spot_in(key, mob/living/human/H)
 	var/datum/ground_square/S = streamed_ground.squares[key]
 	for (var/attempt in 1 to 6)
-		var/turf/T = locate(S.left() + rand(0, GROUND_SQUARE - 1), S.bottom() + rand(0, GROUND_SQUARE - 1), streamed_ground.z)
-		if (get_dist(T, H) <= DEAD_NEAR && unseen(T) && !world_state.turf_blocked(T) && !streamed_ground.home_at(T.x, T.y))
+		var/dx = rand(0, GROUND_SQUARE - 1)
+		var/dy = rand(0, GROUND_SQUARE - 1)
+		var/turf/T = locate(S.left() + dx, S.bottom() + dy, streamed_ground.z)
+		if (get_dist(T, H) <= DEAD_NEAR && unseen(T) && !world_state.turf_blocked(T) && !streamed_ground.home_at(S.world_left() + dx, S.world_bottom() + dy))
 			return T
 	return null
 
@@ -235,7 +241,7 @@
 /// Makes one of the dead on T, dressed for the place, on the upper floor there when it is asked for and has room.
 /datum/outbreak_dead/proc/make(turf/T, upstairs = FALSE)
 	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = new(T)
-	Z.dress(county.outfit_at(T.x, T.y, Z.look))
+	Z.dress(county.outfit_at(streamed_ground.world_x(T), streamed_ground.world_y(T), Z.look))
 	if (prob(2))
 		var/path = pick(/obj/item/weapon/material/kitchen/utensil/knife, /obj/item/weapon/material/kitchen/utensil/knife/butcher, /obj/item/weapon/screwdriver, /obj/item/weapon/material/hatchet)
 		new path(Z)
@@ -248,8 +254,8 @@
 	if (still || !istype(O) || !isturf(O.loc) || istype(O, /obj/structure/closet/crate) || istype(O, /obj/structure/closet/fridge) || istype(O, /obj/structure/closet/cabinet/first_aid) || !prob(2))
 		return
 	var/turf/T = O.loc
-	var/cx = round((T.x - 1) / GROUND_SQUARE)
-	var/cy = round((T.y - 1) / GROUND_SQUARE)
+	var/cx = round((streamed_ground.world_x(T) - 1) / GROUND_SQUARE)
+	var/cy = round((streamed_ground.world_y(T) - 1) / GROUND_SQUARE)
 	if (count(cx, cy) < 1)
 		return
 	add_delta(cx, cy, -1)
@@ -303,8 +309,8 @@
 
 /// Moves part of the dead that are only a number one square nearer to a loud noise at T.
 /datum/outbreak_dead/proc/call_from_afar(turf/T, reach)
-	var/x = round((T.x - 1) / GROUND_SQUARE)
-	var/y = round((T.y - 1) / GROUND_SQUARE)
+	var/x = round((streamed_ground.world_x(T) - 1) / GROUND_SQUARE)
+	var/y = round((streamed_ground.world_y(T) - 1) / GROUND_SQUARE)
 	var/rings = min(12, round(reach / GROUND_SQUARE) + 1)
 	if (streamed_ground?.sidecar_open && outbreak_shim_has_batch && !moved.len)
 		var/max_cx = streamed_ground.width / GROUND_SQUARE
@@ -359,12 +365,12 @@
 		var/list/thing = region_travel_generic_capture(I, 0, null, null, REGION_TRAVEL_ROOT_GROUND)
 		if (thing)
 			things += list(thing)
-	return list("x" = Z.x, "y" = Z.y, "storey" = storey_of(Z), "name" = Z.name, "outfit" = Z.outfit, "build" = Z.build, "face" = Z.face, "parts" = Z.bodyparts, "things" = things)
+	return list("x" = streamed_ground.world_x(Z), "y" = streamed_ground.world_y(Z), "storey" = storey_of(Z), "name" = Z.name, "outfit" = Z.outfit, "build" = Z.build, "face" = Z.face, "parts" = Z.bodyparts, "things" = things)
 
 /// Puts those who rose back where they were left, once somebody comes near.
 /datum/outbreak_dead/proc/bring_risen()
 	for (var/list/record in risen)
-		var/turf/T = locate(record["x"], record["y"], streamed_ground.z)
+		var/turf/T = streamed_ground.turf_at(record["x"], record["y"], FALSE)
 		if (!T || !unseen(T) || streamed_ground.is_filler(T))
 			continue
 		for (var/mob/living/human/H as anything in people)

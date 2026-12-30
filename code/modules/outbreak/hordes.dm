@@ -34,8 +34,8 @@
 		var/turf/T = get_turf(H)
 		if (!still && prob(70))
 			set_out(T)
-		var/cx = round((T.x - 1) / GROUND_SQUARE) + rand(-6, 6)
-		var/cy = round((T.y - 1) / GROUND_SQUARE) + rand(-6, 6)
+		var/cx = round((streamed_ground.world_x(T) - 1) / GROUND_SQUARE) + rand(-6, 6)
+		var/cy = round((streamed_ground.world_y(T) - 1) / GROUND_SQUARE) + rand(-6, 6)
 		if (cx < 0 || cy < 0 || count(cx, cy) < 3)
 			continue
 		var/list/way = horde_heading((cx + 0.5) * GROUND_SQUARE, (cy + 0.5) * GROUND_SQUARE)
@@ -67,7 +67,7 @@
 			group += Z
 	if (group.len < HORDE_LEAST)
 		return 0
-	walk_together(group, first, way || horde_heading(first.x, first.y))
+	walk_together(group, first, way || horde_heading(streamed_ground.world_x(first), streamed_ground.world_y(first)))
 	return group.len
 
 /// Gives everyone of group one pace and a goal the way list(dx, dy) from first, each keeping its place in the crowd.
@@ -75,9 +75,20 @@
 	var/pace = 0
 	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z as anything in group)
 		pace = max(pace, Z.pace)
+	var/min_gx = 2
+	var/max_gx = world.maxx - 1
+	var/min_gy = 2
+	var/max_gy = world.maxy - 1
+	if (streamed_ground?.use_bubble_atlas && streamed_ground.atlas && first.z == streamed_ground.z)
+		var/datum/atlas_bubble/B = streamed_ground.atlas.bubble_at_phys_tile(first.x, first.y)
+		if (B)
+			min_gx = B.phys_cx1 * GROUND_SQUARE + 2
+			max_gx = min(world.maxx - 1, (B.phys_cx2 + 1) * GROUND_SQUARE - 1)
+			min_gy = B.phys_cy1 * GROUND_SQUARE + 2
+			max_gy = min(world.maxy - 1, (B.phys_cy2 + 1) * GROUND_SQUARE - 1)
 	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z as anything in group)
-		Z.goal_x = clamp(first.x + way[1] * HORDE_WAY + clamp(Z.x - first.x, -5, 5), 2, world.maxx - 1)
-		Z.goal_y = clamp(first.y + way[2] * HORDE_WAY + clamp(Z.y - first.y, -5, 5), 2, world.maxy - 1)
+		Z.goal_x = clamp(first.x + way[1] * HORDE_WAY + clamp(Z.x - first.x, -5, 5), min_gx, max_gx)
+		Z.goal_y = clamp(first.y + way[2] * HORDE_WAY + clamp(Z.y - first.y, -5, 5), min_gy, max_gy)
 		Z.horde_pace = pace + 3
 		Z.goal_until = world.time + HORDE_WAY * (pace + 3) * 1.5
 		Z.next_act = world.time + rand(1, 12)
@@ -101,7 +112,7 @@
 		for (var/turf/T as anything in shuffle(around))
 			if (. >= HORDE_TOGETHER || count(cx, cy) < 1)
 				break
-			if (T == first.loc || world_state.turf_blocked(T) || istype(T.loc, /area/caribbean/outbreak/indoors) || !unseen(T) || streamed_ground.home_at(T.x, T.y))
+			if (T == first.loc || world_state.turf_blocked(T) || istype(T.loc, /area/caribbean/outbreak/indoors) || !unseen(T) || streamed_ground.home_at(streamed_ground.world_x(T), streamed_ground.world_y(T)))
 				continue
 			add_delta(cx, cy, -1)
 			group += make(T)

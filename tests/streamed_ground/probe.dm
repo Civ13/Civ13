@@ -121,14 +121,15 @@ var/global/datum/ground_probe/ground_probe = new
 	check(world.maxx == min(G.width, GROUND_GRID_MIN) && world.maxy == min(G.height, GROUND_GRID_MIN), "empty streamed ground keeps physical grid at [GROUND_GRID_MIN]x[GROUND_GRID_MIN] ([world.maxx]x[world.maxy])")
 	var/x = G.width - 120
 	var/y = G.height - 120
-	check(G.is_filler(locate(x, y, 1)), "far ground starts unallocated / filler")
+	check(G.is_filler(G.turf_at(x, y, FALSE)), "far ground starts unallocated / filler")
 	G.extra_visitors = list(list(x, y))
 	check(settle(), "ground loads around a visitor and grows the grid on demand")
-	var/turf/T = locate(x, y, 1)
+	var/turf/T = G.turf_at(x, y, FALSE)
 	say("one visitor: [G.status()] [memory()]")
 	check(!G.is_filler(T) && T.plain_daylight() && !T.lighting_overlay, "loaded ground is in plain daylight")
 	var/datum/ground_square/S = G.square_at(x, y)
 	check(S && S.ready, "the visitor's square is ready")
+	check(G.world_x(T) == x && G.world_y(T) == y, "virtualized turf translates back to logical ([G.world_x(T)],[G.world_y(T)] vs [x],[y])")
 
 	// Untouched ground: writes nothing and comes back the same.
 	var/list/before = list()
@@ -151,7 +152,7 @@ var/global/datum/ground_probe/ground_probe = new
 	check(!G.written, "untouched ground writes no file ([G.written] written)")
 	check(G.is_filler(T) && !T.contents.len && T.loc == G.filler_area, "unloaded ground is filler again")
 	say("after unloading: [memory()]")
-	G.extra_visitors = list(T)
+	G.extra_visitors = list(list(x, y))
 	settle()
 	S = G.square_at(x, y)
 	index = 0
@@ -167,7 +168,9 @@ var/global/datum/ground_probe/ground_probe = new
 /datum/ground_probe/proc/changed()
 	var/datum/streamed_ground/G = streamed_ground
 	var/turf/T = visit()
-	var/datum/ground_square/S = G.square_at(T.x, T.y)
+	var/vx = G.world_x(T)
+	var/vy = G.world_y(T)
+	var/datum/ground_square/S = G.square_at_turf(T)
 	var/turf/A = null
 	for (var/turf/floor/grass/P in block(S.left() + 2, S.bottom() + 1, 1, S.left() + 9, S.bottom() + 9, 1))
 		if (!P.contents.len || (P.contents.len == 1 && P.lighting_overlay))
@@ -175,6 +178,8 @@ var/global/datum/ground_probe/ground_probe = new
 			break
 	var/ax = A.x
 	var/ay = A.y
+	var/awx = G.world_x(A)
+	var/awy = G.world_y(A)
 	var/obj/item/weapon/storage/backpack/B = new(A)
 	B.name = "Val's bag"
 	var/obj/item/stack/material/stone/note = new(B)
@@ -198,10 +203,12 @@ var/global/datum/ground_probe/ground_probe = new
 		hen.forceMove(A)
 	check(empty(), "changed ground unloads")
 	check(G.written == 1, "only the changed square is written ([G.written])")
-	G.extra_visitors = list(T)
+	G.extra_visitors = list(list(vx, vy))
 	settle()
-	S = G.square_at(T.x, T.y)
-	A = locate(ax, ay, 1)
+	S = G.square_at(vx, vy)
+	A = G.turf_at(awx, awy, FALSE)
+	ax = A.x
+	ay = A.y
 	B = locate(/obj/item/weapon/storage/backpack) in A
 	note = B ? (locate(/obj/item/stack/material/stone) in B) : null
 	check(B && B.name == "Val's bag" && note && note.amount == 3, "a bag and what is in it come back")
@@ -219,11 +226,11 @@ var/global/datum/ground_probe/ground_probe = new
 	G.busy = TRUE
 	check(G.unload_square(S), "it unloads again")
 	G.load_square(S.cx, S.cy, TRUE)
-	S = G.square_at(T.x, T.y)
+	S = G.square_at(vx, vy)
 	G.unload_square(S)
 	G.load_square(S.cx, S.cy, TRUE)
 	var/written = G.written
-	check(G.unload_square(G.square_at(T.x, T.y)) && G.written == written, "a square that did not change again is not written again ([G.written - written])")
+	check(G.unload_square(G.square_at(vx, vy)) && G.written == written, "a square that did not change again is not written again ([G.written - written])")
 	G.busy = FALSE
 
 /// A person holds the ground under them, and only that.
@@ -242,17 +249,19 @@ var/global/datum/ground_probe/ground_probe = new
 
 	// Something put down on unloaded ground.
 	var/obj/item/weapon/paper/lost = new(null)
-	lost.forceMove(locate(500, 700, 1))
+	lost.forceMove(G.turf_at(500, 700, TRUE))
 	sleep(2)
 	check(isturf(lost.loc) && !G.is_filler(lost.loc) && G.square_at(500, 700)?.ready, "a thing put on unloaded ground brings the ground at once ([lost.loc?.type])")
 	check(G.unload_now(500, 700) && G.square_at(500, 700) == null, "its ground unloads")
 	G.require(500, 700)
-	check(locate(/obj/item/weapon/paper) in locate(500, 700, 1), "and it is there again afterwards, though nobody came near")
+	var/turf/T500 = G.turf_at(500, 700, FALSE)
+	check(locate(/obj/item/weapon/paper) in T500, "and it is there again afterwards, though nobody came near")
 	// The last loaded tile before filler.
-	var/x = 500
-	while (!G.is_filler(locate(x + 1, 701, 1)))
+	var/x = T500.x
+	var/py701 = T500.y + 1
+	while (!G.is_filler(locate(x + 1, py701, 1)))
 		x++
-	var/turf/edge = locate(x, 701, 1)
+	var/turf/edge = locate(x, py701, 1)
 	for (var/obj/O in edge)
 		qdel(O)
 	var/mob/living/simple_animal/chicken/hen = new(edge)
@@ -285,13 +294,17 @@ var/global/datum/ground_probe/ground_probe = new
 	// Nobody was near: only the flooring tells.
 	var/turf/floor/F = bare[1]
 	var/turf/floor/taken_up = bare[2]
+	var/fwx = G.world_x(F)
+	var/fwy = G.world_y(F)
+	var/twx = G.world_x(taken_up)
+	var/twy = G.world_y(taken_up)
 	F.set_flooring(get_flooring_data(/decl/flooring/wood))
 	taken_up.make_plating()
 	check(G.unload_square(S) && G.written == 1, "a laid floor is written down ([G.written])")
 	G.load_square(10, 10, TRUE)
 	S = G.square_at(330, 330)
-	F = locate(F.x, F.y, 1)
-	taken_up = locate(taken_up.x, taken_up.y, 1)
+	F = G.turf_at(fwx, fwy, FALSE)
+	taken_up = G.turf_at(twx, twy, FALSE)
 	check(istype(F.flooring, /decl/flooring/wood) && F.icon == F.flooring.icon, "and comes back ([F.flooring?.type], [F.icon])")
 	check(!taken_up.flooring && !taken_up.effective_flooring() && taken_up.flooring_stripped && taken_up.icon == taken_up.base_icon, "and one taken up stays up ([taken_up.flooring?.type], stripped=[taken_up.flooring_stripped], icon=[taken_up.icon])")
 
@@ -397,7 +410,7 @@ var/global/datum/ground_probe/ground_probe = new
 	var/obj/item/weapon/paper/walker = new(locate(half.left() - 1, half.bottom(), 1))
 	check(!step(walker, EAST), "nothing walks onto ground that is half made")
 	var/obj/item/weapon/paper/lost = new(null)
-	lost.forceMove(locate(650, half.bottom() + 31, 1))
+	lost.forceMove(locate(half.left() + 9, half.bottom() + 31, 1))
 	check(half.ready && !G.is_filler(lost.loc), "the rest of it stands at once")
 	check(G.count_things(half) == whole + 1 && half.things == whole, "with nothing made twice ([G.count_things(half)] of [whole + 1])")
 	sleep(10)
@@ -406,7 +419,7 @@ var/global/datum/ground_probe/ground_probe = new
 	check(G.square_at(650, 650) == half, "a square that stands is not made again")
 	// Someone comes near only now: what arrived is no part of the ground.
 	var/obj/item/weapon/paper/later = new(null)
-	later.forceMove(locate(651, half.bottom() + 31, 1))
+	later.forceMove(locate(half.left() + 10, half.bottom() + 31, 1))
 	lost.name = "early arrival"
 	later.name = "late arrival"
 	G.print_square(half)
@@ -444,11 +457,11 @@ var/global/datum/ground_probe/ground_probe = new
 		G.unload_square(half)
 		text = file2text(G.square_file(20, 20))
 		check(findtext(text, spot) && !findtext(text, "taking its place") == !swap, "a tile whose thing is gone[swap ? " and replaced" : ""] is written down ([near ? "someone near" : "nobody near"])")
-		var/px = place.x
-		var/py = place.y
+		var/pwx = G.world_x(place)
+		var/pwy = G.world_y(place)
 		G.load_square(20, 20, TRUE)
 		var/back = 0
-		for (var/obj/O in locate(px, py, 1))
+		for (var/obj/O in G.turf_at(pwx, pwy, FALSE))
 			if (!ground_ignores(O))
 				back += O.name == "taking its place" ? 1 : 100
 		check(back == (swap ? 1 : 0), "and loads as it was left ([back])")
@@ -463,7 +476,7 @@ var/global/datum/ground_probe/ground_probe = new
 	half = G.square_at(810, 810)
 	check(half && !half.ready, "another load is under way")
 	var/obj/item/weapon/paper/last = new(null)
-	last.loc = locate(810, half.bottom(), 1)
+	last.loc = locate(half.left() + 9, half.bottom(), 1)
 	last.name = "last arrival"
 	check(!G.write_all() && findtext(file2text(G.square_file(25, 25)), "last arrival"), "what is on it is written down at a restart")
 	sleep(10)
@@ -486,14 +499,16 @@ var/global/datum/ground_probe/ground_probe = new
 	if (half)
 		check(!G.is_filler(locate(half.left(), half.bottom(), 1)) && !G.may_enter(walker, locate(half.left(), half.bottom(), 1)), "nothing walks onto what there is of it")
 		G.load_square(half.cx, half.cy, TRUE)
-		check(G.square_at(half.left(), half.bottom()) != half && G.may_enter(walker, locate(half.left(), half.bottom(), 1)), "until it is made again")
+		check(G.square_at(half.world_left(), half.world_bottom()) != half && G.may_enter(walker, locate(half.left(), half.bottom(), 1)), "until it is made again")
 
 	// Another map does not take over this one's ground.
 	check(G.read_map_record(G.source.type), "the map knows its own record")
 	check(!G.read_map_record(/datum/ground_source), "another source's ground is refused")
 
 	// Wave 2 regressions (#207 Bugs 1-3): streamed walls, live_tree park/unpark, headless roof park.
-	var/turf/reg_t = locate(812, 812, 1)
+	var/turf/reg_t = G.turf_at(812, 812, TRUE)
+	var/reg_px = reg_t.x
+	var/reg_py = reg_t.y
 	ground_placing = TRUE
 	var/turf/wall/w_cb = new /turf/wall/concrete_blocks(reg_t)
 	check(w_cb.icon_state == "blank" && !w_cb.material, "streamed concrete_blocks wall clears icon_state to blank lazily ([w_cb.icon_state])")
@@ -505,7 +520,7 @@ var/global/datum/ground_probe/ground_probe = new
 	check(w_sb.name == "stone wall" && w_sb.explosion_resistance == 5 && w_sb.hitsound == 'sound/weapons/genhit.ogg' && !w_sb.material, "streamed stone wall keeps pre-baked name & blast resistance lazily ([w_sb.name], [w_sb.explosion_resistance])")
 	new /turf/floor/grass(reg_t)
 	ground_placing = FALSE
-	reg_t = locate(812, 812, 1)
+	reg_t = locate(reg_px, reg_py, 1)
 	var/obj/structure/wild/tree/live_tree/tr_p = new(reg_t)
 	tr_p.lacquer_tapped_at = world.time
 	tr_p.pine_stripped_at = world.time
@@ -556,7 +571,7 @@ var/global/datum/ground_probe/ground_probe = new
 /datum/ground_probe/proc/light()
 	var/datum/streamed_ground/G = streamed_ground
 	var/turf/T = visit()
-	var/datum/ground_square/S = G.square_at(T.x, T.y)
+	var/datum/ground_square/S = G.square_at_turf(T)
 	var/turf/E = locate(S.left(), S.bottom() + 1, 1)
 	var/obj/lamp = new /obj/item/weapon/paper(locate(S.left() - 2, S.bottom() + 1, 1))
 	lamp.set_light(6, 5, "#ffffff")
@@ -710,15 +725,15 @@ var/global/datum/ground_probe/ground_probe = new
 		var/x = country.house_x + hx
 		var/y = country.house_y + hy
 		streamed_ground.require(x, y)
-		return locate(x, y, 1)
+		return streamed_ground.turf_at(x, y, FALSE)
 
 /// Takes the house's ground away and brings it back, and returns the cabinet on T's tile.
 /datum/ground_probe/proc/cabinet_again(turf/T)
-	var/x = T.x
-	var/y = T.y
+	var/x = streamed_ground.world_x(T)
+	var/y = streamed_ground.world_y(T)
 	check(streamed_ground.unload_now(x, y), "the house unloads")
 	streamed_ground.require(x, y)
-	return locate(/obj/structure/closet/cabinet) in locate(x, y, 1)
+	return locate(/obj/structure/closet/cabinet) in streamed_ground.turf_at(x, y, FALSE)
 
 /// Opens C, throws away what is in it, and shuts it when it is asked to.
 /datum/ground_probe/proc/loot_it(obj/structure/closet/C, shut = TRUE)
@@ -741,13 +756,15 @@ var/global/datum/ground_probe/ground_probe = new
 	var/turf/T = house_tile(1, 3)
 	var/obj/structure/closet/cabinet/C = locate() in T
 	check(C && !C.contents.len && C.ground_unstocked && ground_stock_matches(C) && isnull(C.ground_opened), "a cabinet defers stocking until opened ([C?.contents.len])")
-	G.print_square(G.square_at(T.x, T.y))
+	G.print_square(G.square_at_turf(T))
 	check(loot_it(C, FALSE) && !C.ground_unstocked && C.ground_opened == day, "someone empties it and leaves it open")
 	clock[1] += (wait - 1) / 12
 	C = cabinet_again(T)
+	T = get_turf(C)
 	check(C && C.opened && !C.contents.len && C.ground_opened == day, "a day early it is as they left it ([C?.ground_opened])")
 	clock[1] = 9000 + wait / 12
 	C = cabinet_again(T)
+	T = get_turf(C)
 	check(C && !C.opened && C.density && C.contents.len && isnull(C.ground_opened) && G.refills == 1, "[wait] days on it is shut and full again ([C?.contents.len])")
 
 	// Its ground was loaded all along.
@@ -758,7 +775,9 @@ var/global/datum/ground_probe/ground_probe = new
 
 	// What keeps it from filling.
 	clock[1] += wait / 12
-	G.set_home("theirs", T.x - 1, T.y - 1, T.x + 1, T.y + 1, list("someone"))
+	var/twx = G.world_x(T)
+	var/twy = G.world_y(T)
+	G.set_home("theirs", twx - 1, twy - 1, twx + 1, twy + 1, list("someone"))
 	check(!G.refill(C), "a cabinet in a safehouse does not fill")
 	G.drop_home("theirs")
 	C.forceMove(get_step(T, EAST))
@@ -778,14 +797,14 @@ var/global/datum/ground_probe/ground_probe = new
 	check(G.refill(C) && C.contents.len > GROUND_LOOT_LEFT, "with little left in it, it fills up and keeps that")
 
 	// Deferred stocking still fires if an unopened container is moved or destroyed before opening.
-	var/tx = T.x
-	var/ty = T.y
+	var/tx = G.world_x(T)
+	var/ty = G.world_y(T)
 	var/tcx = round((tx - 1) / GROUND_SQUARE)
 	var/tcy = round((ty - 1) / GROUND_SQUARE)
 	G.unload_now(tx, ty)
 	fdel(G.square_file(tcx, tcy))
 	G.require(tx, ty)
-	T = locate(tx, ty, 1)
+	T = G.turf_at(tx, ty, FALSE)
 	C = locate(/obj/structure/closet/cabinet) in T
 	check(C && C.ground_unstocked && !C.contents.len, "reloaded fresh cabinet is unstocked")
 	if (C)
@@ -794,7 +813,7 @@ var/global/datum/ground_probe/ground_probe = new
 	G.unload_now(tx, ty)
 	fdel(G.square_file(tcx, tcy))
 	G.require(tx, ty)
-	T = locate(tx, ty, 1)
+	T = G.turf_at(tx, ty, FALSE)
 	C = locate(/obj/structure/closet/cabinet) in T
 	for (var/obj/item/loose in T)
 		qdel(loose)
@@ -807,7 +826,7 @@ var/global/datum/ground_probe/ground_probe = new
 	G.unload_now(tx, ty)
 	fdel(G.square_file(tcx, tcy))
 	G.require(tx, ty)
-	T = locate(tx, ty, 1)
+	T = G.turf_at(tx, ty, FALSE)
 	C = locate(/obj/structure/closet/cabinet) in T
 	if (C)
 		C.ex_act(1)
@@ -839,7 +858,7 @@ var/global/datum/ground_probe/ground_probe = new
 	a.mfd_order("HOME", "claim", null, A)
 	var/name = G.home_of("annkeeper")
 	var/datum/ground_home/H = G.homes[name]
-	check(H && H.keeper == "annkeeper" && G.home_at(T.x, T.y) == name, "it is claimed")
+	check(H && H.keeper == "annkeeper" && G.home_at(G.world_x(T), G.world_y(T)) == name, "it is claimed")
 	check(a.mfd_order("HOME", "claim", null, A) == "You already have a safehouse.", "once")
 	R = b.mfd_reading("HOME", B)
 	check(R["here"] == "taken" && !R["home"] && R["why"] == "Someone already lives here." && !findtext(json_encode(R), "Ann"), "someone else reads that it is taken, not by whom ([json_encode(R)])")
@@ -869,7 +888,7 @@ var/global/datum/ground_probe/ground_probe = new
 	G.homes = list()
 	G.homes[name] = H
 
-	B.forceMove(locate(T.x + 60, T.y, 1))
+	B.forceMove(G.turf_at(G.world_x(T) + 60, G.world_y(T), TRUE))
 	R = b.mfd_reading("HOME", B)
 	check(!R["inside"] && R["home"]["dir"] == "west" && R["home"]["rough"] == "a way off", "from outside the display tells the way home ([json_encode(R["home"])])")
 	check(b.mfd_order("HOME", "leave", null, B) == "You have left the safehouse." && H.people.len == 1 && H.names.len == 1, "a guest can leave")
@@ -964,7 +983,10 @@ var/global/datum/ground_probe/ground_probe = new
 	// Pre-size the physical envelope covering all soak waves so wave3 - wave2 isolates per-tile retention from grid growth.
 	var/max_cx = 10 + min(per_wave, 25)
 	var/max_cy = 10 + (waves - 1) * 15 + CEILING(per_wave / 25, 1)
-	G.ensure_grid(max_cx * GROUND_SQUARE, max_cy * GROUND_SQUARE)
+	if (G.use_bubble_atlas && G.atlas)
+		G.atlas.ensure_physical_grid((G.atlas.origin_squares + G.atlas.slot_pitch_sq() * 3) * GROUND_SQUARE, (G.atlas.origin_squares + G.atlas.slot_pitch_sq() * 3) * GROUND_SQUARE)
+	else
+		G.ensure_grid(max_cx * GROUND_SQUARE, max_cy * GROUND_SQUARE)
 	var/list/after_kb = list()
 	var/baseline_kb = kilobytes()
 	say("soak start ([G.width]x[G.height], grid=[world.maxx]x[world.maxy], waves=[waves], squares=[per_wave], bare=[bare_only]): kb=[baseline_kb] grass=[base_grass] water=[base_water] snow=[base_snow]")
@@ -1028,10 +1050,12 @@ var/global/datum/ground_probe/ground_probe = new
 		return
 
 	// 1. Modify a tile on 19,968x16,128 ground, unload through 64-bit KKV WAL (no loose JSON file), reload and verify.
-	var/turf/T = G.turf_at(G.width - 120, G.height - 120)
+	var/twx = G.width - 120
+	var/twy = G.height - 120
+	var/turf/T = G.turf_at(twx, twy)
 	G.extra_visitors = list(T)
 	check(settle(), "far corner loads for sidecar round-trip")
-	var/datum/ground_square/S = G.square_at(T.x, T.y)
+	var/datum/ground_square/S = G.square_at(twx, twy)
 	check(S && S.ready, "target square is ready")
 	G.print_square(S)
 	var/obj/item/weapon/paper/note = new(T)
@@ -1040,9 +1064,11 @@ var/global/datum/ground_probe/ground_probe = new
 	check(G.written >= 1, "sidecar recorded modified square (written=[G.written])")
 	check(!fexists(G.square_file(S.cx, S.cy)), "no loose per-square JSON file written when sidecar KKV is active")
 	check(G.sidecar_flush(), "sidecar WAL fsyncs cleanly")
+	T = G.turf_at(twx, twy)
 	G.extra_visitors = list(T)
 	check(settle(), "modified square reloads from 64-bit KKV WAL")
-	var/obj/item/weapon/paper/back = locate(/obj/item/weapon/paper) in locate(T.x, T.y, 1)
+	T = G.turf_at(twx, twy, FALSE)
+	var/obj/item/weapon/paper/back = locate(/obj/item/weapon/paper) in T
 	check(back && back.name == "sapphire wal note", "reloaded tile matches 64-bit KKV WAL state ([back?.name])")
 
 	// 2. Large >256 KB square payload round-trip through 32-bit shim <-> 64-bit Sapphire WAL
@@ -1064,7 +1090,7 @@ var/global/datum/ground_probe/ground_probe = new
 	check(islist(rec_c) && outbreak_shim_values_equal(rec_c, rec_dm) && rec_c["tiles"]["17"]["v"]["name"] == "oak \"plank\"\nline2" && rec_c["tiles"]["17"]["v"]["num"] == 12.5, "byond:get_square_list matches json_decode byte-for-byte with escapes & floats")
 
 	// Bulk Rev 4 C fingerprinting & scans on loaded square S
-	var/datum/ground_square/Sv4 = G.square_at(T.x, T.y)
+	var/datum/ground_square/Sv4 = G.square_at_turf(T)
 	if (Sv4 && Sv4.ready)
 		var/x0 = Sv4.left()
 		var/y0 = Sv4.bottom()
@@ -1075,7 +1101,7 @@ var/global/datum/ground_probe/ground_probe = new
 		var/list/t_pl = list()
 		for (var/si = 1 to sq_turfs.len)
 			var/turf/ST = sq_turfs[si]
-			exp_types[si] = G.source.turf_path(ST.x, ST.y)
+			exp_types[si] = G.source.turf_path(G.world_x(ST), G.world_y(ST))
 			var/hf = ground_turf_has_flooring(ST)
 			if (hf)
 				t_fl[ST.type] = ground_turf_schema_id(ST, TRUE)
@@ -1196,10 +1222,10 @@ var/global/datum/ground_probe/ground_probe = new
 			var/mx = (35 * 8 + 1) * GROUND_SQUARE + 9
 			var/my = (31 * 8 + 1) * GROUND_SQUARE + 9
 			G.require(mx, my)
-			var/turf/wall_t = locate(mx, my, 1)
-			var/turf/floor_t = locate(mx + 1, my + 1, 1)
-			var/turf/win_t = locate(mx + 2, my, 1)
-			var/turf/cab_t = locate(mx + 2, my + 2, 1)
+			var/turf/wall_t = G.turf_at(mx, my, FALSE)
+			var/turf/floor_t = G.turf_at(mx + 1, my + 1, FALSE)
+			var/turf/win_t = G.turf_at(mx + 2, my, FALSE)
+			var/turf/cab_t = G.turf_at(mx + 2, my + 2, FALSE)
 			check(istype(wall_t, /turf/wall/wood) && istype(floor_t, /turf/floor/wood), "SPK ground source materializes Muldraugh building ([wall_t?.type], [floor_t?.type])")
 			check(istype(get_area(floor_t), /area/caribbean/spk_pack/indoors) && (locate(/obj/roof/wood/zombie_city) in floor_t), "PZMC building has indoor area and wood roof")
 			check(locate(/obj/structure/window/classic/metal) in win_t, "PZMC building materializes front metal window")
@@ -1211,8 +1237,8 @@ var/global/datum/ground_probe/ground_probe = new
 			var/cx_m = 35 * 256 + 149
 			var/cy_m = 31 * 256 + 41
 			G.require(cx_m, cy_m)
-			var/turf/cwall = locate(cx_m, cy_m, 1)
-			var/turf/cfloor = locate(cx_m + 1, cy_m + 1, 1)
+			var/turf/cwall = G.turf_at(cx_m, cy_m, FALSE)
+			var/turf/cfloor = G.turf_at(cx_m + 1, cy_m + 1, FALSE)
 			check(istype(cwall, /turf/wall/cement) && istype(cfloor, /turf/floor/plating/marble/tile) && (locate(/obj/roof/concrete/zombie_city) in cfloor), "PZMC commercial strip materializes cement/marble/concrete roof ([cwall?.type], [cfloor?.type])")
 
 	var/list/st = G.sidecar_stats()
@@ -1272,10 +1298,85 @@ var/global/datum/ground_probe/ground_probe = new
 	shine()
 	picture("night")
 	time_of_day = "Midday"
-	H.forceMove(locate(200, 200, 1))
+	H.forceMove(G.turf_at(200, 200, TRUE))
 	sleep(20)
 	check(!G.is_filler(H.loc) && G.square_at(200, 200)?.ready, "ground stands under someone sent across the map")
 	picture("across")
+
+/// Verifies 4 simultaneous corner players across a 19,968 x 16,128 map pack into 4 physical Sparse Bubble Atlas slots (< 2,048 x 2,048 grid, < 550 MB RAM), re-center in-place on long walks, merge off-screen when approaching, and shrink back to 32 x 32 when empty.
+/datum/ground_probe/proc/corners()
+	var/datum/streamed_ground/G = streamed_ground
+	check(G.use_bubble_atlas && istype(G.atlas), "Sparse Bubble Atlas VIRTUAL mode active on streamed ground")
+	var/list/pts = list(
+		list(120, 120),
+		list(G.width - 120, 120),
+		list(120, G.height - 120),
+		list(G.width - 120, G.height - 120),
+	)
+	var/list/mobs = list()
+	for (var/i in 1 to pts.len)
+		var/list/pt = pts[i]
+		var/turf/T = G.turf_at(pt[1], pt[2], TRUE)
+		check(T != null, "corner [i] ([pt[1]],[pt[2]]) resolves to a physical bubble turf")
+		var/mob/living/human/H = dweller(T, "Corner[i]")
+		mobs += H
+	G.extra_visitors = mobs.Copy()
+	check(settle(3000), "all 4 opposite corners of [G.width]x[G.height] load simultaneously")
+	var/mem_kb = kilobytes()
+	var/mem_mb = round(mem_kb / 1024, 0.1)
+	say("4-corner simultaneous ([G.width]x[G.height]): physical grid=[world.maxx]x[world.maxy], bubbles=[G.atlas.bubble_count()], squares=[G.squares.len], PrivateMB=[mem_mb], [G.status()]")
+	check(G.atlas.bubble_count() == 4, "4 disconnected corners allocate 4 distinct bubbles ([G.atlas.bubble_count()])")
+	check(world.maxx <= 2048 && world.maxy <= 2048, "4 corners pack inside <= 2048x2048 physical grid ([world.maxx]x[world.maxy])")
+	if (world.system_type == MS_WINDOWS && mem_mb > 0)
+		check(mem_mb < 550, "4-corner simultaneous 19,968x16,128 memory stays well under 550 MB ([mem_mb] MB vs 2,500 MB 1:1)")
+	for (var/i in 1 to pts.len)
+		var/list/pt = pts[i]
+		var/mob/living/human/H = mobs[i]
+		check(G.world_x(H) == pt[1] && G.world_y(H) == pt[2], "corner [i] mob reports exact logical coordinates ([G.world_x(H)],[G.world_y(H)])")
+	// Verify void gutter isolation: physical tile 1 square west of bubble 1 is in a void gutter and refuses entry.
+	var/datum/atlas_bubble/B1 = G.atlas.bubble_at_phys_tile(mobs[1]:x, mobs[1]:y)
+	var/turf/gutter_t = locate(B1.phys_cx1 * GROUND_SQUARE, B1.phys_cy1 * GROUND_SQUARE + 1, 1)
+	check(gutter_t && !G.atlas.bubble_at_phys_tile(gutter_t.x, gutter_t.y) && !G.may_enter(mobs[1], gutter_t), "void gutter between bubbles blocks physical traversal")
+
+	// Walk player 1 east by 26 squares (832 tiles, exceeding 20-square slot width) while unloading trailing squares -> in-place re-center without grid growth!
+	for (var/i in 2 to mobs.len)
+		var/mob/living/human/M = mobs[i]
+		G.extra_online -= M.ckey
+		qdel(M)
+	var/mob/living/human/walker_h = mobs[1]
+	G.extra_visitors = list(walker_h)
+	for (var/step_n in 1 to 13)
+		var/nwx = 120 + step_n * 64
+		var/turf/NT = G.turf_at(nwx, 120, TRUE)
+		walker_h.forceMove(NT)
+		for (var/skey in G.squares.Copy())
+			var/datum/ground_square/SQ = G.squares[skey]
+			if (SQ && SQ.ready && !G.visitor_near_square(SQ, GROUND_KEEP_RANGE))
+				SQ.wanted_at = -10000
+				G.unload_square(SQ)
+		settle(1200)
+	say("after 832-tile walk: grid=[world.maxx]x[world.maxy], recenters=[G.atlas.recenters], expands=[G.atlas.expansions], pos=([G.world_x(walker_h)],[G.world_y(walker_h)])")
+	check(G.world_x(walker_h) == 120 + 13 * 64 && G.world_y(walker_h) == 120, "walking player preserves logical coordinates across slot re-centering")
+	check(G.atlas.recenters >= 1 && world.maxx <= 2048, "in-place slot re-centering keeps physical grid bounded ([world.maxx]x[world.maxy], recenters=[G.atlas.recenters])")
+
+	// Spawn a second player 10 squares east of walker_h and walk them together -> off-screen bubble merge!
+	var/p2_wx = G.world_x(walker_h) + 10 * GROUND_SQUARE
+	var/mob/living/human/p2 = dweller(G.turf_at(p2_wx, 120, TRUE), "Approacher")
+	G.extra_visitors = list(walker_h, p2)
+	settle(1200)
+	check(G.atlas.bubble_count() == 2, "player 10 squares away starts in a second bubble ([G.atlas.bubble_count()])")
+	p2_wx = G.world_x(walker_h) + 3 * GROUND_SQUARE
+	p2.forceMove(G.turf_at(p2_wx, 120, TRUE))
+	settle(1200)
+	G.atlas.maintain_virtual_bubbles()
+	say("after approach: bubbles=[G.atlas.bubble_count()], merges=[G.atlas.merges], dist=[get_dist(walker_h, p2)]")
+	check(G.atlas.bubble_count() == 1 && G.atlas.merges >= 1 && get_dist(walker_h, p2) == 3 * GROUND_SQUARE, "approaching bubbles merge seamlessly off-screen with exact Euclidean distance ([get_dist(walker_h, p2)])")
+
+	// Empty server shrinks back to 32x32!
+	G.extra_online = list()
+	qdel(walker_h)
+	qdel(p2)
+	check(empty(1200) && G.shrink_grid(TRUE) && world.maxx == min(G.width, GROUND_GRID_MIN) && world.maxy == min(G.height, GROUND_GRID_MIN) && G.atlas.is_idle(), "empty 4-corner server unloads all bubbles and shrinks back to [GROUND_GRID_MIN]x[GROUND_GRID_MIN] ([world.maxx]x[world.maxy])")
 
 /obj/effect/ground_walker
 	var/step_x_tiles = 0
@@ -1346,14 +1447,16 @@ var/global/datum/ground_probe/ground_probe = new
 		// Twice a second everyone moves half a second's worth.
 		for (var/obj/effect/ground_walker/W as anything in walkers)
 			var/turf/T = get_turf(W)
-			var/x = T.x + W.step_x_tiles / 2
-			var/y = T.y + W.step_y_tiles / 2
+			var/twx = G.world_x(T)
+			var/twy = G.world_y(T)
+			var/x = twx + W.step_x_tiles / 2
+			var/y = twy + W.step_y_tiles / 2
 			if (x < 20 || x > G.width - 20)
 				W.step_x_tiles = -W.step_x_tiles
-				x = T.x
+				x = twx
 			if (y < 20 || y > G.height - 20)
 				W.step_y_tiles = -W.step_y_tiles
-				y = T.y
+				y = twy
 			T = G.turf_at(round(x), round(y))
 			W.loc = T
 			steps++

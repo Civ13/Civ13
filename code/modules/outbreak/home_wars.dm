@@ -45,7 +45,9 @@
 		if (!(M.ckey in H?.people) || M.stat != CONSCIOUS)
 			continue
 		var/turf/T = get_turf(M)
-		if (!inside || (T.x >= inside.x1 && T.x <= inside.x2 && T.y >= inside.y1 && T.y <= inside.y2))
+		var/wx = streamed_ground.world_x(T)
+		var/wy = streamed_ground.world_y(T)
+		if (!inside || (wx >= inside.x1 && wx <= inside.x2 && wy >= inside.y1 && wy <= inside.y2))
 			. += M
 
 /// H declares a fight for safehouse name. Returns what happened, in words.
@@ -85,7 +87,9 @@
 		if (!target || !other || !(((one.ckey in target.people) && (two.ckey in other.people)) || ((two.ckey in target.people) && (one.ckey in other.people))))
 			continue
 		var/turf/T = get_turf(two)
-		if (T.x >= target.x1 - WAR_AROUND && T.x <= target.x2 + WAR_AROUND && T.y >= target.y1 - WAR_AROUND && T.y <= target.y2 + WAR_AROUND)
+		var/wx = streamed_ground.world_x(T)
+		var/wy = streamed_ground.world_y(T)
+		if (wx >= target.x1 - WAR_AROUND && wx <= target.x2 + WAR_AROUND && wy >= target.y1 - WAR_AROUND && wy <= target.y2 + WAR_AROUND)
 			return TRUE
 	return FALSE
 

@@ -35,6 +35,9 @@ var/global/ground_placing = FALSE
 /datum/ground_square
 	var/cx
 	var/cy
+	/// 0-based physical square coordinates on the z-level (matches cx, cy when not virtualized).
+	var/phys_cx
+	var/phys_cy
 	/// Its tiles and everything on them are in place.
 	var/ready = FALSE
 	/// Its things are gone and its tiles are being turned to filler.
@@ -79,17 +82,27 @@ var/global/ground_placing = FALSE
 	var/spent = 0
 	var/began = 0
 
-/datum/ground_square/New(new_cx, new_cy)
+/datum/ground_square/New(new_cx, new_cy, new_phys_cx = null, new_phys_cy = null)
 	cx = new_cx
 	cy = new_cy
+	phys_cx = isnull(new_phys_cx) ? new_cx : new_phys_cx
+	phys_cy = isnull(new_phys_cy) ? new_cy : new_phys_cy
 	made = new /list(GROUND_SQUARE * GROUND_SQUARE)
 
-/// Its first tile's x on the map.
+/// Its first tile's physical x on the z-level.
 /datum/ground_square/proc/left()
+	return phys_cx * GROUND_SQUARE + 1
+
+/// Its first tile's physical y on the z-level.
+/datum/ground_square/proc/bottom()
+	return phys_cy * GROUND_SQUARE + 1
+
+/// Its first tile's logical x in the county world.
+/datum/ground_square/proc/world_left()
 	return cx * GROUND_SQUARE + 1
 
-/// Its first tile's y on the map.
-/datum/ground_square/proc/bottom()
+/// Its first tile's logical y in the county world.
+/datum/ground_square/proc/world_bottom()
 	return cy * GROUND_SQUARE + 1
 
 /datum/streamed_ground
@@ -97,6 +110,9 @@ var/global/ground_placing = FALSE
 	var/height
 	var/z = 1
 	var/seed
+	/// TRUE when disconnected loaded clusters pack into virtual Sparse Bubble Atlas slots instead of 1:1 physical coordinates.
+	var/use_bubble_atlas = TRUE
+	var/datum/sparse_bubble_atlas/atlas = null
 	var/datum/ground_source/source
 	/// "cx,cy" -> the square, for every square that is loaded, loading or being cleared.
 	var/list/squares = list()
@@ -170,6 +186,13 @@ var/global/ground_placing = FALSE
 	var/started = world.timeofday
 	var/started_realtime = world.realtime
 	streamed_ground = src
+	if (world.params["bubble_atlas"] == "0")
+		use_bubble_atlas = FALSE
+	if (use_bubble_atlas)
+		atlas = new /datum/sparse_bubble_atlas(z, SPARSE_ATLAS_MODE_VIRTUAL, width, height, GROUND_SQUARE, 20, 2, min(width, GROUND_GRID_MIN))
+		atlas.grid_step = GROUND_GRID_STEP
+		atlas.grid_rim = GROUND_GRID_RIM
+		sparse_atlas_ss().register_atlas(atlas)
 	filler_area = locate(world.area)
 	if (!filler_area || filler_area.type != world.area)
 		filler_area = new world.area
@@ -227,9 +250,46 @@ var/global/ground_placing = FALSE
 	grid_grows++
 	return TRUE
 
-/// Ensures tile x, y is allocated inside the physical z-level and returns it, or null when outside width x height.
-/datum/streamed_ground/proc/turf_at(x, y)
+/// Converts an atom or turf on z to its logical county X coordinate (O(1) via Sparse Bubble Atlas).
+/datum/streamed_ground/proc/world_x(atom/A)
+	if (!istype(A))
+		return 0
+	var/turf/T = isturf(A) ? A : (isturf(A.loc) ? A.loc : get_turf(A))
+	if (!T)
+		return A.x
+	if (use_bubble_atlas && atlas && T.z == z)
+		return atlas.world_x_from_phys(T.x, T.y)
+	return T.x
+
+/// Converts an atom or turf on z to its logical county Y coordinate (O(1) via Sparse Bubble Atlas).
+/datum/streamed_ground/proc/world_y(atom/A)
+	if (!istype(A))
+		return 0
+	var/turf/T = isturf(A) ? A : (isturf(A.loc) ? A.loc : get_turf(A))
+	if (!T)
+		return A.y
+	if (use_bubble_atlas && atlas && T.z == z)
+		return atlas.world_y_from_phys(T.x, T.y)
+	return T.y
+
+/// Returns logical county list(wx, wy) for atom or turf A on z, or null if A lies inside a virtual void gutter.
+/datum/streamed_ground/proc/world_xy(atom/A)
+	if (!istype(A))
+		return null
+	var/turf/T = isturf(A) ? A : (isturf(A.loc) ? A.loc : get_turf(A))
+	if (!T || T.z != z)
+		return null
+	if (use_bubble_atlas && atlas)
+		return atlas.phys_to_world_xy(T.x, T.y)
+	return list(T.x, T.y)
+
+/// Ensures logical tile x, y is mapped inside the physical z-level (when create_bubble is TRUE) and returns its /turf, or null when unmapped/out of bounds.
+/datum/streamed_ground/proc/turf_at(x, y, create_bubble = TRUE)
 	if (!isnum(x) || !isnum(y) || x < 1 || y < 1 || x > width || y > height)
+		return null
+	if (use_bubble_atlas && atlas)
+		return atlas.turf_at_world(x, y, create_bubble)
+	if (!create_bubble && (x > world.maxx || y > world.maxy))
 		return null
 	if (x > world.maxx || y > world.maxy)
 		ensure_grid(x, y)
@@ -269,6 +329,58 @@ var/global/ground_placing = FALSE
 
 /// Computes the smallest quantized list(want_x, want_y) covering all loaded squares and live entities on z.
 /datum/streamed_ground/proc/active_grid_bounds()
+	if (use_bubble_atlas && atlas)
+		var/max_px = 0
+		var/max_py = 0
+		for (var/key in squares)
+			var/datum/ground_square/S = squares[key]
+			if (S)
+				max_px = max(max_px, (S.phys_cx + 1) * GROUND_SQUARE)
+				max_py = max(max_py, (S.phys_cy + 1) * GROUND_SQUARE)
+		if (atlas.bubbles)
+			for (var/datum/atlas_bubble/B as anything in atlas.bubbles)
+				if (!QDELETED(B) && length(B.squares))
+					max_px = max(max_px, (B.phys_cx2 + atlas.gutter_squares + 1) * GROUND_SQUARE)
+					max_py = max(max_py, (B.phys_cy2 + atlas.gutter_squares + 1) * GROUND_SQUARE)
+		for (var/V as anything in extra_visitors)
+			if (isatom(V))
+				var/atom/AV = V
+				var/turf/T = isturf(AV) ? AV : (isturf(AV.loc) ? AV.loc : get_turf(AV))
+				if (T && T.z == z)
+					max_px = max(max_px, T.x + GROUND_KEEP_RANGE)
+					max_py = max(max_py, T.y + GROUND_KEEP_RANGE)
+		for (var/client/C in clients)
+			var/turf/T = C.mob ? get_turf(C.mob) : null
+			if (T && T.z == z)
+				max_px = max(max_px, T.x + GROUND_KEEP_RANGE)
+				max_py = max(max_py, T.y + GROUND_KEEP_RANGE)
+		for (var/mob/living/human/H in human_mob_list)
+			var/turf/T = isturf(H.loc) ? H.loc : get_turf(H)
+			if (T && T.z == z && !QDELETED(H))
+				max_px = max(max_px, T.x + 16)
+				max_py = max(max_py, T.y + 16)
+		for (var/mob/living/L in agent_characters)
+			var/turf/T = get_turf(L)
+			if (T && T.z == z && !QDELETED(L))
+				max_px = max(max_px, T.x + GROUND_KEEP_RANGE)
+				max_py = max(max_py, T.y + GROUND_KEEP_RANGE)
+		for (var/obj/structure/vehicleparts/axis/AX as anything in cars)
+			var/turf/T = isturf(AX?.loc) ? AX.loc : get_turf(AX)
+			if (T && T.z == z && !QDELETED(AX))
+				max_px = max(max_px, T.x + 16)
+				max_py = max(max_py, T.y + 16)
+		var/atom/movable/cop_v = outbreak()?.copter
+		if (cop_v && !QDELETED(cop_v) && cop_v.z == z)
+			max_px = max(max_px, cop_v.x + 16)
+			max_py = max(max_py, cop_v.y + 16)
+		if (map && isturf(map.loc) && map.z == z && (map.x > GROUND_GRID_MIN || map.y > GROUND_GRID_MIN))
+			max_px = max(max_px, map.x)
+			max_py = max(max_py, map.y)
+		if (!max_px && !max_py)
+			return list(min(width, GROUND_GRID_MIN), min(height, GROUND_GRID_MIN))
+		return list(
+			quantize_grid(clamp(max_px + GROUND_GRID_RIM, GROUND_GRID_MIN, width), width),
+			quantize_grid(clamp(max_py + GROUND_GRID_RIM, GROUND_GRID_MIN, height), height))
 	var/max_x = 0
 	var/max_y = 0
 	for (var/key in squares)
@@ -322,6 +434,8 @@ var/global/ground_placing = FALSE
 
 /// Shrinks world.maxx and world.maxy when outer tiles have stayed unused past the linger threshold, or immediately when force is TRUE.
 /datum/streamed_ground/proc/shrink_grid(force = FALSE)
+	if (use_bubble_atlas && atlas)
+		atlas.prune_and_shrink(FALSE)
 	var/min_x = min(width, GROUND_GRID_MIN)
 	var/min_y = min(height, GROUND_GRID_MIN)
 	if (world.maxx <= min_x && world.maxy <= min_y)
@@ -363,15 +477,26 @@ var/global/ground_placing = FALSE
 		drain_pools()
 	return TRUE
 
-/// Returns the loaded or loading square tile x, y belongs to, or null.
+/// Returns the loaded or loading square logical tile x, y belongs to, or null.
 /datum/streamed_ground/proc/square_at(x, y)
 	return squares["[round((x - 1) / GROUND_SQUARE)],[round((y - 1) / GROUND_SQUARE)]"]
 
-/// Returns FALSE when T is on ground that is being made or cleared: its doors and walls may not stand yet, or no longer. Whoever waits there gets it at once (GROUND_HURRY_RANGE).
+/// Returns the loaded or loading square physical turf T belongs to, or null when T is unloaded or in a void gutter.
+/datum/streamed_ground/proc/square_at_turf(turf/T)
+	if (!T || T.z != z)
+		return null
+	if (use_bubble_atlas && atlas)
+		var/list/w = atlas.phys_to_world_xy(T.x, T.y)
+		return w ? square_at(w[1], w[2]) : null
+	return square_at(T.x, T.y)
+
+/// Returns FALSE when T is in a virtual void gutter or on ground that is being made or cleared.
 /datum/streamed_ground/proc/may_enter(atom/movable/mover, turf/T)
 	if (T.z != z || isobserver(mover))
 		return TRUE
-	var/datum/ground_square/S = square_at(T.x, T.y)
+	if (use_bubble_atlas && atlas && !atlas.bubble_at_phys_tile(T.x, T.y))
+		return FALSE
+	var/datum/ground_square/S = square_at_turf(T)
 	return !S || S.ready
 
 /// Returns TRUE when T is filler (or unallocated beyond the current physical grid): nothing but the loader may put anything there.
@@ -391,12 +516,12 @@ var/global/ground_placing = FALSE
 		if (L.stat != DEAD && discord_play_session(L))
 			. |= L
 
-/// Returns TRUE when any active visitor (or extra_visitor) currently lies within range tiles of square S.
+/// Returns TRUE when any active visitor (or extra_visitor) currently lies within range logical tiles of square S.
 /datum/streamed_ground/proc/visitor_near_square(datum/ground_square/S, range)
-	var/x0 = S.left() - range
-	var/x1 = S.left() + GROUND_SQUARE - 1 + range
-	var/y0 = S.bottom() - range
-	var/y1 = S.bottom() + GROUND_SQUARE - 1 + range
+	var/x0 = S.world_left() - range
+	var/x1 = S.world_left() + GROUND_SQUARE - 1 + range
+	var/y0 = S.world_bottom() - range
+	var/y1 = S.world_bottom() + GROUND_SQUARE - 1 + range
 	for (var/V as anything in extra_visitors)
 		if (islist(V) && length(V) >= 2)
 			var/vx = V[1]
@@ -405,19 +530,19 @@ var/global/ground_placing = FALSE
 				return TRUE
 			continue
 		var/atom/AV = V
-		var/turf/T = isturf(AV) ? AV : (isturf(AV.loc) ? AV.loc : get_turf(AV))
-		if (T && T.z == z && T.x >= x0 && T.x <= x1 && T.y >= y0 && T.y <= y1)
+		var/list/w = world_xy(AV)
+		if (w && w[1] >= x0 && w[1] <= x1 && w[2] >= y0 && w[2] <= y1)
 			return TRUE
 	for (var/client/C in clients)
 		var/mob/living/L = C.mob
 		if (istype(L) && L.stat != DEAD && C.inactivity < GROUND_IDLE)
-			var/turf/T = isturf(L.loc) ? L.loc : get_turf(L)
-			if (T && T.z == z && T.x >= x0 && T.x <= x1 && T.y >= y0 && T.y <= y1)
+			var/list/w = world_xy(L)
+			if (w && w[1] >= x0 && w[1] <= x1 && w[2] >= y0 && w[2] <= y1)
 				return TRUE
 	for (var/mob/living/L in agent_characters)
 		if (L.stat != DEAD && discord_play_session(L))
-			var/turf/T = get_turf(L)
-			if (T && T.z == z && T.x >= x0 && T.x <= x1 && T.y >= y0 && T.y <= y1)
+			var/list/w = world_xy(L)
+			if (w && w[1] >= x0 && w[1] <= x1 && w[2] >= y0 && w[2] <= y1)
 				return TRUE
 	return FALSE
 
@@ -439,11 +564,11 @@ var/global/ground_placing = FALSE
 			ty = V[2]
 		else
 			var/atom/AV = V
-			var/turf/T = isturf(AV) ? AV : (isturf(AV.loc) ? AV.loc : get_turf(AV))
-			if (!T || T.z != z)
+			var/list/w = world_xy(AV)
+			if (!w)
 				continue
-			tx = T.x
-			ty = T.y
+			tx = w[1]
+			ty = w[2]
 		seen[V] = list(tx, ty, now)
 		mark(tx, ty, across, up, missing, 0, keep, now)
 		// Someone moving fast also gets the ground they will be on in a few seconds.
@@ -583,6 +708,8 @@ var/global/ground_placing = FALSE
 			var/comma = findtext(best, ",")
 			load_square(text2num(copytext(best, 1, comma)), text2num(copytext(best, comma + 1)), best_dist <= GROUND_HURRY_RANGE)
 		while (world.time < until)
+		if (use_bubble_atlas && atlas)
+			atlas.maintain_virtual_bubbles()
 		if (!missing || !missing.len)
 			shrink_grid(FALSE)
 	catch (var/exception/E)
@@ -700,14 +827,26 @@ var/global/ground_placing = FALSE
 /datum/streamed_ground/proc/load_square(cx, cy, urgent = FALSE)
 	if (cx < 0 || cy < 0 || (cx + 1) * GROUND_SQUARE > width || (cy + 1) * GROUND_SQUARE > height)
 		return
-	ensure_grid((cx + 1) * GROUND_SQUARE, (cy + 1) * GROUND_SQUARE)
 	var/key = "[cx],[cy]"
 	var/datum/ground_square/S = squares[key]
 	if (S?.ready)
 		return
+	var/pcx = cx
+	var/pcy = cy
+	if (use_bubble_atlas && atlas)
+		var/datum/atlas_bubble/B = atlas.ensure_bubble_for_square(cx, cy, TRUE)
+		if (!B)
+			return
+		pcx = cx + B.off_cx
+		pcy = cy + B.off_cy
+		if (S && !S.clearing)
+			S.phys_cx = pcx
+			S.phys_cy = pcy
+	else
+		ensure_grid((cx + 1) * GROUND_SQUARE, (cy + 1) * GROUND_SQUARE)
 	if (!S || S.clearing)
 		// Replaces a square that was being cleared: its rows are made again.
-		S = new(cx, cy)
+		S = new(cx, cy, pcx, pcy)
 		// Whole numbers stay exact up to 16777216.
 		last_mark = (last_mark + GROUND_SQUARE * GROUND_SQUARE) % (16000 * GROUND_SQUARE * GROUND_SQUARE)
 		S.mark = last_mark
@@ -729,9 +868,8 @@ var/global/ground_placing = FALSE
 
 /// Puts in place what S still lacks. Returns FALSE when someone who could not wait (require()) finished it meanwhile.
 /datum/streamed_ground/proc/make_square(datum/ground_square/S)
-	var/x0 = S.left()
-	var/y0 = S.bottom()
-	var/x1 = x0 + GROUND_SQUARE - 1
+	var/wx0 = S.world_left()
+	var/wy0 = S.world_bottom()
 	var/rng = rand(1, 16777215)
 	var/datum/ground_source/src_gen = source
 	var/list/saved = S.saved
@@ -741,31 +879,37 @@ var/global/ground_placing = FALSE
 	var/mark_base = S.mark
 	var/area/last_area = null
 	while (S.rows < GROUND_SQUARE)
-		var/y = y0 + S.rows
+		// Re-read S.left() / S.bottom() each row in case an urgent load relocated S's bubble across a yield.
+		var/x0 = S.left()
+		var/y0 = S.bottom()
+		var/x1 = x0 + GROUND_SQUARE - 1
+		var/row_off = S.rows
+		var/y = y0 + row_off
+		var/wy = wy0 + row_off
 		S.rows++
 		src_gen.turn_to(S)
 		// The same seed gives the same ground, whatever its things pick at random as they are made.
-		rand_seed(ground_hash(seed, x0, y, 1))
+		rand_seed(ground_hash(seed, wx0, wy, 1))
 		var/was_wall_bulk = wall_bulk_placement
 		ground_placing = TRUE
 		wall_bulk_placement = TRUE
-		var/index = (y - y0) * GROUND_SQUARE
+		var/index = row_off * GROUND_SQUARE
 		try
 			for (var/turf/T as anything in block(x0, y, z, x1, y, z))
 				index++
-				var/x = T.x
+				var/wx = wx0 + (T.x - x0)
 				var/list/record = has_saved ? saved[idx_keys[index]] : null
 				var/early = 0
 				var/path = record ? text2path(record["t"]) : null
 				if (!path)
-					path = src_gen.turf_path(x, y)
+					path = src_gen.turf_path(wx, wy)
 				// Something put here before its ground was is not the seed's doing: it counts as a change.
 				if (T.contents.len && (locate(/atom/movable) in T)) // any storey
 					early = tile_things(T)
 				T = new path(T)
 				if (istype(T, /turf/wall))
 					S.has_walls = TRUE
-				var/area/A = src_gen.area_at(x, y)
+				var/area/A = src_gen.area_at(wx, wy)
 				if (T.loc != A)
 					A.contents += T
 				if (A != last_area)
@@ -901,7 +1045,9 @@ var/global/ground_placing = FALSE
 
 /// Makes the tile at x, y, number index of S, with its area and what the seed puts on it. A tile with a record gets its things later.
 /datum/streamed_ground/proc/place_tile(datum/ground_square/S, x, y, index)
-	var/turf/T = turf_at(x, y)
+	var/turf/T = turf_at(x, y, FALSE)
+	if (!T)
+		return
 	var/list/record = S.saved.len ? S.saved[ground_index_keys()[index]] : null
 	var/early = 0
 	var/path = record ? text2path(record["t"]) : null
@@ -999,7 +1145,7 @@ var/global/list/ground_floor_edge_flags = null
 			var/u_count = 0
 			for (var/turf/floor/F as anything in updates)
 				var/edge_rng = rand(1, 16777215)
-				rand_seed(ground_hash(seed, F.x, F.y, 2))
+				rand_seed(ground_hash(seed, world_x(F), world_y(F), 2))
 				F.update_icon()
 				rand_seed(edge_rng)
 				if (!(++u_count % 64))
@@ -1049,7 +1195,7 @@ var/global/list/ground_floor_edge_flags = null
 					needs_draw = TRUE
 			if (needs_draw)
 				var/edge_rng = rand(1, 16777215)
-				rand_seed(ground_hash(seed, F.x, F.y, 2))
+				rand_seed(ground_hash(seed, world_x(F), world_y(F), 2))
 				F.update_icon()
 				rand_seed(edge_rng)
 			else if (F.flooring_override && !F.set_update_icon)
@@ -1147,6 +1293,8 @@ var/global/list/ground_floor_edge_flags = null
 	if (squares[skey] != S)
 		return FALSE
 	squares -= skey
+	if (use_bubble_atlas && atlas)
+		atlas.unpin_square(S.cx, S.cy)
 	S.prints = null
 	S.c_prints = null
 	S.saved = null
@@ -1174,7 +1322,174 @@ var/global/list/ground_floor_edge_flags = null
 		var/datum/ground_square/S = squares[key]
 		if (S.held)
 			held++
-	return "[squares.len] squares loaded ([held] held), [loads] loads ([urgent_loads] urgent, [loads ? round(load_ms / loads, 0.1) : 0] ms each), [unloads] unloads ([unloads ? round(unload_ms / unloads, 0.1) : 0] ms each), [written] files written, at most [round(longest * world.tick_lag)] ms in one go"
+	var/binfo = (use_bubble_atlas && atlas) ? ", [atlas.bubble_count()] bubbles ([atlas.recenters] recenters, [atlas.expansions] expands, [atlas.merges] merges)" : ""
+	return "[squares.len] squares loaded ([held] held)[binfo], [loads] loads ([urgent_loads] urgent, [loads ? round(load_ms / loads, 0.1) : 0] ms each), [unloads] unloads ([unloads ? round(unload_ms / unloads, 0.1) : 0] ms each), [written] files written, at most [round(longest * world.tick_lag)] ms in one go"
+
+// ---------------------------------------------------------------- sparse bubble relocation
+
+/// Returns FALSE while any square inside bubble B is mid-build or mid-clear so relocation waits for a clean boundary.
+/datum/streamed_ground/proc/can_relocate_bubble(datum/atlas_bubble/B)
+	if (!B || !length(B.squares))
+		return TRUE
+	for (var/key in B.squares)
+		var/datum/ground_square/S = squares[key]
+		if (S && (!S.ready || S.clearing))
+			return FALSE
+	return TRUE
+
+/// Moves one resident square (cx, cy) from physical (old_px0, old_py0) to empty filler (new_px0, new_py0) without disk I/O.
+/datum/streamed_ground/proc/relocate_square_phys(cx, cy, old_px0, old_py0, new_px0, new_py0, sq_size)
+	if (old_px0 == new_px0 && old_py0 == new_py0)
+		return
+	var/datum/ground_square/S = squares["[cx],[cy]"]
+	if (S)
+		S.phys_cx = round((new_px0 - 1) / sq_size)
+		S.phys_cy = round((new_py0 - 1) / sq_size)
+	var/filler = world.turf
+	var/has_wall_sun = !!wall_sun
+	var/was_placing = ground_placing
+	var/was_wall_bulk = wall_bulk_placement
+	ground_placing = TRUE
+	wall_bulk_placement = TRUE
+	var/list/lamps = null
+	try
+		for (var/dy in 0 to sq_size - 1)
+			var/list/src_row = block(old_px0, old_py0 + dy, z, old_px0 + sq_size - 1, old_py0 + dy, z)
+			var/list/dst_row = block(new_px0, new_py0 + dy, z, new_px0 + sq_size - 1, new_py0 + dy, z)
+			for (var/dx in 1 to sq_size)
+				var/turf/src_T = src_row[dx]
+				var/turf/dst_T = dst_row[dx]
+				if (!src_T || !dst_T || src_T == dst_T)
+					continue
+				if (src_T.snowfall_ground_index)
+					src_T.snowfall_ground_unregister()
+				if (has_wall_sun)
+					wall_sun.forget_turf(src_T)
+				if (storey_roof_shadows?[src_T])
+					storey_roof_shadows -= src_T
+				if (src_T.lighting_overlay || src_T.affecting_lights || src_T.corner_ne || src_T.corner_se || src_T.corner_sw || src_T.corner_nw)
+					strip_lighting(src_T)
+				if (dst_T.lighting_overlay || dst_T.affecting_lights || dst_T.corner_ne || dst_T.corner_se || dst_T.corner_sw || dst_T.corner_nw)
+					strip_lighting(dst_T)
+				var/area/src_A = src_T.loc
+				var/src_type = src_T.type
+				var/was_floor = istype(src_T, /turf/floor)
+				var/decl/flooring/src_fl = null
+				var/src_stripped = FALSE
+				var/src_snow = src_T.weather_snow
+				var/list/src_changes = ground_turf_changes(src_T, was_floor ? ground_turf_has_flooring(src_T) : FALSE)
+				if (was_floor)
+					var/turf/floor/SF = src_T
+					src_fl = SF.flooring
+					src_stripped = SF.flooring_stripped
+				dst_T = new src_type(dst_T)
+				if (src_A && dst_T.loc != src_A)
+					src_A.contents += dst_T
+				if (was_floor && istype(dst_T, /turf/floor))
+					var/turf/floor/DF = dst_T
+					DF.flooring = src_fl
+					DF.flooring_stripped = src_stripped
+					if (src_stripped && DF.initial_flooring && DF.icon != DF.base_icon)
+						DF.icon = DF.base_icon
+				if (src_changes)
+					for (var/vkey in src_changes)
+						dst_T.vars[vkey] = src_changes[vkey]
+				if (src_snow > 0)
+					dst_T.weather_snow = src_snow
+					dst_T.snowfall_ground_icon()
+				if (src_T.overlays.len)
+					dst_T.overlays = src_T.overlays.Copy()
+				else if (istype(dst_T, /turf/floor))
+					var/turf/floor/DF2 = dst_T
+					if (DF2.flooring_override && !DF2.set_update_icon)
+						DF2.icon_state = DF2.flooring_override
+				// Move all movables anchored at src_T directly via .loc = dst_T (no Enter/Exited side effects).
+				if (src_T.contents.len)
+					for (var/atom/movable/AM as anything in src_T.contents.Copy())
+						if (AM.loc != src_T)
+							continue
+						if (istype(AM, /atom/movable/lighting_overlay))
+							continue
+						AM.loc = dst_T
+						if (AM.light_sources)
+							if (!lamps)
+								lamps = list()
+							lamps |= AM.light_sources
+				if (src_T.overlays.len)
+					src_T.overlays.Cut()
+				if (src_T.loc != filler_area)
+					filler_area.contents += src_T
+				new filler(src_T)
+	catch (var/exception/E)
+		wall_bulk_placement = was_wall_bulk
+		ground_placing = was_placing
+		throw E
+	wall_bulk_placement = was_wall_bulk
+	ground_placing = was_placing
+	if (S)
+		if (lamps)
+			S.lamps = lamps
+		if (S.has_walls)
+			draw_walls(S)
+		if (S.has_roofs)
+			finish_square_roofs(S)
+		light_square(S)
+
+/// Updates cached physical coordinates (test turf visitors, walker goals, helicopter, and client 2.5D views) after bubble B shifts by (dx_tiles, dy_tiles).
+/datum/streamed_ground/proc/on_bubble_shifted(datum/atlas_bubble/B, dx_tiles, dy_tiles, old_x1, old_y1, old_x2, old_y2)
+	if (!dx_tiles && !dy_tiles)
+		return
+	var/new_x1 = old_x1 + dx_tiles
+	var/new_y1 = old_y1 + dy_tiles
+	var/new_x2 = old_x2 + dx_tiles
+	var/new_y2 = old_y2 + dy_tiles
+	if (extra_visitors.len)
+		for (var/i in 1 to extra_visitors.len)
+			var/V = extra_visitors[i]
+			if (isturf(V))
+				var/turf/VT = V
+				if (VT.z == z && VT.x >= old_x1 && VT.x <= old_x2 && VT.y >= old_y1 && VT.y <= old_y2)
+					var/turf/NT = locate(VT.x + dx_tiles, VT.y + dy_tiles, z)
+					if (NT)
+						extra_visitors[i] = NT
+						if (last_seen[VT])
+							last_seen[NT] = last_seen[VT]
+							last_seen -= VT
+	var/datum/outbreak/OB = outbreak()
+	if (OB)
+		if (OB.dead && length(OB.dead.walkers))
+			for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z as anything in OB.dead.walkers)
+				if (QDELETED(Z) || Z.z != z)
+					continue
+				if (Z.x >= new_x1 && Z.x <= new_x2 && Z.y >= new_y1 && Z.y <= new_y2 && Z.goal_until > world.time)
+					Z.goal_x += dx_tiles
+					Z.goal_y += dy_tiles
+		if (length(OB.ringing))
+			for (var/list/alarm in OB.ringing)
+				var/turf/AT = alarm[1]
+				if (isturf(AT) && AT.z == z && AT.x >= old_x1 && AT.x <= old_x2 && AT.y >= old_y1 && AT.y <= old_y2)
+					var/turf/NAT = locate(AT.x + dx_tiles, AT.y + dy_tiles, z)
+					if (NAT)
+						alarm[1] = NAT
+		if (OB.copter && !QDELETED(OB.copter) && OB.copter.z == z)
+			var/obj/effect/outbreak_copter/CP = OB.copter
+			if (CP.x >= old_x1 && CP.x <= old_x2 && CP.y >= old_y1 && CP.y <= old_y2)
+				var/turf/CT = locate(CP.x + dx_tiles, CP.y + dy_tiles, z)
+				if (CT)
+					CP.loc = CT
+					if (CP.shadow)
+						CP.shadow.loc = CT
+					CP.true_x += dx_tiles
+					CP.true_y += dy_tiles
+					CP.slide = null
+	for (var/client/C as anything in clients)
+		var/turf/CT = C.eye ? get_turf(C.eye) : (C.mob ? get_turf(C.mob) : null)
+		if (CT && CT.z == z)
+			if (C.free_view)
+				C.free_view.centre = null
+				C.free_view.looked_from = null
+				C.free_view.tiles_cached_centre = null
+			C.los_dirty = TRUE
 
 /// Loads and unloads streamed ground around the players. Idle on every other map.
 /process/streamed_ground/setup()

@@ -23,9 +23,16 @@ points are open water. The grid is not saved: after a restart it is built
 straight at the values below, so there is nothing to spin up. On a
 [streamed-ground](streamed-ground.md) map, the air grid and weather systems always
 size themselves to the full logical county (`weather_map_maxx()` x
-`weather_map_maxy()`) rather than the currently allocated physical z-level, and
-both `weather_air` and the coarse `SSenv_weather` field hibernate (`0` cells,
-`0` solver ticks) whenever the world is empty (`streamed_ground.is_idle()`).
+`weather_map_maxy()`) rather than the currently allocated physical bubble grid,
+translating physical bubble turfs to logical county coordinates via
+`sparse_atlas_world_x()` / `sparse_atlas_world_y()`. Across both virtualized
+streamed-ground worlds and fixed `1:1` maps tracked in `SPARSE_ATLAS_MODE_OVERLAY`
+(Persistence continents, Ocean regions, Open Sea, Orbit, Extended Station, and
+maps of at least 150,000 tiles), `weather_air`, `SSenv_weather`, and
+`SSenv_ocean` hibernate (`0` solver ticks) whenever `SSsparse_atlas` reports
+zero active interest bubbles (`sparse_atlas_should_hibernate_env(z)`), and step
+dormant wilderness cells outside active 128-tile player/bed/craft bubbles at
+`1/8` cadence (`SPARSE_ATLAS_DORMANT_STRIDE`).
 
 ## Each weather tick
 

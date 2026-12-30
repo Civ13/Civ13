@@ -395,8 +395,8 @@
 // ---------------------------------------------------------------- squares
 
 /datum/ground_source/outbreak/prepare(datum/ground_square/S)
-	left = S.left() - 1
-	bottom = S.bottom() - 1
+	left = S.world_left() - 1
+	bottom = S.world_bottom() - 1
 	note_age()
 	var/skey = "[S.cx],[S.cy]"
 	here = drawn[skey]
@@ -783,7 +783,9 @@
 	return here.roofs[(y - bottom - 1) * GROUND_SQUARE + x - left] ? indoors : outdoors
 
 /datum/ground_source/outbreak/furnish(turf/T)
-	var/index = (T.y - bottom - 1) * GROUND_SQUARE + T.x - left
+	var/wx = streamed_ground ? streamed_ground.world_x(T) : T.x
+	var/wy = streamed_ground ? streamed_ground.world_y(T) : T.y
+	var/index = (wy - bottom - 1) * GROUND_SQUARE + wx - left
 	switch (here.codes[index])
 		if (ZC_DOOR_HOUSE)
 			close_up(T, new /obj/structure/simple_door/key_door/anyone/singledoor/housedoor(T))
@@ -840,7 +842,7 @@
 		else if (istype(AM, /obj/structure/wild/tree))
 			outbreak_season_tree(AM)
 		else if (istype(AM, /obj/structure/farming/plant))
-			outbreak_ripen(AM, ground_hash(seed, T.x, T.y, 135))
+			outbreak_ripen(AM, ground_hash(seed, wx, wy, 135))
 		else if (here.tables[index] && (istype(AM, /obj/structure/closet) || istype(AM, /obj/item/weapon/storage)))
 			stock_first(AM)
 	if (here.tents.len && here.tents[key])
@@ -856,16 +858,18 @@
 
 /// Fills O by what kind of building it stands in, when it was placed and when it fills again.
 /datum/ground_source/outbreak/stock(obj/O)
-	var/datum/ground_square/S = streamed_ground.square_at(O.x, O.y)
+	var/wx = streamed_ground.world_x(O)
+	var/wy = streamed_ground.world_y(O)
+	var/datum/ground_square/S = streamed_ground.square_at(wx, wy)
 	if (!S)
 		return
 	turn_to(S)
-	var/index = (O.y - bottom - 1) * GROUND_SQUARE + O.x - left
+	var/index = (wy - bottom - 1) * GROUND_SQUARE + wx - left
 	var/table = here.tables[index]
 	if (!table)
 		return
 	// Whoever came before left one cupboard in three alone.
-	if (looted_at(O.x, O.y) && prob(65))
+	if (looted_at(wx, wy) && prob(65))
 		return
 	outbreak_roll_loot(O, outbreak_loot_for(O, table), here.tiers[index])
 	if (istype(O, /obj/structure/closet/fridge))
@@ -873,7 +877,9 @@
 
 /// Hangs a curtain in half of the windows of homes, some of them drawn. Returns it, or null.
 /datum/ground_source/outbreak/proc/hang_curtain(turf/T, salt = 92)
-	var/roll = ground_hash(seed, T.x, T.y, salt) % 100
+	var/wx = streamed_ground ? streamed_ground.world_x(T) : T.x
+	var/wy = streamed_ground ? streamed_ground.world_y(T) : T.y
+	var/roll = ground_hash(seed, wx, wy, salt) % 100
 	if (roll < 20)
 		return new /obj/structure/curtain(T)
 	if (roll < 50)

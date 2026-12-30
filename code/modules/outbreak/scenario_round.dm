@@ -189,13 +189,13 @@
 		base = find_base(streamed_ground.source)
 		if (!base)
 			var/turf/any = world_state.starting_place()
-			base = any ? list(any.x, any.y) : null
+			base = any ? list(streamed_ground.world_x(any), streamed_ground.world_y(any)) : null
 		if (!base)
 			return null
 		if (pickup)
 			goal = find_goal()
 	streamed_ground.require(base[1], base[2])
-	var/turf/middle = locate(base[1], base[2], streamed_ground.z)
+	var/turf/middle = streamed_ground.turf_at(base[1], base[2])
 	var/turf/second_best = null
 	for (var/turf/T in shuffle(block(middle.x - SCENARIO_START_REACH, middle.y - SCENARIO_START_REACH, middle.z, middle.x + SCENARIO_START_REACH, middle.y + SCENARIO_START_REACH, middle.z)))
 		if (T.loc != middle.loc || world_state.turf_blocked(T))
@@ -295,8 +295,8 @@
 	if (!goal)
 		return "[left] min left"
 	var/turf/T = get_turf(H)
-	var/dx = goal[1] - T.x
-	var/dy = goal[2] - T.y
+	var/dx = goal[1] - streamed_ground.world_x(T)
+	var/dy = goal[2] - streamed_ground.world_y(T)
 	return max(abs(dx), abs(dy)) <= PICKUP_REACH ? "At the pick-up, [left] min" : "Pick-up: [max(abs(dx), abs(dy))] tiles [weather_bearing(dx, dy)], [left] min"
 
 // ---------------------------------------------------------------- the pick-up
@@ -311,8 +311,11 @@
 		if (x < 60 || y < 60 || x > streamed_ground.width - 60 || y > streamed_ground.height - 60)
 			continue
 		streamed_ground.require(x, y)
+		var/turf/GT = streamed_ground.turf_at(x, y)
+		if (!GT)
+			continue
 		var/open = 0
-		for (var/turf/T as anything in block(x - 2, y - 2, streamed_ground.z, x + 2, y + 2, streamed_ground.z))
+		for (var/turf/T as anything in block(GT.x - 2, GT.y - 2, streamed_ground.z, GT.x + 2, GT.y + 2, streamed_ground.z))
 			var/area/A = T.loc
 			if (A.location == AREA_OUTSIDE && !streamed_ground.is_filler(T) && !istype(T, /turf/floor/beach/water) && !world_state.turf_blocked(T))
 				open++
@@ -324,8 +327,8 @@
 /datum/outbreak_scenario/proc/work_pickup()
 	if (!goal)
 		return
-	var/turf/T = locate(goal[1], goal[2], streamed_ground.z)
-	if (QDELETED(marker) && !streamed_ground.is_filler(T) && streamed_ground.square_at(T.x, T.y)?.ready)
+	var/turf/T = streamed_ground.turf_at(goal[1], goal[2], FALSE)
+	if (QDELETED(marker) && T && !streamed_ground.is_filler(T) && streamed_ground.square_at(goal[1], goal[2])?.ready)
 		marker = new /obj/effect/outbreak_pickup(T)
 	if (minutes_left() > PICKUP_WAITS || !living().len)
 		return
@@ -339,7 +342,7 @@
 	var/list/far = list()
 	for (var/mob/living/human/H as anything in living())
 		var/turf/there = H.loc
-		if (goal && isturf(there) && there.z == streamed_ground.z && max(abs(there.x - goal[1]), abs(there.y - goal[2])) <= PICKUP_REACH)
+		if (goal && isturf(there) && there.z == streamed_ground.z && max(abs(streamed_ground.world_x(there) - goal[1]), abs(streamed_ground.world_y(there) - goal[2])) <= PICKUP_REACH)
 			far[H] = T ? get_dist(there, T) : 0
 	return sortTim(far, /proc/cmp_numeric_asc, TRUE)
 

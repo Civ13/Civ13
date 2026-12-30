@@ -277,19 +277,21 @@ var/global/weather_wind_raw_y = 0
 	if (!T)
 		weather_background_wind_raw()
 		return
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
 #ifdef CORE_HAS_ENV_WEATHER
 	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
 	if (EG && EG.survey_done)
-		weather_wind_raw_x = EG.bilinear(EG.wind_x, T.x, T.y)
-		weather_wind_raw_y = EG.bilinear(EG.wind_y, T.x, T.y)
+		weather_wind_raw_x = EG.bilinear(EG.wind_x, tx, ty)
+		weather_wind_raw_y = EG.bilinear(EG.wind_y, tx, ty)
 		return
 #endif
 	if (!weather_air || weather_air.wind_x.len != weather_air.cols * weather_air.rows)
 		weather_background_wind_raw()
 		return
 	var/datum/weather_air_grid/G = weather_air
-	weather_wind_raw_x = G.value_at(G.wind_x, T.x, T.y)
-	weather_wind_raw_y = G.value_at(G.wind_y, T.x, T.y)
+	weather_wind_raw_x = G.value_at(G.wind_x, tx, ty)
+	weather_wind_raw_y = G.value_at(G.wind_y, tx, ty)
 
 // The open-sky wind over A as list(east, north) in m/s, before any storm gust.
 /// Returns the wind vector at A from the air grid.
@@ -310,13 +312,15 @@ var/global/weather_wind_raw_y = 0
 	var/turf/T = isturf(A) ? A : get_turf(A)
 	if (!T || T.z != underground_surface_z() || !weather_tornado_land(T) || home_turf_inside(T))
 		return v
+	var/tx = sparse_atlas_world_x(T)
+	var/ty = sparse_atlas_world_y(T)
 	if (isnull(storm_strength))
-		storm_strength = weather_storm_strength(T.x, T.y)
+		storm_strength = weather_storm_strength(tx, ty)
 		severe_convection = weather_storm_severe && weather_storm_convective
 		if (!severe_convection && !weather_tornado)
 			return v
 	if (severe_convection && weather_tornado_rain_sky(T, storm_strength))
-		var/phase = sin((world.time % 180) * 2 + T.x * 11 + T.y * 7)
+		var/phase = sin((world.time % 180) * 2 + tx * 11 + ty * 7)
 		var/speed = sqrt(v[1] * v[1] + v[2] * v[2])
 		if (speed < 1)
 			v = weather_wind_unit()
@@ -343,7 +347,7 @@ var/global/weather_wind_raw_y = 0
 	var/severe = FALSE
 	var/severe_convection = FALSE
 	if (T && weather_storm_count)
-		strength = weather_storm_strength(T.x, T.y)
+		strength = weather_storm_strength(sparse_atlas_world_x(T), sparse_atlas_world_y(T))
 		severe = weather_storm_severe
 		severe_convection = severe && weather_storm_convective
 	if (T && weather_storm_count && (severe_convection || weather_tornado))

@@ -105,7 +105,9 @@
 			most = 70
 		if (ZC_ROAD, ZC_ROAD_CENTER, ZC_ROAD_CENTER_UP)
 			most = 35
-	var/roll = ground_hash(seed, T.x, T.y, 133)
+	var/wx = streamed_ground ? streamed_ground.world_x(T) : T.x
+	var/wy = streamed_ground ? streamed_ground.world_y(T) : T.y
+	var/roll = ground_hash(seed, wx, wy, 133)
 	if (roll % 1000 >= most * wild)
 		return
 	if (most > 100 && roll % 7 == 0 && wild > 0.4)
@@ -198,7 +200,7 @@
 
 /// Burns it for one act. Returns TRUE when it is gone.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/burn()
-	if (world.time > burning_until || istype(loc, /turf/floor/beach/water) || weather_storm_strength(x, y) > 0.4)
+	if (world.time > burning_until || istype(loc, /turf/floor/beach/water) || weather_storm_strength(sparse_atlas_world_x(src), sparse_atlas_world_y(src)) > 0.4)
 		ExtinguishMob()
 		return FALSE
 	adjustBruteLoss(rand(1, 3))

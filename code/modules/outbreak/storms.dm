@@ -23,7 +23,9 @@
 	var/list/forecast = weather_forecast(T)
 	if (forecast["now"] > 0 || forecast["eta"] >= 0)
 		return null
-	var/datum/weather_system/S = weather_system_spawn(WEATHER_SYSTEM_STORM, severe, T.x, T.y, 0)
+	var/twx = streamed_ground.world_x(T)
+	var/twy = streamed_ground.world_y(T)
+	var/datum/weather_system/S = weather_system_spawn(WEATHER_SYSTEM_STORM, severe, twx, twy, 0)
 	if (!S)
 		return null
 	S.radius_x = rand(STORM_LEAST, STORM_MOST)
@@ -35,8 +37,8 @@
 	var/wy = wind[2] / S.radius_y
 	var/edge = (wx || wy) ? 1 / sqrt(wx * wx + wy * wy) : max(S.radius_x, S.radius_y)
 	var/back = edge + speed * rand(3, 8) * 600
-	S.origin_x = T.x - wind[1] * back
-	S.origin_y = T.y - wind[2] * back
+	S.origin_x = twx - wind[1] * back
+	S.origin_y = twy - wind[2] * back
 	S.lifetime = round((back + edge) / speed) + 1200
 	weather_sample_time = -1
 	return S
@@ -45,16 +47,18 @@
 /proc/outbreak_haze(turf/T)
 	. = 1 - 0.55 * weather_fog_at(T)
 	if (weather_storm_count)
-		. *= 1 - 0.3 * weather_storm_strength(T.x, T.y)
+		. *= 1 - 0.3 * weather_storm_strength(sparse_atlas_world_x(T), sparse_atlas_world_y(T))
 
 /// Returns how much of a noise at T gets through the rain: 1 is all of it.
 /proc/outbreak_hush(turf/T)
-	return weather_storm_count ? 1 - 0.4 * weather_storm_strength(T.x, T.y) : 1
+	return weather_storm_count ? 1 - 0.4 * weather_storm_strength(sparse_atlas_world_x(T), sparse_atlas_world_y(T)) : 1
 
 /// Lets the dead hear lightning strike at x, y.
 /proc/outbreak_thunder(x, y)
 	if (streamed_ground)
-		outbreak()?.dead.noise(locate(x, y, streamed_ground.z), THUNDER_REACH)
+		var/turf/T = streamed_ground.turf_at(x, y, FALSE)
+		if (T)
+			outbreak()?.dead.noise(T, THUNDER_REACH)
 
 #undef STORM_LEAST
 #undef STORM_MOST
