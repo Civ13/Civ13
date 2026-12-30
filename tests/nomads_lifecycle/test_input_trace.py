@@ -311,6 +311,11 @@ class InputTrace(unittest.TestCase):
         approved_storey_note = " // any storey: a noose knows who hangs from it"
         self.assertEqual(prior.count(approved_storey_note), 1, 'storey lookup note')
         prior = prior.replace(approved_storey_note, '', 1)
+        # #10903 lets a player on the browser page, who has no client, examine with Shift+click.
+        approved_examine = ("\tif (user.client ? user.client.eye == user : discord_play_session(user))"
+                            " // on the browser page there is no client\n")
+        self.assertEqual(prior.count(approved_examine), 1, 'browser page examine')
+        prior = prior.replace(approved_examine, '\tif (user.client && user.client.eye == user)\n', 1)
         self.assertEqual(hashlib.sha256(prior.rstrip('\n').encode()).hexdigest(),
                          'b90920f8c3ba661629fcb505c6f0476b585fb8ce1dc885f312e9f2a3dfcb8a90',
                          'entire prior click source')

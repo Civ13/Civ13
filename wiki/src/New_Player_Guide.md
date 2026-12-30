@@ -64,12 +64,19 @@ Press **/** and type a command, or choose **Command** beside the line under the 
 
 **New page** in the page's menu (Escape, or the ☰ button on the picture) shows the game with side tabs, on this device only. The picture is 21 tiles wide and 15 high, or 15 by 15, and the chat has channels for speech, radio and OOC. You type speech, emotes and commands in the line under it.
 
-- **Bag** shows your hands and what you carry. **Worn** shows a figure with a slot for each thing you wear: click a thing to take it off, or, with something in hand, click where it goes.
+- **Bag** shows your hands and what you carry. **Worn** shows a figure with a slot for each hand and each thing you wear.
 - **Fight** has the figure for aiming, your intent, stance, guard, tactic and second attack.
 - **Body** shows your wounds and how you are. Click a part to look at it; with medicine in hand you can treat it there.
 - **Moves** has posture, speed, ways to sit, gestures and every dance, with a moving preview of the dance you point at.
 - **Work**, **People**, **Nearby** and **Commands** hold your skills and all other commands.
 - **Settings** changes the size of the picture, turns walking by a click off or on, and has **Old page** to go back.
+
+Clicks in **Bag** and **Worn** do what clicks on your hands and slots do in BYOND:
+
+- Click a thing to use what you hold on it: a magazine on the gun in your other hand, or bread on the bag on your back. With an empty hand, the click opens a bag and takes off anything else.
+- To put something on, hold it and click a slot marked **Here**. To change hands, press **X** or click the empty hand.
+- Right-click a worn thing and choose **Take off** when the hand you use holds something and the other is free. With a mouse you can also drag it to a free hand, or drag things into a bag.
+- Shift+click examines, in the tabs and on the picture. **Interact** in the right-click menu does the same as a click.
 
 **Alt+1** to **Alt+9** open the tabs.
 

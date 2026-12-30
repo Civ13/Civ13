@@ -89,7 +89,7 @@
 		if ("bag")
 			return page_bag(W, H)
 		if ("worn")
-			return list(list("kind" = "doll", "use" = "worn", "slots" = page_worn(W, H)), list("kind" = "note", "text" = "Click a thing to take it off. With something in hand, click where it goes."))
+			return list(list("kind" = "doll", "use" = "worn", "slots" = page_worn(W, H)), list("kind" = "note", "text" = "Click a thing to use what you hold on it. With an empty hand, the click opens it or takes it off. Click a slot marked Here to put on what you hold."))
 		if ("fight")
 			return page_fight(H)
 		if ("body")
@@ -137,7 +137,7 @@
 		var/list/items = list()
 		for (var/obj/item/I in bag)
 			items += list(page_thing(W, I))
-		. += list(list("kind" = "bag", "title" = "[bag.name]", "items" = items, "places" = bag.storage_slots))
+		. += list(list("kind" = "bag", "title" = "[bag.name]", "items" = items, "places" = bag.storage_slots, "id" = W.menu_id(bag)))
 		if (active && active != bag && active.loc == H && !(bag in active) && bag.can_be_inserted(active, TRUE))
 			. += list(list("kind" = "act", "text" = "Put [active.name] in", "part" = "stow", "value" = W.menu_id(bag)))
 	. += list(list("kind" = "presses", "title" = "With your hands", "groups" = list("Hands")))
@@ -169,13 +169,19 @@
 	. = list()
 	var/obj/item/active = H.get_active_hand()
 	var/list/has = H.species?.hud?.equip_slots
+	var/list/boxes = list()
+	for (var/obj/screen/inventory/box in H.HUDinventory)
+		boxes["[box.slot_id]"] = box
 	for (var/list/row as anything in discord_page_slots())
 		var/slot = row[1]
 		if (has && !(slot in has))
 			continue
 		var/obj/item/I = H.get_equipped_item(slot)
-		var/hand = slot == slot_r_hand || slot == slot_l_hand
-		. += list(list(slot, row[2], row[3], row[4], I ? page_thing(W, I, hand && I == active) : null, (!I && !hand && active && discord_page_fits(active, H, slot)) ? 1 : 0))
+		var/hand = 0 // 1 for a hand, 2 for the one in use
+		if (slot == slot_r_hand || slot == slot_l_hand)
+			hand = (slot == slot_l_hand) == (H.hand ? TRUE : FALSE) ? 2 : 1
+		var/obj/screen/inventory/box = boxes["[slot]"]
+		. += list(list(slot, row[2], row[3], row[4], I ? page_thing(W, I, hand && I == active) : null, (!I && !hand && active && discord_page_fits(active, H, slot)) ? 1 : 0, hand, box ? W.menu_id(box) : 0))
 
 /datum/discord_activity/civ13/proc/page_fight(mob/living/human/H)
 	var/static/list/intents = list(
