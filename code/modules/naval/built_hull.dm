@@ -422,7 +422,12 @@
 			if (!isnum(tack))
 				to_chat(H, SPAN_WARNING("The wind is behind her: there is nothing to tack across."))
 				return
+			if (craft.voyage_plan)
+				craft.voyage_plan.drop()
 			craft.steer_course(tack)
+			if (craft.speed <= 0 && craft.can_dock_warp())
+				craft.dock_warping = TRUE
+				craft.start_sailing()
 			craft.crew_message(SPAN_NOTICE("[H] at the tiller: ready about! She goes about across the wind.[craft.course_still_note() ? " [craft.course_still_note()]" : ""]"))
 			return
 		if ("Slow astern")
@@ -440,7 +445,12 @@
 		if ("Port rudder", "Hard to port", "Rudder amidships", "Starboard rudder", "Hard to starboard")
 			if (!craft.course_free())
 				return
+			if (craft.voyage_plan)
+				craft.voyage_plan.drop()
 			craft.set_rudder(hull_rudder_value(choice))
+			if (craft.speed <= 0 && craft.can_dock_warp())
+				craft.dock_warping = TRUE
+				craft.start_sailing()
 			craft.ledger?.note_storm_pilot(H)
 			craft.crew_message(SPAN_NOTICE("[H] at the tiller: [lowertext(choice)]. [craft.course_still_note() || status_text()]"))
 			return
@@ -452,9 +462,14 @@
 			if (craft.anchored)
 				to_chat(H, SPAN_WARNING("Weigh anchor before coming about."))
 				return
-			// On a free course the helm brings her round under way (hull_course.dm).
+			if (craft.voyage_plan)
+				craft.voyage_plan.drop()
+			// On a free course the helm brings her round under way or by dockside warping (hull_course.dm).
 			if (craft.course_free())
 				craft.steer_course(dir2angle(heading))
+				if (craft.speed <= 0 && craft.can_dock_warp())
+					craft.dock_warping = TRUE
+					craft.start_sailing()
 				craft.ledger?.note_storm_pilot(H)
 				craft.crew_message(SPAN_NOTICE("[H] at the tiller: bring her round to the [dir2text(heading)].[craft.course_still_note() ? " [craft.course_still_note()]" : ""]"))
 				return

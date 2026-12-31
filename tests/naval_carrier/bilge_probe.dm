@@ -90,6 +90,9 @@ var/naval_runtime_error = FALSE
 /proc/near(a, b, slack = 0.01)
 	return abs(a - b) <= slack
 
+/datum/craft/max_speed()
+	return drives.len ? ..() : (..() || VESSEL_SPEED_SLOW)
+
 /proc/naval_checks()
 	hull_ledger_timer_off = TRUE
 	naval_fixture()

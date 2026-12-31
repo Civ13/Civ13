@@ -172,6 +172,11 @@ var/naval_runtime_error = FALSE
 	S.moving = FALSE
 	S.currentspeed = 0
 	S.engine = new /obj/structure/engine/internal/diesel(locate(41, 11, 2))
+	S.engine.anchored = TRUE
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/wheel_tank = new(locate(41, 11, 2))
+	wheel_tank.anchored = TRUE
+	wheel_tank.reagents.add_reagent("diesel", 100, safety = TRUE)
+	S.engine.fueltank = wheel_tank
 	S.engine.on = TRUE
 	S.speeds = 3
 	S.speedlist = list(12, 8, 6)
@@ -221,6 +226,7 @@ var/naval_runtime_error = FALSE
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new
 		movementMachine = new
+		initialize_chemical_reagents()
 		map = new /obj/map_metadata/naval_probe
 		naval_check(!world.port, "fixture has no listening port")
 	catch(var/exception/e)

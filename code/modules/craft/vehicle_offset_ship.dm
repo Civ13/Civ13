@@ -43,6 +43,13 @@
 	// The tile loop's glides are not used while she sails by pixels.
 	if (glide_was && glide_was.len)
 		glide_give_back(glide_was, null)
+	// Strict propulsion gate: never glide pixels ahead when no engine or sail can drive her.
+	if (moving && !ship_has_propulsion())
+		moving = FALSE
+		currentspeed = 0
+		if (offset_coast <= 0)
+			vehicle_offset_settle()
+			return TRUE
 	// Under sail the wind sets her gear and pace before she gets under way.
 	if (moving && masts.len && currentspeed <= 0)
 		get_weight()

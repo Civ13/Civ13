@@ -77,6 +77,9 @@ var/naval_runtime_error = FALSE
 	M.stats = list("strength" = list(strength, strength), "stamina" = list(100, 100))
 	return M
 
+/datum/craft/max_speed()
+	return drives.len ? ..() : VESSEL_SPEED_SLOW
+
 /proc/naval_checks()
 	naval_fixture()
 	// A shallow bay east of the sand (x 1-20), deep sea beyond x 60.

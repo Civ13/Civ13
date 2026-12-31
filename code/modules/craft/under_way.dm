@@ -34,6 +34,17 @@
 	// How many times faster than the sea she makes her way. A battle map sets
 	// it on its ships (map_metadata/broadside.dm); everywhere else it is 1.
 	var/tmp/pace = 1
+	var/tmp/telegraph = 0        // Commanded telegraph notch (0..3) rung at the helm.
+	var/tmp/v_rel = 0            // Signed water-relative forward speed along course_angle() in tiles/s.
+	var/tmp/hydro_last_time = null // world.time of the last hydrodynamic step.
+	var/tmp/hydro_active = FALSE // TRUE when hydrodynamic inertia integration is active.
+	var/tmp/hydro_enabled = TRUE // FALSE only in raw pixel-step geometry unit fixtures.
+	var/tmp/env_drift_x = 0      // Current + wind leeway east drift in tiles/s.
+	var/tmp/env_drift_y = 0      // Current + wind leeway north drift in tiles/s.
+	var/tmp/v_ground_x = 0       // Ground velocity east component in tiles/s.
+	var/tmp/v_ground_y = 0       // Ground velocity north component in tiles/s.
+	var/tmp/dock_warping = FALSE // TRUE while crew warp an unpowered hull in shallows or alongside.
+	var/tmp/dock_warp_told = FALSE
 
 // The turfs a move would occupy, or null with last_refusal set. Writes
 // nothing. A body that cannot plan cannot sail from here.
@@ -56,7 +67,7 @@
 // (naval/hull_drives.dm); a hull with none is poled along at slow ahead.
 /// Returns the fastest speed setting this craft can use.
 /datum/craft/proc/max_speed()
-	return VESSEL_SPEED_SLOW
+	return VESSEL_SPEED_STOP
 
 /// Removes the craft's path markers.
 /datum/craft/proc/clear_path()
@@ -93,12 +104,133 @@
 	var/interval = (base_step_delay() * coxswain_sync_factor()) / (1 * max(pace, 1))
 	return max(world.tick_lag, round(CEILING(interval - 0.001, world.tick_lag), 0.1))
 
-/// Starts the craft sailing, or updates its pace when it is already underway.
+/// Returns TRUE when operational propulsion (or a drive-less test/template override) can propel this craft.
+/datum/craft/proc/has_propulsion()
+	if (total_propulsion_push() > 0)
+		return TRUE
+	if (istype(body, /datum/craft_body/template))
+		return max_speed() > VESSEL_SPEED_STOP
+	if (!drives.len && max_speed() > VESSEL_SPEED_STOP)
+		return TRUE
+	return FALSE
+
+/// Returns TRUE when this craft uses continuous hydrodynamic velocity integration.
+/datum/craft/proc/uses_hydrodynamics()
+	return course_free() && body && body.glides
+
+/// Returns the signed steady-state water-relative speed in tiles per second for telegraph step for_speed.
+/datum/craft/proc/nominal_water_speed(for_speed = speed)
+	if (!glides() || for_speed <= 0)
+		return 0
+	var/base_int = max(world.tick_lag, round(CEILING((base_step_delay(for_speed) * coxswain_sync_factor()) / max(pace, 1) - 0.001, world.tick_lag), 0.1))
+	var/eff_int = ocean_sail_interval(base_int)
+	var/spd = (10 / max(NAVAL_MIN_STEP_DELAY, eff_int)) * course_irons_factor()
+	return astern ? -spd : spd
+
+/// Returns the signed water-relative terminal speed in tiles per second allowed by current propulsion and telegraph.
+/datum/craft/proc/commanded_water_speed()
+	if (anchored || telegraph <= 0 || speed <= 0 || !has_propulsion())
+		return 0
+	return nominal_water_speed(speed)
+
+/// Returns list(hull_mass, quad_drag, lin_drag) for hydrodynamic forward integration.
+/datum/craft/proc/hydro_drag_coeffs()
+	var/m = max(1, mass())
+	var/size_scale = (max(4, m) / 8) ** 0.6
+	var/ocean_mult = 1
+	if (ocean_world())
+		var/oc_full = ocean_sail_interval(VESSEL_BASE_DELAY_FULL)
+		if (oc_full > 0 && oc_full < VESSEL_BASE_DELAY_FULL)
+			ocean_mult = VESSEL_BASE_DELAY_FULL / oc_full
+	var/lin_drag = (m / (0.72 * size_scale)) * ocean_mult
+	var/quad_drag = (m / (1.20 * size_scale)) / (6.25 * ocean_mult) * ocean_mult
+	return list(m, quad_drag, lin_drag)
+
+/// Returns the signed commanded propulsion thrust force, strictly zero when total propulsion push is zero.
+/datum/craft/proc/commanded_thrust()
+	if (anchored || telegraph <= 0 || speed <= 0 || !has_propulsion())
+		return 0
+	var/v_cmd = commanded_water_speed()
+	if (!v_cmd)
+		return 0
+	var/list/drag = hydro_drag_coeffs()
+	return drag[2] * v_cmd * abs(v_cmd) + drag[3] * v_cmd
+
+/// Samples and updates additive environmental tide/current and wind leeway drift vectors (zero when anchored/moored within holding limits).
+/datum/craft/proc/refresh_env_drift()
+	if (!course_free() || !body || !body.placed() || (anchored && (!ledger || ledger.held())) || ledger?.grounded)
+		env_drift_x = 0
+		env_drift_y = 0
+	else
+		var/turf/T = centre()
+		var/leeway = NAVAL_WIND_LEEWAY_COEFF * (sails_only() ? 1.35 : 1)
+		var/list/env = T ? naval_env_drift_vector_at(T, leeway, sea_dived()) : list(0, 0)
+		env_drift_x = env[1]
+		env_drift_y = env[2]
+	var/bow = course_angle()
+	var/swell_factor = 1
+	if (!sea_dived() && abs(v_rel) >= NAVAL_COAST_EPSILON)
+		var/turf/here = centre()
+		var/swell = here ? sea_swell_at(here) : 0
+		if (swell)
+			var/way_ang = v_rel >= 0 ? bow : orbit_heading_normal(bow + 180)
+			var/into = cos(orbit_heading_delta(way_ang, dir2angle(sea_swell_from_dir_at(here))))
+			if (into > 0)
+				swell_factor = max(0.55, 1 - (swell - 1) * 0.05 * into)
+	var/eff_v_rel = v_rel * swell_factor
+	v_ground_x = eff_v_rel * sin(bow) + env_drift_x
+	v_ground_y = eff_v_rel * cos(bow) + env_drift_y
+
+/// Returns ground speed projected along the bow heading in tiles per second.
+/datum/craft/proc/ground_along_speed()
+	var/bow = course_angle()
+	return v_ground_x * sin(bow) + v_ground_y * cos(bow)
+
+/// Returns ground speed projected onto the starboard lateral axis in tiles per second.
+/datum/craft/proc/ground_lateral_speed()
+	var/bow = course_angle()
+	return v_ground_x * cos(bow) - v_ground_y * sin(bow)
+
+/// Integrates water-relative velocity v_rel and updates environmental drift over clamped dt_sec seconds.
+/datum/craft/proc/hydro_step(dt_sec = null)
+	hydro_active = TRUE
+	var/dt = 0
+	if (isnum(dt_sec))
+		dt = clamp(dt_sec, 0.001, 1.0)
+	else if (isnull(hydro_last_time) || world.time <= hydro_last_time)
+		dt = CEILING(offset_period(), world.tick_lag) / 10
+	else
+		dt = clamp((world.time - hydro_last_time) / 10, 0.005, 1.0)
+	hydro_last_time = world.time
+	var/list/drag = hydro_drag_coeffs()
+	var/m = drag[1]
+	var/q_drag = drag[2]
+	var/l_drag = drag[3]
+	var/thrust_now = commanded_thrust()
+	var/anchored_held = (anchored && (!ledger || ledger.held())) || ledger?.grounded
+	var/damp_mult = anchored_held ? NAVAL_ANCHOR_DAMP_MULT : 1
+	var/steps = max(1, CEILING(dt / 0.02, 1))
+	var/sub_dt = dt / steps
+	for (var/i = 1 to steps)
+		var/v_before = v_rel
+		var/drag_force = damp_mult * (q_drag * v_rel * abs(v_rel) + l_drag * v_rel)
+		var/accel = (thrust_now - drag_force) / m
+		v_rel += accel * sub_dt
+		if (!thrust_now && ((v_before > 0 && v_rel < 0) || (v_before < 0 && v_rel > 0)))
+			v_rel = 0
+			break
+	if (!thrust_now && abs(v_rel) < NAVAL_COAST_EPSILON)
+		v_rel = 0
+	refresh_env_drift()
+	return v_rel
+
+/// Starts the craft sailing, or updates its pace when it is already underway, coasting or dock-warping.
 /datum/craft/proc/start_sailing()
 	// Getting under way afresh: the time she lay stopped turns her course no more (naval/hull_course.dm).
 	if (!hop_timer)
 		course_last = null
-	var/next_interval = sail_interval()
+		hydro_last_time = world.time
+	var/next_interval = offset_sails() ? offset_period() : sail_interval()
 	if (hop_timer)
 		if ((sailing_at == speed && sailing_interval == next_interval) || !glides())
 			return
@@ -110,7 +242,7 @@
 	// A hull the players built creeps by pixels (vehicle_offset_hull.dm),
 	// and marks the water ahead as she starts to cover it.
 	if (offset_sails())
-		hop_timer = addtimer(CALLBACK(src, PROC_REF(offset_tick)), offset_period(), TIMER_LOOP | TIMER_STOPPABLE)
+		hop_timer = addtimer(CALLBACK(src, PROC_REF(offset_tick)), next_interval, TIMER_LOOP | TIMER_STOPPABLE)
 		return
 	hop_timer = addtimer(CALLBACK(src, PROC_REF(sail_tick)), next_interval, TIMER_LOOP | TIMER_STOPPABLE)
 	schedule_path_warning()
@@ -124,6 +256,9 @@
 			body.glide_rest(sail_interval())
 	sailing_at = 0
 	sailing_interval = 0
+	hydro_last_time = null
+	dock_warping = FALSE
+	dock_warp_told = FALSE
 	offset_square()
 	if (warn_timer)
 		deltimer(warn_timer)
@@ -131,25 +266,45 @@
 	if (!turning_to)
 		clear_path()
 
-/// Sets the craft's speed within its allowed range and starts or stops sailing to match.
+/// Sets the craft's speed within its allowed range and starts, coasts, warps or stops sailing to match.
 /datum/craft/proc/set_speed(new_speed)
 	var/was = speed
+	telegraph = clamp(round(new_speed), VESSEL_SPEED_STOP, VESSEL_SPEED_FULL)
 	fit_drives()
-	speed = clamp(new_speed, VESSEL_SPEED_STOP, max_speed())
+	var/best = max_speed()
+	speed = clamp(telegraph, VESSEL_SPEED_STOP, best)
 	// Backing her is never faster than slow ahead's pace, and all stop ends it (naval/hull_astern.dm).
-	if (speed <= 0)
+	if (telegraph <= 0 || speed <= 0)
 		astern = FALSE
 	else if (astern)
-		speed = VESSEL_SPEED_SLOW
+		speed = min(VESSEL_SPEED_SLOW, best)
+	var/synthetic_probe = !drives.len && !active_poling_push() && best > VESSEL_SPEED_STOP
+	if (!uses_hydrodynamics() || !hydro_enabled || synthetic_probe)
+		hydro_active = FALSE
 	if (speed > 0 && !anchored)
+		dock_warping = FALSE
+		dock_warp_told = FALSE
 		start_sailing()
 	else if (speed <= 0)
-		stop_sailing()
-		if (was > 0)
-			steerage_cue() // naval/course_reckoning.dm
+		if (!anchored && telegraph > 0 && can_dock_warp())
+			dock_warping = TRUE
+			if (!dock_warp_told)
+				dock_warp_told = TRUE
+				crew_message(SPAN_NOTICE("With no drive making way, her crew warp her round in place."))
+			start_sailing()
+		else if (!anchored && hydro_active && offset_sails() && abs(v_rel) >= NAVAL_COAST_EPSILON)
+			dock_warping = FALSE
+			start_sailing()
+		else
+			v_rel = 0
+			v_ground_x = 0
+			v_ground_y = 0
+			stop_sailing()
+			if (was > 0)
+				steerage_cue() // naval/course_reckoning.dm
 	show_drives()
 
-/// Drops or raises the craft's anchor. Starts sailing again when raised with speed set.
+/// Drops or raises the craft's anchor. Damps momentum rapidly when dropped, or starts sailing when raised.
 /datum/craft/proc/set_anchor(down)
 	anchored = down
 	// Dropping anchor ends a plotted passage (naval/sea_passage.dm).
@@ -158,10 +313,22 @@
 	// An anchor that falls on subsea cable cuts it (space/subsea_cable.dm).
 	if (anchored)
 		subsea_cable_anchor_drop(src)
-	if (!anchored && speed > 0)
+	if (!anchored && (speed > 0 || (telegraph > 0 && can_dock_warp())))
+		if (speed <= 0)
+			dock_warping = TRUE
 		start_sailing()
 	else if (anchored)
-		stop_sailing()
+		dock_warping = FALSE
+		dock_warp_told = FALSE
+		if (hydro_active && offset_sails() && abs(v_rel) >= NAVAL_COAST_EPSILON)
+			start_sailing()
+		else
+			v_rel = 0
+			env_drift_x = 0
+			env_drift_y = 0
+			v_ground_x = 0
+			v_ground_y = 0
+			stop_sailing()
 	show_drives()
 
 // Where the next hop would put the box corner, as list(x, y), or null.
@@ -254,6 +421,9 @@
 	if (agent_sea_approach && thrust() <= 0)
 		agent_sea_approach.stop_approach("The approach lost its sail or engine.")
 		return FALSE
+	if (speed <= 0 || !has_propulsion())
+		stop_sailing()
+		return FALSE
 	course_update()
 	var/list/hop = next_hop()
 	var/hop_way = hop && glides() ? course_hop_dir() : 0
@@ -308,6 +478,8 @@
 	if (sleep_sailing?.sailing)
 		sleep_sailing.stop("The hull cannot advance on that bearing.")
 		return
+	if (last_refusal == "the edge of the world" && voyage_plan && voyage_plan.leg && voyage_plan.at_edge(centre()))
+		return
 	var/obj/structure/hull_tiller/chart_helm = last_refusal == "the edge of the world" ? sea_chart_boundary() : null
 	if (chart_helm)
 		var/tile_time = chart_helm.voyage_tile_time()
@@ -321,7 +493,11 @@
 			crew_message(SPAN_NOTICE("To sail on over the edge, use the tiller or steering oar and choose <b>Sail over the horizon</b>."))
 		else
 			crew_message(SPAN_NOTICE("For an expedition, plot a course at the chart station and sail out on its bearing."))
+	telegraph = VESSEL_SPEED_STOP
 	speed = VESSEL_SPEED_STOP
+	v_rel = 0
+	v_ground_x = 0
+	v_ground_y = 0
 	stop_sailing()
 	show_drives()
 

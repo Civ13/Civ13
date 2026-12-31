@@ -229,7 +229,7 @@
 	var/benches = D.piece_count("R")
 	var/engines = D.engine_push()
 	if (!masts && !benches && !engines)
-		R.warning("She has no masts, rowing benches or engine: she can only be poled along at slow ahead.", null, "M")
+		R.warning("She has no masts, rowing benches or engine: without propulsion installed she cannot make way under her own power.", null, "M")
 		return
 	if (D.piece_count("E"))
 		R.note("A steam engine pushes her only while its fires burn: carry wood or coal, and light more fires under it for more power.", D.piece_cells("E"), "E")

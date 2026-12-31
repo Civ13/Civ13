@@ -384,7 +384,7 @@
 				return FALSE
 			return 1
 
-	else if (engine && engine.on)
+	else if (engine && engine.engine_propulsion_ready(TRUE))
 		if (istype(engine, /obj/structure/engine/internal) && !engine.fueltank)
 			engine.on = FALSE
 			return FALSE

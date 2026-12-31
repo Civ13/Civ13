@@ -25,6 +25,9 @@
 /datum/craft/ocean_cruise_probe
 	var/hops = 0
 
+/datum/craft/ocean_cruise_probe/max_speed()
+	return VESSEL_SPEED_SLOW
+
 /datum/craft/ocean_cruise_probe/sail_hop()
 	hops++
 	return TRUE

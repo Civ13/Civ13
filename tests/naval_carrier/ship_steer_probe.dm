@@ -832,6 +832,11 @@ var/naval_runtime_error = FALSE
 	// An engine fitted but not running: her sails drive her, so she tacks into the wind and anchors at the end.
 	map.winddirection = "West"
 	S.engine = new /obj/structure/engine/internal/diesel(get_turf(W))
+	S.engine.anchored = TRUE
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/steer_tank = new(get_turf(W))
+	steer_tank.anchored = TRUE
+	steer_tank.reagents.add_reagent("diesel", 100, safety = TRUE)
+	S.engine.fueltank = steer_tank
 	S.engine.on = FALSE
 	S.speeds = 3
 	S.speedlist = list(12, 8, 6)
@@ -1130,6 +1135,7 @@ var/naval_runtime_error = FALSE
 		GLOB.dir_set_event = new
 		GLOB.destroyed_event = new
 		movementMachine = new
+		initialize_chemical_reagents()
 		map = new /obj/map_metadata/naval_probe
 		naval_check(!world.port, "fixture has no listening port")
 	catch(var/exception/e)

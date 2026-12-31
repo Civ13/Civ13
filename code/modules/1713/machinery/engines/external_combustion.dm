@@ -15,6 +15,9 @@
 /obj/structure/engine/external/engine_rated_power()
 	return max(maxpower, defaultmaxpower)
 
+/obj/structure/engine/external/engine_fuel_available()
+	return max(maxpower, external_heat_power(FALSE))
+
 /obj/structure/engine/external/turn_on(var/mob/user = null)
 	if (!ship_engine_start_allowed(user))
 		return
