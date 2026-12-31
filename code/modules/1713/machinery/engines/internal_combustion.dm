@@ -270,6 +270,26 @@
 // Driving a hull (naval/hull_drives.dm): pays for that many seconds at that
 // share of full power, on top of what idling takes. Returns 1 when paid; an
 // engine that cannot pay stalls and returns 0.
+/// Returns the available propulsion fuel or heat reserve for this engine.
+/obj/structure/engine/proc/engine_fuel_available()
+	return (on && !broken && !waterlogged) ? max(0, maxpower) : 0
+
+/// Returns TRUE when this engine is operational, bolted, dry, running and supplied with fuel.
+/obj/structure/engine/proc/engine_propulsion_ready(require_anchored = TRUE)
+	if (!on || broken || waterlogged)
+		return FALSE
+	if (require_anchored && !anchored)
+		return FALSE
+	return engine_fuel_available() > 0
+
+/obj/structure/engine/internal/engine_fuel_available()
+	if (!fueltank || !fueltank.reagents)
+		return 0
+	var/total = 0
+	for (var/F in fuels)
+		total += max(0, fueltank.reagents.get_reagent_amount(F))
+	return total
+
 /// Returns 1 when the engine is on and in working order, else 0.
 /obj/structure/engine/proc/craft_burn(share = 1, seconds = 1)
 	return (on && !broken && !waterlogged) ? 1 : 0

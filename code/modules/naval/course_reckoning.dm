@@ -61,14 +61,22 @@
 
 /// Returns the pace she makes now, in tiles a second.
 /datum/craft/proc/course_pace_now()
-	if (anchored || speed <= 0 || turning_to)
+	if (turning_to)
+		return 0
+	if (hydro_active)
+		return sqrt(v_ground_x * v_ground_x + v_ground_y * v_ground_y)
+	if (anchored || speed <= 0)
 		return 0
 	var/list/found = course_paces(list(course_way_angle()), speed)
 	return found[1]
 
 /// Returns how fast her bow swings now, in degrees a second, clockwise positive: her rudder and the sea together.
 /datum/craft/proc/course_swing()
-	if (!course_free() || turning_to || anchored || speed <= 0)
+	if (!course_free() || turning_to)
+		return 0
+	if (anchored && anchored_tidal_flow() <= 0)
+		return 0
+	if (!anchored && speed <= 0 && abs(v_rel) < NAVAL_COAST_EPSILON && !can_dock_warp())
 		return 0
 	var/over = course_rudder_now()
 	. = course_turn_rate(over)

@@ -123,6 +123,8 @@
 		return
 	if (F["cc"] && istype(M, /obj/structure/engine/internal))
 		draught_size_engine(M, F["cc"])
+	if (F["drive"] == "engine" && istype(M, /obj/structure/engine))
+		M.anchored = TRUE
 	if (F["bolted"])
 		M.anchored = TRUE
 

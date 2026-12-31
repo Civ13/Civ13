@@ -98,6 +98,9 @@ var/probe_power = FALSE
 /obj/structure/wiping_station/draw_cable_power()
 	return powerneeded > 0 ? probe_power : FALSE
 
+/datum/craft/max_speed()
+	return drives.len ? ..() : VESSEL_SPEED_SLOW
+
 /proc/naval_checks()
 	naval_fixture()
 	for (var/x = 22, x <= 68, x++)

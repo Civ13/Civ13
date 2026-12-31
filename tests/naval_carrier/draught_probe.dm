@@ -64,6 +64,9 @@ var/naval_runtime_error = FALSE
 	D.set_piece(round(w / 2), round(h / 2), "T")
 	return D
 
+/datum/craft/max_speed()
+	return drives.len ? ..() : VESSEL_SPEED_SLOW
+
 /proc/naval_checks()
 	naval_fixture()
 	// ---- Limits are the built hull's own ----

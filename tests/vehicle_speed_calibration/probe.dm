@@ -533,7 +533,9 @@ var/calib_ocean_watched = FALSE
 	calib_check(isnull(tiller.commission("SpeedWren", EAST)) && tiller.craft, "built hull SpeedWren commissioned")
 	var/datum/craft/C = tiller.craft
 	var/obj/structure/engine/internal/hotbulb/E = new(locate(41, 20, 2))
+	E.anchored = TRUE
 	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank = new(locate(42, 20, 2))
+	tank.anchored = TRUE
 	tank.reagents.add_reagent("diesel", 100, safety = TRUE)
 	E.fueltank = tank
 	E.on = TRUE
@@ -586,6 +588,7 @@ var/calib_ocean_watched = FALSE
 	cell.gas = "helium"
 	cell.gas_amount = AIR_DRAUGHT_CELL_GAS
 	var/obj/structure/engine/internal/diesel/ae = new(locate(42, 10, 3))
+	ae.anchored = TRUE
 	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/atank = new(locate(42, 10, 3))
 	atank.reagents.add_reagent("diesel", 80, safety = TRUE)
 	ae.fueltank = atank

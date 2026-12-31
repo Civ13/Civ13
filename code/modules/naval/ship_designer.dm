@@ -794,7 +794,7 @@ var dl=[];for(i=0;i<F.decks.length;i++)dl.push(F.decks[i][1]+' of '+esc(F.decks[
 h+=row('Decks',F.upper?dl.join(' &middot; ')+' &middot; '+decks+' of '+F.max_deck+' tiles in all':'Main deck only');
 if(F.tiles){var c='';for(i=0;i<F.costs.length;i++)c+='<span class=\'chip\'>'+esc(F.costs[i])+'</span>';h+=row('Cost',c||'nothing');
 var d=[];for(i=0;i<F.drives.length;i++)d.push(esc(F.drives[i][0])+' <b>'+esc(F.drives[i][1])+'</b>');
-h+=row('Speed',d.length?d.join(' &middot; '):'<b>Slow ahead</b>, poled along: she has no masts or rowing benches');
+h+=row('Speed',d.length?d.join(' &middot; '):'<b>No propulsion</b>: fit masts, rowing benches or an engine to make way');
 if(F.ballast)h+=row('Ballast','Wants about '+F.ballast+' more tiles of weight low in her, or she sails crank');
 h+=row('Sides',F.gunwales?F.gunwales+' gunwale'+(F.gunwales==1?'':'s')+' along her open edges, in her cost':(F.tiles>SMALL?'Closed all round':'Open: small craft need no gunwales'));}
 // What she will do (ship_figures.dm): rows of [label, value, hint], numbers lit.

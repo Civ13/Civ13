@@ -153,7 +153,11 @@ var/naval_runtime_error = FALSE
 	naval_check(isnull(C.next_hop()) && !C.sail_tick(), "at anchor she goes nowhere")
 	C.set_anchor(FALSE)
 	C.set_speed(VESSEL_SPEED_FULL)
-	naval_check(C.speed == VESSEL_SPEED_SLOW, "a hull with no drive makes slow ahead at most")
+	naval_check(C.max_speed() == VESSEL_SPEED_STOP && C.speed == VESSEL_SPEED_STOP && isnull(C.next_hop()) && !C.sail_tick(), "an unpowered hull with no pole, oar, sail or engine makes no way")
+	var/obj/item/weapon/paddle/ann_pole = new(ann)
+	ann.put_in_active_hand(ann_pole)
+	C.set_speed(VESSEL_SPEED_FULL)
+	naval_check(C.speed == VESSEL_SPEED_SLOW, "a small hull in the shallows with a crewman holding a paddle poles along at slow ahead")
 	var/list/hop = C.next_hop()
 	naval_check(hop && hop[1] == 31 && hop[2] == 10 && C.glides() && C.sail_tiles() == 1 && C.sail_interval() == VESSEL_BASE_DELAY_SLOW, "her next step is one tile east, and slow ahead is [VESSEL_BASE_DELAY_SLOW] ds per tile ([C.sail_interval()])")
 	naval_check(C.warn_tick() == 3 && !C.path_markers.len && hull_planks(locate(35, 10, 2)) == 0, "she counts the three tiles of water she will cover, marks none (she glides) and nothing has moved ([C.path_markers.len])")
@@ -285,6 +289,9 @@ var/naval_runtime_error = FALSE
 	naval_check(C.helm_access(ann) == CRAFT_HELM_FREE && C.helm_access(bob) == CRAFT_HELM_CHAINED, "registered, she is chained to a stranger while her owners are away")
 
 	// ---- Saved by the tiller ----
+	qdel(ann_pole)
+	naval_check(C.max_speed() == VESSEL_SPEED_STOP, "refitted to thirteen tiles with no pole or drive, she makes no way")
+	new /obj/structure/vehicleparts/movement/sail/premade(locate(tiller.x - 1, tiller.y, 2))
 	C.set_anchor(FALSE)
 	C.set_speed(VESSEL_SPEED_SLOW)
 	tiller.before_save()
@@ -305,10 +312,14 @@ var/naval_runtime_error = FALSE
 	naval_check(same && C.name == "Wren" && B.dir == NORTH && !C.anchored && C.speed == VESSEL_SPEED_SLOW, "the load finds the same hull around the tiller, under way as she was")
 	naval_check(C.register && C.helm_access(bob) == CRAFT_HELM_CHAINED && C.helm_access(ann) == CRAFT_HELM_FREE, "with her papers")
 	naval_check(hull_leg(C) && tiller.y == 14, "and she sails on ([tiller.y])")
+	C.set_speed(VESSEL_SPEED_STOP)
+	for (var/obj/structure/vehicleparts/movement/sail/SM in locate(tiller.x - 1, tiller.y, 2))
+		qdel(SM)
+	C.fit_drives()
 
 	// ---- Sails ----
 	var/obj/structure/vehicleparts/movement/sail/mast = new(locate(tiller.x - 1, tiller.y, 2))
-	naval_check(B.contains(get_turf(mast)) && C.fit_drives() == 1 && C.thrust() == 0 && C.max_speed() == VESSEL_SPEED_SLOW, "a bare mast pushes nothing")
+	naval_check(B.contains(get_turf(mast)) && C.fit_drives() == 1 && C.thrust() == 0 && C.max_speed() == VESSEL_SPEED_STOP, "a bare mast pushes nothing")
 	mast.sails = new /obj/item/sail(mast)
 	naval_check(C.fit_drives() == 1 && C.thrust() == 31 && C.max_speed() == VESSEL_SPEED_HALF, "a rigged mast pushes her thirteen tiles at half ahead ([C.thrust()])")
 	naval_check(findtext(tiller.status_text(), "Under 1 sail: half ahead at best"), "the tiller says so ([tiller.status_text()])")
@@ -356,7 +367,8 @@ var/naval_runtime_error = FALSE
 	qdel(canvas)
 	qdel(sailor)
 	C.set_anchor(FALSE)
-	naval_check(hull_leg(C) && C.speed == VESSEL_SPEED_SLOW && tiller.y == y_was + 6, "with the sail gone she loses way to slow ahead ([tiller.y])")
+	C.sail_trim()
+	naval_check(!C.sail_tick() && C.speed == VESSEL_SPEED_STOP && tiller.y == y_was + 4, "with the sail gone she loses all way and stops ([tiller.y])")
 	mast.sails = new /obj/item/sail(mast)
 	var/datum/craft_drive/fitted/sail/drive = new(mast)
 	C.add_drive(drive)
@@ -367,13 +379,15 @@ var/naval_runtime_error = FALSE
 
 	// ---- Engines ----
 	var/obj/structure/engine/internal/hotbulb/engine = new(locate(tiller.x - 1, tiller.y, 2))
-	naval_check(B.contains(get_turf(engine)) && C.fit_drives() == 1 && C.thrust() == 0 && C.max_speed() == VESSEL_SPEED_SLOW, "an engine that is not running pushes nothing")
+	naval_check(B.contains(get_turf(engine)) && C.fit_drives() == 1 && C.thrust() == 0 && C.max_speed() == VESSEL_SPEED_STOP, "an engine that is not running pushes nothing")
 	naval_check(findtext(tiller.status_text(), "no engine is running"), "and the tiller says so ([tiller.status_text()])")
 	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank/bunker = new(get_turf(tiller))
 	bunker.reagents.add_reagent("diesel", 30)
 	engine.fueltank = bunker
 	engine.on = TRUE
-	naval_check(C.fit_drives() == 1 && C.thrust() == 66 && C.max_speed() == VESSEL_SPEED_FULL, "running, a hot bulb engine pushes her thirteen tiles at full ahead ([C.thrust()])")
+	naval_check(C.fit_drives() == 1 && C.thrust() == 0 && C.max_speed() == VESSEL_SPEED_STOP, "an unbolted engine pushes nothing even when switched on")
+	engine.anchored = TRUE
+	naval_check(C.fit_drives() == 1 && C.thrust() == 66 && C.max_speed() == VESSEL_SPEED_FULL, "bolted and running with fuel, a hot bulb engine pushes her thirteen tiles at full ahead ([C.thrust()])")
 	naval_check(findtext(tiller.status_text(), "Under 1 engine: full ahead at best. Her drives push 66; 13 tiles of hull need 13 for half ahead and 26 from engines or oars for full ahead."), "the tiller says what she needs ([tiller.status_text()])")
 	C.set_speed(VESSEL_SPEED_FULL)
 	y_was = tiller.y
@@ -401,7 +415,8 @@ var/naval_runtime_error = FALSE
 	C.burn_drives()
 	naval_check(!engine.on && abs(bunker.reagents.get_reagent_amount("diesel") - reserve) < 0.00005, "a tank that cannot pay for a hop stalls without consuming the reserve")
 	engine.fuelefficiency = normal_efficiency
-	naval_check(hull_leg(C) && C.speed == VESSEL_SPEED_SLOW && tiller.y == y_was + 8, "and she loses way to slow ahead ([tiller.y])")
+	C.sail_trim()
+	naval_check(!C.sail_tick() && C.speed == VESSEL_SPEED_STOP && tiller.y == y_was + 6, "stalled with no other drive, she loses way to all stop ([tiller.y])")
 	engine.on = TRUE
 	engine.broken = TRUE
 	naval_check(C.fit_drives() == 1 && C.thrust() == 0, "a broken engine pushes nothing")
@@ -425,7 +440,7 @@ var/naval_runtime_error = FALSE
 		R.real_name = "Rower [i]"
 		R.stats = list("stamina" = list(100, 100))
 		rowers += R
-	naval_check(C.fit_drives() == 7 && C.thrust() == 0 && C.max_speed() == VESSEL_SPEED_SLOW, "empty benches push nothing")
+	naval_check(C.fit_drives() == 7 && C.thrust() == 0 && C.max_speed() == VESSEL_SPEED_STOP, "empty benches push nothing")
 	for (var/i = 1, i <= 7, i++)
 		var/obj/structure/bed/chair/wood/rowing_bench/RB = benches[i]
 		var/mob/living/human/naval_probe/R = rowers[i]
@@ -446,7 +461,7 @@ var/naval_runtime_error = FALSE
 	naval_check(abs(stroke.stats["stamina"][1] - (100 - full_oar_drain - slow_oar_drain)) < 0.01, "slow ahead costs normalized slow stamina ([stroke.stats["stamina"][1]])")
 	for (var/mob/living/human/naval_probe/R in rowers)
 		R.stats["stamina"][1] = OAR_MIN_STAMINA - 1
-	naval_check(C.fit_drives() == 7 && C.thrust() == 0 && C.max_speed() == VESSEL_SPEED_SLOW, "spent rowers cannot pull: she is poled at slow ahead")
+	naval_check(C.fit_drives() == 7 && C.thrust() == 0 && C.max_speed() == VESSEL_SPEED_STOP, "spent rowers cannot pull: she loses all propulsion")
 	for (var/mob/living/human/naval_probe/R in rowers)
 		R.stats["stamina"][1] = 100
 	stroke.buckled = null
@@ -520,6 +535,15 @@ var/naval_runtime_error = FALSE
 	var/obj/structure/hull_tiller/skiff = new(locate(45, 25, 2))
 	naval_check(isnull(skiff.commission("Skiff", EAST)) && skiff.craft, "a second hull is commissioned for pixel sailing")
 	var/datum/craft/P = skiff.craft
+	P.hydro_enabled = FALSE
+	var/obj/structure/engine/internal/hotbulb/p_eng = new(locate(45, 25, 2))
+	p_eng.maxpower = 2
+	p_eng.anchored = TRUE
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank/p_tank = new(locate(45, 25, 2))
+	p_tank.anchored = TRUE
+	p_tank.reagents.add_reagent("diesel", 500, safety = TRUE)
+	p_eng.fueltank = p_tank
+	p_eng.on = TRUE
 	var/obj/covers/bow_plank = locate(/obj/covers) in locate(47, 26, 2)
 	var/mob/living/human/naval_probe/deckhand = new(locate(46, 26, 2))
 	var/obj/item/weapon/reagent_containers/glass/bucket/pail = new(locate(46, 25, 2))
@@ -669,6 +693,8 @@ var/naval_runtime_error = FALSE
 	qdel(fitting)
 	qdel(deckhand)
 	qdel(pail)
+	qdel(p_tank)
+	qdel(p_eng)
 	qdel(skiff)
 	for (var/x = 40, x <= 55, x++)
 		for (var/y = 20, y <= 32, y++)
@@ -683,6 +709,15 @@ var/naval_runtime_error = FALSE
 	var/obj/structure/hull_tiller/pump_tiller = new(locate(40, 44, 2))
 	naval_check(isnull(pump_tiller.commission("Pump Skiff", EAST)) && pump_tiller.craft, "a third hull is commissioned to pump under way")
 	var/datum/craft/PC = pump_tiller.craft
+	PC.hydro_enabled = FALSE
+	var/obj/structure/engine/internal/hotbulb/pc_eng = new(locate(40, 44, 2))
+	pc_eng.maxpower = 2
+	pc_eng.anchored = TRUE
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank/pc_tank = new(locate(40, 44, 2))
+	pc_tank.anchored = TRUE
+	pc_tank.reagents.add_reagent("diesel", 500, safety = TRUE)
+	pc_eng.fueltank = pc_tank
+	pc_eng.on = TRUE
 	var/datum/hull_ledger/PL = PC.ledger
 	PL.seep_tiles = 0
 	PL.water = 1.5
@@ -752,6 +787,8 @@ var/naval_runtime_error = FALSE
 	qdel(pump_hand2)
 	qdel(pump_hand)
 	qdel(run_pump)
+	qdel(pc_tank)
+	qdel(pc_eng)
 	qdel(pump_tiller)
 	for (var/x = 40, x <= 110, x++)
 		for (var/y = 44, y <= 45, y++)
@@ -765,6 +802,15 @@ var/naval_runtime_error = FALSE
 	var/obj/structure/hull_tiller/cargo_tiller = new(locate(44, 40, 2))
 	naval_check(isnull(cargo_tiller.commission("Cargo Skiff", EAST)) && cargo_tiller.craft, "a fourth hull is commissioned to walk her deck under way")
 	var/datum/craft/SC = cargo_tiller.craft
+	SC.hydro_enabled = FALSE
+	var/obj/structure/engine/internal/hotbulb/sc_eng = new(locate(44, 40, 2))
+	sc_eng.maxpower = 2
+	sc_eng.anchored = TRUE
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank/sc_tank = new(locate(44, 40, 2))
+	sc_tank.anchored = TRUE
+	sc_tank.reagents.add_reagent("diesel", 500, safety = TRUE)
+	sc_eng.fueltank = sc_tank
+	sc_eng.on = TRUE
 	SC.set_anchor(FALSE)
 	SC.set_speed(VESSEL_SPEED_SLOW)
 	for (var/i = 1 to 2)

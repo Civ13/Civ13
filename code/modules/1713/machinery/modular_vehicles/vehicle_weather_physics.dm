@@ -77,3 +77,30 @@
 		if ("damp")
 			return 1.1
 	return 1.0
+
+/// Converts speed in tiles per second into a safe per-tile step delay in deciseconds, returning NAVAL_STATIONARY_DELAY below NAVAL_COAST_EPSILON.
+/proc/naval_speed_to_step_delay(speed_tps, min_delay = NAVAL_MIN_STEP_DELAY)
+	if (!isnum(speed_tps) || abs(speed_tps) < NAVAL_COAST_EPSILON)
+		return NAVAL_STATIONARY_DELAY
+	return max(min_delay, round(10 / abs(speed_tps), 0.1))
+
+/// Returns the wind leeway drift vector at turf T as a two-element east and north list in tiles per second.
+/proc/naval_wind_leeway_vector_at(turf/T, leeway_coeff = NAVAL_WIND_LEEWAY_COEFF, submerged = FALSE)
+	if (!T || submerged || !isnum(leeway_coeff) || leeway_coeff <= 0)
+		return list(0, 0)
+	if (!sea_motion_on())
+		return list(0, 0)
+	var/list/wind = weather_wind_vector_at(T)
+	if (!islist(wind) || wind.len < 2)
+		return list(0, 0)
+	return list(wind[1] * leeway_coeff, wind[2] * leeway_coeff)
+
+/// Projects an east and north drift vector in tiles per second onto clockwise heading_deg forward and starboard lateral axes.
+/proc/naval_project_env_drift(list/env_vec, heading_deg)
+	if (!islist(env_vec) || env_vec.len < 2 || !isnum(heading_deg))
+		return list(0, 0)
+	var/ex = env_vec[1]
+	var/ey = env_vec[2]
+	var/along = ex * sin(heading_deg) + ey * cos(heading_deg)
+	var/lateral = ex * cos(heading_deg) - ey * sin(heading_deg)
+	return list(along, lateral)

@@ -185,9 +185,16 @@
 		offset_mover = new(src)
 	return offset_mover
 
-// Deciseconds between pulses: a pixel at a time at her pace.
+// Deciseconds between pulses: a pixel at a time at her pace, staying responsive during coast-down and dock warping.
 /// Returns the time between offset pulses.
 /datum/craft/proc/offset_period()
+	if (hydro_active && (abs(v_rel) >= NAVAL_COAST_EPSILON || dock_warping || abs(env_drift_x) >= NAVAL_COAST_EPSILON || abs(env_drift_y) >= NAVAL_COAST_EPSILON))
+		var/spd = max(abs(v_rel), sqrt(v_ground_x * v_ground_x + v_ground_y * v_ground_y))
+		if (spd >= NAVAL_COAST_EPSILON)
+			var/step_ds = naval_speed_to_step_delay(spd, NAVAL_MIN_STEP_DELAY)
+			if (step_ds > 0)
+				return max(world.tick_lag, step_ds / VEHICLE_OFFSET_TILE)
+		return max(world.tick_lag, 1.0)
 	return max(world.tick_lag, sail_interval() / VEHICLE_OFFSET_TILE)
 
 // Squares her on her tiles (a turn, an all stop, a save) and lets go of everyone.
@@ -236,6 +243,46 @@
 	var/interval = ocean_sail_interval(sail_interval())
 	return min(1, period / max(world.tick_lag, interval))
 
+/// Advances an unwatched hydrodynamic hull one whole tile in step_dir without resetting course_update().
+/datum/craft/proc/hydro_unwatched_step(step_dir)
+	if (!body || !body.placed() || turning_to || persistence_save_in_progress)
+		return FALSE
+	var/turf/orig = body.origin()
+	if (!orig)
+		return FALSE
+	var/turf/dest = get_step(orig, step_dir)
+	if (!dest || !body.can_move_to(dest.x, dest.y, body.heading()))
+		last_refusal = body.last_refusal
+		v_rel = 0
+		v_ground_x = 0
+		v_ground_y = 0
+		if (!boom_ram())
+			if (speed > 0)
+				sail_refused()
+			else
+				stop_sailing()
+		return FALSE
+	clear_path()
+	body.glide_time = max(NAVAL_MIN_STEP_DELAY, naval_speed_to_step_delay(sqrt(v_ground_x * v_ground_x + v_ground_y * v_ground_y)))
+	var/moved = body.move_to(dest.x, dest.y, body.heading())
+	body.glide_time = 0
+	if (!moved)
+		last_refusal = body.last_refusal
+		v_rel = 0
+		v_ground_x = 0
+		v_ground_y = 0
+		if (speed > 0)
+			sail_refused()
+		else
+			stop_sailing()
+		return FALSE
+	if (abs(v_rel) >= NAVAL_COAST_EPSILON && speed > 0)
+		sail_paid(1)
+	ledger?.step_helm_exposure()
+	strait_notice()
+	sea_approach_notice()
+	return TRUE
+
 // One pulse of sailing. Unwatched, she waits out a whole hop and hops.
 /// Timer callback that moves the hull by one offset pulse, or squares it when it should not move.
 /datum/craft/proc/offset_tick()
@@ -246,52 +293,133 @@
 	// Coming about: she holds where she is until the turn squares her.
 	if (turning_to)
 		return
-	if (!body || !body.placed() || anchored || speed <= 0 || !offset_sails())
+	if (!body || !body.placed() || !offset_sails())
 		offset_square()
 		return
-	var/datum/vehicle_offset/hull/O = hull_offset()
-	if (!O.watched())
-		if (O.ox || O.oy || O.carried.len)
+	var/can_run_hydro = uses_hydrodynamics() && hydro_enabled && (drives.len || active_poling_push() || (!speed && (telegraph > 0 || hydro_active)))
+	if (can_run_hydro)
+		hydro_active = TRUE
+	if (!hydro_active)
+		if (anchored || speed <= 0)
 			offset_square()
-		// Accumulate distance, not time: if conditions change partway through,
-		// the time already spent at the old pace does not buy a faster hop.
+			return
+		var/datum/vehicle_offset/hull/O_legacy = hull_offset()
+		if (!O_legacy.watched())
+			if (O_legacy.ox || O_legacy.oy || O_legacy.carried.len)
+				offset_square()
+			course_update()
+			offset_tile_progress += offset_hull_fraction() * course_sea_speed()
+			if (offset_tile_progress >= 0.99999)
+				offset_tile_progress = 0
+				var/before = speed
+				sail_hop()
+				if (speed != before && speed > 0 && !anchored && !turning_to)
+					start_sailing()
+			return
+		offset_tile_progress = 0
+		var/was_legacy = speed
+		sail_trim()
+		if (agent_sea_approach && thrust() <= 0)
+			agent_sea_approach.stop_approach("The approach lost its sail or engine.")
+			return
+		if (speed != was_legacy)
+			start_sailing()
+			return
+		ledger?.step_helm_exposure()
+		var/list/walkers_legacy = O_legacy.walks_in_step()
+		O_legacy.settle()
+		O_legacy.sync()
 		course_update()
-		offset_tile_progress += offset_hull_fraction() * course_sea_speed()
-		if (offset_tile_progress >= 0.99999)
-			offset_tile_progress = 0
-			// A mast lost on the way slows her: the pulse is set again.
-			var/before = speed
-			sail_hop()
-			if (speed != before && speed > 0 && !anchored && !turning_to)
-				start_sailing()
+		if (turning_to)
+			vehicle_offset_rebase_walks(walkers_legacy)
+			return
+		var/list/split_legacy = course_split(VEHICLE_OFFSET_TILE * offset_hull_fraction() * course_sea_speed())
+		O_legacy.speed_x = split_legacy[1]
+		O_legacy.speed_y = split_legacy[2]
+		O_legacy.pulse()
+		course_draw_now()
+		vehicle_offset_rebase_walks(walkers_legacy)
+		if (O_legacy.blocked_dir)
+			O_legacy.blocked_dir = 0
+			sail_refused()
 		return
-	offset_tile_progress = 0
-	// A mast lost since the last pulse slows her at once.
-	var/was = speed
+
+	// Hydrodynamic path: trim drives, integrate rudder heading BEFORE linear translation, then integrate v_rel and drift.
+	var/pulse_ds = (isnull(hydro_last_time) || world.time <= hydro_last_time) ? CEILING(offset_period(), world.tick_lag) : clamp(world.time - hydro_last_time, world.tick_lag, 10)
+	var/pulse_dt = pulse_ds / 10
 	sail_trim()
 	if (agent_sea_approach && thrust() <= 0)
 		agent_sea_approach.stop_approach("The approach lost its sail or engine.")
 		return
-	if (speed != was)
-		start_sailing()
-		return
-	ledger?.step_helm_exposure()
-	// Squaring, filing and carrying are the deck's moves, not the walker's.
-	var/list/walkers = O.walks_in_step()
-	O.settle()
-	O.sync()
-	// Her course turns with the rudder, and she runs along it (naval/hull_course.dm).
-	course_update()
+	var/datum/vehicle_offset/hull/O = hull_offset()
+	var/is_watched = O.watched()
+	var/list/walkers = null
+	if (is_watched)
+		walkers = O.walks_in_step()
+		O.settle()
+		O.sync()
+	else if (O.ox || O.oy || O.carried.len)
+		offset_square()
+
+	dock_warping = (speed <= 0 && !anchored && telegraph > 0 && can_dock_warp())
+	// 1. Pre-translation rudder & sea heading integration.
+	course_update(pulse_ds)
 	if (turning_to)
-		vehicle_offset_rebase_walks(walkers)
+		if (walkers)
+			vehicle_offset_rebase_walks(walkers)
 		return
-	// The current and the swell speed or slow her (naval/sea_currents.dm).
-	var/list/split = course_split(VEHICLE_OFFSET_TILE * offset_hull_fraction() * course_sea_speed())
-	O.speed_x = split[1]
-	O.speed_y = split[2]
+
+	// 2. Integrate water-relative forward speed v_rel and sample environmental tide + wind leeway drift.
+	hydro_step(pulse_dt)
+	var/ground_speed = sqrt(v_ground_x * v_ground_x + v_ground_y * v_ground_y)
+	var/allow_drift = !anchored && (speed > 0 || abs(v_rel) >= NAVAL_COAST_EPSILON || has_crew_aboard())
+	var/eff_ground_speed = allow_drift ? ground_speed : abs(v_rel)
+	var/step_delay = naval_speed_to_step_delay(eff_ground_speed, NAVAL_MIN_STEP_DELAY)
+
+	// 3. Stationary sentinel: skip linear translation cleanly when speed is below coasting epsilon.
+	if (step_delay == NAVAL_STATIONARY_DELAY)
+		if (is_watched)
+			course_draw_now()
+			if (walkers)
+				vehicle_offset_rebase_walks(walkers)
+		if (dock_warping && can_dock_warp())
+			return
+		if (speed <= 0)
+			var/had_timer = hop_timer
+			stop_sailing()
+			if (had_timer && !anchored)
+				steerage_cue()
+		return
+
+	var/gx = allow_drift ? v_ground_x : (v_rel * sin(course_angle()))
+	var/gy = allow_drift ? v_ground_y : (v_rel * cos(course_angle()))
+
+	if (!is_watched)
+		course_track_x += gx * pulse_dt
+		course_track_y += gy * pulse_dt
+		offset_tile_progress = max(abs(course_track_x), abs(course_track_y))
+		if (offset_tile_progress >= 0.99999)
+			var/step_way = abs(course_track_x) >= abs(course_track_y) ? (course_track_x > 0 ? EAST : WEST) : (course_track_y > 0 ? NORTH : SOUTH)
+			course_track_x -= (step_way == EAST ? 1 : (step_way == WEST ? -1 : 0))
+			course_track_y -= (step_way == NORTH ? 1 : (step_way == SOUTH ? -1 : 0))
+			offset_tile_progress = max(abs(course_track_x), abs(course_track_y))
+			hydro_unwatched_step(step_way)
+		return
+
+	offset_tile_progress = 0
+	ledger?.step_helm_exposure()
+	O.speed_x = clamp(gx * pulse_dt * VEHICLE_OFFSET_TILE, -VEHICLE_OFFSET_HALF, VEHICLE_OFFSET_HALF)
+	O.speed_y = clamp(gy * pulse_dt * VEHICLE_OFFSET_TILE, -VEHICLE_OFFSET_HALF, VEHICLE_OFFSET_HALF)
 	O.pulse()
 	course_draw_now()
-	vehicle_offset_rebase_walks(walkers)
+	if (walkers)
+		vehicle_offset_rebase_walks(walkers)
 	if (O.blocked_dir)
 		O.blocked_dir = 0
-		sail_refused()
+		v_rel = 0
+		v_ground_x = 0
+		v_ground_y = 0
+		if (speed > 0)
+			sail_refused()
+		else
+			stop_sailing()

@@ -258,6 +258,7 @@
 				E.fuelefficiency = initial(E.fuelefficiency) * D.cc / 1000
 				E.weight = 20 * D.cc / 1000
 				E.name = "[D.cc]cc [initial(E.name)]"
+				E.anchored = TRUE
 				engines += E
 			else if (istype(P, /obj/item/weapon/reagent_containers/glass/barrel/fueltank))
 				var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/F = P

@@ -171,7 +171,7 @@ var/passage_probe_sails = FALSE
 	naval_check(vehicle_deck_lean(sailor) == P.course_tilt && course_turned(sailor), "a sailor on her deck leans with it ([vehicle_deck_lean(sailor)])")
 	for (var/i = 1 to 160)
 		P.offset_tick()
-		if (P.turning_to)
+		if (P.turning_to || (skiff.x - start_x >= 4 && start_y - skiff.y >= 1))
 			break
 	// Put down, laid, dragged and sat down while she is under way: square on her deck, not beside it.
 	for (var/i = 1 to 40)

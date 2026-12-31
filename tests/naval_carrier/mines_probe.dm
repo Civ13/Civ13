@@ -93,6 +93,9 @@ var/list/mine_blasts = list()
 			return FALSE
 	return TRUE
 
+/datum/craft/max_speed()
+	return drives.len ? ..() : VESSEL_SPEED_SLOW
+
 /proc/naval_checks()
 	naval_fixture()
 	for (var/x = 22, x <= 68, x++)

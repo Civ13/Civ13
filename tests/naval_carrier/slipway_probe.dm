@@ -242,7 +242,7 @@ var/naval_runtime_error = FALSE
 			bunkers_left++
 	naval_check(!bunkers_left, "the old bunker filling point is gone")
 	FC.fit_drives()
-	naval_check(FC.max_speed() == VESSEL_SPEED_SLOW, "with her engine stopped she can only be poled along")
+	naval_check(FC.max_speed() == VESSEL_SPEED_STOP, "with her engine stopped a motor freighter has no propulsion and makes no way")
 	engine.fueltank.reagents.add_reagent("diesel", 200)
 	engine.on = TRUE
 	FC.fit_drives()

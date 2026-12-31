@@ -55,13 +55,99 @@
 		return course
 	return body ? (dir2angle(body.heading()) || 0) : 0
 
-/// Returns the turn rate in degrees a second for the rudder at this way.
-/datum/craft/proc/course_turn_rate(rudder_now)
-	if (!rudder_now || anchored || speed <= 0)
+/// Returns TRUE when at least one conscious crewmember stands aboard the hull.
+/datum/craft/proc/has_crew_aboard()
+	if (ledger?.crewed)
+		return TRUE
+	if (!body || !body.placed())
+		return FALSE
+	for (var/mob/living/M in body.aboard())
+		if (!QDELETED(M) && M.stat == CONSCIOUS)
+			return TRUE
+	return FALSE
+
+/// Returns TRUE when the hull lies in shallow water, alongside shore/pier or within mooring reach so crew can warp her.
+/datum/craft/proc/dock_warp_contact()
+	if (!course_free() || !body || !body.placed() || sea_dived())
+		return FALSE
+	if (ledger?.mooring() || craft_berth(src))
+		return TRUE
+	for (var/turf/T in body.cells())
+		if ((is_liquid_water(T) && !istype(T, /turf/floor/beach/water/deep)) || istype(T, /turf/floor/trench/flooded))
+			return TRUE
+		for (var/d in cardinal)
+			var/turf/N = get_step(T, d)
+			if (!N || body.contains(N))
+				continue
+			if (!is_liquid_water(N) || hull_floor_in(N))
+				return TRUE
+	return FALSE
+
+/// Returns TRUE when an unpowered, unanchored hull at zero headway can be warped round in place at a dock or in shallows.
+/datum/craft/proc/can_dock_warp()
+	if (!course_free() || anchored || !body || !body.placed() || turning_to)
+		return FALSE
+	if (abs(v_rel) >= NAVAL_COAST_EPSILON || speed > 0)
+		return FALSE
+	if (telegraph <= 0 && !dock_warping)
+		return FALSE
+	if (!rudder && !isnum(steer_to))
+		return FALSE
+	return has_crew_aboard() && dock_warp_contact()
+
+/// Returns the screw or oar wash velocity over the rudder in tiles per second when mechanical or oar drives push.
+/datum/craft/proc/engine_prop_wash()
+	if (anchored || speed <= 0)
 		return 0
-	// Hard over at full ahead: a quarter turn in twice the time she takes to come about.
-	var/quarter = max(10, turn_time() * 2) / 10
-	return 90 / quarter * (abs(rudder_now) / HULL_RUDDER_HARD) * clamp(speed / VESSEL_SPEED_FULL, 0, 1)
+	var/mech_push = 0
+	for (var/datum/craft_drive/D in drives)
+		if (istype(D, /datum/craft_drive/fitted/sail))
+			continue
+		if (D.ready())
+			mech_push += D.push()
+	if (mech_push <= 0)
+		return 0
+	var/share = clamp(speed / VESSEL_SPEED_FULL, 0.35, 1) * (astern ? 0.5 : 1)
+	var/power_ratio = clamp(mech_push / max(1, mass() * CRAFT_THRUST_FULL), 0.25, 1)
+	return NAVAL_RUDDER_PROP_WASH_MAX * share * power_ratio
+
+/// Returns the tidal or river flow speed past the rudder in tiles per second while anchored in a stream.
+/datum/craft/proc/anchored_tidal_flow()
+	if (!anchored || !course_free() || !body || !body.placed())
+		return 0
+	var/turf/T = centre()
+	if (!T)
+		return 0
+	var/list/tide = naval_tide_current_vector_at(T, sea_dived())
+	var/list/proj = naval_project_env_drift(tide, course_angle())
+	return abs(proj[1]) >= 0.05 ? abs(proj[1]) : 0
+
+/// Computes the rudder flow authority multiplier for effective flow u_flow and hull water speed v_water.
+/proc/naval_rudder_flow_authority(u_flow, v_water)
+	if (!isnum(u_flow) || u_flow <= 0)
+		return 0
+	var/v_ref = 10 / VESSEL_BASE_DELAY_FULL
+	var/raw = (u_flow / (u_flow + NAVAL_RUDDER_FLOW_HALF)) / (1 + NAVAL_RUDDER_HIGH_SPEED_STIFF * ((abs(v_water) / v_ref) ** 2))
+	var/norm = (v_ref / (v_ref + NAVAL_RUDDER_FLOW_HALF)) / (1 + NAVAL_RUDDER_HIGH_SPEED_STIFF)
+	return raw / max(0.01, norm)
+
+/// Returns the turn rate in degrees a second for the rudder from water flow, prop wash, anchored tide or dockside warping.
+/datum/craft/proc/course_turn_rate(rudder_now)
+	if (!rudder_now)
+		return 0
+	var/rudder_share = clamp(abs(rudder_now) / HULL_RUDDER_HARD, 0, 1)
+	if (!anchored && can_dock_warp())
+		var/size_div = (max(4, mass()) / 8) ** 0.45
+		return (NAVAL_DOCK_WARP_RATE / max(1, size_div)) * rudder_share
+	var/v_water = hydro_active ? abs(v_rel) : ((!anchored && speed > 0) ? abs(nominal_water_speed(speed)) : 0)
+	var/u_flow = anchored ? anchored_tidal_flow() : (v_water + engine_prop_wash())
+	if (u_flow < NAVAL_COAST_EPSILON)
+		return 0
+	var/len_tiles = body ? max(3, body.length_tiles()) : 4
+	var/base_full_rate = 44 / ((len_tiles / 4) ** 0.75)
+	var/going_astern = hydro_active ? (v_rel < -NAVAL_COAST_EPSILON || (abs(v_rel) <= NAVAL_COAST_EPSILON && astern)) : astern
+	var/dir_eff = going_astern ? 0.45 : 1
+	return base_full_rate * dir_eff * rudder_share * naval_rudder_flow_authority(u_flow, v_water)
 
 /// The rudder the helm wants: its own setting, or towards steer_to.
 /datum/craft/proc/course_rudder_now()
@@ -72,10 +158,10 @@
 		return 0
 	return abs(delta) > 20 ? (delta > 0 ? HULL_RUDDER_HARD : -HULL_RUDDER_HARD) : (delta > 0 ? 1 : -1)
 
-/// Turns the course for the time since it last turned. Returns TRUE when the whole-degree course changed.
-/datum/craft/proc/course_update()
+/// Turns the course for the time since it last turned (or fallback_ds when synchronous ticks run at identical world.time). Returns TRUE when the whole-degree course changed.
+/datum/craft/proc/course_update(fallback_ds = 0)
 	var/now = world.time
-	var/elapsed = isnull(course_last) ? 0 : now - course_last
+	var/elapsed = isnull(course_last) ? fallback_ds : (now > course_last ? now - course_last : fallback_ds)
 	course_last = now
 	if (!course_free() || !body || !body.placed() || turning_to)
 		return FALSE
@@ -101,8 +187,9 @@
 		else
 			course_float += delta > 0 ? most : -most
 	else if (rate)
-		// Astern the stern swings to the rudder's side, so her bow comes round the other way (hull_astern.dm).
-		course_float += (rudder_now > 0) != astern ? most : -most
+		// Astern (or coasting sternway) the stern swings to the rudder's side, so her bow comes round the other way (hull_astern.dm).
+		var/going_astern = hydro_active ? (v_rel < -NAVAL_COAST_EPSILON || (abs(v_rel) <= NAVAL_COAST_EPSILON && astern)) : astern
+		course_float += (rudder_now > 0) != going_astern ? most : -most
 	course_float += sea * elapsed / 10
 	course_float = course_float - 360 * round(course_float / 360)
 	var/whole = orbit_heading_normal(course_float)
@@ -163,10 +250,19 @@
 	course_track_x += hop[1] - ((way & EAST) ? 1 : ((way & WEST) ? -1 : 0))
 	course_track_y += hop[2] - ((way & NORTH) ? 1 : ((way & SOUTH) ? -1 : 0))
 
-/// Returns TRUE when a tile crossing in dir follows her course: ahead, or to a side the course leans to.
+/// Returns TRUE when a tile crossing in dir follows her course or her active ground velocity vector (coasting or tide/wind drift).
 /datum/craft/proc/course_crossing_ok(dir)
 	if (!body)
 		return FALSE
+	if (hydro_active && (abs(v_ground_x) >= NAVAL_COAST_EPSILON || abs(v_ground_y) >= NAVAL_COAST_EPSILON))
+		if (dir == EAST)
+			return v_ground_x > 0.0001
+		if (dir == WEST)
+			return v_ground_x < -0.0001
+		if (dir == NORTH)
+			return v_ground_y > 0.0001
+		if (dir == SOUTH)
+			return v_ground_y < -0.0001
 	var/facing = course_way_dir()
 	if (dir == facing)
 		return TRUE
@@ -242,9 +338,15 @@
 			return 2
 	return 0
 
-/// Returns why the rudder does nothing yet (she is not moving), or null.
+/// Returns why the rudder does nothing yet (she is not moving), or null when rudder flow or dock warping turns her.
 /datum/craft/proc/course_still_note()
-	if (anchored || speed <= 0)
+	if (!anchored && can_dock_warp())
+		return "Her crew warp her slowly round in place."
+	if (anchored && anchored_tidal_flow() > 0)
+		return "The tide running past her rudder swings her on her cable."
+	if (anchored || (speed <= 0 && abs(v_rel) < NAVAL_COAST_EPSILON))
+		if (!anchored && course_free() && has_crew_aboard() && dock_warp_contact())
+			return "Ring slow ahead to warp her round in place, or start a drive before the rudder turns her."
 		return "She must be moving before the rudder turns her."
 	return null
 
