@@ -16,7 +16,8 @@ not replace the hosted compiler or CI.
     python3 scripts/agent_preflight.py patterns [--write]  # forbidden-pattern ratchet
     python3 scripts/agent_preflight.py wiki-guides     # Help's wiki guide list vs wiki/src
     python3 scripts/agent_preflight.py compile         # full compile plus global-init headroom
-    python3 scripts/agent_preflight.py all             # pins + generated + patterns + suites + compile
+    python3 scripts/agent_preflight.py probes          # affected offline BYOND behavior probes
+    python3 scripts/agent_preflight.py all             # pins + generated + patterns + suites + compile + probes
 """
 import argparse
 import hashlib
@@ -49,6 +50,13 @@ def changed_files(base):
 
 def baseline_module():
     spec = importlib.util.spec_from_file_location('ci_baseline_for_preflight', ROOT / 'scripts/ci_baseline.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def offline_probes_module():
+    spec = importlib.util.spec_from_file_location('offline_probes_for_preflight', ROOT / 'scripts/offline_probes.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -89,6 +97,10 @@ def pins(args):
     print('\nCI would select these offline suites:', ', '.join(selected) or 'none')
     if suites['fallback_reasons']:
         print('CI falls back to every offline suite because of:', '; '.join(suites['fallback_reasons'][:5]))
+    probe_mod = offline_probes_module()
+    probe_suites = probe_mod.select_suites(probe_mod.load_manifest(ROOT), paths)
+    if probe_suites:
+        print('Offline BYOND probes selected locally:', ', '.join(probe_suites))
     if flagged:
         print('\nIf a pinned test fails: revert a cosmetic edit to that file, or refresh the fixture/hash'
               ' the test names in the same commit and say so in the PR. Never weaken the test.')
@@ -319,6 +331,26 @@ def compile_check(args):
                 path.unlink()
 
 
+def probes(args):
+    """Run affected (or explicitly selected) native BYOND behavior probes offline."""
+    compiler = find_compiler()
+    argv = ['run', '--base', args.base, '--include-worktree', '--skip-missing-byond']
+    if compiler:
+        argv += ['--dm', str(compiler)]
+    if getattr(args, 'all_probes', False):
+        argv.append('--all')
+    elif getattr(args, 'suite', None):
+        for name in args.suite:
+            argv += ['--suite', name]
+    else:
+        argv.append('--affected')
+    if getattr(args, 'jobs', None):
+        argv += ['--jobs', str(args.jobs)]
+    if getattr(args, 'timeout', None):
+        argv += ['--timeout', str(args.timeout)]
+    return offline_probes_module().main(argv)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--base', default='origin/master', help='Comparison ref (default origin/master)')
@@ -335,7 +367,13 @@ def main():
     p.add_argument('--write', action='store_true', help='Record lowered counts in the baseline')
     sub.add_parser('text', help='Review player-facing text this branch adds (advisory)')
     sub.add_parser('compile', help='Compile with global-initialiser headroom (skipped without a compiler)')
-    p = sub.add_parser('all', help='pins, generated, patterns, player text, all suites and compile')
+    p = sub.add_parser('probes', help='Run affected offline BYOND behavior probes (skipped without BYOND)')
+    p.add_argument('--affected', action='store_true', help='Run probes affected by changed files (default)')
+    p.add_argument('--all', dest='all_probes', action='store_true', help='Run every registered offline probe')
+    p.add_argument('--suite', action='append', default=[], help='Run specific probe suite ID (repeatable)')
+    p.add_argument('--jobs', type=int, help='Parallel probe workers')
+    p.add_argument('--timeout', type=int, default=120, help='Per-probe runtime deadline in seconds')
+    p = sub.add_parser('all', help='pins, generated, patterns, player text, all suites, compile and affected probes')
     p.add_argument('--write', action='store_true')
     args = parser.parse_args()
     if args.command == 'all':
@@ -350,9 +388,11 @@ def main():
         print()
         status = suites(args) or status
         print()
-        return compile_check(args) or status
+        status = compile_check(args) or status
+        print()
+        return probes(args) or status
     return {'pins': pins, 'generated': generated, 'patterns': patterns, 'text': text, 'suites': suites,
-            'wiki-guides': wiki_guides, 'compile': compile_check}[args.command](args)
+            'wiki-guides': wiki_guides, 'compile': compile_check, 'probes': probes}[args.command](args)
 
 
 if __name__ == '__main__':
