@@ -51,7 +51,7 @@ class Callers(unittest.TestCase):
         self.assertIn('weather_at(src) != WEATHER_WET', rain)
         self.assertIn('weather_look_at(src)', rain)
         hail = proc_body(read('code/modules/1713/weather_precip.dm'), '/proc/weather_hail_strike(')
-        self.assertIn('if (!storey_open_sky(H))', hail)
+        self.assertIn('if (!storey_open_sky(H) || under_canopy(get_turf(H), H))', hail)
         self.assertIn('storey_rooftop_sky(A)',
                       proc_body(read('code/modules/1713/weather_instruments.dm'), '/proc/weather_instrument_open('))
 

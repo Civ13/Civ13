@@ -433,6 +433,26 @@
       ]
     },
     {
+      "path": "code/modules/1713/canopies.dm",
+      "declarations": [
+        {
+          "owner": "/obj/item/canopy_pole",
+          "declaration": "parent_type = /obj/item/canopy_stake",
+          "sha256_body": "30ea8222706c199f3963af3710ddb275a57b80a473a6f9b148dda275b796b234"
+        },
+        {
+          "owner": "/obj/structure/canopy_stake",
+          "declaration": "parent_type = /obj/structure/canopy_anchor",
+          "sha256_body": "3ab854f7a10e1ebe7199c448f98ec282c822be58eb2351699f356440a59f6e09"
+        },
+        {
+          "owner": "/obj/structure/canopy_pole",
+          "declaration": "parent_type = /obj/structure/canopy_anchor",
+          "sha256_body": "3ab854f7a10e1ebe7199c448f98ec282c822be58eb2351699f356440a59f6e09"
+        }
+      ]
+    },
+    {
       "path": "code/modules/1713/complex_production.dm",
       "declarations": [
         {
