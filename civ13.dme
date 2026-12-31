@@ -1318,6 +1318,7 @@
 #include "code\modules\1713\closets.dm"
 #include "code\modules\1713\clockwork_kitchen.dm"
 #include "code\modules\1713\coffee.dm"
+#include "code\modules\1713\cooperative_mining.dm"
 #include "code\modules\1713\pine_tea.dm"
 #include "code\modules\1713\cmss13_afterlife.dm"
 #include "code\modules\1713\cmss13_care.dm"

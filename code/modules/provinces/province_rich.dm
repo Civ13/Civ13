@@ -255,7 +255,10 @@ var/global/list/province_rich_busy = list()
 /proc/province_rich_work(mob/living/human/H, obj/item/P, turf/T)
 	var/tile_key = "[T.x],[T.y],[T.z]"
 	var/worker_key = "\ref[H]"
-	if (province_rich_busy[tile_key] || province_rich_busy[worker_key] || H.pickaxe_mining_action || !H.may_do_after || !within_reach(H, T))
+	var/coop_key = "province_rich:[tile_key]"
+	if ((province_rich_busy[tile_key] && !coop_mining_active(coop_key, T)) || province_rich_busy[worker_key] || H.pickaxe_mining_action || !H.may_do_after || !within_reach(H, T))
+		return FALSE
+	if (!coop_mining_can_join(coop_key, H, T))
 		return FALSE
 	var/datum/province_map/PM = map.province_map()
 	var/c = PM.char_at(T.x, T.y)
@@ -266,18 +269,26 @@ var/global/list/province_rich_busy = list()
 	if (!province_rich_left(c))
 		to_chat(H, SPAN_NOTICE("[province_rich_text_at(T)] The seam is worked out for today."))
 		return FALSE
+	var/joining = coop_mining_active(coop_key, T)
 	province_rich_busy[tile_key] = TRUE
 	province_rich_busy[worker_key] = TRUE
 	. = FALSE
 	var/time = H.hair_dusty_work_delay(work_delay_per_speed(H, RICH_SEAM_WORK, WORK_MINE, P))
 	time = resource_power_delay(H, time, 6)
-	H.visible_message(SPAN_NOTICE("[H] starts to work the rich seam with \the [P]."), SPAN_NOTICE("You start to work the rich seam with \the [P]. [province_rich_text_at(T)]"))
+	if (joining)
+		H.visible_message(SPAN_NOTICE("[H] joins in to work the rich seam with \the [P]."), SPAN_NOTICE("You join in to work the rich seam faster with \the [P]. [province_rich_text_at(T)]"))
+	else
+		H.visible_message(SPAN_NOTICE("[H] starts to work the rich seam with \the [P]."), SPAN_NOTICE("You start to work the rich seam with \the [P]. [province_rich_text_at(T)]"))
 	playsound(T, 'sound/effects/pickaxe.ogg', 100, TRUE)
+	var/datum/pickaxe_mining_action/coop/coop = coop_mining_join(coop_key, H, P, T, time)
 	var/datum/resource_work_animation/work_animation = H.prepare_resource_work_animation(P, T, time)
-	var/done = do_after(H, time, T)
+	var/done = do_after(H, time, T, mining_context = coop)
 	if (work_animation)
 		work_animation.stop()
-	if (done && P.loc == H && within_reach(H, T) && province_rich_left(c))
+	var/won = coop.finish_wait(done)
+	if (won && P.loc == H && within_reach(H, T) && province_rich_left(c))
+		coop.reward_helpers("the rich seam", FALSE)
+		coop.release()
 		var/list/row = province_rich_row(c)
 		row[2]++
 		H.adaptStat("strength", 1)
@@ -287,7 +298,10 @@ var/global/list/province_rich_busy = list()
 		to_chat(H, SPAN_GREEN_BOLD("You work some [initial(ore_type.name)] loose from the rich seam."))
 		resource_work_finished(H) // weighted_stamina.dm
 		. = TRUE
-	province_rich_busy -= tile_key
+	else
+		coop.release()
+	if (!coop_mining_active(coop_key, T))
+		province_rich_busy -= tile_key
 	province_rich_busy -= worker_key
 
 // One line for Province Holdings and Land Status.

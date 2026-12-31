@@ -122,7 +122,20 @@ var/global/list/probe_chat = list()
 	return istype(A, /mob/living/human)
 /proc/playsound()
 	return
-/proc/do_after(mob/living/human/user, delay, atom/target)
+/datum/pickaxe_mining_action/coop
+/datum/pickaxe_mining_action/coop/proc/finish_wait(done)
+	return done
+/datum/pickaxe_mining_action/coop/proc/reward_helpers(label, wear = TRUE)
+	return
+/datum/pickaxe_mining_action/coop/proc/release()
+	return
+/proc/coop_mining_active(key, atom/target = null)
+	return FALSE
+/proc/coop_mining_can_join(key, mob/living/human/H, atom/target = null)
+	return istype(H) && !H.pickaxe_mining_action && H.may_do_after
+/proc/coop_mining_join(key, mob/living/human/H, obj/item/P, atom/target, duration)
+	return new /datum/pickaxe_mining_action/coop
+/proc/do_after(mob/living/human/user, delay, atom/target, datum/pickaxe_mining_action/mining_context = null)
 	return user.finish_do_after
 // Production helpers the seam code calls, reduced to what the fixture checks.
 #define WORK_MINE "mine"
