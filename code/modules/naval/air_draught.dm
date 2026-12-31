@@ -105,7 +105,7 @@
 /// Sets the engine kind and displacement. Returns FALSE if the engine or its cc is out of range.
 /datum/air_draught/proc/set_engine(new_engine, new_cc)
 	var/list/E = vehicle_draught_engines[new_engine]
-	if (!E || !isnum(new_cc) || new_cc != round(new_cc) || new_cc < E["min"] || new_cc > E["max"])
+	if (!E || E["marine"] || !isnum(new_cc) || new_cc != round(new_cc) || new_cc < E["min"] || new_cc > E["max"])
 		return FALSE
 	engine = new_engine
 	cc = new_cc

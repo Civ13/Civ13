@@ -253,6 +253,24 @@
 		var/list/P = ship_draught_pieces()[kind]
 		if (!engine_age_allowed(P["path"]))
 			R.error("Nobody can build her [P["name"]] before [engine_age_text(P["path"])]. Draw another engine.", D.piece_cells(kind), kind)
+		if (P["heavy_bed"])
+			if (D.size_class() == HULL_CLASS_SMALL)
+				R.error("Her [P["name"]] is too large for a small craft of [D.cells.len] tiles: draw a boat or ship hull of more than [HULL_SMALL_MAX_TILES] tiles, or fit a smaller engine.", D.piece_cells(kind), kind)
+			var/list/cramped_beds = list()
+			for (var/ekey in D.piece_cells(kind))
+				var/has_bed = FALSE
+				for (var/d in cardinal)
+					var/nkey = ship_draught_step_key(ekey, d)
+					var/list/NC = D.cells[nkey]
+					if (NC && (!NC[2] || ship_draught_pieces()[NC[2]]?["tank"]))
+						has_bed = TRUE
+						break
+				if (!has_bed)
+					cramped_beds += ekey
+			if (cramped_beds.len)
+				R.error("A [P["name"]] spans a multi-tile engine bed: leave at least one clear deck or fuel-tank tile beside [cramped_beds.len == 1 ? "it" : "each one"].", cramped_beds, kind)
+		if (kind == "WJ" && D.size_class() == HULL_CLASS_SHIP)
+			R.warning("A waterjet drive is built for small craft and fast boats: on a heavy ship of [D.cells.len] tiles it loses most of its thrust. Fit a marine diesel or azimuth thruster pod instead.", D.piece_cells("WJ"), "WJ")
 
 /datum/design_check/ship/ballast
 	order = 60

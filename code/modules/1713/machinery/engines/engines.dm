@@ -523,6 +523,10 @@
 			return list(300, 45000, "Diesel or biodiesel")
 		if (/obj/structure/engine/internal/hesselman)
 			return list(200, 55000, "Diesel, biodiesel or gasoline")
+		if (/obj/structure/engine/internal/diesel/azimuth)
+			return list(1000, 20000, "Diesel")
+		if (/obj/structure/engine/internal/turbine/waterjet)
+			return list(500, 8000, "Any liquid fuel")
 	return list(0, 0, "")
 
 // label is the engine maker's own choice text, "Name (N sheets per 1000 cc)", and stays the answer.
@@ -570,7 +574,9 @@
 			"2-Stroke Gasoline Engine (40 sheets per 1000 cc)" = /obj/structure/engine/internal/gasoline/twostroke,
 			"Diesel Engine (40 sheets per 1000 cc)" = /obj/structure/engine/internal/diesel,
 			"Biodiesel Engine (45 sheets per 1000 cc)" = /obj/structure/engine/internal/diesel/biodiesel,
-			"Hesselman Engine (43 sheets per 1000 cc)" = /obj/structure/engine/internal/hesselman)
+			"Hesselman Engine (43 sheets per 1000 cc)" = /obj/structure/engine/internal/hesselman,
+			"Azimuth Thruster Pod (45 sheets per 1000 cc)" = /obj/structure/engine/internal/diesel/azimuth,
+			"Waterjet Drive (64 sheets per 1000 cc)" = /obj/structure/engine/internal/turbine/waterjet)
 		// Availability is checked again when a selected Hesselman is committed.
 		for (var/label in offered)
 			if (standalone_engine_build_allowed(H, offered[label]))
@@ -857,6 +863,82 @@
 						NEN.maxpower *= (NEN.enginesize/1000)
 						NEN.fuelefficiency *= (NEN.enginesize/1000)
 						to_chat(H, "You finish building the engine.")
+						done = FALSE
+						return
+				else
+					done = FALSE
+					return
+		else if (choice == "Azimuth Thruster Pod (45 sheets per 1000 cc)")
+			if (!(choice in offered) || !standalone_engine_build_allowed(H, offered[choice]))
+				return
+			enginesize = player_input(H, "Choose the thruster pod size, in cc: (minimum 1000, maximum 20000)", null, null, "num", null, FALSE)
+			enginesize = Clamp(enginesize, 1000, 20000)
+			if ((enginesize/1000)*45 > steelamt)
+				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*45] and you have [steelamt]. Try building a smaller pod.")
+				return
+			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/diesel/azimuth, enginesize))
+				return
+			else
+				to_chat(H, "You start building the engine...")
+				done = TRUE
+				if (do_after(H, trade_time(H, 240, "mechanic"), src))
+					if (done)
+						if (!standalone_engine_build_allowed(H, offered[choice]))
+							done = FALSE
+							return
+						if (!enginemaker_has_parts(H, /obj/structure/engine/internal/diesel/azimuth, enginesize))
+							done = FALSE
+							return
+						if (!enginemaker_pay_steel(H, (enginesize/1000)*45))
+							to_chat(H, "<span class = 'warning'>You no longer have enough steel in hand for this thruster pod.</span>")
+							done = FALSE
+							return
+						enginemaker_pay_parts(H, /obj/structure/engine/internal/diesel/azimuth, enginesize)
+						var/obj/structure/engine/internal/diesel/azimuth/NAZ = new/obj/structure/engine/internal/diesel/azimuth(get_turf(H))
+						NAZ.enginesize = enginesize
+						NAZ.weight = 20 * (NAZ.enginesize / 1000)
+						NAZ.name = "[NAZ.enginesize]cc azimuth thruster pod"
+						NAZ.maxpower *= (NAZ.enginesize / 1000)
+						NAZ.fuelefficiency *= (NAZ.enginesize / 1000)
+						to_chat(H, "You finish building the azimuth thruster pod.")
+						done = FALSE
+						return
+				else
+					done = FALSE
+					return
+		else if (choice == "Waterjet Drive (64 sheets per 1000 cc)")
+			if (!(choice in offered) || !standalone_engine_build_allowed(H, offered[choice]))
+				return
+			enginesize = player_input(H, "Choose the waterjet drive size, in cc: (minimum 500, maximum 8000)", null, null, "num", null, FALSE)
+			enginesize = Clamp(enginesize, 500, 8000)
+			if ((enginesize/1000)*64 > steelamt)
+				to_chat(H, "You don't have enough steel. You need [(enginesize/1000)*64] and you have [steelamt]. Try building a smaller waterjet.")
+				return
+			else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/turbine/waterjet, enginesize))
+				return
+			else
+				to_chat(H, "You start building the engine...")
+				done = TRUE
+				if (do_after(H, trade_time(H, 240, "mechanic"), src))
+					if (done)
+						if (!standalone_engine_build_allowed(H, offered[choice]))
+							done = FALSE
+							return
+						if (!enginemaker_has_parts(H, /obj/structure/engine/internal/turbine/waterjet, enginesize))
+							done = FALSE
+							return
+						if (!enginemaker_pay_steel(H, (enginesize/1000)*64))
+							to_chat(H, "<span class = 'warning'>You no longer have enough steel in hand for this waterjet.</span>")
+							done = FALSE
+							return
+						enginemaker_pay_parts(H, /obj/structure/engine/internal/turbine/waterjet, enginesize)
+						var/obj/structure/engine/internal/turbine/waterjet/NWJ = new/obj/structure/engine/internal/turbine/waterjet(get_turf(H))
+						NWJ.enginesize = enginesize
+						NWJ.weight = 20 * (NWJ.enginesize / 1000)
+						NWJ.name = "[NWJ.enginesize]cc waterjet drive"
+						NWJ.maxpower *= (NWJ.enginesize / 1000)
+						NWJ.fuelefficiency *= (NWJ.enginesize / 1000)
+						to_chat(H, "You finish building the waterjet drive.")
 						done = FALSE
 						return
 				else

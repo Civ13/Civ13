@@ -168,6 +168,20 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 	"shipd_piece_DG.png" = 'icons/ship_designer/piece_DG.png',
 	"shipd_piece_X.png" = 'icons/ship_designer/piece_X.png',
 	"shipd_piece_S.png" = 'icons/ship_designer/piece_S.png',
+	"shipd_piece_MD.png" = 'icons/ship_designer/piece_MD.png',
+	"shipd_piece_HD.png" = 'icons/ship_designer/piece_HD.png',
+	"shipd_piece_MT.png" = 'icons/ship_designer/piece_MT.png',
+	"shipd_piece_AZ.png" = 'icons/ship_designer/piece_AZ.png',
+	"shipd_piece_WJ.png" = 'icons/ship_designer/piece_WJ.png',
+	"shipd_piece_BH_1.png" = 'icons/ship_designer/piece_BH_1.png',
+	"shipd_piece_BH_2.png" = 'icons/ship_designer/piece_BH_2.png',
+	"shipd_piece_BH_4.png" = 'icons/ship_designer/piece_BH_4.png',
+	"shipd_piece_BH_8.png" = 'icons/ship_designer/piece_BH_8.png',
+	"shipd_piece_TW_1.png" = 'icons/ship_designer/piece_TW_1.png',
+	"shipd_piece_TW_2.png" = 'icons/ship_designer/piece_TW_2.png',
+	"shipd_piece_TW_4.png" = 'icons/ship_designer/piece_TW_4.png',
+	"shipd_piece_TW_8.png" = 'icons/ship_designer/piece_TW_8.png',
+	"shipd_piece_DS.png" = 'icons/ship_designer/piece_DS.png',
 )
 
 // The names the window asks for: one picture for a floor or a fixed piece,
@@ -368,10 +382,10 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 /// Returns the table grouping ship designer pieces for the palette.
 /proc/ship_designer_groups_table()
 	return list(
-	"Steering and drive" = list("O", "T", "M", "N", "J", "R"),
-	"Engines" = list("E", "ET", "EG", "EA", "EF", "ED", "EB", "EH", "EO", "EU", "EN", "RD"),
+	"Steering and drive" = list("O", "T", "BH", "M", "N", "J", "R"),
+	"Engines" = list("E", "ET", "EG", "EA", "EF", "ED", "EB", "EH", "EO", "EU", "MD", "HD", "MT", "AZ", "WJ", "EN", "RD"),
 	"Fuel tanks" = list("FY", "FM", "FT", "FX"),
-	"Gear" = list("K", "A", "CP", "P", "Q", "U", "C", "SX", "B", "SL", "CR"),
+	"Gear" = list("K", "A", "CP", "TW", "P", "Q", "U", "DS", "C", "SX", "B", "SL", "CR"),
 	"Arms" = list("H", "Z", "GT", "SR", "L", "AP"),
 	"Mines and submarines" = list("DC", "HY", "SO", "SM", "DG"),
 	"Cabin" = list("W", "D", "G", "V", "I", "WB", "WT"),

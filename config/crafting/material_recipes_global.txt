@@ -2663,6 +2663,10 @@ RECIPE: /material/steel/,water tap,/obj/structure/water_tap,3,100,1,1,production
 RECIPE: /material/steel/,piped shower,/obj/structure/shower/piped,5,120,1,1,production,105,0,0,8,null
 RECIPE: /material/steel/,water tower,/obj/structure/fluid_tank/water_tower,20,300,1,1,production,105,0,0,8,null
 RECIPE: /material/steel/,chlorinator,/obj/structure/water_chlorinator,6,150,1,1,production,105,0,0,8,null
+RECIPE: /material/steel/,electric seawater desalinator,/obj/structure/sea_desalinator,14,180,1,1,production,105,0,0,8,null
+RECIPE: /material/steel/,towing winch,/obj/structure/tug_winch,12,150,1,1,vehicle parts,105,0,0,8,null
+RECIPE: /material/steel/,bridge wheelhouse helm,/obj/structure/bridge_helm,8,120,1,1,vehicle parts,62,0,0,8,null
+RECIPE: /material/steel/,engine-order telegraph,/obj/structure/bridge_helm/telegraph,6,100,1,1,vehicle parts,105,0,0,8,null
 RECIPE: /material/steel/,piped washing machine,/obj/machinery/washing_machine/piped,8,150,1,1,production,105,0,0,8,null
 RECIPE: /material/steel/,steel jerrycan,/obj/item/weapon/reagent_containers/glass/barrel/jerrycan,1,75,0,1,storage,120,0,0,8,null
 RECIPE: /material/steel/,lunchkit,/obj/item/weapon/storage/ww2/slunch,2,180,0,1,storage,115,130,0,8,null

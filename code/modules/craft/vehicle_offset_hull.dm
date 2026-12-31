@@ -215,7 +215,11 @@
 	if (!O)
 		return null
 	var/turf/N = get_step(O, dir)
-	if (!N || !body.can_move_to(N.x, N.y, body.heading()))
+	if (tow_out && tow_out.towed)
+		tow_ignore_craft = tow_out.towed
+	var/can_step = N && body.can_move_to(N.x, N.y, body.heading())
+	tow_ignore_craft = null
+	if (!can_step)
 		last_refusal = body.last_refusal
 		return null
 	return list(N.x, N.y)
@@ -228,7 +232,7 @@
 	if (!hop)
 		return FALSE
 	body.glide_time = 0
-	var/moved = body.move_to(hop[1], hop[2], body.heading())
+	var/moved = tow_out ? tug_step_with_tow(hop[1], hop[2], dir) : body.move_to(hop[1], hop[2], body.heading())
 	if (!moved)
 		last_refusal = body.last_refusal
 		return FALSE
@@ -251,20 +255,26 @@
 	if (!orig)
 		return FALSE
 	var/turf/dest = get_step(orig, step_dir)
-	if (!dest || !body.can_move_to(dest.x, dest.y, body.heading()))
+	if (tow_out && tow_out.towed)
+		tow_ignore_craft = tow_out.towed
+	var/can_step = dest && body.can_move_to(dest.x, dest.y, body.heading())
+	tow_ignore_craft = null
+	if (!can_step)
 		last_refusal = body.last_refusal
 		v_rel = 0
+		v_crab = 0
 		v_ground_x = 0
 		v_ground_y = 0
 		if (!boom_ram())
-			if (speed > 0)
+			if (speed > 0 || crab_dir)
+				crab_dir = 0
 				sail_refused()
 			else
 				stop_sailing()
 		return FALSE
 	clear_path()
 	body.glide_time = max(NAVAL_MIN_STEP_DELAY, naval_speed_to_step_delay(sqrt(v_ground_x * v_ground_x + v_ground_y * v_ground_y)))
-	var/moved = body.move_to(dest.x, dest.y, body.heading())
+	var/moved = tow_out ? tug_step_with_tow(dest.x, dest.y, step_dir) : body.move_to(dest.x, dest.y, body.heading())
 	body.glide_time = 0
 	if (!moved)
 		last_refusal = body.last_refusal
@@ -296,7 +306,7 @@
 	if (!body || !body.placed() || !offset_sails())
 		offset_square()
 		return
-	var/can_run_hydro = uses_hydrodynamics() && hydro_enabled && (drives.len || active_poling_push() || (!speed && (telegraph > 0 || hydro_active)))
+	var/can_run_hydro = uses_hydrodynamics() && hydro_enabled && (drives.len || active_poling_push() || azimuth_maneuvering() || abs(v_crab) >= NAVAL_COAST_EPSILON || (!speed && (telegraph > 0 || hydro_active)))
 	if (can_run_hydro)
 		hydro_active = TRUE
 	if (!hydro_active)
@@ -372,7 +382,7 @@
 	// 2. Integrate water-relative forward speed v_rel and sample environmental tide + wind leeway drift.
 	hydro_step(pulse_dt)
 	var/ground_speed = sqrt(v_ground_x * v_ground_x + v_ground_y * v_ground_y)
-	var/allow_drift = !anchored && (speed > 0 || abs(v_rel) >= NAVAL_COAST_EPSILON || has_crew_aboard())
+	var/allow_drift = !anchored && (speed > 0 || abs(v_rel) >= NAVAL_COAST_EPSILON || crab_dir || abs(v_crab) >= NAVAL_COAST_EPSILON || has_crew_aboard())
 	var/eff_ground_speed = allow_drift ? ground_speed : abs(v_rel)
 	var/step_delay = naval_speed_to_step_delay(eff_ground_speed, NAVAL_MIN_STEP_DELAY)
 
@@ -382,9 +392,9 @@
 			course_draw_now()
 			if (walkers)
 				vehicle_offset_rebase_walks(walkers)
-		if (dock_warping && can_dock_warp())
+		if ((dock_warping && can_dock_warp()) || azimuth_maneuvering())
 			return
-		if (speed <= 0)
+		if (speed <= 0 && !crab_dir)
 			var/had_timer = hop_timer
 			stop_sailing()
 			if (had_timer && !anchored)

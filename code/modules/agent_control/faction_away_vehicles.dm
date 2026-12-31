@@ -100,7 +100,7 @@
 	for (var/axis in list("car", "heavy"))
 		for (var/engine in vehicle_draught_engines)
 			var/list/E = vehicle_draught_engines[engine]
-			if (!length(E["fuels"] & fuels) || !engine_age_allowed(E["path"]))
+			if (E["marine"] || !length(E["fuels"] & fuels) || !engine_age_allowed(E["path"]))
 				continue
 			var/datum/vehicle_draught/D = away_truck_plan(axis, holds)
 			if (away_truck_fit(D, engine, need) && !length(D.problems()))

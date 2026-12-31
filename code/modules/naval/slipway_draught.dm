@@ -367,7 +367,8 @@
 	if (!istype(E) || cc <= 0)
 		return
 	E.enginesize = cc
-	E.weight = 20 * (cc / 1000)
+	var/per_litre = istype(E, /obj/structure/engine/internal/gasoline/efficient) ? 40 : 20
+	E.weight = per_litre * (cc / 1000)
 	E.maxpower = initial(E.maxpower) * (cc / 1000)
 	E.fuelefficiency = initial(E.fuelefficiency) * (cc / 1000)
 	E.name = "[cc]cc [initial(E.name)]"
@@ -394,6 +395,21 @@
 		if (!map || !research_node_known(H, P["node"]))
 			var/datum/research_node/N = get_research_node(P["node"])
 			return "Her [P["name"]] needs [N ? N.name : P["node"]] research."
+	for (var/level in D.decks)
+		var/list/L = D.decks[level]
+		for (var/key in L)
+			var/list/T = L[key]
+			if (!T[1] || (T[1] in seen))
+				continue
+			seen += T[1]
+			var/list/P2 = ship_draught_pieces()[T[1]]
+			if (P2 && P2["mode"] && !map_part_family_on(P2["mode"]))
+				return "Her [P2["name"]] is not built in this world."
+			if (!P2 || !P2["node"])
+				continue
+			if (!map || !research_node_known(H, P2["node"]))
+				var/datum/research_node/N2 = get_research_node(P2["node"])
+				return "Her [P2["name"]] needs [N2 ? N2.name : P2["node"]] research."
 	return null
 
 // Builds one piece of her other decks over or under berth tile T.

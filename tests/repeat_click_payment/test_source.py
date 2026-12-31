@@ -134,7 +134,7 @@ class RepeatClickPayment(unittest.TestCase):
         path = 'code/modules/1713/machinery/engines/engines.dm'
         body = proc(path, '/obj/item/weapon/enginemaker/attack_self')
         self.assertNotIn('.amount -=', body)
-        self.assertEqual(body.count('if (!enginemaker_pay_steel(H, (enginesize/1000)*'), 9)
+        self.assertEqual(body.count('if (!enginemaker_pay_steel(H, (enginesize/1000)*'), 11)
         for chunk in body.split('enginesize = input(')[1:]:
             self.assert_order(chunk, 'if (do_after(H,', 'enginemaker_pay_steel(', '= new/obj/structure/engine/')
         pay = proc(path, '/proc/enginemaker_pay_steel')
