@@ -155,18 +155,28 @@
 	var/datum/identity = persistence_admission_identity
 	if (tutorial_region_here() && !tutorial_workshop_access(H, src))
 		return TRUE
-	if (working || !quarry_ready(H, W, site, identity))
+	var/coop_key = coop_mining_site_key("quarry_cluster", src)
+	if ((working && !coop_mining_active(coop_key, src)) || !quarry_ready(H, W, site, identity) || !coop_mining_can_join(coop_key, H, src))
 		return TRUE
+	var/joining = coop_mining_active(coop_key, src)
 	working = TRUE
-	to_chat(H, SPAN_NOTICE("You start working loose a load from the cluster."))
+	to_chat(H, SPAN_NOTICE(joining ? "You join in to work a load loose from the cluster faster." : "You start working loose a load from the cluster."))
 	playsound(src, 'sound/effects/pickaxe.ogg', 60, TRUE)
 	var/duration = resource_power_delay(H, work_delay(H, 45, WORK_MINE, W), 4)
-	if (do_after(H, duration, src) && quarry_ready(H, W, site, identity))
+	var/datum/pickaxe_mining_action/coop/coop = coop_mining_join(coop_key, H, W, src, duration, FALSE)
+	var/done = do_after(H, duration, src, needhand = FALSE, mining_context = coop)
+	if (coop.finish_wait(done) && quarry_ready(H, W, site, identity))
+		coop.reward_helpers("the rock cluster", FALSE)
+		coop.release()
 		if (!quarry_take_load())
 			to_chat(H, SPAN_WARNING("Clear the loose rock beside the cluster before mining more."))
 		else
 			resource_work_finished(H) // weighted_stamina.dm
-	working = FALSE
+	else
+		coop.release()
+	if (QDELETED(src) || !coop_mining_active(coop_key, src))
+		if (!QDELETED(src))
+			working = FALSE
 	return TRUE
 
 /// Takes one load of stone from the quarry cluster and drops it. Returns FALSE when blocked.

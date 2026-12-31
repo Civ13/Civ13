@@ -581,17 +581,31 @@ var/global/list/rock_faces_loaded = null
 	if (rock_flood_share(get_turf(H), storey) >= STOREY_WATER_WET)
 		to_chat(H, SPAN_WARNING("You can't swing a pick under water. Drain the passage first."))
 		return FALSE
-	if (mining)
-		to_chat(H, SPAN_WARNING("Someone is already breaking this rock."))
+	var/coop_key = coop_mining_site_key("rock_face", src)
+	if ((mining && !coop_mining_active(coop_key, src)) || !coop_mining_can_join(coop_key, H, src))
+		if (coop_mining_has_actor(coop_key, H, src))
+			to_chat(H, SPAN_WARNING("You are already breaking this rock."))
 		return FALSE
+	var/joining = coop_mining_active(coop_key, src)
 	mining = TRUE
-	H.visible_message(SPAN_NOTICE("[H] starts to break the rock with \the [P]."), SPAN_NOTICE("You start to break the rock with \the [P]."))
+	if (joining)
+		H.visible_message(SPAN_NOTICE("[H] joins in to break the rock with \the [P]."), SPAN_NOTICE("You join in to break the rock faster with \the [P]."))
+	else
+		H.visible_message(SPAN_NOTICE("[H] starts to break the rock with \the [P]."), SPAN_NOTICE("You start to break the rock with \the [P]."))
 	playsound(T, 'sound/effects/pickaxe.ogg', 100, TRUE)
 	var/list/bed = rock_strata_kind(T, storey) // storey_rock_strata.dm: soft beds break faster, hard ones slower
 	var/delay = resource_power_delay(H, work_delay(H, ROCK_FACE_MINE_TIME * (rubble ? 0.3 : (bed ? bed[4] : 1)), WORK_MINE, P), 6)
-	if (!do_after(H, delay, src) || QDELETED(src))
-		mining = FALSE
+	var/datum/pickaxe_mining_action/coop/coop = coop_mining_join(coop_key, H, P, src, delay, FALSE)
+	var/done = do_after(H, delay, src, needhand = FALSE, mining_context = coop)
+	if (!coop.finish_wait(done) || QDELETED(src))
+		coop.release()
+		if (!QDELETED(src) && !coop_mining_active(coop_key, src))
+			mining = FALSE
 		return FALSE
+	var/crew_steel_pick = coop.crew_has_steel_pick
+	var/crew_uranium_sight = coop.crew_recognizes_uranium
+	coop.reward_helpers("the [name]")
+	coop.release()
 	mining = FALSE
 	why = rock_storey_dig_refusal(T, storey)
 	if (why || storey_of(H) != storey)
@@ -616,9 +630,9 @@ var/global/list/rock_faces_loaded = null
 		rock_subsidence_roll(T, storey)
 	var/list/kind = rock_face_vein_kinds()[held]
 	if (held == "uranium" && map && map.persistence)
-		if (rock_storey_depth(storey) >= 2 && is_steel_or_better_pickaxe(P))
+		if (rock_storey_depth(storey) >= 2 && (crew_steel_pick || is_steel_or_better_pickaxe(P)))
 			var/u_amt = rand(1, 2)
-			if (uranium_miner_recognizes(H))
+			if (crew_uranium_sight || uranium_miner_recognizes(H))
 				rock_storey_drop(T, storey, /obj/item/stack/ore/uranium, u_amt)
 				rock_storey_drop(T, storey, (bed && bed[3]) || /obj/item/stack/material/stone, rand(ROCK_FACE_STONE_MIN, ROCK_FACE_STONE_MAX))
 				note_field_work(H, "mining") // Natural Science field work (natural_science_work.dm).
@@ -693,11 +707,22 @@ var/global/list/rock_faces_loaded = null
 	var/turf/here = user.loc
 	var/face = user.dir
 	var/from = storey_of(user)
-	user.visible_message(SPAN_NOTICE("[user] starts cutting steps down into the rock."), SPAN_NOTICE("You start cutting steps down into the rock."))
+	var/coop_key = coop_mining_site_key("rock_steps", here, "[from]:[face]")
+	if (!coop_mining_can_join(coop_key, user, here))
+		return FALSE
+	if (coop_mining_active(coop_key, here))
+		user.visible_message(SPAN_NOTICE("[user] joins in to cut steps down into the rock."), SPAN_NOTICE("You join in to cut steps down into the rock faster."))
+	else
+		user.visible_message(SPAN_NOTICE("[user] starts cutting steps down into the rock."), SPAN_NOTICE("You start cutting steps down into the rock."))
 	playsound(here, 'sound/effects/pickaxe.ogg', 100, TRUE)
 	var/delay = resource_power_delay(user, work_delay(user, ROCK_STEPS_TIME, WORK_MINE, P), 6)
-	if (!do_after(user, delay, here) || user.loc != here || user.dir != face)
+	var/datum/pickaxe_mining_action/coop/coop = coop_mining_join(coop_key, user, P, here, delay, FALSE, TRUE)
+	var/done = do_after(user, delay, here, needhand = FALSE, mining_context = coop)
+	if (!coop.finish_wait(done) || user.loc != here || user.dir != face)
+		coop.release()
 		return FALSE
+	coop.reward_helpers("the rock steps", FALSE)
+	coop.release()
 	why = rock_steps_refusal(user)
 	if (why)
 		to_chat(user, SPAN_WARNING(why))

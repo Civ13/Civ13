@@ -26,6 +26,10 @@ Output fills matching stacks up to their limits. A tile holds at most **12 outpu
 
 [Power & Batteries](Guide_to_Power.md) explains cable supplies. **Paved Infrastructure** provides plain white cable for the Electricity prototype; colored cable and electronics require Electricity. Electronics use copper and iron. Use [Metallurgy](Guide_to_Metallurgy.md) to establish molds, furnaces and metal production.
 
+## Mining together
+
+Two or more miners can swing pickaxes at the same rock wall (by clicking or walking into it), gallery rock face, rock step cut, old mountain floor or ore seam, rich province seam, quarry rock cluster or surface boulder at the same time. Their mining speeds add together into one shared progress bar: two equally equipped miners break rock in half the time, and three break it in a third of the time. If one miner steps away, the rest keep the progress already chipped out. When the rock gives way it drops one normal load, and everyone still swinging gets strength practice and stamina credit.
+
 ## Mining several ores
 
 Each ore in a rock wall rolls on its own, so one mined wall can drop several kinds of ore at once, for example coal together with iron. Coal is twice as common as it used to be. Some walls now give no ore at all, because the drops cluster. A wall that gives ore also gives 8-12 stone, and a wall with no ore gives 16-24.

@@ -89,19 +89,28 @@
 			to_chat(H, SPAN_WARNING("\The [src] is too hard for a crowbar. Use a pickaxe."))
 			return TRUE
 		return FALSE
-	if (mining_busy)
-		return TRUE
 	var/turf/T = get_turf(src)
 	if (!T)
 		return FALSE
+	var/coop_key = coop_mining_site_key("barren_rock", src)
+	if ((mining_busy && !coop_mining_active(coop_key, src)) || !coop_mining_can_join(coop_key, H, src))
+		return TRUE
+	var/joining = coop_mining_active(coop_key, src)
 	mining_busy = TRUE
-	to_chat(H, SPAN_NOTICE("You start breaking apart \the [src]..."))
+	to_chat(H, SPAN_NOTICE(joining ? "You join in to break apart \the [src] faster..." : "You start breaking apart \the [src]..."))
 	playsound(T, 'sound/effects/chop.ogg', 50, TRUE)
 	var/wait = work_delay(H, basalt ? 35 : (pick ? 20 : 30), WORK_MINE, W)
-	var/done = do_after(H, wait, src)
-	mining_busy = FALSE
-	if (!done || QDELETED(src) || QDELETED(H) || QDELETED(W) || H.get_active_hand() != W || !H.Adjacent(src))
+	var/datum/pickaxe_mining_action/coop/coop = coop_mining_join(coop_key, H, W, src, wait)
+	var/done = do_after(H, wait, src, mining_context = coop)
+	var/won = coop.finish_wait(done)
+	if (!won || QDELETED(src) || QDELETED(H) || QDELETED(W) || H.get_active_hand() != W || !H.Adjacent(src))
+		coop.release()
+		if (!QDELETED(src) && !coop_mining_active(coop_key, src))
+			mining_busy = FALSE
 		return TRUE
+	coop.reward_helpers("the [name]", FALSE)
+	coop.release()
+	mining_busy = FALSE
 	T = get_turf(src)
 	playsound(T, 'sound/effects/chop.ogg', 60, TRUE)
 	if (basalt)

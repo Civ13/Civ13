@@ -249,27 +249,39 @@ var/global/mountain_seam_marked = FALSE
 /proc/mountain_seam_work(mob/living/human/H, obj/item/weapon/material/pickaxe/P, turf/T)
 	var/tile_key = "[T.x],[T.y],[T.z]"
 	var/worker_key = "\ref[H]"
-	if (mountain_seam_busy[tile_key] || mountain_seam_busy[worker_key] || H.pickaxe_mining_action || !H.may_do_after)
+	var/coop_key = "mountain_seam:[tile_key]"
+	if ((mountain_seam_busy[tile_key] && !coop_mining_active(coop_key, T)) || mountain_seam_busy[worker_key] || H.pickaxe_mining_action || !H.may_do_after)
 		return FALSE
-	if (!within_reach(H, T))
+	if (!within_reach(H, T) || !coop_mining_can_join(coop_key, H, T))
 		return FALSE
+	var/joining = coop_mining_active(coop_key, T)
 	mountain_seam_busy[tile_key] = TRUE
 	mountain_seam_busy[worker_key] = TRUE
 	. = FALSE
 	var/time = H.hair_dusty_work_delay(work_delay_per_speed(H, MOUNTAIN_SEAM_WORK, WORK_MINE, P))
 	time = resource_power_delay(H, time, 6)
-	H.visible_message(SPAN_NOTICE("[H] starts to work the old mountain floor with \the [P]."), SPAN_NOTICE("You start to work the old mountain floor with \the [P]."))
+	if (joining)
+		H.visible_message(SPAN_NOTICE("[H] joins in to work the old mountain floor with \the [P]."), SPAN_NOTICE("You join in to work the old mountain floor faster with \the [P]."))
+	else
+		H.visible_message(SPAN_NOTICE("[H] starts to work the old mountain floor with \the [P]."), SPAN_NOTICE("You start to work the old mountain floor with \the [P]."))
 	playsound(T, 'sound/effects/pickaxe.ogg', 100, TRUE)
+	var/datum/pickaxe_mining_action/coop/coop = coop_mining_join(coop_key, H, P, T, time)
 	var/datum/resource_work_animation/work_animation = H.prepare_resource_work_animation(P, T, time)
-	var/done = do_after(H, time, T)
+	var/done = do_after(H, time, T, mining_context = coop)
 	if (work_animation)
 		work_animation.stop()
-	if (done && P.loc == H && within_reach(H, T) && mountain_seam_ground(T))
+	var/won = coop.finish_wait(done)
+	if (won && P.loc == H && within_reach(H, T) && mountain_seam_ground(T))
+		coop.reward_helpers("the mountain floor", FALSE)
+		coop.release()
 		H.adaptStat("strength", 1)
 		mountain_seam_yield(T, H)
 		resource_work_finished(H) // weighted_stamina.dm
 		. = TRUE
-	mountain_seam_busy -= tile_key
+	else
+		coop.release()
+	if (!coop_mining_active(coop_key, T))
+		mountain_seam_busy -= tile_key
 	mountain_seam_busy -= worker_key
 
 #undef MOUNTAIN_SEAM_POLL
