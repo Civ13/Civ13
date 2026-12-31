@@ -213,3 +213,24 @@
 
 /// The rudder orders at a built hull's helm (naval/hull_course.dm), port to starboard.
 #define HULL_RUDDER_ORDERS list("Hard to port", "Port rudder", "Rudder amidships", "Starboard rudder", "Hard to starboard")
+
+/// Stationary step-delay sentinel when water-relative and environmental speed are zero.
+#define NAVAL_STATIONARY_DELAY (-1)
+/// Hard minimum per-tile step delay floor in deciseconds.
+#define NAVAL_MIN_STEP_DELAY 0.4
+/// Water-relative coasting speed floor in tiles per second below which hulls settle to zero.
+#define NAVAL_COAST_EPSILON 0.025
+/// Surface wind leeway drift coupling in tiles per second per m/s of wind.
+#define NAVAL_WIND_LEEWAY_COEFF 0.015
+/// Hydrodynamic damping multiplier while anchored or moored within holding limits.
+#define NAVAL_ANCHOR_DAMP_MULT 12
+/// Half-authority water flow over the rudder in tiles per second.
+#define NAVAL_RUDDER_FLOW_HALF 2.4
+/// High-speed rudder stiffness factor widening turn radius at Full Ahead.
+#define NAVAL_RUDDER_HIGH_SPEED_STIFF 0.15
+/// Maximum effective screw or oar wash flow over the rudder in tiles per second.
+#define NAVAL_RUDDER_PROP_WASH_MAX 0.85
+/// Baseline dockside or shallows hull warping rate in degrees per second at zero headway.
+#define NAVAL_DOCK_WARP_RATE 3.2
+/// Hull push contributed by one crewman actively poling a small boat in shallow water.
+#define CRAFT_POLING_THRUST 2

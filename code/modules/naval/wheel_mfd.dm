@@ -395,7 +395,7 @@
 	gear = clamp(isnum(gear) ? gear : speeds, 0, min(speeds, length(speedlist)))
 	for (var/i = 1 to angles.len)
 		var/turf/at = places ? places[i] : here
-		var/delay = by_engine ? (gear ? speedlist[gear] : 0) : (masts.len ? sail_step_time(at, dir, angles[i]) : 0)
+		var/delay = by_engine ? (gear ? speedlist[gear] : 0) : (masts.len ? ship_sail_delay(dir, at, angles[i]) : 0)
 		if (delay <= 0 || !at)
 			. += 0
 			continue

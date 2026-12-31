@@ -149,6 +149,7 @@
 		bunker_at = hold_deck[bunker_at] || ((bunker_at in storey_hold) ? bunker_at : null)
 	if (bunker_at)
 		var/obj/structure/engine/internal/diesel/E = new(bunker_at)
+		E.anchored = TRUE
 		E.storey_fitting_put(-1)
 		E.enginesize = SLIPWAY_ENGINE_CC
 		E.maxpower = initial(E.maxpower) * SLIPWAY_ENGINE_CC / 1000

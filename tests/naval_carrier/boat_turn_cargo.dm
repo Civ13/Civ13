@@ -100,6 +100,7 @@
 		return
 	var/datum/craft/C = T.craft
 	var/obj/structure/engine/internal/hotbulb/E = new(boat_turn_turf(32, 18))
+	E.anchored = TRUE
 	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank/tank = new(boat_turn_turf(34, 19))
 	tank.reagents.add_reagent("diesel", 19, safety = TRUE)
 	E.fueltank = tank

@@ -5,7 +5,7 @@
 	icon_state = "ship_wheel"
 	layer = 2.99
 	LAZY_VAR(/obj/structure/vehicleparts/axis, ship)
-	var/spamtimer = 0
+	var/spamtimer = -1
 	var/lastdirchange = 0
 	var/sails_on = FALSE
 	var/tmp/mob/living/user = null
@@ -130,9 +130,12 @@
 				ship.stopmovementloop()
 			else
 				visible_message("<b>[ship]'s</b> anchor is raised!")
-				ship.moving = TRUE
-				ship.add_transporting()
-				ship.startmovementloop()
+				var/obj/structure/vehicleparts/axis/ship/S_ship = ship
+				var/has_drive = istype(S_ship) ? ((sails_on && S_ship.masts.len && S_ship.ship_sail_factor() > 0) || (S_ship.engine && S_ship.engine.engine_propulsion_ready(TRUE) && S_ship.currentspeed > 0)) : ((sails_on && ship.masts.len) || (ship.engine && ship.engine.on && ship.currentspeed > 0))
+				if (has_drive)
+					ship.moving = TRUE
+					ship.add_transporting()
+					ship.startmovementloop()
 			spamtimer = world.time + 20
 	if (href_list["set_sails"])
 		if (ship && ship.masts.len)
@@ -191,6 +194,9 @@
 			spamtimer = world.time + 20
 			reversed = TRUE
 			ship.reverse = TRUE
+			if (ship.currentspeed > 1)
+				ship.currentspeed = 1
+				ship.vehicle_m_delay = ship.get_speed()
 			ship.steer_goal_end()
 		else
 			to_chat(user, "You return the [ship] to the heading.")
@@ -222,9 +228,10 @@
 		var/prev_speed = ship.currentspeed
 		if (ship.currentspeed < 0)
 			ship.currentspeed = 0
+		var/max_gear = reversed ? min(1, ship.speeds) : ship.speeds
 		ship.currentspeed++
-		if (ship.currentspeed>ship.speeds)
-			ship.currentspeed = ship.speeds
+		if (ship.currentspeed > max_gear)
+			ship.currentspeed = max_gear
 			return (ship.currentspeed != prev_speed)
 
 		else

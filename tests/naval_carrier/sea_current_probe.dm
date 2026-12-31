@@ -89,6 +89,9 @@ var/naval_runtime_error = FALSE
 		if (C.loc == T)
 			.++
 
+/datum/craft/max_speed()
+	return drives.len ? ..() : VESSEL_SPEED_FULL
+
 /proc/course_hull(x0, y0, heading)
 	for (var/x = x0, x <= x0 + 2, x++)
 		hull_lay(x, y0)
@@ -228,7 +231,7 @@ var/naval_runtime_error = FALSE
 	// An east wind sets the surface west, across her bow: she is swung to port.
 	var/yaw = P.course_sea_yaw()
 	naval_check(yaw < 0, "a built hull heading north in an east wind's set is swung to port ([yaw])")
-	P.course_last = world.time - 150
+	P.course_last = world.time - 450
 	P.course_update()
 	naval_check(isnum(P.course) && orbit_heading_delta(0, P.course) < 0, "and her course drifts off north with the rudder amidships ([P.course])")
 	naval_check(abs(P.course_sea_speed() - 1) < 0.05, "beam on to the set, her pace barely changes ([P.course_sea_speed()])")

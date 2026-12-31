@@ -118,7 +118,7 @@
 
 /datum/craft_drive/fitted/engine/ready()
 	var/obj/structure/engine/E = source
-	return ..() && istype(E) && E.on && !E.broken && !E.waterlogged
+	return ..() && istype(E) && E.on && !E.broken && !E.waterlogged && E.engine_propulsion_ready(TRUE)
 
 // An engine pushes what it puts out now: a steam engine with one fire lit
 // under it pushes less than one with three.
@@ -184,17 +184,44 @@
 		ledger.survey_balance(aboard) // list and trim (hull_list.dm)
 	return drives.len
 
+/// Returns active shallow-water poling push for small surface boats when a crewman aboard holds a paddle or pole.
+/datum/craft/proc/active_poling_push()
+	if (!body || !body.placed() || istype(body, /datum/craft_body/built/air) || sea_dived())
+		return 0
+	if (body.tile_count() > HULL_SMALL_MAX_TILES)
+		return 0
+	var/in_shallows = FALSE
+	for (var/turf/T in body.cells())
+		if ((is_liquid_water(T) && !istype(T, /turf/floor/beach/water/deep)) || istype(T, /turf/floor/trench/flooded))
+			in_shallows = TRUE
+			break
+	if (!in_shallows)
+		return 0
+	var/polers = 0
+	for (var/mob/living/human/H in body.aboard())
+		if (QDELETED(H) || H.stat != CONSCIOUS || H.restrained())
+			continue
+		if (istype(H.get_active_hand(), /obj/item/weapon/paddle) || istype(H.get_inactive_hand(), /obj/item/weapon/paddle))
+			polers++
+	return polers * CRAFT_POLING_THRUST
+
+/// Returns total propulsion push from operational engines, deployed sails, active oars and active shallow-water poling.
+/datum/craft/proc/total_propulsion_push()
+	return thrust() + active_poling_push()
+
 /datum/craft/max_speed()
-	// Running dark (craft_signals.dm) she makes no more than slow ahead.
-	if (running_dark)
-		return VESSEL_SPEED_SLOW
-	var/all = 0
+	var/all = active_poling_push()
 	var/fast = 0
 	for (var/datum/craft_drive/D in drives)
 		var/push = D.push()
 		all += push
 		if (D.top_step >= VESSEL_SPEED_FULL)
 			fast += push
+	if (all <= 0)
+		return VESSEL_SPEED_STOP
+	// Running dark (craft_signals.dm) she makes no more than slow ahead.
+	if (running_dark)
+		return VESSEL_SPEED_SLOW
 	var/tiles = mass()
 	if (fast / tiles >= CRAFT_THRUST_FULL)
 		return VESSEL_SPEED_FULL
@@ -252,7 +279,9 @@
 			else
 				engines++
 	if (!sails && !engines && !oars)
-		return "No sail is rigged, no engine is running and nobody is at the oars: she is poled along at slow ahead."
+		if (active_poling_push() > 0)
+			return "No sail is rigged, no engine is running and nobody is at the oars: her crew pole her along in the shallows at slow ahead."
+		return "No sail is rigged, no engine is running and nobody is at the oars: she has no propulsion and makes no way under her own power."
 	var/list/under = list()
 	if (sails)
 		under += "[sails] sail[sails == 1 ? "" : "s"]"

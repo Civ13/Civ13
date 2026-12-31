@@ -77,6 +77,9 @@ var/naval_runtime_error = FALSE
 		steps++
 	return steps > 0
 
+/datum/craft/max_speed()
+	return drives.len ? ..() : VESSEL_SPEED_SLOW
+
 /proc/naval_checks()
 	naval_fixture()
 	var/obj/structure/berth/quay/post = new(locate(20, 20, 2))

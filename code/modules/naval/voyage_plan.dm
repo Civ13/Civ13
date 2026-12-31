@@ -250,8 +250,7 @@
 
 /// Called as she sails the leg to the edge, her helm at from. Returns TRUE once she lies against it, stopped.
 /datum/voyage_plan/proc/at_edge(turf/from)
-	var/turf/edge = leg && length(leg.points) ? leg.points[leg.points.len] : null
-	if (!edge || get_dist(from, edge) > leg.clearance * 2 + 6)
+	if (!leg || !length(leg.points))
 		return FALSE
 	var/list/route = edge_link()
 	if (!islist(route) || route[1] != next)

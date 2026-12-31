@@ -31,6 +31,8 @@
 
 // The round's current pattern: three phases in degrees, drawn on first use.
 var/global/sea_current_phase = null
+// Optional deterministic override vector in tiles per second for headless naval tests.
+var/global/list/naval_test_tide_vector = null
 
 /// Returns TRUE when T is salt water, deep or shallow.
 /proc/sea_water_at(turf/T)
@@ -199,6 +201,53 @@ var/global/sea_current_phase = null
 		else
 			factor *= sea_speed_factor(T, heading, water_speed)
 	return clamp(factor, 0.5, 1.6)
+
+/// Returns the combined ocean, coastal tidal stream and river flow vector at T as east and north tiles per second.
+/proc/naval_tide_current_vector_at(turf/T, submerged = FALSE)
+	if (islist(naval_test_tide_vector) && naval_test_tide_vector.len >= 2)
+		var/scale = submerged ? 0.35 : 1
+		return list(naval_test_tide_vector[1] * scale, naval_test_tide_vector[2] * scale)
+	if (!T)
+		return list(0, 0)
+	var/east = 0
+	var/north = 0
+	var/list/rv = river_current_vector_at(T)
+	if (rv)
+		east += rv[1]
+		north += rv[2]
+	if (sea_motion_on() && sea_water_at(T))
+		var/ocean_added = FALSE
+#ifdef CORE_HAS_ENV_OCEAN
+		var/datum/env_ocean_grid/G = env_ocean_grid_for(T.z, FALSE)
+		if (G && G.survey_done && G.active_ocean_cells > 0)
+			var/list/oc = env_ocean_current_at(T)
+			if (oc)
+				east += oc["x"]
+				north += oc["y"]
+				ocean_added = TRUE
+#endif
+		if (!ocean_added && istype(T, /turf/floor/beach/water/deep))
+			if (!isnum(sea_current_phase))
+				sea_current_phase = rand(0, 359)
+			var/p = sea_current_phase
+			var/angle = p + 90 * sin(T.x * 1.3 + p) + 90 * cos(T.y * 1.7 + p * 2)
+			var/strength = SEA_CURRENT_MAX * (0.5 + 0.5 * sin(T.x * 0.9 + T.y * 1.1 + p * 3))
+			east += strength * sin(angle)
+			north += strength * cos(angle)
+		var/list/stream = sea_tide_stream_at(T)
+		if (stream)
+			east += stream[1]
+			north += stream[2]
+	if (submerged)
+		east *= 0.35
+		north *= 0.35
+	return list(east, north)
+
+/// Returns the additive environmental drift vector (water tide/current plus wind leeway) at turf T in tiles per second.
+/proc/naval_env_drift_vector_at(turf/T, leeway_coeff = NAVAL_WIND_LEEWAY_COEFF, submerged = FALSE)
+	var/list/tide = naval_tide_current_vector_at(T, submerged)
+	var/list/leeway = naval_wind_leeway_vector_at(T, leeway_coeff, submerged)
+	return list(tide[1] + leeway[1], tide[2] + leeway[2])
 
 /// Returns the cross-current yaw rate in degrees per second from river flow at T.
 /proc/river_yaw_rate(turf/T, heading, water_speed)

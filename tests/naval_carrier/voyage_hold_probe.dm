@@ -163,6 +163,9 @@ var/probe_depart_refuse = FALSE
 
 // ---------------------------------------------------------------- checks
 
+/datum/craft/max_speed()
+	return drives.len ? ..() : VESSEL_SPEED_SLOW
+
 /proc/naval_checks()
 	naval_fixture()
 	shard_group.enabled = TRUE

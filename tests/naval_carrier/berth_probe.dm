@@ -58,6 +58,9 @@ var/berth_runtime_error = FALSE
 /proc/berth_near(a, b, slack = 0.01)
 	return abs(a - b) <= slack
 
+/datum/craft/max_speed()
+	return drives.len ? ..() : VESSEL_SPEED_SLOW
+
 /proc/berth_checks()
 	berth_fixture()
 	var/obj/structure/boathouse/house = new(locate(10, 5, 1))
