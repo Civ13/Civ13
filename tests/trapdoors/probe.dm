@@ -187,6 +187,13 @@ var/trapdoors_runtime = null
 	var/obj/structure/closet/crate/fixed_crate = new(locate(7, 5, 2))
 	loose_crate.anchored = FALSE
 	fixed_crate.anchored = TRUE
+	// Glass bursts when it lands; a crate or rubble only lands.
+	var/obj/item/weapon/reagent_containers/food/drinks/bottle/bottle = new(locate(7, 5, 2))
+	bottle.forceMove(stairwell)
+	trapdoors_assert(bottle.loc == stairwell, "bottle_rests_on_shut_hatch")
+	var/obj/structure/rubble/rubble = new(locate(7, 5, 2))
+	rubble.anchored = FALSE
+	rubble.forceMove(stairwell)
 	loose_crate.forceMove(stairwell)
 	fixed_crate.forceMove(stairwell)
 	trapdoors_assert(loose_crate.loc == stairwell && fixed_crate.loc == stairwell, "both_crates_rest_on_shut_hatch")
@@ -194,6 +201,8 @@ var/trapdoors_runtime = null
 	sleep(12)
 	trapdoors_assert(bit.z == 1, "things_drop_through")
 	trapdoors_assert(loose_crate.loc == locate(8, 5, 1), "loose_crate_falls_on_opening")
+	trapdoors_assert(rubble.loc == locate(8, 5, 1), "loose_rubble_falls_on_opening")
+	trapdoors_assert(QDELETED(bottle), "falling_bottle_bursts")
 	trapdoors_assert(fixed_crate.loc == stairwell, "anchored_crate_stays_when_opened")
 	fixed_crate.forceMove(locate(7, 5, 2))
 	trapdoors_assert(stairs_destination(climber, S) == locate(8, 6, 2), "stairs_climb_open")

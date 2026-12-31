@@ -197,7 +197,10 @@ class Gondola(unittest.TestCase):
 
     def test_dropped_bottles_burst(self):
         fall = extract((ROOT / 'code/game/objects/building_levels.dm').read_text(), '/turf/sky/building/Entered')
-        self.assertLess(fall.index('falling_item_strike(A, below)'), fall.index('landed_from_fall(below)'))
+        # Only items have the landing hook, so it belongs to the item branch: before the one for crates and rubble.
+        self.assertLess(fall.index('if (isitem(A) && A.loc == below)'), fall.index('falling_item_strike(fallen, below)'))
+        self.assertLess(fall.index('falling_item_strike(fallen, below)'), fall.index('landed_from_fall(below)'))
+        self.assertLess(fall.index('landed_from_fall(below)'), fall.index('else if (A.loc == below)'))
         burst = extract(COMBAT, '/obj/item/weapon/reagent_containers/food/drinks/bottle/landed_from_fall')
         self.assertLess(burst.index('calculate_alcohol_power()'), burst.index('reagents.splash('))
         self.assertIn('shatter(T, against, power)', burst)
