@@ -928,7 +928,7 @@
 	if (!lead || !islist(lead.coop_crew))
 		return
 	for (var/datum/pickaxe_mining_action/W in lead.coop_crew.Copy())
-		if (W != src && (!W.wait_started || !W.physical_valid(W.actor, W.coop_work_target())))
+		if (W != src && (!W.wait_started || W.coop_contributed <= 0 || !W.physical_valid(W.actor, W.coop_work_target())))
 			lead.coop_crew -= W
 
 /// Credits assisting miners, records any higher-tier pickaxe in the crew, and seals the session on commit.

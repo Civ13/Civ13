@@ -378,7 +378,7 @@ var/coop_probe_async_err = null
 
 	// A helper who stepped away or let go of the pick since their last check lends the crew nothing.
 	var/turf/seal_turf = locate(32, 18, 1)
-	for (var/leaving in list("moved", "dropped"))
+	for (var/leaving in list("moved", "dropped", "joined on the last tick"))
 		coop_probe_reset_actor(StoneMiner, 31, 18)
 		StoneMiner.loft_wake_on(0)
 		coop_probe_reset_actor(M2, 33, 18)
@@ -388,10 +388,10 @@ var/coop_probe_async_err = null
 		var/datum/pickaxe_mining_action/coop/finisher = coop_mining_join("probe:seal", StoneMiner, P_stone, seal_turf, 20)
 		coop_probe_assert(lead && finisher && finisher.coop_lead == lead, "seal_crew_joined ([leaving])")
 		lead.wait_started = TRUE
-		lead.coop_contributed = 0.5
+		lead.coop_contributed = (leaving == "joined on the last tick") ? 0 : 0.5
 		if (leaving == "moved")
 			M2.forceMove(locate(36, 18, 1))
-		else
+		else if (leaving == "dropped")
 			M2.drop_from_inventory(P2, get_turf(M2))
 		coop_probe_assert(finisher.finish_wait(TRUE), "seal_finisher_won ([leaving])")
 		coop_probe_assert(!finisher.crew_has_steel_pick && !finisher.coop_best_tool, "departed_helper_lends_no_pick ([leaving])")
