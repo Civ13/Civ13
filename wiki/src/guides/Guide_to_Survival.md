@@ -103,6 +103,7 @@ Standing in the open during rain slowly soaks you, faster in heavy rain or a mon
 | Gear | Made from | Research | Keeps off |
 | --- | --- | --- | --- |
 | Lean-to (shelter) | wood | Primitive Construction | all rain while you are under it |
+| Framed or staked canopy | leaves, leather, cloth, tarred canvas or nylon | Primitive Construction / Weaving / Synthetic Fabrics | all rain while you are under it (adds no storey; collapses if fallen on, and staked lines collapse if hit by a vehicle) |
 | Straw rain cape | leaves | Weaving | 70% |
 | Oiled paper umbrella | bamboo | Papermaking | 70% while open |
 | Sou'wester (hat) | cloth | Haberdashery | 50% |

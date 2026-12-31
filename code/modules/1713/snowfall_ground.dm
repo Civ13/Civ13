@@ -81,7 +81,7 @@ var/global/snowfall_snowy_cursor = 1
 /// Returns TRUE when this turf is outdoors, uncovered and open to snowfall.
 /turf/proc/snowfall_ground_exposed()
 	var/area/A = get_area(src)
-	if (!istype(A, /area/caribbean) || A.location != AREA_OUTSIDE || (locate(/obj/roof) in src) || (locate(/obj/covers) in src))
+	if (!istype(A, /area/caribbean) || A.location != AREA_OUTSIDE || (locate(/obj/roof) in src) || canopy_masks_ground_weather(src) || (locate(/obj/covers) in src))
 		return FALSE
 	// Follow only connected physical levels; unrelated map z-levels are not ceilings.
 	var/turf/above = GetAbove(src)

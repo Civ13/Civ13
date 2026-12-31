@@ -337,7 +337,7 @@ var/global/weather_hail_about = FALSE
 	if (!istype(H) || H.stat == DEAD)
 		return null
 	// Not in a cellar or under a floor, and up on a rooftop too (storey_sky.dm).
-	if (!storey_open_sky(H))
+	if (!storey_open_sky(H) || under_canopy(get_turf(H), H))
 		return null
 	if (weather_precip_at(H) != "hail")
 		return null
@@ -361,7 +361,7 @@ var/global/weather_hail_about = FALSE
 	// Soldiers and townsfolk drawn as one sprite have no hat to check.
 	if (istype(src, /mob/living/simple_animal/hostile/human))
 		return FALSE
-	if (!isturf(loc) || !storey_open_sky(src) || weather_precip_at(src) != "hail")
+	if (!isturf(loc) || !storey_open_sky(src) || under_canopy(loc, src) || weather_precip_at(src) != "hail")
 		return FALSE
 	adjustBruteLoss(min(rand(1, 2), health - maxHealth * WEATHER_HAIL_ANIMAL_FLOOR))
 	updatehealth()

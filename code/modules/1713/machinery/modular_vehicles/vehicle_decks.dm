@@ -321,6 +321,8 @@
 	if (climb)
 		hand_climb_on(climb)
 	vehicle_deck_layer_down(climb)
+	if (how == "jump" || how == "fall")
+		canopy_fall_impact(get_turf(src), storey_of_own(src), src)
 	switch (how)
 		if ("jump")
 			visible_message(SPAN_WARNING("[src] jumps down from the vehicle."), SPAN_WARNING("You jump down and hit the ground hard."))

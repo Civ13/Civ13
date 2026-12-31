@@ -56,6 +56,8 @@
 	return TRUE
 
 /obj/item/stack/material/rope/afterattack(atom/target, mob/user, proximity_flag, params)
+	if (canopy_rope_afterattack(src, target, user, proximity_flag))
+		return TRUE
 	if (proximity_flag && istype(target, /obj/item/weapon/reagent_containers) && oakum_dip(src, target, user))
 		return TRUE
 	return ..()

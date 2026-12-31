@@ -1639,5 +1639,49 @@
     "inputs": {
       "/obj/item/machine_frame": 1
     }
+  },
+  "/obj/item/canopy_kit/thatch": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/wood": 1
+    }
+  },
+  "/obj/item/canopy_kit/palm": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/wood": 1
+    }
+  },
+  "/obj/item/canopy_kit/hide": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/wood": 1
+    }
+  },
+  "/obj/item/canopy_kit/cloth": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/wood": 1
+    }
+  },
+  "/obj/item/canopy_kit/ship": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/wood": 1
+    },
+    "lacing": 1
+  },
+  "/obj/item/canopy_kit/ship/tarred": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/wood": 1
+    },
+    "lacing": 1
+  },
+  "/obj/item/canopy_kit/ship/nylon": {
+    "tools": [],
+    "inputs": {
+      "/obj/item/stack/material/steel": 1
+    }
   }
 }

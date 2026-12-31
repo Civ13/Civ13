@@ -156,6 +156,8 @@ var/list/sky_drop_map = list()
 #endif
 				sky_drop_map["[mover.x],[mover.y],[mover.z]"] = get_turf(mover)
 
+		if (isturf(mover.loc))
+			canopy_fall_impact(mover.loc, storey_top_floor(mover.loc), mover)
 		if (isliving(mover))
 			var/mob/living/L = mover
 			if (!ishuman(mover))
@@ -264,6 +266,7 @@ var/list/sky_drop_map = list()
 				return
 			if (!A.persistence_set_z(A.z - 1))
 				return
+			canopy_fall_impact(get_turf(A), storey_top_floor(get_turf(A)), A)
 			A.visible_message("[A] falls from the level above and slams into the floor!", "You land on the floor.", "You hear a soft whoosh and a crunch.")
 
 		if (istype(A, /obj))
@@ -278,6 +281,8 @@ var/list/sky_drop_map = list()
 				A.visible_message("\The [A] falls from the level above and slams into the floor!", "You hear something slam into the deck.")
 				if (isitem(A))
 					falling_item_strike(A, get_turf(A))
+				else
+					canopy_fall_impact(get_turf(A), storey_top_floor(get_turf(A)), A)
 
 // These two fields belong to the synchronous descent, not the character save.
 /mob/living/human/var/tmp/list/lower_level_fall
@@ -318,6 +323,7 @@ var/list/sky_drop_map = list()
 	return moved
 
 /mob/living/human/proc/resolve_lower_level_impact(turf/landing, levels, controlled)
+	canopy_fall_impact(landing, storey_top_floor(landing), src)
 	var/mob/living/human/cushion
 	if (stat != DEAD)
 		for (var/mob/living/human/H in landing) // any storey: the landing is on the level below

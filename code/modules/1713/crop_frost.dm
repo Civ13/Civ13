@@ -116,7 +116,7 @@
 		return FALSE
 	var/turf/T = get_turf(src)
 	var/area/A = T ? T.loc : null
-	if (!istype(A) || A.location != AREA_OUTSIDE || (locate(/obj/roof) in T) || weather_precip_at(T) != "hail")
+	if (!istype(A) || A.location != AREA_OUTSIDE || (locate(/obj/roof) in T) || under_canopy(T, src) || weather_precip_at(T) != "hail")
 		return FALSE
 	hail_beaten_at = world.time
 	stage--

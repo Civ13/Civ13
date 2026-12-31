@@ -351,6 +351,7 @@
 /proc/falling_item_strike(obj/item/I, turf/T, storey = null)
 	if (!istype(I) || !T)
 		return
+	canopy_fall_impact(T, isnull(storey) ? storey_top_floor(T) : storey, I)
 	var/obj/effect/castle_falling_stone/F = new(T)
 	F.icon_state = "falling_stone"
 	for (var/mob/living/L in T) // any storey: the storey is checked below

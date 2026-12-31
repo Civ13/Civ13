@@ -52,9 +52,12 @@
 	if (wall || !building_open_turf(get_turf(src)))
 		building_recheck_storeys_above(src)
 	building_remove_roof()
+	var/turf/floor_site = !wall && isturf(loc) ? loc : null
 	if (!wall)
 		check_relatives(0,1)
 	..()
+	if (floor_site)
+		canopy_recheck_tile(floor_site)
 	// Cover joins live on nearby objects. Turfs maintain their own tile networks.
 	if (wall_site)
 		for (var/direction in cardinal)

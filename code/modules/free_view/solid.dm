@@ -48,6 +48,7 @@
 		/obj/structure/toilet/outhouse = 0,
 		/obj/structure/toilet/pit_latrine = 0,
 		/obj/structure/tent = TILT_SHAPE_OWN,
+		/obj/structure/canopy = TILT_SHAPE_OWN,
 		/obj/structure/vehicleparts/frame = TILT_SHAPE_CAR,
 		/obj/structure/vehicleparts/movement = TILT_SHAPE_CAR,
 		/obj/structure/vehicleparts/license_plate = TILT_SHAPE_CAR,

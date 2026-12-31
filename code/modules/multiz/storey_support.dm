@@ -301,6 +301,7 @@ var/global/list/storey_sagging_pieces = null
 	for (var/obj/O in falling)
 		if (!QDELETED(O))
 			O.storey_fitting_put(landing)
+	canopy_fall_impact(T, landing, falling.len ? falling[1] : src)
 	building_collapse_dust(T)
 	var/my_storey = storey
 	var/was_wooden = wooden

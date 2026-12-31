@@ -44,7 +44,7 @@
 	var/turf/upper = loc
 	if (QDELETED(src) || !isturf(upper) || dug_pit_above_ladder_site(lower) != src || leaf_covered || upper.density || trapdoor_shut_at(upper, storey_fitting))
 		return FALSE
-	if (locate(/obj/roof) in lower)
+	if ((locate(/obj/roof) in lower) || canopy_at_storey(lower, 0))
 		return FALSE
 	for (var/atom/movable/A in upper) // any storey: the pit above is on another z-level
 		if (A != src && !QDELETED(A) && !isliving(A) && (A.density || istype(A, /obj/covers)))
