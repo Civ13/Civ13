@@ -15,6 +15,31 @@ description: Write and run Civ13 tests - offline source suites (including opt-in
   `python3 -I -B tests/transfer_storage/run.py`.
 - If a suite fails, rerun it on master before blaming your change.
 
+## Native BYOND probes: offline only, via PR
+
+Native `.dm` probes prove runtime behavior and belong to the **offline** suite,
+never to hosted GitHub Actions CI and never pushed directly to `master`.
+
+- Register each probe in `tools/ci/offline_probes.json` (suite name, `probes`,
+  production `paths`, `shared_paths`). Set `retired_baseline: true` only when
+  the probe fully replaces a `scripts/ci_baseline.py` source-pinning suite;
+  then delete that suite and its redundant `tests/**/test_*.py` files in the
+  same PR. `impact()` keeps owned-path coverage via `OFFLINE_PROBE_OWNED_PATHS`.
+- Do not add probe or probe-proved source-grep suites to `scripts/ci_baseline.py`
+  or any `pull_request` workflow. The `offline-probes` entry in
+  `tools/ci/offline_suites.json` has `"workflow": null` on purpose.
+- Run them with `python3 scripts/offline_probes.py list|select|run`
+  (`--affected`, `--all`, `--suite NAME`, `--probe PATH`, `--jobs N`). They
+  need the pinned BYOND (`tools/byond/version.json`) and an initialised `core`
+  submodule (`git submodule update --init`). A probe passes on its
+  `result.json`/`result.txt` verdict; a nonzero DreamDaemon exit after
+  `del(world)` (e.g. 31050 on Windows) is not a failure by itself.
+- Procedure: branch off `origin/master` (no `codex/` prefix), run
+  `python3 scripts/agent_preflight.py probes`, then
+  `python3 scripts/offline_ci.py run` on the exact head, open a PR and paste the
+  `<!-- offline-ci-report v1 -->` summary. Never commit or push probes straight
+  to `master`; a PR is required even when merge is later authorized.
+
 ## Rigmesh integration offline suites
 
 All five Rigmesh integration suites run offline against local mock loopback
