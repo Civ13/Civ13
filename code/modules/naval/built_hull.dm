@@ -206,7 +206,8 @@
 	var/top = upper ? B.top_tile_count() : 0
 	var/list/open = open_sides()
 	var/open_text = open.len ? " [open.len] side\s of her deck are open: rail them before she can be refitted." : ""
-	return "[capitalize(craft.name)]: [B.tile_count()] tiles of hull[upper ? "[hold ? "," : " and"] [upper] of upper deck[top ? " with [top] of second deck above" : ""]" : ""][hold ? " and [hold] of hold" : ""], [craft.astern && craft.speed > 0 ? "slow astern" : speeds[craft.speed + 1]][craft.heading_known() ? ", bow to the [dir2text(B.dir)]" : ""], anchor [craft.anchored ? "down" : "up"][craft.running_dark ? ", running dark" : ""], [craft.colours_text()][craft.grapple ? ", held by grappling lines" : ""]. [craft.drives_text()] [craft.magnetic_text()][craft.armour_text()][craft.ledger ? " [craft.ledger.status_text()]" : ""][open_text] [sea_chart_status()]"
+	var/astern_label = craft.speed >= VESSEL_SPEED_HALF ? "half astern" : "slow astern"
+	return "[capitalize(craft.name)]: [B.tile_count()] tiles of hull[upper ? "[hold ? "," : " and"] [upper] of upper deck[top ? " with [top] of second deck above" : ""]" : ""][hold ? " and [hold] of hold" : ""], [craft.astern && craft.speed > 0 ? astern_label : speeds[craft.speed + 1]][craft.heading_known() ? ", bow to the [dir2text(B.dir)]" : ""], anchor [craft.anchored ? "down" : "up"][craft.running_dark ? ", running dark" : ""], [craft.colours_text()][craft.grapple ? ", held by grappling lines" : ""]. [craft.drives_text()] [craft.magnetic_text()][craft.armour_text()][craft.ledger ? " [craft.ledger.status_text()]" : ""][open_text] [sea_chart_status()]"
 
 /obj/structure/hull_tiller/examine(mob/user)
 	..()
@@ -226,7 +227,17 @@
 			return
 		commission_menu(H)
 		return
-	mfd_context_station_used(H, src) // context_mfd.dm: the context display follows a helm worked
+	var/obj/structure/bridge_helm/top_conn = craft_manned_upper_bridge(craft, H)
+	if (top_conn)
+		to_chat(H, SPAN_WARNING("The [top_conn.name] topside has the conn."))
+		return
+	open_helm_menu(H, src)
+
+/// Opens the full helm order menu for H standing at station (either this tiller or an upper-deck /obj/structure/bridge_helm).
+/obj/structure/hull_tiller/proc/open_helm_menu(mob/living/human/H, atom/station = src)
+	if (!station)
+		station = src
+	mfd_context_station_used(H, station) // context_mfd.dm: the context display follows a helm worked
 	sleep_sailing_helm_input(H)
 	reclaim_agent_approach(H)
 	craft.fit_drives()
@@ -277,9 +288,20 @@
 	if (best >= VESSEL_SPEED_HALF)
 		options += "Half ahead"
 	options += list("Slow ahead", "All stop", "Head north", "Head east", "Head south", "Head west", craft.anchored ? "Weigh anchor" : "Drop anchor", craft.running_dark ? "Show her lights" : "Run dark", craft.grapple ? (craft.grapple.thrower == craft ? "Cast off the grapple" : "Cut the grapple") : "Grapple a ship", "Refit the hull", "Strike the hull", "Cancel")
-	// Oars and engines can back her; sails alone cannot (hull_astern.dm).
+	// Oars and engines can back her; waterjets also offer Half astern (hull_astern.dm).
 	if (craft.can_go_astern())
+		if (craft.max_astern_speed() >= VESSEL_SPEED_HALF)
+			options.Insert(options.Find("All stop"), "Half astern")
 		options.Insert(options.Find("All stop"), "Slow astern")
+	if (craft.has_active_azimuth_thruster())
+		options.Insert(options.Find("All stop") + 1, list("Crab port", "Crab starboard"))
+		if (craft.crab_dir)
+			options.Insert(options.Find("Crab starboard") + 1, "Stop crabbing")
+	if (craft.fitted_tug_winch())
+		if (craft.tow_out)
+			options.Insert(options.Find("Refit the hull"), list("Slew tow to port", "Slew tow to starboard", "Cast off tow"))
+		else
+			options.Insert(options.Find("Refit the hull"), "Pass tow hawser")
 	// Going about across the wind under sail (hull_astern.dm).
 	if (craft.course_free() && isnum(craft.tack_course()))
 		options.Insert(options.Find("Head north"), "Tack")
@@ -297,21 +319,28 @@
 	options.Insert(options.Find("Refit the hull"), craft.articles_helm_options(H))
 	// The same helm laid out large in a window or two (hull_mfd.dm).
 	options.Insert(1, "Helm displays")
-	var/choice = WWinput(H, status_text(), name, "Cancel", options)
-	if (!choice || choice == "Cancel" || !craft || !within_reach(H, src))
+	var/choice = WWinput(H, status_text(), station.name, "Cancel", options)
+	if (!choice || choice == "Cancel" || !craft || QDELETED(station) || !within_reach(H, station))
 		return
 	if (choice == "Helm displays")
-		var/why = vehicle_mfd_open(H, src)
+		var/why = vehicle_mfd_open(H, station)
 		if (why)
 			to_chat(H, SPAN_WARNING(why))
 		return
-	helm_choice(H, choice)
+	helm_choice(H, choice, station)
 
 // Carries out choice, one of the options the helm menu offers, for H at the
-// tiller. The menu and the helm displays (hull_mfd.dm) both order through it,
-// so the refusals and the crew's words are the same.
-/// Carries out the helm menu option choice for H standing at the tiller.
-/obj/structure/hull_tiller/proc/helm_choice(mob/living/human/H, choice)
+// tiller or elevated bridge helm. The menu and the helm displays (hull_mfd.dm)
+// both order through it, so the refusals and the crew's words are the same.
+/// Carries out the helm menu option choice for H standing at station (the tiller or an upper-deck bridge helm).
+/obj/structure/hull_tiller/proc/helm_choice(mob/living/human/H, choice, atom/station = src)
+	if (!station)
+		station = src
+	if (station == src)
+		var/obj/structure/bridge_helm/top_conn = craft_manned_upper_bridge(craft, H)
+		if (top_conn)
+			to_chat(H, SPAN_WARNING("The [top_conn.name] topside has the conn."))
+			return
 	reclaim_agent_approach(H)
 	if (choice in (list("Make for a berth", "Full ahead", "Half ahead", "Slow ahead", "Head north", "Head east", "Head south", "Head west", "Leave these waters", "Sail over the horizon", "Set out on a voyage", "Refit the hull") + HULL_RUDDER_ORDERS))
 		var/plank = craft.gangplank_refusal()
@@ -403,8 +432,11 @@
 	if (choice == "Grapple a ship" || choice == "Cast off the grapple" || choice == "Cut the grapple")
 		craft.grapple_menu(H, src)
 		return
-	if (craft.grapple && (choice in (list("Make for a berth", "Full ahead", "Half ahead", "Slow ahead", "Slow astern", "Tack", "Head north", "Head east", "Head south", "Head west", "Refit the hull") + HULL_RUDDER_ORDERS)))
+	if (craft.grapple && (choice in (list("Make for a berth", "Full ahead", "Half ahead", "Slow ahead", "Half astern", "Slow astern", "Crab port", "Crab starboard", "Tack", "Head north", "Head east", "Head south", "Head west", "Refit the hull") + HULL_RUDDER_ORDERS)))
 		to_chat(H, SPAN_WARNING(craft.grapple_refusal()))
+		return
+	if (craft.tow_in && (choice in (list("Full ahead", "Half ahead", "Slow ahead", "Half astern", "Slow astern", "Crab port", "Crab starboard", "Tack"))))
+		to_chat(H, SPAN_WARNING("She is under tow from the [craft.tow_in.tug ? craft.tow_in.tug.name : "tug"]; cast off the towline before working her drives."))
 		return
 	// Any ahead order ends going astern (hull_astern.dm).
 	if (choice in list("Full ahead", "Half ahead", "Slow ahead"))
@@ -430,12 +462,45 @@
 				craft.start_sailing()
 			craft.crew_message(SPAN_NOTICE("[H] at the tiller: ready about! She goes about across the wind.[craft.course_still_note() ? " [craft.course_still_note()]" : ""]"))
 			return
-		if ("Slow astern")
-			if (!craft.go_astern())
+		if ("Slow astern", "Half astern")
+			var/ast_step = (choice == "Half astern") ? VESSEL_SPEED_HALF : VESSEL_SPEED_SLOW
+			if (!craft.go_astern(ast_step))
 				to_chat(H, SPAN_WARNING("She cannot go astern: [craft.last_refusal]."))
 				return
 			// A passage is sailed ahead (sea_passage.dm).
 			craft.passage?.finish(null)
+		if ("Crab port", "Crab starboard", "Stop crabbing")
+			var/c_dir = (choice == "Crab port") ? -1 : ((choice == "Crab starboard") ? 1 : 0)
+			var/c_err = craft.set_crab_order(c_dir)
+			if (c_err)
+				to_chat(H, SPAN_WARNING(c_err))
+				return
+			craft.ledger?.note_storm_pilot(c_dir ? H : null)
+			craft.crew_message(SPAN_NOTICE("[H] at the helm: [lowertext(choice)]."))
+			return
+		if ("Pass tow hawser")
+			var/obj/structure/tug_winch/W = craft.fitted_tug_winch()
+			if (!W)
+				to_chat(H, SPAN_WARNING("Bolt a towing winch to her deck before passing a hawser."))
+				return
+			var/list/cands = craft.nearby_tow_candidates()
+			if (!cands.len)
+				to_chat(H, SPAN_WARNING("No other commissioned vessel lies within [NAVAL_TUG_TOW_MAX_GAP] tiles of the hull."))
+				return
+			var/err_tow = craft.pass_tow_hawser(cands[1], W, H)
+			if (err_tow)
+				to_chat(H, SPAN_WARNING(err_tow))
+			return
+		if ("Cast off tow")
+			if (craft.tow_out)
+				var/t_name = craft.tow_out.towed ? craft.tow_out.towed.name : "vessel"
+				craft.tow_out.release("[H] casts off the towing hawser from the [t_name].")
+			return
+		if ("Slew tow to port", "Slew tow to starboard")
+			var/slew_err = craft.tug_slew_tow(choice == "Slew tow to starboard" ? 90 : -90, H)
+			if (slew_err)
+				to_chat(H, SPAN_WARNING(slew_err))
+			return
 		if ("Weigh anchor", "Weigh anchor with a shanty")
 			// Her crew heave her anchors up (hull_capstan.dm).
 			if (!weigh_anchor(H, choice == "Weigh anchor with a shanty") || !craft)
@@ -448,7 +513,10 @@
 			if (craft.voyage_plan)
 				craft.voyage_plan.drop()
 			craft.set_rudder(hull_rudder_value(choice))
-			if (craft.speed <= 0 && craft.can_dock_warp())
+			if (craft.speed <= 0 && !craft.anchored && craft.has_active_azimuth_thruster() && craft.rudder != 0)
+				craft.dock_warping = FALSE
+				craft.start_sailing()
+			else if (craft.speed <= 0 && craft.can_dock_warp())
 				craft.dock_warping = TRUE
 				craft.start_sailing()
 			craft.ledger?.note_storm_pilot(H)
@@ -464,10 +532,13 @@
 				return
 			if (craft.voyage_plan)
 				craft.voyage_plan.drop()
-			// On a free course the helm brings her round under way or by dockside warping (hull_course.dm).
+			// On a free course the helm brings her round under way, on azimuth pods, or by dockside warping (hull_course.dm).
 			if (craft.course_free())
 				craft.steer_course(dir2angle(heading))
-				if (craft.speed <= 0 && craft.can_dock_warp())
+				if (craft.speed <= 0 && craft.has_active_azimuth_thruster())
+					craft.dock_warping = FALSE
+					craft.start_sailing()
+				else if (craft.speed <= 0 && craft.can_dock_warp())
 					craft.dock_warping = TRUE
 					craft.start_sailing()
 				craft.ledger?.note_storm_pilot(H)
@@ -501,7 +572,7 @@
 			if (craft.ledger?.depth_disabled)
 				to_chat(H, SPAN_WARNING("Refloat her before striking the hull."))
 				return
-			if (WWinput(H, "Strike the [craft.name]? Her floors stay where they are, but she is no longer a ship and her papers are lost.", name, "No", list("Yes", "No")) != "Yes" || !craft || craft.ledger?.depth_disabled || !within_reach(H, src))
+			if (WWinput(H, "Strike the [craft.name]? Her floors stay where they are, but she is no longer a ship and her papers are lost.", station.name, "No", list("Yes", "No")) != "Yes" || !craft || craft.ledger?.depth_disabled || QDELETED(station) || !within_reach(H, station))
 				return
 			log_game("[key_name(H)] struck the built hull [craft.name] at [x],[y],[z].")
 			craft.crew_message(SPAN_NOTICE("[H] strikes the [craft.name]. She is a raft of planks again."))
@@ -511,6 +582,9 @@
 		craft.ledger?.note_storm_pilot(H)
 	else if (choice in list("All stop", "Drop anchor"))
 		craft.ledger?.note_storm_pilot(null)
+	else if (choice == "Half astern")
+		var/mob/living/human/pilot = H
+		craft.ledger?.note_storm_pilot(pilot)
 	craft.crew_message(SPAN_NOTICE("[H] at the tiller: [choice]. [status_text()]"))
 
 /// Asks H which way the bow should point and what to name her, then commissions the hull. Offers to rail open sides first.

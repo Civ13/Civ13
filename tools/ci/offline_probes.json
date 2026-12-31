@@ -1,0 +1,4051 @@
+{
+  "schema": 1,
+  "note": "Offline native BYOND behavior probes retired from hosted ci_baseline unit suites. Run via scripts/offline_probes.py (wired into tools/ci/offline_suites.json and scripts/agent_preflight.py).",
+  "suites": {
+    "abandonment_protection": {
+      "probes": [
+        "tests/abandoned_items/probe.dm",
+        "tests/food_progression/barrels.dm",
+        "tests/food_progression/can_expiry.dm",
+        "tests/food_progression/can_restore.dm",
+        "tests/food_progression/canner_wait_probe.dm",
+        "tests/food_progression/chicken_spoil_wait_probe.dm",
+        "tests/food_progression/cutting_board.dm",
+        "tests/food_progression/decay_rate.dm",
+        "tests/food_progression/oven_brine.dm",
+        "tests/food_progression/preservation.dm",
+        "tests/food_progression/probe.dm",
+        "tests/food_progression/rack_save.dm",
+        "tests/food_progression/rack_storeys.dm",
+        "tests/food_progression/sausage_stuffing.dm",
+        "tests/food_progression/storage.dm"
+      ],
+      "paths": [
+        "tests/abandoned_items/",
+        "tests/food_progression/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/processes/abandoned_items.dm",
+        "code/game/mob/living/carbon/human/shit_piss.dm",
+        "code/game/mob/living/simple_animal/simple_ai.dm",
+        "code/game/mob/living/simple_animal/simple_animal.dm",
+        "code/modules/reagents/reagent_containers/food.dm"
+      ]
+    },
+    "accolades": {
+      "probes": [
+        "tests/accolades/probe.dm"
+      ],
+      "paths": [
+        "tests/accolades/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/accolades/",
+        "code/processes/accolades.dm",
+        "docs/accolades.md",
+        "code/modules/client/player_tutorial.dm",
+        "code/modules/naval/ship_voyage.dm",
+        "code/modules/persistence/bed_return.dm",
+        "code/modules/persistence/region_travel.dm",
+        "code/modules/research_tree/character_knowledge.dm",
+        "code/modules/research_tree/research_faction.dm",
+        "code/modules/admin/admin_verbs.dm",
+        "code/modules/admin/accolades_admin.dm",
+        "code/game/objects/items/cartography_notes.dm",
+        "code/modules/research_tree/book_research.dm",
+        "code/modules/1713/book.dm",
+        "code/game/objects/items/stacks/stack.dm",
+        "code/game/objects/structures/blacksmithing/refining.dm",
+        "code/modules/1713/tatara.dm",
+        "code/modules/research_tree/field_work.dm",
+        "code/modules/1713/domestication.dm",
+        "code/modules/1713/complex_animal/_backend.dm",
+        "code/game/mob/living/simple_animal/simple_animal.dm",
+        "code/modules/1713/machinery/modular_vehicles/aircraft/aircraft.dm",
+        "code/modules/1713/machinery/modular_vehicles/aircraft/helicopter.dm",
+        "code/game/mob/groups/faction_creation.dm",
+        "code/modules/provinces/province_siege.dm",
+        "code/modules/nomad_raids/nomad_visit.dm"
+      ]
+    },
+    "admin_spectate": {
+      "probes": [
+        "tests/admin_spectate/probe.dm"
+      ],
+      "paths": [
+        "tests/admin_spectate/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/admin/verbs/admin_spectate.dm",
+        "code/modules/admin/admin_verbs.dm",
+        "code/modules/admin/verbs/admin_map.dm",
+        "code/game/mob/observer/ghost/ghost.dm",
+        "code/game/mob/observer/ghost/login.dm"
+      ]
+    },
+    "ahelp_tickets": {
+      "probes": [
+        "tests/ahelp_tickets/probe.dm"
+      ],
+      "paths": [
+        "tests/ahelp_tickets/",
+        "code/modules/webhooks/",
+        "code/modules/admin/verbs/ahelp_tickets.dm",
+        "code/modules/admin/verbs/adminhelp.dm",
+        "code/modules/admin/verbs/mentorhelp.dm",
+        "code/modules/admin/verbs/adminpm.dm",
+        "code/modules/admin/admin_verbs.dm"
+      ],
+      "retired_baseline": true
+    },
+    "amalgam": {
+      "probes": [
+        "tests/amalgam/probe.dm"
+      ],
+      "paths": [
+        "tests/amalgam/",
+        "code/modules/1713/amalgam.dm",
+        "docs/amalgam.md",
+        "icons/obj/amalgam.dmi",
+        "tests/sprites/create_amalgam.py"
+      ],
+      "retired_baseline": true
+    },
+    "animal_medical": {
+      "probes": [
+        "tests/animal_medical/probe.dm"
+      ],
+      "paths": [
+        "tests/animal_medical/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/living/simple_animal/simple_animal.dm",
+        "code/game/mob/living/simple_animal/hostile/commanded/kenobi.dm",
+        "code/game/objects/structures/converters.dm"
+      ]
+    },
+    "aqueducts": {
+      "probes": [
+        "tests/aqueducts/probe.dm"
+      ],
+      "paths": [
+        "tests/aqueducts/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/aqueducts.dm",
+        "icons/obj/aqueducts.dmi",
+        "tests/sprites/create_aqueducts.py",
+        "code/modules/1713/mechanical_power.dm"
+      ]
+    },
+    "artificial_organs": {
+      "probes": [
+        "tests/artificial_organs/probe.dm"
+      ],
+      "paths": [
+        "tests/artificial_organs/",
+        "code/modules/medicine/artificial_organs.dm",
+        "tests/sprites/create_artificial_organs.py",
+        "icons/obj/artificial_organs.dmi",
+        "tests/sprites/sources/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/medicine/treatment_matrix.json",
+        "code/modules/research_tree/research_node.dm",
+        "tests/sprites/required-types.json",
+        "config/crafting/material_recipes_global.txt",
+        "code/modules/organs/organ.dm",
+        "code/modules/organs/internal/heart.dm",
+        "code/modules/surgery/organs_internal.dm"
+      ]
+    },
+    "balloons": {
+      "probes": [
+        "tests/balloons/probe.dm"
+      ],
+      "paths": [
+        "tests/balloons/",
+        "code/modules/1713/balloons.dm",
+        "tests/sprites/create_balloons.py",
+        "icons/obj/balloons.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_altitude.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "bank_exchange": {
+      "probes": [
+        "tests/bank_exchange/probe.dm"
+      ],
+      "paths": [
+        "tests/bank_exchange/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/bank_exchange.dm",
+        "code/modules/1713/exchange_board.dm",
+        "code/modules/1713/banking.dm",
+        "code/modules/1713/modern_terminal.dm",
+        "code/modules/1713/physical_data_lan.dm",
+        "code/modules/1713/fiatcurrency.dm"
+      ]
+    },
+    "banking": {
+      "probes": [
+        "tests/banking/probe.dm"
+      ],
+      "paths": [
+        "tests/banking/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/banking.dm",
+        "code/modules/naval/hull_ledger.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "barter": {
+      "probes": [
+        "tests/barter/probe.dm"
+      ],
+      "paths": [
+        "tests/barter/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/barter.dm",
+        "icons/obj/barter.dmi"
+      ]
+    },
+    "bayonet_mouth": {
+      "probes": [
+        "tests/bayonet_mouth/probe.dm"
+      ],
+      "paths": [
+        "tests/bayonet_mouth/",
+        "code/modules/projectiles/gun.dm"
+      ],
+      "retired_baseline": true
+    },
+    "bell_stand": {
+      "probes": [
+        "tests/bell_stand/probe.dm"
+      ],
+      "paths": [
+        "tests/bell_stand/",
+        "code/game/objects/structures/bells.dm"
+      ],
+      "retired_baseline": true
+    },
+    "below_deck": {
+      "probes": [
+        "tests/below_deck/airship_probe.dm",
+        "tests/below_deck/probe.dm"
+      ],
+      "paths": [
+        "tests/below_deck/",
+        "code/modules/naval/below_deck.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/loft_storeys.dm",
+        "code/game/objects/tile_occupancy.dm",
+        "code/modules/naval/ship_crossing.dm"
+      ]
+    },
+    "binocular_rangecheck": {
+      "probes": [
+        "tests/binocular_rangecheck/probe.dm"
+      ],
+      "paths": [
+        "tests/binocular_rangecheck/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/weapons/zoom.dm"
+      ]
+    },
+    "biofuel_feed": {
+      "probes": [
+        "tests/biofuel_feed/probe.dm"
+      ],
+      "paths": [
+        "tests/biofuel_feed/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/modern_items.dm"
+      ]
+    },
+    "body_motion": {
+      "probes": [
+        "tests/body_motion/probe.dm"
+      ],
+      "paths": [
+        "tests/body_motion/",
+        "code/game/mob/living/carbon/human/body_motion.dm",
+        "code/__defines/body_motion.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/living/carbon/human/update_icons.dm",
+        "code/game/mob/living/carbon/human/human_defense.dm",
+        "code/game/mob/living/carbon/human/human_attackhand.dm",
+        "code/datums/configuration.dm",
+        "code/game/mob/living/carbon/human/emotes/emote.dm",
+        "code/game/objects/buckling.dm",
+        "code/game/mob/animations.dm",
+        "code/modules/projectiles/gun.dm",
+        "code/game/mob/living/carbon/carbon.dm",
+        "code/game/objects/items.dm",
+        "code/game/objects/items/stacks/medical.dm",
+        "code/game/atoms.dm",
+        "code/game/turfs/floor_attackby.dm",
+        "code/modules/1713/fishing_grounds.dm",
+        "code/game/mob/combat_reactions.dm",
+        "code/game/mob/combat_stance.dm",
+        "code/game/mob/mob_movement.dm",
+        "code/modules/1713/swimming.dm",
+        "code/game/mob/living/carbon/human/human_helpers.dm",
+        "code/game/objects/structures/tree_climbing.dm",
+        "code/modules/multiz/edge_climbing.dm",
+        "code/modules/multiz/pit_climbing.dm",
+        "code/modules/1713/machinery/modular_vehicles/vehicle_decks.dm",
+        "code/modules/naval/hull_masts.dm",
+        "code/modules/naval/hull_rigging.dm",
+        "code/game/objects/items/weapons/material/swords.dm",
+        "code/game/objects/items/weapons/material/material_weapons.dm",
+        "code/game/objects/items/weapons/material/twohanded.dm"
+      ]
+    },
+    "boltaction_jam": {
+      "probes": [
+        "tests/boltaction_jam/probe.dm"
+      ],
+      "paths": [
+        "tests/boltaction_jam/",
+        "code/modules/1713/weapons/guns/bolt-action.dm"
+      ],
+      "retired_baseline": true
+    },
+    "bone_setting_race": {
+      "probes": [
+        "tests/bone_setting_race/probe.dm"
+      ],
+      "paths": [
+        "tests/bone_setting_race/",
+        "code/modules/surgery/bones.dm",
+        "code/modules/organs/organ_external.dm"
+      ],
+      "retired_baseline": true
+    },
+    "book_distribution": {
+      "probes": [
+        "tests/book_distribution/game.dm",
+        "tests/book_distribution/picture_print_probe.dm"
+      ],
+      "paths": [
+        "tests/book_distribution/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/research_tree/book_distribution.dm",
+        "code/modules/research_tree/character_knowledge.dm",
+        "code/modules/1713/production.dm",
+        "code/modules/persistence/region_travel.dm",
+        "code/game/objects/structures/vending/specialist_traders.dm"
+      ]
+    },
+    "bow_load_source": {
+      "probes": [
+        "tests/bow_load_source/probe.dm"
+      ],
+      "paths": [
+        "tests/bow_load_source/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/weapons/guns/bow.dm"
+      ]
+    },
+    "brazier_boil": {
+      "probes": [
+        "tests/brazier_boil/probe.dm"
+      ],
+      "paths": [
+        "tests/brazier_boil/",
+        "code/game/objects/structures/kitchen/small_pot_boil.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/siege/fire.dm",
+        "code/modules/1713/machinery/engines/heatsource.dm"
+      ]
+    },
+    "burial": {
+      "probes": [
+        "tests/burial/probe.dm"
+      ],
+      "paths": [
+        "tests/burial/",
+        "code/modules/1713/burial.dm",
+        "code/game/objects/structures/religious.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/living/carbon/human/human_life.dm",
+        "code/game/mob/living/carbon/resist.dm"
+      ]
+    },
+    "butter": {
+      "probes": [
+        "tests/butter/probe.dm"
+      ],
+      "paths": [
+        "tests/butter/",
+        "code/modules/1713/butter.dm",
+        "tests/sprites/create_butter.py"
+      ],
+      "retired_baseline": true
+    },
+    "calories": {
+      "probes": [
+        "tests/calories/probe.dm"
+      ],
+      "paths": [
+        "tests/calories/",
+        "code/modules/diet/calories.dm",
+        "code/__defines/calories.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/living/carbon/human/human_life.dm",
+        "code/game/mob/living/carbon/human/shit_piss.dm",
+        "code/modules/diet/body_status_window.dm",
+        "code/modules/reagents/Chemistry-Reagents/Chemistry-Reagents-Food-Drinks.dm",
+        "code/game/mob/living/carbon/human/human_movement.dm",
+        "code/modules/1713/movement_check.dm",
+        "code/game/mob/mob_movement.dm",
+        "code/modules/agent_control/agent_movement.dm",
+        "code/game/mob/living/carbon/human/intestinal_worms.dm",
+        "code/modules/1713/active_training.dm",
+        "code/game/objects/structures/fitness.dm"
+      ]
+    },
+    "canals": {
+      "probes": [
+        "tests/canals/probe.dm"
+      ],
+      "paths": [
+        "tests/canals/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/canals.dm",
+        "code/modules/1713/trench.dm",
+        "icons/obj/canal_lock.dmi",
+        "tests/sprites/create_canal_lock.py"
+      ]
+    },
+    "candle_lighting": {
+      "probes": [
+        "tests/candle_lighting/dipping_probe.dm",
+        "tests/candle_lighting/probe.dm"
+      ],
+      "paths": [
+        "tests/candle_lighting/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/items/weapons/cigs_lighters.dm",
+        "code/game/objects/items/weapons/candle.dm",
+        "code/modules/1713/lantern.dm",
+        "code/modules/1713/cmss13_gear.dm",
+        "code/game/objects/structures/kitchen/oven.dm"
+      ]
+    },
+    "cattle_plough": {
+      "probes": [
+        "tests/cattle_plough/probe.dm"
+      ],
+      "paths": [
+        "tests/cattle_plough/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/living/simple_animal/friendly/farm_animals.dm"
+      ]
+    },
+    "centre_tile": {
+      "probes": [
+        "tests/centre_tile/probe.dm"
+      ],
+      "paths": [
+        "tests/centre_tile/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/living/carbon/human/subtile_movement.dm",
+        "code/game/mob/mob_movement.dm",
+        "code/game/mob/living/simple_animal/riding.dm",
+        "code/game/mob/living/living.dm",
+        "code/game/turfs/floor_attackby.dm",
+        "code/modules/1713/trench.dm"
+      ]
+    },
+    "charcoal_clamp": {
+      "probes": [
+        "tests/charcoal_clamp/probe.dm"
+      ],
+      "paths": [
+        "tests/charcoal_clamp/",
+        "code/modules/1713/charcoal_clamp.dm",
+        "icons/obj/charcoal_clamp.dmi",
+        "tests/sprites/create_charcoal_clamp.py"
+      ],
+      "retired_baseline": true
+    },
+    "chariots": {
+      "probes": [
+        "tests/chariots/probe.dm"
+      ],
+      "paths": [
+        "tests/chariots/",
+        "code/modules/1713/chariots.dm",
+        "tests/sprites/create_chariot.py",
+        "icons/obj/vehicles/chariot.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/structures/carriage.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "chemical_feedstocks": {
+      "probes": [
+        "tests/chemical_feedstocks/probe.dm"
+      ],
+      "paths": [
+        "tests/chemical_feedstocks/",
+        "code/modules/reagents/feedstock_routes.dm",
+        "code/modules/reagents/feedstock_ores.dm",
+        "docs/chemical-feedstocks.md",
+        "icons/obj/chemical_ores.dmi",
+        "icons/obj/air_separation.dmi",
+        "tests/sprites/create_chemical_ores.py"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/turfs/floor_attackby.dm",
+        "code/modules/reagents/Chemistry-Machinery.dm",
+        "tests/chemistry/biochemistry.dm",
+        "code/modules/reagents/laboratory.dm",
+        "code/modules/naval/gas_works.dm",
+        "code/modules/1713/station_water.dm",
+        "code/modules/1713/clay_lime_fire.dm",
+        "code/modules/research_tree/research_node.dm",
+        "code/modules/reagents/biochemistry.dm",
+        "code/modules/1713/factory_vessel.dm",
+        "code/modules/research_tree/science_investigations.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "chitin_uses": {
+      "probes": [
+        "tests/chitin_uses/probe.dm"
+      ],
+      "paths": [
+        "tests/chitin_uses/",
+        "code/modules/1713/chitin_uses.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/animal_harvest.dm",
+        "code/modules/1713/clay_lime_fire.dm",
+        "config/crafting/material_recipes_global.txt",
+        "config/crafting/material_recipes_crustacean.txt"
+      ]
+    },
+    "civil_defence": {
+      "probes": [
+        "tests/civil_defence/probe.dm"
+      ],
+      "paths": [
+        "tests/civil_defence/",
+        "code/modules/1713/civil_defence.dm",
+        "tests/sprites/create_civil_defence.py",
+        "icons/obj/civil_defence.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/living/carbon/human/human_helpers.dm",
+        "code/modules/1713/radiation.dm",
+        "code/modules/reagents/Chemistry-Holder.dm",
+        "code/modules/reagents/reagent_containers/food.dm",
+        "code/modules/research_tree/research_node.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "clean_tableware": {
+      "probes": [
+        "tests/clean_tableware/probe.dm"
+      ],
+      "paths": [
+        "tests/clean_tableware/",
+        "code/modules/1713/clean_tableware.dm"
+      ],
+      "retired_baseline": true
+    },
+    "coffee": {
+      "probes": [
+        "tests/coffee/probe.dm"
+      ],
+      "paths": [
+        "tests/coffee/",
+        "code/modules/1713/coffee.dm",
+        "tests/sprites/create_coffee.py"
+      ],
+      "retired_baseline": true
+    },
+    "coin_mint": {
+      "probes": [
+        "tests/coin_mint/probe.dm"
+      ],
+      "paths": [
+        "tests/coin_mint/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/coin_mint.dm",
+        "code/game/objects/items/stacks/money.dm",
+        "code/game/objects/structures/factory/factory.dm"
+      ]
+    },
+    "compost_save": {
+      "probes": [
+        "tests/compost_save/probe.dm"
+      ],
+      "paths": [
+        "tests/compost_save/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/production.dm"
+      ]
+    },
+    "containers_freight": {
+      "probes": [
+        "tests/containers_freight/probe.dm"
+      ],
+      "paths": [
+        "tests/containers_freight/",
+        "code/modules/1713/containers_freight.dm",
+        "tests/sprites/create_containers_freight.py",
+        "icons/obj/containers_freight.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "contraption_plans": {
+      "probes": [
+        "tests/mechanisms/probe.dm"
+      ],
+      "paths": [
+        "tests/contraption_plans/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/__defines/contraption_plans.dm",
+        "code/modules/1713/contraption_plan.dm",
+        "code/modules/1713/contraption_designer.dm",
+        "code/modules/1713/mechanisms.dm",
+        "code/modules/1713/siege/siege_engines.dm",
+        "tests/mechanisms/probe.dm",
+        "code/modules/naval/draught_kinds.dm",
+        "code/modules/naval/ship_draught.dm",
+        "code/modules/paintings/design_codes.dm"
+      ]
+    },
+    "conveyor_idle": {
+      "probes": [
+        "tests/conveyor_idle/probe.dm"
+      ],
+      "paths": [
+        "tests/conveyor_idle/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/machinery/conveyor2.dm"
+      ]
+    },
+    "conveyor_sync": {
+      "probes": [
+        "tests/conveyor_sync/probe.dm"
+      ],
+      "paths": [
+        "tests/conveyor_sync/",
+        "code/modules/1713/machinery/conveyor2.dm",
+        "code/modules/1713/hydroponics.dm"
+      ],
+      "retired_baseline": true
+    },
+    "cooked_dishes": {
+      "probes": [
+        "tests/cooked_dishes/probe.dm",
+        "tests/cooked_dishes/schnitzel_probe.dm"
+      ],
+      "paths": [
+        "tests/cooked_dishes/",
+        "code/game/objects/structures/kitchen/cooked_dishes.dm",
+        "docs/cooked-dishes.md"
+      ],
+      "retired_baseline": true
+    },
+    "cool_cellars": {
+      "probes": [
+        "tests/cool_cellars/probe.dm"
+      ],
+      "paths": [
+        "tests/cool_cellars/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/cool_cellars.dm"
+      ]
+    },
+    "crop_genetics": {
+      "probes": [
+        "tests/crop_genetics/pollination_wait_probe.dm",
+        "tests/crop_genetics/probe.dm"
+      ],
+      "paths": [
+        "tests/crop_genetics/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/crop_genetics.dm",
+        "code/game/objects/farming.dm",
+        "code/modules/1713/hydroponics.dm",
+        "code/modules/ecology/mouse_nests.dm",
+        "code/modules/1713/farm_machinery.dm",
+        "code/modules/ecology/foraging.dm",
+        "code/modules/ecology/flora_regrowth.dm",
+        "code/game/objects/structures/wild.dm",
+        "code/modules/1713/green_revolution.dm",
+        "code/modules/1713/gene_lab.dm",
+        "code/__defines/crop_genetics.dm",
+        "code/modules/1713/fish_pen.dm"
+      ]
+    },
+    "crop_watering": {
+      "probes": [
+        "tests/crop_watering/probe.dm"
+      ],
+      "paths": [
+        "tests/crop_watering/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/crop_watering.dm",
+        "code/game/objects/farming.dm"
+      ]
+    },
+    "crown_inlay": {
+      "probes": [
+        "tests/crown_inlay/probe.dm"
+      ],
+      "paths": [
+        "tests/crown_inlay/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/apparel_medieval.dm",
+        "code/modules/1713/gemstones.dm"
+      ]
+    },
+    "death_legacy": {
+      "probes": [
+        "tests/death_legacy/probe.dm"
+      ],
+      "paths": [
+        "tests/death_legacy/",
+        "code/modules/research_tree/death_legacy.dm",
+        "code/game/mob/living/carbon/human/death.dm",
+        "code/game/mob/groups/faction_start.dm",
+        "code/modules/persistence/bed_return.dm"
+      ],
+      "retired_baseline": true
+    },
+    "dentistry": {
+      "probes": [
+        "tests/dentistry/probe.dm"
+      ],
+      "paths": [
+        "tests/dentistry/",
+        "code/modules/1713/dentistry.dm",
+        "tests/sprites/create_dentistry.py"
+      ],
+      "retired_baseline": true
+    },
+    "diving_bell": {
+      "probes": [
+        "tests/diving_bell/probe.dm"
+      ],
+      "paths": [
+        "tests/diving_bell/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/diving_bell.dm",
+        "code/modules/1713/machinery/modular_vehicles/ships/free_diving.dm",
+        "icons/obj/diving_bell.dmi",
+        "tests/sprites/create_diving_bell.py"
+      ]
+    },
+    "domestication": {
+      "probes": [
+        "tests/domestication/probe.dm"
+      ],
+      "paths": [
+        "tests/domestication/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/domestication.dm",
+        "code/modules/ecology/ecology_spawning.dm",
+        "code/game/objects/effects/spawner.dm"
+      ]
+    },
+    "drug_classes": {
+      "probes": [
+        "tests/drug_classes/probe.dm"
+      ],
+      "paths": [
+        "tests/drug_classes/",
+        "code/modules/reagents/drug_classes.dm"
+      ],
+      "retired_baseline": true
+    },
+    "drug_crops": {
+      "probes": [
+        "tests/drug_crops/probe.dm"
+      ],
+      "paths": [
+        "tests/drug_crops/"
+      ],
+      "retired_baseline": true
+    },
+    "drug_preparations": {
+      "probes": [
+        "tests/drug_preparations/probe.dm"
+      ],
+      "paths": [
+        "tests/drug_preparations/",
+        "code/modules/1713/drug_preparations.dm",
+        "tests/sprites/create_drugs.py"
+      ],
+      "retired_baseline": true
+    },
+    "drug_refining": {
+      "probes": [
+        "tests/drug_refining/probe.dm"
+      ],
+      "paths": [
+        "tests/drug_refining/",
+        "code/modules/reagents/drug_refining.dm"
+      ],
+      "retired_baseline": true
+    },
+    "dugout_canoe": {
+      "probes": [
+        "tests/dugout_canoe/outrigger_tank_probe.dm",
+        "tests/dugout_canoe/probe.dm"
+      ],
+      "paths": [
+        "tests/dugout_canoe/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/dugout_canoe.dm",
+        "icons/obj/vehicles/dugout_canoe.dmi"
+      ]
+    },
+    "early_vehicles": {
+      "probes": [
+        "tests/early_vehicles/probe.dm"
+      ],
+      "paths": [
+        "tests/early_vehicles/",
+        "code/modules/1713/machinery/modular_vehicles/halftracks.dm",
+        "code/modules/1713/machinery/modular_vehicles/traction_engine.dm",
+        "code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_glider.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/machinery/vehicles.dm",
+        "code/modules/1713/machinery/modular_vehicles/wheels.dm",
+        "code/modules/1713/machinery/modular_vehicles/car_workshop.dm",
+        "code/modules/1713/machinery/modular_vehicles/vehicle_speeds.dm",
+        "code/modules/craft/vehicle_assembly.dm",
+        "code/modules/craft/vehicle_works.dm",
+        "code/game/objects/structures/cart_hitch.dm",
+        "code/modules/1713/machinery/modular_vehicles/aircraft/aircraft.dm",
+        "code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_parts.dm",
+        "code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_hangar.dm"
+      ]
+    },
+    "earth_building": {
+      "probes": [
+        "tests/earth_building/probe.dm"
+      ],
+      "paths": [
+        "tests/earth_building/",
+        "code/modules/1713/earth_building.dm",
+        "icons/obj/earth_building.dmi",
+        "tests/sprites/create_earth_building.py"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/building_insulation.dm",
+        "code/modules/1713/weather.dm"
+      ]
+    },
+    "edge_climbing": {
+      "probes": [
+        "tests/edge_climbing/native_probe.dm"
+      ],
+      "paths": [
+        "tests/edge_climbing/",
+        "code/modules/multiz/edge_climbing.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/pit_climbing.dm",
+        "code/modules/multiz/open_space.dm",
+        "code/game/objects/building_levels.dm",
+        "code/game/turfs/turf.dm",
+        "code/_onclick/other_mobs.dm",
+        "code/game/objects/structures/tree_climbing.dm"
+      ]
+    },
+    "extreme_weather_gear": {
+      "probes": [
+        "tests/extreme_weather_gear/probe.dm"
+      ],
+      "paths": [
+        "tests/extreme_weather_gear/",
+        "code/modules/1713/extreme_weather_gear.dm",
+        "icons/obj/clothing/extreme_weather.dmi",
+        "icons/mob/extreme_weather.dmi",
+        "icons/mob/items/lefthand_extreme_weather.dmi",
+        "icons/mob/items/righthand_extreme_weather.dmi",
+        "tests/sprites/create_extreme_weather_gear.py"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "config/crafting/material_recipes_global.txt",
+        "config/craft_needs.json",
+        "code/modules/research_tree/research_node.dm",
+        "code/game/mob/living/carbon/human/human_life.dm",
+        "code/game/mob/living/carbon/human/update_icons.dm"
+      ]
+    },
+    "faction_away_work": {
+      "probes": [
+        "tests/faction_away_work/probe.dm",
+        "tests/faction_away_work/storey_probe.dm"
+      ],
+      "paths": [
+        "tests/faction_away_work/",
+        "code/modules/agent_control/faction_away_work.dm",
+        "code/modules/persistence/character_away.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/agent_control/disconnect_needs.dm",
+        "code/modules/agent_control/disconnect_protection.dm",
+        "code/modules/persistence/region_relay.dm",
+        "code/game/mob/groups/faction_stockpiles.dm",
+        "code/game/mob/groups/factions.dm",
+        "code/game/mob/living/login.dm"
+      ]
+    },
+    "faction_banner_load": {
+      "probes": [
+        "tests/faction_banner_load/probe.dm"
+      ],
+      "paths": [
+        "tests/faction_banner_load/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/groups/factions.dm",
+        "code/game/mob/groups/religions.dm"
+      ]
+    },
+    "faction_bills": {
+      "probes": [
+        "tests/faction_bills/probe.dm"
+      ],
+      "paths": [
+        "tests/faction_bills/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/groups/faction_bills.dm",
+        "code/game/mob/groups/faction_treasury.dm",
+        "code/game/mob/groups/faction_roster.dm"
+      ]
+    },
+    "faction_justice": {
+      "probes": [
+        "tests/faction_justice/probe.dm"
+      ],
+      "paths": [
+        "tests/faction_justice/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/groups/faction_justice.dm",
+        "code/modules/1713/cmss13_ops.dm",
+        "code/game/mob/groups/faction_treasury.dm",
+        "code/game/mob/groups/factions.dm",
+        "code/game/mob/groups/faction_law_books.dm",
+        "code/modules/admin/courts_admin.dm",
+        "code/game/mob/groups/faction_custody.dm",
+        "code/modules/accolades/accolades.dm",
+        "code/game/mob/groups/faction_court_cases.dm",
+        "code/modules/1713/fingerprint_register.dm",
+        "code/game/mob/groups/faction_civil.dm",
+        "code/modules/1713/marketplace.dm",
+        "code/game/mob/groups/faction_binding.dm",
+        "code/game/mob/groups/faction_permits.dm",
+        "code/game/objects/structures/key_doors/key_door.dm",
+        "code/modules/persistence/bed_return.dm",
+        "code/modules/provinces/province_stake.dm",
+        "code/game/mob/groups/faction_witness.dm",
+        "code/game/mob/living/carbon/human/human_defense.dm",
+        "code/game/mob/living/carbon/human/human_attackhand.dm",
+        "code/game/objects/structures/key_doors/fitted_locks.dm",
+        "code/modules/1713/forensics.dm",
+        "code/game/mob/groups/faction_death.dm",
+        "code/game/mob/living/carbon/human/death.dm",
+        "code/modules/research_tree/death_legacy.dm",
+        "code/game/mob/living/carbon/human/resuscitation.dm",
+        "code/modules/persistence/region_travel_condition.dm",
+        "code/game/mob/groups/faction_treaties.dm",
+        "code/game/mob/groups/faction_appeals.dm",
+        "code/game/mob/groups/faction_court_offices.dm"
+      ]
+    },
+    "faction_offices": {
+      "probes": [
+        "tests/faction_offices/probe.dm"
+      ],
+      "paths": [
+        "tests/faction_offices/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/groups/faction_offices.dm",
+        "code/game/mob/groups/factions.dm",
+        "code/game/mob/groups/faction_roster.dm",
+        "code/modules/paperwork/faction_seals.dm",
+        "code/modules/1713/coin_mint.dm",
+        "code/game/mob/groups/faction_houses.dm",
+        "code/game/mob/living/carbon/human/name_change.dm"
+      ]
+    },
+    "faction_papers": {
+      "probes": [
+        "tests/faction_papers/probe.dm"
+      ],
+      "paths": [
+        "tests/faction_papers/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/groups/faction_papers.dm",
+        "code/game/mob/groups/faction_permits.dm",
+        "code/game/objects/structures/key_doors/key_door.dm",
+        "code/game/mob/groups/faction_offices.dm",
+        "code/game/mob/groups/faction_roster.dm",
+        "code/game/mob/groups/factions.dm"
+      ]
+    },
+    "faction_permits": {
+      "probes": [
+        "tests/faction_permits/probe.dm"
+      ],
+      "paths": [
+        "tests/faction_permits/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/groups/faction_permits.dm",
+        "code/game/mob/groups/faction_papers.dm",
+        "code/game/mob/groups/land_registry.dm",
+        "code/game/objects/items/stacks/craft_guards.dm"
+      ]
+    },
+    "faction_plans": {
+      "probes": [
+        "tests/faction_plans/probe.dm"
+      ],
+      "paths": [
+        "tests/faction_plans/",
+        "code/game/mob/groups/faction_plans.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/groups/faction_runways.dm",
+        "code/game/objects/structures/noticeboard.dm",
+        "code/game/objects/build_markers.dm",
+        "code/game/objects/house_plan_pegs.dm",
+        "code/game/mob/groups/faction_offices.dm",
+        "code/game/mob/groups/faction_recruitment.dm",
+        "code/modules/1713/rail_plan.dm",
+        "code/modules/1713/train_works.dm",
+        "code/modules/1713/waterworks_plan.dm",
+        "code/modules/craft/vehicle_sheet_projects.dm",
+        "code/modules/craft/vehicle_sheet_works.dm",
+        "code/modules/naval/slipway_draught.dm"
+      ]
+    },
+    "faction_seals": {
+      "probes": [
+        "tests/faction_seals/probe.dm"
+      ],
+      "paths": [
+        "tests/faction_seals/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/paperwork/faction_seals.dm",
+        "code/modules/paperwork/stamps.dm",
+        "code/game/mob/groups/faction_roster.dm"
+      ]
+    },
+    "faction_stockpiles": {
+      "probes": [
+        "tests/faction_stockpiles/probe.dm"
+      ],
+      "paths": [
+        "tests/faction_stockpiles/",
+        "code/game/mob/groups/faction_stockpiles.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/groups/faction_offices.dm",
+        "code/game/mob/groups/factions.dm",
+        "code/game/mob/groups/faction_recruitment.dm"
+      ]
+    },
+    "faction_substances": {
+      "probes": [
+        "tests/faction_substances/probe.dm"
+      ],
+      "paths": [
+        "tests/faction_substances/",
+        "code/game/mob/groups/faction_substances.dm"
+      ],
+      "retired_baseline": true
+    },
+    "faction_towns": {
+      "probes": [
+        "tests/faction_towns/probe.dm"
+      ],
+      "paths": [
+        "tests/faction_towns/",
+        "code/game/mob/groups/faction_towns.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/groups/factions.dm",
+        "code/game/mob/groups/faction_recruitment.dm",
+        "code/modules/1713/room_descriptions.dm",
+        "code/modules/provinces/province_town_start.dm"
+      ]
+    },
+    "faction_treasury": {
+      "probes": [
+        "tests/faction_treasury/probe.dm"
+      ],
+      "paths": [
+        "tests/faction_treasury/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/groups/faction_treasury.dm",
+        "code/modules/1713/marketplace.dm",
+        "code/game/mob/groups/faction_roster.dm"
+      ]
+    },
+    "faction_treaties": {
+      "probes": [
+        "tests/faction_treaties/probe.dm"
+      ],
+      "paths": [
+        "tests/faction_treaties/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/groups/faction_treaties.dm",
+        "code/game/mob/groups/faction_offices.dm",
+        "code/game/mob/groups/faction_roster.dm",
+        "code/game/mob/groups/factions.dm"
+      ]
+    },
+    "faction_work_details": {
+      "probes": [
+        "tests/faction_work_details/probe.dm"
+      ],
+      "paths": [
+        "tests/faction_work_details/",
+        "code/game/mob/groups/faction_work_details.dm",
+        "code/modules/agent_control/faction_away_jobs.dm",
+        "code/modules/agent_control/faction_away_pets.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/agent_control/faction_away_work.dm",
+        "code/game/mob/groups/faction_stockpiles.dm",
+        "code/game/mob/groups/faction_recruitment.dm",
+        "code/game/mob/groups/factions.dm"
+      ]
+    },
+    "familiarity": {
+      "probes": [
+        "tests/familiarity/probe.dm"
+      ],
+      "paths": [
+        "tests/familiarity/",
+        "code/modules/research_tree/familiarity.dm"
+      ],
+      "retired_baseline": true
+    },
+    "farm_machinery": {
+      "probes": [
+        "tests/farm_machinery/probe.dm"
+      ],
+      "paths": [
+        "tests/farm_machinery/",
+        "code/modules/1713/farm_machinery.dm",
+        "tests/sprites/create_farm_implements.py",
+        "icons/obj/farm_implements.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/farming.dm",
+        "code/game/objects/structures/cart_hitch.dm",
+        "code/modules/space/surface_rovers.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "farm_workshop_machines": {
+      "probes": [
+        "tests/farm_workshop_machines/probe.dm"
+      ],
+      "paths": [
+        "tests/farm_workshop_machines/",
+        "code/modules/1713/farm_workshop_machines.dm",
+        "tests/sprites/create_farm_machines.py",
+        "icons/obj/farm_machines.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/dressmaking.dm",
+        "code/modules/research_tree/research_node.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "fat_lights": {
+      "probes": [
+        "tests/fat_lights/probe.dm"
+      ],
+      "paths": [
+        "tests/fat_lights/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/fat_lights.dm",
+        "code/modules/1713/light_fuel.dm",
+        "code/modules/1713/lantern.dm",
+        "code/modules/1713/animal_harvest.dm",
+        "icons/obj/fat_lights.dmi",
+        "tests/sprites/create_fat_lights.py"
+      ]
+    },
+    "fat_rendering": {
+      "probes": [
+        "tests/fat_rendering/probe.dm"
+      ],
+      "paths": [
+        "tests/fat_rendering/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/rendering_kettle.dm",
+        "code/game/objects/items/weapons/candle.dm"
+      ]
+    },
+    "field_kitchen": {
+      "probes": [
+        "tests/field_kitchen/probe.dm",
+        "tests/field_kitchen/reload_probe.dm"
+      ],
+      "paths": [
+        "tests/field_kitchen/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/field_kitchen.dm",
+        "code/game/objects/structures/kitchen/pot.dm",
+        "code/game/objects/structures/kitchen/cooked_meals.dm",
+        "icons/obj/structures/field_kitchen.dmi"
+      ]
+    },
+    "fire_engine": {
+      "probes": [
+        "tests/fire_engine/probe.dm"
+      ],
+      "paths": [
+        "tests/fire_engine/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/fire_engine.dm",
+        "code/modules/1713/firefighting_pump.dm",
+        "icons/obj/fire_engine.dmi",
+        "tests/sprites/create_fire_engine.py"
+      ]
+    },
+    "fire_smoke_breathing": {
+      "probes": [
+        "tests/fire_smoke/probe.dm"
+      ],
+      "paths": [
+        "tests/fire_smoke/",
+        "code/modules/1713/fire_smoke.dm"
+      ],
+      "retired_baseline": true
+    },
+    "firefighting": {
+      "probes": [
+        "tests/firefighting/probe.dm"
+      ],
+      "paths": [
+        "tests/firefighting/",
+        "code/modules/1713/firefighting.dm",
+        "code/modules/1713/firefighting_water.dm",
+        "code/modules/1713/firefighting_hook.dm",
+        "code/modules/1713/firefighting_pump.dm",
+        "code/game/objects/items/weapons/tools.dm",
+        "code/modules/1713/oil_fires.dm",
+        "code/modules/1713/fire_storeys.dm",
+        "tests/storey_fire_burn/",
+        "icons/obj/firefighting.dmi",
+        "tests/sprites/create_firefighting.py"
+      ],
+      "retired_baseline": true
+    },
+    "flora_regressions": {
+      "probes": [
+        "tests/flora_regrowth/probe.dm"
+      ],
+      "paths": [
+        "tests/flora_regrowth/",
+        "tests/ecology_spawning/",
+        "code/modules/ecology/flora_regrowth.dm",
+        "code/modules/ecology/ecology_spawning.dm"
+      ],
+      "retired_baseline": true
+    },
+    "food_carriers": {
+      "probes": [
+        "tests/food_carriers/probe.dm"
+      ],
+      "paths": [
+        "tests/food_carriers/",
+        "code/modules/1713/food_carriers.dm",
+        "icons/obj/food_carriers.dmi",
+        "tests/sprites/create_food_carriers.py"
+      ],
+      "retired_baseline": true
+    },
+    "food_temperature": {
+      "probes": [
+        "tests/food_temperature/probe.dm"
+      ],
+      "paths": [
+        "tests/food_temperature/",
+        "code/modules/1713/food_temperature.dm"
+      ],
+      "retired_baseline": true
+    },
+    "foraging": {
+      "probes": [
+        "tests/foraging/probe.dm"
+      ],
+      "paths": [
+        "tests/foraging/",
+        "code/modules/ecology/foraging.dm",
+        "docs/foraging.md"
+      ],
+      "retired_baseline": true
+    },
+    "furniture_use": {
+      "probes": [
+        "tests/furniture_use/probe.dm"
+      ],
+      "paths": [
+        "tests/furniture_use/",
+        "code/game/objects/furniture_use.dm",
+        "code/__defines/furniture_use.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/_onclick/click.dm",
+        "code/game/mob/living/carbon/human/limb_gestures.dm",
+        "code/game/mob/living/carbon/human/limb_drills.dm",
+        "code/game/mob/living/carbon/human/limb_floor.dm",
+        "code/game/mob/living/carbon/human/limb_work.dm",
+        "code/game/mob/living/carbon/human/limb_use.dm",
+        "code/game/objects/objs.dm",
+        "code/modules/nano/tgui.dm"
+      ]
+    },
+    "gap_jump": {
+      "probes": [
+        "tests/gap_jump/probe.dm"
+      ],
+      "paths": [
+        "tests/gap_jump/",
+        "code/modules/multiz/gap_jump.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/open_space.dm",
+        "code/modules/multiz/edge_climbing.dm",
+        "code/modules/multiz/pit_climbing.dm",
+        "code/game/objects/building_levels.dm",
+        "code/game/mob/mob_movement.dm"
+      ]
+    },
+    "garden_design": {
+      "probes": [
+        "tests/garden_design/closed_pot_probe.dm",
+        "tests/garden_design/probe.dm"
+      ],
+      "paths": [
+        "tests/garden_design/",
+        "code/modules/1713/garden_design.dm",
+        "icons/obj/topiary.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/structures/wild.dm"
+      ]
+    },
+    "gas_lighting": {
+      "probes": [
+        "tests/gas_lighting/probe.dm"
+      ],
+      "paths": [
+        "tests/gas_lighting/",
+        "code/modules/1713/gas_lighting.dm",
+        "tests/sprites/create_gas_lamp.py",
+        "icons/obj/gas_lamp.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/research_tree/research_node.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "gatling": {
+      "probes": [
+        "tests/gatling/probe.dm"
+      ],
+      "paths": [
+        "tests/gatling/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/weapons/guns/mg/stationary/gatling.dm",
+        "code/modules/1713/weapons/guns/mg/_stationary.dm",
+        "icons/obj/guns/gatling.dmi",
+        "tests/sprites/create_gatling.py"
+      ]
+    },
+    "geiger_counter": {
+      "probes": [
+        "tests/geiger_counter/probe.dm"
+      ],
+      "paths": [
+        "tests/geiger_counter/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/radiation.dm"
+      ]
+    },
+    "german_loadouts": {
+      "probes": [
+        "tests/german_loadouts/probe.dm"
+      ],
+      "paths": [
+        "tests/german_loadouts/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/jobs/ancient.dm"
+      ]
+    },
+    "greek_fire": {
+      "probes": [
+        "tests/greek_fire/probe.dm",
+        "tests/greek_fire/reload_lit_probe.dm"
+      ],
+      "paths": [
+        "tests/greek_fire/",
+        "code/modules/1713/greek_fire.dm",
+        "tests/sprites/create_greek_fire.py",
+        "icons/obj/greek_fire.dmi",
+        "icons/mob/items/lefthand_greek_fire.dmi",
+        "icons/mob/items/righthand_greek_fire.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "green_revolution": {
+      "probes": [
+        "tests/green_revolution/probe.dm"
+      ],
+      "paths": [
+        "tests/green_revolution/",
+        "code/modules/1713/green_revolution.dm",
+        "tests/sprites/create_farm_machines.py",
+        "icons/obj/farm_machines.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/ecology/mouse_nests.dm",
+        "code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_arming.dm",
+        "code/game/objects/farming.dm",
+        "code/modules/research_tree/research_node.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "ground_crossing": {
+      "probes": [
+        "tests/ground_crossing/car_family_probe.dm",
+        "tests/ground_crossing/probe.dm",
+        "tests/ground_crossing/recovery_probe.dm"
+      ],
+      "paths": [
+        "tests/ground_crossing/",
+        "code/modules/1713/machinery/modular_vehicles/ground_crossing.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/machinery/modular_vehicles/axis.dm",
+        "code/modules/persistence/region_travel.dm"
+      ]
+    },
+    "groundwater": {
+      "probes": [
+        "tests/groundwater/probe.dm"
+      ],
+      "paths": [
+        "tests/groundwater/",
+        "code/modules/1713/groundwater_basins.dm",
+        "docs/groundwater.md",
+        "code/modules/1713/salt_ground.dm",
+        "docs/salt-ground.md",
+        "code/modules/1713/geothermal_ground.dm",
+        "docs/geothermal-ground.md"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/storey_rock.dm",
+        "code/modules/1713/dug_wells.dm",
+        "code/modules/1713/prospecting.dm",
+        "code/game/objects/structures/watercloset.dm"
+      ]
+    },
+    "gun_blueprints": {
+      "probes": [
+        "tests/gun_blueprints/probe.dm"
+      ],
+      "paths": [
+        "tests/gun_blueprints/",
+        "code/modules/1713/gunsmithing/gun_design_code.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/gunsmithing/gunsmith.dm",
+        "code/modules/1713/blueprint.dm",
+        "code/modules/paintings/design_codes.dm"
+      ]
+    },
+    "gun_chamber": {
+      "probes": [
+        "tests/gun_chamber/probe.dm"
+      ],
+      "paths": [
+        "tests/gun_chamber/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/weapons/guns/_gun.dm",
+        "code/modules/1713/weapons/guns/shotguns.dm",
+        "code/modules/1713/weapons/guns/lever_action.dm",
+        "code/modules/1713/weapons/guns/revolvers.dm"
+      ]
+    },
+    "ham_rot": {
+      "probes": [
+        "tests/ham_rot/probe.dm"
+      ],
+      "paths": [
+        "tests/ham_rot/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/complex_production.dm",
+        "icons/obj/complex_foods.dmi",
+        "tests/sprites/create_rotten_ham.py"
+      ]
+    },
+    "handloading": {
+      "probes": [
+        "tests/handloading/probe.dm"
+      ],
+      "paths": [
+        "tests/handloading/",
+        "docs/firearm-coverage.json",
+        "code/modules/projectiles/handloading.dm",
+        "code/modules/projectiles/_ammo_casing.dm"
+      ],
+      "retired_baseline": true
+    },
+    "hay": {
+      "probes": [
+        "tests/hay/probe.dm"
+      ],
+      "paths": [
+        "tests/hay/",
+        "code/modules/1713/hay.dm",
+        "icons/obj/hay.dmi"
+      ],
+      "retired_baseline": true
+    },
+    "herb_garden": {
+      "probes": [
+        "tests/herb_garden/probe.dm"
+      ],
+      "paths": [
+        "tests/herb_garden/",
+        "code/modules/1713/herb_garden.dm",
+        "code/modules/ecology/flora_regrowth.dm",
+        "code/modules/ecology/foraging.dm",
+        "icons/farming/plants.dmi",
+        "icons/farming/seeds.dmi",
+        "icons/obj/food/food.dmi",
+        "icons/obj/food/dryed.dmi",
+        "icons/obj/food/dryer.dmi",
+        "code/modules/1713/herbalism.dm",
+        "icons/obj/herbalism.dmi",
+        "code/modules/1713/lantern.dm",
+        "code/modules/1713/light_fuel.dm"
+      ],
+      "retired_baseline": true
+    },
+    "hidden_trapdoors": {
+      "probes": [
+        "tests/hidden_trapdoors/probe.dm"
+      ],
+      "paths": [
+        "tests/hidden_trapdoors/",
+        "code/game/objects/structures/trapdoor_covers.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/structures/trapdoors.dm",
+        "code/modules/1713/siege/castle_traps.dm",
+        "code/modules/1713/woven_art.dm",
+        "code/modules/1713/extra_floors.dm",
+        "code/modules/1713/mechanisms.dm",
+        "code/modules/1713/room_descriptions.dm",
+        "code/modules/1713/room_descriptions_storeys.dm",
+        "code/modules/agent_control/agent_characters.dm"
+      ]
+    },
+    "horse_breeding": {
+      "probes": [
+        "tests/horse_breeding/probe.dm"
+      ],
+      "paths": [
+        "tests/horse_breeding/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/horse_breeding.dm",
+        "icons/mob/animal_64.dmi",
+        "icons/obj/horseshoes.dmi",
+        "code/game/mob/mob_movement.dm",
+        "code/modules/agent_control/agent_movement.dm",
+        "code/game/objects/structures/cart_hitch.dm"
+      ]
+    },
+    "house_arms": {
+      "probes": [
+        "tests/house_arms/probe.dm"
+      ],
+      "paths": [
+        "tests/house_arms/",
+        "code/game/mob/groups/house_arms.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/groups/player_houses.dm",
+        "code/game/mob/groups/factions.dm",
+        "code/game/objects/items/stacks/stack.dm"
+      ]
+    },
+    "house_staff": {
+      "probes": [
+        "tests/house_staff/probe.dm"
+      ],
+      "paths": [
+        "tests/house_staff/",
+        "code/modules/admin/house_staff.dm",
+        "code/modules/admin/house_staff_view.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/groups/faction_houses.dm",
+        "code/game/mob/groups/faction_roster.dm",
+        "code/modules/admin/admin_verbs.dm"
+      ]
+    },
+    "hvac_ducts": {
+      "probes": [
+        "tests/hvac_ducts/probe.dm"
+      ],
+      "paths": [
+        "tests/hvac_ducts/",
+        "code/modules/1713/hvac_ducts.dm",
+        "icons/obj/hvac.dmi",
+        "tests/sprites/create_hvac.py"
+      ],
+      "retired_baseline": true
+    },
+    "hydro_power": {
+      "probes": [
+        "tests/river_flow/hydro_probe.dm"
+      ],
+      "paths": [
+        "tests/hydro_power/",
+        "code/modules/1713/machinery/hydro_power.dm",
+        "tests/river_flow/hydro_probe.dm",
+        "tests/sprites/create_hydro_power.py",
+        "icons/obj/hydro_power.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/machinery/renewable_generation.dm",
+        "code/game/objects/items/stacks/stack.dm",
+        "code/game/objects/items/stacks/craft_guards.dm",
+        "code/game/turfs/floor_types.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "idle_fixture_wake": {
+      "probes": [
+        "tests/idle_fixture_wake/probe.dm"
+      ],
+      "paths": [
+        "tests/idle_fixture_wake/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/structures/watercloset.dm",
+        "code/game/objects/structures/kitchen/pot.dm",
+        "code/modules/1713/field_kitchen.dm",
+        "code/game/objects/structures/iv_drip.dm",
+        "code/game/objects/structures/optable.dm",
+        "code/modules/1713/punishment.dm"
+      ]
+    },
+    "incision_clamp": {
+      "probes": [
+        "tests/incision_clamp/probe.dm"
+      ],
+      "paths": [
+        "tests/incision_clamp/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/organs/organ_external.dm"
+      ]
+    },
+    "item_give": {
+      "probes": [
+        "tests/item_give/probe.dm"
+      ],
+      "paths": [
+        "tests/item_give/",
+        "code/game/mob/living/carbon/give.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/inventory.dm"
+      ]
+    },
+    "item_pile_targeting": {
+      "probes": [
+        "tests/item_piles/probe.dm"
+      ],
+      "paths": [
+        "tests/item_piles/",
+        "code/game/objects/items/item_piles.dm",
+        "code/_onclick/click.dm",
+        "code/game/objects/items/paper/paper.dm"
+      ],
+      "retired_baseline": true
+    },
+    "jewellery": {
+      "probes": [
+        "tests/jewellery/probe.dm"
+      ],
+      "paths": [
+        "tests/jewellery/",
+        "code/modules/1713/jewellery.dm",
+        "icons/obj/jewellery.dmi",
+        "icons/mob/jewellery.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/living/carbon/human/update_icons.dm"
+      ]
+    },
+    "job_loadouts": {
+      "probes": [
+        "tests/job_loadouts/probe.dm"
+      ],
+      "paths": [
+        "tests/job_loadouts/",
+        "code/game/jobs/job.dm"
+      ],
+      "retired_baseline": true
+    },
+    "jungle_hiding": {
+      "probes": [
+        "tests/jungle_hiding/probe.dm"
+      ],
+      "paths": [
+        "tests/jungle_hiding/"
+      ],
+      "retired_baseline": true
+    },
+    "knowledge_spread": {
+      "probes": [
+        "tests/knowledge_spread/probe.dm"
+      ],
+      "paths": [
+        "tests/knowledge_spread/",
+        "code/modules/research_tree/knowledge_spread.dm",
+        "code/modules/research_tree/tech_tree_view.dm",
+        "code/modules/research_tree/book_interface.dm",
+        "code/modules/research_tree/book_research.dm",
+        "code/modules/research_tree/era_loss.dm",
+        "code/modules/research_tree/scholar_tools.dm",
+        "code/modules/research_tree/trade_learning.dm",
+        "code/modules/research_tree/_research_tree_defines.dm"
+      ],
+      "retired_baseline": true
+    },
+    "land_registry": {
+      "probes": [
+        "tests/land_registry/probe.dm"
+      ],
+      "paths": [
+        "tests/land_registry/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/groups/land_registry.dm",
+        "code/game/mob/groups/faction_treasury.dm",
+        "code/game/mob/groups/faction_roster.dm"
+      ]
+    },
+    "lanyards": {
+      "probes": [
+        "tests/lanyards/probe.dm"
+      ],
+      "paths": [
+        "tests/lanyards/",
+        "code/modules/1713/lanyards.dm",
+        "icons/obj/lanyards.dmi",
+        "icons/mob/lanyards.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/_onclick/inventory_drag.dm",
+        "code/game/objects/items.dm",
+        "code/modules/storage_window/storage_window.dm"
+      ]
+    },
+    "late_medicine": {
+      "probes": [
+        "tests/late_medicine/probe.dm"
+      ],
+      "paths": [
+        "tests/late_medicine/",
+        "code/modules/medicine/late_machines.dm",
+        "tests/sprites/create_late_medicine.py",
+        "icons/obj/late_medicine.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/medicine/treatment_matrix.json",
+        "code/modules/research_tree/research_node.dm",
+        "tests/sprites/required-types.json",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "late_mining": {
+      "probes": [
+        "tests/late_mining/probe.dm"
+      ],
+      "paths": [
+        "tests/late_mining/",
+        "code/modules/1713/late_mining.dm",
+        "docs/late_mining.md",
+        "icons/obj/late_mining.dmi",
+        "tests/sprites/create_late_mining.py"
+      ],
+      "retired_baseline": true
+    },
+    "launcher_presence": {
+      "probes": [
+        "tests/launcher_presence/probe.dm"
+      ],
+      "paths": [
+        "tests/launcher_presence/",
+        "code/modules/launcher_presence/"
+      ],
+      "retired_baseline": true
+    },
+    "leader_orders": {
+      "probes": [
+        "tests/leader_orders/probe.dm"
+      ],
+      "paths": [
+        "tests/leader_orders/",
+        "code/modules/1713/leader_orders.dm",
+        "code/modules/1713/military_music.dm",
+        "icons/obj/military_music.dmi",
+        "tests/sprites/create_military_music.py"
+      ],
+      "retired_baseline": true
+    },
+    "leech_wait": {
+      "probes": [
+        "tests/leech_wait/probe.dm"
+      ],
+      "paths": [
+        "tests/leech_wait/",
+        "code/game/mob/living/simple_animal/friendly/leech.dm"
+      ],
+      "retired_baseline": true
+    },
+    "limber": {
+      "probes": [
+        "tests/limber/probe.dm"
+      ],
+      "paths": [
+        "tests/limber/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/limber.dm",
+        "code/game/objects/structures/cart_hitch.dm",
+        "icons/obj/limber.dmi",
+        "tests/sprites/create_limber.py"
+      ]
+    },
+    "linen_bin": {
+      "probes": [
+        "tests/linen_bin/probe.dm"
+      ],
+      "paths": [
+        "tests/linen_bin/",
+        "code/game/objects/structures/bedsheet_bin.dm"
+      ],
+      "retired_baseline": true
+    },
+    "livestock_genetics": {
+      "probes": [
+        "tests/livestock_genetics/overlap_probe.dm",
+        "tests/livestock_genetics/probe.dm"
+      ],
+      "paths": [
+        "tests/livestock_genetics/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/livestock_genetics.dm",
+        "code/game/mob/living/simple_animal/friendly/farm_animals.dm",
+        "code/game/mob/living/simple_animal/friendly/birds.dm",
+        "code/modules/1713/animal_harvest.dm",
+        "code/modules/1713/domestication.dm"
+      ]
+    },
+    "locket_storage": {
+      "probes": [
+        "tests/locket_storage/probe.dm"
+      ],
+      "paths": [
+        "tests/locket_storage/",
+        "code/game/objects/items/clothing/under/accessories/lockets.dm",
+        "icons/obj/clothing/ties.dmi"
+      ],
+      "retired_baseline": true
+    },
+    "lode": {
+      "probes": [
+        "tests/lode/probe.dm"
+      ],
+      "paths": [
+        "tests/lode/",
+        "code/modules/1713/lode.dm",
+        "docs/lode.md",
+        "icons/obj/lode.dmi",
+        "tests/sprites/create_lode.py"
+      ],
+      "retired_baseline": true
+    },
+    "log_runtimes": {
+      "probes": [
+        "tests/log_runtimes/probe.dm"
+      ],
+      "paths": [
+        "tests/log_runtimes/",
+        "code/modules/statpanel/statpanel.dm"
+      ],
+      "retired_baseline": true
+    },
+    "mains_fixtures": {
+      "probes": [
+        "tests/mains_fixtures/probe.dm"
+      ],
+      "paths": [
+        "tests/mains_fixtures/",
+        "code/modules/1713/mains_fixtures.dm",
+        "docs/mains-fixtures.md"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/structures/watercloset.dm",
+        "code/modules/1713/sewers.dm",
+        "code/modules/1713/aqueducts.dm",
+        "code/modules/1713/station_water.dm",
+        "code/modules/1713/floor_drains.dm",
+        "code/modules/1713/bathing.dm",
+        "code/game/mob/living/carbon/human/shit_piss.dm"
+      ]
+    },
+    "martial_schools": {
+      "probes": [
+        "tests/martial_schools/probe.dm"
+      ],
+      "paths": [
+        "tests/martial_schools/",
+        "code/modules/1713/martial_arts/martial_schools.dm",
+        "code/modules/1713/martial_arts/martial_training.dm",
+        "code/modules/1713/martial_arts/martial_setup.dm",
+        "code/__defines/martial.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/research_tree/research_node.dm",
+        "code/modules/persistence/region_travel.dm"
+      ]
+    },
+    "mead_lid_timing": {
+      "probes": [
+        "tests/bee_products/honeycomb_lid_probe.dm",
+        "tests/bee_products/probe.dm",
+        "tests/bee_products/render_comb_probe.dm"
+      ],
+      "paths": [
+        "tests/bee_products/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/mead.dm",
+        "code/modules/reagents/reagent_containers/glass.dm"
+      ]
+    },
+    "meat_slicing": {
+      "probes": [
+        "tests/meat_slicing/probe.dm"
+      ],
+      "paths": [
+        "tests/meat_slicing/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/reagents/reagent_containers/food/snacks/meat.dm",
+        "code/modules/reagents/reagent_containers/food/snacks.dm"
+      ]
+    },
+    "medical_side_effects": {
+      "probes": [
+        "tests/medical_side_effects/probe.dm"
+      ],
+      "paths": [
+        "tests/medical_side_effects/",
+        "code/game/mob/living/carbon/human/MedicalSideEffects.dm"
+      ],
+      "retired_baseline": true
+    },
+    "medicine_items": {
+      "probes": [
+        "tests/medicine_items/probe.dm"
+      ],
+      "paths": [
+        "tests/medicine_items/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/reagents/reagent_containers/syringe.dm",
+        "icons/obj/syringe.dmi"
+      ]
+    },
+    "medieval_visor": {
+      "probes": [
+        "tests/medieval_visor/probe.dm"
+      ],
+      "paths": [
+        "tests/medieval_visor/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/apparel_medieval.dm"
+      ]
+    },
+    "mercury": {
+      "probes": [
+        "tests/mercury/probe.dm"
+      ],
+      "paths": [
+        "tests/mercury/",
+        "code/modules/1713/mercury.dm",
+        "docs/mercury.md",
+        "icons/obj/mercury.dmi",
+        "tests/sprites/create_mercury.py"
+      ],
+      "retired_baseline": true
+    },
+    "mercury_crafts": {
+      "probes": [
+        "tests/mercury_crafts/probe.dm"
+      ],
+      "paths": [
+        "tests/mercury_crafts/",
+        "code/modules/1713/mercury_crafts.dm",
+        "docs/mercury_crafts.md",
+        "icons/obj/mercury_crafts.dmi",
+        "icons/mob/mercury_crafts.dmi",
+        "tests/sprites/create_mercury_crafts.py"
+      ],
+      "retired_baseline": true
+    },
+    "military_bridges": {
+      "probes": [
+        "tests/military_bridges/probe.dm"
+      ],
+      "paths": [
+        "tests/military_bridges/",
+        "code/modules/1713/military_bridges.dm",
+        "tests/sprites/create_military_bridges.py",
+        "icons/obj/military_bridges.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/bridges.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "milling": {
+      "probes": [
+        "tests/milling/probe.dm"
+      ],
+      "paths": [
+        "tests/milling/",
+        "code/modules/1713/milling.dm",
+        "docs/milling.md",
+        "icons/obj/milling.dmi",
+        "tests/sprites/create_milling.py"
+      ],
+      "retired_baseline": true
+    },
+    "money_printer_payout": {
+      "probes": [
+        "tests/money_printer_payout/probe.dm"
+      ],
+      "paths": [
+        "tests/money_printer_payout/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/fiatcurrency.dm",
+        "code/modules/1713/complex_production.dm"
+      ]
+    },
+    "mosaics": {
+      "probes": [
+        "tests/mosaics/probe.dm"
+      ],
+      "paths": [
+        "tests/mosaics/",
+        "code/modules/1713/mosaics.dm",
+        "icons/obj/mosaics.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/living/carbon/human/home_comfort.dm"
+      ]
+    },
+    "mounted_combat": {
+      "probes": [
+        "tests/mounted_combat/probe.dm"
+      ],
+      "paths": [
+        "tests/mounted_combat/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/mounted_combat.dm",
+        "code/game/objects/items/weapons/shields.dm",
+        "code/game/mob/living/carbon/human/human_defense.dm"
+      ]
+    },
+    "name_change": {
+      "probes": [
+        "tests/name_change/probe.dm"
+      ],
+      "paths": [
+        "tests/name_change/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/living/carbon/human/name_change.dm",
+        "code/game/mob/groups/faction_papers.dm",
+        "code/game/mob/living/carbon/human/nomads_adoption.dm",
+        "code/modules/admin/player_panel_pages.dm",
+        "code/game/objects/structures/key_doors/fitted_locks.dm",
+        "code/modules/1713/stone_age_traps.dm",
+        "code/modules/craft/craft_register.dm",
+        "code/modules/persistence/region_travel.dm"
+      ]
+    },
+    "naval_backlog_10906": {
+      "probes": [
+        "tests/naval_backlog_10906/probe.dm"
+      ],
+      "paths": [
+        "tests/naval_backlog_10906/",
+        "code/modules/naval/hull_propulsion_aids.dm",
+        "code/modules/naval/hull_bridge_controls.dm",
+        "code/modules/naval/hull_desalination.dm"
+      ],
+      "shared_paths": [
+        "code/__defines/naval.dm",
+        "code/modules/craft/under_way.dm",
+        "code/modules/naval/built_hull.dm",
+        "code/modules/naval/hull_astern.dm",
+        "code/modules/naval/hull_course.dm",
+        "code/modules/naval/hull_drives.dm",
+        "code/modules/naval/hull_storeys.dm",
+        "code/modules/naval/ship_draught.dm",
+        "code/modules/naval/slipway_draught.dm",
+        "code/modules/1713/factory_pipes.dm",
+        "code/modules/1713/piped_barrel.dm"
+      ],
+      "retired_baseline": false
+    },
+    "naval_hydrodynamics": {
+      "probes": [
+        "tests/naval_hydrodynamics/probe.dm"
+      ],
+      "paths": [
+        "tests/naval_hydrodynamics/",
+        "code/__defines/naval.dm",
+        "code/modules/craft/under_way.dm",
+        "code/modules/naval/hull_course.dm"
+      ],
+      "shared_paths": [
+        "code/modules/craft/vehicle_offset_hull.dm",
+        "code/modules/craft/vehicle_steer_goal.dm",
+        "code/modules/naval/built_hull.dm",
+        "code/modules/naval/hull_drives.dm",
+        "code/modules/naval/ship_free_steer.dm"
+      ],
+      "retired_baseline": true
+    },
+    "navigation_instruments": {
+      "probes": [
+        "tests/navigation_instruments/probe.dm"
+      ],
+      "paths": [
+        "tests/navigation_instruments/",
+        "code/modules/1713/navigation_instruments.dm",
+        "tests/sprites/create_navigation_instruments.py",
+        "icons/obj/navigation_instruments.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/naval/voyage_provisions.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "needs_focus": {
+      "probes": [
+        "tests/needs_focus/probe.dm"
+      ],
+      "paths": [
+        "tests/needs_focus/",
+        "code/__defines/needs.dm",
+        "code/game/mob/living/carbon/human/needs_focus.dm"
+      ],
+      "retired_baseline": true
+    },
+    "newcomer_start": {
+      "probes": [
+        "tests/newcomer_start/probe.dm"
+      ],
+      "paths": [
+        "tests/newcomer_start/",
+        "code/game/objects/map_metadata/nomads/newcomer_start.dm"
+      ],
+      "retired_baseline": true
+    },
+    "node_broadcast": {
+      "probes": [
+        "tests/node_broadcast/game.dm"
+      ],
+      "paths": [
+        "tests/node_broadcast/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/research_tree/node_broadcast.dm",
+        "code/modules/1713/modern_telecom.dm"
+      ]
+    },
+    "nomad_raider_combat": {
+      "probes": [
+        "tests/nomad_raids/probe.dm"
+      ],
+      "paths": [
+        "tests/nomad_raids/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/nomad_raids/nomad_raider.dm",
+        "code/modules/nomad_raids/nomad_visit.dm",
+        "code/modules/nomad_raids/nomad_capture.dm",
+        "code/game/mob/living/simple_animal/hostile/humans/human.dm",
+        "code/modules/projectiles/gun.dm",
+        "code/modules/projectiles/guns/projectile.dm",
+        "code/modules/1713/weapons/guns/revolvers.dm",
+        "code/modules/projectiles/_ammo_casing.dm"
+      ]
+    },
+    "npc_lod_phase1": {
+      "probes": [
+        "tests/npc_lod_phase1/probe.dm"
+      ],
+      "paths": [
+        "tests/npc_lod_phase1/",
+        "code/__defines/npc_lod.dm",
+        "code/modules/npc_lod/",
+        "code/processes/npc_lod.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/living/simple_animal/friendly/",
+        "code/game/mob/living/simple_animal/hostile/",
+        "code/modules/1713/livestock_genetics.dm",
+        "code/game/objects/map_metadata/nomads/nomads.dm",
+        "code/modules/persistence/functions.dm",
+        "code/game/mob/living/living.dm",
+        "code/modules/projectiles/targeting/targeting_mob.dm",
+        "code/game/mob/living/carbon/human/human.dm",
+        "code/game/mob/living/simple_animal/simple_animal.dm",
+        "code/game/mob/living/simple_animal/hostile/humans/human.dm",
+        "code/modules/1713/complex_animal/_backend.dm",
+        "code/game/mob/living/simple_animal/hostile/tactical_ai.dm",
+        "code/modules/ecology/ecology_spawning.dm",
+        "code/processes/away_work.dm",
+        "code/game/atoms_movable.dm",
+        "code/modules/persistence/derived_assets.dm",
+        "code/modules/multiz/loft_storeys.dm"
+      ]
+    },
+    "oilwell_barrels": {
+      "probes": [
+        "tests/petroleum_lifecycle/land_probe.dm",
+        "tests/petroleum_lifecycle/offshore_probe.dm",
+        "tests/petroleum_lifecycle/probe.dm"
+      ],
+      "paths": [
+        "tests/petroleum_lifecycle/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/production.dm",
+        "code/modules/1713/factory_chemistry.dm",
+        "code/modules/1713/factory_pipes.dm"
+      ]
+    },
+    "open_air_view": {
+      "probes": [
+        "tests/open_air_view/native_probe.dm"
+      ],
+      "paths": [
+        "tests/open_air_view/",
+        "code/modules/multiz/open_air_view.dm",
+        "code/modules/multiz/look_up.dm",
+        "code/processes/open_air_view.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/building_levels.dm",
+        "code/modules/multiz/building_lighting.dm",
+        "code/game/mob/mob_movement.dm",
+        "code/_onclick/hud/updown_buttons.dm"
+      ]
+    },
+    "open_cave_roof": {
+      "probes": [
+        "tests/open_cave_roof/probe.dm"
+      ],
+      "paths": [
+        "tests/open_cave_roof/",
+        "code/modules/1713/open_cave_roof.dm",
+        "docs/open-cave-roof.md"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/turfs/floor_attackby.dm"
+      ]
+    },
+    "paintings": {
+      "probes": [
+        "tests/paintings/probe.dm"
+      ],
+      "paths": [
+        "tests/paintings/",
+        "code/modules/paintings/",
+        "icons/obj/paintings.dmi",
+        "icons/mob/paintings.dmi",
+        "icons/obj/paintings_gallery.dmi",
+        "tests/sprites/create_paintings.py"
+      ],
+      "retired_baseline": true
+    },
+    "paper_bin_appearance": {
+      "probes": [
+        "tests/paper_bin_appearance/probe.dm"
+      ],
+      "paths": [
+        "tests/paper_bin_appearance/",
+        "code/game/objects/items/bin.dm"
+      ],
+      "retired_baseline": true
+    },
+    "persistence_snapshot_broker": {
+      "probes": [
+        "tests/persistence_snapshot_broker/probe.dm"
+      ],
+      "paths": [
+        "tests/persistence_snapshot_broker/",
+        "tests/snapshot_custody/",
+        "code/modules/persistence/snapshot_broker.dm",
+        "code/modules/persistence/snapshot_custody.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/extraction/instances.dm",
+        "code/modules/persistence/functions.dm",
+        "code/modules/persistence/loading.dm",
+        "code/modules/persistence/saving.dm"
+      ]
+    },
+    "pine_tea": {
+      "probes": [
+        "tests/pine_tea/probe.dm"
+      ],
+      "paths": [
+        "tests/pine_tea/",
+        "code/modules/1713/pine_tea.dm",
+        "tests/sprites/create_bark.py"
+      ],
+      "retired_baseline": true
+    },
+    "pit_climbing": {
+      "probes": [
+        "tests/pit_climbing/native_probe.dm"
+      ],
+      "paths": [
+        "tests/pit_climbing/",
+        "code/modules/multiz/pit_climbing.dm",
+        "code/modules/multiz/hole_ladder.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/dug_underground.dm",
+        "code/modules/1713/tools.dm",
+        "code/game/turfs/floor_attackby.dm"
+      ]
+    },
+    "placer": {
+      "probes": [
+        "tests/placer/probe.dm"
+      ],
+      "paths": [
+        "tests/placer/",
+        "code/modules/1713/placer.dm",
+        "docs/placer.md",
+        "icons/obj/placer.dmi",
+        "tests/sprites/create_placer.py"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/lode.dm",
+        "code/modules/1713/tatara.dm",
+        "code/modules/1713/resource_sifting.dm",
+        "code/modules/1713/automated_sifting.dm"
+      ]
+    },
+    "pointing": {
+      "probes": [
+        "tests/pointing/probe.dm"
+      ],
+      "paths": [
+        "tests/pointing/",
+        "code/game/mob/living/verbs.dm",
+        "code/game/objects/effects/decals/misc.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/_onclick/click.dm",
+        "code/game/mob/living/living.dm",
+        "code/game/mob/observer/ghost/ghost.dm"
+      ]
+    },
+    "pollution": {
+      "probes": [
+        "tests/pollution/probe.dm"
+      ],
+      "paths": [
+        "tests/pollution/",
+        "code/modules/ecology/pollution.dm",
+        "code/processes/pollution.dm",
+        "code/modules/reagents/reagent_pollution.dm",
+        "icons/effects/pollution.dmi"
+      ],
+      "retired_baseline": true
+    },
+    "postwar_home": {
+      "probes": [
+        "tests/postwar_home/probe.dm"
+      ],
+      "paths": [
+        "tests/postwar_home/",
+        "code/modules/1713/postwar_home.dm",
+        "tests/sprites/create_postwar_home.py",
+        "icons/obj/postwar_home.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/feels_like.dm",
+        "code/game/objects/items/devices/instrument_song.dm",
+        "code/modules/research_tree/research_node.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "potted_cinchona": {
+      "probes": [
+        "tests/potted_cinchona/anchor_probe.dm",
+        "tests/potted_cinchona/probe.dm"
+      ],
+      "paths": [
+        "tests/potted_cinchona/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/structures/plant_pots.dm"
+      ]
+    },
+    "preserves": {
+      "probes": [
+        "tests/preserves/probe.dm"
+      ],
+      "paths": [
+        "tests/preserves/",
+        "code/modules/1713/preserves.dm",
+        "icons/obj/food/preserves.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/reagents/reagent_containers/food/snacks.dm"
+      ]
+    },
+    "punch_injury": {
+      "probes": [
+        "tests/punch_injury/probe.dm"
+      ],
+      "paths": [
+        "tests/punch_injury/",
+        "code/game/mob/living/carbon/human/punch_injury.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/living/carbon/human/human_attackhand.dm",
+        "code/game/mob/living/simple_animal/simple_animal.dm"
+      ]
+    },
+    "radio_bands": {
+      "probes": [
+        "tests/radio_bands/probe.dm"
+      ],
+      "paths": [
+        "tests/radio_bands/",
+        "code/modules/1713/radio_bands.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/radio.dm",
+        "code/game/mob/hear_say.dm",
+        "code/modules/1713/gem_science.dm"
+      ]
+    },
+    "railing_dismantle": {
+      "probes": [
+        "tests/railing_dismantle/probe.dm"
+      ],
+      "paths": [
+        "tests/railing_dismantle/",
+        "code/game/objects/structures/railing.dm"
+      ],
+      "retired_baseline": true
+    },
+    "reactors": {
+      "probes": [
+        "tests/reactors/reactor_probe.dm"
+      ],
+      "paths": [
+        "tests/reactors/",
+        "code/modules/1713/machinery/reactors.dm",
+        "code/modules/1713/machinery/reactor_fuel.dm",
+        "code/modules/1713/machinery/reactor_types.dm",
+        "code/modules/1713/machinery/reactor_lwr.dm",
+        "code/modules/1713/machinery/reactor_research.dm",
+        "code/modules/1713/machinery/reactor_compact.dm",
+        "tests/sprites/create_reactors.py",
+        "icons/obj/reactors.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/machinery/steam_power.dm",
+        "code/modules/research_tree/research_node.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "real_life_parity": {
+      "probes": [
+        "tests/real_life_parity/probe.dm"
+      ],
+      "paths": [
+        "tests/real_life_parity/",
+        "code/game/objects/structures/key_doors/faction_door_parity.dm",
+        "code/modules/1713/hazard_knowledge.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/structures/key_doors/key_door.dm",
+        "code/game/objects/structures/key_doors/fitted_locks.dm",
+        "code/game/objects/structures/door_fittings.dm",
+        "code/game/objects/items/stacks/stack.dm",
+        "code/game/mob/living/living.dm",
+        "code/modules/1713/mechanisms.dm",
+        "code/modules/1713/cmss13_gear.dm",
+        "code/modules/1713/stone_age_traps.dm",
+        "code/modules/naval/strait_boom.dm",
+        "code/modules/naval/floating_homes.dm",
+        "code/modules/persistence/party_train.dm"
+      ]
+    },
+    "relationships": {
+      "probes": [
+        "tests/relationships/probe.dm"
+      ],
+      "paths": [
+        "tests/relationships/",
+        "code/__defines/relationships.dm",
+        "code/game/mob/living/carbon/human/relationships.dm"
+      ],
+      "retired_baseline": true
+    },
+    "research_interface": {
+      "probes": [
+        "tests/research_interface/field_research_kit.dm",
+        "tests/research_interface/game.dm"
+      ],
+      "paths": [
+        "tests/research_interface/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/research_tree/field_research_kit.dm",
+        "code/modules/research_tree/research_trials.dm",
+        "code/modules/research_tree/book_interface.dm",
+        "code/modules/research_tree/book_research.dm",
+        "code/modules/research_tree/book_pages.dm",
+        "code/modules/research_tree/research_bench.dm"
+      ]
+    },
+    "rock_art": {
+      "probes": [
+        "tests/rock_art/probe.dm"
+      ],
+      "paths": [
+        "tests/rock_art/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/rock_art.dm",
+        "code/modules/paintings/painting_editor.dm"
+      ]
+    },
+    "roller_bed_collapse": {
+      "probes": [
+        "tests/roller_bed/probe.dm"
+      ],
+      "paths": [
+        "tests/roller_bed/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/structures/stool_bed_chair_nest/bed.dm",
+        "code/_onclick/drag_drop.dm",
+        "code/_onclick/adjacent.dm"
+      ]
+    },
+    "room_climate": {
+      "probes": [
+        "tests/room_climate/probe.dm"
+      ],
+      "paths": [
+        "tests/room_climate/",
+        "code/modules/1713/room_climate.dm",
+        "icons/obj/room_climate.dmi",
+        "tests/sprites/create_room_climate.py"
+      ],
+      "retired_baseline": true
+    },
+    "rusty_bolt": {
+      "probes": [
+        "tests/rusty_bolt/probe.dm"
+      ],
+      "paths": [
+        "tests/rusty_bolt/",
+        "code/modules/1713/rusty_bolt.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/radio.dm",
+        "code/modules/1713/modern_telecom.dm",
+        "code/modules/1713/radio_relay.dm"
+      ]
+    },
+    "sealed_food": {
+      "probes": [
+        "tests/sealed_food/probe.dm"
+      ],
+      "paths": [
+        "tests/sealed_food/",
+        "code/modules/1713/sealed_food.dm",
+        "icons/obj/sealed_food.dmi",
+        "tests/sprites/create_sealed_food.py"
+      ],
+      "retired_baseline": true
+    },
+    "secure_comms": {
+      "probes": [
+        "tests/secure_comms/probe.dm"
+      ],
+      "paths": [
+        "tests/secure_comms/",
+        "code/modules/1713/secure_comms.dm",
+        "tests/sprites/create_secure_comms.py",
+        "icons/obj/secure_comms.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/radio.dm",
+        "code/game/mob/hear_say.dm",
+        "code/game/mob/living/say.dm",
+        "code/modules/1713/gem_science.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "sewers": {
+      "probes": [
+        "tests/sewers/probe.dm",
+        "tests/sewers/s2_probe.dm",
+        "tests/sewers/s3_probe.dm"
+      ],
+      "paths": [
+        "tests/sewers/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/sewers.dm",
+        "code/modules/1713/flood_hollows.dm",
+        "icons/obj/sewers.dmi",
+        "tests/sprites/create_sewers.py",
+        "code/game/objects/structures/watercloset.dm",
+        "code/game/mob/living/carbon/human/shit_piss.dm"
+      ]
+    },
+    "sheep_lambs": {
+      "probes": [
+        "tests/sheep_lambs/boar_growth_probe.dm",
+        "tests/sheep_lambs/probe.dm",
+        "tests/sheep_lambs/shearing_probe.dm"
+      ],
+      "paths": [
+        "tests/sheep_lambs/",
+        "code/game/mob/living/simple_animal/friendly/farm_animals.dm"
+      ],
+      "retired_baseline": true
+    },
+    "sheet_music": {
+      "probes": [
+        "tests/sheet_music/probe.dm"
+      ],
+      "paths": [
+        "tests/sheet_music/",
+        "code/modules/1713/sheet_music.dm",
+        "icons/obj/sheet_music.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/items/devices/instrument_song.dm"
+      ]
+    },
+    "shop_till": {
+      "probes": [
+        "tests/shop_till/probe.dm"
+      ],
+      "paths": [
+        "tests/shop_till/",
+        "code/modules/1713/shop_till.dm",
+        "code/game/objects/structures/company_jobs.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/structures/noticeboard.dm",
+        "code/game/objects/structures/vending/vending_sales.dm",
+        "code/game/objects/structures/vending/fuel_pump.dm"
+      ]
+    },
+    "sign_icons": {
+      "probes": [
+        "tests/sign_icons/probe.dm"
+      ],
+      "paths": [
+        "tests/sign_icons/",
+        "code/game/objects/structures/signs.dm",
+        "code/game/objects/structures/sign_flags.dm",
+        "icons/obj/decals.dmi",
+        "icons/obj/decals_wide.dmi"
+      ],
+      "retired_baseline": true
+    },
+    "signal_fires": {
+      "probes": [
+        "tests/signal_fires/probe.dm"
+      ],
+      "paths": [
+        "tests/signal_fires/",
+        "code/modules/1713/signal_fires.dm",
+        "icons/effects/signal_smoke.dmi",
+        "tests/sprites/create_signal_smoke.py"
+      ],
+      "retired_baseline": true
+    },
+    "sink_refill_park": {
+      "probes": [
+        "tests/sink_refill_park/probe.dm"
+      ],
+      "paths": [
+        "tests/sink_refill_park/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/structures/watercloset.dm",
+        "code/modules/1713/dug_wells.dm",
+        "code/modules/1713/crop_watering.dm",
+        "code/modules/1713/firefighting.dm",
+        "code/modules/1713/firefighting_water.dm",
+        "code/modules/1713/firefighting_pump.dm",
+        "code/game/objects/items/stacks/sheets/leather.dm"
+      ]
+    },
+    "skill_guide": {
+      "probes": [
+        "tests/skill_guide/probe.dm"
+      ],
+      "paths": [
+        "tests/skill_guide/",
+        "code/modules/research_tree/skill_guide.dm"
+      ],
+      "retired_baseline": true
+    },
+    "small_ancient": {
+      "probes": [
+        "tests/small_ancient/probe.dm"
+      ],
+      "paths": [
+        "tests/small_ancient/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/small_ancient.dm",
+        "icons/obj/small_ancient.dmi",
+        "tests/sprites/create_small_ancient.py"
+      ]
+    },
+    "specialist_trader_quote": {
+      "probes": [
+        "tests/specialist_traders/probe.dm"
+      ],
+      "paths": [
+        "tests/specialist_traders/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/structures/vending/specialist_traders.dm"
+      ]
+    },
+    "spinning": {
+      "probes": [
+        "tests/spinning/handloom_probe.dm",
+        "tests/spinning/probe.dm"
+      ],
+      "paths": [
+        "tests/spinning/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/spinning.dm",
+        "code/modules/1713/production.dm",
+        "code/modules/1713/hopper_machines.dm",
+        "icons/obj/spinning.dmi",
+        "tests/sprites/create_spinning.py"
+      ]
+    },
+    "spirit_observe": {
+      "probes": [
+        "tests/spirit_observe/probe.dm"
+      ],
+      "paths": [
+        "tests/spirit_observe/",
+        "code/game/mob/observer/ghost/spirit_observe.dm",
+        "icons/effects/spirit_sight.dmi",
+        "code/game/mob/observer/ghost/spirit_hud.dm",
+        "icons/mob/screen/spirit_hud.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/observer/ghost/ghost.dm",
+        "code/game/mob/observer/ghost/login.dm",
+        "code/_onclick/ghost.dm",
+        "code/game/mob/hear_say.dm",
+        "code/game/mob/living/say.dm",
+        "code/game/mob/emote.dm",
+        "code/game/mob/mob.dm",
+        "code/game/mob/mob_movement.dm",
+        "code/modules/multiz/movement.dm",
+        "code/modules/1713/radio.dm",
+        "code/modules/1713/cmss13_afterlife.dm",
+        "code/game/mob/new_player/new_player.dm"
+      ]
+    },
+    "splash_watering": {
+      "probes": [
+        "tests/splash_watering/probe.dm"
+      ],
+      "paths": [
+        "tests/splash_watering/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/reagents/Chemistry-Holder.dm"
+      ]
+    },
+    "stacked_crop_yields": {
+      "probes": [
+        "tests/harvest_skills/probe.dm"
+      ],
+      "paths": [
+        "tests/harvest_skills/"
+      ],
+      "retired_baseline": true
+    },
+    "stained_glass": {
+      "probes": [
+        "tests/stained_glass/probe.dm"
+      ],
+      "paths": [
+        "tests/stained_glass/",
+        "code/modules/1713/stained_glass.dm",
+        "icons/obj/stained_glass.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/structures/window.dm"
+      ]
+    },
+    "starter_jar_load": {
+      "probes": [
+        "tests/starter_jar_load/probe.dm"
+      ],
+      "paths": [
+        "tests/starter_jar_load/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/production.dm"
+      ]
+    },
+    "station_water": {
+      "probes": [
+        "tests/station_water/rail_crane_valve_probe.dm",
+        "tests/station_water/sink_drain_probe.dm",
+        "tests/station_water/station_water_probe.dm",
+        "tests/station_water/washbasin_probe.dm"
+      ],
+      "paths": [
+        "tests/station_water/",
+        "code/modules/1713/station_water.dm",
+        "code/modules/1713/quench_tub.dm",
+        "code/modules/1713/wash_places.dm",
+        "code/game/mob/living/carbon/human/home_comfort.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/aqueducts.dm",
+        "code/modules/1713/factory_plumbing.dm",
+        "config/craft_needs.json",
+        "code/modules/1713/clay_lime_fire.dm",
+        "code/modules/1713/placer.dm",
+        "code/modules/1713/amalgam.dm"
+      ]
+    },
+    "statue_design": {
+      "probes": [
+        "tests/statue_design/probe.dm"
+      ],
+      "paths": [
+        "tests/statue_design/",
+        "code/modules/1713/statue_design.dm",
+        "icons/obj/statue_poses.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/structures/religious.dm"
+      ]
+    },
+    "steam_power": {
+      "probes": [
+        "tests/steam_power/steam_probe.dm"
+      ],
+      "paths": [
+        "tests/steam_power/",
+        "code/modules/1713/machinery/steam_power.dm",
+        "code/modules/1713/machinery/steam_stations.dm",
+        "code/modules/1713/machinery/early_steam.dm",
+        "tests/sprites/create_steam_power.py",
+        "icons/obj/steam_power.dmi"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/machinery/engines/external_combustion.dm",
+        "code/modules/1713/machinery/engines/heatsource.dm",
+        "code/modules/1713/contraptions.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "stone_age_extras": {
+      "probes": [
+        "tests/stone_age_extras/probe.dm"
+      ],
+      "paths": [
+        "tests/stone_age_extras/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/stone_age_extras.dm",
+        "icons/obj/stone_age_extras.dmi",
+        "code/modules/1713/processing_recipes.dm"
+      ]
+    },
+    "stone_age_rites": {
+      "probes": [
+        "tests/stone_age_rites/probe.dm"
+      ],
+      "paths": [
+        "tests/stone_age_rites/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/stone_age_rites.dm",
+        "icons/obj/stone_age_rites.dmi",
+        "code/game/objects/items/stacks/stack.dm"
+      ]
+    },
+    "stone_age_traps": {
+      "probes": [
+        "tests/stone_age_traps/probe.dm"
+      ],
+      "paths": [
+        "tests/stone_age_traps/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/stone_age_traps.dm",
+        "icons/obj/stone_age_traps.dmi"
+      ]
+    },
+    "storey_building": {
+      "probes": [
+        "tests/storey_building/probe.dm",
+        "tests/storey_building/table_frames.dm"
+      ],
+      "paths": [
+        "tests/storey_building/",
+        "code/modules/multiz/storey_building.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/loft_storeys.dm",
+        "code/modules/multiz/storey_fittings.dm",
+        "code/game/objects/tile_occupancy.dm",
+        "code/game/turfs/turf.dm",
+        "config/crafting/material_recipes_global.txt"
+      ]
+    },
+    "storey_cellars": {
+      "probes": [
+        "tests/storey_cellars/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_cellars/",
+        "code/modules/multiz/storey_cellars.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/loft_storeys.dm",
+        "code/modules/multiz/dug_underground.dm",
+        "code/modules/multiz/structures.dm",
+        "code/modules/1713/tools.dm",
+        "code/modules/1713/underground_excavation.dm"
+      ]
+    },
+    "storey_chutes": {
+      "probes": [
+        "tests/storey_chutes/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_chutes/",
+        "code/modules/multiz/storey_chutes.dm",
+        "icons/obj/storey_chutes.dmi",
+        "tests/sprites/create_storey_chutes.py"
+      ],
+      "retired_baseline": true
+    },
+    "storey_climbing": {
+      "probes": [
+        "tests/storey_climbing/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_climbing/",
+        "code/modules/multiz/storey_climbing.dm",
+        "code/modules/multiz/hand_climbs.dm",
+        "code/game/mob/living/carbon/human/limb_climbs.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/edge_climbing.dm",
+        "code/modules/multiz/pit_climbing.dm",
+        "code/modules/multiz/gap_jump.dm",
+        "code/modules/multiz/storey_levels_retired.dm",
+        "code/modules/1713/machinery/modular_vehicles/vehicle_decks.dm",
+        "code/game/mob/living/carbon/human/limb_work.dm"
+      ]
+    },
+    "storey_exterior": {
+      "probes": [
+        "tests/storey_exterior/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_exterior/",
+        "code/modules/multiz/storey_exterior.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/loft_storeys.dm",
+        "code/game/objects/roof_stuff.dm",
+        "code/game/mob/living/life.dm",
+        "code/game/mob/living/carbon/human/human_helpers.dm"
+      ]
+    },
+    "storey_fire": {
+      "probes": [
+        "tests/storey_fire/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_fire/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/projectiles/storey_fire.dm"
+      ]
+    },
+    "storey_fire_escape": {
+      "probes": [
+        "tests/storey_fire_escape/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_fire_escape/",
+        "code/modules/multiz/storey_fire_escape.dm",
+        "icons/obj/fire_escape.dmi",
+        "tests/sprites/create_fire_escape.py"
+      ],
+      "retired_baseline": true
+    },
+    "storey_floor_finish": {
+      "probes": [
+        "tests/storey_floor_finish/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_floor_finish/",
+        "code/modules/multiz/storey_floor_finish.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/items/stacks/stack.dm",
+        "code/modules/multiz/storey_fittings.dm",
+        "code/modules/naval/sub_storeys.dm"
+      ]
+    },
+    "storey_hoists": {
+      "probes": [
+        "tests/storey_hoists/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_hoists/",
+        "code/modules/multiz/storey_hoists.dm",
+        "code/modules/multiz/storey_trapdoors.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/lifting_machines.dm",
+        "code/modules/1713/power_cranes.dm",
+        "code/game/objects/structures/trapdoors.dm",
+        "code/modules/multiz/loft_storeys.dm",
+        "code/modules/multiz/storey_routes.dm",
+        "code/modules/multiz/storey_npcs.dm"
+      ]
+    },
+    "storey_levels_retired": {
+      "probes": [
+        "tests/storey_levels_retired/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_levels_retired/",
+        "code/modules/multiz/storey_levels_retired.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/building_levels.dm",
+        "code/game/objects/tile_occupancy.dm",
+        "code/game/objects/roof_stuff.dm",
+        "code/modules/multiz/storey_building.dm",
+        "code/modules/multiz/pit_climbing.dm",
+        "code/modules/multiz/edge_climbing.dm",
+        "code/game/objects/map_metadata/nomads/nomads_gaia.dm"
+      ]
+    },
+    "storey_lifts": {
+      "probes": [
+        "tests/storey_lifts/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_lifts/",
+        "code/modules/multiz/storey_lifts.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/lifts.dm",
+        "code/modules/multiz/storey_hoists.dm",
+        "code/modules/1713/lifting_machines.dm",
+        "code/modules/1713/power_cranes.dm"
+      ]
+    },
+    "storey_limits": {
+      "probes": [
+        "tests/storey_limits/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_limits/",
+        "code/__defines/building_tiers.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/building_levels.dm",
+        "code/modules/multiz/storey_support.dm",
+        "code/modules/multiz/storey_building.dm",
+        "code/modules/multiz/storey_fire_escape.dm",
+        "code/modules/multiz/storey_lifts.dm",
+        "code/modules/multiz/loft_storeys.dm"
+      ]
+    },
+    "storey_npcs": {
+      "probes": [
+        "tests/storey_npcs/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_npcs/",
+        "code/modules/multiz/storey_npcs.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/storey_routes.dm",
+        "code/modules/multiz/loft_storeys.dm",
+        "code/game/mob/living/simple_animal/hostile/humans/human.dm",
+        "code/game/mob/living/simple_animal/simple_animal.dm",
+        "code/game/mob/living/simple_animal/hostile/tactical_ai.dm",
+        "code/game/mob/living/simple_animal/subtile_movement.dm",
+        "code/__defines/turfs.dm"
+      ]
+    },
+    "storey_reach": {
+      "probes": [
+        "tests/storey_reach/grave_plague_probe.dm",
+        "tests/storey_reach/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_reach/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/loft_storeys.dm",
+        "code/_helpers/game.dm",
+        "code/_onclick/adjacent.dm",
+        "code/game/objects/structures/religious.dm",
+        "code/game/mob/living/carbon/human/severe_disease.dm"
+      ]
+    },
+    "storey_rock": {
+      "probes": [
+        "tests/storey_rock/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_rock/",
+        "code/modules/multiz/storey_rock.dm",
+        "code/modules/multiz/storey_rock_caverns.dm",
+        "code/modules/multiz/storey_rock_floods.dm",
+        "code/modules/multiz/storey_rock_gas.dm",
+        "code/modules/multiz/storey_cave_fauna.dm",
+        "code/modules/multiz/storey_rock_sight.dm",
+        "docs/rock-storeys.md",
+        "code/modules/1713/ground_heat.dm",
+        "docs/ground-heat.md",
+        "icons/obj/ground_heat.dmi",
+        "tests/sprites/create_ground_heat.py"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/building_insulation.dm",
+        "code/modules/1713/weather.dm",
+        "code/modules/multiz/storey_cellars.dm",
+        "code/modules/lighting/lighting_source.dm",
+        "code/modules/visibility/root_tree_presenter.dm",
+        "code/game/objects/roof_stuff.dm",
+        "code/modules/multiz/loft_storeys.dm",
+        "code/modules/multiz/storey_routes.dm",
+        "code/modules/multiz/underground_ores.dm",
+        "code/modules/provinces/continent_resources.dm",
+        "code/game/turfs/floor_attackby.dm",
+        "code/__defines/turfs.dm"
+      ]
+    },
+    "storey_rock_save": {
+      "probes": [
+        "tests/storey_rock_save/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_rock_save/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/storey_rock.dm",
+        "code/modules/multiz/storey_rock_props.dm",
+        "code/modules/persistence/functions.dm",
+        "docs/rock-storeys.md"
+      ]
+    },
+    "storey_rooms": {
+      "probes": [
+        "tests/storey_rooms/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_rooms/",
+        "code/modules/1713/room_descriptions_storeys.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/room_descriptions.dm",
+        "code/modules/1713/room_descriptions_view.dm",
+        "code/modules/multiz/loft_storeys.dm"
+      ]
+    },
+    "storey_routes": {
+      "probes": [
+        "tests/storey_routes/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_routes/",
+        "code/modules/multiz/storey_routes.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/click_route.dm",
+        "code/modules/agent_control/agent_movement.dm",
+        "code/modules/multiz/loft_storeys.dm"
+      ]
+    },
+    "storey_sight_filter": {
+      "probes": [
+        "tests/storey_sight_filter/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_sight_filter/",
+        "code/modules/multiz/storey_sight_filter.dm",
+        "code/game/mob/login_images.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/login.dm",
+        "code/game/mob/animations.dm",
+        "code/modules/multiz/loft_storeys.dm",
+        "code/game/mob/observer/ghost/ghost.dm",
+        "code/modules/visibility/root_tree_presenter.dm"
+      ]
+    },
+    "storey_sky": {
+      "probes": [
+        "tests/storey_sky/probe.dm",
+        "tests/storey_sky/rooftop_probe.dm"
+      ],
+      "paths": [
+        "tests/storey_sky/",
+        "code/modules/multiz/storey_sky.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/weather_systems.dm",
+        "code/modules/1713/weather.dm",
+        "code/modules/1713/rain_gear.dm",
+        "code/modules/1713/weather_precip.dm",
+        "code/modules/1713/weather_instruments.dm",
+        "code/modules/1713/feels_like.dm",
+        "code/modules/1713/weather_tornado.dm",
+        "code/modules/1713/radiation.dm",
+        "code/modules/1713/machinery/modern_generation.dm",
+        "code/modules/1713/machinery/renewable_generation.dm",
+        "code/modules/1713/mechanical_power.dm",
+        "code/game/mob/living/carbon/human/human_helpers.dm",
+        "code/game/mob/living/simple_animal/simple_animal.dm"
+      ]
+    },
+    "storey_stores": {
+      "probes": [
+        "tests/storey_stores/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_stores/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/storey_stores.dm"
+      ]
+    },
+    "storey_subsidence": {
+      "probes": [
+        "tests/storey_subsidence/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_subsidence/",
+        "code/modules/multiz/storey_rock_subsidence.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/storey_rock.dm",
+        "code/modules/multiz/storey_rock_props.dm",
+        "docs/rock-storeys.md",
+        "code/game/objects/building_collapse.dm",
+        "code/game/objects/covers.dm"
+      ]
+    },
+    "storey_support": {
+      "probes": [
+        "tests/storey_support/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_support/",
+        "code/modules/multiz/storey_support.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/loft_storeys.dm",
+        "code/game/objects/building_levels.dm",
+        "code/game/objects/building_collapse.dm",
+        "code/game/objects/tile_occupancy.dm"
+      ]
+    },
+    "storey_underground_clicks": {
+      "probes": [
+        "tests/storey_underground_clicks/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_underground_clicks/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/storey_rock_sight.dm",
+        "code/modules/multiz/storey_cellars.dm",
+        "code/modules/multiz/loft_storeys.dm",
+        "code/modules/multiz/storey_building.dm",
+        "code/modules/visibility/los_context.dm",
+        "code/modules/visibility/los_terrain.dm",
+        "code/__defines/_planes+layers.dm",
+        "code/game/mob/living/carbon/human/human_helpers.dm"
+      ]
+    },
+    "storey_walls": {
+      "probes": [
+        "tests/storey_walls/probe.dm"
+      ],
+      "paths": [
+        "tests/storey_walls/",
+        "code/modules/multiz/storey_walls.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/items/stacks/stack.dm",
+        "code/game/objects/tile_occupancy.dm",
+        "code/game/objects/building_dismantle.dm",
+        "code/game/objects/structures/wall_mount.dm",
+        "code/modules/1713/structures.dm",
+        "code/modules/paintings/paintings.dm",
+        "code/modules/multiz/storey_fittings.dm"
+      ]
+    },
+    "suit_patch_wait": {
+      "probes": [
+        "tests/suit_patch_wait/probe.dm"
+      ],
+      "paths": [
+        "tests/suit_patch_wait/",
+        "code/modules/space/pressure_suits.dm"
+      ],
+      "retired_baseline": true
+    },
+    "sumerian_doorway_lighting": {
+      "probes": [
+        "tests/sumerian_doorway_lighting/probe.dm"
+      ],
+      "paths": [
+        "tests/sumerian_doorway_lighting/",
+        "code/game/objects/covers_types/covers_buildable.dm",
+        "code/modules/lighting/lighting_turf.dm"
+      ],
+      "retired_baseline": true
+    },
+    "surgery_drinking": {
+      "probes": [
+        "tests/surgery_drinking/drink_cases.dm"
+      ],
+      "paths": [
+        "tests/surgery_drinking/",
+        "code/modules/surgery/surgery.dm"
+      ],
+      "retired_baseline": true
+    },
+    "survival_hints": {
+      "probes": [
+        "tests/survival_hints/probe.dm"
+      ],
+      "paths": [
+        "tests/survival_hints/",
+        "code/modules/client/survival_hints.dm"
+      ],
+      "retired_baseline": true
+    },
+    "syrups": {
+      "probes": [
+        "tests/syrups/probe.dm"
+      ],
+      "paths": [
+        "tests/syrups/",
+        "code/modules/1713/syrups.dm"
+      ],
+      "retired_baseline": true
+    },
+    "taser_dart": {
+      "probes": [
+        "tests/taser_dart/probe.dm"
+      ],
+      "paths": [
+        "tests/taser_dart/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/projectiles/projectile.dm",
+        "code/game/mob/living/living_defense.dm"
+      ]
+    },
+    "television": {
+      "probes": [
+        "tests/television/game.dm"
+      ],
+      "paths": [
+        "tests/television/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/television.dm",
+        "code/modules/1713/modern_telecom.dm",
+        "code/modules/1713/cmss13_overwatch.dm",
+        "code/modules/research_tree/node_broadcast.dm"
+      ]
+    },
+    "terrain_tumble": {
+      "probes": [
+        "tests/terrain_height/probe.dm"
+      ],
+      "paths": [
+        "tests/terrain_height/",
+        "code/modules/1713/terrain_height.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/mob_movement.dm",
+        "code/processes/throwing.dm"
+      ]
+    },
+    "tile_occupancy": {
+      "probes": [
+        "tests/tile_occupancy/probe.dm"
+      ],
+      "paths": [
+        "tests/tile_occupancy/",
+        "code/game/objects/tile_occupancy.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/items/stacks/stack.dm",
+        "code/game/objects/items/clay_items.dm",
+        "code/modules/1713/barriers/sandbag.dm",
+        "code/modules/1713/barriers/snow_walls.dm",
+        "code/game/objects/covers.dm",
+        "code/modules/multiz/open_space.dm"
+      ]
+    },
+    "timekeeping": {
+      "probes": [
+        "tests/timekeeping/probe.dm"
+      ],
+      "paths": [
+        "tests/timekeeping/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/timekeeping.dm",
+        "icons/obj/timekeeping.dmi",
+        "icons/obj/lighthouse.dmi",
+        "tests/sprites/create_timekeeping.py"
+      ]
+    },
+    "town_start": {
+      "probes": [
+        "tests/town_start/probe.dm"
+      ],
+      "paths": [
+        "tests/town_start/",
+        "code/modules/provinces/province_town_start.dm"
+      ],
+      "retired_baseline": true
+    },
+    "tree_trunk_collision": {
+      "probes": [
+        "tests/tree_trunk_collision/probe.dm"
+      ],
+      "paths": [
+        "tests/tree_trunk_collision/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/structures/wild.dm",
+        "code/game/turfs/turf.dm",
+        "code/game/objects/farming.dm",
+        "code/modules/ecology/willow_trees.dm"
+      ]
+    },
+    "tribal_deeds": {
+      "probes": [
+        "tests/tribal_deeds/probe.dm"
+      ],
+      "paths": [
+        "tests/tribal_deeds/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/tribal_deeds.dm",
+        "code/modules/1713/dugout_canoe.dm",
+        "code/modules/1713/domestication.dm",
+        "code/modules/1713/rock_art.dm"
+      ]
+    },
+    "underground_excavation": {
+      "probes": [
+        "tests/underground_excavation/probe.dm"
+      ],
+      "paths": [
+        "tests/underground_excavation/",
+        "code/modules/1713/underground_excavation.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/multiz/structures.dm",
+        "code/modules/multiz/hole_ladder.dm",
+        "code/modules/1713/flood_cellars.dm"
+      ]
+    },
+    "use_hints": {
+      "probes": [
+        "tests/use_hints/probe.dm"
+      ],
+      "paths": [
+        "tests/use_hints/",
+        "code/game/objects/structures/use_hints.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/structures/wild.dm"
+      ]
+    },
+    "vehicle_decks": {
+      "probes": [
+        "tests/vehicle_decks/probe.dm"
+      ],
+      "paths": [
+        "tests/vehicle_decks/",
+        "code/modules/1713/machinery/modular_vehicles/vehicle_decks.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/visibility/los_terrain.dm",
+        "code/modules/visibility/los_context.dm",
+        "code/_onclick/other_mobs.dm",
+        "code/game/mob/mob_movement.dm",
+        "code/game/objects/structures/tree_climbing.dm",
+        "code/modules/projectiles/projectile.dm",
+        "code/game/mob/living/carbon/human/human.dm"
+      ]
+    },
+    "vehicle_parity": {
+      "probes": [
+        "tests/vehicle_papers/assembly_probe.dm",
+        "tests/vehicle_papers/balance_probe.dm",
+        "tests/vehicle_papers/parity_probe.dm",
+        "tests/vehicle_papers/probe.dm",
+        "tests/vehicle_papers/sheet_probe.dm",
+        "tests/vehicle_papers/sheet_projects_probe.dm",
+        "tests/vehicle_papers/sheet_works_probe.dm",
+        "tests/vehicle_papers/tank_crew_probe.dm",
+        "tests/vehicle_papers/vehicle_mfd_probe.dm",
+        "tests/vehicle_papers/weights_probe.dm"
+      ],
+      "paths": [
+        "tests/vehicle_papers/",
+        "tests/vehicle_papers/parity_probe.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/objects/effects/autoassembler.dm",
+        "code/modules/1713/machinery/modular_vehicles/axis.dm",
+        "code/modules/1713/machinery/modular_vehicles/frame.dm",
+        "code/modules/1713/machinery/modular_vehicles/frame_parts.dm",
+        "code/modules/1713/machinery/modular_vehicles/frame_icons.dm",
+        "code/modules/1713/machinery/modular_vehicles/car_workshop.dm",
+        "code/modules/1713/machinery/modular_vehicles/vehicle_body_parts.dm",
+        "code/modules/1713/machinery/modular_vehicles/vehicle_conversions.dm",
+        "code/modules/1713/machinery/modular_vehicles/vehicle_inspection.dm",
+        "code/modules/1713/machinery/modular_vehicles/vehicle_repair_outlines.dm",
+        "code/modules/1713/machinery/modular_vehicles/carparts/cars.dm",
+        "code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_parts.dm",
+        "code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_hangar.dm",
+        "code/modules/1713/machinery/modular_vehicles/ships/submarine.dm",
+        "code/modules/1713/extraction/vehicle_codec.dm",
+        "code/modules/1713/extraction/vehicle_purchase.dm",
+        "code/modules/1713/extraction/vehicle_transfer.dm",
+        "code/modules/craft/vehicle_assembly.dm",
+        "code/modules/craft/vehicle_breakdown.dm",
+        "code/modules/craft/vehicle_draught.dm",
+        "code/modules/craft/vehicle_papers.dm",
+        "code/modules/craft/vehicle_sheet_projects.dm",
+        "code/modules/craft/vehicle_sheet_works.dm"
+      ]
+    },
+    "vehicle_speed_calibration": {
+      "probes": [
+        "tests/vehicle_speed_calibration/probe.dm"
+      ],
+      "paths": [
+        "tests/vehicle_speed_calibration/",
+        "code/modules/1713/machinery/modular_vehicles/vehicle_weather_physics.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/__defines/naval.dm",
+        "code/__defines/aircraft.dm",
+        "code/__defines/vehicle_offset.dm",
+        "code/game/objects/structures/transports.dm",
+        "code/modules/1713/machinery/vehicles.dm",
+        "code/modules/craft/under_way.dm",
+        "code/modules/naval/vessel.dm",
+        "code/modules/naval/ocean_regions.dm",
+        "code/modules/naval/ship_free_steer.dm",
+        "code/modules/1713/machinery/modular_vehicles/axis.dm",
+        "code/modules/1713/machinery/modular_vehicles/ships/submarine.dm",
+        "code/modules/1713/machinery/modular_vehicles/ships/submarine_systems.dm",
+        "code/modules/1713/machinery/modular_vehicles/aircraft/aircraft.dm",
+        "code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_aero.dm",
+        "code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_load.dm",
+        "code/modules/1713/machinery/modular_vehicles/carparts/apcs.dm",
+        "code/modules/1713/weather_lightning.dm"
+      ]
+    },
+    "voice_chat": {
+      "probes": [
+        "tests/voice_chat/probe.dm"
+      ],
+      "paths": [
+        "tests/voice_chat/",
+        "code/modules/voice/",
+        "code/modules/client/client_procs.dm",
+        "code/modules/client/team_ooc.dm"
+      ],
+      "retired_baseline": true
+    },
+    "vomit_cooldown": {
+      "probes": [
+        "tests/vomit_cooldown/probe.dm"
+      ],
+      "paths": [
+        "tests/vomit_cooldown/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/living/carbon/carbon_defines.dm"
+      ]
+    },
+    "voyage_islands": {
+      "probes": [
+        "tests/voyage_islands/probe.dm"
+      ],
+      "paths": [
+        "tests/voyage_islands/",
+        "code/game/objects/map_metadata/voyage.dm",
+        "code/game/objects/map_metadata/voyage_islands.dm",
+        "maps/zones/voyage/"
+      ],
+      "retired_baseline": true
+    },
+    "voyage_navigation": {
+      "probes": [
+        "tests/voyage_navigation/probe.dm"
+      ],
+      "paths": [
+        "tests/voyage_navigation/",
+        "code/game/objects/map_metadata/voyage.dm"
+      ],
+      "retired_baseline": true
+    },
+    "wall_mount": {
+      "probes": [
+        "tests/wall_mount/probe.dm"
+      ],
+      "paths": [
+        "tests/wall_mount/",
+        "code/game/objects/structures/wall_mount.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/_helpers/tools.dm"
+      ]
+    },
+    "war_rockets": {
+      "probes": [
+        "tests/war_rockets/probe.dm"
+      ],
+      "paths": [
+        "tests/war_rockets/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/siege/war_rockets.dm",
+        "code/modules/1713/siege/piece.dm",
+        "icons/obj/war_rockets.dmi",
+        "tests/sprites/create_war_rockets.py"
+      ]
+    },
+    "water_treatment_works": {
+      "probes": [
+        "tests/water_treatment/probe.dm"
+      ],
+      "paths": [
+        "tests/water_treatment/",
+        "code/modules/1713/water_treatment.dm",
+        "docs/water-treatment.md",
+        "icons/obj/water_treatment.dmi",
+        "icons/obj/water_tower.dmi",
+        "tests/sprites/create_water_treatment.py"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/aqueducts.dm",
+        "code/modules/1713/factory_pipes.dm",
+        "code/modules/1713/sewers.dm"
+      ]
+    },
+    "weighed_money": {
+      "probes": [
+        "tests/weighed_money/probe.dm"
+      ],
+      "paths": [
+        "tests/weighed_money/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/1713/weighed_money.dm",
+        "code/modules/1713/barter.dm"
+      ]
+    },
+    "whaling": {
+      "probes": [
+        "tests/whaling/probe.dm"
+      ],
+      "paths": [
+        "tests/whaling/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/modules/naval/whaling.dm",
+        "icons/mob/whale.dmi",
+        "icons/obj/whaling.dmi"
+      ]
+    },
+    "wild_herbs": {
+      "probes": [
+        "tests/wild_herbs/probe.dm"
+      ],
+      "paths": [
+        "tests/wild_herbs/",
+        "code/modules/ecology/wild_herbs.dm",
+        "icons/farming/humanity_wild_herbs.dmi",
+        "icons/obj/food/food.dmi"
+      ],
+      "retired_baseline": true
+    },
+    "wolf_cubs": {
+      "probes": [
+        "tests/wolf_cubs/probe.dm"
+      ],
+      "paths": [
+        "tests/wolf_cubs/"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/living/simple_animal/hostile/wolf.dm"
+      ]
+    },
+    "work_speed": {
+      "probes": [
+        "tests/work_speed/probe.dm",
+        "tests/work_speed/wheelbarrow_dismantle.dm"
+      ],
+      "paths": [
+        "tests/work_speed/",
+        "code/modules/materials/work_speed.dm",
+        "code/__defines/tools.dm",
+        "code/modules/1713/earthworking_tools.dm"
+      ],
+      "retired_baseline": true,
+      "shared_paths": [
+        "code/game/mob/mob_movement.dm",
+        "code/modules/1713/movement_check.dm",
+        "code/game/turfs/floor_attackby.dm",
+        "code/modules/1713/trench.dm",
+        "code/modules/1713/tools.dm",
+        "code/modules/1713/sewers.dm",
+        "code/modules/1713/underground_excavation.dm",
+        "code/modules/1713/dug_wells.dm",
+        "code/modules/1713/road_tamping.dm",
+        "code/modules/1713/stone_age_storage.dm",
+        "code/modules/1713/placer.dm",
+        "code/modules/1713/open_cave_roof.dm",
+        "code/modules/1713/mountain_seams.dm",
+        "code/modules/provinces/province_rich.dm",
+        "code/game/objects/structures/wild.dm",
+        "code/game/objects/covers_types/cover_roads.dm",
+        "code/modules/multiz/dug_underground.dm"
+      ]
+    }
+  }
+}

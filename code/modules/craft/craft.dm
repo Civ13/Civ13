@@ -46,6 +46,11 @@ var/global/list/crafts = list()
 	stop_sailing()
 	turning_to = 0
 	clear_path()
+	if (tow_out)
+		tow_out.release()
+	if (tow_in)
+		tow_in.release()
+	tow_ignore_craft = null
 	if (grapple)
 		grapple.release()
 	if (ticket)

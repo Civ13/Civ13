@@ -255,4 +255,6 @@
 		"hesselman" = list("what" = "A Hesselman engine: 86 power per 1000 cc.", "use" = "Burns diesel, biodiesel or gasoline, whichever is to hand.", "how" = "43 steel per 1000 cc, from 200 to 55000 cc."),
 		"hotbulb" = list("what" = "A hot bulb engine: 66 power per 1000 cc.", "use" = "A slow old engine that burns almost any oil or fuel.", "how" = "33 steel per 1000 cc, from 200 to 45000 cc."),
 		"turbine" = list("what" = "A turbine engine: 136 power per 1000 cc.", "use" = "Great power for its weight, burning almost any fuel quickly.", "how" = "73 steel per 1000 cc, from 250 to 18000 cc."),
+		"azimuth" = list("what" = "A marine azimuth thruster pod: 95 power per 1000 cc.", "use" = "A steerable underwater diesel pod for ships and harbour tugs rather than road vehicles.", "how" = "Made by the engine maker for 45 steel per 1000 cc (1000 to 20000 cc) for ship decks only."),
+		"waterjet" = list("what" = "A marine waterjet drive: 155 power per 1000 cc.", "use" = "A high-speed pump-jet unit for fast launches and patrol boats rather than land craft.", "how" = "Made by the engine maker for 64 steel per 1000 cc (500 to 8000 cc) for boat hulls only."),
 	)

@@ -134,6 +134,11 @@
 	"EH" = list("name" = "Hesselman engine", "path" = /obj/structure/engine/internal/hesselman, "cost" = list("steel" = 86), "load" = 1, "drive" = "engine", "engine" = "hesselman", "cc" = 2000, "node" = "machined_tools"),
 	"EO" = list("name" = "hot bulb engine", "path" = /obj/structure/engine/internal/hotbulb, "cost" = list("steel" = 66), "load" = 1, "drive" = "engine", "engine" = "hotbulb", "cc" = 2000, "node" = "machined_tools"),
 	"EU" = list("name" = "turbine engine", "path" = /obj/structure/engine/internal/turbine, "cost" = list("steel" = 146), "load" = 1, "drive" = "engine", "engine" = "turbine", "cc" = 2000, "node" = "machined_tools"),
+	"MD" = list("name" = "medium marine diesel (6,000 cc)", "path" = /obj/structure/engine/internal/diesel, "cost" = list("steel" = 240), "load" = 3, "drive" = "engine", "engine" = "diesel", "cc" = 6000, "node" = "machined_tools"),
+	"HD" = list("name" = "heavy marine diesel (16,000 cc)", "path" = /obj/structure/engine/internal/diesel, "cost" = list("steel" = 640), "load" = 8, "drive" = "engine", "engine" = "diesel", "cc" = 16000, "node" = "machined_tools", "heavy_bed" = TRUE),
+	"MT" = list("name" = "heavy marine gas turbine (10,000 cc)", "path" = /obj/structure/engine/internal/turbine, "cost" = list("steel" = 730), "load" = 5, "drive" = "engine", "engine" = "turbine", "cc" = 10000, "node" = "machined_tools", "heavy_bed" = TRUE),
+	"AZ" = list("name" = "azimuth thruster pod (4,000 cc)", "path" = /obj/structure/engine/internal/diesel/azimuth, "cost" = list("steel" = 180), "load" = 2, "drive" = "engine", "engine" = "azimuth", "cc" = 4000, "node" = "machined_tools"),
+	"WJ" = list("name" = "waterjet drive (2,500 cc)", "path" = /obj/structure/engine/internal/turbine/waterjet, "cost" = list("steel" = 160), "load" = 1.25, "drive" = "engine", "engine" = "waterjet", "cc" = 2500, "node" = "machined_tools"),
 	// A sealed-core nuclear plant and geared turbine (reactor_compact.dm): no fuel aboard, runs submerged.
 	"EN" = list("name" = "naval reactor plant", "path" = /obj/structure/engine/external/steam/nuclear, "cost" = list("steel" = 80), "load" = 1, "drive" = "engine", "node" = "compact_reactors"),
 	// Fuel tanks for those engines (glass.dm): a tank drawn beside an engine
@@ -160,6 +165,9 @@
 	"SO" = list("name" = "Oropesa sweep", "path" = /obj/structure/mine_sweep/oropesa, "cost" = list("steel" = 8), "load" = 0.5, "bolted" = TRUE, "node" = "naval_mines"),
 	"SM" = list("name" = "magnetic sweep reel", "path" = /obj/structure/mine_sweep/magnetic, "cost" = list("steel" = 10), "load" = 0.5, "bolted" = TRUE, "node" = "magnetic_mines"),
 	"DG" = list("name" = "degaussing coil", "path" = /obj/structure/degaussing_coil, "cost" = list("steel" = 15), "load" = 0.5, "bolted" = TRUE, "node" = "magnetic_mines"),
+	"BH" = list("name" = "bridge wheelhouse helm", "path" = /obj/structure/bridge_helm, "cost" = list("steel" = 8), "load" = 0.5, "decks" = TRUE, "turns" = TRUE, "bolted" = TRUE),
+	"TW" = list("name" = "towing winch", "path" = /obj/structure/tug_winch, "cost" = list("steel" = 12), "load" = 0.8, "turns" = TRUE, "bolted" = TRUE, "node" = "steam_power"),
+	"DS" = list("name" = "electric seawater desalinator", "path" = /obj/structure/sea_desalinator, "cost" = list("steel" = 14), "load" = 0.8, "decks" = TRUE, "bolted" = TRUE, "node" = "factories"),
 )
 	return table
 

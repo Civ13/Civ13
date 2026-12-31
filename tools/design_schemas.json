@@ -57,6 +57,17 @@
           }
         },
         "engines": {
+          "azimuth": {
+            "fuels": [
+              "diesel"
+            ],
+            "marine": true,
+            "max": 20000,
+            "min": 1000,
+            "name": "azimuth thruster pod",
+            "path": "/obj/structure/engine/internal/diesel/azimuth",
+            "steel": 45
+          },
           "biodiesel": {
             "fuels": [
               "diesel",
@@ -150,6 +161,17 @@
             "name": "2-stroke gasoline engine",
             "path": "/obj/structure/engine/internal/gasoline/twostroke",
             "steel": 40
+          },
+          "waterjet": {
+            "fuels": [
+              "any oil or fuel"
+            ],
+            "marine": true,
+            "max": 8000,
+            "min": 500,
+            "name": "waterjet drive",
+            "path": "/obj/structure/engine/internal/turbine/waterjet",
+            "steel": 64
           }
         },
         "parts": {
@@ -266,6 +288,11 @@
           "use": "Weighs half a wooden tile and does not burn.",
           "what": "An aluminium airship frame: girders and plates for one tile of deck."
         },
+        "azimuth": {
+          "how": "The engine maker builds it for 45 steel per 1000 cc, from 1000 to 20000 cc, for surface ships.",
+          "use": "A steerable underwater diesel pod built for surface hulls rather than airships.",
+          "what": "A marine azimuth diesel pod: 95 power per 1000 cc."
+        },
         "biodiesel": {
           "how": "45 steel per 1000 cc, from 300 to 45000 cc.",
           "use": "Burns diesel or biodiesel pressed from crops.",
@@ -336,6 +363,11 @@
           "use": "A tiny, cheap engine for the smallest gondolas. Burns gasoline.",
           "what": "A 2-stroke gasoline engine: 90 power per 1000 cc."
         },
+        "waterjet": {
+          "how": "The engine maker builds it for 64 steel per 1000 cc, from 500 to 8000 cc, for fast surface craft.",
+          "use": "A sea-chest pump-jet built for fast surface boats rather than airships.",
+          "what": "A sea-chest waterjet drive: 155 power per 1000 cc."
+        },
         "x": {
           "how": "Click a tile. Undo brings it back.",
           "use": "Clears a tile back to open air: its deck, its gas cell and its part.",
@@ -390,6 +422,17 @@
           }
         },
         "engines": {
+          "azimuth": {
+            "fuels": [
+              "diesel"
+            ],
+            "marine": true,
+            "max": 20000,
+            "min": 1000,
+            "name": "azimuth thruster pod",
+            "path": "/obj/structure/engine/internal/diesel/azimuth",
+            "steel": 45
+          },
           "biodiesel": {
             "fuels": [
               "diesel",
@@ -483,6 +526,17 @@
             "name": "2-stroke gasoline engine",
             "path": "/obj/structure/engine/internal/gasoline/twostroke",
             "steel": 40
+          },
+          "waterjet": {
+            "fuels": [
+              "any oil or fuel"
+            ],
+            "marine": true,
+            "max": 8000,
+            "min": 500,
+            "name": "waterjet drive",
+            "path": "/obj/structure/engine/internal/turbine/waterjet",
+            "steel": 64
           }
         },
         "frames": {
@@ -679,7 +733,7 @@
           }
         }
       },
-      "code_max": 1100,
+      "code_max": 1600,
       "code_prefix": "C13CAR/1",
       "constraints": {
         "crew_weight": 40,
@@ -801,6 +855,11 @@
           "use": "A plane's body. When the plane is assembled each section becomes the nose, wing, cockpit, fuselage or tail its place calls for.",
           "what": "An airframe section: light metal ribs and skin."
         },
+        "azimuth": {
+          "how": "Made by the engine maker for 45 steel per 1000 cc (1000 to 20000 cc) for ship decks only.",
+          "use": "A steerable underwater diesel pod for ships and harbour tugs rather than road vehicles.",
+          "what": "A marine azimuth thruster pod: 95 power per 1000 cc."
+        },
         "biodiesel": {
           "how": "45 steel per 1000 cc, from 300 to 45000 cc.",
           "use": "Burns diesel or biodiesel pressed from crops.",
@@ -870,6 +929,11 @@
           "how": "Craft it from 2 softwood and lay it like a steel frame; both mix on one vehicle.",
           "use": "A cheaper, lighter chassis tile for carts and early cars. It burns.",
           "what": "A wood vehicle frame."
+        },
+        "waterjet": {
+          "how": "Made by the engine maker for 64 steel per 1000 cc (500 to 8000 cc) for boat hulls only.",
+          "use": "A high-speed pump-jet unit for fast launches and patrol boats rather than land craft.",
+          "what": "A marine waterjet drive: 155 power per 1000 cc."
         },
         "x": {
           "how": "Click a tile. Undo brings it back.",
@@ -3158,6 +3222,18 @@
             "node": "naval_mines",
             "path": "/obj/structure/hull_armour"
           },
+          "AZ": {
+            "cc": 4000,
+            "cost": {
+              "steel": 180
+            },
+            "drive": "engine",
+            "engine": "azimuth",
+            "load": 2,
+            "name": "azimuth thruster pod (4,000 cc)",
+            "node": "machined_tools",
+            "path": "/obj/structure/engine/internal/diesel/azimuth"
+          },
           "B": {
             "cost": {
               "wood": 4
@@ -3166,6 +3242,17 @@
             "load": 0.1,
             "name": "bed",
             "path": "/obj/structure/bed/wood"
+          },
+          "BH": {
+            "bolted": true,
+            "cost": {
+              "steel": 8
+            },
+            "decks": true,
+            "load": 0.5,
+            "name": "bridge wheelhouse helm",
+            "path": "/obj/structure/bridge_helm",
+            "turns": true
           },
           "BT": {
             "cost": {
@@ -3241,6 +3328,17 @@
             "name": "degaussing coil",
             "node": "magnetic_mines",
             "path": "/obj/structure/degaussing_coil"
+          },
+          "DS": {
+            "bolted": true,
+            "cost": {
+              "steel": 14
+            },
+            "decks": true,
+            "load": 0.8,
+            "name": "electric seawater desalinator",
+            "node": "factories",
+            "path": "/obj/structure/sea_desalinator"
           },
           "DV": {
             "cost": {
@@ -3487,6 +3585,19 @@
             "path": "/obj/structure/cannon/hooped",
             "turns": true
           },
+          "HD": {
+            "cc": 16000,
+            "cost": {
+              "steel": 640
+            },
+            "drive": "engine",
+            "engine": "diesel",
+            "heavy_bed": true,
+            "load": 8,
+            "name": "heavy marine diesel (16,000 cc)",
+            "node": "machined_tools",
+            "path": "/obj/structure/engine/internal/diesel"
+          },
           "HG": {
             "cost": {
               "steel": 30
@@ -3563,6 +3674,18 @@
             "name": "ship mast",
             "path": "/obj/structure/vehicleparts/movement/sail"
           },
+          "MD": {
+            "cc": 6000,
+            "cost": {
+              "steel": 240
+            },
+            "drive": "engine",
+            "engine": "diesel",
+            "load": 3,
+            "name": "medium marine diesel (6,000 cc)",
+            "node": "machined_tools",
+            "path": "/obj/structure/engine/internal/diesel"
+          },
           "MP": {
             "cost": {
               "steel": 30
@@ -3571,6 +3694,19 @@
             "name": "moon pool",
             "node": "sealed_habitats",
             "path": "/obj/structure/hull_sub_bay/moon_pool"
+          },
+          "MT": {
+            "cc": 10000,
+            "cost": {
+              "steel": 730
+            },
+            "drive": "engine",
+            "engine": "turbine",
+            "heavy_bed": true,
+            "load": 5,
+            "name": "heavy marine gas turbine (10,000 cc)",
+            "node": "machined_tools",
+            "path": "/obj/structure/engine/internal/turbine"
           },
           "N": {
             "cost": {
@@ -3715,6 +3851,17 @@
             "name": "tiller",
             "path": "/obj/structure/hull_tiller"
           },
+          "TW": {
+            "bolted": true,
+            "cost": {
+              "steel": 12
+            },
+            "load": 0.8,
+            "name": "towing winch",
+            "node": "steam_power",
+            "path": "/obj/structure/tug_winch",
+            "turns": true
+          },
           "U": {
             "cost": {
               "steel": 4
@@ -3753,6 +3900,18 @@
             "load": 0.5,
             "name": "watertight bulkhead",
             "path": "/obj/structure/hull_bulkhead"
+          },
+          "WJ": {
+            "cc": 2500,
+            "cost": {
+              "steel": 160
+            },
+            "drive": "engine",
+            "engine": "waterjet",
+            "load": 1.25,
+            "name": "waterjet drive (2,500 cc)",
+            "node": "machined_tools",
+            "path": "/obj/structure/engine/internal/turbine/waterjet"
           },
           "WT": {
             "cost": {
@@ -3821,10 +3980,20 @@
           "use": "A blast on its tile reaches her floor much weakened, so she is not holed there, and it covers the hold under it too. A direct hit spends the plate. Each plate weighs a tile of hull.",
           "what": "A belt armour plate: a thick steel plate bolted along her side at the waterline."
         },
+        "AZ": {
+          "how": "Fit it on her main deck with a diesel tank beside it. Available from the 1969 era with Machined Tools research.",
+          "use": "Turns her in place without forward way, steers at full strength astern, and crabs her sideways onto a berth.",
+          "what": "A 4,000 cc 360-degree steerable azimuth thruster pod."
+        },
         "B": {
           "how": "Fit beds in a cabin or below the deck above.",
           "use": "A berth for crew to sleep aboard on long voyages.",
           "what": "A wooden bed."
+        },
+        "BH": {
+          "how": "Draw it in an upper-deck wheelhouse (turn it with R) while keeping one primary tiller on her main deck.",
+          "use": "Lets an officer steer, ring engine speeds and open helm displays from an upper bridge deck while keeping her primary tiller below.",
+          "what": "An elevated bridge wheelhouse helm linked to her main-deck steering gear."
         },
         "BT": {
           "how": "Fit one on her main deck for every 40 tiles of her hull, counting part of 40 as a whole tank. Crew cannot walk through a tank. Needs Sealed Habitats research.",
@@ -3865,6 +4034,11 @@
           "how": "Fit it on her main deck. The slipway bolts it down; afloat, switch it on by hand. Needs Magnetic Mines & Degaussing research.",
           "use": "Switched on, magnetic mines and magnetic torpedoes do not feel her pass.",
           "what": "A degaussing coil: a cable round her hull that cancels her magnetism."
+        },
+        "DS": {
+          "how": "Fit it on her main deck or an upper deck, cable it to a generator aboard, and run fluid pipes to her tanks and taps. Needs Factories research.",
+          "use": "Draws seawater through her hull sea-chest or an intake pipe and pumps fresh drinking water into her holding tanks, taps and piped showers.",
+          "what": "A cabled electric seawater desalinator and potable booster pump."
         },
         "DV": {
           "how": "Fit one on her main deck (turn it with R) with her ballast tanks. To dive she must be sealed: steel floor on every tile, a steel or concrete roof over it, watertight bulkheads and doors round her, and no hold. On the slipway it takes 30 electronics. Needs Sealed Habitats research.",
@@ -3981,6 +4155,11 @@
           "use": "A cheap gun good for a handful of shots.",
           "what": "A cannon bored from a log and bound with iron hoops."
         },
+        "HD": {
+          "how": "Fit it on a boat or ship hull larger than 12 tiles and leave at least one clear deck or fuel-tank tile beside its engine bed. Needs Machined Tools research.",
+          "use": "Pushes large sea-going ships at full speed with high torque and diesel economy.",
+          "what": "A 16,000 cc heavy crosshead marine diesel engine."
+        },
         "HG": {
           "how": "Fit it on the edge of her main deck facing out, cable it to power and load it by hand with hull gun slugs. Only some worlds let you build it.",
           "use": "While she is dived it hits the first animal, submarine or submersible in its line, up to 12 tiles. Fired from the gunnery station, or set there to fire on its own at anything that does not answer with a friend code.",
@@ -4021,10 +4200,20 @@
           "use": "Drives her at up to half ahead on a reach, less running before the wind and much less into it, and never tires.",
           "what": "A ship mast with a yard and a sail."
         },
+        "MD": {
+          "how": "Fit it on her main deck with a fuel tank beside it. Needs Machined Tools research.",
+          "use": "Drives harbor tugs, trawlers and coastal freighters on diesel from a coupled fuel tank.",
+          "what": "A 6,000 cc medium marine diesel engine."
+        },
         "MP": {
           "how": "Fit it on her lowest deck with clear water under her. Needs Sealed Habitats research.",
           "use": "While she rides on the surface a personal submersible docks up into it from below and rides along, and divers drop through it into the sea and climb back in. It is open to the sea, so a hull fitted with one cannot dive: a submarine carries a submersible in a submersible bay instead.",
           "what": "A moon pool: an open well through her lowest deck to the water under her."
+        },
+        "MT": {
+          "how": "Fit it on a boat or ship hull larger than 12 tiles with at least one clear deck or fuel-tank tile beside its bed, and couple large fuel tanks. Needs Machined Tools research.",
+          "use": "Delivers high shaft power on any liquid fuel for fast ships and warships, at higher fuel burn.",
+          "what": "A 10,000 cc heavy marine gas turbine."
         },
         "N": {
           "how": "Stand it on her centre line like any mast. Afloat, grab the mast with a free hand to climb to the nest.",
@@ -4101,6 +4290,11 @@
           "use": "Her helm: it is where her papers are kept, her speed rung and her anchor called.",
           "what": "A tiller on its post, with a rudder under the planks."
         },
+        "TW": {
+          "how": "Fit it on a powered tug's main deck so crew can reach it. Needs Steam Power research.",
+          "use": "Passes a steel hawser to haul unpowered or larger ships under tow and slew them onto a berth.",
+          "what": "A heavy afterdeck towing winch and bitt."
+        },
         "U": {
           "how": "Lay a powered cable under it from a generator aboard, or keep its battery charged.",
           "use": "Lifts 40 bucketfuls a minute, starting by itself whenever water comes in.",
@@ -4120,6 +4314,11 @@
           "how": "Run a line of bulkheads right across her from side to side, on her main deck or in her hold, with a watertight door in it. Crew cannot walk through a bulkhead.",
           "use": "Parts her into compartments: water that comes in on one side of it stays there, so one hole floods one compartment and she floats on while no more than half of her is flooded.",
           "what": "A watertight steel bulkhead."
+        },
+        "WJ": {
+          "how": "Fit it on a small craft or fast boat with a fuel tank beside it. Available from the 1969 era with Machined Tools research.",
+          "use": "Drives small craft and fast patrol boats with hard high-speed turns, fast reverse-bucket braking, Half Astern backing and clean shallow-water running.",
+          "what": "A 2,500 cc flush-intake marine waterjet drive."
         },
         "WT": {
           "how": "Put one in each line of bulkheads (turn it with R), so crew can reach every compartment.",

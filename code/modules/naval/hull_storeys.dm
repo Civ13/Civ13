@@ -125,10 +125,23 @@
 		for (var/obj/structure/loft/upper_deck/D in dropping)
 			if (QDELETED(D) || D.storey != s)
 				continue
+			var/landing_storey = max(0, min_storey - 1)
 			for (var/mob/living/human/H in T) // any storey: matched by the upper deck floor they stand on
 				if (H.loft_floor == D)
 					to_chat(H, SPAN_DANGER("The deck gives way under you!"))
 					H.loft_leave(null, "fall")
+			for (var/obj/O in T.contents.Copy()) // any storey: drops orphaned fittings and items from the collapsed upper deck
+				if (QDELETED(O) || O == D || istype(O, /obj/structure/loft))
+					continue
+				if (istype(O, /obj/structure) && O.storey_fitting == s)
+					O.storey_fitting_put(landing_storey)
+				else if (istype(O, /obj/item))
+					var/obj/item/I = O
+					if (storey_of_own(I) == s)
+						if (landing_storey > 0)
+							I.loft_item_put_up(landing_storey)
+						else
+							I.loft_item_lift()
 			qdel(D)
 
 /obj/structure/loft/upper_deck/dismantle_gives_back()

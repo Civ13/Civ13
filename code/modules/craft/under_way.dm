@@ -135,7 +135,7 @@
 
 /// Returns list(hull_mass, quad_drag, lin_drag) for hydrodynamic forward integration.
 /datum/craft/proc/hydro_drag_coeffs()
-	var/m = max(1, mass())
+	var/m = max(1, effective_hull_mass())
 	var/size_scale = (max(4, m) / 8) ** 0.6
 	var/ocean_mult = 1
 	if (ocean_world())
@@ -178,8 +178,9 @@
 			if (into > 0)
 				swell_factor = max(0.55, 1 - (swell - 1) * 0.05 * into)
 	var/eff_v_rel = v_rel * swell_factor
-	v_ground_x = eff_v_rel * sin(bow) + env_drift_x
-	v_ground_y = eff_v_rel * cos(bow) + env_drift_y
+	var/eff_v_crab = (!anchored && abs(v_crab) >= NAVAL_COAST_EPSILON) ? v_crab : 0
+	v_ground_x = eff_v_rel * sin(bow) + eff_v_crab * cos(bow) + env_drift_x
+	v_ground_y = eff_v_rel * cos(bow) - eff_v_crab * sin(bow) + env_drift_y
 
 /// Returns ground speed projected along the bow heading in tiles per second.
 /datum/craft/proc/ground_along_speed()
@@ -209,6 +210,8 @@
 	var/thrust_now = commanded_thrust()
 	var/anchored_held = (anchored && (!ledger || ledger.held())) || ledger?.grounded
 	var/damp_mult = anchored_held ? NAVAL_ANCHOR_DAMP_MULT : 1
+	if (!anchored_held && has_active_waterjet() && v_rel > NAVAL_COAST_EPSILON && (thrust_now <= 0 || astern))
+		damp_mult = max(damp_mult, 1 + (NAVAL_WATERJET_BRAKE_MULT - 1) * active_waterjet_share())
 	var/steps = max(1, CEILING(dt / 0.02, 1))
 	var/sub_dt = dt / steps
 	for (var/i = 1 to steps)
@@ -221,6 +224,15 @@
 			break
 	if (!thrust_now && abs(v_rel) < NAVAL_COAST_EPSILON)
 		v_rel = 0
+	var/crab_cmd = anchored_held ? 0 : commanded_crab_speed()
+	if (crab_cmd)
+		v_crab += (crab_cmd - v_crab) * min(1, dt * 3.5)
+	else if (abs(v_crab) >= NAVAL_COAST_EPSILON)
+		v_crab *= max(0, 1 - dt * (anchored_held ? 10 : 3.5))
+		if (abs(v_crab) < NAVAL_COAST_EPSILON)
+			v_crab = 0
+	else
+		v_crab = 0
 	refresh_env_drift()
 	return v_rel
 
@@ -277,7 +289,7 @@
 	if (telegraph <= 0 || speed <= 0)
 		astern = FALSE
 	else if (astern)
-		speed = min(VESSEL_SPEED_SLOW, best)
+		speed = min(max(VESSEL_SPEED_SLOW, max_astern_speed()), best)
 	var/synthetic_probe = !drives.len && !active_poling_push() && best > VESSEL_SPEED_STOP
 	if (!uses_hydrodynamics() || !hydro_enabled || synthetic_probe)
 		hydro_active = FALSE
@@ -286,17 +298,21 @@
 		dock_warp_told = FALSE
 		start_sailing()
 	else if (speed <= 0)
-		if (!anchored && telegraph > 0 && can_dock_warp())
+		if (!anchored && azimuth_maneuvering())
+			dock_warping = FALSE
+			start_sailing()
+		else if (!anchored && telegraph > 0 && can_dock_warp())
 			dock_warping = TRUE
 			if (!dock_warp_told)
 				dock_warp_told = TRUE
 				crew_message(SPAN_NOTICE("With no drive making way, her crew warp her round in place."))
 			start_sailing()
-		else if (!anchored && hydro_active && offset_sails() && abs(v_rel) >= NAVAL_COAST_EPSILON)
+		else if (!anchored && hydro_active && offset_sails() && (abs(v_rel) >= NAVAL_COAST_EPSILON || abs(v_crab) >= NAVAL_COAST_EPSILON))
 			dock_warping = FALSE
 			start_sailing()
 		else
 			v_rel = 0
+			v_crab = 0
 			v_ground_x = 0
 			v_ground_y = 0
 			stop_sailing()
@@ -307,6 +323,8 @@
 /// Drops or raises the craft's anchor. Damps momentum rapidly when dropped, or starts sailing when raised.
 /datum/craft/proc/set_anchor(down)
 	anchored = down
+	if (down)
+		crab_dir = 0
 	// Dropping anchor ends a plotted passage (naval/sea_passage.dm).
 	if (anchored && passage)
 		passage.finish(null)
@@ -430,7 +448,7 @@
 	clear_path()
 	if (hop)
 		body.glide_time = glides() ? sail_interval() : 0
-		var/moved = body.move_to(hop[1], hop[2], body.heading())
+		var/moved = tow_out ? tug_step_with_tow(hop[1], hop[2], hop_way || course_way_dir()) : body.move_to(hop[1], hop[2], body.heading())
 		body.glide_time = 0
 		if (moved)
 			if (hop_way)

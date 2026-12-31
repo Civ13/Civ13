@@ -131,7 +131,7 @@ var/global/fluid_step_serial = 0
 /// Moves fluid between suppliers and consumers for one step. Returns the amount moved.
 /datum/fluid_network/proc/network_step()
 	// Water towers feed sinks by gravity, pump or no pump (water_treatment.dm).
-	last_moved = water_tower_step()
+	last_moved = water_tower_step() + desalinator_network_step()
 	var/budget = pumped_rate()
 	if (budget <= 0)
 		return last_moved
@@ -427,6 +427,7 @@ var/global/fluid_step_serial = 0
 	factory_presses_step()
 	gas_works_step()
 	gas_compressors_step()
+	sea_desalinators_step()
 	for (var/datum/fluid_network/N in fluid_networks)
 		if (N.idle_steps && N.idle_steps % FLUID_IDLE_RECHECK)
 			N.idle_steps++

@@ -90,9 +90,13 @@
 		steer_to = bearing
 	return TRUE
 
-/// Ctrl+click on T by H at this tiller: steer her for that spot. Returns TRUE when the helm took it.
-/obj/structure/hull_tiller/proc/steer_for_spot(mob/living/human/H, turf/T)
-	if (!craft || !istype(T) || T.z != z || !within_reach(H, src) || H.incapacitated())
+/// Ctrl+click on T by H at station (this tiller or an upper-deck bridge helm): steer her for that spot. Returns TRUE when the helm took it.
+/obj/structure/hull_tiller/proc/steer_for_spot(mob/living/human/H, turf/T, atom/station = src)
+	if (!station)
+		station = src
+	if (!craft || !istype(T) || T.z != z || QDELETED(station) || !within_reach(H, station) || H.incapacitated())
+		return FALSE
+	if (station == src && craft_manned_upper_bridge(craft, H))
 		return FALSE
 	if (craft_at(T) == craft || !craft.course_free() || !craft.body?.placed())
 		return FALSE
@@ -192,6 +196,9 @@
 /proc/steer_spot_from_helm(mob/living/human/H, turf/T)
 	if (!istype(H) || !istype(T))
 		return FALSE
+	var/obj/structure/bridge_helm/BH = steer_spot_bridge_near(H)
+	if (BH && BH.steer_for_spot(H, T))
+		return TRUE
 	var/obj/structure/hull_tiller/tiller = steer_spot_tiller_near(H)
 	if (tiller && tiller.steer_for_spot(H, T))
 		return TRUE
