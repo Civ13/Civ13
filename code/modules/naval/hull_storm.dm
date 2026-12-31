@@ -155,13 +155,15 @@
 	return FALSE
 
 /// Returns TRUE when turf at has an overhead roof, upper deck or enclosed wheelhouse walls sheltering the helm.
-/proc/hull_helm_sheltered(turf/at)
+/proc/hull_helm_sheltered(turf/at, atom/who = null)
 	if (!istype(at))
 		return FALSE
 	var/area/A = get_area(at)
 	if (istype(A) && (A.location != AREA_OUTSIDE || istype(A, /area/caribbean/roofed)))
 		return TRUE
 	if (locate(/obj/roof) in at)
+		return TRUE
+	if (under_canopy(at, who))
 		return TRUE
 	if (loft_at(at, 1))
 		return TRUE
@@ -197,7 +199,7 @@
 		if (QDELETED(H) || H.stat != CONSCIOUS || storey_out_of_reach(T, H))
 			continue
 		var/turf/ht = get_turf(H)
-		if (hull_helm_sheltered(ht))
+		if (hull_helm_sheltered(ht, H))
 			continue
 		exposed = TRUE
 		H.cold_wetness = min(1, H.cold_wetness + clamp(seconds * 0.04, 0.02, 0.25))
@@ -225,7 +227,7 @@
 			for (var/mob/living/human/H in range(1, W))
 				if (QDELETED(H) || H.stat != CONSCIOUS || storey_out_of_reach(W, H))
 					continue
-				if (hull_helm_sheltered(get_turf(H)))
+				if (hull_helm_sheltered(get_turf(H), H))
 					continue
 				H.cold_wetness = min(1, H.cold_wetness + clamp(seconds * 0.04, 0.02, 0.25))
 				var/prot = clamp(H.get_cold_protection(H.bodytemperature - 15), 0, 0.95)

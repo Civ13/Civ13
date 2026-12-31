@@ -371,6 +371,7 @@
 	if (!ground_placing && isturf(site))
 		if (!(locate(/obj/roof) in site))
 			storey_roof_top_drop(site) // multiz/storey_levels_retired.dm: its rooftop comes down with it
+			hull_storey_roof_drop(site) // naval/hull_storeys.dm: her upper deck comes down with it
 		if (site.compartment_needs_roof())
 			compartment_barrier_changed(site, 0) // compartments.dm: the floor is open to the sky again
 		sun_wall_geometry_changed(site)

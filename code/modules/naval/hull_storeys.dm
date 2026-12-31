@@ -107,6 +107,45 @@
 		new /obj/structure/loft/upper_deck/second(T)
 	return R
 
+/// Drops every upper deck storey at or above min_storey on hull tile T when the roof or deck below it is removed.
+/proc/hull_storey_roof_drop(turf/T, min_storey = 1)
+	if (!isturf(T))
+		return
+	var/list/dropping = null
+	var/top_s = 0
+	for (var/obj/structure/loft/upper_deck/D in T) // any storey: drops upper decks at or above min_storey
+		if (QDELETED(D) || D.storey < min_storey || istype(D, /obj/structure/loft/upper_deck/vessel))
+			continue
+		LAZYADD(dropping, D)
+		if (D.storey > top_s)
+			top_s = D.storey
+	if (!dropping)
+		return
+	for (var/s = top_s, s >= min_storey, s--)
+		for (var/obj/structure/loft/upper_deck/D in dropping)
+			if (QDELETED(D) || D.storey != s)
+				continue
+			for (var/mob/living/human/H in T) // any storey: matched by the upper deck floor they stand on
+				if (H.loft_floor == D)
+					to_chat(H, SPAN_DANGER("The deck gives way under you!"))
+					H.loft_leave(null, "fall")
+			qdel(D)
+
+/obj/structure/loft/upper_deck/dismantle_gives_back()
+	var/turf/T = get_turf(src)
+	if (!T)
+		return FALSE
+	var/my_storey = storey
+	var/obj/item/stack/material/wood/W = new(T, 1)
+	if (my_storey > 1)
+		W.loft_item_put_up(my_storey - 1)
+	hull_storey_roof_drop(T, max(1, my_storey))
+	if (my_storey == 1)
+		for (var/obj/roof/R in T.contents.Copy()) // any storey: removes the paired main-deck roof below
+			if (!QDELETED(R))
+				qdel(R)
+	return TRUE
+
 /// Returns why a deck ladder of new_type cannot be built on T, or null (tile_build_refusal).
 /proc/hull_storey_build_refusal(turf/T, new_type)
 	if (!T || !ispath(new_type, /obj/structure/loft_stairs/deck_ladder))

@@ -169,6 +169,7 @@
 //*************************************************************
 
 RECIPE: /material/leaf/,thatch roofing,/obj/item/weapon/roofbuilder/leaves,2,45,0,1,none,0,0,0,8,null
+RECIPE: /material/leaf/,thatch canopy kit,/obj/item/canopy_kit/thatch,3,60,0,1,construction,0,0,0,8,null
 RECIPE: /material/leaf/,woven basket,/obj/structure/storage_container/basket,6,80,1,1,storage,0,0,0,8,null
 RECIPE: /material/leaf/,leaf food wrap,/obj/item/weapon/storage/food_carrier/leaf_wrap,1,20,0,1,storage,0,0,0,8,null
 RECIPE: /material/leaf/,lidded lunch basket,/obj/item/weapon/storage/food_carrier/lunch_basket,3,60,0,1,storage,0,0,0,8,null
@@ -192,6 +193,7 @@ RECIPE: /material/leaf/,feminine modesty preserving leaf,/obj/item/clothing/unde
 //*********************| PALM LEAVES |******************************
 
 RECIPE: /material/leaf/palm/,palm leaf roofing,/obj/item/weapon/roofbuilder/palm,1,45,0,1,none,0,0,0,8,null
+RECIPE: /material/leaf/palm/,palm canopy kit,/obj/item/canopy_kit/palm,2,60,0,1,construction,0,0,0,8,null
 
 //*****************| PALM LEAVES CLOTHING |**************************
 
@@ -203,6 +205,7 @@ RECIPE: /material/leaf/palm/,long leaf skirt,/obj/item/clothing/under/leaves_ski
 //*********************| FERN LEAVES |******************************
 
 RECIPE: /material/leaf/fern/,thatch roofing,/obj/item/weapon/roofbuilder/leaves,2,45,0,1,none,0,0,0,8,null
+RECIPE: /material/leaf/fern/,thatch canopy kit,/obj/item/canopy_kit/thatch,3,60,0,1,construction,0,0,0,8,null
 
 //*****************| FERN LEAVES CLOTHING |**************************
 
@@ -343,6 +346,8 @@ RECIPE: /material/leather/,whip,/obj/item/weapon/melee/classic_baton/whip,1,100,
 RECIPE: /material/leather/,leather curtain,/obj/structure/curtain/leather,5,80,1,1,furniture,0,0,0,8,null
 RECIPE: /material/leather/,leather bedroll,/obj/item/weapon/bedroll,5,100,0,1,furniture,0,0,0,8,null
 RECIPE: /material/leather/,foldable canopy,/obj/item/weapon/tent,10,75,0,1,furniture,0,0,0,8,null
+RECIPE: /material/leather/,hide canopy kit,/obj/item/canopy_kit/hide,3,70,0,1,construction,0,0,0,8,null
+RECIPE: /material/leather/,hide canopy sheet,/obj/item/canopy_sheet/hide,3,60,0,1,construction,0,0,0,8,null
 RECIPE: /material/leather/,comfy chair,/obj/structure/bed/chair/comfy/brown,8,100,1,1,furniture,25,0,25,8,null
 RECIPE: /material/leather/,divan,/obj/structure/bed/psych,14,100,1,1,furniture,95,0,35,8,null
 
@@ -849,15 +854,21 @@ RECIPE: /material/silk/,customizable sash,/obj/item/clothing/accessory/custom/sa
 RECIPE: /material/silk/,customizable scarf,/obj/item/clothing/accessory/custom/scarf,1,30,0,1,accessories,0,0,70,8,null
 RECIPE: /material/silk/,tailoring project,/obj/item/tailoring_project,1,25,0,1,clothing,0,0,18,8,null
 RECIPE: /material/tarred_canvas/,foldable canopy,/obj/item/weapon/tent,4,75,0,1,furniture,0,0,19,8,null
+RECIPE: /material/tarred_canvas/,tarred ship canopy kit,/obj/item/canopy_kit/ship/tarred,3,75,0,1,vehicle parts,0,0,19,8,null
+RECIPE: /material/tarred_canvas/,tarred canopy sheet,/obj/item/canopy_sheet/tarred,3,60,0,1,construction,0,0,19,8,null
 RECIPE: /material/tarred_canvas/,small tarred sail,/obj/item/sail/tarred,15,125,0,1,none,0,0,22,8,null
 RECIPE: /material/oilcloth/,customizable poncho,/obj/item/clothing/suit/storage/jacket/custom/poncho,2,100,0,1,jackets & vests,0,0,57,8,null
 RECIPE: /material/waxed_cloth/,foldable canopy,/obj/item/weapon/tent,4,75,0,1,furniture,0,0,19,8,null
+RECIPE: /material/waxed_cloth/,tarred ship canopy kit,/obj/item/canopy_kit/ship/tarred,3,75,0,1,vehicle parts,0,0,19,8,null
+RECIPE: /material/waxed_cloth/,tarred canopy sheet,/obj/item/canopy_sheet/tarred,3,60,0,1,construction,0,0,19,8,null
 RECIPE: /material/waxed_cloth/,customizable poncho,/obj/item/clothing/suit/storage/jacket/custom/poncho,2,100,0,1,jackets & vests,0,0,57,8,null
 RECIPE: /material/rubberised_cloth/,customizable poncho,/obj/item/clothing/suit/storage/jacket/custom/poncho,2,100,0,1,jackets & vests,0,0,57,8,null
 RECIPE: /material/rubberised_cloth/,rubberised gas cell,/obj/item/airship_gas_cell/rubber,20,200,0,1,vehicle parts,126,0,0,8,null
 RECIPE: /material/rubberised_cloth/,german gas mask,/obj/item/clothing/mask/gas/german,6,70,0,1,gas masks,0,0,102,8,null
 RECIPE: /material/rubberised_cloth/,british gas mask,/obj/item/clothing/mask/gas/british,6,70,0,1,gas masks,0,0,102,8,null
 RECIPE: /material/nylon/,foldable canopy,/obj/item/weapon/tent,3,75,0,1,furniture,0,0,19,8,null
+RECIPE: /material/nylon/,marine nylon canopy kit,/obj/item/canopy_kit/ship/nylon,2,70,0,1,vehicle parts,0,0,19,8,null
+RECIPE: /material/nylon/,nylon tarp,/obj/item/canopy_sheet/nylon,2,55,0,1,construction,0,0,19,8,null
 RECIPE: /material/nylon/,customizable poncho,/obj/item/clothing/suit/storage/jacket/custom/poncho,2,100,0,1,jackets & vests,0,0,57,8,null
 RECIPE: /material/nylon/,folding umbrella,/obj/item/weapon/umbrella/nylon,2,60,0,1,none,0,0,0,8,null
 RECIPE: /material/nylon/,rope,/obj/item/stack/material/rope,1,10,0,1,none,0,0,0,8,null
@@ -974,6 +985,9 @@ RECIPE: /material/cloth/,white carpet,/obj/covers/carpet/whitecarpet,1,20,0,1,ca
 RECIPE: /material/cloth/,cloth curtain,/obj/structure/curtain,1,80,1,1,furniture,0,0,0,8,null
 RECIPE: /material/cloth/,cloth bedroll,/obj/item/weapon/bedroll/cloth,4,100,0,1,furniture,0,0,0,8,null
 RECIPE: /material/cloth/,foldable canopy,/obj/item/weapon/tent,4,75,0,1,furniture,0,0,19,8,null
+RECIPE: /material/cloth/,cloth canopy kit,/obj/item/canopy_kit/cloth,3,70,0,1,construction,0,0,19,8,null
+RECIPE: /material/cloth/,canvas ship canopy kit,/obj/item/canopy_kit/ship,3,75,0,1,vehicle parts,0,0,19,8,null
+RECIPE: /material/cloth/,cloth canopy sheet,/obj/item/canopy_sheet/cloth,3,60,0,1,construction,0,0,19,8,null
 RECIPE: /material/cloth/,sofa (left),/obj/structure/bed/sofa/left,8,140,1,1,furniture,0,0,93,8,null
 RECIPE: /material/cloth/,sofa (centre),/obj/structure/bed/sofa,8,140,1,1,furniture,0,0,93,8,null
 RECIPE: /material/cloth/,sofa (right),/obj/structure/bed/sofa/right,8,140,1,1,furniture,0,0,93,8,null
@@ -2937,6 +2951,8 @@ RECIPE: /material/wood/soft/,money printer,/obj/structure/money_printer,50,150,1
 //*********************| WOOD CONSTRUCTIONS |**************************
 
 RECIPE: /material/wood/,roof support,/obj/structure/roof_support,2,30,1,1,construction,0,0,0,8,null
+RECIPE: /material/wood/,canopy stake,/obj/item/canopy_stake,1,25,0,1,construction,0,0,0,8,null
+RECIPE: /material/wood/,canopy pole,/obj/item/canopy_pole,2,35,0,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,loft floor,/obj/structure/loft/built,2,40,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,loft stairs,/obj/structure/loft_stairs/built,4,50,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,loft wall,/obj/structure/loft/wall/built,3,60,1,1,construction,0,0,0,8,null
@@ -2947,6 +2963,8 @@ RECIPE: /material/wood/,mine support,/obj/structure/mine_support,2,30,1,1,constr
 RECIPE: /material/wood/,nordic roof support,/obj/structure/roof_support/nordic,2,30,1,1,construction,47,0,0,8,null
 
 RECIPE: /material/wood/soft/,wood roof builder,/obj/item/weapon/roofbuilder,1,20,0,1,construction,0,0,0,8,null
+RECIPE: /material/wood/soft/,canopy stake,/obj/item/canopy_stake,1,25,0,1,construction,0,0,0,8,null
+RECIPE: /material/wood/soft/,canopy pole,/obj/item/canopy_pole,2,35,0,1,construction,0,0,0,8,null
 
 RECIPE: /material/wood/soft/,wall frame,/obj/structure/wallframe,2,150,1,1,construction,35,0,0,8,null
 

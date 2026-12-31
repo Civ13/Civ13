@@ -25,7 +25,7 @@
 /// Whether rain falls straight onto A: a loft or balcony over it keeps it off (storey_covered only answers for things, not turfs).
 /proc/earth_building_rained_on(atom/A)
 	var/turf/T = get_turf(A)
-	return T && !home_turf_inside(T) && !storey_covered(A) && weather_at(T) == WEATHER_WET
+	return T && !home_turf_inside(T) && !under_canopy(T, A) && !storey_covered(A) && weather_at(T) == WEATHER_WET
 
 /// How long a lift of cob needs before it bears the next.
 /proc/cob_lift_dry_time()

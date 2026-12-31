@@ -199,6 +199,8 @@
 		problem = "There is no floor up here to stand the ladder on."
 	else if (loft_walkable(T, null, up) && !istype(loft_walkable(T, null, up), /obj/structure/loft/built/roof_top))
 		lean = 0
+	else if (canopy_at_storey(T, from))
+		problem = "There is a canopy over you. Stand the ladder where the sky is open."
 	else if (storey_ladder_under_roof(T, from))
 		problem = "There is a roof over you. A ladder in here only climbs to a floor over it."
 	else if (loft_at(T, up))
@@ -296,7 +298,9 @@
 		var/turf/here = get_turf(H)
 		var/from = max(0, storey_of(H))
 		var/turf/wall_turf = get_step(here, direction)
-		if (loft_at(here, from + 1) || storey_ladder_under_roof(here, from))
+		if (canopy_at_storey(here, from))
+			problem = "There is a canopy over you. Climb where the sky is open."
+		else if (loft_at(here, from + 1) || storey_ladder_under_roof(here, from))
 			problem = "There is a roof or floor over you. Climb where the sky is open."
 		else if (!wall_turf)
 			problem = "There is no wall in front of you to climb."

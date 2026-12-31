@@ -42,6 +42,7 @@ POLICY_FILES = tuple('tests/' + name for name in (
 # Review the complete imports/call graph before adding files. No wildcard test
 # discovery: test_native.py and newly added runners must never enter implicitly.
 SUITES = {
+    'canopies': {'files': ('tests/canopies/test_canopies.py',), 'paths': ('tests/canopies/', 'code/modules/1713/canopies.dm', 'code/modules/1713/canopy_shelter.dm', 'tests/sprites/create_canopies.py', 'icons/obj/canopies.dmi')},
     'hull_depth': {'files': ('tests/hull_depth/test_sources.py', 'tests/hull_depth/test_offline_runner.py'), 'paths': ('tests/hull_depth/', 'code/modules/naval/hull_depth.dm')},
     'hull_pressure': {'files': ('tests/hull_pressure/test_sources.py',), 'paths': ('tests/hull_pressure/', 'code/modules/naval/hull_pressure.dm')},
     'hull_roll': {'files': ('tests/hull_roll/test_hull_roll.py',), 'paths': ('tests/hull_roll/', 'code/modules/naval/hull_roll.dm')},

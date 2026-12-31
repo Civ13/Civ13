@@ -340,6 +340,7 @@ var/global/list/tree_canopy_tops = list()
 	tree_climb_from_facing = 0
 	vehicle_tilt_rest(src, initial(pixel_x), initial(pixel_y))
 	if (fall)
+		canopy_fall_impact(get_turf(src), storey_of_own(src), src)
 		var/from_what = istype(W, /obj/structure/wild) || !W ? "out of the tree" : "from \the [W]"
 		visible_message(SPAN_DANGER("[src] falls [from_what]!"), SPAN_DANGER("You fall [from_what]!"))
 		adjustBruteLoss(rand(3, 8))

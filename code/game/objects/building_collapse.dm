@@ -148,6 +148,7 @@ var/global/building_collapse_running = FALSE
 /proc/building_debris_land(turf/T, weight, list/salvage)
 	if (!T)
 		return
+	canopy_fall_impact(T, storey_top_floor(T), null)
 	if (building_open_turf(T))
 		for (var/obj/covers/C in T)
 			if (QDELETED(C) || C.wall || !C.building_roof())

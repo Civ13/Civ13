@@ -98,6 +98,7 @@
 /mob/living/human/proc/storey_drop_landed(far)
 	if (QDELETED(src) || !isturf(loc))
 		return
+	canopy_fall_impact(loc, storey_of_own(src), src)
 	var/softer = drop_on_somebody(far) ? 0.5 : 1
 	visible_message(SPAN_WARNING("[src] drops from above and hits the ground!"), SPAN_WARNING("You hit the ground hard."))
 	playsound(src, 'sound/effects/thud.ogg', 60, TRUE)

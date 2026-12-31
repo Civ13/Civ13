@@ -128,7 +128,7 @@
 	if (!istype(A))
 		return
 	var/on_rooftop = who && storey_rooftop_sky(who)
-	if (!on_rooftop && (A.location != AREA_OUTSIDE || (locate(/obj/roof) in T) || (who && storey_covered(who))))
+	if (!on_rooftop && (A.location != AREA_OUTSIDE || (locate(/obj/roof) in T) || under_canopy(T, who) || (who && storey_covered(who))))
 		return
 	if (temp_c <= 10)
 		.[1] = feels_like_wind_chill(temp_c, weather_wind_ms_at(T))

@@ -345,7 +345,7 @@ var/global/list/weather_ground_gone = null // pieces that fade out until the nex
 		for (var/x in 1 to WEATHER_CHUNK)
 			var/turf/T = locate(cx * WEATHER_CHUNK + x, cy * WEATHER_CHUNK + y, z)
 			var/area/A = T ? T.loc : null
-			if (!A || A.plane == WEATHER_ROOF_PLANE)
+			if (!A || A.plane == WEATHER_ROOF_PLANE || canopy_masks_ground_weather(T))
 				. |= bit
 			bit <<= 1
 

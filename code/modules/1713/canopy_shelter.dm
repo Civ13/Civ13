@@ -6,11 +6,11 @@
 #define CANOPY_WARMTH_C 5
 #define CANOPY_WARMTH_CAP_C 15
 
-/// Returns TRUE when turf T lies under a tent or lean-to.
+/// Returns TRUE when turf T lies under a canopy, tent or lean-to on who's storey.
 /proc/under_canopy(turf/T, atom/who = null)
 	if (!T)
 		return FALSE
-	return (storey_locate(/obj/structure/tent, T, who)) || (storey_locate(/obj/structure/lean_to, T, who))
+	return (storey_locate(/obj/structure/canopy, T, who)) || (storey_locate(/obj/structure/tent, T, who)) || (storey_locate(/obj/structure/lean_to, T, who))
 
 // Air temperature (Celsius) felt under a canopy on T: up to 5 C warmer when
 // it is cold, never above 15 C, and unchanged when it is already mild.

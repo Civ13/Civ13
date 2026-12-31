@@ -203,9 +203,15 @@ var/global/loft_wall_epoch = 0
 				others = TRUE
 				break
 		if (!others && drops_items_when_gone())
+			var/fall_to = storey_fall_landing(T, storey)
 			for (var/obj/item/I in T)
 				if (I.loft_item && storey_of(I) == storey)
-					I.loft_item_lift()
+					if (fall_to > 0)
+						I.loft_item_put_up(fall_to)
+					else
+						I.loft_item_lift()
+					canopy_fall_impact(T, fall_to, I)
+		canopy_recheck_tile(T)
 		// What stands a storey up may have rested on this floor (storey_support.dm).
 		storey_recheck_around(T, 3, storey)
 	if (ghost)
@@ -1487,7 +1493,7 @@ var/global/list/loft_treads = null
 	L.storey_stepped(src)
 
 /mob/living/human/persistence_runtime_var(key)
-	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "loft_wall_faces" || key == "loft_under_blanks" || key == "loft_under_seen" || key == "aim_into_floor" || key == "drop_asked" || key == "drop_asked_until" || ..()
+	return key == "loft_floor" || key == "loft_old_layer" || key == "loft_kept_together" || key == "loft_moved_at" || key == "loft_warned_at" || key == "loft_stairs_watch" || key == "loft_tread" || key == "loft_label" || key == "loft_wall_blanks" || key == "loft_wall_faces" || key == "loft_under_blanks" || key == "loft_under_seen" || key == "aim_into_floor" || key == "drop_asked" || key == "drop_asked_until" || key == "canopy_rope_tie_key" || ..()
 
 // A tile can hold a loft over the room and a crawlspace under it: give the
 // storey to ask about one of them (null: whichever piece comes first).
@@ -2175,6 +2181,7 @@ var/global/list/loft_treads = null
 		else
 			visible_message(SPAN_DANGER("[src] falls through from the loft above!"), SPAN_DANGER("The floor gives way and you fall to the room below!"))
 		// The further the drop, the harder the landing.
+		canopy_fall_impact(get_turf(src), landed ? landed.storey : 0, src)
 		var/drop = max(1, was_on.storey - (landed ? landed.storey : 0))
 		adjustBruteLoss(rand(3, 8) * drop)
 		Weaken(2 * drop)
@@ -2523,6 +2530,7 @@ var/global/list/loft_treads = null
 		loft_item_put_up(to_storey)
 	else
 		loft_item_lift()
+	canopy_fall_impact(T, to_storey, src)
 	return TRUE
 
 /// Clears the loft state of this item when it is picked up.

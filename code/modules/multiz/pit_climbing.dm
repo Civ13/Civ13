@@ -85,6 +85,7 @@
 	if (L.pulling)
 		L.stop_pulling()
 	if (trench_climb_place(L, T))
+		canopy_fall_impact(T, storey_top_floor(T), L)
 		leaf_covered = FALSE
 		update_icon()
 		A.visible_message(SPAN_WARNING("[A] falls into the hole!"))
@@ -153,19 +154,22 @@
 	if (!problem)
 		var/turf/here = get_turf(H)
 		var/level = multiz_level_above(here.z)
+		if (here && canopy_at_storey(here, storey_of_own(H)))
+			problem = "There is a canopy over you. Climb where the sky is open."
 		var/turf/overhead = level ? locate(here.x, here.y, level) : null
 		var/obj/structure/multiz/ladder/ww2/tunneltop/pit/shaft = overhead ? locate() in overhead : null // any storey: the shaft above is on another z-level
-		if (!overhead || overhead.density)
-			problem = "There is nothing above you to climb up to."
-		else if (!shaft && !building_open_turf(overhead))
-			problem = "There is a solid ceiling over you. Stand right under the opening." // No climbing through a solid ceiling.
-		else if (trapdoor_shut_at(overhead))
-			problem = "A shut trapdoor is in the way above you."
-		else
-			for (var/atom/movable/A in overhead) // any storey: the shaft above is on another z-level
-				if (A != shaft && (A.density || istype(A, /obj/covers)))
-					problem = "Something above is blocking the opening."
-					break
+		if (!problem)
+			if (!overhead || overhead.density)
+				problem = "There is nothing above you to climb up to."
+			else if (!shaft && !building_open_turf(overhead))
+				problem = "There is a solid ceiling over you. Stand right under the opening." // No climbing through a solid ceiling.
+			else if (trapdoor_shut_at(overhead))
+				problem = "A shut trapdoor is in the way above you."
+			else
+				for (var/atom/movable/A in overhead) // any storey: the shaft above is on another z-level
+					if (A != shaft && (A.density || istype(A, /obj/covers)))
+						problem = "Something above is blocking the opening."
+						break
 		var/turf/wall_turf = problem ? null : get_step(here, direction)
 		if (!problem)
 			var/wall = wall_turf && (wall_turf.density || istype(wall_turf, /turf/floor/dirt/underground))

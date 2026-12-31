@@ -160,7 +160,7 @@
 	if (!isturf(T))
 		return FALSE
 	var/area/A = get_area(T)
-	if (!A || A.location != AREA_OUTSIDE || (locate(/obj/roof) in T) || storey_covered(src)) // a loft or balcony over it (loft_storeys.dm)
+	if (!A || A.location != AREA_OUTSIDE || (locate(/obj/roof) in T) || under_canopy(T, src) || storey_covered(src)) // a loft or balcony over it (loft_storeys.dm)
 		return FALSE
 	return weather_intensity_at(T) > 0 && !!weather_precip_at(T)
 
