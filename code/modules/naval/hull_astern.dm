@@ -36,14 +36,14 @@
 		return "she has only sails; man the oars or start an engine"
 	return null
 
-/// Backs her at slow ahead's pace. Returns FALSE with last_refusal set when she cannot.
-/datum/craft/proc/go_astern()
+/// Backs her at up to max_astern_speed() (Half Astern on waterjets, Slow Astern otherwise). Returns FALSE with last_refusal set when she cannot.
+/datum/craft/proc/go_astern(target_step = VESSEL_SPEED_SLOW)
 	var/why = astern_refusal()
 	if (why)
 		last_refusal = why
 		return FALSE
 	astern = TRUE
-	set_speed(VESSEL_SPEED_SLOW)
+	set_speed(clamp(target_step, VESSEL_SPEED_SLOW, max(VESSEL_SPEED_SLOW, max_astern_speed())))
 	return TRUE
 
 /// Returns the way she moves, in degrees: her course, or its back bearing astern.

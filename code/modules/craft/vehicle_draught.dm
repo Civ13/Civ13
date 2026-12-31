@@ -104,6 +104,8 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	"hesselman" = list("name" = "Hesselman engine", "path" = /obj/structure/engine/internal/hesselman, "steel" = 43, "min" = 200, "max" = 55000, "fuels" = list("diesel", "biodiesel", "gasoline")),
 	"hotbulb" = list("name" = "hot bulb engine", "path" = /obj/structure/engine/internal/hotbulb, "steel" = 33, "min" = 200, "max" = 45000, "fuels" = list("any oil or fuel")),
 	"turbine" = list("name" = "turbine engine", "path" = /obj/structure/engine/internal/turbine, "steel" = 73, "min" = 250, "max" = 18000, "fuels" = list("any oil or fuel")),
+	"azimuth" = list("name" = "azimuth thruster pod", "path" = /obj/structure/engine/internal/diesel/azimuth, "steel" = 45, "min" = 1000, "max" = 20000, "fuels" = list("diesel"), "marine" = TRUE),
+	"waterjet" = list("name" = "waterjet drive", "path" = /obj/structure/engine/internal/turbine/waterjet, "steel" = 64, "min" = 500, "max" = 8000, "fuels" = list("any oil or fuel"), "marine" = TRUE),
 )
 
 /datum/vehicle_draught
@@ -243,7 +245,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 /// Sets the draught's engine type and displacement. Returns FALSE when they are out of range.
 /datum/vehicle_draught/proc/set_engine(new_engine, new_cc)
 	var/list/E = vehicle_draught_engines[new_engine]
-	if (!E || !isnum(new_cc) || new_cc != round(new_cc) || new_cc < E["min"] || new_cc > E["max"])
+	if (!E || E["marine"] || !isnum(new_cc) || new_cc != round(new_cc) || new_cc < E["min"] || new_cc > E["max"])
 		return FALSE
 	engine = new_engine
 	cc = new_cc

@@ -74,7 +74,7 @@
 			return R
 	return list()
 
-/obj/structure/hull_tiller/mfd_order(page, order, value, mob/user, datum/mfd/view)
+/obj/structure/hull_tiller/mfd_order(page, order, value, mob/user, datum/mfd/view, atom/station = src)
 	var/mob/living/human/H = user
 	if (!istype(H) || H.lying || H.incapacitated() || !H.can_use_hands())
 		return "You cannot work the helm like this."
@@ -118,7 +118,7 @@
 			return null
 	if (page == "CHART" && findtext(value, HULL_MFD_CHANNEL) == 1)
 		return follow_channel(H, copytext(value, length(HULL_MFD_CHANNEL) + 1))
-	helm_choice(H, value)
+	helm_choice(H, value, station || src)
 	return null
 
 // Why nobody steers her from the helm just now, or null.
@@ -141,7 +141,18 @@
 		. += "Half ahead"
 	. += list("Slow ahead", "All stop")
 	if (craft.can_go_astern())
+		if (craft.max_astern_speed() >= VESSEL_SPEED_HALF)
+			. += "Half astern"
 		. += "Slow astern"
+	if (craft.has_active_azimuth_thruster())
+		. += list("Crab port", "Crab starboard")
+		if (craft.crab_dir)
+			. += "Stop crabbing"
+	if (craft.fitted_tug_winch())
+		if (craft.tow_out)
+			. += list("Slew tow to port", "Slew tow to starboard", "Cast off tow")
+		else
+			. += "Pass tow hawser"
 	if (craft.course_free())
 		. += HULL_RUDDER_ORDERS
 		if (isnum(craft.tack_course()))
@@ -229,8 +240,8 @@
 	R["rudder_at"] = craft.course_rudder_now()
 	R["swing"] = round(craft.course_swing(), 0.1)
 	R["pace"] = round(craft.course_pace_now() * 60, 0.1)
-	// Backing her is never faster than slow ahead (hull_astern.dm).
-	var/list/could = craft.course_paces(list(way), craft.astern ? VESSEL_SPEED_SLOW : null)
+	// Backing her is capped at max_astern_speed() (Half Astern on waterjets, Slow Astern otherwise).
+	var/list/could = craft.course_paces(list(way), craft.astern ? max(VESSEL_SPEED_SLOW, craft.max_astern_speed()) : null)
 	R["pace_best"] = round(could[1] * 60, 0.1)
 	var/turf/at = craft.centre()
 	var/wind_from = at ? weather_wind_dir_at(at) : null

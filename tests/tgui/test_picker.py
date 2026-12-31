@@ -219,7 +219,7 @@ class PickerContract(unittest.TestCase):
         facts = section(engines, '/proc/enginemaker_facts(', '/proc/enginemaker_row(')
         maker = section(engines, '/obj/item/weapon/enginemaker/attack_self(', '/obj/structure/engine/proc/disconnect_cables()')
         pairs = re.findall(r'if \((/obj/structure/engine/internal[a-z/]*)\)\n\t\t\treturn list\((\d+), (\d+), "', facts)
-        self.assertEqual(len(pairs), 9)
+        self.assertEqual(len(pairs), 11)
         for path, low, high in pairs:
             self.assertIn(f'" = {path}', maker)
             built = maker.index(f'new{path}(get_turf(H))')

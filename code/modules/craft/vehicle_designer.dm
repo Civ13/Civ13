@@ -171,6 +171,8 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 	var/list/engines = list()
 	for (var/key in vehicle_draught_engines)
 		var/list/E = vehicle_draught_engines[key]
+		if (E["marine"])
+			continue
 		var/obj/structure/engine/internal/P = E["path"]
 		var/list/T = engine_type_torque(P, 1000)
 		engines += list(list(key, E["name"], E["min"], E["max"], E["steel"], initial(P.maxpower), T[1] / 1000, T[2], T[3] / 1000, T[4], T[5]))

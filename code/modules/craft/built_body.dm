@@ -291,11 +291,13 @@
 		return "[D.name] ahead at [D.x],[D.y]"
 	if (sea_flats_bare(D))
 		return "the flats bare at low water at [D.x],[D.y]: she must wait for the tide"
+	var/ignore_partner = tow_partner_occupies(D)
 	// A turf lists what overlaps it by pixels too (a hull sailing by pixels,
 	// vehicle_offset_hull.dm), so only a floor filed on D is in the way.
-	for (var/obj/covers/C in D)
-		if (C.loc == D)
-			return "a built floor in the way at [D.x],[D.y]"
+	if (!ignore_partner)
+		for (var/obj/covers/C in D)
+			if (C.loc == D)
+				return "a built floor in the way at [D.x],[D.y]"
 	if (vessel_at(D))
 		return "another ship in the way at [D.x],[D.y]"
 	// The rock on the storeys below is filed on the same turf as the water, so
@@ -304,9 +306,10 @@
 	// the ground storey, which storey_of gives for anything that is no movable
 	// atom, and storey_contents hands the turf back itself, free, while the
 	// world has no lofts.
-	for (var/atom/movable/M in storey_contents(D, craft))
-		if (M.loc == D && M.density && !turn_barrels?[M] && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D))
-			return "[M.name] in the way at [D.x],[D.y]"
+	if (!ignore_partner)
+		for (var/atom/movable/M in storey_contents(D, craft))
+			if (M.loc == D && M.density && !turn_barrels?[M] && !istype(M, /atom/movable/lighting_overlay) && !sea_wildlife_in_water(M, D))
+				return "[M.name] in the way at [D.x],[D.y]"
 	return null
 
 // A floor lifted from her hull leaves a hole that is still part of her shape

@@ -151,8 +151,8 @@ class EngineMakerParts(unittest.TestCase):
 
     def test_every_engine_checks_parts_before_and_after_the_wait_then_pays(self):
         chunks = self.maker.split('to_chat(H, "You start building the engine...")')[1:]
-        self.assertEqual(len(chunks), 9)
-        self.assertEqual(self.maker.count('else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/'), 9)
+        self.assertEqual(len(chunks), 11)
+        self.assertEqual(self.maker.count('else if (!enginemaker_has_parts(H, /obj/structure/engine/internal/'), 11)
         for chunk in chunks:
             path = re.search(r'= new(/obj/structure/engine/internal[\w/]*)\(', chunk)[1]
             check = chunk.index('if (!enginemaker_has_parts(H, %s, enginesize))' % path)

@@ -84,6 +84,14 @@ TWOSTROKE = (255, 176, 140)  # copper
 ETHANOL = (150, 196, 255)  # spirit blue
 EFFICIENT = (255, 222, 110)  # brass
 BIODIESEL = (150, 220, 130)  # green
+MEDIUM_DIESEL = (190, 210, 235)  # marine steel-blue
+HEAVY_DIESEL = (145, 165, 195)  # deep marine slate
+MARINE_TURBINE = (235, 200, 145)  # warm bronze
+AZIMUTH_POD = (135, 225, 230)  # vectored pod teal
+WATERJET = (140, 205, 255)  # pump-jet cyan
+BRIDGE_BRASS = (230, 195, 120)  # wheelhouse helm brass
+TOW_HAWSER = (215, 180, 125)  # towing winch hemp/brass
+DESAL_BLUE = (155, 215, 245)  # seawater desalinator
 
 
 def draw_mast():
@@ -401,6 +409,15 @@ SPRITES = {
     'piece_SM': {'layers': [('icons/obj/naval_gear.dmi', 'sweep_reel', None)], 'outline': True},
     # /obj/structure/degaussing_coil
     'piece_DG': {'layers': [('icons/obj/naval_gear.dmi', 'coil', None)], 'outline': True},
+    # Large marine engines, propulsion pods, elevated bridge helm, towing winch and desalinator
+    'piece_MD': {'layers': [('icons/obj/engines32.dmi', 'diesel_static', MEDIUM_DIESEL)], 'outline': True},
+    'piece_HD': {'layers': [('icons/obj/engines32.dmi', 'diesel_static', HEAVY_DIESEL)], 'outline': True},
+    'piece_MT': {'layers': [('icons/obj/engines32.dmi', 'turbine_static', MARINE_TURBINE)], 'outline': True},
+    'piece_AZ': {'layers': [('icons/obj/engines32.dmi', 'diesel_static', AZIMUTH_POD)], 'outline': True},
+    'piece_WJ': {'layers': [('icons/obj/engines32.dmi', 'turbine_static', WATERJET)], 'outline': True},
+    'piece_BH': {'layers': [('icons/obj/vehicles/vehicleparts_boats.dmi', 'ship_wheel', BRIDGE_BRASS)], 'turns': True, 'outline': True},
+    'piece_TW': {'layers': [('icons/obj/naval_gear.dmi', 'sweep_reel', TOW_HAWSER)], 'turns': True, 'outline': True},
+    'piece_DS': {'layers': [('icons/obj/water_treatment.dmi', 'chlorinator', DESAL_BLUE)], 'outline': True},
 }
 
 _sheets = {}
