@@ -258,7 +258,7 @@ If you die, check the round's rules before leaving; some scenarios let you rejoi
 Whoever is knocked down or killed falls the way they were hit, and stays lying that way until they are moved into a bed, crawl or get up. A body can tell you what happened:
 
 - The head usually points away from where the shot, the blow or the explosion came from.
-- Somebody hit in the belly curls up on their side. A blow to the legs takes them from under you, so the head can point toward the attacker.
+- Somebody hit in the belly curls up on their side. A hard blow to the legs sweeps them away, so the head can point toward the attacker.
 - Runners go down further along the way they ran.
 - On a hill people fall and slide downhill. With a wall right behind them they may end up sitting against it.
 - Hunger, poison and bleeding let people sink down where they stand.

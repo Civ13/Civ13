@@ -31,6 +31,8 @@ REVIEWED = {
     'steer_settle_next': 'declared var/tmp on frame vehicles (craft/vehicle_free_steer_frame.dm), so never saved; when a swing\'s end may be drawn a degree further on',
     'steer_held_told': 'declared var/tmp on ships (naval/ship_free_steer.dm), so never saved; when the helm was last told there is no room to turn',
     'tower_orders': 'declared var/tmp on control tower consoles (control_tower.dm), so never saved; when each call to a craft in space was made',
+    'death_blow_at': 'declared var/tmp on humans (death_blow.dm), so never saved; when the blow that shapes a fall landed, good for a moment',
+    'fall_moved_at': 'declared var/tmp on humans (death_falls.dm), so never saved; when the last step was taken, for the speed of a fall',
     'quiet_until': 'declared var/tmp on air alarms (compartments/air_alarms.dm), so never saved; a reloaded alarm may tell Engineering at once',
     'changed_at': 'declared var/tmp on lighting overlays (lighting_overlay.dm), so never saved; when the light of a tile last changed',
     'dry_at': 'declared var/tmp on adobe bricks (earth_building.dm), so never saved; reloaded bricks are dry',
