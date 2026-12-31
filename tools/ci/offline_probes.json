@@ -773,6 +773,24 @@
         "code/modules/1713/gemstones.dm"
       ]
     },
+    "death_falls": {
+      "probes": [
+        "tests/death_falls/probe.dm"
+      ],
+      "paths": [
+        "tests/death_falls/",
+        "code/game/mob/living/carbon/human/death_blow.dm",
+        "code/game/mob/living/carbon/human/death_falls.dm"
+      ],
+      "shared_paths": [
+        "code/game/mob/living/carbon/human/body_motion.dm",
+        "code/game/mob/living/carbon/human/limb_gaits.dm",
+        "code/game/mob/living/carbon/human/update_icons.dm",
+        "code/game/mob/living/carbon/human/human_damage.dm",
+        "code/processes/explosion.dm",
+        "code/game/objects/buckling.dm"
+      ]
+    },
     "death_legacy": {
       "probes": [
         "tests/death_legacy/probe.dm"

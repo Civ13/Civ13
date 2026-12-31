@@ -1081,6 +1081,7 @@ bullet_act
 	stats["stamina"][1] = max(stats["stamina"][1] - kickdam, 0)
 	if(kickdam)
 		playsound(user.loc, 'sound/weapons/kick.ogg', 50, 0)
+		note_blow_by(user, "blunt", clamp(kickdam / 10, 0.4, 1.6), hit_zone) // death_blow.dm
 		apply_damage(kickdam, BRUTE, hit_zone, armour)
 		user.visible_message("<span class= 'danger'>[user] kicks [src] in the [affecting.name]!</span>", "<span class = 'danger'>You kicked [src] in the [affecting.name]!</span>")
 		admin_attack_log(user, src, "Has kicked [src]", "Has been kicked by [user].")

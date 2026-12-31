@@ -42,7 +42,7 @@
 	var/tmp/human_tile_lunge_pending = FALSE
 	var/tmp/human_tile_lunge_x = 0
 	var/tmp/human_tile_lunge_y = 0
-	// The posture change drawn at the end of this tick (body_motion_posture_change): 1 fall, 2 lie down, 3 stand up.
+	// The posture change drawn at the end of this tick (body_motion_posture_change): 1 fall, 2 lie down, 3 stand up, 4 a fall of their own (death_falls.dm).
 	var/tmp/body_motion_posture_kind = 0
 	var/tmp/matrix/body_motion_posture_from
 	var/tmp/matrix/body_motion_posture_to

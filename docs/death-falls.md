@@ -1,6 +1,10 @@
 # Varied falls: how a body goes down and how it stays
 
-Status: plan. Each stage below gets its own mark when it is built.
+Status: built and checked headless in the real game code (`tests/death_falls/`). Not yet seen in Dream Seeker.
+
+![Bodies after different deaths](death-falls-preview.png)
+
+The picture is drawn by byond-devtools from what the server says the bodies look like. It is not a capture of the game's own client.
 
 ## Before and after
 
@@ -71,8 +75,10 @@ the body's own picture (turned, tilted, examine) shows the pose.
 
 - The pose is short text on the body (`fall_rest`), so a saved world keeps it.
 - Taking clothes off or a new wound draws the pose again from the new outfit.
-- It ends when the body is lifted, buckled, put in a box or a grave, laid out, or stands up. Dragging keeps it.
-- Nobody near: no movement is played, and the body only gets its angle and side.
+- It ends when the body is buckled to a bed or anything else, gets into water, starts to crawl or stands up. Dragging keeps it.
+- The overlays come from an icon with only the side the body lies on, so they stay together on a map somebody has turned.
+- Nobody near: no movement is played, and the body only gets its angle and side. Arms and legs are drawn when something next changes on it.
+- What can't be one still picture, such as flames, leaves the body straight but still turned the way it fell.
 - Server setting: on by default. `DEATH_FALLS 0` brings back the one old fall.
 
 ## Where the code goes
@@ -87,13 +93,19 @@ the body's own picture (turned, tilted, examine) shows the pose.
 
 The core part names nothing of Civ13, so PS13 can use it later.
 
-## Stages
+## Cost
 
-1. Note the last blow, blasts included.
-2. Choose and play the fall.
-3. Keep the pose, and fit it to slopes and walls.
-4. Measure 1, 50 and 200 bodies, on the server and in a client, and show pictures of varied deaths, one on a slope and one from a blast.
-5. Player guide in `wiki/`.
+Measured headless on 516.1690 with everybody shot at once, dressed in one outfit:
+
+| | One old fall, 50 bodies | Own falls, 50 bodies | Own falls, 200 bodies |
+| --- | --- | --- | --- |
+| Server time for each body, once | about 2 ms | about 4 ms | about 4 ms |
+| Moving pieces left after the fall | 0 | 0 | 0 |
+| Overlays on each body at rest | 6 | 12 | 12 |
+| Server load at rest | 0.5% | 0.5% | 0.6% |
+
+A new outfit is also cut once, about 50 ms spread over several ticks, as it is for walking. 200 deaths within one or two
+seconds fill the server's ticks for that long. What it costs a player's own computer has not been measured.
 
 ## Limits
 

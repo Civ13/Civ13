@@ -25,6 +25,9 @@
 		set_dir(M.dir)
 	M.set_dir(buckle_dir ? buckle_dir : dir)
 	M.update_canmove()
+	var/mob/living/human/fallen = M
+	if (istype(fallen) && fallen.fall_pose)
+		fallen.update_icons() // laid out straight (death_falls.dm)
 	SET_LAZY(buckled_mob, M)
 	post_buckle_mob(M)
 	fit_airframe() // aircraft_skin.dm, vehicle_body_art.dm

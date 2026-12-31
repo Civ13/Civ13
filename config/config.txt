@@ -374,6 +374,11 @@ LANGUAGE english
 ## Default FULL when the line is absent.
 # BODY_MOTION FULL
 
+## People who are struck down fall the way they were hit, moved and stood, and lie
+## as they fell. 0 brings back one fall for everybody. On when the line is absent;
+## needs BODY_MOTION FULL.
+# DEATH_FALLS 1
+
 ## Asset streaming (core/core_assets.dme, config/assets.json):
 ## Build content-hashed .zip preload packs and UI webroot files with:
 ##   py -3 scripts/gaia-host/asset_packs.py --repo . --out-dir dist/assets --base-url https://cdn.example.invalid/civ13

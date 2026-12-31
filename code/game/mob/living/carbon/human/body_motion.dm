@@ -182,10 +182,11 @@
 /mob/living/human/proc/body_motion_posture_change(matrix/rest, turned)
 	limb_posture_changed(turned) // arms and legs (limb_gaits.dm)
 	var/choice = turned && body_motion_lying_by_choice()
-	body_motion_claim(BODY_MOTION_PRIORITY_POSTURE, (turned && !choice) ? 4 : 6, rest)
+	var/falls = turned && fall // their own way down (death_falls.dm)
+	body_motion_claim(BODY_MOTION_PRIORITY_POSTURE, falls ? fall.time() : ((turned && !choice) ? 4 : 6), rest)
 	body_motion_posture_from = matrix(transform)
 	body_motion_posture_to = rest
-	body_motion_posture_kind = turned ? (choice ? 2 : 1) : 3
+	body_motion_posture_kind = falls ? 4 : (turned ? (choice ? 2 : 1) : 3)
 	LAZYINITLIST(human_tile_slides_pending)
 	human_tile_slides_pending[src] = TRUE
 
@@ -201,7 +202,10 @@
 	// clean, and ending it would cut the slide.
 	if (!isnum(human_tile_slide_start) || slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod) >= human_tile_slide_time)
 		animate(src, flags = ANIMATION_END_NOW)
-	body_motion_topple(src, from, rest, kind)
+	if (kind == 4 && fall)
+		fall_draw() // death_falls.dm
+	else
+		body_motion_topple(src, from, rest, kind == 4 ? 1 : kind)
 
 /// Draws A falling over or getting up from the transform from to rest: kind 1 falls, 2 lies down on purpose, 3 gets up.
 /proc/body_motion_topple(atom/movable/A, matrix/from, matrix/rest, kind)

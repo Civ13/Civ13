@@ -165,6 +165,9 @@
 					var/am_dist = (storey_dists && (AM in storey_dists)) ? storey_dists[AM] : dist
 					if (!am_dist)
 						continue
+					if (ishuman(AM))
+						var/mob/living/human/struck = AM
+						struck.note_blast(epicenter, am_dist) // which way it throws them (death_blow.dm)
 					if (AM && AM.simulated)	AM.ex_act(am_dist)
 					if (istype(AM, /mob/living/human))
 						var/mob/living/human/H = AM
@@ -226,6 +229,9 @@
 			T = locate(x,y,z)
 		for (var/something in T.contents) // any storey: this blast fills the whole tile
 			var/atom/movable/AM = something
+			if (ishuman(AM))
+				var/mob/living/human/struck = AM
+				struck.note_blast(epicenter, severity) // which way it throws them (death_blow.dm)
 			AM.ex_act(severity)
 
 	explosion_in_progress = FALSE

@@ -202,13 +202,18 @@ Please contact me on #coderbus IRC. ~Carn x
 //this proc is messy as I was forced to include some old laggy cloaking code to it so that I don't break cloakers
 //I'll work on removing that stuff by rewriting some of the cloaking stuff at a later date.
 /mob/living/human/update_icons()
+	fall_sync() // death_falls.dm
 	if (lying != lying_prev)
 		free_views_lying_changed(src)
 	lying_prev = lying	//so we don't update overlays for lying/standing unless our stance changes again
 	overlays_dirty = FALSE
 	overlays.Cut()
 
-	if (icon_update)
+	if (icon_update && !overlays_standing[FIRE_LAYER] && fall_drawn())
+		// Lying as they fell, drawn in pieces (death_falls.dm).
+		if (species && species.has_floating_eyes)
+			overlays |= species.get_eyes(src)
+	else if (icon_update)
 		icon = stand_icon
 		// Images replaced while standing in water are new and unmasked.
 		if (drowning || water_overlay)
@@ -246,7 +251,9 @@ Please contact me on #coderbus IRC. ~Carn x
 // and the next update_icons() all draw the body at the same size and angle.
 /mob/living/human/proc/posture_transform()
 	var/matrix/M = matrix()
-	if ((lying || prone) && !species.prone_icon) //Only rotate them if we're not drawing a specific icon for being prone.
+	if (fall_pose)
+		M = fall_transform() // the way they fell (death_falls.dm)
+	else if ((lying || prone) && !species.prone_icon) //Only rotate them if we're not drawing a specific icon for being prone.
 		M.Turn((prone && posture_side == WEST) ? -90 : 90)
 		M.Scale(size_multiplier)
 		M.Translate(1,-6)
@@ -264,6 +271,7 @@ Please contact me on #coderbus IRC. ~Carn x
 // the same posture, or re-aimed at a changed one. A turn into or out of lying
 // plays the eased fall or stand-up where a player can see it.
 /mob/living/human/proc/update_posture_transform()
+	fall_sync() // death_falls.dm
 	posture_display_sync()
 	if (client && client.directional_cover_tile && client.directional_cover_low != !!(prone || lying))
 		update_directional_cover()
@@ -295,7 +303,7 @@ Please contact me on #coderbus IRC. ~Carn x
 				dir = posture_side
 			posture_drawn_dir = null
 		return
-	var/shown = prone ? NORTH : SOUTH
+	var/shown = fall_pose ? fall_shown : (prone ? NORTH : SOUTH)
 	var/turned_to = (!posture_drawn_dir || (dir != posture_drawn_dir && dir != shown)) ? dir : 0
 	if (turned_to)
 		if (!prone)

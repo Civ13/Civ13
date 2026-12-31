@@ -338,6 +338,7 @@ This function restores all organs.
 		return FALSE
 	if (damage > 0)
 		pilot_break_cloak()
+		note_harm(damage, def_zone, used_weapon, sharp, edge) // death_blow.dm
 	if (damage > 0 && (damagetype == BRUTE || damagetype == BURN))
 		rise_from_ground(TRUE)
 	if (damage > 0 && !client)
