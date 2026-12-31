@@ -166,14 +166,12 @@
 	var/datum/pickaxe_mining_action/coop/coop = coop_mining_join(coop_key, H, W, src, duration, FALSE)
 	var/done = do_after(H, duration, src, needhand = FALSE, mining_context = coop)
 	if (coop.finish_wait(done) && quarry_ready(H, W, site, identity))
-		coop.reward_helpers("the rock cluster", FALSE)
-		coop.release()
 		if (!quarry_take_load())
 			to_chat(H, SPAN_WARNING("Clear the loose rock beside the cluster before mining more."))
 		else
+			coop.reward_helpers("the rock cluster", FALSE, FALSE)
 			resource_work_finished(H) // weighted_stamina.dm
-	else
-		coop.release()
+	coop.release()
 	if (QDELETED(src) || !coop_mining_active(coop_key, src))
 		if (!QDELETED(src))
 			working = FALSE

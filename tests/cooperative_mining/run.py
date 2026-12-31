@@ -31,13 +31,14 @@ def main() -> int:
     parser.add_argument("--keep", action="store_true")
     parser.add_argument("--timeout", type=int, default=180)
     args = parser.parse_args()
+    args.byond_bin = args.byond_bin.resolve()  # DreamDaemon runs from a temporary directory.
 
     pin = json.loads((ROOT / "tools/byond/version.json").read_text(encoding="utf-8"))["version"]
-    binp = str(args.byond_bin.resolve())
+    binp = str(args.byond_bin)
     env = dict(
         os.environ,
         LD_LIBRARY_PATH=binp + ":" + os.environ.get("LD_LIBRARY_PATH", ""),
-        BYOND_SYSTEM=str(args.byond_bin.resolve().parent),
+        BYOND_SYSTEM=str(args.byond_bin.parent),
         PATH=binp + ":" + os.environ.get("PATH", ""),
     )
 

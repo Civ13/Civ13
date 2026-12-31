@@ -45,7 +45,7 @@ SUITES = {
     'canopies': {'files': ('tests/canopies/test_canopies.py',), 'paths': ('tests/canopies/', 'code/modules/1713/canopies.dm', 'code/modules/1713/canopy_shelter.dm', 'tests/sprites/create_canopies.py', 'icons/obj/canopies.dmi')},
     'cooperative_mining': {'files': ('tests/cooperative_mining/test_cooperative_mining.py',),
         'paths': ('tests/cooperative_mining/', 'code/modules/1713/cooperative_mining.dm'),
-        'shared_paths': ('code/game/turfs/floor_attackby.dm', 'code/modules/multiz/storey_rock.dm',
+        'shared_paths': ('civ13.dme', 'code/game/turfs/floor_attackby.dm', 'code/modules/multiz/storey_rock.dm',
                          'code/modules/1713/mountain_seams.dm', 'code/modules/provinces/province_rich.dm',
                          'code/modules/1713/blast_quarry.dm', 'code/game/objects/structures/rocks.dm',
                          'wiki/src/guides/Guide_to_Resource_Extraction.md')},

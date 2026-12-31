@@ -108,7 +108,7 @@
 		if (!QDELETED(src) && !coop_mining_active(coop_key, src))
 			mining_busy = FALSE
 		return TRUE
-	coop.reward_helpers("the [name]", FALSE)
+	coop.reward_helpers("the [name]", FALSE, FALSE, FALSE) // This work pays no stamina and trains no strength.
 	coop.release()
 	mining_busy = FALSE
 	T = get_turf(src)

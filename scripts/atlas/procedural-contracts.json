@@ -1,6 +1,6 @@
 {
   "code/modules/1713/gunsmithing/blackpowder_assembly.dm": "f4d7b43f5bbf83b2e7e3f13c95f5fab4d9efeefb5108c1353f2fee31bb5762f8",
-  "code/game/objects/structures/rocks.dm": "f2d29fb0bb476edc7d524c32cd4ba6d652b64edb7fc0cde69db96519433b4739",
+  "code/game/objects/structures/rocks.dm": "cec165e458ba34413d72f3ae6bdcdba381c86772a56b66f1c3a9491efd3956c3",
   "code/game/objects/structures/blacksmithing/component_workbench.dm": "be3c9c45517a63035669135f0440945f3b4813bcc062287343aa4f71b079f215",
   "code/game/objects/structures/blacksmithing/armor_workbench.dm": "40af6d970685565efcb4267184923dc6593c1b3722ca859d8c4c7edd5a98edf6",
   "code/game/objects/structures/blacksmithing/dedicated_workbenches.dm": "ecb4b5ab68c04c880f8bdc0dfa0697141e153516d8b17f685775466185eff8c6",

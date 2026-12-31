@@ -604,14 +604,15 @@ var/global/list/rock_faces_loaded = null
 		return FALSE
 	var/crew_steel_pick = coop.crew_has_steel_pick
 	var/crew_uranium_sight = coop.crew_recognizes_uranium
-	coop.reward_helpers("the [name]")
-	coop.release()
 	mining = FALSE
 	why = rock_storey_dig_refusal(T, storey)
 	if (why || storey_of(H) != storey)
+		coop.release()
 		if (why)
 			to_chat(H, SPAN_WARNING(why))
 		return FALSE
+	coop.reward_helpers("the [name]")
+	coop.release()
 	var/held = vein
 	var/was_rubble = rubble
 	H.adaptStat("strength", 1)
@@ -721,12 +722,13 @@ var/global/list/rock_faces_loaded = null
 	if (!coop.finish_wait(done) || user.loc != here || user.dir != face)
 		coop.release()
 		return FALSE
-	coop.reward_helpers("the rock steps", FALSE)
-	coop.release()
 	why = rock_steps_refusal(user)
 	if (why)
+		coop.release()
 		to_chat(user, SPAN_WARNING(why))
 		return FALSE
+	coop.reward_helpers("the rock steps", FALSE)
+	coop.release()
 	rock_steps_make(here, face, from)
 	user.adaptStat("strength", 1)
 	resource_work_finished(user)

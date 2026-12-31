@@ -28,7 +28,7 @@ Output fills matching stacks up to their limits. A tile holds at most **12 outpu
 
 ## Mining together
 
-Two or more miners can swing pickaxes at the same rock wall (by clicking or walking into it), gallery rock face, rock step cut, old mountain floor or ore seam, rich province seam, quarry rock cluster or surface boulder at the same time. Their mining speeds add together into one shared progress bar: two equally equipped miners break rock in half the time, and three break it in a third of the time. If one miner steps away, the rest keep the progress already chipped out. When the rock gives way it drops one normal load, and everyone still swinging gets strength practice and stamina credit.
+Two or more miners can swing pickaxes at the same rock wall (by clicking or walking into it), gallery rock face, rock step cut, old mountain floor or ore seam, rich province seam, quarry rock cluster or surface boulder at the same time. Their mining speeds add together into one shared progress bar: two equally equipped miners break rock in half the time, and three break it in a third of the time. If one miner steps away, the rest keep the progress already chipped out. When the rock gives way it drops one normal load. Everyone still swinging gets strength practice for their share of the work and the usual stamina credit. Quarry clusters give no strength practice, and surface boulders give neither, just as when you work them alone.
 
 ## Mining several ores
 

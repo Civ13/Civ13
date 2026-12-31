@@ -33,7 +33,7 @@ var/global/list/coop_mining_sessions
 		return
 	if (tool && !QDELETED(tool) && tool.loc == actor)
 		tool_apply_work_wear(tool, clamp(coop_contributed, 0.25, 1), actor)
-	actor.adaptStat("strength", 1)
+	actor.adaptStat("strength", min(coop_contributed, 1))
 	resource_work_finished(actor)
 	if (finisher && finisher != actor)
 		to_chat(actor, SPAN_NOTICE("Together with [finisher], you break through [target_label]."))
@@ -184,6 +184,7 @@ var/global/list/coop_mining_sessions
 	var/datum/pickaxe_mining_action/coop/lead = coop_lead
 	if (!istype(lead) || lead.committed)
 		return FALSE
+	coop_seal_crew()
 	committed = TRUE
 	lead.committed = TRUE
 	lead.coop_finished = TRUE
@@ -202,19 +203,22 @@ var/global/list/coop_mining_sessions
 					crew_recognizes_uranium = TRUE
 	return TRUE
 
-/// Applies proportional tool wear, strength training and stamina credit to assisting miners and closes the session.
-/datum/pickaxe_mining_action/coop/proc/reward_helpers(target_label = "the rock", apply_wear = TRUE)
+/// Credits assisting miners by their share of the work and closes the session. Call only once the work has succeeded.
+/// The flags match what the finishing miner gets at that site, so helpers never earn more than working alone would.
+/datum/pickaxe_mining_action/coop/proc/reward_helpers(target_label = "the rock", apply_wear = TRUE, strength_practice = TRUE, stamina_paid = TRUE)
 	var/datum/pickaxe_mining_action/coop/lead = coop_lead
 	if (!istype(lead) || !islist(lead.coop_crew))
 		return
 	for (var/datum/pickaxe_mining_action/coop/W in lead.coop_crew)
 		if (!W || W == src)
 			continue
-		if (W.actor && !QDELETED(W.actor) && !W.actor.incapacitated() && within_reach(W.actor, coop_target))
+		if (W.actor && !QDELETED(W.actor) && !W.actor.incapacitated())
 			if (apply_wear && W.tool && !QDELETED(W.tool) && W.tool.loc == W.actor)
 				tool_apply_work_wear(W.tool, clamp(W.coop_contributed, 0.25, 1), W.actor)
-			W.actor.adaptStat("strength", 1)
-			resource_work_finished(W.actor)
+			if (strength_practice)
+				W.actor.adaptStat("strength", min(W.coop_contributed, 1))
+			if (stamina_paid)
+				resource_work_finished(W.actor)
 			if (actor && W.actor != actor)
 				to_chat(W.actor, SPAN_NOTICE("Together with [actor], you finish working [target_label]."))
 		W.committed = TRUE

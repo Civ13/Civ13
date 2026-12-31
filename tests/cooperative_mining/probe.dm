@@ -194,6 +194,10 @@ var/coop_probe_async_err = null
 	// A single wall yields at most 24 stone (16-24 without ore, 8-12 with ore); double-commit would exceed 24.
 	coop_probe_assert(yield2[2] >= 8 && yield2[2] <= 24, "pair_wall_single_stone_yield (stone=[yield2[2]])")
 	coop_probe_assert(P1.wear_fraction() < w1_before && P2.wear_fraction() < w2_before, "pair_wall_both_tools_wore ([P1.wear_fraction()] < [w1_before], [P2.wear_fraction()] < [w2_before])")
+	// The finisher trains as a lone miner does; the helper trains only for their share of the rock.
+	var/pair_low = min(M1.stats["strength"][1], M2.stats["strength"][1])
+	var/pair_high = max(M1.stats["strength"][1], M2.stats["strength"][1])
+	coop_probe_assert(pair_low > 100 && pair_low < pair_high, "pair_wall_helper_strength_by_share ([pair_low], [pair_high])")
 
 	// ------------------------------------------------------------
 	// 3. Three equal miners -> ~3x speedup
@@ -350,6 +354,54 @@ var/coop_probe_async_err = null
 	coop_probe_check_async()
 	var/q_coop_ticks = world.time - tq_coop0
 	coop_probe_assert(QC.stone_left == 10 && abs(q_coop_ticks - q_solo_ticks * 0.5) <= 2.5, "coop_quarry_2x_speedup_and_single_load (left=[QC.stone_left], coop=[q_coop_ticks], solo=[q_solo_ticks])")
+
+	// A blocked output spends no stock and credits no helper.
+	for (var/obj/item/I in q_site)
+		qdel(I)
+	for (var/i = 1 to 12) // QUARRY_OUTPUT_STACKS
+		new /obj/item/stack/ore/iron(q_site, 1, FALSE)
+	coop_probe_reset_actor(M1, 31, 15)
+	coop_probe_reset_actor(M2, 33, 15)
+	var/list/s7b = list("done" = 0)
+	spawn(0)
+		QC.attackby(P1, M1)
+		s7b["done"]++
+	spawn(0)
+		QC.attackby(P2, M2)
+		s7b["done"]++
+	while (s7b["done"] < 2 && !coop_probe_async_err)
+		sleep(1)
+	coop_probe_check_async()
+	coop_probe_assert(QC.stone_left == 10 && !QC.working && isnull(coop_mining_sessions), "blocked_quarry_kept_stock_and_cleaned_up (left=[QC.stone_left])")
+	coop_probe_assert(M1.resource_stamina_paid > 0 && M2.resource_stamina_paid > 0, "blocked_quarry_credited_nobody ([M1.resource_stamina_paid], [M2.resource_stamina_paid])")
+	coop_probe_assert(M1.stats["strength"][1] == 100 && M2.stats["strength"][1] == 100, "quarry_trains_no_strength")
+
+	// A helper who stepped away or let go of the pick since their last check lends the crew nothing.
+	var/turf/seal_turf = locate(32, 18, 1)
+	for (var/leaving in list("moved", "dropped"))
+		coop_probe_reset_actor(StoneMiner, 31, 18)
+		StoneMiner.loft_wake_on(0)
+		coop_probe_reset_actor(M2, 33, 18)
+		if (P2.loc != M2)
+			M2.put_in_active_hand(P2)
+		var/datum/pickaxe_mining_action/coop/lead = coop_mining_join("probe:seal", M2, P2, seal_turf, 20)
+		var/datum/pickaxe_mining_action/coop/finisher = coop_mining_join("probe:seal", StoneMiner, P_stone, seal_turf, 20)
+		coop_probe_assert(lead && finisher && finisher.coop_lead == lead, "seal_crew_joined ([leaving])")
+		lead.wait_started = TRUE
+		lead.coop_contributed = 0.5
+		if (leaving == "moved")
+			M2.forceMove(locate(36, 18, 1))
+		else
+			M2.drop_from_inventory(P2, get_turf(M2))
+		coop_probe_assert(finisher.finish_wait(TRUE), "seal_finisher_won ([leaving])")
+		coop_probe_assert(!finisher.crew_has_steel_pick && !finisher.coop_best_tool, "departed_helper_lends_no_pick ([leaving])")
+		finisher.reward_helpers("the test rock", FALSE)
+		coop_probe_assert(M2.stats["strength"][1] == 100, "departed_helper_not_credited ([leaving])")
+		finisher.release()
+		lead.wait_started = FALSE
+		lead.release()
+		coop_probe_assert(isnull(coop_mining_sessions) && !M2.pickaxe_mining_action && !StoneMiner.pickaxe_mining_action, "seal_session_cleaned ([leaving])")
+	M2.put_in_active_hand(P2)
 
 	// ------------------------------------------------------------
 	// 8. Cooperative mountain_seam_work & lazy session cleanup

@@ -896,21 +896,20 @@
 	var/dt = world.time - coop_last_tick
 	coop_last_tick = world.time
 	var/total_rate = 0
-	var/datum/pickaxe_mining_action/active_candidate = null
 	if (islist(coop_crew))
 		for (var/datum/pickaxe_mining_action/W in coop_crew)
 			if (W && W.wait_started && W.coop_rate > 0 && W.physical_valid(W.actor, W.coop_work_target()))
 				total_rate += W.coop_rate
 				W.coop_contributed += dt * W.coop_rate
-				if (!active_candidate || W == caller)
-					active_candidate = W
 	if (total_rate <= 0)
 		return
 	coop_progress = min(1, coop_progress + dt * total_rate)
-	if (coop_progress >= 0.999999)
+	// Only a miner whose own wait is running may finish. A step taken as someone
+	// joins or leaves waits for the next miner to wake, so nobody is dropped first.
+	if (coop_progress >= 0.999999 && caller)
 		coop_progress = 1
 		coop_finished = TRUE
-		coop_finisher = active_candidate || caller
+		coop_finisher = caller
 
 /// Marks this worker as the finisher when a solo or unassisted do_after ran to its full duration.
 /datum/pickaxe_mining_action/proc/coop_note_natural_finish()
@@ -922,6 +921,15 @@
 /// Returns TRUE when shared cooperative progress reached 100% and elected this worker to commit.
 /datum/pickaxe_mining_action/proc/coop_won()
 	return coop_lead && !coop_lead.committed && coop_lead.coop_finished && coop_lead.coop_finisher == src
+
+/// Drops crew members who stopped working since their last check. Call before committing, while physical_valid() still applies.
+/datum/pickaxe_mining_action/proc/coop_seal_crew()
+	var/datum/pickaxe_mining_action/lead = coop_lead
+	if (!lead || !islist(lead.coop_crew))
+		return
+	for (var/datum/pickaxe_mining_action/W in lead.coop_crew.Copy())
+		if (W != src && (!W.wait_started || !W.physical_valid(W.actor, W.coop_work_target())))
+			lead.coop_crew -= W
 
 /// Credits assisting miners, records any higher-tier pickaxe in the crew, and seals the session on commit.
 /datum/pickaxe_mining_action/proc/coop_commit_crew()
@@ -1048,6 +1056,7 @@
 			else if (coop_won())
 				completed = TRUE
 			if (completed && valid(actor, wall))
+				coop_seal_crew()
 				committed = TRUE // Before mining_proc/collapse yields or replaces turf.
 				coop_commit_crew()
 				tool_apply_work_wear(tool, 1, actor)
