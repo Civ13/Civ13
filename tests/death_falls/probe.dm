@@ -105,6 +105,18 @@ var/list/falls_measured = list()
 	A.put_in_active_hand(S)
 	H.apply_damage(10, BRUTE, "l_foot", 0, S, TRUE, TRUE)
 	falls_check(H.death_blow && H.death_blow["kind"] == "cut" && H.death_blow["way"] == 90 && H.death_blow["part"] == "l_leg", "a sword's blow goes away from whoever strikes ([json_encode(H.death_blow)])")
+	S.throw_source = locate(10, 14, 1)
+	H.apply_damage(10, BRUTE, "chest", 0, S, TRUE, TRUE)
+	falls_check(H.death_blow["kind"] == "cut" && H.death_blow["way"] == 90, "a weapon that was thrown before and is held now strikes as held ([json_encode(H.death_blow)])")
+	S.throw_source = null
+	for (var/list/shot in list(list(14, 10, 270), list(10, 6, 0), list(6, 6, 45)))
+		var/obj/item/projectile/P = new(locate(shot[1], shot[2], 1))
+		P.trajectory = new
+		P.trajectory.setup(P.loc, H.loc)
+		H.death_blow = null
+		H.note_harm(40, "chest", P)
+		falls_check(H.death_blow["kind"] == "shot" && abs(limb_fall_fold(H.death_blow["way"] - shot[3])) < 1, "a shot drives the way it flies ([json_encode(H.death_blow)] for [shot[3]])")
+		qdel(P)
 	H.death_blow = null
 	H.apply_damage(10, BRUTE, "chest")
 	falls_check(!H.death_blow, "damage without a thing that struck is no blow")
@@ -189,6 +201,21 @@ var/list/falls_measured = list()
 			down++
 		qdel(H)
 	falls_check(down == 20, "whoever gives out on a hill goes down it ([down] of 20)")
+	// High flat ground at the very edge of the map.
+	row = ""
+	for (var/x = 1 to world.maxx)
+		row += terrain_height_char(20)
+	for (var/y = 1 to world.maxy)
+		rows[y] = row
+	var/edges = 0
+	for (var/turf/edge in list(locate(1, 1, 1), locate(1, 20, 1), locate(world.maxx, world.maxy, 1)))
+		var/mob/living/human/H = falls_person(edge.x, edge.y)
+		var/datum/limb_fall/F = new
+		H.fall_ground(F)
+		if (F.grade || !isnull(F.downhill))
+			edges++
+		qdel(H)
+	falls_check(!edges, "the edge of the map is no slope ([edges])")
 	map.terrain_height_file = null
 	map.terrain_heights_cache = null
 	// A wall behind.
@@ -255,6 +282,29 @@ var/list/falls_measured = list()
 	H.resting = TRUE
 	H.update_canmove()
 	falls_check(H.lying && !H.fall_pose, "lying down on purpose is no fall")
+	H.resting = FALSE
+	H.update_canmove()
+	sleep(10)
+	// Down, up and down again at once: the first fall's end must not cut the second short.
+	H.note_blow("blunt", 90, 1.5, "chest")
+	H.Weaken(5)
+	H.update_canmove()
+	sleep(8)
+	H.weakened = 0
+	H.update_canmove()
+	H.Weaken(5)
+	H.update_canmove()
+	var/datum/limb_fall/second = H.fall
+	var/fell_at = world.time
+	while (H.fall == second && world.time < fell_at + 60)
+		sleep(1)
+	falls_check(second && world.time - fell_at >= second.moving_time(), "a second fall is played to its end ([world.time - fell_at] of [second?.moving_time()])")
+	falls_wait(H)
+	// Awake again and lying on by choice, with nothing else drawing the body.
+	H.weakened = 0
+	H.resting = TRUE
+	H.update_posture_transform()
+	falls_check(!H.fall_pose && H.icon != 'icons/effects/dance_masks.dmi', "a pose that ends gives the body its own picture back ([H.icon])")
 	H.resting = FALSE
 	H.update_canmove()
 	sleep(10)

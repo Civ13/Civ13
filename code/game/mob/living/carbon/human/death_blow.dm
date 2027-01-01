@@ -57,13 +57,15 @@
 		var/turned = P.get_angle()
 		note_blow("shot", isnum(turned) ? 90 - turned : null, clamp(damage / 40, 0.5, 2.4), zone)
 		return
+	// Held first: a thing somebody caught still says where it was thrown from.
+	if (ismob(used_weapon.loc))
+		var/cuts = sharp || edge
+		if (used_weapon.loc != src)
+			note_blow_by(used_weapon.loc, cuts ? "cut" : "blunt", clamp(damage / (cuts ? 32 : 20), 0.3, 2.4), zone)
+		return
 	if (used_weapon.throwing || used_weapon.throw_source)
 		var/turf/start = used_weapon.throw_source
 		note_blow("thrown", start && start != loc ? death_blow_way(start, src) : null, clamp(damage / 25, 0.3, 2), zone)
-		return
-	if (ismob(used_weapon.loc) && used_weapon.loc != src)
-		var/cuts = sharp || edge
-		note_blow_by(used_weapon.loc, cuts ? "cut" : "blunt", clamp(damage / (cuts ? 32 : 20), 0.3, 2.4), zone)
 
 /// Notes a blast that went off at epicenter, of severity 1 (worst) to 3. Whoever stands on it is thrown any way.
 /mob/living/human/proc/note_blast(turf/epicenter, severity)

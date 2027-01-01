@@ -271,7 +271,9 @@ Please contact me on #coderbus IRC. ~Carn x
 // the same posture, or re-aimed at a changed one. A turn into or out of lying
 // plays the eased fall or stand-up where a player can see it.
 /mob/living/human/proc/update_posture_transform()
-	fall_sync() // death_falls.dm
+	if (fall_sync()) // death_falls.dm
+		update_icons() // which comes back here
+		return
 	posture_display_sync()
 	if (client && client.directional_cover_tile && client.directional_cover_low != !!(prone || lying))
 		update_directional_cover()

@@ -42,10 +42,11 @@
 /mob/living/human/proc/fall_can()
 	return lying && isturf(loc) && !buckled && !drowning && !water_overlay && !free_diving && stand_icon && !species?.prone_icon && !drawn_faint
 
-/// Brings the fall in line with how this body is now: starts one for whoever has just gone down, and ends it for whoever is up. Called before the body is drawn.
+/// Brings the fall in line with how this body is now: starts one for whoever has just gone down, and ends it for whoever is up. Called before the body is drawn. Returns TRUE when the body was drawn in pieces and now has to be drawn whole.
 /mob/living/human/proc/fall_sync()
 	if (fall_pose)
 		if (!fall_can() || (!stat && resting))
+			. = !!fall_pictures
 			fall_end()
 		return
 	if (!lying || !death_falls_on() || !fall_can())
@@ -143,8 +144,9 @@
 	var/datum/terrain_heights/H = map.terrain_heights()
 	if (!H)
 		return
-	var/east = (H.at(x - 1, y, z) - H.at(x + 1, y, z)) / 2
-	var/north = (H.at(x, y - 1, z) - H.at(x, y + 1, z)) / 2
+	// Past the edge of the map there is no ground, which is no slope.
+	var/east = (H.at(max(x - 1, 1), y, z) - H.at(min(x + 1, world.maxx), y, z)) / 2
+	var/north = (H.at(x, max(y - 1, 1), z) - H.at(x, min(y + 1, world.maxy), z)) / 2
 	var/grade = sqrt(east * east + north * north)
 	if (grade < 0.2)
 		return
@@ -213,7 +215,8 @@
 	if (fall_tries)
 		return
 	fall_tries = FALL_LAY_TRIES
-	addtimer(CALLBACK(src, PROC_REF(fall_lay)), time)
+	// One waits for each body: an older one, from before it got up, would cut a new fall short.
+	addtimer(CALLBACK(src, PROC_REF(fall_lay)), time, TIMER_UNIQUE | TIMER_OVERRIDE)
 
 /// Returns a text that is the same as long as this body looks the same.
 /mob/living/human/proc/fall_look_now()
@@ -239,7 +242,7 @@
 	var/list/made = limbs_laid(fall_pose, fall_shown, core_hooks().limb_state(src))
 	if (!made)
 		if (isnull(made) && --fall_tries > 0)
-			addtimer(CALLBACK(src, PROC_REF(fall_lay)), FALL_LAY_AGAIN)
+			addtimer(CALLBACK(src, PROC_REF(fall_lay)), FALL_LAY_AGAIN, TIMER_UNIQUE | TIMER_OVERRIDE)
 			return
 		// Something on it moves by itself, such as flames: it lies straight, but still the way it fell.
 		fall_tries = 0

@@ -8405,7 +8405,7 @@
 "/mob/living/human:fall_look_now": ["", "Returns a text that is the same as long as this body looks the same."],
 "/mob/living/human:fall_note_step": ["dx, dy", "Notes a step of dx, dy pixels, for the momentum of a fall."],
 "/mob/living/human:fall_restore": ["", "Takes up the pose out of a save."],
-"/mob/living/human:fall_sync": ["", "Brings the fall in line with how this body is now: starts one for whoever has just gone down, and ends it for whoever is up. Called before the body is drawn."],
+"/mob/living/human:fall_sync": ["", "Brings the fall in line with how this body is now: starts one for whoever has just gone down, and ends it for whoever is up. Called before the body is drawn. Returns TRUE when the body was drawn in pieces and now has to be drawn whole."],
 "/mob/living/human:fall_transform": ["", "Returns the transform of this body as it lies."],
 "/mob/living/human:fall_turn_over": ["shown", "Shows the side of the body it comes to lie on."],
 "/mob/living/human:familiarity_value": ["key", "Returns this mob's familiarity amount for key, or 0."],

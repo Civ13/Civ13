@@ -49,7 +49,7 @@ sinks where it stands.
 | Crumpled | No blow, or a weak one: knees, then hip, then shoulder |
 | Tumbled | Sprinting or on a steep slope: over a shoulder, further along |
 | Blown off the feet | A blast: up and away from its source, limbs loose, a bounce |
-| Slumped | Sitting, or a wall behind them: down along it |
+| Slumped | A wall behind them: down along it. Somebody who sat against one stays sitting; with nothing behind them they sink over, and a hard blow throws them like anybody else |
 
 ### Explosions
 
