@@ -357,6 +357,29 @@ var/list/falls_measured = list()
 	falls_check(!H.fall_pose && H.icon != 'icons/effects/dance_masks.dmi' && abs(H.transform.a) < 0.01, "in a bed a body is laid out straight ([!!H.fall_pose], [H.buckled], [H.transform.a])")
 	qdel(bed)
 	qdel(H)
+	// A turning ship or vehicle deck carries a fallen sailor round with it and keeps their true facing for standing up.
+	var/mob/living/human/deckhand = falls_person(28, 30, EAST)
+	deckhand.note_blow("shot", 90, 1.8, "chest")
+	deckhand.Weaken(6)
+	deckhand.update_canmove()
+	falls_wait(deckhand)
+	deckhand.fall_x = 6
+	deckhand.fall_y = -4
+	var/orig_angle = deckhand.fall_angle
+	var/orig_shown = deckhand.fall_shown
+	deckhand.carried_round(90)
+	var/list/turned_read = limb_fall_read(deckhand.fall_rest)
+	falls_check(deckhand.fall_x == 4 && deckhand.fall_y == 6 && deckhand.posture_side == NORTH && deckhand.dir == orig_shown && turned_read && turned_read[3] == 4 && turned_read[4] == 6, "a turning deck rotates a fallen body's offset and saved pose without corrupting posture_side ([deckhand.fall_x],[deckhand.fall_y], side=[deckhand.posture_side], dir=[deckhand.dir])")
+	deckhand.carried_round(90)
+	var/expected_half = round(limb_fall_fold(orig_angle - 180), 0.5)
+	falls_check(deckhand.fall_angle == expected_half && deckhand.fall_x == -6 && deckhand.fall_y == 4 && deckhand.posture_side == WEST, "half a turn round rotates the fallen body 180 degrees across the deck ([deckhand.fall_angle] vs [expected_half], [deckhand.fall_x],[deckhand.fall_y])")
+	deckhand.carried_round(180)
+	falls_check(deckhand.fall_angle == orig_angle && deckhand.fall_x == 6 && deckhand.fall_y == -4 && deckhand.posture_side == EAST, "a full turn round restores the exact original angle and offset without drift ([deckhand.fall_angle], [deckhand.fall_x],[deckhand.fall_y])")
+	deckhand.carried_round(90)
+	deckhand.weakened = 0
+	deckhand.update_canmove()
+	falls_check(!deckhand.lying && deckhand.dir == NORTH, "standing up after a quarter turn faces the rotated deck direction ([deckhand.dir])")
+	qdel(deckhand)
 	config.death_falls = FALSE
 	H = falls_person(20, 30)
 	falls_kill(H, "shot", 90, 2, "chest")
