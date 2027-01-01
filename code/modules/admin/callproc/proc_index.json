@@ -28498,6 +28498,7 @@
 ":quickBan_panel_account": ["mob/target", "Returns the ckey of target if it is a real, non-guest account tied to its client, otherwise null."],
 ":quickBan_panel_selection_current": ["list/selection", "Returns TRUE when the panel selection still matches the same target account and connection."],
 ":quickBan_sanitize_fields": ["var/list/fields", "Fills any missing ban fields with nil placeholders."],
+":quickBan_sanitize_reason": ["var/input, var/max_length = 8192", "Sanitizes a ban reason while preserving URLs and punctuation, up to max_length characters."],
 ":quickBan_scope": ["ban_type", "Returns the record scope (game, play, ooc or job) that a ban type belongs to."],
 ":rack_is_clothing": ["obj/item/I", "Returns TRUE when item I is clothing or worn gear."],
 ":rack_is_tool": ["obj/item/I", "Returns TRUE when item I is a tool."],
