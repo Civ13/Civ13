@@ -15,7 +15,8 @@ two levels with real humans, a wooden ladder and a flight of stairs, checks
 - bar brackets and a bar from above keep it shut against a push from below
   through the ladder;
 - a latch fitted from below through the ladder treats below as its outside;
-- open, the ladder climbs through, things on it drop to the level below and
+- open, the ladder climbs through, things on it drop to the level below (a
+  glass bottle bursts there, a crate and rubble only land) and
   the stairs under it climb again; shut, the stairs say the trapdoor is shut;
 - with its hinges below, it comes out only from below, through the stairs,
   back into a kit;

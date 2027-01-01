@@ -92,7 +92,7 @@
 /obj/item/weapon/reagent_containers/glass/barrel/modern/forceMove(atom/destination, var/special_event, list/throw_hop_token = null)
 	var/atom/old = loc
 	. = ..()
-	if (pipe_connected && loc != old)
+	if (pipe_connected && loc != old && !craft_carrying())
 		pipe_disconnect()
 
 /obj/item/weapon/reagent_containers/glass/barrel/modern/Destroy()

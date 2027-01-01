@@ -222,23 +222,24 @@
 	// Running dark (craft_signals.dm) she makes no more than slow ahead.
 	if (running_dark)
 		return VESSEL_SPEED_SLOW
-	var/tiles = mass()
+	var/tiles = max(1, effective_hull_mass())
+	var/cap = (tow_out && tow_out.towed) ? VESSEL_SPEED_HALF : VESSEL_SPEED_FULL
 	if (fast / tiles >= CRAFT_THRUST_FULL)
-		return VESSEL_SPEED_FULL
+		return min(cap, VESSEL_SPEED_FULL)
 	if (all / tiles >= CRAFT_THRUST_HALF)
-		return VESSEL_SPEED_HALF
+		return min(cap, VESSEL_SPEED_HALF)
 	return VESSEL_SPEED_SLOW
 
 // TRUE when drives that never tire can make full ahead: engines, not oars.
 /// Returns TRUE when the craft's sustained drives can hold full ahead.
 /datum/craft/proc/sustained_full_ahead()
-	if (running_dark)
+	if (running_dark || (tow_out && tow_out.towed))
 		return FALSE
 	var/fast = 0
 	for (var/datum/craft_drive/D in drives)
 		if (D.sustained && D.top_step >= VESSEL_SPEED_FULL)
 			fast += D.push()
-	return fast / mass() >= CRAFT_THRUST_FULL
+	return fast / max(1, effective_hull_mass()) >= CRAFT_THRUST_FULL
 
 // Sails are set while she is under way and furled when she is not.
 /// Shows each drive as working or idle depending on whether the craft is under way.

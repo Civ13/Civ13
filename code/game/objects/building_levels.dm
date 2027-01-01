@@ -91,12 +91,12 @@ var/building_compiled_maxz = 0
 		A.forceMove(below)
 		// A falling item hits whoever it lands on (castle_pour.dm).
 		if (isitem(A) && A.loc == below)
-			falling_item_strike(A, below)
-		else if (A.loc == below)
-			canopy_fall_impact(below, storey_top_floor(below), A)
 			var/obj/item/fallen = A
+			falling_item_strike(fallen, below)
 			if (!QDELETED(fallen) && fallen.loc == below)
 				fallen.landed_from_fall(below)
+		else if (A.loc == below)
+			canopy_fall_impact(below, storey_top_floor(below), A)
 		if (isliving(A))
 			to_chat(A, SPAN_WARNING("The floor gives way beneath you!"))
 

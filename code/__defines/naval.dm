@@ -158,6 +158,7 @@
 #define SHIP_DRAUGHT_MAX_TILES 200
 #define SHIP_DRAUGHT_MAX_DECK 300
 #define HULL_SMALL_MAX_TILES 12
+#define HULL_BOAT_MAX_TILES 40
 #define DESIGN_CODE_SHIP_MAX 8000 /// her main deck and every other deck
 
 // Submarine sheets (naval/sub_draught.dm): a submarine is three hull sections
@@ -234,3 +235,13 @@
 #define NAVAL_DOCK_WARP_RATE 3.2
 /// Hull push contributed by one crewman actively poling a small boat in shallow water.
 #define CRAFT_POLING_THRUST 2
+/// Maximum Chebyshev tile gap across which a tug may pass and hold a towing hawser.
+#define NAVAL_TUG_TOW_MAX_GAP 4
+/// Effective virtual rudder flow in tiles per second provided by an active 360-degree azimuth thruster pod at zero headway.
+#define NAVAL_AZIMUTH_PIVOT_FLOW 2.6
+/// Nominal lateral crabbing water speed in tiles per second for azimuth thruster docking.
+#define NAVAL_AZIMUTH_CRAB_SPEED 1.1
+/// Hydrodynamic braking multiplier when a waterjet drops its reverse bucket against forward way.
+#define NAVAL_WATERJET_BRAKE_MULT 3.5
+/// Turn-rate authority multiplier provided by a steerable waterjet nozzle under thrust.
+#define NAVAL_WATERJET_TURN_MULT 1.35

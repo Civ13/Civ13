@@ -78,6 +78,8 @@
 /datum/hull_ledger/proc/at_helm_or_oar(mob/living/human/H, obj/structure/hull_tiller/tiller)
 	if (istype(H.buckled, /obj/structure/bed/chair/wood/rowing_bench))
 		return TRUE
+	if (craft && human_at_bridge_helm(H, craft))
+		return TRUE
 	return tiller && H.z == tiller.z && within_reach(H, tiller)
 
 // TRUE when a hull of her size keeps a lookout at all.

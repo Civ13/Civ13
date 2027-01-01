@@ -723,6 +723,24 @@
         "code/modules/1713/cool_cellars.dm"
       ]
     },
+    "cooperative_mining": {
+      "probes": [
+        "tests/cooperative_mining/probe.dm"
+      ],
+      "paths": [
+        "tests/cooperative_mining/",
+        "code/modules/1713/cooperative_mining.dm"
+      ],
+      "retired_baseline": false,
+      "shared_paths": [
+        "code/game/turfs/floor_attackby.dm",
+        "code/modules/multiz/storey_rock.dm",
+        "code/modules/1713/mountain_seams.dm",
+        "code/modules/provinces/province_rich.dm",
+        "code/modules/1713/blast_quarry.dm",
+        "code/game/objects/structures/rocks.dm"
+      ]
+    },
     "crop_genetics": {
       "probes": [
         "tests/crop_genetics/pollination_wait_probe.dm",
@@ -2283,6 +2301,31 @@
         "code/modules/craft/craft_register.dm",
         "code/modules/persistence/region_travel.dm"
       ]
+    },
+    "naval_backlog_10906": {
+      "probes": [
+        "tests/naval_backlog_10906/probe.dm"
+      ],
+      "paths": [
+        "tests/naval_backlog_10906/",
+        "code/modules/naval/hull_propulsion_aids.dm",
+        "code/modules/naval/hull_bridge_controls.dm",
+        "code/modules/naval/hull_desalination.dm"
+      ],
+      "shared_paths": [
+        "code/__defines/naval.dm",
+        "code/modules/craft/under_way.dm",
+        "code/modules/naval/built_hull.dm",
+        "code/modules/naval/hull_astern.dm",
+        "code/modules/naval/hull_course.dm",
+        "code/modules/naval/hull_drives.dm",
+        "code/modules/naval/hull_storeys.dm",
+        "code/modules/naval/ship_draught.dm",
+        "code/modules/naval/slipway_draught.dm",
+        "code/modules/1713/factory_pipes.dm",
+        "code/modules/1713/piped_barrel.dm"
+      ],
+      "retired_baseline": false
     },
     "naval_hydrodynamics": {
       "probes": [

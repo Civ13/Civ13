@@ -1694,3 +1694,36 @@ On maps where rivers rise and flood, the sea has tides too. High water comes a l
 - At low water the shallow salt water beside the shore dries to flats, and at spring low water two tiles out. A built hull or a modular ship can't sail onto bare flats, and one left on them by the falling tide stays aground until the tide comes back. Deep water never dries.
 - Near the shore the tide runs as a stream: in towards the land while it rises, out to sea while it falls. It is strongest halfway between high and low water, slack at the turn, and pushes ships like any other current. A **log line** counts it in the set it reports.
 - Examine sea water to read the tide: high or low water, whether it is rising or falling and about how long until the turn, and whether it is a spring or neap tide. Examining bare flats close by tells you they are dry. **Check Movement** names water left by the tide as high tide.
+
+## Harbour tugs, modern drives, upper bridges and fresh water
+
+### Maritime tug towing
+
+A powered harbour tug fitted with a bolted **towing winch** (`TW` on a ship's draught, unlocked with Steam Power) can haul unpowered, disabled or larger ships cleanly in and out of port:
+
+- Bring the tug within **4 tiles** of another commissioned surface hull whose anchor is weighed, then click the towing winch (or choose **Pass towing hawser** at the helm) to make a steel hawser fast.
+- While towing, the tug's drives push the combined mass of both hulls and step the towed ship in her wake without hull-plank collision.
+- Click the towing winch (or use the tug's helm menu) to **Slew tow to port** or **Slew tow to starboard**, swinging an unpowered ship 90 degrees onto a quay when sea room allows, or **Cast off tow** once she is berthed.
+
+### Azimuth thrusters, waterjets and heavy marine draught engines
+
+Shipbuilders and the engine maker can fit large displacement plants and modern vectored drives directly on a ship's draught or by hand:
+
+- **Medium and heavy marine diesels and turbines:** ship draughts offer the **6,000 cc medium marine diesel** (`MD`), **16,000 cc heavy marine diesel** (`HD`), and **10,000 cc heavy marine gas turbine** (`MT`). The `HD` and `MT` heavy-bed plants require a boat or ship hull larger than 12 tiles with at least one clear deck or fuel-tank tile beside the engine bed.
+- **Azimuth thruster pods (`AZ`, Cold War and Modern eras):** 360-degree steerable diesel pods turn a stopped ship in her own length in open water with zero forward way, steer at full strength while backing astern, and let the helm order **Crab port** or **Crab starboard** to slide sideways onto a berth without changing heading.
+- **Waterjet drives (`WJ`, Cold War and Modern eras):** flush-intake pump-jets built for fast small craft (up to 12 tiles, where they gain a 1.30x push bonus) and patrol boats (up to 40 tiles; heavy deep-displacement ships suffer a 0.35x push penalty). Waterjets avoid high-speed rudder stiffening, brake at 3.5x hydrodynamic drag with their reverse bucket, unlock **Half astern**, and suffer no shoal-water screw wear over shallow coastal water.
+
+### Elevated bridge wheelhouse controls
+
+Large multi-deck ships keep their primary hull tiller or steering gear on the main deck (`storey 0`), and can bolt a **bridge wheelhouse helm** (`BH` on upper decks in the ship designer) or an **engine-order telegraph** on an enclosed wheelhouse or flying bridge (`storey 1`, `storey 2`, or higher):
+
+- An officer standing on the upper bridge can open the full helm menu, use all multi-function helm displays (`HELM`, `HULL`, `WATCH`, `CHART`, `DIVE`), keep watch, and **Ctrl+click** water tiles to steer for a spot directly from the elevated deck.
+- While a conscious crewmember mans an operational upper-deck bridge helm, topside holds the conn so lower-deck passers-by cannot accidentally override the main-deck tiller. If the upper bridge is unmanned, unbolted, or shorted by flooding, emergency control reverts immediately to the main-deck tiller.
+
+### Shipboard fresh-water plumbing and electric seawater desalination
+
+An **electric seawater desalinator** (`DS`, unlocked with Factories) supplies drinking and washing water aboard cabled ships and coastal works:
+
+- Bolt the desalinator to the deck and wire it to a shipboard generator (`8` cable power, protected by a flood-short breaker). When bolted aboard a floating hull or beside open sea water, its hull sea-chest draws raw seawater automatically; inland or between decks, it can also draw brine from an upstream `fluid_pipe` intake.
+- Each fluid cycle strips dissolved salt and waterborne germs into a **250-unit** potable water tank and actively pumps fresh water through connected `fluid_pipe` lines into holding tanks, water towers, wrenched steel barrels, galley taps, and piped showers without needing a separate booster pump. When downstream tanks are full, it releases its cable power load automatically.
+- On-hull pipe runs and wrenched steel barrels stay coupled as a ship sails and turns, while any temporary dockside shore-pipe connection severs cleanly the moment the hull moves off the pier.

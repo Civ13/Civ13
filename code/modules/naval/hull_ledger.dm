@@ -43,7 +43,6 @@
 // ============================================================
 
 // Hull classes, seam wear, fouling and bilge depth: code/__defines/naval.dm
-#define HULL_BOAT_MAX_TILES 40
 
 // Bucketfuls of water a tile of hull holds before she is full.
 #define HULL_BILGE_PER_TILE 4

@@ -123,31 +123,38 @@
 	return abs(proj[1]) >= 0.05 ? abs(proj[1]) : 0
 
 /// Computes the rudder flow authority multiplier for effective flow u_flow and hull water speed v_water.
-/proc/naval_rudder_flow_authority(u_flow, v_water)
+/proc/naval_rudder_flow_authority(u_flow, v_water, stiff_mult = 1)
 	if (!isnum(u_flow) || u_flow <= 0)
 		return 0
 	var/v_ref = 10 / VESSEL_BASE_DELAY_FULL
-	var/raw = (u_flow / (u_flow + NAVAL_RUDDER_FLOW_HALF)) / (1 + NAVAL_RUDDER_HIGH_SPEED_STIFF * ((abs(v_water) / v_ref) ** 2))
+	var/stiff = NAVAL_RUDDER_HIGH_SPEED_STIFF * clamp(stiff_mult, 0, 1)
+	var/raw = (u_flow / (u_flow + NAVAL_RUDDER_FLOW_HALF)) / (1 + stiff * ((abs(v_water) / v_ref) ** 2))
 	var/norm = (v_ref / (v_ref + NAVAL_RUDDER_FLOW_HALF)) / (1 + NAVAL_RUDDER_HIGH_SPEED_STIFF)
 	return raw / max(0.01, norm)
 
-/// Returns the turn rate in degrees a second for the rudder from water flow, prop wash, anchored tide or dockside warping.
+/// Returns the turn rate in degrees a second for the rudder from water flow, prop wash, azimuth/waterjet vectoring, anchored tide or dockside warping.
 /datum/craft/proc/course_turn_rate(rudder_now)
 	if (!rudder_now)
 		return 0
 	var/rudder_share = clamp(abs(rudder_now) / HULL_RUDDER_HARD, 0, 1)
-	if (!anchored && can_dock_warp())
+	var/azimuth_on = !anchored && has_active_azimuth_thruster()
+	if (!anchored && !azimuth_on && can_dock_warp())
 		var/size_div = (max(4, mass()) / 8) ** 0.45
 		return (NAVAL_DOCK_WARP_RATE / max(1, size_div)) * rudder_share
 	var/v_water = hydro_active ? abs(v_rel) : ((!anchored && speed > 0) ? abs(nominal_water_speed(speed)) : 0)
 	var/u_flow = anchored ? anchored_tidal_flow() : (v_water + engine_prop_wash())
+	if (azimuth_on)
+		u_flow = max(u_flow, NAVAL_AZIMUTH_PIVOT_FLOW)
 	if (u_flow < NAVAL_COAST_EPSILON)
 		return 0
 	var/len_tiles = body ? max(3, body.length_tiles()) : 4
 	var/base_full_rate = 44 / ((len_tiles / 4) ** 0.75)
 	var/going_astern = hydro_active ? (v_rel < -NAVAL_COAST_EPSILON || (abs(v_rel) <= NAVAL_COAST_EPSILON && astern)) : astern
-	var/dir_eff = going_astern ? 0.45 : 1
-	return base_full_rate * dir_eff * rudder_share * naval_rudder_flow_authority(u_flow, v_water)
+	var/dir_eff = (going_astern && !azimuth_on) ? 0.45 : 1
+	var/jet_share = (!anchored && speed > 0) ? active_waterjet_share() : 0
+	var/jet_mult = 1 + (NAVAL_WATERJET_TURN_MULT - 1) * jet_share
+	var/stiff_mult = 1 - jet_share
+	return base_full_rate * dir_eff * jet_mult * rudder_share * naval_rudder_flow_authority(u_flow, v_water, stiff_mult)
 
 /// The rudder the helm wants: its own setting, or towards steer_to.
 /datum/craft/proc/course_rudder_now()
