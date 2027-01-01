@@ -247,6 +247,86 @@
 	var/interval = ocean_sail_interval(sail_interval())
 	return min(1, period / max(world.tick_lag, interval))
 
+/// Returns list(cmd_x, cmd_y) representing the craft's ordered water-relative propulsion vector in tiles per second.
+/datum/craft/proc/commanded_way_vector()
+	if (anchored || (speed <= 0 && !crab_dir))
+		return list(0, 0)
+	var/cx = 0
+	var/cy = 0
+	if (speed > 0)
+		var/way_ang = course_way_angle()
+		var/mag = max(0.25, abs(commanded_water_speed()))
+		cx += mag * sin(way_ang)
+		cy += mag * cos(way_ang)
+	if (crab_dir)
+		var/bow_ang = course_angle()
+		var/cmag = max(0.25, abs(commanded_crab_speed()))
+		cx += (crab_dir > 0 ? 1 : -1) * cmag * cos(bow_ang)
+		cy += -(crab_dir > 0 ? 1 : -1) * cmag * sin(bow_ang)
+	return list(cx, cy)
+
+/// Returns TRUE when the hull body can physically step one tile in check_dir regardless of transient ground drift sign.
+/datum/craft/proc/hull_step_clear_in(check_dir)
+	if (!body || !body.placed() || !check_dir)
+		return FALSE
+	var/turf/orig = body.origin()
+	var/turf/dest = orig ? get_step(orig, check_dir) : null
+	if (!dest)
+		return FALSE
+	var/saved_refusal = body.last_refusal
+	if (tow_out && tow_out.towed)
+		tow_ignore_craft = tow_out.towed
+	var/ok = body.can_move_to(dest.x, dest.y, body.heading())
+	tow_ignore_craft = null
+	body.last_refusal = saved_refusal
+	return ok
+
+/// Absorbs blocked contact in blocked_mask when the obstacle only opposes residual/environmental drift or grazes alongside her ordered way. Returns TRUE when absorbed without refusing the helm order.
+/datum/craft/proc/absorb_nonblocking_contact(blocked_mask, datum/vehicle_offset/hull/O = null)
+	if (!blocked_mask || anchored || (speed <= 0 && !crab_dir))
+		return FALSE
+	var/list/cmd = commanded_way_vector()
+	var/cmd_x = cmd[1]
+	var/cmd_y = cmd[2]
+	if (abs(cmd_x) < 0.001 && abs(cmd_y) < 0.001)
+		return FALSE
+	var/bx = (blocked_mask & EAST) ? 1 : ((blocked_mask & WEST) ? -1 : 0)
+	var/by = (blocked_mask & NORTH) ? 1 : ((blocked_mask & SOUTH) ? -1 : 0)
+	if (bx && bx * cmd_x > 0.001)
+		if (by || abs(cmd_y) <= abs(cmd_x) * 1.05)
+			return FALSE
+		var/prim_y = cmd_y > 0 ? NORTH : SOUTH
+		var/y_open = (O && ((prim_y == NORTH && O.oy < 0) || (prim_y == SOUTH && O.oy > 0))) || hull_step_clear_in(prim_y)
+		if (!y_open)
+			return FALSE
+	if (by && by * cmd_y > 0.001)
+		if (bx || abs(cmd_x) <= abs(cmd_y) * 1.05)
+			return FALSE
+		var/prim_x = cmd_x > 0 ? EAST : WEST
+		var/x_open = (O && ((prim_x == EAST && O.ox < 0) || (prim_x == WEST && O.ox > 0))) || hull_step_clear_in(prim_x)
+		if (!x_open)
+			return FALSE
+	var/bow = course_angle()
+	if (bx)
+		var/bow_x = bx * sin(bow)
+		if (bow_x * v_rel > 0)
+			v_rel = 0
+		var/crab_x = bx * cos(bow)
+		if (crab_x * v_crab > 0)
+			v_crab = 0
+		v_ground_x = bx > 0 ? min(0, v_ground_x) : max(0, v_ground_x)
+		course_track_x = bx > 0 ? min(0, course_track_x) : max(0, course_track_x)
+	if (by)
+		var/bow_y = by * cos(bow)
+		if (bow_y * v_rel > 0)
+			v_rel = 0
+		var/crab_y = -by * sin(bow)
+		if (crab_y * v_crab > 0)
+			v_crab = 0
+		v_ground_y = by > 0 ? min(0, v_ground_y) : max(0, v_ground_y)
+		course_track_y = by > 0 ? min(0, course_track_y) : max(0, course_track_y)
+	return TRUE
+
 /// Advances an unwatched hydrodynamic hull one whole tile in step_dir without resetting course_update().
 /datum/craft/proc/hydro_unwatched_step(step_dir)
 	if (!body || !body.placed() || turning_to || persistence_save_in_progress)
@@ -254,12 +334,16 @@
 	var/turf/orig = body.origin()
 	if (!orig)
 		return FALSE
+	var/prev_refusal = last_refusal
 	var/turf/dest = get_step(orig, step_dir)
 	if (tow_out && tow_out.towed)
 		tow_ignore_craft = tow_out.towed
 	var/can_step = dest && body.can_move_to(dest.x, dest.y, body.heading())
 	tow_ignore_craft = null
 	if (!can_step)
+		if (absorb_nonblocking_contact(step_dir))
+			last_refusal = prev_refusal
+			return FALSE
 		last_refusal = body.last_refusal
 		v_rel = 0
 		v_crab = 0
@@ -418,6 +502,7 @@
 
 	offset_tile_progress = 0
 	ledger?.step_helm_exposure()
+	var/prev_refusal = last_refusal
 	O.speed_x = clamp(gx * pulse_dt * VEHICLE_OFFSET_TILE, -VEHICLE_OFFSET_HALF, VEHICLE_OFFSET_HALF)
 	O.speed_y = clamp(gy * pulse_dt * VEHICLE_OFFSET_TILE, -VEHICLE_OFFSET_HALF, VEHICLE_OFFSET_HALF)
 	O.pulse()
@@ -425,11 +510,17 @@
 	if (walkers)
 		vehicle_offset_rebase_walks(walkers)
 	if (O.blocked_dir)
+		var/blocked_now = O.blocked_dir
 		O.blocked_dir = 0
+		if (absorb_nonblocking_contact(blocked_now, O))
+			last_refusal = prev_refusal
+			return
 		v_rel = 0
+		v_crab = 0
 		v_ground_x = 0
 		v_ground_y = 0
-		if (speed > 0)
+		if (speed > 0 || crab_dir)
+			crab_dir = 0
 			sail_refused()
 		else
 			stop_sailing()

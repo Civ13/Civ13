@@ -89,6 +89,8 @@
 			var/list/steps = WHEEL_MFD_STEPS
 			for (var/i = min(steps.len, S.speeds), i >= 1, i--)
 				. += steps[i]
+			if (!reversed)
+				. += "Dead slow ahead"
 			. += "All stop"
 		. += S.engine.on ? "Stop the engine" : "Start the engine"
 	if (S.masts.len)
@@ -106,6 +108,11 @@
 /// Carries out order value of the HELM page for H through the wheel's own orders. Returns a refusal, or null.
 /obj/structure/vehicleparts/shipwheel/proc/mfd_helm_order(mob/living/human/H, value)
 	var/obj/structure/vehicleparts/axis/ship/S = ship
+	if (value == "Dead slow ahead")
+		if (S.anchor)
+			return "Weigh anchor first."
+		wheel_order(H, list("set_dead_slow" = "1"))
+		return null
 	var/list/steps = WHEEL_MFD_STEPS
 	var/step = value == "All stop" ? 0 : steps.Find(value)
 	if (step || value == "All stop")
@@ -162,6 +169,7 @@
 		"wheel" = TRUE,
 		// Null: a ship under sail has no telegraph.
 		"telegraph" = under_sail ? null : (way_on ? S.currentspeed : 0),
+		"dead_slow" = under_sail ? FALSE : (way_on && S.dead_slow && !S.reverse),
 		"best" = under_sail ? (sails_on ? 1 : 0) : (engine_on ? S.speeds : 0),
 		"heading" = known ? dir2text(angle2dir(bow)) : "north",
 		"relative" = !known,

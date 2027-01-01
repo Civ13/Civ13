@@ -251,7 +251,8 @@
 // Every working drive pays for the distance just covered, normalized for smooth stepping.
 /// Burns fuel of the craft's drives in proportion to its speed and tiles moved.
 /datum/craft/proc/burn_drives(tiles_moved = null)
-	var/share = clamp(speed / VESSEL_SPEED_FULL, 0, 1)
+	var/eff_step = (dead_slow && !astern) ? 0.35 : speed
+	var/share = clamp(eff_step / VESSEL_SPEED_FULL, 0, 1)
 	var/target_tiles = max(1, speed * VESSEL_TILES_PER_STEP)
 	var/actual_tiles = isnum(tiles_moved) ? tiles_moved : target_tiles
 	var/step_interval = glides() ? ocean_sail_interval(sail_interval()) : VESSEL_HOP_INTERVAL

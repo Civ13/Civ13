@@ -19,6 +19,7 @@
 	var/tmp/shoal_warn_cooldown = 0
 	var/tmp/rigging_step_ticks = 0
 	var/tmp/driver_had_client = FALSE
+	var/tmp/dead_slow = FALSE
 
 /obj/structure/vehicleparts/axis/ship/heavy
 	name = "heavy rudder control"
@@ -180,6 +181,7 @@
 /obj/structure/vehicleparts/axis/ship/stopmovementloop()
 	moving = FALSE
 	currentspeed = 0
+	dead_slow = FALSE
 	glide_rest()
 	for (var/obj/structure/vehicleparts/movement/sail/S in masts)
 		S.update_icon()
@@ -251,8 +253,9 @@
 		// submarine_storeys.dm), her own check has looked at the way ahead.
 		if (moves_apart())
 			return TRUE
+		var/m_dir = reverse ? OPPOSITE_DIR(dir) : dir
 		for(var/obj/structure/vehicleparts/frame/FR in components)
-			var/turf/T = get_turf(get_step(FR.loc,dir))
+			var/turf/T = get_turf(get_step(FR.loc, m_dir))
 			var/area/A = get_area(T)
 			if (map && A && map.caribbean_blocking_area_types.Find(A.type))
 				if (!map.faction1_can_cross_blocks() && !map.faction2_can_cross_blocks())
@@ -260,8 +263,6 @@
 					moving = FALSE
 					stopmovementloop()
 					return FALSE
-			if (reverse)
-				T = get_turf(get_step(FR.loc,OPPOSITE_DIR(dir)))
 			if (!T)
 				// Off a linked sea edge she sails on (ship_frame_crossing.dm).
 				if (!reverse)
@@ -277,9 +278,7 @@
 			for (var/obj/item/mine/at/MAT in storey_contents(T, src))
 				if (MAT.anchored)
 					MAT.trigger(FR)
-			var/turf/TT = get_turf(get_step(T, dir))
-			if (reverse)
-				TT = get_turf(get_step(T,OPPOSITE_DIR(dir)))
+			var/turf/TT = get_turf(get_step(T, m_dir))
 			if (!TT)
 				if (!reverse)
 					ship_edge_sail_on(FR, dir)
@@ -339,12 +338,18 @@
 				moving = FALSE
 				stopmovementloop()
 				return FALSE
-			for(var/obj/covers/CV in TT)
-				if  (!(CV in transporting))
-					visible_message("<span class='warning'>\the [src] hits \the [CV]!</span>","<span class='warning'>You hit \the [CV]!</span>")
-					moving = FALSE
-					stopmovementloop()
-					return FALSE
+			var/own_tt_frame = FALSE
+			for (var/obj/structure/vehicleparts/frame/own_fr in TT)
+				if (own_fr.axis == src)
+					own_tt_frame = TRUE
+					break
+			if (!own_tt_frame)
+				for(var/obj/covers/CV in TT)
+					if  (!(CV in transporting))
+						visible_message("<span class='warning'>\the [src] hits \the [CV]!</span>","<span class='warning'>You hit \the [CV]!</span>")
+						moving = FALSE
+						stopmovementloop()
+						return FALSE
 			for(var/obj/item/I in TT) // any storey: vehicle_ground_leaves() checks the storey
 				if (istype(I, /obj/item/connector) && I.anchored)
 					continue
@@ -473,8 +478,9 @@
 	if (!masts.len || !moving)
 		return
 	if(reverse)
-		if (!is_open_water(get_turf(get_step(src,OPPOSITE_DIR(dir)))))
-			visible_message("<span class='notice'>\The [src] crashes into \the [get_turf(get_step(src,dir))]!</span>")
+		var/turf/back_turf = get_turf(get_step(src, OPPOSITE_DIR(dir)))
+		if (!is_open_water(back_turf) || canal_step_blocked(get_turf(src), back_turf))
+			visible_message("<span class='notice'>\The [src] crashes into \the [back_turf]!</span>")
 			moving = FALSE
 			stopmovementloop()
 			return

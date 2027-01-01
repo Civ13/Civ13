@@ -45,6 +45,7 @@
 	var/tmp/v_ground_y = 0       // Ground velocity north component in tiles/s.
 	var/tmp/dock_warping = FALSE // TRUE while crew warp an unpowered hull in shallows or alongside.
 	var/tmp/dock_warp_told = FALSE
+	var/tmp/dead_slow = FALSE    // TRUE while creeping forward at Dead Slow precision docking speed.
 
 // The turfs a move would occupy, or null with last_refusal set. Writes
 // nothing. A body that cannot plan cannot sail from here.
@@ -88,6 +89,8 @@
 
 /// Returns the base smooth-stepping delay in deciseconds per tile for the given (or current) telegraph step.
 /datum/craft/proc/base_step_delay(for_speed = speed)
+	if (dead_slow && !astern && for_speed == VESSEL_SPEED_SLOW)
+		return VESSEL_BASE_DELAY_DEAD_SLOW
 	switch (for_speed)
 		if (VESSEL_SPEED_FULL)
 			return VESSEL_BASE_DELAY_FULL
@@ -210,8 +213,12 @@
 	var/thrust_now = commanded_thrust()
 	var/anchored_held = (anchored && (!ledger || ledger.held())) || ledger?.grounded
 	var/damp_mult = anchored_held ? NAVAL_ANCHOR_DAMP_MULT : 1
+	if (!anchored_held && ((thrust_now < 0 && v_rel > NAVAL_COAST_EPSILON) || (thrust_now > 0 && v_rel < -NAVAL_COAST_EPSILON)))
+		damp_mult = max(damp_mult, NAVAL_REVERSE_BRAKE_MULT)
 	if (!anchored_held && has_active_waterjet() && v_rel > NAVAL_COAST_EPSILON && (thrust_now <= 0 || astern))
 		damp_mult = max(damp_mult, 1 + (NAVAL_WATERJET_BRAKE_MULT - 1) * active_waterjet_share())
+	if (!anchored_held && !thrust_now && abs(v_rel) <= (10 / VESSEL_BASE_DELAY_DEAD_SLOW) * 1.15)
+		damp_mult = max(damp_mult, NAVAL_DEAD_SLOW_STOP_DAMP)
 	var/steps = max(1, CEILING(dt / 0.02, 1))
 	var/sub_dt = dt / steps
 	for (var/i = 1 to steps)
@@ -279,16 +286,19 @@
 		clear_path()
 
 /// Sets the craft's speed within its allowed range and starts, coasts, warps or stops sailing to match.
-/datum/craft/proc/set_speed(new_speed)
+/datum/craft/proc/set_speed(new_speed, is_dead_slow = FALSE)
 	var/was = speed
 	telegraph = clamp(round(new_speed), VESSEL_SPEED_STOP, VESSEL_SPEED_FULL)
+	dead_slow = (is_dead_slow && telegraph == VESSEL_SPEED_SLOW && !astern) ? TRUE : FALSE
 	fit_drives()
 	var/best = max_speed()
 	speed = clamp(telegraph, VESSEL_SPEED_STOP, best)
 	// Backing her is never faster than slow ahead's pace, and all stop ends it (naval/hull_astern.dm).
 	if (telegraph <= 0 || speed <= 0)
 		astern = FALSE
+		dead_slow = FALSE
 	else if (astern)
+		dead_slow = FALSE
 		speed = min(max(VESSEL_SPEED_SLOW, max_astern_speed()), best)
 	var/synthetic_probe = !drives.len && !active_poling_push() && best > VESSEL_SPEED_STOP
 	if (!uses_hydrodynamics() || !hydro_enabled || synthetic_probe)
@@ -513,6 +523,8 @@
 			crew_message(SPAN_NOTICE("For an expedition, plot a course at the chart station and sail out on its bearing."))
 	telegraph = VESSEL_SPEED_STOP
 	speed = VESSEL_SPEED_STOP
+	astern = FALSE
+	dead_slow = FALSE
 	v_rel = 0
 	v_ground_x = 0
 	v_ground_y = 0

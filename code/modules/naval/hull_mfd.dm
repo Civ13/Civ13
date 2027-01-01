@@ -139,7 +139,7 @@
 		. += "Full ahead"
 	if (best >= VESSEL_SPEED_HALF)
 		. += "Half ahead"
-	. += list("Slow ahead", "All stop")
+	. += list("Slow ahead", "Dead slow ahead", "All stop")
 	if (craft.can_go_astern())
 		if (craft.max_astern_speed() >= VESSEL_SPEED_HALF)
 			. += "Half astern"
@@ -177,6 +177,7 @@
 	var/heading = B ? B.heading() : dir
 	var/list/R = list(
 		"telegraph" = craft.speed,
+		"dead_slow" = (craft.dead_slow && !craft.astern && craft.speed > 0),
 		"best" = craft.max_speed(),
 		"heading" = dir2text(heading),
 		"turning" = craft.turning_to ? dir2text(craft.turning_to) : null,

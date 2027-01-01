@@ -597,11 +597,12 @@ var/global/hull_ledger_timer_off = FALSE
 	if (ledger && ledger.fill() >= HULL_LISTING)
 		. = min(., VESSEL_SPEED_SLOW)
 
-/datum/craft/set_speed(new_speed)
+/datum/craft/set_speed(new_speed, is_dead_slow = FALSE)
 	if (ledger && (ledger.grounded || (ledger.depth_disabled && !ledger.dived)) && new_speed > VESSEL_SPEED_STOP)
 		crew_message(SPAN_WARNING("The [name] cannot make way. Check her bilge and patch her leaks."))
 		new_speed = VESSEL_SPEED_STOP
-	return ..(new_speed)
+		is_dead_slow = FALSE
+	return ..(new_speed, is_dead_slow)
 
 /datum/craft/order_turn(heading)
 	if (ledger && (ledger.grounded || (ledger.depth_disabled && !ledger.dived)))

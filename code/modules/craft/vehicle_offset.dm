@@ -280,7 +280,7 @@ var/global/list/vehicle_offset_riders = list()
 		if ((now <= 0 && next > 0) || (now >= 0 && next < 0))
 			if (!can_cover(way))
 				next = 0
-				blocked_dir = way
+				blocked_dir |= way
 				d = 0
 			// Its checks squared it (a crash, a change of level): the pulse ends square.
 			if (snaps != serial)
@@ -298,7 +298,7 @@ var/global/list/vehicle_offset_riders = list()
 				carried_crossed(way)
 			else
 				next = (next > 0) ? VEHICLE_OFFSET_HALF - 1 : -VEHICLE_OFFSET_HALF
-				blocked_dir = way
+				blocked_dir |= way
 				d = 0
 		. += abs(next - now) * (part > 0 ? 1 : -1)
 		if (horizontal)
