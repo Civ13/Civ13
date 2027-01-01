@@ -67,6 +67,8 @@
 
 /// Forgets how this body lay.
 /mob/living/human/proc/fall_end()
+	if (lying && fall_tries && dance_rig)
+		qdel(dance_rig) // it still held the pose; whoever gets up uses it to rise
 	fall = null
 	fall_pose = null
 	fall_rest = null
@@ -176,12 +178,16 @@
 /// Draws the whole body going down (body_motion_posture_draw()).
 /mob/living/human/proc/fall_draw()
 	var/first = TRUE
+	var/lean = vehicle_deck_lean(src) // as in posture_transform()
 	for (var/list/key in fall.fall_keys(size_multiplier != 1 ? matrix(size_multiplier, 0, 0, 0, size_multiplier, 0) : null))
+		var/matrix/M = key[1]
+		if (lean)
+			M.Turn(lean)
 		if (first)
-			animate(src, transform = key[1], time = key[2], easing = key[3], flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
+			animate(src, transform = M, time = key[2], easing = key[3], flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
 			first = FALSE
 		else
-			animate(transform = key[1], time = key[2], easing = key[3])
+			animate(transform = M, time = key[2], easing = key[3])
 
 /// Shows the side of the body it comes to lie on.
 /mob/living/human/proc/fall_turn_over(shown)

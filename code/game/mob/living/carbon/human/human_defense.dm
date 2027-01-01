@@ -312,6 +312,7 @@ bullet_act
 
 		
 
+		note_harm(P.damage, def_zone, P) // before it floors them (death_blow.dm)
 		var/KD_check = FALSE
 
 		for (var/obj/structure/noose/N in storey_contents(get_turf(src), src))
@@ -854,6 +855,7 @@ bullet_act
 	//		visible_message("<span class='notice'>\The [O] misses [src] narrowly!</span>")
 			return
 
+		note_harm(throw_damage, zone, O, O.sharp, O.edge) // before it floors them (death_blow.dm)
 		if (istype(AM, /obj/item))
 			var/obj/item/I = AM
 			if (I.throwforce >= 15 && prob(I.throwforce))

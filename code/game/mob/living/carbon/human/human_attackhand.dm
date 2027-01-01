@@ -321,11 +321,11 @@
 			if (tactic == "charge")
 				real_damage *= 1.1
 			var/armor = run_armor_check(affecting, hit_kind_for(attack.sharp, attack.edge))
+			note_blow_by(H, "blunt", clamp(real_damage / 15, 0.3, 1.8), hit_zone) // before anything floors them (death_blow.dm)
 			// Apply additional unarmed effects.
 			attack.apply_effects(H, src, armor, rand_damage, hit_zone)
 
 			// Finally, apply damage to target
-			note_blow_by(H, "blunt", clamp(real_damage / 15, 0.3, 1.8), hit_zone) // death_blow.dm
 			apply_damage(real_damage, (attack.deal_halloss ? HALLOSS : BRUTE), affecting, armor, sharp=attack.sharp, edge=attack.edge, toxic=H.lizard)
 			body_motion_recoil(H)
 			hand_struck(hit_zone, real_damage)

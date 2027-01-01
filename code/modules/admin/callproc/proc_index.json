@@ -27381,6 +27381,7 @@
 ":nomad_trade_price": ["obj/item/I", "Returns the price nomads ask for item I."],
 ":normalize_research_event_id": ["event_id", "Normalizes field_work.dm activity IDs onto canonical research_event_nodes() event IDs."],
 ":normalize_weak_caliber": ["caliber_id", "Maps legacy _weak machine-gun caliber strings back to their standard cartridge caliber."],
+":note_blast_on": ["atom/movable/struck, turf/epicenter, severity", "Notes a blast of a severity for whatever it is about to strike: a person, or whoever is in a locker it throws them out of (/obj/structure/closet/ex_act())."],
 ":note_craft_practice": ["mob/user, result_path_string", "Notes that user made result_path_string for craft practice, deeds, guided work and prototypes. Returns the deed credit result."],
 ":note_craft_watched": ["mob/user, result_path_string", "Credits nearby watchers who could learn from user making result_path_string. Returns how many learned."],
 ":note_deed_work": ["mob/user, result_path_string", "Credits field work to user for every deed that making result_path_string completes. Returns TRUE when any was credited."],

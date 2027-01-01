@@ -2,7 +2,8 @@
 //
 // Kept for a few seconds so that whoever goes down falls the way they were struck (death_falls.dm). It has nothing to do
 // with damage or with who gets the kill (round_facts.dm). Shots, weapons and thrown things are noted in apply_damage(),
-// which is told what did the harm; fists, kicks, vehicles, drops and blasts say so themselves just before it.
+// which is told what did the harm, and shots and throws also before they floor somebody; fists, kicks, vehicles, drops
+// and blasts say so themselves just before it.
 
 /// Tenths of a second a blow counts for.
 #define DEATH_BLOW_LASTS 30
@@ -73,6 +74,15 @@
 	if (!here || !epicenter)
 		return
 	note_blow("blast", here == epicenter ? rand(0, 359) : death_blow_way(epicenter, here), 4 - severity, null)
+
+/// Notes a blast of a severity for whatever it is about to strike: a person, or whoever is in a locker it throws them out of (/obj/structure/closet/ex_act()).
+/proc/note_blast_on(atom/movable/struck, turf/epicenter, severity)
+	if (ishuman(struck))
+		var/mob/living/human/H = struck
+		H.note_blast(epicenter, severity)
+	else if (istype(struck, /obj/structure/closet))
+		for (var/mob/living/human/H in struck)
+			H.note_blast(epicenter, min(severity + 1, 3))
 
 /// Returns the last blow if it was only just now, or null.
 /mob/living/human/proc/fresh_blow()

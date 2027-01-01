@@ -128,6 +128,29 @@ var/list/falls_measured = list()
 	falls_check(!H.fresh_blow(), "an old blow doesn't count")
 	qdel(H)
 	qdel(A)
+	// What floors somebody is known before they go down.
+	H = falls_person(10, 10)
+	var/obj/item/projectile/bullet/shotgun/beanbag/bag = new(locate(6, 10, 1))
+	bag.trajectory = new
+	bag.trajectory.setup(bag.loc, H.loc)
+	H.bullet_act(bag, "chest")
+	falls_check(H.lying && H.fall?.kind == "shot" && H.fall.blow == 90, "a beanbag's own way decides the fall it causes ([H.fall?.kind], [H.fall?.blow])")
+	qdel(H)
+	H = falls_person(10, 10)
+	var/obj/item/weapon/material/sword/gladius/flying = new(locate(10, 11, 1))
+	flying.throwforce = 120
+	flying.throwing = TRUE
+	flying.throw_source = locate(10, 12, 1)
+	H.hitby(flying, THROWFORCE_SPEED_DIVISOR)
+	falls_check(H.lying && H.fall?.kind == "thrown" && H.fall.blow == 180, "so does a thrown thing's ([H.fall?.kind], [H.fall?.blow])")
+	qdel(H)
+	H = falls_person(10, 10)
+	var/obj/structure/closet/locker = new(locate(10, 10, 1))
+	H.forceMove(locker)
+	note_blast_on(locker, locate(6, 10, 1), 1)
+	falls_check(H.death_blow?["kind"] == "blast" && H.death_blow["way"] == 90, "whoever a blast throws out of a locker goes its way ([json_encode(H.death_blow)])")
+	qdel(locker)
+	qdel(H)
 	// The real blast, all round its source.
 	var/list/round = list()
 	for (var/list/at in list(list(30, 33), list(33, 30), list(30, 27), list(27, 30), list(32, 32)))
@@ -298,8 +321,8 @@ var/list/falls_measured = list()
 	var/fell_at = world.time
 	while (H.fall == second && world.time < fell_at + 60)
 		sleep(1)
-	falls_check(second && world.time - fell_at >= second.moving_time(), "a second fall is played to its end ([world.time - fell_at] of [second?.moving_time()])")
-	falls_wait(H)
+	falls_check(second && H.fall != second && world.time - fell_at >= second.moving_time(), "a second fall is played to its end ([world.time - fell_at] of [second?.moving_time()])")
+	falls_check(falls_wait(H), "and then drawn as it lies")
 	// Awake again and lying on by choice, with nothing else drawing the body.
 	H.weakened = 0
 	H.resting = TRUE
@@ -310,6 +333,16 @@ var/list/falls_measured = list()
 	sleep(10)
 	falls_kill(H, "cut", 90, 1, "groin")
 	falls_wait(H)
+	// Laid in a bed in the middle of a fall.
+	var/mob/living/human/early = falls_person(23, 30)
+	falls_kill(early, "cut", 90, 1, "groin")
+	sleep(3)
+	var/had = !!early.dance_rig
+	var/obj/structure/bed/soon = new(early.loc)
+	soon.buckle_mob(early)
+	falls_check(had && !early.fall_pose && QDELETED(early.dance_rig) && early.alpha == 255, "laid in a bed while still falling, the moving limbs go at once ([had], [early.dance_rig], [early.alpha])")
+	qdel(soon)
+	qdel(early)
 	var/obj/structure/bed/bed = new(H.loc)
 	bed.buckle_mob(H)
 	falls_check(!H.fall_pose && H.icon != 'icons/effects/dance_masks.dmi' && abs(H.transform.a) < 0.01, "in a bed a body is laid out straight ([!!H.fall_pose], [H.buckled], [H.transform.a])")
