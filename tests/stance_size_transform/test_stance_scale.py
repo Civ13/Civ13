@@ -76,7 +76,7 @@ class StanceTransformTest(unittest.TestCase):
         self.assertRegex(body, r'M\.Turn\(\(prone && posture_side == WEST\) \? -90 : 90\)')
         text = read(HELPER_FILE)
         sync = text.split('/mob/living/human/proc/posture_display_sync()')[1].split('\n/')[0]
-        self.assertIn('var/shown = prone ? NORTH : SOUTH', sync)
+        self.assertIn('var/shown = fall_pose ? fall_shown : (prone ? NORTH : SOUTH)', sync)
         self.assertIn('posture_display_sync()', text.split('/mob/living/human/proc/update_posture_transform()')[1].split('\n/')[0])
         crawl = read('code/game/mob/living/carbon/human/body_motion.dm')
         self.assertIn('var/forward = (prone && posture_side == WEST) ? -1 : 1', crawl)

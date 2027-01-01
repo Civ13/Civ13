@@ -58,6 +58,7 @@ var/body_motion_probe_checks = 0
 /proc/body_motion_probe_run()
 	config = new
 	config.webhook_can_fire = FALSE
+	config.death_falls = FALSE // the one old fall; falls of their own are in tests/death_falls
 	makeDatumRefLists()
 	GLOB.all_observable_events = list()
 	GLOB.moved_event = new

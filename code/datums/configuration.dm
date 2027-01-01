@@ -95,6 +95,7 @@
 
 	var/no_click_cooldown = FALSE
 	var/body_motion = BODY_MOTION_FULL // whole-body motion level (body_motion.dm)
+	var/death_falls = TRUE // whether people fall and lie each in their own way (death_falls.dm)
 
 	var/use_recursive_explosions //Defines whether the server uses recursive or circular explosions.
 
@@ -377,6 +378,9 @@
 							config.body_motion = BODY_MOTION_REDUCED
 						else
 							config.body_motion = BODY_MOTION_FULL
+
+				if ("death_falls")
+					config.death_falls = text2num(value) != 0
 
 				if ("allow_vote_restart")
 					config.allow_vote_restart = TRUE

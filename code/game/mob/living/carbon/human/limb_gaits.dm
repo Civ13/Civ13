@@ -67,6 +67,8 @@
 	var/mob/living/simple_animal/mount = riding ? riding_mob : null
 	if (istype(mount) && !isDeleted(mount))
 		mount.gait_moved(dx, dy, time) // the horse's legs, not the rider's
+	fall_note_step(dx, dy)
+	fall_crawls() // death_falls.dm
 	if (dance_rig && dance_rig.striding)
 		return // the dance steps
 	rise_from_ground(TRUE)
@@ -148,6 +150,8 @@
 		return
 	if (!turned)
 		R.once(limb_rise_moves())
+	else if (fall)
+		R.fall_down(fall) // death_falls.dm
 	else if (lying && !body_motion_lying_by_choice())
 		R.once(limb_fall_moves())
 	else if (prone)

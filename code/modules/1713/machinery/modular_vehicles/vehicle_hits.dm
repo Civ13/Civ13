@@ -97,6 +97,9 @@
 /// Takes a blow of this force from vehicle V going that way. Returns "stagger", "down" or "over" (it lay in the way).
 /mob/living/proc/vehicle_blow(force, heading, atom/movable/V)
 	vehicle_hit_at = world.time
+	var/mob/living/human/person = src
+	if (istype(person))
+		person.note_blow("ram", heading ? dir2angle(heading) : null, clamp(force, 1, 3), null) // death_blow.dm
 	if (lying || prone)
 		adjustBruteLoss(round(rand(16, 26) * force))
 		return "over"

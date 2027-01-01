@@ -352,6 +352,7 @@ var/list/sky_drop_map = list()
 		cushion.updatehealth()
 	else
 		visible_message(SPAN_WARNING("[src] drops from above and hits the ground!"), SPAN_WARNING("You hit the ground hard."))
+	note_blow("drop", null, min(3, levels), null) // death_blow.dm
 	Stun(controlled && levels == 1 ? 3 : 6)
 	for (var/part in rolls)
 		var/damage = rolls[part]
