@@ -243,6 +243,8 @@
 	if (!body_motion_watched())
 		// Nobody is here to see it. It is drawn when something next changes on the body.
 		fall_tries = 0
+		if (dance_rig)
+			qdel(dance_rig)
 		return
 	var/look = fall_look_now()
 	var/list/made = limbs_laid(fall_pose, fall_shown, core_hooks().limb_state(src))

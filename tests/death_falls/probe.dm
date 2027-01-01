@@ -343,6 +343,15 @@ var/list/falls_measured = list()
 	falls_check(had && !early.fall_pose && QDELETED(early.dance_rig) && early.alpha == 255, "laid in a bed while still falling, the moving limbs go at once ([had], [early.dance_rig], [early.alpha])")
 	qdel(soon)
 	qdel(early)
+	// Everybody who saw it leaves before it is over.
+	var/mob/living/human/falls_probe/lone = falls_person(26, 30)
+	falls_kill(lone, "cut", 90, 1, "groin")
+	sleep(3)
+	had = !!lone.dance_rig
+	lone.seen = FALSE
+	sleep(25)
+	falls_check(had && QDELETED(lone.dance_rig) && lone.fall_pose && lone.alpha == 255, "with nobody left to see it the moving limbs go too ([had], [lone.dance_rig], [!!lone.fall_pose], [lone.alpha])")
+	qdel(lone)
 	var/obj/structure/bed/bed = new(H.loc)
 	bed.buckle_mob(H)
 	falls_check(!H.fall_pose && H.icon != 'icons/effects/dance_masks.dmi' && abs(H.transform.a) < 0.01, "in a bed a body is laid out straight ([!!H.fall_pose], [H.buckled], [H.transform.a])")

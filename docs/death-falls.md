@@ -25,7 +25,7 @@ belongs to being struck down, and death keeps the pose. Someone who drops dead o
 | What | Where it comes from | What it does |
 | --- | --- | --- |
 | Direction of the blow | A bullet's flight, the attacker's side, a thrown thing's flight, a vehicle's way, the blast's source turf | Which way the body goes |
-| Kind of blow | Bullet, blade, blunt, fist, thrown thing, blast, vehicle, fire, a drop, or none | Which falls can be picked |
+| Kind of blow | Bullet, blade, blunt, fist, thrown thing, blast, vehicle, a drop, or none | Which falls can be picked |
 | Force | Damage, scaled for each kind | How far, how fast, whether they leave the ground |
 | Where it hit | The struck body part | Head: it snaps back. Leg: that leg gives way. Arm: the body spins. Belly: it folds |
 | What they were doing | Standing, walking, running, sprinting, sneaking, prone, sitting, aiming or working | Momentum is added to the blow; whoever crouches or sits has less far to go |
@@ -99,7 +99,7 @@ Measured headless on 516.1690 with everybody shot at once, dressed in one outfit
 
 | | One old fall, 50 bodies | Own falls, 50 bodies | Own falls, 200 bodies |
 | --- | --- | --- | --- |
-| Server time for each body, once | about 2 ms | about 4 ms | about 4 ms |
+| Server time for each body, once | about 2 ms | about 3 ms | about 4 ms |
 | Moving pieces left after the fall | 0 | 0 | 0 |
 | Overlays on each body at rest | 6 | 12 | 12 |
 | Server load at rest | 0.5% | 0.5% | 0.6% |
