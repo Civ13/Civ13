@@ -9,6 +9,7 @@
 /// Ticks of warning on the water before a hop or a turn covers it.
 #define VESSEL_PATH_WARNING 50
 /// Tick-compensated smooth-stepping base intervals (deciseconds per tile).
+#define VESSEL_BASE_DELAY_DEAD_SLOW 8.0
 #define VESSEL_BASE_DELAY_SLOW 2.8
 #define VESSEL_BASE_DELAY_HALF 2.0
 #define VESSEL_BASE_DELAY_FULL 1.6
@@ -245,3 +246,7 @@
 #define NAVAL_WATERJET_BRAKE_MULT 3.5
 /// Turn-rate authority multiplier provided by a steerable waterjet nozzle under thrust.
 #define NAVAL_WATERJET_TURN_MULT 1.35
+/// Hydrodynamic braking multiplier when conventional screw or oar thrust opposes residual way.
+#define NAVAL_REVERSE_BRAKE_MULT 2.5
+/// Low-speed harbour skin-damping multiplier below Dead Slow pace when stopped, keeping berthing overshoot under half a tile.
+#define NAVAL_DEAD_SLOW_STOP_DAMP 2.2

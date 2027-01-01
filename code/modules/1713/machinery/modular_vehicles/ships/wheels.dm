@@ -18,7 +18,7 @@
 		ui_interact(m, force_open = FALSE)
 
 /obj/structure/vehicleparts/shipwheel/ui_actions(ui_key)
-	return list("set_anchor", "set_sails", "set_heading_left", "set_heading_right", "set_rudder", "set_reversed", "set_engine", "increase_speed", "decrease_speed", "bail_bilge", "take_channel", "plan_voyage", "helm_displays")
+	return list("set_anchor", "set_sails", "set_heading_left", "set_heading_right", "set_rudder", "set_dead_slow", "set_reversed", "set_engine", "increase_speed", "decrease_speed", "bail_bilge", "take_channel", "plan_voyage", "helm_displays")
 
 // The helm: heading and anchor always, sails with masts, engine and speed with an engine.
 /obj/structure/vehicleparts/shipwheel/ui_interact(mob/viewer, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
@@ -53,7 +53,11 @@
 		rows += list(panel_row("Sails", sails_on ? "Hoisted" : "Retracted", buttons = list(panel_button(sails_on ? "Retract" : "Hoist", "set_sails"))))
 	if (ship.engine)
 		rows += list(panel_row("Engine", ship.engine.on ? "On" : "Off", ship.engine.on ? "good" : "muted", list(panel_button(ship.engine.on ? "Turn off" : "Turn on", "set_engine"))))
-		rows += list(panel_row("Speed", speed2text(), buttons = list(panel_button("Decrease", "decrease_speed"), panel_button("Increase", "increase_speed"))))
+		var/list/spd_btns = list(panel_button("Decrease", "decrease_speed"))
+		if (istype(S) && !reversed && ship.engine.on)
+			spd_btns += list(panel_button("Dead Slow", "set_dead_slow", selected = S.dead_slow && ship.moving && ship.currentspeed > 0))
+		spd_btns += list(panel_button("Increase", "increase_speed"))
+		rows += list(panel_row("Speed", speed2text(), buttons = spd_btns))
 	// The HELM and CHART pages (naval/wheel_mfd.dm).
 	if (istype(S))
 		if (S.bilge_water > 0)
@@ -182,6 +186,26 @@
 				to_chat(user, SPAN_NOTICE("You pump water out of \the [S]'s bilge ([round(S.bilge_water)]/[S.max_bilge] left)."))
 				return TRUE
 		return FALSE
+	if (href_list["set_dead_slow"])
+		var/obj/structure/vehicleparts/axis/ship/S_ds = ship
+		if (!istype(S_ds) || !S_ds.engine || !S_ds.engine.on)
+			return FALSE
+		if (S_ds.anchor)
+			to_chat(user, SPAN_WARNING("Weigh anchor first."))
+			return FALSE
+		if (reversed)
+			reversed = FALSE
+			S_ds.reverse = FALSE
+		S_ds.dead_slow = TRUE
+		S_ds.currentspeed = 1
+		var/ds_spd = max(NAVAL_MIN_STEP_DELAY, VESSEL_BASE_DELAY_DEAD_SLOW - 1)
+		S_ds.vehicle_m_delay = ds_spd
+		S_ds.moving = TRUE
+		to_chat(user, "You set the speed to <b>dead slow ahead</b>.")
+		playsound(loc, 'sound/effects/lever.ogg', 40, TRUE)
+		S_ds.add_transporting()
+		S_ds.startmovementloop()
+		return TRUE
 	if (href_list["set_reversed"])
 		if (!ship)
 			return FALSE
@@ -189,6 +213,9 @@
 		if (!reversed && !ship.engine)
 			to_chat(user, SPAN_WARNING("A ship under sail alone cannot go astern."))
 			return FALSE
+		if (istype(ship, /obj/structure/vehicleparts/axis/ship))
+			var/obj/structure/vehicleparts/axis/ship/S_rev = ship
+			S_rev.dead_slow = FALSE
 		if (!reversed)
 			to_chat(user, "You reverse the [ship].")
 			spamtimer = world.time + 20
@@ -225,7 +252,12 @@
 	if (href_list["increase_speed"])
 		if (!ship || !ship.engine)
 			return FALSE
-		var/prev_speed = ship.currentspeed
+		var/obj/structure/vehicleparts/axis/ship/S_inc = ship
+		var/was_dead_slow = istype(S_inc) && S_inc.dead_slow
+		if (was_dead_slow)
+			S_inc.dead_slow = FALSE
+			ship.currentspeed = 0
+		var/prev_speed = was_dead_slow ? 0 : ship.currentspeed
 		if (ship.currentspeed < 0)
 			ship.currentspeed = 0
 		var/max_gear = reversed ? min(1, ship.speeds) : ship.speeds
@@ -276,6 +308,9 @@
 				return TRUE
 			return FALSE
 		else
+			if (istype(ship, /obj/structure/vehicleparts/axis/ship))
+				var/obj/structure/vehicleparts/axis/ship/S_dec = ship
+				S_dec.dead_slow = FALSE
 			ship.currentspeed--
 			var/spd = ship.get_speed()
 			if (spd <= 0 || ship.currentspeed == 0)
@@ -325,6 +360,9 @@
 		ahead = "Astern"
 
 	if (ship.currentspeed == 1)
+		var/obj/structure/vehicleparts/axis/ship/S_txt = ship
+		if (istype(S_txt) && S_txt.dead_slow && !reversed)
+			return "Dead Slow Ahead"
 		return "Slow [ahead]"
 	else if (ship.currentspeed == 2)
 		return "Half-Speed [ahead]"

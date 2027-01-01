@@ -14,9 +14,9 @@ var RUD=['Hard to port','Port rudder','Rudder amidships','Starboard rudder','Har
 function comeRound(h,by){var i,at=-1;for(i=0;i<4;i++)if(CARD[i]==h)at=i;return at<0?'':'Head '+CARD[(at+by+4)%4];}
 // the order a key gives at the helm now: its menu words, '' when there is none to give, null when the key is not the helm's
 function helmOrder(k){
-var d=R.d||{},t=Number(d.telegraph)||0,cs=d.controls||[],i;
-if(k==87||k==38)return t<3?TEL[t+1]:'';
-if(k==83||k==40)return t>0?TEL[t-1]:'';
+var d=R.d||{},t=Number(d.telegraph)||0,ds=!!d.dead_slow,hasDs=hasCtl('Dead slow ahead')>=0,cs=d.controls||[],i;
+if(k==87||k==38){if(hasDs&&!d.astern){if(t<=0)return 'Dead slow ahead';if(ds)return 'Slow ahead';}return t<3?TEL[t+1]:'';}
+if(k==83||k==40){if(hasDs&&!d.astern){if(ds)return 'All stop';if(t==1)return 'Dead slow ahead';}return t>0?TEL[t-1]:'';}
 if(d.wheel&&(k==81||k==37))return hasCtl(RUD[2])<0?'Turn left':RUD[(Number(d.rudder_set)||0)+1]||'';
 if(d.wheel&&(k==69||k==39))return hasCtl(RUD[2])<0?'Turn right':RUD[(Number(d.rudder_set)||0)+3]||'';
 if(k==81||k==37)return comeRound(d.turning||d.heading,-1);
@@ -96,8 +96,10 @@ return h;
 function helm(d){
 var i,h='',t=Number(d.telegraph)||0,best=Number(d.best)||0,cs=d.controls||[];
 // the telegraph, full ahead at the top
-for(i=3;i>=0;i--){var can=hasCtl(TEL[i])>=0,lit=i==t,no=i>best,key=helmKeyOf(TEL[i]);
-h+='<div id="ht'+i+'" class="tl'+(i==0?' zero last':'')+(lit?' lit':no?' no':can?'':' off')+'"'+(can&&!lit?' onclick="tel('+i+')" title="'+esc(TEL[i])+'"':'')+'><span>'+TELW[i]+'</span><small>'+(lit?'ORDERED':no?'NOT TO BE HAD':key)+'</small></div>';}
+for(i=3;i>=0;i--){var can=hasCtl(TEL[i])>=0,lit=i==t&&!(i>0&&(d.dead_slow||d.astern)),no=i>best,key=helmKeyOf(TEL[i]);
+h+='<div id="ht'+i+'" class="tl'+(i==0?' zero last':'')+(lit?' lit':no?' no':can?'':' off')+'"'+(can&&!lit?' onclick="tel('+i+')" title="'+esc(TEL[i])+'"':'')+'><span>'+TELW[i]+'</span><small>'+(lit?'ORDERED':no?'NOT TO BE HAD':key)+'</small></div>';
+if(i==1&&(hasCtl('Dead slow ahead')>=0||d.dead_slow)){var dsi=hasCtl('Dead slow ahead'),dlit=!!d.dead_slow&&!d.astern&&t>0,dno=best<=0,dkey=helmKeyOf('Dead slow ahead');
+h+='<div id="ht_ds" class="tl'+(dlit?' lit':dno?' no':dsi>=0?'':' off')+'"'+(dsi>=0&&!dlit?' onclick="ord('+dsi+')" title="Dead slow ahead"':'')+'><span>DEAD SLOW AHEAD</span><small>'+(dlit?'ORDERED':dno?'NOT TO BE HAD':dkey)+'</small></div>';}}
 // under sail alone she has no telegraph
 if(d.telegraph===null)h='<div class="txt dim">Under sail she has no telegraph: the sails and the wind drive her.</div>';
 put('h_tel',h)
@@ -147,7 +149,7 @@ put('h_wn',ws.length?String(ws.length):'')
 vList('h_warns',h||'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>')
 // a key for every order of the tiller
 h='';var any=false,hdg=d.turning||d.heading;
-for(i=0;i<cs.length;i++){var k2=helmKeyOf(cs[i]),on=cs[i]==TEL[t]&&d.telegraph!==null||cs[i]=='Head '+hdg||(d.wheel&&cs[i]==RUD[(Number(d.rudder_set)||0)+2]),anc=/anchor/.test(cs[i]);if(k2)any=true;if(d.wheel&&/udder|^Hard to/.test(cs[i]))k2='';
+for(i=0;i<cs.length;i++){var k2=helmKeyOf(cs[i]),isTel=(cs[i]==TEL[t]&&d.telegraph!==null&&!(t>0&&(d.dead_slow||d.astern)))||(cs[i]=='Dead slow ahead'&&d.dead_slow&&!d.astern&&t>0)||(d.astern&&((cs[i]=='Half astern'&&t>=2)||(cs[i]=='Slow astern'&&t==1))),on=isTel||cs[i]=='Head '+hdg||(d.wheel&&cs[i]==RUD[(Number(d.rudder_set)||0)+2]),anc=/anchor/.test(cs[i]);if(k2)any=true;if(d.wheel&&/udder|^Hard to/.test(cs[i]))k2='';
 h+='<button id="hb'+i+'" class="'+(on?'on':anc?'stop':'')+'"'+(cs[i].length>20?' style="width:calc(100% - 4px)"':'')+' onclick="ord('+i+')" title="'+esc(cs[i])+'">'+(k2?'<u>'+k2+'</u>':'')+esc(cs[i])+'</button>';}
 put('h_os',cs.length?(d.wheel?'AT THE WHEEL':'AT THE TILLER'):'')
 put('hctl',h||'<div class="watch">No order can be given from here just now.</div>')

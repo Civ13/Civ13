@@ -58,7 +58,7 @@
 
 /// Returns the coxswain synchronization step-delay multiplier for synced rowers under ahead orders (down to 0.80).
 /datum/craft/proc/coxswain_sync_factor()
-	if (anchored || speed <= 0 || astern || istype(body, /datum/craft_body/built/air))
+	if (anchored || speed <= 0 || astern || dead_slow || istype(body, /datum/craft_body/built/air))
 		return 1
 	var/rowers = 0
 	for (var/datum/craft_drive/fitted/oars/D in drives)

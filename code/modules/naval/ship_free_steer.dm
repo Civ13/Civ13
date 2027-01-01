@@ -250,7 +250,9 @@
 		m_dir = reverse ? OPPOSITE_DIR(dir) : dir
 	var/delay = NAVAL_STATIONARY_DELAY
 	if (engine && engine.engine_propulsion_ready(TRUE))
-		if (reverse && currentspeed > 1)
+		if (dead_slow && !reverse && currentspeed > 0)
+			delay = max(NAVAL_MIN_STEP_DELAY, VESSEL_BASE_DELAY_DEAD_SLOW - 1)
+		else if (reverse && currentspeed > 1)
 			var/saved_gear = currentspeed
 			currentspeed = 1
 			delay = get_speed()

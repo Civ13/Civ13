@@ -143,7 +143,7 @@
 
 /// Returns the sail step interval for the craft, shortened in clear open ocean and otherwise baseline. With at, as it would be with her middle there.
 /datum/craft/proc/ocean_sail_interval(baseline, turf/at = null)
-	if (!ocean_world())
+	if (!ocean_world() || (dead_slow && !astern))
 		return baseline
 	var/datum/craft_body/built/B = body
 	if (!istype(B) || istype(B, /datum/craft_body/built/air) || !B.placed() || !B.glides || ledger?.dived || ledger?.sinking || ledger?.grounded || ledger?.depth_disabled)

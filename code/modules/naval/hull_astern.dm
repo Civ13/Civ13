@@ -42,6 +42,7 @@
 	if (why)
 		last_refusal = why
 		return FALSE
+	dead_slow = FALSE
 	astern = TRUE
 	set_speed(clamp(target_step, VESSEL_SPEED_SLOW, max(VESSEL_SPEED_SLOW, max_astern_speed())))
 	return TRUE

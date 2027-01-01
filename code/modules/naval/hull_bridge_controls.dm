@@ -142,7 +142,7 @@
 		options += "Full ahead"
 	if (best >= VESSEL_SPEED_HALF)
 		options += "Half ahead"
-	options += "Slow ahead"
+	options += list("Slow ahead", "Dead slow ahead")
 	if (C.can_go_astern())
 		if (C.max_astern_speed() >= VESSEL_SPEED_HALF)
 			options += "Half astern"

@@ -288,7 +288,8 @@
 	if (deep || craft?.sea_dived())
 		return deep
 	if (!istype(D, /turf/floor/beach/water) && !istype(D, /turf/floor/trench/flooded) && !(ways_tiles && ways_tiles[D]) && !dock_floats(D))
-		return "[D.name] ahead at [D.x],[D.y]"
+		var/rel_way = (craft?.astern && (!craft.hydro_active || craft.v_rel <= 0)) ? "astern" : "ahead"
+		return "[D.name] [rel_way] at [D.x],[D.y]"
 	if (sea_flats_bare(D))
 		return "the flats bare at low water at [D.x],[D.y]: she must wait for the tide"
 	var/ignore_partner = tow_partner_occupies(D)

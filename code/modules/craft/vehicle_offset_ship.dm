@@ -22,7 +22,7 @@
 	var/tmp/mob/offset_turn_by = null  // Who ordered it.
 
 /obj/structure/vehicleparts/axis/ship/persistence_runtime_var(key)
-	return key == "offset_turn" || key == "offset_turn_by" || key == "steer_quartering" || ..()
+	return key == "offset_turn" || key == "offset_turn_by" || key == "steer_quartering" || key == "dead_slow" || ..()
 
 // Her movement loop while she sails by pixels. TRUE when it has handled the
 // loop; FALSE hands it to the tile loop.
