@@ -100,6 +100,20 @@ class LinkSweepTests(unittest.TestCase):
     def test_current_summary_has_no_external_links_to_hide(self):
         check_summary((ROOT / 'src/SUMMARY.md').read_text(encoding='utf-8'))
 
+    def test_transient_5xx_and_429_are_excluded_from_cache(self):
+        args = sweep_args()
+        self.assertIn('--cache-exclude-status', args)
+        excluded = args[args.index('--cache-exclude-status') + 1]
+        self.assertIn('429', excluded)
+        self.assertIn('500..=599', excluded)
+
+    def test_no_rendered_guide_hotlinks_raw_githubusercontent(self):
+        for page in (ROOT / 'src').rglob('*.md'):
+            if page.name == 'Contributing_to_the_Wiki.md':
+                continue
+            text = page.read_text(encoding='utf-8')
+            self.assertNotIn('raw.githubusercontent.com', text, str(page.relative_to(ROOT)))
+
     def test_future_summary_external_links_fail_guard(self):
         for text in ('[Link](https://example.com)', '<https://example.com>',
                      '<a href="http://example.com">Link</a>', '[Link](//example.com)'):

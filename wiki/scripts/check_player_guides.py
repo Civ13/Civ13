@@ -49,6 +49,15 @@ def check(root=Path('book/html')):
         check_public_content(page, source)
         rendered = root / Path(page).with_suffix('.html')
         html = rendered.read_text(encoding='utf-8')
+        html_no_pre = re.sub(r'<pre\b[^>]*>.*?</pre>', '', html, flags=re.S | re.I)
+        for tag, target in re.findall(r'<(img|dmi-sprite|video|source)\b[^>]*\bsrc=["\x27]([^"\x27]+)["\x27]', html_no_pre, flags=re.I):
+            url = urlsplit(target)
+            assert not (url.scheme == 'https' and url.netloc.lower() == 'raw.githubusercontent.com'), (
+                page, f'commit local sprite under src/images/ instead of hotlinking {target}')
+            if url.scheme or url.netloc:
+                continue
+            assert (rendered.parent / unquote(url.path)).is_file(), (page, tag, target)
+            links += 1
         for target in re.findall(r'(?<!!)\[[^\]]+\]\(([^)]+)\)', source):
             url = urlsplit(target)
             if url.scheme or url.netloc:

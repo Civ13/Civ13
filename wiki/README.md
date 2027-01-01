@@ -156,7 +156,7 @@ mdbook build
 
 ## Attribution
 
-Icons made by [Freepik](https://www.flaticon.com/authors/freepik) and [ultimatearm](https://www.flaticon.com/authors/ultimatearm) from [www.flaticon.com](https://www.flaticon.com/)
+Icons made by [Freepik](https://www.flaticon.com/free-icons/freepik) and [ultimatearm](https://www.flaticon.com/authors/ultimatearm) from [www.flaticon.com](https://www.flaticon.com/)
 
 ## License
 

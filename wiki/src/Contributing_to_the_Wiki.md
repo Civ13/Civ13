@@ -124,7 +124,7 @@ Avoid drinking raw water from puddles, rivers and lakes; boil it first.
 The wiki supports rendering sprites directly from `.dmi` files (the icon format used by BYOND/SS13) using a custom HTML element.
 
 ```admonish note
-Sprites are fetched over HTTP and will only display when the wiki is served via a web server (e.g. `mdbook serve`, or the live GitHub Pages site). They **will not** appear when opening an `.html` file directly from the filesystem (`file://`), due to browser security restrictions on cross-origin fetching.
+For published player and map guides, commit local PNG sprites under `src/images/` instead of hotlinking `raw.githubusercontent.com` `.dmi` sheets so pages render reliably offline, in PR previews, and without external CDN rate limits. Reserve `<dmi-sprite>` for local previews or cases where a live `.dmi` sheet is specifically needed; it requires an HTTP server (`mdbook serve` or GitHub Pages) and cannot fetch over `file://`.
 ```
 
 ### Basic syntax
@@ -137,7 +137,7 @@ Sprites are fetched over HTTP and will only display when the wiki is served via 
 
 | Attribute  | Required | Default | Description                                                                                                                                                                                                                     |
 | ---------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src`      | ✅ Yes    | —       | Full URL to the `.dmi` file. Use raw GitHub URLs, e.g. `https://raw.githubusercontent.com/civ13/civ13/master/icons/...`                                                                                                         |
+| `src`      | ✅ Yes    | -       | Full URL to the `.dmi` file. Use raw GitHub URLs, e.g. `https://raw.githubusercontent.com/Civ13/Civ13/master/icons/...`                                                                                                         |
 | `state`    | ✅ Yes    | `""`    | The icon state name inside the DMI to display (case-sensitive, must match exactly).                                                                                                                                             |
 | `dir`      | No       | `south` | Direction to display. Accepts: `south`, `north`, `east`, `west`, `southeast`, `southwest`, `northeast`, `northwest` (or their BYOND numeric codes `1`, `2`, `4`, `8`, etc.). Falls back to `south` if the state has fewer dirs. |
 | `animated` | No       | `false` | Set to `"true"` to play the animation if the state has multiple frames.                                                                                                                                                         |
@@ -147,18 +147,18 @@ Sprites are fetched over HTTP and will only display when the wiki is served via 
 
 **Static sprite (south-facing, default size):**
 ```html
-<dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/items.dmi" state="knife"></dmi-sprite>
+<dmi-sprite src="https://raw.githubusercontent.com/Civ13/Civ13/master/icons/obj/items.dmi" state="knife"></dmi-sprite>
 ```
 
 **Animated sprite, scaled up 2×:**
 ```html
-<dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/mob/human.dmi" state="human" dir="south" animated="true" scale="2"></dmi-sprite>
+<dmi-sprite src="https://raw.githubusercontent.com/Civ13/Civ13/master/icons/mob/human.dmi" state="human" dir="south" animated="true" scale="2"></dmi-sprite>
 ```
 
 **Centred in a paragraph (wrap in a `<div>` or `<p>`):**
 ```html
 <div style="text-align: center;">
-  <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/lobby/lights_out.dmi" state="lights_out" animated="true" scale="2"></dmi-sprite>
+  <dmi-sprite src="https://raw.githubusercontent.com/Civ13/Civ13/master/icons/lobby/lights_out.dmi" state="lights_out" animated="true" scale="2"></dmi-sprite>
 </div>
 ```
 

@@ -233,74 +233,74 @@ The bench requires one wand chassis and one wand core to assemble a wand.
 
 ### Wood chassis effects
 
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="pine_wood" dir="south" scale="2"></dmi-sprite> **Pine wood** – baseline; no modifier, but a small chance to splinter on overcast.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/pine_wood.png" width="64" height="64" alt="pine wood"> **Pine wood** – baseline; no modifier, but a small chance to splinter on overcast.
 * **Rarity:** Common. Grab branches from trees and clear them.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="mdf_board" dir="south" scale="2"></dmi-sprite> **MDF fibreboard** – -10% juice cost, but the wand can swell when wet and become unreliable.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/mdf_board.png" width="64" height="64" alt="mdf board"> **MDF fibreboard** – -10% juice cost, but the wand can swell when wet and become unreliable.
 * **Rarity:** Common. Found in villager's houses and from broken wood furniture.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="balsa_wood" dir="south" scale="2"></dmi-sprite> **Balsa wood** – -40% cast time, +20% juice cost, no melee force, and the wand will snap if used as a melee weapon.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/balsa_wood.png" width="64" height="64" alt="balsa wood"> **Balsa wood** – -40% cast time, +20% juice cost, no melee force, and the wand will snap if used as a melee weapon.
 * **Rarity:** Uncommon. Found in shops and people's houses.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="snooker_cue" dir="south" scale="2"></dmi-sprite> **Snooker cue** – +20% cast time, but grants strong melee force.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/snooker_cue.png" width="64" height="64" alt="snooker cue"> **Snooker cue** – +20% cast time, but grants strong melee force.
 * **Rarity:** Uncommon. Found in pubs and game rooms.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="fibreglass" dir="south" scale="2"></dmi-sprite> **Fibreglass** – -25% cast time, and the wand lashes the caster on overcast.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/fibreglass.png" width="64" height="64" alt="fibreglass"> **Fibreglass** – -25% cast time, and the wand lashes the caster on overcast.
 * **Rarity:** Uncommon. Found in factories and warehouses.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="driftwood" dir="south" scale="2"></dmi-sprite> **Driftwood** – -20% elemental juice cost and emits a passive stink that lowers mood.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/driftwood.png" width="64" height="64" alt="driftwood"> **Driftwood** – -20% elemental juice cost and emits a passive stink that lowers mood.
 * **Rarity:** Uncommon. Found in beaches and riversides.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="stale_chip" dir="south" scale="2"></dmi-sprite> **Stale Chip** – Healing spells (`Fixae!`) cast 30% faster. Gradually crumbles from non-healing casts (20% chance per cast to lose its speed bonus).
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/stale_chip.png" width="64" height="64" alt="stale chip"> **Stale Chip** – Healing spells (`Fixae!`) cast 30% faster. Gradually crumbles from non-healing casts (20% chance per cast to lose its speed bonus).
 * **Rarity:** Rare. Can be found by the school canteen/kitchen.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="shrub_root" dir="south" scale="2"></dmi-sprite> **Shrieking Shrub Root** – -20% cast time; projectile spells deal +50% damage. Every cast triggers an ear-splitting shriek, inflicting agony on all nearby mobs (including allies).
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/shrub_root.png" width="64" height="64" alt="shrub root"> **Shrieking Shrub Root** – -20% cast time; projectile spells deal +50% damage. Every cast triggers an ear-splitting shriek, inflicting agony on all nearby mobs (including allies).
 * **Rarity:** Premium / Quest only. Obtained from defeating Shrieking Shrubs.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="cap_truncheon" dir="south" scale="2"></dmi-sprite> **C.A.P. Truncheon** – Good melee damage. Completely immune to `Dropus!` disarming. +20% cast time.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/cap_truncheon.png" width="64" height="64" alt="cap truncheon"> **C.A.P. Truncheon** – Good melee damage. Completely immune to `Dropus!` disarming. +20% cast time.
 * **Rarity:** Premium / Quest only. Obtained from Ministry C.A.P. officers or the police station.
 
 ---
 
 ### Core engine effects
 
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="pigeon_feather" dir="south" scale="2"></dmi-sprite> **Pigeon feather** – movement spells cast near-instantly; low-HP panic can trigger an auto-blink.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/pigeon_feather.png" width="64" height="64" alt="pigeon feather"> **Pigeon feather** – movement spells cast near-instantly; low-HP panic can trigger an auto-blink.
 * **Rarity:** Common. Found around pigeons and built areas.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="pocket_lint" dir="south" scale="2"></dmi-sprite> **Pocket lint** – randomizes juice cost each cast.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/pocket_lint.png" width="64" height="64" alt="pocket lint"> **Pocket lint** – randomizes juice cost each cast.
 * **Rarity:** Common. Found in common rooms and wherever people congregate.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="rat_tail" dir="south" scale="2"></dmi-sprite> **Feral Rat Tail** – Projectile spells deal +15 bonus brute damage when hitting a target from behind (the target is facing away). When your own HP drops below 50%, misfire chance surges by 30%.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/rat_tail.png" width="64" height="64" alt="rat tail"> **Feral Rat Tail** – Projectile spells deal +15 bonus brute damage when hitting a target from behind (the target is facing away). When your own HP drops below 50%, misfire chance surges by 30%.
 * **Rarity:** Common. Found in hidden corners of the school or the sewers.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="copper_wire" dir="south" scale="2"></dmi-sprite> **Copper wire** – -25% all juice costs, but overcasting can become lethal.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/copper_wire.png" width="64" height="64" alt="copper wire"> **Copper wire** – -25% all juice costs, but overcasting can become lethal.
 * **Rarity:** Uncommon. Found in people's houses and broken machinery.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="asbestos" dir="south" scale="2"></dmi-sprite> **Asbestos fibre** – fireproof while held, but applies passive toxin damage.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/asbestos.png" width="64" height="64" alt="asbestos"> **Asbestos fibre** – fireproof while held, but applies passive toxin damage.
 * **Rarity:** Uncommon. Found in old buildings.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="sheep_wool" dir="south" scale="2"></dmi-sprite> **Damp Sheep Wool** – Juice regenerates **30% faster** while the wand is held. Casting `Burnus!` or `Explodus!` superheats the wet wool, scorching your lungs with steam (coughing, stamina drain, minor burn damage).
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/sheep_wool.png" width="64" height="64" alt="sheep wool"> **Damp Sheep Wool** – Juice regenerates **30% faster** while the wand is held. Casting `Burnus!` or `Explodus!` superheats the wet wool, scorching your lungs with steam (coughing, stamina drain, minor burn damage).
 * **Rarity:** Uncommon. Found in the fields near sheep.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="fox_fur" dir="south" scale="2"></dmi-sprite> **Fox fur** – silent casts with no sound/VFX, at the cost of +2 seconds of cast delay.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/fox_fur.png" width="64" height="64" alt="fox fur"> **Fox fur** – silent casts with no sound/VFX, at the cost of +2 seconds of cast delay.
 * **Rarity:** Rare. Found in the dark forest.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="badger_hair" dir="south" scale="2"></dmi-sprite> **Badger hair** – combat spells are 20% faster; defensive spells cost 50% more.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/badger_hair.png" width="64" height="64" alt="badger hair"> **Badger hair** – combat spells are 20% faster; defensive spells cost 50% more.
 * **Rarity:** Rare. Found in the dark forest.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="chewing_gum" dir="south" scale="2"></dmi-sprite> **Used Chewing Gum** – Completely immune to `Dropus!` and physical disarming — the wand simply will not leave your hand. Manually unequipping or swapping hands takes a painful 3 seconds.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/chewing_gum.png" width="64" height="64" alt="chewing gum"> **Used Chewing Gum** – Completely immune to `Dropus!` and physical disarming - the wand simply will not leave your hand. Manually unequipping or swapping hands takes a painful 3 seconds.
 * **Rarity:** Rare. Found in some of school's desks.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="cassette_tape" dir="south" scale="2"></dmi-sprite> **Tangled Cassette Tape** – Every spell cast has a 15% chance to fire a second identical projectile for free. 5% chance to **Jumble** — the wand ignores your selected spell and fires a random one from your grimoire instead.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/cassette_tape.png" width="64" height="64" alt="cassette tape"> **Tangled Cassette Tape** – Every spell cast has a 15% chance to fire a second identical projectile for free. 5% chance to **Jumble** - the wand ignores your selected spell and fires a random one from your grimoire instead.
 * **Rarity:** Rare. Found in people's houses.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="spark_plug" dir="south" scale="2"></dmi-sprite> **Rusted Spark Plug** – All spells cost **30% less juice**. Overcasting causes an immediate catastrophic backfire — shattering the bones in your hand (30 brute, fracture) and forcing a wand drop.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/spark_plug.png" width="64" height="64" alt="spark plug"> **Rusted Spark Plug** – All spells cost **30% less juice**. Overcasting causes an immediate catastrophic backfire - shattering the bones in your hand (30 brute, fracture) and forcing a wand drop.
 * **Rarity:** Premium / Quest only. Obtained from old vehicles.
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="gnat_wing" dir="south" scale="2"></dmi-sprite> **Golden Gnat Wing** – Casting time reduced to **50% of normal** (an effective 2× speed increase). Zero misfire. No overcast protection.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/gnat_wing.png" width="64" height="64" alt="gnat wing"> **Golden Gnat Wing** – Casting time reduced to **50% of normal** (an effective 2× speed increase). Zero misfire. No overcast protection.
 * **Rarity:** Premium / Quest only. Obtained by catching a golden gnat (rare spawning creature).
 ---
-* <dmi-sprite src="https://raw.githubusercontent.com/civ13/civ13/master/icons/obj/magic_items.dmi" state="gloom_thread" dir="south" scale="2"></dmi-sprite> **Gloom-Weave Thread** – -50% juice cost on all spells. Projectile hits inflict **Frostbite** on targets (3-second movement slow, stamina drain). The permanent chill steadily leeches warmth from the caster's soul.
+* <img class="pixelated" style="image-rendering: pixelated; vertical-align: middle" src="../images/wiz/gloom_thread.png" width="64" height="64" alt="gloom thread"> **Gloom-Weave Thread** – -50% juice cost on all spells. Projectile hits inflict **Frostbite** on targets (3-second movement slow, stamina drain). The permanent chill steadily leeches warmth from the caster's soul.
 * **Rarity:** Premium / Quest only. Obtained from the Gloom creatures in the school's haunted basement or from dark wizard vendors.
 
 ---
