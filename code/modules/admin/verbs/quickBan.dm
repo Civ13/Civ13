@@ -257,7 +257,7 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 			fields["expire_info"] = "Expires in [duration_in_days/365] year(s)"
 
 	reenter_reason:
-	fields["reason"] = input(src, "Provide a reason for the ban.") as null|text
+	fields["reason"] = input(src, "Provide a reason for the ban.") as null|message
 	if (isnull(fields["reason"]) || !quickBan_dialog_current(acting_holder, selection))
 		return
 	if (!fields["reason"])
@@ -282,6 +282,21 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 		to_chat(src, SPAN_WARNING("You can't ban admins!"))
 		return TRUE
 	return trying_to_quickBan_admin(target_account, fields["cID"], fields["ip"])
+
+/// Sanitizes a ban reason while preserving URLs and punctuation, up to max_length characters.
+/proc/quickBan_sanitize_reason(var/input, var/max_length = 8192)
+	if (isnull(input))
+		return "nil"
+	var/text = istext(input) ? input : "[input]"
+	for (var/bad in list(ascii2text(13), "\n", "\t", "|||", ":::"))
+		text = replacetext(text, bad, " ")
+	text = remove_characters(text, list("<", ">"))
+	text = trim(text)
+	if (!length(text))
+		return "nil"
+	if (length(text) > max_length)
+		text = copytext(text, 1, max_length + 1)
+	return text
 
 /* helpers */
 /// Fills any missing ban fields with nil placeholders.
@@ -320,7 +335,8 @@ var/list/ban_types = list("Faction Ban", "Job Ban", "Server Ban", "Playing Ban",
 		if (x == "ckey" || x == "cID" || x == "ip")
 			fields[x] = copytext(fields[x], 1, 51)
 		else if (x == "reason")
-			fields[x] = copytext(fields[x], 1, 151)
+			fields[x] = quickBan_sanitize_reason(fields[x], 8192)
+			continue
 		fields[x] = sanitizeSQL(fields[x], 200)
 
 	fields["test"] = "test"
