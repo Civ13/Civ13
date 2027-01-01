@@ -56,8 +56,8 @@ class ContextMfdSources(unittest.TestCase):
 
     def test_walking_past_a_helm_is_not_working_it(self):
         source = body(CONTEXT, '/proc/mfd_context_source(')
-        # Tillers, helms and diving stations count only once worked.
-        for kind in ('hull_tiller', 'airship_helm', 'hull_dive_station'):
+        # Tillers, bridge helms, airship helms and diving stations count only once worked.
+        for kind in ('hull_tiller', 'bridge_helm', 'airship_helm', 'hull_dive_station'):
             self.assertNotIn(kind, source)
         self.assertIn('H.mfd_worked_station()', source)
         for path, holder in (('code/modules/naval/built_hull.dm', '/obj/structure/hull_tiller/attack_hand('),
@@ -65,6 +65,10 @@ class ContextMfdSources(unittest.TestCase):
                              ('code/modules/naval/hull_diving.dm', '/obj/structure/hull_dive_station/attack_hand(')):
             text = (ROOT / path).read_text(encoding='utf-8')
             self.assertIn('mfd_context_station_used(H, src)', body(text, holder))
+        bridge = (ROOT / 'code/modules/naval/hull_bridge_controls.dm').read_text(encoding='utf-8')
+        tiller = (ROOT / 'code/modules/naval/built_hull.dm').read_text(encoding='utf-8')
+        self.assertIn('open_helm_menu(H, src)', body(bridge, '/obj/structure/bridge_helm/attack_hand('))
+        self.assertIn('mfd_context_station_used(H, station)', body(tiller, '/obj/structure/hull_tiller/proc/open_helm_menu('))
 
     def test_worked_station_is_a_weak_reference(self):
         self.assertIn('var/tmp/datum/weakref/mfd_station_used', CONTEXT)

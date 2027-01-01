@@ -143,7 +143,23 @@ var/global/dance_viewed_at = -1
 // Moving limbs are drawn for one side of the body and turn only when their next movement begins, up to a whole round of
 // it later: until then somebody at a wheel or in a dance would go on facing where they did before the deck came round.
 /mob/living/human/carried_round(angle)
-	..()
+	if (posture_drawn_dir || fall_pose)
+		if (facing_dir)
+			facing_dir = turn(facing_dir, angle)
+		if (posture_drawn_dir)
+			posture_side = turn(posture_side, angle)
+			if (prone && !lying)
+				posture_side = prone_facing_dir(posture_side)
+		else
+			dir = turn(dir, angle)
+			posture_side = dir
+		if (fall_pose)
+			fall_carried_round(angle)
+		else
+			dir = posture_drawn_dir
+			update_posture_transform()
+	else
+		..()
 	if (dance_rig)
 		dance_rig.carried_round(angle)
 	if (limb_stills)

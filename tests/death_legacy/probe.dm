@@ -20,8 +20,16 @@
 	map = src
 	persistence = TRUE
 	recipe_books = TRUE
+/mob/living/human/legacy_tester
+	var/has_head = TRUE
 /mob/living/human/legacy_tester/New()
 	return
+/mob/living/human/legacy_tester/get_organ(var/zone)
+	if (zone == "head" || zone == "eyes" || zone == "mouth")
+		return has_head ? src : null
+	return ..()
+/mob/living/human/legacy_tester/getBrainLoss()
+	return brainloss
 /mob/living/human/legacy_tester/adaptStat(stat, amount)
 	return
 var/legacy_failures = 0
@@ -196,9 +204,11 @@ var/legacy_runtime_error = FALSE
 	legacy_check(record["cause"] == "player", "a death soon after another person's attack is a killing")
 	var/mob/living/human/heir = legacy_tester(50, 51, "epsilon")
 	heir.started_with_faction = TRUE
-	death_legacy_apply(heir, "epsilon")
-	legacy_check(length(heir.known_recipe_nodes) == 2 && heir.known_recipe_nodes[1] == known[1] && heir.known_recipe_nodes[2] == known[2], "a killing loses the three subjects learned last")
-	legacy_check(heir.scholarship["mathematics"] == 40 && heir.scholarship["engineering"] == 24, "a killing loses a fifth of scholarship")
+	legacy_check(death_legacy_apply(heir, "epsilon") && heir.has_pending_death_legacy() && !length(heir.known_recipe_nodes), "a violent death holds knowledge in a pending window before settling")
+	legacy_check(death_legacy_settle_pending(heir, TRUE) && !heir.has_pending_death_legacy(), "settling the pending window commits the violent death legacy")
+	var/list/expected_kept = death_legacy_prune_nodes(known, 3, 0)
+	legacy_check(length(heir.known_recipe_nodes) == 2 && heir.known_recipe_nodes[1] == expected_kept[1] && heir.known_recipe_nodes[2] == expected_kept[2], "a killing prunes three highest-era leaf subjects")
+	legacy_check(heir.scholarship["mathematics"] == 42.5 && heir.scholarship["engineering"] == 25.5, "a Tier 1 killing loses 15% of scholarship")
 	var/list/strength = heir.stats["strength"]
 	legacy_check(strength[1] == 150, "a killing leaves body skills alone")
 	var/mob/living/human/own = legacy_scholar(50, 50, "eta")
@@ -273,16 +283,12 @@ var/legacy_runtime_error = FALSE
 	var/mob/living/human/dead = legacy_buried_dead(60, 60, "mu", "Red")
 	var/list/record = death_legacies["mu"]
 	legacy_check(islist(record["rites"]) && record["rites"]["faction"] == "Red" && dead.burial_account == "mu", "a death notes what a burial needs")
-	var/mob/living/human/stranger = legacy_tester(61, 61, "nu")
-	stranger.ckey = "nu"
-	stranger.civilization = "Blue"
 	var/obj/structure/religious/grave/G = new(locate(60, 60, 1))
 	G.cover_grave()
-	legacy_check((dead in G.burial_bodies()) && !G.burial_mark(stranger), "someone of another faction cannot mark the burial")
 	var/mob/living/human/self = legacy_tester(61, 61, "mu")
 	self.ckey = "mu"
 	self.civilization = "Red"
-	legacy_check(!G.burial_mark(self), "the dead's own account cannot bury them")
+	legacy_check((dead in G.burial_bodies()) && !G.burial_mark(self), "the dead's own account cannot bury them")
 	var/mob/living/human/burier = legacy_tester(61, 60, "xi")
 	burier.ckey = "xi"
 	burier.civilization = "Red"
@@ -294,13 +300,15 @@ var/legacy_runtime_error = FALSE
 	legacy_check(death_legacies["mu"], "and survives the prune")
 	death_legacy_test_hours = 0
 
-	var/mob/living/human/fresh = legacy_buried_dead(70, 70, "omicron", "Red")
-	fresh.burial_faction_since = world.realtime
-	record = death_legacies["omicron"]
-	record["rites"]["since"] = world.realtime
+	var/mob/living/human/fresh = legacy_buried_dead(70, 70, "omicron", "none")
 	var/obj/structure/religious/grave/G2 = new(locate(70, 70, 1))
 	G2.cover_grave()
-	legacy_check(!G2.burial_mark(burier), "someone new to the faction gives no burial improvement")
+	var/mob/living/human/fresh_self = legacy_tester(71, 70, "omicron")
+	fresh_self.ckey = "omicron"
+	var/mob/living/human/stranger = legacy_tester(71, 71, "nu")
+	stranger.ckey = "nu"
+	stranger.civilization = "Blue"
+	legacy_check((fresh in G2.burial_bodies()) && !G2.burial_mark(fresh_self) && G2.burial_mark(stranger) == 1, "solo burial parity lets another account bury a non-faction neighbour while blocking same-account alts")
 
 	record = death_legacies["mu"]
 	record["rites"]["level"] = 2

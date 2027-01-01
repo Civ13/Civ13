@@ -78,6 +78,9 @@ var/naval_runtime_error = FALSE
 	return steps > 0
 
 
+/datum/craft/max_speed()
+	return drives.len ? ..() : VESSEL_SPEED_SLOW
+
 // A bench of oars, manned.
 /datum/craft_drive/probe_oars
 	kind = "oars"

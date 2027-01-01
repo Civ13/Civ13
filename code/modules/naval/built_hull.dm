@@ -231,6 +231,7 @@
 	if (top_conn)
 		to_chat(H, SPAN_WARNING("The [top_conn.name] topside has the conn."))
 		return
+	mfd_context_station_used(H, src)
 	open_helm_menu(H, src)
 
 /// Opens the full helm order menu for H standing at station (either this tiller or an upper-deck /obj/structure/bridge_helm).

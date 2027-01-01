@@ -21,6 +21,7 @@
 	var/tmp/list/fall_pose = null
 	var/tmp/fall_shown = SOUTH
 	var/tmp/fall_angle = 90
+	var/tmp/fall_bearing = null
 	var/tmp/fall_x = 0
 	var/tmp/fall_y = 0
 	/// The pose as pictures, what they were made from, and what could not be drawn.
@@ -71,6 +72,7 @@
 		qdel(dance_rig) // it still held the pose; whoever gets up uses it to rise
 	fall = null
 	fall_pose = null
+	fall_bearing = null
 	fall_rest = null
 	fall_pictures = null
 	fall_look = null
@@ -115,6 +117,7 @@
 	F.plan()
 	fall_pose = F.rest
 	fall_angle = F.angle
+	fall_bearing = F.angle
 	fall_x = F.x
 	fall_y = F.y
 	fall_rest = F.written()
@@ -133,6 +136,7 @@
 		return
 	fall_shown = read[1]
 	fall_angle = read[2]
+	fall_bearing = read[2]
 	fall_x = read[3]
 	fall_y = read[4]
 	fall_pose = read[5]
@@ -174,6 +178,50 @@
 /// Returns the transform of this body as it lies.
 /mob/living/human/proc/fall_transform()
 	return limb_lying_matrix(fall_angle, fall_x, fall_y, size_multiplier != 1 ? matrix(size_multiplier, 0, 0, 0, size_multiplier, 0) : null)
+
+/// Returns the current fall pose serialized for world saves, matching /datum/limb_fall/proc/written().
+/mob/living/human/proc/fall_written()
+	if (!fall_pose)
+		return null
+	var/list/numbers = list()
+	for (var/k in fall_pose)
+		if (fall_pose[k])
+			numbers += "[k]=[fall_pose[k]]"
+	return "1;[fall_shown];[round(fall_angle, 0.5)];[fall_x];[fall_y];[jointext(numbers, ",")]"
+
+/// Rotates a fallen body with a turning deck or vehicle by angle degrees counter-clockwise.
+/mob/living/human/proc/fall_carried_round(angle)
+	if (!fall_pose || !angle)
+		return
+	var/nx = round(fall_x * cos(angle) - fall_y * sin(angle), 0.5)
+	var/ny = round(fall_x * sin(angle) + fall_y * cos(angle), 0.5)
+	fall_x = clamp(nx, -14, 14)
+	fall_y = clamp(ny, -14, 14)
+	var/shown_changed = FALSE
+	if (!fall_pose["steady"] && abs(fall_angle) < 45)
+		var/new_shown = limb_facing(turn(fall_shown, angle))
+		if (new_shown != fall_shown)
+			fall_shown = new_shown
+			fall_pictures = null
+			fall_look = null
+			fall_look_failed = null
+			shown_changed = TRUE
+	else
+		fall_bearing = limb_fall_fold((isnull(fall_bearing) ? fall_angle : fall_bearing) - angle)
+		var/side = fall_bearing > 0 ? 1 : (fall_bearing < 0 ? -1 : (fall_angle >= 0 ? 1 : -1))
+		fall_angle = round(side * clamp(abs(fall_bearing), 62, 118), 0.5)
+	if (fall)
+		fall.angle = fall_angle
+		fall.x = fall_x
+		fall.y = fall_y
+		fall.shown = fall_shown
+	fall_rest = fall_written()
+	posture_drawn_dir = fall_shown
+	dir = fall_shown
+	if (shown_changed)
+		update_icons()
+	else
+		update_posture_transform()
 
 /// Draws the whole body going down (body_motion_posture_draw()).
 /mob/living/human/proc/fall_draw()
