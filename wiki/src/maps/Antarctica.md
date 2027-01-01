@@ -10,7 +10,7 @@ Full-resolution layers: <a href="https://github.com/civ13/civ13-wiki/releases/do
 </figure>
 
 
-![Antarctica Map](https://raw.githubusercontent.com/Civ13/Civ13/refs/heads/master/icons/lobby/antarctica.png)
+![Antarctica Map](../images/maps/antarctica_lobby.png)
 
 ## Overview
 A desolate tundra survival scenario where players must keep a central furnace burning to survive. Rescue arrives after 90 minutes of maintaining heat.

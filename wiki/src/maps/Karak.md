@@ -29,7 +29,7 @@ them are religious zealots wishing to either defend or attack the
 
 | Role                   | Image                                                                                            | Description                                                                                         | Difficulty |
 | ---------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ---------- |
-| Emir (Lord)            | <img src="../images/Arab_Lord.png">     | Command your army in reclaiming the castle of Karak from the Invaders, you may need to strategize.  | Very Hard  |
+| Emir (Lord)            |                                                                                                  | Command your army in reclaiming the castle of Karak from the Invaders, you may need to strategize.  | Very Hard  |
 | Mamluk (Heavy Infantry) |    | Protect the Lord, Coordinate with your commander and the other infantry. | Hard       |
 | Sayaf (Swordsman)      |  | Fight the opposing army and follow your commander's orders.                                                        | Medium     |
 | Alraamih (Spearmen)   |  | Fight the opposing army and follow your commander's orders.                                                                 | Medium     |

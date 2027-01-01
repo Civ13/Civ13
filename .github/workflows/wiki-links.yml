@@ -69,19 +69,24 @@ jobs:
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           workingDirectory: wiki
-          args: --cache --max-cache-age 7d --scheme https --scheme http --max-concurrency 4 --accept 200..=299,403,429 --exclude-path src/Full_Crafting_List.md --exclude-path src/SUMMARY.md 'src/**/*.md' README.md CONTRIBUTING.md
+          args: --cache --max-cache-age 7d --cache-exclude-status 429,500..=599 --scheme https --scheme http --max-concurrency 4 --accept 200..=299,403,429 --exclude-path src/Full_Crafting_List.md --exclude-path src/SUMMARY.md 'src/**/*.md' README.md CONTRIBUTING.md
           lycheeVersion: v0.24.2
           fail: false
           output: lychee.md
       - name: Summarize
         run: cat lychee.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Open or update the broken-links issue
-        if: steps.lychee.outputs.exit_code != '0'
+      - name: Open, update or close the broken-links issue
         env:
           GH_TOKEN: ${{ github.token }}
+          LYCHEE_EXIT: ${{ steps.lychee.outputs.exit_code }}
         run: |
           number="$(gh issue list --state open --search 'Broken wiki links in:title' --json number,title --jq '[.[] | select(.title == "Broken wiki links")][0].number')"
-          if [ -n "$number" ]; then
+          if [ "${LYCHEE_EXIT:-0}" = "0" ]; then
+            if [ -n "$number" ]; then
+              gh issue close "$number" --comment "All external wiki links passed in the latest sweep."
+              echo "Closed issue #$number: all links healthy" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          elif [ -n "$number" ]; then
             gh issue edit "$number" --body-file lychee.md
             echo "Updated issue #$number" >> "$GITHUB_STEP_SUMMARY"
           else
