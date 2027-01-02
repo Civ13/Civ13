@@ -247,6 +247,9 @@
 
 // Taken down for steel, not the wooden well's planks.
 /obj/structure/oilwell/pump_jack/attackby(obj/item/weapon/W, mob/user)
+	if (istype(W, /obj/item/stack/cable_coil))
+		connect_cable(user, W)
+		return
 	if (is_tool(W, TOOL_HAMMER))
 		hammer_action(user, W, 270, list("/obj/item/stack/material/steel"), list(10))
 		return

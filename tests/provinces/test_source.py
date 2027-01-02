@@ -314,6 +314,7 @@ class LandOil(unittest.TestCase):
         text = (ROOT / 'code/modules/1713/oil_drilling.dm').read_text(encoding='utf-8')
         self.assertIn('/obj/structure/oil_derrick/rotary/gusher_risk()\n\treturn !cased', text)
         self.assertIn('/obj/structure/oilwell/pump_jack/pump_batch()\n\tif (!draw_cable_power())\n\t\ticon_state = "pump_jack"\n\t\treturn', text)
+        self.assertIn('/obj/structure/oilwell/pump_jack/attackby(obj/item/weapon/W, mob/user)\n\tif (istype(W, /obj/item/stack/cable_coil))\n\t\tconnect_cable(user, W)\n\t\treturn', text)
         self.assertIn('batch_amount = 30', text)
 
     def test_springs_and_wells_ask(self):
