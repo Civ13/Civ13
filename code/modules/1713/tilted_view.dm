@@ -106,6 +106,39 @@
 /datum/side_view/tilted/proc/draw_face(list/L, x, y, colour, layer, light, w = 32)
 	L += box(x, y, w, TILTED_DEPTH, colour, layer, 255, 0, light)
 
+/// Adds A's own sprite as a flat 2.5D top face at height y, falling back to a plain box.
+/datum/side_view/tilted/proc/draw_sprite_face(list/L, atom/A, x, y, layer, light, rise = 0, shade = 1)
+	if (!A || !A.icon)
+		draw_face(L, x, y, side_view_colour(A), layer, light * shade)
+		return
+	var/mutable_appearance/M = new(image(A, dir = facing(A.dir)))
+	fit(M, layer, light * shade)
+	stretch(M, x, y, 32, TILTED_DEPTH, 32, 32, rise)
+	L += M
+
+/// Draws wall W cleanly with its actual sprite (no opaque colour washout) for the 2.5D PiP view.
+/datum/side_view/tilted/draw_wall(list/L, atom/W, x, y, layer, light, atom/around)
+	var/window = istype(W, /obj/structure/window)
+	if (window && around && around.icon)
+		var/mutable_appearance/BG = new(image(around, dir = around.dir))
+		fit(BG, layer, light)
+		stretch(BG, x, y, 32, SIDE_VIEW_STOREY)
+		L += BG
+	if (W && W.icon)
+		var/mutable_appearance/M = new(image(W, dir = W.dir))
+		fit(M, layer + (window ? 0.05 : 0), light)
+		stretch(M, x, y, 32, SIDE_VIEW_STOREY)
+		L += M
+	else if (window)
+		var/mutable_appearance/M = new
+		M.icon = 'icons/mob/screen/side_view.dmi'
+		M.icon_state = "window"
+		fit(M, layer + 0.06, light)
+		stretch(M, x, y, 32, SIDE_VIEW_STOREY, 32, SIDE_VIEW_STOREY)
+		L += M
+	else
+		L += box(x, y, 32, SIDE_VIEW_STOREY, side_view_colour(around || W), layer, 255, 0, light)
+
 /datum/side_view/tilted/draw_tile(list/L, turf/T, x, y, rise, base, row, covered, storey)
 	. = y - abs(rise) / 2
 	var/light = 1 - squad_camera_shade(T) / 255
@@ -122,11 +155,14 @@
 		if (floors["[storey]"])
 			var/floor_y = y + storey * SIDE_VIEW_STOREY
 			L += box(x, floor_y + TILTED_DEPTH, 32, SIDE_VIEW_STOREY, SIDE_VIEW_UNSEEN, -0.5, 255, 0, light)
-			draw_face(L, x, floor_y, side_view_colour(floors["[storey]"]), base + 0.7, light)
+			draw_sprite_face(L, floors["[storey]"], x, floor_y, base + 0.7, light)
 		return 0
 	// A door or window cut away in front of the player leaves the floor showing, not the wall.
 	var/gap = row < 0 && openings["0"] && !(storey > 0 && own && buildings[T] == own)
-	draw_ground(L, x, y, rise, side_view_colour(gap ? ground : (walls["0"] || openings["0"] || ground)), base, row, light)
+	var/atom/surface = gap ? ground : (walls["0"] || openings["0"] || ground)
+	draw_ground(L, x, y, rise, side_view_colour(surface), base, row, light)
+	if (surface && surface.icon && !walls["0"])
+		draw_sprite_face(L, surface, x, y, base + 0.55, light, rise)
 	// The building the player is in is open above their storey, and whatever stands in front of them is cut low.
 	var/inside = own && buildings[T] == own
 	if (inside)
@@ -147,7 +183,7 @@
 			var/slab = side_view_colour(floors["[s]"])
 			L += box(x, at - SIDE_VIEW_SLAB, 32, SIDE_VIEW_SLAB, side_view_blend(slab, "#000000", 0.25), base + 0.9 + s * 0.1, 255, 0, light)
 			if (!wall)
-				draw_face(L, x, at, slab, base + 0.9 + s * 0.1, light)
+				draw_sprite_face(L, floors["[s]"], x, at, base + 0.9 + s * 0.1, light)
 			height = at
 		last_wall = null
 		if (!wall)
@@ -155,7 +191,13 @@
 		if (stub)
 			// A cut door or window leaves a gap.
 			if (!openings["[s]"])
-				L += box(x, at, 32, TILTED_STUB, side_view_colour(wall), base + 1 + s * 0.1, 255, 0, light)
+				if (wall.icon)
+					var/mutable_appearance/SM = new(image(wall, dir = wall.dir))
+					fit(SM, base + 1 + s * 0.1, light)
+					stretch(SM, x, at, 32, TILTED_STUB)
+					L += SM
+				else
+					L += box(x, at, 32, TILTED_STUB, side_view_colour(wall), base + 1 + s * 0.1, 255, 0, light)
 				last_wall = wall
 				height = at + TILTED_STUB
 		else
@@ -165,14 +207,15 @@
 			if (. >= at - SIDE_VIEW_SLAB - 1)
 				. = height
 	if (roof)
-		draw_roof(L, x, y + (top + 1) * SIDE_VIEW_STOREY, side_view_colour(roof), base, light)
+		draw_roof(L, roof, x, y + (top + 1) * SIDE_VIEW_STOREY, base, light)
 	else if (last_wall)
-		draw_face(L, x, height, side_view_blend(side_view_colour(last_wall), "#000000", 0.35), base + 2.9, light)
+		draw_sprite_face(L, last_wall, x, height, base + 2.9, light, 0, 0.72)
 
 /// Adds a roof with its edge at height y to L.
-/datum/side_view/tilted/proc/draw_roof(list/L, x, y, colour, base, light)
+/datum/side_view/tilted/proc/draw_roof(list/L, atom/roof, x, y, base, light)
+	var/colour = side_view_colour(roof)
 	L += box(x, y, 32, SIDE_VIEW_SLAB, side_view_blend(colour, "#000000", 0.3), base + 3, 255, 0, light)
-	draw_face(L, x, y + SIDE_VIEW_SLAB, colour, base + 3, light)
+	draw_sprite_face(L, roof, x, y + SIDE_VIEW_SLAB, base + 3, light)
 
 /// Adds to L a tile out of sight, of a building that is partly in sight: its roof, or a dark room.
 /datum/side_view/tilted/proc/draw_unseen_building(list/L, turf/T, x, y, base, row, storey, roof_light)
@@ -191,7 +234,7 @@
 	L += box(x, y, 32, up, SIDE_VIEW_UNSEEN, base + 0.6, 255, 0, daylight)
 	var/obj/roof/roof = locate() in T
 	if (roof)
-		draw_roof(L, x, y + up, side_view_colour(roof), base, roof_light)
+		draw_roof(L, roof, x, y + up, base, roof_light)
 
 /// The ground is one face from the bottom of the picture up to the back edge of its tile.
 /datum/side_view/tilted/end_ground(list/L)
@@ -202,8 +245,16 @@
 	L += box(ground_run[1], -foot, ground_run[2], ground_run[3] + TILTED_DEPTH + foot, ground_run[4], ground_run[5], 255, rise, ground_run[7])
 	ground_run = null
 
-/// A tree in front of the player is faint, so they show behind it.
+/// Applies 2.5D free_view 3D models when available, and softens trees in front of the player.
 /datum/side_view/tilted/finish(mutable_appearance/M, atom/movable/A, list/tile)
+	var/list/model = tilt_model(A)
+	if (model)
+		var/bearing = look == NORTH ? 0 : (look == EAST ? 90 : (look == SOUTH ? 180 : 270))
+		var/turned = model[5] ? tilt_model_turned(A) : 0
+		var/sides = tilt_model_sides(model[1], model[2])
+		M.icon = model[1]
+		M.icon_state = "[model[2]]-[tilt_model_side(bearing, turned, sides)]"
+		M.dir = SOUTH
 	if (tile[4] > TILTED_BACK * SIDE_VIEW_ROW && istype(A, /obj/structure/wild/tree) && abs(tile[2] - SIDE_VIEW_HALF * 32) <= 64)
 		M.alpha = min(M.alpha, 110)
 
