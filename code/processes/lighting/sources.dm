@@ -34,9 +34,10 @@
 			current = L
 			. = L.check()
 			if (L.destroyed || . || L.force_update)
-				L.remove_lum()
+				L.remove_lum(L.destroyed)
 				if (!L.destroyed)
 					L.apply_lum()
+					civ13_lazy_flush_unlights()
 			else if (L.vis_update) // We smartly update only tiles that became (in) visible to use.
 				L.smart_vis_update()
 			L.vis_update = FALSE

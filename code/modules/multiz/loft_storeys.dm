@@ -1279,7 +1279,7 @@ var/global/list/loft_treads = null
 	aloft_from = null
 	if (loft_storey == AIRCRAFT_SKY_STOREY)
 		aloft_from = user.aloft_in
-		loft_storey = 0
+		loft_item_storey = 0
 	loft_cross_turf = null
 	var/aim = loft_storey
 	var/blind = 0
@@ -1331,7 +1331,7 @@ var/global/list/loft_treads = null
 		if (is_shrapnel)
 			return FALSE
 		// Off the loft's floor, out over the room.
-		loft_storey = 0
+		loft_item_storey = 0
 		return FALSE
 	// A wall stands on its storey's floor: both are on the tile.
 	if ((P.blocks || loft_wall_on(T, loft_storey)) && !loft_shot_boards(T, P))
@@ -1440,6 +1440,7 @@ var/global/list/loft_treads = null
 /mob/living/human/var/tmp/obj/screen/loft_label/loft_label = null // owned
 // Saved so a loft item stays up there over a save.
 /obj/item/var/loft_item = FALSE
+/obj/item/var/loft_item_storey = 0
 
 // The loft state itself is never saved; loft_saved_storey keeps the storey a
 // person was on, and a restored person wakes back up there (loft_wake_on) when
@@ -2454,6 +2455,7 @@ var/global/list/loft_treads = null
 	// Put down where they stand, or on a table built up there (storey_fittings.dm).
 	if (user && user.loft_floor && isturf(loc) && (loc == user.loc || storey_fitting_surface(loc, user.loft_floor.storey)))
 		loft_item = TRUE
+		loft_item_storey = user.loft_floor.storey
 		invisibility = user.loft_floor.hide_level
 		layer = LOFT_ITEM_LAYER
 		// Let go of under the water, it sinks to the bottom (storey_sea_diving.dm).
@@ -2471,6 +2473,7 @@ var/global/list/loft_treads = null
 	if (!loft_item)
 		return
 	rest.loft_item = TRUE
+	rest.loft_item_storey = loft_item_storey || storey_from_hide_level(invisibility)
 	rest.invisibility = invisibility
 	rest.layer = LOFT_ITEM_LAYER
 
@@ -2479,8 +2482,19 @@ var/global/list/loft_treads = null
 	loft_item = TRUE
 	storey_things_laid = TRUE // storey_world_queries.dm
 	var/obj/structure/loft/under = loft_at(get_turf(src), storey)
+	loft_item_storey = under ? under.storey : (storey || 1)
 	invisibility = under ? under.hide_level : (storey ? storey_hide_level(storey) : LOFT_INVISIBILITY)
 	layer = LOFT_ITEM_LAYER
+
+/// Restores a loft or basement item's invisibility and layer after a world load.
+/obj/item/proc/loft_item_loaded()
+	if (!loft_item || !isturf(loc))
+		return
+	var/storey = loft_item_storey || storey_from_hide_level(invisibility)
+	if (!storey)
+		var/obj/structure/loft/L = loft_at(get_turf(src))
+		storey = L ? L.storey : 1
+	loft_item_put_up(storey)
 
 /// Thrown, an atom keeps its storey where that storey's floor runs under where
 /// it lands, and drops to the room below past the floor's edge.
@@ -2540,6 +2554,7 @@ var/global/list/loft_treads = null
 	if (!loft_item)
 		return
 	loft_item = FALSE
+	loft_item_storey = 0
 	if (storey_from_hide_level(invisibility))
 		invisibility = initial(invisibility)
 	layer = initial(layer)

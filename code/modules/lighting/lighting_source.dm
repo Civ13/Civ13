@@ -90,9 +90,10 @@
 /datum/light_source/proc/effect_update()
 	. = check()
 	if (destroyed || . || force_update)
-		remove_lum()
+		remove_lum(destroyed)
 		if (!destroyed)
 			apply_lum()
+			civ13_lazy_flush_unlights()
 
 	else if (vis_update)	// We smartly update only tiles that became (in) visible to use.
 		smart_vis_update()
@@ -300,7 +301,7 @@
 		END_FOR_DVIEW
 
 /// Removes this light's brightness from every corner it affected.
-/datum/light_source/proc/remove_lum()
+/datum/light_source/proc/remove_lum(flush_lazy = TRUE)
 	applied = FALSE
 
 	for (var/A in affecting_turfs)
@@ -331,7 +332,8 @@
 					civ13_lazy_queue_unlight(MT)
 
 	effect_str.Cut()
-	civ13_lazy_flush_unlights()
+	if (flush_lazy)
+		civ13_lazy_flush_unlights()
 
 /// Recalculates this light's effect on corner C.
 /datum/light_source/proc/recalc_corner(var/datum/lighting_corner/C)

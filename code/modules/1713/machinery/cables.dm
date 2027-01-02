@@ -70,8 +70,16 @@ By design, d1 is the smallest direction and d2 is the highest
 
 	else if (tilepos == "under")
 		tilepos = "over"
-		layer = MOB_LAYER - 0.1
+		if (storey_fitting)
+			storey_fitting_show()
+		else
+			layer = MOB_LAYER - 0.1
 		return
+
+/obj/structure/cable/storey_fitting_show()
+	..()
+	if (tilepos == "under")
+		layer = 1.95
 
 /obj/structure/cable/yellow
 	cable_color = "yellow"

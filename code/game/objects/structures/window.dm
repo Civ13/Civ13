@@ -718,6 +718,8 @@
 	if (istype(W, /obj/item/canvas/stained_glass)) // stained_glass.dm
 		stained_glass_fit(W, src, user)
 		return
+	if (istype(W, /obj/item/weapon/hammer) && !not_disassemblable && user.a_intent != I_HARM)
+		return ..()
 	if (board_up(src, W, user) || clear_glass(W, user)) // boards.dm, outbreak/homes.dm
 		return
 	if (istype(W, /obj/item/weapon/stucco/generic) && (stucco_window))
