@@ -1279,7 +1279,9 @@ def gameplay_knowledge(root, wiki_root=None, wiki_status=None, spare_wiki=None):
         elif relative.endswith('rain_barrel.dm'):
             expected = ('var/collects_rain = TRUE', '/obj/item/weapon/reagent_containers/glass/barrel/jerrycan\n\tcollects_rain = FALSE',
                         '!is_open_container()', 'collection_seconds >= 60',
-                        'reagents.add_reagent("water", min(rate, reagents.maximum_volume - reagents.total_volume))',
+                        'add_vol = min(rate, reagents.maximum_volume - reagents.total_volume)',
+                        'if (rate >= 10 && weather_acid_rain_at(loc))', 'round(add_vol * 0.2)',
+                        'reagents.add_reagent("sacid", acid_vol)', 'reagents.add_reagent("water", add_vol)',
                         'findtext(falling, "rain") || falling == "monsoon"',
                         'weather_at(T) != WEATHER_NONE', 'weather_dew_at(T)', 'return 10', 'return 2', '(locate(/obj/roof) in T)')
             if any(marker not in excerpt for marker in expected):
@@ -1292,6 +1294,9 @@ def gameplay_knowledge(root, wiki_root=None, wiki_status=None, spare_wiki=None):
                         'above-freezing night or early morning, when dew settles, it adds 2 units of dew '
                         'per minute, or 3 in thick fog, until the barrel is full. A windy or cloudy night '
                         'brings no dew. '
+                        'Where engines, furnaces and fires have fouled the air, the rain is acid and about a '
+                        'fifth of what the barrel catches is sulphuric acid: examining an open barrel says so '
+                        'while acid rain falls on it. '
                         'A closed, carried or roofed barrel collects nothing, and jerrycans and fuel tanks '
                         'never do. Rain mixes into whatever the open barrel already holds. Unavailable '
                         'weather does not guarantee water.')
