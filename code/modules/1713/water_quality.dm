@@ -13,10 +13,12 @@
 
 /// Returns the germ level of this water, including what a river carries from upstream.
 /turf/floor/beach/water/proc/water_germ_level()
+	if (!salty && standing_water_purified_at(src))
+		return 0
 	. = water_kind_germs()
-	// What a river carries down from upstream (river_foul.dm).
+	// What a river carries down from upstream (river_foul.dm) and local standing-water pollution (weather_pollution.dm).
 	if (!salty)
-		. += river_foul_germs(src)
+		. += river_foul_germs(src) + standing_water_foul_germs(src)
 
 /// Returns the germ level of this water type alone, adjusted for currents and stagnant heat.
 /turf/floor/beach/water/proc/water_kind_germs()
@@ -54,6 +56,10 @@
 			to_chat(user, reading)
 		if (!salty && river_fouled_at(src))
 			to_chat(user, SPAN_WARNING("There is scum on the water. Something upstream is fouling it."))
+		if (!salty && standing_water_acid_at(src) >= 10)
+			to_chat(user, SPAN_WARNING("The water is sour and acidic."))
+		else if (!salty && standing_water_purified_at(src))
+			to_chat(user, SPAN_NOTICE("The water is clear and purified."))
 
 #undef WATER_STAGNANT_HEAT
 #undef WATER_STAGNANT_GERMS

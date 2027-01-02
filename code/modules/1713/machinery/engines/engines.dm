@@ -116,7 +116,10 @@
 */
 			else
 				C.powered = FALSE
-	return min(max(powerused,maxpower*ENGINE_IDLE_POWER_SHARE), maxpower) //minimum powerused is 10% of maxpower, maximum is the maxpower value
+	var/out_power = min(max(powerused,maxpower*ENGINE_IDLE_POWER_SHARE), maxpower) //minimum powerused is 10% of maxpower, maximum is the maxpower value
+	if (out_power > 0 && isturf(loc))
+		air_pollution_emit(loc, max(0.2, out_power * 0.04))
+	return out_power
 	//TODO: differentiating between "movement" connections and "static" connections, so speed and weight can be calculated.
 
 

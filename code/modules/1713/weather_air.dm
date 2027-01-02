@@ -124,6 +124,7 @@ var/global/weather_air_sys_severe = FALSE
 		init_wind_arrays()
 		init_precip_arrays()
 		init_fog_arrays()
+		init_pollution_arrays()
 
 /// Returns the list index of the grid cell at col, row.
 /datum/weather_air_grid/proc/index(col, row)
@@ -376,6 +377,7 @@ var/global/weather_air_sys_severe = FALSE
 		settle_wind(snap) // weather_wind.dm
 		settle_precip() // weather_precip.dm
 		settle_fog(snap) // weather_fog.dm
+		settle_pollution(snap) // weather_pollution.dm
 		settle_instruments() // weather_instruments.dm
 		steps++
 	catch (var/exception/E)

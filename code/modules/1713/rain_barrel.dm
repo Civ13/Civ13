@@ -98,12 +98,20 @@
 	collection_seconds += elapsed
 	if (collection_seconds >= 60)
 		collection_seconds = 0
-		reagents.add_reagent("water", min(rate, reagents.maximum_volume - reagents.total_volume))
+		var/add_vol = min(rate, reagents.maximum_volume - reagents.total_volume)
+		if (rate >= 10 && weather_acid_rain_at(loc))
+			var/acid_vol = max(1, round(add_vol * 0.2))
+			reagents.add_reagent("water", max(0, add_vol - acid_vol))
+			reagents.add_reagent("sacid", acid_vol)
+		else
+			reagents.add_reagent("water", add_vol)
 
 /obj/item/weapon/reagent_containers/glass/barrel/examine(mob/user)
 	..()
 	if (collects_rain && is_open_container())
 		to_chat(user, SPAN_NOTICE("With the lid off and nothing overhead, it catches rain outdoors, and dew on clear nights."))
+		if (isturf(loc) && weather_acid_rain_at(loc))
+			to_chat(user, SPAN_WARNING("Acid rain is falling here; open barrels will collect tainted water."))
 
 // Legacy dew collectors from older saves and maps turn into open (or closed)
 // wood barrels with their water on the first object tick, outside any load.
