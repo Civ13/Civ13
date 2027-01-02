@@ -2,10 +2,10 @@
 
 Meat and fish bring no vitamins, and half of what a body has of them is gone after 38 minutes (code/modules/diet/diet.dm). An hour and a
 half on meat alone uses them up, and an hour later comes scurvy: her strength hardly returns while she rests, and wounds open again
-(code/modules/naval/life_aboard.dm). Mushrooms and wild plants bring them, raw as well. In winter and in a dry season neither grows, but a
+(code/modules/naval/life_aboard.dm). Wild fruit, roots and leaves bring the most (crops.py), mushrooms and wild plants some, all of them raw as well. In winter and in a dry season neither grows, but a
 pine is green all year, and its needles and bark make a tea that keeps scurvy off (code/modules/1713/pine_tea.dm).
 
-  look()   each turn: where she last saw a pine
+  look()   each turn: where she last saw a pine, and that a wild crop she remembers has gone
   wild()   where mushrooms or pines grow by the map of the land: dry country has neither, and from a home there it is a long walk
   lacks()  how badly she needs them
   step()   a job of hers (progress.py): she eats what she has of them, or picks, searches the ground for or brews some
@@ -16,8 +16,10 @@ import re
 import time
 
 import care
+import crops
 import gear
 import goods
+import homestead
 import lands
 import maker
 import prerequisites
@@ -41,7 +43,9 @@ DRY, PINE_LAND = ("semiarid", "desert", "caves"), ("taiga", "/snow")
 AROUND, SIGHT = 2, 6  # tiles round a place that gave nothing, and round one from which she saw no pine
 BARE, SPOTS, LOST = 3600, 40, 3  # seconds until the ground there has some again, so many such places she keeps in mind, and so many ways in a row that led nowhere
 CLOSE, FAR = 40, 250  # tiles she walks for them when she runs low, and when she has none left
-BITES = 3  # to eat what was roasted, one for what is raw
+BITES = 3  # to eat what was roasted
+BITE = 2  # seconds each of them takes
+FRUIT, KEPT = "wild fruit", 3  # the kind of place memory.py keeps of wild crops, and how many pieces of them she picks up before she eats
 EATEN, DRUNK = 20, 120  # seconds until a meal, and a mug of tea, show in what her body has
 NEEDLES, PINES = "/obj/item/stack/pine_needles", "/obj/structure/wild/tree/live_tree/pine"  # what a pine gives, and the tree
 STRIP, STRIPS, STRIPPED = "Strip Needles and Bark", 15, 600  # the verb, the seconds she gives it, and those until the same pine has some again
@@ -73,6 +77,8 @@ def wild(region, pines=False):
 
 def is_green(sit, name):
     """True for food that has vitamins in it and may be eaten as it is."""
+    if scripts._lower(name).removeprefix("roasted ") in crops.BITES:
+        return True
     return sit.kit.is_food(name) and any(word in scripts._lower(name) for word in FOODS)
 
 
@@ -81,11 +87,22 @@ def is_pine(row):
 
 
 def look(sit):
-    """Keep the place of the pine she saw last."""
+    """Keep the place of the pine she saw last, and let go of a wild crop she remembers once she stands there by day and sees none."""
     here = scripts.position(sit.me)
+    fruit, light = (sit.box.get("places") or {}).get(FRUIT), prerequisites.fields(sit.observation, "here").get("light")
+    homestead.night(sit)
+    if fruit and None not in here and not prerequisites.underground(sit.observation) and not (prerequisites.number(light) and light < maker.DARK):
+        grown = [scripts.place(here, row) for row in _crops(sit)]
+        fruit[:] = [spot for spot in fruit if (at := (spot["x"], spot["y"], spot["z"])) and (
+            scripts.away(here, at) > scripts.WATER_SEEN or any(scripts.away(at, place) <= scripts.WATER_SEEN for place in grown))]
     pine = min((row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and is_pine(row)), key=scripts._distance, default=None)
     if pine and scripts._distance(pine) < 99 and None not in here:
         notes(sit)["pine"] = list(scripts.place(here, pine))
+
+
+def _crops(sit):
+    """The wild crops in view that have vitamins."""
+    return [row for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and crops.kind(row) and scripts._distance(row) < 99 and row.get("ref") not in sit.ignored]
 
 
 def lacks(sit):
@@ -110,12 +127,15 @@ def step(sit):
         notes(sit)["until"] = time.time() + DRUNK
         return [{"do": "boil_water"}]  # tea in her mug is drunk before anything else (water.next_need)
     green = lambda name: is_green(sit, name)  # noqa: E731
-    if food := [row for row in works.mine if green(row.get("name"))]:
-        return _eat(sit, works, food, lack)
-    if near := scripts._lying(sit, green):
+    food = [row for row in works.mine if green(row.get("name"))]
+    if (not food or len(food) < KEPT and works.room() > 0) and (near := scripts._lying(sit, green)):
         return near
+    if food:
+        return _eat(sit, works, food, lack)
     if kept := scripts.from_chest(sit, green):
         return kept
+    if (cut := _cut(sit, works)) or (cut := _to_fruit(sit, works, lack)):
+        return cut
     if patch := sit.nearest(lambda row: str(row.get("type", "")).startswith(PATCHES) and row.get("ripe")):
         return [{"do": "forage", "target": patch["ref"]}]
     barren = prerequisites.fields(sit.observation, "here").get("season") in BARREN
@@ -124,7 +144,7 @@ def step(sit):
     if (barren and lack == DEPLETED or water.brewing(water.mug(sit.observation) or {})) and (brew := _brew(sit, works)):
         return brew
     if barren:
-        return _journey(sit, works, lack, pines=True) if lack == DEPLETED and water.can_boil(sit.observation) and not works.dark else None
+        return _journey(sit, works, lack, pines=True) if lack == DEPLETED and water.can_boil(sit.observation) and not homestead.night(sit) else None
     return _look_for(sit, works, lack)
 
 
@@ -135,15 +155,43 @@ def _eat(sit, works, food, lack):
     if prerequisites.flag(sit.me.get("dirty_hands")) and lack != DEPLETED:
         return study.LATER
     row = next((row for row in food if "roasted" in scripts._lower(row.get("name"))), food[0])
+    name = scripts._lower(row.get("name"))
+    bites = BITES if "roasted" in name else crops.BITES.get(name, 1)
     hands = maker.Hands(works)
     if row.get("ref"):
         hands.take(row)
     else:
         hands.empty().do({"do": "take", "item": row.get("name")})  # a raw one is of the same kind, and only the name tells them apart
-    for _ in range(BITES if "roasted" in scripts._lower(row.get("name")) else 1):
+    for _ in range(bites):
         hands.do(click(sit.me.get("ref")))
-    notes(sit)["until"] = time.time() + EATEN
-    return works.work(hands, f"eat {row.get('name')} against scurvy")
+    notes(sit)["until"] = time.time() + EATEN + BITE * (bites - 1)
+    return works.work(hands, f"eat {row.get('name')} against scurvy", patience=10 + BITE * bites if bites > BITES else 0)
+
+
+def _cut(sit, works):
+    """The way to the best wild crop in view and the cut that fells it, or None without one, or without a blade."""
+    rows = sorted(_crops(sit), key=lambda row: -crops.vitamins(row) / (scripts._distance(row) + 10))
+    if not rows or not works.at_hand("blade") and not works.have("blade"):
+        return None
+    if not works.at_hand("blade"):
+        return works.load([("blade", 1)])
+    for row in rows:
+        place = works.place(row)
+        if not works.reaches(works.here, place):
+            if step := works.beside(place):
+                return step
+            continue  # no way leads there
+        hands = maker.Hands(works)
+        return works.work(hands.do(click(row["ref"])), f"cut the {row.get('name')}", patience=STRIPS) if works.grip(hands, "blade") else None
+    return None
+
+
+def _to_fruit(sit, works, lack):
+    """The walk to a wild crop she remembers, or None. By night she waits at home for the day."""
+    spot = scripts.known_water(sit, (FRUIT,)) if works.at_hand("blade") or works.have("blade") else None
+    if not spot or lack != DEPLETED and works._steps_to(spot) > CLOSE:
+        return None
+    return study.LATER if homestead.night(sit) else works.walk(spot, scripts.WATER_SEEN)
 
 
 def _look_for(sit, works, lack):
@@ -151,14 +199,14 @@ def _look_for(sit, works, lack):
 
     By night she would only see what lies at her feet."""
     if wild(settling.region_of(sit)):
-        return study.LATER if works.dark else _journey(sit, works, lack)
+        return study.LATER if homestead.night(sit) else _journey(sit, works, lack)
     here = prerequisites.fields(sit.observation, "here")
     if not str(here.get("type", "")).startswith(SOIL):
         soil = min((row for row in sit.observation.get("terrain") or [] if isinstance(row, dict) and str(row.get("type", "")).startswith(SOIL)
                     and row.get("ref") not in sit.ignored), key=scripts._distance, default=None)
         if soil and 1 <= scripts._distance(soil) <= SOIL_NEAR:
             return works.travel(*works.place(soil)[:2])
-    return study.LATER if works.dark else works.roam("greens")
+    return study.LATER if homestead.night(sit) else works.roam("greens")
 
 
 def _journey(sit, works, lack, pines=False):
@@ -175,7 +223,7 @@ def _journey(sit, works, lack, pines=False):
         if memo["lost"] >= LOST:
             memo["lost"] = 0
             return None
-    elif not pines and here[:2] in wild(region):
+    if here[:2] in wild(region, pines) and list(here[:2]) not in [spot[:2] for spot in bare]:
         bare.append([*here[:2], now + BARE])
     apart = SIGHT if pines else AROUND
     tiles = [tile for tile in wild(region, pines) if all(max(abs(tile[0] - x), abs(tile[1] - y)) > apart for x, y, _ in bare)]
@@ -238,4 +286,4 @@ def _strip(sit, works, some):
     spot = memo.get("pine")
     if some or not spot or not scripts.WATER_SEEN < scripts.away(works.here, spot) <= PINE_NEAR:
         return None
-    return study.LATER if works.dark else works.walk(tuple(spot), scripts.WATER_SEEN)
+    return study.LATER if homestead.night(sit) else works.walk(tuple(spot), scripts.WATER_SEEN)

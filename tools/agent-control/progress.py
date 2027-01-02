@@ -337,7 +337,8 @@ def step(sit, stuck=False):
             return plan
         give_up(sit, name)
     memo["now"] = ""
-    return None
+    plan = study.linger(sit)
+    return None if plan and beasts.awaits(sit.box, plan, sit.observation) else plan
 
 
 # The director may order it by name too ({"script": "progress"}).

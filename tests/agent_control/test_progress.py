@@ -239,6 +239,46 @@ class StudyTests(unittest.TestCase):
             self.assertEqual(turn(me(right=slate), box=box, writing_tool="")[-1]["steps"][-1], {"do": "click", "target": BENCH["ref"]})
         self.assertEqual(turn(me(right=slate), box=box, writing_tool=""), trial)  # the bench doesn't take it
 
+    def test_from_1713_on_the_instrument_of_the_subject_lies_by_the_bench(self):
+        press = [{"do": "screen", "screen": 1, "act": "run_experiment", "value": "1"}]
+        mug, kind = item("wood mug", "/obj/item/mug"), {"instrument": ["/obj/item/beaker", "/obj/item/mug"]}  # the game names what would do
+        box = {"work": {"maker": {"shop": {"at": [50, 50, 1], "dir": [0, -1]}, "waste": ["/obj/item/mug"]}}}
+        turn = lambda actor, near=(), known=("pottery_storage",), **row: study.study(  # noqa: E731
+            situation(look(dict(actor, research=me(known=known, opened=["stone_arms"])["research"]), [BENCH, *near], study_row(subject="stone_arms", **row)), box))
+        self.assertEqual(turn(me(left=logs(3))), press)
+        self.assertEqual(turn(me(left=logs(3)), **kind)[-1]["steps"][-1], {"do": "craft", "recipe": "wood mug"})
+        laid = turn(me(right=mug), **kind)
+        self.assertEqual((laid[0]["steps"], box["work"]["maker"]["waste"], "row" in box["study"]), ([{"do": "drop"}], [], False))
+        self.assertEqual(turn(me(left=logs(3)), known=(), **kind), press)  # she can't make one: the bench teaches by trials all the same
+        box["study"]["laid"] = {"stone_arms": study.maker.TRIES}
+        self.assertEqual(turn(me(right=mug), **kind), press)  # the bench doesn't count it
+
+    def test_she_stays_by_the_bench_while_it_writes(self):
+        box = {"study": {"tried": {"basic_tools": [DRILL] * study.PROOF_LIMIT}}}
+        sit = lambda actor=None, **row: situation(look(actor or me(), [BENCH], study_row(**dict({"trials_left": 0, "points": 60, "writing_tool": "stylus"}, **row))), box)  # noqa: E731
+        wait = [{"do": "wait", "ticks": study.LINGER}]
+        self.assertEqual(study.study(sit()), study.LATER)  # nothing is left to make, but the chapter isn't lost
+        self.assertEqual(study.linger(sit()), wait)
+        for other in (sit(writing_tool=""), sit(instrument=["/obj/item/abacus"]), sit(trials_left=9), sit(points=100), sit(me(right=BOOK))):
+            self.assertIsNone(study.linger(other))
+        box["study"]["tried"] = {}
+        self.assertEqual(study.study(sit(me(left=logs(12)), points=90)), study.LATER)  # the last points write themselves sooner than she makes a thing
+        for points in (91, 92):  # as long as it grows she stays
+            self.assertEqual([study.linger(sit(points=points)) for _ in range(study.STALLED)], [wait] * study.STALLED)
+        self.assertIsNone(study.linger(sit(points=92)))
+        self.assertEqual(box["study"]["set_aside"], ["basic_tools"])
+
+    def test_she_keeps_to_the_bench_her_book_lies_on(self):
+        other = dict(BENCH, ref="[0xother]", dx=0, dy=1)
+        turn = lambda x, *near, box=None, **here: study.bench(situation(look(me(x=x), near, **here), box))  # noqa: E731
+        box = {"study": {"bench": [56, 50, 1]}}
+        self.assertEqual(turn(50, other, box=box), (None, [{"do": "travel", "x": 56, "y": 50}]))
+        self.assertEqual(turn(53, other, box=box, light=0.1)[1], [{"do": "travel", "x": 56, "y": 50}])  # by night she sees what stands beside her
+        self.assertEqual(turn(53, other, box=box)[0]["ref"], "[0xother]")  # somebody took it away
+        box = {"study": {"bench": [56, 50, 1]}}
+        self.assertEqual(turn(55, unlisted_standing=3, box=box), (None, study.LATER))
+        self.assertEqual(box["study"].get("lost", 0), 0)  # it may only stand among more than a look can name
+
     def test_she_comes_back_to_the_bench_only_with_the_tool_that_is_to_rest_on_it(self):
         slate = item("writing slate", "/obj/item/weapon/writing_slate")
         kinds = ways.Ways([recipe("writing slate", slate["type"], "basic_tools", (ways.LOG, 2)), recipe("wooden club", "/obj/item/club", "stone_arms", (ways.LOG, 3))], {})

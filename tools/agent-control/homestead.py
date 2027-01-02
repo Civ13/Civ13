@@ -40,6 +40,7 @@ WEAK, WELL = 60, 85  # health below which she goes in, and from which she comes 
 PALE, FULL = 440, 500  # the same for her blood, of 560: with less than 420 she faints now and then
 HEAL, HEAL_AGAIN = 480, 1200  # seconds she gives her wounds at a time, and how long she goes on whatever her health once that did not help
 HELPS = 3  # points of health in that time that count as help
+NIGHT, GLOW = 1200, 7  # seconds a night lasts, and tiles round a fire or a lamp in which its light may pass for daylight
 CALLED = 6  # tiles from her doorstep within which she hears a beast call and stays in
 # Stores.
 CHEST = "/obj/structure/storage_container/log_chest"
@@ -299,6 +300,18 @@ def close_up(sit, site):
 def inside(box, here):
     """Her building in which a place (x, y, z) is, or None."""
     return next((site for site in houses(box) if here[2] == site["z"] and tuple(here[:2]) in blueprints.interior(site)), None)
+
+
+def night(sit):
+    """True from when it was dark out of doors until she sees daylight there, or a night has passed: a fire lights her shop, so the light where she stands tells nothing."""
+    memo, now, here = goods.memo(sit), time.time(), scripts.position(sit.me)
+    light = prerequisites.fields(sit.observation, "here").get("light")
+    if prerequisites.number(light) and None not in here and not prerequisites.underground(sit.observation) and not inside(sit.box, here):
+        if light < maker.DARK:
+            memo["night"] = now + NIGHT
+        elif not any(prerequisites.flag(row.get("lit")) and scripts._distance(row) <= GLOW for row in sit.observation.get("nearby") or [] if isinstance(row, dict)):
+            memo.pop("night", None)
+    return memo.get("night", 0) > now
 
 
 def at_home(box, place):
