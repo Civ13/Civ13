@@ -776,6 +776,9 @@ var/global/list/aqueduct_cisterns
 		. = S.mains_aqueduct_feed(P.foul)
 		aqueduct_fed_units = max(0, S.mains_water() - held)
 		return
+	if (istype(A, /obj/machinery/washing_machine))
+		var/obj/machinery/washing_machine/WM = A
+		return WM.aqueduct_fill(limit)
 	return FALSE
 
 // ---- mill race --------------------------------------------------------------

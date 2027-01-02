@@ -157,6 +157,16 @@ class PipeMaterials(unittest.TestCase):
         self.assertIn('brine_fill(src, max(0, amount - other))', PIPES)
         self.assertIn('volume = max(0, volume - amount)', PIPES)
 
+    def test_piped_fixtures_accept_aqueduct_mains(self):
+        plumbing = (ROOT / 'code/modules/1713/factory_plumbing.dm').read_text(encoding='utf-8')
+        self.assertIn('/obj/structure/water_tap/aqueduct_joins()', plumbing)
+        self.assertIn('/obj/structure/water_tap/mains_aqueduct_feed(is_foul)', plumbing)
+        self.assertIn('/obj/structure/shower/piped/aqueduct_joins()', plumbing)
+        self.assertIn('/obj/structure/shower/piped/mains_aqueduct_feed(is_foul)', plumbing)
+        washer = (ROOT / 'code/modules/1713/machinery/washing_machine.dm').read_text(encoding='utf-8')
+        self.assertIn('/obj/machinery/washing_machine/proc/aqueduct_joins()', washer)
+        self.assertIn('/obj/machinery/washing_machine/proc/aqueduct_fill(limit)', washer)
+
 
 if __name__ == '__main__':
     unittest.main()

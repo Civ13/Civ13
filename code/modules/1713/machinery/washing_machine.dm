@@ -71,11 +71,29 @@
 	if (detergent_ticks > 0)
 		to_chat(user, SPAN_NOTICE("A dose of [detergent_name] is loaded for the next wash."))
 
-/// Returns TRUE when the machine is anchored and has enough piped water for a wash.
+/// Returns TRUE when the machine is anchored and has enough piped or aqueduct water for a wash.
 /obj/machinery/washing_machine/proc/wash_water_available()
 	if (fluid_networks_dirty)
 		fluid_rebuild_networks()
-	return anchored && fluid_network_of(src) && water_stored >= WASHING_MACHINE_WATER
+	return anchored && water_stored >= WASHING_MACHINE_WATER
+
+/obj/machinery/washing_machine/proc/aqueduct_joins()
+	return anchored && needs_pipe_water
+
+/// Tops the washing machine up from an adjacent wet aqueduct piece. Returns TRUE when it took water.
+/obj/machinery/washing_machine/proc/aqueduct_fill(limit)
+	if (!anchored || !needs_pipe_water)
+		return FALSE
+	var/room = max(0, WASHING_MACHINE_WATER - water_stored)
+	if (room <= 0)
+		return FALSE
+	if (limit <= 0)
+		aqueduct_fed_units = -1
+		return FALSE
+	var/taken = min(room, limit)
+	water_stored += taken
+	aqueduct_fed_units = taken
+	return TRUE
 
 /// Takes the water for a wash from the pipe supply. Returns FALSE if there is not enough.
 /obj/machinery/washing_machine/proc/reserve_wash_water()

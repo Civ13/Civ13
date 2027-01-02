@@ -194,7 +194,7 @@ Barrels ride belts and arms like any item. Arms can hand barrels to oil wells (w
 
 ### Water supply
 
-A **water tap** and a **piped shower** run on whatever the pipes bring them, and go dry when the network stops supplying them. Fill a container at a tap, drink from it on grab intent, or wash your hands in it. A tap gives exactly what came down the pipe, so river water from an intake is still unboiled at the tap. A piped shower only takes water.
+A **water tap** and a **piped shower** run on whatever the pipes or an adjacent wet aqueduct bring them, and go dry when the supply stops. Fill a container at a tap, drink from it on grab intent, or wash your hands in it. A tap gives exactly what came down the pipe, so river water from an intake is still unboiled at the tap. A piped shower only takes water.
 
 ### Pipes of other materials and plumbing before electricity
 
