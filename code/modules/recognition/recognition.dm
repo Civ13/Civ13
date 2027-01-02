@@ -182,9 +182,13 @@
 	if (!istext(message) || !subjects || !subjects.len)
 		return message
 	for (var/mob/living/human/H in subjects)
-		if (H == src || (H.face_hidden() && !saw_masking(H)) || (H.badge_name() && !sees_real_names()))
-			continue
-		var/known = sees_real_names() ? H.real_name : recalled_name_of(H)
+		var/known
+		if (H == src)
+			known = H.real_name
+		else
+			if ((H.face_hidden() && !saw_masking(H)) || (H.badge_name() && !sees_real_names()))
+				continue
+			known = sees_real_names() ? H.real_name : recalled_name_of(H)
 		if (!known)
 			continue
 		known = H.titled_name(known)

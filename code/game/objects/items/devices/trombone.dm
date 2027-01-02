@@ -1,5 +1,5 @@
 /obj/item/trombone
-	name = "trumpet"
+	name = "trombone"
 	desc = "To announce the arrival of the king!"
 	icon_state = "trombone"
 	item_state = "trombone"

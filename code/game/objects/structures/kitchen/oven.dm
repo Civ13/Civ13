@@ -463,6 +463,8 @@
 		return
 	for (var/obj/item/I in contents)
 		I.loc = get_turf(src)
+		if (storey_fitting)
+			I.loft_item_put_up(storey_fitting)
 
 /obj/structure/oven/woodstove
 	name = "wood stove"

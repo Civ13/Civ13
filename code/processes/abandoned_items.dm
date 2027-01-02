@@ -136,6 +136,7 @@ var/global/datum/deadline_queue/abandoned_items
 
 /obj/item/after_load()
 	..()
+	loft_item_loaded() // loft_storeys.dm: keep loft/basement items on their storey after load
 	if (isturf(loc))
 		item_pile_mark(loc) // its pile state is read back after New() marked the tile (item_piles.dm)
 	// A restored item always gets a fresh recovery window. No prior world.time
