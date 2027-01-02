@@ -167,6 +167,11 @@ class PipeMaterials(unittest.TestCase):
         self.assertIn('/obj/machinery/washing_machine/proc/aqueduct_joins()', washer)
         self.assertIn('/obj/machinery/washing_machine/proc/aqueduct_fill(limit)', washer)
 
+    def test_fluid_pipes_support_under_over_tiles(self):
+        self.assertIn('/obj/structure/fluid_pipe/verb/hiding()', PIPES)
+        self.assertIn('set name = "Under/Over tiles"', PIPES)
+        self.assertIn('layer = (tilepos == "under") ? 1.95 : initial(layer)', PIPES)
+
 
 if __name__ == '__main__':
     unittest.main()

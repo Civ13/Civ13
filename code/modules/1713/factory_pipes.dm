@@ -460,8 +460,25 @@ var/global/fluid_step_serial = 0
 	flammable = FALSE
 	not_movable = FALSE
 	not_disassemblable = FALSE
+	var/tilepos = "over"
 	var/tmp/datum/fluid_network/network = null
 	var/tmp/list/fluid_observation
+
+/obj/structure/fluid_pipe/verb/hiding()
+	set category = null
+	set name = "Under/Over tiles"
+	set src in range(1)
+
+	if (!istype(usr, /mob/living/human))
+		return
+	if (tilepos == "over")
+		tilepos = "under"
+		layer = 1.95
+		return
+	else if (tilepos == "under")
+		tilepos = "over"
+		layer = initial(layer)
+		return
 
 /obj/structure/fluid_pipe/New()
 	..()
@@ -493,6 +510,7 @@ var/global/fluid_step_serial = 0
 
 /obj/structure/fluid_pipe/after_load()
 	. = ..()
+	layer = (tilepos == "under") ? 1.95 : initial(layer)
 	fluid_pipes |= src
 	fluid_mark_dirty()
 

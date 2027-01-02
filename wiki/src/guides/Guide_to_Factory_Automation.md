@@ -177,7 +177,7 @@ Each hide costs **5 tannin**, plus **5 water** if the hide has not been washed y
 
 ## Pipe networks
 
-Pipes move liquids and gases between machines. There is no separate gas pipe: hydrogen, helium and oxygen travel through the same pipes, pumps and valves as water or oil. A pipe network does nothing until a **powered pump** on it is switched on, or a hand pump on it is being worked; then, every two seconds, machines that want a liquid or gas pull it from machines that offer it.
+Pipes move liquids and gases between machines. Right-click a pipe and use **Under/Over tiles** to tuck it under floor tiles or bring it back on top, just like cables. There is no separate gas pipe: hydrogen, helium and oxygen travel through the same pipes, pumps and valves as water or oil. A pipe network does nothing until a **powered pump** on it is switched on, or a hand pump on it is being worked; then, every two seconds, machines that want a liquid or gas pull it from machines that offer it.
 
 - **Laying them:** a steel pipe takes 1 steel by hand. A [rolling mill](Guide_to_Metallurgy.md#rolling-mill) makes 3 from the same steel.
 - **Sources** offer liquid or gas: oil wells, dug and built wells (pipes draw from the well's water and carry any fouling or brine with it), water intakes (set beside open water; on a [river running low](Guide_to_Floods.md#aqueducts) an intake draws half as much, and a quarter in a drought), refinery output, barrel stations set to drain, steel barrels fitted to a pipe, and the hydrogen generator, electrolysis tank, water-gas retort and helium separator.
