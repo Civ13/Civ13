@@ -1,0 +1,69 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/sparse-bubble-atlas.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a> - <a href="https://civ13.github.io/architecture/">UML Atlas</a> - <a href="https://civ13.github.io/Civ13/crafting/">Crafting Atlas</a> - <a href="https://civ13.github.io/Civ13/wiki/">Wiki</a></header><main><h1>Sparse Bubble Atlas <aside>core/docs/sparse-bubble-atlas.md</aside> <a href="https://github.com/Civ13/Civ13/blob/4029fdf8378ff03007acd1a469057c5e3d424b01/core/docs/sparse-bubble-atlas.md"><img src="git.png" width="16" height="16" title="core/docs/sparse-bubble-atlas.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>BYOND represents every z-level as a dense <code>(1, 1)</code>-anchored C++ turf pointer array of size
+<code>world.maxx x world.maxy</code>, costing roughly <code>6.75 bytes</code> per tile slot even when unloaded tiles are
+bare <code>world.turf</code> filler. On a <code>19,968 x 16,128</code> world (<code>322,043,904</code> tiles), placing even one
+player near the far northeast corner of a <code>1:1</code> z-level allocates <code>2.07 GiB</code> of empty turf slots.
+On fixed <code>.dmm</code> continent, ocean, orbit, and persistent worlds (<code>500 x 350</code> up to <code>2,000 x 2,000</code>),
+full-map coarse weather and ocean solvers also step every cell continuously even when nobody is
+online or all players occupy one small settlement.</p>
+<p><code>core_sparse_atlas.dme</code> (<code>core/modules/sparse_atlas/</code>) provides a game-neutral
+<code>/datum/sparse_bubble_atlas</code> managed per z-level by <code>SSsparse_atlas</code> (<code>sparse_atlas_ss()</code>),
+operating in two modes selected via <code>core_hooks().sparse_atlas_mode(z)</code>:</p>
+<h2 id="1-physical-bubble-virtualization">1. <code>SPARSE_ATLAS_MODE_VIRTUAL</code> (Physical Bubble Virtualization)</h2>
+<p>For streamed, procedural, or tile-pack worlds whose logical <code>width x height</code> far exceeds active
+loaded ground:</p>
+<ul>
+<li><strong>Physical slot packing with void gutters:</strong> Active square clusters are assigned contiguous slots
+on a compact 2D physical grid (<code>slot_squares x slot_squares</code>, default <code>20 x 20</code> squares =
+<code>640 x 640</code> tiles per unit slot), surrounded by an impassable filler gutter
+(<code>gutter_squares = 2</code> squares = <code>64</code> tiles) and a reserved southwest corner
+(<code>1..min_grid</code>) so compiled <code>/obj/map_metadata</code> markers at <code>(1, 1)</code> or <code>(1, 32)</code> are never touched.</li>
+<li><strong>Constant intra-bubble Euclidean offset:</strong> Inside each <code>/datum/atlas_bubble</code>, physical and
+logical coordinates differ by a constant integer square offset <code>(off_cx, off_cy)</code>:
+<code>px = wx + off_x</code>, <code>py = wy + off_y</code>. Local tile geometry, <code>block()</code>, <code>range()</code>, lighting
+corners, multi-tile vehicles, projectiles, and 2.5D free-view rendering work unchanged.</li>
+<li><strong><code>O(1)</code> coordinate translation:</strong> <code>slot_map</code> maps any physical tile <code>(px, py)</code> to its owning
+bubble in <code>O(1)</code> (<code>bubble_at_phys_tile()</code>, <code>phys_to_world_xy()</code>, <code>sparse_atlas_world_x(A)</code>,
+<code>sparse_atlas_world_y(A)</code>), returning <code>null</code> inside void gutters.</li>
+<li><strong>In-slot re-centering, multi-slot expansion, and off-screen merging:</strong>
+<ul>
+<li>When a player walks across the world and trailing squares behind them unload,
+<code>_accommodate_in_bubble()</code> re-centers the bubble inside its existing physical slot without
+growing <code>world.maxx</code> or <code>world.maxy</code>, relocating resident squares in topological non-overlapping
+order via <code>core_hooks().sparse_atlas_relocate_square()</code>.</li>
+<li>Wide connected settlements or convoys expand into contiguous <code>span_x x span_y</code> slot rectangles
+(zero relocation when extending east/north into free adjacent slots).</li>
+<li>When two separate bubbles approach within <code>merge_gap_squares</code> (<code>6</code> squares = <code>192</code> tiles, well
+outside visual and keep ranges), <code>merge_bubbles()</code> unifies them into one bubble offset before
+the players ever enter sight of each other.</li>
+<li>Even <strong>four players standing simultaneously in all four corners</strong> of a <code>19,968 x 16,128</code> world
+occupy a <code>2 x 2</code> bubble grid (<code>~1,536 x 1,536</code> physical tiles = <code>~15 MiB</code> of turf slots instead
+of <code>2,074 MiB</code>). When everyone leaves, <code>prune_and_shrink(TRUE)</code> returns <code>world.maxx x world.maxy</code>
+to <code>32 x 32</code>.</li>
+</ul>
+</li>
+</ul>
+<h2 id="2-1-1-interest-bubble-dormancy">2. <code>SPARSE_ATLAS_MODE_OVERLAY</code> (1:1 Interest-Bubble Dormancy)</h2>
+<p>For fixed <code>.dmm</code> maps (persistent continents, ocean shards, orbit lot worlds, stations, and round
+modes) whose landmarks, edge crossings, and world saves require <code>1:1</code> coordinates (<code>off_x = 0, off_y = 0</code>):</p>
+<ul>
+<li><code>SSsparse_atlas</code> polls <code>core_hooks().sparse_atlas_interest_points(z)</code> (connected players, active
+NPC anchors, online safehouses/beds, active ships, occupied orbital stations) and coalesces nearby
+boxes into 1:1 <code>/datum/atlas_bubble</code> regions (<code>sync_overlay_interests()</code>).</li>
+<li>When <code>core_hooks().sparse_atlas_hibernates_env(z)</code> is <code>TRUE</code> and <code>atlas.is_idle()</code>,
+<code>SSenv_weather</code> and <code>SSenv_ocean</code> pause solver ticks on <code>z</code> at <code>O(0)</code> CPU.</li>
+<li>When <code>core_hooks().sparse_atlas_cull_dormant_env(z)</code> is <code>TRUE</code>, cells inside or near active
+bubbles step every pass while distant wilderness cells step once every
+<code>SPARSE_ATLAS_DORMANT_STRIDE</code> (<code>8</code>) sweeps, preserving continuous continental meteorology and
+ocean state while cutting background solver work up to <code>8x</code>.</li>
+</ul>
+<h2 id="hooks-and-helpers">Hooks and helpers</h2>
+<ul>
+<li><code>sparse_atlas_ss()</code> / <code>sparse_atlas_for(z, create)</code> - subsystem singleton and per-z atlas lookup.</li>
+<li><code>sparse_atlas_world_x(A)</code>, <code>sparse_atlas_world_y(A)</code>, <code>sparse_atlas_world_xy(A)</code> - <code>O(1)</code> logical coordinates of any atom or turf.</li>
+<li><code>sparse_atlas_turf_at(wx, wy, z, create_bubble)</code> - resolves logical <code>(wx, wy)</code> to a physical <code>/turf</code>.</li>
+<li><code>core_hooks().sparse_atlas_mode(z)</code> - <code>SPARSE_ATLAS_MODE_DISABLED</code>, <code>VIRTUAL</code>, or <code>OVERLAY</code>.</li>
+<li><code>core_hooks().sparse_atlas_logical_size(z)</code> - <code>list(width, height)</code> for virtualized levels.</li>
+<li><code>core_hooks().sparse_atlas_interest_points(z)</code> / <code>sparse_atlas_overlay_radius(z)</code> - active interest sources in <code>OVERLAY</code> mode.</li>
+<li><code>core_hooks().sparse_atlas_hibernates_env(z)</code> / <code>sparse_atlas_cull_dormant_env(z)</code> - <code>env_sim</code> dormancy and background-stride controls.</li>
+<li><code>core_hooks().sparse_atlas_can_relocate_bubble(z, B)</code>, <code>sparse_atlas_relocate_square(...)</code>, <code>sparse_atlas_on_bubble_shifted(...)</code>, <code>sparse_atlas_before_grid_resize(...)</code>, <code>sparse_atlas_on_grid_resized(...)</code> - square relocation and resize callbacks for streamed ground loaders.</li>
+</ul></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/4029fdf8378ff03007acd1a469057c5e3d424b01">4029fdf</a> (api-docs-build → 4029fdf8378ff03007acd1a469057c5e3d424b01) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/recording.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a> - <a href="https://civ13.github.io/architecture/">UML Atlas</a> - <a href="https://civ13.github.io/Civ13/crafting/">Crafting Atlas</a> - <a href="https://civ13.github.io/Civ13/wiki/">Wiki</a></header><main><h1>Gameplay Recording, Anti-Cheat Evidence &amp;amp; Deathcams <aside>core/docs/recording.md</aside> <a href="https://github.com/Civ13/Civ13/blob/4029fdf8378ff03007acd1a469057c5e3d424b01/core/docs/recording.md"><img src="git.png" width="16" height="16" title="core/docs/recording.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p><code>core/modules/recording/</code> provides game-neutral server-side gameplay recording, rolling
+anti-cheat ring buffers, Overwatch-style deathcams, tamper-evident evidence bundles, and
+unified GitHub/Discord ticket attachment uploads.</p>
+<h2 id="modules">Modules</h2>
+<ul>
+<li><code>core/__defines/recording.dm</code> - Schema identifiers (<code>civ13.core.recording.v1</code>,
+<code>rigmesh.byond.live_capture.v1</code>), capture modes, and safety limits.</li>
+<li><code>core/modules/recording/recording_evidence.dm</code> - Hash-chained JSONL bundle writer
+(<code>/datum/recording_bundle</code>, SHA-256 via <code>rust_g</code> with explicit MD5 fallback) and
+<code>/datum/evidence_uploader</code> (<code>/proc/evidence_uploader()</code>).</li>
+<li><code>core/modules/recording/recording_manager.dm</code> - <code>/datum/gameplay_recorder</code>
+(<code>/proc/gameplay_recorder()</code>), demand-driven <code>/datum/subsystem/recording</code> (zero idle
+overhead when no sessions are active), and authenticated <code>agent_api</code> actions.</li>
+</ul>
+<h2 id="capture-modes">Capture Modes</h2>
+<ol>
+<li><strong>On-demand staff recording (<code>start_staff</code>)</strong>: Records incremental tile/appearance deltas
+(reusing <code>/datum/discord_appearance_table</code> with zero Dream Seeker overhead) and
+authoritative events (<code>move</code>, <code>click</code>, <code>action</code>, <code>chat</code>, <code>combat</code>, <code>transfer</code>, <code>connect</code>,
+<code>disconnect</code>, <code>anomaly</code>, <code>marker</code>) around a target mob/ckey or fixed turf.</li>
+<li><strong>Rolling ring buffer (<code>start_ring</code> / <code>clip_ring</code>)</strong>: Keeps the last <code>N</code> seconds (default
+<code>180 s</code>, max <code>300 s</code>) with periodic keyframes in memory. Calling <code>clip_ring()</code> freezes
+and writes the prior window into a finalized hash-chained bundle retroactively when a
+cheat report, ahelp, or movement anomaly fires.</li>
+<li><strong>Overwatch deathcams (<code>trigger_deathcam</code>, <code>save_deathcam</code>, <code>report_deathcam</code>)</strong>:
+<ul>
+<li>Opt in per game/ruleset (for example TDM) via <code>core_hooks().recording_deathcam_enabled(victim, killer)</code>.</li>
+<li>Clips the last <code>recording_deathcam_seconds()</code> (default <code>10 s</code>) from the killer's ring
+buffer (falling back to the victim's ring) with <code>see_invisible = 0</code> so invisible staff
+never leak.</li>
+<li><code>save_deathcam(victim_ckey, clip_id)</code> routes Discord-linked players (<code>discord_link().linked_id()</code>)
+to <code>discord_bridge().send(&quot;mail_clip&quot;, ...)</code> requesting a private thread in <code>#mail</code> that
+pings the member; unlinked players stay strictly in-game (<code>delivery = &quot;ingame_only&quot;</code> via
+DreamSeeker/web viewer hooks).</li>
+<li><code>report_deathcam(victim_ckey, clip_id, reason)</code> verifies clip ownership and attaches the
+tamper-evident clip descriptor directly to a Discord moderation ticket.</li>
+</ul>
+</li>
+<li><strong>Optional player self-recording (<code>start_player</code>)</strong>: Gated by
+<code>core_hooks().recording_player_allowed()</code>, enforces per-player duration/session/cooldown
+caps and <code>see_invisible = 0</code>.</li>
+<li><strong>Rigmesh live Dream Seeker capture (<code>request_rigmesh_capture</code>)</strong>: Emits a sanitized
+<code>rigmesh.byond.live_capture.v1</code> job spec to <code>core_hooks().recording_dispatch_rigmesh()</code>
+and spools <code>rigmesh_job.json</code> for pixel-exact live client <code>ddagrab</code> capture.</li>
+</ol>
+<h2 id="ticket-github-attachment-uploads">Ticket &amp; GitHub Attachment Uploads</h2>
+<ul>
+<li><code>evidence_uploader().upload_github_file(...)</code> uploads base64 attachments through
+<code>core_http_client()</code> with whitespace stripping, optional fallback token support,
+collision-safe <code>422</code> nonce retry, strict HTTPS URL validation, and <code>core_hooks().log_core()</code>
+diagnostics (never storing or logging credentials).</li>
+<li><code>discord_tickets().attach(ckey, author, attachments, message, ...)</code> and optional
+<code>attachments</code> on <code>discord_tickets().note()</code> send validated attachment descriptors over
+<code>discord_bridge()</code>.</li>
+</ul>
+<h2 id="companion-tools">Companion Tools</h2>
+<pre><code class="language-bash"># Verify tamper-evident hash chain and inspect anomalies
+python3 tools/recording/verify_bundle.py data/recordings/&lt;id&gt;
+
+# Export MP4/WebM video or a PNG still via ffmpeg
+node tools/recording/export_video.mjs data/recordings/&lt;id&gt; --out evidence.mp4 --fps 10 --scale 2
+node tools/recording/export_video.mjs data/recordings/&lt;id&gt; --still-at 1.5 --still-out shot.png
+</code></pre>
+<p>Open <code>tools/discord_activity/public/replay.html</code> in any browser (or DreamSeeker WebView2)
+to load <code>manifest.json</code> + <code>stream.jsonl</code>, verify the SHA-256 chain client-side, scrub
+frames at <code>0.25x-4x</code>, jump to combat/anomaly/chat events, and inspect tiles.</p></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/4029fdf8378ff03007acd1a469057c5e3d424b01">4029fdf</a> (api-docs-build → 4029fdf8378ff03007acd1a469057c5e3d424b01) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

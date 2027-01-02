@@ -1,0 +1,102 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../../"><link rel="stylesheet" href="dmdoc.css"><title>core/tools/cloudflare/asset-edge-worker/README.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a> - <a href="https://civ13.github.io/architecture/">UML Atlas</a> - <a href="https://civ13.github.io/Civ13/crafting/">Crafting Atlas</a> - <a href="https://civ13.github.io/Civ13/wiki/">Wiki</a></header><main><h1>Cloudflare Worker + R2 Multi-Game Asset CDN &amp;amp; Status Edge <aside>core/tools/cloudflare/asset-edge-worker/README.md</aside> <a href="https://github.com/Civ13/Civ13/blob/4029fdf8378ff03007acd1a469057c5e3d424b01/core/tools/cloudflare/asset-edge-worker/README.md"><img src="git.png" width="16" height="16" title="core/tools/cloudflare/asset-edge-worker/README.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>A zero-dependency Cloudflare Worker (<code>worker.mjs</code>) that serves <code>civ13-core</code> Asset Streaming
+outputs (<code>packs/*</code>, <code>ui/*</code>, <code>manifest.json</code>) for multiple games from a single <strong>100% free
+Cloudflare R2</strong> bucket, plus an edge-cached public status endpoint (<code>/status.json</code> and
+<code>/&lt;game&gt;/status.json</code>) so launcher discovery, web status badges, and sleeping-world status
+checks cost <strong>0 requests on the game host</strong>.</p>
+<h2 id="free-tier-budget-design-0-month">Free-Tier Budget Design ($0/month)</h2>
+<p>Cloudflare's free tier includes:</p>
+<ul>
+<li><strong>R2 Storage</strong>: 10 GB-month storage, 1,000,000 Class A writes/month, 10,000,000 Class B reads/month,
+<strong>$0 egress fees</strong>.</li>
+<li><strong>Cloudflare Workers Free</strong>: 100,000 Worker requests/day + <code>caches.default</code> edge caching on custom
+domains (and optional Cache Rules on the zone so edge cache hits bypass Worker invocations entirely).</li>
+</ul>
+<p>How this stack stays comfortably inside the free tier across 10+ hosted games:</p>
+<ol>
+<li><strong>Shared multi-game R2 bucket with an 8.5 GiB guard</strong>: <code>tools/assets/publish_r2.py</code> namespaces each
+game under <code>&lt;game&gt;/</code> (<code>civ13/</code>, <code>tdm/</code>, <code>pocket-stronghold/</code>, <code>kepler-station/</code>, etc.), enforces an
+<code>8.5</code> GiB bucket-wide cap by default, skips already-uploaded hashed files, and prunes old pack/UI
+generations while keeping the latest 3 manifest generations.</li>
+<li><strong>Zero repeat R2 Class B reads on immutable assets</strong>: <code>/&lt;game&gt;/packs/&lt;pack&gt;_&lt;sha8&gt;.zip</code> and
+<code>/&lt;game&gt;/ui/&lt;asset&gt;</code> carry content hashes in their filenames, emit
+<code>Cache-Control: public, max-age=31536000, immutable</code>, and populate <code>caches.default</code> on the first
+fetch. Subsequent <code>GET</code>, <code>HEAD</code>, <code>If-None-Match</code>, and HTTP <code>Range</code> requests at that Cloudflare PoP
+are served directly from edge cache with <strong>0 R2 reads</strong>.</li>
+<li><strong>Zero-404 atomic manifest cutover</strong>: <code>publish_r2.py</code> uploads all new <code>packs/*</code> and <code>ui/*</code> objects
+first, <code>HEAD</code>-verifies every file referenced by <code>manifest.json</code>, and uploads <code>/&lt;game&gt;/manifest.json</code>
+<strong>last</strong>. The Worker serves <code>/&lt;game&gt;/manifest.json</code> with <code>Cache-Control: no-cache, must-revalidate</code>
+so worlds and clients observe rotated pack hashes immediately after cutover.</li>
+<li><strong>Edge-cached public status</strong>: BSM (<code>Manager.Cli</code>) pushes sanitized host/game status via
+<code>PUT /status.json</code> (or <code>PUT /&lt;game&gt;/status.json</code>) authenticated by <code>X-Status-Token</code>. Public
+<code>GET /status.json</code> and <code>GET /&lt;game&gt;/status.json</code> responses are cached at the Cloudflare edge
+(default 30s <code>s-maxage</code>), shielding the host completely from status polling spikes.</li>
+</ol>
+<h2 id="routes">Routes</h2><table><thead><tr><th style="text-align: left">Method</th><th style="text-align: left">Route</th><th style="text-align: left">Cache Policy</th><th style="text-align: left">Description</th></tr></thead><tbody>
+<tr><td style="text-align: left"><code>GET</code>, <code>HEAD</code></td><td style="text-align: left"><code>/healthz</code></td><td style="text-align: left"><code>no-store</code></td><td style="text-align: left">Worker liveness probe (<code>{&quot;ok&quot;:true}</code>)</td></tr>
+<tr><td style="text-align: left"><code>GET</code>, <code>HEAD</code></td><td style="text-align: left"><code>/&lt;game&gt;/packs/&lt;pack&gt;_&lt;sha8&gt;.zip</code></td><td style="text-align: left"><code>public, max-age=31536000, immutable</code> + <code>caches.default</code></td><td style="text-align: left">Deterministic BYOND <code>client.preload_rsc</code> <code>.zip</code> packs (<code>Range</code>, <code>ETag</code>, CORS)</td></tr>
+<tr><td style="text-align: left"><code>GET</code>, <code>HEAD</code></td><td style="text-align: left"><code>/&lt;game&gt;/ui/&lt;rel_path&gt;</code></td><td style="text-align: left"><code>public, max-age=31536000, immutable</code> + <code>caches.default</code></td><td style="text-align: left">Content-hashed UI webroot assets (<code>Range</code>, <code>ETag</code>, CORS)</td></tr>
+<tr><td style="text-align: left"><code>GET</code>, <code>HEAD</code></td><td style="text-align: left"><code>/&lt;game&gt;/manifest.json</code></td><td style="text-align: left"><code>no-cache, must-revalidate</code></td><td style="text-align: left">Current game manifest (<code>ETag</code> + <code>If-None-Match</code> <code>304</code> supported)</td></tr>
+<tr><td style="text-align: left"><code>GET</code>, <code>HEAD</code></td><td style="text-align: left"><code>/status.json</code></td><td style="text-align: left"><code>public, max-age=15, s-maxage=30, stale-while-revalidate=60</code></td><td style="text-align: left">Combined public host/games status JSON</td></tr>
+<tr><td style="text-align: left"><code>GET</code>, <code>HEAD</code></td><td style="text-align: left"><code>/&lt;game&gt;/status.json</code></td><td style="text-align: left"><code>public, max-age=15, s-maxage=30, stale-while-revalidate=60</code></td><td style="text-align: left">Per-game status JSON (direct object, or extracted from root <code>status.json</code>'s <code>games</code> list/map)</td></tr>
+<tr><td style="text-align: left"><code>PUT</code>, <code>POST</code></td><td style="text-align: left"><code>/status.json</code>, <code>/&lt;game&gt;/status.json</code></td><td style="text-align: left">Refreshes <code>caches.default</code> immediately</td><td style="text-align: left">Authenticated status push (<code>X-Status-Token</code> header, <code>&lt;= 65536</code> bytes JSON object)</td></tr>
+</tbody></table>
+<p>Internal R2 prefixes (such as <code>&lt;game&gt;/_history/generations.json</code> written by <code>publish_r2.py</code>) and
+any path containing <code>..</code>, <code>.</code>, <code>\</code>, <code>//</code>, or percent-encoded traversal tokens (<code>%2e</code>, <code>%2f</code>, <code>%5c</code>,
+<code>%00</code>) are strictly rejected before touching R2.</p>
+<h2 id="byond-516-tls-1-2-http-compatibility">BYOND 516 TLS 1.2 &amp; HTTP <code>/packs/</code> Compatibility</h2>
+<p>BYOND 516 Dream Seeker downloads <code>client.preload_rsc</code> <code>.zip</code> URLs through its native HTTP/WinINet
+client rather than the embedded WebView2/CEF browser control. To guarantee trouble-free <code>.zip</code>
+downloads across Windows and Linux/Wine Dream Seeker clients on a Cloudflare Free zone:</p>
+<ol>
+<li><strong>TLS 1.2 compatibility (recommended primary setup)</strong>:
+<ul>
+<li>In Cloudflare Dashboard -&gt; <strong>SSL/TLS -&gt; Edge Certificates</strong>:
+<ul>
+<li>Keep <strong>Universal SSL</strong> enabled.</li>
+<li>Set <strong>Minimum TLS Version</strong> to <strong>TLS 1.2</strong> (do <strong>not</strong> set Minimum TLS Version to TLS 1.3,
+because legacy WinINet/Wine Schannel stacks often negotiate TLS 1.2 ECDHE cipher suites).</li>
+</ul>
+</li>
+<li>Verify a real Windows/Wine BYOND 516 Dream Seeker client fetches <code>https://assets.example.com/&lt;game&gt;/packs/&lt;pack&gt;_&lt;sha8&gt;.zip</code>.</li>
+</ul>
+</li>
+<li><strong>Optional plain-HTTP fallback scoped strictly to <code>/&lt;game&gt;/packs/*.zip</code></strong>:
+<ul>
+<li>If legacy Wine/Windows 7 clients fail TLS handshakes, disable zone-wide <strong>Always Use HTTPS</strong> in
+Cloudflare Dashboard -&gt; <strong>SSL/TLS -&gt; Edge Certificates</strong> and set <code>FORCE_HTTPS_EXCEPT_PACKS = &quot;true&quot;</code>
+in <code>wrangler.toml</code>.</li>
+<li>With <code>FORCE_HTTPS_EXCEPT_PACKS = &quot;true&quot;</code>, the Worker redirects <code>http://</code> -&gt; <code>https://</code> (<code>308</code>)
+for <code>/&lt;game&gt;/ui/*</code>, <code>/&lt;game&gt;/manifest.json</code>, and <code>/status.json</code>, while serving
+<code>http://assets.example.com/&lt;game&gt;/packs/&lt;pack&gt;_&lt;sha8&gt;.zip</code> directly without redirect.</li>
+</ul>
+</li>
+</ol>
+<h2 id="deployment">Deployment</h2>
+<ol>
+<li>Create a free R2 bucket in Cloudflare (or via Wrangler):
+<pre><code class="language-bash">npx wrangler r2 bucket create byond-game-assets
+</code></pre>
+</li>
+<li>Copy <code>wrangler.toml.example</code> to a private deployment config (outside git), set your zone's custom
+domain route (<code>assets.example.com/*</code> - required because Cloudflare only enables <code>caches.default</code>
+on custom domain routes, not <code>*.workers.dev</code>), and deploy:
+<pre><code class="language-bash">npx wrangler secret put STATUS_PUSH_TOKEN
+npx wrangler deploy
+</code></pre>
+</li>
+<li>Optional Cloudflare Free Cache Rule (saves against the 100k/day Worker request quota):
+<ul>
+<li>In Cloudflare Dashboard -&gt; <strong>Caching -&gt; Cache Rules</strong>, add a rule matching:
+<code>Hostname equals assets.example.com</code> and <code>URI Path matches regex ^/[a-z0-9_-]+/(packs|ui)/</code>
+-&gt; <strong>Eligible for cache</strong>, <strong>Edge TTL: Respect origin</strong>. Cloudflare's CDN tier will then serve
+cached packs and UI assets before even invoking the Worker.</li>
+</ul>
+</li>
+<li>Create an R2 API Token scoped to <strong>Object Read &amp; Write</strong> on <code>byond-game-assets</code> only, store its
+credentials in a private file outside the repository (e.g. <code>/etc/civ13/r2-credentials.json</code> with
+mode <code>0600</code>), and publish assets with <code>tools/assets/publish_r2.py</code>.</li>
+</ol>
+<h2 id="tests">Tests</h2>
+<p>Run the zero-dependency unit test suite with Node 22+:</p>
+<pre><code class="language-bash">node --test tools/cloudflare/asset-edge-worker/test_worker.mjs
+</code></pre></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/4029fdf8378ff03007acd1a469057c5e3d424b01">4029fdf</a> (api-docs-build → 4029fdf8378ff03007acd1a469057c5e3d424b01) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

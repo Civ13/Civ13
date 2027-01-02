@@ -1,0 +1,82 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/tools/savestream/README.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a> - <a href="https://civ13.github.io/architecture/">UML Atlas</a> - <a href="https://civ13.github.io/Civ13/crafting/">Crafting Atlas</a> - <a href="https://civ13.github.io/Civ13/wiki/">Wiki</a></header><main><h1>Stream saves <aside>core/tools/savestream/README.md</aside> <a href="https://github.com/Civ13/Civ13/blob/4029fdf8378ff03007acd1a469057c5e3d424b01/core/tools/savestream/README.md"><img src="git.png" width="16" height="16" title="core/tools/savestream/README.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>Out-of-process 64-bit stream save serialization for BYOND Dream Daemon.</p>
+<p>A level <code>/savefile</code> is materialized in Dream Daemon as an in-memory tree at
+roughly 5 to 7 times the file size, and BYOND never returns that memory to the
+OS. A stream save never builds that tree in Dream Daemon: DM hands each path
+and value through a 32-bit <code>call_ext</code> shim to a 64-bit helper process, which
+writes the indexed binary stream sequentially in its own address space.</p>
+<h2 id="pieces">Pieces</h2><table><thead><tr><th>Path</th><th>What</th></tr></thead><tbody>
+<tr><td><code>src/savestream_shim.c</code></td><td>32-bit library loaded with <code>call_ext</code> (classic string interface). Spawns the helper, forwards framed requests over a pipe, reports helper readiness (<code>savestream_waiting</code>), and runs threaded file read/copy jobs (<code>savestream_file_*</code>).</td></tr>
+<tr><td><code>src/savestream_helper.c</code></td><td>64-bit helper: <code>write</code> (stream writer, blob deduplication, structural validation), <code>read</code> (index lookups, directory listing, ordered iteration, <code>OP_TEXT</code> rendering), <code>dump</code>.</td></tr>
+<tr><td><code>src/savestream_format.h</code></td><td>File format, wire tokens, and pipe protocol.</td></tr>
+<tr><td><code>src/savestream_things.h</code></td><td>Part of the shim: writes whole tiles and the things on them from the running world.</td></tr>
+<tr><td><code>build.sh</code></td><td>Builds <code>bin/linux/{libsavestream.so,savestream_helper}</code> or <code>bin/windows/{savestream.dll,savestream_helper.exe}</code> (reproducible <code>--no-insert-timestamp</code> on mingw-w64).</td></tr>
+<tr><td><code>ram_scratch.py</code></td><td>Opt-in <code>RIGMESH_RAM_DIR</code> scratch directory discovery for 64-bit helper/build tooling with symlink/junction/space/root confinement checks and tempdir fallback.</td></tr>
+<tr><td><code>tests/</code></td><td>Offline unit tests for the 64-bit helper, Linux shim async file jobs, and <code>ram_scratch.py</code>.</td></tr>
+<tr><td><code>core/modules/persistence/save_stream.dm</code></td><td>DM API: <code>/datum/save_stream</code> (<code>open_write</code>, <code>put</code>, <code>put_text</code>, <code>put_savefile_text</code>, <code>finish</code>, <code>open_read</code>, <code>get</code>, <code>dir</code>, <code>iterate</code>, <code>seek</code>, <code>subtree</code>, <code>import_text</code>).</td></tr>
+<tr><td><code>core/modules/host/async_files.dm</code></td><td>DM API for background file reads, copies, and change-stamped file watches (<code>async_file_text</code>, <code>async_file_copy</code>, <code>/datum/async_file_watch</code>).</td></tr>
+</tbody></table>
+<h2 id="following-a-save-while-it-is-written">Following a save while it is written</h2>
+<p>A second process can read a stream before it is finished, so a new world can
+start loading while the old one still saves. The writer adds a checkpoint
+record (<code>C&lt;len&gt;:&lt;note&gt;</code>) to a batch; the helper flushes the stream and appends
+the new paths, their offsets and the note to <code>&lt;file&gt;.live</code>. Opening
+<code>&lt;file&gt;.live</code> for reading serves everything up to the last checkpoint taken in,
+and <code>savestream_get(id, &quot;@next&quot;)</code> takes in the next one. Both ends use the
+existing library calls. <code>savestream_format.h</code> describes the file and replies.</p>
+<p>The finished stream is the same with or without checkpoints, and a save without
+any makes no <code>.live</code> file. Readers must not trust the data as a whole until the
+last chunk says the save finished: validate the finished file before using the
+world.</p>
+<h2 id="reading-fields-from-the-engine">Reading fields from the engine</h2>
+<p>The shim also has <code>byond:</code> exports (<code>load_ext(library, &quot;byond:savestream_...&quot;)</code>,
+listed at their block in <code>savestream_shim.c</code>). <code>savestream_changed</code> compares a
+thing's fields with its type's defaults and <code>savestream_put_fields</code> writes the
+plain ones, without the game turning each value into text first. The game says
+once per type which fields it skips or decides itself, and gets back the names
+of the fields only it can write. An engine without those functions answers 0 to
+<code>savestream_native</code>, and the game then writes everything as before.</p>
+<p>The engine keeps every reference it hands out (516.1674 and later) until
+<code>ByondValue_DecRef</code>, and on Windows it takes a returned value in registers:
+wrap a new export in <code>NATIVE()</code>, which sees to that. Try a changed shim on the
+Windows server too (under Wine if need be); a wrong return crashes it.</p>
+<p>On a read stream, <code>savestream_entry</code> names an entry's type and saved fields, and
+<code>savestream_restore</code> puts those fields into the thing the game made for it, in
+the order they were saved. It stops at each field the game has to put itself
+(links to things not loaded yet, contents, appearances) and goes on from there
+at the next call. It puts links to datums in itself, except to
+types for which the game's global proc <code>savestream_look_again(type)</code> says TRUE.
+<code>savestream_list</code> (<code>lists=1</code> in the version) reads
+one list the same way. The shim gets 512 entries at a time with
+<code>savestream_preflight</code>'s <code>shelf=&lt;number&gt;</code>, described in <code>savestream_helper.c</code>.
+The game needs a global proc <code>savestream_type(name)</code> that returns
+<code>text2path(name)</code>; without it, or with an older helper, <code>savestream_entry</code>
+answers null and the game reads the entry itself.</p>
+<h2 id="writing-whole-things">Writing whole things</h2>
+<p><code>savestream_export</code> writes a tile (or anything else) with all it holds and all
+its fields lead to in one call, with the entry and list numbers the game would
+have given them, and hands back what it numbered. It knows nothing of the game:
+the first time it meets a type it writes nothing and answers with a question,
+which the game settles with <code>savestream_type</code> or <code>savestream_flags</code> before it
+asks again. Fields only the game can write come back by name. A thing the
+library should not touch gets the answer 0 and goes the game's own way.</p>
+<p>Before it writes a movable thing it calls its <code>before_save_context()</code>, which has
+to return TRUE: the engine doesn't tell a library of an exception, so anything
+else counts as one and fails the save.</p>
+<p><code>savestream_ground</code> goes along a row of tiles and passes over those that hold
+only ground, by the numbers the game gave their like (<code>savestream_template</code>).
+Both are described at the top of <code>src/savestream_things.h</code>. A library with them
+has <code>things=1</code> in its <code>savestream_version</code>.</p>
+<h2 id="judging-a-level-before-loading-it">Judging a level before loading it</h2>
+<p><code>savestream_preflight(id, &quot;facts=&lt;fields&gt;&quot;)</code> lists, in one pass inside the
+helper, what a loader has to check in a level: every type, the entries in
+order, the areas, zones and level links it names, the furthest turf, and which
+entries hold the asked fields. A level that breaks the format gets a <code>B</code> line
+that says why instead. <code>savestream_preflight(id, &quot;parents=&lt;entries&gt;&quot;)</code> names
+the holder of each entry, up to the ground. The replies are described at their
+block in <code>savestream_helper.c</code>. The game decides from them, and can still walk
+the level itself when the answer is not a clear yes.</p>
+<h2 id="building-testing">Building &amp; Testing</h2>
+<pre><code class="language-bash">bash tools/savestream/build.sh linux      # bin/linux/libsavestream.so (i386) + savestream_helper (x86_64)
+bash tools/savestream/build.sh windows    # bin/windows/savestream.dll (x86) + savestream_helper.exe (x64)
+python3 -m unittest discover -s tools/savestream/tests -v
+</code></pre></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/4029fdf8378ff03007acd1a469057c5e3d424b01">4029fdf</a> (api-docs-build → 4029fdf8378ff03007acd1a469057c5e3d424b01) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

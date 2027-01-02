@@ -1,0 +1,215 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/asset-streaming.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a> - <a href="https://civ13.github.io/architecture/">UML Atlas</a> - <a href="https://civ13.github.io/Civ13/crafting/">Crafting Atlas</a> - <a href="https://civ13.github.io/Civ13/wiki/">Wiki</a></header><main><h1>Asset streaming <aside>core/docs/asset-streaming.md</aside> <a href="https://github.com/Civ13/Civ13/blob/4029fdf8378ff03007acd1a469057c5e3d424b01/core/docs/asset-streaming.md"><img src="git.png" width="16" height="16" title="core/docs/asset-streaming.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>Game-neutral asset streaming for SS13-family games on BYOND 516 (<code>core_assets.dme</code>,
+<code>core/modules/assets/</code>, and <code>tools/assets/build_packs.py</code>).</p>
+<h2 id="what-it-solves-and-byond-516-limits">What it solves (and BYOND 516 limits)</h2>
+<p>BYOND games often ship hundreds of megabytes of icons, audio, and UI assets. Without streaming:</p>
+<ul>
+<li><code>client.preload_rsc</code> defaults to <code>1</code>, blocking first-time joins on a full <code>.rsc</code> transfer from DreamDaemon.</li>
+<li>Legacy UI asset caches push files eagerly through DreamDaemon's <code>browse_rsc()</code> queue with blocking
+<code>sleep(1)</code> / <code>Topic()</code> verification loops.</li>
+</ul>
+<p>This subsystem splits delivery cleanly across two channels:</p>
+<ol>
+<li><strong>UI and browser assets (<code>asset_ui.dm</code>):</strong>
+<ul>
+<li><code>webroot</code> mode serves content-hashed URLs directly from an HTTP(S) CDN or static webroot (<code>0</code>
+<code>browse_rsc()</code> calls on DreamDaemon).</li>
+<li><code>browse_rsc</code> fallback sends files lazily per client under content-versioned names, deduplicated
+per client, with no blocking <code>sleep(1)</code> <code>Topic()</code> verify loop.</li>
+</ul>
+</li>
+<li><strong>World icons and sounds (<code>asset_stream.dm</code>):</strong>
+<ul>
+<li>Sets <code>client.preload_rsc</code> to a small content-hashed starter <code>.zip</code> pack URL on join, then switches
+dynamically to region, ruleset, zone, or tech-level <code>.zip</code> pack URLs as client context changes
+(with oscillation guards, since Dream Seeker permanently caches downloaded <code>.zip</code> packs by URL).</li>
+<li>Queues deduplicated, priority-ordered, throttled <code>client &lt;&lt; load_resource(file, keep_time)</code>
+warm-ups for compiled resource literals, upgrading <code>keep_time</code> when stronger residency is requested
+and allowing re-warm after finite windows expire.</li>
+</ul>
+</li>
+</ol>
+<h3 id="important-byond-516-constraint">Important BYOND 516 constraint</h3>
+<p>Asset streaming reduces <strong>client join latency</strong>, <strong>DreamDaemon egress bandwidth</strong>, and <strong>client
+RAM/VRAM residency</strong> - it does <strong>not</strong> reduce 32-bit DreamDaemon server heap for <code>.dmi</code> files. Keep
+<code>.dmi</code> and sound files compiled as <code>'...'</code> literals. Never replace compiled literals with runtime
+<code>fcopy_rsc()</code> or <code>icon(file(...))</code> (that increases server heap).</p>
+<h2 id="modules-and-selective-include">Modules and selective include</h2>
+<p>Games that include <code>core.dme</code> get asset streaming automatically. Games pulling individual modules
+can include <code>core_assets.dme</code> after <code>core_base.dme</code> or <code>core_timers.dme</code>:</p>
+<ul>
+<li><code>core/__defines/assets.dm</code> - defines <code>CORE_HAS_ASSETS 1</code>, mode/policy constants, and queue caps.</li>
+<li><code>core/modules/assets/asset_manifest.dm</code> - <code>/proc/asset_manifest()</code> lazy manifest parser/validator,
+URL/path sanitizers, and selector matcher.</li>
+<li><code>core/modules/assets/asset_ui.dm</code> - <code>/proc/asset_ui()</code> and <code>/datum/asset_ui_group</code> for pluggable
+UI delivery (<code>webroot</code> or lazy <code>browse_rsc</code>).</li>
+<li><code>core/modules/assets/asset_stream.dm</code> - <code>/proc/asset_streamer()</code> for <code>preload_rsc</code> switching,
+throttled <code>load_resource()</code> prefetching, and <code>#ifdef CORE_HAS_SCHEDULER</code> background pump
+(<code>/datum/subsystem/asset_prefetch</code>, <code>SS_BACKGROUND</code>, O(0) CPU when idle).</li>
+</ul>
+<h2 id="integration"><code>/datum/core_hooks</code> integration</h2>
+<p>Override only the hooks your game needs (all default to safe no-ops / BYOND default <code>preload_rsc = 1</code>):</p>
+<table><thead><tr><th>Hook</th><th>Purpose</th></tr></thead><tbody>
+<tr><td><code>asset_cdn_base_url()</code></td><td>Return an <code>http(s)://</code> base URL to override <code>manifest.json</code>, <code>&quot;&quot;</code> to force local delivery, or <code>null</code> to use <code>manifest.json</code>'s <code>base_url</code></td></tr>
+<tr><td><code>asset_preload_policy()</code></td><td>Fallback numeric <code>client.preload_rsc</code> (<code>0</code>, <code>1</code>, or <code>2</code>) when no CDN pack applies</td></tr>
+<tr><td><code>asset_manifest_path()</code></td><td>Path to <code>manifest.json</code> on disk (loaded lazily on first access)</td></tr>
+<tr><td><code>asset_ui_mode(C, group_id)</code></td><td>Optional per-client/group override: <code>&quot;webroot&quot;</code>, <code>&quot;browse_rsc&quot;</code>, or <code>null</code> (auto)</td></tr>
+<tr><td><code>asset_client_context(C)</code></td><td>Optional assoc list of client context (e.g. <code>list(&quot;region&quot; = ..., &quot;ruleset&quot; = ..., &quot;zone&quot; = ..., &quot;tech_level&quot; = ...)</code>)</td></tr>
+<tr><td><code>asset_pack_ids_for_context(C, context)</code></td><td>Optional custom ordered list of pack ids; return <code>null</code> to use manifest selector matching</td></tr>
+<tr><td><code>asset_files_for_pack(pack_id)</code></td><td>Compiled <code>'icons/...'</code> / <code>'sound/...'</code> resource literals to prefetch via <code>load_resource()</code> for <code>pack_id</code></td></tr>
+</tbody></table>
+<h3 id="typical-game-lifecycle-calls">Typical game lifecycle calls</h3>
+<pre><code class="language-dm">// On client connect (early in client/New()):
+asset_streamer().sync_client(src)
+
+// On context changes (region travel, round start, zone entry, tech advancement):
+asset_streamer().on_region_change(client, region_id)
+asset_streamer().on_ruleset_change(client, ruleset_id)
+asset_streamer().on_zone_change(client, zone_id)
+asset_streamer().on_tech_level_change(client, tech_level_id)
+
+// Broadcast a shared change (for example round ruleset start):
+asset_streamer().broadcast_context_change(clients, ASSET_CTX_RULESET, ruleset_id)
+
+// Before opening a UI window:
+asset_ui().ensure_group(client, &quot;tgui&quot;)
+var/js_url = asset_ui().url_for(client, &quot;tgui&quot;, &quot;civ13-tgui.js&quot;)
+
+// On client disconnect (client/Del()):
+asset_streamer().clear_client(src)
+</code></pre>
+<p>Games without the core scheduler (<code>core_base.dme</code> + <code>core_assets.dme</code>) call
+<code>asset_streamer().process_queue()</code> from their own tick/timer loop.</p>
+<h2 id="building-versioned-packs">Building versioned packs (<code>tools/assets/build_packs.py</code>)</h2>
+<p>When <code>civ13-core</code> is vendored as a submodule at <code>core/</code>, run:</p>
+<pre><code class="language-bash"># Build deterministic &lt;pack&gt;_&lt;sha8&gt;.zip files, hashed UI files, and manifest.json
+python3 core/tools/assets/build_packs.py \
+  --config assets.json \
+  --root . \
+  --out-dir dist/assets \
+  --clean
+
+# Verify outputs and manifest match sources in CI (writes nothing)
+python3 core/tools/assets/build_packs.py \
+  --config assets.json \
+  --root . \
+  --out-dir dist/assets \
+  --check
+</code></pre>
+<p>Example <code>assets.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;schema&quot;: 1,
+  &quot;base_url&quot;: &quot;https://cdn.example.invalid/game&quot;,
+  &quot;starter_pack&quot;: &quot;base&quot;,
+  &quot;pack_subdir&quot;: &quot;packs&quot;,
+  &quot;ui_subdir&quot;: &quot;ui&quot;,
+  &quot;max_pack_bytes&quot;: 52428800,
+  &quot;packs&quot;: {
+    &quot;base&quot;: {
+      &quot;include&quot;: [&quot;icons/ui/**/*.dmi&quot;, &quot;sound/ui/*.ogg&quot;],
+      &quot;priority&quot;: 100,
+      &quot;keep_time&quot;: -1
+    },
+    &quot;region_north&quot;: {
+      &quot;include&quot;: [&quot;icons/turf/snow.dmi&quot;, &quot;sound/ambience/*.ogg&quot;],
+      &quot;priority&quot;: 60,
+      &quot;keep_time&quot;: 600,
+      &quot;selectors&quot;: {
+        &quot;regions&quot;: [&quot;north&quot;],
+        &quot;rulesets&quot;: [&quot;survival&quot;],
+        &quot;zones&quot;: [&quot;tundra&quot;],
+        &quot;tech_levels&quot;: [&quot;iron&quot;]
+      }
+    }
+  },
+  &quot;ui_groups&quot;: {
+    &quot;tgui&quot;: {
+      &quot;files&quot;: {
+        &quot;app.js&quot;: &quot;UI/tgui/app.js&quot;,
+        &quot;app.css&quot;: &quot;UI/tgui/app.css&quot;
+      }
+    }
+  }
+}
+</code></pre>
+<h3 id="cdn-caching-and-pack-naming">CDN caching and pack naming</h3>
+<ul>
+<li>Every <code>.zip</code> pack filename includes its deterministic 8-hex SHA-256 (<code>&lt;pack&gt;_&lt;sha8&gt;.zip</code>) and every
+UI file includes its 12-hex SHA-256 (<code>&lt;stem&gt;.&lt;sha12&gt;&lt;ext&gt;</code>). Serve them with immutable cache headers
+(<code>Cache-Control: public, max-age=31536000, immutable</code>).</li>
+<li>Because Dream Seeker caches downloaded <code>preload_rsc</code> <code>.zip</code> packs permanently by URL/filename, changing
+any packed file automatically rotates <code>&lt;sha8&gt;</code> and busts the client cache cleanly without touching
+unchanged packs.</li>
+<li>Already-compressed formats (<code>.dmi</code>, <code>.ogg</code>, <code>.png</code>, <code>.mp3</code>, <code>.woff2</code>, etc.) default to <code>ZIP_STORED</code>
+for fast client extraction; compressible assets (<code>.wav</code>, <code>.css</code>, <code>.js</code>, <code>.json</code>, <code>.svg</code>, etc.) use
+deterministic <code>ZIP_DEFLATED</code>.</li>
+</ul>
+<h2 id="free-cloudflare-r2-worker-cdn-and-unattended-publishing">Free Cloudflare R2 + Worker CDN and unattended publishing</h2>
+<p><code>civ13-core</code> ships a complete zero-dependency edge CDN and S3/R2 publisher so multi-game hosts can
+serve asset packs, hashed UI files, and public server status at $0/month inside Cloudflare's free
+tier (10 GB R2 storage, zero egress fees, <code>caches.default</code> edge caching):</p>
+<ul>
+<li><code>tools/cloudflare/asset-edge-worker/</code> - Cloudflare Worker (<code>worker.mjs</code>, <code>wrangler.toml.example</code>,
+<code>README.md</code>) serving one R2 bucket namespaced by game slug (<code>/&lt;game&gt;/packs/&lt;pack&gt;_&lt;sha8&gt;.zip</code>,
+<code>/&lt;game&gt;/ui/&lt;rel_path&gt;</code>, <code>/&lt;game&gt;/manifest.json</code>, plus edge-cached <code>/status.json</code> and
+<code>/&lt;game&gt;/status.json</code> updated via <code>X-Status-Token</code>).</li>
+<li><code>tools/assets/publish_r2.py</code> - Pure Python 3 stdlib AWS SigV4 publisher and free-tier budget guard.</li>
+<li><code>tools/cloudflare/tunnel/</code> - <code>cloudflared</code> loopback ingress template for <code>tools/discord_activity/</code>
+and headless operator APIs.</li>
+</ul>
+<h3 id="atomic-unattended-update-workflow">Atomic unattended update workflow</h3>
+<p>During an unattended host update, build packs with <code>--base-url</code> pointing at the game's Worker route,
+publish to R2 <strong>before</strong> restarting or handing over the world, and sync <code>manifest.json</code> into the
+live server tree:</p>
+<pre><code class="language-bash"># 1. Build deterministic packs and UI assets for this game
+python3 core/tools/assets/build_packs.py \
+  --config config/assets.json \
+  --root . \
+  --out-dir dist/assets \
+  --base-url https://assets.example.com/my-game \
+  --clean
+
+# 2. Atomically publish to Cloudflare R2 (manifest.json uploaded LAST)
+python3 core/tools/assets/publish_r2.py \
+  --dist-dir dist/assets \
+  --game my-game \
+  --credentials-file /etc/byond-host/r2-credentials.json \
+  --expect-base-url https://assets.example.com/my-game \
+  --keep-generations 3 \
+  --max-bucket-gib 8.5
+
+# 3. Verify remote R2 state or plan a dry run without writing
+python3 core/tools/assets/publish_r2.py \
+  --dist-dir dist/assets \
+  --game my-game \
+  --credentials-file /etc/byond-host/r2-credentials.json \
+  --check \
+  --json
+</code></pre>
+<p>How <code>publish_r2.py</code> prevents 404s and stays inside the 10 GB R2 free tier:</p>
+<ol>
+<li><strong>Skips unchanged hashes</strong>: Lists the shared bucket once and skips <code>packs/*</code> and <code>ui/*</code> objects
+whose key, byte size, and MD5 ETag already match, minimizing R2 Class A writes.</li>
+<li><strong>Enforces an 8.5 GiB shared bucket cap</strong>: Aborts before writing if projected multi-game bucket
+usage would exceed <code>--max-bucket-gib</code> (default <code>8.5</code> GiB, configurable up to <code>9.9</code> GiB).</li>
+<li><strong>Uploads <code>manifest.json</code> last</strong>: Uploads all new <code>packs/*</code> and <code>ui/*</code> objects with
+<code>Cache-Control: public, max-age=31536000, immutable</code>, verifies every file in <code>manifest.json</code> via
+<code>HEAD</code> on R2 (<code>200 OK</code> and exact <code>Content-Length</code>), and only then uploads <code>&lt;game&gt;/manifest.json</code>
+(<code>Cache-Control: no-cache, must-revalidate</code>). If compilation or R2 upload fails, the live world
+and live <code>manifest.json</code> stay untouched.</li>
+<li><strong>Retains recent generations</strong>: Preserves the latest <code>--keep-generations</code> (default <code>3</code>) manifest
+file sets in <code>&lt;game&gt;/_history/generations.json</code> while pruning older unreferenced hashes, so
+in-flight region handovers and connecting players never lose their active pack.</li>
+</ol>
+<h3 id="byond-516-tls-1-2-http-compatibility">BYOND 516 TLS 1.2 / HTTP <code>/packs/</code> compatibility</h3>
+<p>BYOND 516 Dream Seeker downloads <code>client.preload_rsc</code> <code>.zip</code> URLs through its native HTTP/WinINet
+client rather than WebView2/CEF:</p>
+<ul>
+<li>On Cloudflare Free zones, keep <strong>Universal SSL</strong> enabled and set <strong>Minimum TLS Version</strong> to
+<strong>TLS 1.2</strong> (never TLS 1.3-only) so Windows and Linux/Wine Dream Seeker clients can negotiate
+TLS 1.2 cipher suites.</li>
+<li>If legacy Wine/Windows clients require plain HTTP for <code>preload_rsc</code> <code>.zip</code> fetches, turn off
+zone-wide <strong>Always Use HTTPS</strong> and set <code>FORCE_HTTPS_EXCEPT_PACKS = &quot;true&quot;</code> on the Worker
+(see <a href="core/tools/cloudflare/asset-edge-worker.html">tools/cloudflare/asset-edge-worker/README.md</a>):
+<code>/&lt;game&gt;/ui/*</code>, <code>/&lt;game&gt;/manifest.json</code>, and <code>/status.json</code> redirect (<code>308</code>) to <code>https://</code>, while
+<code>/&lt;game&gt;/packs/*.zip</code> remains reachable over <code>http://</code>.</li>
+</ul></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/4029fdf8378ff03007acd1a469057c5e3d424b01">4029fdf</a> (api-docs-build → 4029fdf8378ff03007acd1a469057c5e3d424b01) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

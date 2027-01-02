@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/sparse-saver.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a> - <a href="https://civ13.github.io/architecture/">UML Atlas</a> - <a href="https://civ13.github.io/Civ13/crafting/">Crafting Atlas</a> - <a href="https://civ13.github.io/Civ13/wiki/">Wiki</a></header><main><h1>Generic sparse saver <aside>core/docs/sparse-saver.md</aside> <a href="https://github.com/Civ13/Civ13/blob/4029fdf8378ff03007acd1a469057c5e3d424b01/core/docs/sparse-saver.md"><img src="git.png" width="16" height="16" title="core/docs/sparse-saver.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>A saved level writes only the cells that differ from what an untouched cell of
+that level is. A <em>baseline</em> (<code>/datum/sparse_baseline</code>) says what an untouched
+cell is, so worlds with generated terrain, open sky or orbit levels, or fixed
+station maps never write hundreds of thousands of unchanged tiles.</p>
+<h2 id="choosing-baselines-for-a-level">Choosing baselines for a level</h2>
+<p>Games declare each level's baselines through <code>core_hooks().sparse_baselines(z)</code>
+in the order a cell is checked against them:</p>
+<pre><code class="language-dm">/datum/sparse_baseline/uniform/open_space
+	turf_type = /turf/space
+
+/datum/core_hooks/my_game/sparse_baselines(z)
+	if (z == 1)
+		return list(/datum/sparse_baseline/authored, /datum/sparse_baseline/uniform/open_space)
+	return null // defaults to /datum/sparse_baseline/ground
+</code></pre>
+<ul>
+<li>A cell the <strong>first</strong> baseline calls untouched is omitted from the save.</li>
+<li>A cell a <strong>later</strong> baseline calls untouched costs one template number in the
+level's run-length plain-cell grid (for example, a station hull wall breached
+to open space).</li>
+<li>Every other empty turf whose changed fields are plain scalars also goes into
+the run-length plain-cell grid (up to 255 templates per level).</li>
+<li>Every remaining changed cell (turfs holding saveable contents or non-scalar
+fields) is written in full.</li>
+<li>Returning an empty <code>list()</code> saves that level in full with no sparse header.</li>
+</ul>
+<h2 id="built-in-baselines">Built-in baselines</h2><table><thead><tr><th>Baseline</th><th><code>kind</code></th><th>An untouched cell is</th></tr></thead><tbody>
+<tr><td><code>/datum/sparse_baseline/uniform</code></td><td><code>&quot;uniform&quot;</code></td><td>An explicit <code>turf_type</code> (and optional <code>area_type</code>), such as open air, space vacuum, or test fixtures</td></tr>
+<tr><td><code>/datum/sparse_baseline/ground</code></td><td><code>&quot;ground&quot;</code></td><td>The most common unchanged <code>(turf, area)</code> pair sampled across the level</td></tr>
+<tr><td><code>/datum/sparse_baseline/generated</code></td><td><code>&quot;generated&quot;</code></td><td>What a deterministic generator lays at <code>(x, y)</code> from <code>cell_type(x, y)</code>, <code>cell_fields(x, y)</code> and <code>seed</code></td></tr>
+<tr><td><code>/datum/sparse_baseline/authored</code></td><td><code>&quot;authored&quot;</code></td><td>What the shipped map placed there at startup (<code>record_authored_map()</code>)</td></tr>
+</tbody></table>
+<h3 id="generated-levels">Generated levels (<code>generated</code>)</h3>
+<p>Subtype <code>/datum/sparse_baseline/generated</code> and answer <code>cell_type(x, y)</code> and
+optional <code>cell_fields(x, y)</code> from <code>(x, y, z, seed)</code> alone. The seed comes from
+<code>seed</code> on the baseline or <code>core_hooks().sparse_seed(z)</code> and is stored in the
+sparse header; loading a save against a different seed fails closed before any
+tile is touched.</p>
+<h3 id="shipped-maps">Shipped maps (<code>authored</code>)</h3>
+<p>For fixed maps that players modify over time:</p>
+<ol>
+<li>Call <code>sparse_saver().record_authored_map()</code> after the map has settled and
+before gameplay begins (<code>core_hooks().sparse_settle_map()</code> runs first). Each
+cell gets a startup digest of everything the saver would write for it, nested
+containers included.</li>
+<li>At save time, cells whose digest still matches startup are left out. If a
+saved movable points to or from an object on an untouched cell (via a
+<code>LAZY_VAR</code> or raw movable field), both cells are promoted to full cells so
+restored links never duplicate or orphan their peer.</li>
+<li>At load time, <code>load_world()</code> preflights every level first and verifies that
+all kept cells on the running server still match their startup prints. If
+people have already played on the server, the load refuses cleanly before
+clearing anything (<code>&quot;Restart the server to load this save.&quot;</code>). Untouched
+cells stay as the current map built them, so map updates take effect
+everywhere players did not build or change.</li>
+</ol>
+<h2 id="saving-and-loading">Saving and loading</h2>
+<pre><code class="language-dm">// Atomic folder save (writes to &lt;folder&gt;.pending/ with complete.txt last, then swaps):
+var/list/summary = sparse_saver().save_world(&quot;data/world_save/current/&quot;)
+
+// Preflighted multi-level load (recovers .pending/ or .prev/ if interrupted mid-swap):
+if (!sparse_saver().load_world(&quot;data/world_save/current/&quot;))
+	core_hooks().log_core(sparse_saver().last_error)
+
+// Single-level /savefile helpers:
+var/savefile/F = new(&quot;data/z1.sav&quot;)
+sparse_saver().write_level_savefile(F, 1)
+var/list/header = sparse_saver().read_savefile_header(F)
+sparse_saver().read_level_savefile(F, 1)
+</code></pre>
+<h2 id="hooks-and-atom-callbacks">Hooks and atom callbacks</h2>
+<ul>
+<li><code>core_hooks().sparse_baselines(z)</code> - ordered baseline list for level <code>z</code> (<code>null</code> = <code>ground</code>, <code>list()</code> = full).</li>
+<li><code>core_hooks().sparse_saved_levels()</code> - z-levels saved by <code>save_world()</code> when <code>levels</code> is omitted.</li>
+<li><code>core_hooks().sparse_seed(z)</code> - seed for <code>generated</code> baselines on level <code>z</code>.</li>
+<li><code>core_hooks().sparse_should_save(M)</code> - which movables save with their cell (<code>/obj</code> below invisibility 101 by default).</li>
+<li><code>core_hooks().sparse_runtime_var(A, name)</code> and <code>A.sparse_runtime_var(name)</code> - runtime-only fields excluded from saves and prints.</li>
+<li><code>A.sparse_map_rebuilt_var(name)</code> - map-derived fields (such as cable joins) ignored by authored prints and rejoined in <code>core_hooks().sparse_level_loaded(z)</code>.</li>
+<li><code>core_hooks().sparse_change_turf(T, turf_path)</code> - game-specific turf replacement hook (for example <code>T.ChangeTurf(turf_path)</code>).</li>
+<li><code>core_hooks().sparse_atom_extra_save(A)</code> / <code>sparse_atom_extra_load(A, extra)</code> - extra per-atom state such as reagents, materials, or baseturfs.</li>
+<li><code>A.sparse_before_save()</code> / <code>A.sparse_after_load()</code> - per-atom pre-save and post-load lifecycle hooks.</li>
+<li>Lazy references (<code>LAZY_VAR</code>, <code>/datum/lazy_ref</code>, and the raw-pointer <code>lazy_ref_guard()</code>) round-trip automatically and settle across levels before <code>sparse_after_load()</code> runs.</li>
+</ul></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/4029fdf8378ff03007acd1a469057c5e3d424b01">4029fdf</a> (api-docs-build → 4029fdf8378ff03007acd1a469057c5e3d424b01) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

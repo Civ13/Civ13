@@ -1,0 +1,96 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/assembly-core.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a> - <a href="https://civ13.github.io/architecture/">UML Atlas</a> - <a href="https://civ13.github.io/Civ13/crafting/">Crafting Atlas</a> - <a href="https://civ13.github.io/Civ13/wiki/">Wiki</a></header><main><h1>Assembly Core and MFD v2 <aside>core/docs/assembly-core.md</aside> <a href="https://github.com/Civ13/Civ13/blob/4029fdf8378ff03007acd1a469057c5e3d424b01/core/docs/assembly-core.md"><img src="git.png" width="16" height="16" title="core/docs/assembly-core.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>Game-neutral foundation for multi-component assemblies (vehicles, vessels, buildings, machines,
+furniture, computers, weapons) and composable multi-function displays. Nothing in <code>core/</code>
+names a game's parts, maps, eras, or rules; games supply part catalogs, skins, cost tables,
+validation checks, and movement physics on top.</p>
+<h2 id="modules">Modules (<code>core_assembly.dme</code>)</h2>
+<p>Include <code>core.dme</code>, or include <code>core_assembly.dme</code> after <code>core_base.dme</code> (and after
+<code>core/modules/mfd/mfd.dm</code> when MFD v2 integration is wanted).</p>
+<table><thead><tr><th>File</th><th>Types</th><th>Purpose</th></tr></thead><tbody>
+<tr><td><code>core/__defines/assembly.dm</code></td><td><code>CORE_HAS_ASSEMBLY</code>, <code>COMSIG_ASSEMBLY_MUTATED</code>, <code>ASSEMBLY_BUS_*</code>, <code>ASSEMBLY_BODY_*</code>, <code>ASSEMBLY_BLUEPRINT_PREFIX</code></td><td>Shared signals and constants</td></tr>
+<tr><td><code>core/modules/assembly/slot_host.dm</code></td><td><code>/datum/component/slot_host</code>, <code>/datum/assembly_part</code></td><td>Typed slot capacities, capability aggregation, deterministic <code>faults()</code>, install/remove hooks, and automatic <code>COMSIG_QDELETED</code> cleanup</td></tr>
+<tr><td><code>core/modules/assembly/bus_graph.dm</code></td><td><code>/datum/assembly_bus_graph</code>, <code>/datum/assembly_bus_node</code>, <code>/datum/assembly_bus_edge</code></td><td>Typed internal buses (<code>power</code>, <code>fuel</code>, <code>torque</code>, <code>fluid</code>, <code>signal</code>, <code>load</code>), reachability, shortest path, Edmonds-Karp <code>max_flow()</code>, <code>bus_balance()</code>, and cell/edge/node damage severing</td></tr>
+<tr><td><code>core/modules/assembly/blueprint.dm</code></td><td><code>/datum/assembly_blueprint</code>, <code>/datum/assembly_cell_spec</code></td><td>3D <code>(lx, ly, storey)</code> layered blueprints (base, skinned edges <code>N/S/E/W</code>, roof, undercarriage, typed slots, buses), deterministic BOM and topological stage compiler, canonical <code>C13ASM/2</code> encode/decode with MD5 check, and lossless <code>diff_against()</code></td></tr>
+<tr><td><code>core/modules/assembly/assembly.dm</code></td><td><code>/datum/assembly</code>, <code>/datum/assembly_body</code> (5 subtypes), <code>/datum/assembly_cell</code>, <code>/datum/assembly_blueprint_preview</code></td><td>Unified runtime assembly with dirty-cached mass, 3D center of mass, capabilities, and faults via <code>COMSIG_ASSEMBLY_MUTATED</code>, plus composable MFD page providers and read-only blueprint preview</td></tr>
+<tr><td><code>core/modules/assembly/design_plan.dm</code></td><td><code>/datum/piece_plan</code>, <code>/datum/design_plan</code>, <code>/datum/design_session</code>, <code>/proc/design_sessions()</code></td><td>Staged piece-by-piece accounting, polymorphic plans with <code>COMSIG_DESIGN_PLAN_SAVED</code> save hooks, and a lazy unified session registry with bounded undo/redo</td></tr>
+</tbody></table>
+<h2 id="slot-host">Slot host (<code>slot_host.dm</code>)</h2>
+<p>Attach <code>/datum/component/slot_host</code> to any datum or atom. Installed parts can be any <code>/datum</code>
+(or <code>/obj/item</code>) implementing the polymorphic <code>assembly_*</code> hooks, or stock <code>/datum/assembly_part</code>.</p>
+<pre><code class="language-dm">var/datum/component/slot_host/SH = host.AddComponent(
+	/datum/component/slot_host,
+	list(&quot;powerplant&quot; = 1, &quot;seat&quot; = 2),
+	list(&quot;powerplant&quot; = 1),
+)
+SH.install_part(engine)
+var/list/caps = SH.capabilities()
+var/list/faults = SH.faults()
+</code></pre>
+<p>Every install, remove, capacity change, or <code>qdel()</code> of an installed part emits
+<code>COMSIG_ASSEMBLY_MUTATED</code> on the parent datum.</p>
+<h2 id="internal-bus-graph">Internal bus graph (<code>bus_graph.dm</code>)</h2>
+<p><code>/datum/assembly_bus_graph</code> tracks directed or undirected edges across the six standard bus
+types (<code>power</code>, <code>fuel</code>, <code>torque</code>, <code>fluid</code>, <code>signal</code>, <code>load</code>). Nodes anchor to optional local
+cell keys <code>&quot;lx,ly,storey&quot;</code> and edges declare optional <code>via_cells</code>, so <code>sever_cell(&quot;0,1,0&quot;)</code>
+severs every node and conduit passing through a damaged cell in one call.</p>
+<pre><code class="language-dm">var/datum/assembly_bus_graph/G = new
+G.add_node(ASSEMBLY_BUS_TORQUE, &quot;engine&quot;, 400, 0, &quot;0,0,0&quot;)
+G.add_node(ASSEMBLY_BUS_TORQUE, &quot;axle&quot;, 0, 250, &quot;0,2,0&quot;)
+G.add_edge(ASSEMBLY_BUS_TORQUE, &quot;engine&quot;, &quot;axle&quot;, TRUE, 350, 0, list(&quot;0,1,0&quot;))
+G.can_reach(ASSEMBLY_BUS_TORQUE, &quot;engine&quot;, &quot;axle&quot;) // TRUE
+G.sever_cell(&quot;0,1,0&quot;)                              // severs the shaft passing through (0,1,0)
+G.can_reach(ASSEMBLY_BUS_TORQUE, &quot;engine&quot;, &quot;axle&quot;) // FALSE
+</code></pre>
+<h2 id="blueprints-and-canonical-codec">Blueprints and canonical <code>C13ASM/2</code> codec (<code>blueprint.dm</code>)</h2>
+<p>Every preset, surveyed assembly, and player plan shares one canonical 3D schema:</p>
+<ul>
+<li><code>set_cell(lx, ly, storey, base_kind, base_material, base_skin, mass)</code> builds arbitrary
+connected polygons across negative and positive storeys.</li>
+<li><code>C.set_edge(side, part_id, material, skin, armour, max_hp, mass)</code> attaches skinned modular
+perimeter parts on <code>N</code>, <code>S</code>, <code>E</code>, or <code>W</code>, decoupling visual skins from part types.</li>
+<li><code>compile_bom(cost_catalog)</code> returns deterministic sorted <code>items</code> and <code>materials</code> counts.</li>
+<li><code>compile_stages(cost_catalog)</code> topologically orders build steps (<code>base</code> lowest storey first,
+then <code>undercarriage</code>, <code>edges</code>, <code>roof</code>, <code>slots</code>, <code>buses</code>) and <code>to_piece_plan()</code> emits a ready
+<code>/datum/piece_plan</code>.</li>
+<li><code>encode()</code> outputs <code>C13ASM/2:&lt;md5-8&gt;:&lt;canonical-json&gt;</code>; <code>assembly_blueprint_decode()</code> checks
+the prefix, MD5 checksum, version, cell coordinates, and edge sides before constructing a
+blueprint.</li>
+<li><code>diff_against(target)</code> losslessly compares a blueprint against another blueprint or a live
+<code>/datum/assembly</code>, reporting missing/extra/changed cells, bases, edges, roofs,
+undercarriages, slots, and missing/extra/damaged buses.</li>
+</ul>
+<h2 id="unified-runtime-assembly-and-dirty-cache">Unified runtime assembly and dirty cache (<code>assembly.dm</code>)</h2>
+<p><code>/datum/assembly</code> binds one <code>/datum/assembly_body</code> (<code>static</code>, <code>mobile_grid</code>, <code>rail_consist</code>,
+<code>turf_hull</code>, or <code>single_atom</code>), live <code>/datum/assembly_cell</code> entries, and a
+<code>/datum/assembly_bus_graph</code>.</p>
+<ul>
+<li><code>total_mass()</code>, <code>center_of_mass()</code>, <code>capabilities()</code>, and <code>faults()</code> are cached and only
+recompute when <code>COMSIG_ASSEMBLY_MUTATED</code> fires from a cell, slot host, bus graph, or dynamic
+<code>set_extra_mass()</code> change.</li>
+<li><code>assembly_instantiate(bp)</code> instantiates a live assembly from any blueprint, and
+<code>survey_blueprint()</code> exports it back losslessly so <code>instantiate -&gt; survey</code> roundtrips cleanly.</li>
+</ul>
+<h2 id="mfd-v2">MFD v2 (<code>core/modules/mfd/mfd.dm</code>)</h2>
+<p>MFD v2 stays backwards compatible with existing <code>/atom</code> MFD sources while upgrading the core
+protocol (<code>CORE_HAS_MFD_V2</code>):</p>
+<ul>
+<li><strong><code>/datum</code> sources:</strong> All <code>mfd_*</code> hooks live on <code>/datum</code> (with <code>/atom/mfd_title()</code> keeping
+<code>&quot;[name]&quot;</code>), so <code>/datum/assembly</code>, <code>/datum/assembly_blueprint_preview</code>, and pure-datum
+controllers open directly without fake out-of-world <code>/obj</code> proxies.</li>
+<li><strong>Composable page providers:</strong> Sources may return <code>/datum/mfd_page_provider</code> instances from
+<code>mfd_providers(user)</code> (sorted stably by <code>priority</code>). <code>/datum/assembly</code> automatically composes
+its overview provider, custom providers, and providers contributed by installed slot parts.
+<code>/datum/assembly_blueprint_preview</code> runs the same providers against a read-only virtual
+assembly for zero-drift blueprint previews.</li>
+<li><strong>Ready handshake and MD5 diffing:</strong> <code>show_display()</code> initializes <code>last_reading_digest</code> from
+<code>md5(first_json)</code> to eliminate the duplicate push on the first poll tick. Once the client
+sends <code>mfd=mfd_ready</code> (or calls <code>mark_ready()</code>), stationary displays stop periodic <code>repeat</code>
+rebroadcasts while still pushing immediately whenever the digest changes.</li>
+<li><strong>Revisioned static payloads:</strong> Sources or providers may return a non-null revision from
+<code>mfd_static_revision()</code> and static data from <code>mfd_static()</code>. Static data is embedded on open
+and resent only when the revision or page changes (or on pre-ready retry / forced sync).</li>
+<li><strong>Timers, escaping, slots, and payloads:</strong> Displays poll via a single <code>TIMER_LOOP</code> canceled in
+<code>Destroy()</code>; embedded initial JSON escapes <code>&lt;</code>, U+2028, and U+2029; <code>close_all()</code> closes all
+open slots for a mob (including extra slots past <code>slots</code>); <code>max_value_length</code> defaults to 256
+(overridable per frame or via <code>mfd_max_value_length()</code>) alongside optional structured JSON
+<code>payload</code> handling via <code>mfd_order_payload()</code>.</li>
+</ul></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/4029fdf8378ff03007acd1a469057c5e3d424b01">4029fdf</a> (api-docs-build → 4029fdf8378ff03007acd1a469057c5e3d424b01) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

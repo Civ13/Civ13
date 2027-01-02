@@ -1,0 +1,284 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/tools/discord_activity/README.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a> - <a href="https://civ13.github.io/architecture/">UML Atlas</a> - <a href="https://civ13.github.io/Civ13/crafting/">Crafting Atlas</a> - <a href="https://civ13.github.io/Civ13/wiki/">Wiki</a></header><main><h1>Discord Activity Proxy &amp;amp; Web Client <aside>core/tools/discord_activity/README.md</aside> <a href="https://github.com/Civ13/Civ13/blob/4029fdf8378ff03007acd1a469057c5e3d424b01/core/tools/discord_activity/README.md"><img src="git.png" width="16" height="16" title="core/tools/discord_activity/README.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>A game-neutral <a href="https://docs.discord.com/developers/activities/overview">Discord Activity</a>
+proxy and browser/WebGL2 client for BYOND games using <code>core/modules/discord/discord_activity.dm</code>.
+<strong>My character</strong> shows a player the 15x15 tiles around their character, live, and <strong>Play</strong>
+lets them play it from Discord or a normal browser. Beside the chat line they pick Say, Emote
+or Command (<code>commands.js</code>). Optional game plugins (such as <code>planners</code> or <code>hotel</code>) can be
+wired by a consuming game repository without modifying <code>core</code>.</p>
+<pre><code>Discord client -&gt; Discord's proxy -&gt; HTTPS tunnel -&gt; server.mjs (127.0.0.1) -&gt; each world's world/Topic
+</code></pre>
+<ul>
+<li>
+<p><strong>Who is asking</strong> comes from Discord. Inside Discord, with proxy authentication on, its
+proxy signs every request with the application's key. Opened in a browser, the page asks
+the visitor to sign in with Discord using OAuth2 with PKCE (no client secret) and keeps a
+signed session cookie; the Discord access token is used once to identify them and is not
+stored. A request with neither gets only the page, or a JSON <code>signed_out</code> refusal.</p>
+</li>
+<li>
+<p><strong>Who may see what</strong> is decided by the game on every frame: a player sees the characters
+of the BYOND keys verified to their Discord account, nobody else's.</p>
+</li>
+<li>
+<p><strong>Someone without a BYOND key</strong> can make one character when the game allows it, once
+the bot vouches for their Discord account. The page keeps a random device ID in a cookie,
+which bans follow.</p>
+</li>
+<li>
+<p><strong>Its token</strong> (<code>&lt;group root&gt;/discordplay-token.txt</code>, or <code>token_file</code> per game) can only
+watch, play, and run optional planner actions for the player who asks. It stays on the host
+and is never sent to the page or logged. A world that refuses it is left alone for ten
+minutes, because five refusals lock the host's other tools out too.</p>
+</li>
+<li>
+<p><strong>Discord's page rules</strong> (Content-Security-Policy) run script files and code made while
+running, but no inline scripts. <code>page-shim.js</code> runs game-window scripts as files and wires
+up <code>on...</code> attributes, and <code>dialog-bridge.js</code> routes <code>alert</code>/<code>confirm</code>/<code>prompt</code> to modal
+<code>&lt;dialog&gt;</code> elements.</p>
+</li>
+<li>
+<p><strong>The view</strong> is drawn with WebGL 2 (<code>scene.js</code> works out what lies where, <code>paint.js</code>
+draws it), as smoothly as the device can: walks slide between the game's updates. A
+device without WebGL 2 uses <code>byond-devtools</code>' renderer in a worker (<code>draw.js</code>). Each
+picture is sent once, and whole icon files are never sent.</p>
+</li>
+<li>
+<p><strong>Frames</strong>: the page keeps four requests open, each answered with one frame, so frames keep
+coming however long an answer travels. The service asks a world 20 times a second for each
+viewer; more viewers share what the world says it can take (<code>rate</code>).</p>
+</li>
+<li>
+<p><strong>Playing</strong> works for a player's own saved characters while nobody plays them in the game.
+<code>play.js</code> sends clicks, steps, hotkeys, the right-click menu (press and hold on a phone),
+chat and answers, and shows chat, inspector panels, questions and windows. <code>keys.js</code> lists
+the keys and buttons and <code>choices.js</code> lays menus out in columns with number keys. Windows
+are the game's own pages in a sandboxed frame (<code>game-page.js</code>).</p>
+</li>
+<li>
+<p><strong>Interact</strong> in the right-click menu and the Tile list is a plain click with the hand in use, for things carried or beside
+the character. The page adds it, in place of a game's own <code>interact</code>, which typed commands still find.</p>
+</li>
+<li>
+<p><strong>Walking by a click</strong>: a plain click on far ground, or Walk here in the right-click menu (<code>walkto</code>), walks there
+where the game plans routes: it overrides <code>start_walk_to()</code>, <code>click_walks()</code>, <code>offers_walk_to()</code> and
+<code>walk_to_next()</code> of <code>/datum/discord_activity</code>. A held walking key takes over. <strong>Click to walk</strong> in the page's menu
+turns the plain click off or on for that device.</p>
+</li>
+<li>
+<p><strong>The new page</strong> (<code>frame.js</code>, <code>frame.css</code>) stands beside the old one: <strong>New page</strong> in the page's menu goes to it
+and back, for that device. The picture is 21x15 tiles or 15x15 (Settings, or drag the edges), the story with its
+channels and a typed line is under it, and side tabs are beside it. The page names no game. A game fills it in by
+overriding these procs of <code>/datum/discord_activity</code>:</p>
+<ul>
+<li><code>page_frame(W, M)</code>: its tabs, gauges and channels. Null, the default, offers no new page.</li>
+<li><code>page_panel(W, M, panel)</code>: the blocks of the open tab. The kinds are listed over <code>BLOCKS</code> in <code>frame.js</code>; bodies
+for aiming, worn things and wounds are drawn from the character's own limb masks.</li>
+<li><code>page_act(W, M, part, value)</code>: what a press does. The game checks it again; the page is never trusted.</li>
+<li><code>page_dances(W, M, name)</code>: the dances by kind, and the poses of one for its preview (<code>moves.js</code>).</li>
+</ul>
+<p>While the side tabs show, the picture has no hands or slots on it, so their boxes take what those took: a click uses
+what is in hand on the thing, Shift, Ctrl, Alt and the middle button go with it, and a mouse or a finger drags it onto
+another box, a slot, a bag or the picture; in a tab that scrolls, a finger rests on it for a moment first. The menu of a worn
+thing also takes it off. A <code>worn</code> slot tells <code>hand</code> and its own number after whether the held thing fits, a <code>bag</code> block its
+bag as <code>id</code>, and one whose places are slots of their own, as hands are, the empty ones as <code>free</code>, all from <code>W.menu_id()</code>.</p>
+</li>
+<li>
+<p><strong>Drags</strong> (<code>drag</code>) go from a thing (<code>id</code>) or a tile (<code>x</code>, <code>y</code>) to a thing (<code>to</code>) or a tile (<code>tx</code>, <code>ty</code>), and reach the game as
+its own <code>MouseDrop()</code>. One that begins on bare ground takes up the thing beside the pointer on that tile, for things as
+thin as a cable; with none there, a longer one goes from tile to tile.</p>
+</li>
+<li>
+<p><strong>Typed commands</strong> (<code>orders.js</code>) name a thing: <code>take axe</code>, <code>chop 2.oak</code> (the second nearest), <code>give bread to man</code>,
+<code>north 3</code>, <code>take stick; take flint</code> (five at most). The page finds the thing among what the character sees or carries,
+walks there and sends what a click or the thing's own menu would, so a typed command can do nothing a click can't. A
+command of the character's own with exactly that name comes first. Any click, walking key or press ends what is left.
+A game may override, on <code>/datum/discord_activity</code>:</p>
+<ul>
+<li><code>page_carried(W, M)</code>: what is in the hands, worn and in bags, as <code>[id, name, &quot;hand&quot; | &quot;worn&quot; | &quot;bag&quot;]</code>.</li>
+<li><code>is_working(W, M)</code>: whether the character is in the middle of timed work; the next command waits for its end.</li>
+<li><code>stride_begins(W, M)</code> and <code>stride_danger(W, M)</code>: why a typed walk must stop now, as a line of chat, or null.</li>
+</ul>
+</li>
+<li>
+<p><strong>Places in words</strong> (<code>place.js</code>): when the character comes to a place, the story tells its name and text, the ways on,
+who is about and what there is to see, and each name is a link. The game gives the place; people and things come from the
+picture, so the words never tell more than it shows. <code>look</code> tells it again, <code>up</code> and <code>down</code> take the stairs, and
+<code>go to</code> takes a way on by its name. <strong>Both</strong>, <strong>Picture</strong> and <strong>Story</strong> over the story choose what stands there. In
+Story the place stays over the lines with how far everything is, and the story says who comes. A game overrides:</p>
+<ul>
+<li><code>page_place(W, M)</code>: <code>id</code>, <code>name</code>, <code>text</code>, and if it has them <code>note</code>, <code>details</code> and <code>ways</code> as <code>[key, name]</code>; <code>unseen</code>
+for somebody who can't see. Null for no place, FALSE to stay with the last one, as in a doorway.</li>
+<li><code>page_way(W, M, key)</code>: starts the walk to a way on. <code>page_detail(W, M, name)</code>: tells a detail of the place.</li>
+</ul>
+</li>
+<li>
+<p><strong>The map</strong> (<code>map.js</code>) is what the character has seen, drawn from the picture's own colours: a round one beside the
+gauges, and the <strong>Map</strong> tab with places to go back to. It stays on the player's device (IndexedDB), one map for each
+character and land, so saves don't grow. <code>go to</code> a known place, or a click on the map, looks for a way over ground that
+was seen and walks it a stretch at a time; <code>remember camp</code> and <code>forget camp</code> name places. A game overrides:</p>
+<ul>
+<li><code>page_land(W, M)</code>: the land, as <code>id</code>, <code>storey</code>, <code>name</code> and <code>who</code>. The id has to change with every new round. Null for
+no map, as aboard a ship.</li>
+<li><code>page_sight(W, M, known)</code>: the tiles the character makes out now, without the dark ones.</li>
+<li><code>page_ground(W, M, T)</code>: <code>.</code> ground, <code>#</code> something in the way, <code>+</code> a door, <code>&lt;</code> stairs, or null for none of it.</li>
+<li><code>walk_to_ground(W, M, T, storey)</code>: starts one stretch of the walk. <code>known</code> in <code>page_place()</code> keeps that place's name.</li>
+</ul>
+</li>
+<li>
+<p><strong>Leaving and coming back</strong>: the story opens with what happened to the character since the player left. A tab with the id
+<code>rest</code> is the one about leaving: a typed <code>leave</code> opens it, and the blocks <code>leave</code> and <code>go</code> are made for it. <strong>Stop
+playing</strong> asks once more only when the character is in danger. A game overrides:</p>
+<ul>
+<li><code>page_recap(W, M)</code>: plain sentences about the time away, from what the character can tell. <code>W.recap</code> keeps them.</li>
+<li><code>page_risk(W, M)</code>: why this is a bad place to leave the character, or null.</li>
+</ul>
+</li>
+<li>
+<p><strong>Trade</strong> (<code>trade.js</code>): while the character trades with somebody, a <strong>Trade</strong> tab shows what each side gives. Typed <code>offer</code>,
+<code>take back</code>, <code>agree</code> and <code>end trade</code> do the same. <code>core/modules/trade/trade_table.dm</code> keeps the trade, also for those who
+play without the page: a game calls <code>trade_desk().ask(M, other)</code> and answers the <code>trade_</code> hooks in <code>core/datums/hooks.dm</code>.
+<code>page_item(W, thing)</code> is how a thing looks in its boxes.</p>
+</li>
+<li>
+<p><strong>Moving limbs</strong> (<code>limbs.js</code>) and <strong>Tilted view</strong> (<code>tilt.js</code>) render animated limbs and
+angled walls/objects when the world supplies <code>limbs</code>/<code>walls</code> frame metadata.
+Until the player presses the button, <code>discord_watch</code> has no <code>tilt</code>, and the game shows what suits the
+map. After that it is 1 or 0.</p>
+</li>
+<li>
+<p><strong>Movements that play once</strong> (a gate that opens, a lever thrown) show when the game plays them
+with the core's <code>show_flick(state, thing)</code> in place of <code>flick(state, thing)</code>. <strong>Smoke and
+sparks</strong> (<code>particles.js</code>) rise from whatever has <code>particles</code>, without their gradients and
+depth. What <code>animate()</code> moves isn't seen, and a device without WebGL 2 shows neither.</p>
+</li>
+<li>
+<p><strong>Sound</strong> (<code>sound.js</code>) fetches audio files from <code>/sound/</code> and plays them by distance and
+panning.</p>
+</li>
+</ul>
+<h2 id="run-it">Run it</h2>
+<p>Needs Node 22 or newer and a checkout of <code>byond-devtools</code> on the machine that hosts the
+worlds.</p>
+<pre><code>node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
+</code></pre>
+<pre><code class="language-json">{
+  &quot;port&quot;: 47302,
+  &quot;application_id&quot;: &quot;&lt;Discord application ID&gt;&quot;,
+  &quot;public_key&quot;: &quot;&lt;its public key, from General Information&gt;&quot;,
+  &quot;public_url&quot;: &quot;https://discord-app.example.com&quot;,
+  &quot;group_root&quot;: &quot;D:/Worlds/group&quot;,
+  &quot;devtools&quot;: &quot;D:/GitHub/byond-devtools&quot;,
+  &quot;servers&quot;: [&quot;&lt;Discord server ID&gt;&quot;]
+}
+</code></pre>
+<ul>
+<li><code>servers</code> lists the Discord servers whose members may use it. <code>players</code> (user IDs) lets
+single people in anywhere, and <code>&quot;everyone&quot;: true</code> lets in anyone who can open it. With none
+of them it answers nobody.</li>
+<li><code>public_url</code> is the address browsers use to reach it. Discord sign-in returns to
+<code>&lt;public_url&gt;/auth/callback</code>. If omitted, the service derives it from forwarded host/proto
+headers.</li>
+<li>When <code>games</code> is omitted, <code>group_root</code> is served as the single default game (<code>default_game_id</code>,
+default <code>civ13</code>). To host one or more custom games, pass a <code>games</code> map:</li>
+</ul>
+<pre><code class="language-json">{
+  &quot;port&quot;: 47302,
+  &quot;application_id&quot;: &quot;&lt;Discord application ID&gt;&quot;,
+  &quot;public_key&quot;: &quot;&lt;its public key, from General Information&gt;&quot;,
+  &quot;devtools&quot;: &quot;D:/GitHub/byond-devtools&quot;,
+  &quot;servers&quot;: [&quot;&lt;Discord server ID&gt;&quot;],
+  &quot;profile_origin&quot;: null,
+  &quot;games&quot;: {
+    &quot;kepler-station&quot;: {
+      &quot;name&quot;: &quot;Kepler Station&quot;,
+      &quot;group_root&quot;: &quot;D:/KeplerStation&quot;,
+      &quot;token_file&quot;: &quot;D:/KeplerStation/discordplay-token.txt&quot;,
+      &quot;tgui_dir&quot;: &quot;tgui/public&quot;,
+      &quot;tgui_regex&quot;: &quot;^(tgui(?:-common|-panel)?\\.bundle)\\.(js|css)$&quot;,
+      &quot;icon_dirs&quot;: [&quot;icons&quot;],
+      &quot;sound_dirs&quot;: [&quot;sound&quot;],
+      &quot;lobby_land&quot;: null,
+      &quot;slots&quot;: [],
+      &quot;planners&quot;: false,
+      &quot;single_world&quot;: { &quot;id&quot;: &quot;station&quot;, &quot;port&quot;: 2506 }
+    }
+  }
+}
+</code></pre>
+<p><code>single_world</code> is used only when <code>launcher-host-status.json</code> is absent. Window assets are
+served from <code>/window/&lt;game&gt;/&lt;land&gt;/&lt;name&gt;</code> (and <code>/window/&lt;land&gt;/&lt;name&gt;</code> for the first
+configured game) and restricted to <code>tgui_dir</code> and <code>tgui_regex</code> with symlink-escape checks.
+The icon fonts of a tgui window (<code>font-awesome.css</code>, <code>v4shim.css</code>, <code>tgfont.css</code> and their font
+files) come from the game's <code>html/font-awesome/</code> and <code>tgui/packages/tgfont/static/</code>.</p>
+<p>A game that supports only some of the keys names them in <code>offered_presses()</code>; the page then leaves
+out the other buttons and keys. <code>command_refusal()</code> decides which commands still run while a
+character can't act, and what the player is told about the rest.</p>
+<h2 id="parameterization-optional-plugins">Parameterization &amp; Optional Plugins</h2>
+<p>Game-specific defaults can be overridden via config keys, CLI flags, <code>createApp(config, options)</code>,
+or environment variables:</p>
+<table><thead><tr><th style="text-align: left">Setting</th><th style="text-align: left">Config key</th><th style="text-align: left">CLI flag</th><th style="text-align: left">Env var</th><th style="text-align: left">Default</th></tr></thead><tbody>
+<tr><td style="text-align: left">Default game ID</td><td style="text-align: left"><code>default_game_id</code></td><td style="text-align: left"><code>--game-id</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_GAME_ID</code></td><td style="text-align: left"><code>civ13</code></td></tr>
+<tr><td style="text-align: left">Default game name</td><td style="text-align: left"><code>default_game_name</code></td><td style="text-align: left"><code>--game-name</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_GAME_NAME</code></td><td style="text-align: left"><code>Civ13</code></td></tr>
+<tr><td style="text-align: left">Page title</td><td style="text-align: left"><code>app_name</code></td><td style="text-align: left"><code>--app-name</code></td><td style="text-align: left">-</td><td style="text-align: left">First game name</td></tr>
+<tr><td style="text-align: left">Default TGUI dir</td><td style="text-align: left"><code>default_tgui_dir</code></td><td style="text-align: left"><code>--tgui-dir</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_TGUI_DIR</code></td><td style="text-align: left"><code>UI/tgui</code></td></tr>
+<tr><td style="text-align: left">Default TGUI regex</td><td style="text-align: left"><code>default_tgui_regex</code></td><td style="text-align: left"><code>--tgui-regex</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_TGUI_REGEX</code></td><td style="text-align: left"><code>civ13-tgui</code> / <code>civ13-tgui-bootstrap</code> JS/CSS with optional hex hash</td></tr>
+<tr><td style="text-align: left">Profile proxy origin</td><td style="text-align: left"><code>profile_origin</code></td><td style="text-align: left"><code>--profile-origin</code> / <code>--no-profile</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_PROFILE_ORIGIN</code></td><td style="text-align: left"><code>https://civ13.com</code></td></tr>
+<tr><td style="text-align: left">Session cookie</td><td style="text-align: left"><code>session_cookie</code></td><td style="text-align: left"><code>--session-cookie</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_SESSION_COOKIE</code></td><td style="text-align: left"><code>civ13_session</code></td></tr>
+<tr><td style="text-align: left">OAuth state cookie</td><td style="text-align: left"><code>state_cookie</code></td><td style="text-align: left"><code>--state-cookie</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_STATE_COOKIE</code></td><td style="text-align: left"><code>civ13_oauth_state</code></td></tr>
+<tr><td style="text-align: left">Device cookie</td><td style="text-align: left"><code>device_cookie</code></td><td style="text-align: left"><code>--device-cookie</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_DEVICE_COOKIE</code></td><td style="text-align: left"><code>civ13_device</code></td></tr>
+<tr><td style="text-align: left">Plugin base dir</td><td style="text-align: left"><code>plugin_dir</code></td><td style="text-align: left"><code>--plugin-dir</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_PLUGIN_DIR</code></td><td style="text-align: left">Module dir</td></tr>
+<tr><td style="text-align: left">Planners module</td><td style="text-align: left"><code>planners_module</code></td><td style="text-align: left"><code>--planners-module</code> / <code>--no-planners</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_PLANNERS_MODULE</code></td><td style="text-align: left"><code>&lt;plugin_dir&gt;/planners.mjs</code></td></tr>
+<tr><td style="text-align: left">Hotel module</td><td style="text-align: left"><code>hotel_module</code></td><td style="text-align: left"><code>--hotel-module</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_HOTEL_MODULE</code></td><td style="text-align: left"><code>&lt;plugin_dir&gt;/hotel.mjs</code></td></tr>
+<tr><td style="text-align: left">Hotel static dir</td><td style="text-align: left"><code>hotel_dir</code></td><td style="text-align: left"><code>--hotel-dir</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_HOTEL_DIR</code></td><td style="text-align: left"><code>&lt;plugin_dir&gt;/hotel</code></td></tr>
+<tr><td style="text-align: left">Extra static dirs</td><td style="text-align: left"><code>public_dirs</code></td><td style="text-align: left"><code>--public-dir</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_PUBLIC_DIRS</code></td><td style="text-align: left"><code>[]</code></td></tr>
+<tr><td style="text-align: left">Fallback repo root</td><td style="text-align: left"><code>repo_root</code></td><td style="text-align: left"><code>--repo-root</code></td><td style="text-align: left">-</td><td style="text-align: left"><code>../..</code></td></tr>
+<tr><td style="text-align: left">Chat translator proxy</td><td style="text-align: left"><code>translator_url</code></td><td style="text-align: left"><code>--translator-url</code></td><td style="text-align: left">-</td><td style="text-align: left"><code>null</code></td></tr>
+</tbody></table>
+<p>When <code>translator_url</code> is set to a loopback HTTP URL (<code>http://127.0.0.1:&lt;port&gt;</code> or <code>http://localhost:&lt;port&gt;</code>),
+authenticated browser and Discord Activity sessions can call <code>POST /api/translate</code> with <code>{ text, source, target }</code>
+(bounded size and timeout) without routing translation through DreamDaemon <code>world/Topic</code>.</p>
+<p><code>planners</code> and <code>hotel</code> are loaded dynamically at startup when configured; if the plugin modules
+or static folders are absent on disk, startup continues cleanly with those features disabled.
+<code>public/app.js</code> also loads <code>./planners.js</code> dynamically on demand and hides the Planners tab
+when the plugin is absent or disabled for the active game.</p>
+<h2 id="browser-sign-in">Browser sign-in</h2>
+<p>Outside Discord the page shows a <strong>Sign in with Discord</strong> prompt linking to <code>/auth/login</code>.
+That sends the browser to Discord's OAuth2 authorization page and returns to <code>/auth/callback</code>,
+where the one-time code is exchanged with S256 PKCE and no client secret.</p>
+<p><code>GET /api/auth/me</code> reports whether the visitor is signed in. <code>POST /api/auth/logout</code> and
+<code>GET /auth/logout</code> clear the browser session.</p>
+<h2 id="browser-voice-gateway-optional">Browser voice gateway (optional)</h2>
+<p>Standalone web browser players can use proximity and radio voice through an authenticated
+WebSocket-to-RMAD v1 TCP bridge (<code>voice_gateway.mjs</code>) targeting a Rigmesh
+<code>ProximityVoiceServer</code>. It is <strong>disabled by default</strong>. Enable it with <code>voice_gateway</code> in
+config or CLI flags:</p>
+<pre><code class="language-json">{
+  &quot;voice_gateway&quot;: {
+    &quot;router_host&quot;: &quot;127.0.0.1&quot;,
+    &quot;router_port&quot;: 47400,
+    &quot;token_url&quot;: &quot;http://127.0.0.1:47401/voice/token&quot;,
+    &quot;codec&quot;: &quot;ima_adpcm&quot;,
+    &quot;allowed_origins&quot;: []
+  }
+}
+</code></pre>
+<p>CLI overrides: <code>--voice-router host:port</code>, <code>--voice-token-url &lt;url&gt;</code>, <code>--voice-world &lt;id&gt;</code>,
+and <code>--voice-codec ima_adpcm|s16le</code>.</p>
+<ul>
+<li><code>GET /api/voice/config</code> returns non-secret capabilities (<code>voice_enabled</code>, <code>codec</code>,
+<code>codec_id</code>, <code>sample_rate</code>, <code>frame_samples</code>, <code>ws_path</code>). <code>/api/modes</code> also includes
+<code>voice_enabled</code>.</li>
+<li><code>GET /api/voice?view=&lt;id&gt;</code> upgrades to RFC 6455 WebSocket only after strict <code>Origin</code>
+verification (CSWSH protection), Discord proxy signature or signed browser session cookie,
+<code>servers</code>/<code>players</code>/<code>everyone</code> allowlist check, and ownership check on <code>view</code>.</li>
+<li>Uses canonical Rigmesh <code>RMAD</code> v1 codec IDs (<code>0 = s16le</code>, <code>2 = ima_adpcm</code>), self-contained
+mono IMA-ADPCM blocks (48 kHz, 480 samples / 10 ms), server-enforced <code>stream_id</code> and PTT
+gating, bounded backpressure, and rate limiting.</li>
+<li><code>public/voice.js</code> + <code>public/voice-worklet.js</code> run cleanly under strict CSP (no inline
+scripts or blob URLs), with <code>AudioWorklet</code> + <code>ScriptProcessorNode</code> fallback, a bounded
+per-speaker jitter buffer (40 ms target / 80 ms cap), and additive multi-speaker mixing.</li>
+</ul>
+<h2 id="tests">Tests</h2>
+<p>Run the standalone server, topic, sprite, and plugin tests (mocking <code>decodeDmi</code>, Topic TCP,
+and optional plugins with zero external checkouts or npm installs):</p>
+<pre><code>node --test tools/discord_activity/test_server.mjs
+</code></pre></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/4029fdf8378ff03007acd1a469057c5e3d424b01">4029fdf</a> (api-docs-build → 4029fdf8378ff03007acd1a469057c5e3d424b01) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

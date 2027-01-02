@@ -1,0 +1,622 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Sol Zero - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/gamemodes/Sol_Zero.html">
+<meta name="description" content="Sol Zero is a cooperative Mars landing round for one to six players. Your crew starts in orbit aboard a single Kettle lander, talks the pilot down onto level ground, unfolds the Loom to print a sealed habitat, mines Martian ice and basalt, rides out surface hazards, and either brings a Colony Beacon">
+<meta property="og:title" content="Sol Zero - Civilization 13 Wiki">
+<meta property="og:description" content="Sol Zero is a cooperative Mars landing round for one to six players. Your crew starts in orbit aboard a single Kettle lander, talks the pilot down onto level ground, unfolds the Loom to print a sealed habitat, mines Martian ice and basalt, rides out surface hazards, and either brings a Colony Beacon">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/gamemodes/Sol_Zero.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sol Zero - Civilization 13 Wiki">
+<meta name="twitter:description" content="Sol Zero is a cooperative Mars landing round for one to six players. Your crew starts in orbit aboard a single Kettle lander, talks the pilot down onto level ground, unfolds the Loom to print a sealed habitat, mines Martian ice and basalt, rides out surface hazards, and either brings a Colony Beacon">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Sol Zero - Civilization 13 Wiki"},{"type":10,"content":"Sol Zero is a cooperative Mars landing round for one to six players. Your crew starts in orbit aboard a single Kettle lander, talks the pilot down onto level ground, unfolds the Loom to print a sealed habitat, mines Martian ice and basalt, rides out surface hazards, and either brings a Colony Beacon"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/gamemodes/Sol_Zero.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        <meta name="color-scheme" content="dark light">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/gamemodes/Sol_Zero.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="sol-zero"><a class="header" href="#sol-zero">Sol Zero</a></h1>
+<p>Sol Zero is a cooperative Mars landing round for one to six players. Your crew starts in orbit aboard a single Kettle lander, talks the pilot down onto level ground, unfolds the Loom to print a sealed habitat, mines Martian ice and basalt, rides out surface hazards, and either brings a Colony Beacon online or refuels the Kettle to lift off back to orbit. Pick it in the <strong>PvE</strong> map vote.</p>
+<p><img src="../images/kettle_lander.png" alt="A landed Kettle lander with its south hatch, four corner tanks and unfolded solar leaves" /></p>
+<h2 id="objective"><a class="header" href="#objective">Objective</a></h2>
+<ul>
+<li><strong>Survive and build:</strong> Land safely, pressurize a printed habitat, set up power, water, oxygen and hydroponics, and keep the crew alive through Martian hazards.</li>
+<li><strong>Win the round:</strong> Either print and power a <strong>Colony beacon</strong> inside a sealed breathable room to establish a self-sustaining outpost, or repair and refuel the Kettle to 150 units of methalox, strap in and <strong>Lift off</strong> for orbit. After lighting the Colony Beacon you can keep building or lift off in the Kettle to finish the round.</li>
+<li><strong>Mission failure:</strong> Every crewmember starts with <strong>three lives</strong>. If everyone loses all three lives, the round ends in failure.</li>
+</ul>
+<h2 id="joining-and-gear"><a class="header" href="#joining-and-gear">Joining and gear</a></h2>
+<p>Choose <strong>Lander crew</strong> in the lobby. You start with strong crafting skills, a pressure suit, a pressure helmet with a built-in visor lamp (<strong>Toggle helmet lamp</strong>), a full air tank, a suit patch kit and an ear radio headset (start a message with <strong>;</strong> to talk across the site).</p>
+<ul>
+<li>If you die on Mars, your suit tears and vents its air tank. After the respawn wait, you return inside the Kettle (or a nearby sealed printed room if the Kettle is lost) wearing a spare emergency kit with ten minutes of air and no extra patch kit.</li>
+<li>Late joiners board the lander in orbit or above 200 m during descent. Below 200 m, or while all six seats are taken, you wait automatically and arrive once the Kettle touches down.</li>
+</ul>
+<h2 id="flying-the-descent"><a class="header" href="#flying-the-descent">Flying the descent</a></h2>
+<ol>
+<li><strong>Ready up in orbit:</strong> One person clicks <strong>Take controls</strong> to fly. Everyone else clicks <strong>Ready</strong> once set. When the pilot clicks <strong>Go down</strong>, a launch countdown begins (3 seconds when everyone aboard is ready or flying solo, 10 seconds otherwise). The pilot can click <strong>Abort</strong> to hold.</li>
+<li><strong>Share the stations:</strong> The pilot sees the ground and movement controls (<strong>Q</strong> slower sink, <strong>R</strong> faster sink, movement keys to lean and steer). Everyone else gets the callers’ panel with three pages (<strong>Height</strong>, <strong>Lander</strong> and <strong>Ground</strong>) and callout buttons that flash large across every screen. A solo pilot sees both panels.</li>
+<li><strong>Read the ground and wind:</strong> Upper-altitude crosswind pushes the lander sideways until you drop below 80 m. Use the <strong>Ground</strong> chart to find flat regolith near basalt ridges and click the chart or ground to set a landing mark. The <strong>Height</strong> page tracks distance and bearing to the mark; <strong>Lander</strong> tracks fuel, hover seconds, crosswind and legs. Avoid setting down on the northern polar ice sheet because it has no loose grit to feed the Loom.</li>
+<li><strong>Lower legs and touch down gently:</strong> Remember to click <strong>Lower legs</strong> on the <strong>Lander</strong> page before landing. Aim for 2 m/s sink or less, low drift and flat ground. Fuel left in the descent tanks carries straight over into the Kettle’s methalox tanks for the flight home.</li>
+</ol>
+<div class="table-wrapper"><table><thead><tr><th>Landing grade</th><th>What happens</th></tr></thead><tbody>
+<tr><td>Soft or firm</td><td>The Kettle lands intact. Every tool, crate and machine sits beside the south hatch with the doorway kept clear.</td></tr>
+<tr><td>Hard</td><td>A leg buckles, the crew are bruised, and cargo scatters up to 5 tiles onto nearby ground.</td></tr>
+<tr><td>Crash</td><td>Three hull panels are holed, the legs are broken, the crew are hurt, and cargo scatters up to 9 tiles with a hull patch kit for each hole.</td></tr>
+</tbody></table>
+</div>
+<p>No landing kills anyone. If you crash, patch the three hull holes first so the cabin can seal and repressurise.</p>
+<h2 id="the-kettle-basecamp"><a class="header" href="#the-kettle-basecamp">The Kettle basecamp</a></h2>
+<p>The landed Kettle is your starting shelter, power bank and way home. Click the <strong>Kettle core</strong> inside the cabin (or use <strong>Inspect lander</strong>) to open its systems panel:</p>
+<ul>
+<li><strong>Status:</strong> Shows the current Sol, time of day, incoming or active hazards and mission progress.</li>
+<li><strong>Systems:</strong> Toggle the oxygen feed, scrubber, heater, lights, water cracker, solar leaves and fuel cell. Click <strong>Unfold second leaf</strong> once outside space is clear to double daytime solar charging.</li>
+<li><strong>Fuel cell policy:</strong> Switch between <strong>Reserve only</strong> (keeps 150 methalox untouched for orbital ascent) and <strong>Emergency burn</strong> (burns ascent fuel to keep life support running during a dust storm or night crisis).</li>
+<li><strong>Crew services:</strong> Click <strong>Service worn suit</strong> to top up your pressure tank and suit heater from the Kettle, or <strong>Drink water</strong> (take your helmet off first). Two fold-down bunks on deck let crew rest, and <strong>Charge a parked rover</strong> charges an electric rover beside the hull.</li>
+<li><strong>Hatch and hull repairs:</strong> Stand in front of the south orange hatch and click it to cycle in or out (it warns you if your suit is not sealed). Once every hull hole is sealed with a hull patch kit, a powered Kettle repressurises its cabin back to breathable air automatically.</li>
+</ul>
+<h3 id="starter-cargo-beside-the-hatch"><a class="header" href="#starter-cargo-beside-the-hatch">Starter cargo beside the hatch</a></h3>
+<ul>
+<li>Loose tools: steel shovel, wrench, crowbar and a transfer hose.</li>
+<li>The <strong>Loom</strong>, starting feedstock (28 grit and 12 metal) and a pre-charged lithium-ion battery.</li>
+<li>A <strong>lander supply crate</strong> holding a second steel shovel, steel pickaxe, screwdriver, wirecutters, 30 cable coil, welding tool, 6 steel sheets, 4 MREs, 2 full canteens, a first-aid kit, a portable solar generator, potato and wheat seeds, fertilizer and a <strong>packed Lodge rover</strong>.</li>
+</ul>
+<h2 id="printing-a-habitat-with-the-loom"><a class="header" href="#printing-a-habitat-with-the-loom">Printing a habitat with the Loom</a></h2>
+<p>The <strong>Loom</strong> turns Martian regolith and metal into a sealed building. Folded, one person can drag it; unfold it on a clear tile by clicking it. Unfolded near a powered Kettle, it draws battery power by default (you can toggle <strong>Draw from lander</strong> off to spare the Kettle).</p>
+<ol>
+<li><strong>Feed it:</strong> Use a shovel on an unfolded Loom beside loose regolith to dig grit straight into the hopper, or feed stone, sand, glass, iron ore, iron or steel. Use <strong>copper ore</strong> directly on an unfolded Loom to electrically sinter it into copper sheets for wiring and electronics.</li>
+<li><strong>Print a room:</strong> Queue individual <strong>Building</strong> pieces (<strong>Floor panels</strong>, <strong>Wall panels</strong>, <strong>Window wall</strong>, <strong>Hatch</strong>, <strong>Roof panels</strong>, <strong>Air unit</strong>) or queue a complete 3 x 3 room batch at once. If battery runs dry or you need to pack up early, press <strong>Abort print</strong> to cancel the active piece and refund unprinted feedstock.</li>
+<li><strong>Print outpost gear:</strong> Switch the Print tab to <strong>Outpost &amp; refining</strong> to fabricate an <strong>Airlock cycling panel</strong>, <strong>Air alarm</strong>, <strong>Fold-down bunk</strong>, <strong>Storage crate</strong>, <strong>Work table</strong>, <strong>Hydroponics frame</strong>, <strong>Colony beacon</strong>, <strong>Sintered steel sheets</strong> or <strong>Fused glass sheets</strong>.</li>
+<li><strong>Seal and pressurize:</strong> Lay floor panels on clear ground, surround them with walls, windows and a hatch, roof every interior tile (never place roofs on top of walls) and place an <strong>Air unit</strong> inside. An interior hatch between two printed floors seals overhead automatically.</li>
+<li><strong>Run the air unit:</strong> Each printed <strong>Air unit</strong> starts with oxygen and a rechargeable 30-minute internal battery. Cable it to a power grid or stand it beside a powered Kettle to keep it charged. When the room is still open, it points out leaks; once sealed, it warms and fills the room. Click it (or use your tank or suit on it) to service your worn pressure suit.</li>
+<li><strong>Build a real airlock:</strong> Put two printed hatches on a small entry vestibule and place a printed <strong>Airlock cycling panel</strong> inside. It auto-pairs both hatches and pumps 95% of the lock’s air back into storage on each cycle instead of venting your oxygen outside.</li>
+</ol>
+<h2 id="mining-water-power-rovers-and-food"><a class="header" href="#mining-water-power-rovers-and-food">Mining, water, power, rovers and food</a></h2>
+<ul>
+<li><strong>Water ice and oxygen:</strong> Head north to the polar ice sheet (or run a regolith drill rig) and mine water ice by hand with a pickaxe or shovel. Melt ice in an <strong>ice melter</strong> (or at a heated Kettle water tank), pipe or hose the water to an <strong>electrolyser</strong> to make oxygen, and reclaim waste water with a <strong>water recycler</strong>.</li>
+<li><strong>Ore and crafting:</strong> Mine Martian basalt outcrops with a pickaxe for stone, iron ore and copper ore. Your crew starts with full modern spaceflight knowledge, so you can craft solar panels, batteries, ice melters, electrolysers, water recyclers, propellant plants, bulk tanks, transfer hoses and drills straight from the crafting menu.</li>
+<li><strong>Transfer hoses:</strong> A transfer hose reaches ten tiles and moves oxygen, water or methalox between bulk tanks, the Kettle, a Lodge rover, ice melters, electrolysers, water recyclers, propellant plants and printed air units.</li>
+<li><strong>Lodge rover:</strong> Unfold the packed Lodge rover on five by five clear tiles to your northeast and charge it from the Kettle or a charger. It drives cleanly across regolith and ice with no fuel engine or personal key lock, seats three inside a sealed cabin, carries oxygen, water and haul tanks, and services worn suits from its cabin panel. Keep your helmet sealed when riding in the open rear bed.</li>
+<li><strong>Hydroponics:</strong> Set printed <strong>Hydroponics frames</strong> inside a warm, pressurized room and plant the starter potato and wheat seeds. Crops exposed to Martian vacuum or freezing air under an unpressurized roof will die. Living crops inside a sealed room also convert carbon dioxide back into oxygen.</li>
+</ul>
+<h2 id="martian-hazards"><a class="header" href="#martian-hazards">Martian hazards</a></h2>
+<p>After touchdown you have a <strong>15-minute grace period</strong> to set up shelter and power before natural hazards start rolling. Every natural hazard announces an early warning first:</p>
+<div class="table-wrapper"><table><thead><tr><th>Hazard</th><th>Warning</th><th>Duration and effect</th><th>What to do</th></tr></thead><tbody>
+<tr><td>Dust storm</td><td>60 seconds</td><td>10 minutes of blowing dust, blurred sight outdoors and solar output cut to 20%</td><td>Switch to stored battery power, move indoors and avoid long drives in low visibility.</td></tr>
+<tr><td>Cold snap</td><td>60 seconds</td><td>15 minutes of deep cold; heaters on landers, air units and sealed rooms draw 1.5x power and suit heaters draw 2x</td><td>Watch battery levels, top up suit heaters early and keep hatches shut.</td></tr>
+<tr><td>Solar flare</td><td>90 seconds</td><td>4 minutes of surface radiation on open ground</td><td>Get inside the Kettle, a roofed printed room or a sealed rover until the flare passes.</td></tr>
+<tr><td>Meteorite</td><td>10 seconds</td><td>Can hole a Kettle panel, damage a solar leaf or shatter a printed window</td><td>Stay clear of outer windows, patch hull holes with sealant and repair cracked printed windows with glass or sand.</td></tr>
+</tbody></table>
+</div>
+<h2 id="milestones-and-ending-the-round"><a class="header" href="#milestones-and-ending-the-round">Milestones and ending the round</a></h2>
+<p>The round tracks Martian <strong>Sols</strong> (counting up each Early Morning) and announces five milestones: <strong>Landed</strong>, <strong>Habitat</strong>, <strong>Outpost</strong>, <strong>Colony</strong> and <strong>Ascent</strong>.</p>
+<ul>
+<li><strong>Colony Beacon:</strong> Print a <strong>Colony beacon</strong> on the Loom, place it inside a sealed breathable room, wire it to live power and click it to lock onto the orbital relay. That completes the Colony milestone; you can keep expanding the base or prepare the Kettle to ascend.</li>
+<li><strong>Orbital Ascent:</strong> Check <strong>Inspect lander</strong> on the Kettle core to confirm the hull has no holes and the legs and engine bell are repaired above 25. Fill the two methalox tanks to at least 150 units total (top up from a methalox propellant plant if your descent left you short), strap every crewmember in at the core and press <strong>Lift off</strong> to finish the round in victory.</li>
+</ul>
+<h2 id="see-also"><a class="header" href="#see-also">See also</a></h2>
+<ul>
+<li><a href="../guides/Guide_to_the_Moon.html">The Moon &amp; Mars</a> for rocketry, landers, bulk tanks and space survival details</li>
+<li><a href="../guides/Guide_to_Space_Stations.html">Space Stations</a> for pressure suits, airlocks and life-support machinery</li>
+<li><a href="../guides/Guide_to_Power.html">Power &amp; Batteries</a> for solar arrays, cabling and lithium-ion batteries</li>
+<li><a href="../guides/Guide_to_Vehicle_Maintenance.html#landers">Vehicle Maintenance</a> for repairing Kettle legs, hull panels and engine bells</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../gamemodes/Pocket_Stronghold.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../gamemodes/Extraction_Survival.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../gamemodes/Pocket_Stronghold.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../gamemodes/Extraction_Survival.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

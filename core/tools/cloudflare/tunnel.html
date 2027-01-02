@@ -1,0 +1,98 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../../"><link rel="stylesheet" href="dmdoc.css"><title>core/tools/cloudflare/tunnel/README.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a> - <a href="https://civ13.github.io/architecture/">UML Atlas</a> - <a href="https://civ13.github.io/Civ13/crafting/">Crafting Atlas</a> - <a href="https://civ13.github.io/Civ13/wiki/">Wiki</a></header><main><h1>Cloudflare Tunnel (&lt;code&gt;cloudflared&lt;/code&gt;) Ingress for Discord Activity, Web Play &amp;amp; BSM Operator API <aside>core/tools/cloudflare/tunnel/README.md</aside> <a href="https://github.com/Civ13/Civ13/blob/4029fdf8378ff03007acd1a469057c5e3d424b01/core/tools/cloudflare/tunnel/README.md"><img src="git.png" width="16" height="16" title="core/tools/cloudflare/tunnel/README.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>Routes all HTTPS and WebSocket web traffic to <code>127.0.0.1</code> loopback services over an outbound-only
+<strong>100% free Cloudflare Named Tunnel</strong> (<code>cloudflared</code>), so the Linux host opens <strong>zero</strong> public HTTP
+or WebSocket ports on its cloud firewall/VCN Security List.</p>
+<h2 id="what-rides-the-tunnel">What Rides the Tunnel</h2>
+<ol>
+<li><strong><code>play.example.com</code> -&gt; <code>http://127.0.0.1:47302</code> (<code>tools/discord_activity/server.mjs</code>)</strong>:
+<ul>
+<li><strong>Discord Activity &amp; Browser WebGL2 Play</strong>: live 15x15 view, full browser play, TGUI sandboxed
+windows (<code>/window/&lt;game&gt;/&lt;land&gt;/&lt;name&gt;</code>), moving limbs, tilted 2.5D view, and Discord OAuth2
+PKCE sign-in (<code>/auth/login</code>, <code>/auth/callback</code>, <code>/auth/logout</code>).</li>
+<li><strong>Hotel Delphine</strong>: social hub tab and room/moderation APIs when the <code>hotel</code> companion world
+and plugin are active.</li>
+<li><strong>Planners</strong>: building/floorplan sheets (<code>/api/plan</code>, <code>/plan/*</code>) when enabled for a game.</li>
+<li><strong>Gameplay Recording &amp; Overwatch Replay Viewer</strong>: <code>/replay.html</code> + <code>replay.js</code> tamper-evident
+evidence bundle viewer.</li>
+<li><strong>Browser Proximity &amp; Radio Voice (<code>voice_gateway.mjs</code>)</strong>: <code>GET /api/voice?view=&lt;id&gt;</code> RFC 6455
+WebSocket upgrade (<code>cloudflared</code> proxies HTTP/1.1 <code>Upgrade: websocket</code> natively over the
+tunnel to <code>127.0.0.1:47302</code>, which bridges audio frames to the loopback Rigmesh
+<code>ProximityVoiceServer</code> on <code>127.0.0.1:47400</code>).</li>
+</ul>
+</li>
+<li><strong><code>ops.example.com</code> -&gt; <code>http://127.0.0.1:47310</code> (Headless BSM <code>Manager.Cli</code> Operator API)</strong>:
+<ul>
+<li>Loopback-only operator REST endpoints (<code>/api/health</code>, <code>/api/status</code>, <code>/api/journal</code>,
+<code>/api/commands</code>) protected by <strong>two independent authentication layers</strong>:
+<ol>
+<li><strong>Cloudflare Access (Zero Trust Free plan - up to 50 users at $0/month)</strong> at Cloudflare's
+edge, blocking unauthenticated traffic before it ever enters the tunnel.</li>
+<li><strong><code>Manager.Cli</code> Bearer Token</strong> (<code>--token-file</code>, constant-time check on <code>127.0.0.1</code>).</li>
+</ol>
+</li>
+</ul>
+</li>
+</ol>
+<blockquote>
+<p>BYOND Dream Seeker game connections (<code>byond://host:port</code>) use BYOND's raw binary TCP protocol and
+connect directly to the host's public TCP ports (gate/doorman/relay). Only HTTP, HTTPS, and
+WebSocket services ride <code>cloudflared</code>.</p>
+</blockquote>
+<h2 id="setup">Setup</h2><h3 id="1-create-and-route-the-free-tunnel">1. Create and route the free tunnel</h3>
+<pre><code class="language-bash"># Authenticate once and create the named tunnel
+cloudflared tunnel login
+cloudflared tunnel create byond-host
+
+# Create proxied CNAME records on your Cloudflare Free zone
+cloudflared tunnel route dns byond-host play.example.com
+cloudflared tunnel route dns byond-host ops.example.com
+</code></pre>
+<p>Copy <code>config.yml.example</code> to <code>/etc/cloudflared/config.yml</code>, substitute <code>&lt;TUNNEL_UUID&gt;</code> and your
+domain, lock file permissions (<code>chmod 0600 /etc/cloudflared/*.json /etc/cloudflared/config.yml</code>),
+and verify the ingress table:</p>
+<pre><code class="language-bash">cloudflared tunnel --config /etc/cloudflared/config.yml ingress validate
+cloudflared tunnel --config /etc/cloudflared/config.yml ingress rule https://play.example.com/replay.html
+cloudflared tunnel --config /etc/cloudflared/config.yml ingress rule https://ops.example.com/api/health
+</code></pre>
+<h3 id="2-configure-discord-activity-browser-voice">2. Configure Discord Activity &amp; Browser Voice (<code>play.example.com</code>)</h3>
+<ol>
+<li>In <code>discord-activity.json</code> (kept private outside git), set:
+<ul>
+<li><code>&quot;port&quot;: 47302</code></li>
+<li><code>&quot;public_url&quot;: &quot;https://play.example.com&quot;</code></li>
+<li>If <code>voice_gateway</code> is enabled, include <code>&quot;https://play.example.com&quot;</code> (and your Discord Activity
+<code>https://&lt;application_id&gt;.discordsays.com</code> origin) in <code>voice_gateway.allowed_origins</code> (when
+<code>allowed_origins</code> is <code>[]</code>, <code>server.mjs</code> validates <code>Origin</code> against <code>public_url</code> and Discord's
+activity proxy automatically).</li>
+</ul>
+</li>
+<li>In the <a href="https://discord.com/developers/applications">Discord Developer Portal</a> for your
+application:
+<ul>
+<li><strong>OAuth2 -&gt; Redirects</strong>: add <code>https://play.example.com/auth/callback</code>.</li>
+<li><strong>Activities -&gt; URL Mappings</strong>: map <code>/</code> -&gt; <code>play.example.com</code>.</li>
+</ul>
+</li>
+<li>Ensure <strong>WebSockets</strong> is enabled on your Cloudflare Free zone (<strong>Network -&gt; WebSockets -&gt; On</strong>,
+enabled by default) so <code>/api/voice</code> upgrades cleanly.</li>
+</ol>
+<h3 id="3-lock-behind-cloudflare-access-zero-trust-free">3. Lock <code>ops.example.com</code> behind Cloudflare Access (Zero Trust Free)</h3>
+<p>Never expose <code>ops.example.com</code> without an edge Access policy:</p>
+<ol>
+<li>Open <strong>Cloudflare Zero Trust -&gt; Access -&gt; Applications -&gt; Add an application -&gt; Self-hosted</strong>.</li>
+<li>Set <strong>Application domain</strong> to <code>ops.example.com</code> (covering all paths).</li>
+<li>Add an <strong>Allow</strong> policy restricted to your operator email(s) or GitHub user/team identity.</li>
+<li>For automated CLI or CI scripts querying <code>ops.example.com</code>, create a <strong>Service Token</strong> under
+<strong>Access -&gt; Service Auth -&gt; Service Tokens</strong>, add a <strong>Service Auth</strong> policy for that token on
+<code>ops.example.com</code>, and pass both Access and BSM headers:
+<pre><code class="language-bash">curl -fsS https://ops.example.com/api/status \
+  -H &quot;CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID&quot; \
+  -H &quot;CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET&quot; \
+  -H &quot;Authorization: Bearer $(cat /etc/civ13/bsm-operator.token)&quot;
+</code></pre>
+</li>
+</ol>
+<h3 id="4-public-status-without-hitting">4. Public status without hitting <code>ops.example.com</code></h3>
+<p>Do <strong>not</strong> expose <code>ops.example.com</code> publicly for server-status badges or launcher discovery.
+Instead, configure <code>Manager.Cli daemon</code> with <code>--status-push-url https://assets.example.com/status.json</code>
+and <code>--status-token-file /etc/civ13/r2-status.token</code> so public status is pushed periodically to
+<code>tools/cloudflare/asset-edge-worker/worker.mjs</code> and served 100% from Cloudflare's free edge cache.</p></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/4029fdf8378ff03007acd1a469057c5e3d424b01">4029fdf</a> (api-docs-build → 4029fdf8378ff03007acd1a469057c5e3d424b01) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>
