@@ -79,6 +79,29 @@
 		return 0
 	return fluid_add_to(reagents, id, amount, data)
 
+/obj/structure/water_tap/aqueduct_joins()
+	return anchored
+
+/obj/structure/water_tap/mains_water()
+	return reagents ? reagents.total_volume : 0
+
+/obj/structure/water_tap/mains_capacity()
+	return PLUMBING_TAP_VOLUME
+
+/obj/structure/water_tap/mains_aqueduct_feed(is_foul)
+	if (!anchored || !reagents)
+		return FALSE
+	var/room = reagents.get_free_space()
+	if (room <= 0)
+		return FALSE
+	var/other = 0
+	if (is_foul)
+		other = room * 0.05
+		reagents.add_reagent("cholera", other)
+		note_food_toxin("foul aqueduct water from a [name] at ([x],[y],[z])")
+	reagents.add_reagent("water", max(0, room - other))
+	return TRUE
+
 /obj/structure/water_tap/examine(mob/user, distance)
 	..(user, distance)
 	if (reagents.total_volume)
@@ -169,6 +192,25 @@
 		return 0
 	water_stored += taken
 	return taken
+
+/obj/structure/shower/piped/aqueduct_joins()
+	return anchored
+
+/obj/structure/shower/piped/mains_water()
+	return water_stored
+
+/obj/structure/shower/piped/mains_capacity()
+	return PLUMBING_SHOWER_VOLUME
+
+/obj/structure/shower/piped/mains_fill(amount, is_foul = FALSE)
+	var/taken = max(0, min(amount, PLUMBING_SHOWER_VOLUME - water_stored))
+	water_stored += taken
+	return taken
+
+/obj/structure/shower/piped/mains_aqueduct_feed(is_foul)
+	if (!anchored)
+		return FALSE
+	return mains_fill(PLUMBING_SHOWER_VOLUME, is_foul) > 0
 
 /obj/structure/shower/piped/examine(mob/user, distance)
 	..(user, distance)
