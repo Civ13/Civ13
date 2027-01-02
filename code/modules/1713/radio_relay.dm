@@ -487,6 +487,20 @@ var/global/list/civ_relay_outbound_queue = list()
 /process/civ_radio_relay/var/legacy_send_until = 0
 /process/civ_radio_relay/var/legacy_sync_until = 0
 /process/civ_radio_relay/var/busy = FALSE
+/process/civ_radio_relay/var/wake_pending = FALSE
+
+/// Event-driven wake from transfer_storage/agent.py: polls message inboxes immediately instead of waiting for the next 1s tick.
+/process/civ_radio_relay/proc/wake_inbox()
+	if (!transfer_bridge.enabled())
+		return FALSE
+	region_ooc_next_poll = 0
+	region_asay_next_poll = 0
+	region_announce_next_poll = 0
+	if (busy)
+		wake_pending = TRUE
+		return TRUE
+	fire()
+	return TRUE
 
 /proc/civ_relay_dequeue_sent(list/sent_batch)
 	if (!islist(sent_batch))
@@ -595,6 +609,9 @@ var/global/list/civ_relay_outbound_queue = list()
 	// Orbital strikes aimed at this world (orbit_artillery.dm).
 	orbit_artillery_tick()
 	busy = FALSE
+	if (wake_pending)
+		wake_pending = FALSE
+		addtimer(CALLBACK(src, PROC_REF(wake_inbox)), 0)
 
 /// Fetches waiting messages for the given channels from the relay service and hands them on.
 /process/civ_radio_relay/proc/poll_message_inboxes(list/channels)
