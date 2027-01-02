@@ -19,6 +19,7 @@
 
 #define WASTE_PER_FOOD_POINT (1/6) // bowels for each point of food absorbed
 #define WASTE_EXCESS_MULT 3 // food the body does not want passes three times as fast
+#define BOWEL_DIGEST_RATE (100 / 1200) // bowels points transferred from digesting food per second awake: a full meal's waste in about 20 minutes
 
 #define KIDNEY_PROTEIN_LOAD 0.2 // water and bladder for each point of protein not needed (a roast steak on a full store: about 60)
 #define KIDNEY_SALT_LOAD 2 // water and bladder for each unit of salt

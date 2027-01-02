@@ -22,6 +22,7 @@
 /mob/living/human
 	var/calories = CALORIE_START // kcal stored in the body
 	var/malnourishment = 0 // 0 to MALNOURISH_MAX
+	var/bowel_pending = 0 // digested food waste still in transit to the bowels
 	var/tmp/next_calorie_notice = 0
 	var/tmp/next_hunger_notice = 0
 	var/tmp/malnourish_told = 0 // highest stage announced: 0, MALNOURISH_MILD or MALNOURISH_SEVERE
@@ -50,7 +51,7 @@
 	var/over = (calories - CALORIE_SET_POINT) / (CALORIE_MAX - CALORIE_SET_POINT)
 	return max(CALORIE_MIN_ABSORB, 1 - (1 - CALORIE_MIN_ABSORB) * over)
 
-/// Digests points of food into the calorie store and the bowels. Returns the points absorbed.
+/// Digests points of food into the calorie store and queues waste for the bowels. Returns the points absorbed.
 /mob/living/human/proc/digest_food(points)
 	if (points <= 0 || stat == DEAD)
 		return 0
@@ -59,8 +60,24 @@
 	kept = min(kept, max(0, CALORIE_MAX - calories) / KCAL_PER_FOOD_POINT)
 	calories += kept * KCAL_PER_FOOD_POINT
 	waste *= kept
-	bowels += waste + pass_excess_food(points - kept)
+	queue_bowel_waste(waste + pass_excess_food(points - kept))
 	return kept
+
+/// Queues waste from digested food so it reaches the bowels over time rather than immediately.
+/mob/living/human/proc/queue_bowel_waste(amount)
+	if (amount <= 0 || stat == DEAD)
+		return
+	bowel_pending += amount
+
+/// Moves one life tick of digesting food waste into the bowels.
+/mob/living/human/proc/tick_bowel_digestion()
+	if (bowel_pending <= 0)
+		bowel_pending = 0
+		return
+	var/rate = BOWEL_DIGEST_RATE * (stat == UNCONSCIOUS ? STOMACH_ASLEEP_SHARE : 1)
+	var/moved = min(bowel_pending, rate)
+	bowel_pending -= moved
+	bowels += moved
 
 /// Returns the bowels that points of food the body does not want add.
 /mob/living/human/proc/pass_excess_food(points)

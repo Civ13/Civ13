@@ -312,6 +312,7 @@
 
 //poo and pee counters. This is called in human_life.
 /mob/living/human/proc/handle_excrement()
+	tick_bowel_digestion()
 	if(bowels <= 0)
 		bowels = 0
 	if(bladder <= 0)

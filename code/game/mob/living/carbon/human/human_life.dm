@@ -449,6 +449,7 @@
 			divine_vessel_check_eject()
 		if (!map.civilizations && map.ID != MAP_COLONY && map.ID != MAP_JUNGLE_COLONY)
 			bowels = 0
+			bowel_pending = 0
 			bladder = 0
 		handle_medical_side_effects()
 		if (map.civilizations)
