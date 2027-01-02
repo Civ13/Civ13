@@ -114,8 +114,10 @@
 	if (finish_color)
 		update_icon()
 
-// Quicklime slaked in water makes limewash.
+// Quicklime slaked in water makes limewash, or purifies standing fresh water.
 /obj/item/stack/ore/quicklime/afterattack(atom/target, mob/user, proximity_flag, params)
+	if (proximity_flag && istype(target, /turf/floor/beach/water))
+		return purify_standing_water_with_lime(target, user, src)
 	if (!proximity_flag || !istype(target, /obj/item/weapon/reagent_containers))
 		return ..()
 	var/obj/item/weapon/reagent_containers/C = target
