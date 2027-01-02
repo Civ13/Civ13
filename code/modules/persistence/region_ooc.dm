@@ -102,7 +102,7 @@ var/global/region_ooc_legacy_batch_until = 0
 
 // Shows one Discord message (sanitized sender and text) to this world's clients with OOC on.
 /proc/discord_ooc_show(sender, msg)
-	var/dmsg = "<IMG src='\ref[text_tag_icons]' class='text_tag' iconstate='discord' alt='Discord'><b><font color='#31A8DE'>[sender]: [msg]</font></b>"
+	var/dmsg = "<span class='ooc'><IMG src='\ref[text_tag_icons]' class='text_tag' iconstate='discord' alt='Discord'><b><font color='#31A8DE'>[sender]: [msg]</font></b></span>"
 	log_discord(dmsg)
 	if (!config.ooc_allowed)
 		return FALSE // OOC is globally muted
