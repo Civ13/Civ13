@@ -55,7 +55,7 @@ var/global/list/tilt_declined = null // lazy: the ckeys of those who turned it o
 	if (!bearing || !free_view || free_view.follow)
 		return
 	if (abs(map_turn_fold(free_view.bearing_now() - (on ? 0 : bearing))) < 1)
-		free_view.turn_to(on ? bearing : 0, bearing / (TIP_TIME / 2)) // done before the tip is, which ends a turn
+		free_view.turn_to(on ? bearing : 0, abs(bearing) / (TIP_TIME / 2)) // done before the tip is, which ends a turn
 
 /// Remembers whether this player wants the Tilted View: for the round on a map that gives it to everybody, else as their setting.
 /client/proc/tilt_chosen(on)

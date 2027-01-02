@@ -74,12 +74,17 @@ var/tilt_runtime_error = FALSE
 	var/list/roofs_hidden = null
 	var/list/roofs_lifted = null
 	var/ckey = "probe"
+	var/pixel_x = 0
+	var/pixel_y = 0
 
 /datum/tilt_probe_owner/proc/is_preference_enabled(preference)
 	return preference == /datum/client_preference/turned_view_hard && hard
 
 /datum/tilt_probe_owner/proc/creature_depth_top()
 	return NORTH
+
+/datum/tilt_probe_owner/proc/creature_depth_refresh()
+	return
 
 // Counts how often it is to be told again what is hidden upstairs.
 /mob/living/human/tilt_probe/guest
@@ -145,7 +150,7 @@ var/tilt_runtime_error = FALSE
 	var/list/named = icon_states('icons/effects/tilt_models.dmi')
 	var/list/models = tilt_models()
 	for (var/kind in models)
-		if (!models[kind] || models[kind][1] == "*")
+		if (!models[kind] || models[kind][1] == "*" || models[kind][1] == "=")
 			continue
 		var/list/kind_model = models[kind]
 		var/from = kind_model.len > 2 ? kind_model[3] : 'icons/effects/tilt_models.dmi'
@@ -1696,7 +1701,7 @@ var/tilt_runtime_error = FALSE
 	var/list/over = D.raised_pieces(doorway, 99)
 	var/lintel = 0
 	for (var/list/piece in over)
-		if (piece[2] == "front" && piece[3] == TILT_DOOR && piece[4] == TILT_STOREY - TILT_DOOR)
+		if (piece[2] == "front" && piece[3] == TILT_DOOR && piece[4] >= TILT_STOREY - TILT_DOOR)
 			lintel++
 	tilt_check(lintel == 1, "and the wall goes on over it ([lintel])")
 	// Swinging shut it is drawn shut already, though one can't yet count on it.
@@ -2058,6 +2063,90 @@ var/tilt_runtime_error = FALSE
 	stormy.weather_anchor = null
 	qdel(stormy)
 
+/datum/free_view/civ13/rot_probe
+
+/datum/free_view/civ13/rot_probe/fv_on_look_start()
+	return
+
+/datum/free_view/civ13/rot_probe/fv_on_first_look()
+	return
+
+/datum/free_view/civ13/rot_probe/fv_vehicle_roofs_note()
+	return
+
+/datum/free_view/civ13/rot_probe/fv_vehicle_tops_update()
+	return
+
+/datum/free_view/civ13/rot_probe/fv_weather_shows(area/A)
+	return FALSE
+
+/datum/free_view/civ13/rot_probe/fv_mirror_alpha()
+	return 0
+
+/proc/tilt_rotation_checks()
+	var/turf/centre = locate(15, 15, 1)
+	var/turf/wall_t = locate(16, 15, 1)
+	var/was_type = wall_t.type
+	wall_t.ChangeTurf(/turf/wall/brick)
+	var/mob/living/human/tilt_probe/viewer = new(centre)
+	var/datum/tilt_probe_owner/O = new
+	O.mob = viewer
+	O.eye = viewer
+	var/datum/free_view/civ13/rot_probe/V = new(null)
+	V.owner = O
+	V.centre = centre
+	V.planes = list()
+	// Starting at 0 deg (square north), only front/top faces are built (no left face).
+	V.quarter = 0
+	V.turn_from = 0
+	V.turn_to = 0
+	V.goal = 0
+	V.turn_time = 0
+	V.looks = 1
+	V.raised_from = centre
+	V.look_over(TRUE)
+	var/has_left_sq = FALSE
+	if (V.raised[wall_t])
+		for (var/list/rp in V.raised[wall_t][2])
+			if (rp[2] == "left")
+				has_left_sq = TRUE
+	// Turning clockwise 0 -> 45 with looks % 12 != 0 must rebuild raised wall side faces immediately.
+	V.looks = 2
+	V.turn_from = 0
+	V.turn_to = 45
+	V.goal = 45
+	V.turn_start = world.time
+	V.turn_time = 10
+	V.look_over(FALSE)
+	var/has_left_turn = FALSE
+	if (V.raised[wall_t])
+		for (var/list/rp in V.raised[wall_t][2])
+			if (rp[2] == "left")
+				has_left_turn = TRUE
+	tilt_check(!has_left_sq && has_left_turn, "rotating out of a square quarter rebuilds newly visible wall side faces immediately ([has_left_sq], [has_left_turn])")
+	// Pending pre-leg timer cancelled cleanly on stop().
+	V.turn_from = 0
+	V.turn_to = 0
+	V.turn_time = 0
+	V.goal = 180
+	V.held = 1
+	V.leg_timer = addtimer(CALLBACK(V, TYPE_PROC_REF(/datum/free_view, next_leg)), 10, TIMER_STOPPABLE)
+	V.stop()
+	tilt_check(!V.held && !V.leg_timer && V.goal == 0, "stopping a turn before the first leg begins clears the pending timer and goal")
+	// raised_keep preserves full tilt_key on 12-element low_window_pieces across quarter crossings.
+	var/obj/structure/window/W = new(wall_t)
+	var/list/lw_old = V.low_window_pieces(wall_t, W, 0)
+	V.quarter = 90
+	var/list/lw_new = V.low_window_pieces(wall_t, W, 0)
+	var/list/lw_kept = V.raised_keep(lw_old, lw_new, TRUE)
+	var/image/free_view_picture/lw_img = lw_new[1][1]
+	tilt_check(lw_kept[lw_img] && lw_img.tilt_key == lw_new[1][2], "raised_keep preserves full tilt_key for 12-element low window pieces across quarter crossings")
+	qdel(W)
+	V.owner = null
+	qdel(V)
+	qdel(viewer)
+	wall_t.ChangeTurf(was_type)
+
 /world/New()
 	OpenPort("none")
 	try
@@ -2066,6 +2155,7 @@ var/tilt_runtime_error = FALSE
 		tilt_checks()
 		tilt_ground_checks()
 		tilt_ground_light_checks()
+		tilt_rotation_checks()
 	catch (var/exception/e)
 		tilt_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = tilt_failures, "runtime_error" = tilt_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

@@ -442,7 +442,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	set hidden = TRUE
 	agent_human_input()
 	hold_action("view_left", FALSE)
-	free_view_hold(0)
+	free_view_hold(0, -1)
 
 /// Hidden verb: starts turning the view clockwise.
 /client/verb/view_right_down()
@@ -461,7 +461,7 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	set hidden = TRUE
 	agent_human_input()
 	hold_action("view_right", FALSE)
-	free_view_hold(0)
+	free_view_hold(0, 1)
 
 /// Squares the view to the nearest quarter, and a view that is square already to the north.
 /client/verb/view_square_down()
