@@ -161,8 +161,8 @@
 	var/gap = row < 0 && openings["0"] && !(storey > 0 && own && buildings[T] == own)
 	var/atom/surface = gap ? ground : (walls["0"] || openings["0"] || ground)
 	draw_ground(L, x, y, rise, side_view_colour(surface), base, row, light)
-	if (surface && surface.icon && !walls["0"])
-		draw_sprite_face(L, surface, x, y, base + 0.55, light, rise)
+	if (ground && ground.icon && !walls["0"] && abs(rise) <= 8)
+		draw_sprite_face(L, ground, x, y, base + 0.55, light, rise)
 	// The building the player is in is open above their storey, and whatever stands in front of them is cut low.
 	var/inside = own && buildings[T] == own
 	if (inside)
