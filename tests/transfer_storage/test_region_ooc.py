@@ -92,7 +92,7 @@ class RegionOoc(unittest.TestCase):
         self.assertLess(branch, receive.index('region_ooc_ckey_banned'))
         self.assertIn('return discord_ooc_show(name, msg)', receive)
         show = proc(OOC, '/proc/discord_ooc_show')
-        for check in ('config.ooc_allowed', 'show_ooc', "iconstate='discord'", 'log_discord'):
+        for check in ('config.ooc_allowed', 'show_ooc', "class='ooc'", "iconstate='discord'", 'log_discord'):
             self.assertIn(check, show)
 
     def test_agent_ooc_goes_everywhere_a_player_line_does(self):
