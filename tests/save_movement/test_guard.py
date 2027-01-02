@@ -273,8 +273,11 @@ class GuardTests(unittest.TestCase):
             self.assertEqual(atom.gc_destroyed, -1)
             self.assertIsNone(atom.loc)
             self.assertEqual(atom.contents, [])
+        destroy_call = ('var/hint = hooks.qdel_destroy(D, force)'
+                        if 'var/hint = hooks.qdel_destroy(D, force)' in source[start:]
+                        else 'var/hint = core_hooks().qdel_destroy(D, force)')
         self.assertLess(source.index('D.gc_destroyed = GC_CURRENTLY_BEING_QDELETED', start),
-                        source.index('var/hint = core_hooks().qdel_destroy(D, force)', start))
+                        source.index(destroy_call, start))
 
     def test_closet_dump_keeps_live_contents_on_original_level_while_saving(self):
         f = Fixture()

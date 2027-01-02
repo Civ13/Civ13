@@ -48,9 +48,12 @@ def admission_function():
     def unexpected(*_):
         raise AssertionError('Invalid-target boundary is outside this fixture')
 
+    class _Hooks:
+        qdel_invalid = staticmethod(unexpected)
+
     return project('/admit()\n' + prefix + '\treturn TRUE\n', '/admit', 'D', dict(
         istype=lambda obj: isinstance(obj, Human),
-        core_hooks=unexpected, native_del=unexpected,
+        core_hooks=_Hooks, native_del=unexpected,
         GC_CURRENTLY_BEING_QDELETED=marker))
 
 
