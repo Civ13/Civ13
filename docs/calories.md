@@ -76,8 +76,11 @@ except that a group already at plenty stores nothing more.
 
 ## Waste and the kidneys
 
-- Absorbed food adds 1 bowels point per 6 food points (half that below 4,000
-  kcal). Food the body does not want adds three times as much.
+- Absorbed food queues 1 bowel point per 6 food points (half that below 4,000
+  kcal), and food the body does not want queues three times as much. Queued
+  waste moves into the bowels gradually over time (`BOWEL_DIGEST_RATE`, about
+  20 minutes awake for a full meal's waste, and at `STOMACH_ASLEEP_SHARE` while
+  asleep) so eating does not immediately trigger the urge to defecate.
 - Excess protein costs 0.2 water and adds 0.2 bladder per food point (a roast
   steak eaten on full protein: about 60). Salt costs 2 water and 2 bladder per
   unit on top of its thirst. Water drunk past full goes to the bladder.

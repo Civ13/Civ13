@@ -52,6 +52,7 @@ var/calories_runtime_error = FALSE
 	var/mob/living/human/H = new(T)
 	H.diet_ensure()
 	H.bowels = 0
+	H.bowel_pending = 0
 	H.bladder = 0
 	H.water = 300
 	return H
@@ -71,15 +72,28 @@ var/calories_runtime_error = FALSE
 	calories_check(H.calories == 0, "the store never goes below empty")
 	H.calories = 6000
 	var/kept = H.digest_food(30)
-	calories_check(kept == 30 && H.calories == 6000 + 120 && abs(H.bowels - 5) < 0.01, "below the set point a unit of food is absorbed whole: 120 kcal and the usual waste")
+	calories_check(kept == 30 && H.calories == 6000 + 120 && H.bowels == 0 && abs(H.bowel_pending - 5) < 0.01, "below the set point a unit of food is absorbed whole: 120 kcal and queued waste without immediate bowel fill")
 	H.calories = CALORIE_LEAN - 1
 	H.bowels = 0
+	H.bowel_pending = 0
 	H.digest_food(30)
-	calories_check(abs(H.bowels - 2.5) < 0.01, "a lean body wastes half as much")
+	calories_check(H.bowels == 0 && abs(H.bowel_pending - 2.5) < 0.01, "a lean body queues half as much waste")
 	H.calories = CALORIE_MAX
 	H.bowels = 0
+	H.bowel_pending = 0
 	kept = H.digest_food(30)
-	calories_check(kept == 0 && H.calories == CALORIE_MAX && abs(H.bowels - 15) < 0.01, "a full store keeps nothing and passes it three times as fast")
+	calories_check(kept == 0 && H.calories == CALORIE_MAX && H.bowels == 0 && abs(H.bowel_pending - 15) < 0.01, "a full store keeps nothing and queues it three times as fast")
+	// Gradual digestion into bowels over time.
+	H.tick_bowel_digestion()
+	calories_check(abs(H.bowels - BOWEL_DIGEST_RATE) < 0.001 && abs(H.bowel_pending - (15 - BOWEL_DIGEST_RATE)) < 0.001, "awake digestion moves pending waste into the bowels gradually")
+	H.stat = UNCONSCIOUS
+	var/before_sleep_bowels = H.bowels
+	H.tick_bowel_digestion()
+	calories_check(abs((H.bowels - before_sleep_bowels) - BOWEL_DIGEST_RATE * STOMACH_ASLEEP_SHARE) < 0.0001, "asleep digestion moves pending waste at the slower sleep rate")
+	H.stat = CONSCIOUS
+	for (var/i in 1 to 200)
+		H.tick_bowel_digestion()
+	calories_check(H.bowel_pending == 0 && abs(H.bowels - 15) < 0.01, "all queued waste eventually reaches the bowels")
 	H.calories = (CALORIE_SET_POINT + CALORIE_MAX) / 2
 	calories_check(abs(H.calorie_absorb_share() - (1 - (1 - CALORIE_MIN_ABSORB) / 2)) < 0.001, "absorption falls steadily above the set point")
 
@@ -89,7 +103,7 @@ var/calories_runtime_error = FALSE
 	P.diet_store_group("protein", 100)
 	calories_check(P.diet_reserves["protein"] == DIET_PLENTY, "protein already at plenty is not stored")
 	calories_check(abs(P.bladder - 100 * KIDNEY_PROTEIN_LOAD) < 0.01 && abs(P.water - (300 - 100 * KIDNEY_PROTEIN_LOAD)) < 0.01, "the kidneys spend water and fill the bladder filtering excess protein")
-	calories_check(P.bowels > 0, "excess food groups pass to the bowels")
+	calories_check(P.bowels == 0 && P.bowel_pending > 0, "excess food groups queue waste for the bowels instead of filling them immediately")
 	P.bladder = 0
 	P.diet_reserves["fat"] = DIET_PLENTY
 	P.diet_store_group("fat", 100)

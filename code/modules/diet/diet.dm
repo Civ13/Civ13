@@ -483,7 +483,7 @@ var/global/list/diet_validated_category_cache
 	var/excess = gain - kept
 	if (excess <= 0)
 		return
-	bowels += pass_excess_food(excess)
+	queue_bowel_waste(pass_excess_food(excess))
 	if (group == "protein")
 		kidney_filter(excess * KIDNEY_PROTEIN_LOAD)
 
