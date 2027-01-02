@@ -3798,7 +3798,7 @@
 "/datum/free_view:look_doors": ["list/angles, each", "Refreshes standalone door solids after nearby walls cut away or restore."],
 "/datum/free_view:look_ledges": ["list/angles, each, list/fresh, list/gone", "Updates foreground ground ledges ahead of steep drops so cliffs occlude lower actors behind them."],
 "/datum/free_view:look_light": ["", "Refreshes lighting on changed turfs and propagates to raised pieces, solids, standing images, and mobs."],
-"/datum/free_view:look_over": ["crossing = FALSE", "Reconciles pictures around the player: new things, changed ones, and those left behind."],
+"/datum/free_view:look_over": ["crossing = FALSE, from_timer = FALSE", "Reconciles pictures around the player: new things, changed ones, and those left behind."],
 "/datum/free_view:look_raised": ["list/tiles, reach, list/angles, each", "Reconciles raised walls, upper floors, roofs, and unseen blocks for tiles."],
 "/datum/free_view:lowered_look": ["tilted", "Works out which walls round the player are cut down now, and has the pictures of those that changed made again."],
 "/datum/free_view:lying_corner": ["from, x, y", "Returns the rotated lower-left corner offset for an icon drawn lying flat."],
