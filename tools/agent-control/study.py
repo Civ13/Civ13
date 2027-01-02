@@ -46,6 +46,9 @@ IDLE_PRESSES = 15  # goes at the bench that teach nothing before she turns to ot
 PAUSE = 300  # seconds she then leaves the bench alone
 WRITING = ("/obj/item/weapon/pen/stylus", "/obj/item/weapon/writing_slate", ways.PENCIL)  # writing tools to rest on the bench, the quickest first
 WRITING_COST = 8.0  # logs one may cost her
+INSTRUMENT_COST = 15.0  # and the abacus, drafting set or glass that a subject asks for at the bench from 1713 on
+LAST_POINTS = 12  # missing points that the writing tool on the bench has written sooner than she has made another thing
+STALLED, LINGER = 36, 50  # times in a row she waits beside a chapter that doesn't grow before she sets it aside, and the tenths of a second each takes
 READS = 6  # times she sits down to one chapter: being called away or the dark breaks it off, and what is read stays read
 SWAPS = 2  # times she turns to the other book on the bench for one chapter
 BOOK_DAYS = 7  # a land forgets a chapter nobody opens for two weeks (era_loss.dm): she takes the book up twice as often
@@ -156,8 +159,9 @@ def _screen(sit, bench):
 
 def _note(sit):
     """Keep what the bench beside her says while its page is open. That bench, or None."""
-    near = sit.nearest(lambda row: _is(row, BENCH))
-    if near and (screen := _screen(sit, near)):
+    near = sit.nearest(lambda row: _is(row, BENCH) and _screen(sit, row))
+    if near:
+        screen = _screen(sit, near)
         notes(sit).update(row=dict(screen["study"]), bench=list(scripts.place(scripts.position(sit.me), near)))
         return near
     return None
@@ -182,20 +186,25 @@ def bench(sit):
     """(bench row, None) when hers is in view, else (None, the step that gets her to it or builds one near home)."""
     state = notes(sit)
     here, home = scripts.position(sit.me), scripts.base(sit)
-    row = sit.nearest(lambda row: _is(row, BENCH) and (home is None or scripts.away(home, scripts.place(here, row)) <= BENCH_HOME))
+    place, by = state.get("bench"), prerequisites.fields(sit.observation, "here")
+    hers = bool(place) and bench_near_home(sit) and scripts.away(here, place) <= BENCH_RANGE and state.get("lost", 0) < MAX_LOST
+    close = 1 if prerequisites.number(by.get("light")) and by["light"] < maker.DARK else 3
+    stands = [list(scripts.place(here, row)) for row in sit.observation.get("nearby") or [] if isinstance(row, dict) and _is(row, BENCH)]
+    row = sit.nearest(lambda row: _is(row, BENCH) and list(scripts.place(here, row)) == place)
+    if not row and not (hers and (place in stands or scripts.away(here, place) > close)):  # the book lies on hers: a nearer one is of no use while that is there
+        row = sit.nearest(lambda row: _is(row, BENCH) and (home is None or scripts.away(home, scripts.place(here, row)) <= BENCH_HOME))
     if row:
         state["bench"], state["lost"] = list(scripts.place(here, row)), 0
         state.pop("guarded", None)
         goods.made(sit, "research bench")
         return row, None
-    place = state.get("bench")
-    if place and bench_near_home(sit) and scripts.away(here, place) <= BENCH_RANGE and state.get("lost", 0) < MAX_LOST:
-        if scripts.away(here, place) > 3:
+    if hers:
+        if scripts.away(here, place) > close:
             return None, [{"do": "travel", "x": place[0], "y": place[1]}]
         # It may only be hidden, by the dark or by a beast beside it: then she turns to other work until that has gone.
-        guarded = any(_is(row, BENCH) and list(scripts.place(here, row)) == place for row in sit.observation.get("nearby") or [] if isinstance(row, dict))
+        guarded = place in stands
         since = state.setdefault("guarded", int(time.time())) if guarded else 0
-        if (not guarded or time.time() - since > GUARDED) and not sit.__dict__.get("missed"):  # once a turn, however many chapters ask for it
+        if (not guarded and not by.get("unlisted_standing") or guarded and time.time() - since > GUARDED) and not sit.__dict__.get("missed"):  # once a turn, however many chapters ask for it
             sit.missed, state["lost"] = True, state.get("lost", 0) + 1
         return None, LATER
     for key in ("bench", "row", "guarded"):
@@ -255,6 +264,51 @@ def _tool_to_rest(sit, state, row):
     key = next((key for key, price in prices.items() if price is not None and price <= WRITING_COST), None)
     step = works.get(key) if key else None
     return (None, DONE) if step in (LATER, None) else (key, step)
+
+
+def _instrument(sit, state, row):
+    """The next step towards the instrument of the subject lying by the bench, which writes nothing by itself without one: DONE when it needs none, or she can get none for little work."""
+    works, subject, laid = maker.works(sit), row.get("subject"), state.setdefault("laid", {})
+    prices = {key: 0 if works.have(key) else works.price(key) for key in map(ways.key_of, row.get("instrument") or ())}
+    key = min((key for key, price in prices.items() if price is not None and price <= INSTRUMENT_COST), key=prices.get, default=None)
+    if not key or laid.get(subject, 0) >= maker.TRIES or (step := works.get(key)) in (LATER, None):
+        return DONE
+    if step != DONE or (step := works.take_up(key)) != DONE:
+        return step or DONE
+    works.memo["waste"] = [kind for kind in works.memo.get("waste") or [] if kind != ways.path(key)]
+    if works.at_shop:
+        laid[subject] = laid.get(subject, 0) + 1
+        state.pop("row", None)  # read the bench again
+    return works.put_down(key) or DONE
+
+
+def _writes(row):
+    """True while a tool on the bench goes on with the chapter, as long as she stays near."""
+    return bool(row.get("writing_tool")) and not row.get("instrument")
+
+
+def linger(sit):
+    """What she does when all else waits or is done: stay beside the bench while it writes. None when it doesn't."""
+    state = notes(sit)
+    near, row, subject = _note(sit), state.get("row") or {}, writing(sit)
+    if not subject or _book(sit) or _written(row) or _bench_work(row) or not _writes(row):
+        return None
+    points, waited = state.get("grown") or [None, 0]
+    if points != row.get("points"):
+        waited = 0
+    elif waited >= STALLED:
+        state.pop("grown")
+        state["set_aside"].append(subject)
+        return None
+    if prerequisites.flag(row.get("lit")) is False and (step := _light(sit, state, near)):
+        return None if step == LATER else step
+    table, step = bench(sit)
+    if not table:
+        return None if step == LATER else step
+    if not _screen(sit, table) or scripts._distance(table) > 1:
+        return _at(sit, table, _open(sit, table))
+    state["grown"] = [row.get("points"), waited + 1]
+    return [{"do": "wait", "ticks": LINGER}]
 
 
 def _rest_tool(sit, state, key, table):
@@ -430,17 +484,21 @@ def study(sit, subject="", first=False):
         begun = ""  # what is written of the other one stays in the book
     proof = None
     if begun and not book:
+        if not _written(row) and (step := _instrument(sit, state, row)) != DONE:
+            return step
         if row.get("needs_prototype") or _written(row):
             step = _asked(sit, state, row)
         elif _bench_work(row):
             step = DONE
+        elif _writes(row) and (row.get("target") or 0) - (row.get("points") or 0) <= LAST_POINTS:
+            step = LATER  # linger()
         else:
             # Everything the bench alone can teach is written: get ready for the next prototype before taking the book.
             step = works.settle()
             while step == DONE and (proof := _proof(sit, state, row)) and (step := works.prepare(proof)) is None:
                 state["beyond"].setdefault(begun, []).append(proof.id)  # she cannot get what it takes
                 step = DONE
-            step = step if step != DONE or proof else None
+            step = step if step != DONE or proof else LATER if _writes(row) else None
         if step not in (DONE, None):
             return step
         if step is None:

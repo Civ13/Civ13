@@ -274,7 +274,7 @@ def antidote(sit):
         if step := _pick(sit, works, THISTLES, "pick milk thistle against the poison"):
             return step
         if spot := scripts.known_water(sit, (THISTLE_PLACE,)):
-            return study.LATER if works.dark else works.walk(spot, scripts.WATER_SEEN)
+            return study.LATER if homestead.night(sit) else works.walk(spot, scripts.WATER_SEEN)
     return _charcoal(sit, works)
 
 

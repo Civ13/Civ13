@@ -1,4 +1,5 @@
 """How Ada keeps scurvy off: mushrooms, wild plants and pine bark tea (tools/agent-control/greens.py, water.py), without the game."""
+import re
 import sys
 import time
 import unittest
@@ -12,7 +13,10 @@ from test_progress import ME, item, lay, look, me, recipe, situation  # noqa: E4
 
 import autopilot  # noqa: E402
 import care  # noqa: E402
+import crops  # noqa: E402
 import greens  # noqa: E402
+import homestead  # noqa: E402
+import memory  # noqa: E402
 import progress  # noqa: E402
 import prosperity  # noqa: E402
 import settling  # noqa: E402
@@ -137,6 +141,96 @@ class FoodTests(unittest.TestCase):
         self.assertEqual(greens.step(short(light=0.1)), study.LATER)
 
 
+KNIFE = item("flint hatchet", ways.HATCHET, size=2)
+
+
+def crop(kind, dx=1, dy=0, **kw):
+    return dict({"ref": f"[0xw_{kind}]", "name": f"wild {kind} plant", "type": crops.PLANT + kind, "dx": dx, "dy": dy}, **kw)
+
+
+class CropTests(unittest.TestCase):
+    """Ripe crops grow wild on every land: one cut and a fruit, and a body has what it lacks."""
+
+    def test_the_table_is_the_games_own(self):
+        text = "".join((ROOT / path).read_text(encoding="utf-8", errors="replace") for path in
+                       ("code/modules/reagents/reagent_containers/food/grown.dm", "code/modules/reagents/biochemistry.dm", "code/modules/1713/herb_garden.dm"))
+        pool = (ROOT / "code/modules/ecology/flora_regrowth.dm").read_text(encoding="utf-8", errors="replace")
+        self.assertIn('name = "wild [plant] plant"', pool)
+        for kind, (name, bites, _) in crops.GREENS.items():
+            with self.subTest(kind=kind):
+                self.assertIn(f"{crops.PLANT}{kind} = ", pool)
+                body = re.search(rf"^/obj/item/weapon/reagent_containers/food/snacks/grown/{kind}[ \t]*(?://.*)?\n((?:[ \t].*\n|\n)*)", text, re.M).group(1)
+                self.assertEqual(re.search(r'\bname = "([^"]+)"', body).group(1).lower(), name)
+                self.assertGreaterEqual(bites, 1)
+
+    def test_only_what_grows_wild_and_does_good_counts(self):
+        self.assertEqual(crops.kind(crop("orange")), "orange")
+        for row in (crop("orange", name="orange plant"), crop("poppy"), crop("mushroompsy"), crop("redpepper"), crop("tree"), {"name": "wild garlic"}, {}):
+            with self.subTest(row=row):
+                self.assertEqual((crops.kind(row), crops.vitamins(row)), ("", 0))
+
+    def test_she_cuts_the_one_worth_most(self):
+        self.assertEqual(said(greens.step(short(right=KNIFE, near=[crop("parsley", 1), crop("orange", 0, 1)]))), ["click [0xw_orange]"])
+        self.assertEqual(said(greens.step(short(right=KNIFE, near=[crop("carrot", 1), crop("orange", 8)], season="WINTER")))[0], "travel")
+        self.assertNotIn("click [0xw_orange]", str(said(greens.step(short(near=[crop("orange")])))))  # nothing to cut it with
+
+    def test_what_falls_is_picked_up_and_eaten_to_the_last_bite(self):
+        orange = item("orange", "/obj/item/weapon/reagent_containers/food/snacks/grown/orange", size=1)
+        self.assertEqual(said(greens.step(short(near=[lay(orange, 1, 0), crop("orange", 2)]))), [f"pick_up {orange['ref']}"])
+        sit = short(right=orange)
+        plan = greens.step(sit)
+        self.assertEqual((said(plan), plan[0]["patience"]), ([EAT] * 11, 32))
+        with patch.object(greens.time, "time", return_value=time.time() + greens.EATEN + 15):
+            self.assertEqual(greens.lacks(sit), "")  # she is at it still
+        for name in ("Zucchini gourd", "roasted carrot", "orange"):
+            self.assertTrue(greens.is_green(sit, name))
+        for name in ("orange seeds", "psilocybin mushrooms", "red pepper"):
+            self.assertFalse(greens.is_green(sit, name))
+
+    def test_one_she_has_passed_is_walked_to_and_forgotten_once_it_is_gone(self):
+        known = lambda *spots: {"places": {greens.FRUIT: [{"name": "wild orange plant", "x": x, "y": y, "z": 1} for x, y in spots]}}  # noqa: E731
+        self.assertEqual(said(greens.step(short(right=KNIFE, box=known((90, 50), (70, 50)))))[0], "travel")
+        self.assertEqual(greens.step(short(right=KNIFE, box=known((70, 50)), season="WINTER"))[0]["do"], "travel")
+        self.assertIsNone(greens._to_fruit(*self.at(short("low", right=KNIFE, box=known((99, 50)))), greens.LOW))  # too far for what she lacks
+        self.assertIsNone(greens._to_fruit(*self.at(short(box=known((70, 50)))), greens.DEPLETED))  # no blade
+        self.assertEqual(greens.step(short(right=KNIFE, box=known((70, 50)), light=0.1)), study.LATER)
+        box = known((52, 50), (60, 50))
+        greens.look(short(box=box, light=0.1))
+        self.assertEqual(len(box["places"][greens.FRUIT]), 2)  # by night she may only miss it
+        greens.look(short(box=box, near=[crop("orange", 2)]))
+        self.assertEqual(len(box["places"][greens.FRUIT]), 2)
+        greens.look(short(box=box))
+        self.assertEqual([spot["x"] for spot in box["places"][greens.FRUIT]], [60])
+
+    @staticmethod
+    def at(sit):
+        return sit, greens.maker.works(sit)
+
+    def test_she_looks_out_farther_for_them_while_she_has_none_left(self):
+        mind = memory.CharacterMemory(None)
+        self.assertEqual((autopilot.wide(None), autopilot.wide(mind)), ({}, {}))
+        greens.lacks(short(box=mind.data))
+        self.assertEqual(autopilot.wide(mind), {"radius": 7})
+
+    def test_she_remembers_where_they_stand(self):
+        mind = memory.CharacterMemory(None)
+        mind.observe({"self": {"x": 10, "y": 10, "z": 1}, "nearby": [crop("orange", 3), crop("apple", 8, name="apple plant")]})
+        self.assertEqual([(spot["x"], spot["y"]) for spot in mind.data["places"]["wild fruit"]], [(13, 10)])
+
+
+class NightTests(unittest.TestCase):
+    def test_the_light_of_her_fire_is_no_daylight(self):
+        box, fire = {}, {"ref": "[0xfire]", "name": "campfire", "type": ways.CAMPFIRE, "dx": 1, "dy": 0, "lit": 1}
+        self.assertFalse(homestead.night(short(box=box)))
+        self.assertTrue(homestead.night(short(box=box, light=0.1)))  # she came out to look for something green
+        home = short(box=box, near=[fire])
+        self.assertTrue(homestead.night(home))
+        self.assertEqual(greens.step(home), study.LATER)  # and does not set out again at once
+        with patch.object(homestead.time, "time", return_value=time.time() + homestead.NIGHT + 1):
+            self.assertFalse(homestead.night(home))
+        self.assertFalse(homestead.night(short(box=box)))
+
+
 class TripTests(unittest.TestCase):
     """In dry country no mushroom grows, however long she looks round her home: she goes by the map of the land."""
     PLAIN = {(x, y): ("", 0, 1, "") for x in range(1, 201) for y in range(1, 101)}
@@ -188,6 +282,7 @@ class TripTests(unittest.TestCase):
         self.assertEqual((step[0]["do"], box["work"]["greens"]["trip"]["to"]), ("travel", [120, 50]))
         self.turn(box, 118, **winter)
         self.assertEqual(self.turn(box, 120, **winter), [{"do": "travel", "x": 128, "y": 50}])  # no pine to be seen from there
+        self.assertEqual(self.turn({}, 120, **winter)[0]["do"], "travel")  # nor round her home in that country
         for kw in (dict(winter, light=0.1), dict(winter, word="low"), dict(winter, known=[], left=None)):  # by night, not yet, nothing to boil it in
             self.assertIsNone(self.turn({}, **kw))
 

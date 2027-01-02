@@ -17,6 +17,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import crops
 import prerequisites
 import water
 
@@ -49,6 +50,7 @@ PLACE_KINDS = (
     ("clay", lambda row: "clay" in _lower(row) and not row.get("mob")),
     ("fire", lambda row: any(word in _lower(row) for word in ("campfire", "fireplace", "bonfire"))),
     ("milk thistle", lambda row: "milk thistle" in _lower(row) and not row.get("item")),
+    ("wild fruit", lambda row: bool(crops.kind(row))),
 )
 
 

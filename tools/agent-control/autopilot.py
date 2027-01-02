@@ -2745,11 +2745,11 @@ def chase(client, character, ref, queue_since):
             return True, f"killed the {name}", queue_since
         if began - health >= CHASE_HURT:
             return False, f"hurt by the {name} (health {health:.0f}); let it go", queue_since
+        if gasping and vain >= WINDED:
+            return False, f"out of breath after {struck} blows; let the {name} go", queue_since
         if needs.is_down(me):
             queue_since = rise(client, character, queue_since)
             continue
-        if gasping and vain >= WINDED:
-            return False, f"out of breath after {struck} blows; let the {name} go", queue_since
         if gasping:
             if client.request("character_queue", {"character": character, "actions": [{"do": "wait", "ticks": GASP}]}).get("ok"):
                 queue_since = max([queue_since] + [r.get("id", 0) for r in wait_for_queue(client, character, queue_since)])
@@ -4121,7 +4121,7 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
         if deadline and time.monotonic() > deadline:
             print(f"time limit reached after {step - 1} steps")
             break
-        reply = client.request("character_observe", {"character": character, "since": since})
+        reply = client.request("character_observe", dict({"character": character, "since": since}, **wide(memory)))
         if not reply.get("ok"):
             # She may have walked through a region gate: follow her there.
             followed = follow_departure(client, character, args, make_client=getattr(args, "make_client", None)) if getattr(args, "follow", True) else None
@@ -4135,7 +4135,7 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
                 previous_self = None
                 note = feedback = ""
                 del history[1:]
-                reply = client.request("character_observe", {"character": character, "since": since})
+                reply = client.request("character_observe", dict({"character": character, "since": since}, **wide(memory)))
         if not reply.get("ok"):
             print(f"observe failed: {reply.get('error')} {reply.get('detail', '')}", file=sys.stderr)
             return 1
@@ -4186,7 +4186,7 @@ def _play(client, args, character, token, model_pool, voice=None, turn=None):
                 arm_watchdog(args)  # waiting for her to come round is progress, not a hang
                 if voice is not None:
                     voice.beat(since=since)
-                reply = client.request("character_observe", {"character": character, "since": since})
+                reply = client.request("character_observe", dict({"character": character, "since": since}, **wide(memory)))
                 if not reply.get("ok"):
                     print(f"observe failed: {reply.get('error')} {reply.get('detail', '')}", file=sys.stderr)
                     return 1
@@ -4682,6 +4682,12 @@ def routine_kit():
 # A run may last days: bookkeeping lists keep only what the loop reads back (WINDOW_MIN..WINDOW_MAX exchanges, 6 signatures,
 # 8 turns of targets) plus some slack, and the seen-line counter keeps a bounded number of distinct lines.
 SIGNATURES_KEEP, TURNS_KEEP, LINES_KEEP = 24, 64, 2000
+
+
+def wide(memory):
+    """She looks out as far as anybody sees while her body has no vitamins left: a wild crop is easily passed by."""
+    work = memory.data.get("work") if memory is not None else None
+    return {"radius": 7} if ((work or {}).get("greens") or {}).get("short") else {}
 
 
 def forget_old(history, signatures, target_turns, seen_lines, num_ctx=None):
