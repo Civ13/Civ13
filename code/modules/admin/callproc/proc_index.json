@@ -24400,6 +24400,7 @@
 ":discord_player_notice_payload": ["account_key, kind, text, land = null, slot = null, list/allowed_kinds = null", "Builds and validates a player_notice webhook payload, or returns null when invalid."],
 ":discord_players": ["", "How many people play a character here from Discord or visit Hotel Delphine. The world saves, sleeps and updates as if they were connected."],
 ":discord_players_hear": ["message", "Shows the people playing from Discord what every client in the game is told."],
+":discord_poll_now": ["", "Runs an immediate Discord IPC record poll outside world/Topic."],
 ":discord_record_admin": ["sender, text", "A line for staff chat, shown to every admin like in-game ASAY (adminsay.dm): sender, message."],
 ":discord_record_ban": ["sender, player, duration, reason", "A ban: staff member, player, duration, reason."],
 ":discord_record_ckey": ["typed", "Returns the ckey staff typed in Discord, without its spaces and underscores. A Discord account key keeps its colon."],

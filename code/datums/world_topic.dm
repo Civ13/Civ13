@@ -63,6 +63,11 @@
 	var/list/parts = splittext(addr, ":")
 	return parts.len && (parts[1] == "127.0.0.1" || addr == "::1" || copytext(addr, 1, 6) == "\[::1]")
 
+/// Runs an immediate Discord IPC record poll outside world/Topic.
+/proc/discord_poll_now()
+	discord_bridge().poll()
+	team_ooc_poll_discord()
+
 // Event-driven wake from CivilizationBot right after appending SQL/discord2*.txt.
 /datum/world_topic/discord_poll
 	keyword = "discord_poll"
@@ -77,9 +82,7 @@
 	var/valid = (config?.webhook_key && sent == config.webhook_key) || (config?.discord_bot_key && sent == config.discord_bot_key)
 	if (!valid)
 		return "denied"
-	spawn (0)
-		discord_bridge().poll()
-		team_ooc_poll_discord()
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(discord_poll_now)), 0)
 	return "ok"
 
 // Event-driven wake from transfer_storage/agent.py when cross-region OOC/ASAY/announce lands in inbox.
@@ -94,6 +97,5 @@
 	if (!istext(sent) || !length(sent) || !transfer_bridge || !istext(transfer_bridge.token) || !length(transfer_bridge.token) || sent != transfer_bridge.token)
 		return "denied"
 	if (processes?.civ_radio_relay)
-		spawn (0)
-			processes.civ_radio_relay.wake_inbox()
+		addtimer(CALLBACK(processes.civ_radio_relay, TYPE_PROC_REF(/process/civ_radio_relay, wake_inbox)), 0)
 	return "ok"

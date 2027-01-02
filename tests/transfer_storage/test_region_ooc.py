@@ -158,13 +158,16 @@ class RegionOoc(unittest.TestCase):
     def test_event_driven_discord_poll_and_region_inbox_wakes(self):
         topic = read('code/datums/world_topic.dm')
         dpoll = proc(topic, '/datum/world_topic/discord_poll/Run')
-        for check in ('topic_addr_is_loopback(addr)', 'input["token"]', 'discord_bridge().poll()', 'team_ooc_poll_discord()'):
+        for check in ('topic_addr_is_loopback(addr)', 'input["token"]', 'discord_poll_now'):
             self.assertIn(check, dpoll)
+        poll_now = proc(topic, '/proc/discord_poll_now')
+        for check in ('discord_bridge().poll()', 'team_ooc_poll_discord()'):
+            self.assertIn(check, poll_now)
         rinbox = proc(topic, '/datum/world_topic/region_inbox/Run')
-        for check in ('topic_addr_is_loopback(addr)', 'input["token"]', 'transfer_bridge.token', 'wake_inbox()'):
+        for check in ('topic_addr_is_loopback(addr)', 'input["token"]', 'transfer_bridge.token', 'wake_inbox'):
             self.assertIn(check, rinbox)
         record = proc(read('code/modules/webhooks/discord_records.dm'), '/proc/discord_record_ooc')
-        self.assertIn('region_ooc_tick()', record)
+        self.assertIn('region_ooc_tick', record)
         wake = proc(RELAY, '/process/civ_radio_relay/proc/wake_inbox')
         for check in ('region_ooc_next_poll = 0', 'region_asay_next_poll = 0', 'region_announce_next_poll = 0', 'wake_pending = TRUE'):
             self.assertIn(check, wake)

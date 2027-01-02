@@ -611,8 +611,7 @@ var/global/list/civ_relay_outbound_queue = list()
 	busy = FALSE
 	if (wake_pending)
 		wake_pending = FALSE
-		spawn (0)
-			wake_inbox()
+		addtimer(CALLBACK(src, PROC_REF(wake_inbox)), 0)
 
 /// Fetches waiting messages for the given channels from the relay service and hands them on.
 /process/civ_radio_relay/proc/poll_message_inboxes(list/channels)

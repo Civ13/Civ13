@@ -37,8 +37,7 @@
 	discord_ooc_show(sender, text)
 	// The bot writes this file for one world only; that world hands the line on (region_ooc.dm).
 	if (region_ooc_outbound_discord(sender, text))
-		spawn (0)
-			region_ooc_tick()
+		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(region_ooc_tick)), 0)
 
 /// A line for the join screen (lobby_relay.dm): sender, message.
 /proc/discord_record_lobby(sender, text)
@@ -58,8 +57,7 @@
 	log_discord_asay(raw)
 	// The bot writes this file for one world only; that world hands the line on (region_asay.dm).
 	if (region_asay_outbound_discord(sender, text))
-		spawn (0)
-			region_asay_tick()
+		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(region_asay_tick)), 0)
 
 /// Returns the mob of an active browser/Discord play session owned by account, or null.
 /proc/discord_play_mob_for_account(account)
