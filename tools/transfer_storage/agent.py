@@ -15,8 +15,10 @@ import json
 import os
 import queue
 import socket
+import struct
 import sys
 import threading
+import urllib.parse
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -80,7 +82,65 @@ def _fast(body):
     return body.get('fast') in (True, 1)
 
 
-def _routes(store, radio, lobby=None, travel_refusal=None, vehicle_lock_root=None):
+def _encode_byond_topic(query):
+    raw = query.encode('utf-8')
+    return b'\x00\x83' + struct.pack('>H', len(raw) + 6) + b'\x00\x00\x00\x00\x00' + raw + b'\x00'
+
+
+class _ByondTopicWaker:
+    """Coalescing loopback BYOND Topic waker (1 daemon thread, never blocks HTTP)."""
+
+    def __init__(self, port, token, timeout=1.5):
+        self._port = int(port)
+        self._packet = _encode_byond_topic('?region_inbox=1&token=' + urllib.parse.quote(token, safe=''))
+        self._timeout = timeout
+        self._event = threading.Event()
+        self._stop = False
+        self._thread = threading.Thread(target=self._run, name='byond-inbox-waker', daemon=True)
+        self._thread.start()
+
+    def wake(self):
+        self._event.set()
+
+    def close(self):
+        self._stop = True
+        self._event.set()
+
+    def _run(self):
+        while not self._stop:
+            self._event.wait()
+            self._event.clear()
+            if self._stop:
+                break
+            try:
+                with socket.create_connection(('127.0.0.1', self._port), timeout=self._timeout) as sock:
+                    sock.settimeout(self._timeout)
+                    sock.sendall(self._packet)
+                    try:
+                        sock.recv(64)
+                    except OSError:
+                        pass
+            except OSError:
+                pass
+
+
+def _byond_port_from_shard_config(shard_config_path, region):
+    if not shard_config_path or not region:
+        return None
+    try:
+        with open(shard_config_path, encoding='utf-8') as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    for entry in data.get('regions', ()) if isinstance(data, dict) else ():
+        if isinstance(entry, dict) and entry.get('id') == region:
+            port = entry.get('port')
+            if isinstance(port, int) and 0 < port <= 65535:
+                return port
+    return None
+
+
+def _routes(store, radio, lobby=None, travel_refusal=None, vehicle_lock_root=None, on_inbox_deliver=None):
     custody = CustodyMailbox(store)
     dispatch = DispatchMailbox()
     def travel_problem(peer):
@@ -127,6 +187,18 @@ def _routes(store, radio, lobby=None, travel_refusal=None, vehicle_lock_root=Non
         return dict(zip(('effect_id', 'payloads'), store.begin_import(
             body['transfer_id'], _fast(body), body.get('request'))))
 
+    def _deliver_radio(body):
+        result = {
+            'queued': radio.deliver(body.get('envelopes', []), body.get('heartbeats')),
+            'ooc': radio.deliver_ooc(body.get('ooc', [])),
+            'strikes': radio.deliver_strikes(body.get('strikes', [])),
+            'asay': radio.deliver_asay(body.get('asay', [])),
+            'announce': radio.deliver_announce(body.get('announce', [])),
+        }
+        if on_inbox_deliver and (result['ooc'] > 0 or result['asay'] > 0 or result['announce'] > 0):
+            on_inbox_deliver()
+        return result
+
     orbital = OrbitalActions(store)
     inbox = DurableInbox(store.db)
     routes = {
@@ -164,11 +236,7 @@ def _routes(store, radio, lobby=None, travel_refusal=None, vehicle_lock_root=Non
             announce_envelopes=body.get('announce_envelopes'),
         ),
         '/radio/outbox': lambda body: radio.outbox(),
-        '/radio/deliver': lambda body: {'queued': radio.deliver(body.get('envelopes', []), body.get('heartbeats')),
-                                        'ooc': radio.deliver_ooc(body.get('ooc', [])),
-                                        'strikes': radio.deliver_strikes(body.get('strikes', [])),
-                                        'asay': radio.deliver_asay(body.get('asay', [])),
-                                        'announce': radio.deliver_announce(body.get('announce', []))},
+        '/radio/deliver': lambda body: _deliver_radio(body),
         # Group-wide OOC chat rides the radio agent; no relay station needed.
         '/ooc/send': lambda body: {'id': radio.ooc_send(body.get('envelope'))},
         '/ooc/send_batch': lambda body: radio.ooc_send_batch(body.get('envelopes')),
@@ -336,11 +404,14 @@ _DISPATCH_ONLY_ROUTES = frozenset({
 })
 
 
-def make_server(store, token, port=0, radio=None, lobby_gateway=False, travel_refusal=None, vehicle_lock_root=None):
+def make_server(store, token, port=0, radio=None, lobby_gateway=False, travel_refusal=None, vehicle_lock_root=None,
+                byond_port=None):
     if not isinstance(token, str) or len(token) < 32:
         raise ValueError('the agent token must be at least 32 characters')
+    waker = _ByondTopicWaker(byond_port, token) if (isinstance(byond_port, int) and 0 < byond_port <= 65535) else None
     routes = _routes(store, radio or RadioRelay(store.region, store.group),
-                     LobbyMailbox(store) if lobby_gateway else None, travel_refusal, vehicle_lock_root)
+                     LobbyMailbox(store) if lobby_gateway else None, travel_refusal, vehicle_lock_root,
+                     on_inbox_deliver=waker.wake if waker else None)
     store_lock = threading.Lock()
     radio_lock = threading.Lock()
     dispatch_lock = threading.Lock()
@@ -410,6 +481,7 @@ def make_server(store, token, port=0, radio=None, lobby_gateway=False, travel_re
 
     server = AgentServer(('127.0.0.1', port), Handler)
     server.daemon_threads = True
+    server._byond_waker = waker
     return server
 
 
@@ -586,6 +658,7 @@ def main(argv=None):
     parser.add_argument('--enroll', action='append', default=[], metavar='PEER:DIRECTION',
                         help='permit one direction (out or in) with a peer; repeatable, kept in the store')
     parser.add_argument('--vehicle-lock-root', help='read-only lookup of this region’s vehicle-key service journal')
+    parser.add_argument('--byond-port', type=int, help='loopback BYOND port for event-driven region_inbox Topic wakes')
     args = parser.parse_args(argv)
     enrollments = []
     for item in args.enroll:
@@ -606,11 +679,14 @@ def main(argv=None):
         sys.path.insert(0, scripts)
         from shard_group import travel_build_refusal
         travel_refusal = lambda destination: travel_build_refusal(args.shard_config, args.region, destination)
+    byond_port = args.byond_port or _byond_port_from_shard_config(args.shard_config, args.region)
     server = make_server(store, token, args.port, lobby_gateway=args.lobby_gateway, travel_refusal=travel_refusal,
-                         vehicle_lock_root=args.vehicle_lock_root)
+                         vehicle_lock_root=args.vehicle_lock_root, byond_port=byond_port)
     try:
         server.serve_forever()
     finally:
+        if getattr(server, '_byond_waker', None):
+            server._byond_waker.close()
         server.server_close()
         store.close()
 

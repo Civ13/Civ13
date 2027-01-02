@@ -155,6 +155,70 @@ class RegionOoc(unittest.TestCase):
         self.assertLess(exchange.index('REGION_OOC_MAX_AGE'), exchange.index('"/ooc/send"'))
         self.assertLess(exchange.index('envelope -= "queued"'), exchange.index('"/ooc/send"'))
 
+    def test_event_driven_discord_poll_and_region_inbox_wakes(self):
+        topic = read('code/datums/world_topic.dm')
+        dpoll = proc(topic, '/datum/world_topic/discord_poll/Run')
+        for check in ('topic_addr_is_loopback(addr)', 'input["token"]', 'discord_bridge().poll()', 'team_ooc_poll_discord()'):
+            self.assertIn(check, dpoll)
+        rinbox = proc(topic, '/datum/world_topic/region_inbox/Run')
+        for check in ('topic_addr_is_loopback(addr)', 'input["token"]', 'transfer_bridge.token', 'wake_inbox()'):
+            self.assertIn(check, rinbox)
+        record = proc(read('code/modules/webhooks/discord_records.dm'), '/proc/discord_record_ooc')
+        self.assertIn('region_ooc_tick()', record)
+        wake = proc(RELAY, '/process/civ_radio_relay/proc/wake_inbox')
+        for check in ('region_ooc_next_poll = 0', 'region_asay_next_poll = 0', 'region_announce_next_poll = 0', 'wake_pending = TRUE'):
+            self.assertIn(check, wake)
+
+    def test_agent_wakes_byond_topic_on_ooc_delivery(self):
+        import socket, tempfile, threading, time, urllib.request, json
+        from tools.transfer_storage.agent import make_server
+        from tools.transfer_storage.region import RegionStore
+
+        received = []
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.bind(('127.0.0.1', 0))
+        listener.listen(4)
+        listener.settimeout(3.0)
+        byond_port = listener.getsockname()[1]
+
+        def accept_one():
+            try:
+                conn, _ = listener.accept()
+                with conn:
+                    conn.settimeout(2.0)
+                    received.append(conn.recv(256))
+            except OSError:
+                pass
+
+        t_listen = threading.Thread(target=accept_one, daemon=True)
+        t_listen.start()
+        token = 'a' * 32
+        with tempfile.TemporaryDirectory() as tmp:
+            store = RegionStore(os.path.join(tmp, 'store.db'), 'gaia', 'earth')
+            srv = make_server(store, token, port=0, byond_port=byond_port)
+            t_srv = threading.Thread(target=srv.serve_forever, daemon=True)
+            t_srv.start()
+            try:
+                url = f'http://127.0.0.1:{srv.server_address[1]}/radio/deliver'
+                env = {'id': 'e1', 'group': 'earth', 'source': 'gateway', 'at': int(time.time()),
+                       'name': 'Val', 'ckey': 'discord', 'message': 'hi', 'style': 'everyone', 'discord': True, 'posted': True}
+                req = urllib.request.Request(
+                    url, data=json.dumps({'ooc': [env]}).encode('utf-8'),
+                    headers={'Content-Type': 'application/json', 'X-Transfer-Token': token}, method='POST')
+                with urllib.request.urlopen(req, timeout=3) as resp:
+                    ans = json.loads(resp.read().decode('utf-8'))
+                self.assertTrue(ans['ok'] and ans['result']['ooc'] == 1)
+                t_listen.join(timeout=3.0)
+                self.assertEqual(len(received), 1)
+                self.assertIn(b'?region_inbox=1&token=' + token.encode('ascii'), received[0])
+            finally:
+                if getattr(srv, '_byond_waker', None):
+                    srv._byond_waker.close()
+                srv.shutdown()
+                srv.server_close()
+                store.close()
+                listener.close()
+
 
 if __name__ == '__main__':
     unittest.main()

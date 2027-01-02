@@ -55,3 +55,45 @@
 
 /datum/world_topic/agent_control/Run(list/input, addr)
 	return agent_control.handle(input, addr)
+
+/// Returns TRUE when a world/Topic peer address is loopback (127.0.0.1 or ::1).
+/proc/topic_addr_is_loopback(addr)
+	if (!istext(addr) || !length(addr))
+		return FALSE
+	var/list/parts = splittext(addr, ":")
+	return parts.len && (parts[1] == "127.0.0.1" || addr == "::1" || copytext(addr, 1, 6) == "\[::1]")
+
+// Event-driven wake from CivilizationBot right after appending SQL/discord2*.txt.
+/datum/world_topic/discord_poll
+	keyword = "discord_poll"
+	private = TRUE
+
+/datum/world_topic/discord_poll/Run(list/input, addr)
+	if (!topic_addr_is_loopback(addr))
+		return "denied"
+	var/sent = input["token"]
+	if (!istext(sent) || !length(sent))
+		return "denied"
+	var/valid = (config?.webhook_key && sent == config.webhook_key) || (config?.discord_bot_key && sent == config.discord_bot_key)
+	if (!valid)
+		return "denied"
+	spawn (0)
+		discord_bridge().poll()
+		team_ooc_poll_discord()
+	return "ok"
+
+// Event-driven wake from transfer_storage/agent.py when cross-region OOC/ASAY/announce lands in inbox.
+/datum/world_topic/region_inbox
+	keyword = "region_inbox"
+	private = TRUE
+
+/datum/world_topic/region_inbox/Run(list/input, addr)
+	if (!topic_addr_is_loopback(addr))
+		return "denied"
+	var/sent = input["token"]
+	if (!istext(sent) || !length(sent) || !transfer_bridge || !istext(transfer_bridge.token) || !length(transfer_bridge.token) || sent != transfer_bridge.token)
+		return "denied"
+	if (processes?.civ_radio_relay)
+		spawn (0)
+			processes.civ_radio_relay.wake_inbox()
+	return "ok"
