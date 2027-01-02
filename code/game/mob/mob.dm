@@ -85,10 +85,11 @@
 	var/list/see = get_mobs_or_objects_in_view(7,src,TRUE,FALSE) | viewers(7,src)
 	// People named in the line are shown by the name each viewer knows (recognition.dm).
 	var/list/subjects = recognition_subjects(message, see)
+	var/list/self_subjects = self_message ? recognition_subjects(self_message, see) : null
 
 	for (var/mob/M in see)
 		if (self_message && M == src)
-			M.show_message(self_message, TRUE, blind_message, 2)
+			M.show_message(self_subjects ? M.recognize_in(self_message, self_subjects) : self_message, TRUE, blind_message, 2)
 		else if (M.see_invisible >= invisibility && !storey_sight_hidden(M, src)) // Cannot view the invisible, nor through a loft floor
 			M.show_message(subjects ? M.recognize_in(message, subjects) : message, TRUE, blind_message, 2)
 		else if (blind_message)
