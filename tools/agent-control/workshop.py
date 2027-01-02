@@ -506,8 +506,10 @@ UNDERWAY["cast"] = _begun
 
 def _pour(work, pot, into):
     """The melt goes from the pot into the mold: the pot in the working hand, the mold in the other."""
-    if away := next((row for row in (pot, into) if "dx" in row and work.off(row, work.here) > 1), None):
-        return work.pick_up(away)
+    if "dx" in into and work.off(into, work.here) > 1:  # the melt comes along: from the mold she may not see the pot by the kiln
+        return work.pick_up(pot if "dx" in pot else into)
+    if "dx" in pot and work.off(pot, work.here) > 1:
+        return work.pick_up(pot)
     if (step := work.set_out([(pot["type"], 1), (into["type"], 1)])) != DONE:
         return step
     hands = Hands(work)
@@ -520,6 +522,8 @@ def _pour(work, pot, into):
 def _work_out(work, way, filled, menu):
     """The piece comes out of its mold on the anvil."""
     metal = _molten(filled)["metal"]
+    if "dx" in filled and not work.at_shop:  # it lies by the kiln: at the anvil she would not see it, and walk back for it
+        return work.pick_up(filled)
     row, step = work.at_station(ways.ANVILS["/material/" + metal], [(filled["type"], 1)])
     if not row:
         return step

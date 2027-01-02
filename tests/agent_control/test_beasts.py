@@ -58,6 +58,27 @@ class MemoryTests(unittest.TestCase):
         with patch.object(beasts.time, "time", return_value=time.time() + beasts.STAYS + 1):
             self.assertEqual(beasts.about(box, (55, 51, 1)), "brown bear")
 
+    def test_a_wolf_that_draws_back_is_left_alone(self):
+        wolf = dict(BEAR, ref="[0xwolf]", name="wolf", type="/mob/living/simple_animal/hostile/wolf", dx=3)
+        def says(line, box, row=wolf, **at):
+            look = seen(dict(row, **at))
+            look["self"]["name"], look["messages"] = "Ada", [{"id": 1, "text": line}] if line else []
+            autopilot.look_out(look, box)
+            return autopilot.reflex(look, None, box)[0] is not None
+        for line, hunts in (("", False), ("The wolf crouches low and begins stalking Ada.", True), ("The wolf crouches low and begins stalking Bo.", False), ("The wolf backs away warily from Ada.", False)):
+            self.assertEqual(says(line, {}), hunts, line)
+        box = {}
+        for line, hunts in (("The wolf crouches low and begins stalking Ada.", True), ("", True), ("The wolf backs away warily from Ada.", False)):
+            self.assertEqual(says(line, box), hunts, line)
+        self.assertTrue(says("", {}, dx=1))  # right beside her
+        self.assertTrue(says("", {}, BEAR, dx=3))  # a bear roars first, and means it
+        box = {}
+        self.assertFalse(says("", box, dx=6))
+        self.assertTrue(says("", box, dx=3))  # it came for her, so it is after her
+        box = {}
+        says("", box)
+        self.assertEqual((beasts.about(box, (53 + beasts.EASY_NEAR, 50, 1)), beasts.about(box, (53 + beasts.NEAR, 50, 1))), ("wolf", ""))  # and she works nearer to it
+
     def test_a_male_bear_is_no_wild_boar(self):
         """The game calls him a "brown bear boar"."""
         for name, hunts in (("brown bear boar", True), ("polar bear boar", True), ("brown bear sow", True), ("wild boar", False), ("buffalo bull", False)):

@@ -274,8 +274,8 @@ given_up = goods.given_up
 
 
 def give_up(sit, job, soon=False):
-    """What cannot be done now is left until she learns a chapter, or a year has passed. Upkeep and clothes are tried again soon."""
-    goods.memo(sit).setdefault("out", {})[job] = notes(sit).get("played", 0) + (REST if soon or job in UPKEEP or job.startswith("wear:") else YEAR)
+    """What cannot be done now is left until she learns a chapter, or a year has passed. Upkeep, clothes and the way to a new era are tried again soon."""
+    goods.memo(sit).setdefault("out", {})[job] = notes(sit).get("played", 0) + (REST if soon or job in UPKEEP or job.startswith(("wear:", "advance:")) else YEAR)
 
 
 def _weighed(sit, thing):
@@ -643,12 +643,14 @@ def hold_back(sit, plan):
 # In words -------------------------------------------------------------------------------------------------------
 
 WORDS = {"settle": "walk to a good place to live", "sandals": "make sandals", "well": "dig a well by the house", "door": "fit a bar and a lock to the door", "repair": "mend the house", "store": "put what she has to spare into the chest", "house": "build and mend the house", "visit": "see how the house is", "larder": "put cooked food by", "bench": "build a research bench",
-         "read": "read what the book on the bench can teach her", "shelve": "put the finished book back on the bench", "book": "open the old book again, so it is not forgotten", "dress": "change clothes", "mend": "mend torn clothes",
+         "read": "read what the book on the bench can teach her", "shelve": "put the finished book back on the bench", "book": "open the old book again, so it is not forgotten", "dress": "change clothes", "linger": "stay by the bench while she writes", "mend": "mend torn clothes",
          "bandages": "make bandages to carry", "herbs": "take a healing herb along", "antidote": "cure herself of poison", "greens": "eat something green against scurvy"}
 
 
 def describe(job):
     """A job in a few words."""
+    if not job:  # a step of care between two jobs
+        return "look after herself"
     kind, _, subject = job.partition(":")
     if kind == "chapter":
         return f"learn {subject.replace('_', ' ')}"

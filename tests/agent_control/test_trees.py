@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_arms import ada, beast, look  # noqa: E402
 from test_needs_routines import me, observe, quiet, situation  # noqa: E402
-from test_progress import standing_house  # noqa: E402
+from test_progress import hunted, standing_house  # noqa: E402
 
 import arms  # noqa: E402
 import autopilot  # noqa: E402
@@ -43,13 +43,13 @@ class CostTests(unittest.TestCase):
 class ReflexTests(unittest.TestCase):
     def test_from_a_pack_she_climbs_when_a_fight_would_cost_her_more(self):
         pack = [beast("wolf", 2), beast("wolf", 3)]
-        steps, what = autopilot.reflex(look(ada(FLINT, health=70), OAK, *pack))
+        steps, what = autopilot.reflex(look(ada(FLINT, health=70), OAK, *pack), None, hunted("wolf"))
         self.assertEqual((steps, what), ([CLIMB], "climbed a tree out of reach of the wolf"))
-        self.assertEqual(autopilot.reflex(look(ada(health=100), OAK, *pack))[0], None)  # with a good axe she lets them come
-        self.assertNotIn(CLIMB, autopilot.reflex(look(ada(FLINT, health=70), *pack))[0] or [])  # no tree, or an older game that names none
+        self.assertEqual(autopilot.reflex(look(ada(health=100), OAK, *pack), None, hunted("wolf"))[0], None)  # with a good axe she lets them come
+        self.assertNotIn(CLIMB, autopilot.reflex(look(ada(FLINT, health=70), *pack), None, hunted("wolf"))[0] or [])  # no tree, or an older game that names none
         self.assertEqual(autopilot.reflex(look(ada("", health=100), OAK, beast("wolf", 1)))[0], [CLIMB])  # bare hands
         self.assertEqual(autopilot.reflex(look(ada("", health=100, can_move=False), OAK, beast("wolf", 1)))[0], [{"do": "resist"}, CLIMB])
-        house = standing_house(x=46, y=52, door={"brackets": False, "bar": False, "lock": False})
+        house = hunted("wolf", **standing_house(x=46, y=52, door={"brackets": False, "bar": False, "lock": False}))
         self.assertIn("ran home", autopilot.reflex(look(ada(FLINT, health=70), OAK, *pack), None, house)[1])
 
     def test_from_a_bear_she_runs_while_she_is_the_faster_one(self):
@@ -57,7 +57,7 @@ class ReflexTests(unittest.TestCase):
         for slow in ({"health": 60}, {"health": 100, "water": 150}):
             self.assertEqual(autopilot.reflex(look(ada("", **slow), OAK, beast("brown bear", 2)))[0], [CLIMB], slow)
         self.assertEqual(autopilot.reflex(look(ada("", health=60), OAK, beast("brown bear", 4)))[0][0]["do"], "flee")  # it is not yet beside her, and would be before she is up
-        self.assertEqual(autopilot.reflex(look(ada("", health=60), OAK, beast("alligator", 2)))[0][0]["do"], "flee")  # that one anybody outwalks
+        self.assertEqual(autopilot.reflex(look(ada("", health=60), OAK, beast("alligator", 2)), None, hunted("alligator"))[0][0]["do"], "flee")  # that one anybody outwalks
         self.assertEqual(autopilot.reflex(look(ada("", health=45), OAK, beast("brown bear", 1)))[0][0]["do"], "flee")
         self.assertIn("fought", autopilot.reflex(look(ada("stone hatchet", health=45), beast("brown bear", 1)))[1])  # a good axe costs her less than its bites on the way
         self.assertEqual(autopilot.reflex(look(ada("stone hatchet", health=20), beast("brown bear", 1)))[0][0]["do"], "flee")

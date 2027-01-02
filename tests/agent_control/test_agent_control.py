@@ -1129,7 +1129,7 @@ class AutopilotTests(unittest.TestCase):
         self.assertEqual(autopilot.reflex({"self": bare, "nearby": [close_lion], "messages": []}, None, {"cornered": time.time() - 1})[0], [{"do": "flee", "target": "[0x5]"}])
         self.assertIn("fought the lion", autopilot.reflex({"self": tired, "nearby": [close_lion], "messages": []})[1])  # hurt as she is, it is the faster one
         far_wolf = dict(wolf, dx=3)
-        self.assertEqual(autopilot.reflex({"self": dict(armed, active_hand="left"), "nearby": [far_wolf], "messages": []})[0], [{"do": "swap_hand"}])
+        self.assertEqual(autopilot.reflex({"self": dict(armed, active_hand="left"), "nearby": [far_wolf], "messages": []}, None, {"after_her": {far_wolf["name"]: 9e12}})[0], [{"do": "swap_hand"}])
         self.assertEqual(autopilot.reflex({"self": armed, "nearby": [dict(wolf, stat=2)], "messages": []}), (None, ""))
         self.assertIn("(predator: dangerous)", autopilot.summarize({"self": {}, "nearby": [wolf]})[0])
 
@@ -2270,9 +2270,9 @@ class ArmingTest(unittest.TestCase):
         flint = {"active_hand": "right", "right_hand": {"name": "sharpened flint"}, "left_hand": {"name": "bone pickaxe"}, "intent": "help"}
         far_wolf = dict(self.wolf, dx=3)
         for active in ("right", "left"):
-            self.assertEqual(autopilot.reflex({"self": dict(flint, active_hand=active), "nearby": [far_wolf], "messages": []}), (None, ""))
+            self.assertEqual(autopilot.reflex({"self": dict(flint, active_hand=active), "nearby": [far_wolf], "messages": []}, None, {"after_her": {far_wolf["name"]: 9e12}}), (None, ""))
         knife = dict(flint, active_hand="left", left_hand={"name": "bone knife"})
-        self.assertEqual(autopilot.reflex({"self": knife, "nearby": [far_wolf], "messages": []})[0], [{"do": "swap_hand"}])
+        self.assertEqual(autopilot.reflex({"self": knife, "nearby": [far_wolf], "messages": []}, None, {"after_her": {far_wolf["name"]: 9e12}})[0], [{"do": "swap_hand"}])
         steps, _ = autopilot.reflex({"self": flint, "nearby": [self.wolf], "messages": []})
         self.assertEqual(steps, [{"do": "intent", "intent": "harm"}] + [{"do": "click", "target": "[0x5]", "alive": True}] * 3)  # fights with the flint
         sheathed = {"active_hand": "right", "right_hand": {"name": "sharpened flint"}, "left_hand": None, "worn": ["sword sheath"]}
@@ -2286,7 +2286,7 @@ class ArmingTest(unittest.TestCase):
         best = {"active_hand": "right", "right_hand": {"name": "sharpened spear"}, "left_hand": None, "carried": ["knife (pocket)"]}
         self.assertEqual(autopilot.arm_steps(best, [self.spear]), [])  # already holding the best
         far_wolf = dict(self.wolf, dx=3)
-        steps, what = autopilot.reflex({"self": stowed, "nearby": [far_wolf], "messages": []})
+        steps, what = autopilot.reflex({"self": stowed, "nearby": [far_wolf], "messages": []}, None, {"after_her": {far_wolf["name"]: 9e12}})
         self.assertEqual(steps, [{"do": "take", "item": "sharpened stick"}])
         self.assertIn("grabbed", what)  # armed now, so she does not flee
 

@@ -106,6 +106,11 @@ def study_row(**kw):
     return dict({"book": "book", "subject": "basic_tools", "points": 0, "target": 100, "trials_left": 50, "prototypes_left": 5, "inspected": []}, **kw)
 
 
+def hunted(*names, **box):
+    """Her box when the chat has just said that these animals are after her."""
+    return dict(box, after_her={name: 9e12 for name in names})
+
+
 def look(actor, nearby=(), study=None, terrain=(), **here):
     out = {"self": actor, "nearby": list(nearby), "terrain": list(terrain), "here": here, "surroundings": {}}
     if study is not None:
@@ -267,6 +272,19 @@ class StudyTests(unittest.TestCase):
             self.assertEqual([study.linger(sit(points=points)) for _ in range(study.STALLED)], [wait] * study.STALLED)
         self.assertIsNone(study.linger(sit(points=92)))
         self.assertEqual(box["study"]["set_aside"], ["basic_tools"])
+
+    def test_her_wait_at_the_bench_has_a_name(self):
+        """In a trial climb a wait without one ended her turn 52 times."""
+        sit, wait = situation(look(me(), [BENCH], study_row())), [{"do": "wait", "ticks": study.LINGER}]
+        with mock.patch.object(prosperity, "jobs", return_value=[]), mock.patch.object(prosperity, "next_era", return_value=""), mock.patch.object(study, "linger", return_value=wait):
+            self.assertEqual(progress.step(sit), wait)
+        self.assertEqual(prosperity.describe(goods.memo(sit)["now"]), "stay by the bench while she writes")
+
+    def test_a_wooden_handle_is_not_a_pile_of_planks(self):
+        """In a trial climb she picked up a handle for planks and laid it down for a board, 36 times."""
+        handle, board = item("woodplank handle", "/obj/item/weapon/material/handle"), item("woodplank planks", "/obj/item/stack/material/woodplank", 1)
+        self.assertIsNone(goods.pile(situation(look(me(), [lay(handle)])), goods.PLANK))
+        self.assertEqual(goods.pile(situation(look(me(), [lay(handle), lay(board)])), goods.PLANK)["ref"], board["ref"])
 
     def test_she_keeps_to_the_bench_her_book_lies_on(self):
         other = dict(BENCH, ref="[0xother]", dx=0, dy=1)
