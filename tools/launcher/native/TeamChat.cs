@@ -12,12 +12,15 @@ namespace Civ13.Launcher;
 // voice\civ13-voice.json declares team_chat get --chat; older ones start
 // exactly as before. Lines live in memory for this game only and are never
 // logged (protocol: companion/voice/team_chat.hpp).
-public sealed record TeamLine(DateTimeOffset Sent, string Name, string Text, bool Own, bool FromGame, bool Shortened);
+public enum TeamModerationAction { Show, Hide, Blur, Replace }
+public sealed record TeamLine(DateTimeOffset Sent, string Name, string Text, bool Own, bool FromGame, bool Shortened,
+    ulong MessageId = 0, bool Blurred = false);
 
 public abstract record TeamChatEvent;
 public sealed record TeamChatHello : TeamChatEvent;
 public sealed record TeamChatTeam(string? Team) : TeamChatEvent;
 public sealed record TeamChatLine(TeamLine Line) : TeamChatEvent;
+public sealed record TeamChatModeration(ulong MessageId, TeamModerationAction Action, TeamLine Line) : TeamChatEvent;
 public sealed record TeamChatSent(ulong Request, bool Ok) : TeamChatEvent;
 
 public static class TeamChatWire {
@@ -81,6 +84,35 @@ public static class TeamChatWire {
                 DateTimeOffset when;
                 try { when = DateTimeOffset.FromUnixTimeMilliseconds(sent); } catch (ArgumentOutOfRangeException) { return null; }
                 return new TeamChatLine(new TeamLine(when, name, text, (flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0));
+            case "mod" when parts.Length == 7: {
+                if (!ulong.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id == 0) return null;
+                TeamModerationAction? action = parts[2] switch {
+                    "show" => TeamModerationAction.Show,
+                    "hide" => TeamModerationAction.Hide,
+                    "blur" => TeamModerationAction.Blur,
+                    "replace" => TeamModerationAction.Replace,
+                    _ => null,
+                };
+                if (action == null) return null;
+                if (!uint.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out var modFlags) || modFlags > 7) return null;
+                if (!long.TryParse(parts[4], NumberStyles.None, CultureInfo.InvariantCulture, out var modSent)) return null;
+                var modName = Text(parts[5], MaxName);
+                if (string.IsNullOrWhiteSpace(modName)) return null;
+                var hideText = action is TeamModerationAction.Hide or TeamModerationAction.Blur;
+                string? modText;
+                if (parts[6] == "-") {
+                    if (!hideText) return null;
+                    modText = "";
+                } else {
+                    modText = Text(parts[6], MaxChars);
+                    if (modText == null) return null;
+                }
+                DateTimeOffset modWhen;
+                try { modWhen = DateTimeOffset.FromUnixTimeMilliseconds(modSent); } catch (ArgumentOutOfRangeException) { return null; }
+                return new TeamChatModeration(id, action.Value, new TeamLine(
+                    modWhen, modName, hideText ? "" : modText, (modFlags & 1) != 0, (modFlags & 2) != 0, (modFlags & 4) != 0,
+                    id, action == TeamModerationAction.Blur));
+            }
             default:
                 return null;
         }
@@ -174,6 +206,28 @@ public sealed class TeamChatSession : IDisposable {
                 if (lines.Count > MaxLines) lines.RemoveRange(0, lines.Count - MaxLines);
                 if (!line.Line.Own) Unread++;
                 break;
+            case TeamChatModeration mod: {
+                if (Team == null) break;
+                var idx = lines.FindIndex(l => l.MessageId == mod.MessageId);
+                if (idx < 0)
+                    idx = lines.FindIndex(l => l.MessageId == 0 && l.Sent == mod.Line.Sent && l.Name == mod.Line.Name);
+                if (mod.Action == TeamModerationAction.Hide) {
+                    if (idx >= 0) {
+                        var removed = lines[idx];
+                        lines.RemoveAt(idx);
+                        if (!removed.Own && Unread > 0) Unread--;
+                    }
+                    break;
+                }
+                if (idx >= 0) {
+                    lines[idx] = mod.Line;
+                    break;
+                }
+                lines.Add(mod.Line);
+                if (lines.Count > MaxLines) lines.RemoveRange(0, lines.Count - MaxLines);
+                if (!mod.Line.Own) Unread++;
+                break;
+            }
             case TeamChatSent sent:
                 if (pending.Remove(sent.Request, out var text) && !sent.Ok) SendFailed?.Invoke(text);
                 break;

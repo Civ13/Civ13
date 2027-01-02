@@ -43,7 +43,8 @@ internal enum CompanionOp : byte {
     Hello = 1, Ready, Publish, Result, Clear, Pulse, Stop, PublishJoin, Join,
     Social, SocialStatus, FriendUpdate, FriendRemoved, SendDm, DmResult, Dm,
     Invites, Invite, InviteRemoved, InviteAction, InviteResult,
-    Relations, Relation, RelationAction, RelationResult, RelationsLoaded
+    Relations, Relation, RelationAction, RelationResult, RelationsLoaded,
+    Moderation, DmModerated
 }
 internal sealed record CompanionFrame(CompanionOp Op, ulong Id, byte[] Payload);
 internal static class CompanionWire {

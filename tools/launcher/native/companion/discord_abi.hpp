@@ -27,6 +27,11 @@ struct Discord_String {
   uint8_t *ptr;
   size_t size;
 };
+struct Discord_Properties {
+  size_t size;
+  Discord_String *keys;
+  Discord_String *values;
+};
 enum Discord_ActivityTypes { Discord_ActivityTypes_Playing = 0 };
 enum Discord_ActivityActionTypes { Discord_ActivityActionTypes_Invalid = 0, Discord_ActivityActionTypes_Join = 1,
   Discord_ActivityActionTypes_JoinRequest = 5 };
@@ -61,6 +66,7 @@ typedef void (*Discord_Client_UserUpdatedCallback)(uint64_t userId, void *userDa
 typedef void (*Discord_Client_SendUserMessageCallback)(Discord_ClientResult *result, uint64_t messageId,
                                                        void *userData);
 typedef void (*Discord_Client_MessageCreatedCallback)(uint64_t messageId, void *userData);
+typedef void (*Discord_Client_MessageUpdatedCallback)(uint64_t messageId, void *userData);
 typedef void (*Discord_Client_ActivityInviteCallback)(Discord_ActivityInvite *invite, void *userData);
 typedef void (*Discord_Client_AcceptActivityInviteCallback)(Discord_ClientResult *result, Discord_String joinSecret,
                                                             void *userData);
@@ -74,7 +80,7 @@ namespace civ13::social {
 #define CIV13_DISCORD_FUNCTIONS(X)                                                        \
   CIV13_DISCORD_CORE_FUNCTIONS(X) CIV13_DISCORD_SOCIAL_FUNCTIONS(X)                       \
   CIV13_DISCORD_INVITE_FUNCTIONS(X) CIV13_DISCORD_LAUNCH_FUNCTIONS(X)                       \
-  CIV13_DISCORD_RELATION_FUNCTIONS(X)
+  CIV13_DISCORD_RELATION_FUNCTIONS(X) CIV13_DISCORD_MODERATION_FUNCTIONS(X)
 
 // Presence and Join: all of these must resolve for the backend to start.
 #define CIV13_DISCORD_CORE_FUNCTIONS(X)                                                   \
@@ -236,6 +242,15 @@ namespace civ13::social {
   CIV13_DISCORD_RELATION_ID_CALL(X, Client_BlockUser)                                     \
   CIV13_DISCORD_RELATION_ID_CALL(X, Client_UnblockUser)
 
+// Server-side chat moderation metadata (moderation extension): optional on top
+// of the social functions; without all of them the companion does not read
+// moderation_metadata or subscribe to message updates.
+#define CIV13_DISCORD_MODERATION_FUNCTIONS(X)                                             \
+  X(FreeProperties, void, (Discord_Properties))                                           \
+  X(Client_SetMessageUpdatedCallback, void,                                               \
+    (Discord_Client *, Discord_Client_MessageUpdatedCallback, Discord_FreeFn, void *))    \
+  X(MessageHandle_ModerationMetadata, void, (Discord_MessageHandle *, Discord_Properties *))
+
 // Lets Discord start the launcher for a Join while it is closed. Optional.
 #define CIV13_DISCORD_LAUNCH_FUNCTIONS(X)                                                 \
   X(Client_RegisterLaunchCommand, bool, (Discord_Client *, uint64_t, Discord_String))
@@ -263,6 +278,11 @@ struct DiscordApi {
   bool relations_complete() const noexcept {
     bool ok = social_complete();
     CIV13_DISCORD_RELATION_FUNCTIONS(CIV13_DISCORD_PRESENT)
+    return ok;
+  }
+  bool moderation_complete() const noexcept {
+    bool ok = social_complete();
+    CIV13_DISCORD_MODERATION_FUNCTIONS(CIV13_DISCORD_PRESENT)
 #undef CIV13_DISCORD_PRESENT
     return ok;
   }

@@ -117,6 +117,47 @@ internal static class TeamChatTests {
         chat.Receive(null);
         chat.Pump();
         Check(chat.Ended && chat.Team == null && failed[^1] == "bye" && !chat.Send("x"), "the voice app closing ends the session and returns waiting lines");
+
+        Moderation();
+    }
+
+    private static void Moderation() {
+        var mod = new TeamChatSession(_ => true);
+        mod.Receive("C13V 2 hello");
+        mod.Receive("C13V 2 team " + B64("GERMAN"));
+        mod.Receive("C13V 2 line 0 1700000000000 " + B64("Hans") + " " + B64("initial"));
+        mod.Pump();
+        Check(mod.Lines.Count == 1 && mod.Unread == 1 && mod.Lines[0].Text == "initial", "initial line added");
+
+        // Moderation replace updates the existing line in place and binds its message id.
+        mod.Receive("C13V 2 mod 501 replace 0 1700000000000 " + B64("Hans") + " " + B64("Be kind!"));
+        mod.Pump();
+        Check(mod.Lines.Count == 1 && mod.Unread == 1 && mod.Lines[0].MessageId == 501 && mod.Lines[0].Text == "Be kind!" && !mod.Lines[0].Blurred,
+            "mod replace updates line in place without inflating unread");
+
+        // Moderation blur marks blurred and clears text.
+        mod.Receive("C13V 2 mod 501 blur 0 1700000000000 " + B64("Hans") + " -");
+        mod.Pump();
+        Check(mod.Lines.Count == 1 && mod.Lines[0].Blurred && mod.Lines[0].Text == "", "mod blur marks blurred with no raw text");
+
+        // Content edit re-shows with new text and clears blur.
+        mod.Receive("C13V 2 mod 501 show 0 1700000000000 " + B64("Hans") + " " + B64("edited clean"));
+        mod.Pump();
+        Check(mod.Lines.Count == 1 && !mod.Lines[0].Blurred && mod.Lines[0].Text == "edited clean", "mod show clears blur and updates edited text");
+
+        // Moderation hide removes the line and decrements unread.
+        mod.Receive("C13V 2 mod 501 hide 0 1700000000000 " + B64("Hans") + " -");
+        mod.Pump();
+        Check(mod.Lines.Count == 0 && mod.Unread == 0, "mod hide removes line and decrements unread");
+
+        // Malformed mod lines are rejected.
+        foreach (var bad in new[] {
+            "C13V 2 mod 0 hide 0 1 " + B64("A") + " -",
+            "C13V 2 mod 10 bogus 0 1 " + B64("A") + " -",
+            "C13V 2 mod 10 show 0 1 " + B64("A") + " -",
+            "C13V 2 mod 10 replace 0 1 " + B64("A") + " -",
+            "C13V 2 mod 10 hide 8 1 " + B64("A") + " -",
+        }) Check(TeamChatWire.Parse(bad) == null, "rejected malformed mod: " + bad);
     }
 
     private static void Manifest() {

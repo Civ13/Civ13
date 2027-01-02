@@ -100,6 +100,13 @@ Discord_Client_OnStatusChanged status_cb = nullptr;
 void *status_data = nullptr;
 Discord_Client_MessageCreatedCallback created_cb = nullptr;
 void *created_data = nullptr;
+Discord_Client_MessageUpdatedCallback updated_cb = nullptr;
+void *updated_data = nullptr;
+std::map<std::string, std::string> next_mod_meta;
+Discord_Client_UserAudioReceivedCallback audio_rx_cb = nullptr;
+void *audio_rx_data = nullptr;
+Discord_Client_UserAudioCapturedCallback audio_tx_cb = nullptr;
+void *audio_tx_data = nullptr;
 Discord_Client_SendUserMessageCallback send_cb = nullptr;
 void *send_data = nullptr;
 Discord_FreeFn send_free = nullptr;
@@ -163,6 +170,16 @@ const sdk::Api fake = [] {
     out->opaque[0] = handle();
     return true;
   };
+  a.Client_StartCallWithAudioCallbacks = [](Discord_Client *, uint64_t id,
+                                            Discord_Client_UserAudioReceivedCallback rcb, Discord_FreeFn rf, void *rd,
+                                            Discord_Client_UserAudioCapturedCallback ccb, Discord_FreeFn cf, void *cd,
+                                            Discord_Call *out) {
+    audio_rx_cb = rcb; audio_rx_data = rd; if (rf) hold(rf, rd);
+    audio_tx_cb = ccb; audio_tx_data = cd; if (cf) hold(cf, cd);
+    if (id == 99) return false;
+    out->opaque[0] = handle();
+    return true;
+  };
   a.Client_GetCall = [](Discord_Client *, uint64_t id, Discord_Call *out) {
     if (id != 98) return false;
     out->opaque[0] = handle();
@@ -194,6 +211,9 @@ const sdk::Api fake = [] {
   a.Client_SetMessageCreatedCallback = [](Discord_Client *, Discord_Client_MessageCreatedCallback cb, Discord_FreeFn f, void *d) {
     created_cb = cb; created_data = d; hold(f, d);
   };
+  a.Client_SetMessageUpdatedCallback = [](Discord_Client *, Discord_Client_MessageUpdatedCallback cb, Discord_FreeFn f, void *d) {
+    updated_cb = cb; updated_data = d; hold(f, d);
+  };
   a.Client_GetMessageHandle = [](Discord_Client *, uint64_t id, Discord_MessageHandle *out) {
     if (id == 0) return false;
     out->opaque = handle();
@@ -204,6 +224,7 @@ const sdk::Api fake = [] {
   a.MessageHandle_Content = [](Discord_MessageHandle *, Discord_String *out) { *out = str("hold the line"); };
   a.MessageHandle_SentTimestamp = [](Discord_MessageHandle *) -> uint64_t { return 1700000000000ULL; };
   a.MessageHandle_Metadata = [](Discord_MessageHandle *, Discord_Properties *out) { *out = props({{"civ13_origin", "game"}}); };
+  a.MessageHandle_ModerationMetadata = [](Discord_MessageHandle *, Discord_Properties *out) { *out = props(next_mod_meta); };
   a.MessageHandle_AdditionalName = [](Discord_MessageHandle *, Discord_String *out) {
     if (!have_additional) return false;
     *out = str("Hans");
@@ -301,6 +322,28 @@ int main() {
       check(!talking, "speaking stopped");
     }
     check(!client.StartCall(99).has_value() && client.GetCall(98).has_value(), "failed start, existing call");
+    {
+      // Voice moderation: StartCallWithAudioCallbacks delivers received and captured PCM.
+      uint64_t rx_user = 0, rx_samples = 0, tx_samples = 0;
+      bool muted_by_cb = false;
+      auto mod_call = client.StartCallWithAudioCallbacks(
+          20,
+          [&](uint64_t u, int16_t *, uint64_t n, int32_t rate, uint64_t ch, bool *mute) {
+            rx_user = u; rx_samples = n;
+            check(rate == 48000 && ch == 1, "received audio format");
+            if (mute) { *mute = true; muted_by_cb = true; }
+          },
+          [&](int16_t *, uint64_t n, int32_t rate, uint64_t ch) {
+            tx_samples = n;
+            check(rate == 48000 && ch == 1, "captured audio format");
+          });
+      check(mod_call.has_value() && audio_rx_cb && audio_tx_cb, "call with audio callbacks starts");
+      int16_t pcm[4] = {10, -10, 20, -20};
+      bool should_mute = false;
+      audio_rx_cb(7, pcm, 4, 48000, 1, &should_mute, audio_rx_data);
+      audio_tx_cb(pcm, 4, 48000, 1, audio_tx_data);
+      check(rx_user == 7 && rx_samples == 4 && tx_samples == 4 && should_mute && muted_by_cb, "audio moderation callbacks fired");
+    }
     client.EndCall(20);
     check(ended == 20, "end call");
 
@@ -312,14 +355,21 @@ int main() {
     send_free(send_data);
     check(sent_ok && results_dropped == 3, "send result reported and dropped");
 
-    uint64_t created = 0;
+    uint64_t created = 0, updated = 0;
     client.SetMessageCreatedCallback([&](uint64_t id) { created = id; });
+    client.SetMessageUpdatedCallback([&](uint64_t id) { updated = id; });
     created_cb(42, created_data);
     check(created == 42, "created message id");
+    next_mod_meta = {{"action", "replace"}, {"replacement", "Be kind!"}, {"reason", "toxicity"}};
+    updated_cb(42, updated_data);
+    check(updated == 42, "updated message id");
     auto m = client.GetMessage(42);
-    check(m && m->lobby == 20 && m->author == 5 && m->sent_ms == 1700000000000ULL && m->content == "hold the line" &&
-              m->name == "Hans" && m->metadata.at("civ13_origin") == "game",
-          "a lobby message's fields");
+    check(m && m->id == 42 && m->lobby == 20 && m->author == 5 && m->sent_ms == 1700000000000ULL &&
+              m->content == "hold the line" && m->name == "Hans" && m->metadata.at("civ13_origin") == "game" &&
+              m->moderation_metadata.at("action") == "replace" &&
+              m->moderation_metadata.at("replacement") == "Be kind!",
+          "a lobby message's fields and moderation metadata");
+    next_mod_meta.clear();
     have_additional = false;
     have_author_name = true;
     m = client.GetMessage(43);
@@ -343,7 +393,7 @@ int main() {
   check(live.empty(), "every string, span and property list the SDK handed over was freed");
   check(bad_frees == 0, "nothing was freed twice or freed that the SDK did not hand over");
   check(handles.empty() && bad_drops == 0, "every handle (client, lobby, call, message, user) was dropped exactly once");
-  check(held.empty() && user_frees == 5, "the client's callback user data was released when it was dropped");
+  check(held.empty() && user_frees == 8, "the client's callback user data was released when it was dropped");
   std::printf("voice-sdk-tests: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

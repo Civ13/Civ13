@@ -374,6 +374,43 @@ public sealed class FriendsSession {
                 }
                 break;
             }
+            case DirectMessageModerationUpdate dm: {
+                var m = dm.Message;
+                if (!m.Outgoing && ignored.Contains(m.Author)) return;
+                conversations.TryGetValue(m.Other, out var lines);
+                var existing = lines?.FindIndex(l => l.MessageId == m.MessageId) ?? -1;
+                if (m.Moderation == ModerationAction.Hide) {
+                    if (lines != null && existing >= 0) {
+                        lines.RemoveAt(existing);
+                        if (!m.Outgoing && unread.TryGetValue(m.Other, out var count) && count > 0) {
+                            if (count == 1) unread.Remove(m.Other);
+                            else unread[m.Other] = count - 1;
+                        }
+                    }
+                    break;
+                }
+                if (lines == null) conversations[m.Other] = lines = [];
+                if (existing >= 0) {
+                    lines[existing] = m;
+                    break;
+                }
+                if (m.Outgoing) {
+                    var copy = lines.FindIndex(l => l.Local && l.Text == m.Text);
+                    if (copy >= 0) { lines[copy] = m; break; }
+                    var sending = outbox.FirstOrDefault(o => o.To == m.Other && o.State == OutgoingState.Sending && o.Text == m.Text);
+                    if (sending != null) {
+                        outbox.Remove(sending);
+                        foreach (var key in pending.Where(p => p.Value == sending.Local).Select(p => p.Key).ToList()) pending.Remove(key);
+                    }
+                }
+                lines.Add(m);
+                if (lines.Count > MaxLines) lines.RemoveRange(0, lines.Count - MaxLines);
+                if (!m.Outgoing) {
+                    unread[m.Other] = unread.GetValueOrDefault(m.Other) + 1;
+                    if (m.Moderation == ModerationAction.Show && ticketSenders.Contains(m.Author)) TicketNotice?.Invoke(m);
+                }
+                break;
+            }
         }
         Changed?.Invoke();
     }

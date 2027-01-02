@@ -83,11 +83,12 @@ struct FakeUser {
 };
 std::map<uint64_t, FakeUser> users;
 std::map<uint64_t, std::tuple<uint64_t, uint64_t, std::string>> messages; // author, recipient, text
+std::map<uint64_t, std::map<std::string, std::string>> message_moderation;
 std::set<void *> outstanding;
 int handles = 0, connects = 0, disconnects = 0;
 Hold authorize_hold, token_hold, update_hold, revoke_hold, send_hold, status_hook, created_hook,
-    deleted_hook, updated_hook, message_hook, invite_created_hook, invite_updated_hook, accept_hold,
-    invite_send_hold, relation_hold;
+    deleted_hook, updated_hook, message_hook, message_updated_hook, invite_created_hook,
+    invite_updated_hook, accept_hold, invite_send_hold, relation_hold;
 // Invites: each fake invite handle is a heap FakeInvite until ActivityInvite_Drop.
 struct FakeInvite {
   uint64_t sender = 0, message = 0;
@@ -117,8 +118,9 @@ Discord_ClientResult outcome(bool ok) {
 }
 void drop_social_hooks() {
   for (auto *h : {&status_hook, &created_hook, &deleted_hook, &updated_hook, &message_hook,
-                  &authorize_hold, &token_hold, &update_hold, &revoke_hold, &send_hold,
-                  &invite_created_hook, &invite_updated_hook, &accept_hold, &invite_send_hold, &relation_hold})
+                  &message_updated_hook, &authorize_hold, &token_hold, &update_hold, &revoke_hold,
+                  &send_hold, &invite_created_hook, &invite_updated_hook, &accept_hold,
+                  &invite_send_hold, &relation_hold})
     h->drop();
 }
 // Hands the companion a new invite handle, as the SDK does: the callee owns it.
@@ -198,6 +200,9 @@ void fire_user(uint64_t id) {
 void fire_message(uint64_t id) {
   reinterpret_cast<Discord_Client_MessageCreatedCallback>(message_hook.cb)(id, message_hook.data);
 }
+void fire_message_updated(uint64_t id) {
+  reinterpret_cast<Discord_Client_MessageUpdatedCallback>(message_updated_hook.cb)(id, message_updated_hook.data);
+}
 struct MemoryStore final : TokenStore {
   std::optional<std::string> value;
   int saves = 0, erases = 0;
@@ -252,6 +257,16 @@ void Discord_Free(void *ptr) {
   outstanding.erase(ptr);
   delete[] static_cast<uint8_t *>(ptr);
   ++discord_frees;
+}
+void Discord_FreeProperties(Discord_Properties p) {
+  for (size_t i = 0; i < p.size; ++i) {
+    Discord_Free(p.keys[i].ptr);
+    Discord_Free(p.values[i].ptr);
+  }
+  outstanding.erase(p.keys);
+  outstanding.erase(p.values);
+  delete[] p.keys;
+  delete[] p.values;
 }
 void Discord_ActivityParty_Init(Discord_ActivityParty *self) {
   self->opaque = new int(1);
@@ -504,6 +519,24 @@ uint64_t Discord_MessageHandle_AuthorId(Discord_MessageHandle *self) { return st
 uint64_t Discord_MessageHandle_RecipientId(Discord_MessageHandle *self) { return std::get<1>(messages[id_of(self->opaque)]); }
 void Discord_MessageHandle_Content(Discord_MessageHandle *self, Discord_String *out) {
   *out = give(std::get<2>(messages[id_of(self->opaque)]));
+}
+void Discord_MessageHandle_ModerationMetadata(Discord_MessageHandle *self, Discord_Properties *out) {
+  const auto &m = message_moderation[id_of(self->opaque)];
+  auto *keys = new Discord_String[m.size() ? m.size() : 1];
+  auto *vals = new Discord_String[m.size() ? m.size() : 1];
+  outstanding.insert(keys);
+  outstanding.insert(vals);
+  size_t i = 0;
+  for (const auto &[k, v] : m) {
+    keys[i] = give(k);
+    vals[i] = give(v);
+    ++i;
+  }
+  *out = {m.size(), keys, vals};
+}
+void Discord_Client_SetMessageUpdatedCallback(Discord_Client *, Discord_Client_MessageUpdatedCallback cb,
+                                              Discord_FreeFn f, void *d) {
+  message_updated_hook.set(reinterpret_cast<void *>(cb), f, d);
 }
 uint64_t Discord_MessageHandle_SentTimestamp(Discord_MessageHandle *self) { return 5000 + id_of(self->opaque); }
 bool Discord_Activity_Details(Discord_Activity *self, Discord_String *out) {
@@ -1534,6 +1567,65 @@ int main() {
       check(fit_text("a\x01" "b\xff", 10, &cut) == "a?b?" && !cut);
       check(fit_text("\xc3\xa9\xc3\xa9", 3, &cut) == "\xc3\xa9" && cut);
       check(valid_dm_text("hi") && !valid_dm_text("") && !valid_dm_text(std::string(201, 'x')));
+
+      // Server-side DM moderation (social extension 4).
+      {
+        message_moderation.clear();
+        messages[601] = {4, 1000, "hello friend"};
+        messages[602] = {4, 1000, "toxic message"};
+        message_moderation[602] = {{"action", "hide"}, {"reason", "toxicity"}};
+        store.value = "refresh-mod";
+        DiscordBackend sdk(&store);
+        check(sdk.start(42) && sdk.social(1) && sdk.moderation(true));
+        fire_token(true, "access-mod", "refresh-mod2");
+        fire_update(true);
+        fire_status(Discord_Client_Status_Ready);
+        while (sdk.take_social()) {}
+
+        // Created clean message -> dm_moderated with action=show.
+        fire_message(601);
+        auto ev = sdk.take_social();
+        check(ev && ev->op == Op::dm_moderated && ev->payload.size() == 35 + 12 &&
+              ev->payload[0] == moderation_version && ev->payload[2] == uint8_t(ModerationAction::show));
+
+        // Update with action=replace -> dm_moderated with action=replace and replacement text.
+        message_moderation[601] = {{"action", "replace"}, {"replacement", "Be kind!"}};
+        fire_message_updated(601);
+        ev = sdk.take_social();
+        check(ev && ev->op == Op::dm_moderated && ev->payload[2] == uint8_t(ModerationAction::replace) &&
+              std::string(ev->payload.begin() + 35, ev->payload.end()) == "Be kind!");
+
+        // Update with action=blur -> dm_moderated with action=blur and empty text.
+        message_moderation[601] = {{"action", "blur"}};
+        fire_message_updated(601);
+        ev = sdk.take_social();
+        check(ev && ev->op == Op::dm_moderated && ev->payload[2] == uint8_t(ModerationAction::blur) &&
+              ev->payload.size() == 35);
+
+        // Content edit clears moderation metadata -> dm_moderated with action=show and new content.
+        messages[601] = {4, 1000, "edited clean"};
+        message_moderation[601].clear();
+        fire_message_updated(601);
+        ev = sdk.take_social();
+        check(ev && ev->op == Op::dm_moderated && ev->payload[2] == uint8_t(ModerationAction::show) &&
+              std::string(ev->payload.begin() + 35, ev->payload.end()) == "edited clean");
+
+        // Created hidden message -> dm_moderated with action=hide and empty text.
+        fire_message(602);
+        ev = sdk.take_social();
+        check(ev && ev->op == Op::dm_moderated && ev->payload[2] == uint8_t(ModerationAction::hide) &&
+              ev->payload.size() == 35);
+
+        // Older launcher (moderation off): hidden create is suppressed, updates do not emit.
+        check(sdk.moderation(false));
+        fire_message(602);
+        check(!sdk.take_social());
+        fire_message_updated(601);
+        check(!sdk.take_social());
+        sdk.stop();
+        message_moderation.clear();
+      }
+      check(handles == 0 && results == 0 && outstanding.empty() && clients == 0 && !message_updated_hook.cb);
     }
     std::cout
         << "PASS " << assertions

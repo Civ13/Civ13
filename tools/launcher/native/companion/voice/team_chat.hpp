@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -36,6 +37,39 @@ constexpr int64_t send_window_ms = 10000; // at most send_window_count sends per
 constexpr std::size_t send_window_count = 5;
 
 enum Flags : unsigned { own = 1, game = 2, shortened = 4 };
+enum class ModerationAction { show, hide, blur, replace };
+
+struct ModerationDecision {
+  ModerationAction action = ModerationAction::show;
+  std::string replacement;
+  std::string reason;
+  std::string severity;
+};
+
+inline constexpr const char *moderated_placeholder = "[Message hidden by moderation]";
+
+inline ModerationDecision parse_moderation(const std::map<std::string, std::string> &metadata) {
+  ModerationDecision out;
+  if (auto it = metadata.find("action"); it != metadata.end()) {
+    if (it->second == "hide") out.action = ModerationAction::hide;
+    else if (it->second == "blur") out.action = ModerationAction::blur;
+    else if (it->second == "replace") out.action = ModerationAction::replace;
+    else out.action = ModerationAction::show; // "show" or unknown falls back to show
+  }
+  if (auto it = metadata.find("replacement"); it != metadata.end()) out.replacement = it->second;
+  if (auto it = metadata.find("reason"); it != metadata.end()) out.reason = it->second;
+  if (auto it = metadata.find("severity"); it != metadata.end()) out.severity = it->second;
+  return out;
+}
+
+inline const char *moderation_action_name(ModerationAction action) {
+  switch (action) {
+  case ModerationAction::hide: return "hide";
+  case ModerationAction::blur: return "blur";
+  case ModerationAction::replace: return "replace";
+  default: return "show";
+  }
+}
 
 inline std::string base64_encode(std::string_view in) {
   static constexpr char digits[] =
@@ -177,6 +211,19 @@ inline std::string line_event(const Line &line, int v = version) {
   return prefix(v) + "line " + std::to_string(flags) + " " + std::to_string(line.sent_ms) + " " +
          base64_encode(name.text) + " " + base64_encode(text.text);
 }
+// Server-side moderation or content edit update for one lobby message id:
+//   C13V <v> mod <id> <show|hide|blur|replace> <flags> <sent ms> <name> <text|->
+// Hidden and blurred updates carry "-" so unmoderated text never crosses stdout.
+inline std::string mod_event(uint64_t id, ModerationAction action, const Line &line, int v = version) {
+  auto name = fit(line.name, max_name);
+  if (name.text.empty()) name.text = "Player";
+  const bool send_text = action == ModerationAction::show || action == ModerationAction::replace;
+  const auto text = send_text ? fit(line.text, max_chars) : Fitted{};
+  const unsigned flags = (line.own ? own : 0) | (line.from_game ? game : 0) | (text.shortened ? shortened : 0);
+  return prefix(v) + "mod " + std::to_string(id) + " " + moderation_action_name(action) + " " +
+         std::to_string(flags) + " " + std::to_string(line.sent_ms) + " " +
+         base64_encode(name.text) + " " + (send_text ? base64_encode(text.text) : std::string("-"));
+}
 inline std::string sent_event(uint64_t request, bool ok, int v = version) {
   return prefix(v) + "sent " + std::to_string(request) + " " + (ok ? "1" : "0");
 }
@@ -241,6 +288,32 @@ public:
   void message(uint64_t lobby, const Line &line) {
     if (lobby == 0 || lobby != lobby_) return;
     emit_(line_event(line, protocol_));
+  }
+
+  // A created message with server-side moderation_metadata evaluated.
+  // Hidden messages are suppressed; blurred messages emit a mod event with no
+  // raw text; replaced messages substitute the replacement text.
+  void message(uint64_t lobby, uint64_t id, const Line &line, const ModerationDecision &mod) {
+    if (lobby == 0 || lobby != lobby_) return;
+    if (mod.action == ModerationAction::hide) return;
+    Line eff = line;
+    if (mod.action == ModerationAction::replace)
+      eff.text = mod.replacement.empty() ? std::string(moderated_placeholder) : mod.replacement;
+    if (mod.action == ModerationAction::blur) {
+      if (id != 0) emit_(mod_event(id, ModerationAction::blur, eff, protocol_));
+      return;
+    }
+    emit_(line_event(eff, protocol_));
+  }
+
+  // A MessageUpdatedCallback from the SDK (moderation_metadata applied, or
+  // message content edited and metadata cleared for re-moderation).
+  void message_updated(uint64_t lobby, uint64_t id, const Line &line, const ModerationDecision &mod) {
+    if (lobby == 0 || lobby != lobby_ || id == 0) return;
+    Line eff = line;
+    if (mod.action == ModerationAction::replace)
+      eff.text = mod.replacement.empty() ? std::string(moderated_placeholder) : mod.replacement;
+    emit_(mod_event(id, mod.action, eff, protocol_));
   }
 
   // One stdin command. Refusals answer at once with "sent <request> 0".

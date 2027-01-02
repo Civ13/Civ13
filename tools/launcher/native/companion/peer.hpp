@@ -50,7 +50,12 @@ enum class Op : uint8_t {
   relation,         // Peer: [v, discord type, game type, flags, id u64, name length, name]
   relation_action,  // Launcher: [v, action, request u64, target u64, username]
   relation_result,  // Peer: [v, outcome, request u64]
-  relations_loaded  // Peer: [v] the first full list after Ready has been sent
+  relations_loaded, // Peer: [v] the first full list after Ready has been sent
+  // Moderation extension (civ13-social.json "social": 4). The launcher sends
+  // moderation only to a companion that declares level 4, after social, and
+  // the peer sends dm_moderated only after moderation is turned on.
+  moderation,       // Launcher: [v, on] 0 off, 1 report moderated DM updates by message id
+  dm_moderated      // Peer: [v, flags, action, message id u64, author u64, other u64, sent ms u64, text]
 };
 // publish_join payload: version byte 1, Details length, State length, party
 // id length, join secret length, party size uint16 LE, party max uint16 LE,
@@ -73,7 +78,10 @@ enum class InviteAction : uint8_t { accept = 1, send_invite = 2, ask_to_join = 3
 // invite_result outcome. gone: the invite expired or is not known any more.
 enum class InviteOutcome : uint8_t { done = 0, failed = 1, gone = 2, signed_out = 3 };
 inline constexpr uint8_t relation_version = 1;
+inline constexpr uint8_t moderation_version = 1;
 inline constexpr size_t min_username = 2, max_username = 32;
+// Server-side moderation action from MessageHandle::ModerationMetadata.
+enum class ModerationAction : uint8_t { show = 0, hide = 1, blur = 2, replace = 3 };
 // Relationship types as the SDK reports them; anything else is sent as none.
 enum class RelationType : uint8_t { none = 0, friend_ = 1, blocked = 2, pending_incoming = 3, pending_outgoing = 4 };
 // relation_action: the *_by_name actions carry a Discord username (2-32
@@ -126,6 +134,8 @@ struct Dm {
   uint64_t author = 0, other = 0, sent = 0;
   bool outgoing = false;
   std::string text;
+  uint64_t id = 0;
+  ModerationAction action = ModerationAction::show;
 };
 struct Invite {
   uint64_t id = 0, sender = 0;
@@ -144,6 +154,7 @@ SocialEvent friend_event(const Friend &value);
 SocialEvent friend_removed_event(uint64_t id);
 SocialEvent dm_result_event(uint64_t request, bool ok);
 SocialEvent dm_event(const Dm &value);
+SocialEvent dm_moderated_event(const Dm &value);
 SocialEvent invite_event(const Invite &value);
 SocialEvent invite_removed_event(uint64_t id);
 SocialEvent invite_result_event(uint64_t request, InviteOutcome outcome);
@@ -205,6 +216,9 @@ public:
   // none. relation_action answers through a relation_result event.
   virtual bool relations(bool) { return false; }
   virtual bool relation_action(RelationAction, uint64_t, uint64_t, const std::string &) { return false; }
+  // Moderation extension: moderation(true) emits dm_moderated frames carrying
+  // message_id and ModerationAction for created and updated DMs.
+  virtual bool moderation(bool) { return false; }
   virtual void clear() noexcept = 0;
   virtual void stop() noexcept = 0;
 };
@@ -234,7 +248,8 @@ private:
   int64_t previous_, lease_;
   uint64_t sequence_ = 0, publication_ = 0, joins_ = 0;
   bool started_ = false, ready_ = false, pending_ = false, closed_ = false;
-  bool social_on_ = false, social_refused_ = false, invites_on_ = false, relations_on_ = false;
+  bool social_on_ = false, social_refused_ = false, invites_on_ = false, relations_on_ = false,
+       moderation_on_ = false;
   std::optional<Frame> output_;
 };
 } // namespace civ13::social
