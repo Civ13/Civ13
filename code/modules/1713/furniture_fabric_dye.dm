@@ -159,4 +159,41 @@
 	to_chat(user, "<span class='notice'>You hang a freshly dyed cloth on \the [src].</span>")
 	return TRUE
 
+/// Returns the RGB hex colour this atom was dyed with, or null if not dyed.
+/atom/proc/dye_inspect_color()
+	if (!istext(color) || length(color) < 7 || copytext(color, 1, 2) != "#")
+		return null
+	var/lower = lowertext(copytext(color, 1, 8))
+	if (lower == FABRIC_UNDYED || lower == lowertext("[initial(color)]"))
+		return null
+	return lower
+
+/obj/structure/bed/dye_inspect_color()
+	return padding_color ? lowertext(copytext(padding_color, 1, 8)) : ..()
+
+/obj/item/weapon/stool/dye_inspect_color()
+	return padding_color ? lowertext(copytext(padding_color, 1, 8)) : ..()
+
+/// Offers a clickable link on examine to inspect the exact hex and RGB values of a dyed atom.
+/atom/proc/examine_dye_prompt(mob/user)
+	if (!user || !dye_inspect_color())
+		return
+	to_chat(user, "<a href='byond://?src=\ref[src];inspect_dye=1'>Examine the dye closer.</a>")
+
+/atom/Topic(href, list/href_list)
+	. = ..()
+	if (href_list && href_list["inspect_dye"])
+		var/mob/M = usr
+		if (!ismob(M) || QDELETED(src))
+			return
+		if (!(src in view(M)) && !(src in M.GetAllContents()))
+			return
+		var/hex = dye_inspect_color()
+		if (!hex)
+			return
+		var/r = GetRedPart(hex)
+		var/g = GetGreenPart(hex)
+		var/b = GetBluePart(hex)
+		to_chat(M, SPAN_NOTICE("Dye colour of \the [src]: <b>[uppertext(hex)]</b> (RGB: [r], [g], [b])."))
+
 #undef FABRIC_UNDYED
