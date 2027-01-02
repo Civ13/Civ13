@@ -195,6 +195,15 @@
 		return
 	I.loft_item_put_up(K.storey_fitting)
 
+// Any structure or machine on a storey (stoves, bookcases, bins, refineries,
+// workbenches, etc.) keeps items it drops or empties onto a turf on its storey.
+/obj/Exited(atom/movable/AM, atom/newloc)
+	. = ..()
+	if (storey_fitting && isturf(newloc) && istype(AM, /obj/item) && !istype(AM, /obj/item/projectile))
+		var/obj/item/I = AM
+		if (!I.loft_item && !I.aloft_in)
+			I.loft_item_put_up(storey_fitting)
+
 /// Returns TRUE when nobody can stand on the tile with this. A whole pane of glass is not dense, so its type says so itself.
 /obj/proc/fills_tile()
 	return density && !(flags & ON_BORDER)
