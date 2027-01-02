@@ -90,6 +90,18 @@ def houses(box):
     return [dict(site, name=name) for name, site in sites.items() if site.get("door") and name in blueprints.BLUEPRINTS]
 
 
+def free_door(sit):
+    """The step that drags off what has come to stand before or behind a door of hers, a travois she let go of there, say. DONE while the way is free."""
+    works = maker.works(sit)
+    for site in () if None in works.here else houses(sit.box):
+        _, within, front = doorway(site)
+        for tile in (front, within) if works.here[2] == site["z"] else ():
+            row = next((row for row in works.rows if maker.flag(row, "dense") and not row.get("mob") and works.place(row)[:2] == tile), None)
+            if row and scripts.away(works.here, (*tile, site["z"])) <= NEAR_DOOR and (step := works.drag_off(row)):
+                return step
+    return DONE
+
+
 def _door_at(rows, here, tile):
     return next((row for row in rows or [] if isinstance(row, dict) and isinstance(row.get("door"), dict) and scripts.place(here, row)[:2] == tile), None)
 

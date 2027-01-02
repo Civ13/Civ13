@@ -269,6 +269,18 @@ def give_up(sit, job, soon=False):
         study.notes(sit)["set_aside"].append(subject)
 
 
+def _again(sit):
+    """Take a chapter up again once its rest is over."""
+    aside, out = study.notes(sit)["set_aside"], goods.memo(sit).get("out") or {}
+    for subject in list(aside):
+        jobs = [job for job in ("chapter:" + subject, "advance:" + subject) if job in out]
+        if jobs and not any(goods.given_up(sit, job) for job in jobs):
+            aside.remove(subject)
+            study.notes(sit)["beyond"].pop(subject, None)
+            for job in jobs:
+                out.pop(job)
+
+
 def _clock(memo):
     """Add the time since her last turn at work to what the job in hand has taken her. {job: seconds}"""
     now, spent = time.time(), memo.setdefault("spent", {})
@@ -292,8 +304,10 @@ def step(sit, stuck=False):
     """What to do next to get on, or None when there is nothing left to do. stuck: the job in hand keeps coming to nothing."""
     if study.scholar(sit) is None or getattr(sit.kit, "tree", None) is None:
         return None
-    if (step := care.sweep(sit)) != DONE:
-        return step
+    _again(sit)
+    for care_of in (care.sweep, homestead.free_door):
+        if (step := care_of(sit)) != DONE:
+            return step
     memo = goods.memo(sit)
     steps, now, waiting = memo.setdefault("steps", {}), memo.get("now"), memo.get("waiting")
     spent = _clock(memo)
@@ -338,7 +352,10 @@ def step(sit, stuck=False):
         give_up(sit, name)
     memo["now"] = ""
     plan = study.linger(sit)
-    return None if plan and beasts.awaits(sit.box, plan, sit.observation) else plan
+    if not plan or beasts.awaits(sit.box, plan, sit.observation):
+        return None
+    memo["now"] = "linger"
+    return plan
 
 
 # The director may order it by name too ({"script": "progress"}).

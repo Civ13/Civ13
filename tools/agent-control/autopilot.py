@@ -998,6 +998,7 @@ TOO_CLOSE = 4  # tiles: a wild predator goes for whoever comes within 3
 def look_out(observation, box, also=()):
     """Take down where the animals are that she keeps away from, as she sees or hears them (beasts.py)."""
     strong = strong_beasts(observation) + list(also)
+    beasts.listen(observation, box)
     beasts.note(observation, box, strong, homestead.inside(box, scripted_tasks.position(observation.get("self") or {})) is not None, functools.partial(homestead.at_home, box))
     beasts.hear(observation, box, strong, functools.partial(homestead.at_home, box))
 
@@ -1054,6 +1055,7 @@ def reflex(observation, previous=None, box=None):
     its bites takes a quarter of her health, and one on the hand makes her drop her weapon. One that is as fast as she is, or
     that stands about her home, she goes for herself when she comes off well (arms.py). Any other pursues her, so she fights
     it with her best weapon, and a strong one too when there is no way to run (box["cornered"], which flee() notes).
+    She leaves wolves and big cats alone that draw back from people, for a blow turns them on her (beasts.py).
     When neither running nor fighting would go well she climbs a tree, where most of them can't follow (trees.py).
     """
     if isinstance((observation.get("here") or {}).get("swimming"), dict):
@@ -1075,13 +1077,13 @@ def reflex(observation, previous=None, box=None):
         except (TypeError, ValueError):
             continue
         named = bool(attacker) and attacker in str(row.get("name", "")).lower()
-        if is_shy(row) and not named:
+        if not named and (is_shy(row) or distance > 1 and beasts.lets_her_be(box, row)):
             continue
         if named:
             beasts.came_for_her(box, row.get("ref"))
         flight = is_strong(row) and not cornered and not stands(observation, row, box)
         wary = flight or not is_strong(row) and dreads(observation, row)
-        if distance <= TOO_CLOSE or named or wary and (beasts.is_coming(box, row) or beasts.has_bitten(box, row.get("ref"))):
+        if distance <= TOO_CLOSE or named or wary and (beasts.is_coming(box, row) or beasts.after_her(box, row) or beasts.has_bitten(box, row.get("ref"))):
             # Of several beside her she stays at the one she has struck already: two half dead bite as hard as two sound ones.
             struck = distance <= 1 and row.get("ref") == (box or {}).get("struck")
             threats.append((0 if flight else 1 if named or struck else 2, not struck, distance, named, row))

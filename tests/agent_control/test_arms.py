@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import arms  # noqa: E402
 import autopilot  # noqa: E402
-from test_progress import standing_house  # noqa: E402
+from test_progress import hunted, standing_house  # noqa: E402
 
 BEASTS = {"wolf": "wolf", "alligator": "alligator", "brown bear": "bear/boar/brown", "jaguar": "panther/jaguar", "lion": "sabertooth/lion"}
 
@@ -66,16 +66,16 @@ class StandTests(unittest.TestCase):
                 self.assertEqual(arms.stands(me, foes, foes[0], barred), answer)
 
     def test_the_first_blow_at_a_fast_one_is_hers(self):
-        steps, what = autopilot.reflex(look(ada("wood logs", carried=["hand axe (belt)"]), beast("jaguar", 3)))
+        steps, what = autopilot.reflex(look(ada("wood logs", carried=["hand axe (belt)"]), beast("jaguar", 3)), None, hunted("jaguar"))
         self.assertEqual(steps[-1], {"do": "strike", "target": beast("jaguar", 3)["ref"]})
         self.assertIn({"do": "take", "item": "hand axe"}, steps)
         self.assertIn("went for the jaguar", what)
-        self.assertEqual(autopilot.reflex(look(ada(health=50), beast("jaguar", 3)))[0][0]["do"], "flee")
-        self.assertEqual(autopilot.reflex(look(ada(), beast("alligator", 3)))[0][0]["do"], "flee")  # anybody outwalks it
+        self.assertEqual(autopilot.reflex(look(ada(health=50), beast("jaguar", 3)), None, hunted("jaguar"))[0][0]["do"], "flee")
+        self.assertEqual(autopilot.reflex(look(ada(), beast("alligator", 3)), None, hunted("alligator"))[0][0]["do"], "flee")  # anybody outwalks it
 
     def test_about_her_home_she_goes_for_what_she_could_run_from(self):
         door = {"brackets": False, "bar": False, "lock": False}
-        near, far = standing_house(x=50, y=54, door=door), standing_house(x=90, y=54, door=door)
+        near, far = (hunted("alligator", **standing_house(x=x, y=54, door=door)) for x in (50, 90))
         for box, does in ((near, "strike"), (far, "flee")):
             self.assertEqual(autopilot.reflex(look(ada(), beast("alligator", 3)), None, box)[0][-1]["do"], does)
         self.assertEqual(near["fight"]["ref"], beast("alligator", 3)["ref"])
@@ -93,7 +93,7 @@ class StandTests(unittest.TestCase):
             self.assertNotIn({"do": "resist"}, autopilot.reflex(look(ada(**kept), wolf))[0], kept)
 
     def test_from_a_pack_she_runs_home_while_she_is_hurt(self):
-        pack, box = [beast("wolf", 2), beast("wolf", 3)], standing_house(x=46, y=52, door={"brackets": False, "bar": False, "lock": False})
+        pack, box = [beast("wolf", 2), beast("wolf", 3)], hunted("wolf", **standing_house(x=46, y=52, door={"brackets": False, "bar": False, "lock": False}))
         steps, what = autopilot.reflex(look(ada(health=55), *pack), None, box)
         self.assertEqual(steps, [{"do": "flee", "target": pack[0]["ref"]}])
         self.assertIn("ran home", what)

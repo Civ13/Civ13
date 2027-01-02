@@ -1,9 +1,11 @@
 """The strong animals Ada has met, kept in mind once they are out of sight.
 
-A bear or a big cat goes for whoever comes within 3 tiles of it. It gives up a person more than 6 tiles away, one that has been hurt or
-is starving at 10, and stays about the place. So she keeps away from there for a while and does something else meanwhile. The notes
-stand in box["beasts"], one for each animal: {ref: {"name", "at": [x, y, z, storey], "seen", "far", "coming", "angry", "looks", "until",
-"weaker", "home", "heard"}}. One she only hears has "heard <name>" for its ref.
+A bear goes for whoever comes within 3 tiles of it: it roars first, and charges three seconds later whoever has not gone more than 5
+tiles away. It gives up a person more than 6 tiles away, one that has been hurt at 10, and stays about the place. So she keeps away from
+there for a while and does something else meanwhile. Wolves, big cats and alligators draw back from people. They hunt one when they
+starve with nothing else to eat in sight, and turn on whoever strikes them: they stalk her for five seconds before they come. So she
+leaves one alone that leaves her alone. The notes stand in box["beasts"], one for each animal: {ref: {"name", "at": [x, y, z, storey], "seen", "far", "coming", "angry", "looks", "until",
+"weaker", "calm", "home", "heard"}}. One she only hears has "heard <name>" for its ref.
 """
 import time
 
@@ -14,14 +16,19 @@ import scripts
 STAYS = 300  # seconds an animal is reckoned to be about the place where it was last seen
 ANGRY = 600  # and one that came for her
 NEAR = 8  # tiles round it that she keeps out of, and
-EASY, EASY_NEAR = ("alligator", "crocodile", "troll"), 5  # round one that anybody outwalks, or that she can kill
+EASY, EASY_NEAR = ("alligator", "crocodile", "troll"), 5  # round one that anybody outwalks, that she can kill, or that lets her be
 CLEAR = 6  # tiles from which she sees by day that it has gone from there, and
 CLEAR_DARK = 2  # by night
 QUIET = 60  # seconds after which she goes to look whether it has: twice as long each time it was still there
 DARK = 0.2
 COMING, LATELY = 2, 6  # so many tiles nearer than at a look not longer ago than this many seconds: it is after her
 BARRED = 90  # seconds a place counts as out of reach once the only way there led past one of them
-CALLS = ("alligator",)  # those that call while they are after somebody, every other second. The rest are silent
+# The sounds of an animal that is after somebody, and its name.
+CALLS = {"alligator": "alligator", "beargrowl": "bear", "panthergrowl": "panther", "pantherroar": "panther", "wolfgrowl": "wolf", "wolfsnarl": "wolf"}
+BOLD = ("bear", "sabertooth", "troll", "mammoth", "wendigo")  # those that don't draw back from people: lions and tigers are sabertooths to the game
+AFTER_HER = ("begins stalking ", "roars a warning at ", "stares alertly at ", "lunges at ")  # what the chat says of one that is after somebody
+LETS_GO = "backs away warily from "
+HUNT = 20  # seconds for which she takes it to be after her since the chat last said so
 HEARD = "heard "
 SILENT = 30  # seconds without a call after which such a one has given up
 SAME = 12  # tiles within which a call comes from the one she saw last
@@ -50,7 +57,7 @@ def _ground(row, reach=NEAR):
     """The tiles round the animal of a note that she leaves to it: none about her own home, where she goes for it when she comes off well."""
     if row.get("weaker") and row.get("home"):
         return -1
-    return min(reach, EASY_NEAR) if easy(row["name"]) or row.get("weaker") else reach
+    return min(reach, EASY_NEAR) if easy(row["name"]) or row.get("weaker") or row.get("calm") else reach
 
 
 def _apart(one, other):
@@ -76,6 +83,8 @@ def note(observation, box, strong, blind=False, home=lambda place: False):
                              "weaker": arms.stands(observation.get("self") or {}, observation.get("nearby") or [], row, barred), "home": barred}
     if notes or box.get("beasts"):
         box["beasts"] = notes
+        for row in strong:
+            notes[row["ref"]]["calm"] = lets_her_be(box, row)
 
 
 def hear(observation, box, strong, home=lambda place: False):
@@ -84,7 +93,7 @@ def hear(observation, box, strong, home=lambda place: False):
     if box is None or not all(type(part) is int for part in here[:3]):
         return
     for sound in prerequisites.fields(observation, "news").get("sounds") or []:
-        name = next((name for name in CALLS if name in str(sound.get("sound") or "").lower()), "") if sound.get("kind") == "animal" else ""
+        name = next((name for call, name in CALLS.items() if call in str(sound.get("sound") or "").lower()), "") if sound.get("kind") == "animal" else ""
         if not name or not all(type(sound.get(axis)) in (int, float) for axis in ("dx", "dy")) or any(name in str(row.get("name")).lower() for row in strong):
             continue
         at, notes = [here[0] + int(sound["dx"]), here[1] + int(sound["dy"]), *here[2:]], _notes(box)
@@ -99,6 +108,37 @@ def lurks(box, place, reach):
     """The name of an animal that called near a place (x, y, z) a moment ago, one that she had better not meet, or ""."""
     now, place = time.time(), [*place, 0][:4]
     return next((row["name"] for row in _notes(box).values() if now - row.get("heard", 0) < SILENT and not row.get("weaker") and _apart(place, row["at"]) <= reach), "")
+
+
+def listen(observation, box):
+    """Take down which animals the chat says are after her, and which have drawn back. By name: a chat line doesn't tell one from another."""
+    if box is None:
+        return
+    now, me = time.time(), str((observation.get("self") or {}).get("name") or "").lower()
+    after = {name: until for name, until in (box.get("after_her") or {}).items() if until > now}
+    for message in observation.get("messages") or []:
+        text = str(message.get("text") or "").lower()
+        names = [str(row.get("name")).lower() for row in observation.get("nearby") or [] if isinstance(row, dict) and row.get("mob") and row.get("name") and str(row["name"]).lower() in text]
+        said = next((words for words in (*AFTER_HER, LETS_GO) if words in text), "")
+        if not said or not names or me and me not in text.split(said, 1)[1]:
+            continue
+        name = max(names, key=len)
+        if said == LETS_GO:
+            after.pop(name, None)
+        else:
+            after[name] = now + HUNT
+    if after or box.get("after_her"):
+        box["after_her"] = after
+
+
+def after_her(box, row):
+    """Whether the chat said a moment ago that an animal of this name is after her."""
+    return ((box or {}).get("after_her") or {}).get(str(row.get("name") or "").lower(), 0) > time.time()
+
+
+def lets_her_be(box, row):
+    """Whether an animal in sight is one that draws back from people, and nothing tells that it is after her."""
+    return not any(word in f"{row.get('name')} {row.get('type')}".lower() for word in BOLD) and (box or {}).get("struck") != row.get("ref") and not (after_her(box, row) or is_coming(box, row) or has_bitten(box, row.get("ref")))
 
 
 def is_coming(box, row):

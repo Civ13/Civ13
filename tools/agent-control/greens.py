@@ -240,6 +240,8 @@ def _onward(works, trip):
     """The next stretch of a trip, up to the very tile it leads to. None once she is there, or gets no farther."""
     if step := settling.follow(trip, works.here):
         return step
+    if not works.is_open(*trip["to"][:2]):  # a wall stands there by now, maybe her own
+        return None
     return works.travel(*trip["to"]) if 0 < works._steps_to(trip["to"]) <= settling.NEAR else None
 
 

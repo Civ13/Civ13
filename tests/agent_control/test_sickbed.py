@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from test_progress import AXE, BENCH, ME, boards, ground, item, look, me, situation, standing_house  # noqa: E402
+from test_progress import AXE, BENCH, ME, boards, ground, hunted, item, look, me, situation, standing_house  # noqa: E402
 
 import autopilot  # noqa: E402
 import goods  # noqa: E402
@@ -93,7 +93,7 @@ class SickbedTests(unittest.TestCase):
     def test_a_beast_gets_her_out_of_bed_before_she_runs_or_fights(self):
         wolf = {"ref": "[0xwolf]", "name": "wolf", "type": "/mob/living/simple_animal/hostile/wolf", "mob": True, "stat": 0, "dx": 2, "dy": 0, "predator": True}
         with patch.object(autopilot, "is_predator", return_value=True):
-            steps, what = autopilot.reflex(lies(near=[wolf]).observation)
+            steps, what = autopilot.reflex(lies(near=[wolf]).observation, None, hunted("wolf"))
         self.assertEqual((steps[0]["steps"], what), ([{"do": "resist"}], "got out of bed because of the wolf"))
 
     def test_somebody_gravely_ill_may_drink_any_water(self):

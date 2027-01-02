@@ -445,6 +445,11 @@ class NewEraTests(unittest.TestCase):
         sit = settled()
         progress.give_up(sit, "advance:bronze_working")
         self.assertEqual((prosperity.next_era(sit, []), study.chapters(sit)), ("", ([], [])))
+        progress._again(sit)
+        self.assertEqual(study.notes(sit)["set_aside"], ["bronze_working"])
+        sit.box["prosperity"]["played"] = sit.box["prosperity"].get("played", 0) + prosperity.REST + 1
+        progress._again(sit)  # rested: she takes it up again
+        self.assertEqual((study.notes(sit)["set_aside"], prosperity.next_era(sit, [])), ([], "bronze_working"))
 
     def test_the_director_cannot_begin_one_too_soon(self):
         plan = [{"do": "screen", "screen": 1, "act": "assign", "value": "bronze_working"}]

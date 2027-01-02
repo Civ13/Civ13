@@ -249,8 +249,9 @@ def at_hand(sit, name):
 
 
 def pile(sit, stack):
-    """A loose pile of a material close by."""
-    fits = (lambda row: scripts.item_type(row, TYPES[stack])) if stack in TYPES else (lambda row: stack in scripts._lower(row.get("name")))
+    """A loose pile of a material close by. A "woodplank handle" is no planks."""
+    kind = TYPES.get(stack, "/obj/item/stack")
+    fits = lambda row: scripts.item_type(row, kind) and (stack in TYPES or stack in scripts._lower(row.get("name")))  # noqa: E731
     return sit.nearest(lambda row: row.get("item") and fits(row) and scripts._distance(row) <= 4)
 
 

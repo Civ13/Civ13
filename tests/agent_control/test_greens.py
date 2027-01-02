@@ -261,6 +261,11 @@ class TripTests(unittest.TestCase):
             box["work"]["greens"].pop("trip")
             self.assertEqual(self.turn(box, 128), [{"do": "travel", "x": 130, "y": 50}])  # some has grown again
 
+    def test_ground_that_has_been_built_on_counts_as_seen(self):
+        box, wall = {}, [[None if (x, y) == (6, 3) else 0 for x in range(7)] for y in range(7)]
+        self.turn(box, 125)
+        self.assertEqual(self.turn(box, 127, here={"ground": wall}), [{"do": "travel", "x": 133, "y": 50}])
+
     def test_running_low_is_not_worth_the_long_way_and_the_dark_none(self):
         self.assertEqual(self.turn({}, word="low"), study.LATER)
         self.assertEqual(self.turn({}, 100, word="low")[0]["do"], "travel")

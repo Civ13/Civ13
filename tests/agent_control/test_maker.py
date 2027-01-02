@@ -13,6 +13,7 @@ from test_progress import AXE, boards, item, lay, logs, look, me, recipe, situat
 import beasts  # noqa: E402
 import blueprints  # noqa: E402
 import engines  # noqa: E402
+import homestead  # noqa: E402
 import maker  # noqa: E402
 import settling  # noqa: E402
 import ways  # noqa: E402
@@ -391,6 +392,17 @@ class ShopTests(unittest.TestCase):
                 plan = works(rows, box={"work": {"maker": {"waste": waste}}}, at=here).drag_off(rows[0])
                 self.assertEqual(plan and goes(plan), first)
 
+    def test_melted_metal_goes_with_her_to_the_mold(self):
+        """The kiln and the mold stand too far apart to see one from the other: she must not walk between them for ever."""
+        jug = {"name": "clay jug", "ref": "[0xjug]", "type": ways.JUG, "item": 1, "dx": 0, "dy": 1, "size": 2, "room": 65, "molten": {"metal": "copper", "units": 5}}
+        mold = {"name": "ingot mold", "ref": "[0xmold]", "type": ways.INGOT_MOLD, "item": 1, "dx": -1, "dy": 3, "size": 1}
+        way = ways.Way("/material/copper", ((ways.ORE + "copper", 1),), how="cast", recipe="copper", tools=("vessel", ways.INGOT_MOLD), stations=(ways.KILN, "/obj/structure/anvil"))
+        plan = workshop._begun(works([jug, mold]), way)
+        self.assertEqual((plan[0]["why"], plan[0]["steps"][0]["target"]), ("pick up clay jug", "[0xjug]"))
+        filled = dict(mold, dx=0, dy=1, molten={"metal": "copper", "units": 1})
+        plan = workshop._begun(works([filled], at=(40, 40)), way)
+        self.assertEqual((plan[0]["why"], plan[0]["steps"][0]["target"]), ("pick up ingot mold", "[0xmold]"))
+
     def test_a_bench_that_a_cart_shuts_in_is_opened_up(self):
         # Fifth trial: her toolsmith's bench stood between two anvils and a kiln, and a cart on its last free side. She set her iron and
         # wood out beside it and took them up again some sixty times, and the tools she had made lay on the bench out of her reach.
@@ -412,6 +424,22 @@ class ShopTests(unittest.TestCase):
         work, axe_there = shop((50, 48), west=dict(cart, type=ways.KILN), stands={ways.KILN: [50, 49, 1]})
         self.assertEqual((work.beside((51, 49, 1)), work.pick_up(axe_there), work.memo["left"]), (None, None, ["[0xaxe]"]))  # she needs all four of them
         self.assertEqual(shop((58, 50))[0].beside((51, 49, 1))[0]["do"], "travel")  # from afar she can't tell what stands round it
+
+    def test_what_bars_her_own_door_is_dragged_off(self):
+        """In the fifth trial a travois she had let go of stood before the door of her house, and she couldn't get in."""
+        site = {"x": 60, "y": 60, "z": 1, "door": {"bar": True}}
+        _, _, front = homestead.doorway(dict(site, name="cabin"))
+        travois = {"name": "travois", "ref": "[0xtra]", "type": ways.TRAVOIS, "dense": 1}
+        def step(here, place):
+            work = works([dict(travois, dx=place[0] - here[0], dy=place[1] - here[1])], box={"prosperity": {"buildings": {"cabin": site}}}, at=here)
+            with patch.object(maker, "works", return_value=work):
+                return homestead.free_door(work.sit)
+        x, y = front
+        self.assertEqual(step((x + 1, y - 1), front)[0].get("do"), "travel")  # to a side from which it comes away
+        for side in ((x + 1, y), (x, y - 1)):
+            self.assertEqual(step(side, front)[0]["why"], "drag the travois out of the way")
+        for here, place in (((x + 1, y - 1), (x + 2, y)), ((x + 9, y), front)):  # beside the way, or too far off to tell
+            self.assertEqual(step(here, place), maker.DONE)
 
     def test_what_nobody_gets_to_is_not_dragged(self):
         cart = {"name": "wooden cart", "ref": "[0xcart]", "type": maker.CARTS + "/wooden", "dense": 1, "dx": 0, "dy": 3}
