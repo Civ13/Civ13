@@ -18,6 +18,20 @@ std::string own(Discord_String s) {
   api().Free(s.ptr);
   return value;
 }
+std::map<std::string, std::string> own_properties(Discord_Properties p) {
+  std::map<std::string, std::string> out;
+  for (size_t i = 0; i < p.size; ++i) {
+    std::string k, v;
+    if (p.keys[i].ptr)
+      k.assign(reinterpret_cast<const char *>(p.keys[i].ptr), p.keys[i].size);
+    if (p.values[i].ptr)
+      v.assign(reinterpret_cast<const char *>(p.values[i].ptr), p.values[i].size);
+    out[std::move(k)] = std::move(v);
+  }
+  api().FreeProperties(p);
+  return out;
+}
+inline constexpr const char *moderated_placeholder = "[Message hidden by moderation]";
 void wipe(std::string &s) noexcept {
   std::fill(s.begin(), s.end(), '\0');
   s.clear();
@@ -59,6 +73,7 @@ struct DiscordSocial::State {
   // Relations extension: requests and blocks are reported too, and the end of
   // the first list after Ready is announced once (loading).
   bool relations_on = false, loading = false;
+  bool moderation_on = false;
   std::set<uint64_t> relation_ids;
   // Invites the player may still answer, by the companion's own local id.
   // Each handle is owned here and dropped when removed. Never logged.
@@ -246,7 +261,7 @@ struct DiscordSocial::State {
       } catch (...) {
       }
   }
-  static void message(uint64_t id, void *data) noexcept {
+  static void handle_message(uint64_t id, bool updated, void *data) noexcept {
     auto s = current(data, true);
     if (!s || s->state != SocialState::ready)
       return;
@@ -255,23 +270,56 @@ struct DiscordSocial::State {
       if (!api().Client_GetMessageHandle(s->client, id, &m) || !m.opaque)
         return;
       Dm dm;
+      dm.id = id;
       dm.author = api().MessageHandle_AuthorId(&m);
       const auto recipient = api().MessageHandle_RecipientId(&m);
       dm.sent = api().MessageHandle_SentTimestamp(&m);
       Discord_String content{};
       api().MessageHandle_Content(&m, &content);
       dm.text = own(content);
+      std::map<std::string, std::string> mod;
+      if (discord_api()->moderation_complete()) {
+        Discord_Properties props{};
+        api().MessageHandle_ModerationMetadata(&m, &props);
+        mod = own_properties(props);
+      }
       api().MessageHandle_Drop(&m);
       if (recipient == 0 || dm.author == 0)
         return; // A lobby message, not a DM
       dm.outgoing = dm.author == s->self;
       dm.other = dm.outgoing ? recipient : dm.author;
-      if (dm.text.empty())
-        dm.text = "[attachment]";
-      s->push(dm_event(dm));
+      auto action_it = mod.find("action");
+      const std::string action = action_it != mod.end() ? action_it->second : std::string();
+      if (action == "hide") {
+        dm.action = ModerationAction::hide;
+        dm.text.clear();
+      } else if (action == "blur") {
+        dm.action = ModerationAction::blur;
+        dm.text.clear();
+      } else if (action == "replace") {
+        dm.action = ModerationAction::replace;
+        auto rep = mod.find("replacement");
+        dm.text = (rep != mod.end() && !rep->second.empty()) ? rep->second : moderated_placeholder;
+      } else {
+        // "show", empty (unmoderated/edited), or unknown action: render normally.
+        dm.action = ModerationAction::show;
+        if (dm.text.empty())
+          dm.text = "[attachment]";
+      }
+      if (s->moderation_on) {
+        s->push(dm_moderated_event(dm));
+      } else if (!updated) {
+        if (dm.action == ModerationAction::hide)
+          return;
+        if (dm.action == ModerationAction::blur)
+          dm.text = moderated_placeholder;
+        s->push(dm_event(dm));
+      }
     } catch (...) {
     }
   }
+  static void message(uint64_t id, void *data) noexcept { handle_message(id, false, data); }
+  static void message_updated(uint64_t id, void *data) noexcept { handle_message(id, true, data); }
   static void sent(Discord_ClientResult *result, uint64_t, void *data) noexcept {
     const bool ok = adopt(result);
     auto &h = *static_cast<Hook *>(data);
@@ -501,6 +549,9 @@ bool DiscordSocial::mode(uint8_t value) {
     api().Client_SetRelationshipDeletedCallback(s.client, State::related, State::release, s.hook());
     api().Client_SetUserUpdatedCallback(s.client, State::user_updated, State::release, s.hook());
     api().Client_SetMessageCreatedCallback(s.client, State::message, State::release, s.hook());
+    if (discord_api()->moderation_complete()) {
+      api().Client_SetMessageUpdatedCallback(s.client, State::message_updated, State::release, s.hook());
+    }
     if (discord_api()->invites_complete()) {
       api().Client_SetActivityInviteCreatedCallback(s.client, State::invite_created, State::release, s.hook());
       api().Client_SetActivityInviteUpdatedCallback(s.client, State::invite_updated, State::release, s.hook());
@@ -604,6 +655,16 @@ bool DiscordSocial::relations(bool on) {
     s.relation_ids.clear();
   else if (!was && s.state == SocialState::ready)
     s.rescan(); // Turned on late: list everyone again with requests and blocks.
+  return true;
+}
+
+bool DiscordSocial::moderation(bool on) {
+  auto &s = *state_;
+  if (!s.live || !discord_api() || !discord_api()->moderation_complete()) {
+    s.moderation_on = false;
+    return false;
+  }
+  s.moderation_on = on;
   return true;
 }
 
@@ -738,6 +799,7 @@ void DiscordSocial::stop() noexcept {
   s.mode = 0;
   s.invites_on = false;
   s.relations_on = false;
+  s.moderation_on = false;
   wipe(s.verifier);
   s.events.clear();
   s.forget_all();

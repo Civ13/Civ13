@@ -20,6 +20,9 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
     // Relations extension: requested only for a companion that declares level 3.
     private bool? relationsWanted;
     private bool relationsRequested;
+    // Moderation extension: requested only for a companion that declares level 4.
+    private bool? moderationWanted;
+    private bool moderationRequested;
     private readonly Queue<SocialUpdate> social = new();
     private const int MaxSocialQueue = 512;
     private byte[]? join;
@@ -72,7 +75,7 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
                 if (frame!.Op == CompanionOp.Ready) {
                     if (frame.Id != helloId || !frame.Payload.AsSpan().SequenceEqual(profile))
                         throw new FormatException("Companion profile echo mismatch.");
-                    if (!negotiated) { negotiated = true; SendPublication(); SendSocialMode(); SendInvites(); SendRelations(); }
+                    if (!negotiated) { negotiated = true; SendPublication(); SendSocialMode(); SendInvites(); SendRelations(); SendModeration(); }
                 } else if (frame.Op == CompanionOp.Result) {
                     if (frame.Payload.Length != 1 || frame.Payload[0] > 2 || frame.Id > sequence)
                         throw new FormatException("Invalid companion result.");
@@ -106,6 +109,13 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
                 } else if (frame.Op is CompanionOp.Relation or CompanionOp.RelationResult or CompanionOp.RelationsLoaded) {
                     // Only after this launcher turned relations on; the same peer ids.
                     if (!relationsRequested || frame.Id <= peerId) throw new FormatException("Unexpected relation frame.");
+                    peerId = frame.Id;
+                    var update = SocialWire.Decode(frame.Op, frame.Payload);
+                    if (social.Count >= MaxSocialQueue) social.Dequeue();
+                    social.Enqueue(update);
+                } else if (frame.Op == CompanionOp.DmModerated) {
+                    // Only after this launcher turned moderation on; the same peer ids.
+                    if (!moderationRequested || frame.Id <= peerId) throw new FormatException("Unexpected moderation frame.");
                     peerId = frame.Id;
                     var update = SocialWire.Decode(frame.Op, frame.Payload);
                     if (social.Count >= MaxSocialQueue) social.Dequeue();
@@ -162,6 +172,21 @@ public sealed class CompanionPresenceTransport : IDiscordPresenceTransport {
         try {
             if (!Write(CompanionOp.Relations, Next(), SocialWire.Relations(on))) Close(PresenceTransportResult.Unavailable);
             else relationsRequested = on;
+        } catch (Exception e) when (e is not OutOfMemoryException) { Close(PresenceTransportResult.Failed); }
+    }
+    // Turns server-side DM moderation reporting on or off. Sent after the
+    // social mode once negotiated; needs a social request first.
+    public void RequestModeration(bool on) {
+        Owner(); if (closed) return;
+        moderationWanted = on;
+        if (negotiated) SendModeration();
+    }
+    private void SendModeration() {
+        if (moderationWanted is not { } on || !socialRequested) return;
+        moderationWanted = null;
+        try {
+            if (!Write(CompanionOp.Moderation, Next(), SocialWire.Moderation(on))) Close(PresenceTransportResult.Unavailable);
+            else moderationRequested = on;
         } catch (Exception e) when (e is not OutOfMemoryException) { Close(PresenceTransportResult.Failed); }
     }
     // A friend request, accept, decline, cancel, remove, block or unblock; the

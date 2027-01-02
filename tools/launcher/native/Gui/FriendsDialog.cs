@@ -275,8 +275,10 @@ internal sealed class FriendsDialog : Form {
             if (hinted != 0) { hint.Text = "Choose a friend to see your messages."; hinted = 0; }
             UpdateSend(); return;
         }
-        var lines = social.Conversation(selected).Select(m =>
-            $"[{m.Sent.ToLocalTime():HH:mm}] {(m.Outgoing ? "You" : NameOf(selected))}: {m.Text}{(m.Shortened ? " (shortened)" : "")}").ToList();
+        var lines = social.Conversation(selected).Select(m => {
+            var body = m.Moderation == ModerationAction.Blur ? "[Message hidden by moderation]" : m.Text + (m.Shortened ? " (shortened)" : "");
+            return $"[{m.Sent.ToLocalTime():HH:mm}] {(m.Outgoing ? "You" : NameOf(selected))}: {body}";
+        }).ToList();
         var outbox = social.Outbox(selected);
         lines.AddRange(outbox.Select(o => $"[{o.Queued.ToLocalTime():HH:mm}] You: {o.Text} ({o.State switch {
             OutgoingState.Waiting => RelationText.Waiting, OutgoingState.Sending => RelationText.Sending, _ => RelationText.NotSent

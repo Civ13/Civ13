@@ -793,18 +793,29 @@ int main(int argc, char **argv) {
         },
         args->chat);
     if (voice.client) {
-      voice.client->SetMessageCreatedCallback([&voice, &team_chat](uint64_t id) {
+      auto to_chat = [&voice](const sdk::Message &message) {
+        chat::Line line;
+        line.sent_ms = message.sent_ms;
+        line.text = message.content;
+        line.own = message.author == voice.me;
+        auto origin = message.metadata.find("civ13_origin");
+        line.from_game = origin != message.metadata.end() && origin->second == "game";
+        line.name = message.name;
+        return std::pair{std::move(line), chat::parse_moderation(message.moderation_metadata)};
+      };
+      voice.client->SetMessageCreatedCallback([&voice, &team_chat, to_chat](uint64_t id) {
         if (!team_chat || !voice.client) return;
         auto message = voice.client->GetMessage(id);
         if (!message || !message->lobby) return;
-        chat::Line line;
-        line.sent_ms = message->sent_ms;
-        line.text = std::move(message->content);
-        line.own = message->author == voice.me;
-        auto origin = message->metadata.find("civ13_origin");
-        line.from_game = origin != message->metadata.end() && origin->second == "game";
-        line.name = std::move(message->name);
-        team_chat->message(message->lobby, line);
+        auto [line, mod] = to_chat(*message);
+        team_chat->message(message->lobby, message->id, line, mod);
+      });
+      voice.client->SetMessageUpdatedCallback([&voice, &team_chat, to_chat](uint64_t id) {
+        if (!team_chat || !voice.client) return;
+        auto message = voice.client->GetMessage(id);
+        if (!message || !message->lobby) return;
+        auto [line, mod] = to_chat(*message);
+        team_chat->message_updated(message->lobby, message->id, line, mod);
       });
     }
     commands.start();

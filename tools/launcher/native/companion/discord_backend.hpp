@@ -32,6 +32,7 @@ public:
   bool relations(bool on) override;
   bool relation_action(RelationAction action, uint64_t request, uint64_t target,
                        const std::string &name) override;
+  bool moderation(bool on) override;
   void clear() noexcept override;
   void stop() noexcept override;
 

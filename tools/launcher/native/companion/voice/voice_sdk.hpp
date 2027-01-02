@@ -25,11 +25,6 @@ struct Discord_UInt64Span {
   uint64_t *ptr;
   size_t size;
 };
-struct Discord_Properties {
-  size_t size;
-  Discord_String *keys;
-  Discord_String *values;
-};
 enum Discord_AudioModeType { Discord_AudioModeType_MODE_PTT = 2 };
 enum Discord_LoggingSeverity { Discord_LoggingSeverity_Warning = 3 };
 typedef void (*Discord_Client_EndCallCallback)(void *userData);
@@ -37,6 +32,11 @@ typedef void (*Discord_Client_LogCallback)(Discord_String message, Discord_Loggi
                                            void *userData);
 typedef void (*Discord_Client_TokenExpirationCallback)(void *userData);
 typedef void (*Discord_Call_OnSpeakingStatusChanged)(uint64_t userId, bool isPlayingSound, void *userData);
+typedef void (*Discord_Client_UserAudioReceivedCallback)(uint64_t userId, int16_t *data,
+                                                         uint64_t samplesPerChannel, int32_t sampleRate,
+                                                         uint64_t channels, bool *outShouldMute, void *userData);
+typedef void (*Discord_Client_UserAudioCapturedCallback)(int16_t *data, uint64_t samplesPerChannel,
+                                                         int32_t sampleRate, uint64_t channels, void *userData);
 }
 
 namespace civ13::voice::sdk {
@@ -71,6 +71,10 @@ namespace civ13::voice::sdk {
   X(LobbyHandle_Id, uint64_t, (Discord_LobbyHandle *))                                    \
   X(LobbyHandle_Metadata, void, (Discord_LobbyHandle *, Discord_Properties *))            \
   X(Client_StartCall, bool, (Discord_Client *, uint64_t, Discord_Call *))                 \
+  X(Client_StartCallWithAudioCallbacks, bool,                                             \
+    (Discord_Client *, uint64_t, Discord_Client_UserAudioReceivedCallback,                \
+     Discord_FreeFn, void *, Discord_Client_UserAudioCapturedCallback, Discord_FreeFn,    \
+     void *, Discord_Call *))                                                             \
   X(Client_GetCall, bool, (Discord_Client *, uint64_t, Discord_Call *))                   \
   X(Client_EndCall, void,                                                                 \
     (Discord_Client *, uint64_t, Discord_Client_EndCallCallback, Discord_FreeFn, void *)) \
@@ -93,12 +97,15 @@ namespace civ13::voice::sdk {
      Discord_FreeFn, void *))                                                             \
   X(Client_SetMessageCreatedCallback, void,                                               \
     (Discord_Client *, Discord_Client_MessageCreatedCallback, Discord_FreeFn, void *))    \
+  X(Client_SetMessageUpdatedCallback, void,                                               \
+    (Discord_Client *, Discord_Client_MessageUpdatedCallback, Discord_FreeFn, void *))    \
   X(Client_GetMessageHandle, bool, (Discord_Client *, uint64_t, Discord_MessageHandle *)) \
   X(MessageHandle_Drop, void, (Discord_MessageHandle *))                                  \
   X(MessageHandle_AuthorId, uint64_t, (Discord_MessageHandle *))                          \
   X(MessageHandle_Content, void, (Discord_MessageHandle *, Discord_String *))             \
   X(MessageHandle_SentTimestamp, uint64_t, (Discord_MessageHandle *))                     \
   X(MessageHandle_Metadata, void, (Discord_MessageHandle *, Discord_Properties *))        \
+  X(MessageHandle_ModerationMetadata, void, (Discord_MessageHandle *, Discord_Properties *)) \
   X(MessageHandle_AdditionalName, bool, (Discord_MessageHandle *, Discord_String *))      \
   X(MessageHandle_Author, bool, (Discord_MessageHandle *, Discord_UserHandle *))          \
   X(MessageHandle_Lobby, bool, (Discord_MessageHandle *, Discord_LobbyHandle *))          \
@@ -202,12 +209,14 @@ private:
 };
 
 struct Message {
+  uint64_t id = 0;
   uint64_t lobby = 0; // 0 when not a lobby message
   uint64_t author = 0;
   uint64_t sent_ms = 0;
   std::string content;
   std::string name; // the message's additional name, else the author's display name
   std::map<std::string, std::string> metadata;
+  std::map<std::string, std::string> moderation_metadata;
 };
 
 // One SDK client. Not movable: the SDK keeps the instance's address.
@@ -296,9 +305,34 @@ public:
     api_.LobbyHandle_Drop(&handle);
     return out;
   }
+  using AudioReceivedCallback =
+      std::function<void(uint64_t, int16_t *, uint64_t, int32_t, uint64_t, bool *)>;
+  using AudioCapturedCallback = std::function<void(int16_t *, uint64_t, int32_t, uint64_t)>;
+
   std::optional<Call> StartCall(uint64_t lobby) {
     Discord_Call call{};
     if (!api_.Client_StartCall(&client_, lobby, &call)) return std::nullopt;
+    return Call(api_, call);
+  }
+  std::optional<Call> StartCallWithAudioCallbacks(uint64_t lobby, AudioReceivedCallback received,
+                                                  AudioCapturedCallback captured) {
+    Discord_Call call{};
+    auto *rb = received ? box(std::move(received)) : nullptr;
+    auto *cb = captured ? box(std::move(captured)) : nullptr;
+    using RB = std::remove_pointer_t<decltype(rb)>;
+    using CB = std::remove_pointer_t<decltype(cb)>;
+    Discord_Client_UserAudioReceivedCallback rfn =
+        rb ? [](uint64_t user, int16_t *data, uint64_t samples, int32_t rate, uint64_t ch,
+                bool *mute, void *ud) { static_cast<RB *>(ud)->f(user, data, samples, rate, ch, mute); }
+           : nullptr;
+    Discord_Client_UserAudioCapturedCallback cfn =
+        cb ? [](int16_t *data, uint64_t samples, int32_t rate, uint64_t ch, void *ud) {
+               static_cast<CB *>(ud)->f(data, samples, rate, ch);
+             }
+           : nullptr;
+    if (!api_.Client_StartCallWithAudioCallbacks(&client_, lobby, rfn, rb ? &RB::free : nullptr, rb,
+                                                 cfn, cb ? &CB::free : nullptr, cb, &call))
+      return std::nullopt;
     return Call(api_, call);
   }
   std::optional<Call> GetCall(uint64_t lobby) {
@@ -332,10 +366,17 @@ public:
     api_.Client_SetMessageCreatedCallback(
         &client_, [](uint64_t id, void *user) { static_cast<B *>(user)->f(id); }, &B::free, b);
   }
+  void SetMessageUpdatedCallback(std::function<void(uint64_t)> updated) {
+    auto *b = box(std::move(updated));
+    using B = std::remove_pointer_t<decltype(b)>;
+    api_.Client_SetMessageUpdatedCallback(
+        &client_, [](uint64_t id, void *user) { static_cast<B *>(user)->f(id); }, &B::free, b);
+  }
   std::optional<Message> GetMessage(uint64_t id) {
     Discord_MessageHandle m{};
     if (!api_.Client_GetMessageHandle(&client_, id, &m)) return std::nullopt;
     Message out;
+    out.id = id;
     Discord_LobbyHandle lobby{};
     if (api_.MessageHandle_Lobby(&m, &lobby)) {
       out.lobby = api_.LobbyHandle_Id(&lobby);
@@ -349,6 +390,9 @@ public:
     Discord_Properties p{};
     api_.MessageHandle_Metadata(&m, &p);
     out.metadata = own(api_, p);
+    Discord_Properties mod{};
+    api_.MessageHandle_ModerationMetadata(&m, &mod);
+    out.moderation_metadata = own(api_, mod);
     Discord_String extra{};
     if (api_.MessageHandle_AdditionalName(&m, &extra)) out.name = own(api_, extra);
     if (out.name.empty()) {

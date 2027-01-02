@@ -14,14 +14,18 @@ public sealed record FriendInfo(ulong Id, bool DiscordFriend, bool GameFriend, b
     // A friend in a Civ13 catalog server that this launcher lists.
     public JoinIntent? JoinTarget => JoinIntent.FromPartyId(Party);
 }
+// Server-side moderation action from Discord MessageHandle::ModerationMetadata.
+public enum ModerationAction : byte { Show = 0, Hide = 1, Blur = 2, Replace = 3 }
 // Local: the launcher's own copy of a sent message, shown until Discord's echo replaces it.
-public sealed record DirectMessage(ulong Author, ulong Other, DateTimeOffset Sent, bool Outgoing, bool Shortened, string Text, bool Local = false);
+public sealed record DirectMessage(ulong Author, ulong Other, DateTimeOffset Sent, bool Outgoing, bool Shortened, string Text,
+    bool Local = false, ulong MessageId = 0, ModerationAction Moderation = ModerationAction.Show);
 
 public abstract record SocialUpdate;
 public sealed record SocialStatusUpdate(SocialState State, ulong Self, string Name) : SocialUpdate;
 public sealed record FriendUpdate(FriendInfo Friend) : SocialUpdate;
 public sealed record FriendRemovedUpdate(ulong Id) : SocialUpdate;
 public sealed record DirectMessageUpdate(DirectMessage Message) : SocialUpdate;
+public sealed record DirectMessageModerationUpdate(DirectMessage Message) : SocialUpdate;
 public sealed record DirectMessageResult(ulong Request, bool Ok) : SocialUpdate;
 
 // Invites extension (civ13-social.json "social": 2). Join: a friend invited the
@@ -68,6 +72,7 @@ internal static class SocialWire {
     internal const byte InviteVersion = 1;
     internal const int MaxInviteText = 100;
     internal const byte RelationVersion = 1;
+    internal const byte ModerationVersion = 1;
     internal const int MinUsername = 2, MaxUsername = 32;
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
@@ -116,6 +121,7 @@ internal static class SocialWire {
     }
 
     internal static byte[] Relations(bool on) => [RelationVersion, (byte)(on ? 1 : 0)];
+    internal static byte[] Moderation(bool on) => [ModerationVersion, (byte)(on ? 1 : 0)];
 
     // By-name requests carry a Discord username and target 0; every other
     // action takes a user id and no text.
@@ -164,6 +170,16 @@ internal static class SocialWire {
                 var sent = DateTimeOffset.FromUnixTimeMilliseconds((long)Math.Min(U64(18), 253402300799999UL));
                 return new DirectMessageUpdate(new DirectMessage(U64(2), U64(10), sent, (p[1] & 1) != 0, (p[1] & 2) != 0,
                     Text(span[26..], MaxDm, false)));
+            }
+            case CompanionOp.DmModerated: {
+                if (p.Length < 35 || p[1] > 3 || p[2] > (byte)ModerationAction.Replace ||
+                    U64(3) == 0 || U64(11) == 0 || U64(19) == 0)
+                    throw new FormatException("Invalid moderated message.");
+                var action = (ModerationAction)p[2];
+                var allowEmpty = action is ModerationAction.Hide or ModerationAction.Blur;
+                var sent = DateTimeOffset.FromUnixTimeMilliseconds((long)Math.Min(U64(27), 253402300799999UL));
+                return new DirectMessageModerationUpdate(new DirectMessage(U64(11), U64(19), sent,
+                    (p[1] & 1) != 0, (p[1] & 2) != 0, Text(span[35..], MaxDm, allowEmpty), false, U64(3), action));
             }
             case CompanionOp.Invite: {
                 if (p.Length < 20 || p[1] > (byte)InviteKind.JoinRequest || U64(2) == 0 || U64(10) == 0) throw new FormatException("Invalid invite.");

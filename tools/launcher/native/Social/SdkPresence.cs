@@ -32,7 +32,7 @@ public sealed class SdkPresence : ILauncherPresence {
     private Action<ILauncherPresence>? replay;
     private PresenceTransportResult? result;
     private bool publishing, disposed;
-    private readonly bool invites, relations;
+    private readonly bool invites, relations, moderation;
     public event Action<JoinIntent>? JoinRequested;
     // Friends and DMs, when the installed companion declares social extension 1.
     public FriendsSession? Social { get; }
@@ -40,7 +40,7 @@ public sealed class SdkPresence : ILauncherPresence {
 
     public SdkPresence(CompanionProfile profile, ICompanionProcessFactory factory, TimeProvider clock,
         Func<ILauncherPresence> fallbackFactory, Action<string> log, IEnumerable<ulong>? socialNoticeSenders = null, bool invites = false,
-        bool relations = false, IgnoreList? ignored = null) {
+        bool relations = false, IgnoreList? ignored = null, bool moderation = false) {
         ArgumentNullException.ThrowIfNull(profile); ArgumentNullException.ThrowIfNull(factory);
         ArgumentNullException.ThrowIfNull(fallbackFactory); ArgumentNullException.ThrowIfNull(log);
         this.profile = profile; this.clock = clock ?? throw new ArgumentNullException(nameof(clock));
@@ -49,6 +49,8 @@ public sealed class SdkPresence : ILauncherPresence {
         this.invites = invites && socialNoticeSenders != null;
         // Friend requests, remove and block need a companion that declares level 3.
         this.relations = relations && socialNoticeSenders != null;
+        // Server-side DM moderation needs a companion that declares level 4.
+        this.moderation = moderation && socialNoticeSenders != null;
         if (socialNoticeSenders != null)
             Social = new FriendsSession(socialNoticeSenders, RequestSocial, (to, text) => transport?.SendDirectMessage(to, text) ?? 0,
                 this.invites ? (action, target, text) => fallback == null ? transport?.SendInviteAction(action, target, text) ?? 0 : 0 : null,
@@ -76,9 +78,11 @@ public sealed class SdkPresence : ILauncherPresence {
     public static bool DeclaresInvites(string? launcherDirectory = null) => SocialLevel(launcherDirectory) >= 2;
     // Whether it also speaks the relations extension (friend requests, remove, block).
     public static bool DeclaresRelations(string? launcherDirectory = null) => SocialLevel(launcherDirectory) >= 3;
+    // Whether it also speaks the moderation extension (server-side DM moderation metadata).
+    public static bool DeclaresModeration(string? launcherDirectory = null) => SocialLevel(launcherDirectory) >= 4;
 
     // The manifest's "social" level: 0 none, 1 friends and messages, 2 also
-    // invites, 3 also friend requests, remove and block.
+    // invites, 3 also friend requests, remove and block, 4 also DM moderation.
     public static int SocialLevel(string? launcherDirectory = null) {
         try {
             var path = Path.Combine(launcherDirectory ?? AppContext.BaseDirectory, Folder, Manifest);
@@ -106,7 +110,7 @@ public sealed class SdkPresence : ILauncherPresence {
         var level = SocialLevel(launcherDirectory);
         var social = level >= 1;
         var presence = new SdkPresence(profile, new WindowsCompanionFactory(exe, TimeProvider.System, enabled: true), TimeProvider.System, Pipe, log,
-            social ? settings.NoticeSenders : null, level >= 2, level >= 3, social && dataRoot != null ? IgnoreList.ForRoot(dataRoot) : null);
+            social ? settings.NoticeSenders : null, level >= 2, level >= 3, social && dataRoot != null ? IgnoreList.ForRoot(dataRoot) : null, level >= 4);
         presence.JoinRequested += join;
         log("Discord presence goes through the Social SDK companion (Join enabled" +
             (level >= 3 ? ", friends, friend requests, messages and invites available)." :
@@ -163,6 +167,7 @@ public sealed class SdkPresence : ILauncherPresence {
             if (Social != null) transport.RequestSocial(SocialMode.SavedSignIn);
             if (invites) transport.RequestInvites(true);
             if (relations) transport.RequestRelations(true);
+            if (moderation) transport.RequestModeration(true);
         }
         transport.RunCallbacks();
         if (transport == null) return;

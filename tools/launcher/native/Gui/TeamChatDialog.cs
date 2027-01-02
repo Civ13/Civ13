@@ -41,8 +41,10 @@ internal sealed class TeamChatDialog : Form {
     private new void Refresh() {
         if (IsDisposed) return;
         status.Text = chat.Team != null ? "Team: " + chat.Team : "You are not on a team right now.";
-        var lines = chat.Lines.Select(l =>
-            $"[{l.Sent.ToLocalTime():HH:mm}] {(l.Own ? "You" : l.Name)}{(l.FromGame ? " (in game)" : "")}: {l.Text}{(l.Shortened ? " (shortened)" : "")}");
+        var lines = chat.Lines.Select(l => {
+            var body = l.Blurred ? "[Message hidden by moderation]" : l.Text + (l.Shortened ? " (shortened)" : "");
+            return $"[{l.Sent.ToLocalTime():HH:mm}] {(l.Own ? "You" : l.Name)}{(l.FromGame ? " (in game)" : "")}: {body}";
+        });
         history.Text = string.Join(Environment.NewLine, lines);
         history.SelectionStart = history.TextLength; history.ScrollToCaret();
         if (ContainsFocus) chat.MarkRead();

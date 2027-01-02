@@ -141,6 +141,23 @@ SocialEvent dm_event(const Dm &d) {
   b.insert(b.end(), shown.begin(), shown.end());
   return {Op::dm, std::move(b)};
 }
+SocialEvent dm_moderated_event(const Dm &d) {
+  if (d.id == 0 || d.author == 0 || d.other == 0 ||
+      uint8_t(d.action) > uint8_t(ModerationAction::replace))
+    throw std::invalid_argument("dm_moderated");
+  bool cut = false;
+  std::string shown;
+  if (d.action == ModerationAction::show || d.action == ModerationAction::replace)
+    shown = fit_text(d.text, max_dm, &cut);
+  std::vector<uint8_t> b{moderation_version, uint8_t((d.outgoing ? 1 : 0) | (cut ? 2 : 0)),
+                         uint8_t(d.action)};
+  add(b, d.id, 8);
+  add(b, d.author, 8);
+  add(b, d.other, 8);
+  add(b, d.sent, 8);
+  b.insert(b.end(), shown.begin(), shown.end());
+  return {Op::dm_moderated, std::move(b)};
+}
 bool valid_invite_text(const std::string &value) noexcept {
   return value.empty() || text(value, max_invite_text);
 }
@@ -443,6 +460,19 @@ void Peer::accept(Frame f, int64_t now) {
       relations_on_ = false;
       backend_.relations(false);
     }
+    if (!social_on_ && moderation_on_) {
+      moderation_on_ = false;
+      backend_.moderation(false);
+    }
+  } else if (f.op == Op::moderation) {
+    if (!ready_ || f.payload.size() != 2 || f.payload[0] != moderation_version ||
+        f.payload[1] > 1) {
+      close();
+      return;
+    }
+    moderation_on_ = f.payload[1] == 1 && social_on_ && backend_.moderation(true);
+    if (!moderation_on_)
+      backend_.moderation(false);
   } else if (f.op == Op::relations) {
     if (!ready_ || f.payload.size() != 2 || f.payload[0] != relation_version ||
         f.payload[1] > 1) {
@@ -559,7 +589,14 @@ void Peer::tick(int64_t now) {
                             e->op == Op::invite_result;
         const bool relation = e->op == Op::relation || e->op == Op::relation_result ||
                               e->op == Op::relations_loaded;
-        if (relation) {
+        const bool moderated = e->op == Op::dm_moderated;
+        if (moderated) {
+          if (e->payload.empty() || e->payload.size() > 256 || e->payload[0] != moderation_version)
+            throw std::logic_error("moderation event");
+          // Only after the launcher turned moderation on; otherwise dropped.
+          if (moderation_on_)
+            queue({e->op, ++joins_, std::move(e->payload)});
+        } else if (relation) {
           if (e->payload.empty() || e->payload.size() > 256 || e->payload[0] != relation_version)
             throw std::logic_error("relation event");
           // Only after the launcher turned relations on; otherwise dropped.

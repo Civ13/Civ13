@@ -261,6 +261,10 @@ bool DiscordBackend::relation_action(RelationAction action, uint64_t request, ui
   state_->check();
   return state_->live && social_ && social_->relate(action, request, target, name);
 }
+bool DiscordBackend::moderation(bool on) {
+  state_->check();
+  return state_->live && social_ && social_->moderation(on);
+}
 std::optional<std::string> DiscordBackend::take_join() {
   auto &s = *state_;
   s.check();

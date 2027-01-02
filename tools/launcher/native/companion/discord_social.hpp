@@ -49,6 +49,10 @@ public:
   // out; relate() answers with a relation_result event.
   bool relations(bool on);
   bool relate(RelationAction action, uint64_t request, uint64_t target, const std::string &name);
+  // Server-side DM moderation metadata (social extension 4). moderation(true)
+  // emits dm_moderated events with message_id and ModerationAction for created
+  // and updated DMs (false without the SDK's moderation entry points).
+  bool moderation(bool on);
   // Disconnects; callbacks registered on the client stay harmless until the
   // client is dropped and frees them.
   void stop() noexcept;

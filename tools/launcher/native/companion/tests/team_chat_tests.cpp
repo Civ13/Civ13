@@ -192,12 +192,64 @@ static void session_tests() {
   check(clean, "every event is one printable ASCII line");
 }
 
+void moderation_tests() {
+  check(parse_moderation({}).action == ModerationAction::show, "empty moderation metadata defaults to show");
+  check(parse_moderation({{"action", "show"}}).action == ModerationAction::show, "show action");
+  check(parse_moderation({{"action", "hide"}, {"reason", "toxicity"}}).action == ModerationAction::hide, "hide action");
+  check(parse_moderation({{"action", "blur"}}).action == ModerationAction::blur, "blur action");
+  auto rep = parse_moderation({{"action", "replace"}, {"replacement", "Be kind!"}, {"severity", "medium"}});
+  check(rep.action == ModerationAction::replace && rep.replacement == "Be kind!" && rep.severity == "medium",
+        "replace action carries replacement and severity");
+  check(parse_moderation({{"action", "unknown_future"}}).action == ModerationAction::show,
+        "unknown moderation action falls back to show");
+
+  // Hidden and blurred mod events never carry raw message text.
+  check(mod_event(77, ModerationAction::hide, {100, "Hans", "bad text", false, false}) ==
+            "C13V 1 mod 77 hide 0 100 " + base64_encode("Hans") + " -",
+        "hide mod event omits text");
+  check(mod_event(78, ModerationAction::blur, {101, "Hans", "bad text", false, false}) ==
+            "C13V 1 mod 78 blur 0 101 " + base64_encode("Hans") + " -",
+        "blur mod event omits text");
+  check(mod_event(79, ModerationAction::replace, {102, "Hans", "Be kind!", false, true}) ==
+            "C13V 1 mod 79 replace 2 102 " + base64_encode("Hans") + " " + base64_encode("Be kind!"),
+        "replace mod event carries replacement text");
+
+  FakeLobby fake;
+  auto s = fake.session();
+  s.set_lobby(100, "GERMAN");
+  const auto base = fake.out.size();
+  // Created hidden message is suppressed.
+  s.message(100, 10, {50, "Hans", "toxic", false, false}, parse_moderation({{"action", "hide"}}));
+  check(fake.out.size() == base, "hidden created message is suppressed");
+  // Created replaced message substitutes replacement text.
+  s.message(100, 11, {51, "Hans", "toxic", false, false},
+            parse_moderation({{"action", "replace"}, {"replacement", "Censored"}}));
+  check(fake.out.back() == line_event({51, "Hans", "Censored", false, false}), "replaced created message");
+  // Created blurred message emits mod event with no raw text.
+  s.message(100, 12, {52, "Hans", "secret", false, false}, parse_moderation({{"action", "blur"}}));
+  check(fake.out.back() == mod_event(12, ModerationAction::blur, {52, "Hans", "", false, false}),
+        "blurred created message emits mod blur");
+  // Updated message (moderation decision or content edit) emits mod event.
+  s.message_updated(100, 13, {53, "Hans", "original", false, false}, parse_moderation({{"action", "hide"}}));
+  check(fake.out.back() == mod_event(13, ModerationAction::hide, {53, "Hans", "", false, false}),
+        "updated hide emits mod hide");
+  s.message_updated(100, 13, {53, "Hans", "edited clean", false, false}, parse_moderation({}));
+  check(fake.out.back() == mod_event(13, ModerationAction::show, {53, "Hans", "edited clean", false, false}),
+        "edited message with cleared metadata emits mod show");
+  // Updates for other lobbies or id 0 are ignored.
+  const auto before_ignored = fake.out.size();
+  s.message_updated(200, 14, {54, "Other", "x", false, false}, parse_moderation({{"action", "hide"}}));
+  s.message_updated(100, 0, {54, "Hans", "x", false, false}, parse_moderation({{"action", "hide"}}));
+  check(fake.out.size() == before_ignored, "other lobby and zero id updates are ignored");
+}
+
 int main() {
   base64_tests();
   text_tests();
   command_tests();
   event_tests();
   session_tests();
+  moderation_tests();
   std::printf("team-chat-tests: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

@@ -86,6 +86,8 @@ ships with.
 | 24 | RelationAction | Launcher: action (1 add Civ13 friend, 2 add Civ13 friend by username, 3 add Discord friend, 4 add Discord friend by username, 5 accept, 6 decline, 7 cancel, 8 remove, 9 block, 10 unblock), the launcher's request id, user id (0 for the by-username actions), then the username (by-username actions only: 2-32 printable ASCII, no spaces) |
 | 25 | RelationResult | Peer: outcome (0 done, 1 failed, 2 nothing to act on, 3 not signed in), request id |
 | 26 | RelationsLoaded | Peer: no fields; sent once after each Ready, when the whole list is out |
+| 27 | Moderation | Launcher: 1=report server-side moderated DM updates by message id, 0=off |
+| 28 | DmModerated | Peer: flags (1 own, 2 shortened), action (0 show, 1 hide, 2 blur, 3 replace), message id, author id, other user id, sent ms, text (empty for hide/blur) |
 
 The launcher sends Social only to a companion whose `social\civ13-social.json`
 declares `"social": 1` (Build-Companion writes it), and the peer sends social
@@ -118,6 +120,26 @@ suggested relationships are not sent. A companion without the SDK's relation
 entry points sends no relation frames, and the launcher shows no requests. The
 Social SDK has no ignore: Ignore is the launcher's own (README, "Friends and
 messages").
+
+Ops 27-28 are the moderation extension (following Discord's Social SDK
+[Integrate Moderation](https://docs.discord.com/developers/discord-social-sdk/how-to/integrate-moderation)
+guide). The launcher sends Moderation only to a companion that declares
+`"social": 4`, and only after Social. The companion binds
+`Client::SetMessageUpdatedCallback` and `MessageHandle::ModerationMetadata`
+(optional on top of social functions) and translates backend `moderation_metadata`
+actions (`show`, `hide`, `blur`, `replace`; unknown actions fall back to `show`)
+into `DmModerated` frames keyed by Discord message ID. Hidden and blurred frames
+never send raw message text over the pipe; content edits clear `moderation_metadata`
+and fire `SetMessageUpdatedCallback` so the launcher updates the message in place.
+Older launchers without `"social": 4` still suppress hidden messages on creation
+and substitute `replacement` or a moderation placeholder. The voice/team-chat app
+(`civ13-voice.exe`) applies the same `SetMessageUpdatedCallback` and
+`MessageHandle::ModerationMetadata` flow to lobby messages (`C13V <v> mod ...`)
+and exposes `Client::StartCallWithAudioCallbacks` for voice audio moderation.
+Backend moderation subscribes to `GAME_DIRECT_MESSAGE_CREATE/UPDATE` and
+`LOBBY_MESSAGE_CREATE/UPDATE` webhooks and writes decisions via
+`PUT /partner-sdk/dms/{user_id_1}/{user_id_2}/messages/{message_id}/moderation-metadata`
+and `PUT /lobbies/{lobby_id}/messages/{message_id}/moderation-metadata`.
 
 Sign-in happens inside the companion with the SDK's public-client OAuth flow
 (PKCE, `Client::Authorize`, then `GetToken`/`RefreshToken`); the launcher never

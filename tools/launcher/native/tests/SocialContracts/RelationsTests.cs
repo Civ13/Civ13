@@ -337,7 +337,53 @@ internal static partial class SdkPresenceTests {
             File.WriteAllText(manifest, "{\"schema\":1,\"social\":2}");
             Check(SdkPresence.DeclaresInvites(folder) && !SdkPresence.DeclaresRelations(folder), "Level 2 declared relations.");
             File.WriteAllText(manifest, "{\"schema\":1,\"social\":3}");
-            Check(SdkPresence.SocialLevel(folder) == 3 && SdkPresence.DeclaresInvites(folder) && SdkPresence.DeclaresRelations(folder), "Level 3 was not read.");
+            Check(SdkPresence.SocialLevel(folder) == 3 && SdkPresence.DeclaresInvites(folder) && SdkPresence.DeclaresRelations(folder) &&
+                !SdkPresence.DeclaresModeration(folder), "Level 3 was not read.");
+            File.WriteAllText(manifest, "{\"schema\":1,\"social\":4}");
+            Check(SdkPresence.SocialLevel(folder) == 4 && SdkPresence.DeclaresModeration(folder), "Level 4 was not read.");
         } finally { Directory.Delete(folder, true); }
+
+        // Server-side DM moderation (social level 4): transport, wire and FriendsSession.
+        var modChan = new Channel();
+        var modPresence = new SdkPresence(Profile(), new Factory(modChan), clock, () => new Pipe(), _ => { }, [], invites: true, relations: true, moderation: true);
+        modPresence.Browsing();
+        for (var i = 0; i < 5; i++) modPresence.Pump();
+        Check(modChan.Sent.Any(f => f.Op == CompanionOp.Moderation && f.Payload.SequenceEqual(new byte[] { 1, 1 })), "Level 4 did not request moderation.");
+        modChan.Reply(CompanionOp.SocialStatus, 1, StatusFrame(SocialState.Ready, 7, "Me"));
+        modPresence.Pump();
+        static byte[] ModDmFrame(ModerationAction action, ulong msgId, ulong author, ulong other, ulong sent, string text, byte flags = 0) {
+            var body = System.Text.Encoding.UTF8.GetBytes(text);
+            var p = new byte[35 + body.Length];
+            p[0] = SocialWire.ModerationVersion; p[1] = flags; p[2] = (byte)action;
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(p.AsSpan(3), msgId);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(p.AsSpan(11), author);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(p.AsSpan(19), other);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(p.AsSpan(27), sent);
+            body.CopyTo(p, 35);
+            return p;
+        }
+        modChan.Reply(CompanionOp.DmModerated, 2, ModDmFrame(ModerationAction.Show, 901, 42, 42, 1700000000000UL, "hello"));
+        modPresence.Pump();
+        var conv = modPresence.Social!.Conversation(42);
+        Check(conv.Count == 1 && conv[0].MessageId == 901 && conv[0].Text == "hello" && conv[0].Moderation == ModerationAction.Show &&
+            modPresence.Social.Unread(42) == 1, "Moderated DM show did not arrive.");
+        modChan.Reply(CompanionOp.DmModerated, 3, ModDmFrame(ModerationAction.Replace, 901, 42, 42, 1700000000000UL, "Be kind!"));
+        modPresence.Pump();
+        conv = modPresence.Social.Conversation(42);
+        Check(conv.Count == 1 && conv[0].Text == "Be kind!" && conv[0].Moderation == ModerationAction.Replace &&
+            modPresence.Social.Unread(42) == 1, "Moderated DM replace did not update in place.");
+        modChan.Reply(CompanionOp.DmModerated, 4, ModDmFrame(ModerationAction.Blur, 901, 42, 42, 1700000000000UL, ""));
+        modPresence.Pump();
+        conv = modPresence.Social.Conversation(42);
+        Check(conv.Count == 1 && conv[0].Moderation == ModerationAction.Blur && conv[0].Text == "", "Moderated DM blur did not update in place.");
+        modChan.Reply(CompanionOp.DmModerated, 5, ModDmFrame(ModerationAction.Show, 901, 42, 42, 1700000000000UL, "edited clean"));
+        modPresence.Pump();
+        conv = modPresence.Social.Conversation(42);
+        Check(conv.Count == 1 && conv[0].Moderation == ModerationAction.Show && conv[0].Text == "edited clean" &&
+            modPresence.Social.Unread(42) == 1, "Moderated DM edit did not re-show without inflating unread.");
+        modChan.Reply(CompanionOp.DmModerated, 6, ModDmFrame(ModerationAction.Hide, 901, 42, 42, 1700000000000UL, ""));
+        modPresence.Pump();
+        Check(modPresence.Social.Conversation(42).Count == 0 && modPresence.Social.Unread(42) == 0, "Moderated DM hide did not remove message and decrement unread.");
+        modPresence.Dispose();
     }
 }
