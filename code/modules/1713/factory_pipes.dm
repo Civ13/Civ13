@@ -853,6 +853,40 @@ var/global/fluid_step_serial = 0
 /obj/structure/oilwell/fluid_supplies(id)
 	return id == "petroleum"
 
+// Dug and built wells: pipes beside a well draw from its water volume,
+// carrying the same fouling or brine as filling a container by hand.
+/obj/structure/sink/well/var/tmp/fluid_drawn_step = -1
+
+/obj/structure/sink/well/fluid_supply_tier()
+	return FLUID_TIER_SOURCE
+
+/obj/structure/sink/well/fluid_supply_holder()
+	if (heat_dried() || volume <= 0)
+		return reagents
+	if (fluid_drawn_step != fluid_step_serial)
+		fluid_drawn_step = fluid_step_serial
+		if (!reagents)
+			create_reagents(FLUID_INTAKE_RATE)
+			flags |= NOREACT
+		var/amount = min(reagents.get_free_space(), FLUID_INTAKE_RATE, volume)
+		if (amount > 0)
+			if (!on_mains() && has_nearby_fecal_waste())
+				dirty = TRUE
+			flood_foul()
+			var/other = 0
+			if (dirty)
+				var/cholera = amount * 0.05
+				reagents.add_reagent("cholera", cholera)
+				other += cholera
+				note_food_toxin("unboiled water from a dirty [name] at ([x],[y],[z])")
+			var/brine_salt = brine_fill(src, max(0, amount - other))
+			other += brine_salt
+			reagents.add_reagent("water", max(0, amount - other))
+			volume = max(0, volume - amount)
+			sink_wake()
+			update_icon()
+	return reagents
+
 // Refineries take feedstock from pipes and offer their output barrel's contents.
 /obj/structure/refinery/fluid_supply_tier()
 	return FLUID_TIER_SOURCE

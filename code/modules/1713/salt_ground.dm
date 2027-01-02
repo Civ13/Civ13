@@ -47,7 +47,7 @@
 	return dug_depth >= SALT_BRINE_DEPTH && salt_ground_at(get_turf(src))
 
 /// Puts the salt of amount units of brine into RG when this well draws brine, and returns the salt added (0 otherwise): the caller adds that much less water.
-/obj/structure/sink/proc/brine_fill(obj/item/weapon/reagent_containers/RG, amount)
+/obj/structure/sink/proc/brine_fill(obj/RG, amount)
 	if (amount <= 0 || !RG || !RG.reagents || !draws_brine())
 		return 0
 	var/list/accepted = list()

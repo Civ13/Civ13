@@ -151,6 +151,12 @@ class PipeMaterials(unittest.TestCase):
             self.assertRegex(SOURCE, r'(?m)^%s$' % re.escape(path))
         self.assertEqual(NEEDS['/obj/structure/fluid_pump/hand']['inputs'], {'/obj/item/machine_part/shaft': 1})
 
+    def test_wells_supply_fluid_pipes(self):
+        self.assertIn('/obj/structure/sink/well/fluid_supply_tier()\n\treturn FLUID_TIER_SOURCE', PIPES)
+        self.assertIn('/obj/structure/sink/well/fluid_supply_holder()', PIPES)
+        self.assertIn('brine_fill(src, max(0, amount - other))', PIPES)
+        self.assertIn('volume = max(0, volume - amount)', PIPES)
+
 
 if __name__ == '__main__':
     unittest.main()
